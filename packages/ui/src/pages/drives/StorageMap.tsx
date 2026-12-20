@@ -1,10 +1,12 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { bytesGb, drivesNow, moveOne, type DriveMap, type DriveNow, spaceText } from "@rig/core";
+import { bytesGb, drivesNow, moveOne, roomPlan, type DriveMap, type DriveNow, spaceText } from "@rig/core";
+import { MAKE_ROOM_ID } from "./MakeRoom";
 import { Row, RowFigure, Rows } from "../../components/Rows";
 import { getStage } from "../../components/Stage";
 import { heatLevel } from "../../heat";
 import { useBoardShape } from "../board/boardStage";
-import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
+import { useActions, useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
+import { useHere } from "../logs/Recorder";
 import { ago } from "../games/words";
 import { useMarks } from "../../components/Tip";
 import { Facts, Lede, numbered } from "../../components/Lede";
@@ -116,7 +118,9 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
   const used = d.usedGb ?? total - free;
   const shares = d.fills.filter((f) => f.kind !== "free");
   const unscanned = shares.length === 1 && shares[0].label === "Used";
-  const move = d.scanning && unscanned ? null : moveOne(d, all);
+  // A nearly full drive gets the Make room panel under the list, which has every move; the one game tip would repeat it.
+  const plan = roomPlan(d, all, null);
+  const move = d.scanning && unscanned || plan ? null : moveOne(d, all);
   const full = total > 0 && used / total > FULL;
   const share = (gb: number) => { const p = (gb / total) * 100; return p > 0 && p < 1 ? "Under 1%" : `${Math.round(p)}%`; };
   const summary = d.fills.map((f) => `${f.label} ${spaceText(f.gb)}`).join(", ");
@@ -124,6 +128,9 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
   const parts = [...shares.map((f) => ({ label: f.label, gb: f.gb })), ...(free > 0 ? [{ label: "Free", gb: free }] : [])];
   const m = useMarks({ n: parts.length, side: "below", tip: (k) => ({ title: parts[k].label, rows: [{ name: "Size", value: spaceText(parts[k].gb) }, { name: "Share", value: share(parts[k].gb) }] }) });
   const name = useId();
+  // The speed test is on My PC's Test tab, for a drive with a letter on the PC the Rig app runs on.
+  const { client } = useActions();
+  const testable = useHere() && !!client.startTest && d.volumes.some((v) => /^[A-Z]:/i.test(v));
   // How it connects and where it sits, then its letters and its size when the name doesn't say it.
   const where = d.external ? `USB ${d.media === "hdd" ? "hard drive" : d.media === "unknown" ? "drive" : "SSD"}` : now?.slot === "Drive bay" ? `${kindName[d.media]}, in the drive bay`
     : now?.slot && !/slot/i.test(now.slot) ? `${kindName[d.media]}, slot ${now.slot}` : kindName[d.media];
@@ -172,7 +179,16 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
         </p>
       )}
 
-      <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={onToggle}>{open ? "Hide what's on it" : "What's on it"}</button>
+      {plan && plan.items.length > 0 && (
+        <button type="button" className="btn sm sm-room-btn" onClick={() => document.getElementById(MAKE_ROOM_ID)?.scrollIntoView?.({ behavior: "smooth", block: "start" })}>
+          Make room: move things to {plan.targets[0].letter}:
+        </button>
+      )}
+
+      <div className="sm-links">
+        <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={onToggle}>{open ? "Hide what's on it" : "What's on it"}</button>
+        {testable && <a className="f-link sm-test-link" href="#test" aria-label={`Test the speed of ${d.model}`}>Test speed</a>}
+      </div>
       <div id={more} className="sm-more" hidden={!open}>
         {!unscanned && shares.length > 0 && (
           <ul className="sm-fills" aria-label={`What fills ${d.model}`}>

@@ -11,12 +11,15 @@
 import { actionInfo, titleFor, validateCall, type ActionCall } from "./actions";
 import { checkScript, covers, inspectScript, localFile, placeOf, rulesVersion, ruleWords, textLowersProtection, textNeedsAdmin, textOnNeverList, unpaired, type ScriptUse, type Write } from "./check";
 import type { Change } from "./client";
+import { driverCleanupRule, driverVersionRule, type DriverCleanupOp, type DriverVersionOp } from "./drivers";
 import { diskSetupRule, type DiskSetupOp } from "./diskSetup";
 import { driveCareRule, type DriveCareOp } from "./driveCare";
 import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
+import { windowsUpdateRule, type WindowsUpdateOp } from "./windowsUpdate";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
 import type { DiffRow } from "./model";
+import { moveFolderRule, type MoveFolderOp } from "./moveFolders";
 import { canonicalConvertToGpt, GPT_WORDS, gptRows, type ConvertToGptOp } from "./bootDisk";
 import { canonicalMemoryTest, MEMORY_TEST_WORDS, memoryTestRows, type MemoryTestOp } from "./memoryTest";
 import { protectionKeepRule, protectionRule, type ProtectionKeepOp, type ProtectionOp, type RevertNote, type RevertsReply } from "./protection";
@@ -51,7 +54,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -195,6 +198,10 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
     title: () => CLEAR_TEMP_WORDS.title,
     rows: (_op, before, after) => [[CLEAR_TEMP_WORDS.place, before?.trim() || "As it is now", after?.trim() || CLEAR_TEMP_WORDS.after]],
   },
+  moveKnownFolder: moveFolderRule,
+  windowsUpdate: windowsUpdateRule,
+  driverVersion: driverVersionRule,
+  driverCleanup: driverCleanupRule,
   diskSetup: diskSetupRule,
   restorePoint: restorePointRule,
   openSystemRestore: openSystemRestoreRule,
@@ -715,6 +722,8 @@ export interface StepRpc {
   "step.drift": { params: { ids: string[] }; reply: { found: { id: string; back: string[]; changed: string[] }[] } };
   /** A read on its own, for a live look: it must check as tier 0, and runs as the person. */
   "command.read": { params: { script: string }; reply: { verdict: Refused } | { printed: string } };
+  /** Where the person's known folders are and how much each holds, read by the helper's worker as the person. It only reads. Missing on helpers from before folder moves. */
+  "step.folders": { params: Record<string, never>; reply: unknown };
   /** The protections that are off for now and how the last ones ended. Missing on helpers from before them. */
   "protection.reverts": { params: Record<string, never>; reply: RevertsReply };
 }

@@ -359,6 +359,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "command.read": return ReadOnly(Str(p?["script"]) ?? "");
             case "firmware.after": return AfterRestart.Report(store);
             case "step.drift": return Drift(p?["ids"]);
+            case "step.folders": return Folders();
             case "screen.look":
                 return ScreenStep.LookFor(p, TestOnlyNativeOps, op =>
                 {
@@ -510,10 +511,23 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         return said.Ok ? said.Result["text"]?.ToString() ?? "" : throw new RigException(said.Error);
     }
 
-    NativeWorker.Answer Ask(Person person, string verb, NativeOpStep step, JsonObject? held, JsonObject? back = null) =>
-        NativeSteps.Find(step.Name, TestOnlyNativeOps) is { Admin: true } op
-            ? NativeWorker.Here(op, verb, step.Op, held, back)
-            : NativeWorker.Ask(person, store, verb, step, back, TestOnlyNativeOps, held: held);
+    NativeWorker.Answer Ask(Person person, string verb, NativeOpStep step, JsonObject? held, JsonObject? back = null)
+    {
+        var op = NativeSteps.Find(step.Name, TestOnlyNativeOps);
+        if (op is { Admin: true }) return NativeWorker.Here(op, verb, step.Op, held, back);
+        // An op that copies a lot (a folder move) gets its own time to apply or undo; every other part gets the usual.
+        int timeout = verb is "apply" or "undo" && op != null ? Math.Max(NativeWorker.TimeoutMs, op.TimeoutMs) : NativeWorker.TimeoutMs;
+        return NativeWorker.Ask(person, store, verb, step, back, TestOnlyNativeOps, timeout, held);
+    }
+
+    /// Where the person's known folders are and how big, read by a worker as the person (KnownFolders.Read).
+    JsonNode Folders()
+    {
+        using var person = Person.Find(appPid);
+        var said = NativeWorker.Read(person, store, new JsonObject { ["kind"] = "folders" }, TestOnlyNativeOps);
+        if (!said.Ok) throw new RigException(said.Error);
+        return JsonNode.Parse(said.Result["text"]?.ToString() ?? "{}") ?? new JsonObject();
+    }
 
     static string Moved(string now, string expect) =>
         $"What this changes has moved since Rig looked: it reads \"{now}\" now, not \"{expect}\". Nothing ran. Look again.";
@@ -703,7 +717,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         var added = hits.Where(h => !meantTo.Contains(h.Sentinel) && mayAdd.Contains(h.Sentinel) && !guarded[h.Sentinel].ContainsKey(h.Item) && MayStay(watch, guardedAfter, h)).ToList();
         hits = hits.Where(h => !meantTo.Contains(h.Sentinel)).Except(added).ToList();
         // What an installer is expected to add (the rules' `expects`) is listed on the result, not put back; any other hit rolls it back.
-        var expects = TestOnlyExpects ?? RunRules.Expects(verdict.Commands, "run");
+        var expects = TestOnlyExpects ?? (step is NativeOpStep expecting && NativeSteps.Find(expecting.Name, TestOnlyNativeOps) is IExpectsChanges own ? own.Expects(expecting.Op) : RunRules.Expects(verdict.Commands, "run"));
         bool installs = TestOnlyExpects != null || RunRules.Installs(verdict.Commands);
         var expected = hits.Where(h => expects.Contains(h.Sentinel)).ToList();
         hits = hits.Except(expected).ToList();

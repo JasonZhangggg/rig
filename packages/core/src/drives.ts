@@ -45,12 +45,12 @@ export function fillsOf(volumes: Volume[], scan: StorageScan | null | undefined)
   if (!scanned) return { fills: [{ kind: "other", label: "Used", gb: Math.round(used) }, freeFill], scanned: false };
 
   const many = volumes.length > 1;
-  const byKind = new Map<FillKind, { gb: number; top: { name: string; gb: number }[] }>();
+  const byKind = new Map<FillKind, { gb: number; top: { name: string; gb: number; launcher?: string }[] }>();
   found.forEach((s, i) => {
     for (const f of s!.fills) {
       const k = byKind.get(f.kind) ?? { gb: 0, top: [] };
       k.gb += f.gb;
-      k.top.push(...(f.top ?? []).map((t) => ({ name: many ? `${t.name} (${volumes[i].letter})` : t.name, gb: t.gb })));
+      k.top.push(...(f.top ?? []).map((t) => ({ name: many ? `${t.name} (${volumes[i].letter})` : t.name, gb: t.gb, ...(typeof t.launcher === "string" ? { launcher: t.launcher } : {}) })));
       byKind.set(f.kind, k);
     }
   });
@@ -63,7 +63,7 @@ export function fillsOf(volumes: Volume[], scan: StorageScan | null | undefined)
     const gb = k.gb * scale;
     if (gb < SMALL_GB) continue;
     other -= gb;
-    const top = k.top.filter((t) => t.gb >= SMALL_GB).sort((a, b) => b.gb - a.gb).slice(0, 5).map((t) => ({ name: t.name, gb: Math.round(t.gb * scale) }));
+    const top = k.top.filter((t) => t.gb >= SMALL_GB).sort((a, b) => b.gb - a.gb).slice(0, 5).map((t) => ({ name: t.name, gb: Math.round(t.gb * scale), ...(t.launcher ? { launcher: t.launcher } : {}) }));
     fills.push({ kind, label: fillLabel[kind], gb: Math.round(gb), ...(top.length ? { top } : {}) });
   }
   fills.sort((a, b) => b.gb - a.gb);

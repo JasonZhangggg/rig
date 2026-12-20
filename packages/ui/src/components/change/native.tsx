@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { atLabel, bytesGb, canonicalNative, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -37,7 +37,7 @@ interface NativePart<O extends NativeOp> {
   /** What Rig checked before the card could be approved, from the helper's read: shown beside the risk, never folded away. */
   checked?(op: O, read: string | undefined): ReactNode;
   /** The Undo button's own words, or "none" when the step has nothing to undo; for some kinds, from the op. */
-  button?: string | "none" | ((op: O) => string | undefined);
+  button?: string | "none" | ((op: O) => string | "none" | undefined);
   /** The Undo button's words while it runs, with a button of its own. */
   busy?: string;
   /** A tier 1 or 2 card's answer to "Can it be undone", when it isn't Rig's usual copy and Undo: like a scan, which changes nothing. */
@@ -51,6 +51,10 @@ interface NativePart<O extends NativeOp> {
    * `chip` is the card's status in place of Applied.
    */
   found?(op: O, result: RunResult): { node: ReactNode; chip: { tone: "ok" | "warn" | "quiet"; text: string } } | null;
+  /** A tier 1 or 2 card's answer to "Can it be undone", when it isn't Rig's usual copy and Undo: like a scan, which changes nothing. */
+  undo?(op: O): string;
+  /** The short pair the result leads with once it ran, when the values are too long to read at a glance (folder paths). */
+  readBack?(op: O, before?: string, after?: string): { name: string; before: string; after: string } | null;
 }
 
 /**
@@ -227,6 +231,164 @@ const clearTemp: NativePart<ClearTempOp> = {
   red: () => ({ kind: "none", words: { head: "This deletes files, and Rig can't bring them back.", chip: "Deletes files", word: "delete" }, undo: "No. Deleted files can't come back.", noUndo: true }),
   done: (_op, result) => <p className="cc-note" role="status">Rig cleared your temp files. Left now: {result.after.trim() || "nothing"}.</p>,
   button: "none",
+};
+
+const folderName = (op: MoveFolderOp) => KNOWN_FOLDERS[op.folder].name;
+/** The drive a folder's path is on, like "C:". */
+const driveOf = (path: string | undefined) => (path && /^[A-Za-z]:/.test(path) ? `${path.charAt(0).toUpperCase()}:` : null);
+
+/** One of the person's own folders moved to another drive, the way Windows' Location tab moves it (KnownFolders.cs). */
+const moveKnownFolder: NativePart<MoveFolderOp> = {
+  does: (op) => `Moves your ${folderName(op)} folder to ${moveLetter(op)}:, the way Windows' own Location tab does, so Windows and your apps find it there.`,
+  title: (op) => `Moves ${folderName(op)} to ${moveLetter(op)}:`,
+  // The paths, from where it is to where it goes, are the change list's single row just below.
+  where: (op) => [{ label: "Folder", value: folderName(op) }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op) => (
+    <p className="cc-note">Rig copies every file to {moveLetter(op)}:, checks each copy, then points Windows and your apps at the new place. The old copy goes only after that. A big folder takes a while, so leave the PC on until it's done.</p>
+  ),
+  done: (op, result, _look, undone) => {
+    const from = driveOf(moveRead(result.before).now);
+    return <p className="cc-note" role="status">{undone ? `${folderName(op)} is back${from ? ` on ${from}` : ""}.` : `${folderName(op)} now lives on ${moveLetter(op)}:. Windows, File Explorer and your apps use the new place.`}</p>;
+  },
+  readBack: (op, before, after) => {
+    const from = driveOf(moveRead(before).now), to = driveOf(moveRead(after).now);
+    return from && to ? { name: folderName(op), before: from, after: to } : null;
+  },
+  back: (op) => `Undo moves ${folderName(op)} back the same way. That needs as much free room again on the drive it came from.`,
+  undo: () => `Yes. ${MOVE_WORDS.undo}`,
+};
+
+const updatesWord = (n: number) => (n === 1 ? "1 Windows update" : `${n} Windows updates`);
+
+/**
+ * Windows Update from the Safety tab: installing the chosen updates, hiding or showing one, pausing or resuming, and
+ * uninstalling a recent one. An install and an uninstall have no undo; the rest put back what was there.
+ */
+const windowsUpdate: NativePart<WindowsUpdateOp> = {
+  does: (op) => {
+    switch (op.action) {
+      case "install": return "Downloads and installs the updates you ticked, the way Settings, Windows Update does.";
+      case "hide": return "Has Windows stop offering this update. It stays hidden until you show it again.";
+      case "unhide": return "Has Windows offer this hidden update again.";
+      case "pause": return `Pauses Windows Update for ${op.weeks === 1 ? "1 week" : `${op.weeks} weeks`}, the way Settings, Windows Update, Pause updates does.`;
+      case "resume": return "Ends the pause, so Windows installs updates by itself again.";
+      case "uninstall": return `Removes update KB${op.kb} from Windows, the way Settings' Uninstall updates does.`;
+    }
+  },
+  title: (op) => {
+    switch (op.action) {
+      case "install": return `Installs ${updatesWord(op.ids?.length ?? 0)}`;
+      case "hide": return "Hides a Windows update";
+      case "unhide": return "Shows a hidden Windows update again";
+      case "pause": return `Pauses Windows updates for ${op.weeks === 1 ? "1 week" : `${op.weeks} weeks`}`;
+      case "resume": return "Resumes Windows updates";
+      case "uninstall": return `Uninstalls update KB${op.kb}`;
+    }
+  },
+  // Each update is a row of its own under What changes, so only a setting or a KB number needs naming above them.
+  where: (op) => op.action === "uninstall" ? [{ label: "Update", value: `KB${op.kb}` }] : op.action === "pause" || op.action === "resume" ? [{ label: "Setting", value: "Pause updates", note: "Settings, Windows Update" }] : [],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op) => {
+    switch (op.action) {
+      case "install": return <p className="cc-note">It can take 10 to 30 minutes, and the card waits for it. You can keep working.</p>;
+      case "pause": return <p className="cc-note">Windows installs nothing while it's paused, security fixes included. When the pause ends, it catches up by itself.</p>;
+      case "uninstall": return <p className="cc-note">A restart finishes it. Rig won't restart your PC.</p>;
+      default: return null;
+    }
+  },
+  red: (op) => op.action === "uninstall"
+    ? { kind: "none", words: { head: "This uninstalls a Windows update, and Rig can't put it back.", chip: "Uninstalls an update", word: "uninstall" }, undo: "No. You can install it again from Waiting once Windows offers it.", noUndo: true }
+    : op.action === "install"
+      ? { kind: "none", undo: "Not in one step.", noUndo: true }
+      : { kind: "lowers", undo: "Yes. Undo puts it back as it was.", noUndo: false },
+  undo: (op) => {
+    switch (op.action) {
+      case "install": return "Not in one step. Afterwards, an update with a KB number can be uninstalled from Recent updates. Drivers and Defender's definitions can't.";
+      case "hide": return "Yes. Undo shows it again.";
+      case "unhide": return "Yes. Undo hides it again.";
+      case "pause": return "Yes. Undo puts the pause back as it was.";
+      case "resume": return "Yes. Undo pauses updates again as before.";
+      default: return WINDOWS_UPDATE_WHY[op.action];
+    }
+  },
+  done: (op, result) => {
+    if (op.action === "install") {
+      const each = installOutcome(op, result.after);
+      const restart = each.some((e) => e.restart);
+      return (
+        <div className="wu-done" role="status">
+          <ul className="cc-plain" aria-label="Each update">
+            {each.map((e) => (
+              <li key={e.name} className={e.ok ? "wu-done-ok" : "wu-done-no"}>
+                <b>{e.name}</b> {e.ok ? (e.restart ? "installed, restart to finish" : "installed") : stateWords(e.state)}
+                {e.ok && <span className="faint"> · {e.uninstall ? "can be uninstalled from Recent updates" : "can't be uninstalled here"}</span>}
+              </li>
+            ))}
+          </ul>
+          {restart && <p className="cc-note">Restart to finish. Rig won't restart your PC: Windows does it outside your active hours, or restart when it suits you.</p>}
+        </div>
+      );
+    }
+    if (op.action === "uninstall") {
+      const restart = /restart needed/.test(result.after);
+      return <p className="cc-note" role="status">Windows removed KB{op.kb}.{restart ? " Restart to finish: Rig won't restart your PC." : ""}</p>;
+    }
+    return null;
+  },
+  button: (op) => (op.action === "install" || op.action === "uninstall" ? "none" : undefined),
+};
+
+/** A device switched to another version of its driver, from the Devices tab or the graphics card's page. */
+const driverVersion: NativePart<DriverVersionOp> = {
+  does: () => DRIVER_WORDS.switchDoes,
+  title: () => "Switches a driver to another version",
+  where: (op, read) => {
+    const line = parseSwitchLine(read);
+    return line ? [{ label: "Device", value: line.device }] : [{ label: "Package", value: op.inf }];
+  },
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (_op, read) => {
+    const line = parseSwitchLine(read);
+    return (
+      <>
+        {line?.to && <p className="cc-note">Both are in Windows' driver store already, from {line.to.provider || "the maker"}. Nothing is downloaded, and Rig makes a restore point first.</p>}
+        <p className="cc-note">{DRIVER_WORDS.switchUpdate} The screen may flicker or go dark for a moment while a graphics driver switches.</p>
+      </>
+    );
+  },
+  done: (_op, result, _look, undone) => {
+    const now = parseSwitchLine(result.after)?.now;
+    return <p className="cc-note" role="status">{undone ? "Switched back." : now ? `The device uses ${packageWords(now)} now.` : "Windows switched the driver."}</p>;
+  },
+  back: (_op) => "Undo switches the device back to the driver it used before, which stays in the driver store.",
+};
+
+/** Old driver versions no device uses, removed from the driver store, with or without a copy kept for undo. */
+const driverCleanup: NativePart<DriverCleanupOp> = {
+  does: (op) => `${DRIVER_WORDS.cleanDoes}${op.keep ? " Rig keeps a copy first." : ""}`,
+  title: (op) => (op.infs.length === 1 ? "Removes an old driver version" : `Removes ${op.infs.length} old driver versions`),
+  where: (op) => [{ label: "Copy for undo", value: op.keep ? DRIVER_WORDS.copies : "None" }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (_op, read) => {
+    const items = parseCleanupLine(read).filter((p) => !p.gone);
+    if (!items.length) return null;
+    return (
+      <ul className="cc-plain cc-drivers" aria-label="What goes">
+        {items.map((p) => <li key={p.inf}><b>{p.original}</b> {p.version} <span className="faint">{p.inf}, {bytesWords(p.bytes ?? 0)}</span></li>)}
+      </ul>
+    );
+  },
+  // Only a removal with no copy kept is tier 3; with a copy, Undo adds them back, so the Changes page offers it.
+  red: (op) => (op.keep
+    ? { kind: "lowers", undo: "Yes. Undo adds them back from Rig's copy.", noUndo: false }
+    : { kind: "none", words: { head: "This removes old drivers, and Rig can't bring them back.", chip: "Removes drivers", word: "remove" }, undo: `No. ${DRIVER_WORDS.goneWhy}`, noUndo: true }),
+  done: (op, result, _look, undone) => (
+    <p className="cc-note" role="status">
+      {undone ? "Rig added them back to Windows' driver store." : `Removed from Windows' driver store. Left now: ${cleanupCount(result.after).toLowerCase()}.${op.keep ? ` Rig's copy is in ${DRIVER_WORDS.copies} until you undo or delete it.` : ""}`}
+    </p>
+  ),
+  back: () => "Undo adds them back to Windows' driver store from Rig's copy. No device is switched to them.",
 };
 
 /** What the helper checked before the card could be approved, as a short list a person can scan. */
@@ -415,7 +577,7 @@ const driveCare: NativePart<DriveCareOp> = {
 };
 
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

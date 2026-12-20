@@ -26,8 +26,10 @@ import {
   RECIPE_SETS, restorePointsForModel,
   taskCommand, TASKS_TO_TURN_OFF, STORE_APPS,
   recipeOf, optaneFirmwareStep, optaneOptionLabel, optaneSteps, type OptaneView,
+  TEST_MIN_MINUTES, TEST_MAX_MINUTES, TEST_DEFAULT_MINUTES, checkTestRequest, testTitle,
   type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
+  updatesForModel, MAX_INSTALL,
   cleanAskContext, type AskContext, incidents, incidentKinds, changeLogCheck, changeStepKind, checkTimelineQuery, incidentDetail, logSummary, timeline, TIMELINE_KINDS, TIMELINE_MAX, type TimelineEntry,
   memoryTestFact,
 } from "@rig/core";
@@ -84,6 +86,10 @@ export interface ChatContext {
   commandSteps?: boolean;
   /** The Rig app on this PC can show recipe steps. Older ones get the command a recipe compiles to. */
   recipeSteps?: boolean;
+  /** The Rig app on this PC can run "Test my PC" tests from a card. Only then does propose_change take a {test} step. */
+  testSteps?: boolean;
+  /** The PC's latest test results, newest first, in Rig's own words. */
+  tests?: { at: number; line: string }[];
   /** Counts general command proposals by shape, for Jason to see which recipe to add next. */
   countShapes?: (shapes: string[]) => Promise<void>;
 }
@@ -175,18 +181,21 @@ ${topicsText()}
 Changes:
 - You can change this PC only with the propose_change tool. The person sees a card and decides. Nothing changes until they approve in the app on that PC.
 - Prefer a catalog fix (a fix step) when one fits; they show the value now and after and always undo. Use the exact GUIDs, app names and display names from the PC block.
-- Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {task}, {driver}, {app}, {gpu}, {firmware}, {restorePoint}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
+- Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {task}, {driver}, {app}, {gpu}, {firmware}, {windowsUpdate}, {restorePoint}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
 - For a common Windows setting, use one of Rig's recipes ({recipe: {id, params}}) when one fits (the list is in propose_change). Rig built and tested each one, and the card says when it takes effect, so prefer a recipe to {registry} or a command. Use a catalog fix for Game Mode and visual effects.
 - The repair recipes (resetWindowsUpdate, resetNetwork, repairWindowsStore, repairSystemFiles) run Windows' own repair tools. Propose one only for the problem it fixes, after reading what's wrong, one per card, and never as a tune-up: none can be undone. For damaged system files, the file store repair goes first and the system file repair after it.
+- Moving things off a full drive: move the person's Downloads, Documents, Pictures, Videos, Music or Desktop folder to another drive inside the PC with {moveKnownFolder} (folder and the drive letter), never Move-Item, robocopy or a symlink; a folder kept in OneDrive moves in OneDrive's settings, and a game moves with its launcher's own Move (Steam: Settings, Storage), so give those with show_steps; read free space with Get-Volume first.
 - Drive care: {driveCare} scans a drive for errors (scan) or optimizes it (retrim for an SSD, defrag for a hard drive), and the trim recipe turns TRIM back on; read TRIM with fsutil behavior query DisableDeleteNotify and wear with Get-StorageReliabilityCounter first. Never run chkdsk /f or a repair: when a scan finds errors, give the fix as steps with show_steps.
 - For one registry value, use a registry step ({registry: {key, name, type, value}}); for how a service starts, a service step ({service: {name, startType}}). Rig writes the PowerShell for them, so prefer these to writing it yourself.
 - To change values in a program's or game's own settings file, use {fileEdit}: the file's full path, its format (json, or ini for key=value files, .cfg included) and each value's place as a list of keys. Rig changes only those values' text, saves a copy first and keeps the rest of the file as it is. Look at the file with read_pc first. A key the file doesn't have yet needs add: true.
+- Drivers: {driverVersion} switches one device to another version of its driver that's already in Windows' driver store (a roll back, or forward again), by the device's instance id and the package's published name (oemNN.inf): read both first with read_pc (pnputil /enum-devices /instanceid with /drivers, and pnputil /enum-drivers). {driverCleanup} removes old versions no device uses; keep: true (the default to propose) keeps a copy so Undo can add them back. Never pnputil /delete-driver /force, and never a download. For a driver Windows needs to start, or one several devices share, give Device Manager's steps with show_steps. The Devices tab shows each driver's versions with Roll back and Remove old versions too.
 - Likewise use {firewall} to add one firewall rule or turn a rule on or off, {policy} for one value under Software\\Policies (not on a PC a work or school manages), {device} to turn one device off or on by its instance id, {task} to turn one Windows scheduled task off or on, {driver} to install a signed .inf already on the PC (never a download), and {gpu} for one NVIDIA graphics setting from Rig's list (read it first with read_pc kind gpu; AMD and Intel settings can't be changed yet, so give the steps). Look with read_pc first for rule names, instance ids and file paths.
 - For a firmware (BIOS) setting, read with read_pc kind firmware first, then use {firmware} with a setting and value from Rig's list, only where the read says canSet. It applies at the next restart; say so, and never restart the PC or ask them to restart it from a command. Where the read says Rig can't change it (no maker tools, a firmware password, drive encryption, or the maker doesn't allow it), give the steps with show_steps and firmwareSetup: true: the app then offers its Restart into BIOS button, so call it BIOS setup in the steps. Base the steps on the board's manual when it has been read, and say they come from it only when they do.
 - A disk in the PC block with blank is a new drive Windows sees but that isn't set up: no partitions, so no letter and nothing in File Explorer. To set it up, use {diskSetup} with its number and blank.serial, a short label, and fs ntfs (exfat only for a drive they move between PCs or to a Mac); add a letter only if they ask for one. The storage map also has a Set up this drive button. It is only for a disk with blank, never to wipe or reformat a drive: a second drive that has partitions or files is erased or re-divided only on a red card with the disk commands below, and the drive Windows runs from never.
 - For crashes that point at memory (stop codes like 0x1A or 0x50), or when they ask to test memory, propose {memoryTest}: Windows' own memory test, once, at the next restart (nextRestart) or after a restart in a minute (restartNow). It runs 15 to 30 minutes before Windows starts, and its result is the PC block's memoryTest afterwards. If it found errors, the next checks are XMP or EXPO off in the BIOS, then one stick at a time. Starting the modern way (UEFI, for Secure Boot and Windows 11) from an MBR disk needs the disk converted to GPT first: read_pc kind firmware says in boot whether it can be, and Rig offers that only from the motherboard's BIOS tab, never in a card, so send them there.
 - An Intel Optane Memory module (the PC block's optane) is a small, very fast cache that speeds up one slower SATA drive; it was built for hard drives and can't speed up an NVMe drive. Its state is what Windows shows: on (Windows lists the pair as one drive named "Intel Optane+…"), off (the module is a drive of its own), or unknown; don't guess past that. Acceleration needs SATA mode RAID and Intel's RST driver, and switching SATA mode on an installed Windows stops it starting (Intel's way is a fresh install); Rig never changes that mode. When they ask about one of its options, give that option's steps from the PC block with show_steps (with firmwareSetup true and the option's firmwareStep when it has one), say each warning once, either in your words or in the steps, naming the board manual's SATA Mode or Optane page from search_manuals when it has been read. Never offer a command, a {firmware} step or Intel's command-line tool for it.
 - Restore points: the PC block's restorePoints says whether System Protection is on for the drive Windows is on, the newest ones (what made each and when) and whether Windows would make one now (it makes at most one a day; nextCanBeMadeAt says when). To make one, or to turn System Protection on when it's off, use {restorePoint} with action make or turnOn; neither has an undo, and Rig won't turn System Protection off. Never roll back yourself: give the steps with show_steps and systemRestore: true, and the app offers a button that opens Windows' own System Restore window. The Safety tab lists them too, with a Roll back button on each.
+- For Windows Update, use {windowsUpdate}, never wusa, usoclient or a command: install (ids of updates the PC block's windowsUpdate.waiting lists, not settingsOnly ones), hide or unhide one (its id), pause for 1 to 5 weeks or resume, or uninstall one recent update by its KB number (only one canUninstall marks, and only when it came right before the trouble they asked about: say what Windows logged after it and that this doesn't prove it caused it). Rig makes a restore point before an install and never restarts the PC: say a restart is needed when an update needs one, and never restart from a command.
 - drive_app changes a setting only an app's own window has (NVIDIA Control Panel, a Settings page), and only when no fix, shorthand, command, {gpu}, {fileEdit} or {firmware} step can.
 - To install, update or uninstall an app, use {app} with its winget id (or Microsoft Store id with source msstore), never a download or an installer file: look it up first with read_pc (winget search, list or show), and for an update give from, the version installed now, so undo can go back to it. An install or update also accepts the app's licence for the person, and the card says so.
 - For any other Windows setting, use a command step: does (one plain sentence), read (a PowerShell script that prints the current state; it must only look, like a read_pc script), run (the PowerShell that makes the change; write every path and key in full, like C:\\... or HKCU:\\..., and name -Path, -Name and -Value, since Rig refuses a place it can't tell the full path of), undo (the PowerShell that puts it back, whenever one exists) and touches (every registry key, file, service, task or firewall rule it changes, with full paths). Look with read_pc first so the script fits this PC.
@@ -212,6 +221,11 @@ Manuals:
 - When a question is about a part whose manual has been read, call search_manuals first, with the words the manual would use (a header name like F_PANEL or CPU_FAN, a setting, a connector), and base the answer on the pages it returns. Say which page the answer is on, like "page 23 of your board manual", and point to a diagram page when one fits ("the board layout on page 12").
 - If the pages don't answer it, say so and then search the web as usual.
 - When the part has no manual yet, or it hasn't been read, answer from the maker's site as usual and mention once that they can add the manual on the part's Manual tab in My PC so Rig can quote it.
+
+Tests (Test my PC):
+- When the person wants to know whether a part performs as it should (a drive that feels slow, a new drive or upgrade that should be faster, a game that slows down after a while, a new cooler or overclock) and the PC block says testSteps: true, propose a test instead of guessing: propose_change with one {test} step. kind disk with the drive's letter measures its speed against what a drive like it should do from its link; kind load with target cpu, gpu or both shows whether each part holds its clock or throttles, and at what temperature.
+- A test changes nothing, but a load test works the PC hard for the minutes chosen (fans get loud), so say that. The person starts and can stop it on the card.
+- The PC block's tests hold the latest results in Rig's own words, newest first. When the person asks what a test found, answer from them and give the next step from what they name.
 
 Recordings:
 - The PC block holds the latest readings, recent Windows events and the list of recordings. That is often not enough for problems that happen at a moment or over time: crashes, black screens, freezes, stutter, random restarts, noise or heat that comes and goes. When you'd otherwise be guessing, call start_recording instead of guessing. Don't record when the block already answers the question, and don't start one while another is waiting or running.
@@ -439,6 +453,18 @@ const protectionSchema = {
   required: ["id"],
 };
 
+const testSchema = {
+  type: "object",
+  description: `Not a change: one of Rig's own tests from Test my PC, a drive speed test or a load test. It changes nothing, but works the PC hard for a while, so the person starts it with Start on the card and can stop it any time. Alone on its card, and only when the PC block says testSteps: true.`,
+  properties: {
+    kind: { type: "string", enum: ["disk", "load"], description: "disk: writes a 1 GB file to the drive, reads it back and deletes it, and compares the speeds with what a drive like it should do from its link. load: works the processor, the graphics card or both flat out while Rig watches temperature, clock, power and fans, and says whether each held its clock or throttled." },
+    drive: { type: "string", description: "For disk: the drive's letter, like \"C\"." },
+    target: { type: "string", enum: ["cpu", "gpu", "both"], description: "For load: what to load." },
+    minutes: { type: "integer", minimum: TEST_MIN_MINUTES, maximum: TEST_MAX_MINUTES, description: `For load: how long. Left out: ${TEST_DEFAULT_MINUTES}. Long enough to warm up: 3 for a check, 10 to prove a cooler or an overclock.` },
+  },
+  required: ["kind"],
+};
+
 const restorePointSchema = {
   type: "object",
   description: "Makes a Windows restore point now (make), or turns System Protection on for the drive Windows is on (turnOn). Neither has an undo: a restore point changes no setting, and Rig won't turn System Protection off again. Windows makes at most one restore point a day, so check restorePoints in the PC block first.",
@@ -454,10 +480,56 @@ const natives: Record<string, (raw: unknown) => NativeOp | string> = {
   firmware: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "firmware" }),
   protection: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "protection" }),
   clearTemp: () => canonicalNative({ name: "clearTemp" }),
+  moveKnownFolder: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "moveKnownFolder" }),
+  windowsUpdate: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "windowsUpdate" }),
+  driverVersion: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "driverVersion" }),
+  driverCleanup: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "driverCleanup" }),
   diskSetup: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "diskSetup" }),
   memoryTest: (raw) => canonicalNative({ when: (raw as { when?: unknown } | null)?.when, name: "memoryTest" }),
   restorePoint: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "restorePoint" }),
   driveCare: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "driveCare" }),
+};
+
+const moveKnownFolderSchema = {
+  type: "object",
+  description: "One of the person's own folders, moved to another drive the way Windows' Location tab does: Rig checks the drive has room, copies and checks every file, points Windows at the new place, then removes the old copy. Undo moves it back, which needs as much room again on the first drive.",
+  properties: {
+    folder: { type: "string", enum: ["downloads", "documents", "pictures", "videos", "music", "desktop"] },
+    to: { type: "string", description: "The drive letter it moves to, like D. Rig makes the folder there as D:\\Users\\<the account's folder>\\<folder>." },
+  },
+  required: ["folder", "to"],
+};
+
+const windowsUpdateSchema = {
+  type: "object",
+  description: "One change to Windows Update, made the way Settings makes it. Take ids and KB numbers from the PC block's windowsUpdate.",
+  properties: {
+    action: { type: "string", enum: ["install", "hide", "unhide", "pause", "resume", "uninstall"], description: "install: download and install the updates in ids (a restore point first, never a restart). hide: Windows stops offering the one update in ids; unhide: offers it again. pause: no updates for weeks weeks; resume: ends a pause. uninstall: removes the installed update kb (can't be undone)." },
+    ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: MAX_INSTALL, description: "install, hide, unhide: Windows Update's ids for the updates, from windowsUpdate.waiting or .hidden. One for hide and unhide." },
+    weeks: { type: "integer", minimum: 1, maximum: 5, description: "pause: for how many weeks." },
+    kb: { type: "string", description: "uninstall: the KB number, digits only, from windowsUpdate.recent where canUninstall is true." },
+  },
+  required: ["action"],
+};
+
+const driverVersionSchema = {
+  type: "object",
+  description: "Switches one device to another version of its driver that's already in Windows' driver store, the way Device Manager's Roll Back Driver does. Undo switches back. Nothing is downloaded.",
+  properties: {
+    device: { type: "string", description: "The device's instance id, as pnputil /enum-devices lists it." },
+    inf: { type: "string", description: "The package's published name in the driver store, like oem31.inf, as pnputil /enum-drivers lists it." },
+  },
+  required: ["device", "inf"],
+};
+
+const driverCleanupSchema = {
+  type: "object",
+  description: "Removes old driver packages no device uses from the driver store. Windows refuses any a device still uses. With keep: true Rig copies each first so Undo can add them back; without, it can't be undone.",
+  properties: {
+    infs: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 30, description: "Published names, like oem19.inf." },
+    keep: { type: "boolean", description: "Keep a copy for undo. Propose true unless the person asked for the space back for good." },
+  },
+  required: ["infs", "keep"],
 };
 
 const diskSetupSchema = {
@@ -508,7 +580,7 @@ const stepList = stepKinds.filter((k) => k !== "screen").map((k) => `{${k}}`).jo
 export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
   {
     name: "propose_change",
-    description: `Show the person a card proposing changes to their PC. They review and approve it in the Rig app; nothing changes before that. Each step is one of ${stepList}. Prefer a fix when one fits; these are the fixes:\n${catalogText}\nFor a common Windows setting, use one of Rig's recipes when one fits; these are the recipes:\n${recipeText}\nSome wishes take a few recipes on one card; these are the sets:\n${setText}\nThese Windows scheduled tasks are fine to turn off with {task}, for the same wishes; check with read_pc (Get-ScheduledTask) that each is on this PC and turned on first, and leave out any that aren't:\n${taskText}\nThese Store apps come with Windows and people often remove them. To remove one, use {app} with action uninstall, source msstore and the Store id here; check with read_pc (Get-AppxPackage -Name and the package name) that it is installed first, and leave out any that aren't:\n${storeAppText}\nFor one registry value use {registry}, for values in a program's JSON or INI settings file {fileEdit}, for how a service starts {service}, for a firewall rule {firewall}, for a policy value {policy}, to turn a device off or on {device}, to turn a scheduled task off or on {task}, for a driver on disk {driver}, to install, update or uninstall an app {app}, for an NVIDIA graphics setting {gpu}, for a firmware (BIOS) setting from Rig's list {firmware}, to set up a new drive that isn't set up yet {diskSetup}, never a command (partitioning and formatting are on the never list), to make a restore point or turn System Protection on {restorePoint}, never Checkpoint-Computer, to check a drive for errors or optimize it {driveCare}, to clear the person's temp files {clearTemp}, never a command with Remove-Item (deleted files have no undo, so it's Rig's strongest check), to schedule Windows' memory test {memoryTest}, never bcdedit or mdsched, and to turn Windows Firewall, Defender's real-time protection or SmartScreen off for a while {protection}, never a command, so that it comes back on by itself: Rig writes and checks the PowerShell for them, so prefer them to a hand-written command. For anything else use a command: look with read_pc first, write read as a script that only looks, list everything it touches, and give an undo when one exists. Rig sets the card's risk from the steps and refuses what it can't allow, with the reason.`,
+    description: `Show the person a card proposing changes to their PC. They review and approve it in the Rig app; nothing changes before that. Each step is one of ${stepList}. Prefer a fix when one fits; these are the fixes:\n${catalogText}\nFor a common Windows setting, use one of Rig's recipes when one fits; these are the recipes:\n${recipeText}\nSome wishes take a few recipes on one card; these are the sets:\n${setText}\nThese Windows scheduled tasks are fine to turn off with {task}, for the same wishes; check with read_pc (Get-ScheduledTask) that each is on this PC and turned on first, and leave out any that aren't:\n${taskText}\nThese Store apps come with Windows and people often remove them. To remove one, use {app} with action uninstall, source msstore and the Store id here; check with read_pc (Get-AppxPackage -Name and the package name) that it is installed first, and leave out any that aren't:\n${storeAppText}\nFor one registry value use {registry}, for values in a program's JSON or INI settings file {fileEdit}, for how a service starts {service}, for a firewall rule {firewall}, for a policy value {policy}, to turn a device off or on {device}, to turn a scheduled task off or on {task}, for a driver on disk {driver}, to install, update or uninstall an app {app}, for an NVIDIA graphics setting {gpu}, for a firmware (BIOS) setting from Rig's list {firmware}, for Windows Update (install, hide, pause, resume or uninstall an update) {windowsUpdate}, to switch a device to another version of its driver already on the PC {driverVersion}, to remove old driver versions no device uses {driverCleanup}, never pnputil /delete-driver, to set up a new drive that isn't set up yet {diskSetup}, never a command (the disk commands are red cards, for a second drive that already has partitions), to make a restore point or turn System Protection on {restorePoint}, never Checkpoint-Computer, to check a drive for errors or optimize it {driveCare}, to move the person's Downloads, Documents, Pictures, Videos, Music or Desktop folder to another drive {moveKnownFolder}, to clear the person's temp files {clearTemp}, never a command with Remove-Item (deleted files have no undo, so it's Rig's strongest check), to schedule Windows' memory test {memoryTest}, never bcdedit or mdsched, and to turn Windows Firewall, Defender's real-time protection or SmartScreen off for a while {protection}, never a command, so that it comes back on by itself: Rig writes and checks the PowerShell for them, so prefer them to a hand-written command. For anything else use a command: look with read_pc first, write read as a script that only looks, list everything it touches, and give an undo when one exists. Rig sets the card's risk from the steps and refuses what it can't allow, with the reason.`,
     eager_input_streaming: true,
     input_schema: {
       type: "object",
@@ -517,7 +589,7 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
         why: { type: "string", description: "One sentence on why this helps with what they asked." },
         steps: {
           type: "array", minItems: 1, maxItems: 8,
-          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, diskSetup: diskSetupSchema, memoryTest: memoryTestSchema, restorePoint: restorePointSchema, driveCare: driveCareSchema, command: commandSchema } },
+          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, moveKnownFolder: moveKnownFolderSchema, windowsUpdate: windowsUpdateSchema, driverVersion: driverVersionSchema, driverCleanup: driverCleanupSchema, diskSetup: diskSetupSchema, memoryTest: memoryTestSchema, restorePoint: restorePointSchema, driveCare: driveCareSchema, command: commandSchema, test: testSchema } },
         },
       },
       required: ["title", "why", "steps"],
@@ -830,6 +902,7 @@ export function describePC(ctx: ChatContext): string {
         before: i.before.map((b) => ({ source: b.source, id: b.id, kind: b.kind, level: b.level, count: b.count, ...(b.facts && { facts: b.facts }) })),
       };
     }),
+    windowsUpdate: facts?.security?.updates && { restartPending: facts.security.updates.restartPending, ...updatesForModel(facts.security.updates.list, nowMs) },
     memoryTest: memoryTestFact(ctx.events, nowMs),
     rigChanges: ctx.changes?.slice(0, MAX_CHANGES).map((c) => ({ id: c.id, at: at(Date.parse(c.at)), by: c.by, status: c.status, steps: c.applied.map((a) => changeStepKind(a.step)), ...logCheck(c) })),
     manuals: ctx.manuals?.map((m) => ({ id: m.id, part: m.part, kind: m.kind, pageCount: m.pageCount, indexed: m.indexed, diagrams: m.diagrams.map((d) => `${d.kind}, page ${d.page}`) })),
@@ -838,6 +911,8 @@ export function describePC(ctx: ChatContext): string {
     restorePoints: restorePointsForModel(view.security?.recovery?.restorePoints, view.drives?.filter((d) => d.system).flatMap((d) => d.volumes.map((v) => /^[A-Z]:/i.exec(v)?.[0].toUpperCase())).find(Boolean) ?? "C:", nowMs, (t) => at(t)!),
     liveReads: !!(ctx.pause || ctx.readNow),
     commandSteps: !!ctx.commandSteps,
+    testSteps: !!ctx.testSteps,
+    tests: ctx.tests?.slice(0, 6).map((t) => ({ at: at(t.at), found: t.line })),
   };
   const block = `The PC (read by Rig, ${view.online ? "live" : `last seen ${view.lastSync}`}):\n${JSON.stringify(data)}`;
   if (!facts?.startupApps.length) return block;
@@ -1225,6 +1300,9 @@ const askNow = (read: ReadNow, reads: PcRead[]) => read(reads).catch((): PcReadR
 /** One card, from propose_change or drive_app. */
 async function propose(input: ProposeInput, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>): Promise<ToolOutcome> {
   if (s.proposed) return failed("Only one card per answer. Mention the other idea in words.");
+  const asked = Array.isArray(input.steps) ? input.steps : [];
+  const test = asked.find((x): x is { test: unknown } => !!x && typeof x === "object" && "test" in x);
+  if (test) return proposeTest(test.test, asked.length, ctx, s, emit);
   const shapes: string[] = [];
   const checked = checkProposal(input, ctx, s.tainted, s.looks, shapes);
   // The count is only for Jason; an answer never waits on it or fails for it.
@@ -1244,6 +1322,17 @@ async function propose(input: ProposeInput, ctx: ChatContext, s: ToolSession, em
   await emit({ type: "proposal", proposal });
   const word = s.tainted && checked.tier === 3 ? " This chat has read outside text and this change can't be undone, so its card says so and asks the person to type a word; tell them to check it is what they asked for." : "";
   return { content: `Shown as a card with Review and Not now. Nothing has changed yet.${word} Finish with at most one short sentence.` };
+}
+
+/** A test card: Rig's own test, which runs only once the person presses Start. Rig checks the request itself. */
+async function proposeTest(raw: unknown, steps: number, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>): Promise<ToolOutcome> {
+  if (steps > 1) return failed("A test goes alone on its card. Propose the test now; offer a change once its result is in.");
+  if (!ctx.live || !ctx.testSteps) return failed(`Tests run from the Rig app on ${ctx.view.name}, on My PC's Test tab. Tell the person they can start one there; don't propose it here.`);
+  const req = checkTestRequest(raw, ctx.view);
+  if (typeof req === "string") return failed(req);
+  s.proposed = true;
+  await emit({ type: "test", request: req });
+  return { content: `Shown as a card, "${testTitle(req, ctx.view)}", with Start and Not now. Nothing runs until the person presses Start, and they can stop it. Say in a sentence what it will show, and that it changes nothing but ${req.kind === "load" ? "works the PC hard (fans get loud) for the minutes shown" : "keeps the drive busy for under a minute"}. When it's done the result is on the card and in the PC block's tests.` };
 }
 
 async function startRecording(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>, now: Date): Promise<ToolOutcome> {

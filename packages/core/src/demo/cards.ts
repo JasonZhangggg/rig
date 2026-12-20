@@ -9,6 +9,7 @@ import type { ScreenLook } from "../screen";
 import { recipeCommand, recipeDoes, recipeOf, setSteps, STORE_APPS, type RecipeStep } from "../shorthand";
 import { recipeWrites, SETTING_RECIPES, storeAppStep, windowsRead, type SettingsRead } from "../windowsSettings";
 import { FIRMWARE_SETTINGS } from "../firmware";
+import { windowsUpdateTitle, type UpdateList, type WaitingUpdate, type WindowsUpdateOp } from "../windowsUpdate";
 import { RESTORE_POINT_WORDS, OPEN_RESTORE_WORDS } from "../restorePoints";
 import { DRIVE_CARE_WORDS, TRIM_ON, type DriveCareOp } from "../driveCare";
 
@@ -41,7 +42,7 @@ export interface DemoCard extends DemoBase {
 }
 /** A native op the demo can show, preview, apply and undo. */
 export interface DemoNativeCard extends DemoBase {
-  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}`;
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | `driver:${string}` | `windowsUpdate:${number}`;
   op: NativeOp;
   /** What the helper found in the app's window, for a screen step. */
   look?: ScreenLook;
@@ -217,6 +218,56 @@ export const demoClearTempCard: DemoNativeCard = {
   values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
 };
 
+/** A local time as the helper writes it in a pause line: "2026-12-27 14:00". */
+const localStamp = (ms: number) => {
+  const d = new Date(ms), p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+const updateLine = (u: WaitingUpdate | undefined, id: string, state?: string) =>
+  u ? `${u.kb ? `KB${u.kb}` : u.title.slice(0, 60)}: ${state ?? (u.downloaded ? "downloaded" : "waiting")}` : `Update ${id.slice(0, 8)}: not offered`;
+const pauseLineOf = (until: number | null | undefined, now: number) => (until != null && until > now ? `Paused until ${localStamp(until)}` : "Not paused");
+
+/** The demo's Windows Update cards, made for each op the Safety tab asks about, since each names the PC's own updates. */
+const updateCards = new Map<string, DemoNativeCard>();
+
+/**
+ * A card for a Windows Update op on a demo PC, with the lines the helper would read before and after it (WindowsUpdate.cs
+ * Preview) from that PC's list.
+ */
+export function demoWindowsUpdateCard(op: WindowsUpdateOp, list: UpdateList | undefined, now = Date.now()): DemoNativeCard {
+  const find = (id: string) => list?.waiting.find((u) => u.id === id) ?? list?.hidden.find((u) => u.id === id);
+  const hidden = (id: string) => !!list?.hidden.some((u) => u.id === id);
+  const ids = op.ids ?? [];
+  let read = "", after = "";
+  switch (op.action) {
+    case "install":
+      read = ids.map((id) => updateLine(find(id), id, hidden(id) ? "hidden" : undefined)).join("\n");
+      after = ids.map((id) => updateLine(find(id), id, find(id)?.restart ? "installed, restart needed" : "installed")).join("\n");
+      break;
+    case "hide": case "unhide":
+      read = ids.map((id) => updateLine(find(id), id, hidden(id) ? "hidden" : undefined)).join("\n");
+      after = ids.map((id) => updateLine(find(id), id, op.action === "hide" ? "hidden" : undefined)).join("\n");
+      break;
+    case "pause":
+      read = pauseLineOf(list?.pausedUntil, now);
+      after = pauseLineOf(now + (op.weeks ?? 1) * 7 * 864e5, now);
+      break;
+    case "resume":
+      read = pauseLineOf(list?.pausedUntil, now);
+      after = "Not paused";
+      break;
+    case "uninstall":
+      read = `KB${op.kb}: installed`;
+      after = `KB${op.kb}: removed, restart needed`;
+      break;
+  }
+  const json = JSON.stringify(op);
+  const key = updateCards.get(json)?.key ?? (`windowsUpdate:${updateCards.size + 1}` as const);
+  const card: DemoNativeCard = { key, ask: "", asks: /(?!)/, says: "", title: windowsUpdateTitle(op), op, read, values: [], after };
+  updateCards.set(json, card);
+  return card;
+}
+
 /** Atlas's system disk, as the demo's boot read names it: Windows' disk 0, the NVMe drive it starts from. */
 export const DEMO_SYSTEM_DISK = { number: 0, style: "mbr" as const, serial: "S6B0NL0W123456", name: "Samsung SSD 990 PRO 2TB" };
 
@@ -383,7 +434,14 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards()];
+/** Cards the demo made from what a demo PC reads now, like a driver switch, kept so Apply and Undo find them. */
+const madeCards: AnyDemoCard[] = [];
+export function rememberDemoCard(c: AnyDemoCard): AnyDemoCard {
+  madeCards.push(c);
+  if (madeCards.length > 200) madeCards.shift();
+  return c;
+}
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards(), ...updateCards.values(), ...madeCards];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();
