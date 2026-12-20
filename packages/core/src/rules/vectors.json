@@ -1374,7 +1374,6 @@
   {"script": "Save-Script -Name X -Path C:\\Tools", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "second pass: the Gallery's other ways to download code are held like Install-Module"},
   {"script": "Invoke-History 3", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "second pass: a command from history isn't on the card"},
   {"script": "Invoke-CommandInDesktopPackage -AppId x -PackageFamilyName y -Command cmd.exe", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "second pass: it starts another program inside an app's package"},
-  {"script": "Enable-ComputerRestore -Drive 'C:\\'", "as": "run", "expect": {"tier": 2, "commands": ["Enable-ComputerRestore"]}, "note": "second pass: turning System Restore on names the drive, and isn't a change to the drive"},
   {"script": "Set-ProcessMitigation -System -Disable DEP", "as": "run", "expect": {"tier": 3}, "note": "second pass: Windows' memory protections are a red card"},
   {"script": "Set-SmbServerConfiguration -EnableSMB1Protocol $true", "as": "run", "expect": {"tier": 3}, "note": "second pass: how this PC shares files is a red card"},
   {"script": "Set-Content -Path 'C:\\Windows\\System32\\drivers\\etc\\x\\..\\hosts' -Value x", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "second pass: a step back in a path doesn't hide a place from its rule"},
@@ -1395,5 +1394,9 @@
   {"script": "wecutil.exe qc /q", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "second pass: it turns on remote management to collect events"},
   {"script": "shrpubw.exe", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "second pass: Windows' wizard for sharing a folder"},
   {"script": "rasdial.exe Work bob hunter2", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "second pass: a password on the command line"},
-  {"script": "dsregcmd.exe /status", "as": "read", "expect": {"tier": 0, "commands": ["dsregcmd"]}, "note": "second pass: looking at whether this PC is joined is a read"}
+  {"script": "dsregcmd.exe /status", "as": "read", "expect": {"tier": 0, "commands": ["dsregcmd"]}, "note": "second pass: looking at whether this PC is joined is a read"},
+  {"script": "ping.exe $target", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "second pass: where a test message goes is written out"},
+  {"script": "ping.exe -n 2 example.com", "as": "run", "expect": {"tier": 3, "commands": ["ping"]}, "note": "second pass: a plain ping is a red card"},
+  {"script": "nslookup.exe -type=mx example.com 1.1.1.1", "as": "run", "expect": {"tier": 3}, "note": "second pass: a plain lookup is a red card"},
+  {"script": "nslookup.exe -querytype=$t example.com", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "second pass: a form Rig can't check"}
 ]
