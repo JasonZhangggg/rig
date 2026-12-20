@@ -48,11 +48,11 @@ const DESCRIBE_PC = {
 };
 
 /**
- * Rig's tools as MCP lists them. A script needs Rig's own chat to show it for approval, and sources show only under an
- * answer there, so MCP peers don't get those two.
+ * Rig's tools as MCP lists them. A script and a plan need Rig's own chat to show them for approval, and sources show only
+ * under an answer there, so MCP peers don't get those three.
  */
 const listed = (run: boolean) => [
-  ...toolDefinitions.filter((t) => run || (t.name !== "propose_script" && t.name !== "cite")).map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema })),
+  ...toolDefinitions.filter((t) => run || (t.name !== "propose_script" && t.name !== "cite" && t.name !== "propose_plan")).map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema })),
   ...(run ? [] : [DESCRIBE_PC]),
 ];
 
@@ -150,6 +150,7 @@ export class McpServer {
     if (name === "describe_pc") { entry.text = `Looked over the readings from ${ctx.view.name}`; return done(text(describePC(ctx))); }
     entry.text = activityFor(name, args, ctx) ?? `Used ${name.replace(/_/g, " ")}`;
     if (name === "propose_script") return done(text("Rig shows a script for approval only in its own chat. Use add_custom_log, or tell the person to ask in Rig.", true), "Rig only shows scripts in its own chat");
+    if (name === "propose_plan") return done(text("Rig shows a plan only in its own chat. Propose one change at a time with propose_change, or tell the person to ask in Rig.", true), "Rig only shows plans in its own chat");
     const prior = this.sessions.get(peerId);
     const s: ToolSession = {
       tainted: true, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), looks: prior?.looks ?? [], question: "", round: 0, resumes: 0,
