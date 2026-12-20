@@ -22,7 +22,7 @@ export interface MemoryTestOp { name: "memoryTest"; when: MemoryTestWhen }
 export const MEMORY_TEST_WORDS = {
   title: { nextRestart: "Set Windows' memory test for the next restart", restartNow: "Restarted to test memory" },
   tier: "Restarts into Windows' memory test, which takes about 15 to 30 minutes before Windows starts. You can't use the PC while it runs.",
-  row: ["Next restart", "Starts Windows", "Tests memory, then starts Windows"] as DiffRow,
+  row: ["Next restart", "Windows", "Memory test first"] as DiffRow,
   /** What the test does, on the card. */
   does: "Windows Memory Diagnostic checks every part of memory for errors before Windows starts. It changes nothing, and Windows logs the result.",
   undo: { nextRestart: "Yes. Undo takes the test off the next restart.", restartNow: "Cancel stops the restart during that minute and takes the test off the next restart." },
@@ -32,14 +32,18 @@ export function canonicalMemoryTest(raw: Record<string, unknown>): MemoryTestOp 
   return raw.when === "nextRestart" || raw.when === "restartNow" ? { name: "memoryTest", when: raw.when } : "when must be nextRestart or restartNow.";
 }
 
-/** The card's and the changes log's row: from the helper's read when it has one ("Next restart: Starts Windows"). */
+/** The card's and the changes log's row, in a few words: from the helper's read when it has one ("Next restart: Starts Windows"). */
 export function memoryTestRows(_op: MemoryTestOp, before?: string, after?: string): DiffRow[] {
   const [place, was, to] = MEMORY_TEST_WORDS.row;
   return [[place, nextRestart(before) ?? was, nextRestart(after) ?? to]];
 }
 
-/** What the helper's line says the next restart does, or null. */
-const nextRestart = (line: string | undefined) => /^Next restart: (.+)$/m.exec(line ?? "")?.[1]?.trim() ?? null;
+/** What the helper's line says the next restart does, in the row's words, or null. */
+function nextRestart(line: string | undefined): string | null {
+  const said = /^Next restart: (.+)$/m.exec(line ?? "")?.[1]?.trim();
+  if (!said) return null;
+  return /^Tests memory/.test(said) ? MEMORY_TEST_WORDS.row[2] : /^Starts Windows/.test(said) ? MEMORY_TEST_WORDS.row[1] : "Something else once";
+}
 
 /** Whether the helper's read says the memory test is already set for the next restart. */
 export const memoryTestSet = (line: string | undefined) => /^Next restart: Tests memory/m.test(line ?? "");

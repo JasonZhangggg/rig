@@ -775,10 +775,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             if (error != null) rolled["error"] = error;
             return rolled;
         }
-        // What a native op's own check let it change is said on the result too.
-        var meantToChange = check.MayChange is { Count: > 0 } ? Sentinels.Differences(guarded, guardedAfter, watched, moving).Except(Sentinels.Differences(guarded, guardedAfter, watched, moving, check.MayChange)).ToList() : [];
-        result["alsoChanged"] = new JsonArray(Sentinels.Hits(guarded, guardedAfter, expected).Select(h => (JsonNode)$"The installer also changed {Sentinels.Words(h.Sentinel)}: {h.After}")
-            .Concat(meantToChange.Select(h => (JsonNode)$"As planned, it also changed {Sentinels.Words(h.Sentinel)} ({h.Item})")).ToArray());
+        result["alsoChanged"] = new JsonArray(Sentinels.Hits(guarded, guardedAfter, expected).Select(h => (JsonNode)$"The installer also changed {Sentinels.Words(h.Sentinel)}: {h.After}").ToArray());
 
         var record = new JsonObject
         {

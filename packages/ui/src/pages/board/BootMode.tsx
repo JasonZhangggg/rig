@@ -80,7 +80,7 @@ export function BootMode() {
           {sealed && <p className="gm-alert" role="note"><b>Drive encryption (BitLocker) is on or not known.</b> Suspend it first, and have your recovery key ready: Rig won't convert while it's on.</p>}
           <div className="detail-actions">
             {canApply
-              ? <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setOpen(true)}>Convert to GPT…</button>
+              ? <button type="button" className="btn primary sm" aria-haspopup="dialog" onClick={() => setOpen(true)}>Convert to GPT…</button>
               : <span className="faint">Converting works from the Rig app on {pc.name}.</span>}
             <button type="button" className="f-link" onClick={() => ask(`Windows on my ${word} starts in legacy BIOS mode from an MBR disk. Should I convert it to GPT and switch to UEFI for Secure Boot and Windows 11? What's the risk?`, { fresh: true })}>Ask about it</button>
           </div>
@@ -110,8 +110,8 @@ export function BootMode() {
         </div>
       )}
       {open && (
-        <ChangeDialog label="Boot mode" title="Convert the system disk to GPT" sub="Windows' own converter changes how the disk is laid out, and keeps every file. After it, switch the BIOS to UEFI." onClose={() => setOpen(false)}>
-          <RecipeCard step={step} title="Converted the system disk to GPT" why="You chose Convert to GPT on the motherboard's BIOS tab." place={`On ${pc.name}, disk ${disk.number}`} tidy onClose={() => setOpen(false)} onChanged={load} />
+        <ChangeDialog label="Boot mode" title="Convert the system disk to GPT" sub="Step 1 of 3 toward Secure Boot and Windows 11. Steps 2 and 3 are yours, in the BIOS." onClose={() => setOpen(false)}>
+          <RecipeCard step={step} title="Converted the system disk to GPT" why="You chose Convert to GPT on the motherboard's BIOS tab." place={`On ${pc.name}, disk ${disk.number}`} onClose={() => setOpen(false)} onChanged={load} />
         </ChangeDialog>
       )}
     </section>
