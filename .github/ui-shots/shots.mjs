@@ -114,11 +114,11 @@ if (video) {
     await wait(1200);
     await hdd.getByRole("button", { name: "Scan for errors" }).click();
     const card = p.getByRole("region", { name: "Scan D: for errors" });
-    await card.getByText("Nothing to undo: it changes none of your files.").waitFor({ timeout: 15000 });
+    await card.getByText("Nothing to undo: your files don't change.").waitFor({ timeout: 15000 });
     await card.scrollIntoViewIfNeeded();
     await wait(2500);
     await approve(card, () => wait(1500));
-    await hdd.getByText("Windows found errors on D:.").waitFor({ timeout: 20000 });
+    await hdd.getByText("Windows found errors on D:", { exact: true }).waitFor({ timeout: 20000 });
     await hdd.getByRole("list", { name: "How to fix D:" }).scrollIntoViewIfNeeded();
     await wait(2500);
   });
@@ -129,7 +129,7 @@ if (video) {
     await step("drives", async () => {
       await go("#pc/ssd", 9000);
       await tab("Drives");
-      await area(SSD).getByText(/^Last optimized/).waitFor({ timeout: 10000 }).catch(() => {});
+      await area(SSD).getByRole("group", { name: /^How Windows looks after/ }).waitFor({ timeout: 10000 }).catch(() => {});
       await wait(800);
       await p.evaluate(() => scrollTo(0, 0));
       await shot("01-drives", { fullPage: true });
@@ -141,11 +141,11 @@ if (video) {
       const hdd = area(HDD);
       await hdd.getByRole("button", { name: "Scan for errors" }).click();
       const card = p.getByRole("region", { name: "Scan D: for errors" });
-      await card.getByText("Nothing to undo: it changes none of your files.").waitFor({ timeout: 15000 });
+      await card.getByText("Nothing to undo: your files don't change.").waitFor({ timeout: 15000 });
       await wait(600);
       await crop("05-scan-card", hdd);
       await approve(card, async () => { await wait(400); await crop("06-scan-approve", card); });
-      await hdd.getByText("Windows found errors on D:.").waitFor({ timeout: 20000 });
+      await hdd.getByText("Windows found errors on D:", { exact: true }).waitFor({ timeout: 20000 });
       await wait(800);
       await crop("07-scan-result", hdd);
     });
@@ -168,9 +168,24 @@ if (video) {
       await wait(600);
       await crop("09-optimize-ssd", ssd);
       await approve(card);
-      await ssd.getByText("Last optimized today. Windows optimizes it every week.").waitFor({ timeout: 20000 });
+      await ssd.getByText("Optimized today", { exact: true }).waitFor({ timeout: 20000 });
       await wait(600);
       await crop("10-optimize-ssd-done", ssd);
+    });
+  }
+  {
+    const { go } = await open("demo-atlas");
+    await step("scan-ok", async () => {
+      await go("#pc/ssd", 9000);
+      await tab("Drives");
+      const ssd = area(SSD);
+      await ssd.getByRole("button", { name: "Scan for errors" }).click({ timeout: 10000 });
+      const card = p.getByRole("region", { name: "Scan C: for errors" });
+      await card.getByText("Nothing to undo: your files don't change.").waitFor({ timeout: 15000 });
+      await approve(card);
+      await ssd.getByText("No errors found on C:", { exact: true }).waitFor({ timeout: 20000 });
+      await wait(800);
+      await crop("13-scan-ok", ssd);
     });
   }
   {
@@ -178,7 +193,7 @@ if (video) {
     await step("comet", async () => {
       await go("#pc/ssd", 9000);
       await tab("Drives");
-      const off = p.getByText("TRIM is off: Windows isn't telling this SSD which space is free, so it slows down as it fills.");
+      const off = p.getByText("Windows isn't telling this SSD which space is free, so it slows down as it fills.");
       await off.waitFor({ timeout: 10000 });
       const sec = p.locator("section.dc", { has: off });
       await crop("11-comet-trim-off", sec);
