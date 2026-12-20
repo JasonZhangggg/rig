@@ -62,6 +62,7 @@ public static class Program
             problems.AddRange(Reads.SelfChecks());
             problems.AddRange(PcKind.SelfChecks());
             problems.AddRange(DiskList.SelfChecks());
+            problems.AddRange(StorageMode.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
             problems.AddRange(Smart.SelfChecks());
             problems.AddRange(Boots.SelfChecks());
