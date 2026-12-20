@@ -62,6 +62,20 @@ describe("the Test tab", () => {
     expect(screen.getByText("Processor slowed, 40 s")).toBeTruthy();
   });
 
+  it("draws a clock that held as a flat line, and names the two limits once, apart from the readings", async () => {
+    await openTab();
+    const chart = await screen.findByRole("img", { name: /^Processor: Throttled at 89°C/ });
+    // The graphics card held 2,640 MHz within 15 MHz: its clock line stays in a thin band, not across the whole lane.
+    const gpuClock = chart.querySelectorAll("path.tc-line.is-gpu")[1].getAttribute("d")!;
+    const ys = [...gpuClock.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((m) => Number(m[1]));
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(15);
+    // The processor's clock fell 650 MHz, which still fills its lane.
+    const cpuYs = [...chart.querySelectorAll("path.tc-line.is-cpu")[1].getAttribute("d")!.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((m) => Number(m[1]));
+    expect(Math.max(...cpuYs) - Math.min(...cpuYs)).toBeGreaterThan(40);
+    const limitWords = [...chart.querySelectorAll(".tc-limit text")].map((t) => t.textContent);
+    expect(limitWords).toEqual(["Limits: graphics card 90°C, processor 89°C"]);
+  });
+
   it("a drive test runs on a press, and its result takes the old one's place", async () => {
     await openTab();
     const hdd = await driveCard("D:");

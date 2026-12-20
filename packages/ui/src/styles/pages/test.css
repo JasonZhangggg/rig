@@ -115,7 +115,7 @@
 .tc-limit line { stroke-width: 1; stroke-dasharray: 3 3; }
 .tc-limit.is-cpu line { stroke: var(--data-quiet); }
 .tc-limit.is-gpu line { stroke: var(--hi); opacity: .6; }
-.tc-limit text { fill: var(--text-3); font-size: 11px; }
+.tc-limit text { fill: var(--text-2); font-size: 11px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .tc-mark line { stroke: var(--look); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .tc-mark text { fill: var(--look-text); font-size: 12px; font-weight: 600; }
 .tc-tick { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
