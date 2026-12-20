@@ -114,7 +114,7 @@ if (video) {
     await wait(1200);
     await hdd.getByRole("button", { name: "Scan for errors" }).click();
     const card = p.getByRole("region", { name: "Scan D: for errors" });
-    await card.getByText("Nothing to undo: your files don't change.").waitFor({ timeout: 15000 });
+    await card.getByText("Nothing to undo.", { exact: true }).waitFor({ timeout: 15000 });
     await card.scrollIntoViewIfNeeded();
     await wait(2500);
     await approve(card, () => wait(1500));
@@ -141,7 +141,7 @@ if (video) {
       const hdd = area(HDD);
       await hdd.getByRole("button", { name: "Scan for errors" }).click();
       const card = p.getByRole("region", { name: "Scan D: for errors" });
-      await card.getByText("Nothing to undo: your files don't change.").waitFor({ timeout: 15000 });
+      await card.getByText("Nothing to undo.", { exact: true }).waitFor({ timeout: 15000 });
       await wait(600);
       await crop("05-scan-card", hdd);
       await approve(card, async () => { await wait(400); await crop("06-scan-approve", card); });
@@ -181,7 +181,7 @@ if (video) {
       const ssd = area(SSD);
       await ssd.getByRole("button", { name: "Scan for errors" }).click({ timeout: 10000 });
       const card = p.getByRole("region", { name: "Scan C: for errors" });
-      await card.getByText("Nothing to undo: your files don't change.").waitFor({ timeout: 15000 });
+      await card.getByText("Nothing to undo.", { exact: true }).waitFor({ timeout: 15000 });
       await approve(card);
       await ssd.getByText("No errors found on C:", { exact: true }).waitFor({ timeout: 20000 });
       await wait(800);
@@ -193,7 +193,7 @@ if (video) {
     await step("comet", async () => {
       await go("#pc/ssd", 9000);
       await tab("Drives");
-      const off = p.getByText("Windows isn't telling this SSD which space is free, so it slows down as it fills.");
+      const off = p.getByText("Windows isn't telling this SSD which space is free, so it slows down as it fills.", { exact: true });
       await off.waitFor({ timeout: 10000 });
       const sec = p.locator("section.dc", { has: off });
       await crop("11-comet-trim-off", sec);
