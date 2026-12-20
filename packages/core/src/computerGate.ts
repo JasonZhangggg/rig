@@ -7,6 +7,8 @@
 import type { ActResult, ComputerCaller, ComputerHost, PermissionAsk, ScreenAction, ScreenHelper, ScreenShot, ScreenWindow } from "./computer";
 import { decide, grantExpired, grantFrom, PLAN_WORDS, scopeFor, type Classified, type Decision, type Grant, type Mode, type Outcome, type Scope, type Subject } from "./permissions";
 import rulesJson from "./rules/commands.json";
+import { knownApp } from "./knownApps";
+import { screenWords } from "./screen";
 
 /** Mode and Always allows, kept per PC in the app's store under PERMISSIONS_KEY. */
 export interface PermissionSettings { mode: Mode; grants: Grant[] }
@@ -18,15 +20,22 @@ export interface SettingsKV {
   set(key: string, value: unknown): Promise<void>;
 }
 
+/**
+ * Who a card is for: Rig's own chat, a Claude Code run in it, or an AI app over MCP. `from` is an MCP peer's own name
+ * for itself, only when it is a short plain name.
+ */
+export interface PromptFrom { chatId: string; by: ComputerCaller["by"]; from?: string }
+
 /** A card waiting for the person: may Rig look at an app (and open it first), or may it take one step. */
 export type Prompt =
-  | { id: string; chatId: string; kind: "look"; app: string; opens?: boolean }
-  | { id: string; chatId: string; kind: "act"; ask: PermissionAsk };
+  | (PromptFrom & { id: string; kind: "look"; app: string; opens?: boolean })
+  | (PromptFrom & { id: string; kind: "act"; ask: PermissionAsk });
 
 type NewPrompt = Prompt extends infer P ? (P extends Prompt ? Omit<P, "id"> : never) : never;
 
 /** Look cards take allow or deny; step cards once, always or deny. */
 export type PromptAnswer = "allow" | "once" | "always" | "deny";
+const ANSWERS: readonly string[] = ["allow", "once", "always", "deny"] satisfies PromptAnswer[];
 
 export interface ComputerState {
   mode: Mode;
@@ -45,6 +54,8 @@ export interface ComputerControls {
   revoke(scope: Scope): Promise<void>;
   answer(id: string, answer: PromptAnswer): void;
   stop(): void;
+  /** Forgets which apps the person let Rig look at in a chat. */
+  forget(chatId: string): void;
 }
 
 /** The apps Rig never looks at or touches, grouped with Rig's words for why. */
@@ -83,7 +94,12 @@ export function doingWords(action: ScreenAction, c: Classified, app: string): st
 
 const textOf = (a: ScreenAction) => (a.via === "keys" ? a.text : a.via === "element" && a.verb === "setValue" ? a.value : undefined);
 
-const appName = (image: string) => image.split(/[\\/]/).pop()!.replace(/\.exe$/i, "");
+/** A program's file name for a card's heading, or "this app" when it isn't a short plain name. */
+const appName = (image: string) => {
+  const file = (image.split(/[\\/]/).pop() ?? "").replace(/\.exe$/i, "");
+  return /^[\w .-]{1,40}$/.test(file) ? file : "this app";
+};
+const peerName = (app: string | undefined) => (app && /^[\w .-]{1,40}$/.test(app.trim()) ? app.trim() : undefined);
 // One consent covers an app and its pages: "Settings > Night light" is Settings.
 const lookKey = (w: Pick<ScreenWindow, "known" | "image">) => (w.known ? `k:${w.known.split(" > ")[0].trim().toLowerCase()}` : `i:${w.image.toLowerCase()}`);
 
@@ -111,6 +127,9 @@ export function readPermissions(raw: unknown, now: Date): PermissionSettings {
   return { mode: isMode(o.mode) ? o.mode : "ask", grants };
 }
 
+/** How long an AI app over MCP keeps the person's yes to look at an app, since its conversation can't be seen from here. */
+const PEER_LOOK_MS = 30 * 60_000;
+
 /** One answer's work in a chat. Stop ends it; the next answer gets a new one. */
 interface Run { who: ComputerCaller; stopped: boolean; drove: boolean; windows: Map<string, ScreenWindow>; lookDenied: Set<string> }
 
@@ -132,8 +151,8 @@ export class ComputerGate implements ComputerControls {
   private listeners = new Set<() => void>();
   private waiting = new Map<string, Waiting>();
   private runs = new Set<Run>();
-  /** Apps the person let Rig look at, per chat. */
-  private looks = new Map<string, Set<string>>();
+  /** Apps the person let Rig look at, per chat, each until when. */
+  private looks = new Map<string, Map<string, number>>();
   /** Chats that took in a picture or a tree, which count as outside text. */
   private sawOutside = new Set<string>();
   /** The last picture of each window, by chat, for a card's crop: an MCP peer gets a new host for every call. */
@@ -169,7 +188,8 @@ export class ComputerGate implements ComputerControls {
     await this.save({ ...now, grants: now.grants.filter((g) => !sameScope(g.scope, scope)) });
   }
 
-  answer(id: string, answer: PromptAnswer): void { this.waiting.get(id)?.settle(answer); }
+  /** Anything but a known answer is a no. */
+  answer(id: string, answer: PromptAnswer): void { this.waiting.get(id)?.settle(ANSWERS.includes(answer) ? answer : "deny"); }
 
   stop(): void {
     for (const r of this.runs) r.stopped = true;
@@ -201,6 +221,11 @@ export class ComputerGate implements ComputerControls {
   }
 
   // ----- cards -----
+
+  private from(run: Run): PromptFrom {
+    const from = run.who.by === "mcp" ? peerName(run.who.app) : undefined;
+    return { chatId: run.who.chat, by: run.who.by, ...(from ? { from } : {}) };
+  }
 
   private prompt(p: NewPrompt): Promise<PromptAnswer | "stop"> {
     const prompt = { ...p, id: `p${++this.n}` } as Prompt;
@@ -249,22 +274,27 @@ export class ComputerGate implements ComputerControls {
     return run.windows.get(window) ?? (await this.windows(run)).find((w) => w.window === window) ?? null;
   }
 
-  /** Whether the person lets Rig look at this app in this chat: asked once, the answer kept for the chat. */
+  /**
+   * Whether the person lets Rig look at this app in this chat: asked once, the answer kept for the chat (for an AI app
+   * over MCP, for half an hour). Opening is asked every time for Claude Code and MCP peers, whose words Rig can't see.
+   */
   private allowedToLook(run: Run, key: string, app: string, opens?: boolean): Promise<boolean> {
     const chat = run.who.chat;
-    if (this.looks.get(chat)?.has(key)) return Promise.resolve(true);
+    const fresh = !!opens && run.who.by !== "chat";
+    const until = this.looks.get(chat)?.get(key);
+    if (!fresh && until !== undefined && until > this.now().getTime()) return Promise.resolve(true);
     if (run.lookDenied.has(key)) return Promise.resolve(false);
     const id = `${chat}\n${key}`;
-    const going = this.asking.get(id);
+    const going = fresh ? undefined : this.asking.get(id);
     if (going) return going;
-    const asked = this.prompt({ chatId: chat, kind: "look", app, ...(opens ? { opens } : {}) }).then((a) => {
-      this.asking.delete(id);
+    const asked = this.prompt({ ...this.from(run), kind: "look", app, ...(opens ? { opens } : {}) }).then((a) => {
+      if (this.asking.get(id) === asked) this.asking.delete(id);
       if (a !== "allow") { run.lookDenied.add(key); return false; }
-      if (!this.looks.has(chat)) this.looks.set(chat, new Set());
-      this.looks.get(chat)!.add(key);
+      if (!this.looks.has(chat)) this.looks.set(chat, new Map());
+      this.looks.get(chat)!.set(key, run.who.by === "mcp" ? this.now().getTime() + PEER_LOOK_MS : Infinity);
       return true;
     });
-    this.asking.set(id, asked);
+    if (!fresh) this.asking.set(id, asked);
     return asked;
   }
 
@@ -288,8 +318,12 @@ export class ComputerGate implements ComputerControls {
     const { mode } = await this.settings();
     // Opening changes the screen, so Plan only leaves it to the person; the gate's words for Plan only say so.
     if (mode === "plan") return { done: false, why: "plan", words: PLAN_WORDS };
-    if (!(await this.allowedToLook(run, lookKey({ known: app, image: "" }), app, true))) return { done: false, why: run.stopped ? "stopped" : "denied", words: run.stopped ? WORDS.stopped : WORDS.lookDenied(app) };
-    const r = await this.helper.open(app);
+    // The card names the app in Rig's own words, never the AI's.
+    const known = knownApp(app);
+    if (!known) return { done: false, why: "refused", words: screenWords("open-unknown") };
+    const name = known.page ? `${known.app.name} > ${known.page.name}` : known.app.name;
+    if (!(await this.allowedToLook(run, lookKey({ known: name, image: "" }), name, true))) return { done: false, why: run.stopped ? "stopped" : "denied", words: run.stopped ? WORDS.stopped : WORDS.lookDenied(name) };
+    const r = await this.helper.open(name);
     if ("done" in r) return r;
     if (r.refused) return { done: false, why: "refused", words: r.refused };
     run.windows.set(r.window, r);
@@ -340,7 +374,7 @@ export class ComputerGate implements ComputerControls {
       ...(textOf(x.action) !== undefined ? { text: textOf(x.action) } : {}),
       ...(shot && x.action.via === "pointer" ? { crop: { png: shot.png, width: shot.width, height: shot.height, at: atIn(shot, x.action) } } : {}),
     };
-    const next = ANSWER[await this.prompt({ chatId: run.who.chat, kind: "act", ask })];
+    const next = ANSWER[await this.prompt({ ...this.from(run), kind: "act", ask })] ?? ANSWER.deny;
     if (next !== "keep") return next;
     await this.keep(subject, x.mode, x.grants, x.ctx, x.c.nonce);
     return "go";

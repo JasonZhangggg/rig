@@ -100,6 +100,8 @@ export interface ComputerCaller {
   by: "chat" | "claude-code" | "mcp";
   chat: string;
   tainted?: () => boolean;
+  /** An MCP peer's own name for itself, from its hello. The gate shows it on cards only when it is a short plain name. */
+  app?: string;
 }
 
 export interface ComputerHost {

@@ -236,7 +236,8 @@ public static class ScreenSee
 
     static Facts Done(JsonObject reply, int pid, long started, string? image, string? look, string? act)
     {
-        if (look != null) reply["refused"] = look;
+        // A window Rig won't look at keeps its title to itself too: the title is the app's own words.
+        if (look != null) (reply["refused"], reply["title"]) = (look, "");
         else if (act != null) reply["actRefused"] = act;
         return new Facts(reply, pid, started, image, look, act);
     }
@@ -432,8 +433,9 @@ public static class ScreenSee
     // ----- screen.tree, and the trees the helper keeps -----
 
     /// Where one control of a tree sits: its runtime id, the top-level window its walk started at, and the runtime ids of
-    /// the controls from there down to it, not counting it.
-    sealed record Place(string Rid, long Root, string[] Path);
+    /// the controls from there down to it, not counting it. Its type and name are kept too, since Windows can give a
+    /// runtime id to another control once the first one goes.
+    sealed record Place(string Rid, long Root, string[] Path, int Type, string Name);
     sealed record Kept(long Hwnd, int Pid, long Started, long Until, Dictionary<string, Place> Nodes);
     static readonly ConcurrentDictionary<string, Kept> Trees = new();
     internal static int TreesKept => Trees.Count;
@@ -474,7 +476,7 @@ public static class ScreenSee
             if (Str(row?["id"]) is not string id || !NodeId.IsMatch(id) || Str(row!["rid"]) is not string rid || !Runtime.IsMatch(rid) || Hwnd(row["root"]) is not long at
                 || row["path"] is not JsonArray path || path.Count > 64 || path.Any(x => Str(x) is not string r || !Runtime.IsMatch(r)))
                 continue;
-            nodes[id] = new Place(rid, at, path.Select(x => Str(x)!).ToArray());
+            nodes[id] = new Place(rid, at, path.Select(x => Str(x)!).ToArray(), (int)Json.Num(row["type"], 0), ScreenRules.Plain(Str(row["name"]), 300));
         }
         int count = 0;
         var clean = Node(root, nodes, 0, ref count);
@@ -517,9 +519,9 @@ public static class ScreenSee
     }
 
     /// What screen.classify acts on when it names a control by tree id and node: the control's runtime id in Rig's own
-    /// action shape, and where the worker finds it. Throws what Rig says when the tree ran out, is of another window, or
-    /// hasn't that node.
-    internal static (JsonObject Action, JsonObject Hint) FromNode(JsonObject sent, long hwnd)
+    /// action shape, where the worker finds it, and the type and name the tree showed. Throws what Rig says when the tree
+    /// ran out, is of another window, or hasn't that node.
+    internal static (JsonObject Action, JsonObject Hint, (int Type, string Name) Shown) FromNode(JsonObject sent, long hwnd)
     {
         if (sent.Any(kv => kv.Key is not ("via" or "treeId" or "node" or "verb" or "value")) || Str(sent["via"]) != "element" || Str(sent["treeId"]) is not string treeId
             || !CommandStore.Id.IsMatch(treeId) || Str(sent["node"]) is not string node || !NodeId.IsMatch(node))
@@ -531,8 +533,12 @@ public static class ScreenSee
         if (!kept.Nodes.TryGetValue(node, out var place)) throw new RigException(W("tree-node"));
         var action = new JsonObject { ["element"] = place.Rid, ["verb"] = sent["verb"]?.DeepClone() };
         if (sent.ContainsKey("value")) action["value"] = sent["value"]?.DeepClone();
-        return (action, new JsonObject { ["root"] = place.Root, ["path"] = new JsonArray(place.Path.Select(x => (JsonNode)x).ToArray()) });
+        return (action, new JsonObject { ["root"] = place.Root, ["path"] = new JsonArray(place.Path.Select(x => (JsonNode)x).ToArray()) }, (place.Type, place.Name));
     }
+
+    /// Whether the control the worker found is the one the tree showed under that node: the same type and name.
+    internal static bool Shows((int Type, string Name) shown, JsonObject? target) =>
+        target != null && (int)Json.Num(target["type"], 0) == shown.Type && ScreenRules.Plain(Str(target["name"]), 300) == shown.Name;
 
     // ----- screen.open -----
 
@@ -794,7 +800,7 @@ sealed partial class ScreenHand
                 string id = "n" + emitted++;
                 node["id"] = id;
                 (at.Parent["children"] ??= new JsonArray()).AsArray().Add(node);
-                table.Add(new JsonObject { ["id"] = id, ["rid"] = rid, ["root"] = at.Root, ["path"] = new JsonArray(at.Path.Select(x => (JsonNode)x).ToArray()) });
+                table.Add(new JsonObject { ["id"] = id, ["rid"] = rid, ["root"] = at.Root, ["path"] = new JsonArray(at.Path.Select(x => (JsonNode)x).ToArray()), ["type"] = node["type"]?.DeepClone(), ["name"] = node["name"]?.DeepClone() });
                 (parent, level) = (node, at.Depth);
             }
             if (!children) continue;

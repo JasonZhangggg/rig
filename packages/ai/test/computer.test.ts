@@ -240,4 +240,22 @@ describe("app tools over MCP", () => {
     expect(click.isError).toBeUndefined();
     expect(fake.acts).toEqual([{ window: "w1", action: { via: "pointer", member: "left_click", coordinate: [3, 4], scale: 0.5 } }]);
   });
+  it("gates an AI app under its own name, and has the gate forget its conversation when it leaves", async () => {
+    const b = bridge();
+    const pc = await atlas();
+    const fake = fakeComputer();
+    const forgot: string[] = [];
+    const data: AiData = {
+      ...memoryData(pc), computer: fake.data, forgetComputer: (chat) => forgot.push(chat),
+      here: async () => ({ req: { machineId: pc.view.id, messages: [], view: pc.view, facts: pc.facts, reads: true, steps: true }, read: async (rs) => rs.map((r) => ({ id: r.id, ok: true as const, text: "{}" })), settle: async (e) => e }),
+    };
+    createRigAi(host({ picked: "mcp", key: null, mcp: b.mcp }), { data: () => data, now: () => new Date() });
+    b.peers([{ id: "desk", since: "2026-12-20T00:00:00.000Z" }]);
+    await b.rpc("desk", "initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "Claude Desktop" } });
+    await b.rpc("desk", "tools/call", { name: "app_look", arguments: { window: "w1" } });
+    expect(fake.callers).toEqual([expect.objectContaining({ by: "mcp", chat: "mcp:desk", app: "Claude Desktop" })]);
+    expect(forgot).toEqual([]);
+    b.peers([]);
+    expect(forgot).toEqual(["mcp:desk"]);
+  });
 });

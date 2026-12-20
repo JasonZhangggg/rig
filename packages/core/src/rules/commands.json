@@ -176,6 +176,7 @@
       "shot-failed": "Windows didn't give Rig a picture of that window. Look at its controls instead, or ask again",
       "tree-gone": "Rig's look at this window ran out, or was of another window. Look at it again, then ask",
       "tree-node": "That isn't a control from Rig's last look at this window. Look at it again, then ask",
+      "tree-changed": "That control has changed since Rig's last look at this window. Look at it again, then ask",
       "open-unknown": "Rig only opens the apps on its own list, by their names there",
       "open-missing": "isn't on this PC, or isn't where Rig looks for it",
       "open-slow": "didn't show a window in time. If Windows asked for permission, answer it, then ask again"

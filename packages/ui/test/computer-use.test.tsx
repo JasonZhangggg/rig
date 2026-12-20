@@ -2,7 +2,7 @@
 // Settings > Permissions with its Always allows.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DemoClient, DemoScreen } from "@rig/core/demo";
+import { DEMO_SETTINGS_WINDOW, DemoClient, DemoScreen } from "@rig/core/demo";
 import { ComputerGate, MemoryStore, PERMISSIONS_KEY, type Classified, type Grant, type PermissionAsk, type Prompt } from "@rig/core";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
@@ -91,6 +91,18 @@ describe("the permission card in an answer", () => {
     await screen.findByText("You said no to this step, so Rig left it.");
   });
 
+  it("shows this chat's cards and AI apps' cards, saying who asks, and not another chat's", async () => {
+    const client = new DemoClient();
+    const box = await openChat(client);
+    await ask(box, "Turn on night light");
+    await screen.findByRole("region", { name: "Let Rig look at Settings?" });
+    void client.computer.host({ by: "chat", chat: "another chat" }).shot(DEMO_SETTINGS_WINDOW);
+    void client.computer.host({ by: "mcp", chat: "mcp:desk", app: "Claude Desktop" }).shot(DEMO_SETTINGS_WINDOW);
+    await waitFor(() => expect(client.computer.state().prompts).toHaveLength(3));
+    const cards = await screen.findAllByRole("region", { name: "Let Rig look at Settings?" });
+    expect(cards.map((c) => c.querySelector(".perm-who")?.textContent ?? null)).toEqual([null, "Claude Desktop asks"]);
+  });
+
   it("Stop shows while Rig drives an app and ends it", async () => {
     const client = new DemoClient();
     const box = await openChat(client);
@@ -105,7 +117,7 @@ describe("the permission card in an answer", () => {
 
 describe("the card on its own", () => {
   const classified: Classified = { nonce: "n", expiresAt: "", app: MSI, target: { type: "MenuItem", kind: "menu item", name: "Fan profile", automationId: "", password: false, inDocument: false, resolved: true }, via: "element", class: "navigate", clean: true, asks: ["offList"] };
-  const prompt = (ask: Partial<PermissionAsk>): Prompt => ({ id: "p1", chatId: "c", kind: "act", ask: { classified, app: "MSI Center", doing: "Open a menu item in MSI Center", why: "Rig only acts on its own for a short list of safe steps, and this isn't one.", canAlways: true, ...ask } });
+  const prompt = (ask: Partial<PermissionAsk>, from: Partial<Prompt> = {}): Prompt => ({ id: "p1", chatId: "c", by: "chat", kind: "act", ask: { classified, app: "MSI Center", doing: "Open a menu item in MSI Center", why: "Rig only acts on its own for a short list of safe steps, and this isn't one.", canAlways: true, ...ask }, ...from } as Prompt);
 
   it("offers Always allow in the app only when the step may have one", () => {
     const answer = vi.fn();
@@ -116,6 +128,20 @@ describe("the card on its own", () => {
     expect(screen.queryByRole("button", { name: /Always allow/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Deny" }));
     expect(answer).toHaveBeenLastCalledWith("deny");
+  });
+
+  it("says when Claude Code or another AI app asks, and when Rig can't confirm who made the app", () => {
+    const { rerender } = render(<PermissionCard prompt={prompt({})} onAnswer={() => {}} />);
+    expect(screen.queryByText(/ asks$/)).toBeNull();
+    expect(screen.queryByText(/who made this app/)).toBeNull();
+    rerender(<PermissionCard prompt={prompt({}, { by: "claude-code" })} onAnswer={() => {}} />);
+    screen.getByText("Claude Code asks");
+    rerender(<PermissionCard prompt={prompt({}, { by: "mcp", from: "Claude Desktop" })} onAnswer={() => {}} />);
+    screen.getByText("Claude Desktop asks");
+    rerender(<PermissionCard prompt={prompt({}, { by: "mcp" })} onAnswer={() => {}} />);
+    screen.getByText("An AI app asks");
+    rerender(<PermissionCard prompt={prompt({ classified: { ...classified, app: { ...MSI, signer: null, trusted: false } } })} onAnswer={() => {}} />);
+    screen.getByText("Rig can't confirm who made this app.");
   });
 
   it("shows what Rig would type apart from its own words", () => {

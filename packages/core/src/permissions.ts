@@ -154,7 +154,7 @@ const WAIT_WORDS: Record<Wait, string> = {
 interface Facts {
   refused: string | null;
   always: AlwaysAsk | null;
-  /** Mouse or keyboard input after the chat or the look took in outside text. */
+  /** A click, typing or a key press, or a mouse move or scroll off the helper's short list, after outside text. */
   inputAfterOutside: boolean;
   /** Low risk enough to run in Auto with no grant. */
   autoRuns: boolean;
@@ -179,7 +179,8 @@ function screenFacts(c: Classified, ctx: PermissionContext): Facts {
   return {
     refused: c.refused ?? (t?.password && keyboard ? WORDS.passwordType : null),
     always,
-    inputAfterOutside: c.via !== "element" && (!c.clean || ctx.tainted),
+    // Moving the mouse and scrolling where the helper's short list says it only scrolls press nothing, so a look doesn't stop them.
+    inputAfterOutside: c.via !== "element" && !(c.class === "navigate" && c.asks.length === 0) && (!c.clean || ctx.tainted),
     autoRuns: plain && c.asks.length === 0 && isGrantClass(c.class) && c.clean,
     scope: grantable && isGrantClass(c.class) ? { kind: "app", image: c.app.image, signer: c.app.signer!, classes: [c.class] } : null,
     wait: !resolved ? "unresolved" : unnamed ? "unnamed" : t.inDocument ? "web" : !isGrantClass(c.class) ? "acts" : !c.clean ? (c.app.signer === null ? "unknownApp" : "unclean") : "offList",

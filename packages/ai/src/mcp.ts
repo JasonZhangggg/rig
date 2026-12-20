@@ -23,8 +23,10 @@ export type Here = { ctx: ChatContext; settle(e: ChatEvent): Promise<ChatEvent> 
 
 export interface McpOptions {
   mode(): Promise<AiMode | null>;
-  /** The PC, as one peer's calls see it: its app windows are gated as that peer's. */
-  here(peer: string): Promise<Here>;
+  /** The PC, as one peer's calls see it: its app windows are gated as that peer's, under its own name for itself. */
+  here(peer: string, app?: string): Promise<Here>;
+  /** A peer left: the app's gate forgets what the person let it look at. */
+  left?(peer: string): void;
   now(): Date;
 }
 
@@ -90,7 +92,12 @@ export class McpServer {
 
   setPeers(peers: McpPeer[]) {
     this.connected = peers;
-    for (const id of [...this.sessions.keys()]) if (!peers.some((p) => p.id === id)) { this.sessions.delete(id); this.names.delete(id); }
+    for (const id of new Set([...this.sessions.keys(), ...this.names.keys()])) {
+      if (peers.some((p) => p.id === id)) continue;
+      this.sessions.delete(id);
+      this.names.delete(id);
+      this.o.left?.(id);
+    }
     this.changed();
   }
 
@@ -147,7 +154,7 @@ export class McpServer {
 
   /** A call from the person's own Claude app. Each call may show one card; Rig shows what it did in its activity. */
   private async mcpCall(peerId: string, name: string, args: object): Promise<CallResult> {
-    const here = await this.o.here(peerId);
+    const here = await this.o.here(peerId, this.names.get(peerId));
     const entry: McpActivity = { id: uid(), peer: peerId, at: this.o.now().toISOString(), tool: name, text: "", ...(this.names.has(peerId) ? { app: this.names.get(peerId) } : {}) };
     const done = (r: CallResult, error?: string) => {
       this.log = [...this.log, { ...entry, ...(error ? { error } : {}) }].slice(-KEEP);

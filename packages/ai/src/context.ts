@@ -18,7 +18,7 @@ export function historyTainted(messages: ChatRequest["messages"]): boolean {
 }
 
 /** The answer's context and turn, or why Rig can't answer about this PC, in plain words. */
-export async function chatContext(req: ChatRequest, data: AiData, now: Date, read?: ReadNow, by: ComputerCaller["by"] = "chat"): Promise<{ ctx: ChatContext; turn: Turn } | string> {
+export async function chatContext(req: ChatRequest, data: AiData, now: Date, read?: ReadNow, by: ComputerCaller["by"] = "chat", app?: string): Promise<{ ctx: ChatContext; turn: Turn } | string> {
   const id = req.machineId;
   const known = await data.machine(id).catch(() => null);
   // The Rig app on the PC sends its live view; elsewhere the answer is about the PC's last upload.
@@ -35,7 +35,7 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
   // The answer binds this to its tool session, so the gate also knows about the web pages and manuals it read.
   const taint = { now: () => tainted };
   // App windows only from the Rig app on the PC, which reads it live; the app gates them as this caller's.
-  const computer = live && read ? data.computer?.({ by, chat: req.chatId ?? "device", tainted: () => taint.now() }) : undefined;
+  const computer = live && read ? data.computer?.({ by, chat: req.chatId ?? "device", tainted: () => taint.now(), ...(app ? { app } : {}) }) : undefined;
   const ctx: ChatContext = {
     ...base, now, events, recordings, manuals, changes,
     ...(typeof req.tz === "string" && req.tz.length <= 64 ? { timeZone: req.tz } : {}),

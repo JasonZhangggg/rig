@@ -1397,6 +1397,7 @@ export class LocalClient implements RigClient {
     searchManuals: (id, q, o) => this.searchManuals(id, q, o),
     manualPage: (id, mid, n) => this.manualPage(id, mid, n),
     computer: (who) => this.computer!.host(who),
+    forgetComputer: (chat) => this.computer?.forget(chat),
     here: async () => {
       await this.start().catch(() => {});
       const live = await this.liveAsk();

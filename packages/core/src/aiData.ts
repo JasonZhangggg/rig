@@ -31,6 +31,8 @@ export interface AiData {
    * ends. Missing where Rig can't drive apps (the website).
    */
   computer?(caller: ComputerCaller): ComputerHost;
+  /** Forgets what the gate keeps for a conversation that ended, like an MCP peer's that disconnected. */
+  forgetComputer?(chat: string): void;
   /** The PC Rig runs on, for an AI app connected over MCP. Missing where Rig doesn't run on a PC. */
   here?(): Promise<AiHere | null>;
 }

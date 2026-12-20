@@ -59,6 +59,10 @@ static class ScreenSelfTest
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetWindowTextW(IntPtr hwnd, string text);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr hwnd, StringBuilder text, int size);
     [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetFocus();
+    const uint WM_ACTIVATE = 0x0006;
+    static IntPtr hadFocus;
+    static volatile bool givesFocusBack;
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from, uint to, bool attach);
@@ -86,7 +90,14 @@ static class ScreenSelfTest
                 if (Win.FindWindowW(DialogClass, null) == IntPtr.Zero) Advanced(hwnd);
                 return 0;
             case FocusOn:
-                SetFocus(w);
+                SetFocus(hadFocus = w);
+                return 0;
+            // Like most apps, the window can give the keyboard back to the control that had it when it comes to the front again.
+            case WM_ACTIVATE when givesFocusBack && ((long)w & 0xffff) == 0:
+                if (GetFocus() is var had && had != IntPtr.Zero && had != hwnd) hadFocus = had;
+                break;
+            case WM_ACTIVATE when givesFocusBack && hadFocus != IntPtr.Zero && Win.IsWindow(hadFocus):
+                SetFocus(hadFocus);
                 return 0;
             case Win.WM_TIMER:
                 if (Tab != shown || hide != hidden)
@@ -262,6 +273,7 @@ static class ScreenSelfTest
         ("act: a real click at a spot, in pictures of three sizes", () => OnDesktop(rig, store, ActClicked)),
         ("act: a renamed or moved control, a moved window and a spot outside it are refused", () => OnDesktop(rig, store, ActChanged)),
         ("act: a window that isn't in front, a covered spot, a swapped window and one that has gone are refused", () => OnDesktop(rig, store, ActSwapped)),
+        ("act: with Rig's own window in front the window comes forward and the step lands; with another app's it is refused", () => OnDesktop(rig, store, ActBehindRig)),
         ("act: an action checked too long ago is refused", () => OnDesktop(rig, store, ActExpired)),
         ("act: typing goes into the box that was checked, and never into a password box", () => OnDesktop(rig, store, ActTyped)),
         ("act: Stop ends typing and drops every action Rig was holding", () => OnDesktop(rig, store, ActStopped)),
@@ -274,7 +286,7 @@ static class ScreenSelfTest
         ("see: the windows list has the self-test's window, and Rig's own windows are refused", () => OnDesktop(rig, store, SeeWindows)),
         ("see: a picture of a window, its size, and a click at one of its pixels", () => OnDesktop(rig, store, SeeShot)),
         ("see: the tree has the window's controls, never a password, and a control named from it acts", () => OnDesktop(rig, store, SeeTree)),
-        ("see: a tree runs out, belongs to its window, and names only its own controls", () => OnDesktop(rig, store, SeeTreeGone)),
+        ("see: a tree runs out, belongs to its window, names only its own controls, and only while they are the same", () => OnDesktop(rig, store, SeeTreeGone)),
         ("see: how long a tree, a picture and finding a control take", () => OnDesktop(rig, store, SeeBench)),
         ("screen: a look at a program that ships with Windows and saves nothing with a button", () => OnDesktop(rig, store, RealProgram, last: true)),
     ];
@@ -1121,6 +1133,65 @@ static class ScreenSelfTest
         if (applied != 0) yield return $"a press in a swapped window reached Apply {applied} times";
     }
 
+    /// The person presses Allow in Rig, so Rig's window is in front when the step runs. A window of the self-test's own
+    /// stands in for it.
+    static IEnumerable<string> ActBehindRig(Commands rig)
+    {
+        if (Front(window) is string why) { yield return Skip + why; yield break; }
+        Win.ShowWindow(note, 8);
+        SetWindowTextW(note, "");
+        Thread.Sleep(200);
+        givesFocusBack = true;
+        KeyboardIn(note);
+        IntPtr standIn = Other(takesFront: true, 640, 420, 200, 120);
+        ScreenAct.TestOnlyRig = standIn;
+        try
+        {
+            if (Front(standIn) is string not) { yield return Skip + not; yield break; }
+            var click = Classify(rig, window, Mouse("left_click", twin));
+            if (click["nonce"] == null) { yield return $"with Rig in front, a click was read as {click.ToJsonString()}"; yield break; }
+            var clicked = Act(rig, click);
+            if (!Is(clicked, "acted") || !Until(() => Twin)) yield return $"a click checked while Rig was in front answered {clicked.ToJsonString()}, and the checkbox is {(Twin ? "ticked" : "clear")}";
+            if (Native.GetForegroundWindow() != window) yield return "the window didn't come forward for the click";
+            // The click gave the checkbox the keyboard; the person puts it back in the text box, then goes back to Rig.
+            KeyboardIn(note);
+            if (Front(standIn) is string lost) { yield return Skip + lost; yield break; }
+            var type = Classify(rig, window, Keyboard("type", "hi"));
+            if (type["nonce"] == null) { yield return $"with Rig in front, typing was read as {type.ToJsonString()}"; yield break; }
+            var typed = Act(rig, type);
+            if (!Is(typed, "acted") || !Until(() => Title(note) == "hi")) yield return $"typing checked while Rig was in front answered {typed.ToJsonString()}, and the box holds \"{Title(note)}\"";
+
+            // Checked with Rig in front, and by the time it acts the window's keyboard is in the password box.
+            Win.ShowWindow(secret, 8);
+            if (Front(standIn) is string away) { yield return Skip + away; yield break; }
+            var sneaky = Classify(rig, window, Keyboard("type", "hunter2"));
+            KeyboardIn(secret);
+            if (Front(standIn) is string gone) { yield return Skip + gone; yield break; }
+            var refused = Act(rig, sneaky);
+            if (sneaky["nonce"] != null && (!Is(refused, "refused") || Title(secret).Length > 0)) yield return $"typing checked while Rig was in front answered {refused.ToJsonString()} with the keyboard in the password box, which holds {Title(secret).Length} characters";
+        }
+        finally { ScreenAct.TestOnlyRig = IntPtr.Zero; givesFocusBack = false; Close(standIn); }
+
+        // Another app in front is no reason to bring the window forward.
+        if (Front(window) is string back) { yield return Skip + back; yield break; }
+        KeyboardIn(note);
+        bool ticked = Twin;
+        var held = Classify(rig, window, Mouse("left_click", twin));
+        IntPtr thief = Other(takesFront: true, 640, 420, 200, 120);
+        try
+        {
+            if (Front(thief) is string not) { yield return Skip + not; yield break; }
+            var keys = Classify(rig, window, Keyboard("type", "x"));
+            if (keys["refused"]?.ToString() != ScreenRules.Words("act-front") || keys["nonce"] != null) yield return $"typing with another app in front was read as {keys.ToJsonString()}";
+            var stolen = Act(rig, held);
+            if (!Is(stolen, "refused") || Says(stolen) != ScreenRules.Words("act-front")) yield return $"a click with another app in front answered {stolen.ToJsonString()}";
+            if (Native.GetForegroundWindow() != thief) yield return "another app's window was moved from the front";
+        }
+        finally { Close(thief); }
+        Thread.Sleep(300);
+        if (Twin != ticked) yield return "a click with another app in front pressed the checkbox";
+    }
+
     static IEnumerable<string> ActExpired(Commands rig)
     {
         if (Front(window) is string why) { yield return Skip + why; yield break; }
@@ -1602,7 +1673,7 @@ static class ScreenSelfTest
         if ((list["windows"] as JsonArray ?? []).Any(w => w?["window"]?.ToString() == Hwnd(twin))) yield return "the windows list has a control in it";
         // Outside the self-test the same window is Rig's own.
         var own = ScreenSee.Read((long)window, "Rig self-test", selfTest: false, appPid: null, integrity: int.MaxValue);
-        if (own.LookRefused != ScreenRules.Words("act-self") || own.Reply["refused"]?.ToString() != ScreenRules.Words("act-self")) yield return $"Rig's own window was read as {own.Reply.ToJsonString()}";
+        if (own.LookRefused != ScreenRules.Words("act-self") || own.Reply["refused"]?.ToString() != ScreenRules.Words("act-self") || own.Reply["title"]?.ToString() != "") yield return $"Rig's own window was read as {own.Reply.ToJsonString()}";
         rig.TestOnlyNativeOps = false;
         try
         {
@@ -1755,6 +1826,18 @@ static class ScreenSelfTest
             if (expired["refused"]?.ToString() != ScreenRules.Words("tree-gone") || expired["nonce"] != null) yield return $"a tree past its time answered {expired.ToJsonString()}";
         }
         finally { ScreenAct.Clock = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
+
+        // Windows can give a control's runtime id to another once the first goes: the node's control must still have the
+        // type and name the tree showed.
+        var fresh = Tree(rig, window);
+        if (Nodes(fresh["root"]).FirstOrDefault(n => n["name"]?.ToString() == "Apply") is not JsonObject applyNode) { yield return $"the tree has no Apply: {Short(fresh)}"; yield break; }
+        SetWindowTextW(ScreenSelfTest.apply, "Use these");
+        try
+        {
+            var renamed = Classify(rig, window, ByNode(fresh, applyNode, "invoke"));
+            if (renamed["refused"]?.ToString() != ScreenRules.Words("tree-changed") || renamed["nonce"] != null) yield return $"a node whose control has another name since the tree answered {renamed.ToJsonString()}";
+        }
+        finally { SetWindowTextW(ScreenSelfTest.apply, "Apply"); }
     }
 
     static IEnumerable<string> SeeBench(Commands rig)

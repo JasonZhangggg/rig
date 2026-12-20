@@ -19,7 +19,10 @@
 //              the worker, in one go, finds the window and the target again,
 //              compares both with what was kept, checks the window is in
 //              front and that a click would land in it, acts, and looks at
-//              what is in front afterwards. Any difference stops it.
+//              what is in front afterwards. Any difference stops it. When
+//              Rig's own window is in front, as it is right after the person
+//              pressed Allow there, the helper brings the window forward first;
+//              any other window in front stops it.
 //
 // What a window's text can and can't do here:
 //   - A control's name is read into one place, `target.name`. A name can add
@@ -275,6 +278,35 @@ public static class ScreenAct
         return true;
     }
     internal static int Holding => Kept.Count;
+    /// The self-test's stand-in for Rig's own window, whose test windows all belong to the helper's own process.
+    internal static IntPtr TestOnlyRig { get; set; }
+
+    /// Which windows are Rig's own, for the worker: the Rig app's and the helper's processes, or the self-test's stand-in.
+    static JsonObject RigOf(bool selfTest, int? appPid) => selfTest
+        ? new JsonObject { ["window"] = (long)TestOnlyRig }
+        : new JsonObject { ["pids"] = new JsonArray(new[] { appPid ?? 0, Environment.ProcessId }.Where(p => p > 0).Select(p => (JsonNode)p).ToArray()) };
+
+    /// Whether a top-level window is one of Rig's own, as `RigOf` names them.
+    internal static bool IsRig(IntPtr root, JsonObject? rig)
+    {
+        if (root == IntPtr.Zero || rig == null) return false;
+        if (rig["window"] is JsonNode w && (long)Json.Num(w, 0) == (long)root) return true;
+        var pids = (rig["pids"] as JsonArray ?? []).Select(p => (int)Json.Num(p, 0)).Where(p => p > 0).ToHashSet();
+        return pids.Contains(Win.Pid(root)) || pids.Contains(Win.Content(root).Pid);
+    }
+
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    /// Brings the window forward when Rig's own window is in front. Windows lets the helper do that only because the Rig
+    /// app, in front while the person pressed Allow, named it (apps/desktop/src-tauri/src/helper.rs). Behind any other
+    /// window it stays where it is, and the worker refuses.
+    static void Forward(long hwnd, JsonObject rig)
+    {
+        IntPtr top = (IntPtr)hwnd;
+        if (Win.Root(Native.GetForegroundWindow()) is var front && (front == top || !IsRig(front, rig))) return;
+        SetForegroundWindow(top);
+        for (int i = 0; i < 40 && Win.Root(Native.GetForegroundWindow()) != top; i++) Thread.Sleep(25);
+    }
 
     // ----- The window's program, as the helper reads it -----
 
@@ -395,10 +427,11 @@ public static class ScreenAct
         ScreenAction action;
         AppFacts app;
         JsonObject? hint = null;
+        (int Type, string Name)? shown = null;
         // A control named by a tree's id and node: the tree says which control it is, in the action's own shape.
         if (sent.ContainsKey("via"))
         {
-            try { (sent, hint) = ScreenSee.FromNode(sent, hwnd); }
+            try { (sent, hint, var node) = ScreenSee.FromNode(sent, hwnd); shown = node; }
             catch (RigException e) { return No(e.Message); }
         }
         try { action = ScreenAction.Parse(sent); }
@@ -407,7 +440,7 @@ public static class ScreenAct
         catch (RigException e) { return No(e.Message); }
 
         NativeWorker.Answer said;
-        try { said = ask("classify", new JsonObject { ["name"] = ScreenStep.OpName, ["window"] = hwnd, ["action"] = action.ToJson(), ["hint"] = hint?.DeepClone() }); }
+        try { said = ask("classify", new JsonObject { ["name"] = ScreenStep.OpName, ["window"] = hwnd, ["action"] = action.ToJson(), ["hint"] = hint?.DeepClone(), ["rig"] = RigOf(selfTest, appPid) }); }
         catch (RigException e) { return No(e.Message, app); }
         if (!said.Ok) return No(ScreenRules.Plain(said.Error, 300), app);
         if (said.Result["seen"] is not JsonObject seen || seen["window"] is not JsonObject window) return No("Rig's worker answered with something that isn't a checked action.", app);
@@ -415,6 +448,7 @@ public static class ScreenAct
         if (!Agrees(window, hwnd, app)) return No(W("act-other-app"), app);
         if (ScreenWalk.TooHigh(Native.ProcessIntegrity(app.Pid), said.Integrity)) return No(W("act-high"), app);
         var target = seen["target"] as JsonObject;
+        if (shown is { } was && !ScreenSee.Shows(was, target)) return No(W("tree-changed"), app);
         var judged = Judge(action, app.Trusted, app.Image, window["cls"]?.ToString() ?? "", Flag(window["fileDialog"]), target);
         if (judged.Refused != null) return No(judged.Refused, app, target, judged);
 
@@ -460,8 +494,10 @@ public static class ScreenAct
             var judged = Judge(held.Action, app.Trusted, app.Image, held.Seen["window"]?["cls"]?.ToString() ?? "", Flag(held.Seen["window"]?["fileDialog"]), target);
             if (judged.Refused != null || judged.Class != held.Class) return Out("refused", judged.Refused ?? W("act-changed"));
 
+            var rig = RigOf(selfTest, appPid);
+            Forward(held.Hwnd, rig);
             NativeWorker.Answer said;
-            try { said = ask("act", new JsonObject { ["name"] = ScreenStep.OpName, ["window"] = held.Hwnd, ["action"] = held.Action.ToJson(), ["seen"] = held.Seen.DeepClone(), ["hint"] = held.Hint?.DeepClone() }); }
+            try { said = ask("act", new JsonObject { ["name"] = ScreenStep.OpName, ["window"] = held.Hwnd, ["action"] = held.Action.ToJson(), ["seen"] = held.Seen.DeepClone(), ["hint"] = held.Hint?.DeepClone(), ["rig"] = rig }); }
             catch (RigException e) { return Out("refused", e.Message); }
             if (said.Stopped)
             {
@@ -501,6 +537,8 @@ sealed partial class ScreenHand : IDisposable
     long started;
     IUIAutomationElement? found;
     POINT? spot;
+    /// Which windows are Rig's own (ScreenAct.RigOf).
+    JsonObject? rig;
 
     ScreenHand(bool acting)
     {
@@ -522,7 +560,7 @@ sealed partial class ScreenHand : IDisposable
     /// The worker's answer to "classify": what the action would land on. It touches nothing.
     public static JsonObject Classify(JsonObject op)
     {
-        using var hand = new ScreenHand(acting: false) { hint = op["hint"] as JsonObject };
+        using var hand = new ScreenHand(acting: false) { hint = op["hint"] as JsonObject, rig = op["rig"] as JsonObject };
         return new JsonObject { ["seen"] = hand.See((long)Json.Num(op["window"], 0), ScreenAction.From(op["action"])) };
     }
 
@@ -531,7 +569,7 @@ sealed partial class ScreenHand : IDisposable
     {
         var action = ScreenAction.From(op["action"]);
         if (op["seen"] is not JsonObject kept) throw new RigException(W("act-nonce"));
-        using var hand = new ScreenHand(acting: true) { hint = op["hint"] as JsonObject };
+        using var hand = new ScreenHand(acting: true) { hint = op["hint"] as JsonObject, rig = op["rig"] as JsonObject };
         return hand.Do(hand.Recheck((long)Json.Num(op["window"], 0), action, kept), action);
     }
 
@@ -553,7 +591,9 @@ sealed partial class ScreenHand : IDisposable
         finally { if (input != IntPtr.Zero) CloseDesktop(input); }
     }
 
-    bool Front => Win.Root(Native.GetForegroundWindow()) == top;
+    /// The window, or a menu or list it has open, is in front.
+    bool Front => Ours(Win.Root(Native.GetForegroundWindow()));
+    bool RigInFront => ScreenAct.IsRig(Win.Root(Native.GetForegroundWindow()), rig);
 
     /// Whether a top-level window is the one named, or a menu, drop-down list or context menu it has open.
     bool Ours(IntPtr root) => root == top || Popup(root);
@@ -607,6 +647,15 @@ sealed partial class ScreenHand : IDisposable
             if (!Ours(Win.RootAt(at))) throw new RigException(W(Front ? "act-covered" : "act-front"));
             target = uia.ElementFromPoint(at, out var under) >= 0 && under != null ? Describe(found = under, null) : null;
         }
+        else if (!Front && RigInFront)
+        {
+            // The person is in Rig, answering or reading. Windows keeps no keyboard focus for a window behind, so this is
+            // where its own thread last had it, or the window itself; at act time, once the window is in front, the
+            // control the keyboard is really in must sit inside it and pass the same checks (Recheck).
+            target = Describe(found = Behind(), null);
+            if (target["inWindow"]?.GetValue<bool>() != true) throw new RigException(W("act-focus-out"));
+            behind = true;
+        }
         else
         {
             if (!Front) throw new RigException(W("act-front"));
@@ -616,7 +665,37 @@ sealed partial class ScreenHand : IDisposable
         if (target != null && (int)Json.Num(target["pid"], 0) is var owner && owner != pid && owner != framePid) throw new RigException(W("act-other-program"));
         var seen = new JsonObject { ["window"] = window, ["target"] = target };
         if (spot is POINT s) seen["spot"] = $"{s.X},{s.Y}";
+        if (behind) seen["behind"] = true;
         return seen;
+    }
+
+    bool behind;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct GUITHREADINFO { public int cbSize, flags; public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret; public int left, top, right, bottom; }
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+
+    /// The control a window behind others will type into once it is in front: the one its thread holds the keyboard in,
+    /// when that is in the window, or else the window.
+    IUIAutomationElement Behind()
+    {
+        var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
+        IntPtr at = GetGUIThreadInfo(Native.GetWindowThreadProcessId(top, out _), ref info) && info.hwndFocus != IntPtr.Zero && Ours(Win.Root(info.hwndFocus)) ? info.hwndFocus : top;
+        if (uia.ElementFromHandle(at, out var el) >= 0 && el != null) return el;
+        if (uia.ElementFromHandle(top, out var root) >= 0 && root != null) return root;
+        throw new RigException(W("act-gone"));
+    }
+
+    /// Whether `el` is the control with runtime id `id`, or sits inside it.
+    bool Within(IUIAutomationElement? el, string id)
+    {
+        for (int i = 0; i < MaxUp && el != null && id.Length > 0; i++)
+        {
+            if (Uia.RuntimeId(el) == id) return true;
+            try { if (walker.GetParentElement(el, out var up) < 0) break; el = up; }
+            catch (Exception e) when (e is COMException or InvalidCastException) { break; }
+        }
+        return false;
     }
 
     /// The control with this id in the window or a menu or drop-down list it has open, and whether it sits in a
@@ -714,7 +793,17 @@ sealed partial class ScreenHand : IDisposable
     Proof Recheck(long hwnd, ScreenAction action, JsonObject kept)
     {
         var now = See(hwnd, action);
-        if (Differs(kept, now) is string why) throw new RigException(W(why));
+        if (kept["behind"]?.GetValueKind() == JsonValueKind.True && action.Keyboard && !behind)
+        {
+            // Checked while Rig was in front: the window must be the same, and the control the keyboard is in now must sit
+            // in the one kept and pass the helper's own checks for typing there.
+            if (Differs(new JsonObject { ["window"] = kept["window"]?.DeepClone() }, new JsonObject { ["window"] = now["window"]?.DeepClone() }) is string other) throw new RigException(W(other));
+            if (!Within(found, kept["target"]?["element"]?.ToString() ?? "")) throw new RigException(W("act-changed"));
+            var w = now["window"]!;
+            if (ScreenAct.Judge(action, false, w["image"]?.ToString() ?? "", w["cls"]?.ToString() ?? "", w["fileDialog"]?.GetValueKind() == JsonValueKind.True, now["target"] as JsonObject).Refused is string no)
+                throw new RigException(no);
+        }
+        else if (Differs(kept, now) is string why) throw new RigException(W(why));
         // Giving a control the keyboard is how its window is brought forward, so that one verb doesn't need it there yet.
         if (!(action.Kind == "control" && action.Does == "focus") && !Front) throw new RigException(W("act-front"));
         if (spot is POINT at && !Ours(Win.RootAt(at))) throw new RigException(W("act-covered"));

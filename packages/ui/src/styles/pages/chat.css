@@ -375,6 +375,8 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .perm-crop { position: relative; max-width: 100%; margin: 4px 0 8px; border-radius: var(--r); background-color: var(--hover); background-repeat: no-repeat; box-shadow: 0 0 0 1px var(--line); }
 .perm-spot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--primary); border-radius: 50%; }
 .perm-why { margin-bottom: 2px; font-size: 13px; }
+.perm-who { margin: 0 0 2px; color: var(--text-3); font: var(--t-label); }
+.perm-maker { margin: 0 0 6px; font-size: 13px; }
 
 .drive-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 12px; border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: 13px; }
 

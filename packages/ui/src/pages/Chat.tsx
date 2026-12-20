@@ -43,7 +43,8 @@ function AskRig({ panel }: { panel: boolean }) {
   const { store, state } = useAi();
   const blocked = !!store?.askBlock(state);
   const next = data.answering || blocked ? [] : notAsked(starters, data.chat);
-  const startOver = () => { clearChat(); box.current?.focus(); };
+  const chatId = data.chat.find((m) => m.from === "you")?.id;
+  const startOver = () => { if (chatId) client.computer?.forget(chatId); clearChat(); box.current?.focus(); };
   const [leaving, setLeaving, glide] = useHandOff(empty);
   // Beside a page, the page keeps its own title as the one top heading.
   const Title = panel ? "h2" : "h1";
@@ -63,7 +64,7 @@ function AskRig({ panel }: { panel: boolean }) {
             <Part className="sr-only">Conversation</Part>
             <div className="thread">
               {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} board={board} />)}
-              <ComputerCards />
+              <ComputerCards chat={chatId ?? ""} />
             </div>
           </>
         )}
