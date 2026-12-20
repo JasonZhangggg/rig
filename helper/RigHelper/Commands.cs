@@ -367,6 +367,10 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                 });
             case "screen.classify": return ScreenAct.Classify(p, TestOnlyNativeOps, appPid, Worker);
             case "screen.act": return ScreenAct.Act(p, TestOnlyNativeOps, appPid, Worker);
+            case "screen.windows": return ScreenSee.Windows(p, TestOnlyNativeOps, appPid, Looker);
+            case "screen.shot": return ScreenSee.Shot(p, TestOnlyNativeOps, appPid, Looker);
+            case "screen.tree": return ScreenSee.Tree(p, TestOnlyNativeOps, appPid, Looker);
+            case "screen.open": return ScreenSee.Open(p, TestOnlyNativeOps, appPid, Looker);
             default: throw new RigException($"Rig's helper doesn't know \"{method}\".");
         }
     }
@@ -380,6 +384,24 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         return NativeWorker.Ask(person, store, verb, new NativeOpStep(ScreenStep.OpName, op), null, TestOnlyNativeOps, ScreenActTimeoutMs);
     }
     const int ScreenActTimeoutMs = 30_000;
+
+    /// Like Worker, for a look whose answer is too big for the worker's printed answer (a picture, a tree): the worker
+    /// writes it to a file in the person's own folder of Rig's, which the helper reads and deletes.
+    (NativeWorker.Answer Said, byte[]? File) Looker(string verb, JsonObject op)
+    {
+        using var person = Person.Find(appPid);
+        string file = Path.Combine(store.PersonScripts(person.Sid), CommandStore.NewId() + ".out");
+        op["out"] = file;
+        try
+        {
+            var said = NativeWorker.Ask(person, store, verb, new NativeOpStep(ScreenStep.OpName, op), null, TestOnlyNativeOps, ScreenActTimeoutMs);
+            byte[]? got = null;
+            try { if (new FileInfo(file) is { Exists: true, Length: <= ScreenSee.MaxFile }) got = File.ReadAllBytes(file); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return (said, got);
+        }
+        finally { try { File.Delete(file); } catch { } }
+    }
 
     /// Runs the fixed parse script over these scripts, with this process's rights and nothing of the person's on its path.
     public IReadOnlyList<JsonNode?> Parse(IReadOnlyList<string> scripts)

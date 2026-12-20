@@ -11,7 +11,7 @@ import { describeCall, needsRead, NOT_READ, nowFromUndo, powerSettings, validate
 import { SAVER_SETTINGS, type PowerNow } from "./battery";
 import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
 import { openRevert, protectionRow, revertResult, type OpenRevert } from "./protection";
-import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, type UndoReply } from "./change";
+import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StepRpc, type StoredChange, type UndoReply } from "./change";
 import { checkScript, ruleWords, rulesVersion } from "./check";
 import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
@@ -29,7 +29,10 @@ import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
 import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
 import { CustomLog, customRecordings, type ProbeStatus } from "./probes";
 import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec } from "./reads";
-import { isLook, lookText, screenLookReply, type ScreenLook } from "./screen";
+import { isLook, lookText, screenLookReply, screenWords, type ScreenLook } from "./screen";
+import type { ActResult, ScreenAction, ScreenShot, ScreenTree, ScreenWindow } from "./computer";
+import type { Classified } from "./permissions";
+import { actReply, classifiedReply, helperAction, openReply, refusedClassified, refusedResult, shotReply, treeReply, windowNumber, windowsReply } from "./screenReplies";
 import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
@@ -81,6 +84,24 @@ export interface HelperLink {
   /** Command and native steps: check, preview, apply, undo and read (StepRpc). Missing on helpers before general commands. */
   step?: StepLink["step"];
 }
+
+/**
+ * Computer use's calls to the helper, one each, with its answer read at the boundary (screenReplies.ts). Nothing here
+ * decides whether a step runs: the app's gate does that with `classify`'s answer, and only then hands `act` the nonce.
+ */
+export interface ScreenHelper {
+  windows(): Promise<ScreenWindow[]>;
+  open(app: string): Promise<ScreenWindow | ActResult>;
+  shot(window: string): Promise<ScreenShot | ActResult>;
+  tree(window: string, opts?: { depth?: number; find?: string }): Promise<ScreenTree | ActResult>;
+  /** A refusal comes back as a classification with `refused` and no nonce. */
+  classify(window: string, action: ScreenAction): Promise<Classified>;
+  act(nonce: string): Promise<ActResult>;
+}
+
+/** What the app says when the helper is from before computer use. */
+export const SCREEN_OLD_HELPER = "This PC's Rig helper can't look at app windows yet. Update Rig, then ask again.";
+const NOT_A_WINDOW = "That isn't a window Rig listed. Ask for the windows again.";
 
 /** What the Rig app's approval says when the person chose No at Windows' permission prompt. */
 export const APPROVE_DECLINED = "Windows didn't give permission, so the change isn't approved.";
@@ -232,6 +253,39 @@ export class LocalClient implements RigClient {
   private previewed = new Map<string, { step: HelperStep; verdict: Allowed; expiresAt: string }>();
   /** The looks the helper answered for the chat, by id, so a screen step is checked here against the look it names. */
   private looks = new Map<string, ScreenLook>();
+
+  /** Computer use's calls to the helper, for the app's gate. */
+  readonly screen: ScreenHelper = {
+    windows: async () => windowsReply(await this.screenCall("screen.windows", {})),
+    open: async (app) => (typeof app === "string" && app.length <= 120 ? openReply(await this.screenCall("screen.open", { app })) : refusedResult(screenWords("open-unknown"))),
+    shot: async (window) => {
+      const n = windowNumber(window);
+      return n === null ? refusedResult(NOT_A_WINDOW) : shotReply(await this.screenCall("screen.shot", { window: n }), window);
+    },
+    tree: async (window, opts = {}) => {
+      const n = windowNumber(window);
+      if (n === null) return refusedResult(NOT_A_WINDOW);
+      return treeReply(await this.screenCall("screen.tree", { window: n, ...(opts.depth !== undefined ? { depth: opts.depth } : {}), ...(opts.find !== undefined ? { find: opts.find } : {}) }), window);
+    },
+    classify: async (window, action) => {
+      const n = windowNumber(window);
+      if (n === null) return refusedClassified(NOT_A_WINDOW, action);
+      const sent = helperAction(action);
+      if (typeof sent === "string") return refusedClassified(sent, action);
+      return classifiedReply(await this.screenCall("screen.classify", { window: n, action: sent }), action);
+    },
+    act: async (nonce) => (/^[0-9a-f]{32}$/.test(nonce) ? actReply(await this.screenCall("screen.act", { nonce })) : refusedResult(screenWords("act-nonce"))),
+  };
+
+  /** One computer-use call to the helper. An error from the helper's side is answered as its refusal, so the gate shows it. */
+  private async screenCall<K extends "screen.windows" | "screen.shot" | "screen.tree" | "screen.open" | "screen.classify" | "screen.act">(method: K, params: StepRpc[K]["params"]): Promise<unknown> {
+    if (!this.link.step) return { refused: SCREEN_OLD_HELPER };
+    try {
+      return await this.link.step(method, params);
+    } catch (e) {
+      return { refused: (e instanceof Error ? e.message : String(e)).replace(/[^\x20-\x7e]/g, " ").slice(0, 300) || SCREEN_OLD_HELPER };
+    }
+  }
 
   /** Past Ask conversations, in the app's own store on this PC. */
   readonly chatStore: ChatStore;

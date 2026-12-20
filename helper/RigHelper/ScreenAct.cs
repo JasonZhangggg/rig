@@ -237,6 +237,8 @@ public static class ScreenAct
     };
     /// A control type's number from UI Automation's name for it, or 0. For the shared vectors (rules/act-vectors.json).
     internal static int TypeOf(string name) => TypeNames.FirstOrDefault(t => t.Value == name).Key;
+    /// A control type in Rig's own words, for screen.tree.
+    internal static string KindOf(int type) => Kinds.GetValueOrDefault(type, "control");
 
     static string W(string which) => ScreenRules.Words(which);
     static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue(out string? s) ? s : null;
@@ -254,7 +256,8 @@ public static class ScreenAct
     public sealed record Judged(string Class, string Via, bool Clean, string? Refused, List<string> Asks);
 
     /// A checked action Rig is holding: the window, the action and its fingerprints, what the worker saw, and until when.
-    sealed record Held(long Hwnd, ScreenAction Action, string ActionHash, string TextHash, JsonObject Seen, AppFacts App, string Class, long Until);
+    /// `Hint` is where a control named from a tree sits (ScreenSee.cs), so the worker finds it without walking the window.
+    sealed record Held(long Hwnd, ScreenAction Action, string ActionHash, string TextHash, JsonObject Seen, AppFacts App, string Class, long Until, JsonObject? Hint = null);
 
     static readonly ConcurrentDictionary<string, Held> Kept = new();
     /// Nonces dropped because the person pressed Stop, so asking for one says so. Each until it would have run out.
@@ -391,13 +394,20 @@ public static class ScreenAct
         long hwnd = (long)asked;
         ScreenAction action;
         AppFacts app;
+        JsonObject? hint = null;
+        // A control named by a tree's id and node: the tree says which control it is, in the action's own shape.
+        if (sent.ContainsKey("via"))
+        {
+            try { (sent, hint) = ScreenSee.FromNode(sent, hwnd); }
+            catch (RigException e) { return No(e.Message); }
+        }
         try { action = ScreenAction.Parse(sent); }
         catch (RigException e) { return No(e.Message); }
         try { app = Window(hwnd, selfTest, appPid); }
         catch (RigException e) { return No(e.Message); }
 
         NativeWorker.Answer said;
-        try { said = ask("classify", new JsonObject { ["name"] = ScreenStep.OpName, ["window"] = hwnd, ["action"] = action.ToJson() }); }
+        try { said = ask("classify", new JsonObject { ["name"] = ScreenStep.OpName, ["window"] = hwnd, ["action"] = action.ToJson(), ["hint"] = hint?.DeepClone() }); }
         catch (RigException e) { return No(e.Message, app); }
         if (!said.Ok) return No(ScreenRules.Plain(said.Error, 300), app);
         if (said.Result["seen"] is not JsonObject seen || seen["window"] is not JsonObject window) return No("Rig's worker answered with something that isn't a checked action.", app);
@@ -413,7 +423,7 @@ public static class ScreenAct
         foreach (var old in Dropped.Where(k => k.Value <= now).ToList()) Dropped.TryRemove(old.Key, out _);
         foreach (var extra in Kept.OrderByDescending(k => k.Value.Until).Skip(MaxKept - 1).ToList()) Kept.TryRemove(extra.Key, out _);
         string nonce = CommandStore.NewId();
-        Kept[nonce] = new Held(hwnd, action, action.Hash(), action.TextHash(), (JsonObject)seen.DeepClone(), app, judged.Class, until);
+        Kept[nonce] = new Held(hwnd, action, action.Hash(), action.TextHash(), (JsonObject)seen.DeepClone(), app, judged.Class, until, hint);
         return new JsonObject
         {
             ["nonce"] = nonce, ["expiresAt"] = DateTimeOffset.FromUnixTimeMilliseconds(until).ToString("yyyy-MM-ddTHH:mm:ss.fffZ"), ["app"] = app.ToJson(), ["target"] = TargetJson(target),
@@ -451,7 +461,7 @@ public static class ScreenAct
             if (judged.Refused != null || judged.Class != held.Class) return Out("refused", judged.Refused ?? W("act-changed"));
 
             NativeWorker.Answer said;
-            try { said = ask("act", new JsonObject { ["name"] = ScreenStep.OpName, ["window"] = held.Hwnd, ["action"] = held.Action.ToJson(), ["seen"] = held.Seen.DeepClone() }); }
+            try { said = ask("act", new JsonObject { ["name"] = ScreenStep.OpName, ["window"] = held.Hwnd, ["action"] = held.Action.ToJson(), ["seen"] = held.Seen.DeepClone(), ["hint"] = held.Hint?.DeepClone() }); }
             catch (RigException e) { return Out("refused", e.Message); }
             if (said.Stopped)
             {
@@ -476,7 +486,7 @@ public static class ScreenAct
 }
 
 /// The worker's part: finds the window and what an action would land on, and, for a nonce the helper took, acts.
-sealed class ScreenHand : IDisposable
+sealed partial class ScreenHand : IDisposable
 {
     const int MaxNodes = 5000, MaxDepth = 48, MaxUp = 64, ChunkChars = 16, CallMs = 5000;
 
@@ -512,7 +522,7 @@ sealed class ScreenHand : IDisposable
     /// The worker's answer to "classify": what the action would land on. It touches nothing.
     public static JsonObject Classify(JsonObject op)
     {
-        using var hand = new ScreenHand(acting: false);
+        using var hand = new ScreenHand(acting: false) { hint = op["hint"] as JsonObject };
         return new JsonObject { ["seen"] = hand.See((long)Json.Num(op["window"], 0), ScreenAction.From(op["action"])) };
     }
 
@@ -521,7 +531,7 @@ sealed class ScreenHand : IDisposable
     {
         var action = ScreenAction.From(op["action"]);
         if (op["seen"] is not JsonObject kept) throw new RigException(W("act-nonce"));
-        using var hand = new ScreenHand(acting: true);
+        using var hand = new ScreenHand(acting: true) { hint = op["hint"] as JsonObject };
         return hand.Do(hand.Recheck((long)Json.Num(op["window"], 0), action, kept), action);
     }
 
@@ -613,6 +623,7 @@ sealed class ScreenHand : IDisposable
     /// document, or null. Only the window's own program's controls are walked.
     (IUIAutomationElement El, bool InDocument)? Find(string id)
     {
+        if (Along(id) is var (along, inDoc)) return (along, inDoc);
         if (uia.ElementFromHandle(top, out var root) < 0 || root == null) throw new RigException(W("act-gone"));
         var all = new List<(IUIAutomationElement El, bool InDocument, int Depth)> { (root, false, 0) };
         foreach (IntPtr popup in Win.Tops().Where(Popup))

@@ -16,6 +16,8 @@ export interface ScreenWindow {
   known?: string;
   /** Why Rig won't look at or touch this window, in plain words. */
   refused?: string;
+  /** Why Rig won't act in this window, though it may look at it (File Explorer, a browser, a terminal), in plain words. */
+  actRefused?: string;
 }
 
 /** One window's picture, scaled to fit the model's limits. Coordinates the model sends back are in this picture's pixels. */

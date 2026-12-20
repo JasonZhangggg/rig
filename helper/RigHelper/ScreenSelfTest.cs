@@ -33,6 +33,8 @@ static class ScreenSelfTest
     /// For the checks of screen.act: a text box and a password box, shown only by those checks, and how often the first
     /// Twin was pressed. `FocusOn` asks the window to put the keyboard in one of its controls.
     static IntPtr note, secret;
+    /// For the checks of screen.shot: a small black square, shown only by those checks, to find in the window's picture.
+    static IntPtr mark;
     const uint FocusOn = 0x8000 + 1;
     static int shown = -1;
     static bool hidden;
@@ -166,6 +168,7 @@ static class ScreenSelfTest
                 cancel = Win.Make(0, "BUTTON", "Cancel", child, 340, 240, 96, 28, made, CancelId);
                 note = Win.Make(0, "EDIT", "", child | Win.WS_BORDER | 0x80, 30, 240, 150, 22, made, 50);
                 secret = Win.Make(0, "EDIT", "", child | Win.WS_BORDER | 0x80 | 0x20, 190, 240, 140, 22, made, 51);
+                mark = Win.Make(0, "STATIC", "", child | 0x4, 400, 272, 14, 14, made, 52);
                 Win.SetTimer(made, 1, 50, IntPtr.Zero);
                 Win.SetWindowPos(made, 0, 0, 0, 0, 0, 0x1 | 0x2 | 0x4 | 0x40);
             }
@@ -202,6 +205,7 @@ static class ScreenSelfTest
         if (Win.FindWindowW(DialogClass, null) is var open && open != IntPtr.Zero) Win.SendMessageW(open, Win.WM_CLOSE, 0, 0);
         SetWindowTextW(apply, "Apply");
         Win.ShowWindow(cancel, 0);
+        Win.ShowWindow(mark, 0);
         foreach (IntPtr box in new[] { note, secret })
         {
             Win.ShowWindow(box, 0);
@@ -264,6 +268,13 @@ static class ScreenSelfTest
         ("act: a drop-down's open list counts as part of its window, another window over it doesn't", () => OnDesktop(rig, store, ActPopup)),
         ("act: Windows' dialog for opening a file always asks", () => OnDesktop(rig, store, ActFileDialog)),
         ("act: nothing is checked or done while Windows shows another desktop", () => OnDesktop(rig, store, ActSecure)),
+        ("see: rules/apps.json, a picture's size and how it is encoded, and which windows Rig looks at", SeeRules),
+        ("see: open takes only an app on Rig's list", () => SeeOpen(rig)),
+        ("see: the windows list has the self-test's window, and Rig's own windows are refused", () => OnDesktop(rig, store, SeeWindows)),
+        ("see: a picture of a window, its size, and a click at one of its pixels", () => OnDesktop(rig, store, SeeShot)),
+        ("see: the tree has the window's controls, never a password, and a control named from it acts", () => OnDesktop(rig, store, SeeTree)),
+        ("see: a tree runs out, belongs to its window, and names only its own controls", () => OnDesktop(rig, store, SeeTreeGone)),
+        ("see: how long a tree, a picture and finding a control take", () => OnDesktop(rig, store, SeeBench)),
         ("screen: a look at a program that ships with Windows and saves nothing with a button", () => OnDesktop(rig, store, RealProgram, last: true)),
     ];
 
@@ -1451,5 +1462,331 @@ static class ScreenSelfTest
         if (look["refused"]?.ToString() != "Rig can't tell how charmap saves this, so it won't change it." || look["lookId"] != null)
             yield return $"the look at Character Map's Advanced view checkbox answered {look.ToJsonString()}";
         else if (look["clean"]?.GetValue<bool>() != true) yield return $"a signed program in Windows' own folder didn't count as clean: {look.ToJsonString()}";
+    }
+
+    // ----- screen.windows, screen.shot, screen.tree and screen.open (ScreenSee.cs) -----
+
+    /// What the bench measured, for the self-test's output under screen.bench.
+    public static readonly JsonObject Bench = [];
+
+    static string Hwnd(IntPtr hwnd) => ((long)hwnd).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// A PNG of Rig's own encoder read back: its size and its red, green and blue bytes.
+    static (int W, int H, byte[] Rgb)? Unpng(string? base64)
+    {
+        try
+        {
+            byte[] png = Convert.FromBase64String(base64 ?? "");
+            if (png.Length < 8 || png[0] != 0x89 || png[1] != (byte)'P') return null;
+            int w = 0, h = 0;
+            using var packed = new MemoryStream();
+            for (int at = 8; at + 8 <= png.Length;)
+            {
+                int len = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(at));
+                string type = Encoding.ASCII.GetString(png, at + 4, 4);
+                if (type == "IHDR") (w, h) = (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(at + 8)), System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(at + 12)));
+                if (type == "IHDR" && (png[at + 16] != 8 || png[at + 17] != 2)) return null;
+                if (type == "IDAT") packed.Write(png, at + 8, len);
+                at += 12 + len;
+            }
+            packed.Position = 0;
+            using var z = new System.IO.Compression.ZLibStream(packed, System.IO.Compression.CompressionMode.Decompress);
+            using var raw = new MemoryStream();
+            z.CopyTo(raw);
+            byte[] rows = raw.ToArray();
+            int stride = w * 3;
+            if (w <= 0 || h <= 0 || rows.Length != h * (stride + 1)) return null;
+            var rgb = new byte[h * stride];
+            for (int y = 0; y < h; y++)
+            {
+                byte filter = rows[y * (stride + 1)];
+                for (int i = 0; i < stride; i++)
+                {
+                    int x = rows[y * (stride + 1) + 1 + i], a = i >= 3 ? rgb[y * stride + i - 3] : 0, b = y > 0 ? rgb[(y - 1) * stride + i] : 0, c = i >= 3 && y > 0 ? rgb[(y - 1) * stride + i - 3] : 0;
+                    int pa = Math.Abs(b - c), pb = Math.Abs(a - c), pc = Math.Abs(a + b - 2 * c);
+                    rgb[y * stride + i] = (byte)(x + filter switch { 0 => 0, 1 => a, 2 => b, 3 => (a + b) / 2, _ => pa <= pb && pa <= pc ? a : pb <= pc ? b : c });
+                }
+            }
+            return (w, h, rgb);
+        }
+        catch (Exception e) when (e is FormatException or InvalidDataException or ArgumentException or IndexOutOfRangeException) { return null; }
+    }
+
+    static IEnumerable<string> SeeRules()
+    {
+        foreach (var (w, h, scale, pw, ph) in new (int, int, double, int, int)[]
+        {
+            (470, 300, 1, 470, 300), (1280, 800, 1, 1280, 800), (1920, 1080, 2.0 / 3, 1280, 720), (2560, 1600, 0.5, 1280, 800), (1000, 3000, 800.0 / 3000, 266, 800), (5000, 100, 0.256, 1280, 25), (3, 2, 1, 3, 2),
+        })
+        {
+            var (s, x, y) = ScreenSee.Fit(w, h);
+            if (Math.Abs(s - scale) > 1e-9 || x != pw || y != ph) yield return $"a window {w} by {h} fit as {x} by {y} at {s}, not {pw} by {ph} at {scale}";
+            if (Math.Max(x, y) > ScreenSee.MaxEdge || ScreenSee.Tokens(x, y) > ScreenSee.MaxTokens) yield return $"a window {w} by {h} fit as {x} by {y}, more than a picture may be";
+            if (ScreenAction.ToScreen([0, 0, w, h], x - 1, y - 1, s) is not POINT last || last.X >= w || last.Y >= h) yield return $"the last pixel of a picture of a window {w} by {h} stands for no pixel in it";
+        }
+        var (small, sw, sh) = ScreenSee.Fit(4000, 3000, 100, 100);
+        if (sw > 100 || sh > 100 || Math.Abs(small - 0.025) > 1e-9) yield return $"a window 4000 by 3000 fit in a box 100 by 100 as {sw} by {sh} at {small}";
+
+        // Four by two pixels, blue green red and unused, shrunk to two by one: each the average of the four it covers.
+        byte[] bgra = [0, 0, 200, 0, 0, 0, 100, 0, 10, 20, 30, 0, 30, 40, 50, 0, 0, 0, 100, 0, 0, 0, 0, 0, 50, 60, 70, 0, 70, 80, 90, 0];
+        if (!ScreenSee.Shrink(bgra, 16, 0, 0, 4, 2, 2, 1).SequenceEqual(new byte[] { 100, 0, 0, 60, 50, 40 })) yield return $"shrinking a picture gave {string.Join(",", ScreenSee.Shrink(bgra, 16, 0, 0, 4, 2, 2, 1))}";
+        if (!ScreenSee.Shrink(bgra, 16, 2, 1, 2, 1, 2, 1).SequenceEqual(new byte[] { 70, 60, 50, 90, 80, 70 })) yield return "a part of a picture at its own size wasn't copied as it is";
+        var random = new Random(7);
+        var rgb = new byte[7 * 5 * 3];
+        random.NextBytes(rgb);
+        if (Unpng(Convert.ToBase64String(ScreenSee.Png(rgb, 7, 5))) is not var (uw, uh, back) || uw != 7 || uh != 5 || !back.SequenceEqual(rgb)) yield return "a PNG didn't read back as the pixels it was made of";
+
+        // rules/apps.json: each way to open an app is one Rig takes, the names are unique, and Windows' own tools open on this PC.
+        var names = new HashSet<string>();
+        foreach (var app in KnownApps.Apps)
+        {
+            if (!names.Add(app.Id.ToLowerInvariant()) || !names.Add(app.Name.ToLowerInvariant())) yield return $"{app.Name} has a name or id another app has";
+            if (app.Use is not ("act" or "look" or "person")) yield return $"{app.Name} says it is for \"{app.Use}\"";
+            if (app.Image.Length == 0 && app.Families.Length == 0) yield return $"{app.Name} has neither a program nor a package to know it by";
+            foreach (var page in app.Pages.Prepend(null))
+            {
+                if (KnownApps.Ways(app, page).Any(way => !KnownApps.Shaped(way, app))) yield return $"{app.Name}{(page == null ? "" : " > " + page.Name)} has a way to open it that Rig doesn't take";
+                if (page != null && (KnownApps.Find($"{app.Name} > {page.Name}")?.Page != page || KnownApps.Find($"{app.Id}/{page.Id}")?.Page != page)) yield return $"{app.Name} > {page.Name} isn't found by its names";
+            }
+            if (KnownApps.Find(app.Name.ToUpperInvariant())?.App != app || KnownApps.Find(" " + app.Id + " ")?.App != app) yield return $"{app.Name} isn't found by its name or id";
+            if (app.Signers.Contains("Microsoft Windows") && KnownApps.Launches(app, null, out string? why).Count == 0) yield return $"{app.Name} doesn't open on this PC ({why})";
+        }
+        foreach (string asked in new[] { "notepad", @"C:\Windows\notepad.exe", "ms-settings:display", "settings/nothing", "", new string('a', 200) })
+            if (KnownApps.Find(asked) != null) yield return $"\"{asked}\" was taken as an app on Rig's list";
+        string settings = @"c:\windows\immersivecontrolpanel\systemsettings.exe", family = "windows.immersivecontrolpanel_cw5n1h2txyewy";
+        foreach (var (image, signer, fam, title, want) in new (string, string?, string?, string, string?)[]
+        {
+            (settings, "Microsoft Windows", family, "Settings", "Settings"), (@"c:\windows\system32\mmc.exe", "Microsoft Windows", null, "Device Manager", "Device Manager"),
+            (@"c:\windows\system32\mmc.exe", "Microsoft Windows", null, "Something else", null), (@"c:\windows\explorer.exe", "Microsoft Windows", null, "Control Panel", "Control Panel"),
+            (@"c:\windows\explorer.exe", "Microsoft Windows", null, "Power Options", "Control Panel > Power Options"), (@"c:\windows\explorer.exe", "Microsoft Windows", null, "Downloads", "File Explorer"),
+            (@"c:\windows\explorer.exe", "Someone Else", null, "Downloads", null), (@"c:\program files\nvidia corporation\control panel client\nvcplui.exe", null, "nvidiacorp.nvidiacontrolpanel_56jybvy8sckqj", "NVIDIA Control Panel", "NVIDIA Control Panel"),
+        })
+            if (KnownApps.Name(image, signer, fam, title) != want) yield return $"a window of {image} titled {title} was named {KnownApps.Name(image, signer, fam, title) ?? "nothing"}, not {want ?? "nothing"}";
+
+        // Settings' own window, from its folder and package, is the listed Settings app; its program anywhere else is refused.
+        var real = ScreenRules.ForWindow(settings, family, selfTest: false);
+        if (!real.Listed || !real.Settings || !ScreenRules.Trusted(real, settings, "Microsoft Windows", family)) yield return "Settings' own window wasn't the listed Settings app";
+        string? copy;
+        try { ScreenRules.ForWindow(@"c:\program files\some app\systemsettings.exe", "", selfTest: false); copy = null; } catch (RigException e) { copy = e.Message; }
+        if (copy == null) yield return "a program named like Settings' outside its folder was taken";
+        // What Rig won't look at, it won't act in either.
+        foreach (string image in new[] { @"c:\program files\1password\app\8\1password.exe", @"c:\program files\rig\rig.exe", @"c:\windows\system32\consent.exe", @"c:\windows\system32\securityhealth\sechealthui.exe" })
+        {
+            if (ScreenRules.LookRefused(image) == null) yield return $"a window of {image} could be looked at";
+            bool refused;
+            try { ScreenRules.ForWindow(image, null, selfTest: false); refused = false; } catch (RigException) { refused = true; }
+            if (!refused) yield return $"a window of {image} isn't refused for acting";
+        }
+        if (ScreenRules.LookRefused(@"c:\windows\explorer.exe") != null || ScreenRules.LookRefused(@"c:\windows\system32\mmc.exe") != null) yield return "File Explorer or an admin console can't be looked at";
+    }
+
+    static IEnumerable<string> SeeOpen(Commands rig)
+    {
+        foreach (string asked in new[] { "notepad", @"C:\Windows\System32\cmd.exe", "ms-settings:display", "Settings > Nothing", "" })
+        {
+            var opened = rig.Handle("screen.open", new JsonObject { ["app"] = asked });
+            if (opened["refused"]?.ToString() != ScreenRules.Words("open-unknown") || opened["window"] != null) yield return $"opening \"{asked}\" answered {opened.ToJsonString()}";
+        }
+        foreach (var bad in new JsonObject[] { [], new() { ["app"] = "Settings", ["path"] = @"C:\Windows\notepad.exe" }, new() { ["app"] = 5 } })
+            if (rig.Handle("screen.open", bad)["refused"]?.ToString() != ScreenRules.Words("act-shape")) yield return $"opening with {bad.ToJsonString()} wasn't refused for its shape";
+    }
+
+    static IEnumerable<string> SeeWindows(Commands rig)
+    {
+        var list = rig.Handle("screen.windows", new JsonObject());
+        var mine = (list["windows"] as JsonArray ?? []).FirstOrDefault(w => w?["window"]?.ToString() == Hwnd(window));
+        if (mine == null || mine["title"]?.ToString() != "Rig self-test" || mine["refused"] != null || mine["actRefused"] != null
+            || !string.Equals(mine["image"]?.ToString(), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+            yield return $"the windows list had the self-test's window as {mine?.ToJsonString() ?? "nothing"}: {list.ToJsonString()[..Math.Min(600, list.ToJsonString().Length)]}";
+        if ((list["windows"] as JsonArray ?? []).Any(w => w?["window"]?.ToString() == Hwnd(twin))) yield return "the windows list has a control in it";
+        // Outside the self-test the same window is Rig's own.
+        var own = ScreenSee.Read((long)window, "Rig self-test", selfTest: false, appPid: null, integrity: int.MaxValue);
+        if (own.LookRefused != ScreenRules.Words("act-self") || own.Reply["refused"]?.ToString() != ScreenRules.Words("act-self")) yield return $"Rig's own window was read as {own.Reply.ToJsonString()}";
+        rig.TestOnlyNativeOps = false;
+        try
+        {
+            foreach (string verb in new[] { "screen.shot", "screen.tree" })
+                if (rig.Handle(verb, new JsonObject { ["window"] = (long)window })["refused"]?.ToString() != ScreenRules.Words("act-self")) yield return $"{verb} of Rig's own window wasn't refused";
+        }
+        finally { rig.TestOnlyNativeOps = true; }
+        if (rig.Handle("screen.windows", new JsonObject { ["all"] = true })["refused"]?.ToString() != ScreenRules.Words("act-shape")) yield return "a windows list with a part Rig doesn't know wasn't refused";
+    }
+
+    static JsonNode Shot(Commands rig, IntPtr hwnd, int[]? fit = null)
+    {
+        var o = new JsonObject { ["window"] = (long)hwnd };
+        if (fit != null) o["fit"] = new JsonArray(fit[0], fit[1]);
+        return rig.Handle("screen.shot", o);
+    }
+
+    static IEnumerable<string> SeeShot(Commands rig)
+    {
+        Win.ShowWindow(mark, 8);
+        Thread.Sleep(200);
+        int[] frame = Win.VisibleFrame(window)!, box = Win.Frame(mark)!;
+        int fw = frame[2] - frame[0], fh = frame[3] - frame[1];
+        foreach (int[]? fit in new[] { null, new[] { fw / 2, fh / 2 } })
+        {
+            var shot = Shot(rig, window, fit);
+            var (scale, pw, ph) = fit == null ? ScreenSee.Fit(fw, fh) : ScreenSee.Fit(fw, fh, fit[0], fit[1]);
+            if (shot["width"]?.GetValue<int>() != pw || shot["height"]?.GetValue<int>() != ph || Math.Abs((shot["scale"]?.GetValue<double>() ?? 0) - scale) > 1e-12 || shot["clean"]?.GetValue<bool>() != false || shot["window"]?.ToString() != Hwnd(window))
+            {
+                yield return $"a picture of the window (frame {fw} by {fh}, box {(fit == null ? "1280 by 800" : $"{fit[0]} by {fit[1]}")}) answered {Short(shot)}";
+                continue;
+            }
+            if (Unpng(shot["png"]?.ToString()) is not var (w, h, rgb) || w != pw || h != ph) { yield return "the picture isn't a PNG of the size it says"; continue; }
+            bool Dark(int x, int y) => rgb[(y * w + x) * 3] < 90 && rgb[(y * w + x) * 3 + 1] < 90 && rgb[(y * w + x) * 3 + 2] < 90;
+            bool Light(int x, int y) => rgb[(y * w + x) * 3] > 150 && rgb[(y * w + x) * 3 + 1] > 150 && rgb[(y * w + x) * 3 + 2] > 150;
+            // The black square, where the window's frame and the picture's scale put it, and the plain window beside it.
+            int cx = (int)Math.Floor(((box[0] + box[2]) / 2.0 - frame[0]) * scale), cy = (int)Math.Floor(((box[1] + box[3]) / 2.0 - frame[1]) * scale);
+            int ox = (int)Math.Floor((box[0] - 8 - frame[0]) * scale);
+            if (cx < 0 || cy < 0 || cx >= w || cy >= h || !Dark(cx, cy) || !Light(ox, cy))
+                yield return $"in a picture at {scale} the black square's middle ({cx},{cy}) reads {(cx >= 0 && cy >= 0 && cx < w && cy < h ? string.Join(",", rgb.Skip((cy * w + cx) * 3).Take(3)) : "outside")} and beside it ({ox},{cy}) {(ox >= 0 && ox < w && cy >= 0 && cy < h ? string.Join(",", rgb.Skip((cy * w + ox) * 3).Take(3)) : "outside")}";
+        }
+
+        // A click at the pixel of a half-size picture that shows the checkbox lands on it.
+        if (Front(window) is string why) { yield return Skip + why; yield break; }
+        var half = Shot(rig, window, [fw / 2, fh / 2]);
+        double at = half["scale"]?.GetValue<double>() ?? 0;
+        int[] c = Win.Frame(twin)!;
+        int px = (int)Math.Floor(((c[0] + c[2]) / 2.0 - frame[0]) * at), py = (int)Math.Floor(((c[1] + c[3]) / 2.0 - frame[1]) * at);
+        var click = Classify(rig, window, new JsonObject { ["member"] = "left_click", ["coordinate"] = new JsonArray(px, py), ["scale"] = at });
+        if (click["target"]?["name"]?.ToString() != "Twin" || click["nonce"] == null) { yield return $"a click at {px},{py} in the picture at {at} was read as {click.ToJsonString()}"; yield break; }
+        var done = Act(rig, click);
+        if (!Is(done, "acted") || !Until(() => Twin)) yield return $"a click at a pixel of the picture answered {done.ToJsonString()}, and the checkbox is {(Twin ? "ticked" : "clear")}";
+
+        if (Shot(rig, 0x7ffffff0)["refused"]?.ToString() != ScreenRules.Words("act-gone")) yield return "a picture of a window that doesn't exist wasn't refused";
+        rig.TestOnlyNativeOps = false;
+        try { if (Shot(rig, window, [100, 100])["refused"]?.ToString() != ScreenRules.Words("act-shape")) yield return "a box for the picture was taken outside the self-test"; }
+        finally { rig.TestOnlyNativeOps = true; }
+        Win.ShowWindow(window, 6);
+        Thread.Sleep(300);
+        var minimised = Shot(rig, window);
+        Win.ShowWindow(window, 9);
+        Thread.Sleep(300);
+        if (minimised["refused"]?.ToString() != ScreenRules.Words("act-hidden") || minimised["png"] != null) yield return $"a picture of a minimised window answered {Short(minimised)}";
+    }
+
+    static string Short(JsonNode? n) { string s = n?.ToJsonString() ?? "nothing"; return s.Length <= 400 ? s : s[..400] + "…"; }
+
+    static JsonNode Tree(Commands rig, IntPtr hwnd, string? find = null, int? depth = null)
+    {
+        var o = new JsonObject { ["window"] = (long)hwnd };
+        if (find != null) o["find"] = find;
+        if (depth != null) o["depth"] = depth;
+        return rig.Handle("screen.tree", o);
+    }
+
+    static IEnumerable<JsonObject> Nodes(JsonNode? n)
+    {
+        if (n is not JsonObject o) yield break;
+        yield return o;
+        foreach (var kid in o["children"] as JsonArray ?? []) foreach (var d in Nodes(kid)) yield return d;
+    }
+
+    static JsonObject ByNode(JsonNode tree, JsonObject node, string verb) => new() { ["via"] = "element", ["treeId"] = tree["treeId"]?.ToString(), ["node"] = node["id"]?.ToString(), ["verb"] = verb };
+
+    static IEnumerable<string> SeeTree(Commands rig)
+    {
+        foreach (IntPtr box in new[] { note, secret }) Win.ShowWindow(box, 8);
+        SetWindowTextW(note, "plain words");
+        SetWindowTextW(secret, "hunter2");
+        Thread.Sleep(200);
+        var tree = Tree(rig, window);
+        var all = Nodes(tree["root"]).ToList();
+        if (tree["treeId"] == null || tree["root"]?["kind"]?.ToString() != "window" || tree["root"]?["name"]?.ToString() != "Rig self-test" || all.Count < 8) { yield return $"the tree answered {Short(tree)}"; yield break; }
+        foreach (var (name, kind) in new[] { ("General", "tab"), ("Display", "tab"), ("More", "tab"), ("Twin", "check box"), ("Advanced...", "button"), ("Apply", "button") })
+            if (!all.Any(n => n["name"]?.ToString() == name && n["kind"]?.ToString() == kind)) yield return $"the tree has no {kind} named {name}";
+        var twins = all.Where(n => n["name"]?.ToString() == "Twin").ToList();
+        if (twins.Count != 2 || twins.Any(t => t["state"]?.ToString() != "off" || (t["verbs"] as JsonArray)?.Any(v => v?.ToString() == "toggle") != true)) yield return $"the two checkboxes named Twin were read as {string.Join(" ", twins.Select(t => t.ToJsonString()))}";
+        if (!all.Any(n => n["value"]?.ToString() == "plain words")) yield return "the text box's words aren't in the tree";
+        if (tree.ToJsonString().Contains("hunter2")) yield return "the tree holds what the password box holds";
+        if (all.Select(n => n["id"]?.ToString()).Distinct().Count() != all.Count || all.Any(n => n.ContainsKey("rid") || n.ContainsKey("path"))) yield return "the tree's ids aren't one per control, or it shows where a control sits";
+        if (tree["more"]?.GetValue<int>() is not >= 0) yield return "the tree doesn't say how many controls it left out";
+
+        var found = Tree(rig, window, find: "twin");
+        var kids = found["root"]?["children"] as JsonArray ?? [];
+        if (kids.Count != 2 || kids.Any(k => k?["name"]?.ToString() != "Twin")) yield return $"finding Twin answered {Short(found)}";
+        var shallow = Tree(rig, window, depth: 1);
+        if (Nodes(shallow["root"]).Count() >= all.Count || shallow["more"]?.GetValue<int>() is not > 0) yield return $"a tree one level deep answered {Short(shallow)}";
+        foreach (var bad in new JsonObject[] { new() { ["window"] = (long)window, ["depth"] = 0 }, new() { ["window"] = (long)window, ["find"] = "" }, new() { ["window"] = (long)window, ["filter"] = "x" } })
+            if (rig.Handle("screen.tree", bad)["refused"]?.ToString() != ScreenRules.Words("act-shape")) yield return $"a tree asked for with {bad.ToJsonString()} wasn't refused for its shape";
+
+        // A control named by the tree's id and node is checked and acted on like any other.
+        if (Front(window) is string why) { yield return Skip + why; yield break; }
+        var display = all.First(n => n["name"]?.ToString() == "Display");
+        var choose = Classify(rig, window, ByNode(tree, display, "select"));
+        if (choose["nonce"] == null || choose["class"]?.ToString() != "navigate" || choose["via"]?.ToString() != "element" || Asks(choose).Length > 0 || choose["target"]?["name"]?.ToString() != "Display")
+        {
+            yield return $"choosing the Display tab by its node was read as {choose.ToJsonString()}";
+            yield break;
+        }
+        var chosen = Act(rig, choose);
+        if (!Is(chosen, "acted") || !Until(() => Tab == 1)) yield return $"choosing the Display tab by its node answered {chosen.ToJsonString()}, and the window shows tab {Tab + 1}";
+        // The checkbox on that tab wasn't there when the tree was made, so a new tree is needed for it.
+        Thread.Sleep(300);
+        var again = Tree(rig, window, find: "Sharpen");
+        if ((again["root"]?["children"] as JsonArray)?.FirstOrDefault() is not JsonObject sharp) { yield return $"finding the checkbox on the Display tab answered {Short(again)}"; yield break; }
+        var tick = Classify(rig, window, ByNode(again, sharp, "toggle"));
+        var ticked = Act(rig, tick);
+        if (!Is(ticked, "acted") || !Until(() => Sharpen)) yield return $"ticking the checkbox by its node answered {ticked.ToJsonString()}";
+    }
+
+    static IEnumerable<string> SeeTreeGone(Commands rig)
+    {
+        var tree = Tree(rig, window);
+        var apply = Nodes(tree["root"]).FirstOrDefault(n => n["name"]?.ToString() == "Apply");
+        if (apply == null) { yield return $"the tree has no Apply: {Short(tree)}"; yield break; }
+        var other = Classify(rig, twin, ByNode(tree, apply, "invoke"));
+        if (other["refused"]?.ToString() != ScreenRules.Words("tree-gone") || other["nonce"] != null) yield return $"a node named in another window answered {other.ToJsonString()}";
+        var unknown = Classify(rig, window, new JsonObject { ["via"] = "element", ["treeId"] = tree["treeId"]?.ToString(), ["node"] = "n9999", ["verb"] = "invoke" });
+        if (unknown["refused"]?.ToString() != ScreenRules.Words("tree-node")) yield return $"a node the tree hasn't answered {unknown.ToJsonString()}";
+        var never = Classify(rig, window, new JsonObject { ["via"] = "element", ["treeId"] = new string('a', 32), ["node"] = "n1", ["verb"] = "invoke" });
+        if (never["refused"]?.ToString() != ScreenRules.Words("tree-gone")) yield return $"a tree Rig never made answered {never.ToJsonString()}";
+        var loose = ByNode(tree, apply, "invoke");
+        loose["element"] = "1.2.3";
+        if (Classify(rig, window, loose)["refused"]?.ToString() != ScreenRules.Words("act-shape")) yield return "a node named with a runtime id beside it wasn't refused for its shape";
+        long late = DateTimeOffset.UtcNow.AddSeconds(ScreenSee.TreeSeconds + 5).ToUnixTimeMilliseconds();
+        ScreenAct.Clock = () => late;
+        try
+        {
+            var expired = Classify(rig, window, ByNode(tree, apply, "invoke"));
+            if (expired["refused"]?.ToString() != ScreenRules.Words("tree-gone") || expired["nonce"] != null) yield return $"a tree past its time answered {expired.ToJsonString()}";
+        }
+        finally { ScreenAct.Clock = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
+    }
+
+    static IEnumerable<string> SeeBench(Commands rig)
+    {
+        const int Runs = 5;
+        static double P50(List<double> ms) { var s = ms.OrderBy(x => x).ToList(); return Math.Round(s[s.Count / 2], 1); }
+        var times = new Dictionary<string, List<double>> { ["tree"] = [], ["shot"] = [], ["classifyByNode"] = [], ["classifyByRuntimeId"] = [] };
+        int bytesTree = 0, bytesShot = 0, nodes = 0;
+        string? rid = null;
+        for (int i = 0; i < Runs; i++)
+        {
+            var clock = Stopwatch.StartNew();
+            var tree = Tree(rig, window);
+            times["tree"].Add(clock.Elapsed.TotalMilliseconds);
+            (bytesTree, nodes) = (tree.ToJsonString().Length, Nodes(tree["root"]).Count());
+            clock.Restart();
+            var shot = Shot(rig, window);
+            times["shot"].Add(clock.Elapsed.TotalMilliseconds);
+            bytesShot = shot["png"]?.ToString().Length ?? 0;
+            var display = Nodes(tree["root"]).FirstOrDefault(n => n["name"]?.ToString() == "Display");
+            if (display == null || shot["png"] == null) { yield return $"the bench got no tree or no picture: {Short(tree)} {Short(shot)}"; yield break; }
+            clock.Restart();
+            var byNode = Classify(rig, window, ByNode(tree, display, "select"));
+            times["classifyByNode"].Add(clock.Elapsed.TotalMilliseconds);
+            rid ??= byNode["target"]?["element"]?.ToString();
+            clock.Restart();
+            Classify(rig, window, Verb("select", rid));
+            times["classifyByRuntimeId"].Add(clock.Elapsed.TotalMilliseconds);
+        }
+        foreach (var (k, v) in times) Bench[k + "MsP50"] = P50(v);
+        foreach (var (k, v) in times) Bench[k + "MsMax"] = Math.Round(v.Max(), 1);
+        (Bench["runs"], Bench["treeNodes"], Bench["treeJsonChars"], Bench["shotBase64Chars"], Bench["shotTokens"]) =
+            (Runs, nodes, bytesTree, bytesShot, ScreenSee.Tokens(Win.VisibleFrame(window)![2] - Win.VisibleFrame(window)![0], Win.VisibleFrame(window)![3] - Win.VisibleFrame(window)![1]));
+        Bench["window"] = "the self-test's own window (a small dialog); a real app's tree is bigger";
     }
 }

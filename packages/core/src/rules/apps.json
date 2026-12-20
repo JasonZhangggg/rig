@@ -1,0 +1,205 @@
+{
+  "about": [
+    "The common apps Rig knows for computer use: how to open each (`open`), how to recognise its window (`image`, the program's file name; `families`, the packages it runs as; `signers`, who signs it; `titles`, for the tools that share one program), and landmarks a walk can start from. screen.open (helper/RigHelper/ScreenSee.cs) opens only an entry or page here, by its `id` or `name` (a page as `<id>/<page id>` or `<name> > <page name>`), never a path from the model. screen.windows names a window by the first entry it matches.",
+    "`open` is one way to open the app, or a list tried in order until one is on the PC: `uri` (an ms-settings: page), `msc` (a console in System32, run by mmc.exe), `control` (a Control Panel page, control.exe /name), `exe` (a program under %windir%, %system% or %programfiles%, which must be signed by one of `signers` unless it is under %windir%), or `aumid` (an installed Store app, which must run as one of `families`).",
+    "`use` says what Rig does there: `act` (look and act, through screen.classify and the permission rules), `look` (Rig may look; acting stays refused by `screen.refuse` in commands.json), or `person` (Rig opens it for the person to look at; it runs with admin rights, so Rig can neither look in it nor act there). `instead` names the direct Rig step that does the job, which the AI tries first. This file never loosens commands.json: the refusals and every permission rule still come from there.",
+    "`unverified` lists the parts of an entry nobody has checked on a real PC yet (image names, package families, signers, install folders, landmarks). Treat them as best guesses: a wrong one only means Rig doesn't recognise or open that app, never that it acts somewhere else."
+  ],
+  "apps": [
+    {
+      "id": "settings",
+      "name": "Settings",
+      "open": {"uri": "ms-settings:"},
+      "image": "systemsettings.exe",
+      "families": ["windows.immersivecontrolpanel_cw5n1h2txyewy"],
+      "signers": ["Microsoft Windows"],
+      "use": "act",
+      "landmarks": [
+        {"what": "back button", "automationId": "NavigationViewBackButton"},
+        {"what": "show or hide the list of pages", "automationId": "TogglePaneButton"},
+        {"what": "list of pages", "automationId": "MenuItemsHost"}
+      ],
+      "pages": [
+        {"id": "display", "name": "Display", "open": {"uri": "ms-settings:display"}},
+        {"id": "nightlight", "name": "Night light", "open": {"uri": "ms-settings:nightlight"}},
+        {"id": "graphics", "name": "Graphics", "open": {"uri": "ms-settings:display-advancedgraphics"}},
+        {"id": "sound", "name": "Sound", "open": {"uri": "ms-settings:sound"}},
+        {"id": "volume-mixer", "name": "Volume mixer", "open": {"uri": "ms-settings:apps-volume"}},
+        {"id": "power", "name": "Power", "open": {"uri": "ms-settings:powersleep"}},
+        {"id": "battery-saver", "name": "Battery saver", "open": {"uri": "ms-settings:batterysaver"}},
+        {"id": "bluetooth", "name": "Bluetooth and devices", "open": {"uri": "ms-settings:bluetooth"}},
+        {"id": "mouse", "name": "Mouse and touchpad", "open": {"uri": "ms-settings:mousetouchpad"}},
+        {"id": "network", "name": "Network", "open": {"uri": "ms-settings:network-status"}},
+        {"id": "windows-update", "name": "Windows Update", "open": {"uri": "ms-settings:windowsupdate"}},
+        {"id": "installed-apps", "name": "Installed apps", "open": {"uri": "ms-settings:appsfeatures"}},
+        {"id": "startup-apps", "name": "Startup apps", "open": {"uri": "ms-settings:startupapps"}},
+        {"id": "default-apps", "name": "Default apps", "open": {"uri": "ms-settings:defaultapps"}},
+        {"id": "game-mode", "name": "Game Mode", "open": {"uri": "ms-settings:gaming-gamemode"}},
+        {"id": "storage", "name": "Storage", "open": {"uri": "ms-settings:storagesense"}},
+        {"id": "colors", "name": "Colors", "open": {"uri": "ms-settings:colors"}},
+        {"id": "taskbar", "name": "Taskbar", "open": {"uri": "ms-settings:taskbar"}},
+        {"id": "notifications", "name": "Notifications", "open": {"uri": "ms-settings:notifications"}},
+        {"id": "date-time", "name": "Date and time", "open": {"uri": "ms-settings:dateandtime"}},
+        {"id": "about", "name": "About", "open": {"uri": "ms-settings:about"}}
+      ],
+      "unverified": ["landmarks"]
+    },
+    {
+      "id": "control-panel",
+      "name": "Control Panel",
+      "open": {"exe": "%system%\\control.exe"},
+      "image": "explorer.exe",
+      "signers": ["Microsoft Windows"],
+      "titles": ["Control Panel", "All Control Panel Items"],
+      "use": "look",
+      "landmarks": [
+        {"what": "address bar", "automationId": "1001"},
+        {"what": "search box", "automationId": "SearchEditBox"}
+      ],
+      "pages": [
+        {"id": "power-options", "name": "Power Options", "open": {"control": "Microsoft.PowerOptions"}, "titles": ["Power Options"]},
+        {"id": "programs", "name": "Programs and Features", "open": {"control": "Microsoft.ProgramsAndFeatures"}, "titles": ["Programs and Features"]},
+        {"id": "network-sharing", "name": "Network and Sharing Center", "open": {"control": "Microsoft.NetworkAndSharingCenter"}, "titles": ["Network and Sharing Center"]},
+        {"id": "devices-printers", "name": "Devices and Printers", "open": {"control": "Microsoft.DevicesAndPrinters"}, "titles": ["Devices and Printers"]}
+      ],
+      "instead": "Power plans, startup apps and other catalog fixes are direct Rig steps; uninstalling is the {app} shorthand.",
+      "unverified": ["titles", "landmarks"]
+    },
+    {
+      "id": "explorer",
+      "name": "File Explorer",
+      "open": {"exe": "%windir%\\explorer.exe"},
+      "image": "explorer.exe",
+      "signers": ["Microsoft Windows"],
+      "use": "look",
+      "landmarks": [
+        {"what": "address bar", "automationId": "1001"},
+        {"what": "search box", "automationId": "SearchEditBox"}
+      ],
+      "instead": "read_pc lists folders and what fills a drive; clearing space is the free-space fix.",
+      "unverified": ["landmarks"]
+    },
+    {
+      "id": "device-manager",
+      "name": "Device Manager",
+      "open": {"msc": "devmgmt.msc"},
+      "image": "mmc.exe",
+      "signers": ["Microsoft Windows"],
+      "titles": ["Device Manager"],
+      "use": "person",
+      "instead": "read_pc reads devices (Get-PnpDevice); the {device} shorthand turns one device off or on; a driver is the {driver} shorthand.",
+      "unverified": ["titles"]
+    },
+    {
+      "id": "task-manager",
+      "name": "Task Manager",
+      "open": {"exe": "%system%\\Taskmgr.exe"},
+      "image": "taskmgr.exe",
+      "signers": ["Microsoft Windows"],
+      "use": "person",
+      "instead": "read_pc reads what runs (Get-Process) and the busiest apps; ending or changing one is a command step.",
+      "unverified": []
+    },
+    {
+      "id": "services",
+      "name": "Services",
+      "open": {"msc": "services.msc"},
+      "image": "mmc.exe",
+      "signers": ["Microsoft Windows"],
+      "titles": ["Services"],
+      "use": "person",
+      "instead": "read_pc reads services (Get-Service); the {service} shorthand sets how one starts.",
+      "unverified": ["titles"]
+    },
+    {
+      "id": "disk-management",
+      "name": "Disk Management",
+      "open": {"msc": "diskmgmt.msc"},
+      "image": "mmc.exe",
+      "signers": ["Microsoft Windows"],
+      "titles": ["Disk Management"],
+      "use": "person",
+      "instead": "read_pc reads disks and volumes (Get-Disk, Get-Volume, Get-Partition).",
+      "unverified": ["titles"]
+    },
+    {
+      "id": "registry-editor",
+      "name": "Registry Editor",
+      "open": {"exe": "%windir%\\regedit.exe"},
+      "image": "regedit.exe",
+      "signers": ["Microsoft Windows"],
+      "titles": ["Registry Editor"],
+      "use": "person",
+      "instead": "read_pc reads a registry key; the {registry} shorthand sets one value.",
+      "unverified": ["titles"]
+    },
+    {
+      "id": "msi-center",
+      "name": "MSI Center",
+      "open": [
+        {"aumid": "9426MICRO-STARINTERNATION.MSICenter_kzh8wxbdkxb8p!App"},
+        {"exe": "%programfiles%\\MSI\\MSI Center\\MSI Center.exe"}
+      ],
+      "image": "msi center.exe",
+      "families": ["9426micro-starinternation.msicenter_kzh8wxbdkxb8p"],
+      "signers": ["Micro-Star International Co., Ltd."],
+      "use": "act",
+      "unverified": ["open", "image", "families", "signers"]
+    },
+    {
+      "id": "intel-optane",
+      "name": "Intel Optane Memory and Storage Management",
+      "open": {"aumid": "AppUp.IntelOptaneMemoryandStorageManagement_8j3eq9eme6ctt!App"},
+      "families": ["appup.inteloptanememoryandstoragemanagement_8j3eq9eme6ctt"],
+      "signers": ["Intel Corporation"],
+      "use": "act",
+      "instead": "read_pc reads disks and their health; Rig doesn't change RAID or Optane volumes from the app's window.",
+      "unverified": ["open", "families"]
+    },
+    {
+      "id": "intel-rst",
+      "name": "Intel Rapid Storage Technology",
+      "open": [
+        {"aumid": "AppUp.IntelRapidStorageTechnology_8j3eq9eme6ctt!App"},
+        {"exe": "%programfiles%\\Intel\\Intel(R) Rapid Storage Technology\\IAStorUI.exe"}
+      ],
+      "families": ["appup.intelrapidstoragetechnology_8j3eq9eme6ctt"],
+      "image": "iastorui.exe",
+      "signers": ["Intel Corporation"],
+      "use": "act",
+      "instead": "read_pc reads disks and their health; Rig doesn't change RAID volumes from the app's window.",
+      "unverified": ["open", "image", "families"]
+    },
+    {
+      "id": "nvidia-app",
+      "name": "NVIDIA app",
+      "open": {"exe": "%programfiles%\\NVIDIA Corporation\\NVIDIA app\\CEF\\NVIDIA app.exe"},
+      "image": "nvidia app.exe",
+      "signers": ["NVIDIA Corporation"],
+      "use": "act",
+      "instead": "Graphics driver settings are the {gpu} step, which reads and sets them directly.",
+      "unverified": ["open", "image"]
+    },
+    {
+      "id": "nvidia-control-panel",
+      "name": "NVIDIA Control Panel",
+      "open": {"aumid": "NVIDIACorp.NVIDIAControlPanel_56jybvy8sckqj!NVIDIACorp.NVIDIAControlPanel"},
+      "image": "nvcplui.exe",
+      "families": ["nvidiacorp.nvidiacontrolpanel_56jybvy8sckqj"],
+      "signers": ["NVIDIA Corporation"],
+      "use": "act",
+      "instead": "Graphics driver settings are the {gpu} step, which reads and sets them directly.",
+      "unverified": []
+    },
+    {
+      "id": "amd-software",
+      "name": "AMD Software",
+      "open": {"exe": "%programfiles%\\AMD\\CNext\\CNext\\RadeonSoftware.exe"},
+      "image": "radeonsoftware.exe",
+      "signers": ["Advanced Micro Devices, Inc."],
+      "use": "act",
+      "instead": "Graphics driver settings are the {gpu} step, which reads and sets them directly.",
+      "unverified": ["open", "image", "signers"]
+    }
+  ]
+}
