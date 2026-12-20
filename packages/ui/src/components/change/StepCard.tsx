@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, helperStep, recipeCaution, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
+import { checkStep, helperStep, taintedReason, recipeCaution, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
 import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, NativeWhat } from "./native";
 import { stale } from "./order";
 import { ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, Printed, RecipeSays, RigSays, Scripts, TouchGlance, Untied } from "./parts";
@@ -418,7 +418,8 @@ function RedCard(p: TierProps) {
   );
   return (
     <Frame tone="t3" title={p.look.title} place={p.place} lead={lead} bare={p.tidy && !p.place} chips={<span className="chip tier-red">{words.chip}</span>}>
-      <Body {...p} {...p.look.red} />
+      {/* After outside text the card's own reasons say why it asks for the word, so the general note isn't repeated. */}
+      <Body {...p} {...p.look.red} tainted={p.tainted && !p.verdict.reasons.includes(taintedReason)} />
       {!p.tidy && p.look.folds()}
       {!p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : p.ready ? (
         <>

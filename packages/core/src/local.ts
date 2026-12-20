@@ -11,8 +11,8 @@ import { describeCall, needsRead, NOT_READ, nowFromUndo, powerSettings, validate
 import { SAVER_SETTINGS, type PowerNow } from "./battery";
 import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
 import { openRevert, protectionRow, revertResult, type OpenRevert } from "./protection";
-import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, type UndoReply } from "./change";
-import { checkScript, ruleWords, rulesVersion } from "./check";
+import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, taintedReason, type UndoReply } from "./change";
+import { checkScript, rulesVersion } from "./check";
 import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
 import { ApiError, SYNC_SEND_ALL, type BoardLayoutReply, type MachineSync, type ReadLayoutRequest, type SyncReply } from "./api";
@@ -1113,12 +1113,12 @@ export class LocalClient implements RigClient {
     if (reply.outcome !== "ready") return reply;
     // The helper runs what it stored, so a card is shown only for the step this app fingerprints the same way.
     if (reply.hash !== (await stepHash(canonical))) return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: STEP_DIFFERS, commands: [], rulesVersion } };
-    if (reply.verdict.tier === 3 && tainted) {
-      return { outcome: "refused", verdict: { status: "refused", why: "tainted", refused: `${ruleWords("tainted")}.`, commands: reply.verdict.commands, rulesVersion } };
-    }
+    // The helper can't see the chat, so the reason a red card asks for its typed word after outside text is added here.
+    const shown = reply.verdict.tier === 3 && tainted && !reply.verdict.reasons.includes(taintedReason)
+      ? { ...reply, verdict: { ...reply.verdict, reasons: [...reply.verdict.reasons, taintedReason] } } : reply;
     for (const [n, p] of this.previewed) if (!(Date.parse(p.expiresAt) > now)) this.previewed.delete(n);
     this.previewed.set(reply.nonce, { step: canonical, verdict: reply.verdict, expiresAt: reply.expiresAt });
-    return reply;
+    return shown;
   }
 
   async applyStep(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
