@@ -1,0 +1,98 @@
+// Computer use: what Rig's AI can ask of the PC's windows, and the one gate every acting step goes through.
+// The AI (packages/ai) only calls a ComputerHost. The app (LocalClient on the desktop) implements it: looking goes to
+// the helper after the person allowed Rig to look at that app in this chat; acting asks the helper to classify the
+// action, runs `decide` (permissions.ts) with the mode and Always allows the app keeps, shows a card when it asks, and
+// only then sends the helper the nonce. Nothing here can set the mode or a grant: only the person's own presses can.
+
+import type { Classified, Mode } from "./permissions";
+
+/** A top-level window the person can see. `window` is the helper's handle for it, valid while the window lives. */
+export interface ScreenWindow {
+  window: string;
+  title: string;
+  image: string;
+  signer: string | null;
+  /** Rig's own name for the app when it is one Rig knows (rules/apps.json), like "Settings" or "MSI Center". */
+  known?: string;
+  /** Why Rig won't look at or touch this window, in plain words. */
+  refused?: string;
+}
+
+/** One window's picture, scaled to fit the model's limits. Coordinates the model sends back are in this picture's pixels. */
+export interface ScreenShot {
+  window: string;
+  /** Base64 PNG. */
+  png: string;
+  width: number;
+  height: number;
+  /** Picture pixels per screen pixel, as screen.classify takes it. */
+  scale: number;
+  /** The look counts as outside content (another app's text), which every shot and tree does. */
+  clean: boolean;
+}
+
+/** One control in a window's UI Automation tree, by the helper's id for it in this tree. */
+export interface TreeNode {
+  id: string;
+  /** Rig's plain words for its type, like "check box". */
+  kind: string;
+  /** The app's own words, at most 80 plain characters. */
+  name: string;
+  automationId?: string;
+  value?: string;
+  /** For a toggle: on, off or mixed. */
+  state?: "on" | "off" | "mixed";
+  selected?: boolean;
+  expanded?: boolean;
+  enabled: boolean;
+  /** The element verbs this control takes. */
+  verbs: ElementVerb[];
+  children?: TreeNode[];
+}
+
+export interface ScreenTree {
+  window: string;
+  /** Valid until it expires; an element action names it with a node id. */
+  treeId: string;
+  expiresAt: string;
+  root: TreeNode;
+  /** Nodes left out to keep it short. */
+  more: number;
+}
+
+export type ElementVerb = "invoke" | "toggle" | "select" | "expand" | "collapse" | "setValue" | "focus";
+
+/** What the AI wants to do in one window: a UI Automation verb on a tree node, or a computer-toolset member in picture pixels. */
+export type ScreenAction =
+  | { via: "element"; treeId: string; node: string; verb: ElementVerb; value?: string }
+  | { via: "pointer"; member: "left_click" | "double_click" | "right_click" | "mouse_move" | "scroll"; coordinate: [number, number]; scale: number; scroll?: { direction: "up" | "down" | "left" | "right"; amount: number }; modifiers?: string }
+  | { via: "keys"; member: "type" | "key"; text: string };
+
+/** How one acting step ended, in words for the AI and the person. */
+export type ActResult =
+  | { done: true; words: string; front: "same" | "app" | "other" }
+  | { done: false; why: "denied" | "refused" | "changed" | "stopped" | "plan" | "expired"; words: string };
+
+/** What the gate shows on a card and gets back. The UI implements `ask`; the app's gate calls it. */
+export interface PermissionAsk {
+  classified: Classified;
+  /** Plain words: what Rig is about to do. Built by Rig's code from the classification, never the model's words. */
+  doing: string;
+  why: string;
+  canAlways: boolean;
+  /** A crop of the last picture around the target, when there is one. */
+  crop?: string;
+}
+
+export interface ComputerHost {
+  /** The current mode, for the AI's words only. The gate reads it again at act time. */
+  mode(): Mode;
+  windows(): Promise<ScreenWindow[]>;
+  /** Opens a known app (rules/apps.json) the way Rig knows how, and answers its window. Counts as acting: it goes through the gate. */
+  open(app: string): Promise<ScreenWindow | ActResult>;
+  /** Looking: asks the person once per app per chat before the first shot or tree of it. */
+  shot(window: string): Promise<ScreenShot | ActResult>;
+  tree(window: string, opts?: { depth?: number; find?: string }): Promise<ScreenTree | ActResult>;
+  /** Acting: classify, decide, maybe ask, then act. One call per step; the AI never sees a nonce. */
+  act(window: string, action: ScreenAction): Promise<ActResult>;
+}
