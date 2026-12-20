@@ -326,7 +326,7 @@ sealed class WindowsUpdateStep : INativeStep, IExpectsChanges
         ["unhide"] = (1, "Windows offers this update again."),
         ["pause"] = (2, "Windows won't install any update, security fixes too, until the pause ends. Undo puts it back as it was."),
         ["resume"] = (1, "Windows goes back to installing updates by itself."),
-        ["uninstall"] = (3, "Rig can't put an uninstalled update back. Windows Update offers it again later, unless you hide it."),
+        ["uninstall"] = (3, "Meant for an update that came right before trouble. Windows Update offers it again later, unless you hide it."),
     };
 
     public const int MaxInstall = 10;

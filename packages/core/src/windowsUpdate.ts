@@ -129,10 +129,9 @@ export function pausedUntil(list: UpdateList | undefined, now = Date.now()): num
 
 const D = 864e5;
 
-/** "Dec 27", with the year when it isn't this one. */
+/** "Dec 27", or "Jan 3": the year only for a day most of a year away, since a pause or a recent update is never that far. */
 export function dayWords(at: number, now = Date.now()): string {
-  const d = new Date(at);
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: "numeric" } : {}) });
+  return new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(Math.abs(at - now) > 300 * D ? { year: "numeric" } : {}) });
 }
 
 /** "Today", "Yesterday", "3 days ago", or the day. */
@@ -255,7 +254,7 @@ export const WINDOWS_UPDATE_WHY: Record<WindowsUpdateAction, string> = {
   unhide: "Windows offers this update again.",
   pause: "Windows won't install any update, security fixes too, until the pause ends. Undo puts it back as it was.",
   resume: "Windows goes back to installing updates by itself.",
-  uninstall: "Rig can't put an uninstalled update back. Windows Update offers it again later, unless you hide it.",
+  uninstall: "Meant for an update that came right before trouble. Windows Update offers it again later, unless you hide it.",
 };
 
 /** The changes log's title for each action. */
@@ -293,6 +292,14 @@ export function stateWords(state: string): string {
   return s[0].toUpperCase() + s.slice(1);
 }
 
+/** A state in a word or two, for a card's before and after: the restart and a failure's code are said beside it. */
+export function stateShort(state: string): string {
+  const s = state.trim();
+  if (isInstalled(s)) return "Installed";
+  if (failedCode(s)) return "Failed";
+  return stateWords(s);
+}
+
 /** Whether a state is installed, with or without a restart to finish it. */
 export const isInstalled = (state: string) => /^installed/.test(state.trim());
 export const needsRestart = (state: string) => /restart needed/.test(state);
@@ -315,7 +322,7 @@ function rows(op: WindowsUpdateOp, before?: string, after?: string): [string, st
     case "install": case "hide": case "unhide": {
       const was = updateLines(before), now = updateLines(after);
       const want = op.action === "install" ? "Installed" : op.action === "hide" ? "Hidden" : "Offered";
-      return (op.ids ?? []).map((_id, i) => [was[i]?.name ?? now[i]?.name ?? `Update ${i + 1}`, before === undefined ? "As it is now" : stateWords(was[i]?.state ?? ""), after === undefined ? want : stateWords(now[i]?.state ?? "")]);
+      return (op.ids ?? []).map((_id, i) => [was[i]?.name ?? now[i]?.name ?? `Update ${i + 1}`, before === undefined ? "As it is now" : stateShort(was[i]?.state ?? ""), after === undefined ? want : stateShort(now[i]?.state ?? "")]);
     }
     case "pause": {
       const end = new Date(Date.now() + (op.weeks ?? 1) * 7 * D);
@@ -324,7 +331,7 @@ function rows(op: WindowsUpdateOp, before?: string, after?: string): [string, st
     case "resume":
       return [["Windows Update", pauseWords(before), after === undefined ? "Not paused" : pauseWords(after)]];
     case "uninstall": {
-      const word = (l?: string) => stateWords(updateLines(l)[0]?.state ?? "");
+      const word = (l?: string) => { const st = updateLines(l)[0]?.state ?? ""; return /^removed/.test(st) ? "Removed" : stateWords(st); };
       return [[`KB${op.kb}`, before === undefined ? "Installed" : word(before), after === undefined ? "Removed" : word(after)]];
     }
   }

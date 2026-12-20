@@ -42,7 +42,7 @@ describe("the Windows Update op", () => {
     expect(checkStep(wu({ action: "resume" }))).toMatchObject({ status: "allowed", tier: 1 });
     const out = checkStep(wu({ action: "uninstall", kb: "5046617" }));
     expect(out).toMatchObject({ status: "allowed", tier: 3, admin: true });
-    expect(out.status === "allowed" && out.reasons.join(" ")).toMatch(/can't put an uninstalled update back/);
+    expect(out.status === "allowed" && out.reasons.join(" ")).toMatch(/right before trouble\. Windows Update offers it again later/);
     const install = checkStep(wu({ action: "install", ids: [LCU] }));
     expect(install.status === "allowed" && install.reasons.join(" ")).toMatch(/restore point.*never restarts your PC/);
   });
@@ -54,9 +54,9 @@ describe("the Windows Update op", () => {
     const op: WindowsUpdateOp = { name: "windowsUpdate", action: "install", ids: [LCU, DRIVER] };
     expect(nativeRows(op, "KB5050575: waiting\nRealtek - MEDIA: downloaded")).toEqual([["KB5050575", "Waiting", "Installed"], ["Realtek - MEDIA", "Downloaded", "Installed"]]);
     expect(nativeRows(op, "KB5050575: waiting\nRealtek - MEDIA: downloaded", "KB5050575: installed, restart needed\nRealtek - MEDIA: downloaded, the install failed (0x80240022)"))
-      .toEqual([["KB5050575", "Waiting", "Installed, restart needed"], ["Realtek - MEDIA", "Downloaded", "Downloaded, the install failed (0x80240022)"]]);
+      .toEqual([["KB5050575", "Waiting", "Installed"], ["Realtek - MEDIA", "Downloaded", "Failed"]]);
     expect(nativeRows({ name: "windowsUpdate", action: "resume" }, "Paused until 2026-12-27 14:00", "Not paused")).toEqual([["Windows Update", "Paused until Dec 27", "Not paused"]]);
-    expect(nativeRows({ name: "windowsUpdate", action: "uninstall", kb: "5046617" }, "KB5046617: installed", "KB5046617: removed, restart needed")).toEqual([["KB5046617", "Installed", "Removed, restart needed"]]);
+    expect(nativeRows({ name: "windowsUpdate", action: "uninstall", kb: "5046617" }, "KB5046617: installed", "KB5046617: removed, restart needed")).toEqual([["KB5046617", "Installed", "Removed"]]);
   });
 
   it("approves exactly the updates and the action the card showed", async () => {
@@ -85,6 +85,8 @@ describe("the list's words", () => {
     expect(updatesHead(list({ waiting: [waiting({ kind: "driver" })] }), now)).toEqual({ text: "1 update waiting", tone: "quiet" });
     expect(updatesHead(list({ waiting: [waiting({ restart: true }), waiting({ id: NET, restart: true })] }), now).text).toBe("2 updates waiting, 2 need a restart");
     expect(updatesHead(list({ waiting: [waiting({})], pausedUntil: now + 7 * D }), now)).toEqual({ text: "Paused until Dec 27: 1 update waiting", tone: "look" });
+    // A pause into the new year is named by its day alone: it's never most of a year away.
+    expect(updatesHead(list({ pausedUntil: now + 14 * D }), now).text).toBe("Paused until Jan 3");
     // A pause that has ended reads as none.
     expect(pausedUntil(list({ pausedUntil: now - 1 }), now)).toBeNull();
   });

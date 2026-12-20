@@ -244,9 +244,9 @@ const windowsUpdate: NativePart<WindowsUpdateOp> = {
   changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
   more: (op) => {
     switch (op.action) {
-      case "install": return <p className="cc-note">Windows downloads and installs them the way Settings does. It can take 10 to 30 minutes, and the card waits for it. Rig makes a restore point first and never restarts your PC.</p>;
+      case "install": return <p className="cc-note">It can take 10 to 30 minutes, and the card waits for it. You can keep working.</p>;
       case "pause": return <p className="cc-note">Windows installs nothing while it's paused, security fixes included. When the pause ends, it catches up by itself.</p>;
-      case "uninstall": return <p className="cc-note">Windows removes it, and a restart finishes that. Rig won't restart your PC. Windows Update offers it again later: hide it to stop that.</p>;
+      case "uninstall": return <p className="cc-note">A restart finishes it. Rig won't restart your PC.</p>;
       default: return null;
     }
   },

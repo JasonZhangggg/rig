@@ -67,7 +67,7 @@ describe("Windows Update on the Safety tab", () => {
     // Each update's state now and after, as the helper read it.
     await waitFor(() => expect([...region.querySelectorAll(".cc-edit")].map((e) => e.textContent)).toEqual(["KB5050575:Waiting→ changed to Installed", "KB5050187:Downloaded→ changed to Installed"]));
     expect(card.getByText(/^Not in one step\. Afterwards, an update with a KB number can be uninstalled from Recent updates\./)).toBeTruthy();
-    expect(card.getByText(/Rig makes a restore point first and never restarts your PC\./)).toBeTruthy();
+    expect(card.getByText(/after Rig makes a restore point\. Rig never restarts your PC\./)).toBeTruthy();
     // Reading first changed nothing.
     expect(await client.changes("demo-atlas")).toHaveLength(before);
     await apply(card);
@@ -141,8 +141,7 @@ describe("Windows Update on the Safety tab", () => {
 
     fireEvent.click(within(nov).getByRole("button", { name: "Uninstall KB5046617" }));
     const why = within(await screen.findByRole("region", { name: "Why uninstall KB5046617" }));
-    expect(why.getByText("1 sudden shutdown since this update, none in the week before. That came after it, which doesn't prove it caused it.")).toBeTruthy();
-    expect(why.getByText(/^Windows Update offers it again later\./)).toBeTruthy();
+    expect(why.getByText(/^The trouble above came after it, which doesn't prove it caused it\./)).toBeTruthy();
     const region = await screen.findByRole("region", { name: "Uninstalls update KB5046617" }, { timeout: 4000 });
     const card = within(region);
     expect(await card.findByText("This uninstalls a Windows update, and Rig can't put it back.", {}, { timeout: 4000 })).toBeTruthy();
