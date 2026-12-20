@@ -317,7 +317,7 @@ describe("A part's page", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Corsair RM750x" })).toBeTruthy();
     expect(screen.getByText(/You added it/)).toBeTruthy();
     expect(screen.queryByText(/Rig can't see your power supply/)).toBeNull();
-    fireEvent.change(screen.getByLabelText(/What wattage is it/), { target: { value: "750" } });
+    fireEvent.change(screen.getByLabelText(/What wattage is your Corsair RM750x\?/), { target: { value: "750" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByText(/Your power supply:/).textContent).toMatch(/750 W/);
     expect(JSON.parse(localStorage.getItem("rig.shop.demo-atlas")!).psuW).toBe(750);
