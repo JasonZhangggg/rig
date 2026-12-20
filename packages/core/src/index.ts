@@ -4,6 +4,7 @@ export * from "./drives";
 export * from "./windowsUpdate";
 export * from "./diskSetup";
 export * from "./driveCare";
+export * from "./running";
 export * from "./driveName";
 export * from "./optane";
 export * from "./smart";
