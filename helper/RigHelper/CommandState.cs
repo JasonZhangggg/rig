@@ -509,6 +509,13 @@ public sealed class Sentinels(Person person, string work)
     static readonly HashSet<string> NewVersions = new(StringComparer.OrdinalIgnoreCase)
         { "WinDefend", "WdNisSvc", "MDCoreSvc", "Sense", "SecurityHealthService", "MicrosoftEdgeElevationService" };
 
+    /// A service a driver package installs runs from that package's folder in Windows' driver store, whose name ends in a
+    /// hash that changes with each version ("nv_dispi.inf_amd64_9b3f1c3fbb6e3a0d"). Only Windows' own driver setup can
+    /// put files there, and switching the driver to another version moves the service to that version's folder, so the
+    /// hash is left out: the service is still seen, and a move to another package or anywhere else is still a change.
+    internal static string DriverStoreNeutral(string path) =>
+        Regex.Replace(path, @"(\\DriverStore\\FileRepository\\[^\\]+?\.inf_[a-z0-9]+_)[0-9a-f]{16}(?=\\)", "$1*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     /// Google's updater adds a service for each version it installs, named for that version and nothing else: a new one is
     /// still seen, but what it runs and how it starts aren't watched.
     static readonly Regex PerVersion = new(@"^GoogleUpdater(Internal)?Service\d+(\.\d+){3}\z", RegexOptions.CultureInvariant);
@@ -577,7 +584,7 @@ public sealed class Sentinels(Person person, string work)
                     items[name + Sep + "program"] = "";
                     continue;
                 }
-                items[name + Sep + "program"] = NewVersions.Contains(name) ? "" : s.GetValue("ImagePath", "", RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? "";
+                items[name + Sep + "program"] = NewVersions.Contains(name) ? "" : DriverStoreNeutral(s.GetValue("ImagePath", "", RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? "");
                 if (!SelfStarting.Contains(name)) items[name + Sep + "start"] = s.GetValue("Start")?.ToString() ?? "";
                 using var p = s.OpenSubKey("Parameters");
                 if (p?.GetValue("ServiceDll", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string dll) items[name + Sep + "dll"] = dll;

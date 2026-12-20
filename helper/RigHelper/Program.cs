@@ -78,6 +78,7 @@ public static class Program
             problems.AddRange(Security.SelfChecks());
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
+            problems.AddRange(Drivers.SelfChecks());
             problems.AddRange(NetworkCheck.SelfChecks(all));
             var (gpuChecks, gpuProblems) = Gpu.SelfTest();
             all["gpu"] = gpuChecks;
@@ -506,6 +507,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "cleanup.sizes" => Cleanup.Sizes(owner),
         "network" => NetworkCheck.Read(p?["start"] is JsonValue start && start.TryGetValue(out bool s) && s),
         "devices" => Json.From(Devices.Read()),
+        "drivers" => Json.From(Drivers.Read()),
         "fix.read" => Steps.Read(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "apply" => Steps.Apply(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "recorder.probes" => ProbeStore.Edit(p, hw),

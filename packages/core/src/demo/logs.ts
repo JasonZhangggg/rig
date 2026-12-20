@@ -46,14 +46,20 @@ export function hotEvening(now: number): number {
 
 const RESET_AFTER = 31 * MIN + 24_000;
 
+/** When Atlas's two graphics driver resets happened: the one the recording caught, then the one a week before it. */
+export function demoResets(now: number): [latest: number, earlier: number] {
+  const reset = hotEvening(now) + RESET_AFTER;
+  return [reset, reset - 7 * DAY + 14 * MIN];
+}
+
 /** Atlas's event log for the last month: the driver reset the recording caught, an earlier one, and the usual odds and ends. */
 export function demoEvents(kind: Inventory["machine"]["kind"], now: number, sinceMs = 0): RawEvent[] {
   if (kind !== "tower") return [];
   const at = (daysAgo: number, h: number, m: number) => { const d = new Date(now - daysAgo * DAY); d.setHours(h, m, 12, 0); return d.getTime(); };
-  const reset = hotEvening(now) + RESET_AFTER;
+  const [reset, earlier] = demoResets(now);
   const list: RawEvent[] = [
     { t: reset, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
-    { t: reset - 7 * DAY + 14 * MIN, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
+    { t: earlier, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
     { t: at(2, 23, 12), log: "Application", source: "Application Error", id: 1000, level: "error", message: "Faulting application name: Discord.exe, version: 1.0.9171.0, faulting module name: discord_voice.node, exception code: 0xc0000005" },
     { t: at(9, 7, 55), log: "System", source: "Microsoft-Windows-Kernel-Power", id: 41, level: "critical", message: "The system has rebooted without cleanly shutting down first. This error could be caused if the system stopped responding, crashed, or lost power unexpectedly." },
     { t: at(12, 18, 3), log: "System", source: "Service Control Manager", id: 7031, level: "error", message: "The Steam Client Service service terminated unexpectedly. It has done this 1 time(s)." },
