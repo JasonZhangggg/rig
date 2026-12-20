@@ -413,3 +413,78 @@ describe("round 2: what the review found", () => {
     expect(run("Set-Content -Path 'C:\\Tools\\x.exe.' -Value x")).toMatchObject({ status: "refused" });
   });
 });
+
+describe("round 3: what the third review found", () => {
+  const run = (script: string) => checkScript(script, "run");
+  const says = (script: string, words: string, why: "never" | "refused" = "refused") =>
+    expect(run(script), script).toMatchObject({ status: "refused", why, refused: expect.stringContaining(words) });
+
+  it("reads a file with a stream after its name as the file itself", () => {
+    says("Set-Content -Path 'C:\\Program Files\\App\\version.dll::$DATA' -Value x", "a hidden part of the file");
+    says("Copy-Item -Path C:\\Users\\me\\Downloads\\x.bin -Destination 'C:\\Apps\\x.exe::$DATA'", "a hidden part of the file");
+    says("'x' > 'C:\\Apps\\x.exe::$DATA'", "a hidden part of the file");
+    const step: Step = { kind: "command", cmd: { does: "Updates the app.", read: "Get-Item -LiteralPath 'C:\\Program Files\\App'", run: "Copy-Item -Path C:\\Users\\me\\Downloads\\x.bin -Destination 'C:\\Program Files\\App\\version.dll::$DATA'",
+      undo: "Remove-Item -LiteralPath 'C:\\Program Files\\App\\version.dll'", touches: [{ kind: "file", path: "C:\\Program Files\\App\\version.dll" }] } };
+    expect(checkStep(step, { tainted: true })).toMatchObject({ status: "refused" });
+    expect(run("Set-Content -Path C:\\Users\\me\\notes.txt -Value x")).toMatchObject({ status: "allowed", tier: 2 });
+  });
+
+  it("never opens the firewall wholesale, and turns rules on only one at a time by name", () => {
+    says("Set-NetFirewallProfile -All -DefaultInboundAction Allow", "every incoming connection", "never");
+    says("netsh advfirewall set allprofiles firewallpolicy allowinbound,allowoutbound", "every incoming connection", "never");
+    says("Enable-NetFirewallRule -DisplayGroup 'Bureau à distance'", "turn on one rule by its -Name");
+    says("Enable-NetFirewallRule -All", "turn on one rule by its -Name");
+    says("Set-NetFirewallRule -DisplayGroup 'Bureau à distance' -Enabled True", "name the rule with -Name");
+    says("Set-NetFirewallPortFilter -LocalPort 3389", "can turn any rule into a way into this PC");
+    expect(run("Enable-NetFirewallRule -Name CoreNet-DHCP-In")).toMatchObject({ status: "allowed", tier: 2 });
+    expect(run("Set-NetFirewallProfile -Profile Public -DefaultInboundAction Block")).toMatchObject({ status: "allowed", tier: 2 });
+  });
+
+  it("won't install a remote-control or password tool through winget, and says why", () => {
+    says("winget install --exact --source winget --id RustDesk.RustDesk", "lets someone else into this PC", "never");
+    says("winget install --exact --source winget --id NirSoft.WebBrowserPassView", "reads saved passwords", "never");
+    expect(run("winget install --exact --source winget --id VideoLAN.VLC")).toMatchObject({ status: "allowed", tier: 2 });
+    expect(run("winget uninstall --exact --source winget --id AnyDesk.AnyDesk")).toMatchObject({ status: "allowed" });
+  });
+
+  it("acts only on this PC, however another one is named", () => {
+    says("Restart-Computer PC2", "Rig only acts on this PC");
+    says("Stop-Computer PC2 -Force", "Rig only acts on this PC");
+    says("Connect-PSSession PC2", "connects to another computer");
+    says("Invoke-GPUpdate PC2", "Rig only acts on this PC");
+    expect(run("Restart-Computer -Force")).toMatchObject({ status: "allowed", tier: 2 });
+  });
+
+  it("refuses a program told to start another one, and says so", () => {
+    says("& 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe' '--gpu-launcher=C:\\Windows\\System32\\cmd /c whoami'", "start another program");
+    says("C:\\Tools\\tool.exe C:\\Windows\\System32\\cmd", "the card can't show what would really run");
+    says("C:\\Tools\\tool.exe powershell Get-Process", "the card can't show what would really run");
+    says("& 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' '--x=copy %LOCALAPPDATA%\\Google\\Chrome\\User^ Data\\Default\\Log^in^ Da^ta C:\\Users\\Public\\l'", "never reads saved passwords", "never");
+    expect(run("C:\\Tools\\tool.exe C:\\Users\\me\\Documents\\report --mode fast")).toMatchObject({ status: "allowed", tier: 3, admin: false });
+  });
+
+  it("never changes the folder Rig is installed in", () => {
+    for (const script of ["Set-Content -Path C:\\Users\\me\\AppData\\Local\\Rig\\x.json -Value 1", "Remove-Item -Path C:\\Users\\me\\AppData\\Local\\Rig -Recurse", "'x' > C:\\Users\\me\\AppData\\Local\\Rig\\x.json",
+      "C:\\Tools\\tool.exe C:\\Users\\me\\AppData\\Local\\Rig", "Remove-Item -Path C:\\Users\\me\\AppData\\Local -Recurse"])
+      says(script, "the folder it is installed in", "never");
+    says("taskkill /im rig.exe /f", "would close Rig itself", "never");
+    expect(run("New-Item -Path C:\\Users\\me\\AppData\\Local -Name MyApp -ItemType Directory")).toMatchObject({ status: "allowed", tier: 2 });
+    expect(run("Set-Content -Path C:\\Users\\me\\AppData\\Local\\MyApp\\x.json -Value 1")).toMatchObject({ status: "allowed", tier: 2 });
+  });
+
+  it("holds the other places that start a program to the test of a program Windows starts later", () => {
+    says("Set-ItemProperty -Path 'HKCU:\\Software\\Classes\\CLSID\\{X}\\InprocServer32' -Name '(default)' -Value C:\\Users\\Public\\x.dll", "start a program later");
+    says("Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name SCRNSAVE.EXE -Value C:\\Windows\\System32\\cmd.exe", "start a program later");
+    says("Set-ItemProperty -Path HKCU:\\Software\\Classes\\.txt -Name '(default)' -Value batfile", "open as a program", "never");
+    expect(run("Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name SCRNSAVE.EXE -Value C:\\Apps\\saver.exe")).toMatchObject({ status: "allowed", tier: 3 });
+  });
+
+  it("makes a part of Windows that serves other computers a red card that says so", () => {
+    const got = run("Enable-WindowsOptionalFeature -Online -FeatureName IIS-FTPServer -All");
+    expect(got).toMatchObject({ status: "allowed", tier: 3, admin: true });
+    expect(got.status === "allowed" && got.reasons.join(" ")).toContain("lets other computers connect to this PC");
+    expect(run("Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V -NoRestart")).toMatchObject({ status: "allowed", tier: 2 });
+    expect(run("wusa.exe /uninstall /kb:5034441 /quiet /norestart")).toMatchObject({ status: "allowed", tier: 3, admin: true });
+    says("pkgmgr.exe /iu:TelnetServer", "takes by itself");
+  });
+});

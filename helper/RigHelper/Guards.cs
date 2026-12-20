@@ -169,6 +169,25 @@ public static class Guards
         return null;
     }
 
+    /// Why Rig won't install this driver file, or null. One that says it is firmware flashes the BIOS, or a part's own
+    /// firmware, at the next restart, which no command's text can show. A file that isn't there installs nothing.
+    static string? Firmware(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            if (new FileInfo(path).Length > 4 * 1024 * 1024) return $"The driver file {path} is too big for Rig to read, so it can't be sure it isn't a firmware update. Nothing ran.";
+            string text = File.ReadAllText(path).ToLowerInvariant();
+            return System.Text.RegularExpressions.Regex.IsMatch(text, @"^[ \t]*class[ \t]*=[ \t]*firmware", System.Text.RegularExpressions.RegexOptions.Multiline) || text.Contains("f2e7dd72-6468-4e36-b6f1-6488f42c1b52")
+                ? $"The driver file {path} is a firmware (BIOS) update, which can stop this PC starting for good. Rig never installs those. Nothing ran."
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            return $"Rig couldn't read the driver file {path}, so it can't be sure it isn't a firmware update. Nothing ran.";
+        }
+    }
+
     /// Why this step isn't offered or run on this PC, or null. `found` is every command the step's scripts hold. `running`:
     /// the change is about to run (not only shown).
     public static string? Check(IEnumerable<FoundCommand> found, string personSid, bool running = false)
@@ -186,6 +205,9 @@ public static class Guards
             if (kind is not ("program" or "later" or "service")) continue;
             if (Program(g[(colon + 1)..], kind == "later" && elevated ? "service" : kind, running) is string no) return no;
         }
+
+        foreach (string g in guards.Where(g => g.StartsWith("inf:", StringComparison.Ordinal)))
+            if (Firmware(g["inf:".Length..]) is string no) return no;
 
         if (guards.Any(g => g.StartsWith("disk:", StringComparison.Ordinal) || g.StartsWith("letter:", StringComparison.Ordinal)))
         {

@@ -90,6 +90,8 @@ public static partial class CommandSelfTest
             Check("a Run value the card shows stays, and undo removes it", () => ShownRunKey(ctx));
             Check("the disk Windows runs from and administrators are refused on this PC", Guarded);
             Check("a program is looked at before it runs or is started later", Programs);
+            Check("a driver file that is a firmware update is refused", FirmwareDriver);
+            Check("the folder Rig is installed in is refused wherever it is", () => OwnFolder(ctx));
             Check("what a command Rig doesn't know added stays only when its program could go on a card", () => AddedStays(ctx));
             Check("an app running as administrator is refused", () => ElevatedApp(ctx));
             Check("command.read", () => ReadOnly(ctx));
@@ -677,6 +679,53 @@ public static partial class CommandSelfTest
     }
 
     /// The guards' own rules, on a made-up PC: disk 0 holds Windows (C:) and a data drive (D:), disk 1 holds E:.
+    static IEnumerable<string> FirmwareDriver()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "rig-selftest-inf-" + CommandStore.NewId());
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string firmware = Path.Combine(dir, "fw.inf"), byId = Path.Combine(dir, "id.inf"), net = Path.Combine(dir, "net.inf");
+            File.WriteAllText(firmware, "[Version]\r\nSignature = \"$WINDOWS NT$\"\r\n  Class = Firmware\r\n");
+            File.WriteAllText(byId, "[Version]\r\nClassGuid={F2E7DD72-6468-4E36-B6F1-6488F42C1B52}\r\n", System.Text.Encoding.Unicode);
+            File.WriteAllText(net, "[Version]\r\nClass=Net\r\n; Class=Firmware is another kind\r\n");
+            static string? Said(string path) => Guards.Check([new FoundCommand("pnputil", "", 3, "run", Guards: [$"inf:{CommandCheck.Fold(path)}"])], "S-1-5-21-1-2-3-1001");
+            if (Said(firmware) == null) yield return "a driver file of class Firmware was let through";
+            if (Said(byId) == null) yield return "a driver file with the firmware class id was let through";
+            if (Said(net) is string no) yield return $"a network driver file was refused: {no}";
+            if (Said(Path.Combine(dir, "none.inf")) != null) yield return "a driver file that isn't there was refused";
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    static IEnumerable<string> OwnFolder(Context ctx)
+    {
+        (string Script, bool Never)[] cases =
+        [
+            (@"Set-Content -Path D:\Apps\Rig\x.json -Value 1", true), (@"Remove-Item -Path D:\Apps\Rig\WebView2Loader.bin", true), (@"Remove-Item -Path D:\Apps -Recurse", true),
+            (@"'x' > D:\Apps\Rig\x.json", true), (@"Set-Content -Path D:\Apps\Other\x.json -Value 1", false), (@"New-Item -Path D:\Apps -Name Other -ItemType Directory", false),
+        ];
+        var parsed = ctx.Rig.Parse(cases.Select(c => c.Script).ToList());
+        if (parsed.Count != cases.Length) { yield return $"the parser answered for {parsed.Count} of {cases.Length} scripts"; yield break; }
+        try
+        {
+            CommandCheck.TestOnlyOwnFolders = () => [@"d:\apps\rig"];
+            for (int k = 0; k < cases.Length; k++)
+            {
+                var got = CommandCheck.CheckScript(cases[k].Script, "run", parsed[k]);
+                bool never = !got.Allowed && got.Why == "never";
+                if (never != cases[k].Never) yield return $"{cases[k].Script} was {(got.Allowed ? $"allowed at tier {got.Tier}" : $"refused as {got.Why}: {got.Refused}")}";
+            }
+        }
+        finally { CommandCheck.TestOnlyOwnFolders = null; }
+        CommandCheck.TestOnlyOwnFolders = () => [];
+        try
+        {
+            if (!CommandCheck.CheckScript(cases[0].Script, "run", parsed[0]).Allowed) yield return "a folder that isn't Rig's was refused";
+        }
+        finally { CommandCheck.TestOnlyOwnFolders = null; }
+    }
+
     static IEnumerable<string> Guarded()
     {
         static FoundCommand With(params string[] guards) => new("Test", "", 3, "run", Guards: guards);

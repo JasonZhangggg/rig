@@ -17,8 +17,8 @@ interface Form { starts?: string[]; has?: string[]; params?: string[]; prefix?: 
 interface Targets { kind: "path" | "service"; values?: string[]; names?: string[]; renames?: string[]; leaves?: boolean; at?: number[]; write?: boolean; places?: boolean; content?: boolean }
 interface Entry extends Outcome { name: string; exe?: boolean; literal?: boolean; blocks?: boolean; read?: Form[]; when?: (Match & Outcome)[]; targets?: Targets }
 interface TextRule { says: string; contains: string[] }
-/** A protected place whose values name a program Windows starts by itself: `runs` are the parameters that give it, `writers` the commands that set one, `makers` those that may make the place with no value, `others` those that only read or remove. */
-interface StartsRule extends TextRule { runs?: string[]; writers?: string[]; makers?: string[]; others?: string[] }
+/** A protected place whose values name a program Windows starts by itself: `runs` are the parameters that give it, `writers` the commands that set one, `makers` those that may make the place with no value, `others` those that only read or remove. `empty`: a value written out as nothing names no program, so it may be set. */
+interface StartsRule extends TextRule { runs?: string[]; writers?: string[]; makers?: string[]; others?: string[]; empty?: boolean }
 interface ReadRoot { root: string; ends?: string[] }
 interface Rules {
   version: number;
@@ -40,10 +40,10 @@ interface Rules {
   constructs: Record<string, string>;
   verbs: Record<string, Tier>;
   verbSays: string[];
-  unknownCommand: { changes: string[]; never: (TextRule & { args?: string[] })[]; hosts: { says: string; contains: string[]; is: string[] }; code: string[]; inline: string[]; remote: string[]; fetched: string[] };
+  unknownCommand: { changes: string[]; never: (TextRule & { args?: string[] })[]; hosts: { says: string; contains: string[]; is: string[] }; code: string[]; inline: string[]; launch: string[]; remote: string[]; fetched: string[] };
   aliases: Record<string, string>;
   neverText: (TextRule & { applies: "any" | "change" })[];
-  neverPlaces: { says: string; places: string[]; inside?: boolean }[];
+  neverPlaces: { says: string; places: string[]; inside?: boolean; within?: boolean }[];
   protectText: StartsRule[];
   fileEdit: { formats: Record<string, string[]>; never: TextRule[]; tier3: TextRule[]; at: string[]; iniValue: string[]; hidden: string[] };
   commands: Entry[];
@@ -59,7 +59,7 @@ const DISGUISED = new RegExp(`[${R.disguised.map((r) => r.split("-").map((h) => 
 /** The form text rules are matched against. The helper does the same; see `about` in the rules. */
 function squash(text: string): string {
   let flat = fold(text).replaceAll("hkey_local_machine", "hklm").replaceAll("hkey_current_user", "hkcu").replaceAll("/", "\\")
-    .replace(/[`'"+: \t\r\n]/g, "").replace(/\\+/g, "\\");
+    .replace(/[`'"+:^ \t\r\n]/g, "").replace(/\\+/g, "\\");
   // Windows reads a path without its `x\..` steps back, its `.` parts and the dots at the end of a part, so the text is matched without them.
   for (let next = flat.replace(/[^\\]+\\\.\.\\/, ""); next !== flat; next = flat.replace(/[^\\]+\\\.\.\\/, "")) flat = next;
   return flat.replace(/\.+\\/g, "\\").replace(/\\+/g, "\\");
@@ -108,6 +108,11 @@ export const covers = (touch: string, place: string) => place === touch || place
 /** A place Windows would read as another one: a `..` part, a `.` part after a backslash, or, in a file's full path, a part that ends in a dot or a space. */
 const dots = (place: string) => /(^|\\)\.\.(\\|$)/.test(place) || /\\\.(\\|$)/.test(place) || (/^[a-z]:\\/.test(place) && /[. ](\\|$)/.test(place));
 
+/** A file named with a colon after its drive letter: a stream, which Windows can read as the file itself (`x.exe::$DATA` is `x.exe`). */
+const streamed = (place: string) => /^[a-z]:\\/.test(place) && place.indexOf(":", 2) > 0;
+/** Whether a place names a program, script or shortcut by its ending, read the way Windows opens it. */
+const programPlace = (place: string) => R.paths.programs.some((p) => place.endsWith(p) || opened(place).endsWith(p));
+
 /** A variable or drive path that decides which program or parameters a command really gets. */
 function pinned(name: string): boolean {
   const low = fold(name).replace(/^\$/, "").replace(/^(global|script|local|private):/, "").replace(/^variable:\\?/, "").replace(/^env:\\?/, "env:");
@@ -155,6 +160,9 @@ const switchLike = (low: string) => /^(-|--|\/)[a-z?]/.test(low);
 /** A name Rig takes for a script host or interpreter, which runs code the card can't show. */
 const hostName = (base: string) => U.hosts.contains.some((c) => base.includes(c)) || U.hosts.is.includes(base.replace(/[-_.]?(x?64|x?86|32)$/, "").replace(/[\d.]+$/, "").replace(/w$/, "")) || U.hosts.is.includes(base);
 
+/** A name Rig has an `exe` entry for, refuses by name, or takes for a script host. */
+const namesProgram = (base: string) => !!base && (R.commands.some((e) => e.exe && fold(e.name) === base) || U.never.some((n) => n.contains.some((c) => base.includes(fold(c)))) || hostName(base));
+
 /**
  * What the arguments of a program Rig doesn't know hide, or null: code the card can't show (a script or program file,
  * a switch that takes code, a file of more arguments) or another computer (a switch that names one, an address).
@@ -164,6 +172,7 @@ function hides(texts: string[]): [string, string] | null {
     const low = fold(text), head = low.split(/[:=]/)[0];
     // A switch that takes code, or one with code joined straight on (-e"print(1)" reaches the program as -eprint(1)).
     if (switchLike(low) && (U.inline.includes(head) || /[(;{]/.test(low))) return ["inline-code", text];
+    if (switchLike(low) && U.launch.some((w) => head.includes(w))) return ["launcher", text];
     if (switchLike(low) && U.remote.some((p) => head.startsWith(p))) return ["other-computer", text];
     if (low.startsWith("@") && low.length > 1) return ["runs-code", text];
     for (const token of low.split(/[\s"'=,;|<>()]+/)) {
@@ -171,6 +180,10 @@ function hides(texts: string[]): [string, string] | null {
       const ends = [token, ...[...token.matchAll(/:/g)].map((m) => token.slice(0, m.index))].map((t) => t.replace(/[. ]+$/, ""));
       if (ends.some((t) => U.code.some((x) => t.length > x.length && t.endsWith(x)))) return ["runs-code", text];
       if (/(^|[^0-9.])(\d{1,3}\.){3}\d{1,3}($|[^0-9.])/.test(token)) return ["other-computer", text];
+      // Another program named without .exe: by a path, any program Rig has rules for or refuses by name; by a bare word, a shell, script host or launcher.
+      const pathed = token.includes("\\") || token.indexOf("/", 1) > 0;
+      const last = token.slice(Math.max(token.lastIndexOf("\\"), token.lastIndexOf("/")) + 1).split(":")[0].replace(/[. ]+$/, "").replace(/\.(exe|com)$/, "");
+      if (pathed ? namesProgram(last) : last.length > 1 && hostName(last)) return ["runs-code", text];
     }
   }
   return null;
@@ -367,13 +380,15 @@ function checkTargets(t: Targets, entry: Entry, call: Call, use: ScriptUse, name
     const loose = shown.find((x) => x.kind === "relative" || x.kind === "name");
     if (loose) return { stop: ["relative", at(loose), "refused"] };
     if (!shown.some((x) => x.kind === "registry" || x.kind === "file" || x.kind === "drive")) return { stop: ["full-path", name, "refused"] };
+    const stream = shown.find((x) => streamed(x.place));
+    if (stream) return { stop: ["stream", at(stream), "refused"] };
   }
   if (t.content) {
     const outside = shown.find((x) => x.kind !== "file" || !R.paths.readRoots.some((r) => underRoot(x.place, r)));
     if (outside || !shown.length) return { stop: ["read-place", outside ? at(outside) : name, use === "read" ? "notRead" : "refused"] };
   }
   if (t.places && use !== "read") {
-    const prog = shown.find((x) => R.paths.programs.some((p) => x.place.endsWith(p)));
+    const prog = shown.find((x) => programPlace(x.place));
     if (prog) return { stop: ["program-file", at(prog), "refused"] };
   }
   const places = shown.filter((x) => x.kind === "registry" || x.kind === "file").map((x) => x.place);
@@ -398,10 +413,22 @@ function opened(place: string): string {
   return [drive, ...rest.map((p) => p.split(":")[0].replace(/[. ]+$/, "")).filter((p) => p !== "" && p !== ".")].join("\\");
 }
 
-/** The never-list words for a change that acts on one of `neverPlaces` or a place that holds it, or (for one with `inside`) a place inside it. */
-function onNeverPlace(j: Judged): string | null {
-  const places = [...(j.write?.kind === "path" ? j.write.places : []), ...(j.loose ?? [])].map(opened);
-  return R.neverPlaces.find((g) => g.places.some((own) => places.some((p) => (covers(p, own) && (g.inside || j.item)) || (g.inside && covers(own, p)))))?.says ?? null;
+/** Whether `inner` is `outer` or inside it, where a * part of the rule's place (`own`, whichever side it is) stands for one folder name. */
+function coversOwn(outer: string, inner: string, own: string): boolean {
+  const a = outer.split("\\"), b = inner.split("\\"), wild = own.split("\\");
+  return a.length <= b.length && a.every((part, k) => part === b[k] || wild[k] === "*");
+}
+
+/**
+ * The never-list words for a change that acts on one of `neverPlaces` or a place that holds it, or (for one with `inside` or `within`) a place inside it.
+ * With `within`, a place that holds it counts only when a command with targets acts on that whole place itself, not when it makes or puts something in it.
+ */
+function onNeverPlace(j: Pick<Judged, "write" | "loose" | "item" | "joined">): string | null {
+  const written = (j.write?.kind === "path" ? j.write.places : []).map(opened), places = [...written, ...(j.loose ?? []).map(opened)];
+  const filled = (j.joined ?? []).map(opened).map((q) => q.slice(0, q.lastIndexOf("\\")));
+  return R.neverPlaces.find((g) => g.places.some((own) =>
+    (g.within ? !!j.item && written.some((p) => coversOwn(p, own, own) && !filled.includes(p)) : places.some((p) => coversOwn(p, own, own) && (g.inside || j.item)))
+    || ((g.inside || g.within) && places.some((p) => coversOwn(own, p, own)))))?.says ?? null;
 }
 
 /** Refuses what a command Rig doesn't know by name can't be given in a change: anything hidden, a place with `..`, a wildcard in a full path, and for a writer a program file. */
@@ -415,7 +442,9 @@ function checkUnlisted(call: Call, verb: string, name: string): [string, string]
   const full = (v: string) => ["file", "registry"].includes(kindOf(placeOf(v)));
   const wild = values.find((v) => full(v) && R.paths.wildcards.some((w) => v.includes(w)));
   if (wild) return ["wildcard", at(wild)];
-  const prog = R.writerVerbs.includes(verb) ? values.find((v) => full(v) && R.paths.programs.some((p) => placeOf(v).endsWith(p))) : undefined;
+  const stream = values.find((v) => streamed(placeOf(v)));
+  if (stream) return ["stream", at(stream)];
+  const prog = R.writerVerbs.includes(verb) ? values.find((v) => full(v) && programPlace(placeOf(v))) : undefined;
   return prog ? ["program-file", at(prog)] : null;
 }
 
@@ -535,7 +564,8 @@ function judgeFind(f: Find, use: ScriptUse): { refuse?: string; why?: Refusal; r
       if (f.hidden) return { refuse: words("not-literal-change", ">"), why: "refused" };
       if (R.paths.wildcards.some((w) => f.detail.includes(w))) return { refuse: words("wildcard", at), why: "refused" };
       if (dots(place)) return { refuse: words("dots", at), why: "refused" };
-      if (R.paths.programs.some((p) => place.endsWith(p))) return { refuse: words("program-file", at), why: "refused" };
+      if (streamed(place)) return { refuse: words("stream", at), why: "refused" };
+      if (programPlace(place)) return { refuse: words("program-file", at), why: "refused" };
       if (kindOf(place) !== "file") return { refuse: words("relative", at), why: "refused" };
       return { reason: words() };
     }
@@ -588,7 +618,7 @@ export function inspectScript(script: string, use: ScriptUse): { verdict: Verdic
   const joined = judged.flatMap((j) => j.joined ?? []);
   // A command's own hard block says why in its own words, so it goes before the text rules.
   const never = judged.find((j) => j.stop?.why === "never")?.stop!.words ?? [script, ...joined].map((x) => textOnNeverList(x, use)).find((x) => x)
-    ?? (use === "read" ? null : judged.map(onNeverPlace).find((x) => x));
+    ?? (use === "read" ? null : [...judged, ...parsed.finds.filter((f) => f.what === "redirect" && !f.hidden).map((f) => ({ write: { kind: "path" as const, places: [placeOf(f.detail)] } }))].map(onNeverPlace).find((x) => x));
   if (never) return refuse(never.endsWith(".") ? never : `${never}.`, "never", commands);
 
   const assigned = parsed.finds.filter((f) => f.what === "assigns").map((f) => f.detail);
@@ -606,7 +636,8 @@ export function inspectScript(script: string, use: ScriptUse): { verdict: Verdic
       const listed = (list?: string[]) => !!list?.some((w) => { const [n, first] = w.split(" "); return fold(judged[k].found.name) === n && (!first || t[0] === first); });
       const values = valuesFor(shown, row.runs!);
       const native = R.commands.some((e) => e.exe && fold(e.name) === fold(judged[k].found.name));
-      const off = listed(row.writers) || (listed(row.makers) && values.length) ? startsLater(values, native) : listed(row.makers) || listed(row.others) ? null : judged[k].found.name;
+      const blank = !!row.empty && values.length > 0 && values.every((v) => v.kind !== "hidden" && v.text === "");
+      const off = blank && (listed(row.writers) || listed(row.makers)) ? null : listed(row.writers) || (listed(row.makers) && values.length) ? startsLater(values, native) : listed(row.makers) || listed(row.others) ? null : judged[k].found.name;
       if (off) return refuse(`${R.constructs["starts-later"]} (${off}).`, "refused", commands);
     }
   }

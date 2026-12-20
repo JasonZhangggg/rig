@@ -153,7 +153,7 @@ public sealed record Write(string Kind, IReadOnlyList<string> Places)
 public static class CommandCheck
 {
     class Outcome { public string? Says { get; set; } public int? Tier { get; set; } public bool? Admin { get; set; } public string? Never { get; set; } public string? Refused { get; set; } public bool? Item { get; set; } public string[]? Runs { get; set; } public string[]? Given { get; set; } public string[]? Only { get; set; } }
-    sealed class GuardRule { public string[]? Disks { get; set; } public string[]? Letters { get; set; } public string[]? Accounts { get; set; } public bool Bcd { get; set; } public string[]? Elevated { get; set; } }
+    sealed class GuardRule { public string[]? Disks { get; set; } public string[]? Letters { get; set; } public string[]? Accounts { get; set; } public string[]? Infs { get; set; } public bool Bcd { get; set; } public string[]? Elevated { get; set; } }
     sealed class HostRule { public string Says { get; set; } = ""; public string[] Contains { get; set; } = []; public string[] Is { get; set; } = []; public string[] Describes { get; set; } = []; }
     sealed class UnknownRules
     {
@@ -162,6 +162,7 @@ public static class CommandCheck
         public HostRule Hosts { get; set; } = new();
         public string[] Code { get; set; } = [];
         public string[] Inline { get; set; } = [];
+        public string[] Launch { get; set; } = [];
         public string[] Remote { get; set; } = [];
         public string[] Fetched { get; set; } = [];
     }
@@ -169,8 +170,8 @@ public static class CommandCheck
     sealed class Form { public string[]? Starts { get; set; } public string[]? Has { get; set; } public string[]? Params { get; set; } public string[]? Prefix { get; set; } public bool Free { get; set; } public bool Bare { get; set; } }
     sealed class Targets { public string Kind { get; set; } = "path"; public string[]? Values { get; set; } public string[]? Names { get; set; } public string[]? Renames { get; set; } public bool Leaves { get; set; } public int[]? At { get; set; } public bool Write { get; set; } public bool Places { get; set; } public bool Content { get; set; } }
     sealed class Entry : Outcome { public string Name { get; set; } = ""; public bool Exe { get; set; } public bool Literal { get; set; } public bool Blocks { get; set; } public Form[]? Read { get; set; } public When[]? When { get; set; } public Targets? Targets { get; set; } }
-    sealed class PlaceRule { public string Says { get; set; } = ""; public string[] Places { get; set; } = []; public bool Inside { get; set; } }
-    sealed class TextRule { public string Says { get; set; } = ""; public string[] Contains { get; set; } = []; public string Applies { get; set; } = "change"; public string[]? Changes { get; set; } public string[]? Runs { get; set; } public string[]? Writers { get; set; } public string[]? Makers { get; set; } public string[]? Others { get; set; } public string[]? Args { get; set; } }
+    sealed class PlaceRule { public string Says { get; set; } = ""; public string[] Places { get; set; } = []; public bool Inside { get; set; } public bool Within { get; set; } }
+    sealed class TextRule { public string Says { get; set; } = ""; public string[] Contains { get; set; } = []; public string Applies { get; set; } = "change"; public string[]? Changes { get; set; } public string[]? Runs { get; set; } public string[]? Writers { get; set; } public string[]? Makers { get; set; } public string[]? Others { get; set; } public string[]? Args { get; set; } public bool Empty { get; set; } }
     sealed class ReadRoot { public string Root { get; set; } = ""; public string[]? Ends { get; set; } }
     sealed class FileEditRules
     {
@@ -283,7 +284,7 @@ public static class CommandCheck
         var sb = new StringBuilder(low.Length);
         foreach (char c in low)
         {
-            if (c is '`' or '\'' or '"' or '+' or ':' or ' ' or '\t' or '\r' or '\n') continue;
+            if (c is '`' or '\'' or '"' or '+' or ':' or '^' or ' ' or '\t' or '\r' or '\n') continue;
             if (c == '\\' && sb.Length > 0 && sb[^1] == '\\') continue;
             sb.Append(c);
         }
@@ -339,6 +340,11 @@ public static class CommandCheck
     public static bool Covers(string touch, string place) => place == touch || place.StartsWith(touch + @"\", StringComparison.Ordinal);
     /// A place Windows would read as another one: a `..` part, a `.` part after a backslash, or, in a file's full path, a part that ends in a dot or a space.
     static bool Dots(string place) => Regex.IsMatch(place, @"(^|\\)\.\.(\\|\z)") || Regex.IsMatch(place, @"\\\.(\\|\z)") || (Regex.IsMatch(place, @"^[a-z]:\\") && Regex.IsMatch(place, @"[. ](\\|\z)"));
+
+    /// A file named with a colon after its drive letter: a stream, which Windows can read as the file itself (`x.exe::$DATA` is `x.exe`).
+    static bool Streamed(string place) => Regex.IsMatch(place, @"^[a-z]:\\") && place.IndexOf(':', 2) > 0;
+    /// Whether a place names a program, script or shortcut by its ending, read the way Windows opens it.
+    static bool ProgramPlace(string place) => R.Paths.Programs.Any(p => place.EndsWith(p, StringComparison.Ordinal) || Opened(place).EndsWith(p, StringComparison.Ordinal));
 
     static bool Pinned(string name)
     {
@@ -399,6 +405,10 @@ public static class CommandCheck
     static readonly Regex Splits = new(@"[ \t\r\n\f\v""'=,;|<>()]+");
     static readonly Regex Address = new(@"(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}(\z|[^0-9.])");
 
+    /// A name Rig has an `exe` entry for, refuses by name, or takes for a script host: namesProgram in check.ts.
+    static bool NamesProgram(string b) =>
+        b.Length > 0 && (R.Commands.Any(e => e.Exe && Fold(e.Name) == b) || U.Never.Any(n => n.Contains.Any(c => b.Contains(Fold(c), StringComparison.Ordinal))) || HostName(b));
+
     /// What the arguments of a program Rig doesn't know hide, or null: hides in check.ts.
     static (string Key, string Detail)? Hides(IEnumerable<string> texts)
     {
@@ -407,6 +417,7 @@ public static class CommandCheck
             string low = Fold(text), head = low.Split(':', '=')[0];
             // A switch that takes code, or one with code joined straight on (-e"print(1)" reaches the program as -eprint(1)).
             if (SwitchLike2(low) && (U.Inline.Contains(head) || low.IndexOfAny(['(', ';', '{']) >= 0)) return ("inline-code", text);
+            if (SwitchLike2(low) && U.Launch.Any(w => head.Contains(w, StringComparison.Ordinal))) return ("launcher", text);
             if (SwitchLike2(low) && U.Remote.Any(p => head.StartsWith(p, StringComparison.Ordinal))) return ("other-computer", text);
             if (low.StartsWith('@') && low.Length > 1) return ("runs-code", text);
             foreach (string token in Splits.Split(low))
@@ -415,6 +426,10 @@ public static class CommandCheck
                 var ends = Enumerable.Range(0, token.Length).Where(i => token[i] == ':').Select(i => token[..i]).Prepend(token).Select(t => t.TrimEnd('.', ' '));
                 if (ends.Any(t => U.Code.Any(x => t.Length > x.Length && t.EndsWith(x, StringComparison.Ordinal)))) return ("runs-code", text);
                 if (Address.IsMatch(token)) return ("other-computer", text);
+                // Another program named without .exe: by a path, any program Rig has rules for or refuses by name; by a bare word, a shell, script host or launcher.
+                bool pathed = token.Contains('\\') || token.IndexOf('/', Math.Min(1, token.Length)) > 0;
+                string last = Regex.Replace(token[(Math.Max(token.LastIndexOf('\\'), token.LastIndexOf('/')) + 1)..].Split(':')[0].TrimEnd('.', ' '), @"\.(exe|com)\z", "");
+                if (pathed ? NamesProgram(last) : last.Length > 1 && HostName(last)) return ("runs-code", text);
             }
         }
         return null;
@@ -648,13 +663,14 @@ public static class CommandCheck
             if (targets.Any(x => x.Hidden)) return ("not-literal-change", name, "refused");
             if (shown.FirstOrDefault(x => x.Kind is "relative" or "name") is Target loose) return ("relative", At(loose), "refused");
             if (!shown.Any(x => x.Kind is "registry" or "file" or "drive")) return ("full-path", name, "refused");
+            if (shown.FirstOrDefault(x => Streamed(x.Place)) is Target stream) return ("stream", At(stream), "refused");
         }
         if (t.Content)
         {
             var outside = shown.FirstOrDefault(x => x.Kind != "file" || !R.Paths.ReadRoots.Any(r => UnderRoot(x.Place, r)));
             if (outside != null || shown.Count == 0) return ("read-place", outside != null ? At(outside) : name, use == "read" ? "notRead" : "refused");
         }
-        if (t.Places && use != "read" && shown.FirstOrDefault(x => R.Paths.Programs.Any(p => x.Place.EndsWith(p, StringComparison.Ordinal))) is Target prog) return ("program-file", At(prog), "refused");
+        if (t.Places && use != "read" && shown.FirstOrDefault(x => ProgramPlace(x.Place)) is Target prog) return ("program-file", At(prog), "refused");
         var places = shown.Where(x => x.Kind is "registry" or "file").Select(x => x.Place).ToList();
         // A plain name is made inside each place, or, for a rename, beside it; a copy or move can land inside the other place under its own last name.
         static string Leaf(string p) => p[(p.LastIndexOf('\\') + 1)..];
@@ -676,11 +692,55 @@ public static class CommandCheck
         return string.Join('\\', parts.Skip(1).Select(p => p.Split(':')[0].TrimEnd('.', ' ')).Where(p => p is not ("" or ".")).Prepend(parts[0]));
     }
 
-    /// The never-list words for a change that acts on one of `neverPlaces` or a place that holds it, or (for one with `Inside`) a place inside it.
+    /// Whether `inner` is `outer` or inside it, where a * part of the rule's place (`own`) stands for one folder name: coversOwn in check.ts.
+    static bool CoversOwn(string outer, string inner, string own)
+    {
+        string[] a = outer.Split('\\'), b = inner.Split('\\'), wild = own.Split('\\');
+        if (a.Length > b.Length) return false;
+        for (int k = 0; k < a.Length; k++) if (a[k] != b[k] && !(k < wild.Length && wild[k] == "*")) return false;
+        return true;
+    }
+
+    /// For a self-test: the folders Rig is installed in, in place of the ones found on this PC.
+    internal static Func<IReadOnlyList<string>>? TestOnlyOwnFolders { get; set; }
+
+    /// The folders Rig is installed in on this PC, as places, which no rule can know: the helper's own when Rig.exe sits
+    /// beside it, and each install on the recorder's list (kept where only administrators write).
+    static readonly Lazy<IReadOnlyList<string>> FoundOwnFolders = new(() =>
+    {
+        var list = new List<string>();
+        void Add(string? dir)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(dir)) return;
+                string full = Path.GetFullPath(dir).TrimEnd('\\');
+                // A drive's root or a folder straight under it is never taken for Rig's own.
+                if (full.Count(c => c == '\\') < 2 || !File.Exists(Path.Combine(full, "Rig.exe"))) return;
+                string place = PlaceOf(full);
+                if (KindOf(place) == "file" && !list.Contains(place)) list.Add(place);
+            }
+            catch { }
+        }
+        Add(AppContext.BaseDirectory);
+        try { foreach (string d in RecorderSetup.InstallDirs(RecorderPaths.Data)) Add(d); } catch { }
+        return list;
+    });
+
+    /// The never-list words for a change that acts on one of `neverPlaces` or a place that holds it, or (for one with `Inside` or `Within`) a place inside it.
+    /// With `Within`, a place that holds it counts only when a command with targets acts on that whole place itself, not when it makes or puts something in it.
+    /// The folders Rig is installed in on this PC are held to the rules' own `within` entry, whatever they are called.
     static string? OnNeverPlace(Judged j)
     {
-        var places = (j.Write?.Kind == "path" ? j.Write.Places : []).Concat(j.Loose ?? []).Select(Opened).ToList();
-        return R.NeverPlaces.FirstOrDefault(g => g.Places.Any(own => places.Any(p => (Covers(p, own) && (g.Inside || j.Item)) || (g.Inside && Covers(own, p)))))?.Says;
+        var written = (j.Write?.Kind == "path" ? j.Write.Places : []).Select(Opened).ToList();
+        var places = written.Concat((j.Loose ?? []).Select(Opened)).ToList();
+        var filled = (j.Joined ?? []).Select(Opened).Select(q => q[..Math.Max(0, q.LastIndexOf('\\'))]).ToList();
+        var own = TestOnlyOwnFolders?.Invoke() ?? FoundOwnFolders.Value;
+        var rules = R.NeverPlaces.AsEnumerable();
+        if (own.Count > 0 && R.NeverPlaces.FirstOrDefault(g => g.Within) is PlaceRule mine) rules = rules.Append(new PlaceRule { Says = mine.Says, Places = [.. own], Within = true });
+        return rules.FirstOrDefault(g => g.Places.Any(o =>
+            (g.Within ? j.Item && written.Any(p => CoversOwn(p, o, o) && !filled.Contains(p)) : places.Any(p => CoversOwn(p, o, o) && (g.Inside || j.Item)))
+            || ((g.Inside || g.Within) && places.Any(p => CoversOwn(o, p, o)))))?.Says;
     }
 
     /// Refuses what a command Rig doesn't know by name can't be given in a change: anything hidden, a place with `..`, a wildcard in a full path, and for a writer a program file.
@@ -693,7 +753,8 @@ public static class CommandCheck
         if (values.FirstOrDefault(v => Dots(PlaceOf(v))) is string up) return ("dots", At(up));
         bool Full(string v) => KindOf(PlaceOf(v)) is "file" or "registry";
         if (values.FirstOrDefault(v => Full(v) && R.Paths.Wildcards.Any(w => v.Contains(w, StringComparison.Ordinal))) is string wild) return ("wildcard", At(wild));
-        if (R.WriterVerbs.Contains(verb) && values.FirstOrDefault(v => Full(v) && R.Paths.Programs.Any(p => PlaceOf(v).EndsWith(p, StringComparison.Ordinal))) is string prog) return ("program-file", At(prog));
+        if (values.FirstOrDefault(v => Streamed(PlaceOf(v))) is string stream) return ("stream", At(stream));
+        if (R.WriterVerbs.Contains(verb) && values.FirstOrDefault(v => Full(v) && ProgramPlace(PlaceOf(v))) is string prog) return ("program-file", At(prog));
         return null;
     }
 
@@ -818,6 +879,7 @@ public static class CommandCheck
         Add(g.Disks, "disk");
         Add(g.Letters, "letter");
         Add(g.Accounts, "account");
+        Add(g.Infs, "inf");
         if (g.Bcd) list.Add("bcd");
         // A task given an account or its rights may run with full rights, so its program is held to a service's test.
         if (g.Elevated != null)
@@ -854,7 +916,8 @@ public static class CommandCheck
                 if (f.Hidden) return (Words("not-literal-change", ">"), "refused", null);
                 if (R.Paths.Wildcards.Any(w => f.Detail.Contains(w, StringComparison.Ordinal))) return (Words("wildcard", at), "refused", null);
                 if (Dots(place)) return (Words("dots", at), "refused", null);
-                if (R.Paths.Programs.Any(p => place.EndsWith(p, StringComparison.Ordinal))) return (Words("program-file", at), "refused", null);
+                if (Streamed(place)) return (Words("stream", at), "refused", null);
+                if (ProgramPlace(place)) return (Words("program-file", at), "refused", null);
                 if (KindOf(place) != "file") return (Words("relative", at), "refused", null);
                 return (null, "", Words());
             }
@@ -964,7 +1027,9 @@ public static class CommandCheck
                 var values = ValuesFor(shown, row.Runs!);
                 bool native = R.Commands.Any(e => e.Exe && Fold(e.Name) == called);
                 var programs = new List<string>();
-                startsLater = Listed(row.Writers) || (Listed(row.Makers) && values.Count > 0) ? StartsLater(values, native, [], programs) : Listed(row.Makers) || Listed(row.Others) ? null : judged[k].Found.Name;
+                // A value written out as nothing names no program.
+                bool blank = row.Empty && values.Count > 0 && values.All(v => v.Kind != "hidden" && v.Text.Length == 0);
+                startsLater = blank && (Listed(row.Writers) || Listed(row.Makers)) ? null : Listed(row.Writers) || (Listed(row.Makers) && values.Count > 0) ? StartsLater(values, native, [], programs) : Listed(row.Makers) || Listed(row.Others) ? null : judged[k].Found.Name;
                 // The command is the one the row is about, so what the row says a change there moves is this command's to move.
                 var f = judged[k].Found;
                 judged[k] = judged[k] with { Found = f with { Changes = [.. f.Changes ?? [], .. row.Changes ?? []], Guards = [.. f.Guards ?? [], .. programs.Select(p => $"later:{p}")] } };
@@ -974,7 +1039,8 @@ public static class CommandCheck
         var texts = judged.SelectMany(j => j.Joined ?? []).Prepend(script).ToList();
         // A command's own hard block says why in its own words, so it goes before the text rules.
         string? never = judged.FirstOrDefault(j => j.Stop != null && j.StopWhy == "never")?.Stop ?? texts.Select(x => OnNeverList(x, use)).FirstOrDefault(x => x != null)
-            ?? (use == "read" ? null : judged.Select(OnNeverPlace).FirstOrDefault(x => x != null));
+            ?? (use == "read" ? null : judged.Concat(finds.Where(f => f.What == "redirect" && !f.Hidden).Select(f => new Judged(new FoundCommand(">", "", 2, use), false, new Write("path", [PlaceOf(f.Detail)]))))
+                .Select(OnNeverPlace).FirstOrDefault(x => x != null));
         if (never != null) return Refuse(never.EndsWith('.') ? never : $"{never}.", "never", commands);
 
         var assigned = finds.Where(f => f.What == "assigns").Select(f => f.Detail);
