@@ -72,8 +72,9 @@ describe("the Test tab", () => {
     // The processor's clock fell 650 MHz, which still fills its lane.
     const cpuYs = [...chart.querySelectorAll("path.tc-line.is-cpu")[1].getAttribute("d")!.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((m) => Number(m[1]));
     expect(Math.max(...cpuYs) - Math.min(...cpuYs)).toBeGreaterThan(40);
-    const limitWords = [...chart.querySelectorAll(".tc-limit text")].map((t) => t.textContent);
-    expect(limitWords).toEqual(["Limits: graphics card 90°C, processor 89°C"]);
+    // Both limits are named once, beside the title, not on the lines where they'd cover the readings named there.
+    expect([...chart.querySelectorAll(".tc-title")].map((t) => t.textContent)).toEqual(["Temperaturedashed: limits, processor 89°C, graphics card 90°C", "Clock", "Power"]);
+    expect(chart.querySelectorAll(".tc-limit text")).toHaveLength(0);
   });
 
   it("a drive test runs on a press, and its result takes the old one's place", async () => {

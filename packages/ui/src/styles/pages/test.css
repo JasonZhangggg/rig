@@ -112,10 +112,10 @@
 .tc-end { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tc-end.is-cpu { fill: var(--text-2); }
 .tc-end.is-gpu { fill: var(--hi-wash-ink); }
-.tc-limit line { stroke-width: 1; stroke-dasharray: 3 3; }
-.tc-limit.is-cpu line { stroke: var(--data-quiet); }
-.tc-limit.is-gpu line { stroke: var(--hi); opacity: .6; }
-.tc-limit text { fill: var(--text-2); font-size: 11px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+.tc-limit { stroke-width: 1; stroke-dasharray: 3 3; }
+.tc-limit.is-cpu { stroke: var(--data-quiet); }
+.tc-limit.is-gpu { stroke: var(--hi); opacity: .6; }
+.tc-limit-words { fill: var(--text-3); font: 400 12px var(--font); text-transform: none; letter-spacing: 0; }
 .tc-mark line { stroke: var(--look); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .tc-mark text { fill: var(--look-text); font-size: 12px; font-weight: 600; }
 .tc-tick { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
