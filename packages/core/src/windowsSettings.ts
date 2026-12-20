@@ -1,9 +1,9 @@
 // The Windows settings page: every one of Rig's recipes, grouped, with what each is set to now. The page only shows;
 // a change goes through the same card the chat shows. A few read-only scripts read every value, one after another.
 
-import { CLEAR_TEMP_WORDS, type Command, type HelperStep } from "./change";
+import { CLEAR_TEMP_WORDS, type Command, type HelperStep, type TouchChange } from "./change";
 import type { Change } from "./client";
-import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, recipeCommand, recipeCaution, recipeMisfit, type Recipe, type RecipeGroup, type RecipeSet, type RecipeStep, type StoreApp } from "./shorthand";
+import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, policyOwner, recipeCommand, recipeCaution, recipeMisfit, type Recipe, type RecipeGroup, type RecipeSet, type RecipeStep, type StoreApp } from "./shorthand";
 
 /** One value a recipe sets: a registry value (policies included) or how a service starts, with what each param value writes. */
 type Place =
@@ -248,6 +248,16 @@ export function setRow(set: RecipeSet, read: SettingsRead | null, pc: { kind: "t
   return { set, todo, made: fit.length - todo.length, unfit: set.steps.length - fit.length };
 }
 
+/**
+ * The setting a step in Changes made, when it's one of the settings page's: the recipe step itself, or the command it
+ * compiled to, found by its change script. Undefined for anything else, like a command Claude wrote.
+ */
+export function settingStepOf(step: { kind: string; cmd?: Command; id?: string; params?: RecipeStep["params"] }): RecipeStep | undefined {
+  if (step.kind === "command" && step.cmd) return settingByRun(step.cmd.run);
+  if (step.kind === "recipe" && SETTING_RECIPES.some((r) => r.id === step.id)) return { kind: "recipe", id: step.id!, params: { ...step.params } };
+  return undefined;
+}
+
 /** Each setting's step by the change script it compiles to, so a change in Changes can be read back as the setting it made. */
 let byRun: Map<string, RecipeStep> | null = null;
 function settingByRun(run: string): RecipeStep | undefined {
@@ -284,9 +294,7 @@ export function copiedSet(from: { id: string; name: string }, changes: Change[])
   for (const c of [...changes].sort((a, b) => b.at.localeCompare(a.at))) {
     if (c.status !== "applied") continue;
     for (const a of c.applied) {
-      const kept = a.step as { kind: string; cmd?: Command; id?: string; params?: RecipeStep["params"] };
-      const step = kept.kind === "command" && kept.cmd ? settingByRun(kept.cmd.run)
-        : kept.kind === "recipe" && SETTING_RECIPES.some((r) => r.id === kept.id) ? (kept as RecipeStep) : undefined;
+      const step = settingStepOf(a.step as Parameters<typeof settingStepOf>[0]);
       if (!step || seen.has(step.id)) continue;
       seen.add(step.id);
       steps.push({ id: step.id, params: step.params });
@@ -308,10 +316,51 @@ export function clearTempShown(search: string): boolean {
 
 const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** Values named for the act of changing them, as the state they leave: extensions are Shown, not Show. */
+const STATE_WORDS: Record<string, string> = { show: "Shown", hide: "Hidden" };
+
 /** A recipe value as a person reads it: its word, or a number with its unit. */
 export function recipeValueWords(r: Recipe, value: string | number): string {
   if (typeof value === "number") return Object.keys(r.params)[0] === "ms" ? `${value} ms` : String(value);
-  return r.labels?.[value] ?? capFirst(value);
+  return r.labels?.[value] ?? STATE_WORDS[value] ?? capFirst(value);
+}
+
+/**
+ * What a setting is now, in words for a sentence: the value's word, and, where nothing is set, the value Windows comes
+ * with when Rig knows it ("Hidden (Windows default)"), or else whose own setting applies.
+ */
+export function settingNowWords(r: Recipe, now: SettingNow, word = "PC"): string {
+  if (now.kind !== "windows") return settingStateWords(r, now, word);
+  if (r.windows !== undefined) {
+    const value = recipeValueWords(r, r.windows);
+    return value === "Default" ? "Windows default" : `${value} (Windows default)`;
+  }
+  // A change Windows comes without, like the full right-click menu: not made.
+  const [param] = Object.values(r.params);
+  if (param && "values" in param && param.values.length === 1) return "As Windows comes";
+  const owner = policyOwner(r);
+  return owner ? `Not set, so ${owner} own setting applies` : "Not set, so Windows uses its own default";
+}
+
+/**
+ * A setting's change as a person reads it, from what Rig read before and after it: the setting's name and its state
+ * each side, like Hidden → Shown. Null when what was read doesn't show the value the step set, so the raw values show.
+ */
+export function recipeChangeWords(step: RecipeStep, touches: TouchChange[]): { name: string; before: string; after: string } | null {
+  const r = RECIPES.find((x) => x.id === step.id);
+  if (!r) return null;
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const places = placesOf(r);
+  const found = places.map((p) => touches.find(({ touch: t }) => (p.kind === "registry" ? t.kind === "registry" && same(t.key, p.key) && same(t.value ?? "", p.name) : t.kind === "service" && same(t.name, p.name))));
+  if (found.some((t) => !t)) return null;
+  const nowOf = (side: "before" | "after") => settingNow(r, found.map((t) => t![side]));
+  const before = nowOf("before");
+  const after = nowOf("after");
+  const want = Object.values(step.params)[0];
+  const set = after.kind === "value" ? after.value === want : after.kind === "windows" && r.windows === want;
+  if (!set) return null;
+  const words = (now: SettingNow) => (now.kind === "windows" && r.windows !== undefined ? recipeValueWords(r, r.windows) : settingStateWords(r, now));
+  return { name: r.title, before: words(before), after: words(after) };
 }
 
 /**

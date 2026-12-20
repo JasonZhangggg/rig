@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import { usualRange, type HistoryPoint } from "@rig/core";
+import { AtTheLimit } from "./atTheLimit";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -17,9 +18,9 @@ const { rangeWords } = await import("../src/pages/TempRange");
 beforeEach(() => { location.hash = ""; localStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 10, 26, 10, 0)); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-async function openPart(name: RegExp) {
+async function openPart(name: RegExp, client: DemoClient = new DemoClient()) {
   location.hash = "pc";
-  render(<RigApp client={new DemoClient()} />);
+  render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name }, { timeout: 10000 }));
   fireEvent.click(screen.getByRole("tab", { name: "Heat" }));
   return screen.findByRole("region", { name: "Temperature" }, { timeout: 25000 });
@@ -27,7 +28,7 @@ async function openPart(name: RegExp) {
 
 describe("Temperature range", { timeout: 40000 }, () => {
   it("shows the graphics card against its limit and where it usually sits this week", async () => {
-    const box = await openPart(/^Graphics card/);
+    const box = await openPart(/^Graphics card/, new AtTheLimit());
     // Atlas's card hit 90°C in Cyberpunk this week, at the 90°C where it slows itself down. The page's figures say
     // so once, apart from the reading now; the ribbon under them doesn't repeat them.
     // (The small heat line under the sentence is folded away on this tab, out of sight and hidden from screen readers.)
