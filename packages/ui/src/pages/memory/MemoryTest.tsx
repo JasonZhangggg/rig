@@ -16,6 +16,8 @@ export function MemoryTest() {
   const [set, setSet] = useState(false);
   const [open, setOpen] = useState(false);
   const [when, setWhen] = useState<MemoryTestWhen>("nextRestart");
+  // Once the card has made the change, the choice of when is settled: the card stays as it is.
+  const [made, setMade] = useState(false);
   const read = useCallback(() => {
     let live = true;
     client.events(pc.id).then((e) => live && setEvents(e), () => live && setEvents([]));
@@ -54,17 +56,19 @@ export function MemoryTest() {
       )}
       <div className="detail-actions">
         {canTest
-          ? <button type="button" className={lead ? "btn primary sm" : "btn sm"} aria-haspopup="dialog" onClick={() => setOpen(true)}>{failed ? "Test again" : "Test memory"}</button>
+          ? <button type="button" className={lead ? "btn primary sm" : "btn sm"} aria-haspopup="dialog" onClick={() => { setMade(false); setOpen(true); }}>{failed ? "Test again" : "Test memory"}</button>
           : <span className="faint">Testing memory works from the Rig app on {pc.name}.</span>}
       </div>
       {open && (
         <ChangeDialog label="Memory" title="Test memory" sub="Pick when. Windows tests memory once, before it starts, then starts as usual." onClose={() => setOpen(false)}>
-          <div className="seg gm-when" role="group" aria-label="When">
-            {WHEN.map((w) => <button key={w.when} type="button" aria-pressed={when === w.when} onClick={() => setWhen(w.when)}>{w.label}</button>)}
-          </div>
+          {!made && (
+            <div className="seg gm-when" role="group" aria-label="When">
+              {WHEN.map((w) => <button key={w.when} type="button" aria-pressed={when === w.when} onClick={() => setWhen(w.when)}>{w.label}</button>)}
+            </div>
+          )}
           <RecipeCard key={when} step={step(when)} title={when === "restartNow" ? MEMORY_TEST_WORDS.title.restartNow : MEMORY_TEST_WORDS.title.nextRestart}
             why={`You chose Test memory on the memory page${when === "restartNow" ? ", restarting now" : ""}.`} place={`On ${pc.name}`}
-            onClose={() => setOpen(false)} onChanged={read} />
+            onClose={() => setOpen(false)} onChanged={() => { setMade(true); read(); }} />
         </ChangeDialog>
       )}
     </section>

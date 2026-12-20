@@ -37,9 +37,9 @@ describe("the memory test op", () => {
 
   it("shows the next restart before and after, as the helper reads it", () => {
     expect(nativeRows({ name: "memoryTest", when: "nextRestart" }, "Next restart: Starts Windows", "Next restart: Tests memory, then starts Windows"))
-      .toEqual([["Next restart", "Windows", "Memory test first"]]);
-    expect(nativeRows({ name: "memoryTest", when: "restartNow" })).toEqual([["Next restart", "Windows", "Memory test first"]]);
-    expect(nativeRows({ name: "memoryTest", when: "nextRestart" }, "Next restart: Starts something else once")).toEqual([["Next restart", "Something else once", "Memory test first"]]);
+      .toEqual([["Next restart", "Windows", "Memory test"]]);
+    expect(nativeRows({ name: "memoryTest", when: "restartNow" })).toEqual([["Next restart", "Windows", "Memory test"]]);
+    expect(nativeRows({ name: "memoryTest", when: "nextRestart" }, "Next restart: Starts something else once")).toEqual([["Next restart", "Something else once", "Memory test"]]);
   });
 });
 
