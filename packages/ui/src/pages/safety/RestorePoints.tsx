@@ -10,9 +10,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   changesAfter, changesFor, OPEN_RESTORE_WORDS, pointSource, pointWhen, POINT_SOURCE_LABEL, RESTORE_POINT_WORDS, rollbackFacts, rollbackSteps, spaceWords, waitLine,
-  type Change, type HelperStep, type PreviewReply, type RestorePointFacts, type RestorePointItem, type StepOutcome,
+  type Change, type HelperStep, type PointSource, type PreviewReply, type RestorePointFacts, type RestorePointItem, type StepOutcome,
 } from "@rig/core";
 import { StepCard } from "../../components/change";
+import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useData, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 
@@ -21,6 +22,17 @@ const FIRST = 5;
 
 /** Each fact's look on the roll back panel, written out in full so the stylesheet check sees each class. */
 const factClass = { warn: "rp-fact is-warn", ok: "rp-fact is-ok", info: "rp-fact is-info" } as const;
+
+/** A small drawing beside each "made by" tag, so the timeline reads at a glance: a shield for Rig's own. */
+const SOURCE_ICON: Record<PointSource, string> = {
+  rig: "M10 3 4.5 5v4.3c0 3.4 2.3 5.9 5.5 7.4 3.2-1.5 5.5-4 5.5-7.4V5L10 3Z",
+  update: "M15.3 8.2A5.6 5.6 0 0 0 5 6.6M4.7 11.8A5.6 5.6 0 0 0 15 13.4M4.7 3.8v3h3M15.3 16.2v-3h-3",
+  driver: "M6.5 6.5h7v7h-7zM8.5 4v2.5M11.5 4v2.5M8.5 13.5V16M11.5 13.5V16M4 8.5h2.5M4 11.5h2.5M13.5 8.5H16M13.5 11.5H16",
+  install: "M10 3.8v8M6.8 8.8 10 12l3.2-3.2M4.5 13.5v2.7h11v-2.7",
+  uninstall: "M4.5 6.2h11M8 6.2V4.3h4v1.9M6.2 6.2l.7 9.5h6.2l.7-9.5",
+  windows: "M10 3.8a6.2 6.2 0 1 0 0 12.4 6.2 6.2 0 0 0 0-12.4ZM10 6.8V10l2.3 1.5",
+  other: "M10 6.5v4M10 13.5v.01",
+};
 
 /** The drive Windows is on, as the storage map knows it, or C:. */
 const useSystemDrive = () => useAppSelector((c) => c.pc.drives?.filter((d) => d.system).flatMap((d) => d.volumes.map((v) => /^[A-Z]:/i.exec(v)?.[0].toUpperCase())).find(Boolean) ?? "C:", Object.is);
@@ -55,9 +67,9 @@ export function RestorePoints() {
       {r.space && <Space r={r} drive={sys} />}
       <div className="rp-acts">
         {on === false && (can
-          ? <button type="button" className="btn primary sm" aria-expanded={open === "turnOn"} onClick={() => setOpen(open === "turnOn" ? null : "turnOn")}>Turn on System Protection…</button>
+          ? <button type="button" className={open === "turnOn" ? "btn sm" : "btn primary sm"} aria-expanded={open === "turnOn"} onClick={() => setOpen(open === "turnOn" ? null : "turnOn")}>{open === "turnOn" ? "Close" : "Turn on System Protection…"}</button>
           : <p className="faint rp-line">Turn it on in Start, Create a restore point, Configure.</p>)}
-        {on === true && !wait && can && <button type="button" className="btn sm" aria-expanded={open === "make"} onClick={() => setOpen(open === "make" ? null : "make")}>Make one now</button>}
+        {on === true && !wait && can && <button type="button" className={open === "make" ? "btn sm" : "btn primary sm"} aria-expanded={open === "make"} onClick={() => setOpen(open === "make" ? null : "make")}>{open === "make" ? "Close" : "Make one now"}</button>}
         {wait && <p className="faint rp-line">{wait}</p>}
       </div>
       {open && can && (
@@ -67,6 +79,7 @@ export function RestorePoints() {
             onClose={() => setOpen(null)} />
         </div>
       )}
+      {points.length > 0 && <p className="rp-count faint">{points.length === 1 ? "1 restore point" : `${points.length} restore points`}, newest first</p>}
       {points.length > 0 ? (
         <ol className="rp-list" aria-label="Restore points, newest first">
           {shown.map((p) => (
@@ -105,18 +118,22 @@ function Point({ p, now, changes, can, word, open, onOpen }: { p: RestorePointIt
   const behind = source === "rig" ? changesFor(p.seq, changes) : [];
   return (
     <li className="rp-item" data-source={source}>
-      <div className="rp-head">
-        <span className="rp-when">{when}</span>
-        <span className="rp-src">{POINT_SOURCE_LABEL[source]}</span>
-        {can && <button type="button" className="btn sm rp-back" aria-expanded={open} onClick={onOpen} aria-label={`Roll back to ${when}`}>Roll back…</button>}
+      <span className="rp-when">{when}</span>
+      <div className="rp-main">
+        <span className="rp-src" data-source={source}><Icon d={SOURCE_ICON[source]} />{POINT_SOURCE_LABEL[source]}</span>
+        {p.name && <span className="rp-name">{p.name}</span>}
+        {behind.length > 0 && (
+          <span className="rp-links">
+            {behind.slice(0, 3).map((c) => (
+              <button key={c.id} type="button" className="f-link" onClick={() => openLink({ kind: "change", id: c.id })}>Before: {c.title}</button>
+            ))}
+          </span>
+        )}
       </div>
-      {p.name && <span className="rp-name">{p.name}</span>}
-      {behind.length > 0 && (
-        <span className="rp-links">
-          {behind.slice(0, 3).map((c) => (
-            <button key={c.id} type="button" className="f-link" onClick={() => openLink({ kind: "change", id: c.id })}>Before: {c.title}</button>
-          ))}
-        </span>
+      {can && (
+        <button type="button" className="btn sm rp-back" aria-expanded={open} onClick={onOpen} aria-label={open ? `Close roll back to ${when}` : `Roll back to ${when}`}>
+          {open ? "Close" : "Roll back…"}
+        </button>
       )}
       {open && <Rollback p={p} when={when} after={changesAfter(p.at, changes).length} word={word} now={now} />}
     </li>

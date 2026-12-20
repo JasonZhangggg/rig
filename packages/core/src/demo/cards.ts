@@ -3,7 +3,7 @@
 // person applies or undoes it. The verdicts come from the same check the app
 // runs, so the cards show real parsed commands and tiers.
 
-import { checkStep, nativeOps, type ApplyReply, type Command, type CommandUndo, type HelperStep, type HelperUndo, type NativeOp, type NativeRule, type PreviewReply, type RunResult, type Step, type Touch, type UndoReply } from "../change";
+import { checkStep, nativeOps, type ApplyReply, type Command, type CommandUndo, type HelperStep, type HelperUndo, type NativeOp, type NativeRule, type PreviewReply, type RestorePoint, type RunResult, type Step, type Touch, type UndoReply } from "../change";
 import type { Proposal } from "../client";
 import type { ScreenLook } from "../screen";
 import { recipeCommand, recipeDoes, recipeOf, setSteps, STORE_APPS, type RecipeStep } from "../shorthand";
@@ -216,7 +216,7 @@ export const demoClearTempCard: DemoNativeCard = {
 };
 
 /** A local time as the helper writes it in a restore point line: "2026-12-20 14:02". */
-const stamp = (ms: number) => {
+export const demoStamp = (ms: number) => {
   const d = new Date(ms), p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
@@ -230,8 +230,8 @@ export const demoRestoreCards: DemoNativeCard[] = [
     key: "restorePoint:make", ask: "Make a restore point", asks: /make (a |me a )?restore point|create (a )?restore point/,
     says: "Windows can save a restore point now, so there's something to go back to before you try something risky. It changes no setting, so there's nothing to undo.",
     title: RESTORE_POINT_WORDS.make.title, op: { name: "restorePoint", action: "make" },
-    // Read when asked, so the times follow the demo's clock.
-    get read() { return `C: newest restore point #44 made ${stamp(Date.now() - 3 * 864e5)}`; }, values: [], get after() { return `C: newest restore point #45 made ${stamp(Date.now())}`; },
+    // Read when asked, so the times follow the demo's clock. The DemoClient reads both from the PC's own list instead.
+    get read() { return `C: newest restore point #44 made ${demoStamp(Date.now() - 3 * 864e5)}`; }, values: [], get after() { return `C: newest restore point #45 made ${demoStamp(Date.now())}`; },
   },
   {
     key: "restorePoint:turnOn", ask: "Turn on System Protection", asks: /turn on (system protection|system restore|restore points)/,
@@ -335,18 +335,25 @@ const result = (c: AnyDemoCard): RunResult => ({
   touches: touchesOf(c).map((touch, i) => ({ touch, before: c.values[i][0], after: c.values[i][1] })),
 });
 
-const kept = (c: AnyDemoCard) => ({
-  id: `undo-${c.key}`, outside: c.alsoChanged ?? [], fingerprint: `demo-${c.key}`,
-  restorePoint: { seq: 41, name: `Rig: before "${c.title}"`, at: new Date().toISOString() },
-});
-export const demoUndoRecord = (c: DemoCard): CommandUndo => ({ kind: "command", script: c.cmd.undo ?? undefined, ...kept(c) });
-const undoRecord = (c: AnyDemoCard): HelperUndo => ("cmd" in c ? demoUndoRecord(c) : { kind: "native", ...kept(c) });
+/**
+ * The restore point the helper names with a change as its last resort: the one it made, or found, just before it, or
+ * none (null) where it made none, as for a tier 1 step or with System Protection off. The DemoClient works out which,
+ * from the demo PC's own list; on its own, a card names one made just now.
+ */
+type PointArg = RestorePoint | null | undefined;
+const justNow = (): RestorePoint => ({ seq: 41, name: "Rig: before a change", at: new Date().toISOString() });
+const kept = (c: AnyDemoCard, point: PointArg) => {
+  const p = point === undefined ? justNow() : point;
+  return { id: `undo-${c.key}`, outside: c.alsoChanged ?? [], fingerprint: `demo-${c.key}`, ...(p ? { restorePoint: p } : {}) };
+};
+export const demoUndoRecord = (c: DemoCard, point?: RestorePoint | null): CommandUndo => ({ kind: "command", script: c.cmd.undo ?? undefined, ...kept(c, point) });
+const undoRecord = (c: AnyDemoCard, point: PointArg): HelperUndo => ("cmd" in c ? demoUndoRecord(c, point) : { kind: "native", ...kept(c, point) });
 
 /** The step a demo card proposes. */
 export const demoStep = stepOf;
 
 /** What the helper would answer when the person applies this card. */
-export function demoApply(c: AnyDemoCard): ApplyReply {
+export function demoApply(c: AnyDemoCard, point?: RestorePoint | null): ApplyReply {
   const preview = demoPreview(c, false, "byPerson" in c && !!c.byPerson);
   if (preview.outcome === "refused") return { outcome: "refused", verdict: preview.verdict };
   if (c.rollsBack) {
@@ -355,7 +362,7 @@ export function demoApply(c: AnyDemoCard): ApplyReply {
       sentinels: [{ sentinel: "run", before: "Discord, Steam, OneDrive", after: "Discord, Steam, OneDrive, ctxmenu.exe" }],
     };
   }
-  return { outcome: "applied", result: result(c), undo: undoRecord(c) };
+  return { outcome: "applied", result: result(c), undo: undoRecord(c, point) };
 }
 
 export function demoUndo(c: AnyDemoCard): UndoReply {

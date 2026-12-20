@@ -144,7 +144,7 @@ export type PointSource = "rig" | "update" | "driver" | "install" | "uninstall" 
 
 /** Short labels for the timeline's chips. */
 export const POINT_SOURCE_LABEL: Record<PointSource, string> = {
-  rig: "Rig", update: "Windows Update", driver: "Driver install", install: "App install", uninstall: "App removed", windows: "Windows, on its own", other: "Other",
+  rig: "Rig", update: "Windows Update", driver: "Driver install", install: "App install", uninstall: "App removed", windows: "Windows checkpoint", other: "Other",
 };
 
 /** What made a restore point, from its description first (Rig's own, Windows Update) and then Windows' type for it. */

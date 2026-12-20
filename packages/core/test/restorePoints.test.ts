@@ -3,7 +3,7 @@ import {
   changesAfter, changesFor, checkStep, nativeRows, nextPointAt, pointSource, pointWhen, restorePointsForModel, rollbackFacts, rollbackSteps, spaceWords, waitLine,
   type Change, type RestorePointFacts,
 } from "../src";
-import { DemoClient } from "../src/demo";
+import { DemoClient, demoCards, demoStep } from "../src/demo";
 
 const at = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(y, mo - 1, d, h, mi).getTime();
 const now = at(2026, 12, 20, 15, 30);
@@ -110,5 +110,69 @@ describe("restore points", () => {
       expect((await client.previewStep("demo-atlas", { kind: "native", op: { name: "openSystemRestore" } })).outcome).toBe("refused");
       expect((await client.previewOpenSystemRestore("demo-atlas")).outcome).toBe("ready");
     } finally { DemoClient.pace = pace; }
+  });
+
+  describe("in the demo, each change names the restore point that was there just before it", () => {
+    const pts = async (c: DemoClient, id = "demo-atlas") => (await c.machines()).find((m) => m.id === id)?.security?.recovery?.restorePoints;
+    const ready = async (c: DemoClient, step: Parameters<DemoClient["previewStep"]>[1], id = "demo-atlas") => {
+      const p = await c.previewStep(id, step);
+      if (p.outcome !== "ready") throw new Error("not ready");
+      return p;
+    };
+    const registry = demoStep(demoCards.find((x) => x.key === "registry")!);
+    const make = { kind: "native", op: { name: "restorePoint", action: "make" } } as const;
+    let pace = 1;
+    const run = (f: (c: DemoClient) => Promise<void>) => async () => {
+      pace = DemoClient.pace;
+      DemoClient.pace = 0;
+      try { await f(new DemoClient()); } finally { DemoClient.pace = pace; }
+    };
+
+    it("gives the points different times of day, and the Widgets change its own point from two weeks ago", run(async (c) => {
+      const r = await pts(c);
+      const clocks = r!.points!.map((p) => new Date(p.at).toTimeString().slice(0, 5));
+      expect(new Set(clocks).size).toBe(clocks.length);
+      expect(r!.newestAt).toBe(r!.points![0].at);
+      const linked = changesFor(41, await c.changes("demo-atlas"));
+      expect(linked.map((x) => x.title)).toEqual(["Widgets off"]);
+      expect(Date.parse(linked[0].at)).toBeGreaterThan(r!.points!.find((p) => p.seq === 41)!.at);
+    }));
+
+    it("makes a new Rig point before a change of tier 2 or more, and reuses it for the next one that day", run(async (c) => {
+      await c.applyStep("demo-atlas", (await ready(c, registry)).nonce, { title: "Seconds on the clock", by: "you" });
+      let r = await pts(c);
+      expect(r!.points![0]).toMatchObject({ seq: 45, name: "Rig: before a change" });
+      const changes = await c.changes("demo-atlas");
+      expect(changesFor(45, changes).map((x) => x.title)).toEqual(["Seconds on the clock"]);
+      expect(changesFor(41, changes).map((x) => x.title)).toEqual(["Widgets off"]);
+      await c.applyStep("demo-atlas", (await ready(c, registry)).nonce, { title: "Seconds again", by: "you" });
+      r = await pts(c);
+      expect(r!.points!.length).toBe(5);
+      expect(changesFor(45, await c.changes("demo-atlas")).map((x) => x.title)).toEqual(["Seconds again", "Seconds on the clock"]);
+    }));
+
+    it("ties Make one now to no point, and a change after it to the point it made", run(async (c) => {
+      const preview = await ready(c, make);
+      // The card's "Newest restore point" is the top of the same list.
+      const top = (await pts(c))!.points![0];
+      expect(preview.read).toBe(`C: newest restore point #${top.seq} made ${new Date(top.at).toLocaleString("sv").slice(0, 16)}`);
+      const done = await c.applyStep("demo-atlas", preview.nonce, { title: "Made a restore point", by: "you" });
+      if (done.outcome !== "applied") throw new Error("not applied");
+      expect(done.undo.restorePoint).toBeUndefined();
+      const made = (await pts(c))!.points![0];
+      expect(done.result.after).toBe(`C: newest restore point #${made.seq} made ${new Date(made.at).toLocaleString("sv").slice(0, 16)}`);
+      expect(changesFor(41, await c.changes("demo-atlas")).map((x) => x.title)).toEqual(["Widgets off"]);
+      // Windows makes at most one a day, so the helper names the one just made.
+      await c.applyStep("demo-atlas", (await ready(c, registry)).nonce, { title: "Seconds on the clock", by: "you" });
+      expect((await pts(c))!.points!.length).toBe(5);
+      expect(changesFor(made.seq, await c.changes("demo-atlas")).map((x) => x.title)).toEqual(["Seconds on the clock"]);
+    }));
+
+    it("names no point while System Protection is off", run(async (c) => {
+      const done = await c.applyStep("demo-comet", (await ready(c, registry, "demo-comet")).nonce, { title: "Seconds on the clock", by: "you" });
+      if (done.outcome !== "applied") throw new Error("not applied");
+      expect(done.undo.restorePoint).toBeUndefined();
+      expect((await pts(c, "demo-comet"))!.points).toEqual([]);
+    }));
   });
 });
