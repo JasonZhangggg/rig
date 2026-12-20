@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPC, findings, safetyFindings, safetyRows, safetySummary, type SecurityFacts, type SystemFacts } from "../src";
 import { DemoClient, fixtures, freshSecurity } from "../src/demo";
 
@@ -144,6 +144,10 @@ describe("safe and up to date", () => {
 });
 
 describe("the demo's safety readings", () => {
+  // The demo moves its readings to "now", and "yesterday" is by the calendar day, so a run just after midnight read the
+  // day-and-a-bit-old update as "2 days ago". Pin the clock to midday, like the rest of this file.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(now); });
+  afterEach(() => { vi.useRealTimers(); });
   it("read as a few minutes old: Atlas waits on a restart since yesterday, Pebble's virus definitions are 9 days old", async () => {
     const shifted = freshSecurity(fixtures.atlas.facts, now).security!;
     expect(now - shifted.readAt).toBe(5 * 60_000);

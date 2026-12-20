@@ -6,7 +6,7 @@ import {
   probeMsiList, probeSavedManual, sourceKey, trimSnippet, warmSavedIndex, type SavedIndexCopies,
 } from "../src/manuals";
 import { Store } from "../src/db";
-import { hourly } from "../src/scheduled";
+import { daily } from "../src/scheduled";
 import type { Fetch } from "../src/manuals";
 import type { Env } from "../src/env";
 import { setup, syncPayload } from "./helpers";
@@ -458,7 +458,9 @@ describe("a board's manual on its maker's download hosts", () => {
     expect(miss.web.asked.length).toBeLessThanOrEqual(MANUAL_PROBE_BUDGET);
   });
 
-  it("takes a bigger budget from the MANUAL_PROBE_BUDGET setting, and ignores one that isn't a sensible number", async () => {
+  // Six whole servers, each with its own database and sign-up, each spending a full budget of requests: about 20 s on a
+  // quiet machine, so a busy CI runner went past the 30 s default.
+  it("takes a bigger budget from the MANUAL_PROBE_BUDGET setting, and ignores one that isn't a sensible number", { timeout: 120_000 }, async () => {
     const big = await manualSetup({}, { MANUAL_PROBE_BUDGET: "120" }, costly);
     await big.ask(aorus);
     expect(big.web.asked.length).toBeGreaterThan(MANUAL_PROBE_BUDGET);
@@ -861,7 +863,7 @@ describe("Rig's own copy of the Archive's index", () => {
     expect(stale.rows.get(MAIN)!.at).toEqual(new Date(NOW - 40 * DAY));
   });
 
-  it("the hourly job reads the answers it has no copy of first, then the oldest, a few per run, a few seconds apart", async () => {
+  it("the daily job reads the answers it has no copy of first, then the oldest, a few per run, a few seconds apart", async () => {
     const all = savedIndexWarmQueries().map((x) => x.query);
     const recent = Object.fromEntries(all.map((q) => [q, { files: [], at: NOW - DAY }]));
     const { c, rows } = copies({ ...recent, [all[5]]: { files: [], at: NOW - 30 * DAY }, [all[9]]: { files: [], at: NOW - 10 * DAY } });
@@ -882,7 +884,7 @@ describe("Rig's own copy of the Archive's index", () => {
     expect(quiet.asked).toEqual([]);
   });
 
-  it("keeps the copies in the database, shared by every search, and the hourly job fills them", async () => {
+  it("keeps the copies in the database, shared by every search, and the daily job fills them", async () => {
     const { db } = await setup();
     const store = new Store(db).savedIndexCopies();
     expect(await store.get(MAIN)).toBeNull();
@@ -891,7 +893,7 @@ describe("Rig's own copy of the Archive's index", () => {
     const A320 = "https://download.gigabyte.com/FileList/Manual/mb_manual_a320m-s2h_1101_e.pdf";
     const w = web({ [savedIndexWarmQueries()[0].query]: text(`${A320} 20240101000000`) });
     const deps = { database: () => ({ db, close: async () => {} }), fetch: w.fetch, now: () => NOW, pause: async () => {} };
-    expect(await hourly({ WEB_ORIGIN: "", BETTER_AUTH_SECRET: "" }, deps)).toBe(1);
+    expect(await daily({ WEB_ORIGIN: "", BETTER_AUTH_SECRET: "" }, deps)).toBe(1);
     // Ten answers due; the nine the Archive turned away were each asked once more.
     expect(w.asked.length).toBe(19);
     expect((await store.ages()).size).toBe(2);

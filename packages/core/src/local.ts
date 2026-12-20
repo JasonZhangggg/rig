@@ -10,9 +10,10 @@ import { factsFromManual, type ManualFacts } from "./manualFacts";
 import { describeCall, needsRead, NOT_READ, nowFromUndo, powerSettings, validateCall, type ActionCall, type FixApplied, type FixNow } from "./actions";
 import { SAVER_SETTINGS, type PowerNow } from "./battery";
 import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
+import { firmwareStateOf, type FirmwareState } from "./biosCard";
 import { openRevert, protectionRow, revertResult, type OpenRevert } from "./protection";
-import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, type UndoReply } from "./change";
-import { checkScript, ruleWords, rulesVersion } from "./check";
+import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, taintedReason, type UndoReply } from "./change";
+import { checkScript, rulesVersion } from "./check";
 import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
 import { ApiError, SYNC_SEND_ALL, type BoardLayoutReply, type MachineSync, type ReadLayoutRequest, type SyncReply } from "./api";
@@ -32,7 +33,9 @@ import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec
 import { isLook, lookText, screenLookReply, type ScreenLook } from "./screen";
 import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
+import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
+import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
 import { suggestUpgrades } from "./upgrades";
@@ -117,6 +120,11 @@ export interface LocalOptions {
   historyEveryMs?: number;
   /** Upload to the account this often while signed in. */
   syncEveryMs?: number;
+  /**
+   * Upload this often instead while Rig's window is minimised or hidden (setQuiet). The account's database sleeps
+   * only after 5 minutes without a query, so a 5-minute upload from a PC nobody is looking at kept it on all day.
+   */
+  quietSyncEveryMs?: number;
   /** Settings are re-read this often, and right after every change. */
   factsEveryMs?: number;
   /** Drives and the rest of the inventory are re-read this often, so free space stays current. */
@@ -192,6 +200,8 @@ export class LocalClient implements RigClient {
   private running = false;
   /** Rig's window is minimised or hidden: read less often, and only tell the screens when the alerts change. */
   private quiet = false;
+  /** When the last upload started, on the clock in `now`. */
+  private syncedAt = -Infinity;
   private emitted = "";
   private ready: Promise<void> | null = null;
   /** What start() is waiting on, so a stalled first read can say where it's stuck. */
@@ -231,7 +241,7 @@ export class LocalClient implements RigClient {
 
   constructor(private link: HelperLink, private store: LocalStore, private cloud: CloudClient | null, opts: LocalOptions = {}) {
     this.chatStore = kvChats(store);
-    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts };
+    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts };
     this.recorder = new Recorder({
       pcId: () => this.id, source: link, store, now: () => this.o.now(), limits: () => limitsOf(this.view()), chip: () => this.chip,
       onChange: () => this.emitRecordings(),
@@ -247,6 +257,8 @@ export class LocalClient implements RigClient {
     if (!cloud) (this as Partial<Record<"deleteAccount", unknown>>).deleteAccount = undefined;
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
+    if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
+    if (!link.step) (this as Partial<Record<"driveCare", unknown>>).driveCare = undefined;
   }
 
   /** The background log as a recording sees it: on and writing, asked through the helper, read back from what's read of the log. */
@@ -295,7 +307,7 @@ export class LocalClient implements RigClient {
       void this.afterRestart();
       void this.afterUpdate();
       if (this.cloud) {
-        this.timers.push(setInterval(() => void this.sync(), this.o.syncEveryMs));
+        this.timers.push(setInterval(() => this.syncDue(), this.o.syncEveryMs));
         void this.sync();
       }
     })();
@@ -322,7 +334,17 @@ export class LocalClient implements RigClient {
     if (quiet === this.quiet) return;
     this.quiet = quiet;
     this.schedule();
-    if (!quiet) { this.emit(); void this.tick(); }
+    if (!quiet) { this.emit(); void this.tick(); if (this.running) this.syncDue(); }
+  }
+
+  /**
+   * The timer's upload: every syncEveryMs while Rig's window shows, every quietSyncEveryMs while it's minimised or
+   * hidden. Half a timer step of slack, so a tick that lands a moment early isn't put off to the next one.
+   */
+  private syncDue() {
+    const every = this.quiet ? this.o.quietSyncEveryMs : this.o.syncEveryMs;
+    if (this.o.now() - this.syncedAt < every - this.o.syncEveryMs / 2) return;
+    void this.sync();
   }
 
   /** The sensor timer at the pace for now: quick while shown or recording, slower while quiet. */
@@ -466,6 +488,7 @@ export class LocalClient implements RigClient {
   /** Uploads this PC to the account so the website shows it. Quietly does nothing when signed out. */
   async sync() {
     if (!this.cloud || !this.inv || !this.facts || !(await this.signedIn())) return;
+    this.syncedAt = this.o.now();
     const parts: Required<Pick<MachineSync, SyncPart>> = {
       inventory: this.inv, facts: this.facts, changes: (await this.changes(this.id)).slice(0, 200), games: await this.games(this.id),
       events: await this.windowsEvents().catch(() => []),
@@ -702,6 +725,12 @@ export class LocalClient implements RigClient {
     return { kind: "done", reading: s.reading };
   }
 
+  /** What Windows reads of this PC's firmware, through the helper's firmware read. It only reads. Null for another PC, or a helper too old to read it. */
+  async firmware(id: string): Promise<FirmwareState | null> {
+    if (!(await this.isLocal(id)) || !this.link.read) return null;
+    return firmwareStateOf(await this.link.read({ kind: "firmware" }).catch(() => null));
+  }
+
   async devices(id: string): Promise<DevicesReply> {
     if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
     if (!this.link.devices) return { kind: "unsupported", reason: "update" };
@@ -725,6 +754,18 @@ export class LocalClient implements RigClient {
     const sizes = cleanSizes(await this.link.cleanupSizes!());
     // The whole history this PC keeps (90 days), so a game can be called unplayed only when the history reaches back that far.
     return { sizes, ...playedFrom(await this.store.history(0)) };
+  }
+
+  /** The drive rows' care read: Rig's own read-only script, checked here first, run by the helper as the person. */
+  async driveCare(id: string): Promise<DriveCareRead> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check its drives.");
+    const mine = checkScript(driveCareScript, "read");
+    if (mine.status === "refused") throw new Error(mine.refused);
+    const reply = await this.stepLink()("command.read", { script: driveCareScript });
+    if ("verdict" in reply) throw new Error(reply.verdict.refused);
+    const read = parseDriveCare(reply.printed);
+    this.o.log("info", `drives: care read (TRIM ${read.trim ?? "unknown"}, weekly optimize ${read.weekly ?? "unknown"}, ${Object.keys(read.last).length} drives optimized)`);
+    return read;
   }
 
   /** Reads what the background recorder added since the last read, at most once a minute (on every call while its first read runs). */
@@ -871,6 +912,15 @@ export class LocalClient implements RigClient {
       else if (was) out[id] = was;
     }
     this.power = out;
+  }
+
+  /** How Windows starts and the disk it starts from, from the helper's firmware read: it only reads. */
+  async bootDisk(id: string): Promise<BootDiskRead | null> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check how it starts.");
+    if (!this.link.read) return null;
+    const read = parseBootDisk(await this.link.read({ kind: "firmware" }));
+    this.o.log("info", `boot: ${read ? `${read.bootMode}, disk ${read.disk?.style ?? "not known"}${read.gptCheck ? `, GPT check ${read.gptCheck.ok ? "passed" : `code ${read.gptCheck.code}`}` : ""}, memory test ${read.memoryTest ?? "not known"}` : "no boot read from this helper"}`);
+    return read;
   }
 
   /**
@@ -1081,12 +1131,12 @@ export class LocalClient implements RigClient {
     if (reply.outcome !== "ready") return reply;
     // The helper runs what it stored, so a card is shown only for the step this app fingerprints the same way.
     if (reply.hash !== (await stepHash(canonical))) return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: STEP_DIFFERS, commands: [], rulesVersion } };
-    if (reply.verdict.tier === 3 && tainted) {
-      return { outcome: "refused", verdict: { status: "refused", why: "tainted", refused: `${ruleWords("tainted")}.`, commands: reply.verdict.commands, rulesVersion } };
-    }
+    // The helper can't see the chat, so the reason a red card asks for its typed word after outside text is added here.
+    const shown = reply.verdict.tier === 3 && tainted && !reply.verdict.reasons.includes(taintedReason)
+      ? { ...reply, verdict: { ...reply.verdict, reasons: [...reply.verdict.reasons, taintedReason] } } : reply;
     for (const [n, p] of this.previewed) if (!(Date.parse(p.expiresAt) > now)) this.previewed.delete(n);
     this.previewed.set(reply.nonce, { step: canonical, verdict: reply.verdict, expiresAt: reply.expiresAt });
-    return reply;
+    return shown;
   }
 
   async applyStep(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
@@ -1114,6 +1164,12 @@ export class LocalClient implements RigClient {
     } finally {
       await this.freshFacts().catch(() => {});
       if (held.step.kind === "native" && held.step.op.name === "firmware") await this.readCharge(true);
+      // A drive just set up shows on the storage map with its letter and free space, not as new any more.
+      if (held.step.kind === "native" && held.step.op.name === "diskSetup") {
+        this.inv = await this.link.inventory().then(withDriveFacts).catch(() => this.inv);
+        this.invAt = this.o.now();
+        await this.readStorage(this.o.now(), true).catch(() => {});
+      }
       this.emit();
     }
     this.o.log("info", `change: ${held.step.kind} ${reply.outcome}`);
@@ -1188,6 +1244,11 @@ export class LocalClient implements RigClient {
     const was = (await this.reverts(id)).find((r) => r.changeId === changeId && !r.kept);
     if (!was) return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: "It is already back on, so there is nothing to keep off.", commands: [], rulesVersion } };
     return this.previewAs(id, { kind: "native", op: { name: "protectionKeep", id: was.row.id } }, false, true);
+  }
+
+  /** Windows' System Restore window, opened as the person, only from the button they pressed under a roll back's steps. */
+  previewOpenSystemRestore(id: string): Promise<PreviewReply> {
+    return this.previewAs(id, { kind: "native", op: { name: "openSystemRestore" } }, false, true);
   }
 
   // ----- Manuals -----

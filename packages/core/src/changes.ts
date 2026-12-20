@@ -51,9 +51,14 @@ export function describeChange(e: Pick<PCEvent, "t" | "source" | "id" | "message
   return null;
 }
 
-/** Windows Memory Diagnostic's verdict, from its result event. */
-export function memoryTest(e: Pick<RawEvent, "source" | "message">): "passed" | "failed" | null {
+const MEMORY_PASSED = new Set([1101, 1201]);
+const MEMORY_FAILED = new Set([1102, 1202]);
+
+/** Windows Memory Diagnostic's verdict, from its result event: by its id (1101 or 1201 no errors, 1102 or 1202 errors), else by its words. */
+export function memoryTest(e: Pick<RawEvent, "source" | "message"> & { id?: number }): "passed" | "failed" | null {
   if (!/memorydiagnostics-results/i.test(e.source)) return null;
+  if (e.id != null && MEMORY_PASSED.has(e.id)) return "passed";
+  if (e.id != null && MEMORY_FAILED.has(e.id)) return "failed";
   if (/no errors/i.test(e.message)) return "passed";
   return /errors/i.test(e.message) ? "failed" : null;
 }

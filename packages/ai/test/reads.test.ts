@@ -1,5 +1,6 @@
 // Ask looking at the PC before it plans, the steps it can propose, and taint, run on the person's device with their key.
 import { describe, expect, it } from "vitest";
+import { checkStep } from "@rig/core";
 import type { FakeRound } from "../src/testing";
 import { SEAL } from "../src/context";
 import { ask, chatSetup, lastToolResults, of, said, type Said } from "./harness";
@@ -82,8 +83,8 @@ describe("looking at the PC before planning", () => {
     ], { reply: (r) => ({ id: r.id, ok: true, text: "old  readme.txt" }) });
     const events = await t.live(ask("Delete C:\\Installers\\old"));
     expect(t.asked[0][0]).toMatchObject({ kind: "cmdlet" });
-    expect(of(events, "proposal")).toHaveLength(0);
-    expect(lastToolResults(t.seen[2])).toContain("Rig has read text from outside in this chat");
+    expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
+    expect(lastToolResults(t.seen[2])).toContain("This chat has read outside text");
     expect(of(events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
   });
 
@@ -120,28 +121,48 @@ describe("general command steps", () => {
     expect(p.calls).toBeUndefined();
   });
 
-  it("refuses a never-list command with its plain words, and offers nothing", async () => {
+  it("offers a startup entry as a red card, and refuses a hard block with its plain words, offering nothing", async () => {
     const run = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    const startup = await chatSetup([
+      propose([{ command: { does: "Starts it at sign-in.", read: `Get-ItemProperty -Path '${run}'`, run: `Set-ItemProperty -Path '${run}' -Name Helper -Value 'C:\\Tools\\helper.exe'`, undo: `Remove-ItemProperty -Path '${run}' -Name Helper`, touches: [{ kind: "registry", key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", value: "Helper" }] } }]),
+      { text: "Review the card." },
+    ]);
+    expect(of(await startup.live(ask("Start my helper with Windows")), "proposal")).toMatchObject([{ proposal: { tier: 3 } }]);
+
+    const proxy = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
     const t = await chatSetup([
-      propose([{ command: { does: "Starts it at sign-in.", read: `Get-ItemProperty -Path '${run}'`, run: `Set-ItemProperty -Path '${run}' -Name Helper -Value 'C:\\Tools\\helper.exe'`, undo: `Remove-ItemProperty -Path '${run}' -Name Helper`, touches: [{ kind: "registry", key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" }] } }]),
+      propose([{ command: { does: "Sets a proxy.", read: `Get-ItemProperty -Path '${proxy}'`, run: `Set-ItemProperty -Path '${proxy}' -Name ProxyServer -Value 'x:1'`, undo: `Remove-ItemProperty -Path '${proxy}' -Name ProxyServer`, touches: [{ kind: "registry", key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" }] } }]),
       { text: "I can't do that one." },
     ]);
-    expect(of(await t.live(ask("Start my helper with Windows")), "proposal")).toHaveLength(0);
+    expect(of(await t.live(ask("Use this proxy")), "proposal")).toHaveLength(0);
     const sent = lastToolResults(t.seen[1]);
-    expect(sent).toContain("Rig never changes what starts with Windows through the Run keys");
+    expect(sent).toContain("Rig never points this PC's proxy somewhere else");
     expect(sent).toContain("show_steps");
+  });
+
+  it("offers a program Rig doesn't know as a red card that says so, and refuses it as a read", async () => {
+    const tool = { does: "Runs the fan tool's reset.", read: "Get-Process -Name fantool -ErrorAction SilentlyContinue", run: "C:\\Tools\\fantool.exe /reset", touches: [{ kind: "other", name: "The fan tool's settings" }] };
+    const t = await chatSetup([propose([{ command: tool }]), { text: "Review the card." }]);
+    const [{ proposal }] = of(await t.live(ask("Reset my fan tool")), "proposal");
+    expect(proposal.tier).toBe(3);
+    const v = checkStep(proposal.steps[0]);
+    expect(v.status === "allowed" && v.reasons.join(" ")).toContain("fantool: Rig doesn't know this command, so it shows exactly what runs. Rig can't promise to put this back.");
+
+    const read = await chatSetup([propose([{ command: { ...tool, read: "C:\\Tools\\fantool.exe /status" } }]), { text: "." }]);
+    expect(of(await read.live(ask("Reset my fan tool")), "proposal")).toHaveLength(0);
+    expect(lastToolResults(read.seen[1])).toContain("propose it as a change instead");
   });
 
   it("builds registry and service steps from their shorthands, and checks what they build", async () => {
     const menu = { key: "HKCU:\\Control Panel\\Desktop", name: "MenuShowDelay", type: "string", value: "100" };
     const t = await chatSetup([
-      propose([{ registry: { key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", name: "x", type: "string", value: "C:\\x.exe" } }]),
+      propose([{ registry: { key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings", name: "ProxyServer", type: "string", value: "x:1" } }]),
       propose([{ registry: { ...menu, value: 100 } }]),
       { text: "Menus open after a delay.", tool: { name: "propose_change", input: { title: "Faster menus", why: "Menus open at once.", steps: [{ registry: menu }] } } },
       { text: "Review the card." },
     ]);
     const p = of(await t.live(ask("Make menus faster")), "proposal")[0].proposal;
-    expect(lastToolResults(t.seen[1])).toContain("Run keys");
+    expect(lastToolResults(t.seen[1])).toContain("proxy");
     expect(lastToolResults(t.seen[2])).toContain("registry: ");
     expect(p.tier).toBe(2);
     expect(p.steps).toHaveLength(1);
@@ -324,8 +345,8 @@ describe("general command steps", () => {
     const rest = await messages.live(ask("What do the app errors say?"));
     expect(messages.asked).toEqual([[{ id: "tu_1", kind: "log", source: "events", channel: "Application", text: true }]]);
     expect(lastToolResults(messages.seen[1])).toContain("An app's own words.");
-    expect(of(rest, "proposal")).toHaveLength(0);
-    expect(lastToolResults(messages.seen[2])).toContain("Rig has read text from outside in this chat");
+    expect(of(rest, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
+    expect(lastToolResults(messages.seen[2])).toContain("This chat has read outside text");
 
     const bad = await chatSetup([{ tool: { name: "read_pc", input: { kind: "log", source: "events", channel: "System'] or 1=1" } } }, { text: "." }]);
     await bad.live(ask("Look"));
@@ -333,25 +354,39 @@ describe("general command steps", () => {
     expect(lastToolResults(bad.seen[1])).toContain("needs channel");
   });
 
-  it("won't offer a firmware change after a web page, and offers the restart into firmware setup only in the app on the PC", async () => {
+  it("marks a firmware change after a web page so its card asks for the typed word, and offers the restart into firmware setup only in the app on the PC", async () => {
     const vt = { setting: "virtualization", value: "on", does: "Turns on virtualization." };
     const after = await chatSetup([{ blocks: [webFetch], ...propose([{ firmware: vt }]) }, { tool: { name: "show_steps", input: { steps: ["Press F2 while the PC starts.", "Turn on Intel Virtualization Technology."], firmwareSetup: true } } }, { text: "." }]);
     const events = await after.live(ask("Turn on virtualization"));
-    expect(of(events, "proposal")).toHaveLength(0);
+    expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
     expect(of(events, "steps")).toEqual([{ type: "steps", steps: ["Press F2 while the PC starts.", "Turn on Intel Virtualization Technology."], firmwareSetup: true }]);
 
     const web = await chatSetup([{ tool: { name: "show_steps", input: { steps: ["Press F2 while the PC starts."], firmwareSetup: true } } }, { text: "." }]);
     expect(of(await web.web(ask("Turn on virtualization")), "steps")).toEqual([{ type: "steps", steps: ["Press F2 while the PC starts."] }]);
   });
 
-  it("refuses a change that can't be undone after a web page in the same answer, but not before", async () => {
+  it("puts the restart into firmware setup at the step done there, when steps before it come first", async () => {
+    const steps = ["Back up your files.", "Make an install USB.", "In the BIOS, set SATA Mode to RAID.", "Install Windows."];
+    const at = await chatSetup([{ tool: { name: "show_steps", input: { steps, firmwareSetup: true, firmwareStep: 3 } } }, { text: "." }]);
+    expect(of(await at.live(ask("Set up Optane")), "steps")).toEqual([{ type: "steps", steps, firmwareSetup: true, firmwareStep: 3 }]);
+    // A step that isn't in the list, or a step without firmwareSetup, puts it back after the last step, or nowhere.
+    const past = await chatSetup([{ tool: { name: "show_steps", input: { steps, firmwareSetup: true, firmwareStep: 9 } } }, { text: "." }]);
+    expect(of(await past.live(ask("Set up Optane")), "steps")).toEqual([{ type: "steps", steps, firmwareSetup: true }]);
+    const none = await chatSetup([{ tool: { name: "show_steps", input: { steps, firmwareStep: 3 } } }, { text: "." }]);
+    expect(of(await none.live(ask("Set up Optane")), "steps")).toEqual([{ type: "steps", steps }]);
+  });
+
+  it("marks a change that can't be undone after a web page in the same answer, so its card asks for the typed word, but not before", async () => {
     const clean = await chatSetup([propose([{ command: deleteFolder }], "Delete the old installers"), { text: "Review it." }]);
-    expect(of(await clean.live(ask("Delete C:\\Installers\\old")), "proposal")[0].proposal.tier).toBe(3);
+    const before = of(await clean.live(ask("Delete C:\\Installers\\old")), "proposal")[0].proposal;
+    expect(before.tier).toBe(3);
+    expect(before.tainted).toBeUndefined();
+    expect(lastToolResults(clean.seen[1])).not.toContain("outside text");
 
     const after = await chatSetup([{ blocks: [webFetch], ...propose([{ command: deleteFolder }], "Delete the old installers") }, { text: "Here are the steps instead." }]);
     const events = await after.live(ask("How do I free space? Delete C:\\Installers\\old"));
-    expect(of(events, "proposal")).toHaveLength(0);
-    expect(lastToolResults(after.seen[1])).toContain("Rig has read text from outside in this chat");
+    expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
+    expect(lastToolResults(after.seen[1])).toContain("This chat has read outside text");
   });
 
   it("keeps the chat tainted on later answers, from the mark this device keeps on each answer", async () => {
@@ -366,14 +401,14 @@ describe("general command steps", () => {
     const clean = await t.web(ask("Thanks"));
     expect(of(clean, "seal")).toEqual([{ type: "seal", seal: SEAL.clean }]);
     const cleanReply: Said = { from: "rig", text: said(clean), seal: of(clean, "seal")[0].seal };
-    const later = async (r: Said) => of(await t.live([...ask("Hi"), r, ...ask("Delete it then")]), "proposal");
+    const later = async (r: Said) => of(await t.live([...ask("Hi"), r, ...ask("Delete it then")]), "proposal").map((e) => !!e.proposal.tainted);
 
     // The tainted answer's mark holds; so does dropping it, or a mark from Rig's old server.
-    expect(await later(reply)).toHaveLength(0);
-    expect(await later({ ...reply, seal: undefined })).toHaveLength(0);
-    expect(await later({ ...cleanReply, seal: "eyJ0YWludGVkIjpmYWxzZX0.c2lnbmF0dXJl" })).toHaveLength(0);
+    expect(await later(reply)).toEqual([true]);
+    expect(await later({ ...reply, seal: undefined })).toEqual([true]);
+    expect(await later({ ...cleanReply, seal: "eyJ0YWludGVkIjpmYWxzZX0.c2lnbmF0dXJl" })).toEqual([true]);
     // A clean answer's mark lets the next answer offer it.
-    expect((await later(cleanReply))[0].proposal.tier).toBe(3);
+    expect(await later(cleanReply)).toEqual([false]);
   });
 
   it("sends calls beside steps when every step is a fix, and still takes calls from older prompts", async () => {
@@ -394,14 +429,14 @@ describe("which reads count as outside text, and which apps get which steps", ()
   it("treats a read outside the clean list as outside text, and a clean one as not", async () => {
     const run = async (input: Record<string, unknown>) => {
       const t = await chatSetup([{ tool: { name: "read_pc", input } }, propose([{ command: deleteFolder }], "Delete the old installers"), { text: "." }]);
-      return of(await t.live(ask("Delete C:\\Installers\\old")), "proposal");
+      return of(await t.live(ask("Delete C:\\Installers\\old")), "proposal").map((e) => ({ tier: e.proposal.tier, tainted: !!e.proposal.tainted }));
     };
     // Someone else's program can write anything into HKCU\Environment.
-    expect(await run({ kind: "registry", key: "HKCU\\Environment" })).toHaveLength(0);
-    expect(await run({ kind: "cim", class: "Win32_Service", properties: ["Name", "Description"] })).toHaveLength(0);
+    expect(await run({ kind: "registry", key: "HKCU\\Environment" })).toEqual([{ tier: 3, tainted: true }]);
+    expect(await run({ kind: "cim", class: "Win32_Service", properties: ["Name", "Description"] })).toEqual([{ tier: 3, tainted: true }]);
     // A setting under Control Panel and a graphics card's driver version are facts.
-    expect((await run({ kind: "registry", key: "HKCU\\Control Panel\\Desktop" }))[0].proposal.tier).toBe(3);
-    expect((await run({ kind: "cim", class: "Win32_VideoController", properties: ["Name", "DriverVersion"] }))[0].proposal.tier).toBe(3);
+    expect(await run({ kind: "registry", key: "HKCU\\Control Panel\\Desktop" })).toEqual([{ tier: 3, tainted: false }]);
+    expect(await run({ kind: "cim", class: "Win32_VideoController", properties: ["Name", "DriverVersion"] })).toEqual([{ tier: 3, tainted: false }]);
   });
 
   it("refuses CIM classes off the list before asking the PC", async () => {

@@ -363,6 +363,9 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .opens-link { display: inline-flex; align-items: center; gap: 4px; }
 .opens-out { width: 14px; height: 14px; flex: none; }
 .batt-story { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.batt-head { display: grid; gap: 6px; }
+.batt-wear { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.batt-wear > b { color: var(--text); font-weight: 600; }
 
 @media (max-width: 1100px) {
   /* Stacked, the twelve columns' gaps alone would be wider than a small phone. */
@@ -375,6 +378,8 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
      ports are what the page is about, so they keep the room. */
   .part-split > .part-stage { height: clamp(200px, 32dvh, 280px); }
   .part-page:is([data-part="motherboard"], [data-part="gpu"]) .part-split > .part-stage { height: clamp(320px, 56dvh, 520px); }
+  /* Picking a slot in the list brings the board back up under the bar (showOnBoard). */
+  .part-split > .part-stage { scroll-margin-top: calc(var(--stick) + 4px); }
   .part-head { grid-template-columns: minmax(0, 1fr); }
   /* No small picture over the title on a phone, where it pushed the tabs down on some tabs: the big view is a tab away. */
   .part-head.can-thumb { grid-template-rows: none; }
@@ -413,6 +418,31 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .bios-spots b .faint { font-weight: 400; }
 .bios-spots li span:not(.faint) { font-size: 13px; line-height: 1.45; color: var(--text-2); }
 .bios-spots .btn { flex: none; }
+/* The BIOS tab's card (BiosCard.tsx): the version and its Ask on the heading's line, then a strip of tiles, Home's
+   figure-and-label stat with a status dot, one per setting, so the whole picture reads at a glance. Under the strip, one
+   short row per setting: its name (a chip only when it's off), why it matters with its manual page, and Show me how. */
+.bios-card { display: grid; gap: 4px; max-width: 880px; padding: 16px 20px; }
+.bios-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.bios-card .part-card-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
+.bios-ver { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.bios-ver .faint { font-weight: 400; }
+.bios-tiles { margin: 0; padding: 12px 0 16px; list-style: none; gap: 14px 36px; border-bottom: 1px solid var(--line); }
+.bios-tile b { font-variant-numeric: tabular-nums; }
+.bios-tile[data-state="off"] b { color: var(--warn); }
+.bios-tile[data-state="reading"] b { color: var(--text-3); }
+.bios-tile > .chip { color: var(--text-2); font: 500 12px/1.3 var(--font); }
+.bios-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.bios-rows li { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.bios-rows li:first-child { border-top: 0; }
+.bios-rows li > div:first-child { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.bios-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.bios-rows b { font-weight: 500; }
+.bios-why { font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.bios-page { margin-left: 4px; font-size: 13px; white-space: nowrap; }
+.bios-acts { display: flex; flex: none; align-items: center; gap: 12px; }
+.bios-note { margin: 4px 0 0; font-size: 13px; }
+@media (max-width: 560px) { .bios-rows li { flex-direction: column; align-items: flex-start; gap: 8px; } }
+.bios-restart { display: grid; gap: 8px; max-width: 880px; margin-top: 16px; }
 @media (max-width: 560px) { .bios-spots li { flex-direction: column; align-items: flex-start; gap: 8px; } }
 
 /* Your parts (PartsEditor.tsx): one tight row per part, its kind in a narrow column, its name in a field, and its few
@@ -437,3 +467,35 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .pe-add-row > select { flex: 0 0 auto; width: auto; height: var(--ctl-sm); font-size: 13px; }
 .pe-add-row > .input:not(select) { flex: 1 1 12em; min-width: 0; height: var(--ctl-sm); font-size: 13px; }
 @media (max-width: 560px) { .pe-row { grid-template-columns: minmax(0, 1fr) auto; } .pe-type, .pe-cooler, .pe-manual { grid-column: 1 / -1; } }
+
+/* The BIOS tab's boot mode and the memory page's memory test (BootMode.tsx, MemoryTest.tsx): a heading with its status
+   chips, one plain line, then what to do. The boot mode's three steps run as a track: done green, now in ink with a
+   ring, a problem red, the rest grey. */
+:is(.gm-boot, .gm-memtest) { display: grid; gap: 10px; max-width: 880px; margin-top: 24px; }
+.gm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.gm-head .bu-h { flex: none; }
+.gm-track { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 4px 0 2px; padding: 0; list-style: none; counter-reset: gm-step; }
+.gm-track li { position: relative; display: grid; gap: 1px; padding: 22px 12px 0 0; font-size: 13px; line-height: 1.35; counter-increment: gm-step; }
+.gm-track li::before { content: counter(gm-step); position: absolute; top: 0; left: 0; z-index: 1; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 600; background: var(--surface); color: var(--text-3); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.gm-track li::after { content: ""; position: absolute; top: 7px; left: 20px; right: 4px; height: 2px; border-radius: 1px; background: var(--line); }
+.gm-track li:last-child::after { display: none; }
+.gm-track li.is-done::before { content: "✓"; background: var(--good-mark); color: var(--on-good); box-shadow: none; }
+.gm-track li.is-done::after { background: var(--good-mark); }
+.gm-track li.is-now::before { background: var(--text); color: var(--surface); box-shadow: 0 0 0 3px var(--look-bg); }
+.gm-track li.is-bad::before { content: "!"; background: var(--red); color: var(--on-red); box-shadow: none; }
+.gm-track li b { font-weight: 500; }
+.gm-track li.is-next b { color: var(--text-2); font-weight: 400; }
+.gm-track li span:not(.faint) { color: var(--text-2); }
+.gm-track li .faint { font-size: 12px; }
+.gm-check { position: relative; margin: 0; padding-left: 16px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.gm-check::before { content: ""; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
+.gm-check.is-ok::before { background: var(--good-mark); }
+.gm-check.is-bad::before { background: var(--red); }
+.gm-check b { color: var(--text); font-weight: 500; }
+.gm-alert { margin: 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--look-bg); font-size: 13px; line-height: 1.45; }
+.gm-alert b { font-weight: 500; }
+.gm-after { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.gm-sub { margin: 0; font-size: 14px; font-weight: 500; }
+.gm-steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.gm-when { margin-bottom: 12px; }
+@media (max-width: 760px) { .gm-track { grid-template-columns: 1fr; gap: 10px; } .gm-track li::after { display: none; } }

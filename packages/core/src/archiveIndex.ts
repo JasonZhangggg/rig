@@ -59,10 +59,10 @@ export function savedIndexQueries(maker: string, model: string, code?: string): 
 
 /** Days Rig reads its own copy of an index answer before it asks the Archive again during a search. */
 export const SAVED_INDEX_FRESH_DAYS = 14;
-/** Days after which the hourly job asks the Archive again, so a search finds a fresh copy. */
+/** Days after which the daily job asks the Archive again, so a search finds a fresh copy. */
 export const SAVED_INDEX_REFRESH_DAYS = 7;
 
-/** Gigabyte's board chipsets, so the hourly job keeps a copy of each one's part of the folder before anyone asks. */
+/** Gigabyte's board chipsets, so the daily job keeps a copy of each one's part of the folder before anyone asks. */
 export const GIGABYTE_CHIPSETS = [
   "a320", "a520", "a620", "b250", "b360", "b365", "b450", "b460", "b550", "b560", "b650", "b660", "b760", "b840", "b850",
   "h310", "h370", "h410", "h470", "h510", "h570", "h610", "h670", "h770", "h810", "w480", "w680", "w790",
@@ -70,7 +70,7 @@ export const GIGABYTE_CHIPSETS = [
 ] as const;
 
 /**
- * Every index answer the hourly job keeps a copy of, with the maker whose files it lists: Gigabyte's, one a chipset.
+ * Every index answer the daily job keeps a copy of, with the maker whose files it lists: Gigabyte's, one a chipset.
  * MSI's part of the folder follows each board's name, so a search reads it the first time and keeps it.
  */
 export function savedIndexWarmQueries(): { maker: string; query: string }[] {

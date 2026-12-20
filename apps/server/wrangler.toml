@@ -35,10 +35,11 @@ localConnectionString = "postgres://rig:rig@localhost:5432/rig"
 binding = "UPDATES"
 bucket_name = "rig-updates"
 
-# The hourly job (src/scheduled.ts): keeps Rig's copy of the Internet Archive's index of MSI's and Gigabyte's
-# manual folders recent, a few answers per run, so a manual search doesn't wait on the Archive.
+# The daily job (src/scheduled.ts): keeps Rig's copy of the Internet Archive's index of Gigabyte's manual folder
+# recent, a few answers per run, so a manual search doesn't wait on the Archive. Once a day, not hourly: each run wakes
+# the Neon database, which then stays on for at least 5 minutes.
 [triggers]
-crons = ["17 * * * *"]
+crons = ["17 9 * * *"]
 
 [vars]
 # The address people open. Change this to the real one before deploying.

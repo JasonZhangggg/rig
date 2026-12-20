@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { checkChange, driftLine, durationWords, fixSteps, measurable, measureChange, type AppliedStep, type ChangeCheck, type HistoryPoint, type Measure, type PCEvent, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { checkChange, driftLine, durationWords, fixSteps, measurable, measureChange, recipeDoes, settingStepOf, type AppliedStep, type ChangeCheck, type HistoryPoint, type Measure, type PCEvent, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
-import { namesLine, nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
+import { namesLine, nativeNoUndo, recordRuns, SetCards, StepCard, StepRecord, undoReach } from "../components/change";
+import { ChangeDialog } from "../components/ChangeDialog";
 import { TURN_BACK_ON } from "../components/change/native";
 import { Countdown } from "../components/change/Revert";
 import { DayLabel, Row, Rows } from "../components/Rows";
@@ -425,6 +426,20 @@ export function canUndoOrRedo(c: Change): boolean {
   return commands.length ? c.status === "applied" && commands.some((a) => undoReach(a.step.cmd, a.undo, recordRuns(a.step.cmd)).can) : true;
 }
 
+/**
+ * An undone change the Windows settings page can make, as the settings to make again, so Redo opens them on cards that
+ * read what they're set to now and wait for approval, as the first time did. Null for anything else, and once a newer
+ * change has made the same settings again.
+ */
+function settingsToRedo(c: Change, changes: readonly Change[]): RecipeStep[] | null {
+  if (c.status !== "undone" || !c.applied.length) return null;
+  const steps = c.applied.map((a) => settingStepOf(a.step));
+  if (steps.some((s) => !s)) return null;
+  const runs = new Set(changes.filter((x) => x.id !== c.id && x.status === "applied" && x.at > c.at).flatMap((x) => x.applied.flatMap((a) => (a.step.kind === "command" ? [a.step.cmd.run] : []))));
+  if (c.applied.every((a) => a.step.kind === "command" && runs.has(a.step.cmd.run))) return null;
+  return steps as RecipeStep[];
+}
+
 const protectionOf = (c: Change) => c.applied.flatMap((a) => (a.step.kind === "native" && (a.step.op.name === "protection" || a.step.op.name === "protectionKeep") ? [a.step.op.name] : []))[0];
 
 function Entry({ c, fresh, cited, measure, check }: { c: Change; fresh: boolean; cited: boolean; measure?: Measure; check?: ChangeCheck }) {
@@ -441,13 +456,24 @@ function Entry({ c, fresh, cited, measure, check }: { c: Change; fresh: boolean;
   const machine = useMachineWord();
   const again = drifted ? madeAgain(c, all) : undefined;
   const left = drifted ? drifted.steps.filter((d) => !again!.has(d.undoId)).length : 0;
+  const redo = can && client.caps.applyChanges && !canToggle ? settingsToRedo(c, all) : null;
+  const [redoing, setRedoing] = useState<RecipeStep[] | null>(null);
+  const closeRedo = useCallback(() => setRedoing(null), []);
   const driftState = !drifted ? "" : !left ? "You made it again after the update." : `${driftLine(drifted)} ${can ? "Open it to make it again." : `You can make it again from Rig on that ${machine}.`}`;
   const state = drifted ? driftState : protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "" : "Old values put back.";
   const meta = `By ${c.by === "you" ? "you" : "Rig, after you said yes"}. ${state}`.trim();
   return (
     <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at} fresh={fresh} cited={cited}
       mark={c.status === "undone" ? "hollow" : "dot"} tag={c.status === "undone" && <StatusChip status="undone" />}
-      action={client.caps.applyChanges && canToggle && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
+      action={<>
+        {client.caps.applyChanges && canToggle && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
+        {redo && <button className="btn sm ghost" type="button" aria-haspopup="dialog" aria-label={`Redo: ${c.title}`} onClick={() => setRedoing(redo)}>Redo</button>}
+        {redoing && (
+          <ChangeDialog label="Redo" title={c.title} sub="Rig reads what it's set to now. Nothing changes until you approve it." onClose={closeRedo}>
+            <SetCards steps={redoing} label={c.title} why="You chose Redo in Changes." titleOf={(st) => (redoing.length === 1 ? c.title : recipeDoes(st).replace(/\.$/, ""))} tidy onClose={closeRedo} />
+          </ChangeDialog>
+        )}
+      </>}
       details={<>
         {(c.why || c.result) && <p className="muted">{[c.why, c.result].filter(Boolean).join(" ")}</p>}
         {drifted && <MakeAgain c={c} />}

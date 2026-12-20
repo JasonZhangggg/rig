@@ -251,15 +251,18 @@ describe("PCs", () => {
     expect((await call(`/api/machines/${id}`, { method: "PATCH", json: { edits: [] }, cookie })).status).toBe(400);
   });
 
-  it("marks a PC offline when it hasn't synced for a while", async () => {
+  it("keeps a minimised PC online between its 30-minute uploads, and marks it offline after", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { call, signUp } = await setup();
     const cookie = await signUp("kim@example.com");
     const s = await syncPayload();
     await call(`/api/machines/${s.inventory.machine.id}/sync`, { method: "PUT", json: s, cookie });
-    vi.setSystemTime(Date.now() + 30 * 60_000);
-    const [pc] = await (await call("/api/machines", { cookie })).json() as { online: boolean }[];
-    expect(pc.online).toBe(false);
+    const online = async () => ((await (await call("/api/machines", { cookie })).json()) as { online: boolean }[])[0].online;
+    const start = Date.now();
+    vi.setSystemTime(start + 35 * 60_000);
+    expect(await online()).toBe(true);
+    vi.setSystemTime(start + 45 * 60_000);
+    expect(await online()).toBe(false);
   });
 });
 

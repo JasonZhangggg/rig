@@ -356,6 +356,32 @@ describe("LocalClient", () => {
     expect(week).toEqual(month.filter((p) => p.t >= Date.parse("2026-11-17T21:00:00") - 7 * 864e5));
   });
 
+  it("uploads every 5 minutes while Rig shows, every 30 while it's minimised, and at once when it's shown again", async () => {
+    let t = new Date("2026-11-17T20:00:00").getTime();
+    const uploads: number[] = [];
+    const cloud = { signedIn: async () => true, sync: async () => { uploads.push(t); return { identity: {} }; }, machines: async () => [], account: async () => null } as unknown as CloudClient;
+    const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => t });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const client = new LocalClient(sim, new MemoryStore(), cloud, { tickMs: 1e9, quietTickMs: 1e9, now: () => t });
+      await client.start();
+      await vi.waitFor(() => expect(uploads).toHaveLength(1));
+      const minutes = async (n: number) => { for (let i = 0; i < n / 5; i++) { t += 5 * 60_000; vi.advanceTimersByTime(5 * 60_000); await Promise.resolve(); } };
+      const settle = () => new Promise((r) => setTimeout(r, 20));
+      await minutes(5); await settle();
+      expect(uploads).toHaveLength(2);
+      client.setQuiet(true);
+      await minutes(25); await settle();
+      expect(uploads).toHaveLength(2);
+      await minutes(5); await settle();
+      expect(uploads).toHaveLength(3);
+      await minutes(10); await settle();
+      client.setQuiet(false); await settle();
+      expect(uploads).toHaveLength(4);
+      client.stop();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("uploads only the parts of this PC that changed since the account last took them", async () => {
     const sent: MachineSync[] = [];
     let answer: (p: MachineSync) => Promise<unknown> = async () => ({ identity: {} });
@@ -763,12 +789,17 @@ describe("LocalClient", () => {
       client.stop();
     });
 
-    it("refuses a tier 3 command after the chat read outside text, before the helper sees it", async () => {
+    it("shows a tier 3 command after the chat read outside text, with why it asks for the word", async () => {
       const { client, helper } = withCommands();
       await client.start();
       const noUndo: Command = { ...menuDelay, undo: null, touches: [{ kind: "other", name: "The menu delay" }] };
-      expect(await client.previewStep(client.id, { kind: "command", cmd: noUndo }, true)).toMatchObject({ outcome: "refused", verdict: { why: "tainted" } });
-      expect(helper.calls).toHaveLength(0);
+      const shown = await client.previewStep(client.id, { kind: "command", cmd: noUndo }, true);
+      expect(shown).toMatchObject({ outcome: "ready", verdict: { tier: 3 } });
+      // The helper can't see the chat, so the app adds the reason to the verdict the card shows.
+      expect(shown.outcome === "ready" && shown.verdict.reasons).toContain("Rig read text from outside in this chat, like a web page, so it asks you to type the word before this runs.");
+      expect(helper.calls).toEqual(["step.preview"]);
+      const clean = await client.previewStep(client.id, { kind: "command", cmd: noUndo }, false);
+      expect(clean.outcome === "ready" && clean.verdict.reasons.join(" ")).not.toContain("read text from outside");
       client.stop();
     });
 

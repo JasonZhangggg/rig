@@ -203,7 +203,7 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
   // Headers Windows can't see into at all.
   const blind = byKind(board, "usb", "front-panel", "audio", "rgb");
   if (blind.length) {
-    out.push({ key: "headers", title: "Front panel, USB, audio and lighting", slots: blind.map((b) => slot(b, "unknown")), bySlot: true, note: "Windows can't see what's plugged into these. Point at one for its pins." });
+    out.push({ key: "headers", title: "Front panel, USB, audio and lighting", slots: blind.map((b) => slot(b, "unknown")), bySlot: true, note: "Windows can't see what's plugged into these. Pick one to see its pins." });
   }
 
   // The drive groups name no position, and the list's own footer already says the drawing is a typical board's.
