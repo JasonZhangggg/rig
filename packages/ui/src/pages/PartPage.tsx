@@ -551,7 +551,7 @@ function Driver({ id, part }: { id: string; part: Part }) {
       <dl className="spec-grid">
         <div><dt>{bios ? "BIOS" : "Driver"}</dt><dd>{d.installed.replace(/^BIOS /, "")}</dd></div>
         {d.latest && <div><dt>Latest</dt><dd>{d.latest}</dd></div>}
-        {d.note && <div><dt>Installed</dt><dd>{d.note.replace(/^(Installed|From) /, "").replace(/\.$/, "")}</dd></div>}
+        {d.note && <div><dt>{d.note.startsWith("From ") ? "Dated" : "Installed"}</dt><dd>{d.note.replace(/^(Installed|From) /, "").replace(/\.$/, "")}</dd></div>}
       </dl>
       <div className="detail-actions">
         <button className="btn primary sm" type="button" onClick={() => ask(`Is there a newer ${part.type.toLowerCase()} ${bios ? "BIOS" : "driver"} for my ${part.name}? I have ${d.installed}.`, { fresh: true, about: [askAbout.part(id, part)] })}>Ask if there's a newer one</button>
