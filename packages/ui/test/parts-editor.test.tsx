@@ -119,6 +119,95 @@ describe("Your parts on My PC", () => {
   });
 });
 
+describe("Parts Windows can't see, named once", () => {
+  const go = async (hash: string) => { await act(async () => { location.hash = hash; window.dispatchEvent(new HashChangeEvent("hashchange")); }); };
+
+  it("a model added on the power supply's page names it on My PC and in Your parts", async () => {
+    location.hash = "pc";
+    render(<RigApp client={demo()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Power supply/ }, { timeout: 10000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add its model" }));
+    fireEvent.change(await screen.findByLabelText("Maker"), { target: { value: "Corsair" } });
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "RM850x" } });
+    fireEvent.click(screen.getByRole("button", { name: /^(Find manual|Save the model)$/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Corsair RM850x" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "All parts" }));
+    await waitFor(() => expect(listed().some((t) => t.includes("Power supply") && t.includes("Corsair RM850x"))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Customize" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fix names or add parts" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Your parts" }));
+    expect((sheet.getByLabelText("Power supply") as HTMLInputElement).value).toBe("Corsair RM850x");
+  });
+
+  it("Change on the power supply's page opens Your parts, where the name is", async () => {
+    location.hash = "pc";
+    render(<RigApp client={demo()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Power supply/ }, { timeout: 10000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add its model" }));
+    fireEvent.change(await screen.findByLabelText("Maker"), { target: { value: "Fractal" } });
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "Ion Gold 750" } });
+    fireEvent.click(screen.getByRole("button", { name: /^(Find manual|Save the model)$/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Your parts" }));
+    expect((sheet.getByLabelText("Power supply") as HTMLInputElement).value).toBe("Fractal Ion Gold 750");
+  });
+
+  it("Upgrades goes by the cooler and power supply named in Your parts, and marks the ones the PC has", async () => {
+    const sheet = await openEditor();
+    // Atlas's cooler was picked as an Arctic Liquid Freezer III 360: typing the same name keeps it.
+    expect((sheet.getByLabelText("CPU cooler") as HTMLInputElement).placeholder).toBe("Arctic Liquid Freezer III 360");
+    rename(sheet, "CPU cooler", "Arctic Liquid Freezer III 360");
+    rename(sheet, "Power supply", "Corsair RM850x");
+    await waitFor(() => expect((sheet.getByLabelText("Power supply") as HTMLInputElement).value).toBe("Corsair RM850x"));
+    fireEvent.click(sheet.getByRole("button", { name: "Done" }));
+    await go("upgrades");
+    const rail = within(await screen.findByRole("navigation", { name: "Kinds of part" }, { timeout: 10000 }));
+
+    const cooler = rail.getByRole("button", { name: /^CPU cooler/ });
+    expect(cooler.textContent).toContain("Arctic Liquid Freezer III 360");
+    expect(cooler.textContent).not.toContain("Windows can't see it");
+    fireEvent.click(cooler);
+    expect(screen.getByText(/^Atlas has the Arctic Liquid Freezer III 360, as named in Your parts\./)).toBeTruthy();
+    const lf3 = screen.getByRole("button", { name: /Arctic Liquid Freezer III 360/, expanded: false }).closest("li")!;
+    expect(within(lf3).getByText("You have this")).toBeTruthy();
+    expect((within(lf3).getByRole("button", { name: "You have the Arctic Liquid Freezer III 360" }) as HTMLButtonElement).disabled).toBe(true);
+    // The others come first: the one the PC has adds nothing.
+    const names = [...document.querySelectorAll(".shop-list .shop-name b")].map((b) => b.textContent);
+    expect(names.at(-1)).toBe("Arctic Liquid Freezer III 360");
+
+    const psu = rail.getByRole("button", { name: /^Power supply/ });
+    expect(psu.textContent).toContain("Corsair RM850x, 850 W");
+    fireEvent.click(psu);
+    expect(screen.getByText(/Your power supply:/).textContent).toMatch(/Corsair RM850x, 850 W/);
+    const rm = screen.getByRole("button", { name: /^Corsair RM850x/, expanded: false }).closest("li")!;
+    expect(within(rm).getByText("You have this")).toBeTruthy();
+    // A graphics card is checked against those 850 W, with nothing typed.
+    fireEvent.click(rail.getByRole("button", { name: /^Graphics card/ }));
+    const card = screen.getByRole("button", { name: /RTX 5080/, expanded: false }).closest("li")!;
+    fireEvent.click(within(card).getByRole("button", { expanded: false }));
+    expect(within(card).getByText(/Your 850 W supply covers/)).toBeTruthy();
+  }, 20000);
+
+  it("a different cooler typed in Your parts takes the place of the one picked before, on Upgrades too", async () => {
+    const sheet = await openEditor();
+    rename(sheet, "CPU cooler", "Noctua NH-D15 G2");
+    await waitFor(() => expect(sheet.getByRole("button", { name: "Reset CPU cooler to Rig's guess" })).toBeTruthy());
+    fireEvent.click(sheet.getByRole("button", { name: "Done" }));
+    await go("upgrades");
+    const rail = within(await screen.findByRole("navigation", { name: "Kinds of part" }, { timeout: 10000 }));
+    fireEvent.click(rail.getByRole("button", { name: /^CPU cooler/ }));
+    expect(rail.getByRole("button", { name: /^CPU cooler/ }).textContent).toContain("Noctua NH-D15 G2");
+    const mine = screen.getByRole("button", { name: /Noctua NH-D15 G2/, expanded: false }).closest("li")!;
+    expect(within(mine).getByText("You have this")).toBeTruthy();
+    const lf3 = screen.getByRole("button", { name: /Arctic Liquid Freezer III 360/, expanded: false }).closest("li")!;
+    expect(within(lf3).queryByText("You have this")).toBeNull();
+    expect(within(lf3).getByRole("button", { name: "Add Arctic Liquid Freezer III 360 to your list" })).toBeTruthy();
+  }, 20000);
+});
+
 describe("Your parts on Rig's first open", () => {
   it("opens by itself once the AI and graphics card questions are answered, and only once", async () => {
     const store = new MemoryStore();
