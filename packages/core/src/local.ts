@@ -1164,6 +1164,12 @@ export class LocalClient implements RigClient {
     } finally {
       await this.freshFacts().catch(() => {});
       if (held.step.kind === "native" && held.step.op.name === "firmware") await this.readCharge(true);
+      // A drive just set up shows on the storage map with its letter and free space, not as new any more.
+      if (held.step.kind === "native" && held.step.op.name === "diskSetup") {
+        this.inv = await this.link.inventory().then(withDriveFacts).catch(() => this.inv);
+        this.invAt = this.o.now();
+        await this.readStorage(this.o.now(), true).catch(() => {});
+      }
       this.emit();
     }
     this.o.log("info", `change: ${held.step.kind} ${reply.outcome}`);

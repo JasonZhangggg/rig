@@ -81,6 +81,7 @@ public static class Program
             problems.AddRange(Security.SelfChecks());
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
+            problems.AddRange(DiskSetupStep.SelfChecks());
             problems.AddRange(BootDisk.SelfChecks());
             var (bootChecks, bootProblems) = BootDiskSelfTest.Run();
             all["boot"] = bootChecks;

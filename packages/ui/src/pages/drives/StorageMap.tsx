@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { drivesNow, moveOne, roomFor, roomWords, type DriveMap, type DriveNow, spaceText } from "@rig/core";
+import { bytesGb, drivesNow, moveOne, roomFor, roomWords, type DriveMap, type DriveNow, spaceText } from "@rig/core";
 import { Row, RowFigure, Rows } from "../../components/Rows";
 import { getStage } from "../../components/Stage";
 import { heatLevel } from "../../heat";
@@ -8,6 +8,7 @@ import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { ago } from "../games/words";
 import { useMarks } from "../../components/Tip";
 import { Facts, Lede, numbered } from "../../components/Lede";
+import { NewDrive, SetupDialog } from "./DiskSetup";
 import { OptaneCard } from "./Optane";
 import { DriveCare, useDriveCare } from "./DriveCare";
 
@@ -38,11 +39,14 @@ const totalOf = (d: DriveMap) => d.fills.reduce((n, f) => n + f.gb, 0) || d.size
 export function drivesLine(all: DriveMap[]) {
   // An Optane cache module holds no files, so it's left out of the space and the count.
   const drives = all.filter((d) => d.optane !== "module");
-  const free = drives.reduce((n, d) => n + freeOf(d), 0), total = drives.reduce((n, d) => n + totalOf(d), 0);
+  // A new drive that isn't set up has no space to count yet; it's named at the end instead.
+  const fresh = drives.filter((d) => d.blank).length;
+  const set = drives.filter((d) => !d.blank);
+  const free = set.reduce((n, d) => n + freeOf(d), 0), total = set.reduce((n, d) => n + totalOf(d), 0);
   const sick = drives.filter((d) => d.health.sev !== "ok");
   const health = sick.length ? `${sick.length === 1 ? sick[0].model : `${sick.length} drives`} ${sick.length === 1 ? "needs" : "need"} a look`
     : drives.length === 1 ? "healthy" : drives.length === 2 ? "both drives healthy" : `all ${drives.length} drives healthy`;
-  return `${spaceText(free)} free of ${spaceText(total)}, ${health}`;
+  return `${spaceText(free)} free of ${spaceText(total)}, ${health}${fresh ? `, ${fresh === 1 ? "a new drive" : `${fresh} new drives`} to set up` : ""}`;
 }
 
 /**
@@ -62,6 +66,8 @@ export function DriveList() {
   const [pointed, setPointed] = useState<number | null>(null);
   const care = useDriveCare();
   const [picked, setPicked] = useState<number | null>(null);
+  // A new drive being set up, as it was when its dialog opened.
+  const [setup, setSetup] = useState<DriveMap | null>(null);
   const lit = pointed ?? picked;
   useEffect(() => { getStage().scene.markDrive(lit); }, [lit]);
   useEffect(() => () => getStage().scene.markDrive(null), []);
@@ -75,11 +81,12 @@ export function DriveList() {
           <OptaneCard key={`${d.model}-${i}`} id={`sm-drive-${i}`} o={optane} lit={lit === i} onPoint={(on) => setPointed(on ? i : null)} onPick={() => setPicked(i)} />
         ) : (
           <Drive key={`${d.model}-${i}`} id={`sm-drive-${i}`} d={d} now={now.get(i)} all={drives} noAdmin={noAdmin} first={i === 0} open={own.has(i)} onToggle={() => toggle(i)} care={care}
-            lit={lit === i} onPoint={(on) => setPointed(on ? i : null)} onPick={() => setPicked(i)} />
+            lit={lit === i} onPoint={(on) => setPointed(on ? i : null)} onPick={() => setPicked(i)} onSetup={() => setSetup(d)} />
         ))}
         {/* With acceleration on, Windows hides the module behind the drive it speeds up, so its card follows the drives. */}
         {optane && !drives.some((d) => d.optane === "module") && <OptaneCard id="sm-optane" o={optane} />}
       </ul>
+      {setup && <SetupDialog d={setup} onClose={() => setSetup(null)} />}
       {guessed && <p className="bu-note sm-guess">Windows doesn't say which M.2 slot a drive is in, so Rig shows the order boards fill them in.</p>}
     </>
   );
@@ -105,12 +112,12 @@ function Measured() {
 
 type DriveProps = {
   id: string; d: DriveMap; now?: DriveNow; all: DriveMap[]; noAdmin: boolean; first: boolean; open: boolean; onToggle: () => void;
-  lit: boolean; onPoint: (on: boolean) => void; onPick: () => void;
+  lit: boolean; onPoint: (on: boolean) => void; onPick: () => void; onSetup: () => void;
   /** Check and tidy, where drives can be checked from here. */
   care: ReturnType<typeof useDriveCare>;
 };
 
-function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, onPick, care }: DriveProps) {
+function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, onPick, onSetup, care }: DriveProps) {
   const temp = useTemp();
   const more = useId();
   const total = totalOf(d);
@@ -152,6 +159,7 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
       </div>
       {checks.length > 0 && <ul className="bu-checks sm-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
 
+      {d.blank ? <NewDrive d={d} onSetup={onSetup} /> : <>
       <Lede size="section" className="sm-room">{words ? numbered(words.headline, { bare: true, tone: full && "look" }) : d.scanning ? "Measuring…" : numbered(`${spaceText(free)} free`)}</Lede>
 
       {total > 0 && (
@@ -221,14 +229,20 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
         )}
         {first && <Measured />}
       </div>
+      </>}
       {care && <DriveCare d={d} care={care} />}
       </div>
-      <Facts className="sm-facts" label={`${d.model}: space`} facts={[
+      {d.blank ? (
+        <Facts className="sm-facts" label={`${d.model}: space`} facts={[
+          { key: "size", label: "Size", value: spaceText(bytesGb(d.blank.bytes)) },
+          { key: "letter", label: "Drive letter", value: "None yet", tone: "look" },
+        ]} />
+      ) : <Facts className="sm-facts" label={`${d.model}: space`} facts={[
         { key: "used", label: "Used", value: spaceText(used), tone: full && "look" },
         { key: "free", label: "Free", value: spaceText(free) },
         ...(d.lifeLeft != null ? [{ key: "life", label: "Life left", value: `${d.lifeLeft}%`, tone: d.lifeLeft < 20 && ("look" as const) }]
           : d.powerOnHours != null ? [{ key: "on", label: "Powered on", value: `${Math.round(d.powerOnHours / 24 / 365 * 10) / 10} yr` }] : []),
-      ]} />
+      ]} />}
     </li>
   );
 }

@@ -5,6 +5,7 @@ import { webAi } from "./ai";
 
 // /app/?demo runs on two made-up PCs with no account, and a pretend AI for every state of the AI picker: ?demo&ai=reset
 // forgets the demo's pick so the picker shows again, and ?demo&ai=web shows it as the website, with only the API key.
+// ?demo&newdrive fits Atlas with a second NVMe SSD that isn't set up yet, so the storage map offers to set it up.
 // ?demo&optane adds Forge, an Intel desktop with an Intel Optane Memory module that isn't in use.
 // Otherwise the app talks to the Rig server and shows the PCs signed in with this account. The demo's PCs and replies
 // are fetched only for the demo.
@@ -23,7 +24,7 @@ if (demo) {
     }
     // The demo answers Ask with its own replies, so a question goes out even before a way is picked.
     const ai = { ...createDemoAi({ where: params.get("ai") === "web" ? "web" : "demo" }), answersItself: true };
-    root.render(<RigApp client={new DemoClient({ optane: params.has("optane") })} host={{ ai }} />);
+    root.render(<RigApp client={new DemoClient({ newDrive: params.has("newdrive"), optane: params.has("optane") })} host={{ ai }} />);
   });
 } else {
   void fetch(`/api${paths.config}`).then((r) => (r.ok ? r.json() as Promise<ServerConfig> : null)).catch(() => null).then((config) => {

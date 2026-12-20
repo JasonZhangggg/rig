@@ -154,6 +154,8 @@ export interface DriveMap {
   external?: boolean;
   /** An NVMe drive's PCI Express link, now and at most. Missing from older helpers and for SATA drives. */
   link?: PciLink;
+  /** A new drive Windows sees that isn't set up yet (Disk.blank), with its disk number: the storage map offers to set it up. */
+  blank?: { disk: number; serial: string; bytes: number; style: "raw" | "gpt" | "mbr" };
   /** An Intel Optane Memory module on its own ("module"), or a drive Optane speeds up, as Windows lists the pair ("paired"). */
   optane?: "module" | "paired";
 }
