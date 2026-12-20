@@ -634,6 +634,43 @@ public sealed class Sentinels(Person person, string work)
         return all;
     }
 
+    /// The command lines Windows would start for a watched item that is new (a service, a startup entry, a scheduled task),
+    /// or null when Rig can't tell what it starts.
+    public List<string>? StartsOf(Reading after, string sentinel, string item)
+    {
+        // A path with spaces that names a file as it stands is that file, the way Windows would find it.
+        static string Whole(string line) => !line.StartsWith('"') && line.Contains(' ') && line.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(line) ? $"\"{line}\"" : line;
+        int sep = item.IndexOf(Sep);
+        switch (sentinel)
+        {
+            case "services":
+                if (sep < 0) return null;
+                string name = item[..sep];
+                // A service that loads a DLL into Windows' own host isn't a program a card could have named.
+                if (after[sentinel].ContainsKey(name + Sep + "dll") || !after[sentinel].TryGetValue(name + Sep + "program", out string? image) || image.Length == 0) return null;
+                return [Whole(Environment.ExpandEnvironmentVariables(image))];
+            case "run":
+                if (sep < 0) return null;
+                using (var key = Open(item[..sep]))
+                    return key?.GetValue(item[(sep + 1)..], null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string value && value.Length > 0 ? [Whole(value)] : null;
+            case "scheduledTasks":
+                if (!after.Tasks.TryGetValue(item, out byte[]? xml)) return null;
+                using (var ms = new MemoryStream(xml))
+                {
+                    var actions = System.Xml.Linq.XDocument.Load(ms).Root?.Elements().Where(e => e.Name.LocalName == "Actions").Elements().ToList();
+                    if (actions == null || actions.Count == 0 || actions.Any(a => a.Name.LocalName != "Exec")) return null;
+                    return actions.Select(a =>
+                    {
+                        string command = a.Elements().FirstOrDefault(e => e.Name.LocalName == "Command")?.Value.Trim() ?? "";
+                        string arguments = a.Elements().FirstOrDefault(e => e.Name.LocalName == "Arguments")?.Value ?? "";
+                        return $"{(command.StartsWith('"') || !command.Contains(' ') ? command : $"\"{command}\"")} {arguments}".Trim();
+                    }).ToList();
+                }
+            default:
+                return null;
+        }
+    }
+
     static string Label(string item) => item.Replace(Sep, '\\');
 
     static string Shown(string sentinel, string item, string value)

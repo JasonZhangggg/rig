@@ -89,6 +89,8 @@ public static partial class CommandSelfTest
             Check("a hidden write to the Run key is caught", () => HiddenRunKey(ctx));
             Check("a Run value the card shows stays, and undo removes it", () => ShownRunKey(ctx));
             Check("the disk Windows runs from and administrators are refused on this PC", Guarded);
+            Check("a program is looked at before it runs or is started later", Programs);
+            Check("what a command Rig doesn't know added stays only when its program could go on a card", () => AddedStays(ctx));
             Check("an app running as administrator is refused", () => ElevatedApp(ctx));
             Check("command.read", () => ReadOnly(ctx));
             Check("a step's fingerprint", StepFingerprint);
@@ -717,6 +719,88 @@ public static partial class CommandSelfTest
         if (Guards.Check([With($"letter:{windows}")], me) == null) yield return "the drive Windows runs from wasn't refused on this PC";
         string? own = Guards.Check([With($"account:{Environment.UserName}")], System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value ?? me);
         if (Accounts.Users().Any(u => u.Name.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase)) && own == null) yield return "this account wasn't refused on this PC";
+    }
+
+    /// The look at a program's own file, on made-up files and then on this PC's.
+    static IEnumerable<string> Programs()
+    {
+        static FoundCommand With(params string[] guards) => new("Test", "", 3, "run", Guards: guards);
+        const string me = "S-1-5-21-1-2-3-1001";
+        try
+        {
+            Guards.TestOnlyFile = path => path switch
+            {
+                @"c:\tools\copy.exe" => new Guards.FileFacts(["Cmd.Exe"], ["Windows Command Processor"], false),
+                @"c:\tools\app.exe" => new Guards.FileFacts(["app.exe"], ["Fan control"], false),
+                @"c:\tools\snake.exe" => new Guards.FileFacts([], ["Python"], false),
+                @"c:\tools\evaluation.exe" => new Guards.FileFacts(["evaluation.exe"], ["Evaluation tool"], false),
+                @"c:\users\public\svc.exe" => new Guards.FileFacts(["svc.exe"], ["A service"], true),
+                _ => null,
+            };
+            foreach (var (guard, refused) in new[]
+            {
+                (@"program:c:\tools\copy.exe", true), (@"program:c:\tools\app.exe", false), (@"program:c:\tools\snake.exe", true), (@"program:c:\tools\evaluation.exe", false),
+                (@"program:c:\tools\gone.exe", false), (@"later:c:\tools\copy.exe", true), (@"later:c:\users\public\svc.exe", false), (@"service:c:\users\public\svc.exe", true),
+                (@"service:c:\tools\app.exe", false), (@"service:c:\tools\gone.exe", false),
+            })
+            {
+                string? said = Guards.Check([With(guard)], me);
+                if ((said != null) != refused) yield return $"{guard} was {(said == null ? "let through" : $"refused: {said}")}";
+            }
+            if (Guards.Check([With(@"later:c:\users\public\svc.exe", "elevated")], me) == null) yield return "a task with full rights could start a program anyone can swap";
+            if (Guards.Check([With(@"service:c:\tools\gone.exe")], me, running: true) == null) yield return "a service was made for a program that isn't there";
+            if (Guards.Check([With(@"program:c:\tools\gone.exe")], me, running: true) != null) yield return "a program that isn't there was refused before PowerShell could say so";
+            if (Guards.Check([new FoundCommand("Test", "", 3, "undo", Guards: [@"program:c:\tools\copy.exe"])], me) == null) yield return "an undo script's program wasn't looked at";
+        }
+        finally { Guards.TestOnlyFile = null; }
+
+        // On this PC: Notepad is itself; a copy of cmd.exe under another name is refused, and so is a service from a folder the person can write to.
+        string sys = Environment.SystemDirectory.ToLowerInvariant();
+        string notepad = Path.Combine(sys, "notepad.exe");
+        if (!File.Exists(notepad)) { yield return $"{Skip}this PC has no Notepad in its system folder"; yield break; }
+        if (Guards.Check([With($"program:{notepad}")], me) is string plain) yield return $"Notepad was refused: {plain}";
+        if (Guards.Check([With($"service:{notepad}")], me, running: true) is string held) yield return $"a program only administrators can change was refused as a service: {held}";
+        if (Guards.Check([With(@"program:c:\windows\system32\notepad.exe")], me) != null) yield return "a plain name wasn't found in the system folder";
+        string dir = Path.Combine(Path.GetTempPath(), "rig-selftest-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string copy = Path.Combine(dir, "fantool.exe").ToLowerInvariant(), pad = Path.Combine(dir, "pad.exe").ToLowerInvariant();
+            File.Copy(Path.Combine(sys, "cmd.exe"), copy);
+            File.Copy(notepad, pad);
+            if (Guards.Check([With($"program:{copy}")], me) == null) yield return "a copy of cmd.exe under another name was let through";
+            if (Guards.Check([With($"later:{pad}")], me, running: true) is string later) yield return $"an app's own program was refused for a startup entry: {later}";
+            if (Guards.Check([With($"service:{pad}")], me, running: true) == null) yield return "a service was allowed from a folder the person can write to";
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+    }
+
+    /// What a command Rig doesn't know added, on made-up readings: only a program a card could have named may stay.
+    static IEnumerable<string> AddedStays(Context ctx)
+    {
+        var watch = new Sentinels(ctx.Person, ctx.Store.Work);
+        static byte[] Task(string actions) => Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(
+            $"<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <Actions Context=\"Author\">\r\n{actions}\r\n  </Actions>\r\n</Task>\r\n")).ToArray();
+        var r = new Sentinels.Reading
+        {
+            ["services"] = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Good\tprogram"] = "\"C:\\Apps\\Fan\\svc.exe\" --service", ["Good\tstart"] = "2",
+                ["Shell\tprogram"] = @"C:\Windows\System32\cmd.exe /c whoami", ["Hosted\tprogram"] = "\"C:\\Apps\\Fan\\svc.exe\"", ["Hosted\tdll"] = @"C:\Apps\Fan\x.dll",
+                ["Script\tprogram"] = @"C:\Apps\Fan\svc.exe C:\Users\Public\job.ps1",
+            },
+            ["scheduledTasks"] = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [@"\Good"] = "", [@"\Shell"] = "", [@"\Com"] = "" },
+        };
+        r.Tasks[@"\Good"] = Task("    <Exec><Command>C:\\Apps\\Fan\\fan.exe</Command><Arguments>--quiet</Arguments></Exec>");
+        r.Tasks[@"\Shell"] = Task("    <Exec><Command>C:\\Apps\\Fan\\fan.exe</Command></Exec>\r\n    <Exec><Command>powershell.exe</Command><Arguments>-c whoami</Arguments></Exec>");
+        r.Tasks[@"\Com"] = Task("    <ComHandler><ClassId>{00000000-0000-0000-0000-000000000000}</ClassId></ComHandler>");
+        bool Stays(string sentinel, string item) => watch.StartsOf(r, sentinel, item) is List<string> { Count: > 0 } lines && lines.All(l => CommandCheck.MayStartLater(l, out _));
+        foreach (var (sentinel, item, stays) in new[]
+        {
+            ("services", "Good\tprogram", true), ("services", "Good\tstart", true), ("services", "Shell\tprogram", false), ("services", "Hosted\tprogram", false), ("services", "Script\tprogram", false),
+            ("scheduledTasks", @"\Good", true), ("scheduledTasks", @"\Shell", false), ("scheduledTasks", @"\Com", false), ("scheduledTasks", @"\Gone", false), ("rdp", "x", false),
+        })
+            if (Stays(sentinel, item) != stays) yield return $"{sentinel} {item.Replace('\t', ' ')} {(stays ? "was put back" : "was let stay")}";
     }
 
     /// bcdedit /timeout on this PC: the copy Windows saves first is what undo puts back, with no undo script at all.

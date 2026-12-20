@@ -125,8 +125,10 @@ describe("a command Rig doesn't know", () => {
     expect(reasons("Copy-Item C:\\a\\t.dat C:\\Tools\\t.dat; C:\\Tools\\fantool.exe")).toContain("a place the same script changes");
   });
 
-  it("is never more than unknown from outside Windows' own folders, whatever its name, and a blocked name stays blocked", () => {
-    expect(checkScript("C:\\Temp\\reg.exe add HKCU\\Software\\X /v a /d 1", "run")).toMatchObject({ status: "allowed", tier: 3 });
+  it("is refused from outside Windows' own folders when Rig has rules for its name, and a blocked name stays blocked", () => {
+    // A name Rig has rules for, from a folder those rules don't cover, is refused: unknown would let it skip its own row's checks.
+    expect(checkScript("C:\\Temp\\reg.exe add HKCU\\Software\\X /v a /d 1", "run")).toMatchObject({ status: "refused", why: "refused", refused: expect.stringContaining("from a folder those rules don't cover") });
+    expect(checkScript("C:\\Windows\\WinSxS\\x\\sc.exe create upd binPath= C:\\Tools\\a.exe", "run")).toMatchObject({ status: "refused" });
     expect(checkScript("C:\\Temp\\whoami.exe", "read")).toMatchObject({ status: "refused", why: "notRead" });
     expect(checkScript("C:\\Temp\\cmdkey.exe /list", "run")).toMatchObject({ status: "refused", why: "never" });
     expect(checkScript("C:\\Temp\\cmd.exe /c x", "run")).toMatchObject({ status: "refused", why: "refused" });
@@ -374,5 +376,40 @@ describe("the card's tier", () => {
 
   it("stays red, not refused, for a step that can't be undone after the chat read outside text", () => {
     expect(cardTier([command({ run: "Stop-Process -Name chrome" })], { tainted: true })).toBe(3);
+  });
+});
+
+describe("round 2: what the review found", () => {
+  const run = (script: string) => checkScript(script, "run");
+  const fan = (patch: Partial<Command>): Step => ({ kind: "command", cmd: { does: "Runs the fan tool.", read: "Get-ItemProperty -Path 'HKCU:\\Software\\Fan'", run: "C:\\Tools\\fantool.exe --apply", touches: [], ...patch } });
+
+  it("never gives a command Rig doesn't know admin rights, whatever shares its script or step", () => {
+    expect(run("bootsect.exe /nt60 E: /mbr # hklm")).toMatchObject({ status: "allowed", tier: 3, admin: false });
+    expect(run("fantool.exe /x; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\X' -Name a -Value 1")).toMatchObject({ status: "refused", refused: expect.stringContaining("runs only as you") });
+    expect(checkStep(fan({}))).toMatchObject({ status: "allowed", tier: 3, admin: false });
+    expect(checkStep(fan({ touches: [{ kind: "registry", key: "HKLM\\SOFTWARE\\Fan" }] }))).toMatchObject({ status: "refused", refused: expect.stringContaining("runs only as you") });
+    expect(checkStep(fan({ undo: "Set-Service -Name Spooler -StartupType Manual" }))).toMatchObject({ status: "refused" });
+  });
+
+  it("says in plain words why a program's arguments are refused", () => {
+    expect(run("C:\\Tools\\tool.exe C:\\Users\\Public\\run.js")).toMatchObject({ status: "refused", refused: expect.stringContaining("the card can't show what would really run") });
+    expect(run("C:\\Tools\\tool.exe -e \"print(1)\"")).toMatchObject({ status: "refused", refused: expect.stringContaining("code to run in a switch") });
+    expect(run("rwinsta.exe 1 /server:PC")).toMatchObject({ status: "refused", refused: expect.stringContaining("Rig only acts on this PC") });
+    expect(run("C:\\Tools\\lua.exe")).toMatchObject({ status: "refused", refused: expect.stringContaining("runs code the card can't show") });
+    expect(run("C:\\Users\\me\\Documents\\WindowsPowerShell\\Modules\\X\\1.0\\x.exe")).toMatchObject({ status: "refused", refused: expect.stringContaining("never downloads code and runs it") });
+  });
+
+  it("keeps a scheduled task's program the one it checked", () => {
+    const build = "$a = New-ScheduledTaskAction -Execute 'C:\\Apps\\x.exe'; ";
+    expect(run(`${build}Register-ScheduledTask -TaskName T -Action $a`)).toMatchObject({ status: "allowed", tier: 3 });
+    expect(run(`${build}$a.Execute = 'C:\\Windows\\System32\\cmd.exe'; Register-ScheduledTask -TaskName T -Action $a`)).toMatchObject({ status: "refused", refused: expect.stringContaining("on a card by itself") });
+    expect(run("$a = Import-Clixml -Path C:\\Users\\Public\\a.xml; Register-ScheduledTask -TaskName T -Action $a")).toMatchObject({ status: "refused" });
+    expect(run(`${build}Register-ScheduledTask -TaskName T -InputObject $a`)).toMatchObject({ status: "refused" });
+  });
+
+  it("matches a place's rule through a . part or a dot at the end of a part", () => {
+    for (const path of ["C:\\Windows\\System32\\drivers\\etc.\\hosts", "C:\\Windows\\System32\\drivers\\.\\etc\\hosts", "C:/Windows/System32/drivers/./etc/hosts"])
+      expect(run(`Set-Content -Path '${path}' -Value x`), path).toMatchObject({ status: "refused", why: "never" });
+    expect(run("Set-Content -Path 'C:\\Tools\\x.exe.' -Value x")).toMatchObject({ status: "refused" });
   });
 });

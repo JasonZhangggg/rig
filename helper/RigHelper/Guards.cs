@@ -5,11 +5,17 @@
 // account a command renames or turns off isn't an administrator or the
 // person's own. Anything it can't read is refused: a guard never guesses.
 //
+// It also looks at the program an unknown command would run, or that a change
+// would have Windows start later: a file whose own details say it is a program
+// Rig has rules for, under another name, is refused, and so is a service's
+// program that anyone signed in could swap for another.
+//
 // It also keeps the copy of the boot settings a bcdedit change is undone
 // with: `bcdedit /export` before the change, `bcdedit /import` to put it back.
 
 using System.Diagnostics;
 using System.Management;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
@@ -85,12 +91,101 @@ public static class Guards
         return sid.Value == personSid || builtIn || Accounts.Administrators().Contains(sid.Value);
     }
 
-    /// Why this step isn't offered or run on this PC, or null. `found` is every command the step's scripts hold.
-    public static string? Check(IEnumerable<FoundCommand> found, string personSid)
+    /// What a program file says of itself. `Names`: its original and internal names. `Described`: its description and product.
+    /// `OpenToAll`: someone who isn't an administrator may change the file or put another in its folder.
+    public sealed record FileFacts(IReadOnlyList<string> Names, IReadOnlyList<string> Described, bool OpenToAll);
+
+    /// For a path: null when there is no such file.
+    internal static Func<string, FileFacts?>? TestOnlyFile { get; set; }
+
+    // Administrators, SYSTEM, TrustedInstaller, and the owner's stand-in, which names no one by itself.
+    static readonly HashSet<string> Trusted = ["S-1-5-32-544", "S-1-5-18", "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464", "S-1-3-0"];
+    const FileSystemRights Changes = FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.WriteExtendedAttributes | FileSystemRights.WriteAttributes
+        | FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
+
+    static bool OpenToAll(FileSystemSecurity acl) =>
+        acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>()
+            .Any(r => r.AccessControlType == AccessControlType.Allow && (r.FileSystemRights & Changes) != 0 && !Trusted.Contains(r.IdentityReference.Value)
+                // A rule that only passes down to what is made inside doesn't open the folder itself.
+                && (r.PropagationFlags & PropagationFlags.InheritOnly) == 0);
+
+    static FileFacts? Facts(string path)
+    {
+        if (TestOnlyFile != null) return TestOnlyFile(path);
+        if (!File.Exists(path)) return null;
+        var v = FileVersionInfo.GetVersionInfo(path);
+        bool open;
+        try
+        {
+            var file = new FileInfo(path);
+            open = OpenToAll(file.GetAccessControl(AccessControlSections.Access)) || (file.Directory is DirectoryInfo dir && OpenToAll(dir.GetAccessControl(AccessControlSections.Access)));
+        }
+        // Rights that can't be read can't be trusted.
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or InvalidOperationException or SystemException) { open = true; }
+        // An internal name is often one plain word ("setup"), so it counts only when it is written as a program's file name.
+        var names = new[] { v.OriginalFilename, v.InternalName?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true ? v.InternalName : null }.OfType<string>().ToList();
+        return new FileFacts(names, new[] { v.FileDescription, v.ProductName }.OfType<string>().ToList(), open);
+    }
+
+    static string Bare(string name)
+    {
+        string low = CommandCheck.Fold(name.Trim());
+        low = low[(Math.Max(low.LastIndexOf('\\'), low.LastIndexOf('/')) + 1)..];
+        foreach (string end in new[] { ".mui", ".exe", ".com", ".dll" }) if (low.EndsWith(end, StringComparison.Ordinal)) low = low[..^end.Length];
+        return low;
+    }
+
+    /// Why Rig won't run this program, or have Windows start it later, or null. `kind`: "program" for one a command Rig doesn't
+    /// know runs now, "later" for one Windows would start by itself, "service" for one it would start with full rights.
+    /// `running`: the change is about to run, so a program that isn't there is no longer one a step before it may still install.
+    public static string? Program(string place, string kind, bool running)
+    {
+        string path = place;
+        FileFacts? facts;
+        try
+        {
+            facts = Facts(path);
+            // A plain name runs from Windows' own folder, or PowerShell's beside it.
+            if (facts == null && kind == "program" && path.Contains(@"\system32\", StringComparison.Ordinal))
+            {
+                string name = path[(path.LastIndexOf('\\') + 1)..];
+                foreach (string dir in new[] { Environment.SystemDirectory, Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0") })
+                    if ((facts = Facts(Path.Combine(dir, name))) != null) break;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return $"Rig couldn't look at the program {place}, so it can't be sure what it is. Nothing ran."; }
+        // A program that isn't there: PowerShell says so for one run now, and a startup entry or the person's own task would only fail to start.
+        // One started with full rights must be there, or whatever is put at that path later would get them.
+        if (facts == null)
+            return kind != "service" || !running ? null : $"Rig couldn't find the program {place} on this PC, so it won't have Windows start it with full rights. Nothing ran.";
+        string own = Bare(place);
+        foreach (string n in facts.Names.Select(Bare).Where(n => n.Length > 0 && n != own))
+            if (CommandCheck.KnownProgram(n) is string known)
+                return $"The file {place} says it is really \"{known}\", a program Rig has its own rules for, under another name. Rig won't run it this way. Nothing ran.";
+        if (facts.Described.FirstOrDefault(CommandCheck.HostDescribed) is string told)
+            return $"The file {place} describes itself as \"{told}\": a script host or interpreter, which runs code the card can't show. Nothing ran.";
+        if (kind == "service" && facts.OpenToAll)
+            return $"Anyone signed in to this PC could swap the program {place} for another, and it would then run with full rights. Rig won't have Windows start it that way; install the app for all users first. Nothing ran.";
+        return null;
+    }
+
+    /// Why this step isn't offered or run on this PC, or null. `found` is every command the step's scripts hold. `running`:
+    /// the change is about to run (not only shown).
+    public static string? Check(IEnumerable<FoundCommand> found, string personSid, bool running = false)
     {
         var guards = found.Where(c => c.Script != "read").SelectMany(c => c.Guards ?? []).Distinct().ToList();
         if (guards.Count == 0) return null;
         if (guards.Contains("unreadable")) return Unreadable;
+
+        // A task given an account or its rights may run with full rights, like a service.
+        bool elevated = guards.Contains("elevated");
+        foreach (string g in guards)
+        {
+            int colon = g.IndexOf(':');
+            string kind = colon < 0 ? "" : g[..colon];
+            if (kind is not ("program" or "later" or "service")) continue;
+            if (Program(g[(colon + 1)..], kind == "later" && elevated ? "service" : kind, running) is string no) return no;
+        }
 
         if (guards.Any(g => g.StartsWith("disk:", StringComparison.Ordinal) || g.StartsWith("letter:", StringComparison.Ordinal)))
         {

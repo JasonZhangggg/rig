@@ -152,15 +152,25 @@ public sealed record Write(string Kind, IReadOnlyList<string> Places)
 
 public static class CommandCheck
 {
-    class Outcome { public string? Says { get; set; } public int? Tier { get; set; } public bool? Admin { get; set; } public string? Never { get; set; } public string? Refused { get; set; } public bool? Item { get; set; } public string[]? Runs { get; set; } }
-    sealed class GuardRule { public string[]? Disks { get; set; } public string[]? Letters { get; set; } public string[]? Accounts { get; set; } public bool Bcd { get; set; } }
-    sealed class UnknownRules { public string[] Changes { get; set; } = []; public TextRule[] Never { get; set; } = []; }
-    sealed class When : Outcome { public string[]? Use { get; set; } public string[]? Undoes { get; set; } public string[]? Expects { get; set; } public string[]? Changes { get; set; } public GuardRule? Guard { get; set; } public string[]? Starts { get; set; } public string[]? Has { get; set; } public string[]? Prefix { get; set; } public string[]? Contains { get; set; } public bool Piped { get; set; } public string[]? After { get; set; } public string[]? Params { get; set; } public bool Single { get; set; } public bool Positional { get; set; } public Dictionary<string, string>? Fit { get; set; } }
+    class Outcome { public string? Says { get; set; } public int? Tier { get; set; } public bool? Admin { get; set; } public string? Never { get; set; } public string? Refused { get; set; } public bool? Item { get; set; } public string[]? Runs { get; set; } public string[]? Given { get; set; } public string[]? Only { get; set; } }
+    sealed class GuardRule { public string[]? Disks { get; set; } public string[]? Letters { get; set; } public string[]? Accounts { get; set; } public bool Bcd { get; set; } public string[]? Elevated { get; set; } }
+    sealed class HostRule { public string Says { get; set; } = ""; public string[] Contains { get; set; } = []; public string[] Is { get; set; } = []; public string[] Describes { get; set; } = []; }
+    sealed class UnknownRules
+    {
+        public string[] Changes { get; set; } = [];
+        public TextRule[] Never { get; set; } = [];
+        public HostRule Hosts { get; set; } = new();
+        public string[] Code { get; set; } = [];
+        public string[] Inline { get; set; } = [];
+        public string[] Remote { get; set; } = [];
+        public string[] Fetched { get; set; } = [];
+    }
+    sealed class When : Outcome { public string[]? Use { get; set; } public string[]? Undoes { get; set; } public string[]? Expects { get; set; } public string[]? Changes { get; set; } public GuardRule? Guard { get; set; } public string[]? Starts { get; set; } public string[]? Has { get; set; } public string[]? Prefix { get; set; } public string[]? Contains { get; set; } public bool Piped { get; set; } public string[]? After { get; set; } public string[]? Params { get; set; } public string[]? Built { get; set; } public bool Single { get; set; } public bool Positional { get; set; } public Dictionary<string, string>? Fit { get; set; } }
     sealed class Form { public string[]? Starts { get; set; } public string[]? Has { get; set; } public string[]? Params { get; set; } public string[]? Prefix { get; set; } public bool Free { get; set; } public bool Bare { get; set; } }
     sealed class Targets { public string Kind { get; set; } = "path"; public string[]? Values { get; set; } public string[]? Names { get; set; } public string[]? Renames { get; set; } public bool Leaves { get; set; } public int[]? At { get; set; } public bool Write { get; set; } public bool Places { get; set; } public bool Content { get; set; } }
     sealed class Entry : Outcome { public string Name { get; set; } = ""; public bool Exe { get; set; } public bool Literal { get; set; } public bool Blocks { get; set; } public Form[]? Read { get; set; } public When[]? When { get; set; } public Targets? Targets { get; set; } }
     sealed class PlaceRule { public string Says { get; set; } = ""; public string[] Places { get; set; } = []; public bool Inside { get; set; } }
-    sealed class TextRule { public string Says { get; set; } = ""; public string[] Contains { get; set; } = []; public string Applies { get; set; } = "change"; public string[]? Changes { get; set; } public string[]? Runs { get; set; } public string[]? Writers { get; set; } public string[]? Makers { get; set; } public string[]? Others { get; set; } }
+    sealed class TextRule { public string Says { get; set; } = ""; public string[] Contains { get; set; } = []; public string Applies { get; set; } = "change"; public string[]? Changes { get; set; } public string[]? Runs { get; set; } public string[]? Writers { get; set; } public string[]? Makers { get; set; } public string[]? Others { get; set; } public string[]? Args { get; set; } }
     sealed class ReadRoot { public string Root { get; set; } = ""; public string[]? Ends { get; set; } }
     sealed class FileEditRules
     {
@@ -172,7 +182,7 @@ public static class CommandCheck
         public string[] Hidden { get; set; } = [];
     }
     sealed class RemoteRule { public string[] Params { get; set; } = []; public string Refused { get; set; } = ""; }
-    sealed class RootList { public string[] Known { get; set; } = []; public string[] Unknown { get; set; } = []; }
+    sealed class RootList { public string[] Known { get; set; } = []; }
     sealed class PathRules
     {
         public string[] Literal { get; set; } = [];
@@ -223,7 +233,8 @@ public static class CommandCheck
     /// `Program`: a program Rig has no entry for, run by a plain name.
     /// `Joined`: the places a command's plain names make, held to the text rules like the script itself. `Item`: it acts on a whole
     /// file, folder or key (deletes, moves, renames, empties or makes it), not on a value in it. `Loose`: places a cmdlet Rig doesn't know by name was given.
-    sealed record Judged(FoundCommand Found, bool Admin, Write? Write = null, string? Stop = null, string StopWhy = "refused", IReadOnlyList<string>? Joined = null, Undoes? Undoes = null, bool Item = false, IReadOnlyList<string>? Loose = null, bool Program = false);
+    /// `Only`: the other commands its script may hold (the rules' `only`).
+    sealed record Judged(FoundCommand Found, bool Admin, Write? Write = null, string? Stop = null, string StopWhy = "refused", IReadOnlyList<string>? Joined = null, Undoes? Undoes = null, bool Item = false, IReadOnlyList<string>? Loose = null, bool Program = false, IReadOnlyList<string>? Only = null);
     /// A plain name a command gives what it makes or renames, which Rig joins to the place it is in.
     sealed record Named(string Text, bool Rename);
 
@@ -276,7 +287,8 @@ public static class CommandCheck
             if (c == '\\' && sb.Length > 0 && sb[^1] == '\\') continue;
             sb.Append(c);
         }
-        return sb.ToString();
+        // Windows drops a `.` part and the dots at the end of a part, so the text is matched without them.
+        return Regex.Replace(Regex.Replace(sb.ToString(), @"\.+\\", @"\"), @"\\+", @"\");
     }
 
     static bool Fits(TextRule rule, string flat) => rule.Contains.Any(c => flat.Contains(Squash(c), StringComparison.Ordinal));
@@ -289,11 +301,6 @@ public static class CommandCheck
 
     public static string? LowersProtection(string text) { string flat = Squash(text); return R.ProtectText.FirstOrDefault(e => Fits(e, flat))?.Says; }
     /// The watched places the protectText rows these texts fit say a change there is meant to move (the rules' `changes`).
-    public static HashSet<string> Moves(IEnumerable<string> texts)
-    {
-        var flat = texts.Select(Squash).ToList();
-        return R.ProtectText.Where(e => e.Changes != null && flat.Any(f => Fits(e, f))).SelectMany(e => e.Changes!).ToHashSet();
-    }
     /// The watched places a command Rig doesn't know may add to.
     public static IReadOnlyList<string> UnknownAdds => R.UnknownCommand.Changes;
     public static bool NeedsAdmin(string text) { string flat = Squash(text); return R.AdminText.Any(a => flat.Contains(Squash(a), StringComparison.Ordinal)); }
@@ -326,7 +333,8 @@ public static class CommandCheck
 
     /// The touch covers the place when they are the same or the place is inside it.
     public static bool Covers(string touch, string place) => place == touch || place.StartsWith(touch + @"\", StringComparison.Ordinal);
-    static bool Dots(string place) => Regex.IsMatch(place, @"(^|\\)\.\.(\\|\z)");
+    /// A place Windows would read as another one: a `..` part, a `.` part after a backslash, or, in a file's full path, a part that ends in a dot or a space.
+    static bool Dots(string place) => Regex.IsMatch(place, @"(^|\\)\.\.(\\|\z)") || Regex.IsMatch(place, @"\\\.(\\|\z)") || (Regex.IsMatch(place, @"^[a-z]:\\") && Regex.IsMatch(place, @"[. ](\\|\z)"));
 
     static bool Pinned(string name)
     {
@@ -368,22 +376,103 @@ public static class CommandCheck
         return o;
     }
 
-    /// What is wrong with the program a change would have Windows start later, or null: startsLater in check.ts.
-    static string? StartsLater(List<Arg> values)
+    /// The program a command line starts: programOf in check.ts.
+    static (string Prog, string After) ProgramOf(string text)
+    {
+        var quoted = Regex.Match(text, "^\"([^\"]+)\"");
+        if (quoted.Success) return (quoted.Groups[1].Value, text[quoted.Length..]);
+        string first = Regex.Match(text, @"^[^ \t\r\n\f\v]+").Value;
+        return (first, text[first.Length..]);
+    }
+
+    static readonly UnknownRules U = R.UnknownCommand;
+    static bool SwitchLike2(string low) => Regex.IsMatch(low, @"^(-|--|/)[a-z?]");
+    /// A name Rig takes for a script host or interpreter: hostName in check.ts.
+    public static bool HostName(string b) =>
+        U.Hosts.Contains.Any(c => b.Contains(c, StringComparison.Ordinal))
+        || U.Hosts.Is.Contains(Regex.Replace(Regex.Replace(Regex.Replace(b, @"[-_.]?(x?64|x?86|32)\z", ""), @"[0-9.]+\z", ""), @"w\z", "")) || U.Hosts.Is.Contains(b);
+
+    static readonly Regex Splits = new(@"[ \t\r\n\f\v""'=,;|<>()]+");
+    static readonly Regex Address = new(@"(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}(\z|[^0-9.])");
+
+    /// What the arguments of a program Rig doesn't know hide, or null: hides in check.ts.
+    static (string Key, string Detail)? Hides(IEnumerable<string> texts)
+    {
+        foreach (string text in texts)
+        {
+            string low = Fold(text), head = low.Split(':', '=')[0];
+            if (SwitchLike2(low) && U.Inline.Contains(head)) return ("inline-code", text);
+            if (SwitchLike2(low) && U.Remote.Any(p => head.StartsWith(p, StringComparison.Ordinal))) return ("other-computer", text);
+            if (low.StartsWith('@') && low.Length > 1) return ("runs-code", text);
+            foreach (string token in Splits.Split(low))
+            {
+                string t = token.TrimEnd('.', ' ');
+                if (U.Code.Any(x => t.Length > x.Length && t.EndsWith(x, StringComparison.Ordinal))) return ("runs-code", text);
+                if (Address.IsMatch(token)) return ("other-computer", text);
+            }
+        }
+        return null;
+    }
+
+    /// A command line's arguments as separate words, quotes dropped: wordsOf in check.ts.
+    static List<string> WordsOf(string rest) =>
+        Regex.Matches(rest, "\"([^\"]*)\"|([^ \t\r\n\f\v]+)").Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Where(w => w.Length > 0).ToList();
+
+    /// What is wrong with a program's name and folder for one Windows starts later, or null when it may be: the test of startsLater in check.ts.
+    static bool LaterProgram(string prog, string text)
+    {
+        string place = PlaceOf(prog), b = Regex.Replace(place[(place.LastIndexOf('\\') + 1)..], @"\.exe\z", "");
+        return Regex.IsMatch(place, @"^[a-z]:\\") && place.EndsWith(".exe", StringComparison.Ordinal) && text.IndexOfAny(['%', '$', '`', '~', '*', '?']) < 0 && !Dots(place) && !(place + @"\").Contains(@"\windows\", StringComparison.Ordinal)
+            && !R.Commands.Any(e => e.Exe && Fold(e.Name) == b) && !U.Never.Any(n => n.Contains.Any(c => b.Contains(Fold(c), StringComparison.Ordinal)))
+            && !HostName(b) && !U.Fetched.Any(f => place.Contains(f, StringComparison.Ordinal));
+    }
+
+    /// What is wrong with the program a change would have Windows start later, or null: startsLater in check.ts. `programs` gets each program's place.
+    static string? StartsLater(List<Arg> values, bool native, List<Arg> given, List<string>? programs = null)
     {
         if (values.Count == 0) return "no program named";
+        if (given.Any(v => v.Kind == "hidden")) return "arguments worked out while the script runs";
         foreach (var v in values)
         {
             if (v.Kind == "hidden") return "a program worked out while the script runs";
-            string text = v.Text.Trim(' ', '\t', '\r', '\n'), low = Fold(text);
-            var quoted = Regex.Match(text, "^\"([^\"]+)\"");
-            string prog = quoted.Success ? quoted.Groups[1].Value : !text.Contains('"') && low.EndsWith(".exe", StringComparison.Ordinal) ? text : Regex.Match(text, @"^[^ \t\r\n]+").Value;
-            string place = PlaceOf(prog), b = Regex.Replace(place[(place.LastIndexOf('\\') + 1)..], @"\.exe\z", "");
-            bool ok = Regex.IsMatch(place, @"^[a-z]:\\") && place.EndsWith(".exe", StringComparison.Ordinal) && text.IndexOfAny(['%', '$', '`', '~', '*', '?']) < 0 && !Dots(place) && !(place + @"\").Contains(@"\windows\", StringComparison.Ordinal)
-                && !R.Commands.Any(e => e.Exe && Fold(e.Name) == b) && !R.UnknownCommand.Never.Any(n => n.Contains.Any(c => b.Contains(Fold(c), StringComparison.Ordinal)));
-            if (!ok) return prog.Length > 0 ? prog : text.Length > 0 ? text : "no program named";
+            string text = v.Text.Trim(' ', '\t', '\r', '\n', '\f', '\v');
+            // PowerShell can't be relied on to hand a program double quotes inside an argument, so for sc, schtasks and reg the path has no spaces and no quotes.
+            if (native && text.Contains('"')) return text;
+            var (prog, rest) = ProgramOf(text);
+            if (!LaterProgram(prog, text)) return prog.Length > 0 ? prog : text.Length > 0 ? text : "no program named";
+            if (Hides(WordsOf(rest).Concat(given.SelectMany(g => WordsOf(g.Text)))) is var (_, detail)) return $"{prog} {detail}";
+            programs?.Add(PlaceOf(prog));
         }
         return null;
+    }
+
+    /// Whether a command line found on this PC (a new service's, task's or startup entry's) names a program a card could have
+    /// asked Windows to start later: the same test as StartsLater, for what a command Rig doesn't know added.
+    public static bool MayStartLater(string commandLine, out string program)
+    {
+        program = "";
+        string text = commandLine.Trim(' ', '\t', '\r', '\n', '\f', '\v');
+        if (text.Length == 0) return false;
+        var (prog, rest) = ProgramOf(text);
+        if (!LaterProgram(prog, text) || Hides(WordsOf(rest)) != null) return false;
+        program = PlaceOf(prog);
+        return true;
+    }
+
+    /// Whether a file's own description names a script host or interpreter: one of the rules' distinctive names, or one of its phrases.
+    public static bool HostDescribed(string text)
+    {
+        string low = Fold(text);
+        return U.Hosts.Contains.Concat(U.Hosts.Describes).Any(w => Regex.IsMatch(low, $@"(^|[^a-z]){Regex.Escape(w)}([^a-z]|\z)"));
+    }
+
+    /// The rules' name for a program Rig has an entry for, or a word of the rules that refuses a name like this one; null for any other name.
+    public static string? KnownProgram(string b)
+    {
+        b = Fold(b);
+        if (R.Commands.FirstOrDefault(e => e.Exe && Fold(e.Name) == b) is Entry e) return e.Name;
+        if (U.Never.FirstOrDefault(n => n.Contains.Any(c => b.Contains(Fold(c), StringComparison.Ordinal))) != null) return b;
+        return HostName(b) ? b : null;
     }
 
     static List<Arg> ValuesAfter(List<Arg> shown, string[] names)
@@ -419,7 +508,7 @@ public static class CommandCheck
         bool FitsPrefix(string x, Arg a) => prefix!.Any(p => x.StartsWith(p, StringComparison.Ordinal) || ((x.StartsWith('-') || x.StartsWith('/')) && Abbreviates(HeadOf(a), p)));
         if (prefix != null && !prefixUnseen && !shown.Where((a, k) => FitsPrefix(t[k], a)).Any()) return false;
         if (contains != null && !unseen && !t.Any(x => contains.Any(p => x.Contains(p, StringComparison.Ordinal)))) return false;
-        if (m.Params != null && !FitsParams(m.Params, call.Args, starts?.Length ?? 0)) return false;
+        if (m.Params != null && !FitsParams(m.Params, call.Args, starts?.Length ?? 0, m.Built)) return false;
         if (m.Single && !Single(Shown(call.Args), starts?.Length ?? 0)) return false;
         if (m.Positional && Single(Shown(call.Args), starts?.Length ?? 0)) return false;
         if (m.Fit != null && !FitsValues(m.Fit, Shown(call.Args))) return false;
@@ -448,12 +537,12 @@ public static class CommandCheck
             return pattern == null || GivenTo(shown, x.k).All(v => Regex.IsMatch(Fold(v), $"^(?:{pattern})\\z", RegexOptions.CultureInvariant));
         });
 
-    /// A positive grammar for a rule that allows: nothing hidden, and every switch after `starts` is listed, written in full.
-    static bool FitsParams(string[] ps, List<Arg> args, int skip)
+    /// A positive grammar for a rule that allows: nothing hidden but the one value right after a `built` parameter, and every switch after `starts` is listed, written in full.
+    static bool FitsParams(string[] ps, List<Arg> args, int skip, string[]? built = null)
     {
         var shown = Shown(args);
         var listed = Folded(ps)!;
-        if (shown.Any(a => a.Kind == "hidden")) return false;
+        if (shown.Where((a, k) => a.Kind == "hidden" && !(built != null && k > 0 && IsParam(shown[k - 1]) && built.Contains(Fold(shown[k - 1].Text)))).Any()) return false;
         return shown.Skip(skip).Select(a => Fold(a.Text)).All(x => !((x.StartsWith('-') || x.StartsWith('/')) && x.Length > 1) || listed.Contains(x.Split(':')[0]));
     }
 
@@ -634,14 +723,25 @@ public static class CommandCheck
             // A plain name could be a script, a function or a batch file of that name: a program is named with .exe, a cmdlet as Verb-Noun.
             if (!exe && (pathed || !Regex.IsMatch(b, @"^[a-z]+-[a-z][a-z0-9]*\z"))) return Construct("unknown-name", name);
             if (CheckUnlisted(call, "", name) is var (uKey, uDetail)) return Construct(uKey, uDetail);
-            return new Judged(Found($"{name}: {R.Constructs["unknown-change"]}", 3) with { Unknown = true }, false, Write.None, Item: true, Loose: FullPlaces(call), Program: !pathed);
+            string? guard = null;
+            if (exe)
+            {
+                if (HostName(b)) return Stop($"Rig won't run {name}: it {U.Hosts.Says}.");
+                if (pathed && U.Fetched.Any(f => PlaceOf(raw).Contains(f, StringComparison.Ordinal))) return Construct("fetched-program", name);
+                var given = Shown(call.Args).Select(a => Fold(a.Text)).ToList();
+                if (U.Never.FirstOrDefault(n => n.Args?.Any(w => given.Any(g => g.Contains(w, StringComparison.Ordinal))) == true) is TextRule word) return Stop($"Rig won't run {name}: it {word.Says}.", "never");
+                if (Hides(Shown(call.Args).Select(a => a.Text)) is var (hKey, hDetail)) return Construct(hKey, $"{name} {hDetail}");
+                // The helper looks at the file itself before the card is shown (Guards.cs).
+                guard = $"program:{(pathed ? PlaceOf(raw) : $@"{R.Paths.System}\{raw}")}";
+            }
+            return new Judged(Found($"{name}: {R.Constructs["unknown-change"]}", 3) with { Unknown = true, Guards = guard == null ? null : [guard] }, false, Write.None, Item: true, Loose: FullPlaces(call), Program: !pathed);
         }
         if (entry == null)
         {
             if (remote != null) return remote;
             if (use == "read") return Construct("unknown-read", name, "notRead");
             if (R.UnknownCommand.Never.FirstOrDefault(n => n.Contains.Any(c => b.Contains(Fold(c), StringComparison.Ordinal))) is TextRule banned) return Stop($"Rig won't run {name}: it {banned.Says}.", "never");
-            if (pathed) return R.Roots.Unknown.Any(r => raw.StartsWith(r, StringComparison.Ordinal)) ? Pass(new Outcome { Says = R.Constructs["unknown-program"], Admin = true }, 2) : Unknown();
+            if (pathed) return Unknown();
             int dash = b.IndexOf('-');
             if (dash <= 0 || exe || !R.Verbs.TryGetValue(b[..dash], out int verbTier)) return Unknown();
             if (CheckUnlisted(call, b[..dash], name) is var (oddKey, oddDetail)) return Construct(oddKey, oddDetail);
@@ -651,13 +751,16 @@ public static class CommandCheck
         var rule = entry.When?.FirstOrDefault(w => Matches(w, call, use, w.Never != null || w.Refused != null || w.Tier == 3, entry.Exe));
         if (rule != null && (rule.Never != null || rule.Refused != null)) return Block(rule)!;
         if (remote != null) return remote;
-        if (elsewhere) return use == "read" ? Construct("unknown-read", name, "notRead") : rule != null || !(entry.Never != null || entry.Refused != null) ? Unknown() : Block(entry)!;
+        // A program Rig has rules for, run from a folder those rules don't cover: its name says nothing sure about what it is.
+        if (elsewhere) return use == "read" ? Construct("unknown-read", name, "notRead") : entry.Never != null ? Block(entry)! : Construct("known-elsewhere");
 
         var write = Write.None;
         List<string> joined = [];
         if (entry.Targets != null)
         {
-            if (CheckTargets(entry.Targets, entry, call, use, name, out write, out joined) is var (key, detail, why)) return Construct(key, detail, why);
+            // A place written oddly is still held to the hard blocks on places, so the card says the real reason.
+            if (CheckTargets(entry.Targets, entry, call, use, name, out write, out joined) is var (key, detail, why))
+                return key == "dots" ? Construct(key, detail, why) with { Loose = FullPlaces(call), Item = (rule?.Item ?? entry.Item) == true } : Construct(key, detail, why);
         }
         bool item = (rule?.Item ?? entry.Item) == true;
         Judged Done(Judged j) => (joined.Count > 0 ? j with { Joined = joined } : j) with { Item = item };
@@ -670,11 +773,14 @@ public static class CommandCheck
             if (entry.Literal && call.Args.Any(a => a.Kind == "hidden")) return Construct("not-literal", name, "notRead");
             return Pass(new Outcome { Says = entry.Says }, 0);
         }
-        if (rule?.Runs != null && StartsLater(ValuesFor(Shown(call.Args), Folded(rule.Runs)!.ToArray())) is string later) return Construct("starts-later", later);
+        var programs = new List<string>();
+        if (rule?.Runs != null && StartsLater(ValuesFor(Shown(call.Args), Folded(rule.Runs)!), entry.Exe, ValuesFor(Shown(call.Args), Folded(rule.Given) ?? []), programs) is string later) return Construct("starts-later", later);
         if (rule != null)
         {
-            var j = Done(Pass(rule, rule.Tier ?? 2, write));
-            j = j with { Found = j.Found with { Expects = rule.Expects, Changes = rule.Changes, Guards = GuardsOf(rule.Guard, call) } };
+            var j = Done(Pass(rule, rule.Tier ?? 2, write)) with { Only = Folded(rule.Only) };
+            // A program Windows starts later is looked at on this PC too: a service's runs with full rights.
+            var guards = (GuardsOf(rule.Guard, call) ?? []).Concat(programs.Select(p => $"{(rule.Changes?.Contains("services") == true ? "service" : "later")}:{p}")).ToList();
+            j = j with { Found = j.Found with { Expects = rule.Expects, Changes = rule.Changes, Guards = guards.Count > 0 ? guards : null } };
             var key = Shown(call.Args).Skip(1).Take(rule.Starts?.Length ?? 0).Select(a => Fold(a.Text)).ToList();
             return rule.Undoes != null ? j with { Undoes = new Undoes(name, Folded(rule.Undoes)!, key) } : j;
         }
@@ -697,6 +803,12 @@ public static class CommandCheck
         Add(g.Letters, "letter");
         Add(g.Accounts, "account");
         if (g.Bcd) list.Add("bcd");
+        // A task given an account or its rights may run with full rights, so its program is held to a service's test.
+        if (g.Elevated != null)
+        {
+            if (shown.Any(a => IsParam(a) && g.Elevated.Any(p => Abbreviates(HeadOf(a), p)))) list.Add("elevated");
+            return list.Count > 0 ? list : null;
+        }
         // A guard that found nothing to check can't say the change is safe.
         if (list.Count == 0) list.Add("unreadable");
         return list;
@@ -821,6 +933,27 @@ public static class CommandCheck
         foreach (var s in parsed["strings"] as JsonArray ?? []) finds.AddRange(Seen(s?.ToString() ?? ""));
 
         var judged = calls.Select(c => Judge(c, use)).ToList();
+        // A value in a place Windows starts programs from by itself, like a Run key, names a program that runs out of sight later.
+        string? startsLater = null;
+        if (use != "read")
+        {
+            for (int k = 0; k < calls.Count && startsLater == null; k++)
+            {
+                var shown = Shown(calls[k].Args);
+                var placed = shown.Where(a => a.Kind != "hidden").Select(a => a.Text).Concat(judged[k].Joined ?? []).ToList();
+                var row = R.ProtectText.FirstOrDefault(r => r.Runs != null && placed.Any(x => Fits(r, Squash(x))));
+                if (row == null || judged[k].Stop != null) continue;
+                string first = shown.Count > 0 ? Fold(shown[0].Text) : "", called = Fold(judged[k].Found.Name);
+                bool Listed(string[]? list) => list?.Any(w => { var parts = w.Split(' '); return called == parts[0] && (parts.Length < 2 || first == parts[1]); }) == true;
+                var values = ValuesFor(shown, row.Runs!);
+                bool native = R.Commands.Any(e => e.Exe && Fold(e.Name) == called);
+                var programs = new List<string>();
+                startsLater = Listed(row.Writers) || (Listed(row.Makers) && values.Count > 0) ? StartsLater(values, native, [], programs) : Listed(row.Makers) || Listed(row.Others) ? null : judged[k].Found.Name;
+                // The command is the one the row is about, so what the row says a change there moves is this command's to move.
+                var f = judged[k].Found;
+                judged[k] = judged[k] with { Found = f with { Changes = [.. f.Changes ?? [], .. row.Changes ?? []], Guards = [.. f.Guards ?? [], .. programs.Select(p => $"later:{p}")] } };
+            }
+        }
         var commands = judged.Select(j => j.Found).ToList();
         var texts = judged.SelectMany(j => j.Joined ?? []).Prepend(script).ToList();
         // A command's own hard block says why in its own words, so it goes before the text rules.
@@ -832,21 +965,15 @@ public static class CommandCheck
         var named = calls.SelectMany(c => c.Args.Where(a => a.Kind == "word").Select(a => a.Text));
         if (assigned.Concat(named).FirstOrDefault(Pinned) is string reset) return Refuse($"{R.Constructs["pinned"]} ({reset}).", "refused", commands);
 
-        // A value in a place Windows starts programs from by itself, like a Run key, names a program that runs out of sight later.
-        if (use != "read")
+        if (startsLater != null) return Refuse($"{R.Constructs["starts-later"]} ({startsLater}).", "refused", commands);
+
+        // What goes on a card by itself: every other command in its script is one of those that build it, and nothing is set on what they built.
+        for (int k = 0; k < judged.Count; k++)
         {
-            for (int k = 0; k < calls.Count; k++)
-            {
-                var shown = Shown(calls[k].Args);
-                var placed = shown.Where(a => a.Kind != "hidden").Select(a => a.Text).Concat(judged[k].Joined ?? []).ToList();
-                var row = R.ProtectText.FirstOrDefault(r => r.Runs != null && placed.Any(x => Fits(r, Squash(x))));
-                if (row == null || judged[k].Stop != null) continue;
-                string first = shown.Count > 0 ? Fold(shown[0].Text) : "", called = Fold(judged[k].Found.Name);
-                bool Listed(string[]? list) => list?.Any(w => { var parts = w.Split(' '); return called == parts[0] && (parts.Length < 2 || first == parts[1]); }) == true;
-                var values = ValuesFor(shown, row.Runs!);
-                string? off = Listed(row.Writers) || (Listed(row.Makers) && values.Count > 0) ? StartsLater(values) : Listed(row.Makers) || Listed(row.Others) ? null : judged[k].Found.Name;
-                if (off != null) return Refuse($"{R.Constructs["starts-later"]} ({off}).", "refused", commands);
-            }
+            var j = judged[k];
+            if (j.Only == null || j.Stop != null) continue;
+            var other = judged.Where((o, n) => n != k && Fold(o.Found.Name) != Fold(j.Found.Name) && !j.Only.Contains(Fold(o.Found.Name))).FirstOrDefault();
+            if (other != null || finds.Any(f => f.What == "member-assign")) return Refuse($"{R.Constructs["only"]} ({j.Found.Name}{(other != null ? $", with {other.Found.Name}" : "")}).", "refused", commands);
         }
 
         var reasons = new List<string>();
@@ -868,7 +995,11 @@ public static class CommandCheck
         var writes = use == "read" ? [] : judged.Where(j => j.Write != null).Select(j => j.Write!)
             .Concat(finds.Where(f => f.What == "redirect").Select(f => new Write("path", [PlaceOf(f.Detail)]))).ToList();
         var uses = calls.Select((c, k) => new Used(judged[k].Found.Name, Shown(c.Args).Select(a => Fold(a.Text)).ToList())).ToList();
-        return (new Verdict(true, tier, use != "read" && (judged.Any(j => j.Admin) || texts.Any(NeedsAdmin)), "", "", commands, reasons), writes, uses, judged.Select(j => j.Undoes).OfType<Undoes>().ToList());
+        // A command Rig doesn't know runs only as the person, so by itself the places its text names ask for no admin rights.
+        bool person = commands.Any(c => c.Unknown), known = commands.Any(c => !c.Unknown && c.Tier > 0);
+        bool admin = use != "read" && (judged.Any(j => j.Admin) || ((!person || known) && texts.Any(NeedsAdmin)));
+        if (person && admin) return Refuse($"{R.Constructs["as-person"]}.", "refused", commands);
+        return (new Verdict(true, tier, admin, "", "", commands, reasons), writes, uses, judged.Select(j => j.Undoes).OfType<Undoes>().ToList());
     }
 
     /// The undo commands that don't take back a command the run itself has.
@@ -928,6 +1059,8 @@ public static class CommandCheck
             reasons.Add($"{R.Constructs["no-undo"]}.");
         }
         bool admin = parts.Any(p => p.Got.Verdict.Admin) || cmd.Touches.Any(t => t.Kind == "service") || cmd.Touches.Any(t => NeedsAdmin(t.RuleText));
+        // A program that runs only as the person (the rules' `person`, or a command Rig doesn't know) never shares a step with one that needs admin rights (checkCommand in change.ts).
+        if (admin && (commands.Any(c => c.Unknown && c.Script != "read") || RunRules.AsPerson(commands))) return (Verdict.Refuse($"{R.Constructs["as-person"]}.", "refused", commands), []);
         return (new Verdict(true, tier, admin, "", "", commands, reasons), run.Writes);
     }
 }

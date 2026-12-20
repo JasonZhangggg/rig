@@ -405,7 +405,8 @@ function checkCommand(raw: Command, ctx: CheckContext): Verdict {
   }
   if (tier === 3 && ctx.tainted) reasons.push(taintedReason);
   const admin = allowed.some((v) => v.admin) || cmd.touches.some((t) => t.kind === "service") || cmd.touches.map(touchText).some(textNeedsAdmin);
-  if (admin && commands.some((c) => asPerson.has(c.name.toLowerCase()))) return refuse(`${ruleWords("as-person")}.`, "refused", commands);
+  // A command Rig doesn't know runs only as the person too, whatever else the step holds.
+  if (admin && (run.person || undo?.person || commands.some((c) => asPerson.has(c.name.toLowerCase())))) return refuse(`${ruleWords("as-person")}.`, "refused", commands);
   return { status: "allowed", tier, admin, commands, reasons, rulesVersion };
 }
 

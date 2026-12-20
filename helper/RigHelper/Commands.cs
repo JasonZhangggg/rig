@@ -632,8 +632,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             return Refused("Rig's check of this change came out differently than when you looked at it, so nothing ran. Look at it again.");
         string? winget = WingetFor(person, verdict.Commands, out string? noWinget);
         if (noWinget != null) return Refused(noWinget);
-        // Checked again now: a disk or an account may have changed since the card was shown.
-        if (Guards.Check(verdict.Commands, person.Sid) is string unsafeHere) return Refused(unsafeHere);
+        // Checked again now: a disk, an account or a program's file may have changed since the card was shown.
+        if (Guards.Check(verdict.Commands, person.Sid, running: true) is string unsafeHere) return Refused(unsafeHere);
         if (verdict.Admin)
         {
             if (!Native.IsAdmin()) return Refused("This needs admin rights, and Rig's helper is running without them. Restart Rig and choose Yes when Windows asks, then try again. Nothing ran.");
@@ -699,7 +699,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         // What the card's own change is meant to move (the rules' `changes`) stays. A command Rig doesn't know may add a
         // service, a task or a startup entry, which is listed on the result; what was already there it may not change.
         var (meantTo, mayAdd) = Moves(verdict.Commands, "run", step);
-        var added = hits.Where(h => !meantTo.Contains(h.Sentinel) && mayAdd.Contains(h.Sentinel) && !guarded[h.Sentinel].ContainsKey(h.Item)).ToList();
+        var added = hits.Where(h => !meantTo.Contains(h.Sentinel) && mayAdd.Contains(h.Sentinel) && !guarded[h.Sentinel].ContainsKey(h.Item) && MayStay(watch, guardedAfter, h)).ToList();
         hits = hits.Where(h => !meantTo.Contains(h.Sentinel)).Except(added).ToList();
         // What an installer is expected to add (the rules' `expects`) is listed on the result, not put back; any other hit rolls it back.
         var expects = TestOnlyExpects ?? RunRules.Expects(verdict.Commands, "run");
@@ -829,16 +829,26 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         return new JsonObject { ["outcome"] = "applied", ["result"] = result, ["undo"] = undo };
     }
 
-    /// The watched places a script's own change is meant to move (the rules' `changes`, on its commands and on the
-    /// protectText rows its text and touches fit), and those a command Rig doesn't know in it may add to.
+    /// The watched places a script's own change is meant to move (the rules' `changes`, on the rules its commands matched:
+    /// never on what the step only says it touches, or on words in its text), and those a command Rig doesn't know in it may add to.
     static (HashSet<string> Meant, HashSet<string> MayAdd) Moves(IReadOnlyList<FoundCommand> found, string script, HelperStep step)
     {
         // With a command Rig doesn't know in the same script, nothing says which of them moved a place, so only what is new may stay.
         if (found.Any(c => c.Script == script && c.Unknown)) return ([], [.. CommandCheck.UnknownAdds]);
-        var meant = found.Where(c => c.Script == script).SelectMany(c => c.Changes ?? []).ToHashSet();
-        if (step is CommandStep { Cmd: var cmd })
-            meant.UnionWith(CommandCheck.Moves(cmd.Touches.Select(t => t.RuleText).Append(script == "undo" ? cmd.Undo ?? "" : cmd.Run)));
-        return (meant, []);
+        return (found.Where(c => c.Script == script).SelectMany(c => c.Changes ?? []).ToHashSet(), []);
+    }
+
+    /// Whether something new that a command Rig doesn't know added (a service, a task, a startup entry) may stay: the program
+    /// it has Windows start must be one a card could have named, and the file itself must pass the same look. Anything Rig
+    /// can't read that from is put back like any other change to a watched place.
+    static bool MayStay(Sentinels watch, Sentinels.Reading after, (string Sentinel, string Item) hit)
+    {
+        try
+        {
+            if (watch.StartsOf(after, hit.Sentinel, hit.Item) is not List<string> lines || lines.Count == 0) return false;
+            return lines.All(l => CommandCheck.MayStartLater(l, out string program) && Guards.Program(program, hit.Sentinel == "services" ? "service" : "later", running: true) == null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException or ArgumentException) { return false; }
     }
 
     /// Runs a script stored for the change: with the helper's rights only for a change approved as admin, otherwise as the person.
@@ -983,7 +993,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                 if (check.Verdict.Admin && !admin) backProblem = "Rig's rules no longer allow the undo script, so it wasn't run";
                 else if (OtherAccount(admin, Person.Mine(), person.Sid, c.Cmd, check.Writes) != null) backProblem = "the undo script would run as another account, so it wasn't run";
                 // A disk or an account the undo script names is checked on the PC again, as it was before the change ran.
-                else if (Guards.Check(check.Verdict.Commands.Where(f => f.Script == "undo"), person.Sid) != null) backProblem = "the undo script would change a disk or an account Rig protects on this PC, so it wasn't run";
+                else if (Guards.Check(check.Verdict.Commands.Where(f => f.Script == "undo"), person.Sid, running: true) != null) backProblem = "the undo script would change a disk or an account Rig protects on this PC, or run a program Rig won't, so it wasn't run";
                 else back = () =>
                 {
                     var ran = RunScript(person, admin, dir, id + "-undo.ps1", script, stopOnError: false, RunRules.TimeoutMs(check.Verdict.Commands, "undo", RunTimeoutMs), winget);
@@ -1012,7 +1022,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
             var (meantTo, mayAdd) = Moves(check?.Verdict.Commands ?? [], "undo", step);
             var all = Sentinels.Differences(guarded, guardedAfter, watched, moving)
-                .Where(h => !meantTo.Contains(h.Sentinel) && !(mayAdd.Contains(h.Sentinel) && !guarded[h.Sentinel].ContainsKey(h.Item))).ToList();
+                .Where(h => !meantTo.Contains(h.Sentinel) && !(mayAdd.Contains(h.Sentinel) && !guarded[h.Sentinel].ContainsKey(h.Item) && MayStay(watch, guardedAfter, h))).ToList();
             var hits = all.Where(h => !expects.Contains(h.Sentinel)).ToList();
             left.AddRange(Sentinels.Hits(guarded, guardedAfter, all.Except(hits).ToList()).Select(h => $"the uninstall also changed {Sentinels.Words(h.Sentinel)}: {h.After}"));
             if (hits.Count > 0)
