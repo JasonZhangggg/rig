@@ -32,15 +32,15 @@ const page = () => p;
 const shot = async (name, opts = {}) => { await p.screenshot({ path: `${out}/${prefix}-${name}.png`, animations: "disabled", ...opts }); console.log("shot", prefix, name); };
 /** The element with a margin round it. A tall one gets a taller window for the shot, so an inner scroller (the Ask
  *  panel) shows all of it too; the window goes back after. */
-async function crop(name, loc, m = 16) {
+async function crop(name, loc, m = 16, minHeight = 0) {
   const el = loc.first();
   await el.scrollIntoViewIfNeeded();
   await p.waitForTimeout(300);
   let bb = await el.boundingBox();
   if (!bb) throw new Error(`no box for ${name}`);
-  const tall = bb.height + 2 * m + 120 > SIZE.height;
+  const tall = minHeight > 0 || bb.height + 2 * m + 120 > SIZE.height;
   if (tall) {
-    await p.setViewportSize({ width: SIZE.width, height: Math.min(4000, Math.ceil(bb.height + 2 * m + 240)) });
+    await p.setViewportSize({ width: SIZE.width, height: Math.min(4000, Math.max(minHeight, Math.ceil(bb.height + 2 * m + 240))) });
     await p.waitForTimeout(800);
   }
   await el.scrollIntoViewIfNeeded();
@@ -81,7 +81,7 @@ async function done(name = "video") {
     try {
       console.log("video raw", execFileSync("ffprobe", ["-v", "error", "-count_frames", "-show_entries", "stream=nb_read_frames,r_frame_rate", "-of", "csv=p=0", raw]).toString().trim(), "end", end, "cut", cut);
       // Seek after -i: Playwright's webm has no cues, so a seek before it can land at the start. Stop before the close.
-      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", raw, "-ss", ss, "-t", Math.max(1, end - cut - 0.2).toFixed(2), "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "32", "-an", `${base}.webm`]);
+      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", raw, "-ss", ss, "-t", Math.max(1, end - cut - 1.2).toFixed(2), "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "32", "-an", `${base}.webm`]);
       execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", `${base}.webm`, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", `${base}.mp4`]);
       console.log("video", base, execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", `${base}.webm`]).toString().trim(), "s");
     } catch (e) { console.log("ffmpeg failed, keeping the raw video", e.message); if (existsSync(raw)) renameSync(raw, `${base}.webm`); }
@@ -133,15 +133,15 @@ const finish = async () => { if (ctx) await ctx.close(); await b.close(); };
     await p.getByRole("button", { name: "Restart into firmware setup" }).first().waitFor({ timeout: 15000 });
     await wait(1500);
     await shot("07-show-me-how");
-    await crop("08-show-me-how-steps", p.locator(".msg.claude").last(), 20);
+    await crop("08-show-me-how-steps", p.locator(".msg.claude").last(), 20, 2000);
   });
 }
 // The board manual's pages 2 and 4, on main and on the branch, to see whether page 2 draws.
 await step("manual-check", async () => {
   const { go } = await open("demo-atlas");
   await go("#pc/motherboard", 9000);
-  await tab("BIOS");
-  await p.getByRole("button", { name: "Find it in the manual" }).click({ timeout: 10000 });
+  await tab("Manual");
+  await p.getByText("Front panel header", { exact: true }).first().click({ timeout: 10000 });
   const box = p.getByRole("textbox", { name: "Page number" });
   await box.waitFor({ timeout: 10000 });
   for (const n of ["2", "4"]) {
