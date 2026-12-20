@@ -25,12 +25,20 @@
 //   - A control's name is read into one place, `target.name`. A name can add
 //     a refusal (rules `neverNames`) and nothing else: what kind of action it
 //     is, and whether it needs asking, come from the action and the control's
-//     kind. No sentence Rig answers holds an app's text.
-//   - Only an action on the short list below goes without a reason to ask:
-//     choosing a tab or a tree row, folding and unfolding, scrolling a list
-//     or a page, moving the mouse, and setting a checkbox, radio button, list
-//     row or slider in a window whose text counts as Rig's own (ScreenRules.
-//     Trusted). Everything else asks, whatever it is called.
+//     kind. Reasons to ask are codes of Rig's permission rules (unnamed,
+//     offList, password, fileDialog), whose words live in packages/core, so
+//     no sentence Rig answers holds an app's text.
+//   - `clean` is about the window: a trusted program's own text (ScreenRules.
+//     Trusted), the target not in a document or web content. Only an action
+//     on the short list below goes without a reason to ask: choosing a tab or
+//     a tree row, folding and unfolding, scrolling a list or a page, moving
+//     the mouse, and setting a named checkbox, radio button, list row or
+//     slider in a clean window. Everything else asks, whatever it is called.
+//   - A menu, drop-down list or context menu is a top-level window of its
+//     own. One the window's own process has open above it counts as part of
+//     the window; any other window over a spot is in the way.
+//   - A password box takes no typing, keys, value or press. A plain click or
+//     the focus verb only puts the keyboard there, and asks as a password box.
 //   - Typed text is the text that was checked, and holds no key presses: no
 //     control or invisible characters. Key presses are one key from a fixed
 //     table with Ctrl, Alt and Shift. The Windows key and keys that switch to
@@ -66,6 +74,8 @@ public sealed record ScreenAction(string Kind, string Does, string Element = "",
 
     public bool Pointed => Kind == "input" && Does is not ("type" or "key");
     public bool Keyboard => Kind == "input" && Does is "type" or "key";
+    /// How it reaches the app, in the words of Rig's permission rules: a control's own pattern, a spot, or the keyboard.
+    public string Via => Kind == "control" ? "element" : Keyboard ? "keys" : "coordinate";
     public double ScaleBy => double.Parse(Scale, CultureInfo.InvariantCulture);
 
     static RigException Shape => new(ScreenRules.Words("act-shape"));
@@ -130,11 +140,12 @@ public sealed record ScreenAction(string Kind, string Does, string Element = "",
     public string Hash() => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("rig-act-1\n" + HelperStep.Encoded(ToJson())))).ToLowerInvariant();
     public string TextHash() => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Text))).ToLowerInvariant();
 
-    /// The spot on the screen, in real pixels, that a spot in the window's picture stands for. The picture starts at the
-    /// window's top left corner and shows `scale` picture pixels for each real one. Null when the spot is outside the window.
+    /// The spot on the screen, in real pixels, that a spot in the window's picture stands for: the real pixel under the
+    /// middle of that picture pixel. The picture starts at the top left corner of the window's visible frame and shows
+    /// `scale` picture pixels for each real one. Null when the spot is outside the window.
     internal static POINT? ToScreen(int[] frame, int x, int y, double scale)
     {
-        int dx = (int)Math.Floor(x / scale), dy = (int)Math.Floor(y / scale);
+        int dx = (int)Math.Floor((x + 0.5) / scale), dy = (int)Math.Floor((y + 0.5) / scale);
         return dx < 0 || dy < 0 || dx >= frame[2] - frame[0] || dy >= frame[3] - frame[1] ? null : new POINT { X = frame[0] + dx, Y = frame[1] + dy };
     }
 }
@@ -214,6 +225,18 @@ public static class ScreenAct
         [50029] = "DataItem", [50030] = "Document", [50031] = "SplitButton", [50032] = "Window", [50033] = "Pane", [50034] = "Header", [50035] = "HeaderItem", [50036] = "Table", [50037] = "TitleBar",
         [50038] = "Separator", [50039] = "SemanticZoom", [50040] = "AppBar",
     };
+    /// A control type in words a card can show, for a control with no name. Rig's words, never the app's.
+    static readonly Dictionary<int, string> Kinds = new()
+    {
+        [50000] = "button", [50001] = "calendar", [50002] = "check box", [50003] = "drop-down", [50004] = "text box", [50005] = "link", [50006] = "picture", [50007] = "list row",
+        [50008] = "list", [50009] = "menu", [50010] = "menu bar", [50011] = "menu item", [50012] = "progress bar", [50013] = "radio button", [50014] = "scroll bar", [50015] = "slider",
+        [50016] = "number box", [50017] = "status bar", [50018] = "row of tabs", [50019] = "tab", [50020] = "text", [50021] = "toolbar", [50022] = "tooltip", [50023] = "tree",
+        [50024] = "tree row", [50025] = "control", [50026] = "group", [50027] = "handle", [50028] = "table", [50029] = "table row", [50030] = "document", [50031] = "split button",
+        [50032] = "window", [50033] = "pane", [50034] = "header", [50035] = "column header", [50036] = "table", [50037] = "title bar", [50038] = "separator", [50039] = "zoom view",
+        [50040] = "app bar",
+    };
+    /// A control type's number from UI Automation's name for it, or 0. For the shared vectors (rules/act-vectors.json).
+    internal static int TypeOf(string name) => TypeNames.FirstOrDefault(t => t.Value == name).Key;
 
     static string W(string which) => ScreenRules.Words(which);
     static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue(out string? s) ? s : null;
@@ -225,9 +248,10 @@ public static class ScreenAct
         public JsonObject ToJson() => new() { ["image"] = Image, ["signer"] = Signer, ["family"] = Family ?? "", ["listed"] = Listed, ["trusted"] = Trusted };
     }
 
-    /// What kind of action it is, whether the window's text counts as Rig's own, why Rig refuses it (or null), and every
-    /// reason to ask first. None of the four holds a word from the app.
-    public sealed record Judged(string Class, bool Clean, string? Refused, List<string> Asks);
+    /// What kind of action it is, how it reaches the app, whether the window's text counts as Rig's own, why Rig refuses
+    /// it (or null), and every reason to ask first, as codes of Rig's permission rules (packages/core/src/permissions.ts,
+    /// which holds their words). None of them holds a word from the app.
+    public sealed record Judged(string Class, string Via, bool Clean, string? Refused, List<string> Asks);
 
     /// A checked action Rig is holding: the window, the action and its fingerprints, what the worker saw, and until when.
     sealed record Held(long Hwnd, ScreenAction Action, string ActionHash, string TextHash, JsonObject Seen, AppFacts App, string Class, long Until);
@@ -287,17 +311,22 @@ public static class ScreenAct
         }
         : a.Does switch { "type" => "type", "key" => "key", "scroll" or "mouse_move" => "navigate", _ => "pointer" };
 
-    /// The whole judgement of one action on what the worker saw. `windowClass` is the window's own class name.
-    public static Judged Judge(ScreenAction a, bool trusted, string image, string windowClass, JsonObject? target)
+    /// The whole judgement of one action on what the worker saw. `windowClass` is the window's own class name, and
+    /// `fileDialog` whether the window is Windows' dialog for opening or saving a file.
+    public static Judged Judge(ScreenAction a, bool trusted, string image, string windowClass, bool fileDialog, JsonObject? target)
     {
         string cls = ClassOf(a, target), name = ScreenRules.Plain(target?["name"]?.ToString());
         int type = Type(target);
-        bool known = Resolved(target), inDocument = Flag(target?["inDocument"]), moves = a.Kind == "input" && a.Does is "scroll" or "mouse_move";
-        bool clean = trusted && known && name.Length > 0 && !inDocument && CleanTypes.Contains(type);
+        bool known = Resolved(target), inDocument = Flag(target?["inDocument"]), password = Flag(target?["password"]), moves = a.Kind == "input" && a.Does is "scroll" or "mouse_move";
+        // Clean is about the window: a trusted program's own text, and the target not in a document or web content.
+        bool clean = trusted && !inDocument;
+        bool plainTarget = known && name.Length > 0 && !inDocument && CleanTypes.Contains(type);
+        // A plain click or the focus verb only puts the keyboard in a password box; Rig still asks first.
+        bool onlyFocuses = a.Does is "left_click" or "focus";
 
         string? refused =
             cls is "type" or "key" && ScreenRules.NoTypingIn(image, windowClass, target?["cls"]?.ToString() ?? "") ? ScreenRules.Act.NoTyping.Says + "."
-            : !moves && Flag(target?["password"]) ? W("act-password")
+            : !moves && password && !onlyFocuses ? W("act-password")
             : !moves && (ScreenRules.NeverName(name) || (a.Does == "setValue" && ScreenRules.NeverName(a.Text))) ? W("never-name")
             : a.Keyboard && target == null ? W("act-focus-out")
             : a.Kind != "control" ? null
@@ -309,42 +338,40 @@ public static class ScreenAct
 
         var asks = new List<string>();
         // Moving the mouse presses nothing, and scrolling is judged by the kind of control alone, since most panes have no name.
-        if (!moves && !known) asks.Add(W("ask-unresolved"));
-        else if (!moves && name.Length == 0) asks.Add(W("ask-unnamed"));
-        switch (cls)
+        if (!moves && (!known || name.Length == 0)) asks.Add("unnamed");
+        if (!moves && password) asks.Add("password");
+        if (fileDialog) asks.Add("fileDialog");
+        // The short list: only these go without a reason to ask.
+        bool listed = cls switch
         {
-            case "press": asks.Add(W("ask-press")); break;
-            case "pointer": asks.Add(W("ask-pointer")); break;
-            case "type": asks.Add(W("ask-type")); break;
-            case "key": asks.Add(W("ask-key")); break;
-            case "set":
-                bool settable = a.Does switch { "toggle" => type is Uia.CheckBox or Uia.Button, "select" => type is Uia.RadioButton or Uia.ListItem, _ => type == Uia.Slider };
-                if (!settable) asks.Add(W("ask-kind"));
-                else if (!clean) asks.Add(W("ask-unclean"));
-                break;
-            default:
-                if (a.Does == "focus") asks.Add(W("ask-focus"));
-                else if (a.Does == "scroll") { if (!known || !ScreenRules.Act.Scrolls.Contains(type)) asks.Add(W("ask-scroll")); }
-                else if (a.Does == "mouse_move") { }
-                else if (inDocument) asks.Add(W("ask-unclean"));
-                else if (a.Does is "expand" or "collapse" && !Folds.Contains(type)) asks.Add(W("ask-kind"));
-                break;
-        }
-        return new Judged(cls, clean, refused, asks.Distinct().ToList());
+            "set" => clean && plainTarget && a.Does switch { "toggle" => type is Uia.CheckBox or Uia.Button, "select" => type is Uia.RadioButton or Uia.ListItem, _ => type == Uia.Slider },
+            "navigate" => a.Does switch
+            {
+                "focus" => false,
+                "scroll" => known && ScreenRules.Act.Scrolls.Contains(type),
+                "mouse_move" => true,
+                "expand" or "collapse" => !inDocument && Folds.Contains(type),
+                _ => !inDocument,
+            },
+            _ => false,
+        };
+        if (!listed) asks.Add("offList");
+        return new Judged(cls, a.Via, clean, refused, asks);
     }
 
     static JsonObject? TargetJson(JsonObject? t) => t == null ? null : new JsonObject
     {
-        ["type"] = TypeNames.GetValueOrDefault(Type(t), "Unknown"), ["name"] = ScreenRules.Plain(t["name"]?.ToString()), ["automationId"] = ScreenRules.Plain(t["id"]?.ToString()),
+        ["type"] = TypeNames.GetValueOrDefault(Type(t), "Unknown"), ["kind"] = Kinds.GetValueOrDefault(Type(t), "control"), ["name"] = ScreenRules.Plain(t["name"]?.ToString()),
+        ["automationId"] = ScreenRules.Plain(t["id"]?.ToString()),
         ["password"] = Flag(t["password"]), ["inDocument"] = Flag(t["inDocument"]), ["resolved"] = Resolved(t), ["element"] = Runtime(t["element"]?.ToString()),
     };
     static string Runtime(string? id) => id != null && Regex.IsMatch(id, @"^-?\d{1,10}(\.-?\d{1,10}){0,31}\z") ? id : "";
 
-    static JsonObject No(string words, AppFacts? app = null, JsonObject? target = null, string? cls = null)
+    static JsonObject No(string words, AppFacts? app = null, JsonObject? target = null, Judged? judged = null)
     {
         var o = new JsonObject { ["refused"] = words, ["clean"] = false, ["asks"] = new JsonArray() };
         if (app != null) o["app"] = app.ToJson();
-        if (cls != null) (o["target"], o["class"]) = (TargetJson(target), cls);
+        if (judged != null) (o["target"], o["class"], o["via"]) = (TargetJson(target), judged.Class, judged.Via);
         return o;
     }
 
@@ -378,8 +405,8 @@ public static class ScreenAct
         if (!Agrees(window, hwnd, app)) return No(W("act-other-app"), app);
         if (ScreenWalk.TooHigh(Native.ProcessIntegrity(app.Pid), said.Integrity)) return No(W("act-high"), app);
         var target = seen["target"] as JsonObject;
-        var judged = Judge(action, app.Trusted, app.Image, window["cls"]?.ToString() ?? "", target);
-        if (judged.Refused != null) return No(judged.Refused, app, target, judged.Class);
+        var judged = Judge(action, app.Trusted, app.Image, window["cls"]?.ToString() ?? "", Flag(window["fileDialog"]), target);
+        if (judged.Refused != null) return No(judged.Refused, app, target, judged);
 
         long now = Clock(), until = now + ScreenRules.Act.Seconds * 1000L;
         foreach (var old in Kept.Where(k => k.Value.Until <= now).ToList()) Kept.TryRemove(old.Key, out _);
@@ -390,7 +417,7 @@ public static class ScreenAct
         return new JsonObject
         {
             ["nonce"] = nonce, ["expiresAt"] = DateTimeOffset.FromUnixTimeMilliseconds(until).ToString("yyyy-MM-ddTHH:mm:ss.fffZ"), ["app"] = app.ToJson(), ["target"] = TargetJson(target),
-            ["class"] = judged.Class, ["clean"] = judged.Clean, ["asks"] = new JsonArray(judged.Asks.Select(a => (JsonNode)a).ToArray()),
+            ["via"] = judged.Via, ["class"] = judged.Class, ["clean"] = judged.Clean, ["asks"] = new JsonArray(judged.Asks.Select(a => (JsonNode)a).ToArray()),
         };
     }
 
@@ -420,7 +447,7 @@ public static class ScreenAct
             if (app != held.App) return Out("refused", W("act-other-app"));
             // The rules may have changed since the action was checked, and they have the last word.
             var target = held.Seen["target"] as JsonObject;
-            var judged = Judge(held.Action, app.Trusted, app.Image, held.Seen["window"]?["cls"]?.ToString() ?? "", target);
+            var judged = Judge(held.Action, app.Trusted, app.Image, held.Seen["window"]?["cls"]?.ToString() ?? "", Flag(held.Seen["window"]?["fileDialog"]), target);
             if (judged.Refused != null || judged.Class != held.Class) return Out("refused", judged.Refused ?? W("act-changed"));
 
             NativeWorker.Answer said;
@@ -461,6 +488,7 @@ sealed class ScreenHand : IDisposable
     readonly StopBar? bar;
     IntPtr top;
     int pid, framePid;
+    long started;
     IUIAutomationElement? found;
     POINT? spot;
 
@@ -517,14 +545,30 @@ sealed class ScreenHand : IDisposable
 
     bool Front => Win.Root(Native.GetForegroundWindow()) == top;
 
+    /// Whether a top-level window is the one named, or a menu, drop-down list or context menu it has open.
+    bool Ours(IntPtr root) => root == top || Popup(root);
+
+    /// A menu, drop-down list or context menu the window has open: a separate top-level window of the window's own
+    /// process (the same id and start), shown, owned by the window as a bare popup or of a class Windows uses for such
+    /// lists (rules `screen.act.popupClasses`), and drawn above the window. A dialog the window opened is none: it has a
+    /// title bar, and is a window to name in its own right.
+    bool Popup(IntPtr w)
+    {
+        if (w == IntPtr.Zero || w == top || !Win.IsWindow(w) || Win.Root(w) != w || !Win.Showing(w) || Win.IsIconic(w)) return false;
+        if (Win.Pid(w) != pid || Native.ProcessStarted(pid) != started) return false;
+        bool kind = ScreenRules.Act.PopupClasses.Contains(Win.ClassOf(w)) || (Win.OwnedBy(w, top) && Win.BarePopup(w));
+        return kind && Win.Above(w, top);
+    }
+
     /// Finds the window and the action's target as they are now. Throws when Rig won't act there at all.
     JsonObject See(long hwnd, ScreenAction action)
     {
         top = (IntPtr)hwnd;
         if (!Win.IsWindow(top) || Win.Root(top) != top) throw new RigException(W("act-gone"));
-        if (!Win.Showing(top) || Win.IsIconic(top) || Win.Frame(top) is not int[] frame) throw new RigException(W("act-hidden"));
+        if (!Win.Showing(top) || Win.IsIconic(top) || Win.VisibleFrame(top) is not int[] frame) throw new RigException(W("act-hidden"));
         framePid = Win.Pid(top);
         pid = Win.Content(top).Pid;
+        started = Native.ProcessStarted(pid);
         if (pid == Environment.ProcessId || framePid == Environment.ProcessId) throw new RigException(W("act-self"));
         if (Native.ProcessImage(pid) is not string image) throw new RigException(W("act-gone"));
         using (var me = WindowsIdentity.GetCurrent())
@@ -535,8 +579,8 @@ sealed class ScreenHand : IDisposable
 
         var window = new JsonObject
         {
-            ["hwnd"] = hwnd, ["pid"] = pid, ["framePid"] = framePid, ["started"] = Native.ProcessStarted(pid).ToString(CultureInfo.InvariantCulture), ["image"] = image,
-            ["cls"] = Win.ClassOf(top), ["frame"] = string.Join(",", frame),
+            ["hwnd"] = hwnd, ["pid"] = pid, ["framePid"] = framePid, ["started"] = started.ToString(CultureInfo.InvariantCulture), ["image"] = image,
+            ["cls"] = Win.ClassOf(top), ["fileDialog"] = Win.FileDialog(top), ["frame"] = string.Join(",", frame), ["dpi"] = Win.Dpi(top),
         };
         JsonObject? target;
         found = null;
@@ -550,7 +594,7 @@ sealed class ScreenHand : IDisposable
         {
             if (ScreenAction.ToScreen(frame, action.X, action.Y, action.ScaleBy) is not POINT at) throw new RigException(W("act-outside"));
             spot = at;
-            if (Win.RootAt(at) != top) throw new RigException(W(Front ? "act-covered" : "act-front"));
+            if (!Ours(Win.RootAt(at))) throw new RigException(W(Front ? "act-covered" : "act-front"));
             target = uia.ElementFromPoint(at, out var under) >= 0 && under != null ? Describe(found = under, null) : null;
         }
         else
@@ -565,12 +609,14 @@ sealed class ScreenHand : IDisposable
         return seen;
     }
 
-    /// The control with this id in the window, and whether it sits in a document, or null. Only the window's own program's
-    /// controls are walked.
+    /// The control with this id in the window or a menu or drop-down list it has open, and whether it sits in a
+    /// document, or null. Only the window's own program's controls are walked.
     (IUIAutomationElement El, bool InDocument)? Find(string id)
     {
         if (uia.ElementFromHandle(top, out var root) < 0 || root == null) throw new RigException(W("act-gone"));
         var all = new List<(IUIAutomationElement El, bool InDocument, int Depth)> { (root, false, 0) };
+        foreach (IntPtr popup in Win.Tops().Where(Popup))
+            if (uia.ElementFromHandle(popup, out var open) >= 0 && open != null) all.Add((open, false, 0));
         var ids = new HashSet<string>();
         for (int i = 0; i < all.Count && all.Count <= MaxNodes; i++)
         {
@@ -600,7 +646,7 @@ sealed class ScreenHand : IDisposable
             for (int i = 0; i < MaxUp && at != null; i++)
             {
                 if (Uia.Int(at, Uia.ControlType) == Uia.Document) inDoc = true;
-                if (Uia.Int(at, Uia.NativeWindowHandle) is var h && h != 0 && Win.Root((IntPtr)h) == top) inWindow = true;
+                if (Uia.Int(at, Uia.NativeWindowHandle) is var h && h != 0 && Ours(Win.Root((IntPtr)h))) inWindow = true;
                 try { if (walker.GetParentElement(at, out var up) < 0) break; at = up; }
                 catch (Exception e) when (e is COMException or InvalidCastException) { break; }
             }
@@ -643,8 +689,8 @@ sealed class ScreenHand : IDisposable
         static bool Same(JsonNode? a, JsonNode? b, IEnumerable<string> keys) => keys.All(k => S(a, k) == S(b, k));
         static IEnumerable<string> Keys(JsonNode? a, JsonNode? b) => (a as JsonObject ?? []).Select(kv => kv.Key).Union((b as JsonObject ?? []).Select(kv => kv.Key));
         JsonNode? a = kept["window"], b = now["window"];
-        if (!Same(a, b, Keys(a, b).Where(k => k != "frame"))) return "act-other-app";
-        if (!Same(a, b, ["frame"]) || !Same(kept, now, ["spot"])) return "act-window-moved";
+        if (!Same(a, b, Keys(a, b).Where(k => k is not ("frame" or "dpi")))) return "act-other-app";
+        if (!Same(a, b, ["frame", "dpi"]) || !Same(kept, now, ["spot"])) return "act-window-moved";
         a = kept["target"];
         b = now["target"];
         if (a == null && b == null) return null;
@@ -660,7 +706,7 @@ sealed class ScreenHand : IDisposable
         if (Differs(kept, now) is string why) throw new RigException(W(why));
         // Giving a control the keyboard is how its window is brought forward, so that one verb doesn't need it there yet.
         if (!(action.Kind == "control" && action.Does == "focus") && !Front) throw new RigException(W("act-front"));
-        if (spot is POINT at && Win.RootAt(at) != top) throw new RigException(W("act-covered"));
+        if (spot is POINT at && !Ours(Win.RootAt(at))) throw new RigException(W("act-covered"));
         bar!.Check();
         return Proof.Of(this, now["target"]?["element"]?.ToString() ?? "");
     }
@@ -755,7 +801,7 @@ sealed class ScreenHand : IDisposable
         if (!SetCursorPos(at.X, at.Y) || !GetCursorPos(out POINT now) || now.X != at.X || now.Y != at.Y) throw new RigException("Rig couldn't move the mouse to that spot, so it didn't click.");
         if (action.Does == "mouse_move") return null;
         // With the mouse there, the spot is checked once more: the window under it, and the control.
-        if (Win.RootAt(at) != top || !Front) throw new RigException(W("act-covered"));
+        if (!Ours(Win.RootAt(at)) || !Front) throw new RigException(W("act-covered"));
         if (proof.ElementId.Length > 0 && !(uia.ElementFromPoint(at, out var under) >= 0 && under != null && Uia.RuntimeId(under) == proof.ElementId)) throw new RigException(W("act-changed"));
         switch (action.Does)
         {

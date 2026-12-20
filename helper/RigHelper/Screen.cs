@@ -71,6 +71,7 @@ public static class ScreenRules
         public NoTyping NoTyping { get; set; } = new();
         public int[] Scrolls { get; set; } = [];
         public string[] LeaveKeys { get; set; } = [];
+        public string[] PopupClasses { get; set; } = [];
     }
     sealed class Set
     {

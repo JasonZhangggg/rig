@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { decide, grantCovers, grantFrom, scopeFor, type Classified, type Grant, type Mode, type Outcome, type Scope, type Subject, type Verdict } from "../src";
+import { decide, grantCovers, grantFrom, scopeFor, type ActingApp, type ActionClass, type ActionVia, type Classified, type Grant, type Mode, type Outcome, type Scope, type Subject, type Verdict } from "../src";
+import shared from "../src/rules/act-vectors.json";
 
 const NOW = new Date("2026-12-20T12:00:00.000Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
@@ -10,13 +11,16 @@ const UNSIGNED = { image: "c:\\program files\\tool\\tool.exe", signer: null, lis
 const NOTEPAD = { image: "c:\\windows\\system32\\notepad.exe", signer: "Microsoft Windows", listed: false, trusted: false };
 const OTHER_SIGNER = { ...MSI, signer: "Someone Else Ltd" };
 
-const button = { type: "Button", name: "Fan profile", automationId: "fan", password: false, inDocument: false, resolved: true };
+const button = { type: "Button", kind: "button", name: "Fan profile", automationId: "fan", password: false, inDocument: false, resolved: true };
+const menuItem = { ...button, type: "MenuItem", kind: "menu item", name: "Word wrap" };
 
 /** A screen action as the helper classifies it: by default a clean, named, element-level navigate in MSI Center. */
 const screen = (patch: Partial<Classified> = {}): Subject => ({
   kind: "screen",
   action: { nonce: "n1", expiresAt: "2026-12-20T12:02:00.000Z", app: MSI, target: button, via: "element", class: "navigate", clean: true, asks: [], ...patch },
 });
+/** Off the helper's short list in a signed app: the one screen action whose card offers Always allow. */
+const offList = (patch: Partial<Classified> = {}): Subject => screen({ target: menuItem, asks: ["offList"], ...patch });
 const step = (verdict: Verdict): Subject => ({ kind: "step", verdict });
 const tier = (t: 0 | 1 | 2 | 3) => step({ status: "allowed", tier: t, admin: false, commands: [], reasons: [], rulesVersion: 1 });
 
@@ -31,29 +35,29 @@ const seen = (o: Outcome): Seen => ("run" in o ? "run" : "refuse" in o ? "refuse
  * [MSI Center grant, clean chat], [MSI Center grant, chat read outside text].
  */
 const AUTO: [string, Subject, [Seen, Seen, Seen, Seen]][] = [
-  ["navigate on a clean look", screen(), ["run", "run", "run", "run"]],
-  ["set on a clean look", screen({ class: "set" }), ["run", "run", "run", "run"]],
-  ["navigate on an unclean look", screen({ clean: false }), ["always", "always", "run", "run"]],
-  ["set on an unclean look", screen({ class: "set", clean: false }), ["always", "always", "run", "run"]],
-  ["press a button", screen({ class: "press" }), ["ask", "ask", "ask", "ask"]],
-  ["press a button on an unclean look", screen({ class: "press", clean: false }), ["ask", "ask", "ask", "ask"]],
-  ["scroll by coordinate on a clean look", screen({ via: "coordinate" }), ["run", "ask", "run", "ask"]],
-  ["scroll by coordinate on an unclean look", screen({ via: "coordinate", clean: false }), ["ask", "ask", "ask", "ask"]],
-  ["click by coordinate", screen({ via: "coordinate", class: "pointer" }), ["ask", "ask", "ask", "ask"]],
-  ["type text", screen({ via: "keys", class: "type" }), ["ask", "ask", "ask", "ask"]],
-  ["press a key", screen({ via: "keys", class: "key" }), ["ask", "ask", "ask", "ask"]],
-  ["Tab on a clean look", screen({ via: "keys" }), ["run", "ask", "run", "ask"]],
-  ["press Send", screen({ class: "press", asks: ["send"] }), ["ask", "ask", "ask", "ask"]],
-  ["set something that pays", screen({ class: "set", clean: false, asks: ["pay"] }), ["ask", "ask", "ask", "ask"]],
-  ["navigate with an unnamed target", screen({ asks: ["unnamed"] }), ["ask", "ask", "ask", "ask"]],
-  ["navigate off the safe list", screen({ clean: false, asks: ["offList"] }), ["ask", "ask", "ask", "ask"]],
-  ["navigate with no target found", screen({ target: null }), ["ask", "ask", "ask", "ask"]],
-  ["navigate with an unresolved target", screen({ target: { ...button, resolved: false } }), ["ask", "ask", "ask", "ask"]],
-  ["navigate in web content", screen({ clean: false, target: { ...button, inDocument: true } }), ["ask", "ask", "ask", "ask"]],
-  ["focus a password box", screen({ target: { ...button, password: true } }), ["ask", "ask", "ask", "ask"]],
+  ["navigate on the short list", screen(), ["run", "run", "run", "run"]],
+  ["set on the short list", screen({ class: "set" }), ["run", "run", "run", "run"]],
+  ["navigate off the short list in a signed app", screen({ target: menuItem, asks: ["offList"] }), ["always", "always", "run", "run"]],
+  ["set off the short list in a signed app", screen({ class: "set", target: menuItem, asks: ["offList"] }), ["always", "always", "run", "run"]],
+  ["press a button", screen({ class: "press", asks: ["offList"] }), ["ask", "ask", "ask", "ask"]],
+  ["scroll by coordinate in a clean window", screen({ via: "coordinate" }), ["run", "ask", "run", "ask"]],
+  ["scroll by coordinate in an unclean window", screen({ via: "coordinate", app: NOTEPAD, clean: false }), ["ask", "ask", "ask", "ask"]],
+  ["click by coordinate", screen({ via: "coordinate", class: "pointer", asks: ["offList"] }), ["ask", "ask", "ask", "ask"]],
+  ["type text", screen({ via: "keys", class: "type", asks: ["offList"] }), ["ask", "ask", "ask", "ask"]],
+  ["press a key", screen({ via: "keys", class: "key", asks: ["offList"] }), ["ask", "ask", "ask", "ask"]],
+  ["press Send", screen({ class: "press", asks: ["send", "offList"] }), ["ask", "ask", "ask", "ask"]],
+  ["set something that pays", screen({ class: "set", asks: ["pay"] }), ["ask", "ask", "ask", "ask"]],
+  ["navigate in a file dialog", screen({ asks: ["fileDialog"] }), ["ask", "ask", "ask", "ask"]],
+  ["navigate with an unnamed target", screen({ target: { ...button, name: "" }, asks: ["unnamed"] }), ["ask", "ask", "ask", "ask"]],
+  ["navigate with an unnamed target off the short list", screen({ target: { ...button, name: "" }, asks: ["unnamed", "offList"] }), ["ask", "ask", "ask", "ask"]],
+  ["navigate with no target found", screen({ target: null, asks: ["unnamed"] }), ["ask", "ask", "ask", "ask"]],
+  ["navigate with an unresolved target", screen({ target: { ...button, resolved: false }, asks: ["unnamed"] }), ["ask", "ask", "ask", "ask"]],
+  ["navigate in web content", screen({ clean: false, target: { ...button, inDocument: true }, asks: ["offList"] }), ["ask", "ask", "ask", "ask"]],
+  ["click into a password box", screen({ via: "coordinate", class: "pointer", target: { ...button, password: true }, asks: ["password", "offList"] }), ["ask", "ask", "ask", "ask"]],
   ["type into a password box", screen({ via: "keys", class: "type", target: { ...button, password: true } }), ["refuse", "refuse", "refuse", "refuse"]],
-  ["navigate in another app", screen({ app: NVIDIA, clean: false }), ["always", "always", "always", "always"]],
-  ["navigate in the same program signed by someone else", screen({ app: OTHER_SIGNER, clean: false }), ["always", "always", "always", "always"]],
+  ["press a key in a password box", screen({ via: "keys", class: "key", target: { ...button, password: true } }), ["refuse", "refuse", "refuse", "refuse"]],
+  ["navigate off the short list in another app", screen({ app: NVIDIA, target: menuItem, asks: ["offList"] }), ["always", "always", "always", "always"]],
+  ["navigate off the short list in the same program signed by someone else", screen({ app: OTHER_SIGNER, target: menuItem, asks: ["offList"] }), ["always", "always", "always", "always"]],
   ["navigate in an unsigned app", screen({ app: UNSIGNED, clean: false }), ["ask", "ask", "ask", "ask"]],
   ["navigate in a document app", screen({ app: NOTEPAD, clean: false }), ["ask", "ask", "ask", "ask"]],
   ["a refused window", screen({ refused: "Rig doesn't drive password managers." }), ["refuse", "refuse", "refuse", "refuse"]],
@@ -102,10 +106,16 @@ describe("decide: what the person sees in each mode", () => {
     expect(why(screen(), "ask")).toBe("Ask every time is on, so Rig checks with you before each step.");
     expect(why(screen({ class: "press", asks: ["send"] }))).toBe("This sends a message, so Rig asks every time.");
     expect(why(screen({ class: "press", asks: ["send"] }), "ask")).toBe("This sends a message, so Rig asks every time.");
-    expect(why(screen({ via: "coordinate", class: "pointer", clean: false }))).toBe("Rig has read text from outside in this chat, so it asks before it clicks or types.");
-    expect(why(screen({ via: "keys", class: "type" }), "auto", true)).toBe("Rig has read text from outside in this chat, so it asks before it clicks or types.");
-    expect(why(screen({ via: "keys", class: "type" }))).toBe("Rig asks before it presses, clicks or types in an app.");
-    expect(why(screen({ clean: false }))).toBe("This window shows text that isn't the app's own, so Rig asks first.");
+    expect(why(screen({ via: "coordinate", class: "pointer", app: NOTEPAD, clean: false, asks: ["offList"] }))).toBe("Rig has read text from outside in this chat, so it asks before it clicks or types.");
+    expect(why(screen({ via: "keys", class: "type", asks: ["offList"] }), "auto", true)).toBe("Rig has read text from outside in this chat, so it asks before it clicks or types.");
+    expect(why(screen({ via: "keys", class: "type", asks: ["offList"] }))).toBe("Rig asks before it presses, clicks or types in an app.");
+    expect(why(screen({ app: NOTEPAD, clean: false }))).toBe("This window shows text that isn't the app's own, so Rig asks first.");
+    expect(why(screen({ app: UNSIGNED, clean: false }))).toBe("Rig can't confirm who made this app, so it asks first.");
+    expect(why(offList())).toBe("Rig only acts on its own for a short list of safe steps, and this isn't one.");
+    expect(why(screen({ target: { ...button, name: "" }, asks: ["unnamed", "offList"] }))).toBe("Rig can't read a name for what this would touch, so it asks first.");
+    expect(why(screen({ target: null, asks: ["unnamed"] }))).toBe("Rig couldn't tell what this would touch, so it asks first.");
+    expect(why(screen({ asks: ["fileDialog", "offList"] }))).toBe("This is a window for opening or saving files, so Rig asks every time.");
+    expect(why(screen({ via: "coordinate", class: "pointer", target: { ...button, password: true }, asks: ["password", "offList"] }))).toBe("This is a password box, so Rig asks every time.");
     expect(why(screen({ via: "keys", class: "type", target: { ...button, password: true } }))).toBe("Rig never types into a password box. Type it yourself.");
     expect(why(screen({ refused: "Rig doesn't drive password managers." }), "plan")).toBe("Rig doesn't drive password managers.");
     expect(why(tier(2))).toBe("This is a bigger change, so Rig asks every time.");
@@ -114,7 +124,7 @@ describe("decide: what the person sees in each mode", () => {
   });
 
   it("tells the app which grant let a step run, so it can mark it used", () => {
-    expect(decide(screen({ clean: false }), "auto", [msiGrant], { tainted: false, now: NOW })).toEqual({ run: true, grant: msiGrant });
+    expect(decide(offList(), "auto", [msiGrant], { tainted: false, now: NOW })).toEqual({ run: true, grant: msiGrant });
     expect(decide(screen(), "auto", [msiGrant], { tainted: false, now: NOW })).toEqual({ run: true });
   });
 });
@@ -140,24 +150,24 @@ describe("decide: green change cards in Auto (needs Jason's yes, off by default)
 
 describe("scopeFor: the narrowest Always allow", () => {
   it("covers one class in one signed app", () => {
-    expect(scopeFor(screen({ clean: false }))).toEqual({ kind: "app", image: MSI.image, signer: MSI.signer, classes: ["navigate"] });
-    expect(scopeFor(screen({ class: "set", clean: false }))).toEqual({ kind: "app", image: MSI.image, signer: MSI.signer, classes: ["set"] });
+    expect(scopeFor(offList())).toEqual({ kind: "app", image: MSI.image, signer: MSI.signer, classes: ["navigate"] });
+    expect(scopeFor(offList({ class: "set" }))).toEqual({ kind: "app", image: MSI.image, signer: MSI.signer, classes: ["set"] });
   });
   it.each([
-    ["a button press", screen({ class: "press" })],
-    ["a coordinate click", screen({ via: "coordinate", class: "pointer" })],
-    ["a coordinate scroll", screen({ via: "coordinate" })],
-    ["typing", screen({ via: "keys", class: "type" })],
-    ["a key", screen({ via: "keys", class: "key" })],
-    ["Tab", screen({ via: "keys" })],
-    ["an unsigned app", screen({ app: UNSIGNED, clean: false })],
-    ["a document app", screen({ app: NOTEPAD, clean: false })],
-    ["web content", screen({ target: { ...button, inDocument: true } })],
-    ["a password box", screen({ target: { ...button, password: true } })],
-    ["an unresolved target", screen({ target: null })],
-    ["a step with an ask", screen({ asks: ["unnamed"] })],
-    ["a step that always asks", screen({ class: "set", asks: ["delete"] })],
-    ["a refused window", screen({ refused: "No." })],
+    ["a button press", offList({ class: "press" })],
+    ["a coordinate click", offList({ via: "coordinate", class: "pointer" })],
+    ["a coordinate scroll", offList({ via: "coordinate" })],
+    ["typing", offList({ via: "keys", class: "type" })],
+    ["a key", offList({ via: "keys", class: "key" })],
+    ["an unsigned app", offList({ app: UNSIGNED, clean: false })],
+    ["a document app", offList({ app: NOTEPAD, clean: false })],
+    ["web content", offList({ clean: false, target: { ...menuItem, inDocument: true } })],
+    ["a password box", offList({ target: { ...menuItem, password: true }, asks: ["password", "offList"] })],
+    ["an unresolved target", offList({ target: null, asks: ["unnamed", "offList"] })],
+    ["an unnamed target", offList({ target: { ...menuItem, name: "" }, asks: ["unnamed", "offList"] })],
+    ["a file dialog", offList({ asks: ["fileDialog", "offList"] })],
+    ["a step that always asks", offList({ class: "set", asks: ["delete", "offList"] })],
+    ["a refused window", offList({ refused: "No." })],
     ["a change card", tier(1)],
   ])("gives none for %s", (_name, s) => {
     expect(scopeFor(s)).toBeNull();
@@ -198,23 +208,58 @@ describe("grantCovers: exact matches only", () => {
     expect(grantCovers(live(app(), daysAgo(30)), app(), NOW)).toBe(false);
     expect(grantCovers(live(app(), "not a date"), app(), NOW)).toBe(false);
     const old = { ...msiGrant, lastUsed: daysAgo(31) };
-    expect(seen(decide(screen({ clean: false }), "auto", [old], { tainted: false, now: NOW }))).toBe("always");
+    expect(seen(decide(offList(), "auto", [old], { tainted: false, now: NOW }))).toBe("always");
   });
 });
 
 describe("grantFrom: only the Always allow the card offered is kept", () => {
   const ctx = { tainted: false, now: NOW };
-  const offered = scopeFor(screen({ clean: false }))!;
+  const offered = scopeFor(offList())!;
   it("keeps the exact scope, given and last used now", () => {
-    expect(grantFrom(screen({ clean: false }), { kind: "always", scope: offered, nonce: "n1" }, "auto", [], ctx)).toEqual({ scope: offered, given: NOW.toISOString(), lastUsed: NOW.toISOString() });
+    expect(grantFrom(offList(), { kind: "always", scope: offered, nonce: "n1" }, "auto", [], ctx)).toEqual({ scope: offered, given: NOW.toISOString(), lastUsed: NOW.toISOString() });
   });
   it("keeps nothing broader, nothing for once or deny, and nothing the card didn't offer", () => {
     const broader: Scope = { ...(offered as Extract<Scope, { kind: "app" }>), classes: ["navigate", "set"] };
-    expect(grantFrom(screen({ clean: false }), { kind: "always", scope: broader, nonce: "n1" }, "auto", [], ctx)).toBeNull();
-    expect(grantFrom(screen({ clean: false }), { kind: "once", nonce: "n1" }, "auto", [], ctx)).toBeNull();
-    expect(grantFrom(screen({ clean: false }), { kind: "deny" }, "auto", [], ctx)).toBeNull();
-    expect(grantFrom(screen({ clean: false }), { kind: "always", scope: offered, nonce: "n1" }, "ask", [], ctx)).toBeNull();
-    expect(grantFrom(screen({ clean: false, asks: ["send"] }), { kind: "always", scope: offered, nonce: "n1" }, "auto", [], ctx)).toBeNull();
-    expect(grantFrom(screen({ via: "keys", class: "type", clean: false }), { kind: "always", scope: offered, nonce: "n1" }, "auto", [], ctx)).toBeNull();
+    expect(grantFrom(offList(), { kind: "always", scope: broader, nonce: "n1" }, "auto", [], ctx)).toBeNull();
+    expect(grantFrom(offList(), { kind: "once", nonce: "n1" }, "auto", [], ctx)).toBeNull();
+    expect(grantFrom(offList(), { kind: "deny" }, "auto", [], ctx)).toBeNull();
+    expect(grantFrom(offList(), { kind: "always", scope: offered, nonce: "n1" }, "ask", [], ctx)).toBeNull();
+    expect(grantFrom(offList({ asks: ["send", "offList"] }), { kind: "always", scope: offered, nonce: "n1" }, "auto", [], ctx)).toBeNull();
+    expect(grantFrom(offList({ via: "keys", class: "type" }), { kind: "always", scope: offered, nonce: "n1" }, "auto", [], ctx)).toBeNull();
+  });
+});
+
+/** rules/act-vectors.json: the helper's self-test checks it judges each case this way, and here Auto decides it. */
+describe("decide: the cases the helper's self-test shares", () => {
+  type Vector = (typeof shared.vectors)[number];
+  const apps = shared.apps as Record<string, ActingApp>;
+  const via = (a: Vector["action"]): ActionVia => ("verb" in a ? "element" : a.member === "type" || a.member === "key" ? "keys" : "coordinate");
+  const kinds: Record<string, string> = { TabItem: "tab", TreeItem: "tree row", MenuItem: "menu item", CheckBox: "check box", RadioButton: "radio button", Slider: "slider", Edit: "text box", Button: "button", Pane: "pane", Document: "document", ComboBox: "drop-down" };
+  const classified = (v: Vector): Classified => {
+    const t = v.target as { type: string; name: string; resolved?: boolean; password?: boolean; inDocument?: boolean } | null;
+    return {
+      nonce: "n1",
+      expiresAt: "2026-12-20T12:01:00.000Z",
+      app: apps[v.app],
+      target: t && { type: t.type, kind: kinds[t.type] ?? "control", name: t.name, automationId: "", password: t.password ?? false, inDocument: t.inDocument ?? false, resolved: t.resolved ?? true },
+      via: via(v.action),
+      class: v.class as ActionClass,
+      clean: v.clean,
+      ...("refused" in v ? { refused: v.refused } : {}),
+      asks: v.asks as Classified["asks"],
+    };
+  };
+
+  it("has the cases", () => expect(shared.vectors.length).toBeGreaterThan(40));
+  it.each(shared.vectors.map((v) => [v.what, v] as const))("%s", (_what, v) => {
+    const subject: Subject = { kind: "screen", action: classified(v) };
+    const app = apps[v.app];
+    const grant: Grant = { scope: { kind: "app", image: app.image, signer: app.signer ?? "", classes: ["navigate", "set"] }, given: daysAgo(3), lastUsed: daysAgo(1) };
+    const got = CASES.map(({ grants, tainted }) => seen(decide(subject, "auto", grants.length ? [grant] : [], { tainted, now: NOW })));
+    expect(got).toEqual(v.auto);
+    for (const { tainted } of CASES) {
+      expect(seen(decide(subject, "plan", [grant], { tainted, now: NOW }))).toBe("refuse");
+      expect(seen(decide(subject, "ask", [grant], { tainted, now: NOW }))).toBe(v.auto[0] === "refuse" ? "refuse" : "ask");
+    }
   });
 });

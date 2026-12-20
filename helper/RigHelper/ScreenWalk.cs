@@ -263,6 +263,42 @@ static class Win
     /// Where a window is on the screen, as left, top, right, bottom in real pixels; null when Windows won't say.
     public static int[]? Frame(IntPtr hwnd) => GetWindowRect(hwnd, out RECT r) && r.Right > r.Left && r.Bottom > r.Top ? [r.Left, r.Top, r.Right, r.Bottom] : null;
 
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out RECT value, int size);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
+    const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, GW_HWNDNEXT = 2;
+    const uint WS_CAPTION = 0x00C00000;
+
+    /// The part of a top-level window a person sees, as left, top, right, bottom in real pixels: without the invisible
+    /// borders Windows adds for resizing, so it is what a picture of the window shows. Null when Windows won't say.
+    public static int[]? VisibleFrame(IntPtr hwnd) =>
+        DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out RECT r, Marshal.SizeOf<RECT>()) == 0 && r.Right > r.Left && r.Bottom > r.Top ? [r.Left, r.Top, r.Right, r.Bottom] : Frame(hwnd);
+
+    /// The dots per inch Windows draws this window at, which changes when it moves to a screen with another scale.
+    public static int Dpi(IntPtr hwnd) => (int)GetDpiForWindow(hwnd);
+
+    /// Whether `owner` is somewhere up this window's chain of owners.
+    public static bool OwnedBy(IntPtr hwnd, IntPtr owner)
+    {
+        IntPtr at = hwnd;
+        for (int i = 0; i < 16 && at != IntPtr.Zero; i++) if ((at = GetWindow(at, GW_OWNER)) == owner) return true;
+        return false;
+    }
+
+    /// Whether this window is a popup without a title bar: how menus and drop-down lists are made, unlike a dialog.
+    public static bool BarePopup(IntPtr hwnd) => ((uint)Style(hwnd) & WS_POPUP) != 0 && ((uint)Style(hwnd) & WS_CAPTION) != WS_CAPTION;
+
+    /// Whether `hwnd` is drawn above `below` (both top-level).
+    public static bool Above(IntPtr hwnd, IntPtr below)
+    {
+        IntPtr at = hwnd;
+        for (int i = 0; i < 4096 && at != IntPtr.Zero; i++) if ((at = GetWindow(at, GW_HWNDNEXT)) == below) return true;
+        return false;
+    }
+
+    /// Whether this window is Windows' common dialog for opening or saving a file, by its class and the file view in it.
+    public static bool FileDialog(IntPtr hwnd) =>
+        ClassOf(hwnd) == "#32770" && (FindWindowExW(hwnd, IntPtr.Zero, "DUIViewWndClassName", null) != IntPtr.Zero || FindWindowExW(hwnd, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero);
+
     public static long Style(IntPtr hwnd) => (long)GetWindowLongPtrW(hwnd, GWL_STYLE);
 
     public static string ClassOf(IntPtr hwnd)

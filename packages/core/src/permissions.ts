@@ -21,7 +21,10 @@ export type ActionVia = "element" | "coordinate" | "keys";
 export const ALWAYS_ASK = ["send", "pay", "signIn", "password", "delete", "uninstall", "format", "acceptTerms", "tier3", "bootOrSecurity", "cantUndoAfterOutside", "fileDialog"] as const;
 export type AlwaysAsk = (typeof ALWAYS_ASK)[number];
 
-/** The helper's own doubts: it couldn't read a name for the target, or the action isn't on its short list of safe steps. */
+/**
+ * The helper's own doubts: it couldn't read a name for the target or find it again, or the action isn't on its short
+ * list of safe steps (helper/RigHelper/ScreenAct.cs Judge; rules/act-vectors.json holds the cases both sides check).
+ */
 export type CheckAsk = "unnamed" | "offList";
 
 /** The program a window belongs to. `trusted`: installed where only admins write, signed by its maker, and not a program that shows documents. */
@@ -34,7 +37,11 @@ export interface ActingApp {
 }
 
 export interface ActingTarget {
+  /** UI Automation's name for the control type, like CheckBox. */
   type: string;
+  /** The control type in Rig's own plain words, like "check box", for a card to show when the control has no name. */
+  kind: string;
+  /** The app's own words, at most 80 plain characters. Never part of a reason. */
   name: string;
   automationId: string;
   password: boolean;
@@ -52,7 +59,7 @@ export interface Classified {
   target: ActingTarget | null;
   via: ActionVia;
   class: ActionClass;
-  /** The look this action came from showed only the app's own words. */
+  /** The window is a trusted program's own, and the target isn't in a document or web content. */
   clean: boolean;
   /** Plain words when the helper won't do it at all. */
   refused?: string;
@@ -159,19 +166,20 @@ const isGrantClass = (c: ActionClass): c is GrantClass => c === "navigate" || c 
 function screenFacts(c: Classified, ctx: PermissionContext): Facts {
   const t = c.target;
   const resolved = t !== null && t.resolved;
-  const typesPassword = t?.password === true && c.class === "type";
+  const keyboard = c.class === "type" || c.class === "key";
   const always = c.asks.find(isAlways) ?? (t?.password ? "password" : null);
-  const check = c.asks.find((a): a is CheckAsk => !isAlways(a));
+  const unnamed = c.asks.includes("unnamed");
   const signed = c.app.trusted && c.app.signer !== null;
-  const plain = resolved && !t.inDocument && !t.password && c.asks.length === 0;
-  const grantable = plain && c.via === "element" && isGrantClass(c.class) && signed && !c.refused;
+  const plain = resolved && !t.inDocument && !t.password && !unnamed;
+  // An Always allow may stand in for the helper's short list, never for any other doubt.
+  const grantable = plain && c.asks.every((a) => a === "offList") && c.via === "element" && isGrantClass(c.class) && signed && c.clean && !c.refused;
   return {
-    refused: c.refused ?? (typesPassword ? WORDS.passwordType : null),
+    refused: c.refused ?? (t?.password && keyboard ? WORDS.passwordType : null),
     always,
     inputAfterOutside: c.via !== "element" && (!c.clean || ctx.tainted),
-    autoRuns: plain && isGrantClass(c.class) && c.clean,
+    autoRuns: plain && c.asks.length === 0 && isGrantClass(c.class) && c.clean,
     scope: grantable && isGrantClass(c.class) ? { kind: "app", image: c.app.image, signer: c.app.signer!, classes: [c.class] } : null,
-    wait: check ?? (!resolved ? "unresolved" : t.inDocument ? "web" : !isGrantClass(c.class) ? "acts" : !signed ? "unknownApp" : "unclean"),
+    wait: !resolved ? "unresolved" : unnamed ? "unnamed" : t.inDocument ? "web" : !isGrantClass(c.class) ? "acts" : !c.clean ? (c.app.signer === null ? "unknownApp" : "unclean") : "offList",
   };
 }
 
