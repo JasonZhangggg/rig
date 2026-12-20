@@ -1,6 +1,6 @@
 // The Windows settings page's reads: every setting read at once by short read-only scripts, and each row's value now.
 import { describe, expect, it } from "vitest";
-import { RECIPES, STORE_APPS, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead, readShown, settingStateWords } from "../src";
+import { RECIPES, STORE_APPS, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead, readShown, settingStateWords, settingNowWords, recipeChangeWords, recipeValueWords, type TouchChange } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const r = (id: string) => recipeOf(id)!;
@@ -203,11 +203,52 @@ describe("what the page and its dialog say", () => {
   it("puts each row's state in a word or two: the value, Windows default, or set outside Rig, never 'now'", () => {
     const words = (id: string, values: (string | null)[]) => settingStateWords(r(id), settingNow(r(id), values), "laptop");
     expect(words("fileExtensions", [null])).toBe("Windows default");
-    expect(words("fileExtensions", ["0"])).toBe("Show");
+    expect(words("fileExtensions", ["0"])).toBe("Shown");
     expect(words("hibernation", windowsRead(r("hibernation")))).toBe("Windows default");
     const sys = r("sysMain");
     expect(settingStateWords(sys, settingNow(sys, [null]), "laptop")).toBe("Not on this laptop");
     expect(settingStateWords(sys, { kind: "other" })).toBe("Set outside Rig");
     for (const rec of SETTING_RECIPES) for (const now of [{ kind: "windows" as const }, { kind: "other" as const }]) expect(settingStateWords(rec, now)).not.toMatch(/\bnow\b/i);
+  });
+
+  // The dialog used to say "Now: Windows default." without saying whether extensions were shown or hidden.
+  it("says what a setting is now in its dialog, even when nothing is set and Windows' own value applies", () => {
+    const now = (id: string, values: (string | null)[]) => settingNowWords(r(id), settingNow(r(id), values));
+    expect(now("fileExtensions", [null])).toBe("Hidden (Windows default)");
+    expect(now("hiddenFiles", [null])).toBe("Hidden (Windows default)");
+    expect(now("darkMode", [null, null])).toBe("Light (Windows default)");
+    expect(now("endTaskOnTaskbar", [null])).toBe("Off (Windows default)");
+    expect(now("fileExtensions", ["0"])).toBe("Shown");
+    // A policy that isn't set leaves it to the program's own setting, which Rig can't see; it says so.
+    expect(now("copilot", [null])).toBe("Not set, so Windows' own setting applies");
+    expect(now("edgeStartupBoost", [null])).toBe("Not set, so Edge's own setting applies");
+    expect(now("braveExtras", windowsRead(r("braveExtras")))).toBe("Not set, so Brave's own setting applies");
+    expect(now("menuDelay", [null])).toBe("Not set, so Windows uses its own default");
+    expect(now("classicContextMenu", [null])).toBe("As Windows comes");
+    expect(now("updateDelay", windowsRead(r("updateDelay")))).toBe("Windows default");
+    // Every setting says its value, or why Rig can't: "Windows default" alone only where the value is called Default.
+    for (const rec of SETTING_RECIPES) {
+      const said = settingNowWords(rec, { kind: "windows" });
+      const value = rec.windows === undefined ? undefined : recipeValueWords(rec, rec.windows);
+      expect(said, rec.id).toBe(value === undefined ? said : value === "Default" ? "Windows default" : `${value} (Windows default)`);
+      if (value !== "Default") expect(said, rec.id).not.toBe("Windows default");
+    }
+  });
+
+  // After Apply the card's first line used to be the raw registry value, "HideFileExt 1 → 0".
+  it("words a setting's change by its values, Hidden → Shown, never the registry's numbers", () => {
+    const key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
+    const ext = (before: string | null, after: string | null): TouchChange[] => [{ touch: { kind: "registry", key, value: "HideFileExt" }, before, after }];
+    const show = { kind: "recipe" as const, id: "fileExtensions", params: { state: "show" } };
+    expect(recipeChangeWords(show, ext("1", "0"))).toEqual({ name: "File extensions", before: "Hidden", after: "Shown" });
+    expect(recipeChangeWords(show, ext(null, "0"))).toEqual({ name: "File extensions", before: "Hidden", after: "Shown" });
+    expect(recipeChangeWords(show, ext("7", "0"))).toEqual({ name: "File extensions", before: "Set outside Rig", after: "Shown" });
+    // What was read doesn't show the value the step set: no words, so the card shows the raw values instead of a guess.
+    expect(recipeChangeWords(show, ext("1", "1"))).toBeNull();
+    expect(recipeChangeWords(show, [])).toBeNull();
+    // A policy's place lives under Software\Policies, read back the same way.
+    const pol = "HKCU\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot";
+    expect(recipeChangeWords({ kind: "recipe", id: "copilot", params: { state: "off" } }, [{ touch: { kind: "registry", key: pol, value: "TurnOffWindowsCopilot" }, before: null, after: "1" }]))
+      .toEqual({ name: "Windows Copilot", before: "Windows default", after: "Off" });
   });
 });
