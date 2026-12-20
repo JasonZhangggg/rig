@@ -458,7 +458,9 @@ describe("a board's manual on its maker's download hosts", () => {
     expect(miss.web.asked.length).toBeLessThanOrEqual(MANUAL_PROBE_BUDGET);
   });
 
-  it("takes a bigger budget from the MANUAL_PROBE_BUDGET setting, and ignores one that isn't a sensible number", async () => {
+  // Six whole servers, each with its own database and sign-up, each spending a full budget of requests: about 20 s on a
+  // quiet machine, so a busy CI runner went past the 30 s default.
+  it("takes a bigger budget from the MANUAL_PROBE_BUDGET setting, and ignores one that isn't a sensible number", { timeout: 120_000 }, async () => {
     const big = await manualSetup({}, { MANUAL_PROBE_BUDGET: "120" }, costly);
     await big.ask(aorus);
     expect(big.web.asked.length).toBeGreaterThan(MANUAL_PROBE_BUDGET);

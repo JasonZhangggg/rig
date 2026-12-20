@@ -36,6 +36,7 @@ import { actReply, classifiedReply, helperAction, openReply, refusedClassified, 
 import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
+import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
 import { suggestUpgrades } from "./upgrades";
@@ -299,6 +300,7 @@ export class LocalClient implements RigClient {
     if (!cloud) (this as Partial<Record<"deleteAccount", unknown>>).deleteAccount = undefined;
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
+    if (!link.step) (this as Partial<Record<"driveCare", unknown>>).driveCare = undefined;
   }
 
   /** The background log as a recording sees it: on and writing, asked through the helper, read back from what's read of the log. */
@@ -790,6 +792,18 @@ export class LocalClient implements RigClient {
     return { sizes, ...playedFrom(await this.store.history(0)) };
   }
 
+  /** The drive rows' care read: Rig's own read-only script, checked here first, run by the helper as the person. */
+  async driveCare(id: string): Promise<DriveCareRead> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check its drives.");
+    const mine = checkScript(driveCareScript, "read");
+    if (mine.status === "refused") throw new Error(mine.refused);
+    const reply = await this.stepLink()("command.read", { script: driveCareScript });
+    if ("verdict" in reply) throw new Error(reply.verdict.refused);
+    const read = parseDriveCare(reply.printed);
+    this.o.log("info", `drives: care read (TRIM ${read.trim ?? "unknown"}, weekly optimize ${read.weekly ?? "unknown"}, ${Object.keys(read.last).length} drives optimized)`);
+    return read;
+  }
+
   /** Reads what the background recorder added since the last read, at most once a minute (on every call while its first read runs). */
   private readBackground(force = false): Promise<void> {
     const rec = this.o.recorder;
@@ -1251,6 +1265,11 @@ export class LocalClient implements RigClient {
     const was = (await this.reverts(id)).find((r) => r.changeId === changeId && !r.kept);
     if (!was) return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: "It is already back on, so there is nothing to keep off.", commands: [], rulesVersion } };
     return this.previewAs(id, { kind: "native", op: { name: "protectionKeep", id: was.row.id } }, false, true);
+  }
+
+  /** Windows' System Restore window, opened as the person, only from the button they pressed under a roll back's steps. */
+  previewOpenSystemRestore(id: string): Promise<PreviewReply> {
+    return this.previewAs(id, { kind: "native", op: { name: "openSystemRestore" } }, false, true);
   }
 
   // ----- Manuals -----

@@ -135,6 +135,11 @@
 .proposal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 4px; padding: 10px 0 0; border-top: 1px solid var(--line); }
 .proposal-foot .faint { margin-right: auto; font-size: 12px; }
 .restart-offer { margin-top: 8px; }
+/* At the one step done in firmware setup: under that step's words, with no rule, its button lined up with them. */
+.restart-offer.in-step { justify-content: flex-start; gap: 0; margin-top: 2px; padding: 0; border-top: 0; }
+.restart-offer.in-step .faint { flex: 1 0 100%; margin: 0; }
+.restart-offer.in-step .btn { margin-inline-start: -11px; }
+.steps .restart-card { margin-top: 10px; }
 .restart-card { display: grid; gap: 10px; margin-top: 8px; }
 /* A command's card takes its rule from how careful the change needs the person to be. */
 .step-cards { display: grid; gap: 22px; }

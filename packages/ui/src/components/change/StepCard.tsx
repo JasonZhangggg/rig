@@ -180,7 +180,7 @@ function nativeLook(native: NonNullable<ReturnType<typeof nativeOf>>, verdict: V
     what: (ready) => <NativeWhat op={op} part={part} read={ready?.read} look={look} />,
     facts: (ready) => part.more?.(op, ready?.read, pcName, look, word),
     folds: () => null,
-    amber: { risk: <>{nativeRisk[tier]}{reasons.length > 0 && <ul className="cc-plain cc-reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>}</>, undo: nativeBack, noUndo: false, saved: true },
+    amber: { risk: <>{nativeRisk[tier]}{reasons.length > 0 && <ul className="cc-plain cc-reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>}</>, undo: part.undo?.(op) ?? nativeBack, noUndo: false, saved: !part.undo },
     red: {
       kind: own?.kind ?? "lowers", reasons: verdict?.status === "allowed" ? redReasons(verdict) : [], risk: nativeRisk[3],
       undo: own?.undo ?? `${nativeBack} Until you undo it, the ${word} is less protected.`, noUndo: own?.noUndo ?? false, words: own?.words,
@@ -256,7 +256,10 @@ function ReadFirst({ busy, again, onRead }: { busy: boolean; again: boolean; onR
   return <button className="btn primary sm" type="button" disabled={busy} onClick={onRead}>{busy ? "Reading settings…" : again ? "Read again" : "Read current settings"}</button>;
 }
 
-/** Tier 2: look, then Review, then Apply. Apply wakes up a moment after Review, so a double press can't apply. */
+/** A tier 1 step (a scan, a settings file Rig saves first) is low risk, and its chip says so; tier 2 asks for a look first. */
+const tierChip = (tier: Tier) => (tier <= 1 ? <span className="chip ok">Low risk</span> : <span className="chip warn">Check first</span>);
+
+/** Tier 1 and 2: look, then Review, then Apply. Apply wakes up a moment after Review, so a double press can't apply. */
 function AmberCard(p: TierProps) {
   const [reviewing, setReviewing] = useState(false);
   const [armed, setArmed] = useState(false);
@@ -279,7 +282,7 @@ function AmberCard(p: TierProps) {
     return () => clearTimeout(t);
   }, [reviewing]);
   return (
-    <Frame tone="t2" title={p.look.title} place={p.place} chips={<span className="chip warn">Check first</span>}>
+    <Frame tone="t2" title={p.look.title} place={p.place} chips={tierChip(p.verdict.tier)}>
       <Body {...p} {...p.look.amber} />
       {p.look.folds(reviewing)}
       {!p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : reviewing && p.ready ? (
@@ -461,8 +464,12 @@ const refusal = (refused: string): Refused => ({ status: "refused", why: "refuse
 /** A native op of a kind this copy of Rig doesn't know, from a newer Rig. */
 const newerKind = refusal("This copy of Rig doesn't know this kind of change, so it won't make it. Update Rig, then ask again.");
 
-function resultChip(o: StepOutcome) {
+function resultChip(o: StepOutcome, step: HelperStep, looks?: ScreenLook[]) {
   const a = o.apply.outcome;
+  // A step that only looks says what it found, not that something was applied.
+  const native = a === "applied" && step.kind === "native" ? nativeOf(step.op, looks) : null;
+  const found = native && o.apply.outcome === "applied" ? native.part.found?.(native.op, o.apply.result) : null;
+  if (found) return <span className={`chip ${found.chip.tone}`}>{found.chip.text}</span>;
   if (a === "applied") return o.undo?.outcome === "undone" ? <span className="chip quiet">Undone</span> : <span className="chip ok">Applied</span>;
   return <span className="chip quiet">{a === "rolledBack" ? "Put back" : "Nothing changed"}</span>;
 }
@@ -473,7 +480,7 @@ function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus
   const [busy, run] = useBusy();
   const a = p.outcome.apply.outcome;
   return (
-    <Frame tone="plain" title={p.look.title} place={p.place} chips={resultChip(p.outcome)} focus={p.focus}>
+    <Frame tone="plain" title={p.look.title} place={p.place} chips={resultChip(p.outcome, p.step, p.looks)} focus={p.focus}>
       <ReadBack step={p.step} recipe={p.recipe} outcome={p.outcome} looks={p.looks} />
       <div className="cc-facts">
         {p.outcome.auto && a === "applied" && <p className="cc-note" role="status">{AUTO_RAN}</p>}

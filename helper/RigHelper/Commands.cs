@@ -583,7 +583,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             touches.Add(new JsonObject { ["touch"] = t.ToJson(), ["value"] = value });
             seen.Add(t.Kind == "file" ? state?.DeepClone() : null);
         }
-        if (verdict.Tier >= 2 && RestorePoints.ProtectionOff())
+        // Turning System Protection on is the one change whose card needn't say there's no restore point yet.
+        if (verdict.Tier >= 2 && RestorePoints.ProtectionOff() && step is not NativeOpStep { Name: RestorePointStep.OpName })
             verdict = verdict with { Reasons = [.. verdict.Reasons, "Windows' System Protection is off on this PC, so there will be no restore point to fall back on."] };
         var (read, unread) = Look(person, step, check.Held, winget);
         var pending = new Pending(CommandStore.NewId(), step.Hash(), step, verdict, person.Sid, DateTimeOffset.UtcNow.AddMinutes(NonceMinutes).ToUnixTimeMilliseconds(), 0, step is NativeOpStep ? read : null, seen);

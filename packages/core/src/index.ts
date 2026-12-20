@@ -1,7 +1,9 @@
 export * from "./model";
 export * from "./telemetry";
 export * from "./drives";
+export * from "./driveCare";
 export * from "./driveName";
+export * from "./optane";
 export * from "./smart";
 export * from "./memoryMaker";
 export * from "./roomForGames";
@@ -32,6 +34,7 @@ export * from "./askContext";
 export * from "./health";
 export * from "./safety";
 export * from "./recovery";
+export * from "./restorePoints";
 export * from "./limits";
 export * from "./diagnose";
 export * from "./incidents";

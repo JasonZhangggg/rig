@@ -365,6 +365,17 @@ describe("general command steps", () => {
     expect(of(await web.web(ask("Turn on virtualization")), "steps")).toEqual([{ type: "steps", steps: ["Press F2 while the PC starts."] }]);
   });
 
+  it("puts the restart into firmware setup at the step done there, when steps before it come first", async () => {
+    const steps = ["Back up your files.", "Make an install USB.", "In the BIOS, set SATA Mode to RAID.", "Install Windows."];
+    const at = await chatSetup([{ tool: { name: "show_steps", input: { steps, firmwareSetup: true, firmwareStep: 3 } } }, { text: "." }]);
+    expect(of(await at.live(ask("Set up Optane")), "steps")).toEqual([{ type: "steps", steps, firmwareSetup: true, firmwareStep: 3 }]);
+    // A step that isn't in the list, or a step without firmwareSetup, puts it back after the last step, or nowhere.
+    const past = await chatSetup([{ tool: { name: "show_steps", input: { steps, firmwareSetup: true, firmwareStep: 9 } } }, { text: "." }]);
+    expect(of(await past.live(ask("Set up Optane")), "steps")).toEqual([{ type: "steps", steps, firmwareSetup: true }]);
+    const none = await chatSetup([{ tool: { name: "show_steps", input: { steps, firmwareStep: 3 } } }, { text: "." }]);
+    expect(of(await none.live(ask("Set up Optane")), "steps")).toEqual([{ type: "steps", steps }]);
+  });
+
   it("marks a change that can't be undone after a web page in the same answer, so its card asks for the typed word, but not before", async () => {
     const clean = await chatSetup([propose([{ command: deleteFolder }], "Delete the old installers"), { text: "Review it." }]);
     const before = of(await clean.live(ask("Delete C:\\Installers\\old")), "proposal")[0].proposal;
