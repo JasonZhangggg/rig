@@ -25,6 +25,7 @@ import type { PcRead } from "./reads";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
 import type { NetworkCheckReply } from "./network";
+import type { TestRequest, TestView, TestsOff } from "./pcTest";
 import type { DevicesReply } from "./devices";
 import type { DriversReply } from "./drivers";
 import type { FirmwareState } from "./biosCard";
@@ -80,6 +81,8 @@ export interface ChatMessage {
   proposal?: Proposal;
   /** A recording Rig started with this answer. Its card follows the recording's live state. */
   recording?: RecordingRequest;
+  /** A test Rig proposed with this answer ("Test my PC"). It runs only once the person presses Start on its card. */
+  test?: TestRequest;
   /** A custom log Rig set up or turned off with this answer, and whether that worked on the PC. */
   probe?: { op: "add" | "remove"; id: string; label?: string; error?: string };
   /** A script Rig proposed. It runs only once the person approves it, here in Rig. */
@@ -145,6 +148,8 @@ export type ChatEvent =
   | { type: "proposal"; proposal: Proposal }
   /** Rig started a recording. `queued` means the PC picks it up the next time its app checks in. */
   | { type: "recording"; request: RecordingRequest; queued: boolean }
+  /** Rig proposed a drive speed test or a load test. Nothing runs until the person presses Start. */
+  | { type: "test"; request: TestRequest }
   /** Rig set up or turned off a custom log on this PC. The Rig app on the PC applies it; `error` is set when that failed. */
   | { type: "probe"; op: "add"; probe: ProbeSpec; error?: string }
   | { type: "probe"; op: "remove"; id: string; error?: string }
@@ -263,6 +268,16 @@ export interface RigClient {
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
    */
   checkNetwork?(machineId: string): Promise<NetworkCheckReply>;
+  /**
+   * "Test my PC": the test running on the PC and the results kept there, newest first. Calls back now and as a test goes;
+   * returns a stop function. Calls back with why tests can't run from here instead: on another PC, or a helper too old.
+   * Only the desktop app and the demo have it.
+   */
+  watchTests?(machineId: string, cb: (v: TestView | TestsOff) => void): () => void;
+  /** Starts a drive speed test or a load test on this PC. It changes nothing, but works the PC hard for a while, so a screen starts it only when the person presses Start. */
+  startTest?(machineId: string, req: TestRequest): Promise<void>;
+  /** Stops the running test. What it measured so far is kept. */
+  stopTest?(machineId: string): Promise<void>;
   /** What Windows reads of the PC's firmware (Secure Boot, the security chip, virtualization, boot mode, memory speed), for the board's BIOS tab. Only in the Rig app on that PC; null when it can't be read. */
   firmware?(machineId: string): Promise<FirmwareState | null>;
   /** The devices plugged into the PC, read when My PC's Devices tab opens. Only reads. Only the desktop app and the demo have it. */

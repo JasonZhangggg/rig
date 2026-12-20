@@ -37,6 +37,8 @@ import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
+import { checkTestRequest, resultLine, type HelperTestStart, type HelperTestState, type TestRequest, type TestView, type TestsOff } from "./pcTest";
+import { TestRunner } from "./testRun";
 import type { UpdatesCheck } from "./windowsUpdate";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
 import { cleanDrivers, type DriversReply } from "./drivers";
@@ -79,6 +81,12 @@ export interface HelperLink {
    * Read-only; missing on helpers before the check.
    */
   network?(start: boolean): Promise<NetworkCheckState>;
+  /**
+   * "Test my PC" (PcTest.cs): `start` begins a drive speed test or a load test on the helper's own threads and answers at
+   * once; `state` says how it's going and, at the end, what it measured; `stop` ends it early. It writes only its own
+   * temporary file, deleted when it's done. Missing on helpers before the tests.
+   */
+  test?(method: "start" | "state" | "stop", params?: HelperTestStart): Promise<HelperTestState>;
   /**
    * Windows Update's list (WindowsUpdate.cs): `start` begins a read on the helper's own thread, unless one is running,
    * and answers at once; later calls say whether it's still running, and give the last one finished. Read-only; missing
@@ -241,6 +249,8 @@ export class LocalClient implements RigClient {
   private scanReading: Promise<void> | null = null;
   /** The devices Windows listed the last time My PC's Devices tab read them, for the cooler guess. */
   private deviceList: Device[] | undefined;
+  /** "Test my PC", made on first use. */
+  private tests: TestRunner | null = null;
   /** Steps the helper previewed, by nonce: the step as it was checked and the helper's verdict. */
   private previewed = new Map<string, { step: HelperStep; verdict: Allowed; expiresAt: string }>();
   /** The looks the helper answered for the chat, by id, so a screen step is checked here against the look it names. */
@@ -267,6 +277,7 @@ export class LocalClient implements RigClient {
     if (!cloud) (this as Partial<Record<"deleteAccount", unknown>>).deleteAccount = undefined;
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
+    if (!link.test) for (const k of ["startTest", "stopTest"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
     if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
     if (!link.step) (this as Partial<Record<"driveCare", unknown>>).driveCare = undefined;
@@ -734,6 +745,48 @@ export class LocalClient implements RigClient {
     if (!s.reading) throw new Error("Rig couldn't check the connection. Try again.");
     this.o.log("info", `network: checked in ${Math.round(performance.now() - began)} ms (${s.reading.adapter?.kind ?? "not connected"})`);
     return { kind: "done", reading: s.reading };
+  }
+
+  /** The test runner, once the helper knows the tests. */
+  private testRunner(): TestRunner | null {
+    const test = this.link.test?.bind(this.link);
+    if (!test) return null;
+    return this.tests ??= new TestRunner({
+      start: (req) => test("start", req), state: () => test("state"), stop: () => test("stop"),
+      snapshot: () => this.snap, pc: () => this.view(), chip: () => this.chip,
+      ...(this.link.events ? { events: (since: number) => this.link.events!(since) } : {}),
+      // A recording beside a load test, so it's in Logs with the Windows events; skipped when one is running already.
+      record: async (minutes, reason) => {
+        if (this.recorder.active()) return undefined;
+        const req = checkRequest({ reason, minutes }, { id: uid(), by: "you", now: new Date(this.o.now()) });
+        return typeof req === "string" ? undefined : (await this.begin(req)).id;
+      },
+      stopRecording: (rid) => this.recorder.stop(rid),
+      now: () => this.o.now(),
+    }, this.store);
+  }
+
+  watchTests(id: string, cb: (v: TestView | TestsOff) => void) {
+    return this.follow(id, () => {
+      const r = this.testRunner();
+      if (!r) { cb("update"); return () => {}; }
+      return r.watch(cb);
+    }, () => { cb("elsewhere"); return () => {}; });
+  }
+
+  async startTest(id: string, req: TestRequest): Promise<void> {
+    if (!(await this.isLocal(id))) throw new Error("Tests run from the Rig app on that PC.");
+    const r = this.testRunner();
+    if (!r) throw new Error("Update Rig to run tests on this PC.");
+    const checked = checkTestRequest(req, this.view());
+    if (typeof checked === "string") throw new Error(checked);
+    this.o.log("info", `test: ${checked.kind === "disk" ? `drive ${checked.drive}:` : `load ${checked.target} for ${checked.minutes} min`}`);
+    await r.start(checked);
+  }
+
+  async stopTest(id: string): Promise<void> {
+    if (!(await this.isLocal(id))) return;
+    await this.tests?.stop();
   }
 
   /** What Windows reads of this PC's firmware, through the helper's firmware read. It only reads. Null for another PC, or a helper too old to read it. */
@@ -1399,7 +1452,7 @@ export class LocalClient implements RigClient {
   private async liveAsk() {
     if (!this.inv || !this.facts) return null;
     const probes = await this.customLogs();
-    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true };
+    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true, ...(this.link.test ? { tests: true, testResults: this.testRunner()!.view().results.slice(0, 6).map((r) => ({ at: r.at, line: resultLine(r) })) } : {}) };
   }
 
   /** What the person's AI reads while it answers: this PC from here, other PCs from the account. */

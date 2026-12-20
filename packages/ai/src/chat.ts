@@ -26,6 +26,7 @@ import {
   RECIPE_SETS, restorePointsForModel,
   taskCommand, TASKS_TO_TURN_OFF, STORE_APPS,
   recipeOf, optaneFirmwareStep, optaneOptionLabel, optaneSteps, type OptaneView,
+  TEST_MIN_MINUTES, TEST_MAX_MINUTES, TEST_DEFAULT_MINUTES, checkTestRequest, testTitle,
   type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
   updatesForModel, MAX_INSTALL,
@@ -85,6 +86,10 @@ export interface ChatContext {
   commandSteps?: boolean;
   /** The Rig app on this PC can show recipe steps. Older ones get the command a recipe compiles to. */
   recipeSteps?: boolean;
+  /** The Rig app on this PC can run "Test my PC" tests from a card. Only then does propose_change take a {test} step. */
+  testSteps?: boolean;
+  /** The PC's latest test results, newest first, in Rig's own words. */
+  tests?: { at: number; line: string }[];
   /** Counts general command proposals by shape, for Jason to see which recipe to add next. */
   countShapes?: (shapes: string[]) => Promise<void>;
 }
@@ -215,6 +220,11 @@ Manuals:
 - When a question is about a part whose manual has been read, call search_manuals first, with the words the manual would use (a header name like F_PANEL or CPU_FAN, a setting, a connector), and base the answer on the pages it returns. Say which page the answer is on, like "page 23 of your board manual", and point to a diagram page when one fits ("the board layout on page 12").
 - If the pages don't answer it, say so and then search the web as usual.
 - When the part has no manual yet, or it hasn't been read, answer from the maker's site as usual and mention once that they can add the manual on the part's Manual tab in My PC so Rig can quote it.
+
+Tests (Test my PC):
+- When the person wants to know whether a part performs as it should (a drive that feels slow, a new drive or upgrade that should be faster, a game that slows down after a while, a new cooler or overclock) and the PC block says testSteps: true, propose a test instead of guessing: propose_change with one {test} step. kind disk with the drive's letter measures its speed against what a drive like it should do from its link; kind load with target cpu, gpu or both shows whether each part holds its clock or throttles, and at what temperature.
+- A test changes nothing, but a load test works the PC hard for the minutes chosen (fans get loud), so say that. The person starts and can stop it on the card.
+- The PC block's tests hold the latest results in Rig's own words, newest first. When the person asks what a test found, answer from them and give the next step from what they name.
 
 Recordings:
 - The PC block holds the latest readings, recent Windows events and the list of recordings. That is often not enough for problems that happen at a moment or over time: crashes, black screens, freezes, stutter, random restarts, noise or heat that comes and goes. When you'd otherwise be guessing, call start_recording instead of guessing. Don't record when the block already answers the question, and don't start one while another is waiting or running.
@@ -442,6 +452,18 @@ const protectionSchema = {
   required: ["id"],
 };
 
+const testSchema = {
+  type: "object",
+  description: `Not a change: one of Rig's own tests from Test my PC, a drive speed test or a load test. It changes nothing, but works the PC hard for a while, so the person starts it with Start on the card and can stop it any time. Alone on its card, and only when the PC block says testSteps: true.`,
+  properties: {
+    kind: { type: "string", enum: ["disk", "load"], description: "disk: writes a 1 GB file to the drive, reads it back and deletes it, and compares the speeds with what a drive like it should do from its link. load: works the processor, the graphics card or both flat out while Rig watches temperature, clock, power and fans, and says whether each held its clock or throttled." },
+    drive: { type: "string", description: "For disk: the drive's letter, like \"C\"." },
+    target: { type: "string", enum: ["cpu", "gpu", "both"], description: "For load: what to load." },
+    minutes: { type: "integer", minimum: TEST_MIN_MINUTES, maximum: TEST_MAX_MINUTES, description: `For load: how long. Left out: ${TEST_DEFAULT_MINUTES}. Long enough to warm up: 3 for a check, 10 to prove a cooler or an overclock.` },
+  },
+  required: ["kind"],
+};
+
 const restorePointSchema = {
   type: "object",
   description: "Makes a Windows restore point now (make), or turns System Protection on for the drive Windows is on (turnOn). Neither has an undo: a restore point changes no setting, and Rig won't turn System Protection off again. Windows makes at most one restore point a day, so check restorePoints in the PC block first.",
@@ -555,7 +577,7 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
         why: { type: "string", description: "One sentence on why this helps with what they asked." },
         steps: {
           type: "array", minItems: 1, maxItems: 8,
-          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, windowsUpdate: windowsUpdateSchema, driverVersion: driverVersionSchema, driverCleanup: driverCleanupSchema, diskSetup: diskSetupSchema, memoryTest: memoryTestSchema, restorePoint: restorePointSchema, driveCare: driveCareSchema, command: commandSchema } },
+          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, windowsUpdate: windowsUpdateSchema, driverVersion: driverVersionSchema, driverCleanup: driverCleanupSchema, diskSetup: diskSetupSchema, memoryTest: memoryTestSchema, restorePoint: restorePointSchema, driveCare: driveCareSchema, command: commandSchema, test: testSchema } },
         },
       },
       required: ["title", "why", "steps"],
@@ -877,6 +899,8 @@ export function describePC(ctx: ChatContext): string {
     restorePoints: restorePointsForModel(view.security?.recovery?.restorePoints, view.drives?.filter((d) => d.system).flatMap((d) => d.volumes.map((v) => /^[A-Z]:/i.exec(v)?.[0].toUpperCase())).find(Boolean) ?? "C:", nowMs, (t) => at(t)!),
     liveReads: !!(ctx.pause || ctx.readNow),
     commandSteps: !!ctx.commandSteps,
+    testSteps: !!ctx.testSteps,
+    tests: ctx.tests?.slice(0, 6).map((t) => ({ at: at(t.at), found: t.line })),
   };
   const block = `The PC (read by Rig, ${view.online ? "live" : `last seen ${view.lastSync}`}):\n${JSON.stringify(data)}`;
   if (!facts?.startupApps.length) return block;
@@ -1264,6 +1288,9 @@ const askNow = (read: ReadNow, reads: PcRead[]) => read(reads).catch((): PcReadR
 /** One card, from propose_change or drive_app. */
 async function propose(input: ProposeInput, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>): Promise<ToolOutcome> {
   if (s.proposed) return failed("Only one card per answer. Mention the other idea in words.");
+  const asked = Array.isArray(input.steps) ? input.steps : [];
+  const test = asked.find((x): x is { test: unknown } => !!x && typeof x === "object" && "test" in x);
+  if (test) return proposeTest(test.test, asked.length, ctx, s, emit);
   const shapes: string[] = [];
   const checked = checkProposal(input, ctx, s.tainted, s.looks, shapes);
   // The count is only for Jason; an answer never waits on it or fails for it.
@@ -1283,6 +1310,17 @@ async function propose(input: ProposeInput, ctx: ChatContext, s: ToolSession, em
   await emit({ type: "proposal", proposal });
   const word = s.tainted && checked.tier === 3 ? " This chat has read outside text and this change can't be undone, so its card says so and asks the person to type a word; tell them to check it is what they asked for." : "";
   return { content: `Shown as a card with Review and Not now. Nothing has changed yet.${word} Finish with at most one short sentence.` };
+}
+
+/** A test card: Rig's own test, which runs only once the person presses Start. Rig checks the request itself. */
+async function proposeTest(raw: unknown, steps: number, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>): Promise<ToolOutcome> {
+  if (steps > 1) return failed("A test goes alone on its card. Propose the test now; offer a change once its result is in.");
+  if (!ctx.live || !ctx.testSteps) return failed(`Tests run from the Rig app on ${ctx.view.name}, on My PC's Test tab. Tell the person they can start one there; don't propose it here.`);
+  const req = checkTestRequest(raw, ctx.view);
+  if (typeof req === "string") return failed(req);
+  s.proposed = true;
+  await emit({ type: "test", request: req });
+  return { content: `Shown as a card, "${testTitle(req, ctx.view)}", with Start and Not now. Nothing runs until the person presses Start, and they can stop it. Say in a sentence what it will show, and that it changes nothing but ${req.kind === "load" ? "works the PC hard (fans get loud) for the minutes shown" : "keeps the drive busy for under a minute"}. When it's done the result is on the card and in the PC block's tests.` };
 }
 
 async function startRecording(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>, now: Date): Promise<ToolOutcome> {

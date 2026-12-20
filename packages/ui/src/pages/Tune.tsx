@@ -106,6 +106,10 @@ function Trying({ trying, name }: { trying: TryTune[]; name: string }) {
           action={<button className="btn sm" type="button" onClick={() => set({ slowLoud: true })}>Check now</button>} />
         <Row name="internet" title={netCheckQuestion(word)} meta="Checks the connection, your router and the internet."
           action={<button className="btn sm" type="button" onClick={() => set({ netCheck: true })}>Check now</button>} />
+        {client.watchTests && (
+          <Row name="test" title={`Does each part of ${name} run as fast as it should?`} meta="Tests drive speed, and the processor and graphics card under load."
+            action={<button className="btn sm" type="button" onClick={() => go("test")}>Test my {word}</button>} />
+        )}
       </Rows>
       {open && <SetCards steps={open} label="Stop background apps" why="You chose to stop apps running in the background." titleOf={(s) => `${recipeOf(s.id)!.title} off`} onClose={() => setOpen(null)} />}
     </section>
