@@ -155,6 +155,8 @@ function PartLine({ row, pc, open, onManual, onName, cooler, onOpenManual }: {
   const commit = () => {
     const n = value.replace(/\s+/g, " ").trim();
     if (n === row.name) return;
+    // The name shown already (Rig's, or the cooler picked elsewhere) typed again changes nothing; on a part the person named, it takes their name back.
+    if (n === row.read && !row.edited) return;
     // Rig's own name again, or nothing, takes the person's name back.
     onName(!n || n === row.read ? null : n);
   };

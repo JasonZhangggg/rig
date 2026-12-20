@@ -4,7 +4,7 @@
 
 import type { ChatMessage } from "../client";
 import { captureKinds, cleanEvents, intervalFor, limitsOf, sampleFrom, summarise, toInfo, toRequest, type ProcessUse, type RawEvent, type Recording, type RecordingRequest } from "../recordings";
-import type { Inventory } from "../telemetry";
+import type { Inventory, Snapshot } from "../telemetry";
 import { buildPC } from "../view";
 import { activityAt, weekFor, type Activity } from "./schedule";
 import { simulate } from "./simulate";
@@ -42,6 +42,31 @@ export function hotEvening(now: number): number {
   d.setHours(20, 10, 0, 0);
   while (d.getDay() !== 3 || d.getTime() + 60 * MIN > now) d.setDate(d.getDate() - 1);
   return d.getTime();
+}
+
+/** The graphics card's limit on a demo PC, worked out once per PC. */
+const cardLimits = new WeakMap<Inventory, number | undefined>();
+const cardLimit = (inv: Inventory) => {
+  if (!cardLimits.has(inv)) cardLimits.set(inv, limitsOf(buildPC(inv, null, null)).gpu);
+  return cardLimits.get(inv);
+};
+
+/**
+ * A demo PC's sensors at a moment. The ten-minute history, the background log and its closer looks all read the PC
+ * through this, so each says the same hottest for the same evening. On Atlas's hot Wednesday evening of Cyberpunk, the
+ * graphics card warms more than the dust alone explains as the evening goes on, then holds itself a degree under its
+ * limit, as real cards do.
+ */
+export function demoRead(inv: Inventory, t: number, now: number, dust: number): Snapshot {
+  if (inv.machine.kind === "tower") {
+    const hot = hotEvening(now);
+    const from = hot - 100 * MIN, to = hot + 140 * MIN;
+    if (t >= from && t < to) {
+      const limit = cardLimit(inv);
+      return simulate(inv, t, { dust: dust + Math.min(1, (t - from) / (130 * MIN)) * 0.35, hold: limit != null ? limit - 1 : undefined });
+    }
+  }
+  return simulate(inv, t, { dust });
 }
 
 const RESET_AFTER = 31 * MIN + 24_000;

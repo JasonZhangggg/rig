@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { DemoClient } from "@rig/core/demo";
 import { markDone, settleDone, useDone } from "../src/pages/overview/done";
+import { animating } from "./toast-leaving";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -16,7 +17,8 @@ const homeCount = () => screen.getByRole("navigation", { name: "Main" }).querySe
 
 describe("Marking a finding done", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
-  afterEach(() => cleanup());
+  let motion: ReturnType<typeof animating> | undefined;
+  afterEach(() => { cleanup(); motion?.stop(); motion = undefined; });
 
   it("takes it off the list and the sidebar's count, and Undo puts it back", async () => {
     render(<RigApp client={new DemoClient()} />);
@@ -34,17 +36,37 @@ describe("Marking a finding done", () => {
     expect(Number(homeCount())).toBe(count);
   });
 
-  it("is done once you ask Rig about it, and Undo puts it back", async () => {
+  // Undo brought the row back, but its toast stayed on screen for good, still offering an Undo that did nothing.
+  it("lets the toast go once Undo is pressed, though the pointer was on it", async () => {
+    motion = animating();
+    render(<RigApp client={new DemoClient()} />);
+    const title = "8 apps start with Windows";
+    fireEvent.click((await todo()).getByRole("button", { name: `Mark done: ${title}` }));
+    const card = screen.getByText(`Marked done: ${title}`).closest<HTMLElement>(".toast")!;
+    fireEvent.pointerEnter(card);
+    const undo = within(card).getByRole("button", { name: "Undo" });
+    act(() => undo.focus());
+    await act(async () => { fireEvent.click(undo); await Promise.resolve(); });
+    await motion.end();
+    expect(await titles()).toContain(title);
+    expect(screen.queryByText(`Marked done: ${title}`)).toBeNull();
+    expect(screen.queryAllByRole("button", { name: "Undo" })).toHaveLength(0);
+    expect(document.querySelectorAll(".toast")).toHaveLength(0);
+  });
+
+  // Asking marked it done at once, so Home said "Nothing needs a look" while the answer was still coming in.
+  it("stays on the list after you ask Rig about it, until you mark it done", async () => {
     render(<RigApp client={new DemoClient()} />);
     const title = "Graphics card runs hotter than it used to";
     const row = (await todo()).getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && b.textContent!.includes(title))!;
     expect(row.textContent).toContain("Ask about it");
+    const count = Number(homeCount());
     fireEvent.click(row);
     await screen.findByRole("complementary", { name: "Ask" });
-    expect(screen.getByText(`Marked done: ${title}`)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    location.hash = "";
+    expect(screen.queryByText(`Marked done: ${title}`)).toBeNull();
     expect(await titles()).toContain(title);
+    expect(Number(homeCount())).toBe(count);
+    expect(document.querySelector(".f-head")!.textContent).toMatch(/One thing needs a look\./);
   });
 
   it("stays done after Rig opens again", async () => {
