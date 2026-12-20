@@ -105,12 +105,12 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
         })}
         {marks.map((m) => (
           <g key={`${m.part}-${m.s}`} className={`tc-mark ${PART_CLASS[m.part]}`}>
-            <line x1={x(m.s)} x2={x(m.s)} y1={8} y2={height} />
+            <line x1={x(m.s)} x2={x(m.s)} y1={16} y2={height} />
             <text x={x(m.s) + 5} y={height - 4}>{m.label}</text>
           </g>
         ))}
         {ticks.map((s) => <text key={s} className="tc-tick" x={x(s)} y={height + 14} textAnchor={s === 0 ? "start" : "middle"}>{mmss(s)}</text>)}
-        {near && <line className="tc-cursor" x1={x(near.s)} x2={x(near.s)} y1={8} y2={height} />}
+        {near && <line className="tc-cursor" x1={x(near.s)} x2={x(near.s)} y1={16} y2={height} />}
       </svg>
       {near && (
         <div className="tc-tip" style={{ left: Math.min(x(near.s) + 10, Math.max(0, w - 190)) }} aria-hidden="true">
