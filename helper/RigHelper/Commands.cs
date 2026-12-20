@@ -401,7 +401,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
     /// A step's verdict, the step as Rig keeps it (null when refused), what its change writes to and the places it says it
     /// changes. A native op's check may rewrite the op, so what is stored, fingerprinted and run is `Step`, not what was sent.
     /// `Held` and `Expect` are a native op's own (NativeCheck).
-    public sealed record Checked(Verdict Verdict, HelperStep? Step, List<Write> Writes, IReadOnlyList<Touch> Touches, JsonObject? Held = null, string? Expect = null);
+    public sealed record Checked(Verdict Verdict, HelperStep? Step, List<Write> Writes, IReadOnlyList<Touch> Touches, JsonObject? Held = null, string? Expect = null, IReadOnlyList<string>? MayChange = null);
 
     /// `held`: what an applied native op's check held when it ran, for the check before its undo.
     public Checked Check(HelperStep? step, string? problem = null, JsonObject? held = null)
@@ -431,7 +431,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                     reasons.Add($"{lowers}.");
                 }
                 // A native op is made by the worker with the person's own rights, unless Windows allows it only with admin rights.
-                return new Checked(new Verdict(true, tier, op.Admin, "", "", [], reasons), new NativeOpStep(n.Name, found.Op), [], found.Touches, found.Held, found.Expect);
+                return new Checked(new Verdict(true, tier, op.Admin, "", "", [], reasons), new NativeOpStep(n.Name, found.Op), [], found.Touches, found.Held, found.Expect, found.MayChange);
             default:
                 return No(Verdict.Refuse(problem ?? "This change request is missing a part."));
         }
@@ -551,6 +551,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         using var person = Person.Find(appPid);
         string? winget = WingetFor(person, verdict.Commands, out string? noWinget);
         if (noWinget != null) return Refused(noWinget);
+        // What no rule can know: the disk Windows runs from, and which accounts are administrators.
+        if (Guards.Check(verdict.Commands, person.Sid) is string unsafeHere) return Refused(unsafeHere);
         // Nothing is approved yet, so everything here is read with the person's rights.
         var states = new TouchStates(person, admin: false);
         var touches = new JsonArray();
@@ -563,7 +565,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             touches.Add(new JsonObject { ["touch"] = t.ToJson(), ["value"] = value });
             seen.Add(t.Kind == "file" ? state?.DeepClone() : null);
         }
-        if (verdict.Tier >= 2 && RestorePoints.ProtectionOff())
+        // Turning System Protection on is the one change whose card needn't say there's no restore point yet.
+        if (verdict.Tier >= 2 && RestorePoints.ProtectionOff() && step is not NativeOpStep { Name: RestorePointStep.OpName })
             verdict = verdict with { Reasons = [.. verdict.Reasons, "Windows' System Protection is off on this PC, so there will be no restore point to fall back on."] };
         var (read, unread) = Look(person, step, check.Held, winget);
         var pending = new Pending(CommandStore.NewId(), step.Hash(), step, verdict, person.Sid, DateTimeOffset.UtcNow.AddMinutes(NonceMinutes).ToUnixTimeMilliseconds(), 0, step is NativeOpStep ? read : null, seen);
@@ -644,6 +647,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             return Refused("Rig's check of this change came out differently than when you looked at it, so nothing ran. Look at it again.");
         string? winget = WingetFor(person, verdict.Commands, out string? noWinget);
         if (noWinget != null) return Refused(noWinget);
+        // Checked again now: a disk, an account or a program's file may have changed since the card was shown.
+        if (Guards.Check(verdict.Commands, person.Sid, running: true) is string unsafeHere) return Refused(unsafeHere);
         if (verdict.Admin)
         {
             if (!Native.IsAdmin()) return Refused("This needs admin rights, and Rig's helper is running without them. Restart Rig and choose Yes when Windows asks, then try again. Nothing ran.");
@@ -684,6 +689,13 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             return new JsonObject { ["outcome"] = "limit", ["until"] = NextMidnight() };
         }
         var point = verdict.Tier >= 2 && restorePoints ? RestorePoints.Ensure(store) : null;
+        // A boot settings change is undone from a copy Windows itself saves; without one it doesn't run.
+        bool bcd = Guards.Bcd(verdict.Commands, "run");
+        if (bcd && !Guards.ExportBcd(dir))
+        {
+            store.DropRecord(id);
+            return Refused("Rig couldn't save a copy of the boot settings first, so it didn't run this. Nothing changed.");
+        }
         var watch = new Sentinels(person, store.Work);
         var (guarded, moving) = watch.Baseline();
         bool beforeTimedOut = false;
@@ -698,9 +710,14 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
 
         var guardedAfter = watch.Read();
         var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
-        var hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
+        var hits = Sentinels.Differences(guarded, guardedAfter, watched, moving, check.MayChange);
+        // What the card's own change is meant to move (the rules' `changes`) stays. A command Rig doesn't know may add a
+        // service, a task or a startup entry, which is listed on the result; what was already there it may not change.
+        var (meantTo, mayAdd) = Moves(verdict.Commands, "run", step);
+        var added = hits.Where(h => !meantTo.Contains(h.Sentinel) && mayAdd.Contains(h.Sentinel) && !guarded[h.Sentinel].ContainsKey(h.Item) && MayStay(watch, guardedAfter, h)).ToList();
+        hits = hits.Where(h => !meantTo.Contains(h.Sentinel)).Except(added).ToList();
         // What an installer is expected to add (the rules' `expects`) is listed on the result, not put back; any other hit rolls it back.
-        var expects = TestOnlyExpects ?? RunRules.Expects(verdict.Commands, "run");
+        var expects = TestOnlyExpects ?? (step is NativeOpStep expecting && NativeSteps.Find(expecting.Name, TestOnlyNativeOps) is IExpectsChanges own ? own.Expects(expecting.Op) : RunRules.Expects(verdict.Commands, "run"));
         bool installs = TestOnlyExpects != null || RunRules.Installs(verdict.Commands);
         var expected = hits.Where(h => expects.Contains(h.Sentinel)).ToList();
         hits = hits.Except(expected).ToList();
@@ -752,7 +769,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                 else if (stopped) left.Add("what Rig set in the app: you pressed Stop, so Rig left its window alone. Check it there");
                 else if (Ask(person, "undo", undoing, check.Held, made.Back) is { Ok: false } stuck) left.Add($"Rig's own way back didn't finish ({stuck.Error.TrimEnd('.')})");
                 guardedAfter = watch.Read();
-                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
+                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving, check.MayChange);
             }
             else
             {
@@ -766,7 +783,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                     if (!ran.Ok) left.Add($"the app may still be installed: its undo {(ran.TimedOut ? "didn't finish" : $"stopped with an error: {ran.Printed.Split('\n')[0].Trim()}")}");
                     guardedAfter = watch.Read();
                 }
-                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
+                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving, check.MayChange);
                 // With the app still changed, or with no way to tell (a read or the installer that didn't finish), what its installer
                 // was expected to change stays and is listed.
                 if (installs && (changed || unsure || made.TimedOut) && !undone)
@@ -778,7 +795,14 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                 }
             }
             for (int i = 0; i < touches.Count; i++) PutBack(states, touches[i], before[i], Path.Combine(dir, $"{i}.bin"), left);
-            if (hits.Count > 0) left.AddRange(GuardBack(watch, guarded, guardedAfter, hits, watched, moving, verdict.Admin));
+            // A boot settings change that failed part way goes back to the copy saved before it.
+            if (bcd)
+            {
+                if (!Guards.ImportBcd(dir)) left.Add("the boot settings: Windows didn't take Rig's saved copy back");
+                guardedAfter = watch.Read();
+                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving, check.MayChange);
+            }
+            if (hits.Count > 0) left.AddRange(GuardBack(watch, guarded, guardedAfter, hits, watched, moving, verdict.Admin, check.MayChange));
             left.AddRange(NotBack(states, touches, before));
             store.DropRecord(id);
             var rolled = new JsonObject
@@ -789,7 +813,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             if (error != null) rolled["error"] = error;
             return rolled;
         }
-        result["alsoChanged"] = new JsonArray(Sentinels.Hits(guarded, guardedAfter, expected).Select(h => (JsonNode)$"The installer also changed {Sentinels.Words(h.Sentinel)}: {h.After}").ToArray());
+        result["alsoChanged"] = new JsonArray(Sentinels.Hits(guarded, guardedAfter, expected).Select(h => (JsonNode)$"The installer also changed {Sentinels.Words(h.Sentinel)}: {h.After}")
+            .Concat(Sentinels.Hits(guarded, guardedAfter, added).Select(h => (JsonNode)$"This also added to {Sentinels.Words(h.Sentinel)}: {h.After}")).ToArray());
 
         var record = new JsonObject
         {
@@ -798,6 +823,11 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             ["before"] = new JsonArray(before.Select(s => s?.DeepClone()).ToArray()), ["after"] = new JsonArray(after.Select(s => s?.DeepClone()).ToArray()),
             ["restorePoint"] = point?.DeepClone(),
         };
+        if (bcd)
+        {
+            record["bcd"] = Guards.BcdCopy;
+            record["bcdAfter"] = Guards.BootFingerprint();
+        }
         if (step is NativeOpStep)
         {
             record["back"] = made.Back?.DeepClone();
@@ -814,6 +844,28 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         return new JsonObject { ["outcome"] = "applied", ["result"] = result, ["undo"] = undo };
     }
 
+    /// The watched places a script's own change is meant to move (the rules' `changes`, on the rules its commands matched:
+    /// never on what the step only says it touches, or on words in its text), and those a command Rig doesn't know in it may add to.
+    static (HashSet<string> Meant, HashSet<string> MayAdd) Moves(IReadOnlyList<FoundCommand> found, string script, HelperStep step)
+    {
+        // With a command Rig doesn't know in the same script, nothing says which of them moved a place, so only what is new may stay.
+        if (found.Any(c => c.Script == script && c.Unknown)) return ([], [.. CommandCheck.UnknownAdds]);
+        return (found.Where(c => c.Script == script).SelectMany(c => c.Changes ?? []).ToHashSet(), []);
+    }
+
+    /// Whether something new that a command Rig doesn't know added (a service, a task, a startup entry) may stay: the program
+    /// it has Windows start must be one a card could have named, and the file itself must pass the same look. Anything Rig
+    /// can't read that from is put back like any other change to a watched place.
+    static bool MayStay(Sentinels watch, Sentinels.Reading after, (string Sentinel, string Item) hit)
+    {
+        try
+        {
+            if (watch.StartsOf(after, hit.Sentinel, hit.Item) is not List<string> lines || lines.Count == 0) return false;
+            return lines.All(l => CommandCheck.MayStartLater(l, out string program) && Guards.Program(program, hit.Sentinel == "services" ? "service" : "later", running: true) == null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException or ArgumentException) { return false; }
+    }
+
     /// Runs a script stored for the change: with the helper's rights only for a change approved as admin, otherwise as the person.
     /// winget is never run with the helper's rights: its check refuses a step that needs them.
     PowerShellHost.Ran RunScript(Person person, bool admin, string dir, string name, string script, bool stopOnError, int timeoutMs = RunTimeoutMs, string? winget = null)
@@ -828,11 +880,11 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
     }
 
     /// Puts back the never-list places a script changed, and says which it couldn't.
-    static IEnumerable<string> GuardBack(Sentinels watch, Sentinels.Reading guarded, Sentinels.Reading after, List<(string, string)> hits, List<Touch> touches, IReadOnlySet<(string, string)> moving, bool admin)
+    static IEnumerable<string> GuardBack(Sentinels watch, Sentinels.Reading guarded, Sentinels.Reading after, List<(string, string)> hits, List<Touch> touches, IReadOnlySet<(string, string)> moving, bool admin, IReadOnlyCollection<string>? may = null)
     {
         watch.PutBack(guarded, after, hits, admin);
         var now = watch.Read();
-        return Sentinels.Hits(guarded, now, Sentinels.Differences(guarded, now, touches, moving)).Select(h => $"{Sentinels.Words(h.Sentinel)}: {h.After}");
+        return Sentinels.Hits(guarded, now, Sentinels.Differences(guarded, now, touches, moving, may)).Select(h => $"{Sentinels.Words(h.Sentinel)}: {h.After}");
     }
 
     /// The touches that aren't back to their snapshot, read again after a restore.
@@ -897,6 +949,11 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         {
             try { Firmware.Shutdown("/a"); } catch (RigException) { }
         }
+        // Likewise the restart into Windows' memory test: Cancel stops it first, and the op's own undo takes the test off.
+        if (step is NativeOpStep { Name: MemoryTestStep.OpName } test && test.Op["when"]?.ToString() == "restartNow")
+        {
+            try { BootDisk.Run("shutdown.exe", BootDisk.CancelArgs); } catch (RigException) { }
+        }
 
         var states = new TouchStates(person, admin);
         // A command's touches are part of it. A native op's came from its check when it ran, and are kept with the record.
@@ -922,6 +979,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             if (unread != null) failed.Add($"what this changed ({unread.TrimEnd('.')})");
             else if (now != rec["look"]?["after"]?.ToString() && now != lookBefore) changed.Add("what this changed");
         }
+        // The saved copy of the boot settings goes back whole, so anything that changed them since would be lost with it.
+        if (rec["bcd"] != null && rec["bcdAfter"]?.ToString() is string bootWas && Guards.BootFingerprint() is string bootNow && bootNow != bootWas) changed.Add("the boot settings");
         if (changed.Count > 0 && !force) return new JsonObject { ["outcome"] = "drifted", ["changed"] = new JsonArray(changed.Select(c => (JsonNode)c).ToArray()) };
         if (failed.Count > 0) return Failed($"Rig couldn't read everything this changed, so it put nothing back: {string.Join("; ", failed)}.");
 
@@ -953,6 +1012,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case CommandStep { Cmd.Undo: string script } c:
                 if (check.Verdict.Admin && !admin) backProblem = "Rig's rules no longer allow the undo script, so it wasn't run";
                 else if (OtherAccount(admin, Person.Mine(), person.Sid, c.Cmd, check.Writes) != null) backProblem = "the undo script would run as another account, so it wasn't run";
+                // A disk or an account the undo script names is checked on the PC again, as it was before the change ran.
+                else if (Guards.Check(check.Verdict.Commands.Where(f => f.Script == "undo"), person.Sid, running: true) != null) backProblem = "the undo script would change a disk or an account Rig protects on this PC, or run a program Rig won't, so it wasn't run";
                 else back = () =>
                 {
                     var ran = RunScript(person, admin, dir, id + "-undo.ps1", script, stopOnError: false, RunRules.TimeoutMs(check.Verdict.Commands, "undo", RunTimeoutMs), winget);
@@ -979,12 +1040,14 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             // What an uninstall is expected to take away with the app (the rules' `expects`) stays as it left it, and is listed.
             var expects = RunRules.Expects(check?.Verdict.Commands ?? [], "undo");
             var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
-            var all = Sentinels.Differences(guarded, guardedAfter, watched, moving);
+            var (meantTo, mayAdd) = Moves(check?.Verdict.Commands ?? [], "undo", step);
+            var all = Sentinels.Differences(guarded, guardedAfter, watched, moving, check?.MayChange)
+                .Where(h => !meantTo.Contains(h.Sentinel) && !(mayAdd.Contains(h.Sentinel) && !guarded[h.Sentinel].ContainsKey(h.Item) && MayStay(watch, guardedAfter, h))).ToList();
             var hits = all.Where(h => !expects.Contains(h.Sentinel)).ToList();
             left.AddRange(Sentinels.Hits(guarded, guardedAfter, all.Except(hits).ToList()).Select(h => $"the uninstall also changed {Sentinels.Words(h.Sentinel)}: {h.After}"));
             if (hits.Count > 0)
             {
-                var notBack = GuardBack(watch, guarded, guardedAfter, hits, watched, moving, admin).ToList();
+                var notBack = GuardBack(watch, guarded, guardedAfter, hits, watched, moving, admin, check?.MayChange).ToList();
                 foreach (var h in Sentinels.Hits(guarded, guardedAfter, hits)) left.Add($"the undo changed a protected place ({Sentinels.Words(h.Sentinel)}), so Rig put it back");
                 failed.AddRange(notBack);
             }
@@ -992,6 +1055,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             // The snapshot has the last word on what it covers.
             Restore();
         }
+        // The boot settings go back to the copy Windows saved before the change, whatever the undo script did.
+        if (rec["bcd"] != null && !Guards.ImportBcd(dir)) failed.Add("the boot settings (Windows didn't take Rig's saved copy back)");
 
         failed.AddRange(stuck);
         failed.AddRange(NotBack(states, touches, before));

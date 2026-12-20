@@ -1,14 +1,18 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { drivesNow, moveOne, roomFor, roomPlan, roomWords, type DriveMap, type DriveNow, spaceText } from "@rig/core";
+import { bytesGb, drivesNow, moveOne, roomFor, roomPlan, roomWords, type DriveMap, type DriveNow, spaceText } from "@rig/core";
 import { MAKE_ROOM_ID } from "./MakeRoom";
 import { Row, RowFigure, Rows } from "../../components/Rows";
 import { getStage } from "../../components/Stage";
 import { heatLevel } from "../../heat";
 import { useBoardShape } from "../board/boardStage";
-import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
+import { useActions, useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
+import { useHere } from "../logs/Recorder";
 import { ago } from "../games/words";
 import { useMarks } from "../../components/Tip";
 import { Facts, Lede, numbered } from "../../components/Lede";
+import { NewDrive, SetupDialog } from "./DiskSetup";
+import { OptaneCard } from "./Optane";
+import { DriveCare, useDriveCare } from "./DriveCare";
 
 /** How each kind of drive connects, which says where to look for it in the PC. */
 const kindName: Record<DriveMap["media"], string> = { nvme: "M.2 NVMe SSD", ssd: "SATA SSD", hdd: "SATA hard drive", unknown: "Drive" };
@@ -34,12 +38,17 @@ const freeOf = (d: DriveMap) => d.freeGb ?? d.fills.find((f) => f.kind === "free
 const totalOf = (d: DriveMap) => d.fills.reduce((n, f) => n + f.gb, 0) || d.sizeGb;
 
 /** The Storage page's verdict: free space across the drives, and whether they're healthy. "2.6 TB free of 5.6 TB, both drives healthy". */
-export function drivesLine(drives: DriveMap[]) {
-  const free = drives.reduce((n, d) => n + freeOf(d), 0), total = drives.reduce((n, d) => n + totalOf(d), 0);
+export function drivesLine(all: DriveMap[]) {
+  // An Optane cache module holds no files, so it's left out of the space and the count.
+  const drives = all.filter((d) => d.optane !== "module");
+  // A new drive that isn't set up has no space to count yet; it's named at the end instead.
+  const fresh = drives.filter((d) => d.blank).length;
+  const set = drives.filter((d) => !d.blank);
+  const free = set.reduce((n, d) => n + freeOf(d), 0), total = set.reduce((n, d) => n + totalOf(d), 0);
   const sick = drives.filter((d) => d.health.sev !== "ok");
   const health = sick.length ? `${sick.length === 1 ? sick[0].model : `${sick.length} drives`} ${sick.length === 1 ? "needs" : "need"} a look`
     : drives.length === 1 ? "healthy" : drives.length === 2 ? "both drives healthy" : `all ${drives.length} drives healthy`;
-  return `${spaceText(free)} free of ${spaceText(total)}, ${health}`;
+  return `${spaceText(free)} free of ${spaceText(total)}, ${health}${fresh ? `, ${fresh === 1 ? "a new drive" : `${fresh} new drives`} to set up` : ""}`;
 }
 
 /**
@@ -51,12 +60,16 @@ export function drivesLine(drives: DriveMap[]) {
  */
 export function DriveList() {
   const drives = useAppSelector((c) => c.pc.drives, Object.is);
+  const optane = useAppSelector((c) => c.pc.optane, Object.is);
   const noAdmin = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "needs-admin"));
   const board = useBoardShape();
   const now = useMemo(() => new Map(drivesNow(drives ?? [], board).map((d) => [d.index, d])), [drives, board]);
   const [own, setOwn] = useState<ReadonlySet<number>>(new Set());
   const [pointed, setPointed] = useState<number | null>(null);
+  const care = useDriveCare();
   const [picked, setPicked] = useState<number | null>(null);
+  // A new drive being set up, as it was when its dialog opened.
+  const [setup, setSetup] = useState<DriveMap | null>(null);
   const lit = pointed ?? picked;
   useEffect(() => { getStage().scene.markDrive(lit); }, [lit]);
   useEffect(() => () => getStage().scene.markDrive(null), []);
@@ -66,11 +79,16 @@ export function DriveList() {
   return (
     <>
       <ul className="sm-drives" aria-label="Drives">
-        {drives.map((d, i) => (
-          <Drive key={`${d.model}-${i}`} id={`sm-drive-${i}`} d={d} now={now.get(i)} all={drives} noAdmin={noAdmin} first={i === 0} open={own.has(i)} onToggle={() => toggle(i)}
-            lit={lit === i} onPoint={(on) => setPointed(on ? i : null)} onPick={() => setPicked(i)} />
+        {drives.map((d, i) => d.optane === "module" && optane ? (
+          <OptaneCard key={`${d.model}-${i}`} id={`sm-drive-${i}`} o={optane} lit={lit === i} onPoint={(on) => setPointed(on ? i : null)} onPick={() => setPicked(i)} />
+        ) : (
+          <Drive key={`${d.model}-${i}`} id={`sm-drive-${i}`} d={d} now={now.get(i)} all={drives} noAdmin={noAdmin} first={i === 0} open={own.has(i)} onToggle={() => toggle(i)} care={care}
+            lit={lit === i} onPoint={(on) => setPointed(on ? i : null)} onPick={() => setPicked(i)} onSetup={() => setSetup(d)} />
         ))}
+        {/* With acceleration on, Windows hides the module behind the drive it speeds up, so its card follows the drives. */}
+        {optane && !drives.some((d) => d.optane === "module") && <OptaneCard id="sm-optane" o={optane} />}
       </ul>
+      {setup && <SetupDialog d={setup} onClose={() => setSetup(null)} />}
       {guessed && <p className="bu-note sm-guess">Windows doesn't say which M.2 slot a drive is in, so Rig shows the order boards fill them in.</p>}
     </>
   );
@@ -96,10 +114,12 @@ function Measured() {
 
 type DriveProps = {
   id: string; d: DriveMap; now?: DriveNow; all: DriveMap[]; noAdmin: boolean; first: boolean; open: boolean; onToggle: () => void;
-  lit: boolean; onPoint: (on: boolean) => void; onPick: () => void;
+  lit: boolean; onPoint: (on: boolean) => void; onPick: () => void; onSetup: () => void;
+  /** Check and tidy, where drives can be checked from here. */
+  care: ReturnType<typeof useDriveCare>;
 };
 
-function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, onPick }: DriveProps) {
+function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, onPick, onSetup, care }: DriveProps) {
   const temp = useTemp();
   const more = useId();
   const total = totalOf(d);
@@ -120,6 +140,9 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
   const parts = [...shares.map((f) => ({ label: f.label, gb: f.gb })), ...(free > 0 ? [{ label: "Free", gb: free }] : [])];
   const m = useMarks({ n: parts.length, side: "below", tip: (k) => ({ title: parts[k].label, rows: [{ name: "Size", value: spaceText(parts[k].gb) }, { name: "Share", value: share(parts[k].gb) }] }) });
   const name = useId();
+  // The speed test is on My PC's Test tab, for a drive with a letter on the PC the Rig app runs on.
+  const { client } = useActions();
+  const testable = useHere() && !!client.startTest && d.volumes.some((v) => /^[A-Z]:/i.test(v));
   // How it connects and where it sits, then its letters and its size when the name doesn't say it.
   const where = d.external ? `USB ${d.media === "hdd" ? "hard drive" : d.media === "unknown" ? "drive" : "SSD"}` : now?.slot === "Drive bay" ? `${kindName[d.media]}, in the drive bay`
     : now?.slot && !/slot/i.test(now.slot) ? `${kindName[d.media]}, slot ${now.slot}` : kindName[d.media];
@@ -143,6 +166,7 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
       </div>
       {checks.length > 0 && <ul className="bu-checks sm-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
 
+      {d.blank ? <NewDrive d={d} onSetup={onSetup} /> : <>
       <Lede size="section" className="sm-room">{words ? numbered(words.headline, { bare: true, tone: full && "look" }) : d.scanning ? "Measuring…" : numbered(`${spaceText(free)} free`)}</Lede>
 
       {total > 0 && (
@@ -173,7 +197,10 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
         </button>
       )}
 
-      <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={onToggle}>{open ? "Hide what's on it" : "What's on it"}</button>
+      <div className="sm-links">
+        <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={onToggle}>{open ? "Hide what's on it" : "What's on it"}</button>
+        {testable && <a className="f-link sm-test-link" href="#test" aria-label={`Test the speed of ${d.model}`}>Test speed</a>}
+      </div>
       <div id={more} className="sm-more" hidden={!open}>
         {words && <p className="sm-detail">{words.detail}</p>}
         {!unscanned && shares.length > 0 && (
@@ -218,13 +245,20 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
         )}
         {first && <Measured />}
       </div>
+      </>}
+      {care && <DriveCare d={d} care={care} />}
       </div>
-      <Facts className="sm-facts" label={`${d.model}: space`} facts={[
+      {d.blank ? (
+        <Facts className="sm-facts" label={`${d.model}: space`} facts={[
+          { key: "size", label: "Size", value: spaceText(bytesGb(d.blank.bytes)) },
+          { key: "letter", label: "Drive letter", value: "None yet", tone: "look" },
+        ]} />
+      ) : <Facts className="sm-facts" label={`${d.model}: space`} facts={[
         { key: "used", label: "Used", value: spaceText(used), tone: full && "look" },
         { key: "free", label: "Free", value: spaceText(free) },
         ...(d.lifeLeft != null ? [{ key: "life", label: "Life left", value: `${d.lifeLeft}%`, tone: d.lifeLeft < 20 && ("look" as const) }]
           : d.powerOnHours != null ? [{ key: "on", label: "Powered on", value: `${Math.round(d.powerOnHours / 24 / 365 * 10) / 10} yr` }] : []),
-      ]} />
+      ]} />}
     </li>
   );
 }

@@ -33,6 +33,8 @@ export interface Inventory {
   };
   disks: Disk[];
   volumes: Volume[];
+  /** The SATA controller's mode and Intel's storage apps, for Intel Optane Memory (optane.ts). Missing from older helpers. */
+  storage?: StorageSetup;
   battery?: { designWh?: number; fullWh?: number; cycles?: number };
   displays: {
     name: string; width: number; height: number; refreshHz: number; maxRefreshHz: number; primary: boolean;
@@ -41,6 +43,19 @@ export interface Inventory {
     /** Windows' name for the graphics that drive this screen ("NVIDIA GeForce RTX 4070 SUPER", "AMD Radeon(TM) Graphics"). Missing from older helpers. */
     gpu?: string;
   }[];
+}
+
+/** How the board's SATA controller runs, as Windows lists it (helper StorageMode.cs). */
+export interface StorageSetup {
+  /** "raid": RAID or Intel RST Premium mode, which Optane acceleration needs. "ahci": Windows' usual mode. */
+  mode: "raid" | "ahci" | "unknown";
+  /** The controller's name in Device Manager ("Standard SATA AHCI Controller"). */
+  controller?: string;
+  /** Its driver's Windows service: storahci (Windows' own), or Intel's iaStorAC, iaStorAVC, iaStorVD or iaStorA. */
+  driver?: string;
+  driverVersion?: string;
+  /** Intel's storage apps installed: "oms" Optane Memory and Storage Management, "rst" the older RST app, "optane" the older Optane Memory app. */
+  apps?: ("oms" | "rst" | "optane")[];
 }
 
 export interface Disk {
@@ -71,6 +86,12 @@ export interface Disk {
   /** Times it was turned on, and times it lost power without shutting down, decoded from `smart` (smart.ts). */
   powerCycles?: number;
   unsafeShutdowns?: number;
+  /**
+   * A drive Windows sees that isn't set up: never set up (RAW), or set up with no partitions (a reserved one Windows made
+   * aside), and not the drive Windows starts from. `serial` pins it for the diskSetup op; `bytes` is its exact size.
+   * Missing from older helpers, and for every drive that holds anything.
+   */
+  blank?: { serial: string; bytes: number; style: "raw" | "gpt" | "mbr" };
 }
 
 /** One SMART attribute as the drive reports it: its number, normalized current and worst values, and the raw counter. */
@@ -88,6 +109,8 @@ export interface Volume {
   freeGb: number;
   /** The disk number of the drive it's on (Disk.number). Missing from helpers before 0.1.8, and for a volume spread over several drives. */
   disk?: number;
+  /** Its file system as Windows names it: NTFS, exFAT, FAT32 or ReFS. Missing from older helpers. */
+  fs?: string;
 }
 
 /** What Rig sorts a drive's used space into. Whatever isn't counted is "other" on screen. */

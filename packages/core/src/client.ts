@@ -2,7 +2,10 @@
 // the demo each provide their own implementation, so the UI never knows where
 // the data comes from.
 
+import type { BootDiskRead } from "./bootDisk";
+import type { DriveCareRead } from "./driveCare";
 import type { ChangeDrift } from "./drift";
+import type { UpdatesCheck } from "./windowsUpdate";
 import type { ActionCall } from "./actions";
 import type { AppliedStep, ApplyReply, HelperStep, PreviewReply, Step, Tier, UndoReply } from "./change";
 import type { OpenRevert } from "./protection";
@@ -23,7 +26,10 @@ import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
 import type { KnownFolderRead } from "./moveFolders";
 import type { NetworkCheckReply } from "./network";
+import type { TestRequest, TestView, TestsOff } from "./pcTest";
 import type { DevicesReply } from "./devices";
+import type { DriversReply } from "./drivers";
+import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
 
 export interface Proposal {
@@ -51,6 +57,9 @@ export interface Proposal {
 /** One command step after the person pressed Apply, and after Undo if they pressed that too. */
 export interface StepOutcome { apply: ApplyReply; undo?: UndoReply }
 
+/** The app's own restart into firmware setup, under steps in the chat or on the board's BIOS tab: Rig's read, then what happened when the person pressed it. */
+export interface RestartState { preview?: PreviewReply; outcome?: StepOutcome; /** ISO time the restart was set. */ at?: string }
+
 /** Where an answer came from. `url` is a web page, or a place in Rig that Rig linked itself (manualLink, appLink). */
 export interface Source { label: string; kind: "Manual" | "Maker" | "Your PC" | "Web"; url?: string }
 
@@ -64,11 +73,17 @@ export interface ChatMessage {
   steps?: string[];
   /** The steps are done in firmware setup: the app offers a button that restarts into it. */
   firmwareSetup?: boolean;
+  /** Which step, counted from 1, is done in firmware setup, when steps before it come first: the restart button sits at that step. */
+  firmwareStep?: number;
+  /** The steps roll back with Windows' System Restore: the app offers a button that opens its window. */
+  systemRestore?: boolean;
   /** The app's own restart into firmware setup, offered under those steps: Rig's read, then what happened when the person pressed it. */
-  restart?: { preview?: PreviewReply; outcome?: StepOutcome; /** ISO time the restart was set. */ at?: string };
+  restart?: RestartState;
   proposal?: Proposal;
   /** A recording Rig started with this answer. Its card follows the recording's live state. */
   recording?: RecordingRequest;
+  /** A test Rig proposed with this answer ("Test my PC"). It runs only once the person presses Start on its card. */
+  test?: TestRequest;
   /** A custom log Rig set up or turned off with this answer, and whether that worked on the PC. */
   probe?: { op: "add" | "remove"; id: string; label?: string; error?: string };
   /** A script Rig proposed. It runs only once the person approves it, here in Rig. */
@@ -132,11 +147,13 @@ export type ChatEvent =
    */
   | { type: "activity"; text: string; brief?: true }
   | { type: "sources"; sources: Source[] }
-  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it. */
-  | { type: "steps"; steps: string[]; firmwareSetup?: true }
+  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. */
+  | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true }
   | { type: "proposal"; proposal: Proposal }
   /** Rig started a recording. `queued` means the PC picks it up the next time its app checks in. */
   | { type: "recording"; request: RecordingRequest; queued: boolean }
+  /** Rig proposed a drive speed test or a load test. Nothing runs until the person presses Start. */
+  | { type: "test"; request: TestRequest }
   /** Rig set up or turned off a custom log on this PC. The Rig app on the PC applies it; `error` is set when that failed. */
   | { type: "probe"; op: "add"; probe: ProbeSpec; error?: string }
   | { type: "probe"; op: "remove"; id: string; error?: string }
@@ -244,12 +261,47 @@ export interface RigClient {
    */
   stepProgress?(machineId: string): Promise<StepProgress | null>;
   /**
+   * Desktop and demo: Windows Update's list of waiting, hidden and recent updates, read by the helper on its own thread.
+   * `start` begins a read ("local": what Windows found at its own last check; "online": asks Microsoft, as Check now does)
+   * unless one is running, and answers at once; later calls say whether it's still running and give the last one
+   * finished. Only reads; only for this PC. Missing on the website, where the list comes with the safety facts.
+   */
+  windowsUpdates?(machineId: string, start?: "local" | "online"): Promise<UpdatesCheck>;
+  /**
+   * Desktop and demo: how Windows starts (UEFI or legacy), the disk it starts from and whether Windows' own check says it
+   * can be converted to GPT, and whether the memory test is set for the next restart. From the helper's firmware read, so
+   * it only reads; only for this PC. Null from a helper from before it. Missing on the website.
+   */
+  bootDisk?(machineId: string): Promise<BootDiskRead | null>;
+  /**
+   * Desktop and demo: whether Windows sends TRIM to SSDs, whether its weekly optimize is on, and when each drive letter
+   * was last optimized, for the storage map's drive rows. Only reads, as the person; only for this PC. Missing on the website.
+   */
+  driveCare?(machineId: string): Promise<DriveCareRead>;
+  /**
    * "Is it my PC or my internet?": reads the PC's network adapter and Wi-Fi, and pings its router and the internet from
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
    */
   checkNetwork?(machineId: string): Promise<NetworkCheckReply>;
+  /**
+   * "Test my PC": the test running on the PC and the results kept there, newest first. Calls back now and as a test goes;
+   * returns a stop function. Calls back with why tests can't run from here instead: on another PC, or a helper too old.
+   * Only the desktop app and the demo have it.
+   */
+  watchTests?(machineId: string, cb: (v: TestView | TestsOff) => void): () => void;
+  /** Starts a drive speed test or a load test on this PC. It changes nothing, but works the PC hard for a while, so a screen starts it only when the person presses Start. */
+  startTest?(machineId: string, req: TestRequest): Promise<void>;
+  /** Stops the running test. What it measured so far is kept. */
+  stopTest?(machineId: string): Promise<void>;
+  /** What Windows reads of the PC's firmware (Secure Boot, the security chip, virtualization, boot mode, memory speed), for the board's BIOS tab. Only in the Rig app on that PC; null when it can't be read. */
+  firmware?(machineId: string): Promise<FirmwareState | null>;
   /** The devices plugged into the PC, read when My PC's Devices tab opens. Only reads. Only the desktop app and the demo have it. */
   devices?(machineId: string): Promise<DevicesReply>;
+  /**
+   * Which driver each device with a maker's driver uses, when Windows set it up with each, and the older versions still in
+   * Windows' driver store, for the Devices tab and the graphics card's page. Only reads. Only the desktop app and the demo have it.
+   */
+  drivers?(machineId: string): Promise<DriversReply>;
 
   /** The PC's manuals, newest first. */
   manuals(machineId: string): Promise<Manual[]>;
@@ -298,6 +350,11 @@ export interface RigClient {
   reverts?(machineId: string): Promise<OpenRevert[]>;
   /** Reads the person's own second choice to keep one of them off, for its own card; applyStep runs it. Only the Changes page's Keep it off button asks. */
   previewKeepOff?(machineId: string, changeId: string): Promise<PreviewReply>;
+  /**
+   * Reads the person's own choice to open Windows' System Restore window, for its card; applyStep opens it. Only the
+   * button under a roll back's steps asks, on the Safety tab or under the chat's steps. Missing on the website.
+   */
+  previewOpenSystemRestore?(machineId: string): Promise<PreviewReply>;
   /** Ask Rig. History is the conversation so far, newest last. */
   chat(machineId: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal): Promise<void>;
 }

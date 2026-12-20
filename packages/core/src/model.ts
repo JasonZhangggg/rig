@@ -10,7 +10,7 @@ import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
 
 export type Severity = "warn" | "info" | "ok" | "bad";
-export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "windows" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "devices" | "web" | "signin" | "settings";
+export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "windows" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "devices" | "test" | "web" | "signin" | "settings";
 
 /** One row of a before and after table: [setting, now, after]. */
 export type DiffRow = [string, string, string];
@@ -154,6 +154,42 @@ export interface DriveMap {
   external?: boolean;
   /** An NVMe drive's PCI Express link, now and at most. Missing from older helpers and for SATA drives. */
   link?: PciLink;
+  /** A new drive Windows sees that isn't set up yet (Disk.blank), with its disk number: the storage map offers to set it up. */
+  blank?: { disk: number; serial: string; bytes: number; style: "raw" | "gpt" | "mbr" };
+  /** An Intel Optane Memory module on its own ("module"), or a drive Optane speeds up, as Windows lists the pair ("paired"). */
+  optane?: "module" | "paired";
+}
+
+/** One way to use an Optane Memory module, each a button that asks the chat for the steps. */
+export type OptaneOption = "setup" | "off" | "extra";
+
+/** What Rig knows about the PC's Intel Optane Memory module (optane.ts), for the storage map and the chat. */
+export interface OptaneView {
+  /** "Intel Optane Memory M10 16 GB". */
+  module: string;
+  /** Windows' disk number while it shows on its own, and its size in File Explorer's units. */
+  disk?: number;
+  sizeGb?: number;
+  /** "on": Windows lists the pair, so it's speeding up a drive. "off": it's a drive of its own. "unknown": Rig can't tell. */
+  state: "on" | "off" | "unknown";
+  /** The drive it speeds up, as Windows names the pair, and that drive's letters. */
+  accelerating?: { name: string; volumes: string[]; hdd: boolean };
+  /** The board's SATA controller mode (acceleration needs "raid"), its driver, and Intel's apps by name. */
+  mode: "raid" | "ahci" | "unknown";
+  driver?: { service: string; version?: string; intel: boolean };
+  apps: string[];
+  /** The helper sent no storage read (an older Rig), so mode, driver and apps aren't known. */
+  unread?: true;
+  /** SATA drives inside the PC it could speed up. */
+  candidates: { name: string; media: "ssd" | "hdd"; volumes: string[]; system: boolean }[];
+  /** Windows' own drive, and whether Optane can speed it up (only a SATA drive). */
+  windows?: { name: string; media: DriveMap["media"]; canSpeedUp: boolean };
+  /** An Intel processor; Optane acceleration needs an Intel board. */
+  intel: boolean;
+  /** What it means for this PC. */
+  verdict: { tone: "ok" | "info" | "warn"; text: string };
+  /** The buttons to show, first the likeliest. */
+  options: OptaneOption[];
 }
 
 export interface PC {
@@ -176,6 +212,8 @@ export interface PC {
   storage?: { slices: StorageSlice[]; totalGb: number };
   /** Each drive with what fills it and its health, for the storage map. */
   drives?: DriveMap[];
+  /** The PC's Intel Optane Memory module, when it has one (optane.ts). */
+  optane?: OptaneView;
   model?: { source: "library" | "generic"; label: string };
   parts?: Record<string, Part>;
   /** Windows settings Rig can switch, as they are now. */

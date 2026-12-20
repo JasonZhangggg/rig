@@ -5,7 +5,7 @@
   "board": { "manufacturer": "MSI", "product": "MAG B650 TOMAHAWK WIFI", "biosVersion": "7D75v1H", "biosDate": "Mar 2026" },
   "memory": { "totalMb": 32768, "slotsTotal": 4, "modules": [ { "manufacturer": "Corsair", "partNumber": "CMK32GX5M2B6000C30", "capacityMb": 16384, "speedMhz": 6000, "slot": "A2" }, { "manufacturer": "Corsair", "partNumber": "CMK32GX5M2B6000C30", "capacityMb": 16384, "speedMhz": 6000, "slot": "B2" } ] },
   "disks": [
-    { "model": "Samsung SSD 990 PRO 2TB", "sizeGb": 2000, "media": "nvme", "healthPercent": 98, "writtenTb": 14.2, "status": "healthy", "number": 0, "powerOnHours": 3120, "link": { "lanes": 4, "maxLanes": 4, "gen": 4, "maxGen": 4 } },
+    { "model": "Samsung SSD 990 PRO 2TB", "sizeGb": 2000, "media": "nvme", "healthPercent": 98, "writtenTb": 14.2, "status": "healthy", "number": 0, "powerOnHours": 3120, "link": { "lanes": 2, "maxLanes": 4, "gen": 4, "maxGen": 4 } },
     { "model": "ST4000DM004-2U9104", "sizeGb": 4000, "media": "hdd", "status": "healthy", "number": 1, "powerOnHours": 18450 }
   ],
   "volumes": [ { "letter": "C:", "label": "Windows", "sizeGb": 1862, "freeGb": 726, "disk": 0 }, { "letter": "D:", "label": "Games", "sizeGb": 3726, "freeGb": 1914, "disk": 1 } ],

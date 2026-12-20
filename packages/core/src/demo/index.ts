@@ -1,11 +1,15 @@
-import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "../manuals";
+import { manualLink, type Manual, type ManualDiagram, type ManualHit, type ManualPage, type ManualTarget } from "../manuals";
 import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
-import { appliedHelperStep, cardTier, checkStep, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RunResult, type Step, type UndoReply } from "../change";
-import { demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStep, demoUndo } from "./cards";
+import { appliedHelperStep, canonicalNative, cardTier, checkStep, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RestorePoint, type RunResult, type Step, type UndoReply } from "../change";
+import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo, demoWindowsUpdateCard, rememberDemoCard } from "./cards";
+import { demoDriverCard, demoDrivers } from "./drivers";
+import type { DriversReply } from "../drivers";
+import type { UpdateList, UpdatesCheck, WindowsUpdateOp } from "../windowsUpdate";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range, type StepProgress } from "../client";
-import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type PC } from "../model";
+import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type OptaneOption, type OptaneView, type PC } from "../model";
+import { optaneFirmwareStep, optaneOptionAsked, optaneSteps } from "../optane";
 import type { Inventory, Sensor, StorageScan, SystemFacts } from "../telemetry";
 import { buildPC, type DayMax, type Identity } from "../view";
 import { machineWord } from "../machineWord";
@@ -22,12 +26,14 @@ import { applyToFacts, demoNow, demoSaverPower } from "./apply";
 import { batteryView } from "../battery";
 import { CHARGE_SETTING, chargeReadable, type ChargeRead } from "../chargeLimit";
 import { firmwareMakerOf } from "../firmware";
+import { MADE_NOW_NAME, nextPointAt, rollbackSteps } from "../restorePoints";
+import type { RestorePointFacts } from "../recovery";
 import { demoSleepLog } from "./battery";
 import { MemoryStore } from "../local";
 import { kvChats, memoryKV, type ChatStore } from "../chats";
 import { demoPastChats } from "./chats";
 import { Recorder } from "../recorder";
-import { checkRequest, cleanEvents, cleanProcesses, eventTitle, limitsOf, toInfo, toRequest, type Recording, type RecordingInfo } from "../recordings";
+import { checkRequest, cleanEvents, cleanProcesses, eventTitle, limitsOf, toInfo, toRequest, type RawEvent, type Recording, type RecordingInfo } from "../recordings";
 import { appLink, stretchWords } from "../appLink";
 import { cardChip, mainDrive } from "../limits";
 import { demoBackground } from "./background";
@@ -35,12 +41,23 @@ import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRead, demoRecording } from "./logs";
 import { DEMO_FULL_FREE_GB, DEMO_PROFILE as DEMO_PROFILE_PATH, demoCleanup, demoKnownFolders, demoScan, type DemoMoved } from "./storage";
 import { canonicalMove, folderBlock, KEEP_FREE_GB, KNOWN_FOLDERS, type KnownFolder, type KnownFolderRead, type MoveFolderOp } from "../moveFolders";
+import { DEMO_NEW_DRIVE, demoDiskApply, demoDiskPreview } from "./newDrive";
+import type { DiskSetupOp } from "../diskSetup";
+import { driveName } from "../driveName";
 import type { CleanupRead } from "../freeSpace";
+import type { BootDiskRead } from "../bootDisk";
+import type { DriveCareRead } from "../driveCare";
 import type { SettingsRead } from "../windowsSettings";
 import { demoNetwork } from "./network";
 import type { NetworkCheckReply } from "../network";
 import type { DevicesReply } from "../devices";
+import type { FirmwareState } from "../biosCard";
 import { demoDevices } from "./devices";
+import { demoSeedResults, demoTestSource } from "./tests";
+import { TestRunner } from "../testRun";
+import { checkTestRequest, testableDrives, type TestRequest, type TestView, type TestsOff } from "../pcTest";
+
+const testableDrivesOf = (pc: PC) => testableDrives(pc).map((d) => d.letter);
 import { DemoManuals } from "./manualShelf";
 import { demoAnswer } from "./answers";
 import { makerName } from "../manualParts";
@@ -50,6 +67,7 @@ import cometInv from "./fixtures/comet.inventory.json";
 import atlasFacts from "./fixtures/atlas.facts.json";
 import pebbleFacts from "./fixtures/pebble.facts.json";
 import cometFacts from "./fixtures/comet.facts.json";
+import forgeInv from "./fixtures/forge.inventory.json";
 
 export { simulate } from "./simulate";
 export { activityAt, type Activity } from "./schedule";
@@ -58,9 +76,12 @@ export { SimulatedLink } from "./link";
 export { DEMO_RECORDING_ID, demoEvents, demoProcesses, demoRecording } from "./logs";
 export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
+export { DEMO_NEW_DRIVE } from "./newDrive";
 export { demoNetwork } from "./network";
-export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
-export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
+export { demoDiskSpeeds, demoLoadSnapshot, demoSeedResults } from "./tests";
+export { DEMO_SYSTEM_DISK, demoBootCards } from "./cards";
+export { demoApply, demoCards, demoWindowsUpdateCard, demoRestoreCards, demoDriveCareCards, demoTrimCard, DEMO_OPTIMIZED, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
+export { biosPlaceLine, sampleBiosPlaces, sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
 export { createDemoAi, resetDemoAi, DEMO_CLAUDE_CODE_VERSION, DEMO_CLAUDE_CODE_PATH, DEMO_MCP_APP, type DemoAiOptions } from "./ai";
@@ -75,9 +96,18 @@ export function freshSecurity(facts: SystemFacts, now: number): SystemFacts {
     ...(facts.boots ? { boots: facts.boots.map((b) => ({ ...b, t: b.t + by })) } : {}),
     security: {
       ...s, readAt: s.readAt + by,
-      updates: s.updates && { ...s.updates, lastInstalledAt: at(s.updates.lastInstalledAt), restartSince: at(s.updates.restartSince) },
+      updates: s.updates && {
+        ...s.updates, lastInstalledAt: at(s.updates.lastInstalledAt), restartSince: at(s.updates.restartSince),
+        ...(s.updates.list ? { list: { ...s.updates.list, checkedAt: s.updates.list.checkedAt + by, pausedUntil: at(s.updates.list.pausedUntil ?? undefined) ?? null, recent: s.updates.list.recent.map((u) => ({ ...u, at: u.at + by })) } } : {}),
+      },
       backup: s.backup && { ...s.backup, fileHistoryAt: at(s.backup.fileHistoryAt) },
-      recovery: s.recovery && { ...s.recovery, restorePoints: s.recovery.restorePoints && { ...s.recovery.restorePoints, newestAt: at(s.recovery.restorePoints.newestAt) } },
+      recovery: s.recovery && {
+        ...s.recovery,
+        restorePoints: s.recovery.restorePoints && {
+          ...s.recovery.restorePoints, newestAt: at(s.recovery.restorePoints.newestAt),
+          ...(s.recovery.restorePoints.points ? { points: s.recovery.restorePoints.points.map((p) => ({ ...p, at: p.at + by })) } : {}),
+        },
+      },
     },
   };
 }
@@ -87,6 +117,12 @@ export const fixtures = {
   pebble: { inv: pebbleInv as Inventory, facts: pebbleFacts as SystemFacts },
   /** A gaming laptop with two graphics chips: the Radeon built into its Ryzen, and an RTX 4060 that sleeps when nothing needs it. */
   comet: { inv: cometInv as Inventory, facts: cometFacts as SystemFacts },
+  /**
+   * An older Intel desktop (MSI Z370-A PRO, Core i7-8700K) with an Intel Optane Memory M10 module that isn't speeding
+   * anything up: the board's SATA controller is in AHCI mode, so the module is a small drive of its own with no volume.
+   * Windows runs from an NVMe SSD, which Optane can't speed up, beside a SATA SSD it could. Shown with `optane: true`.
+   */
+  forge: { inv: forgeInv as Inventory, facts: atlasFacts as SystemFacts },
 };
 
 const DAY_MS = 864e5;
@@ -102,7 +138,55 @@ function demoChargeRead(p: DemoPC): ChargeRead | null {
   return { maker, now: on ? "on" : "off", canSet: true };
 }
 
-interface DemoPC { inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number } }
+/** The helper's name for the restore point it makes before a change (RestorePoints.Create in Commands.cs). */
+const BEFORE_A_CHANGE = "Rig: before a change";
+
+/** Windows adds a restore point to the top of the demo PC's list: Rig's own, as type 12 (a settings change). */
+function addPoint(r: RestorePointFacts, name: string, at: number) {
+  const seq = Math.max(0, ...(r.points ?? []).map((p) => p.seq)) + 1;
+  r.points = [{ seq, at, name, type: 12 }, ...(r.points ?? [])];
+  r.count = (r.count ?? 0) + 1;
+  r.newestAt = at;
+  if (r.space) r.space = { ...r.space, usedBytes: r.space.usedBytes + 310 * 1024 ** 2 };
+  return r.points[0];
+}
+
+/** "C: newest restore point #44 made 2026-12-17 08:39", as the helper reads it before and after Make one now. */
+function newestLine(r: RestorePointFacts | undefined) {
+  const p = r?.points?.[0];
+  return p ? `C: newest restore point #${p.seq} made ${demoStamp(p.at)}` : "C: no restore points yet";
+}
+
+/**
+ * The restore point the helper names with a change of tier 2 or more, as RestorePoints.Ensure does: none while System
+ * Protection is off; the one it made or found within the last day; else a new one, unless Windows made one within its
+ * wait, when it names that newest one. So each change links to the point that was there just before it.
+ */
+function pointBefore(p: DemoPC, now: number): RestorePoint | null {
+  const r = p.facts.security?.recovery?.restorePoints;
+  if (!r || r.drives?.find((d) => d.drive === "C:")?.on !== true) return null;
+  if (p.lastPoint && now - Date.parse(p.lastPoint.at) < DAY_MS) return p.lastPoint;
+  const newest = r.points?.[0];
+  const made = newest && nextPointAt(r, now) != null ? newest : addPoint(r, BEFORE_A_CHANGE, now);
+  p.lastPoint = { seq: made.seq, name: made.name, at: new Date(made.at).toISOString() };
+  return p.lastPoint;
+}
+
+/**
+ * What the demo's restore point cards change in the PC's safety readings, as the helper would read them next: a new
+ * restore point from Make one now, System Protection on for C: once it's turned on.
+ */
+function demoRestoreApplied(facts: SystemFacts, key: string, now: number) {
+  const r = facts.security?.recovery?.restorePoints;
+  if (!r) return;
+  if (key === "restorePoint:make") addPoint(r, MADE_NOW_NAME, now);
+  else if (key === "restorePoint:turnOn") {
+    r.drives = (r.drives ?? []).map((d) => (d.drive === "C:" ? { ...d, on: true } : d));
+    r.space = { usedBytes: 0, maxBytes: 51_200_000_000, driveBytes: 1_024_209_543_168 };
+  }
+}
+
+interface DemoPC { /** The restore point the helper last made or named before a change (its restore.json). */ lastPoint?: RestorePoint; /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number } }
 
 /**
  * A busy moment the slow-or-loud check sets going, so it has something to find. `unplugged`: the laptop came off the
@@ -132,6 +216,14 @@ function fixesOnly(steps: Step[]): FixStep[] {
   return steps.map((s) => { if (s.kind !== "fix") throw new Error("A command step runs from its own card."); return s; });
 }
 
+/** What the demo says before an Optane option's steps, from what Rig read. */
+function demoOptaneSays(o: OptaneView, option: OptaneOption): string {
+  if (option === "off") return `Your ${o.module} is turned off in Intel's app, not in Windows' settings. Rig doesn't run Intel's tools, so here are the steps.`;
+  if (option === "extra") return `Your ${o.module} isn't speeding anything up now, so Windows can use it as a small drive of its own. Disk Management does it in a minute.`;
+  const how = o.mode === "raid" ? "Your board's SATA controller is already in RAID mode, so Windows doesn't need reinstalling." : `Acceleration needs the board's SATA controller in RAID mode, and it's in ${o.mode === "ahci" ? "AHCI" : "a mode Rig can't read"} now.`;
+  return `${how} ${o.verdict.text}`;
+}
+
 /** The moments a demo history window reads the PC at. */
 const sampled = (from: number) => [from, from + HISTORY_WINDOW_MS / 2];
 
@@ -152,11 +244,16 @@ export class DemoClient implements RigClient {
   /** Past Ask conversations, in memory. Atlas starts with a couple. Tests swap it, or take it away as on the website. */
   chatStore?: ChatStore = kvChats(memoryKV());
 
+  /** Setting up a new drive: what each preview read, by its nonce, for the apply. */
+  private disks = new Map<string, DiskSetupOp>();
+
   /**
-   * `atlasFull`: Atlas's C: is nearly full (58 GB free), with big Videos and Downloads folders and games on it and room on
-   * its hard drive, as the website's demo shows it for the storage map's Make room panel. Tests leave it out.
+   * `newDrive` fits Atlas with a second NVMe SSD that isn't set up yet (the website's ?demo&newdrive). `optane` adds Forge,
+   * an Intel desktop with an idle Optane Memory module, to the demo's PCs (the website's ?demo&optane). `atlasFull`:
+   * Atlas's C: is nearly full (58 GB free), with big Videos and Downloads folders and games on it and room on its hard
+   * drive, as the website's demo shows it for the storage map's Make room panel. Tests leave it out.
    */
-  constructor(opts: { atlasFull?: boolean } = {}) {
+  constructor(opts: { newDrive?: boolean; optane?: boolean; atlasFull?: boolean } = {}) {
     const mk = (inv: Inventory, facts: SystemFacts, id: Identity, dust: number): DemoPC => {
       const full = !!opts.atlasFull && inv.machine.kind === "tower";
       if (full) inv = { ...inv, volumes: inv.volumes.map((v) => (v.letter === "C:" ? { ...v, freeGb: DEMO_FULL_FREE_GB } : v)) };
@@ -179,7 +276,9 @@ export class DemoClient implements RigClient {
       "demo-atlas": mk(fixtures.atlas.inv, fixtures.atlas.facts, { name: "Atlas", accent: "#E8692E", picks: { gpu: "msi-ventus2x-4070s-oc", cooler: "arctic-lf3-360" } }, 1),
       "demo-pebble": mk(fixtures.pebble.inv, fixtures.pebble.facts, { name: "Pebble", accent: "#3C7BF0" }, 0),
       "demo-comet": mk(fixtures.comet.inv, fixtures.comet.facts, { name: "Comet", accent: "#7C5CE0" }, 0),
+      ...(opts.optane ? { "demo-forge": mk(fixtures.forge.inv, fixtures.forge.facts, { name: "Forge", accent: "#C8A13A" }, 2) } : {}),
     };
+    if (opts.newDrive) this.pcs["demo-atlas"].inv.disks.push(structuredClone(DEMO_NEW_DRIVE));
     for (const c of demoPastChats("demo-atlas", "Atlas", Date.now())) void this.chatStore?.save(c);
     const board = this.pcs["demo-atlas"].inv.board;
     this.shelf.seed("demo-atlas", { part: "motherboard", kind: "motherboard", maker: makerName(board.manufacturer), model: board.product, source: "detected" });
@@ -191,12 +290,17 @@ export class DemoClient implements RigClient {
     });
     // Turning Widgets off two weeks ago freed memory, so Tune and Changes have a kept change that measured lighter.
     const widgets = demoTuneCards.find((c) => c.key === "widgets")!;
-    const widgetsAt = Date.now() - 14 * day;
-    this.pcs["demo-atlas"].heavierUntil = widgetsAt;
-    this.pcs["demo-atlas"].changes.push({
+    // Rig made restore point #41 just before it, so the Safety tab's list links that point to this change.
+    const atlas = this.pcs["demo-atlas"];
+    const p41 = atlas.facts.security?.recovery?.restorePoints?.points?.find((x) => x.name === BEFORE_A_CHANGE);
+    const widgetsAt = p41 ? p41.at + 50_000 : Date.now() - 14 * day;
+    const point41 = p41 && { seq: p41.seq, name: p41.name, at: new Date(p41.at).toISOString() };
+    atlas.heavierUntil = widgetsAt;
+    atlas.lastPoint = point41;
+    atlas.changes.push({
       id: "seed2", machineId: "demo-atlas", at: new Date(widgetsAt).toISOString(), title: widgets.title, by: "you", status: "applied",
       why: "You chose to stop apps running in the background.", result: "", diff: [["Widgets", "Not set", "Off"]], tier: 2,
-      applied: [{ step: { kind: "command", cmd: widgets.cmd }, undo: demoUndoRecord(widgets), rows: [["Widgets", "Not set", "Off"]] }],
+      applied: [{ step: { kind: "command", cmd: widgets.cmd }, undo: demoUndoRecord(widgets, point41 ?? null), rows: [["Widgets", "Not set", "Off"]] }],
     });
   }
 
@@ -263,12 +367,57 @@ export class DemoClient implements RigClient {
 
   /** Measures the demo drives again: running for a few seconds, then the same sizes, measured just now. */
   /** The demo's safe-to-clear places. Storage Sense reads as on once the demo's own card for it was applied and not undone. */
+  /**
+   * Windows Update's list on the demo PCs, from their safety readings. Check now takes a moment and then reads as just
+   * checked with Microsoft; nothing new turns up.
+   */
+  async windowsUpdates(machineId: string, start?: "local" | "online"): Promise<UpdatesCheck> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to check its updates.");
+    await sleep(150 * DemoClient.pace);
+    const now = Date.now();
+    const u = p.facts.security?.updates;
+    if (start && !(p.checkingUntil && p.checkingUntil > now)) { p.checkingUntil = now + Math.max(2, 1200 * DemoClient.pace); p.checkingOnline = start === "online"; }
+    const running = !!p.checkingUntil && p.checkingUntil > now;
+    if (!running && p.checkingUntil && u?.list) {
+      p.checkingUntil = undefined;
+      u.list = { ...u.list, checkedAt: now, online: !!p.checkingOnline };
+      this.emit(machineId);
+    }
+    return { running, ...(u?.list ? { list: u.list } : {}) };
+  }
+
   async cleanupSizes(machineId: string): Promise<CleanupRead> {
     const p = this.pcs[machineId];
     if (!p) throw new Error("Open Rig on that PC to see what's safe to clear there.");
     await sleep(300 * DemoClient.pace);
     const on = p.inv.machine.kind === "laptop" || p.changes.some((c) => c.status === "applied" && c.applied.some((a) => a.undo.kind === "command" && a.undo.id === "undo-storageSense"));
     return demoCleanup(p.inv, Date.now(), on);
+  }
+
+  /**
+   * The drive rows' care read on the demo PCs: Windows' weekly optimize is on everywhere, and TRIM too, except on Comet,
+   * the laptop, which has it off until its card turns it back on.
+   */
+  async driveCare(machineId: string): Promise<DriveCareRead> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to check its drives.");
+    await sleep(200 * DemoClient.pace);
+    const fixed = p.changes.some((c) => c.status === "applied" && c.applied.some((a) => a.undo.kind === "command" && a.undo.id === "undo-trim"));
+    const p2 = (n: number) => String(n).padStart(2, "0");
+    const at = (days: number) => { const d = new Date(Date.now() - days * 86_400_000); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} 03:${p2(10 + days)}`; };
+    const last: Record<string, string> = {};
+    for (const v of p.inv.volumes) { const l = v.letter.replace(":", "").toUpperCase(); if (DEMO_OPTIMIZED[l] !== undefined) last[l] = at(DEMO_OPTIMIZED[l]); }
+    // An optimize made here in the demo reads as just now, like Windows' log after the real one. Changes are newest first.
+    for (const c of [...p.changes].reverse()) {
+      for (const a of c.applied) {
+        if (c.status === "applied" && a.step.kind === "native" && a.step.op.name === "driveCare" && a.step.op.action !== "scan") {
+          const d = new Date(c.at);
+          last[a.step.op.drive] = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+        }
+      }
+    }
+    return { trim: machineId === "demo-comet" && !fixed ? "off" : "on", weekly: "on", last };
   }
 
   async measureDrives(machineId: string) {
@@ -290,12 +439,62 @@ export class DemoClient implements RigClient {
     return { kind: "done", reading: demoNetwork(p.inv, Date.now()) };
   }
 
+  /** Each demo PC's tests, made on first look. Atlas starts with a test of each drive and a load test from two days ago. */
+  private testRunners = new Map<string, TestRunner>();
+  private testsOf(id: string): TestRunner | null {
+    const p = this.pcs[id];
+    if (!p) return null;
+    let r = this.testRunners.get(id);
+    if (!r) {
+      // A minute of test takes five seconds on the website; tests set the pace to 0 and it's all but instant.
+      const pace = DemoClient.pace;
+      r = new TestRunner(demoTestSource({ inv: () => p.inv, pc: () => this.view(id), now: Date.now, speed: pace ? 12 / pace : 600, pollMs: pace ? 400 * pace : 5 }), new MemoryStore());
+      const seed = demoSeedResults(p.inv, this.view(id), Date.now());
+      if (seed.length) void r.seed(seed);
+      this.testRunners.set(id, r);
+    }
+    return r;
+  }
+
+  watchTests(machineId: string, cb: (v: TestView | TestsOff) => void) {
+    const r = this.testsOf(machineId);
+    if (!r) { cb("elsewhere"); return () => {}; }
+    return r.watch(cb);
+  }
+
+  async startTest(machineId: string, req: TestRequest): Promise<void> {
+    const r = this.testsOf(machineId);
+    if (!r) throw new Error("Tests run from the Rig app on that PC.");
+    const checked = checkTestRequest(req, this.view(machineId));
+    if (typeof checked === "string") throw new Error(checked);
+    await r.start(checked);
+  }
+
+  async stopTest(machineId: string): Promise<void> { await this.testRunners.get(machineId)?.stop(); }
+
   /** Each demo PC's devices, after a short pause like the helper's read. */
+  /** The demo PCs' firmware as Windows would read it: Secure Boot off, so the BIOS tab has one to show how; the rest on. */
+  async firmware(machineId: string): Promise<FirmwareState | null> {
+    const p = this.pcs[machineId];
+    if (!p) return null;
+    await sleep(300 * DemoClient.pace);
+    const speeds = p.inv.memory.modules.map((m) => m.speedMhz).filter((v): v is number => !!v);
+    return { secureBoot: "off", tpm: "on", virtualization: "on", bootMode: "UEFI", ...(speeds.length ? { memorySpeed: Math.min(...speeds) } : {}), driveEncryption: "on" };
+  }
+
   async devices(machineId: string): Promise<DevicesReply> {
     const p = this.pcs[machineId];
     if (!p) return { kind: "unsupported", reason: "elsewhere" };
     await sleep(300 * DemoClient.pace);
     return { kind: "done", read: demoDevices(p.inv, Date.now()) };
+  }
+
+  /** Each demo PC's drivers, with the driver changes made here played over them, after a short pause like the helper's read. */
+  async drivers(machineId: string): Promise<DriversReply> {
+    const p = this.pcs[machineId];
+    if (!p) return { kind: "unsupported", reason: "elsewhere" };
+    await sleep(300 * DemoClient.pace);
+    return { kind: "done", read: demoDrivers(p.inv, p.changes, Date.now()) };
   }
 
   async account() { return { id: "demo", name: "You", email: "demo@rig.app" }; }
@@ -378,7 +577,33 @@ export class DemoClient implements RigClient {
   /** Atlas's sample frame rates, measured at its screen's size. Other demo PCs have none. */
   async games(id: string) { return this.pcs[id].inv.machine.kind === "tower" ? demoGames : []; }
 
-  async events(id: string) { const p = this.pcs[id]; return p ? cleanEvents(demoEvents(p.inv.machine.kind, Date.now())) : []; }
+  async events(id: string) {
+    const p = this.pcs[id];
+    if (!p) return [];
+    // A memory test the demo restarted for reads as done, with no errors, right after: the real one logs it after the restart.
+    const tests = p.changes.filter((c) => c.status === "applied" && c.applied.some((a) => a.step.kind === "native" && a.step.op.name === "memoryTest" && a.step.op.when === "restartNow"))
+      .map((c): RawEvent => ({ t: Date.parse(c.at) + 1000, log: "System", source: "Microsoft-Windows-MemoryDiagnostics-Results", id: 1201, level: "info", message: "The Windows Memory Diagnostic tested the computer's memory and detected no errors." }));
+    return cleanEvents([...tests, ...demoEvents(p.inv.machine.kind, Date.now())].sort((a, b) => b.t - a.t));
+  }
+
+  /**
+   * How the demo PCs start: Atlas the older way (legacy BIOS) from an MBR disk that Windows' check says can be converted,
+   * until its card converts it; the others the modern way. The memory test reads as set while a change here set it.
+   */
+  async bootDisk(machineId: string): Promise<BootDiskRead | null> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to check how it starts.");
+    await sleep(200 * DemoClient.pace);
+    const made = (name: string, when?: string) => p.changes.some((c) => c.status === "applied" && c.applied.some((a) => a.step.kind === "native" && a.step.op.name === name && (!when || (a.step.op as { when?: string }).when === when)));
+    // A restart to test memory has, in the demo, already happened: only a test for the next restart still waits.
+    const memoryTest = made("memoryTest", "nextRestart") ? "set" as const : "not set" as const;
+    if (machineId !== "demo-atlas") return { bootMode: "uefi", disk: { number: 0, style: "gpt", serial: "", name: p.inv.disks[0]?.model }, encryption: "off", memoryTest, secureBoot: "on" };
+    const converted = made("convertToGpt");
+    return {
+      bootMode: "legacy", disk: { ...DEMO_SYSTEM_DISK, style: converted ? "gpt" : "mbr" }, encryption: "off", memoryTest, secureBoot: "not supported",
+      ...(converted ? {} : { gptCheck: { ok: true, code: 0, says: "Windows' check passed: this disk can be converted." } }),
+    };
+  }
 
   watchRecordings(id: string, cb: (list: RecordingInfo[]) => void) {
     const p = this.pcs[id];
@@ -559,10 +784,26 @@ export class DemoClient implements RigClient {
       await sleep(300 * DemoClient.pace);
       return this.movePreview(this.pcs[id], step, tainted);
     }
-    const card = demoCardByStep(step);
-    if (!this.pcs[id] || !card) throw new Error("The demo can only read its own example changes.");
+    const p = this.pcs[id];
+    if (step.kind === "native" && step.op.name === "diskSetup" && p) {
+      await sleep(300 * DemoClient.pace);
+      return demoDiskPreview(p.inv, step, tainted, (nonce, op) => this.disks.set(nonce, op));
+    }
+    const native = step.kind === "native" ? canonicalNative(step.op) : null;
+    const op = native && typeof native !== "string" ? native : null;
+    // A Windows Update card names the PC's own updates, so it's made for the op from the PC's list.
+    if (op?.name === "windowsUpdate" && p) {
+      await sleep(300 * DemoClient.pace);
+      return demoPreview(demoWindowsUpdateCard(op, p.facts.security?.updates?.list), tainted);
+    }
+    // A driver op's card is made from what the demo PC reads now, so its Now and After match the picture.
+    const made = p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op) : null;
+    const card = made ? rememberDemoCard(made) : demoCardByStep(step);
+    if (!p || !card) throw new Error("The demo can only read its own example changes.");
     await sleep(300 * DemoClient.pace);
-    return demoPreview(card, tainted);
+    const reply = demoPreview(card, tainted);
+    // Make one now reads the newest restore point from the same list the Safety tab shows.
+    return card.key === "restorePoint:make" && reply.outcome === "ready" ? { ...reply, read: newestLine(this.pcs[id].facts.security?.recovery?.restorePoints) } : reply;
   }
 
   /** The settings page's reads on the demo PC: Windows as it comes, with the changes made here that are still made. */
@@ -577,21 +818,55 @@ export class DemoClient implements RigClient {
   async applyStep(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
     const p = this.pcs[id];
     if (p && nonce.startsWith("demo-move-")) return this.moveApply(id, p, nonce, meta);
+    const disk = this.disks.get(nonce);
+    if (p && disk) return this.applyDisk(id, nonce, disk, meta);
     const card = demoCardByNonce(nonce);
     if (!p || !card || this.used.has(nonce)) return { outcome: "expired" };
     this.used.add(nonce);
     await sleep(400 * DemoClient.pace);
-    const reply = demoApply(card);
-    if (reply.outcome !== "applied") return reply;
     const step = demoStep(card);
-    const rows = runRows(reply.result, step);
     const tier = cardTier([step]);
+    const now = Date.now();
+    const points = () => p.facts.security?.recovery?.restorePoints;
+    const before = newestLine(points());
+    // The helper names a restore point only for a step of tier 2 or more; it's made just before the change.
+    const reply = demoApply(card, tier !== "refused" && tier >= 2 ? pointBefore(p, now) : null);
+    if (reply.outcome !== "applied") return reply;
+    demoRestoreApplied(p.facts, card.key, now);
+    if (card.key === "restorePoint:make") reply.result = { ...reply.result, before, after: newestLine(points()) };
+    if (step.kind === "native" && step.op.name === "windowsUpdate") this.updateApplied(p, step.op, reply.undo.id);
+    const rows = runRows(reply.result, step);
     p.changes.unshift({
       id: uid(), machineId: id, at: new Date().toISOString(), title: meta.title ?? card.title, by: meta.by, status: "applied", why: meta.why ?? "", result: "", diff: rows,
       tier: tier === "refused" ? 3 : tier, applied: [appliedHelperStep(step, reply.undo, rows, { before: reply.result.before, after: reply.result.after })], from: meta.from,
     });
     this.emit(id);
     return reply;
+  }
+
+  /** Sets up the new drive on the demo PC, as the helper would: it then shows with its letter and free space. */
+  private async applyDisk(id: string, nonce: string, op: DiskSetupOp, meta: ApplyMeta): Promise<ApplyReply> {
+    const p = this.pcs[id];
+    this.disks.delete(nonce);
+    await sleep(900 * DemoClient.pace);
+    const reply = demoDiskApply(p.inv, op);
+    if (reply.outcome !== "applied") return reply;
+    const step: HelperStep = { kind: "native", op };
+    const rows = runRows(reply.result, step);
+    p.changes.unshift({
+      id: uid(), machineId: id, at: new Date().toISOString(), title: meta.title ?? stepsTitle([step]), by: meta.by, status: "applied", why: meta.why ?? "", result: "", diff: rows,
+      tier: 3, applied: [appliedHelperStep(step, reply.undo, rows, { before: reply.result.before, after: reply.result.after })], from: meta.from,
+    });
+    this.emit(id);
+    return reply;
+  }
+
+  /** Windows' System Restore window, only from the button the person pressed (the real route's `byPerson`). */
+  async previewOpenSystemRestore(id: string): Promise<PreviewReply> {
+    const card = demoCardByStep({ kind: "native", op: { name: "openSystemRestore" } });
+    if (!this.pcs[id] || !card) throw new Error("The demo can only read its own example changes.");
+    await sleep(300 * DemoClient.pace);
+    return demoPreview(card, false, true);
   }
 
   async undoStep(id: string, undoId: string, force?: boolean): Promise<UndoReply> {
@@ -601,9 +876,49 @@ export class DemoClient implements RigClient {
     if (!card || !c || c.status === "undone") return { outcome: "unknown" };
     await sleep(300 * DemoClient.pace);
     if (card.drifts && !force) return { outcome: "drifted", changed: card.drifts };
+    const before = this.pcs[id].updatesBefore?.get(undoId);
+    if (before && this.pcs[id].facts.security?.updates) this.pcs[id].facts.security!.updates!.list = before;
     c.status = "undone";
     this.emit(id);
     return demoUndo(card);
+  }
+
+  /** What an applied Windows Update card changes in the demo PC's list, as the helper would read it next. */
+  private updateApplied(p: DemoPC, op: WindowsUpdateOp, undoId: string) {
+    const u = p.facts.security?.updates;
+    const list = u?.list;
+    if (!u || !list) return;
+    (p.updatesBefore ??= new Map()).set(undoId, structuredClone(list));
+    const now = Date.now();
+    const ids = new Set(op.ids ?? []);
+    const next: UpdateList = structuredClone(list);
+    switch (op.action) {
+      case "install": {
+        const done = next.waiting.filter((w) => ids.has(w.id));
+        next.waiting = next.waiting.filter((w) => !ids.has(w.id));
+        next.recent = [...done.map((w) => ({ ...(w.kb ? { kb: w.kb } : {}), title: w.title, kind: w.kind, at: now, ok: true })), ...next.recent];
+        u.lastInstalledAt = now;
+        if (done.some((w) => w.restart)) { u.restartPending = true; u.restartSince ??= now; }
+        break;
+      }
+      case "hide":
+        next.hidden = [...next.waiting.filter((w) => ids.has(w.id)), ...next.hidden];
+        next.waiting = next.waiting.filter((w) => !ids.has(w.id));
+        break;
+      case "unhide":
+        next.waiting = [...next.waiting, ...next.hidden.filter((w) => ids.has(w.id))];
+        next.hidden = next.hidden.filter((w) => !ids.has(w.id));
+        break;
+      case "pause": next.pausedUntil = now + (op.weeks ?? 1) * 7 * DAY_MS; break;
+      case "resume": next.pausedUntil = null; break;
+      case "uninstall":
+        // Windows Update's history still lists the install; the helper marks it as removed, waiting for a restart.
+        next.recent = next.recent.map((r) => (r.kb === op.kb ? { ...r, removed: "restart" as const } : r));
+        u.restartPending = true;
+        u.restartSince ??= now;
+        break;
+    }
+    u.list = next;
   }
 
   async undo(id: string, changeId: string) {
@@ -648,13 +963,36 @@ export class DemoClient implements RigClient {
     const ready = () => doing("Getting a change ready for you to review");
     const display = p.inv.displays.find((d) => d.refreshHz < d.maxRefreshHz);
     const card = demoCardFor(q);
+    const blank = p.inv.disks.find((d) => d.blank && d.number != null);
     await doing(`Looking over the readings from ${p.id.name ?? "your PC"}`, true);
     const refused = /steps to do this myself/.test(q) && demoCards.find((c) => c.steps);
     const answer = demoAnswer(history[history.length - 1]?.text ?? "", this.view(id), p.inv);
-    if (refused) {
+    const optaneAsk = optaneOptionAsked(q);
+    const optane = optaneAsk ? this.view(id).optane : undefined;
+    if (optane && optaneAsk) {
+      await doing("Reading your drives and storage controller");
+      await say(demoOptaneSays(optane, optaneAsk));
+      await doing("Writing out the steps");
+      const ctx = { cpu: p.inv.cpu.name, boardMaker: p.inv.board.manufacturer };
+      const at = optaneFirmwareStep(optane, optaneAsk, ctx);
+      onEvent({ type: "steps", steps: optaneSteps(optane, optaneAsk, ctx), ...(at ? { firmwareSetup: true, firmwareStep: at } : {}) });
+    } else if (refused) {
       await doing("Writing out the steps");
       await say("Here's how to do it yourself in Windows Security. Rig doesn't change anything.");
       onEvent({ type: "steps", steps: refused.steps! });
+    } else if (blank && /\b(new|second|extra|another) (drive|ssd|nvme|hard drive)\b|set (up )?(my|the|a) (new )?(drive|ssd)|initiali[sz]e|(drive|ssd) (doesn't|does not|isn't|won't) show/.test(q)) {
+      await doing("Reading your drives");
+      await say(`Windows sees your ${driveName(blank)} as Disk ${blank.number}, but it isn't set up yet, so it has no letter and File Explorer doesn't show it. Rig can set it up from empty: one NTFS partition over the whole drive, named Data. Rig checked there's nothing on it, and checks again right before it runs.`);
+      await ready();
+      const step: HelperStep = { kind: "native", op: { name: "diskSetup", disk: blank.number!, serial: blank.blank!.serial, style: "gpt", fs: "ntfs", label: "Data" } };
+      const preview = demoDiskPreview(p.inv, step, false, (nonce, op) => this.disks.set(nonce, op));
+      onEvent({ type: "proposal", proposal: { id: uid(), title: "Set up the new drive", why: "So it gets a letter and shows in File Explorer.", steps: [step], tier: 3, rows: [], status: "waiting", previews: [preview] } });
+    } else if (/roll (it |the pc |my pc )?back|system restore|go back to a restore point/.test(q)) {
+      // Rig never rolls back itself: the steps, with the app's button that opens Windows' own window.
+      const newest = p.facts.security?.recovery?.restorePoints?.points?.[0];
+      await doing("Reading your restore points");
+      await say("Rig doesn't roll back by itself, but Windows' System Restore can. It restarts the PC and removes apps and drivers installed after the point you pick; your files stay.");
+      onEvent({ type: "steps", steps: newest ? rollbackSteps(newest) : rollbackSteps({ at: Date.now(), name: "" }), systemRestore: true });
     } else if (answer) {
       for (const d of answer.doing) await doing(d);
       await say(answer.text);
@@ -662,9 +1000,18 @@ export class DemoClient implements RigClient {
       if (answer.sources) onEvent({ type: "sources", sources: answer.sources });
     } else if (card?.key === "restartToFirmware") {
       await doing("Reading your BIOS settings");
-      await say(card.says);
-      await doing("Writing out the steps");
-      onEvent({ type: "steps", steps: card.steps!, firmwareSetup: true });
+      // Where the setting is comes from the board's manual when Rig has read it, and the answer says so only then.
+      const at = this.shelf.biosPlace(id, "secureBoot");
+      if (at) {
+        await say(`${card.says} Your board's manual puts it under ${at.path.slice(0, -1).join(", ")} (page ${at.page}).`);
+        await doing("Writing out the steps");
+        onEvent({ type: "steps", steps: ["Save your work.", "Restart into BIOS with the button below.", `Open ${at.path.join(", then ")}.`, "Set Secure Boot to Enabled.", "Press F10 to save and restart."], firmwareSetup: true });
+        onEvent({ type: "sources", sources: [{ kind: "Manual", label: `${at.manual.title}, p. ${at.page}`, url: manualLink(at.manual.id, at.page) }] });
+      } else {
+        await say(`${card.says} Rig hasn't read this board's manual, so these are the usual steps.`);
+        await doing("Writing out the steps");
+        onEvent({ type: "steps", steps: card.steps!, firmwareSetup: true });
+      }
     } else if (card) {
       await say(card.says);
       await ready();
@@ -709,6 +1056,16 @@ export class DemoClient implements RigClient {
         await say(`I can't tell from the latest readings alone, so I've started recording: temperatures, how hard each part works, the busiest apps and anything Windows logs. Nothing on the PC changes.\n\nOn your own PC I'd record for half an hour or more. This is the demo, so it's one minute: check back at ${back}.`);
         onEvent({ type: "recording", request: toRequest(info), queued: false });
       }
+    } else if (/throttl|stress|load test|benchmark|speed test|test my (pc|laptop)|as fast as it should|(drive|ssd|nvme).*(speed|slow|fast)|upgrade work/.test(q)) {
+      const disk = /drive|ssd|nvme|disk|speed test/.test(q);
+      const letter = disk ? (testableDrivesOf(this.view(id))[0] ?? "C") : "C";
+      const req: TestRequest = disk ? { kind: "disk", drive: letter } : { kind: "load", target: this.view(id).parts?.gpu ? "both" : "cpu", minutes: 3 };
+      await doing(disk ? "Looking at your drives" : "Looking at your processor and graphics card");
+      await say(disk
+        ? `The readings can't say how fast ${letter}: really is, but a speed test can. Rig writes a 1 GB file, reads it back, deletes it, and sets the speeds against what a drive like it should do. It changes nothing and takes under a minute.`
+        : "The readings at rest can't show it, but a load test can: Rig works the processor and graphics card flat out for three minutes and watches whether each keeps its clock or slows down, and at what temperature. It changes nothing, but the fans will get loud. You can stop it any time.");
+      await doing("Getting a test ready", true);
+      onEvent({ type: "test", request: req });
     } else if (/startup|slow|boot/.test(q)) {
       await doing("Looking at your startup apps");
       const on = suggestedOff(p.facts.startupApps);
