@@ -111,8 +111,8 @@ export interface DriveFill {
   kind: FillKind | "other" | "free";
   label: string;
   gb: number;
-  /** The biggest things in it, largest first. */
-  top?: { name: string; gb: number }[];
+  /** The biggest things in it, largest first. A game names the launcher that keeps it ("steam", "epic", "xbox", "gog"), where the helper knows. */
+  top?: { name: string; gb: number; launcher?: string }[];
 }
 
 /** One physical drive for the storage map: what fills it and how healthy it is, from drives.ts. */

@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { bytesGb, drivesNow, moveOne, roomFor, roomWords, type DriveMap, type DriveNow, spaceText } from "@rig/core";
+import { bytesGb, drivesNow, moveOne, roomFor, roomPlan, roomWords, type DriveMap, type DriveNow, spaceText } from "@rig/core";
+import { MAKE_ROOM_ID } from "./MakeRoom";
 import { Row, RowFigure, Rows } from "../../components/Rows";
 import { getStage } from "../../components/Stage";
 import { heatLevel } from "../../heat";
@@ -128,7 +129,9 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
   const unscanned = shares.length === 1 && shares[0].label === "Used";
   const room = d.scanning && unscanned ? null : roomFor(d, all);
   const words = room && roomWords(room);
-  const move = room && moveOne(d, all);
+  // A nearly full drive gets the Make room panel under the list, which has every move; the one game tip would repeat it.
+  const plan = roomPlan(d, all, null);
+  const move = room && !plan && moveOne(d, all);
   const one = room?.big ? "big game" : "game";
   const full = total > 0 && used / total > FULL;
   const share = (gb: number) => { const p = (gb / total) * 100; return p > 0 && p < 1 ? "Under 1%" : `${Math.round(p)}%`; };
@@ -186,6 +189,12 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
           ))}
           {shares.length > 2 && <span className="faint">and {shares.length - 2} more</span>}
         </p>
+      )}
+
+      {plan && plan.items.length > 0 && (
+        <button type="button" className="btn sm sm-room-btn" onClick={() => document.getElementById(MAKE_ROOM_ID)?.scrollIntoView?.({ behavior: "smooth", block: "start" })}>
+          Make room: move things to {plan.targets[0].letter}:
+        </button>
       )}
 
       <div className="sm-links">

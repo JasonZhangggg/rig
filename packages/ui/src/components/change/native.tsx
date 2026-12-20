@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { atLabel, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -51,6 +51,10 @@ interface NativePart<O extends NativeOp> {
    * `chip` is the card's status in place of Applied.
    */
   found?(op: O, result: RunResult): { node: ReactNode; chip: { tone: "ok" | "warn" | "quiet"; text: string } } | null;
+  /** A tier 1 or 2 card's answer to "Can it be undone", when it isn't Rig's usual copy and Undo: like a scan, which changes nothing. */
+  undo?(op: O): string;
+  /** The short pair the result leads with once it ran, when the values are too long to read at a glance (folder paths). */
+  readBack?(op: O, before?: string, after?: string): { name: string; before: string; after: string } | null;
 }
 
 /**
@@ -227,6 +231,32 @@ const clearTemp: NativePart<ClearTempOp> = {
   red: () => ({ kind: "none", words: { head: "This deletes files, and Rig can't bring them back.", chip: "Deletes files", word: "delete" }, undo: "No. Deleted files can't come back.", noUndo: true }),
   done: (_op, result) => <p className="cc-note" role="status">Rig cleared your temp files. Left now: {result.after.trim() || "nothing"}.</p>,
   button: "none",
+};
+
+const folderName = (op: MoveFolderOp) => KNOWN_FOLDERS[op.folder].name;
+/** The drive a folder's path is on, like "C:". */
+const driveOf = (path: string | undefined) => (path && /^[A-Za-z]:/.test(path) ? `${path.charAt(0).toUpperCase()}:` : null);
+
+/** One of the person's own folders moved to another drive, the way Windows' Location tab moves it (KnownFolders.cs). */
+const moveKnownFolder: NativePart<MoveFolderOp> = {
+  does: (op) => `Moves your ${folderName(op)} folder to ${moveLetter(op)}:, the way Windows' own Location tab does, so Windows and your apps find it there.`,
+  title: (op) => `Moves ${folderName(op)} to ${moveLetter(op)}:`,
+  // The paths, from where it is to where it goes, are the change list's single row just below.
+  where: (op) => [{ label: "Folder", value: folderName(op) }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op) => (
+    <p className="cc-note">Rig copies every file to {moveLetter(op)}:, checks each copy, then points Windows and your apps at the new place. The old copy goes only after that. A big folder takes a while, so leave the PC on until it's done.</p>
+  ),
+  done: (op, result, _look, undone) => {
+    const from = driveOf(moveRead(result.before).now);
+    return <p className="cc-note" role="status">{undone ? `${folderName(op)} is back${from ? ` on ${from}` : ""}.` : `${folderName(op)} now lives on ${moveLetter(op)}:. Windows, File Explorer and your apps use the new place.`}</p>;
+  },
+  readBack: (op, before, after) => {
+    const from = driveOf(moveRead(before).now), to = driveOf(moveRead(after).now);
+    return from && to ? { name: folderName(op), before: from, after: to } : null;
+  },
+  back: (op) => `Undo moves ${folderName(op)} back the same way. That needs as much free room again on the drive it came from.`,
+  undo: () => `Yes. ${MOVE_WORDS.undo}`,
 };
 
 const updatesWord = (n: number) => (n === 1 ? "1 Windows update" : `${n} Windows updates`);
@@ -547,7 +577,7 @@ const driveCare: NativePart<DriveCareOp> = {
 };
 
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

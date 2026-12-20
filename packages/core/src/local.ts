@@ -21,7 +21,7 @@ import type { CloudClient } from "./cloud";
 import type { RigAi } from "./ai";
 import { askAi, chatRequest, lookUp, type AiData } from "./aiData";
 import { makeExport, type DataExport } from "./export";
-import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type Log, type Range, type RigClient } from "./client";
+import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type Log, type Range, type RigClient, type StepProgress } from "./client";
 import { HistoryWindow } from "./history";
 import { driftChanges, driftIds, driftNotice, type DriftFound } from "./drift";
 import { cardChip, mainDrive } from "./limits";
@@ -35,6 +35,7 @@ import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEve
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
 import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
+import { cleanFolders, type KnownFolderRead } from "./moveFolders";
 import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { checkTestRequest, resultLine, type HelperTestStart, type HelperTestState, type TestRequest, type TestView, type TestsOff } from "./pcTest";
@@ -101,6 +102,11 @@ export interface HelperLink {
   read?(req: PcReadSpec): Promise<string>;
   /** Command and native steps: check, preview, apply, undo and read (StepRpc). Missing on helpers before general commands. */
   step?: StepLink["step"];
+  /**
+   * How far a folder move has come while the helper runs it, from the small file its worker writes as it copies, read by
+   * the desktop app itself (the helper is busy with the move). Null when nothing is copying. Missing outside the desktop app.
+   */
+  progress?(): Promise<StepProgress | null>;
 }
 
 /** What the Rig app's approval says when the person chose No at Windows' permission prompt. */
@@ -277,6 +283,8 @@ export class LocalClient implements RigClient {
     if (!cloud) (this as Partial<Record<"deleteAccount", unknown>>).deleteAccount = undefined;
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
+    if (!link.step) (this as Partial<Record<"knownFolders", unknown>>).knownFolders = undefined;
+    if (!link.progress) (this as Partial<Record<"stepProgress", unknown>>).stepProgress = undefined;
     if (!link.test) for (const k of ["startTest", "stopTest"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
     if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
@@ -829,6 +837,29 @@ export class LocalClient implements RigClient {
     return { sizes, ...playedFrom(await this.store.history(0)) };
   }
 
+  /** Where the person's known folders are and how big, read by the helper's worker as the person. */
+  async knownFolders(id: string): Promise<KnownFolderRead> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to see its folders.");
+    const read = cleanFolders(await this.stepLink()("step.folders", {}));
+    this.o.log("info", `drives: read ${read.folders.length} known folders`);
+    return read;
+  }
+
+  /** How far a folder move has come, read by the desktop app beside the helper, which is busy with the move. */
+  async stepProgress(id: string): Promise<StepProgress | null> {
+    if (!this.link.progress || !(await this.isLocal(id))) return null;
+    const p = await this.link.progress().catch(() => null);
+    return p && Number.isSafeInteger(p.done) && Number.isSafeInteger(p.total) && p.total > 0 && p.done >= 0 ? { done: Math.min(p.done, p.total), total: p.total } : null;
+  }
+
+  /** After a folder moved: the drives' free space and what fills them have changed, so both are read again. */
+  private async afterMove(step: HelperStep) {
+    if (step.kind !== "native" || step.op.name !== "moveKnownFolder") return;
+    this.inv = withDriveFacts(await this.link.inventory().catch(() => this.inv!));
+    this.invAt = this.o.now();
+    void this.readStorage(this.o.now(), true).then(() => this.emit());
+  }
+
   /** Windows Update's list, from the helper's own read of it. A read it starts runs on the helper's thread; this answers at once. */
   async windowsUpdates(id: string, start?: "local" | "online"): Promise<UpdatesCheck> {
     if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check its updates.");
@@ -1246,6 +1277,7 @@ export class LocalClient implements RigClient {
     } finally {
       await this.freshFacts().catch(() => {});
       if (held.step.kind === "native" && held.step.op.name === "firmware") await this.readCharge(true);
+      await this.afterMove(held.step).catch(() => {});
       // A drive just set up shows on the storage map with its letter and free space, not as new any more.
       if (held.step.kind === "native" && held.step.op.name === "diskSetup") {
         this.inv = await this.link.inventory().then(withDriveFacts).catch(() => this.inv);
@@ -1277,6 +1309,7 @@ export class LocalClient implements RigClient {
     } finally {
       await this.freshFacts().catch(() => {});
       if (c.applied.some((a) => a.step.kind === "native" && a.step.op.name === "firmware")) await this.readCharge(true);
+      for (const a of c.applied) if (a.step.kind === "native") await this.afterMove(a.step).catch(() => {});
       this.emit();
     }
     this.o.log("info", `change: undo ${reply.outcome}${force ? " (put back anyway)" : ""}`);

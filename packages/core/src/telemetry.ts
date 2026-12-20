@@ -127,7 +127,7 @@ export interface StorageScan {
   running: boolean;
   volumes: {
     letter: string;
-    fills: { kind: FillKind; gb: number; /** The biggest things in it (games by name, your folders), largest first, at most five. */ top?: { name: string; gb: number }[] }[];
+    fills: { kind: FillKind; gb: number; /** The biggest things in it (games by name, your folders), largest first, at most five. A game names the launcher that keeps it, where the helper knows. */ top?: { name: string; gb: number; launcher?: string }[] }[];
   }[];
 }
 
