@@ -152,7 +152,7 @@ public static class CommandCheck
     sealed class When : Outcome { public string[]? Use { get; set; } public string[]? Undoes { get; set; } public string[]? Expects { get; set; } public string[]? Starts { get; set; } public string[]? Has { get; set; } public string[]? Prefix { get; set; } public string[]? Contains { get; set; } public bool Piped { get; set; } public string[]? After { get; set; } public string[]? Params { get; set; } public bool Single { get; set; } public bool Positional { get; set; } public Dictionary<string, string>? Fit { get; set; } }
     sealed class Form { public string[]? Starts { get; set; } public string[]? Has { get; set; } public string[]? Params { get; set; } public string[]? Prefix { get; set; } public bool Free { get; set; } public bool Bare { get; set; } }
     sealed class Targets { public string Kind { get; set; } = "path"; public string[]? Values { get; set; } public string[]? Names { get; set; } public string[]? Renames { get; set; } public bool Leaves { get; set; } public int[]? At { get; set; } public bool Write { get; set; } public bool Places { get; set; } public bool Content { get; set; } }
-    sealed class Entry : Outcome { public string Name { get; set; } = ""; public bool Exe { get; set; } public bool Literal { get; set; } public bool Blocks { get; set; } public Form[]? Read { get; set; } public When[]? When { get; set; } public Targets? Targets { get; set; } }
+    sealed class Entry : Outcome { public string Name { get; set; } = ""; public bool Exe { get; set; } public bool Literal { get; set; } public bool Blocks { get; set; } public Form[]? Read { get; set; } public When[]? When { get; set; } public Targets? Targets { get; set; } public string[]? Target { get; set; } }
     sealed class PlaceRule { public string Says { get; set; } = ""; public string[] Places { get; set; } = []; public bool Inside { get; set; } }
     sealed class TextRule { public string Says { get; set; } = ""; public string[] Contains { get; set; } = []; public string Applies { get; set; } = "change"; }
     sealed class ReadRoot { public string Root { get; set; } = ""; public string[]? Ends { get; set; } }
@@ -400,8 +400,8 @@ public static class CommandCheck
         return shown.Skip(skip).Select(a => Fold(a.Text)).All(x => !((x.StartsWith('-') || x.StartsWith('/')) && x.Length > 1) || listed.Contains(x.Split(':')[0]));
     }
 
-    /// Null when the arguments fit the read form, else the argument that doesn't.
-    static string? OffForm(Form f, List<Arg> args)
+    /// Null when the arguments fit the read form, else the argument that doesn't. A program gets text, so for `exe` a hidden argument could be any switch.
+    static string? OffForm(Form f, List<Arg> args, bool exe = false)
     {
         var shown = Shown(args);
         var t = shown.Select(a => Fold(a.Text)).ToList();
@@ -410,7 +410,8 @@ public static class CommandCheck
             if (k >= shown.Count || shown[k].Kind == "hidden" || t[k] != starts[k]) return k < shown.Count && shown[k].Text.Length > 0 ? shown[k].Text : "its arguments";
         if (f.Bare && shown.Count > starts.Length) return shown[starts.Length].Text.Length > 0 ? shown[starts.Length].Text : "an argument it can't see";
         if (f.Has != null && !f.Has.Any(t.Contains)) return $"no {f.Has[0]}";
-        if (f.Free) return shown.Any(a => a.Kind == "hidden") ? "an argument it can't see" : null;
+        if ((f.Free || exe) && shown.Any(a => a.Kind == "hidden")) return "an argument it can't see";
+        if (f.Free) return null;
         string[] ps = f.Params ?? [], prefix = f.Prefix ?? [];
         foreach (string x in t.Skip(starts.Length))
         {
@@ -564,7 +565,7 @@ public static class CommandCheck
             new(Found($"{name}: {o.Says ?? entry?.Says ?? ""}", tier), use != "read" && (o.Admin ?? entry?.Admin ?? false), tier > 0 ? write ?? Write.None : null);
         Judged? Block(Outcome o) => o.Never != null ? Stop($"Rig won't run {name}: it {o.Never}.", "never") : o.Refused != null ? Stop($"Rig won't run {name}: it {o.Refused}.") : null;
 
-        Judged? remote = !pathed && !exe && entry?.Exe != true && Shown(call.Args).Any(a => IsParam(a) && R.Remote.Params.Any(p => Abbreviates(HeadOf(a), p)))
+        Judged? remote = !pathed && !exe && entry?.Exe != true && Shown(call.Args).Any(a => IsParam(a) && entry?.Target?.Contains(HeadOf(a)) != true && R.Remote.Params.Any(p => Abbreviates(HeadOf(a), p)))
             ? Stop($"Rig won't run {name}: it {R.Remote.Refused}.") : null;
 
         if (b.Contains('.')) return Construct("script-file");
@@ -593,7 +594,7 @@ public static class CommandCheck
         bool item = (rule?.Item ?? entry.Item) == true;
         Judged Done(Judged j) => (joined.Count > 0 ? j with { Joined = joined } : j) with { Item = item };
 
-        var off = entry.Read != null ? entry.Read.Select(f => OffForm(f, call.Args)).ToList() : ["anything"];
+        var off = entry.Read != null ? entry.Read.Select(f => OffForm(f, call.Args, entry.Exe)).ToList() : ["anything"];
         bool reads = off.Contains(null);
         if (use == "read")
         {
