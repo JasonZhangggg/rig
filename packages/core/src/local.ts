@@ -1222,6 +1222,11 @@ export class LocalClient implements RigClient {
     return this.previewAs(id, { kind: "native", op: { name: "protectionKeep", id: was.row.id } }, false, true);
   }
 
+  /** Windows' System Restore window, opened as the person, only from the button they pressed under a roll back's steps. */
+  previewOpenSystemRestore(id: string): Promise<PreviewReply> {
+    return this.previewAs(id, { kind: "native", op: { name: "openSystemRestore" } }, false, true);
+  }
+
   // ----- Manuals -----
   // Signed in, manuals live on the account, so the website and the chat see
   // them: every call goes to the server. Signed out, this PC keeps its own

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { atLabel, canonicalNative, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { atLabel, canonicalNative, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -224,6 +224,40 @@ const clearTemp: NativePart<ClearTempOp> = {
   button: "none",
 };
 
+/** The drive the helper's restore point line is about: "C: newest restore point …" is C:. */
+const lineDrive = (read: string | undefined) => /^([A-Z]:) /.exec(read ?? "")?.[1];
+
+/** Making a restore point, or turning System Protection on, from the Safety tab. Neither has an Undo. */
+const restorePoint: NativePart<RestorePointOp> = {
+  does: (op) => RESTORE_POINT_WORDS[op.action].does,
+  title: (op) => RESTORE_POINT_WORDS[op.action].title,
+  where: (_op, read) => { const d = lineDrive(read); return d ? [{ label: "Drive", value: d }] : []; },
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  undo: (op) => RESTORE_POINT_WORDS[op.action].undo,
+  done: (op, result) => {
+    if (op.action === "turnOn") {
+      const d = lineDrive(result.after) ?? "the drive Windows is on";
+      return <p className="cc-note" role="status">{`System Protection is on for ${d}. Windows makes restore points before updates and driver installs now, and Rig can make one before a change.`}</p>;
+    }
+    const n = newestLine(result.after);
+    return <p className="cc-note" role="status">{`Windows made a restore point${n ? `: ${pointWhen(new Date(n.at.replace(" ", "T")).getTime())}` : ""}. It's at the top of the list on the Safety tab.`}</p>;
+  },
+  button: "none",
+  nothing: true,
+};
+
+/** Windows' own System Restore window, from the button under a roll back's steps. Rig rolls nothing back itself. */
+const openSystemRestore: NativePart<OpenSystemRestoreOp> = {
+  does: () => OPEN_RESTORE_WORDS.does,
+  title: () => OPEN_RESTORE_WORDS.title,
+  where: () => [{ label: "Program", value: "System Restore (rstrui.exe), part of Windows" }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  undo: () => OPEN_RESTORE_WORDS.undo,
+  done: () => <p className="cc-note" role="status">System Restore is open. Follow the steps there: pick the restore point, then Next and Finish. Nothing changes if you close it.</p>,
+  button: "none",
+  nothing: true,
+};
+
 /** A drive's error scan or optimize, from its row on the storage map. Each changes no file, so none has an undo. */
 const driveCare: NativePart<DriveCareOp> = {
   does: (op) => DRIVE_CARE_WORDS[op.action].does(op.drive),
@@ -270,7 +304,7 @@ const driveCare: NativePart<DriveCareOp> = {
 };
 
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, driveCare };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, restorePoint, openSystemRestore, driveCare };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

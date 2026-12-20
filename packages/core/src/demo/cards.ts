@@ -3,12 +3,13 @@
 // person applies or undoes it. The verdicts come from the same check the app
 // runs, so the cards show real parsed commands and tiers.
 
-import { checkStep, nativeOps, type ApplyReply, type Command, type CommandUndo, type HelperStep, type HelperUndo, type NativeOp, type NativeRule, type PreviewReply, type RunResult, type Step, type Touch, type UndoReply } from "../change";
+import { checkStep, nativeOps, type ApplyReply, type Command, type CommandUndo, type HelperStep, type HelperUndo, type NativeOp, type NativeRule, type PreviewReply, type RestorePoint, type RunResult, type Step, type Touch, type UndoReply } from "../change";
 import type { Proposal } from "../client";
 import type { ScreenLook } from "../screen";
 import { recipeCommand, recipeDoes, recipeOf, setSteps, STORE_APPS, type RecipeStep } from "../shorthand";
 import { recipeWrites, SETTING_RECIPES, storeAppStep, windowsRead, type SettingsRead } from "../windowsSettings";
 import { FIRMWARE_SETTINGS } from "../firmware";
+import { RESTORE_POINT_WORDS, OPEN_RESTORE_WORDS } from "../restorePoints";
 import { DRIVE_CARE_WORDS, TRIM_ON, type DriveCareOp } from "../driveCare";
 
 interface DemoBase {
@@ -39,7 +40,14 @@ export interface DemoCard extends DemoBase {
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
-export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | `driveCare:${string}`; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
+export interface DemoNativeCard extends DemoBase {
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}`;
+  op: NativeOp;
+  /** What the helper found in the app's window, for a screen step. */
+  look?: ScreenLook;
+  /** Only from a button the person pressed in the app (`byPerson`): previewed through its own route, never previewStep. */
+  byPerson?: true;
+}
 export type AnyDemoCard = DemoCard | DemoNativeCard;
 
 const extensions: RecipeStep = { kind: "recipe", id: "fileExtensions", params: { state: "show" } };
@@ -208,6 +216,35 @@ export const demoClearTempCard: DemoNativeCard = {
   values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
 };
 
+/** A local time as the helper writes it in a restore point line: "2026-12-20 14:02". */
+export const demoStamp = (ms: number) => {
+  const d = new Date(ms), p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+/**
+ * Restore points from the Safety tab: one made now on Atlas (its newest, #44, is three days old), System Protection
+ * turned on for Comet's C: (it's off there), and Windows' own System Restore window opened from a roll back's steps.
+ */
+export const demoRestoreCards: DemoNativeCard[] = [
+  {
+    key: "restorePoint:make", ask: "Make a restore point", asks: /make (a |me a )?restore point|create (a )?restore point/,
+    says: "Windows can save a restore point now, so there's something to go back to before you try something risky. It changes no setting, so there's nothing to undo.",
+    title: RESTORE_POINT_WORDS.make.title, op: { name: "restorePoint", action: "make" },
+    // Read when asked, so the times follow the demo's clock. The DemoClient reads both from the PC's own list instead.
+    get read() { return `C: newest restore point #44 made ${demoStamp(Date.now() - 3 * 864e5)}`; }, values: [], get after() { return `C: newest restore point #45 made ${demoStamp(Date.now())}`; },
+  },
+  {
+    key: "restorePoint:turnOn", ask: "Turn on System Protection", asks: /turn on (system protection|system restore|restore points)/,
+    says: "System Protection is off for C:, so Windows makes no restore points. Turning it on lets Windows and Rig make one before a risky change.",
+    title: RESTORE_POINT_WORDS.turnOn.title, op: { name: "restorePoint", action: "turnOn" }, read: "C: System Protection off", values: [], after: "C: System Protection on",
+  },
+  {
+    key: "openSystemRestore", ask: "", asks: /(?!)/, says: "", title: OPEN_RESTORE_WORDS.title, op: { name: "openSystemRestore" },
+    read: "System Restore isn't open", values: [], after: "System Restore is open", byPerson: true,
+  },
+];
+
 /** A local time as the helper writes it in a drive care line: "2026-12-14 09:30". */
 const stamp = (ms: number) => {
   const d = new Date(ms), p = (n: number) => String(n).padStart(2, "0");
@@ -315,7 +352,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();
@@ -323,8 +360,8 @@ const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();
 const looksOf = (c: AnyDemoCard) => ("look" in c && c.look ? [c.look] : []);
 
 /** What the helper would answer when it previews this card's command. */
-export function demoPreview(c: AnyDemoCard, tainted = false): PreviewReply {
-  const verdict = checkStep(stepOf(c), { tainted, looks: looksOf(c) });
+export function demoPreview(c: AnyDemoCard, tainted = false, byPerson = false): PreviewReply {
+  const verdict = checkStep(stepOf(c), { tainted, looks: looksOf(c), byPerson });
   if (verdict.status === "refused") return { outcome: "refused", verdict };
   return { outcome: "ready", nonce: `demo-${c.key}-${++reads}`, expiresAt: expires(), verdict, read: c.read, touches: touchesOf(c).map((touch, i) => ({ touch, value: c.values[i][0] })) };
 }
@@ -340,19 +377,26 @@ const result = (c: AnyDemoCard): RunResult => ({
   touches: touchesOf(c).map((touch, i) => ({ touch, before: c.values[i][0], after: c.values[i][1] })),
 });
 
-const kept = (c: AnyDemoCard) => ({
-  id: `undo-${c.key}`, outside: c.alsoChanged ?? [], fingerprint: `demo-${c.key}`,
-  restorePoint: { seq: 41, name: `Rig: before "${c.title}"`, at: new Date().toISOString() },
-});
-export const demoUndoRecord = (c: DemoCard): CommandUndo => ({ kind: "command", script: c.cmd.undo ?? undefined, ...kept(c) });
-const undoRecord = (c: AnyDemoCard): HelperUndo => ("cmd" in c ? demoUndoRecord(c) : { kind: "native", ...kept(c) });
+/**
+ * The restore point the helper names with a change as its last resort: the one it made, or found, just before it, or
+ * none (null) where it made none, as for a tier 1 step or with System Protection off. The DemoClient works out which,
+ * from the demo PC's own list; on its own, a card names one made just now.
+ */
+type PointArg = RestorePoint | null | undefined;
+const justNow = (): RestorePoint => ({ seq: 41, name: "Rig: before a change", at: new Date().toISOString() });
+const kept = (c: AnyDemoCard, point: PointArg) => {
+  const p = point === undefined ? justNow() : point;
+  return { id: `undo-${c.key}`, outside: c.alsoChanged ?? [], fingerprint: `demo-${c.key}`, ...(p ? { restorePoint: p } : {}) };
+};
+export const demoUndoRecord = (c: DemoCard, point?: RestorePoint | null): CommandUndo => ({ kind: "command", script: c.cmd.undo ?? undefined, ...kept(c, point) });
+const undoRecord = (c: AnyDemoCard, point: PointArg): HelperUndo => ("cmd" in c ? demoUndoRecord(c, point) : { kind: "native", ...kept(c, point) });
 
 /** The step a demo card proposes. */
 export const demoStep = stepOf;
 
 /** What the helper would answer when the person applies this card. */
-export function demoApply(c: AnyDemoCard): ApplyReply {
-  const preview = demoPreview(c);
+export function demoApply(c: AnyDemoCard, point?: RestorePoint | null): ApplyReply {
+  const preview = demoPreview(c, false, "byPerson" in c && !!c.byPerson);
   if (preview.outcome === "refused") return { outcome: "refused", verdict: preview.verdict };
   if (c.rollsBack) {
     return {
@@ -360,7 +404,7 @@ export function demoApply(c: AnyDemoCard): ApplyReply {
       sentinels: [{ sentinel: "run", before: "Discord, Steam, OneDrive", after: "Discord, Steam, OneDrive, ctxmenu.exe" }],
     };
   }
-  return { outcome: "applied", result: result(c), undo: undoRecord(c) };
+  return { outcome: "applied", result: result(c), undo: undoRecord(c, point) };
 }
 
 export function demoUndo(c: AnyDemoCard): UndoReply {
