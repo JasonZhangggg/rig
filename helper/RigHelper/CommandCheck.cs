@@ -182,7 +182,7 @@ public static class CommandCheck
         public string[] Hidden { get; set; } = [];
     }
     sealed class RemoteRule { public string[] Params { get; set; } = []; public string Refused { get; set; } = ""; }
-    sealed class RootList { public string[] Known { get; set; } = []; }
+    sealed class RootList { public string[] Known { get; set; } = []; public string[] Flat { get; set; } = []; public string[] Inside { get; set; } = []; }
     sealed class PathRules
     {
         public string[] Literal { get; set; } = [];
@@ -287,9 +287,13 @@ public static class CommandCheck
             if (c == '\\' && sb.Length > 0 && sb[^1] == '\\') continue;
             sb.Append(c);
         }
-        // Windows drops a `.` part and the dots at the end of a part, so the text is matched without them.
-        return Regex.Replace(Regex.Replace(sb.ToString(), @"\.+\\", @"\"), @"\\+", @"\");
+        // Windows reads a path without its `x\..` steps back, its `.` parts and the dots at the end of a part, so the text is matched without them.
+        string flat = sb.ToString();
+        for (string next = StepBack.Replace(flat, "", 1); next != flat; next = StepBack.Replace(flat, "", 1)) flat = next;
+        return Regex.Replace(Regex.Replace(flat, @"\.+\\", @"\"), @"\\+", @"\");
     }
+
+    static readonly Regex StepBack = new(@"[^\\]+\\\.\.\\");
 
     static bool Fits(TextRule rule, string flat) => rule.Contains.Any(c => flat.Contains(Squash(c), StringComparison.Ordinal));
 
@@ -401,13 +405,15 @@ public static class CommandCheck
         foreach (string text in texts)
         {
             string low = Fold(text), head = low.Split(':', '=')[0];
-            if (SwitchLike2(low) && U.Inline.Contains(head)) return ("inline-code", text);
+            // A switch that takes code, or one with code joined straight on (-e"print(1)" reaches the program as -eprint(1)).
+            if (SwitchLike2(low) && (U.Inline.Contains(head) || low.IndexOfAny(['(', ';', '{']) >= 0)) return ("inline-code", text);
             if (SwitchLike2(low) && U.Remote.Any(p => head.StartsWith(p, StringComparison.Ordinal))) return ("other-computer", text);
             if (low.StartsWith('@') && low.Length > 1) return ("runs-code", text);
             foreach (string token in Splits.Split(low))
             {
-                string t = token.TrimEnd('.', ' ');
-                if (U.Code.Any(x => t.Length > x.Length && t.EndsWith(x, StringComparison.Ordinal))) return ("runs-code", text);
+                // The piece itself, and each part of it that ends before a colon (a stream, as in x.js::$DATA, or a value joined on).
+                var ends = Enumerable.Range(0, token.Length).Where(i => token[i] == ':').Select(i => token[..i]).Prepend(token).Select(t => t.TrimEnd('.', ' '));
+                if (ends.Any(t => U.Code.Any(x => t.Length > x.Length && t.EndsWith(x, StringComparison.Ordinal)))) return ("runs-code", text);
                 if (Address.IsMatch(token)) return ("other-computer", text);
             }
         }
@@ -691,6 +697,14 @@ public static class CommandCheck
         return null;
     }
 
+    /// Whether a program's path is in a folder only administrators write: inKnownRoot in check.ts.
+    static bool InKnownRoot(string path)
+    {
+        if (R.Roots.Known.FirstOrDefault(r => path.StartsWith(r, StringComparison.Ordinal)) is not string root) return false;
+        string rest = path[root.Length..];
+        return !R.Roots.Flat.Contains(root) || !rest.Contains('\\') || R.Roots.Inside.Any(i => rest.StartsWith(i, StringComparison.Ordinal) && !rest[i.Length..].Contains('\\'));
+    }
+
     static Judged Judge(Call call, string use)
     {
         string raw = Fold(call.Name);
@@ -716,7 +730,7 @@ public static class CommandCheck
         if (b.Contains('.')) return Construct("script-file");
         if (pathed && (raw.Contains("..") || !Regex.IsMatch(raw, @"^[a-z]:[\\/]"))) return Construct("path");
         // A program outside the folders only admins write may not be the one its name says, so it is never more than unknown.
-        bool elsewhere = pathed && !R.Roots.Known.Any(r => raw.StartsWith(r, StringComparison.Ordinal));
+        bool elsewhere = pathed && !InKnownRoot(raw.Replace('/', '\\'));
         // A command Rig doesn't know, in a change: tier 3, as the person, with every argument written out.
         Judged Unknown()
         {
@@ -727,6 +741,8 @@ public static class CommandCheck
             if (exe)
             {
                 if (HostName(b)) return Stop($"Rig won't run {name}: it {U.Hosts.Says}.");
+                // What another command hands it isn't on the card, and a program Rig doesn't know may take that as code.
+                if (call.Piped) return Construct("piped-program", name);
                 if (pathed && U.Fetched.Any(f => PlaceOf(raw).Contains(f, StringComparison.Ordinal))) return Construct("fetched-program", name);
                 var given = Shown(call.Args).Select(a => Fold(a.Text)).ToList();
                 if (U.Never.FirstOrDefault(n => n.Args?.Any(w => given.Any(g => g.Contains(w, StringComparison.Ordinal))) == true) is TextRule word) return Stop($"Rig won't run {name}: it {word.Says}.", "never");
@@ -975,6 +991,9 @@ public static class CommandCheck
             var other = judged.Where((o, n) => n != k && Fold(o.Found.Name) != Fold(j.Found.Name) && !j.Only.Contains(Fold(o.Found.Name))).FirstOrDefault();
             if (other != null || finds.Any(f => f.What == "member-assign")) return Refuse($"{R.Constructs["only"]} ({j.Found.Name}{(other != null ? $", with {other.Found.Name}" : "")}).", "refused", commands);
         }
+
+        // An install and a command Rig doesn't know in one script would be download and run in one go.
+        if (commands.Any(c => c.Expects is { Count: > 0 }) && commands.Any(c => c.Unknown)) return Refuse($"{R.Constructs["install-and-run"]}.", "refused", commands);
 
         var reasons = new List<string>();
         foreach (var f in finds)
