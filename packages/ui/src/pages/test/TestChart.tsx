@@ -77,14 +77,14 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
           const shared = range([...vals, ...lim], lane.unit === "power");
           return (
             <g key={lane.title} className="tc-lane">
-              <text className="tc-title" x={LEFT} y={top - 6}>{lane.title}</text>
+              <text className="tc-title" x={LEFT} y={top - 6}>{lane.title}{lane.unit === "temp" && limitWords(lane.series, limits, temp) && <tspan className="tc-limit-words" dx={10}>{limitWords(lane.series, limits, temp)}</tspan>}</text>
               <line className="tc-base" x1={LEFT} x2={LEFT + plotW} y1={top + H} y2={top + H} />
-              {lane.unit === "temp" && limitLines(lane.series, limits, (l) => top + H - ((l - shared[0]) / (shared[1] - shared[0])) * H, temp).map((m) => (
-                <g key={`lim-${m.part}`} className={`tc-limit ${PART_CLASS[m.part]}`}>
-                  <line x1={LEFT} x2={LEFT + plotW} y1={m.y} y2={m.y} />
-                  {m.text && <text x={LEFT + 4} y={m.y - 5}>{m.text}</text>}
-                </g>
-              ))}
+              {lane.unit === "temp" && lane.series.map((s) => {
+                const l = limits[s.part];
+                if (!l) return null;
+                const y = top + H - ((l - shared[0]) / (shared[1] - shared[0])) * H;
+                return <line key={`lim-${s.part}`} className={`tc-limit ${PART_CLASS[s.part]}`} x1={LEFT} x2={LEFT + plotW} y1={y} y2={y} />;
+              })}
               <g clipPath={`url(#${clip})`}>
                 {lane.series.map((s) => {
                   const pts = samples.filter((p) => typeof p[s.key] === "number");
@@ -123,15 +123,12 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
 }
 
 /**
- * Each part's temperature limit as a dashed line, named at its left end where the lines start low, clear of the
- * readings named on the right. Two limits close together share one name, so the words never sit on each other.
+ * Each part's temperature limit, named beside the lane's title: the dashed lines sit at the top of the lane, where a
+ * name on the line would cover the title or the readings named on the right.
  */
-function limitLines(series: Series[], limits: { cpu?: number; gpu?: number }, yOf: (l: number) => number, temp: (v: number) => string): { part: "cpu" | "gpu"; y: number; text?: string }[] {
-  const lines = series.flatMap((s) => (limits[s.part] ? [{ part: s.part, l: limits[s.part]!, y: yOf(limits[s.part]!), name: s.name }] : [])).sort((a, b) => a.y - b.y);
-  if (lines.length === 1) return [{ part: lines[0].part, y: lines[0].y, text: `limit ${temp(lines[0].l)}` }];
-  if (lines.length === 2 && lines[1].y - lines[0].y < 14) {
-    const words = lines[0].l === lines[1].l ? `Limit ${temp(lines[0].l)}, both` : `Limits: ${lines.map((x) => `${x.name.toLowerCase()} ${temp(x.l)}`).join(", ")}`;
-    return [{ part: lines[0].part, y: lines[0].y, text: words }, { part: lines[1].part, y: lines[1].y }];
-  }
-  return lines.map((x) => ({ part: x.part, y: x.y, text: `${x.name} limit ${temp(x.l)}` }));
+function limitWords(series: Series[], limits: { cpu?: number; gpu?: number }, temp: (v: number) => string): string | null {
+  const ls = series.flatMap((s) => (limits[s.part] ? [{ name: s.name, l: limits[s.part]! }] : []));
+  if (!ls.length) return null;
+  if (ls.length === 1 || ls.every((x) => x.l === ls[0].l)) return `dashed: limit ${temp(ls[0].l)}`;
+  return `dashed: limits, ${ls.map((x) => `${x.name.toLowerCase()} ${temp(x.l)}`).join(", ")}`;
 }
