@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { atLabel, bytesGb, canonicalNative, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { useEffect, useState } from "react";
+import { atLabel, bytesGb, canonicalNative, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -16,8 +17,11 @@ interface NativePart<O extends NativeOp> {
   does?(op: O): string | undefined;
   /** The card's heading, like a command card's: "Changes Vertical sync for game.exe". */
   title(op: O, look?: ScreenLook): string;
-  /** What it changes and where, above the values, from the op and the helper's read. `note` says whose words the value is. */
-  where(op: O, read?: string, look?: ScreenLook): { label: string; value: string; full?: string; note?: string }[];
+  /**
+   * What it changes and where, above the values, from the op and the helper's read. `note` says whose words the value
+   * is; `tone` shows the value as a status (a dot in its colour), for a fact the step only reads, like a drive's health.
+   */
+  where(op: O, read?: string, look?: ScreenLook): { label: string; value: string; full?: string; note?: string; tone?: "ok" | "warn" }[];
   /** Each value, from the helper's read before and, once it ran, after. */
   changes(op: O, before?: string, after?: string, look?: ScreenLook): NativeChange[];
   /** What else the person should see from the helper's read. */
@@ -32,8 +36,21 @@ interface NativePart<O extends NativeOp> {
   back?(op: O, look?: ScreenLook): string;
   /** What Rig checked before the card could be approved, from the helper's read: shown beside the risk, never folded away. */
   checked?(op: O, read: string | undefined): ReactNode;
-  /** The Undo button's own words, or "none" when the step has nothing to undo. */
-  button?: string | "none";
+  /** The Undo button's own words, or "none" when the step has nothing to undo; for some kinds, from the op. */
+  button?: string | "none" | ((op: O) => string | undefined);
+  /** The Undo button's words while it runs, with a button of its own. */
+  busy?: string;
+  /** A tier 1 or 2 card's answer to "Can it be undone", when it isn't Rig's usual copy and Undo: like a scan, which changes nothing. */
+  undo?(op: O): string;
+  /** It changes nothing Undo could put back, so the Changes page offers no Undo for it either. */
+  nothing?: true;
+  /** For a step that only looks, like a scan: what the card says under What changes, in place of values before and after. */
+  still?(op: O): string;
+  /**
+   * What it found, first on the card once it ran, in place of a value before and after: for a step that only looks.
+   * `chip` is the card's status in place of Applied.
+   */
+  found?(op: O, result: RunResult): { node: ReactNode; chip: { tone: "ok" | "warn" | "quiet"; text: string } } | null;
 }
 
 /**
@@ -160,7 +177,7 @@ const firmware: NativePart<FirmwareOp> = {
 };
 
 const restartToFirmware: NativePart<RestartFirmwareOp> = {
-  title: () => "Restarts into firmware setup",
+  title: () => "Restarts into BIOS setup",
   where: () => [],
   changes: () => [{ place: RESTART_WORDS.row[0], before: RESTART_WORDS.row[1], after: RESTART_WORDS.row[2] }],
   more: (_op, read) => (firmwareSealed(read) ? <p className="cc-note cc-no" role="note">{sealedLine}</p> : null),
@@ -257,8 +274,148 @@ const diskSetup: NativePart<DiskSetupOp> = {
   button: "none",
 };
 
+/** A fact's dot: green fine, amber worth knowing, red the step that matters most. Written out, as the stylesheet check reads them. */
+export const FACT_TONE = { ok: "is-ok", warn: "is-warn", bad: "is-bad" } as const;
+
+const RESTART_SECONDS = 60;
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** The minute before the restart, counted from when the card showed it was set, as the firmware restart's card counts it. */
+function RestartClock() {
+  const [from] = useState(Date.now);
+  const [now, setNow] = useState(from);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, RESTART_SECONDS - Math.floor((now - from) / 1000));
+  return <p className="cc-refused" role="timer" aria-live="off">{left > 0 ? `Restarting in ${clock(left)}. Save your work now.` : "Restarting now."} The memory test runs first, then Windows starts.</p>;
+}
+
+const memoryTest: NativePart<MemoryTestOp> = {
+  does: () => MEMORY_TEST_WORDS.does,
+  title: (op) => (op.when === "restartNow" ? "Restarts and tests memory" : "Tests memory at the next restart"),
+  where: (op) => [{ label: "When", value: op.when === "restartNow" ? "Restart in 1 minute" : "The next time you restart" }],
+  changes: (op, before, after) => memoryTestRows(op, before, after).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op, _read, _pcName, _look, word = "PC") => (
+    <ul className="gm-facts" aria-label="Before you start">
+      <li className="is-ok">Your files and settings stay. The test only reads memory.</li>
+      <li className="is-warn">It takes about 15 to 30 minutes before Windows starts. You can't use the {word} meanwhile.</li>
+      <li className="is-ok">Windows logs the result, and Rig shows it on the memory page.</li>
+      {op.when === "restartNow" && <li className="is-bad">The {word} restarts one minute after you press Apply. Save your work first.</li>}
+    </ul>
+  ),
+  red: (op, word = "PC") => op.when === "restartNow"
+    ? { kind: "lowers", words: { head: `This restarts your ${word} in one minute and tests its memory.`, chip: `Restarts the ${word}`, word: "restart" }, undo: MEMORY_TEST_WORDS.undo.restartNow, noUndo: false }
+    : { kind: "lowers", words: { head: "This changes how Windows starts once: the next restart runs Windows' memory test first.", chip: "Next restart", word: "test" }, undo: MEMORY_TEST_WORDS.undo.nextRestart, noUndo: false },
+  done: (op, _result, _look, undone) => (undone
+    ? <p className="cc-note" role="status">{op.when === "restartNow" ? "Restart cancelled. The next restart starts Windows as usual." : "The memory test is off the next restart."}</p>
+    : op.when === "restartNow" ? <RestartClock /> : <p className="cc-note" role="status">Windows' memory test runs the next time you restart. Rig shows the result on the memory page after.</p>),
+  back: (op) => MEMORY_TEST_WORDS.undo[op.when],
+  button: (op) => (op.when === "restartNow" ? "Cancel restart" : undefined),
+  busy: "Cancelling…",
+};
+
+const convertToGpt: NativePart<ConvertToGptOp> = {
+  does: () => "Converts the disk Windows starts from to GPT with Windows' own converter, keeping every file, so the BIOS can then start it the modern way (UEFI).",
+  title: () => "Converts the system disk to GPT",
+  where: (op, read) => {
+    const name = /^Disk \d+ \(([^)]+)\):/m.exec(read ?? "")?.[1];
+    return [{ label: "Disk", value: `Disk ${op.disk}${name ? `, ${name}` : ""}` }];
+  },
+  changes: (op, before, after) => gptRows(op, before, after).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: () => (
+    <ul className="gm-facts" aria-label="Before you convert">
+      {GPT_WORDS.facts.map((f) => <li key={f.text} className={FACT_TONE[f.tone]}>{f.text}</li>)}
+    </ul>
+  ),
+  red: () => ({ kind: "none", words: { head: "This converts the disk Windows starts from, and it can't be undone. Switch the BIOS to UEFI right after.", chip: "Can't be undone", word: "convert" }, undo: GPT_WORDS.undo, noUndo: true }),
+  confirm: () => "I'll switch the BIOS to UEFI right after, before Windows needs to start again.",
+  done: () => <p className="cc-note" role="status">The disk is GPT now, and your files are where they were. Next: switch the BIOS to UEFI. Until you do, Windows won't start.</p>,
+  button: "none",
+};
+
+/** The drive the helper's restore point line is about: "C: newest restore point …" is C:. */
+const lineDrive = (read: string | undefined) => /^([A-Z]:) /.exec(read ?? "")?.[1];
+
+/** Making a restore point, or turning System Protection on, from the Safety tab. Neither has an Undo. */
+const restorePoint: NativePart<RestorePointOp> = {
+  does: (op) => RESTORE_POINT_WORDS[op.action].does,
+  title: (op) => RESTORE_POINT_WORDS[op.action].title,
+  where: (_op, read) => { const d = lineDrive(read); return d ? [{ label: "Drive", value: d }] : []; },
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  undo: (op) => RESTORE_POINT_WORDS[op.action].undo,
+  done: (op, result) => {
+    if (op.action === "turnOn") {
+      const d = lineDrive(result.after) ?? "the drive Windows is on";
+      return <p className="cc-note" role="status">{`System Protection is on for ${d}. Windows makes restore points before updates and driver installs now, and Rig can make one before a change.`}</p>;
+    }
+    const n = newestLine(result.after);
+    return <p className="cc-note" role="status">{`Windows made a restore point${n ? `: ${pointWhen(new Date(n.at.replace(" ", "T")).getTime())}` : ""}. It's at the top of the list on the Safety tab.`}</p>;
+  },
+  button: "none",
+  nothing: true,
+};
+
+/** Windows' own System Restore window, from the button under a roll back's steps. Rig rolls nothing back itself. */
+const openSystemRestore: NativePart<OpenSystemRestoreOp> = {
+  does: () => OPEN_RESTORE_WORDS.does,
+  title: () => OPEN_RESTORE_WORDS.title,
+  where: () => [{ label: "Program", value: "System Restore (rstrui.exe), part of Windows" }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  undo: () => OPEN_RESTORE_WORDS.undo,
+  done: () => <p className="cc-note" role="status">System Restore is open. Follow the steps there: pick the restore point, then Next and Finish. Nothing changes if you close it.</p>,
+  button: "none",
+  nothing: true,
+};
+
+/** A drive's error scan or optimize, from its row on the storage map. Each changes no file, so none has an undo. */
+const driveCare: NativePart<DriveCareOp> = {
+  does: (op) => DRIVE_CARE_WORDS[op.action].does(op.drive),
+  title: (op) => DRIVE_CARE_WORDS[op.action].title(op.drive),
+  // A scan changes nothing, so the drive's health shows as a fact read now, not as a value it changes.
+  where: (op, read) => [
+    { label: "Drive", value: `${op.drive}:` },
+    ...(op.action === "scan" && read?.trim() ? [{ label: "Health now", value: scanWords(read), tone: scanState(read) === "healthy" ? "ok" as const : "warn" as const }] : []),
+  ],
+  changes: (op, before, after) => op.action === "scan" ? [] : (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  still: (op) => (op.action === "scan" ? "Nothing" : ""),
+  more: (op, read) => {
+    if (op.action !== "defrag") return null;
+    const f = fragmentation(read);
+    if (!f) return null;
+    return <p className="cc-note">{f.suggested ? `Windows checked ${op.drive}: and suggests optimizing it: ${f.percent}% of it is in pieces.` : `Windows checked ${op.drive}: and says it doesn't need optimizing now: only ${f.percent}% is in pieces. You can still go ahead.`}</p>;
+  },
+  // The risk line already says why (no file changes), so the undo column only answers the question.
+  undo: () => "Nothing to undo.",
+  found: (op, result) => {
+    if (op.action !== "scan") return null;
+    const state = scanState(result.after);
+    const next = scanNext(state, op.drive, op.drive === "C");
+    const tone = state === "healthy" ? "ok" : state === "unknown" || state === "scanNeeded" ? "quiet" : "warn";
+    return {
+      chip: { tone, text: state === "healthy" ? "No errors" : tone === "warn" ? "Needs a fix" : "Scanned" },
+      node: (
+        <div className={`cc-found ${tone}`} role="status">
+          <p className="cc-found-head">{next.head}</p>
+          <p className="cc-note">{next.text}</p>
+          {next.steps.length > 0 && <ol className="cc-steps" aria-label={`How to fix ${op.drive}:`}>{next.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
+        </div>
+      ),
+    };
+  },
+  done: (op, result) => {
+    if (op.action === "scan") return null;
+    if (op.action === "retrim") return <p className="cc-note" role="status">Windows retrimmed {op.drive}:, so the SSD knows which space is free.</p>;
+    const f = fragmentation(result.after);
+    return <p className="cc-note" role="status">Windows optimized {op.drive}:{f ? `. It's ${f.percent}% fragmented now` : ""}.</p>;
+  },
+  button: "none",
+  nothing: true,
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, diskSetup };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {
@@ -277,7 +434,7 @@ export function nativeOf(raw: unknown, looks?: ScreenLook[]): { op: NativeOp; pa
 /** Whether Rig won't put this native op back, by its part's own words. */
 export function nativeNoUndo(raw: unknown): boolean {
   const n = nativeOf(raw);
-  return !!n?.part.red?.(n.op).noUndo;
+  return !!n?.part.red?.(n.op).noUndo || !!n?.part.nothing;
 }
 
 /** Rig's own sentence on a native op, when its kind makes one, or null. */
@@ -316,11 +473,11 @@ export function NativeWhat({ op, part, read, look }: { op: NativeOp; part: Nativ
     <>
       {part.where(op, read, look).map((w) => (
         <p key={w.label} className="cc-where-line">
-          <span className="cc-tag">{w.label}</span> <b>{w.value}</b>{w.note && <span className="faint"> ({w.note})</span>}
+          <span className="cc-tag">{w.label}</span> {w.tone ? <span className={`chip ${w.tone}`}>{w.value}</span> : <b>{w.value}</b>}{w.note && <span className="faint"> ({w.note})</span>}
           {w.full && w.full !== w.value && <Claim className="cc-where" text={w.full} max={96} />}
         </p>
       ))}
-      <ChangeList changes={part.changes(op, read, undefined, look)} />
+      {part.still?.(op) ? <p className="cc-still">{part.still(op)}</p> : <ChangeList changes={part.changes(op, read, undefined, look)} />}
     </>
   );
 }

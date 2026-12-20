@@ -7,7 +7,7 @@ import { addressProblem } from "../makers";
 import { searchPages } from "../manualSearch";
 import { manualLink, type DiagramKind, type Manual, type ManualDiagram, type ManualHit, type ManualPage, type ManualTarget } from "../manuals";
 import type { ManualFacts } from "../manualFacts";
-import { render, sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, type SampleManual } from "./manuals";
+import { render, sampleBiosPlaces, sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, type SampleManual } from "./manuals";
 
 interface Shelf { list: Manual[]; pages: Map<string, ManualPage[]> }
 interface Sample { bytes: Uint8Array; pages: ManualPage[]; title: string; board: boolean }
@@ -115,6 +115,19 @@ export class DemoManuals {
   async facts(pcId: string, id: string): Promise<ManualFacts | null> {
     const m = this.shelf(pcId).list.find((x) => x.id === id);
     return m?.indexed && this.samples.get(id)?.board ? { manualId: id, ...structuredClone(sampleBoardFacts) } : null;
+  }
+
+  /**
+   * Where the PC's read board manual says a BIOS setting is: the page search finds it on and the path in BIOS setup.
+   * Only the demo's sample board manual says; null for any other manual, or none.
+   */
+  biosPlace(pcId: string, key: keyof typeof sampleBiosPlaces): { manual: Manual; page: number; path: string[] } | null {
+    const s = this.shelf(pcId);
+    const m = s.list.find((x) => x.indexed && x.kind === "motherboard" && this.samples.get(x.id)?.board);
+    if (!m) return null;
+    const place = sampleBiosPlaces[key];
+    const hit = searchPages([{ manual: m, pages: s.pages.get(m.id) ?? [] }], place.name, { limit: 5 }).find((h) => h.page === place.page);
+    return hit ? { manual: structuredClone(m), page: hit.page, path: [...place.path] } : null;
   }
 
   async remove(pcId: string, id: string) {

@@ -8,6 +8,7 @@
 
 import table from "./rules/firmware.json";
 import type { DiffRow } from "./model";
+import type { Change } from "./client";
 
 export type FirmwareMaker = keyof typeof table.makers;
 export const FIRMWARE_MAKERS = Object.keys(table.makers) as FirmwareMaker[];
@@ -125,7 +126,20 @@ export function firmwareRows(op: FirmwareOp, before?: string, after?: string): D
 }
 
 export const RESTART_WORDS = {
-  tier: "Restarts this PC in one minute and opens its firmware setup. Save your work first; Cancel stops it.",
-  title: "Restarted into firmware setup",
-  row: ["Next restart", "Starts Windows", "Opens firmware setup"] as DiffRow,
+  tier: "Restarts this PC in one minute and opens its BIOS setup. Save your work first; Cancel stops it.",
+  title: "Restarted into BIOS setup",
+  row: ["Next restart", "Starts Windows", "Opens BIOS setup"] as DiffRow,
 };
+
+/**
+ * A restart into firmware setup as the changes log keeps it, once the helper checked it after the restart: when it was
+ * set, its undo id and what the check said changed and didn't (memory speed, Secure Boot, the TPM, virtualization, boot
+ * mode, the BIOS version, the 2023 Secure Boot certificates). The newest first; null when none was checked yet.
+ */
+export function restartChecked(changes: Change[], undoId?: string): { at: string; says: string; undoId: string } | null {
+  for (const c of [...changes].sort((x, y) => y.at.localeCompare(x.at))) {
+    const a = c.applied.find((x) => x.step.kind === "native" && x.step.op.name === "restartToFirmware" && (!undoId || (x.undo.kind !== "fix" && x.undo.id === undoId)));
+    if (a && a.undo.kind !== "fix" && c.result.trim()) return { at: c.at, says: c.result.trim(), undoId: a.undo.id };
+  }
+  return null;
+}

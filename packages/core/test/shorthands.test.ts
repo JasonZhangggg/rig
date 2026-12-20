@@ -115,7 +115,8 @@ describe("policyCommand", () => {
     expect(verdict(policyCommand({ ...gameDvr, key: "Microsoft\\Windows NT\\Terminal Services", name: "fDenyTSConnections" }))).toMatchObject({ status: "refused", why: "never" });
     expect(verdict(policyCommand({ ...gameDvr, key: "Microsoft\\Windows\\System\\Scripts\\Startup", name: "x", type: "string", value: "C:\\x.cmd" }))).toMatchObject({ status: "refused", why: "never" });
     expect(verdict(policyCommand({ ...gameDvr, key: "Microsoft\\Windows Defender", name: "DisableAntiSpyware", value: 1 }))).toMatchObject({ status: "allowed", tier: 3 });
-    expect(verdict(policyCommand({ ...gameDvr, key: "Microsoft\\WindowsFirewall\\StandardProfile", name: "EnableFirewall", value: 0 }))).toMatchObject({ status: "allowed", tier: 3 });
+    expect(verdict(policyCommand({ ...gameDvr, key: "Microsoft\\WindowsFirewall\\StandardProfile", name: "EnableFirewall", value: 0 }))).toMatchObject({ status: "refused", why: "never" });
+    expect(verdict(policyCommand({ ...gameDvr, key: "Microsoft\\WindowsFirewall", name: "PolicyVersion", value: 1 }))).toMatchObject({ status: "allowed", tier: 3 });
   });
 });
 
@@ -247,5 +248,14 @@ describe("the task shorthand's paths", () => {
     for (const path of ["\\Microsoft\\Windows\\..\\Windows\\WindowsUpdate\\Scheduled Start", "\\Microsoft\\Windows\\.\\Windows Defender\\Windows Defender Scheduled Scan", "\\Microsoft\\Windows\\Autochk\\.."]) {
       expect(typeof taskCommand({ path, enabled: false }), path).toBe("string");
     }
+  });
+});
+
+describe("appCommand", () => {
+  it("won't install a tool that lets someone else in or reads saved passwords, and still takes one off", () => {
+    expect(verdict(appCommand({ id: "RustDesk.RustDesk", action: "install", source: "winget" }))).toMatchObject({ status: "refused", why: "never", refused: expect.stringContaining("lets someone else into this PC") });
+    expect(verdict(appCommand({ id: "NirSoft.WebBrowserPassView", action: "install", source: "winget" }))).toMatchObject({ status: "refused", why: "never", refused: expect.stringContaining("reads saved passwords") });
+    expect(verdict(appCommand({ id: "AnyDesk.AnyDesk", action: "uninstall", source: "winget" }))).toMatchObject({ status: "allowed" });
+    expect(verdict(appCommand({ id: "VideoLAN.VLC", action: "install", source: "winget" }))).toMatchObject({ status: "allowed", tier: 2 });
   });
 });

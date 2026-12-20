@@ -20,12 +20,12 @@ async function context(): Promise<ChatContext> {
 const propose = (step: Record<string, unknown>) => ({ title: "Set up the new drive", why: "So it shows in File Explorer.", steps: [{ diskSetup: step }] }) as unknown as ProposeInput;
 
 describe("Setting up a new drive from Ask", () => {
-  it("points Ask at {diskSetup} for a blank disk only, and keeps partitioning and formatting never for drives with partitions", () => {
+  it("points Ask at {diskSetup} for a blank disk only, with the disk red cards for a second drive that has partitions and never Windows' own", () => {
     const tool = toolDefinitions.find((t) => t.name === "propose_change")!;
     expect(tool.description).toContain("to set up a new drive that isn't set up yet {diskSetup}, never a command");
     expect(JSON.stringify(tool.input_schema)).toContain("diskSetup");
-    expect(SYSTEM).toMatch(/A disk in the PC block with blank is a new drive.*\{diskSetup\}.*never to wipe or reformat a drive: for a drive that has partitions or files, give the steps with show_steps/);
-    expect(SYSTEM).toContain("partitioning or formatting the system drive or any drive that already has partitions");
+    expect(SYSTEM).toMatch(/A disk in the PC block with blank is a new drive.*\{diskSetup\}.*never to wipe or reformat a drive: a second drive that has partitions or files is erased or re-divided only on a red card/);
+    expect(SYSTEM).toContain("(5) erasing or re-dividing the drive Windows runs from");
     expect(SYSTEM).not.toMatch(/boot entries, partitioning or formatting the system drive, or BitLocker/);
   });
 

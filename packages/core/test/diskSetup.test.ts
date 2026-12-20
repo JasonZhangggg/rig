@@ -39,7 +39,7 @@ describe("setting up a new drive: the op", () => {
     expect(no({ label: "A".repeat(33) })).toBe("The name can be at most 32 characters with NTFS.");
   });
 
-  it("is always Rig's strongest check, needs Windows' prompt, and isn't offered after outside text", () => {
+  it("is always Rig's strongest check, needs Windows' prompt, and asks for the typed word after outside text", () => {
     expect(checkStep(step())).toMatchObject({ status: "allowed", tier: 3, admin: true });
     expect(cardTier([step()])).toBe(3);
     const v = checkStep(step());
@@ -47,14 +47,15 @@ describe("setting up a new drive: the op", () => {
       "Windows writes a new partition table and file system on the drive.",
       "Rig checked the drive is empty, and checks again right before it runs. It never sets up a drive with anything on it.",
     ]);
-    expect(checkStep(step(), { tainted: true })).toMatchObject({ status: "refused", why: "tainted" });
+    expect(checkStep(step(), { tainted: true })).toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining([expect.stringContaining("asks you to type the word")]) });
     expect(checkStep(step({ letter: "C" }))).toMatchObject({ status: "refused" });
   });
 
-  it("leaves partitioning and formatting on the never list for any command", () => {
-    for (const script of ["Initialize-Disk -Number 1 -PartitionStyle GPT", "New-Partition -DiskNumber 1 -UseMaximumSize", "Format-Volume -DriveLetter E -FileSystem NTFS", "Clear-Disk -Number 1", "diskpart /s x.txt", "format E: /q"]) {
-      expect(checkScript(script, "run")).toMatchObject({ status: "refused", why: "never" });
+  it("leaves the disk commands on red cards the helper checks, and diskpart and format refused", () => {
+    for (const script of ["Initialize-Disk -Number 1 -PartitionStyle GPT", "New-Partition -DiskNumber 1 -UseMaximumSize", "Format-Volume -DriveLetter E -FileSystem NTFS", "Clear-Disk -Number 1 -RemoveData"]) {
+      expect(checkScript(script, "run"), script).toMatchObject({ status: "allowed", tier: 3 });
     }
+    for (const script of ["diskpart /s x.txt", "format E: /q"]) expect(checkScript(script, "run"), script).toMatchObject({ status: "refused" });
   });
 
   it("reads the helper's lines into the card's words, before and after", () => {

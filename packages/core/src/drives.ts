@@ -9,6 +9,7 @@ import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { driveTemp } from "./limits";
 import { driveName } from "./driveName";
 import { diskSpaceGb } from "./space";
+import { isOptaneModule, isOptanePair, optaneModuleName, optanePairName } from "./optane";
 
 export const fillLabel: Record<DriveFill["kind"], string> = {
   windows: "Windows", apps: "Apps", games: "Games", files: "Your files", system: "Page and sleep files", other: "Other", free: "Free",
@@ -106,7 +107,7 @@ export function driveMaps(inv: Pick<Inventory, "disks" | "volumes">, scan: Stora
     const hasVol = volumes.length > 0;
     const winGb = fills.find((f) => f.kind === "windows")?.gb ?? 0;
     return {
-      model: disk ? driveName(disk) : "Other drives",
+      model: !disk ? "Other drives" : isOptaneModule(disk.model) ? optaneModuleName(disk.model) : isOptanePair(disk.model) ? optanePairName(disk.model) : driveName(disk),
       media: disk?.media ?? "unknown",
       sizeGb: Math.round(disk ? diskSpaceGb(disk.sizeGb) : volumes.reduce((n, v) => n + v.sizeGb, 0)),
       ...(disk ? { soldGb: disk.sizeGb } : {}),
@@ -129,6 +130,7 @@ export function driveMaps(inv: Pick<Inventory, "disks" | "volumes">, scan: Stora
       ...(disk?.external ? { external: true } : {}),
       ...(disk?.link ? { link: disk.link } : {}),
       ...(disk?.blank && disk.number != null && !hasVol ? { blank: { disk: disk.number, ...disk.blank } } : {}),
+      ...(disk && isOptaneModule(disk.model) ? { optane: "module" as const } : disk && isOptanePair(disk.model) ? { optane: "paired" as const } : {}),
     };
   });
   return maps.sort((a, b) => Number(b.system) - Number(a.system));

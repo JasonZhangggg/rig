@@ -69,6 +69,8 @@ public static class Inventory
             memory = Memory(),
             disks,
             volumes = Volumes(numbers),
+            // The SATA controller's mode and Intel's storage apps, for Intel Optane Memory (StorageMode.cs).
+            storage = StorageMode.Read(),
             battery,
             displays = Displays(),
         };
