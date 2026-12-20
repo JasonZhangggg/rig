@@ -8,8 +8,6 @@ import { cleanAskContext } from "./askContext";
 import type { ComputerCaller, ComputerHost } from "./computer";
 import type { Manual, ManualHit, ManualPage } from "./manuals";
 import type { PC } from "./model";
-import type { ComputerHost } from "./computer";
-import type { ChatWho } from "./computerGate";
 import type { PCEvent, Recording, RecordingInfo, RecordingRequest } from "./recordings";
 import type { Inventory, SystemFacts } from "./telemetry";
 
@@ -28,15 +26,13 @@ export interface AiData {
   changes?(id: string): Promise<Change[]>;
   searchManuals(id: string, query: string, opts?: { manualId?: string; limit?: number }): Promise<ManualHit[]>;
   manualPage(id: string, mid: string, n: number): Promise<ManualPage | null>;
-  /** The PC's app windows, gated for this caller. Missing, or null, where Rig can't drive apps (the website, an old helper). */
-  computer?(caller: ComputerCaller): ComputerHost | null;
+  /**
+   * The PC's app windows for one answer (or one MCP call), through the app's gate as this caller's. Call `done` when it
+   * ends. Missing where Rig can't drive apps (the website).
+   */
+  computer?(caller: ComputerCaller): ComputerHost;
   /** The PC Rig runs on, for an AI app connected over MCP. Missing where Rig doesn't run on a PC. */
   here?(): Promise<AiHere | null>;
-  /**
-   * Computer use for one answer: looking and acting in this PC's windows through the app's gate. Call `done` when the
-   * answer ends. Missing where Rig can't drive apps.
-   */
-  computer?(who: ChatWho): ComputerHost & { done(): void };
 }
 
 export interface AiHere {

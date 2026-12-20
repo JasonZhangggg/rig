@@ -156,6 +156,15 @@ export class McpServer {
     };
     if (typeof here === "string") { entry.text = "Tried to use Rig's tools"; return done(text(here, true), here); }
     const { ctx, settle } = here;
+    // Each call gets its own gate host; what the gate keeps for this peer's conversation outlives it.
+    try {
+      return await this.peerCall(peerId, name, args, ctx, settle, entry, done);
+    } finally {
+      ctx.computer?.done();
+    }
+  }
+
+  private async peerCall(peerId: string, name: string, args: object, ctx: ChatContext, settle: Exclude<Here, string>["settle"], entry: McpActivity, done: (r: CallResult, error?: string) => CallResult): Promise<CallResult> {
     if (name === "describe_pc") { entry.text = `Looked over the readings from ${ctx.view.name}`; return done(text(describePC(ctx))); }
     const prior = this.sessions.get(peerId);
     entry.text = activityFor(name, args, ctx, prior) ?? `Used ${name.replace(/_/g, " ")}`;
@@ -165,6 +174,7 @@ export class McpServer {
       ...(prior?.screen ? { screen: prior.screen } : {}),
     };
     this.sessions.set(peerId, s);
+    if (ctx.computerTaint) ctx.computerTaint.now = () => s.tainted;
     let failed: string | undefined;
     const emit = async (e: ChatEvent) => {
       const ended = e.type === "probe" ? await settle(e) : e;

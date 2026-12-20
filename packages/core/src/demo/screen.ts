@@ -1,7 +1,7 @@
 // The demo's pretend windows for computer use: Settings, with Night light on its Display page. Nothing on the PC moves.
-import type { ScreenAction, ScreenTree, ScreenWindow } from "../computer";
-import type { ClassifyReply, HelperActReply, ScreenHelper } from "../computerGate";
-import type { ActingApp } from "../permissions";
+import type { ActResult, ScreenAction, ScreenHelper, ScreenTree, ScreenWindow } from "../computer";
+import type { ActingApp, Classified } from "../permissions";
+import { refusedClassified, refusedResult } from "../screenReplies";
 
 export const DEMO_SETTINGS_WINDOW = "1001";
 export const DEMO_NIGHT_LIGHT = "night";
@@ -17,7 +17,7 @@ export class DemoScreen implements ScreenHelper {
   private n = 0;
 
   async windows() { return WINDOWS; }
-  async open(app: string) { return WINDOWS.find((w) => w.known === app) ?? { refused: "Rig doesn't know how to open that app." }; }
+  async open(app: string) { return WINDOWS.find((w) => w.known === app) ?? refusedResult("Rig doesn't know how to open that app."); }
   async shot(window: string) { return { window, png: PIXEL, width: 1, height: 1, scale: 1, clean: false }; }
 
   async tree(window: string): Promise<ScreenTree> {
@@ -30,8 +30,8 @@ export class DemoScreen implements ScreenHelper {
     };
   }
 
-  async classify(_window: string, action: ScreenAction): Promise<ClassifyReply> {
-    if (action.via !== "element" || action.node !== DEMO_NIGHT_LIGHT || action.verb !== "toggle") return { refused: "The demo only switches Night light." };
+  async classify(_window: string, action: ScreenAction): Promise<Classified> {
+    if (action.via !== "element" || action.node !== DEMO_NIGHT_LIGHT || action.verb !== "toggle") return refusedClassified("The demo only switches Night light.", action);
     return {
       nonce: `demo${++this.n}`, expiresAt: new Date(Date.now() + 60_000).toISOString(), app: SETTINGS,
       target: { type: "Button", kind: "switch", name: "Night light", automationId: "NightLightToggle", password: false, inDocument: false, resolved: true },
@@ -39,8 +39,8 @@ export class DemoScreen implements ScreenHelper {
     };
   }
 
-  async act(): Promise<HelperActReply> {
+  async act(): Promise<ActResult> {
     this.on = !this.on;
-    return { outcome: "acted", front: "same" };
+    return { done: true, words: "Done.", front: "same" };
   }
 }

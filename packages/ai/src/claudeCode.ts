@@ -233,12 +233,18 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       const cc = await ready(host);
       const made = await chatContext(req, deps.data(), deps.now(), read, "claude-code");
       const prompt = typeof made === "string" ? null : conversationPrompt(req.messages, made.ctx.timeZone);
-      if (typeof made === "string" || !prompt) { onEvent({ type: "error", message: typeof made === "string" ? made : "Ask a question first." }); onEvent({ type: "done" }); return; }
+      if (typeof made === "string" || !prompt) {
+        if (typeof made !== "string") made.ctx.computer?.done();
+        onEvent({ type: "error", message: typeof made === "string" ? made : "Ask a question first." });
+        onEvent({ type: "done" });
+        return;
+      }
       const { ctx, turn } = made;
       const s: ToolSession = {
         tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), looks: [],
         question: [...req.messages].reverse().find((m) => m.from === "you")?.text ?? "", round: 0, resumes: 0,
       };
+      if (ctx.computerTaint) ctx.computerTaint.now = () => s.tainted;
       const stream = new AnswerStream(ctx, s, onEvent);
       // A peer with this id gets this answer's tools, so it can't be one another program could guess.
       const session = crypto.randomUUID();
@@ -259,6 +265,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       } finally {
         stream.end();
         runs.delete(session);
+        ctx.computer?.done();
       }
       if (problem) onEvent({ type: "error", message: problem });
       else {

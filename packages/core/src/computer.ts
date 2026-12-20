@@ -92,11 +92,14 @@ export interface PermissionAsk {
 
 /**
  * Who is driving, for the app's gate. Only Rig's own chat (the API key way) gets the person's mode and Always allows;
- * Rig's Claude Code runs and AI apps over MCP always ask. `chat` scopes the "let Rig look at this app" question.
+ * Rig's Claude Code runs and AI apps over MCP always ask. `chat` keys what the gate keeps for a conversation (which apps
+ * the person let Rig look at), so it holds across answers and across an MCP peer's calls, each of which gets a new host.
+ * `tainted`: the conversation has read outside text (the web, a manual) that the gate can't see; it only ever adds asks.
  */
 export interface ComputerCaller {
   by: "chat" | "claude-code" | "mcp";
   chat: string;
+  tainted?: () => boolean;
 }
 
 export interface ComputerHost {
@@ -108,6 +111,23 @@ export interface ComputerHost {
   /** Looking: asks the person once per app per chat before the first shot or tree of it. */
   shot(window: string): Promise<ScreenShot | ActResult>;
   tree(window: string, opts?: { depth?: number; find?: string }): Promise<ScreenTree | ActResult>;
-  /** Acting: classify, decide, maybe ask, then act. One call per step; the AI never sees a nonce. */
+  /** Acting: classify, decide, maybe ask, then act. One call per step; the AI never sees a nonce. A window with `actRefused` is refused here without a card. */
   act(window: string, action: ScreenAction): Promise<ActResult>;
+  /** The answer (or the MCP call) ended: Stop leaves the chat box once no answer is driving. */
+  done(): void;
+}
+
+/**
+ * The helper's screen verbs, one call each, with its answers already read at the boundary (screenReplies.ts). LocalClient
+ * implements it over the helper; the gate is the only caller. A refusal comes back as an ActResult, or for `classify` as
+ * a classification with `refused` and no nonce.
+ */
+export interface ScreenHelper {
+  windows(): Promise<ScreenWindow[]>;
+  open(app: string): Promise<ScreenWindow | ActResult>;
+  shot(window: string): Promise<ScreenShot | ActResult>;
+  tree(window: string, opts?: { depth?: number; find?: string }): Promise<ScreenTree | ActResult>;
+  classify(window: string, action: ScreenAction): Promise<Classified>;
+  /** Does the one step a nonce was issued for. A window, program or control that isn't what was classified answers `changed`. */
+  act(nonce: string): Promise<ActResult>;
 }

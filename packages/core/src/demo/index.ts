@@ -527,7 +527,7 @@ export class DemoClient implements RigClient {
 
   /** Rig switches Night light in the demo's pretend Settings, through the same gate and cards as on a PC. */
   private async driveDemo(history: ChatMessage[], doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>) {
-    const host = this.computer.host({ chatId: history.find((m) => m.from === "you")?.id ?? "demo" });
+    const host = this.computer.host({ by: "chat", chat: history.find((m) => m.from === "you")?.id ?? "demo" });
     try {
       await doing("Looking at Settings");
       const tree = await host.tree(DEMO_SETTINGS_WINDOW);

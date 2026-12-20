@@ -4,7 +4,7 @@
 // first), and, when signed in, uploads the view so the website shows it and
 // reaches the other PCs on the account.
 
-import { ComputerGate, type ScreenHelper } from "./computerGate";
+import { ComputerGate } from "./computerGate";
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "./manuals";
 import { searchPages } from "./manualSearch";
 import { factsFromManual, type ManualFacts } from "./manualFacts";
@@ -31,8 +31,7 @@ import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, typ
 import { CustomLog, customRecordings, type ProbeStatus } from "./probes";
 import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec } from "./reads";
 import { isLook, lookText, screenLookReply, screenWords, type ScreenLook } from "./screen";
-import type { ActResult, ScreenAction, ScreenShot, ScreenTree, ScreenWindow } from "./computer";
-import type { Classified } from "./permissions";
+import type { ScreenHelper } from "./computer";
 import { actReply, classifiedReply, helperAction, openReply, refusedClassified, refusedResult, shotReply, treeReply, windowNumber, windowsReply } from "./screenReplies";
 import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
@@ -84,20 +83,6 @@ export interface HelperLink {
   read?(req: PcReadSpec): Promise<string>;
   /** Command and native steps: check, preview, apply, undo and read (StepRpc). Missing on helpers before general commands. */
   step?: StepLink["step"];
-}
-
-/**
- * Computer use's calls to the helper, one each, with its answer read at the boundary (screenReplies.ts). Nothing here
- * decides whether a step runs: the app's gate does that with `classify`'s answer, and only then hands `act` the nonce.
- */
-export interface ScreenHelper {
-  windows(): Promise<ScreenWindow[]>;
-  open(app: string): Promise<ScreenWindow | ActResult>;
-  shot(window: string): Promise<ScreenShot | ActResult>;
-  tree(window: string, opts?: { depth?: number; find?: string }): Promise<ScreenTree | ActResult>;
-  /** A refusal comes back as a classification with `refused` and no nonce. */
-  classify(window: string, action: ScreenAction): Promise<Classified>;
-  act(nonce: string): Promise<ActResult>;
 }
 
 /** What the app says when the helper is from before computer use. */
@@ -164,8 +149,6 @@ export interface LocalOptions {
   approveStep?: ((nonce: string, hash: string) => Promise<void>) | null;
   /** The person's own AI, which answers on this device. */
   ai?: RigAi | null;
-  /** The helper's screen verbs. With them, Rig's AI can look at and act in apps through the gate in `computer`. */
-  screen?: ScreenHelper | null;
 }
 
 const EVENTS_DAYS = 30;
@@ -297,8 +280,9 @@ export class LocalClient implements RigClient {
 
   constructor(private link: HelperLink, private store: LocalStore, private cloud: CloudClient | null, opts: LocalOptions = {}) {
     this.chatStore = kvChats(store);
-    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, screen: null, ...opts };
-    if (this.o.screen) this.computer = new ComputerGate({ helper: this.o.screen, store });
+    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts };
+    // Computer use needs the helper's step channel; without it the AI isn't offered app windows at all.
+    if (link.step) this.computer = new ComputerGate({ helper: this.screen, store });
     else delete (this.aiData as Partial<AiData>).computer;
     this.recorder = new Recorder({
       pcId: () => this.id, source: link, store, now: () => this.o.now(), limits: () => limitsOf(this.view()), chip: () => this.chip,

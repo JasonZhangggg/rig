@@ -4,31 +4,9 @@
 // the mode and Always allows read from the app's store right then, a card asks when it must, and only then does the
 // helper get the nonce. The tables below hold each step's choices; nothing the AI passes reaches the mode or a grant.
 
-import type { ActResult, ComputerHost, PermissionAsk, ScreenAction, ScreenShot, ScreenTree, ScreenWindow } from "./computer";
+import type { ActResult, ComputerCaller, ComputerHost, PermissionAsk, ScreenAction, ScreenHelper, ScreenShot, ScreenWindow } from "./computer";
 import { decide, grantExpired, grantFrom, PLAN_WORDS, scopeFor, type Classified, type Decision, type Grant, type Mode, type Outcome, type Scope, type Subject } from "./permissions";
 import rulesJson from "./rules/commands.json";
-
-/** The helper's screen verbs, as LocalClient calls them. Each answers the helper's own reply, already checked. */
-export interface ScreenHelper {
-  windows(): Promise<ScreenWindow[]>;
-  shot(window: string): Promise<ScreenShot | { refused: string }>;
-  tree(window: string, opts?: { depth?: number; find?: string }): Promise<ScreenTree | { refused: string }>;
-  /** Opens an app named in rules/apps.json and answers its window. */
-  open(app: string): Promise<ScreenWindow | { refused: string }>;
-  classify(window: string, action: ScreenAction): Promise<ClassifyReply>;
-  /** Does the one step a nonce was issued for. */
-  act(nonce: string): Promise<HelperActReply>;
-}
-
-export type ClassifyReply = Classified | { refused: string };
-
-/**
- * How screen.act ended. `changed`: the window, the program or the control isn't what the person was asked about.
- * `unsure`: the worker stopped before it said what it did.
- */
-export type HelperActReply =
-  | { outcome: "acted" | "partly"; front: "same" | "app" | "other"; says?: string }
-  | { outcome: "refused" | "changed" | "stopped" | "expired" | "unsure"; says: string };
 
 /** Mode and Always allows, kept per PC in the app's store under PERMISSIONS_KEY. */
 export interface PermissionSettings { mode: Mode; grants: Grant[] }
@@ -69,9 +47,6 @@ export interface ComputerControls {
   stop(): void;
 }
 
-/** Who is asking. Claude Code and the Claude app (`peer`) always get a card. `tainted`: the chat read outside text. */
-export interface ChatWho { chatId: string; peer?: "mcp" | "claudeCode"; tainted?: () => boolean }
-
 /** The apps Rig never looks at or touches, grouped with Rig's words for why. */
 export const NEVER_APPS: { says: string; images: string[] }[] = (rulesJson as unknown as { screen: { refuse: { says: string; images: string[] }[]; settings: { image: string } } }).screen.refuse
   // Settings is opened only at a listed page, not refused outright, so it isn't one of these.
@@ -82,27 +57,8 @@ const WORDS = {
   denied: "You said no to this step, so Rig left it.",
   stopped: "You pressed Stop, so Rig stopped.",
   gone: "That window has closed.",
-  done: "Done.",
-  partly: "Rig did only part of this, so check the app.",
+  unchecked: "Rig couldn't check this step, so it left it.",
 } as const;
-
-const FRONT: Record<"same" | "app" | "other", string> = { same: "", app: " The app opened another window.", other: " Another window is in front now." };
-
-const says = (r: HelperActReply) => r.says ?? "";
-const front = (r: HelperActReply) => ("front" in r ? r.front : "other");
-
-/** The helper's ending, as the AI and the person hear it. */
-const RESULT: Record<HelperActReply["outcome"], (r: HelperActReply) => ActResult> = {
-  acted: (r) => ({ done: true, words: WORDS.done + FRONT[front(r)], front: front(r) }),
-  partly: (r) => ({ done: true, words: WORDS.partly + FRONT[front(r)], front: front(r) }),
-  refused: (r) => ({ done: false, why: "refused", words: says(r) }),
-  changed: (r) => ({ done: false, why: "changed", words: says(r) }),
-  stopped: (r) => ({ done: false, why: "stopped", words: says(r) }),
-  expired: (r) => ({ done: false, why: "expired", words: says(r) }),
-  // It may have acted before it stopped: not a refusal, and the words say to check.
-  unsure: (r) => ({ done: false, why: "stopped", words: says(r) }),
-};
-const ended = (r: HelperActReply): ActResult => RESULT[r.outcome](r);
 
 /** Rig's verb for each step, by how it reaches the app. */
 const VERB: Record<string, string> = {
@@ -128,7 +84,8 @@ export function doingWords(action: ScreenAction, c: Classified, app: string): st
 const textOf = (a: ScreenAction) => (a.via === "keys" ? a.text : a.via === "element" && a.verb === "setValue" ? a.value : undefined);
 
 const appName = (image: string) => image.split(/[\\/]/).pop()!.replace(/\.exe$/i, "");
-const lookKey = (w: Pick<ScreenWindow, "known" | "image">) => (w.known ? `k:${w.known.toLowerCase()}` : `i:${w.image.toLowerCase()}`);
+// One consent covers an app and its pages: "Settings > Night light" is Settings.
+const lookKey = (w: Pick<ScreenWindow, "known" | "image">) => (w.known ? `k:${w.known.split(" > ")[0].trim().toLowerCase()}` : `i:${w.image.toLowerCase()}`);
 
 const sameScope = (a: Scope, b: Scope) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -155,7 +112,7 @@ export function readPermissions(raw: unknown, now: Date): PermissionSettings {
 }
 
 /** One answer's work in a chat. Stop ends it; the next answer gets a new one. */
-interface Run { who: ChatWho; stopped: boolean; drove: boolean; shots: Map<string, ScreenShot>; windows: Map<string, ScreenWindow>; lookDenied: Set<string> }
+interface Run { who: ComputerCaller; stopped: boolean; drove: boolean; windows: Map<string, ScreenWindow>; lookDenied: Set<string> }
 
 type Ctx = { tainted: boolean; now: Date };
 
@@ -179,6 +136,8 @@ export class ComputerGate implements ComputerControls {
   private looks = new Map<string, Set<string>>();
   /** Chats that took in a picture or a tree, which count as outside text. */
   private sawOutside = new Set<string>();
+  /** The last picture of each window, by chat, for a card's crop: an MCP peer gets a new host for every call. */
+  private shots = new Map<string, ScreenShot>();
   /** Look cards up now, by chat and app, so two looks at once share one. */
   private asking = new Map<string, Promise<boolean>>();
   private n = 0;
@@ -221,6 +180,7 @@ export class ComputerGate implements ComputerControls {
   forget(chatId: string): void {
     this.looks.delete(chatId);
     this.sawOutside.delete(chatId);
+    for (const k of [...this.shots.keys()]) if (k.startsWith(`${chatId}\n`)) this.shots.delete(k);
   }
 
   // ----- the store -----
@@ -257,9 +217,9 @@ export class ComputerGate implements ComputerControls {
 
   // ----- the AI's side -----
 
-  /** The ComputerHost for one answer in a chat. `done` when the answer ends, so Stop leaves the chat box. */
-  host(who: ChatWho): ComputerHost & { done(): void } {
-    const run: Run = { who, stopped: false, drove: false, shots: new Map(), windows: new Map(), lookDenied: new Set() };
+  /** The ComputerHost for one answer in a chat, or one MCP call. `done` when it ends, so Stop leaves the chat box. */
+  host(who: ComputerCaller): ComputerHost {
+    const run: Run = { who, stopped: false, drove: false, windows: new Map(), lookDenied: new Set() };
     this.runs.add(run);
     return {
       mode: () => this.s.mode,
@@ -267,7 +227,7 @@ export class ComputerGate implements ComputerControls {
       open: (app) => this.open(run, app),
       shot: (w) => this.look(run, w, async () => {
         const r = await this.helper.shot(w);
-        if (!("refused" in r)) run.shots.set(w, r);
+        if (!("done" in r)) this.shots.set(`${who.chat}\n${w}`, r);
         return r;
       }),
       tree: (w, opts) => this.look(run, w, () => this.helper.tree(w, opts)),
@@ -291,7 +251,7 @@ export class ComputerGate implements ComputerControls {
 
   /** Whether the person lets Rig look at this app in this chat: asked once, the answer kept for the chat. */
   private allowedToLook(run: Run, key: string, app: string, opens?: boolean): Promise<boolean> {
-    const chat = run.who.chatId;
+    const chat = run.who.chat;
     if (this.looks.get(chat)?.has(key)) return Promise.resolve(true);
     if (run.lookDenied.has(key)) return Promise.resolve(false);
     const id = `${chat}\n${key}`;
@@ -308,7 +268,7 @@ export class ComputerGate implements ComputerControls {
     return asked;
   }
 
-  private async look<T>(run: Run, window: string, get: () => Promise<T | { refused: string }>): Promise<T | ActResult> {
+  private async look<T extends object>(run: Run, window: string, get: () => Promise<T | ActResult>): Promise<T | ActResult> {
     if (run.stopped) return { done: false, why: "stopped", words: WORDS.stopped };
     const w = await this.windowOf(run, window);
     if (!w) return { done: false, why: "refused", words: WORDS.gone };
@@ -318,9 +278,9 @@ export class ComputerGate implements ComputerControls {
     this.set({ driving: name });
     if (!(await this.allowedToLook(run, lookKey(w), name))) return { done: false, why: run.stopped ? "stopped" : "denied", words: run.stopped ? WORDS.stopped : WORDS.lookDenied(name) };
     const r = await get();
-    if (r && typeof r === "object" && "refused" in r) return { done: false, why: "refused", words: (r as { refused: string }).refused };
-    this.sawOutside.add(run.who.chatId);
-    return r as T;
+    if ("done" in r) return r;
+    this.sawOutside.add(run.who.chat);
+    return r;
   }
 
   private async open(run: Run, app: string): Promise<ScreenWindow | ActResult> {
@@ -330,7 +290,7 @@ export class ComputerGate implements ComputerControls {
     if (mode === "plan") return { done: false, why: "plan", words: PLAN_WORDS };
     if (!(await this.allowedToLook(run, lookKey({ known: app, image: "" }), app, true))) return { done: false, why: run.stopped ? "stopped" : "denied", words: run.stopped ? WORDS.stopped : WORDS.lookDenied(app) };
     const r = await this.helper.open(app);
-    if (!("window" in r)) return { done: false, why: "refused", words: r.refused };
+    if ("done" in r) return r;
     if (r.refused) return { done: false, why: "refused", words: r.refused };
     run.windows.set(r.window, r);
     return r;
@@ -338,27 +298,29 @@ export class ComputerGate implements ComputerControls {
 
   private async act(run: Run, window: string, action: ScreenAction): Promise<ActResult> {
     if (run.stopped) return { done: false, why: "stopped", words: WORDS.stopped };
+    const w = await this.windowOf(run, window);
+    // Rig only looks at this window (File Explorer, a browser, a terminal): no card can let it act there.
+    if (w?.actRefused) return { done: false, why: "refused", words: w.actRefused };
     const c = await this.helper.classify(window, action);
     // A refusal comes without a nonce: nothing can act on it.
-    if (!("nonce" in c)) return { done: false, why: "refused", words: c.refused };
-    const w = await this.windowOf(run, window);
+    if (c.refused || !c.nonce) return { done: false, why: "refused", words: c.refused ?? WORDS.unchecked };
     const app = w?.known ?? appName(c.app.image);
     run.drove = true;
     this.set({ driving: app });
 
     // Read now, not when the answer started: the person may have changed the mode or revoked a grant since.
     const stored = await this.settings();
-    const peer = run.who.peer !== undefined;
+    const peer = run.who.by !== "chat";
     const mode: Mode = peer && stored.mode !== "plan" ? "ask" : stored.mode;
     const grants = peer ? [] : stored.grants;
-    const ctx = { tainted: this.sawOutside.has(run.who.chatId) || !!run.who.tainted?.(), now: this.now() };
+    const ctx = { tainted: this.sawOutside.has(run.who.chat) || !!run.who.tainted?.(), now: this.now() };
     const subject: Subject = { kind: "screen", action: c };
     const outcome = decide(subject, mode, grants, ctx);
 
     const step = await this.judge(run, outcome, subject, { mode, grants, ctx, app, action, c, window });
     if (step !== "go") return step;
     if (run.stopped) return { done: false, why: "stopped", words: WORDS.stopped };
-    return ended(await this.helper.act(c.nonce));
+    return this.helper.act(c.nonce);
   }
 
   /** The gate's table: what each outcome of `decide` leads to. "go" sends the nonce to the helper. */
@@ -372,13 +334,13 @@ export class ComputerGate implements ComputerControls {
       if (o.grant) await this.used(o.grant);
       return "go";
     }
-    const shot = run.shots.get(x.window);
+    const shot = this.shots.get(`${run.who.chat}\n${x.window}`);
     const ask: PermissionAsk = {
       classified: x.c, app: x.app, doing: doingWords(x.action, x.c, x.app), why: o.why, canAlways: o.canAlways,
       ...(textOf(x.action) !== undefined ? { text: textOf(x.action) } : {}),
       ...(shot && x.action.via === "pointer" ? { crop: { png: shot.png, width: shot.width, height: shot.height, at: atIn(shot, x.action) } } : {}),
     };
-    const next = ANSWER[await this.prompt({ chatId: run.who.chatId, kind: "act", ask })];
+    const next = ANSWER[await this.prompt({ chatId: run.who.chat, kind: "act", ask })];
     if (next !== "keep") return next;
     await this.keep(subject, x.mode, x.grants, x.ctx, x.c.nonce);
     return "go";

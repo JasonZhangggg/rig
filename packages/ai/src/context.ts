@@ -31,15 +31,18 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     data.changes ? data.changes(id).catch((): Change[] => []) : [],
   ]);
   const live = !!base.live;
+  const tainted = historyTainted(req.messages);
+  // The answer binds this to its tool session, so the gate also knows about the web pages and manuals it read.
+  const taint = { now: () => tainted };
   // App windows only from the Rig app on the PC, which reads it live; the app gates them as this caller's.
-  const computer = live && read ? data.computer?.({ by, chat: req.chatId ?? "device" }) ?? undefined : undefined;
+  const computer = live && read ? data.computer?.({ by, chat: req.chatId ?? "device", tainted: () => taint.now() }) : undefined;
   const ctx: ChatContext = {
     ...base, now, events, recordings, manuals, changes,
     ...(typeof req.tz === "string" && req.tz.length <= 64 ? { timeZone: req.tz } : {}),
     ...(live && Array.isArray(req.probes) ? { probes: req.probes } : {}),
     ...(live && req.steps === true ? { commandSteps: true, ...(req.recipes === true ? { recipeSteps: true } : {}) } : {}),
     ...(live && read ? { readNow: read } : live ? { readsOff: "Rig's helper on this PC can't look at its settings yet. Update Rig." } : {}),
-    ...(computer ? { computer } : {}),
+    ...(computer ? { computer, computerTaint: taint } : {}),
     ...(known ? {
       startRecording: (r) => data.record(id, r),
       readRecording: (rid) => data.recording(id, rid),
@@ -47,7 +50,7 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     } satisfies Partial<ChatContext> : {}),
     seal: async (_text, tainted) => (tainted ? SEAL.tainted : SEAL.clean),
   };
-  return { ctx, turn: { history: req.messages, tainted: historyTainted(req.messages), chat: req.chatId ?? "device" } };
+  return { ctx, turn: { history: req.messages, tainted, chat: req.chatId ?? "device" } };
 }
 
 /** The chat's manual search over the client's: the best pages, each with its whole text. `part` is a part key or kind. */
