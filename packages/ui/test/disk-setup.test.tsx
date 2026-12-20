@@ -117,6 +117,8 @@ describe("Setting up a new drive", () => {
     expect(await dialog.findByText("Disk 2 is now E: Games, NTFS, with 931 GB free. It shows in File Explorer.", {}, { timeout: 4000 })).toBeTruthy();
     expect(dialog.queryByRole("button", { name: /Undo/ })).toBeNull();
     expect(dialog.queryByRole("button", { name: "Change choices" })).toBeNull();
+    // The dialog's own line under its title says so too.
+    expect(dialog.getByText("Disk 2 · 932 GB · set up")).toBeTruthy();
     expect((await client.changes("demo-atlas"))[0]).toMatchObject({ by: "you", status: "applied", tier: 3, why: "You chose to set up a new drive from the storage map." });
     // Closed, the map shows it as a drive like the others: its letter and free space, and nothing new left.
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));

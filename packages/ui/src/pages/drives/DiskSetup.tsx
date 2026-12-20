@@ -77,7 +77,7 @@ export function SetupDialog({ d, onClose }: { d: DriveMap; onClose: () => void }
   const gb = bytesGb(d.blank!.bytes);
   const title = `Set up ${d.model}`;
   return (
-    <ChangeDialog label="New drive" title={title} sub={`Disk ${d.blank!.disk} · ${spaceText(gb)} · not set up yet`} onClose={onClose}>
+    <ChangeDialog label="New drive" title={title} sub={`Disk ${d.blank!.disk} · ${spaceText(gb)} · ${done ? "set up" : "not set up yet"}`} onClose={onClose}>
       {!review ? (
         <form className="ds-form" onSubmit={(e) => { e.preventDefault(); if (typeof op !== "string") setReview(true); }}>
           <div className="ds-fields">
