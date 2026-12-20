@@ -160,11 +160,10 @@ if (video) {
     const { go } = await open("demo-atlas");
     await step("memory", async () => {
       await go("#pc/ram", 9000);
-      const test = section("Memory test");
-      await test.waitFor({ timeout: 10000 });
-      await wait(800);
       await p.evaluate(() => scrollTo(0, 0));
       await shot("07-memory-page", { fullPage: true });
+      const test = section("Memory test");
+      await test.waitFor({ timeout: 10000 });
       await crop("08-memory-test", test);
     });
     await step("memtest-card", async () => {
