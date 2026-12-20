@@ -96,7 +96,7 @@ describe("Windows Update on the Safety tab", () => {
     fireEvent.click(s.getByRole("button", { name: "Pause…" }));
     const region = await screen.findByRole("region", { name: "Pauses Windows updates for 2 weeks" }, { timeout: 4000 });
     const card = within(region);
-    await waitFor(() => expect(region.querySelector(".cc-edit")?.textContent).toMatch(/^Windows Update:Not paused→ changed to Paused until [A-Z][a-z]{2} \d{1,2}$/));
+    await waitFor(() => expect(region.querySelector(".cc-edit")?.textContent).toMatch(/^Windows Update:Not paused→ changed to Paused to [A-Z][a-z]{2} \d{1,2}$/));
     expect(card.getByText("Yes. Undo puts the pause back as it was.")).toBeTruthy();
     await apply(card);
     expect(await s.findByText(/^Paused until [A-Z][a-z]{2} \d{1,2}\.$/, {}, { timeout: 4000 })).toBeTruthy();

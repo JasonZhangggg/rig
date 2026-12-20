@@ -55,7 +55,7 @@ describe("the Windows Update op", () => {
     expect(nativeRows(op, "KB5050575: waiting\nRealtek - MEDIA: downloaded")).toEqual([["KB5050575", "Waiting", "Installed"], ["Realtek - MEDIA", "Downloaded", "Installed"]]);
     expect(nativeRows(op, "KB5050575: waiting\nRealtek - MEDIA: downloaded", "KB5050575: installed, restart needed\nRealtek - MEDIA: downloaded, the install failed (0x80240022)"))
       .toEqual([["KB5050575", "Waiting", "Installed"], ["Realtek - MEDIA", "Downloaded", "Failed"]]);
-    expect(nativeRows({ name: "windowsUpdate", action: "resume" }, "Paused until 2026-12-27 14:00", "Not paused")).toEqual([["Windows Update", "Paused until Dec 27", "Not paused"]]);
+    expect(nativeRows({ name: "windowsUpdate", action: "resume" }, "Paused until 2026-12-27 14:00", "Not paused")).toEqual([["Windows Update", "Paused to Dec 27", "Not paused"]]);
     expect(nativeRows({ name: "windowsUpdate", action: "uninstall", kb: "5046617" }, "KB5046617: installed", "KB5046617: removed, restart needed")).toEqual([["KB5046617", "Installed", "Removed"]]);
   });
 
