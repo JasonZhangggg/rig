@@ -277,6 +277,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .pal-foot > span:last-child { margin-left: auto; }
 .palette kbd { min-width: 20px; height: 20px; padding: 0 5px; border: 0; border-radius: 5px; background: var(--sel); color: var(--text-2); font: 500 11px/20px var(--font); }
 .pal-foot kbd + kbd { margin-left: -2px; }
+/* Keys mean nothing on a touch screen. */
+@media (pointer: coarse) { .pal-foot { display: none; } }
 
 /* ---------- Review sheet and toast ---------- */
 .scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
