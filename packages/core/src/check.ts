@@ -397,7 +397,7 @@ function judge(call: Call, use: ScriptUse): Judged {
   /** A command Rig doesn't know, in a change: tier 3, as the person, with every argument written out. */
   const unknown = (): Judged => {
     // A plain name could be a script, a function or a batch file of that name: a program is named with .exe, a cmdlet as Verb-Noun.
-    if (!exe && !/^[a-z]+-[a-z][a-z0-9]*$/.test(base)) return construct("unknown-name", name);
+    if (!exe && (pathed || !/^[a-z]+-[a-z][a-z0-9]*$/.test(base))) return construct("unknown-name", name);
     const odd = checkUnlisted(call, "", name);
     if (odd) return construct(...odd);
     return { found: found(`${name}: ${R.constructs["unknown-change"]}`, 3), admin: false, write: NONE, item: true, loose: fullPlaces(call), ...(pathed ? {} : { program: true }) };
@@ -531,7 +531,8 @@ export function inspectScript(script: string, use: ScriptUse): { verdict: Verdic
   if (use !== "read") {
     for (const [k, call] of parsed.calls.entries()) {
       const shown = shownOf(call.args), t = shown.map((a) => fold(a.text));
-      const row = R.protectText.find((r) => r.runs && shown.some((a) => a.kind !== "hidden" && fits(r, squash(a.text))));
+      const named = [...shown.filter((a) => a.kind !== "hidden").map((a) => a.text), ...(judged[k].joined ?? [])];
+      const row = R.protectText.find((r) => r.runs && named.some((x) => fits(r, squash(x))));
       if (!row || judged[k].stop) continue;
       const listed = (list?: string[]) => !!list?.some((w) => { const [n, first] = w.split(" "); return fold(judged[k].found.name) === n && (!first || t[0] === first); });
       const values = valuesFor(shown, row.runs!);

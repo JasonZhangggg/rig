@@ -632,7 +632,7 @@ public static class CommandCheck
         Judged Unknown()
         {
             // A plain name could be a script, a function or a batch file of that name: a program is named with .exe, a cmdlet as Verb-Noun.
-            if (!exe && !Regex.IsMatch(b, @"^[a-z]+-[a-z][a-z0-9]*\z")) return Construct("unknown-name", name);
+            if (!exe && (pathed || !Regex.IsMatch(b, @"^[a-z]+-[a-z][a-z0-9]*\z"))) return Construct("unknown-name", name);
             if (CheckUnlisted(call, "", name) is var (uKey, uDetail)) return Construct(uKey, uDetail);
             return new Judged(Found($"{name}: {R.Constructs["unknown-change"]}", 3) with { Unknown = true }, false, Write.None, Item: true, Loose: FullPlaces(call), Program: !pathed);
         }
@@ -838,7 +838,8 @@ public static class CommandCheck
             for (int k = 0; k < calls.Count; k++)
             {
                 var shown = Shown(calls[k].Args);
-                var row = R.ProtectText.FirstOrDefault(r => r.Runs != null && shown.Any(a => a.Kind != "hidden" && Fits(r, Squash(a.Text))));
+                var placed = shown.Where(a => a.Kind != "hidden").Select(a => a.Text).Concat(judged[k].Joined ?? []).ToList();
+                var row = R.ProtectText.FirstOrDefault(r => r.Runs != null && placed.Any(x => Fits(r, Squash(x))));
                 if (row == null || judged[k].Stop != null) continue;
                 string first = shown.Count > 0 ? Fold(shown[0].Text) : "", called = Fold(judged[k].Found.Name);
                 bool Listed(string[]? list) => list?.Any(w => { var parts = w.Split(' '); return called == parts[0] && (parts.Length < 2 || first == parts[1]); }) == true;

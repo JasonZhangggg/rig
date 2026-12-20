@@ -1184,5 +1184,8 @@
   {"script": "cmdkey.com /list", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "a hard block stays refused, also inside another command or a program started later"},
   {"script": "Tool.COM", "as": "run", "expect": {"tier": 3, "reasons": ["Rig doesn't know this command"]}, "note": "an unknown command is a red card that shows exactly what runs"},
   {"script": "C:\\Tools\\Tool", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "still refused: it hides what runs, starts a Windows tool or shell later, or is a form Rig can't check"},
-  {"script": "C:\\Tools\\tool.exe; C:\\Tools\\tool.exe /again", "as": "run", "expect": {"tier": 3, "reasons": ["Rig doesn't know this command"]}, "note": "an unknown command is a red card that shows exactly what runs"}
+  {"script": "C:\\Tools\\tool.exe; C:\\Tools\\tool.exe /again", "as": "run", "expect": {"tier": 3, "reasons": ["Rig doesn't know this command"]}, "note": "an unknown command is a red card that shows exactly what runs"},
+  {"script": "New-Item -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion' -Name Run -Value 'cmd /c x'", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "a Run key named by its parts is still a place that starts programs"},
+  {"script": "Rename-Item -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Foo' -NewName Run", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "a key renamed into a Run key would bring values the card can't show"},
+  {"script": "C:\\Tools\\Do-Thing /x", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "a pathed name with no .exe could be a script of that name"}
 ]
