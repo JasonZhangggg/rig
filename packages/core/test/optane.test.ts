@@ -1,7 +1,7 @@
 // Intel Optane Memory: whether the module is speeding up a drive, read from what Windows shows as Intel documents it,
 // what that means for the PC, and the steps behind each option.
 import { describe, expect, it } from "vitest";
-import { buildPC, driveMaps, driveName, optaneOf, optaneQuestion, optaneSteps, type ChatEvent, type Disk, type Inventory, type StorageSetup, type Volume } from "../src";
+import { buildPC, driveMaps, driveName, optaneBestOption, optaneFirmwareStep, optaneOf, optaneOptionHint, optaneQuestion, optaneSteps, type ChatEvent, type Disk, type Inventory, type StorageSetup, type Volume } from "../src";
 import { DemoClient, fixtures } from "../src/demo";
 
 /** DESKTOP-HMMU4KO as its helper reported it on Dec 20, 2026: an MX500 (D:), the Optane module with no volume, Windows on a Seagate NVMe (C:). */
@@ -74,11 +74,28 @@ describe("the steps behind each option", () => {
     expect(steps).toEqual([
       "Back up everything: Intel says switching SATA mode from AHCI to RAID stops an installed Windows from starting, so its way is a fresh Windows install.",
       "Make a Windows install USB and copy Intel's RST driver (17.11.3, Intel's driver for 8th and 9th gen) onto it.",
-      "In the BIOS, set Settings > Advanced > Integrated Peripherals > SATA Mode to RAID (Intel RST Premium) and turn on M.2/Optane Genie. Your board manual's SATA Mode page shows it.",
+      "With the backup and USB ready, restart into the BIOS and set Settings > Advanced > Integrated Peripherals > SATA Mode to RAID (Intel RST Premium) and turn on M.2/Optane Genie. Your board manual's SATA Mode page shows it.",
       "Install Windows. When it can't see the drives, choose Load driver and pick the RST driver from the USB.",
       "Run Intel's RST setup (SetupRST.exe) in Windows. It also installs Intel Optane Memory and Storage Management from the Microsoft Store.",
       "In Intel Optane Memory and Storage Management, open Intel Optane Memory, choose Enable, pick Crucial MX500 500 GB (D:) and restart.",
     ]);
+  });
+
+  it("puts the restart into the BIOS at the BIOS step, after the backup and the install USB, and nowhere for the other options", () => {
+    const o = read(jason, jasonVolumes)!;
+    expect(optaneFirmwareStep(o, "setup", ctx)).toBe(3);
+    expect(optaneFirmwareStep(read(jason, jasonVolumes, null)!, "setup", ctx)).toBe(4);
+    expect(optaneFirmwareStep(o, "extra", ctx)).toBeUndefined();
+    expect(optaneFirmwareStep(read(jason, jasonVolumes, { mode: "raid", driver: "iaStorAC", apps: ["oms"] })!, "setup", ctx)).toBeUndefined();
+  });
+
+  it("says what each option gets in a few words, and marks the one that fits an idle module best", () => {
+    const o = read(jason, jasonVolumes)!;
+    expect(o.options.map((k) => optaneOptionHint(o, k))).toEqual(["13 GB of fast space with its own letter.", "Speeds up D:. Needs a fresh Windows install."]);
+    expect(optaneBestOption(o)).toBe("extra");
+    const on = read([{ model: "Intel Optane+477GBSSD", media: "unknown", sizeGb: 512, number: 0 }], [], { mode: "raid", driver: "iaStorAC", apps: ["oms"] })!;
+    expect(optaneBestOption(on)).toBeUndefined();
+    expect(optaneOptionHint(on, "off")).toBe("Stops the cache. Back up first.");
   });
 
   it("skips the BIOS and the reinstall when the controller is already in RAID mode with Intel's driver", () => {
@@ -127,8 +144,11 @@ describe("the storage map and the PC view", () => {
     const events: ChatEvent[] = [];
     await demo.chat("demo-forge", [{ id: "q", from: "you", text: "How do I set up Intel Optane acceleration on Forge? Show me the steps." }], (e) => events.push(e));
     const steps = events.find((e) => e.type === "steps");
-    expect(steps).toMatchObject({ type: "steps", firmwareSetup: true });
+    expect(steps).toMatchObject({ type: "steps", firmwareSetup: true, firmwareStep: 3 });
     expect(steps && "steps" in steps && steps.steps[0]).toMatch(/^Back up everything/);
+    // The words above the steps don't repeat step 1's warning.
+    const said = events.flatMap((e) => (e.type === "text" ? [e.text] : [])).join("");
+    expect(said).toBe("Acceleration needs the board's SATA controller in RAID mode, and it's in AHCI now. Little to gain here. It can't speed up Seagate FireCuda 520 1 TB, your Windows drive, since it's an NVMe SSD. Crucial MX500 500 GB is an SSD already, and Optane was built to speed up hard drives.");
     expect((await demo.machines()).map((p) => p.name)).toContain("Forge");
     expect((await new DemoClient().machines()).map((p) => p.name)).not.toContain("Forge");
   });

@@ -123,6 +123,22 @@ export const optaneOptionLabel: Record<OptaneOption, string> = {
   extra: "Use it as a small extra drive",
 };
 
+/** What each option gets this PC, in a few words, under its name on the card. */
+export function optaneOptionHint(o: OptaneView, option: OptaneOption): string {
+  switch (option) {
+    case "setup": {
+      const t = o.candidates.find((c) => c.media === "hdd") ?? o.candidates[0];
+      const what = t ? t.volumes.join(", ") || t.name : "a SATA drive";
+      return `Speeds up ${what}. ${o.mode === "raid" ? "No reinstall needed." : "Needs a fresh Windows install."}`;
+    }
+    case "off": return "Stops the cache. Back up first.";
+    case "extra": return `${o.sizeGb != null ? spaceText(o.sizeGb) : "A little"} of fast space with its own letter.`;
+  }
+}
+
+/** The option that fits this PC best, when one does: the first, while the module is idle and there's a choice. */
+export const optaneBestOption = (o: OptaneView): OptaneOption | undefined => (o.state === "off" && o.options.length > 1 ? o.options[0] : undefined);
+
 /** The question a button asks the chat. */
 export function optaneQuestion(o: OptaneView, option: OptaneOption, pcName: string): string {
   switch (option) {
@@ -139,6 +155,19 @@ export function optaneOptionAsked(q: string): OptaneOption | undefined {
   if (/turn .*off|disable|switch .*off/i.test(q)) return "off";
   if (/set up|setup|enable|turn .*on/i.test(q)) return "setup";
   return undefined;
+}
+
+/** How the step done in the BIOS starts: only with the backup and the install USB ready, since Windows as it is stops starting. */
+const BIOS_STEP = "With the backup and USB ready, restart into the BIOS and";
+
+/**
+ * Which of an option's steps is done in the BIOS, counted from 1, so the restart into it sits at that step and not
+ * before the backup and the install USB. None when the option never goes into the BIOS.
+ */
+export function optaneFirmwareStep(o: OptaneView, option: OptaneOption, ctx: { cpu: string; boardMaker?: string }): number | undefined {
+  if (option !== "setup" || o.mode === "raid") return undefined;
+  const i = optaneSteps(o, option, ctx).findIndex((s) => s.startsWith(BIOS_STEP));
+  return i < 0 ? undefined : i + 1;
 }
 
 /** The steps for one option, as show_steps takes them: short sentences, in order, ten at most. */
@@ -184,8 +213,8 @@ export function optaneSteps(o: OptaneView, option: OptaneOption, ctx: { cpu: str
     ];
   }
   const bios = msi
-    ? "In the BIOS, set Settings > Advanced > Integrated Peripherals > SATA Mode to RAID (Intel RST Premium) and turn on M.2/Optane Genie. Your board manual's SATA Mode page shows it."
-    : "In the BIOS, set SATA Mode to RAID (Intel RST Premium) and turn on the board's Optane setting if it has one. Your board manual shows where.";
+    ? `${BIOS_STEP} set Settings > Advanced > Integrated Peripherals > SATA Mode to RAID (Intel RST Premium) and turn on M.2/Optane Genie. Your board manual's SATA Mode page shows it.`
+    : `${BIOS_STEP} set SATA Mode to RAID (Intel RST Premium) and turn on the board's Optane setting if it has one. Your board manual shows where.`;
   return [
     ...(o.mode === "unknown" ? ["Look at SATA Mode in the BIOS first. If it already says RAID, only the last two steps are needed."] : []),
     `Back up everything: Intel says switching SATA mode${o.mode === "ahci" ? " from AHCI" : ""} to RAID stops an installed Windows from starting, so its way is a fresh Windows install.`,

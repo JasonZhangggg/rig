@@ -6,7 +6,7 @@ import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type Applie
 import { demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStep, demoUndo } from "./cards";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range } from "../client";
 import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type OptaneOption, type OptaneView, type PC } from "../model";
-import { optaneOptionAsked, optaneSteps } from "../optane";
+import { optaneFirmwareStep, optaneOptionAsked, optaneSteps } from "../optane";
 import type { Inventory, Sensor, StorageScan, SystemFacts } from "../telemetry";
 import { buildPC, type DayMax, type Identity } from "../view";
 import { machineWord } from "../machineWord";
@@ -142,7 +142,7 @@ function fixesOnly(steps: Step[]): FixStep[] {
 function demoOptaneSays(o: OptaneView, option: OptaneOption): string {
   if (option === "off") return `Your ${o.module} is turned off in Intel's app, not in Windows' settings. Rig doesn't run Intel's tools, so here are the steps.`;
   if (option === "extra") return `Your ${o.module} isn't speeding anything up now, so Windows can use it as a small drive of its own. Disk Management does it in a minute.`;
-  const how = o.mode === "raid" ? "Your board's SATA controller is already in RAID mode, so Windows doesn't need reinstalling." : `Acceleration needs the board's SATA controller in RAID mode, and it's in ${o.mode === "ahci" ? "AHCI" : "a mode Rig can't read"} now. Intel says switching it on an installed Windows stops it starting, so its way is a fresh Windows install.`;
+  const how = o.mode === "raid" ? "Your board's SATA controller is already in RAID mode, so Windows doesn't need reinstalling." : `Acceleration needs the board's SATA controller in RAID mode, and it's in ${o.mode === "ahci" ? "AHCI" : "a mode Rig can't read"} now.`;
   return `${how} ${o.verdict.text}`;
 }
 
@@ -558,7 +558,9 @@ export class DemoClient implements RigClient {
       await doing("Reading your drives and storage controller");
       await say(demoOptaneSays(optane, optaneAsk));
       await doing("Writing out the steps");
-      onEvent({ type: "steps", steps: optaneSteps(optane, optaneAsk, { cpu: p.inv.cpu.name, boardMaker: p.inv.board.manufacturer }), ...(optaneAsk === "setup" && optane.mode !== "raid" ? { firmwareSetup: true } : {}) });
+      const ctx = { cpu: p.inv.cpu.name, boardMaker: p.inv.board.manufacturer };
+      const at = optaneFirmwareStep(optane, optaneAsk, ctx);
+      onEvent({ type: "steps", steps: optaneSteps(optane, optaneAsk, ctx), ...(at ? { firmwareSetup: true, firmwareStep: at } : {}) });
     } else if (refused) {
       await doing("Writing out the steps");
       await say("Here's how to do it yourself in Windows Security. Rig doesn't change anything.");
