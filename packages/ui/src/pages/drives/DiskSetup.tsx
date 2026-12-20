@@ -9,7 +9,7 @@ import { bytesGb, DISK_SETUP_WORDS, diskSetupOp, freeLetters, FS_NAME, FS_WHY, L
 import { RecipeCard } from "../../components/change";
 import { useActions, useAppSelector } from "../../state";
 import { useHere } from "../logs/Recorder";
-import { ChangeDialog } from "../WindowsSettings";
+import { ChangeDialog } from "../../components/ChangeDialog";
 
 const WHY = "You chose to set up a new drive from the storage map.";
 const DEFAULT_LABEL = "Data";

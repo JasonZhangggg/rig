@@ -32,7 +32,7 @@ import { appLink, stretchWords } from "../appLink";
 import { cardChip, mainDrive } from "../limits";
 import { demoBackground } from "./background";
 import { isBackground } from "../background";
-import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRecording } from "./logs";
+import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRead, demoRecording } from "./logs";
 import { demoCleanup, demoScan } from "./storage";
 import { DEMO_NEW_DRIVE, demoDiskApply, demoDiskPreview } from "./newDrive";
 import type { DiskSetupOp } from "../diskSetup";
@@ -44,6 +44,7 @@ import type { NetworkCheckReply } from "../network";
 import type { DevicesReply } from "../devices";
 import { demoDevices } from "./devices";
 import { DemoManuals } from "./manualShelf";
+import { demoAnswer } from "./answers";
 import { makerName } from "../manualParts";
 import atlasInv from "./fixtures/atlas.inventory.json";
 import pebbleInv from "./fixtures/pebble.inventory.json";
@@ -355,7 +356,7 @@ export class DemoClient implements RigClient {
       if (!point) {
         const dust = p.dust * Math.max(0, 1 - (this.born - from) / rangeMs["30d"]);
         const w = new HistoryWindow(from, cardChip(p.inv), mainDrive(p.inv)?.model, mainDrive(p.inv)?.number);
-        for (const at of sampled(from)) w.add(simulate(p.inv, at, { dust }));
+        for (const at of sampled(from)) w.add(demoRead(p.inv, at, now, dust));
         if (w.onBattery) for (const at of sampled(from)) w.addApps(demoProcesses(p.inv, at));
         point = w.point();
         if (p.heavierUntil && from < p.heavierUntil && point.mem != null) point = { ...point, mem: point.mem + 5 };
@@ -567,6 +568,7 @@ export class DemoClient implements RigClient {
     const blank = p.inv.disks.find((d) => d.blank && d.number != null);
     await doing(`Looking over the readings from ${p.id.name ?? "your PC"}`, true);
     const refused = /steps to do this myself/.test(q) && demoCards.find((c) => c.steps);
+    const answer = demoAnswer(history[history.length - 1]?.text ?? "", this.view(id), p.inv);
     if (refused) {
       await doing("Writing out the steps");
       await say("Here's how to do it yourself in Windows Security. Rig doesn't change anything.");
@@ -578,6 +580,11 @@ export class DemoClient implements RigClient {
       const step: HelperStep = { kind: "native", op: { name: "diskSetup", disk: blank.number!, serial: blank.blank!.serial, style: "gpt", fs: "ntfs", label: "Data" } };
       const preview = demoDiskPreview(p.inv, step, false, (nonce, op) => this.disks.set(nonce, op));
       onEvent({ type: "proposal", proposal: { id: uid(), title: "Set up the new drive", why: "So it gets a letter and shows in File Explorer.", steps: [step], tier: 3, rows: [], status: "waiting", previews: [preview] } });
+    } else if (answer) {
+      for (const d of answer.doing) await doing(d);
+      await say(answer.text);
+      if (answer.steps) { await doing("Writing out the steps"); onEvent({ type: "steps", steps: answer.steps }); }
+      if (answer.sources) onEvent({ type: "sources", sources: answer.sources });
     } else if (card?.key === "restartToFirmware") {
       await doing("Reading your BIOS settings");
       await say(card.says);
@@ -613,6 +620,8 @@ export class DemoClient implements RigClient {
     } else if (DemoManuals.asksManual(q)) {
       await doing("Searching your manuals");
       await this.shelf.answer(id, p.id.name ?? "your PC", q, say, onEvent);
+      // Where the case's cables go, the board view shows it too.
+      if (/front panel|f_panel/.test(q) && this.view(id).board && p.inv.machine.kind !== "laptop") onEvent({ type: "sources", sources: [{ label: "Your board, Cables", kind: "Your PC", url: appLink({ kind: "part", part: "motherboard", tab: "cables" }) }] });
     } else if (/crash|black|freez|restart|blue ?screen|reboot|shut ?down|flicker/.test(q)) {
       await p.recorder.load();
       if (p.recorder.active()) {
@@ -632,7 +641,7 @@ export class DemoClient implements RigClient {
       await ready();
       const steps = fixSteps(on.map((a) => ({ kind: "startup.app", name: a.name, enabled: false })));
       onEvent({ type: "proposal", proposal: { id: uid(), title: stepsTitle(steps), steps, tier: 1, rows: await this.preview(id, steps), status: "waiting" } });
-    } else if (display && /screen|monitor|smooth|hz|refresh|fps|stutter/.test(q)) {
+    } else if (display && /screen|monitor|smooth|(?<![a-z])hz\b|refresh|fps|stutter/.test(q)) {
       await doing("Looking at your displays");
       await say(`Your ${display.name} can run at ${display.maxRefreshHz} Hz, but Windows has it at ${display.refreshHz} Hz. That's a common default after a new cable or driver. Switching makes games and scrolling look smoother and changes nothing else.`);
       await ready();

@@ -118,6 +118,16 @@ describe("driverRows", () => {
     expect(driverRows(atlas).map((r) => r.what)).toEqual(["Graphics card driver", "BIOS"]);
     expect(laptopDriverNote(atlas)).toBeNull();
   });
+
+  it("links a desktop board's BIOS to its maker's support site, and asks when Rig doesn't know the maker's site", () => {
+    const desktop = (manufacturer: string) => buildPC({ ...fixtures.atlas.inv, board: { ...fixtures.atlas.inv.board, manufacturer } }, null, null);
+    const bios = (pc: PC) => driverRows(pc).find((r) => r.what === "BIOS")!;
+    expect(bios(desktop("Micro-Star International Co., Ltd."))).toMatchObject({ link: { label: "MSI support", href: "https://www.msi.com/support" }, ask: { label: "Ask if there's a newer one" } });
+    expect(bios(desktop("Gigabyte Technology Co., Ltd.")).link).toEqual({ label: "Gigabyte support", href: "https://www.gigabyte.com/Support" });
+    expect(bios(desktop("Acme Boards")).link).toBeUndefined();
+    // A laptop's maker site already leads the list, so its BIOS row doesn't repeat it.
+    expect(brief(laptop({ manufacturer: "LENOVO", model: "Legion 5 16IRX9" })).at(-1)?.[3]).toBe("Ask if there's a newer one");
+  });
 });
 
 describe("findDiagrams", () => {

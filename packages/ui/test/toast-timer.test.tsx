@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import postcss from "postcss";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -13,6 +13,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 
 const { RigApp } = await import("../src/App");
+const { animating } = await import("./toast-leaving");
 
 const DONE = "Done: Set LG 27GP850 to 165 Hz.";
 const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -21,7 +22,17 @@ const toast = () => document.querySelector<HTMLElement>(".toast:not([data-closin
 let hidden = false;
 Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
 
-afterEach(() => { cleanup(); hidden = false; location.hash = ""; });
+let motion: ReturnType<typeof animating> | undefined;
+afterEach(() => { cleanup(); hidden = false; location.hash = ""; motion?.stop(); motion = undefined; });
+
+
+/** Presses Undo the way a person does: the pointer goes over the toast, then Undo is focused and clicked. */
+async function pressUndo(card: HTMLElement) {
+  fireEvent.pointerEnter(card);
+  const undo = within(card).getByRole("button", { name: "Undo" });
+  act(() => undo.focus());
+  await act(async () => { fireEvent.click(undo); await Promise.resolve(); });
+}
 
 /** Applies a change, so a toast with Undo comes up; the clock only moves when the test moves it. */
 async function undoToast() {
@@ -94,6 +105,18 @@ describe("Toast timer", () => {
     expect(screen.queryByText(DONE)).toBeNull();
   });
 
+  // Undo brought the change back, but the toast it was on stayed on screen for good, still offering Undo.
+  it("goes once Undo is pressed on a change just made, though the pointer was on it", async () => {
+    motion = animating();
+    const card = await undoToast();
+    await pressUndo(card);
+    await tick(500);
+    await motion.end();
+    expect(screen.queryByText(DONE)).toBeNull();
+    expect(screen.queryAllByRole("button", { name: "Undo" })).toHaveLength(0);
+    expect(document.querySelectorAll(".toast[data-closing]")).toHaveLength(0);
+  });
+
   it("keeps an error until Dismiss, with no line", async () => {
     const client = new DemoClient();
     client.preview = () => Promise.reject(new Error("offline"));
@@ -127,6 +150,8 @@ describe("Toast timer", () => {
     expect(line["transform-origin"]).toBe("left");
     expect(line.animation).toMatch(/var\(--toast-ms.*\) linear forwards/);
     expect(found.find((r) => r.sel === ".toast[data-held] .toast-time::after")?.decls["animation-play-state"]).toBe("paused");
+    // A toast fading out shows no line: the copy that fades would start it again from full.
+    expect(found.find((r) => r.sel === ".toast[data-closing] .toast-time")?.decls.display).toBe("none");
     expect(found.find((r) => r.sel === ".toast-time" && r.at === "(prefers-reduced-motion: reduce)")?.decls.display).toBe("none");
     expect(found.find((r) => r.sel === ':root[data-motion="reduce"] .toast-time')?.decls.display).toBe("none");
   });
