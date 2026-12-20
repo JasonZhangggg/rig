@@ -3,11 +3,10 @@
 // same card the chat shows, read first, made only once approved, and undone from the card or from Changes. The paths and
 // scripts wait under Technical details. Ask can make every one of them too.
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { CLEAR_TEMP_STEP, CLEAR_TEMP_WORDS, clearTempShown, copiedSet, GROUP_TITLES, memoryGbOf, readShown, recipeDoes, recipeOf, recipeValueWords, settingGroups, settingStateWords, setRow, setRows, setWhy, type RecipeSet, storeAppRows, storeAppStep, type SetRow, type Recipe, type RecipeStep, type SettingNow, type SettingRow, type SettingsRead, type StoreAppRow } from "@rig/core";
+import { useCallback, useEffect, useId, useState } from "react";
+import { CLEAR_TEMP_STEP, CLEAR_TEMP_WORDS, clearTempShown, copiedSet, GROUP_TITLES, memoryGbOf, readShown, recipeDoes, recipeOf, recipeValueWords, settingGroups, settingNowWords, settingStateWords, setRow, setRows, setWhy, type RecipeSet, storeAppRows, storeAppStep, type SetRow, type Recipe, type RecipeStep, type SettingNow, type SettingRow, type SettingsRead, type StoreAppRow } from "@rig/core";
 import { RecipeCard, SetCards } from "../components/change";
-import { Close } from "../components/common";
-import { useModal } from "../components/modal";
+import { ChangeDialog } from "../components/ChangeDialog";
 import { Row, Rows } from "../components/Rows";
 import { useActions, useAppSelector, useMachineWord } from "../state";
 import { useHere } from "./logs/Recorder";
@@ -38,37 +37,6 @@ function choices(r: Recipe): { value: string | number; does: string }[] {
   const [name, p] = Object.entries(r.params)[0];
   const values: (string | number)[] = "values" in p ? p.values : [p.min, 200, 400].filter((v) => v >= p.min && v <= p.max);
   return values.map((value) => ({ value, does: recipeDoes({ kind: "recipe", id: r.id, params: { [name]: value } }) }));
-}
-
-/**
- * A change in a dialog of its own, over the page: its title, one line about it, then the change. Tab stays inside,
- * Escape or Close puts it away, and focus goes back to the button that opened it.
- */
-export function ChangeDialog({ label, title, sub, onClose, children }: { label: string; title: string; sub?: ReactNode; onClose: () => void; children: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  const sheet = useRef<HTMLDivElement>(null);
-  const id = useId();
-  useModal(box, true);
-  // Focus starts on the dialog itself, so a screen reader reads its heading first and no button looks picked.
-  useEffect(() => { sheet.current?.focus({ preventScroll: true }); }, []);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); onClose(); } };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
-  return (
-    <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={sheet} tabIndex={-1} className="sheet ws-sheet" role="dialog" aria-modal="true" aria-labelledby={`${id}h`} aria-describedby={sub ? `${id}p` : undefined}>
-        <div className="sheet-head ws-sheet-head">
-          <span className="label">{label}</span>
-          <h2 id={`${id}h`} className="plain-h">{title}</h2>
-          {sub && <p id={`${id}p`} className="muted">{sub}</p>}
-          <button type="button" className="btn ghost sm ws-x" aria-label="Close" onClick={onClose}><Close size={16} /></button>
-        </div>
-        <div className="ws-sheet-body">{children}</div>
-      </div>
-    </div>
-  );
 }
 
 export function WindowsSettings() {
@@ -245,11 +213,10 @@ function StoreAppLine({ row, reading, canSet, onOpen }: { row: StoreAppRow; read
   );
 }
 
-/** What a setting is now, for its dialog: the row's word, with the value Windows comes with when that's what applies. */
+/** What a setting is now, for its dialog: the value itself, saying when it's the one Windows comes with. */
 function nowLine(r: Recipe, now: SettingNow, word: string): string {
   if (now.kind === "unread") return "Rig hasn't read what it's set to yet.";
-  const said = settingStateWords(r, now, word);
-  return `Now: ${now.kind === "windows" && r.windows ? `${said} (${valueWords(r, r.windows)})` : said}.`;
+  return `Now: ${settingNowWords(r, now, word)}.`;
 }
 
 /**
@@ -285,7 +252,7 @@ function ChangeSetting({ row, word, onClose, onChanged }: { row: SettingRow; wor
       )}
       {offered.length === 1 && <p className="muted ws-only">Windows comes without this. To go back, undo the change here or from Changes.</p>}
       {picked
-        ? <RecipeCard key={JSON.stringify(picked)} step={picked} title={recipeDoes(picked).replace(/\.$/, "")} why={WHY} tidy onClose={onClose} onChanged={onChanged} />
+        ? <RecipeCard key={JSON.stringify(picked)} step={picked} title={`${r.title}: ${valueWords(r, picked.params[name])}`} why={WHY} tidy onClose={onClose} onChanged={onChanged} />
         : <div className="ws-none"><p className="muted">{row.misfit ? `${row.misfit}, so Rig doesn't offer the change on this ${word}.` : "There's nothing else to change it to."}</p></div>}
     </ChangeDialog>
   );

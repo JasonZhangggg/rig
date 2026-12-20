@@ -6,7 +6,7 @@ import { bootDiskLine, bootState, UEFI_MANUAL_WORDS, UEFI_STEPS, type BootDiskRe
 import { RecipeCard } from "../../components/change";
 import { PageLink } from "../../manuals/manualFacts";
 import { useActions, useApp, useMachineWord } from "../../state";
-import { ChangeDialog } from "../WindowsSettings";
+import { ChangeDialog } from "../../components/ChangeDialog";
 
 /** The board manual's page for the boot mode setting, by the setting's own words, likeliest first. */
 function useUefiPage(): { manualId: string; page: number } | null {

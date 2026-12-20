@@ -1,9 +1,14 @@
 import { useState } from "react";
 import { extraPartKey, manualKinds, type ManualKind, type PartTarget } from "@rig/core";
-import { useActions } from "../state";
+import { useActions, useStillPC } from "../state";
+import { withName } from "../pages/PartsEditor";
 import { AiNeeded, useAiBlock } from "../ai/AiNeeded";
 import { PickPdf } from "./ManualCard";
 import { useManuals } from "./useManuals";
+import { modelName } from "./words";
+
+/** Parts of a desktop Windows can't see, which a model typed here names, as Your parts does. */
+const namesPart = new Set(["case", "psu"]);
 
 /** A real example of each kind, so the placeholder looks like what to type. */
 const example: Partial<Record<ManualKind, [string, string]>> = {
@@ -24,7 +29,8 @@ export function AddManual({ part, kind: fixed, kinds, maker: knownMaker = "", mo
   onDone?: () => void;
 }) {
   const { store } = useManuals();
-  const { client } = useActions();
+  const pc = useStillPC();
+  const { client, toast } = useActions();
   // Finding a manual needs Rig's AI: when it can't run yet, say so before the typing, and the PDF is the way that works.
   const block = useAiBlock();
   const canFind = !!client.findManual && !block;
@@ -35,9 +41,14 @@ export function AddManual({ part, kind: fixed, kinds, maker: knownMaker = "", mo
   const target = (m = model.trim()): PartTarget => ({ part: part ?? extraPartKey(kind, maker.trim(), m), kind, maker: maker.trim(), model: m, source: "added" });
   const ok = model.trim().length > 1;
   const [egMaker, egModel] = example[kind] ?? ["Logitech", "MX Master 3S"];
+  // The model names the part everywhere Rig shows it, through the same edits Your parts saves.
+  const keep = (t: PartTarget) => {
+    store.addExtra(t);
+    if (part && namesPart.has(part)) void client.rename(pc.id, withName(pc, part, modelName(t))).catch(() => toast("Couldn't save that. Try again."));
+  };
   const done = () => { setMaker(knownMaker); setModel(knownModel); onDone?.(); };
   return (
-    <form className="mn-form" aria-label="Add a manual" onSubmit={(e) => { e.preventDefault(); if (!ok) return; const t = target(); store.addExtra(t); if (canFind) void store.find(t); done(); }}>
+    <form className="mn-form" aria-label="Add a manual" onSubmit={(e) => { e.preventDefault(); if (!ok) return; const t = target(); keep(t); if (canFind) void store.find(t); done(); }}>
       <p className="muted">{intro}</p>
       <div className={`mn-fields${kinds ? " three" : ""}`}>
         {kinds && (
@@ -57,7 +68,7 @@ export function AddManual({ part, kind: fixed, kinds, maker: knownMaker = "", mo
         {canFind && <button type="submit" className="btn primary sm" disabled={!ok}>Find manual</button>}
         {/* Without the AI the model is still worth keeping: it names the part, and Find manual waits on its row. */}
         {client.findManual && block && <button type="submit" className="btn ghost sm" disabled={!ok}>Save the model</button>}
-        <PickPdf className={canFind || (block && block.kind !== "mcp") ? "btn ghost sm" : "btn primary sm"} onPick={(f) => { const t = target(model.trim() || f.name.replace(/\.pdf$/i, "")); store.addExtra(t); void store.addFile(t, f); done(); }}>Add a PDF instead</PickPdf>
+        <PickPdf className={canFind || (block && block.kind !== "mcp") ? "btn ghost sm" : "btn primary sm"} onPick={(f) => { const t = target(model.trim() || f.name.replace(/\.pdf$/i, "")); keep(t); void store.addFile(t, f); done(); }}>Add a PDF instead</PickPdf>
         {onDone && <button type="button" className="btn ghost sm" onClick={done}>Cancel</button>}
       </div>
     </form>

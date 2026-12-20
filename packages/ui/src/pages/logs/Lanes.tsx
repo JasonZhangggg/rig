@@ -98,8 +98,9 @@ interface Vert { t: number; v: number; gap: boolean }
 
 /**
  * One sensor's line, bucketed to about five pixels so a day of readings draws as a calm line, not a scribble. Each bucket
- * keeps its peak, so a spike still shows, or with `calm`, wider buckets draw their average, so readings a couple of
- * seconds apart don't jitter. A stretch with no readings is a gap.
+ * draws its peak, so a spike still shows at its height and the line never sits under the highest beside it. With `calm`,
+ * buckets are wider and hold several readings each, so readings a couple of seconds apart that flip between two values
+ * draw flat. A stretch with no readings is a gap.
  */
 function lineOf(points: readonly RecordedPoint[], i: number, t0: number, t1: number, w: number, gapMs: number, calm?: { px: number; least: number }): Vert[] {
   const size = Math.max(calm?.least ?? 0, (t1 - t0) / Math.max(20, Math.round(w / (calm?.px ?? 5)))) || 1;
@@ -109,7 +110,7 @@ function lineOf(points: readonly RecordedPoint[], i: number, t0: number, t1: num
     for (const p of points) if (p.t >= t0 && p.t <= t1 && p.v[i] != null) { first = Math.min(first, p.t); last = Math.max(last, p.t); }
     if (last - first < 4 * size) return lineOf(points, i, t0, t1, w, gapMs);
   }
-  const b: { k: number; t: number; v: number; sum: number; st: number; n: number; gap: boolean }[] = [];
+  const b: { k: number; t: number; v: number; gap: boolean }[] = [];
   let last = -Infinity;
   for (const p of points) {
     if (p.t < t0 || p.t > t1) continue;
@@ -119,18 +120,10 @@ function lineOf(points: readonly RecordedPoint[], i: number, t0: number, t1: num
     const gap = last > -Infinity && p.t - last > gapMs;
     last = p.t;
     const cur = b[b.length - 1];
-    if (!cur || cur.k !== k) b.push({ k, t: p.t, v, sum: v, st: p.t, n: 1, gap });
-    else { if (gap) cur.gap = true; cur.sum += v; cur.st += p.t; cur.n++; if (v > cur.v) { cur.v = v; cur.t = p.t; } }
+    if (!cur || cur.k !== k) b.push({ k, t: p.t, v, gap });
+    else { if (gap) cur.gap = true; if (v > cur.v) { cur.v = v; cur.t = p.t; } }
   }
-  // Calm, each bucket draws the average of its readings, eased with its neighbours so a reading that flips between two
-  // values draws flat rather than as a zigzag; otherwise its peak, so a spike still shows.
-  const avg = b.map((p) => p.sum / p.n);
-  return b.map((p, j) => {
-    if (!calm) return { t: p.t, v: p.v, gap: p.gap };
-    const prev = j > 0 && !p.gap ? avg[j - 1] : null, next = j + 1 < b.length && !b[j + 1].gap ? avg[j + 1] : null;
-    const v = prev != null && next != null ? (prev + 2 * avg[j] + next) / 4 : (avg[j] + (prev ?? next ?? avg[j])) / 2;
-    return { t: p.st / p.n, v, gap: p.gap };
-  });
+  return b.map((p) => ({ t: p.t, v: p.v, gap: p.gap }));
 }
 
 /**
@@ -463,7 +456,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
     // Live lines start a little before the left edge, so sliding left never shows an empty strip there.
     const from = live ? t0 - (t1 - t0) / 10 : t0;
     // Live, each reading is eased toward the ones before it, so the line is calm and never reshapes as it slides; with
-    // rows, readings a few seconds apart are averaged, so the line shows the trend. The rows keep the exact highest.
+    // rows, each point holds several readings and draws their highest, so the line's peak is the rows' highest.
     const paths = all.map((s) => {
       const vs = live ? liveLineOf(points, s.i, from, end, gap, Math.max(3 * every, (t1 - t0) / 200)) : lineOf(points, s.i, from, end, iw, gap, rows ? { px: 8, least: 5 * every } : undefined);
       return { ...s, vs, d: dOf(vs, x, y) };

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { lastMemoryTest, MEMORY_FAILED_STEPS, MEMORY_TEST_WORDS, memoryCrashes, memoryTestChip, type HelperStep, type MemoryTestWhen, type PCEvent } from "@rig/core";
 import { RecipeCard } from "../../components/change";
 import { useActions, useApp } from "../../state";
-import { ChangeDialog } from "../WindowsSettings";
+import { ChangeDialog } from "../../components/ChangeDialog";
 
 const step = (when: MemoryTestWhen): HelperStep => ({ kind: "native", op: { name: "memoryTest", when } });
 const WHEN: { when: MemoryTestWhen; label: string }[] = [{ when: "nextRestart", label: "At the next restart" }, { when: "restartNow", label: "Restart now" }];
