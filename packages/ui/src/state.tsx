@@ -934,7 +934,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const tab = messageId === BIOS_TAB;
         const m = tab ? null : dataNow.current.chat.find((x) => x.id === messageId);
         if (!tab && !m?.firmwareSetup) return;
-        if (!client.caps.applyChanges || !client.previewStep || !client.applyStep || !client.undoStep) { toast(`Rig can restart into firmware setup only in the Rig app on ${pcOf().name}.`); return; }
+        if (!client.caps.applyChanges || !client.previewStep || !client.applyStep || !client.undoStep) { toast(`Rig can restart into BIOS setup only in the Rig app on ${pcOf().name}.`); return; }
         const was = (tab ? dataNow.current.biosRestart : m?.restart) ?? {};
         const home = homeNow();
         const keep = (restart: RestartState) => tab
@@ -954,7 +954,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           } else return;
           if (act === "apply" || act === "cancel") { const changes = await client.changes(pcId); setData((d) => ({ ...d, changes })); }
         } catch (e) {
-          const what = act === "read" ? "check whether it can restart into firmware setup" : act === "apply" ? "set the restart" : "cancel the restart";
+          const what = act === "read" ? "check whether it can restart into BIOS setup" : act === "apply" ? "set the restart" : "cancel the restart";
           fail(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim());
         }
       }),

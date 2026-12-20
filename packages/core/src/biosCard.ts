@@ -44,6 +44,8 @@ export interface BiosRow {
   state: "on" | "off" | "unknown";
   /** The value in a few words: "On", "Runs at 4800 MT/s, made for 6000". */
   value: string;
+  /** Its tile in the strip at the top of the card: a figure or a word, a small unit after it, and a short label. */
+  tile: { value: string; unit?: string; label: string };
   /** Why it matters, in one plain line. */
   why: string;
   /** Words to search the board's manual for this setting, the likeliest first. The first that finds a page wins. */
@@ -81,11 +83,12 @@ export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: Firm
     const gap = speedGap(sticks);
     const rated = Math.max(0, ...sticks.map((m) => ratedSpeed(m.partNumber) ?? 0));
     const running = Math.min(...sticks.filter((m) => m.speedMhz).map((m) => transferRate(m.speedMhz!, m.partNumber)));
-    if (gap) rows.push({ key: "memory", name, state: "off", value: `Runs at ${gap.running} MT/s, made for ${gap.rated}`, why, find, action: "Show me how", ask: `My memory runs at ${gap.running} MT/s but is rated for ${gap.rated}. How do I turn on ${profile} in my BIOS?` });
-    else if (rated && running >= rated * 0.97) rows.push({ key: "memory", name, state: "on", value: `Runs at ${running} MT/s, its rated speed`, why, find });
-    else if (rated) rows.push({ key: "memory", name, state: "unknown", value: `Runs at ${running} MT/s, made for ${rated}`, why, find });
+    const label = `Memory (${profile})`;
+    if (gap) rows.push({ key: "memory", name, state: "off", value: `Runs at ${gap.running} MT/s, made for ${gap.rated}`, tile: { value: `${gap.running}`, unit: `of ${gap.rated} MT/s`, label }, why, find, action: "Show me how", ask: `My memory runs at ${gap.running} MT/s but is rated for ${gap.rated}. How do I turn on ${profile} in my BIOS?` });
+    else if (rated && running >= rated * 0.97) rows.push({ key: "memory", name, state: "on", value: `Runs at ${running} MT/s, its rated speed`, tile: { value: `${running}`, unit: `of ${rated} MT/s`, label }, why, find });
+    else if (rated) rows.push({ key: "memory", name, state: "unknown", value: `Runs at ${running} MT/s, made for ${rated}`, tile: { value: `${running}`, unit: `of ${rated} MT/s`, label }, why, find });
     // Without a speed from its part number, Rig can't tell whether the profile is on, so it doesn't guess.
-    else rows.push({ key: "memory", name, state: "unknown", value: `Runs at ${running} MT/s`, why: `${why} Rig can't tell this kit's rated speed from its part number.`, find });
+    else rows.push({ key: "memory", name, state: "unknown", value: `Runs at ${running} MT/s`, tile: { value: `${running}`, unit: "MT/s", label }, why: `${why} Rig can't tell this kit's rated speed from its part number.`, find });
   }
   if (!fw) return rows;
 
@@ -93,6 +96,7 @@ export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: Firm
   rows.push({
     key: "secureBoot", name: "Secure Boot", state: fw.secureBoot === "legacy" ? "off" : fw.secureBoot,
     value: fw.secureBoot === "legacy" ? "Off: the PC starts in legacy mode" : words(fw.secureBoot),
+    tile: { value: fw.secureBoot === "legacy" ? "Off" : words(fw.secureBoot), label: "Secure Boot" },
     why: "Windows 11 needs it. It stops malware that loads before Windows.",
     find: ["Secure Boot"],
     ...(fw.secureBoot === "off" && !legacy ? { action: "Show me how" as const, ask: "Secure Boot is off on my PC. How do I turn it on in my BIOS?" } : {}),
@@ -101,12 +105,14 @@ export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: Firm
   rows.push({
     key: "tpm", name: "Security chip (TPM)", state: fw.tpm === "none" ? "off" : fw.tpm,
     value: fw.tpm === "none" ? "Off: Windows sees none" : words(fw.tpm),
+    tile: { value: fw.tpm === "none" ? "None" : words(fw.tpm), label: "TPM" },
     why: `Windows 11 needs it. BitLocker and Windows Hello keep their keys in it. On this board it's ${chip}.`,
     find: amd(cpu) ? ["fTPM", "Trusted Computing", "TPM"] : ["Security Device Support", "Trusted Computing", "PTT", "TPM"],
     ...(fw.tpm === "off" || fw.tpm === "none" ? { action: "Show me how" as const, ask: `The security chip (TPM) is off on my PC. How do I turn on ${chip} in my BIOS?` } : {}),
   });
   rows.push({
     key: "virtualization", name: "Virtualization", state: fw.virtualization, value: words(fw.virtualization),
+    tile: { value: words(fw.virtualization), label: "Virtualization" },
     why: "WSL, Android apps on Windows and emulators need it.",
     find: amd(cpu) ? ["SVM Mode", "SVM", "Virtualization"] : ["Intel Virtualization Tech", "Virtualization", "VT-x"],
     ...(fw.virtualization === "off" ? { action: "Show me how" as const, ask: `Virtualization is off on my PC. How do I turn on ${amd(cpu) ? "SVM Mode" : "Intel Virtualization Technology"} in my BIOS?` } : {}),
@@ -114,6 +120,7 @@ export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: Firm
   rows.push({
     key: "bootMode", name: "Boot mode", state: fw.bootMode === "UEFI" ? "on" : fw.bootMode === "legacy" ? "off" : "unknown",
     value: fw.bootMode === "UEFI" ? "UEFI" : fw.bootMode === "legacy" ? "Legacy (CSM)" : "Not known",
+    tile: { value: fw.bootMode === "UEFI" ? "UEFI" : fw.bootMode === "legacy" ? "Legacy" : "Not known", label: "Boot mode" },
     why: fw.bootMode === "legacy"
       ? "Secure Boot and Windows 11 need UEFI. Switching an installed Windows needs its drive converted first, or it won't start."
       : "Secure Boot and Windows 11 need UEFI mode.",

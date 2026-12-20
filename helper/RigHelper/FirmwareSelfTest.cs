@@ -199,13 +199,13 @@ public static class FirmwareSelfTest
         var before = new JsonObject { ["tpm"] = "on", ["secureBoot"] = "off", ["virtualization"] = "on", ["bootMode"] = "UEFI", ["memorySpeed"] = "2133", ["biosVersion"] = "7B48v2D", ["secureBootCerts"] = "not known" };
         var now = new Dictionary<string, string> { ["tpm"] = "on", ["secureBoot"] = "on", ["virtualization"] = "on", ["bootMode"] = "UEFI", ["memorySpeed"] = "3200", ["biosVersion"] = "7B48v2D", ["secureBootCerts"] = "updated" };
         string says = AfterRestart.RestartSays(before, k => now[k]);
-        const string want = "Since the restart into firmware setup: Secure Boot is on now, was off; memory runs faster: 3200 MT/s now, was 2133 MT/s. As before: the security chip (TPM) on, virtualization on, boot mode UEFI, BIOS version 7B48v2D.";
+        const string want = "Since the restart into BIOS setup: Secure Boot is on now, was off; memory runs faster: 3200 MT/s now, was 2133 MT/s. As before: the security chip (TPM) on, virtualization on, boot mode UEFI, BIOS version 7B48v2D.";
         if (says != want) yield return $"with Secure Boot and XMP turned on it said: {says}";
         // A restart Rig noted before it kept these reads compares only the three it kept.
         var old = new JsonObject { ["tpm"] = "on", ["secureBoot"] = "off", ["virtualization"] = "on" };
         now["secureBoot"] = "off";
         says = AfterRestart.RestartSays(old, k => now[k]);
-        if (says != "Since the restart into firmware setup, nothing Rig checks changed: the security chip (TPM) on, Secure Boot off, virtualization on. If you changed something else, check it in Windows.") yield return $"an older note said: {says}";
+        if (says != "Since the restart into BIOS setup, nothing Rig checks changed: the security chip (TPM) on, Secure Boot off, virtualization on. If you changed something else, check it in Windows.") yield return $"an older note said: {says}";
         // The live reads go in the note the restart keeps.
         var state = Firmware.WindowsState();
         foreach (var k in Firmware.Reads) if (state[k]?.ToString() is not { Length: > 0 }) yield return $"the note before a restart has no {k}";
@@ -370,7 +370,7 @@ public static class FirmwareSelfTest
                     continue;
                 }
                 if (set?["status"]?.ToString() != "refused" || set["refused"]?.ToString() is not string no || !no.StartsWith(says, StringComparison.Ordinal) || !no.Contains("so Rig won't change Virtualization (Intel VT-x or AMD-V)")) yield return $"with encryption {enc}, a change: {set?.ToJsonString()}";
-                if (restart?["status"]?.ToString() != "refused" || restart["refused"]?.ToString() is not string noRestart || !noRestart.StartsWith(says, StringComparison.Ordinal) || !noRestart.Contains("so Rig won't restart into firmware setup")) yield return $"with encryption {enc}, the restart: {restart?.ToJsonString()}";
+                if (restart?["status"]?.ToString() != "refused" || restart["refused"]?.ToString() is not string noRestart || !noRestart.StartsWith(says, StringComparison.Ordinal) || !noRestart.Contains("so Rig won't restart into BIOS setup")) yield return $"with encryption {enc}, the restart: {restart?.ToJsonString()}";
                 if (row?["canSet"] != null || row?["why"] == null) yield return $"with encryption {enc}, the read offers a change: {row?.ToJsonString()}";
             }
 

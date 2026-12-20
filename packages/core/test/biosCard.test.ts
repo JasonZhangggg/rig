@@ -47,6 +47,14 @@ describe("the BIOS card's rows", () => {
       "WSL, Android apps on Windows and emulators need it.",
       "Secure Boot and Windows 11 need UEFI mode.",
     ]);
+    // The strip of tiles at the top of the card: one figure or word each, memory against its rated speed.
+    expect(rows.map((r) => [r.tile.label, r.tile.value, r.tile.unit ?? null])).toEqual([
+      ["Memory (XMP)", "2133", "of 3200 MT/s"],
+      ["Secure Boot", "Off", null],
+      ["TPM", "Off", null],
+      ["Virtualization", "Off", null],
+      ["Boot mode", "UEFI", null],
+    ]);
     expect(rows[0].ask).toBe("My memory runs at 2133 MT/s but is rated for 3200. How do I turn on XMP in my BIOS?");
     expect(rows[2].ask).toBe("The security chip (TPM) is off on my PC. How do I turn on Intel PTT in my BIOS?");
     // The manual is searched by MSI's own words for each, likeliest first.
@@ -70,7 +78,7 @@ describe("the BIOS card's rows", () => {
   it("doesn't guess XMP from a part number it can't read, and shows only memory without a firmware read", () => {
     const rows = biosRows({ memory: [{ gb: 8, mts: 2400, partNumber: "M378A1K43CB2-CTD" }] }, null, intel);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ state: "unknown", value: "Runs at 2400 MT/s" });
+    expect(rows[0]).toMatchObject({ state: "unknown", value: "Runs at 2400 MT/s", tile: { value: "2400", unit: "MT/s", label: "Memory (XMP)" } });
     expect(rows[0].why).toMatch(/can't tell this kit's rated speed/);
     expect(rows[0].ask).toBeUndefined();
   });
@@ -78,10 +86,10 @@ describe("the BIOS card's rows", () => {
   it("in legacy mode, leaves Secure Boot to the boot mode, and only asks about moving to UEFI", () => {
     const rows = biosRows(msi, { ...off, secureBoot: "legacy", bootMode: "legacy" }, intel);
     const sb = rows.find((r) => r.key === "secureBoot")!;
-    expect(sb).toMatchObject({ state: "off", value: "Off: the PC starts in legacy mode" });
+    expect(sb).toMatchObject({ state: "off", value: "Off: the PC starts in legacy mode", tile: { value: "Off", label: "Secure Boot" } });
     expect(sb.ask).toBeUndefined();
     const mode = rows.find((r) => r.key === "bootMode")!;
-    expect(mode).toMatchObject({ state: "off", value: "Legacy (CSM)", action: "Ask about it" });
+    expect(mode).toMatchObject({ state: "off", value: "Legacy (CSM)", tile: { value: "Legacy", label: "Boot mode" }, action: "Ask about it" });
     expect(mode.why).toMatch(/needs its drive converted first, or it won't start/);
   });
 });

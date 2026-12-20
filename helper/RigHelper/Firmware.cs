@@ -294,8 +294,8 @@ public static class Firmware
     public static string MakerName(string? maker) => maker != null && FirmwareTable.Rules.Makers.TryGetValue(maker, out var m) ? m.Name : "this PC's maker";
 
     public static string NoInterface(string? maker) => maker == null
-        ? "Rig changes firmware settings only on Dell, HP and Lenovo PCs, through the maker's own tools in Windows. On this PC, change it in firmware setup: Rig can give you the steps and restart into it for you."
-        : $"{MakerName(maker)}'s firmware tools aren't answering in Windows on this PC, so Rig can't change firmware settings here. Change it in firmware setup: Rig can give you the steps and restart into it for you.";
+        ? "Rig changes firmware settings only on Dell, HP and Lenovo PCs, through the maker's own tools in Windows. On this PC, change it in BIOS setup: Rig can give you the steps and restart into it for you."
+        : $"{MakerName(maker)}'s firmware tools aren't answering in Windows on this PC, so Rig can't change firmware settings here. Change it in BIOS setup: Rig can give you the steps and restart into it for you.";
 
     /// The words for a setting's value in the maker's own text: the table's word, or a fixed phrase for any other value.
     public static string Words(FirmwareTable.Setting s, FirmwareTable.MakerRow row, string? native)
@@ -458,7 +458,7 @@ public static class Firmware
     /// Readable is false when Rig couldn't tell; Why says so in plain words either way.
     public static (bool Readable, bool Supported, string Why) Setup()
     {
-        if (GetFirmwareType(out int type) && type == 1) return (true, false, "This PC starts in the older BIOS mode, so Windows can't open its firmware setup. Press its setup key (often Del, F2 or F10) as it starts.");
+        if (GetFirmwareType(out int type) && type == 1) return (true, false, "This PC starts in the older BIOS mode, so Windows can't open BIOS setup. Press its setup key (often Del, F2 or F10) as it starts.");
         EnableSystemEnvironment();
         var buf = new byte[8];
         uint n = GetFirmwareEnvironmentVariableExW("OsIndicationsSupported", GlobalVariable, buf, (uint)buf.Length, out _);
@@ -467,12 +467,12 @@ public static class Firmware
             int err = Marshal.GetLastWin32Error();
             return err switch
             {
-                203 => (true, false, "This PC's firmware doesn't let Windows open its setup. Press its setup key (often Del, F2 or F10) as it starts."),
-                1314 => (false, false, "Rig needs admin rights to check whether Windows can open firmware setup. Restart Rig and choose Yes when Windows asks."),
-                _ => (false, false, $"Rig couldn't check whether Windows can open firmware setup (error {err})."),
+                203 => (true, false, "This PC's firmware doesn't let Windows open BIOS setup. Press its setup key (often Del, F2 or F10) as it starts."),
+                1314 => (false, false, "Rig needs admin rights to check whether Windows can open BIOS setup. Restart Rig and choose Yes when Windows asks."),
+                _ => (false, false, $"Rig couldn't check whether Windows can open BIOS setup (error {err})."),
             };
         }
-        return (buf[0] & 1) == 1 ? (true, true, "Windows can open firmware setup at the next restart.") : (true, false, "This PC's firmware doesn't let Windows open its setup. Press its setup key (often Del, F2 or F10) as it starts.");
+        return (buf[0] & 1) == 1 ? (true, true, "Windows can open BIOS setup at the next restart.") : (true, false, "This PC's firmware doesn't let Windows open BIOS setup. Press its setup key (often Del, F2 or F10) as it starts.");
     }
 
     /// The self-test's stand-in for shutdown.exe: it gets the arguments and returns an exit code. Only code in this process can set it.
@@ -639,8 +639,8 @@ sealed class RestartToFirmwareStep : INativeStep, IAfterRestart
     public NativeCheck Check(JsonObject op)
     {
         if (!Native.IsAdmin()) throw new RigException(Firmware.NeedsAdmin);
-        if (Firmware.Sealed(Firmware.Encryption(), "restart into firmware setup", "press the PC's setup key (often Del, F2 or F10) as it starts") is string no) throw new RigException(no);
-        return new NativeCheck(new JsonObject { ["name"] = OpName }, 3, ["Restarts this PC in one minute and opens its firmware setup. Save your work first; Cancel stops it."], []);
+        if (Firmware.Sealed(Firmware.Encryption(), "restart into BIOS setup", "press the PC's setup key (often Del, F2 or F10) as it starts") is string no) throw new RigException(no);
+        return new NativeCheck(new JsonObject { ["name"] = OpName }, 3, ["Restarts this PC in one minute and opens its BIOS setup. Save your work first; Cancel stops it."], []);
     }
 
     public string Preview(JsonObject op)
@@ -767,9 +767,9 @@ public static class AfterRestart
         }
         if (changed.Count == 0)
             return same.Count > 0
-                ? $"Since the restart into firmware setup, nothing Rig checks changed: {string.Join(", ", same)}. If you changed something else, check it in Windows."
-                : "Since the restart into firmware setup, Rig couldn't read the settings it checks. Check them in Windows.";
-        string says = $"Since the restart into firmware setup: {string.Join("; ", changed)}.";
+                ? $"Since the restart into BIOS setup, nothing Rig checks changed: {string.Join(", ", same)}. If you changed something else, check it in Windows."
+                : "Since the restart into BIOS setup, Rig couldn't read the settings it checks. Check them in Windows.";
+        string says = $"Since the restart into BIOS setup: {string.Join("; ", changed)}.";
         return same.Count > 0 ? $"{says} As before: {string.Join(", ", same)}." : says;
     }
 

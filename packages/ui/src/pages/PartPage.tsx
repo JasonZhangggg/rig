@@ -24,8 +24,7 @@ import { BoardView, useUsage } from "./board/BoardView";
 import { BoardUsage, Fold } from "./board/BoardUsage";
 import { BoardCables } from "./board/BoardCables";
 import { BiosSpot } from "./board/BiosSpot";
-import { BiosRestart } from "./chat/FirmwareRestart";
-import { BiosCard } from "./board/BiosCard";
+import { BiosSettings } from "./board/BiosCard";
 import { boardStage, useBoardShape } from "./board/boardStage";
 import { GpuView } from "./gpu/GpuView";
 import { GpuPorts } from "./gpu/GpuPorts";
@@ -438,7 +437,7 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "manual": return <PartManual id={id} about={part.name} />;
     case "drives": return <><Split stage="part" label="Drives"><DriveList /><ManualFacts part="storage" /></Split><FreeSpace /></>;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} /> : null;
-    case "bios": case "drivers": return <>{tab === "bios" && id === "motherboard" ? <><BiosCard id={id} part={part} /><BiosRestart /><BiosSpot /></> : <Driver id={id} part={part} />}{tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>}</>;
+    case "bios": case "drivers": return <>{tab === "bios" && id === "motherboard" ? <><BiosSettings id={id} part={part} /><BiosSpot /></> : <Driver id={id} part={part} />}{tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>}</>;
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
       if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;

@@ -93,6 +93,27 @@ export const sampleBoardFacts = {
   flashback: { value: true, page: 3 },
 } satisfies Required<FactsReading>;
 
+/**
+ * Where the sample board manual says each BIOS setting is, and on which page. The pages below print these, and the demo's
+ * Show me how answer reads them, so its steps and the manual always agree. They sit on different pages, as in a real
+ * manual, so the BIOS tab's manual links go to different pages.
+ */
+export const sampleBiosPlaces = {
+  memory: { name: "EXPO", path: ["OC", "EXPO"], page: 7 },
+  secureBoot: { name: "Secure Boot", path: ["Settings", "Security", "Secure Boot"], page: 2 },
+  tpm: { name: "AMD fTPM", path: ["Settings", "Security", "Trusted Computing"], page: 2 },
+  virtualization: { name: "SVM Mode", path: ["OC", "CPU Features", "SVM Mode"], page: 6 },
+  bootMode: { name: "Boot Mode Select", path: ["Settings", "Boot", "Boot Mode Select"], page: 3 },
+} satisfies Record<string, { name: string; path: string[]; page: number }>;
+
+/** "Secure Boot: in BIOS setup, open Settings, then Security, then Secure Boot." */
+export const biosPlaceLine = (k: keyof typeof sampleBiosPlaces) => {
+  const b = sampleBiosPlaces[k];
+  return `${b.name}: in BIOS setup, open ${b.path.join(", then ")}.`;
+};
+const B = sampleBiosPlaces;
+const onPage = (n: number) => (Object.keys(B) as (keyof typeof B)[]).filter((k) => B[k].page === n).map(biosPlaceLine);
+
 const F = sampleBoardFacts;
 const amps = (header: string) => F.fanHeaders.value.find((h) => h.name === header)!.amps;
 
@@ -128,7 +149,7 @@ export function sampleBoardManual(maker: string, model: string): SampleManual {
     "Most first builds that do not start have one of three causes: the 8-pin processor power cable is missing, the memory is not pushed fully into its slot, or the power switch wire is on the wrong pins of the front panel header. Check those three before anything else.",
     "Your processor cooler's fan goes on CPU_FAN, near the top of the board. If the board cannot see a fan there, it shows a warning when it starts, which is there to protect the processor.",
     "Keep this manual. The board layout on page 4 shows where every header is, and the pages after it explain each one.",
-    "BIOS setup opens when you press Delete as the PC starts. The memory profile (EXPO) is on the OC tab. Secure Boot and the security chip (AMD fTPM, under Trusted Computing) are under Settings, Security. Virtualization is SVM Mode, under OC, CPU Features.",
+    `BIOS setup opens when you press Delete as the PC starts. ${onPage(2).join(" ")} The pages on the processor and memory say where their settings are.`,
   ]) y = p.para(48, y, 499, s, { size: 11, color: ink, lead: 16 }) + 10;
   finish(p, 2);
 
@@ -146,6 +167,7 @@ export function sampleBoardManual(maker: string, model: string): SampleManual {
     ["Rear panel", "8 USB ports, HDMI, DisplayPort, BIOS FLASHBACK button"],
     ["Internal connectors", "F_PANEL, CPU_FAN, PUMP_FAN, CHA_FAN1-3, ARGB_1-2, RGB_1, JUSB1-4"],
     ["BIOS", "One 256 Mb flash chip with BIOS FLASHBACK"],
+    ["Boot mode", `UEFI. ${onPage(3).join(" ")}`],
     ["Form factor", "ATX, 305 x 244 mm"],
   ], [130, 369]);
   finish(p, 3);
@@ -237,6 +259,7 @@ export function sampleBoardManual(maker: string, model: string): SampleManual {
     "Close the load plate and push the lever back under its clip. The plastic cover pops off by itself; keep it in case you send the board back.",
     "Put a pea-sized drop of thermal paste in the middle, then fit the cooler and plug its fan into CPU_FAN.",
   ]);
+  p.para(48, 640, 499, `Virtual machines, WSL and Android apps on Windows need the processor's virtualization, which this board calls SVM Mode. ${onPage(6).join(" ")}`, { size: 10.5, color: ink, lead: 15 });
   finish(p, 6);
 
   // 7. Memory slot order
@@ -256,6 +279,7 @@ export function sampleBoardManual(maker: string, model: string): SampleManual {
     ["4 sticks", "A1, A2, B1 and B2"],
   ], [140, 359], 11);
   p.para(48, 560, 499, `Fill ${first} first, then ${second}. With two sticks use ${first} and ${second}, the second and fourth slots from the processor. That runs them in dual channel, which is noticeably faster than putting both in A1 and A2.`, { size: 10.5, color: ink, lead: 15 });
+  p.para(48, 640, 499, `Memory runs at a slower standard speed until its EXPO profile is on. ${onPage(7).join(" ")}`, { size: 10.5, color: ink, lead: 15 });
   finish(p, 7);
 
   // 8. M.2 slots

@@ -85,7 +85,7 @@ describe("the restart into firmware setup", () => {
 
   it("takes nothing but its name, is tier 3 and needs admin rights", () => {
     expect(checkStep(restart({ seconds: 0, args: "/s" }))).toMatchObject({ status: "allowed", tier: 3, admin: true, reasons: [expect.stringContaining("Save your work first")] });
-    expect(stepsTitle([restart()])).toBe("Restarted into firmware setup");
+    expect(stepsTitle([restart()])).toBe("Restarted into BIOS setup");
   });
 });
 
@@ -104,15 +104,15 @@ describe("read_pc firmware", () => {
 
 describe("the check after a restart into firmware setup", () => {
   const change = (id: string, at: string, op: Record<string, unknown>, result: string): Change => ({
-    id, machineId: "pc", at, title: "Restarted into firmware setup", by: "rig", status: "applied", why: "", diff: [], result, tier: 3,
+    id, machineId: "pc", at, title: "Restarted into BIOS setup", by: "rig", status: "applied", why: "", diff: [], result, tier: 3,
     applied: [{ step: { kind: "native", op } as never, undo: { kind: "native", id: `u-${id}`, outside: [], fingerprint: "f" }, rows: [] }],
   });
   const restart = { name: "restartToFirmware" };
-  const said = "Since the restart into firmware setup: memory runs faster: 3200 MT/s now, was 2133 MT/s. As before: Secure Boot on.";
+  const said = "Since the restart into BIOS setup: memory runs faster: 3200 MT/s now, was 2133 MT/s. As before: Secure Boot on.";
 
   it("is the newest restart Rig checked, with what changed and what didn't", () => {
     const changes = [
-      change("old", "2026-12-01T10:00:00.000Z", restart, "Since the restart into firmware setup, nothing Rig checks changed: Secure Boot off."),
+      change("old", "2026-12-01T10:00:00.000Z", restart, "Since the restart into BIOS setup, nothing Rig checks changed: Secure Boot off."),
       change("new", "2026-12-03T10:00:00.000Z", restart, said),
       change("waiting", "2026-12-04T10:00:00.000Z", restart, ""),
       change("vt", "2026-12-05T10:00:00.000Z", { name: "firmware", setting: "virtualization", value: "on", does: "x" }, "After the restart, Windows reads Virtualization as on: the change took."),
