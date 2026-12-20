@@ -11,13 +11,12 @@ import { useTip } from "../components/Tip";
 import { reducedMotion } from "../appearance";
 import { PartManual } from "../manuals/PartManual";
 import { OpensOutside } from "../manuals/ManualOutline";
-import { useManuals } from "../manuals/useManuals";
 import { FromManual, useManualFacts } from "../manuals/manualFacts";
-import { manualRows, modelName } from "../manuals/words";
-import { useApp, useAppSelector, useStillPC, useTemp, useTempText, useTempUnit } from "../state";
+import { useApp, useAppSelector, useTemp, useTempText, useTempUnit } from "../state";
 import { CLEAN_EVERY, daysSince, issueAction, partOfShopCat, shopCatOf } from "./shared";
 import { PartUpgrade, partOf, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { PsuWatts } from "./upgrades/Shop";
+import { PartsEditor } from "./PartsEditor";
 import { useHomeIssues, useOpenIssue } from "./overview/widgets";
 import { TempRange, rangePart, roomText, useTempRange, whenText } from "./TempRange";
 import { BoardView, useUsage } from "./board/BoardView";
@@ -655,12 +654,12 @@ const modelUnset = (part: Part) => part.specs.some(([k, v]) => k === "Model" && 
  * name it. Once named, its rows; the case keeps a big picture of itself, since it is the thing.
  */
 function ModelBody({ id, part, onTab }: { id: string; part: Part; onTab: (t: string) => void }) {
-  const still = useStillPC();
-  const manuals = useManuals();
   const unset = modelUnset(part);
   const name = id === "psu" ? "power supply" : "case";
-  // The model the person typed on the Manual tab names the part from then on.
-  const added = unset && manuals.manuals ? manualRows(still, manuals).find((r) => r.target.part === id)?.target : undefined;
+  // The model the person named, here or in Your parts: one name, kept with the PC's edits, the same everywhere.
+  const named = unset && part.detected ? part.name : undefined;
+  const [renaming, setRenaming] = useState(false);
+  const changeBtn = useRef<HTMLButtonElement>(null);
   const inUnit = useTempText();
   // The Manual tab's form takes the keyboard, so the next key goes on from the field to fill in, not the top of the window.
   const addModel = () => {
@@ -676,14 +675,16 @@ function ModelBody({ id, part, onTab }: { id: string; part: Part; onTab: (t: str
       </div>
     );
   }
-  if (added) {
+  if (named) {
     return (
       <div className="part-model">
         <section className="part-named" aria-labelledby="part-named-h">
           <span className="label">Model</span>
-          <h2 id="part-named-h">{modelName(added)}</h2>
-          <p className="faint">You added it. <button type="button" className="f-link" onClick={() => onTab("manual")}>Change</button></p>
+          <h2 id="part-named-h">{named}</h2>
+          <p className="faint">You added it. <button ref={changeBtn} type="button" className="f-link" onClick={() => setRenaming(true)}>Change</button></p>
         </section>
+        {/* Changed where every name is changed, so it is the same name everywhere. */}
+        {renaming && <PartsEditor onClose={() => { setRenaming(false); requestAnimationFrame(() => changeBtn.current?.focus({ preventScroll: true })); }} />}
         {watts}
       </div>
     );
