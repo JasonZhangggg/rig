@@ -50,8 +50,10 @@ function leave(el: HTMLElement, parent: Node | null, scrolled: Map<Element, numb
       for (const i of path) at = at?.children[i];
       if (at) at.scrollTop = top;
     }
-    // What runs forever inside it, like the dots of a check still going, isn't what it waits for.
-    const going = ghost.getAnimations({ subtree: true }).filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+    // What runs forever inside it, like the dots of a check still going, isn't what it waits for, and nor is what's
+    // paused, like a toast's countdown held by the pointer on its Undo: neither ever ends, so the copy would never go.
+    const going = ghost.getAnimations({ subtree: true })
+      .filter((a) => a.playState !== "paused" && Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
     if (!going.length) { ghost.remove(); return; }
     void Promise.allSettled(going.map((a) => a.finished)).then(() => ghost.remove());
   });

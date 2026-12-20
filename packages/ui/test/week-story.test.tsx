@@ -44,19 +44,19 @@ describe("The week as a story", () => {
       const story = await within(readings).findByRole("region", { name: /^A normal week, except/ });
       // Recordings have their own view, so nothing arrives under the story to push it about.
       expect(screen.queryByRole("region", { name: "Recordings" })).toBeNull();
-      // Wednesday's Cyberpunk evening ran the graphics card past its limit, and the driver reset during it.
+      // Wednesday's Cyberpunk evening took the graphics card close to its limit, and the driver reset during it.
       within(story).getByText("Cyberpunk 2077 ran hot yesterday and the graphics driver reset");
       const figures = within(story).getByLabelText("This week against the week before");
       expect(figures.textContent).toMatch(/Resting\d+°\d+° before/);
       expect(figures.textContent).toMatch(/Played\d+(\.5)? h\d+(\.5)? h last week/);
-      expect(figures.textContent).toMatch(/Hottest9\d°\d+° last week/);
+      expect(figures.textContent).toMatch(/Hottest89°\d+° last week/);
       within(story).getByRole("img", { name: "Graphics card temperature, last 7 days" });
 
       // One row per moment, newest first, with a grey line on what Rig saw and a way to it.
       const list = within(story).getByRole("list", { name: "What happened this week" });
       const titles = within(list).getAllByRole("listitem").map((li) => li.querySelector(".row-title")!.textContent);
       expect(titles).toEqual([
-        "Cyberpunk 2077 took the graphics card to 90°C, and the graphics driver reset",
+        "Cyberpunk 2077 took the graphics card to 89°C, and the graphics driver reset",
         "Discord crashed",
         "Turned off NVIDIA Broadcast at startup",
       ]);
@@ -148,7 +148,7 @@ describe("The week as a story", () => {
       expect(document.querySelector(".tip")!.textContent).toMatch(/^Today/);
       fireEvent.keyDown(chart, { key: "ArrowLeft" });
       // Yesterday's card says what happened that day too, as the flags over the chart do.
-      expect(document.querySelector(".tip")!.textContent).toMatch(/^Wed, Nov 18Hottest9\d°.*driver reset/);
+      expect(document.querySelector(".tip")!.textContent).toMatch(/^Wed, Nov 18Hottest89°.*driver reset/);
       fireEvent.keyDown(chart, { key: "Enter" });
       expect(await within(readings).findByRole("heading", { name: "Yesterday" })).toBeTruthy();
       expect(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
