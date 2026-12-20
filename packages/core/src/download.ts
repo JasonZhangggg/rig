@@ -107,7 +107,8 @@ export const downloadRule: NativeRule<DownloadOp> = {
 /** Every https address in a page's text that Rig would fetch from or link to, as Rig keeps them. */
 export function makerUrlsIn(text: string): string[] {
   const found = new Set<string>();
-  for (const m of text.matchAll(/https:\/\/[^\s"'<>()[\]{}\\^`|]+/gi)) {
+  // A page's HTML writes & in an address as &amp;; the address the page gives, and Claude copies, has a plain &.
+  for (const m of text.replaceAll("&amp;", "&").matchAll(/https:\/\/[^\s"'<>()[\]{}\\^`|]+/gi)) {
     const at = makerUrl(m[0].replace(/[.,;:!?*_~]+$/, ""));
     if (at) found.add(at.url);
   }

@@ -41,6 +41,13 @@ describe("what Ask is told about downloads", () => {
     expect(SYSTEM).toContain("Rig never runs a downloaded file, and neither do you");
     expect(SYSTEM).not.toContain("never a download");
   });
+
+  it("doesn't offer {driver} for the unpacked folder in the chat that read the maker's page, since Rig refuses it there", async () => {
+    const folder = "C:\\Rig\\Downloads\\download.msi.com\\intel_rst_w10";
+    expect(await check([{ driver: { inf: `${folder}\\iaStorAC.inf`, catalog: `${folder}\\iaStorAC.cat` } }], [FILE])).toMatch(/^Step 1/);
+    expect(SYSTEM).toContain("only in a chat that hasn't read outside text, so never in the chat that read the maker's page");
+    expect(SYSTEM).not.toMatch(/offer \{driver\}[^.]*later answer/);
+  });
 });
 
 describe("a {download} step", () => {

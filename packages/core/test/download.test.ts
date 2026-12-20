@@ -103,6 +103,12 @@ describe("a download step", () => {
     expect(await stepHash({ kind: "native", op: canonicalNative({ name: "download", url, what: "x", sha256: "0".repeat(64) }) as never })).not.toBe(a);
   });
 
+  it("has the fingerprint the helper works out for the same download", async () => {
+    // Download.cs's self-test pins its fingerprint of this op to the same value, so the app and the helper agree on what was approved.
+    const op = canonicalNative({ name: "download", url, what: "Intel RST driver for the Z370-A PRO", sha256: "3F".repeat(32) });
+    expect(await stepHash({ kind: "native", op } as Step)).toBe("fc9fc5321ec3701cedc3a4db64b9bdd5137b999261c85f7ae6fff0967cd017dd");
+  });
+
   it("names the file and the maker's site in the changes log", () => {
     expect(stepsTitle([step({ url })])).toBe("Downloaded intel_rst_w10.zip from download.msi.com");
     expect(nativeRows(canonicalNative({ name: "download", url, what: "x" }) as never)).toEqual([["C:\\Rig\\Downloads\\download.msi.com\\intel_rst_w10.zip", "Not downloaded yet", "Downloaded, checked and kept"]]);
@@ -114,6 +120,10 @@ describe("the addresses Rig reads on a page", () => {
     const page = `Download: [Intel RST](https://download.msi.com/dvr_exe/mb/intel_rst_w10.zip). See also https://www.msi.com/Motherboard/Z370-A-PRO/support,
       http://download.msi.com/plain.zip <a href="https://evil.io/x.zip">x</a> https://download.msi.com.evil.io/y.zip HTTPS://WWW.INTEL.COM/content/a.html#top`;
     expect(makerUrlsIn(page).sort()).toEqual(["https://download.msi.com/dvr_exe/mb/intel_rst_w10.zip", "https://www.intel.com/content/a.html", "https://www.msi.com/Motherboard/Z370-A-PRO/support"]);
+  });
+
+  it("read an address in a page's HTML as the page gives it, with &amp; as &", () => {
+    expect(makerUrlsIn(`<a href="https://download.msi.com/dvr_exe/mb/intel_rst_w10.zip?v=17&amp;lang=en">Download</a>`)).toEqual(["https://download.msi.com/dvr_exe/mb/intel_rst_w10.zip?v=17&lang=en"]);
   });
 });
 

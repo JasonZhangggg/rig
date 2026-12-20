@@ -215,7 +215,7 @@ export const demoDownloadCard: DemoNativeCard = {
   title: "Download the AMD chipset driver",
   op: { name: "download", url: "https://download.msi.com/dvr_exe/mb/amd_chipset_am5.zip", sha256: "5d2c7a9e41b08f36c1e7a4d09b3f6e2a8c5d1f07e94b3a6082d7c1e5f9a04b63", what: "AMD chipset driver for the MAG B650 TOMAHAWK WIFI" },
   read: "Not downloaded yet",
-  values: [[null, null], [null, null]], after: "61.8 MB. Checksum matches the maker's page. 23 signed files inside, by Advanced Micro Devices, Inc. and Microsoft Windows Hardware Compatibility Publisher. SHA-256 5d2c7a9e41b08f36c1e7a4d09b3f6e2a8c5d1f07e94b3a6082d7c1e5f9a04b63",
+  values: [[null, null], [null, null]], after: "61.8 MB. Checksum matches the maker's page. 23 signed files inside, by Advanced Micro Devices, Inc. and Microsoft Windows Hardware Compatibility Publisher. SHA-256 5d2c7a9e41b0.",
   steps: ["Review the card below, and Rig downloads and checks the driver.", "Open the folder Rig kept it in and run the installer yourself."],
 };
 

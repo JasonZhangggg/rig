@@ -143,15 +143,16 @@ sealed class HttpFetcher : IFetcher
 /// What Rig kept: the file, and for a .zip the files it unpacked, each with the SHA-256 undo checks before it deletes.
 public sealed record Kept(string File, long Bytes, string Sha256, bool Matched, IReadOnlyList<string> Signers, int SignedInside, int LeftInZip, IReadOnlyList<(string Path, string Sha256)> Unpacked);
 
-/// Fetches, checks and keeps one file under `root`. `signer` answers who validly signed a file (Signature.Signer).
-public sealed class Downloader(string root, IFetcher fetcher, Func<string, string?> signer, long maxBytes, TimeSpan budget)
+/// Fetches, checks and keeps one file under `root`. `signer` answers who validly signed a file, by its own signature or by
+/// one of the given catalogs listing it (Signature.Signer, then Signature.SignerIn).
+public sealed class Downloader(string root, IFetcher fetcher, Func<string, IReadOnlyList<string>, string?> signer, long maxBytes, TimeSpan budget)
 {
     public const string BadAddress = "Rig only downloads from the makers' own sites on its list, over https.";
     public const string NotYet = "Not downloaded yet";
     const string PartPrefix = "rig-part.";
     const int MaxRedirects = 5;
 
-    public Downloader() : this(DownloadRules.Folder, new HttpFetcher(), Signature.Signer, DownloadRules.MaxBytes, TimeSpan.FromMinutes(25)) { }
+    public Downloader() : this(DownloadRules.Folder, new HttpFetcher(), (file, catalogs) => Signature.Signer(file) ?? Signature.SignerIn(file, catalogs), DownloadRules.MaxBytes, TimeSpan.FromMinutes(25)) { }
 
     /// Where a download goes. Only these three paths, and paths inside `Folder`, are ever written or deleted.
     public sealed record Place(string HostDir, string File, string? Folder, string Name);
@@ -189,6 +190,9 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, strin
         : string.Create(CultureInfo.InvariantCulture, $"{Math.Max(1, bytes / 1024)} KB");
 
     static string Hex(byte[] hash) => Convert.ToHexString(hash).ToLowerInvariant();
+
+    /// A checksum as a sentence shows it: enough to tell two apart at a glance.
+    static string Short(string sha) => sha[..12];
 
     static string HashOf(string file)
     {
@@ -267,14 +271,27 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, strin
         return f.ReadAtLeast(head, head.Length, throwOnEndOfStream: false) == head.Length && head.AsSpan().SequenceEqual(start);
     }
 
-    /// The listed signer of this file, or a refusal in plain words.
-    string SignedBy(string file, string shown)
+    /// The listed signer of this file, or what is wrong with its signature. `catalogs` are the package's own .cat files, each
+    /// already found signed by a listed signer: a driver's files are often signed only by being listed in one.
+    (string? Who, string? Problem) SignerOf(string file, string shown, IReadOnlyList<string> catalogs)
     {
-        string? who = signer(file);
-        if (who == null) throw new RigException($"{shown} has no valid signature, so Rig deleted the download. Nothing was kept.");
-        if (!DownloadRules.Signers.Contains(who)) throw new RigException($"{shown} is signed by {(who.Length == 0 ? "someone Windows can't name" : who)}, who isn't one of the makers Rig knows, so Rig deleted the download. Nothing was kept.");
-        return who;
+        string? who = signer(file, catalogs);
+        if (who == null) return (null, $"{shown} has no valid signature");
+        if (!DownloadRules.Signers.Contains(who)) return (null, $"{shown} is signed by {(who.Length == 0 ? "someone Windows can't name" : who)}, who isn't one of the makers Rig knows");
+        return (who, null);
     }
+
+    string SignedBy(string file, string shown, IReadOnlyList<string> catalogs)
+    {
+        var (who, wrong) = SignerOf(file, shown, catalogs);
+        return who ?? throw new RigException($"{wrong}, so Rig deleted the download. Nothing was kept.");
+    }
+
+    /// The files in a package that must be signed, catalogs first, so each program can be checked against the catalogs that passed.
+    static IEnumerable<(string Shown, string File)> ToSign(IEnumerable<(string Shown, string File)> files) =>
+        files.Where(f => MustBeSigned(f.File)).OrderBy(f => IsCatalog(f.File) ? 0 : 1);
+
+    static bool IsCatalog(string file) => DownloadRules.End(file) == ".cat";
 
     static readonly char[] BadNameChars = ['<', '>', ':', '"', '|', '?', '*'];
 
@@ -351,23 +368,24 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, strin
             }
             if (bytes == 0) throw new RigException("The maker's site sent an empty file. Nothing was kept.");
             bool matched = sha256 != null && string.Equals(sha, sha256, StringComparison.OrdinalIgnoreCase);
-            if (sha256 != null && !matched) throw new RigException($"The file's checksum isn't the one the maker's page lists (it is {sha}), so Rig deleted the download. Nothing was kept.");
+            if (sha256 != null && !matched) throw new RigException($"The file's checksum isn't the one the maker's page lists (it starts {Short(sha)}), so Rig deleted the download. Nothing was kept.");
             string kind = DownloadRules.End(place.Name);
             if (!StartsWith(part, Starts[kind])) throw new RigException($"What the maker's site sent isn't a {kind} file, so Rig deleted the download. Nothing was kept.");
 
             var signers = new List<string>();
             var unpacked = new List<(string Path, string Sha256)>();
             int signedInside = 0, left = 0;
-            if (partDir == null) signers.Add(SignedBy(part, place.Name));
+            if (partDir == null) signers.Add(SignedBy(part, place.Name, []));
             else
             {
                 Directory.CreateDirectory(partDir);
                 (unpacked, left) = Unpack(part, partDir, clock.Token);
-                foreach (var (rel, _) in unpacked)
+                var catalogs = new List<string>();
+                foreach (var (rel, file) in ToSign(unpacked.Select(f => (f.Path, Path.Combine([partDir, .. f.Path.Split('\\')])))))
                 {
-                    string file = Path.Combine([partDir, .. rel.Split('\\')]);
-                    if (!MustBeSigned(file)) continue;
-                    string who = SignedBy(file, rel);
+                    // A catalog vouches for others only with its own signature, never by being listed in another catalog.
+                    string who = SignedBy(file, rel, IsCatalog(file) ? [] : catalogs);
+                    if (IsCatalog(file)) catalogs.Add(file);
                     signedInside++;
                     if (!signers.Contains(who, StringComparer.OrdinalIgnoreCase)) signers.Add(who);
                 }
@@ -411,25 +429,45 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, strin
         string sha = HashOf(place.File);
         long bytes = new FileInfo(place.File).Length;
         string? problem = sha256 != null && !string.Equals(sha, sha256, StringComparison.OrdinalIgnoreCase) ? "The file's checksum isn't the one the maker's page lists." : null;
+        bool checksumOff = problem != null;
         var signers = new List<string>();
-        int inside = 0;
+        int inside = 0, left = 0;
+        // Nothing is deleted here: this reads a file Rig already kept, so a problem says what is wrong, not what Rig did.
+        bool Signed(string file, string shown, IReadOnlyList<string> catalogs)
+        {
+            var (who, wrong) = SignerOf(file, shown, catalogs);
+            if (who == null) { problem ??= $"{wrong}."; return false; }
+            if (!signers.Contains(who, StringComparer.OrdinalIgnoreCase)) signers.Add(who);
+            return true;
+        }
+        if (place.Folder == null) Signed(place.File, place.Name, []);
+        else if (Directory.Exists(place.Folder))
+        {
+            var catalogs = new List<string>();
+            var files = Directory.EnumerateFiles(place.Folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint });
+            foreach (var (shown, file) in ToSign(files.Select(f => (Path.GetRelativePath(place.Folder, f), f))))
+            {
+                if (!Signed(file, shown, IsCatalog(file) ? [] : catalogs)) continue;
+                inside++;
+                if (IsCatalog(file)) catalogs.Add(file);
+            }
+            left = LeftIn(place.File);
+        }
+        string sum = sha256 == null ? "The maker's page lists no checksum" : checksumOff ? "Checksum doesn't match the maker's page" : "Checksum matches the maker's page";
+        string by = signers.Count == 0 ? "No signed files" : place.Folder == null ? $"Signed by {signers[0]}" : $"{inside:N0} signed {(inside == 1 ? "file" : "files")} inside, by {string.Join(" and ", signers)}";
+        string stayed = left == 0 ? "" : $" {left:N0} {(left == 1 ? "script or shortcut" : "scripts and shortcuts")} stayed in the zip, not unpacked.";
+        return ($"{Size(bytes)}. {sum}. {by}.{stayed} SHA-256 {Short(sha)}.", problem);
+    }
+
+    /// How many of the zip's files Rig left in it unpacked: the scripts and shortcuts Unpack skips.
+    static int LeftIn(string zip)
+    {
         try
         {
-            if (place.Folder == null) signers.Add(SignedBy(place.File, place.Name));
-            else if (Directory.Exists(place.Folder))
-            {
-                foreach (string file in Directory.EnumerateFiles(place.Folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }).Where(MustBeSigned))
-                {
-                    string who = SignedBy(file, Path.GetRelativePath(place.Folder, file));
-                    inside++;
-                    if (!signers.Contains(who, StringComparer.OrdinalIgnoreCase)) signers.Add(who);
-                }
-            }
+            using var archive = ZipFile.OpenRead(zip);
+            return archive.Entries.Count(e => DownloadRules.Skipped.Contains(DownloadRules.End(e.FullName)));
         }
-        catch (RigException e) { problem ??= e.Message; }
-        string sum = sha256 == null ? "The maker's page lists no checksum" : problem == null || !problem.Contains("checksum") ? "Checksum matches the maker's page" : "Checksum doesn't match the maker's page";
-        string by = signers.Count == 0 ? "No signed files" : place.Folder == null ? $"Signed by {signers[0]}" : $"{inside:N0} signed {(inside == 1 ? "file" : "files")} inside, by {string.Join(" and ", signers)}";
-        return ($"{Size(bytes)}. {sum}. {by}. SHA-256 {sha}", problem);
+        catch (Exception e) when (e is InvalidDataException or IOException) { return 0; }
     }
 
     /// Deletes what Fetch kept, each file only while its SHA-256 is still the one written down then. Anything else stays.
@@ -546,13 +584,22 @@ sealed class DownloadStep : INativeStep
     static Fetched File200(byte[] bytes, long? says = null) => new(200, null, says ?? bytes.Length, new MemoryStream(bytes));
     static Fetched Moved(string to) => new(302, to, 0, new MemoryStream());
 
-    /// A test file that "is signed" by whoever its text names after `signed:`; anything else has no signature.
-    static string? FakeSigner(string file)
+    /// A test file that "is signed" by whoever its text names after `signed:`, or else by whoever signed a catalog whose text
+    /// holds `lists:` and the file's SHA-256; anything else has no signature.
+    static string? FakeSigner(string file, IReadOnlyList<string> catalogs)
     {
-        string text = Encoding.Latin1.GetString(File.ReadAllBytes(file));
-        int at = text.IndexOf("signed:", StringComparison.Ordinal);
-        return at < 0 ? null : text[(at + 7)..].TrimEnd();
+        static string? Own(string file)
+        {
+            string text = Encoding.Latin1.GetString(File.ReadAllBytes(file));
+            int at = text.IndexOf("signed:", StringComparison.Ordinal);
+            return at < 0 ? null : text[(at + 7)..].TrimEnd();
+        }
+        string listed = "lists:" + Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();
+        return Own(file) ?? catalogs.Where(c => File.ReadAllText(c).Contains(listed, StringComparison.Ordinal)).Select(Own).FirstOrDefault(who => who != null);
     }
+
+    static byte[] Catalog(string signedBy, params byte[][] lists) =>
+        Encoding.ASCII.GetBytes($"catalog {string.Concat(lists.Select(f => $"lists:{Convert.ToHexString(SHA256.HashData(f)).ToLowerInvariant()} "))}signed:{signedBy}");
 
     static byte[] Exe(string? signedBy) => Encoding.Latin1.GetBytes("MZ test program " + (signedBy == null ? "" : "signed:" + signedBy));
 
@@ -661,11 +708,27 @@ sealed class DownloadStep : INativeStep
             catch (RigException e) { if (!e.Message.Contains("more than Rig keeps")) problems.Add($"download refused a zip with too many files with other words: {e.Message}"); }
             if (Left().Length > 0) problems.Add("download left files after a zip with too many files");
 
+            // A driver signed only by its package's catalog is kept when the catalog is a listed maker's and lists the file.
+            byte[] bare = Exe(null);
+            web.Pages[Url("/cat/pack.zip").Text] = () => File200(Zip(("driver.inf", inf), ("x64/driver.sys", bare), ("driver.cat", Catalog(intel, bare, inf))));
+            try
+            {
+                var viaCat = rig.Fetch(Url("/cat/pack.zip"), null);
+                if (viaCat.SignedInside != 2 || viaCat.Signers.SingleOrDefault() != intel) problems.Add("download didn't keep a driver its package's catalog signs");
+                if (rig.Look(Url("/cat/pack.zip"), null).Problem is string catProblem) problems.Add($"a driver its package's catalog signs reads as: {catProblem}");
+                rig.Remove(Url("/cat/pack.zip"), viaCat.Sha256, viaCat.Unpacked);
+            }
+            catch (RigException e) { problems.Add($"download refused a driver its package's catalog signs: {e.Message}"); }
+            web.Pages[Url("/cat-other/pack.zip").Text] = () => File200(Zip(("x64/driver.sys", bare), ("driver.cat", Catalog("Evil Corp", bare))));
+            Refuses("a driver whose catalog someone else signed", "/cat-other/pack.zip", "isn't one of the makers");
+            web.Pages[Url("/cat-missing/pack.zip").Text] = () => File200(Zip(("x64/driver.sys", bare), ("driver.cat", Catalog(intel, inf))));
+            Refuses("a driver its package's catalog doesn't list", "/cat-missing/pack.zip", "driver.sys has no valid signature");
+
             // What passes is kept under Rig's own name, and undo deletes exactly that.
             var kept = rig.Fetch(Url("/ok/setup.exe"), goodSha);
             if (kept.File != Path.Combine(hostDir, "setup.exe") || !File.ReadAllBytes(kept.File).SequenceEqual(good) || !kept.Matched || kept.Signers.SingleOrDefault() != intel) problems.Add("download didn't keep a signed program as it was sent");
             var (line, problem) = rig.Look(Url("/ok/setup.exe"), goodSha);
-            if (problem != null || !line.Contains("Checksum matches") || !line.Contains($"Signed by {intel}") || !line.Contains(goodSha)) problems.Add($"download reads a kept program as: {line} ({problem})");
+            if (problem != null || !line.Contains("Checksum matches") || !line.Contains($"Signed by {intel}") || !line.EndsWith($"SHA-256 {goodSha[..12]}.")) problems.Add($"download reads a kept program as: {line} ({problem})");
             Refuses2(() => rig.Fetch(Url("/ok/setup.exe"), goodSha), "already in Rig's downloads folder", "a second copy over the first");
             string stranger = Path.Combine(hostDir, "mine.txt");
             File.WriteAllText(stranger, "the person's own file");
@@ -676,6 +739,9 @@ sealed class DownloadStep : INativeStep
             // A kept file someone changed since is theirs now: undo leaves it.
             kept = rig.Fetch(Url("/ok/setup.exe"), null);
             File.WriteAllBytes(kept.File, Exe("Intel Corporation, edited"));
+            // Reading it again after it was kept says what is wrong, and never that Rig deleted anything.
+            var (_, wrong) = rig.Look(Url("/ok/setup.exe"), null);
+            if (wrong == null || !wrong.Contains("isn't one of the makers") || wrong.Contains("deleted") || wrong.Contains("Nothing was kept")) problems.Add($"a kept program whose signature changed reads as: {wrong ?? "nothing wrong"}");
             Refuses2(() => rig.Remove(Url("/ok/setup.exe"), kept.Sha256, kept.Unpacked), "changed since Rig downloaded", "deleting a file that changed since");
             if (!File.Exists(kept.File)) problems.Add("undoing a download deleted a file that had changed since");
             File.Delete(kept.File);
@@ -687,6 +753,7 @@ sealed class DownloadStep : INativeStep
             string folder = Path.Combine(hostDir, "driver");
             if (!File.Exists(Path.Combine(folder, "driver.inf")) || !File.Exists(Path.Combine(folder, "x64", "driver.sys")) || pack.SignedInside != 2 || pack.Signers.Count != 2) problems.Add("download didn't unpack a signed driver zip beside it");
             if (File.Exists(Path.Combine(folder, "install.bat")) || pack.LeftInZip != 1) problems.Add("download unpacked a script");
+            if (rig.Look(Url("/zip/driver.zip"), null) is var (packLine, packProblem) && (packProblem != null || !packLine.Contains("1 script or shortcut stayed in the zip"))) problems.Add($"download reads a kept zip as: {packLine} ({packProblem})");
             if (Directory.EnumerateFileSystemEntries(hostDir, "rig-part.*").Any()) problems.Add("download left a part file after keeping a zip");
             string added = Path.Combine(folder, "x64", "notes.txt");
             File.WriteAllText(added, "the person's own notes");
@@ -703,6 +770,9 @@ sealed class DownloadStep : INativeStep
             var check = new DownloadStep().Check(new JsonObject { ["name"] = OpName, ["url"] = "HTTPS://Download.MSI.com/zip/driver.zip#x", ["what"] = "A driver", ["to"] = @"C:\Windows\x.exe", ["tier"] = 0 });
             if (check.Tier != 2 || check.Op.Count != 3 || check.Op["url"]?.ToString() != "https://download.msi.com/zip/driver.zip" || check.Touches.Select(t => t.Text).FirstOrDefault() != @"C:\Rig\Downloads\download.msi.com\driver.zip" || check.Touches.Count != 2)
                 problems.Add("the download op's check didn't give Rig's own place and tier");
+            // The same op as packages/core/test/download.test.ts, pinned to the same fingerprint, so the app and the helper agree on what was approved.
+            var pinned = new DownloadStep().Check(new JsonObject { ["name"] = OpName, ["url"] = "https://download.msi.com/dvr_exe/mb/intel_rst_w10.zip", ["what"] = "Intel RST driver for the Z370-A PRO", ["sha256"] = string.Concat(Enumerable.Repeat("3F", 32)) });
+            if (new NativeOpStep(OpName, pinned.Op).Hash() is var print && print != "fc9fc5321ec3701cedc3a4db64b9bdd5137b999261c85f7ae6fff0967cd017dd") problems.Add($"the download's fingerprint is {print}, not the app's: {pinned.Op.ToJsonString()}");
         }
         catch (Exception e) { problems.Add($"the download self-test stopped: {e.Message}"); }
         finally { try { Directory.Delete(Path.GetDirectoryName(root)!, recursive: true); } catch { } }

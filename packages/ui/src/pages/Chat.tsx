@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { cleanAskContext, makerLinks, type ChatMessage } from "@rig/core";
+import { cleanAskContext, makerLinks, makerUrl, type ChatMessage, type MakerLink } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
 import { ChatBar } from "./chat/ChatBar";
@@ -240,7 +240,7 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
         {m.links && <StepLinks links={m.links} />}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
         {m.sources && <Sources sources={m.sources} />}
-        {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
+        {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit), m.links && makerLinks(m.links))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
         {m.proposal && <ProposalCard p={m.proposal} />}
         {m.recording && <RecordingCard request={m.recording} />}
         {m.probe && <ProbeNote m={m} />}
@@ -260,15 +260,22 @@ function StepLinks({ links }: { links: NonNullable<ChatMessage["links"]> }) {
   if (!safe.length) return null;
   return (
     <ul className="step-links" aria-label="Links">
-      {safe.map((l) => <li key={l.url}><a className="btn ghost sm" href={l.url} target="_blank" rel="noreferrer" title={l.url}>{l.label}<OpensOutside /></a></li>)}
+      {safe.map((l) => (
+        <li key={l.url}>
+          <a className="btn ghost sm" href={l.url} target="_blank" rel="noreferrer" title={l.url}>{l.label}<OpensOutside /></a>
+          <span className="faint">{makerUrl(l.url)!.host}</span>
+        </li>
+      ))}
     </ul>
   );
 }
 
-/** What Copy under an answer copies: its words as they read, then its numbered steps. */
-function copyText(text: string, steps?: string[]): string {
-  const plain = plainAnswer(text);
-  return steps?.length ? `${plain}\n\n${steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : plain;
+/** What Copy under an answer copies: its words as they read, then its numbered steps, then its links with their addresses. */
+function copyText(text: string, steps?: string[], links?: MakerLink[]): string {
+  const parts = [plainAnswer(text)];
+  if (steps?.length) parts.push(steps.map((s, i) => `${i + 1}. ${s}`).join("\n"));
+  if (links?.length) parts.push(links.map((l) => `${l.label}: ${l.url}`).join("\n"));
+  return parts.join("\n\n");
 }
 
 /**

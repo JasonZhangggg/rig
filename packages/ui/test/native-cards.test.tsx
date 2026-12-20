@@ -110,6 +110,9 @@ describe("a download card", () => {
     expect(said).toContain("Rig downloaded and checked amd_chipset_am5.zip.");
     expect(said).toContain("61.8 MB. Checksum matches the maker's page. 23 signed files inside, by Advanced Micro Devices, Inc.");
     expect(said).toContain("It's in C:\\Rig\\Downloads\\download.msi.com. Rig didn't run it.");
+    // A sentence shows the checksum's start; the full one is in the card's details.
+    expect(said).toContain("SHA-256 5d2c7a9e41b0. It's in");
+    expect(said).not.toContain((demoDownloadCard.op as { sha256: string }).sha256);
     fireEvent.click(button("Delete the download")!);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "undo");
   });
