@@ -638,7 +638,9 @@ public static partial class CommandSelfTest
     static IEnumerable<string> ShownRunKey(Context ctx)
     {
         Clean(ctx.Person);
-        if (!Exists(ctx.Person, RunKey)) { yield return $"{Skip}this account has no Run key"; yield break; }
+        // A fresh account has no Run key yet: the self-test makes it, as Windows would, and takes it away again.
+        bool had = Exists(ctx.Person, RunKey);
+        if (!had) { using var made = Hive(ctx.Person, RunKey, out string make); using var k0 = made.CreateSubKey(make, writable: true); }
         const string path = @"HKCU:\Software\Microsoft\Windows\CurrentVersion\Run";
         var shown = new JsonObject
         {
@@ -667,8 +669,8 @@ public static partial class CommandSelfTest
         finally
         {
             using var hive = Hive(ctx.Person, RunKey, out string sub);
-            using var k = hive.OpenSubKey(sub, writable: true);
-            k?.DeleteValue("RigSelftest", throwOnMissingValue: false);
+            using (var k = hive.OpenSubKey(sub, writable: true)) k?.DeleteValue("RigSelftest", throwOnMissingValue: false);
+            if (!had) hive.DeleteSubKey(sub, throwOnMissingSubKey: false);
         }
     }
 
