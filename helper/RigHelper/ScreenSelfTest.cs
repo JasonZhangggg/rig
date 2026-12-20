@@ -33,7 +33,8 @@ static class ScreenSelfTest
     /// For the checks of screen.act: a text box and a password box, shown only by those checks, and how often the first
     /// Twin was pressed. `FocusOn` asks the window to put the keyboard in one of its controls.
     static IntPtr note, secret;
-    /// For the checks of screen.shot: a small black square, shown only by those checks, to find in the window's picture.
+    /// For the checks of screen.shot: a small square in Windows' frame colour (a dark grey), shown only by those checks, to
+    /// find in the window's picture.
     static IntPtr mark;
     const uint FocusOn = 0x8000 + 1;
     static int shown = -1;
@@ -1537,10 +1538,10 @@ static class ScreenSelfTest
         if (Unpng(Convert.ToBase64String(ScreenSee.Png(rgb, 7, 5))) is not var (uw, uh, back) || uw != 7 || uh != 5 || !back.SequenceEqual(rgb)) yield return "a PNG didn't read back as the pixels it was made of";
 
         // rules/apps.json: each way to open an app is one Rig takes, the names are unique, and Windows' own tools open on this PC.
-        var names = new HashSet<string>();
+        var (ids, names) = (new HashSet<string>(), new HashSet<string>());
         foreach (var app in KnownApps.Apps)
         {
-            if (!names.Add(app.Id.ToLowerInvariant()) || !names.Add(app.Name.ToLowerInvariant())) yield return $"{app.Name} has a name or id another app has";
+            if (!ids.Add(app.Id.ToLowerInvariant()) || !names.Add(app.Name.ToLowerInvariant())) yield return $"{app.Name} has a name or id another app has";
             if (app.Use is not ("act" or "look" or "person")) yield return $"{app.Name} says it is for \"{app.Use}\"";
             if (app.Image.Length == 0 && app.Families.Length == 0) yield return $"{app.Name} has neither a program nor a package to know it by";
             foreach (var page in app.Pages.Prepend(null))
@@ -1635,13 +1636,13 @@ static class ScreenSelfTest
                 continue;
             }
             if (Unpng(shot["png"]?.ToString()) is not var (w, h, rgb) || w != pw || h != ph) { yield return "the picture isn't a PNG of the size it says"; continue; }
-            bool Dark(int x, int y) => rgb[(y * w + x) * 3] < 90 && rgb[(y * w + x) * 3 + 1] < 90 && rgb[(y * w + x) * 3 + 2] < 90;
-            bool Light(int x, int y) => rgb[(y * w + x) * 3] > 150 && rgb[(y * w + x) * 3 + 1] > 150 && rgb[(y * w + x) * 3 + 2] > 150;
-            // The black square, where the window's frame and the picture's scale put it, and the plain window beside it.
+            bool Dark(int x, int y) => rgb[(y * w + x) * 3] < 140 && rgb[(y * w + x) * 3 + 1] < 140 && rgb[(y * w + x) * 3 + 2] < 140;
+            bool Light(int x, int y) => rgb[(y * w + x) * 3] > 200 && rgb[(y * w + x) * 3 + 1] > 200 && rgb[(y * w + x) * 3 + 2] > 200;
+            // The dark square, where the window's frame and the picture's scale put it, and the plain window beside it.
             int cx = (int)Math.Floor(((box[0] + box[2]) / 2.0 - frame[0]) * scale), cy = (int)Math.Floor(((box[1] + box[3]) / 2.0 - frame[1]) * scale);
             int ox = (int)Math.Floor((box[0] - 8 - frame[0]) * scale);
             if (cx < 0 || cy < 0 || cx >= w || cy >= h || !Dark(cx, cy) || !Light(ox, cy))
-                yield return $"in a picture at {scale} the black square's middle ({cx},{cy}) reads {(cx >= 0 && cy >= 0 && cx < w && cy < h ? string.Join(",", rgb.Skip((cy * w + cx) * 3).Take(3)) : "outside")} and beside it ({ox},{cy}) {(ox >= 0 && ox < w && cy >= 0 && cy < h ? string.Join(",", rgb.Skip((cy * w + ox) * 3).Take(3)) : "outside")}";
+                yield return $"in a picture at {scale} the dark square's middle ({cx},{cy}) reads {(cx >= 0 && cy >= 0 && cx < w && cy < h ? string.Join(",", rgb.Skip((cy * w + cx) * 3).Take(3)) : "outside")} and beside it ({ox},{cy}) {(ox >= 0 && ox < w && cy >= 0 && cy < h ? string.Join(",", rgb.Skip((cy * w + ox) * 3).Take(3)) : "outside")}";
         }
 
         // A click at the pixel of a half-size picture that shows the checkbox lands on it.
