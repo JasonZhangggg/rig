@@ -754,7 +754,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (e.type === "text") edit((m) => ({ ...m, text: m.text + e.text }));
         else if (e.type === "activity") edit((m) => ({ ...m, activity: [...(m.activity ?? []), { text: e.text, at: m.text.length, ...(e.brief ? { brief: true as const } : {}) }].slice(-30) }));
         else if (e.type === "sources") edit((m) => ({ ...m, sources: [...(m.sources ?? []), ...e.sources] }));
-        else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true } : {}), ...(e.links?.length ? { links: e.links } : {}) }));
+        else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true } : {}), ...(e.systemRestore ? { systemRestore: true } : {}), ...(e.links?.length ? { links: e.links } : {}) }));
         else if (e.type === "proposal") edit((m) => ({ ...m, proposal: e.proposal }));
         else if (e.type === "recording") edit((m) => ({ ...m, recording: e.request }));
         else if (e.type === "probe") edit((m) => ({ ...m, probe: e.op === "add" ? { op: "add", id: e.probe.id, label: e.probe.label, error: e.error } : { op: "remove", id: e.id, error: e.error } }));

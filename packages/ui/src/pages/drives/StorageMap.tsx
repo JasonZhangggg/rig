@@ -8,6 +8,7 @@ import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { ago } from "../games/words";
 import { useMarks } from "../../components/Tip";
 import { Facts, Lede, numbered } from "../../components/Lede";
+import { DriveCare, useDriveCare } from "./DriveCare";
 
 /** How each kind of drive connects, which says where to look for it in the PC. */
 const kindName: Record<DriveMap["media"], string> = { nvme: "M.2 NVMe SSD", ssd: "SATA SSD", hdd: "SATA hard drive", unknown: "Drive" };
@@ -55,6 +56,7 @@ export function DriveList() {
   const now = useMemo(() => new Map(drivesNow(drives ?? [], board).map((d) => [d.index, d])), [drives, board]);
   const [own, setOwn] = useState<ReadonlySet<number>>(new Set());
   const [pointed, setPointed] = useState<number | null>(null);
+  const care = useDriveCare();
   const [picked, setPicked] = useState<number | null>(null);
   const lit = pointed ?? picked;
   useEffect(() => { getStage().scene.markDrive(lit); }, [lit]);
@@ -66,7 +68,7 @@ export function DriveList() {
     <>
       <ul className="sm-drives" aria-label="Drives">
         {drives.map((d, i) => (
-          <Drive key={`${d.model}-${i}`} id={`sm-drive-${i}`} d={d} now={now.get(i)} all={drives} noAdmin={noAdmin} first={i === 0} open={own.has(i)} onToggle={() => toggle(i)}
+          <Drive key={`${d.model}-${i}`} id={`sm-drive-${i}`} d={d} now={now.get(i)} all={drives} noAdmin={noAdmin} first={i === 0} open={own.has(i)} onToggle={() => toggle(i)} care={care}
             lit={lit === i} onPoint={(on) => setPointed(on ? i : null)} onPick={() => setPicked(i)} />
         ))}
       </ul>
@@ -96,9 +98,11 @@ function Measured() {
 type DriveProps = {
   id: string; d: DriveMap; now?: DriveNow; all: DriveMap[]; noAdmin: boolean; first: boolean; open: boolean; onToggle: () => void;
   lit: boolean; onPoint: (on: boolean) => void; onPick: () => void;
+  /** Check and tidy, where drives can be checked from here. */
+  care: ReturnType<typeof useDriveCare>;
 };
 
-function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, onPick }: DriveProps) {
+function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, onPick, care }: DriveProps) {
   const temp = useTemp();
   const more = useId();
   const total = totalOf(d);
@@ -209,6 +213,7 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
         )}
         {first && <Measured />}
       </div>
+      {care && <DriveCare d={d} care={care} />}
       </div>
       <Facts className="sm-facts" label={`${d.model}: space`} facts={[
         { key: "used", label: "Used", value: spaceText(used), tone: full && "look" },

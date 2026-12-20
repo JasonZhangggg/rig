@@ -4,6 +4,7 @@ import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
 import { ChatBar } from "./chat/ChatBar";
 import { FirmwareRestart } from "./chat/FirmwareRestart";
+import { SystemRestoreOpen } from "./chat/SystemRestoreOpen";
 import { ProbeNote, ScriptCard } from "./chat/ScriptCard";
 import { Composer } from "./chat/Composer";
 import { FollowUps, notAsked, StarterGrid, useStarters } from "./chat/starters";
@@ -239,6 +240,7 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
         {m.links && <StepLinks links={m.links} />}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
+        {m.steps && m.systemRestore && <SystemRestoreOpen />}
         {m.sources && <Sources sources={m.sources} />}
         {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit), m.links && makerLinks(m.links))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
         {m.proposal && <ProposalCard p={m.proposal} />}

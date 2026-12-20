@@ -23,7 +23,7 @@ import {
   PROBE_LIMITS, RECORD_DEFAULT_MINUTES, RECORD_MAX_MINUTES, RECORD_MIN_MINUTES, captureKinds, captures, catalog, checkProbe, checkRequest, describeCall,
   appLink, describeProbes, describeRecording, eventTitle, isActive, limitsOf, manualLink, stretchWords, probeKinds, probeMetrics, probeWhat, probeWhen, summarise, toRequest, validateCall,
   appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, canonicalRecipe, recipeMisfit, memoryGbOf, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
-  RECIPE_SETS,
+  RECIPE_SETS, restorePointsForModel,
   taskCommand, TASKS_TO_TURN_OFF, STORE_APPS,
   recipeOf,
   type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
@@ -177,13 +177,15 @@ ${topicsText()}
 Changes:
 - You can change this PC only with the propose_change tool. The person sees a card and decides. Nothing changes until they approve in the app on that PC.
 - Prefer a catalog fix (a fix step) when one fits; they show the value now and after and always undo. Use the exact GUIDs, app names and display names from the PC block.
-- Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {task}, {driver}, {app}, {gpu}, {firmware}, {download}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
+- Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {task}, {driver}, {app}, {gpu}, {firmware}, {restorePoint}, {download}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
 - For a common Windows setting, use one of Rig's recipes ({recipe: {id, params}}) when one fits (the list is in propose_change). Rig built and tested each one, and the card says when it takes effect, so prefer a recipe to {registry} or a command. Use a catalog fix for Game Mode and visual effects.
 - The repair recipes (resetWindowsUpdate, resetNetwork, repairWindowsStore, repairSystemFiles) run Windows' own repair tools. Propose one only for the problem it fixes, after reading what's wrong, one per card, and never as a tune-up: none can be undone. For damaged system files, the file store repair goes first and the system file repair after it.
+- Drive care: {driveCare} scans a drive for errors (scan) or optimizes it (retrim for an SSD, defrag for a hard drive), and the trim recipe turns TRIM back on; read TRIM with fsutil behavior query DisableDeleteNotify and wear with Get-StorageReliabilityCounter first. Never run chkdsk /f or a repair: when a scan finds errors, give the fix as steps with show_steps.
 - For one registry value, use a registry step ({registry: {key, name, type, value}}); for how a service starts, a service step ({service: {name, startType}}). Rig writes the PowerShell for them, so prefer these to writing it yourself.
 - To change values in a program's or game's own settings file, use {fileEdit}: the file's full path, its format (json, or ini for key=value files, .cfg included) and each value's place as a list of keys. Rig changes only those values' text, saves a copy first and keeps the rest of the file as it is. Look at the file with read_pc first. A key the file doesn't have yet needs add: true.
 - Likewise use {firewall} to add one firewall rule or turn a rule on or off, {policy} for one value under Software\\Policies (not on a PC a work or school manages), {device} to turn one device off or on by its instance id, {task} to turn one Windows scheduled task off or on, {driver} to install a signed .inf already on the PC (one Rig downloaded and unpacked counts), and {gpu} for one NVIDIA graphics setting from Rig's list (read it first with read_pc kind gpu; AMD and Intel settings can't be changed yet, so give the steps). Look with read_pc first for rule names, instance ids and file paths.
 - For a firmware (BIOS) setting, read with read_pc kind firmware first, then use {firmware} with a setting and value from Rig's list, only where the read says canSet. It applies at the next restart; say so, and never restart the PC or ask them to restart it from a command. Where the read says Rig can't change it (no maker tools, a firmware password, drive encryption, or the maker doesn't allow it), give the steps with show_steps and firmwareSetup: true: the app then offers a button that restarts into firmware setup. Base the steps on the board's manual when it has been read.
+- Restore points: the PC block's restorePoints says whether System Protection is on for the drive Windows is on, the newest ones (what made each and when) and whether Windows would make one now (it makes at most one a day; nextCanBeMadeAt says when). To make one, or to turn System Protection on when it's off, use {restorePoint} with action make or turnOn; neither has an undo, and Rig won't turn System Protection off. Never roll back yourself: give the steps with show_steps and systemRestore: true, and the app offers a button that opens Windows' own System Restore window. The Safety tab lists them too, with a Roll back button on each.
 - drive_app changes a setting only an app's own window has (NVIDIA Control Panel, a Settings page), and only when no fix, shorthand, command, {gpu}, {fileEdit} or {firmware} step can.
 - To install, update or uninstall an app, use {app} with its winget id (or Microsoft Store id with source msstore), never an installer file you found yourself: look it up first with read_pc (winget search, list or show), and for an update give from, the version installed now, so undo can go back to it. An install or update also accepts the app's licence for the person, and the card says so.
 - For a driver or tool its maker only offers as a download (a board maker's storage, chipset, network or audio driver), find the maker's own support page for this exact model, read it with web_fetch, and propose a {download} step with the file's address exactly as the page gives it, plus sha256 when the page lists a SHA-256 for that file. Rig fetches it from the maker's site itself, checks the checksum and who signed it, and keeps it in ${DOWNLOADS.folder}; a .zip is unpacked beside it. Rig only takes an address it read on a maker's page in this answer, on a maker's own site it knows, so never guess or rebuild one. The download step never runs the file. Once it's saved, running the installer is a red card of its own: propose it by its full path, or say where the file is so they can run it themselves. ({driver} can then install a signed .inf from the unpacked folder, as a red card since it can't be undone.) When they only want the link, or Rig refuses the download, give it with show_steps links.
@@ -438,6 +440,13 @@ const protectionSchema = {
   required: ["id"],
 };
 
+const restorePointSchema = {
+  type: "object",
+  description: "Makes a Windows restore point now (make), or turns System Protection on for the drive Windows is on (turnOn). Neither has an undo: a restore point changes no setting, and Rig won't turn System Protection off again. Windows makes at most one restore point a day, so check restorePoints in the PC block first.",
+  properties: { action: { type: "string", enum: ["make", "turnOn"] } },
+  required: ["action"],
+};
+
 /** The steps the helper's own code makes, by their key in a proposal. */
 const natives: Record<string, (raw: unknown) => NativeOp | string> = {
   gpu: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "gpu" }),
@@ -446,6 +455,8 @@ const natives: Record<string, (raw: unknown) => NativeOp | string> = {
   firmware: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "firmware" }),
   protection: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "protection" }),
   clearTemp: () => canonicalNative({ name: "clearTemp" }),
+  restorePoint: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "restorePoint" }),
+  driveCare: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "driveCare" }),
   // Claude's `name` is the op's `what`: an op's own `name` says which kind it is.
   download: (raw) => {
     const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -470,6 +481,16 @@ const clearTempSchema = {
   properties: {},
 };
 
+const driveCareSchema = {
+  type: "object",
+  description: "One drive, by its letter: scan runs Windows' online error scan, which fixes nothing (Repair-Volume -Scan); retrim tells an SSD which space is free (Optimize-Volume -ReTrim); defrag defragments a hard drive, after the card shows Windows' own analysis. None changes a file, so none has an undo.",
+  properties: {
+    drive: { type: "string", description: "The volume's drive letter, like D." },
+    action: { type: "string", enum: ["scan", "retrim", "defrag"], description: "scan for errors; retrim for an SSD or NVMe drive; defrag for a hard drive only." },
+  },
+  required: ["drive", "action"],
+};
+
 /** The steps Rig writes the command for, by their key in a proposal. */
 const shorthands: Record<string, (raw: unknown) => Command | string> = {
   registry: registryCommand, service: serviceCommand, firewall: firewallCommand, policy: policyCommand, device: deviceCommand, task: taskCommand, driver: driverCommand, app: appCommand,
@@ -482,7 +503,7 @@ const stepList = stepKinds.filter((k) => k !== "screen").map((k) => `{${k}}`).jo
 export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
   {
     name: "propose_change",
-    description: `Show the person a card proposing changes to their PC. They review and approve it in the Rig app; nothing changes before that. Each step is one of ${stepList}. Prefer a fix when one fits; these are the fixes:\n${catalogText}\nFor a common Windows setting, use one of Rig's recipes when one fits; these are the recipes:\n${recipeText}\nSome wishes take a few recipes on one card; these are the sets:\n${setText}\nThese Windows scheduled tasks are fine to turn off with {task}, for the same wishes; check with read_pc (Get-ScheduledTask) that each is on this PC and turned on first, and leave out any that aren't:\n${taskText}\nThese Store apps come with Windows and people often remove them. To remove one, use {app} with action uninstall, source msstore and the Store id here; check with read_pc (Get-AppxPackage -Name and the package name) that it is installed first, and leave out any that aren't:\n${storeAppText}\nFor one registry value use {registry}, for values in a program's JSON or INI settings file {fileEdit}, for how a service starts {service}, for a firewall rule {firewall}, for a policy value {policy}, to turn a device off or on {device}, to turn a scheduled task off or on {task}, for a driver on disk {driver}, to install, update or uninstall an app {app}, for an NVIDIA graphics setting {gpu}, for a firmware (BIOS) setting from Rig's list {firmware}, to clear the person's temp files {clearTemp}, never a command with Remove-Item (deleted files have no undo, so it's Rig's strongest check), and to turn Windows Firewall, Defender's real-time protection or SmartScreen off for a while {protection}, never a command, so that it comes back on by itself: Rig writes and checks the PowerShell for them, so prefer them to a hand-written command. For anything else use a command: look with read_pc first, write read as a script that only looks, list everything it touches, and give an undo when one exists. Rig sets the card's risk from the steps and refuses what it can't allow, with the reason.`,
+    description: `Show the person a card proposing changes to their PC. They review and approve it in the Rig app; nothing changes before that. Each step is one of ${stepList}. Prefer a fix when one fits; these are the fixes:\n${catalogText}\nFor a common Windows setting, use one of Rig's recipes when one fits; these are the recipes:\n${recipeText}\nSome wishes take a few recipes on one card; these are the sets:\n${setText}\nThese Windows scheduled tasks are fine to turn off with {task}, for the same wishes; check with read_pc (Get-ScheduledTask) that each is on this PC and turned on first, and leave out any that aren't:\n${taskText}\nThese Store apps come with Windows and people often remove them. To remove one, use {app} with action uninstall, source msstore and the Store id here; check with read_pc (Get-AppxPackage -Name and the package name) that it is installed first, and leave out any that aren't:\n${storeAppText}\nFor one registry value use {registry}, for values in a program's JSON or INI settings file {fileEdit}, for how a service starts {service}, for a firewall rule {firewall}, for a policy value {policy}, to turn a device off or on {device}, to turn a scheduled task off or on {task}, for a driver on disk {driver}, to install, update or uninstall an app {app}, for an NVIDIA graphics setting {gpu}, for a firmware (BIOS) setting from Rig's list {firmware}, to make a restore point or turn System Protection on {restorePoint}, never Checkpoint-Computer, to check a drive for errors or optimize it {driveCare}, to clear the person's temp files {clearTemp}, never a command with Remove-Item (deleted files have no undo, so it's Rig's strongest check), and to turn Windows Firewall, Defender's real-time protection or SmartScreen off for a while {protection}, never a command, so that it comes back on by itself: Rig writes and checks the PowerShell for them, so prefer them to a hand-written command. For anything else use a command: look with read_pc first, write read as a script that only looks, list everything it touches, and give an undo when one exists. Rig sets the card's risk from the steps and refuses what it can't allow, with the reason.`,
     eager_input_streaming: true,
     input_schema: {
       type: "object",
@@ -491,7 +512,7 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
         why: { type: "string", description: "One sentence on why this helps with what they asked." },
         steps: {
           type: "array", minItems: 1, maxItems: 8,
-          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, download: downloadSchema, command: commandSchema } },
+          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, restorePoint: restorePointSchema, driveCare: driveCareSchema, download: downloadSchema, command: commandSchema } },
         },
       },
       required: ["title", "why", "steps"],
@@ -561,6 +582,7 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
       properties: {
         steps: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 10 },
         firmwareSetup: { type: "boolean", description: "True when the steps are done in this PC's firmware (BIOS) setup. The Rig app on the PC then offers to restart into it." },
+        systemRestore: { type: "boolean", description: "True when the steps roll the PC back with Windows' System Restore. The Rig app on the PC then offers a button that opens it; Rig never rolls back by itself." },
         links: {
           type: "array", maxItems: MAX_LINKS, description: "Pages or files on a maker's own site that the steps use, shown as buttons under them. Only addresses read on a maker's page in this answer.",
           items: { type: "object", properties: { label: { type: "string", description: "A few words, like \"Z370-A PRO drivers on msi.com\"." }, url: { type: "string", description: "The https address, exactly as the page gives it." } }, required: ["label", "url"] },
@@ -796,6 +818,7 @@ export function describePC(ctx: ChatContext): string {
     manuals: ctx.manuals?.map((m) => ({ id: m.id, part: m.part, kind: m.kind, pageCount: m.pageCount, indexed: m.indexed, diagrams: m.diagrams.map((d) => `${d.kind}, page ${d.page}`) })),
     recordings: ctx.recordings?.slice(0, 6).map((r) => ({ id: r.id, state: r.state, by: r.by, minutes: r.minutes, started: at(r.startedAt), ends: at(r.endsAt), problem: r.error })),
     customLogs: ctx.probes && describeProbes(ctx.probes).map((p) => { const { label: _label, ...rest } = p as { label?: string; ends: string }; return { ...rest, ends: at(Date.parse(rest.ends)) }; }),
+    restorePoints: restorePointsForModel(view.security?.recovery?.restorePoints, view.drives?.filter((d) => d.system).flatMap((d) => d.volumes.map((v) => /^[A-Z]:/i.exec(v)?.[0].toUpperCase())).find(Boolean) ?? "C:", nowMs, (t) => at(t)!),
     liveReads: !!(ctx.pause || ctx.readNow),
     commandSteps: !!ctx.commandSteps,
   };
@@ -1144,7 +1167,8 @@ export async function runTool(name: string, raw: unknown, ctx: ChatContext, s: T
       if (!steps.length) return failed("steps must be a list of short sentences");
       const links = stepLinks(input.links, s);
       if (typeof links === "string") return failed(links);
-      await emit({ type: "steps", steps, ...(input.firmwareSetup === true && ctx.live && ctx.commandSteps ? { firmwareSetup: true as const } : {}), ...(links.length ? { links } : {}) });
+      const here = ctx.live && ctx.commandSteps;
+      await emit({ type: "steps", steps, ...(input.firmwareSetup === true && here ? { firmwareSetup: true as const } : {}), ...(input.systemRestore === true && here ? { systemRestore: true as const } : {}), ...(links.length ? { links } : {}) });
       return { content: "Shown to the person as a numbered list. Don't repeat the steps in text." };
     }
     case "read_pc": {
