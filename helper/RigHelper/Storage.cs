@@ -87,7 +87,8 @@ public static partial class StorageScan
         }
     }
 
-    record Item(string Kind, string Name, string Path);
+    /// `Launcher` names the launcher that keeps a game (steam, epic, xbox, gog), so the storage map can give its own Move.
+    record Item(string Kind, string Name, string Path, string? Launcher = null);
 
     static JsonObject Scan()
     {
@@ -112,9 +113,14 @@ public static partial class StorageScan
             foreach (var kind in sized.GroupBy(x => x.item.Kind))
             {
                 var top = kind.GroupBy(x => x.item.Name, StringComparer.OrdinalIgnoreCase)
-                    .Select(g => (name: g.First().item.Name, bytes: g.Sum(x => x.bytes)))
+                    .Select(g => (name: g.First().item.Name, bytes: g.Sum(x => x.bytes), launcher: g.First().item.Launcher))
                     .OrderByDescending(x => x.bytes).Take(5)
-                    .Select(x => (JsonNode)new JsonObject { ["name"] = x.name, ["gb"] = Gb(x.bytes) });
+                    .Select(x =>
+                    {
+                        var t = new JsonObject { ["name"] = x.name, ["gb"] = Gb(x.bytes) };
+                        if (x.launcher != null) t["launcher"] = x.launcher;
+                        return (JsonNode)t;
+                    });
                 fills.Add(new JsonObject { ["kind"] = kind.Key, ["gb"] = Gb(kind.Sum(x => x.bytes)), ["top"] = new JsonArray(top.ToArray()) });
             }
             volumes.Add(new JsonObject { ["letter"] = root.TrimEnd('\\'), ["fills"] = fills });
@@ -219,16 +225,16 @@ public static partial class StorageScan
     static List<Item> GameFolders()
     {
         var found = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
-        void Add(string? path, string? name)
+        void Add(string? path, string? name, string launcher)
         {
             if (string.IsNullOrWhiteSpace(path)) return;
             try { path = Path.GetFullPath(path).TrimEnd('\\'); } catch { return; }
             if (!Directory.Exists(path) || found.ContainsKey(path)) return;
-            found[path] = new("games", string.IsNullOrWhiteSpace(name) ? Path.GetFileName(path) : name.Trim(), path);
+            found[path] = new("games", string.IsNullOrWhiteSpace(name) ? Path.GetFileName(path) : name.Trim(), path, launcher);
         }
 
         foreach (var lib in SteamLibraries())
-            foreach (var g in Children(Path.Combine(lib, "steamapps", "common"))) Add(g, null);
+            foreach (var g in Children(Path.Combine(lib, "steamapps", "common"))) Add(g, null, "steam");
 
         try
         {
@@ -239,7 +245,7 @@ public static partial class StorageScan
                     try
                     {
                         var j = JsonNode.Parse(File.ReadAllText(f));
-                        Add(j?["InstallLocation"]?.GetValue<string>(), j?["DisplayName"]?.GetValue<string>());
+                        Add(j?["InstallLocation"]?.GetValue<string>(), j?["DisplayName"]?.GetValue<string>(), "epic");
                     }
                     catch { }
                 }
@@ -252,13 +258,13 @@ public static partial class StorageScan
             foreach (var id in gog?.GetSubKeyNames() ?? [])
             {
                 using var k = gog!.OpenSubKey(id);
-                Add(k?.GetValue("path") as string, k?.GetValue("gameName") as string);
+                Add(k?.GetValue("path") as string, k?.GetValue("gameName") as string, "gog");
             }
         }
         catch { }
 
         foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
-            foreach (var g in Children(Path.Combine(d.RootDirectory.FullName, "XboxGames"))) Add(g, null);
+            foreach (var g in Children(Path.Combine(d.RootDirectory.FullName, "XboxGames"))) Add(g, null, "xbox");
 
         // A folder inside another game's folder is part of that game.
         var all = found.Values.ToList();

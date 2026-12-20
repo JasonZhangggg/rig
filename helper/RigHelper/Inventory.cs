@@ -253,6 +253,8 @@ public static class Inventory
         numbers = merged.Where(d => d.Number != null).Select(d => d.Number!.Value).ToHashSet();
         var pnpOf = drives.GroupBy(d => d.Index).ToDictionary(g => g.Key, g => g.First().PnpId);
         var lhmDrives = lhm.Where(x => x.HardwareType == HardwareType.Storage).ToList();
+        // New drives that aren't set up yet, which the storage map offers to set up (DiskSetup.cs).
+        var blanks = DiskSetupStep.Blanks();
         var list = new List<object>();
         foreach (var disk in merged)
         {
@@ -290,6 +292,7 @@ public static class Inventory
                 external = disk.External ? (bool?)true : null,
                 link = kind == "nvme" && !disk.External && disk.Number is int no && pnpOf.TryGetValue(no, out var pnp) ? PciLink.OfDisk(pnp) : null,
                 status = d?["HealthStatus"] is null ? null : Num(d, "HealthStatus") switch { 0 => "healthy", 1 => "warning", 2 => "unhealthy", _ => (string?)null },
+                blank = disk.Number is int bn && blanks.TryGetValue(bn, out var b) ? new { serial = b.Serial, bytes = b.Size, style = b.Style switch { 0 => "raw", 1 => "mbr", _ => "gpt" } } : null,
             });
         }
         return list;
@@ -319,8 +322,11 @@ public static class Inventory
                 sizeGb = Math.Round(d.TotalSize / (1024.0 * 1024 * 1024), 1),
                 freeGb = Math.Round(d.AvailableFreeSpace / (1024.0 * 1024 * 1024), 1),
                 disk = onDisk.GetValueOrDefault(char.ToUpperInvariant(d.Name[0])),
+                fs = FsOf(d),
             }).ToList();
     }
+
+    static string? FsOf(DriveInfo d) { try { return string.IsNullOrWhiteSpace(d.DriveFormat) ? null : d.DriveFormat; } catch (IOException) { return null; } catch (UnauthorizedAccessException) { return null; } }
 
     static object Battery()
     {

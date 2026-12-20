@@ -41,6 +41,8 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     ...(typeof req.tz === "string" && req.tz.length <= 64 ? { timeZone: req.tz } : {}),
     ...(live && Array.isArray(req.probes) ? { probes: req.probes } : {}),
     ...(live && req.steps === true ? { commandSteps: true, ...(req.recipes === true ? { recipeSteps: true } : {}) } : {}),
+    ...(live && req.tests === true ? { testSteps: true } : {}),
+    ...(live && Array.isArray(req.testResults) ? { tests: req.testResults.filter((t) => typeof t?.at === "number" && typeof t.line === "string").slice(0, 6).map((t) => ({ at: t.at, line: t.line.slice(0, 300) })) } : {}),
     ...(live && read ? { readNow: read } : live ? { readsOff: "Rig's helper on this PC can't look at its settings yet. Update Rig." } : {}),
     ...(computer ? { computer, computerTaint: taint } : {}),
     ...(known ? {

@@ -11,6 +11,7 @@ import { dateText } from "../../dateText";
 import { useData, useStillPC } from "../../state";
 import { ProposalCard } from "./ProposalCard";
 import { ComputerCards, DrivingBar } from "./PermissionCard";
+import { TestCard } from "./TestCard";
 
 const examples = (name: string) => [
   `Use Rig to check why ${name} is loud.`,
@@ -91,6 +92,7 @@ function FeedItem({ a }: { a: McpActivity }) {
       {a.steps && <ol className="steps">{a.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
       {a.error && <p className="callout warn">{a.error}</p>}
       {a.proposal && <div className="ac-card"><ProposalCard p={claude[a.proposal.id] ?? a.proposal} /></div>}
+      {a.test && <div className="ac-card"><TestCard req={a.test} /></div>}
     </li>
   );
 }

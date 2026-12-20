@@ -187,6 +187,7 @@ export class McpServer {
       const ended = e.type === "probe" ? await settle(e) : e;
       if (ended.type === "proposal") entry.proposal = ended.proposal;
       if (ended.type === "steps") entry.steps = ended.steps;
+      if (ended.type === "test") entry.test = ended.request;
       if (ended.type === "probe" && ended.error) failed = ended.error;
     };
     const r = await this.outcome(name, args, ctx, s, emit, this.o.now());

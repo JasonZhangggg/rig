@@ -86,6 +86,12 @@ export interface Disk {
   /** Times it was turned on, and times it lost power without shutting down, decoded from `smart` (smart.ts). */
   powerCycles?: number;
   unsafeShutdowns?: number;
+  /**
+   * A drive Windows sees that isn't set up: never set up (RAW), or set up with no partitions (a reserved one Windows made
+   * aside), and not the drive Windows starts from. `serial` pins it for the diskSetup op; `bytes` is its exact size.
+   * Missing from older helpers, and for every drive that holds anything.
+   */
+  blank?: { serial: string; bytes: number; style: "raw" | "gpt" | "mbr" };
 }
 
 /** One SMART attribute as the drive reports it: its number, normalized current and worst values, and the raw counter. */
@@ -103,6 +109,8 @@ export interface Volume {
   freeGb: number;
   /** The disk number of the drive it's on (Disk.number). Missing from helpers before 0.1.8, and for a volume spread over several drives. */
   disk?: number;
+  /** Its file system as Windows names it: NTFS, exFAT, FAT32 or ReFS. Missing from older helpers. */
+  fs?: string;
 }
 
 /** What Rig sorts a drive's used space into. Whatever isn't counted is "other" on screen. */
@@ -119,7 +127,7 @@ export interface StorageScan {
   running: boolean;
   volumes: {
     letter: string;
-    fills: { kind: FillKind; gb: number; /** The biggest things in it (games by name, your folders), largest first, at most five. */ top?: { name: string; gb: number }[] }[];
+    fills: { kind: FillKind; gb: number; /** The biggest things in it (games by name, your folders), largest first, at most five. A game names the launcher that keeps it, where the helper knows. */ top?: { name: string; gb: number; launcher?: string }[] }[];
   }[];
 }
 

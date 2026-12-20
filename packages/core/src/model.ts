@@ -10,7 +10,7 @@ import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
 
 export type Severity = "warn" | "info" | "ok" | "bad";
-export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "windows" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "devices" | "web" | "signin" | "settings";
+export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "windows" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "devices" | "test" | "web" | "signin" | "settings";
 
 /** One row of a before and after table: [setting, now, after]. */
 export type DiffRow = [string, string, string];
@@ -111,8 +111,8 @@ export interface DriveFill {
   kind: FillKind | "other" | "free";
   label: string;
   gb: number;
-  /** The biggest things in it, largest first. */
-  top?: { name: string; gb: number }[];
+  /** The biggest things in it, largest first. A game names the launcher that keeps it ("steam", "epic", "xbox", "gog"), where the helper knows. */
+  top?: { name: string; gb: number; launcher?: string }[];
 }
 
 /** One physical drive for the storage map: what fills it and how healthy it is, from drives.ts. */
@@ -154,6 +154,8 @@ export interface DriveMap {
   external?: boolean;
   /** An NVMe drive's PCI Express link, now and at most. Missing from older helpers and for SATA drives. */
   link?: PciLink;
+  /** A new drive Windows sees that isn't set up yet (Disk.blank), with its disk number: the storage map offers to set it up. */
+  blank?: { disk: number; serial: string; bytes: number; style: "raw" | "gpt" | "mbr" };
   /** An Intel Optane Memory module on its own ("module"), or a drive Optane speeds up, as Windows lists the pair ("paired"). */
   optane?: "module" | "paired";
 }

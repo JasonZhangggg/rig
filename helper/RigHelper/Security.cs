@@ -1,7 +1,8 @@
 // Whether the PC is safe and up to date, in the shape of Rig's SecurityFacts
 // (packages/core/src/safety.ts): the antivirus Windows Security Center knows
 // about, Microsoft Defender's own status, Windows Firewall per network
-// profile, Windows Update (last install, a restart waiting) and backup (File
+// profile, Windows Update (last install, a restart waiting, and the list of
+// waiting and recent updates from WindowsUpdate.cs) and backup (File
 // History, OneDrive's folder backup), with restore points and drive encryption
 // from Recovery.cs. Only reads, nothing here changes a
 // setting. Each part is optional: one Windows doesn't answer for is left out,
@@ -220,6 +221,7 @@ public static class Security
 
     const string RebootRequired = @"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired";
     const string RebootPending = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending";
+    static readonly TimeSpan ListAge = TimeSpan.FromHours(6);
 
     static object? Updates()
     {
@@ -239,8 +241,12 @@ public static class Security
             }
         }
         catch { pending = null; since = null; }
-        if (installed == null && pending == null) return null;
-        return new { lastInstalledAt = installed, restartPending = pending, restartSince = since };
+        // What Windows Update offers and installed lately, from the helper's last read of it (WindowsUpdate.cs), read
+        // again quietly when it's a few hours old.
+        UpdateList? list = null;
+        try { list = WindowsUpdates.Last(ListAge); } catch { }
+        if (installed == null && pending == null && list == null) return null;
+        return new { lastInstalledAt = installed, restartPending = pending, restartSince = since, list };
     }
 
     /// The newest install date in the list of installed updates. That list takes a moment to read, so it's kept for half an hour.

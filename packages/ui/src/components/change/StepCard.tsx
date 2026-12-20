@@ -125,6 +125,8 @@ interface Look {
   red: { kind: RedKind; reasons: string[]; risk: string; undo: ReactNode; noUndo: boolean; words?: { head: string; chip: string; word: string } };
   /** What the person ticks before Apply, from Rig's read, or null. */
   confirm: (ready?: Ready) => string | null;
+  /** What Rig checked before the card could be approved, shown with the risk and undo, not under Technical details. */
+  checked?: (ready?: Ready) => ReactNode;
   /** What Review says runs. */
   exact: string;
   /** The change script's commands, as Rig found them. Native ops run none. */
@@ -187,6 +189,7 @@ function nativeLook(native: NonNullable<ReturnType<typeof nativeOf>>, verdict: V
     },
     exact: `This is exactly what changes on ${pcName}.`,
     confirm: (ready) => part.confirm?.(op, ready?.read) ?? null,
+    ...(part.checked ? { checked: (ready?: Ready) => part.checked!(op, ready?.read) } : {}),
   };
 }
 
@@ -214,6 +217,7 @@ function Summary({ look, ready, risk, undo, noUndo }: { look: Look; ready?: Read
       <dl className="cc-sum">
         <div><dt>What it does</dt><dd>{look.does}{look.when && <span className="faint"> {look.when}</span>}</dd></div>
         {look.plainWhat && <div><dt>{look.whatLabel}</dt><dd>{look.what(ready)}</dd></div>}
+        {look.checked && ready && <div><dt>Rig checked</dt><dd>{look.checked(ready)}</dd></div>}
         <div><dt>Risk</dt><dd>{risk}</dd></div>
         <div><dt>Undo</dt><dd className={noUndo ? "cc-no" : undefined}>{undo}</dd></div>
       </dl>
@@ -245,6 +249,7 @@ function Body({ look, ready, tainted, retry, risk, undo, noUndo, tidy, saved, te
       <div className="cc-facts">{look.says}</div>
       <GlanceFrame label={look.whatLabel} what={look.what(ready)} risk={risk} undo={undo} noUndo={noUndo} />
       <div className="cc-facts">
+        {look.checked?.(ready)}
         {look.facts(ready)}
         {retry && <p className="cc-note" role="status">{retry}</p>}
       </div>

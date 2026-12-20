@@ -8,6 +8,7 @@ import type { Finding } from "./diagnose";
 import type { PC } from "./model";
 import { machineWord } from "./machineWord";
 import type { RecoveryFacts } from "./recovery";
+import type { UpdateList } from "./windowsUpdate";
 
 /** One antivirus Windows Security Center knows about. `upToDate` is missing when Security Center didn't say. */
 export interface AntivirusProduct { name: string; enabled: boolean; upToDate?: boolean }
@@ -42,6 +43,8 @@ export interface UpdateStatus {
   restartPending?: boolean;
   /** About when the restart started waiting, in milliseconds. */
   restartSince?: number;
+  /** What Windows Update offers, has hidden and installed lately, and whether it's paused (windowsUpdate.ts). Missing from older helpers. */
+  list?: UpdateList;
 }
 
 export interface BackupStatus {

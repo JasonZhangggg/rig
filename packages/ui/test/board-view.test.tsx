@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { BoardHover } from "../src/boardScene";
+import type { Change } from "@rig/core";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -61,18 +62,19 @@ type Inv = {
   board: { manufacturer: string; product: string; biosDate?: string }; memory: { modules: { speedMhz?: number; slot?: string }[] }; displays: { gpu?: string }[];
   disks: { model: string; sizeGb: number; media: string; number?: number }[]; volumes: { letter: string; label?: string; sizeGb: number; freeGb: number; disk?: number }[];
 };
-type DemoPCs = { pcs: Record<string, { inv: Inv }> };
+type DemoPCs = { pcs: Record<string, { inv: Inv; changes: Change[] }> };
 
 /**
  * Opens the board on My PC. With `named`, the board as Windows names it on another PC: maker and product. With `tweak`,
  * a change to what this PC's Windows reports first.
  */
-async function openBoard(named?: { manufacturer: string; product: string }, tweak?: (inv: Inv) => void) {
+async function openBoard(named?: { manufacturer: string; product: string }, tweak?: (inv: Inv) => void, past?: (changes: Change[]) => void) {
   location.hash = "pc";
   const client = new DemoClient();
   client.shelf.delay = 0;
   if (named) Object.assign((client as unknown as DemoPCs).pcs["demo-atlas"].inv.board, named);
   tweak?.((client as unknown as DemoPCs).pcs["demo-atlas"].inv);
+  past?.((client as unknown as DemoPCs).pcs["demo-atlas"].changes);
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
   await screen.findByRole("tab", { name: "Slots" });
@@ -452,13 +454,128 @@ describe("The motherboard on My PC", () => {
     await waitFor(() => expect(board.calls.filter(([n]) => n === "highlight").at(-1)).toEqual(["highlight", { id: "io" }]));
   });
 
+  it("restarts into BIOS from the BIOS tab with the chat's read and Windows' prompt, keeps Cancel across tabs, and says setup won't open after Cancel", async () => {
+    const client = await openBoard();
+    const preview = vi.spyOn(client, "previewStep");
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const card = await screen.findByRole("region", { name: "Restart into BIOS" });
+    expect(within(card).getByText("BIOS settings are changed in its setup screen. Rig can restart Atlas into it for you.")).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Restart into BIOS" }));
+    // The same op as the chat's button, its name alone.
+    expect(preview).toHaveBeenCalledWith("demo-atlas", { kind: "native", op: { name: "restartToFirmware" } }, false);
+    fireEvent.click(await within(card).findByRole("button", { name: "Restart in 1 minute" }, { timeout: 4000 }));
+    expect((await within(card).findByRole("timer", {}, { timeout: 4000 })).textContent).toMatch(/^Restarting in (1:00|0:5\d)\. Save your work now\. BIOS setup opens next\.$/);
+    // Leaving the tab during the minute keeps the countdown and its Cancel.
+    fireEvent.click(screen.getByRole("tab", { name: "Slots" }));
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel restart" }));
+    expect(await screen.findByText("Restart cancelled. Atlas starts Windows as usual next time.", {}, { timeout: 4000 })).toBeTruthy();
+  });
+
+  it("shows on the BIOS tab what changed after the last restart into setup, and what didn't", async () => {
+    const says = "Since the restart into BIOS setup: Secure Boot is on now, was off; memory runs faster: 6000 MT/s now, was 4800 MT/s. As before: the security chip (TPM) on, virtualization on, boot mode UEFI, BIOS version 7D75v1H.";
+    await openBoard(undefined, undefined, (changes) => changes.push({
+      id: "restart1", machineId: "demo-atlas", at: "2026-12-03T10:00:00.000Z", title: "Restarted into BIOS setup", by: "rig", status: "applied", why: "", diff: [], result: says, tier: 3,
+      applied: [{ step: { kind: "native", op: { name: "restartToFirmware" } }, undo: { kind: "native", id: "u-restart1", outside: [], fingerprint: "f" }, rows: [] }],
+    }));
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const card = await screen.findByRole("region", { name: "Restart into BIOS" });
+    const after = await within(card).findByRole("status");
+    expect(after.textContent).toBe(`After the restart into setup on Dec 3${says}`);
+    expect(within(card).getByRole("button", { name: "Restart into BIOS" })).toBeTruthy();
+  });
+
+  it("says why the BIOS tab won't restart while drive encryption is on, and points to the recovery key", async () => {
+    const client = await openBoard();
+    const refused = "Drive encryption (BitLocker or device encryption) is on for drive C:, so Rig won't restart into BIOS setup: a firmware change can make Windows ask for the BitLocker recovery key at the next start. First make sure your recovery key is saved (Rig's Safety tab shows whether it's in your Microsoft account), then press the PC's setup key (often Del, F2 or F10) as it starts.";
+    vi.spyOn(client, "previewStep").mockResolvedValue({ outcome: "refused", verdict: { status: "refused", why: "refused", refused, commands: [], rulesVersion: 1 } } as never);
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const card = await screen.findByRole("region", { name: "Restart into BIOS" });
+    fireEvent.click(within(card).getByRole("button", { name: "Restart into BIOS" }));
+    expect(await within(card).findByText(refused)).toBeTruthy();
+    expect(within(card).getByText("Nothing changed")).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Restart in 1 minute" })).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Check your recovery key" }));
+    await waitFor(() => expect(location.hash).toBe("#safety"));
+  });
+
+  it("shows the BIOS settings at a glance as tiles, then a short row each with why, its own manual page, and Show me how where it's off", async () => {
+    await openBoard();
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const card = await screen.findByRole("region", { name: "BIOS" });
+    // The version and its Ask sit on the heading's line.
+    expect(card.querySelector(".bios-ver")!.textContent).toBe("7D75v1H, from Mar 2026");
+    // The strip of tiles: a figure or word each, with a dot in its state's colour. Memory reads against its rated speed.
+    const tiles = await within(card).findByRole("list", { name: "BIOS settings at a glance" });
+    await waitFor(() => expect(tiles.querySelector('[data-state="reading"]')).toBeNull(), { timeout: 4000 });
+    expect([...tiles.querySelectorAll("li")].map((li) => [li.querySelector(".chip")!.textContent, li.querySelector("b")!.textContent, li.querySelector(".chip")!.className])).toEqual([
+      ["Memory (EXPO)", "6000 of 6000 MT/s", "chip ok"],
+      ["Secure Boot", "Off", "chip warn"],
+      ["TPM", "On", "chip ok"],
+      ["Virtualization", "On", "chip ok"],
+      ["Boot mode", "UEFI", "chip ok"],
+    ]);
+    // Under it, a short row each: a chip only for what's off, and why it matters.
+    const list = card.querySelector(".bios-rows")!;
+    const row = (name: string) => within([...list.querySelectorAll("li")].find((li) => li.querySelector("b")!.textContent === name)!);
+    expect([...list.querySelectorAll("li")].map((li) => [li.querySelector("b")!.textContent, li.querySelector(".chip")?.textContent ?? null])).toEqual([
+      ["Memory speed (EXPO)", null],
+      ["Secure Boot", "Off"],
+      ["Security chip (TPM)", null],
+      ["Virtualization", null],
+      ["Boot mode", null],
+    ]);
+    expect(row("Secure Boot").getByText("Windows 11 needs it. It stops malware that loads before Windows.", { exact: false })).toBeTruthy();
+    // The tab's one main action is Show me how on the setting that's off, as the filled button; the rest are text buttons.
+    const how = within(card).getAllByRole("button", { name: /^Show me how/ });
+    expect(how.map((b) => [b.getAttribute("aria-label"), b.className])).toEqual([["Show me how: Secure Boot", "btn primary sm"]]);
+    expect(within(card).getByRole("button", { name: "Ask if there's a newer one" }).className).toBe("btn sm");
+    expect(screen.getByRole("button", { name: "Restart into BIOS" }).className).toBe("btn sm");
+    // The board's manual has been read: each setting links to the page that says where it is, found by its own words.
+    const pages = await waitFor(() => {
+      const found = [...list.querySelectorAll(".bios-page")].map((b) => b.getAttribute("aria-label"));
+      expect(found).toHaveLength(5);
+      return found;
+    }, { timeout: 4000 });
+    expect(pages).toEqual([
+      "Memory speed (EXPO) in your manual, page 7",
+      "Secure Boot in your manual, page 2",
+      "Security chip (TPM) in your manual, page 2",
+      "Virtualization in your manual, page 6",
+      "Boot mode in your manual, page 3",
+    ]);
+    fireEvent.click(row("Virtualization").getByRole("button", { name: "Virtualization in your manual, page 6" }));
+    expect(((await screen.findByRole("textbox", { name: "Page number" })) as HTMLInputElement).value).toBe("6");
+    act(() => closeManual());
+    // Show me how asks the chat beside the page. Its steps say where the manual puts Secure Boot, and the restart under them says BIOS too.
+    fireEvent.click(how[0]);
+    const step = await screen.findByText("Open Settings, then Security, then Secure Boot.", undefined, { timeout: 4000 });
+    const answer = within(step.closest(".msg")! as HTMLElement);
+    expect(answer.getByText(/Your board's manual puts it under Settings, Security \(page 2\)\./)).toBeTruthy();
+    expect(answer.getByText("Set Secure Boot to Enabled.")).toBeTruthy();
+    expect(await answer.findByRole("button", { name: "Restart into BIOS" }, { timeout: 4000 })).toBeTruthy();
+    expect(answer.queryByText(/firmware setup/i)).toBeNull();
+  });
+
+  it("makes Restart into BIOS the BIOS tab's main action when no setting is off", async () => {
+    const client = await openBoard();
+    vi.spyOn(client, "firmware").mockResolvedValue({ secureBoot: "on", tpm: "on", virtualization: "on", bootMode: "UEFI", memorySpeed: 6000, driveEncryption: "off" });
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const card = await screen.findByRole("region", { name: "BIOS" });
+    await within(card).findByText("Rig only reads these. It never changes BIOS settings or installs BIOS updates by itself.", undefined, { timeout: 4000 });
+    expect(within(card).queryByRole("button", { name: /^Show me how/ })).toBeNull();
+    expect([...card.querySelectorAll(".bios-tile .chip")].map((c) => c.className)).toEqual(["chip ok", "chip ok", "chip ok", "chip ok", "chip ok"]);
+    expect(screen.getByRole("button", { name: "Restart into BIOS" }).className).toBe("btn primary sm");
+  });
+
   it("gives the BIOS's own date on its tab, not an install date", async () => {
     await openBoard();
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     const bios = await screen.findByRole("region", { name: "BIOS" });
-    const row = within(bios).getByText("Dated").closest("div")!;
-    expect(row.textContent).toBe("DatedMar 2026");
+    // The BIOS card carries the version and its date, once: the date the BIOS was built, not when it was installed.
+    expect(bios.querySelector(".bios-ver")!.textContent).toBe("7D75v1H, from Mar 2026");
     expect(within(bios).queryByText("Installed")).toBeNull();
+    expect(within(bios).queryByText("Dated")).toBeNull();
   });
 
   it("keeps the BIOS tab quiet about age while the BIOS is recent", async () => {
