@@ -79,6 +79,8 @@ public static class Program
             problems.AddRange(Security.SelfChecks());
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
+            problems.AddRange(RestorePointStep.SelfChecks());
+            problems.AddRange(DriveCareStep.SelfChecks());
             problems.AddRange(NetworkCheck.SelfChecks(all));
             var (gpuChecks, gpuProblems) = Gpu.SelfTest();
             all["gpu"] = gpuChecks;

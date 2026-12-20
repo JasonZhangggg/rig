@@ -82,6 +82,32 @@
 .sm-unknown { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.4; }
 .sm-when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 13px; line-height: 1.4; }
 .sm-when .f-link { min-height: 32px; }
+/* Check and tidy: how Windows looks after the drive as a row of status chips (amber when one needs a look), then a scan
+   and an optimize, each opening its card here. */
+.dc { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.dc-line { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.dc-chips { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+/* A chip that needs a look is amber in its words too, as the fine ones are sage. */
+.dc-chips .chip.warn { color: var(--look-text); }
+.dc-look { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.dc-look .dc-line { flex: 1 1 16rem; color: var(--look-text); }
+.dc-letter { display: grid; gap: 6px; }
+/* Text buttons with their icon, the first one's icon in line with the chips above it. */
+.dc-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -11px; }
+.dc-acts .btn svg { width: 16px; height: 16px; flex: none; }
+.dc-acts .btn[aria-expanded="true"] { background: var(--sel); }
+/* The card takes the row's whole width: no box of its own inside the drive's, a hairline above it. Its three columns
+   (what changes, how risky, can it be undone) stack as label and value, as the tidy card's do, since the drive column
+   is narrow on every screen. */
+.dc-card { display: grid; gap: 8px; margin-top: 4px; }
+.dc-card > .step-card, .dc > .step-card { padding: 12px 0 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
+.dc-card .cc-glance { grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 8px 0 10px; }
+.dc-card .cc-glance > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 2px 14px; align-items: baseline; }
+.dc-card .cc-glance dt { margin: 0; }
+.dc-card :is(.cc-touch, .cc-edit) { grid-template-columns: minmax(0, 1fr); }
+.dc-card .cc-values { grid-column: 1; }
+@media (max-width: 560px) { .dc-card .cc-glance > div { grid-template-columns: minmax(0, 1fr); } }
+.dc-own { display: grid; gap: 6px; font-size: 13px; }
 
 
 /* Free up space: the total and the one change Rig can make, then the top three things to clear and the rest on request. */

@@ -77,9 +77,9 @@ describe("demo history", () => {
         const sum = (k: keyof HistoryPoint) => Math.round(m.reduce((s, p) => s + (Number(p[k]) || 0), 0));
         return { points: m.length, cpu: sum("cpu"), gpu: sum("gpu"), fan: sum("fan"), cpuLoad: sum("cpuLoad"), mem: sum("mem"), busy: m.filter((p) => p.busy).length };
       };
-      // Memory ran 4 points higher before Atlas turned Widgets off two weeks ago: 2304 windows. The hot Wednesday evening
-      // warms more as it goes on, and the card holds itself a degree under its limit.
-      expect(await month("demo-atlas")).toEqual({ points: 4320, cpu: 205128, gpu: 204361, fan: 4910765, cpuLoad: 82417, mem: 141161 + 5 * 2304, busy: 648 });
+      // Memory ran 5 points higher before Atlas turned Widgets off, just after its restore point two weeks ago: 2291 windows.
+      // The hot Wednesday evening warms more as it goes on, and the card holds itself a degree under its limit.
+      expect(await month("demo-atlas")).toEqual({ points: 4320, cpu: 205128, gpu: 204361, fan: 4910765, cpuLoad: 82417, mem: 141161 + 5 * 2291, busy: 648 });
       expect(await month("demo-pebble")).toEqual({ points: 4320, cpu: 253682, gpu: 0, fan: 9662040, cpuLoad: 76781, mem: 259527, busy: 390 });
     } finally {
       if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
@@ -179,12 +179,13 @@ describe("the demo's approval cards", () => {
     expect((await demo.changes("demo-atlas"))[0].status).toBe("undone");
   });
 
-  it("refuses a tier 3 card when the chat read outside text", async () => {
+  it("shows a tier 3 card, with why it asks for the word, when the chat read outside text", async () => {
     const { demoCards } = await import("../src/demo");
     const demo = new DemoClient();
     const uninstall = demoCards.find((c) => c.key === "uninstall")!;
     const read = await demo.previewStep("demo-atlas", { kind: "command", cmd: uninstall.cmd }, true);
-    expect(read.outcome === "refused" && read.verdict.why).toBe("tainted");
+    expect(read.outcome === "ready" && read.verdict.tier).toBe(3);
+    expect(read.outcome === "ready" && read.verdict.reasons.join(" ")).toContain("asks you to type the word");
     expect((await demo.previewStep("demo-atlas", { kind: "command", cmd: uninstall.cmd }, false)).outcome).toBe("ready");
   });
 });

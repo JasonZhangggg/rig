@@ -21,6 +21,29 @@ export interface EncryptedVolume {
   microsoftAccount?: boolean;
 }
 
+/** One restore point, as Windows' SystemRestore class lists it. */
+export interface RestorePointItem {
+  /** Windows' number for it, which only goes up. Rig's changes name the one they can fall back on by it. */
+  seq: number;
+  /** When it was made, in milliseconds. */
+  at: number;
+  /** Its description, written by whatever made it (Windows Update, an installer, Rig): shown, never given to the model. */
+  name: string;
+  /** Windows' RestorePointType: 0 an install, 1 an uninstall, 7 Windows' own checkpoint, 10 a driver, 12 a settings change, 18 an update. */
+  type?: number;
+}
+
+/** The space Windows sets aside for restore points on the system drive (its shadow copy storage). */
+export interface RestorePointSpace {
+  /** What restore points use now. */
+  usedBytes: number;
+  /** The most they may use. Missing with `noLimit`: Windows set no limit. */
+  maxBytes?: number;
+  noLimit?: true;
+  /** The drive's size, to say the limit as a share of it. */
+  driveBytes?: number;
+}
+
 export interface RestorePointFacts {
   /** How many restore points Windows keeps. Missing: couldn't be read. */
   count?: number;
@@ -28,6 +51,15 @@ export interface RestorePointFacts {
   newestAt?: number;
   /** System Protection per fixed drive. Missing: couldn't be read. */
   drives?: { drive: string; on: boolean }[];
+  /** Each restore point, newest first, at most 30. Missing from helpers before it was read. */
+  points?: RestorePointItem[];
+  /** Space on the system drive. Missing: couldn't be read, or System Protection never set any aside. */
+  space?: RestorePointSpace;
+  /**
+   * SystemRestorePointCreationFrequency, in minutes, when it's set: Windows skips a new restore point made sooner than
+   * this after the last one. Missing: Windows' own 24 hours. 0: no wait.
+   */
+  everyMinutes?: number;
 }
 
 /** Read with the safety facts. Each part is missing when Windows didn't answer. */
