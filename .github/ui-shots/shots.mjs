@@ -186,9 +186,14 @@ if (video) {
       await step("share", async () => {
         await go("", 9000);
         await p.getByRole("button", { name: /switch PC$/ }).click();
+        await p.getByRole("menu", { name: "Switch PC" }).waitFor({ timeout: 10000 });
         await wait(500);
         await crop("11-pc-menu", p.getByRole("menu", { name: "Switch PC" }));
-        await p.getByRole("menuitem", { name: /^Share a report/ }).click();
+        await p.getByRole("menuitem", { name: /^Share a report/ }).click({ timeout: 10000 }).catch(async () => {
+          await p.keyboard.press("Escape");
+          await p.getByRole("button", { name: /switch PC$/ }).click();
+          await p.getByRole("menuitem", { name: /^Share a report/ }).click();
+        });
         await p.locator(".sr-preview").first().waitFor({ timeout: 15000 });
         await p.locator("pre.sr-preview").waitFor({ timeout: 15000 });
         await wait(1000);
@@ -204,7 +209,8 @@ if (video) {
       const { go } = await open("demo-atlas");
       await step("logs", async () => {
         await go("#events", 9000);
-        await crop("15-logs-head", p.locator(".lg-head"));
+        await p.getByRole("button", { name: "Share a report" }).first().waitFor({ timeout: 15000 });
+        await crop("15-logs-head", p.locator(".page-head").first());
       });
       await step("ask", async () => {
         await go("#chat", 7000);
