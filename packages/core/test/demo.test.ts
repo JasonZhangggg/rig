@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fanTrend, insightContext, manualLink, weekEvenings, weekTemps, type HistoryPoint, type ChatEvent, type PC, type Proposal, type WeekEvenings } from "../src";
+import { driverRows, eventTitle, fanTrend, insightContext, manualLink, weekEvenings, weekTemps, type HistoryPoint, type ChatEvent, type PC, type Proposal, type WeekEvenings } from "../src";
 import { DemoClient, fixtures } from "../src/demo";
 import { demoBattery } from "../src/demo/battery";
 
@@ -77,8 +77,9 @@ describe("demo history", () => {
         const sum = (k: keyof HistoryPoint) => Math.round(m.reduce((s, p) => s + (Number(p[k]) || 0), 0));
         return { points: m.length, cpu: sum("cpu"), gpu: sum("gpu"), fan: sum("fan"), cpuLoad: sum("cpuLoad"), mem: sum("mem"), busy: m.filter((p) => p.busy).length };
       };
-      // Memory ran 4 points higher before Atlas turned Widgets off two weeks ago: 2304 windows.
-      expect(await month("demo-atlas")).toEqual({ points: 4320, cpu: 205128, gpu: 204333, fan: 4907449, cpuLoad: 82417, mem: 141161 + 5 * 2304, busy: 648 });
+      // Memory ran 4 points higher before Atlas turned Widgets off two weeks ago: 2304 windows. The hot Wednesday evening
+      // warms more as it goes on, and the card holds itself a degree under its limit.
+      expect(await month("demo-atlas")).toEqual({ points: 4320, cpu: 205128, gpu: 204361, fan: 4910765, cpuLoad: 82417, mem: 141161 + 5 * 2304, busy: 648 });
       expect(await month("demo-pebble")).toEqual({ points: 4320, cpu: 253682, gpu: 0, fan: 9662040, cpuLoad: 76781, mem: 259527, busy: 390 });
     } finally {
       if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
@@ -227,6 +228,101 @@ describe("the demo's answers", () => {
     expect(text).not.toMatch(/This is the demo/);
     expect(text).toMatch(/dust/);
     expect(steps).toHaveLength(1);
+  });
+});
+
+// Each answer types itself out a word at a time, so these take a few seconds.
+describe("the demo's answers to Rig's own buttons and starters", { timeout: 20_000 }, () => {
+  /** Asks the demo one question, as the button or starter would, and gathers what comes back. */
+  async function ask(text: string, pcId = "demo-atlas") {
+    const demo = new DemoClient();
+    const got = { text: "", steps: [] as string[], sources: [] as string[], proposals: [] as string[] };
+    await demo.chat(pcId, [{ id: "q", from: "you", text }], (e) => {
+      if (e.type === "text") got.text += e.text;
+      if (e.type === "steps") got.steps.push(...e.steps);
+      if (e.type === "sources") got.sources.push(...e.sources.map((x) => x.label));
+      if (e.type === "proposal") got.proposals.push(e.proposal.title);
+    });
+    return got;
+  }
+  const catchAll = /This is the demo, so I'm answering from sample data/;
+
+  it("answers the board's \"Ask if there's a newer one\" with the BIOS version and the maker's page, not Secure Boot", async () => {
+    const demo = new DemoClient();
+    const pc = (await demo.machines()).find((p) => p.id === "demo-atlas")!;
+    const row = driverRows(pc).find((r) => r.what === "BIOS")!;
+    // Manuals and drivers asks this; the board's BIOS tab asks the same with the part's kind in it.
+    for (const q of [row.ask!.question, row.ask!.question.replace("newer BIOS", "newer motherboard BIOS")]) {
+      const a = await ask(q);
+      expect(a.text).toContain("BIOS 7D75v1H, dated Mar 2026");
+      expect(a.text).toMatch(/MSI's support page/);
+      expect(a.text).toMatch(/Rig never updates or flashes firmware itself/);
+      expect(a.text).not.toMatch(/Secure Boot/);
+      expect(a.steps).toEqual([]);
+      expect(a.sources).toEqual(["MSI MAG B650 TOMAHAWK WIFI, BIOS", "MSI support"]);
+    }
+    // Secure Boot still gets its own steps.
+    expect((await ask("How do I turn on Secure Boot?")).text).toMatch(/Secure Boot/);
+  });
+
+  it("says plainly that Rig doesn't overclock, and doesn't offer the monitor's 165 Hz for MHz", async () => {
+    const a = await ask("Overclock my graphics card by 200 MHz");
+    expect(a.text).toMatch(/^Rig doesn't overclock/);
+    expect(a.proposals).toEqual([]);
+    // A screen question in Hz still gets the refresh rate change.
+    expect((await ask("Can my monitor run at 165Hz?")).proposals).toEqual(["Run LG 27GP850 at 165 Hz"]);
+  });
+
+  it("answers Ask on each Windows event with what it means, not the demo's catch-all", async () => {
+    const demo = new DemoClient();
+    const events = await demo.events("demo-atlas");
+    // The question Logs > Events asks (eventQuestion in the app).
+    const question = (title: string) => `Windows logged "${title}" on Atlas on Nov 12 at 9:14 PM. What does it mean, and should I do anything?`;
+    const titles = [...new Set(events.map(eventTitle))];
+    expect(titles).toEqual(expect.arrayContaining(["Turned off without shutting down", "The graphics driver stopped and recovered"]));
+    for (const t of titles) expect((await ask(question(t))).text).not.toMatch(catchAll);
+
+    const off = await ask(question("Turned off without shutting down"));
+    expect(off.text).toMatch(/didn't get to shut down/);
+    expect(off.text).toMatch(/power supply or heat/);
+    const reset = await ask(question("The graphics driver stopped and recovered"));
+    expect(reset.text).toMatch(/screen going black/);
+    expect(reset.text).toMatch(/near its 90°C limit/);
+    expect(reset.steps).toContain("If it happens again, do a clean install of the graphics driver from NVIDIA's site.");
+   }, 20_000);
+
+  it("answers Home's \"How hot is too hot\" with each part's limit and what's normal", async () => {
+    const a = await ask("How hot is too hot for Atlas?");
+    expect(a.text).toMatch(/its processor at 89°C and its graphics card at 90°C/);
+    expect(a.text).toMatch(/up to about 10° under those is normal/);
+    expect(a.text).not.toMatch(/dust/);
+    expect(a.sources).toEqual(["Processor, Heat", "Graphics card, Heat"]);
+    // A laptop whose card limit is Rig's guess says so.
+    expect((await ask("How hot is too hot for Comet?", "demo-comet")).text).toMatch(/graphics card at about 88°C.*\n\n.*laptops run closer/s);
+  });
+
+  it("answers the slow or loud check's \"Ask about settings\" with game settings, not dust", async () => {
+    const a = await ask("Cyberpunk 2077 keeps my graphics card at 97% and the fans get loud. Which settings would make it quieter without losing much?");
+    expect(a.text).toMatch(/^Cyberpunk 2077 keeps the graphics card at 97%/);
+    expect(a.text).not.toMatch(/dust/);
+    expect(a.steps).toEqual([
+      "Cap the frame rate just under your screen's refresh rate: 162 fps on its 165 Hz.",
+      "Turn on DLSS at Quality.",
+      "Lower shadows and volumetric fog or clouds one step. They cost the most for the least you'd see.",
+    ]);
+    expect((await ask("What settings should I use for my games?")).steps).toHaveLength(3);
+  });
+
+  it("answers the builder starters: what to upgrade first, and where the front panel cables go", async () => {
+    const up = await ask("What should I upgrade first?");
+    expect(up.text).not.toMatch(catchAll);
+    expect(up.text).toMatch(/the graphics card makes the biggest difference/);
+    expect(up.text).toMatch(/With 32 GB of memory/);
+    expect(up.text).toMatch(/Open Upgrades for Rig's pick for Atlas/);
+
+    const fp = await ask("Where do the front panel cables plug in?");
+    expect(fp.text).toMatch(/front panel header, F_PANEL.*\(page 9\)/);
+    expect(fp.sources).toContain("Your board, Cables");
   });
 });
 

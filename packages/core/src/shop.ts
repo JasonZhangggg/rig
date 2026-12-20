@@ -3,7 +3,8 @@
 // screen that shows a price says so (see Shop.demo).
 
 import type { Inventory } from "./telemetry";
-import { boardModel } from "./build";
+import type { PC } from "./model";
+import { boardModel, coolers } from "./build";
 import { driveName } from "./driveName";
 import { andList, sharesWords, type ManualFacts, type ManualLine } from "./manualFacts";
 import { socketOf } from "./socket";
@@ -93,7 +94,13 @@ export interface HardwareFacts {
   igpu?: string;
   /** Each volume's free space, and whether it's on an SSD (missing: Rig can't tell). Missing from an older server. */
   volumes?: { letter: string; freeGb: number; ssd?: boolean }[];
+  /** The cooler and the power supply the person named in Your parts: Windows can't see either (withNamedParts). */
+  cooler?: NamedPart;
+  psu?: NamedPart;
 }
+
+/** A part the person named. `itemId`: the same model in Rig's catalog, when it lists it; `watts`: a power supply's, from there. */
+export interface NamedPart { name: string; itemId?: string; watts?: number }
 
 export interface Shop {
   /** True while any price shown is made up. */
@@ -258,8 +265,35 @@ const isSata = (x: string) => /^SATA/.test(x);
 /** Past this much memory in all, a board Rig has no limit for is worth checking: most four-slot boards take at least this. */
 const SAFE_GB = 128;
 
+/**
+ * The facts with the cooler and power supply the person named in Your parts, as the PC carries them after its edits
+ * (or the cooler picked for the 3D view), so Upgrades goes by the parts they told Rig about. Each is matched to Rig's
+ * catalog, so the one they have is marked, and a named power supply Rig lists gives its wattage.
+ */
+export function withNamedParts(f: HardwareFacts, pc: Pick<PC, "parts" | "picks">, items: ShopItem[]): HardwareFacts {
+  if (f.laptop) return f;
+  const parts = pc.parts ?? {};
+  const pick = pc.picks?.cooler;
+  const cooler = parts.cooler?.name || (pick ? coolers[pick]?.model : undefined);
+  // The power supply always has a row; it's named once the person's name is on it.
+  const psu = parts.psu?.detected ? parts.psu.name : undefined;
+  const named = (category: ShopCategory, name: string): NamedPart => {
+    const item = items.find((i) => i.category === category && sameRetailPart(i, name));
+    return { name, ...(item ? { itemId: item.id } : {}), ...(item?.is.psuW ? { watts: item.is.psuW } : {}) };
+  };
+  if (!cooler && !psu) return f;
+  return { ...f, ...(cooler ? { cooler: named("cooler", cooler) } : {}), ...(psu ? { psu: named("psu", psu) } : {}) };
+}
+
+/** The power supply's wattage: the one the person typed, else the one Rig's catalog gives for the model they named. */
+export const supplyWatts = (f: HardwareFacts, typed?: number): number | undefined => typed ?? f.psu?.watts;
+
+/** True when this is the part the person told Rig the PC already has. */
+export const isTheirs = (item: ShopItem, f: HardwareFacts): boolean => item.id === f.cooler?.itemId || item.id === f.psu?.itemId;
+
 /** Whether a part fits the PC, and why, in a sentence. psuW is the power supply's wattage when the person told Rig. */
-export function fitOf(item: ShopItem, f: HardwareFacts, psuW?: number): Fit {
+export function fitOf(item: ShopItem, f: HardwareFacts, typedW?: number): Fit {
+  const psuW = supplyWatts(f, typedW);
   const is = item.is;
   const pc = f.name;
   switch (item.category) {
@@ -393,7 +427,8 @@ export function gainOf(item: ShopItem, f: HardwareFacts): string | null {
 export interface CategoryState { key: ShopCategory; label: string; open: boolean; have: string; room?: string }
 
 /** `boardFans`: how many fans the board reads (FanReading without card), from the same readings the Cooling page lists. */
-export function categoryState(key: ShopCategory, f: HardwareFacts, psuW?: number, boardFans?: number): CategoryState {
+export function categoryState(key: ShopCategory, f: HardwareFacts, typedW?: number, boardFans?: number): CategoryState {
+  const psuW = supplyWatts(f, typedW);
   const label = shopCategories.find((c) => c.key === key)!.label;
   const m = f.memory;
   const closed = (have: string): CategoryState => ({ key, label, open: false, have });
@@ -410,9 +445,9 @@ export function categoryState(key: ShopCategory, f: HardwareFacts, psuW?: number
     }
     case "gpu": return !f.gpu ? closed("Built into the processor") : f.laptop ? closed(`${f.gpu.short}, soldered`) : { key, label, open: true, have: f.gpu.short, room: f.gpu.vramGb ? `${f.gpu.vramGb} GB of video memory` : undefined };
     case "cpu": return f.laptop ? closed(`${f.cpu.short}, soldered`) : { key, label, open: true, have: f.cpu.name.replace(/^(AMD|Intel)\s+/i, ""), room: f.cpu.socket && `${f.cpu.socket} socket` };
-    case "cooler": return f.laptop ? closed("Built in") : { key, label, open: true, have: "Windows can't see it" };
+    case "cooler": return f.laptop ? closed("Built in") : { key, label, open: true, have: f.cooler?.name ?? "Windows can't see it" };
     case "fans": return f.laptop ? closed("Built in") : { key, label, open: true, have: boardFans ? `${boardFans} ${boardFans === 1 ? "fan" : "fans"} on the board` : "Windows can't see them" };
-    case "psu": return f.laptop ? closed("The charger") : { key, label, open: true, have: psuW ? `${psuW} W` : "Windows can't see it", room: `About ${f.draw.total} W at full load` };
+    case "psu": return f.laptop ? closed("The charger") : { key, label, open: true, have: f.psu ? (psuW ? `${f.psu.name}, ${psuW} W` : f.psu.name) : psuW ? `${psuW} W` : "Windows can't see it", room: `About ${f.draw.total} W at full load` };
   }
 }
 

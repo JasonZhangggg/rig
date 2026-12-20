@@ -174,7 +174,7 @@ export const demoNativeCards: DemoNativeCard[] = [
     values: [], after: "Virtualization (Intel VT-x or AMD-V): On\nDrive encryption on drive C: off\nMaker: Dell",
   },
   {
-    key: "restartToFirmware", ask: "How do I turn on Secure Boot?", asks: /secure boot|firmware setup|bios/,
+    key: "restartToFirmware", ask: "How do I turn on Secure Boot?", asks: /secure boot|firmware setup|(into|enter|open|get to) (the )?bios|bios (setup|menu|settings)/,
     says: "This PC's maker doesn't let Windows change Secure Boot, so it's done in BIOS setup.",
     title: "Restart into BIOS",
     op: { name: "restartToFirmware" },
