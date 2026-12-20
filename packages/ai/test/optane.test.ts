@@ -27,6 +27,10 @@ describe("Optane in Ask", () => {
     expect(Object.keys(optane.options)).toEqual(["extra", "setup"]);
     expect(optane.options.setup.button).toBe("Set up acceleration");
     expect(optane.options.setup.steps[0]).toMatch(/^Back up everything: Intel says switching SATA mode from AHCI to RAID/);
+    // The BIOS step's number, so the restart sits there and not after the reinstall; the extra drive never goes into the BIOS.
+    expect(optane.options.setup.firmwareStep).toBe(3);
+    expect(optane.options.setup.steps[2]).toMatch(/^With the backup and USB ready, restart into the BIOS/);
+    expect(optane.options.extra.firmwareStep).toBeUndefined();
     expect((block.hardware as Record<string, any>).storageController).toMatchObject({ mode: "ahci", driver: "storahci" });
   });
 

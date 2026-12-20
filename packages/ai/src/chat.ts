@@ -25,7 +25,7 @@ import {
   appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, canonicalRecipe, recipeMisfit, memoryGbOf, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
   RECIPE_SETS,
   taskCommand, TASKS_TO_TURN_OFF, STORE_APPS,
-  recipeOf, optaneOptionLabel, optaneSteps, type OptaneView,
+  recipeOf, optaneFirmwareStep, optaneOptionLabel, optaneSteps, type OptaneView,
   type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
   cleanAskContext, type AskContext, incidents, incidentKinds, changeLogCheck, changeStepKind, checkTimelineQuery, incidentDetail, logSummary, timeline, TIMELINE_KINDS, TIMELINE_MAX, type TimelineEntry,
@@ -180,7 +180,7 @@ Changes:
 - To change values in a program's or game's own settings file, use {fileEdit}: the file's full path, its format (json, or ini for key=value files, .cfg included) and each value's place as a list of keys. Rig changes only those values' text, saves a copy first and keeps the rest of the file as it is. Look at the file with read_pc first. A key the file doesn't have yet needs add: true.
 - Likewise use {firewall} to add one firewall rule or turn a rule on or off, {policy} for one value under Software\\Policies (not on a PC a work or school manages), {device} to turn one device off or on by its instance id, {task} to turn one Windows scheduled task off or on, {driver} to install a signed .inf already on the PC (never a download), and {gpu} for one NVIDIA graphics setting from Rig's list (read it first with read_pc kind gpu; AMD and Intel settings can't be changed yet, so give the steps). Look with read_pc first for rule names, instance ids and file paths.
 - For a firmware (BIOS) setting, read with read_pc kind firmware first, then use {firmware} with a setting and value from Rig's list, only where the read says canSet. It applies at the next restart; say so, and never restart the PC or ask them to restart it from a command. Where the read says Rig can't change it (no maker tools, a firmware password, drive encryption, or the maker doesn't allow it), give the steps with show_steps and firmwareSetup: true: the app then offers a button that restarts into firmware setup. Base the steps on the board's manual when it has been read.
-- An Intel Optane Memory module (the PC block's optane) is a small, very fast cache that speeds up one slower SATA drive; it was built for hard drives and can't speed up an NVMe drive. Its state is what Windows shows: on (Windows lists the pair as one drive named "Intel Optane+…"), off (the module is a drive of its own), or unknown; don't guess past that. Acceleration needs SATA mode RAID and Intel's RST driver, and switching SATA mode on an installed Windows stops it starting (Intel's way is a fresh install); Rig never changes that mode. When they ask about one of its options, give that option's steps from the PC block with show_steps (firmwareSetup true when they go into the BIOS), naming the board manual's SATA Mode or Optane page from search_manuals when it has been read. Never offer a command, a {firmware} step or Intel's command-line tool for it.
+- An Intel Optane Memory module (the PC block's optane) is a small, very fast cache that speeds up one slower SATA drive; it was built for hard drives and can't speed up an NVMe drive. Its state is what Windows shows: on (Windows lists the pair as one drive named "Intel Optane+…"), off (the module is a drive of its own), or unknown; don't guess past that. Acceleration needs SATA mode RAID and Intel's RST driver, and switching SATA mode on an installed Windows stops it starting (Intel's way is a fresh install); Rig never changes that mode. When they ask about one of its options, give that option's steps from the PC block with show_steps (with firmwareSetup true and the option's firmwareStep when it has one), say each warning once, either in your words or in the steps, naming the board manual's SATA Mode or Optane page from search_manuals when it has been read. Never offer a command, a {firmware} step or Intel's command-line tool for it.
 - drive_app changes a setting only an app's own window has (NVIDIA Control Panel, a Settings page), and only when no fix, shorthand, command, {gpu}, {fileEdit} or {firmware} step can.
 - To install, update or uninstall an app, use {app} with its winget id (or Microsoft Store id with source msstore), never a download or an installer file: look it up first with read_pc (winget search, list or show), and for an update give from, the version installed now, so undo can go back to it. An install or update also accepts the app's licence for the person, and the card says so.
 - For any other Windows setting, use a command step: does (one plain sentence), read (a PowerShell script that prints the current state; it must only look, like a read_pc script), run (the PowerShell that makes the change; write every path and key in full, like C:\\... or HKCU:\\..., and name -Path, -Name and -Value, since Rig refuses a place it can't tell the full path of), undo (the PowerShell that puts it back, whenever one exists) and touches (every registry key, file, service, task or firewall rule it changes, with full paths). Look with read_pc first so the script fits this PC.
@@ -531,6 +531,7 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
       properties: {
         steps: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 10 },
         firmwareSetup: { type: "boolean", description: "True when the steps are done in this PC's firmware (BIOS) setup. The Rig app on the PC then offers to restart into it." },
+        firmwareStep: { type: "integer", minimum: 1, description: "With firmwareSetup: the number of the step done in firmware setup, when steps before it must be done first (a backup, an install USB). The app then offers the restart at that step instead of after the last one." },
       },
       required: ["steps"],
     },
@@ -726,7 +727,10 @@ function optaneFacts(o: OptaneView, inv: Inventory | null) {
   return {
     module: o.module, state: o.state, ...(o.accelerating && { accelerating: o.accelerating }), sataMode: o.mode, ...(o.driver && { driver: o.driver }), intelApps: o.apps,
     canSpeedUp: o.candidates, ...(o.windows && { windowsDrive: o.windows }), meaning: o.verdict.text,
-    options: Object.fromEntries(o.options.map((k) => [k, { button: optaneOptionLabel[k], steps: optaneSteps(o, k, ctx) }])),
+    options: Object.fromEntries(o.options.map((k) => {
+      const firmwareStep = optaneFirmwareStep(o, k, ctx);
+      return [k, { button: optaneOptionLabel[k], steps: optaneSteps(o, k, ctx), ...(firmwareStep && { firmwareStep }) }];
+    })),
   };
 }
 
@@ -1097,7 +1101,9 @@ export async function runTool(name: string, raw: unknown, ctx: ChatContext, s: T
     case "show_steps": {
       const steps = Array.isArray(input.steps) ? input.steps.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, 10) : [];
       if (!steps.length) return failed("steps must be a list of short sentences");
-      await emit({ type: "steps", steps, ...(input.firmwareSetup === true && ctx.live && ctx.commandSteps ? { firmwareSetup: true as const } : {}) });
+      const firmware = input.firmwareSetup === true && ctx.live && ctx.commandSteps;
+      const at = Number.isInteger(input.firmwareStep) && (input.firmwareStep as number) >= 1 && (input.firmwareStep as number) <= steps.length ? input.firmwareStep as number : undefined;
+      await emit({ type: "steps", steps, ...(firmware ? { firmwareSetup: true as const, ...(at && { firmwareStep: at }) } : {}) });
       return { content: "Shown to the person as a numbered list. Don't repeat the steps in text." };
     }
     case "read_pc": {

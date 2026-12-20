@@ -23,8 +23,14 @@ function useSecondsLeft(at: string | undefined, on: boolean): number {
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-/** The app's own button under firmware setup steps. It takes nothing from the chat: Rig reads first, Windows asks, and the restart waits a minute with Cancel. */
-export function FirmwareRestart({ m }: { m: ChatMessage }) {
+/** "Do steps 1 and 2 first.": what comes before the step done in firmware setup. */
+const first = (step: number) => (step === 2 ? "Do step 1 first." : step === 3 ? "Do steps 1 and 2 first." : `Do steps 1 to ${step - 1} first.`);
+
+/**
+ * The app's own button under firmware setup steps, or at the one step done there (`step`) when steps before it come
+ * first. It takes nothing from the chat: Rig reads first, Windows asks, and the restart waits a minute with Cancel.
+ */
+export function FirmwareRestart({ m, step }: { m: ChatMessage; step?: number }) {
   const { client, firmwareRestart } = useActions();
   const pc = useStillPC();
   const [busy, setBusy] = useState(false);
@@ -39,8 +45,8 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
 
   if (!r.preview) {
     return (
-      <div className="proposal-foot restart-offer">
-        <span className="faint">Rig can restart {pc.name} into firmware setup for you.</span>
+      <div className={`proposal-foot restart-offer${step ? " in-step" : ""}`}>
+        <span className="faint">{step && step > 1 ? `${first(step)} Then Rig can restart ${pc.name} into firmware setup.` : `Rig can restart ${pc.name} into firmware setup for you.`}</span>
         <button className="btn sm" type="button" disabled={busy} onClick={() => act("read")}>{busy ? "Checking…" : "Restart into firmware setup"}</button>
       </div>
     );

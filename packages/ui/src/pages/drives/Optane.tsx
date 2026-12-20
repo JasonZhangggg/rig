@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { optaneOptionLabel, optaneQuestion, spaceText, type OptaneView } from "@rig/core";
+import { optaneBestOption, optaneOptionHint, optaneOptionLabel, optaneQuestion, spaceText, type OptaneView } from "@rig/core";
 import { useApp } from "../../state";
 import { Facts, type Fact } from "../../components/Lede";
 
@@ -17,14 +17,13 @@ function stateWord(o: OptaneView) {
 function needs(o: OptaneView): Fact[] {
   if (!o.intel) return [{ key: "board", label: "Board", value: "Not Intel", tone: "look", note: "Acceleration needs Intel's" }];
   if (o.unread) return [{ key: "read", label: "SATA mode", value: "Not read", note: "Update Rig to read it" }];
-  const ready = o.state === "on";
   return [
     o.mode === "raid" ? { key: "mode", label: "SATA mode", value: "RAID", tone: "good" }
       : { key: "mode", label: "SATA mode", value: o.mode === "ahci" ? "AHCI" : "Not known", tone: o.mode === "ahci" && "look", note: "Needs RAID" },
     o.driver?.intel ? { key: "driver", label: "Driver", value: `Intel RST${o.driver.version ? ` ${o.driver.version.split(".").slice(0, 3).join(".")}` : ""}`, tone: "good" }
       : { key: "driver", label: "Driver", value: o.driver ? "Windows' own" : "Not known", tone: o.driver && "look", note: "Needs Intel RST" },
     o.apps.length ? { key: "app", label: "Intel's app", value: "Installed", tone: "good", note: o.apps[0] }
-      : { key: "app", label: "Intel's app", value: "Not found", tone: ready && "look" },
+      : { key: "app", label: "Intel's app", value: "Not found", tone: "look", note: "Comes with Intel RST" },
   ];
 }
 
@@ -38,7 +37,8 @@ export function OptaneCard({ o, id, lit, onPoint, onPick }: { o: OptaneView; id:
   const name = useId();
   const target = o.state === "on" ? o.accelerating?.name ?? "A drive" : o.state === "off" ? "No drive" : "Not known";
   const wire = o.state === "on" ? "speeds up" : o.state === "off" ? "not paired" : "?";
-  const cap = ["M.2 cache module", o.disk != null && o.state !== "on" ? `Disk ${o.disk}` : null, o.sizeGb != null ? spaceText(o.sizeGb) : null].filter(Boolean).join(" · ");
+  const cap = ["M.2 cache module", o.disk != null && o.state !== "on" ? `Disk ${o.disk}` : null, o.sizeGb != null ? spaceText(o.sizeGb) : null].filter((x): x is string => !!x);
+  const best = optaneBestOption(o);
   return (
     <li id={id} className={`sm-drive sm-optane${lit ? " is-lit" : ""}`} aria-labelledby={name}
       onPointerEnter={() => onPoint?.(true)} onPointerLeave={() => onPoint?.(false)} onClick={onPick}>
@@ -46,7 +46,8 @@ export function OptaneCard({ o, id, lit, onPoint, onPick }: { o: OptaneView; id:
         <div className="sm-title">
           <div>
             <h3 id={name}>{o.module}</h3>
-            <p className="sm-cap">{cap}</p>
+            {/* Each part stays whole when the column is narrow. */}
+            <p className="sm-cap">{cap.map((c, i) => <span key={c} className="op-cap">{i ? ` · ${c}` : c}</span>)}</p>
           </div>
           <span className={STATE_CLASS[o.state]}>{stateWord(o)}</span>
         </div>
@@ -58,16 +59,21 @@ export function OptaneCard({ o, id, lit, onPoint, onPick }: { o: OptaneView; id:
         </div>
         <p className={VERDICT_CLASS[o.verdict.tone]}><b>For this PC</b> {o.verdict.text}</p>
         {o.options.length > 0 && (
-          <div className="op-actions">
+          <div className="op-options" role="group" aria-labelledby={`${name}-opts`}>
+            <p id={`${name}-opts`} className="op-label">{o.options.length > 1 ? "Your options" : "Your option"}</p>
             {o.options.map((k) => (
-              <button key={k} type="button" className="btn ghost sm" onClick={() => ask(optaneQuestion(o, k, pc.name), { fresh: true })}>{optaneOptionLabel[k]}</button>
+              <button key={k} type="button" className="op-option" aria-labelledby={`${name}-${k}`} aria-describedby={`${name}-${k}-hint`}
+                onClick={() => ask(optaneQuestion(o, k, pc.name), { fresh: true })}>
+                <span className="op-option-head"><b id={`${name}-${k}`}>{optaneOptionLabel[k]}</b>{best === k && <span className="chip">Best here</span>}</span>
+                <span id={`${name}-${k}-hint`} className="op-option-hint">{optaneOptionHint(o, k)}</span>
+              </button>
             ))}
+            <p className="op-note faint">Each opens the steps in Ask. Rig doesn't change BIOS settings or run Intel's tools.</p>
           </div>
         )}
-        <p className="op-note faint">Each option opens the steps in Ask. Rig doesn't change BIOS settings or run Intel's tools itself.</p>
       </div>
       <div className="op-side">
-        <p className="op-needs-label">What acceleration needs</p>
+        <p className="op-label">What acceleration needs</p>
         <Facts className="op-needs" label="What acceleration needs" facts={needs(o)} />
       </div>
     </li>
