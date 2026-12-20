@@ -90,8 +90,9 @@ describe("Converting the system disk to GPT, from the BIOS tab", () => {
     await openPart(/^Motherboard/);
     await screen.findByRole("tab", { name: "Slots" });
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
-    const boot = await section("Boot mode");
-    expect(within(boot).getByText("Legacy BIOS (CSM)")).toBeTruthy();
+    const boot = await section("System disk");
+    // The BIOS card's Boot mode tile above says legacy; this card doesn't say it again.
+    expect(within(boot).queryByText(/Legacy BIOS/)).toBeNull();
     expect(within(boot).getByText("MBR disk")).toBeTruthy();
     const steps = within(within(boot).getByRole("list", { name: "Steps to Secure Boot and Windows 11" })).getAllByRole("listitem");
     expect(steps.map((s) => [s.className, s.querySelector("b")!.textContent])).toEqual([["is-now", "Disk to GPT"], ["is-next", "BIOS to UEFI"], ["is-next", "Secure Boot on"]]);

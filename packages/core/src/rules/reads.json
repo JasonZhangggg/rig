@@ -85,6 +85,16 @@
       "MSFT_NetFirewallRule": {},
       "MSFT_NetFirewallPortFilter": {},
       "MSFT_NetFirewallApplicationFilter": {}
+    },
+    "root\\Microsoft\\Windows\\Storage": {
+      "MSFT_Disk": { "clean": true },
+      "MSFT_Partition": { "clean": true },
+      "MSFT_Volume": { "clean": true, "text": ["FileSystemLabel"] },
+      "MSFT_PhysicalDisk": { "clean": true, "text": ["FriendlyName", "Description"] },
+      "MSFT_StorageReliabilityCounter": { "clean": true }
+    },
+    "root\\default": {
+      "SystemRestore": { "clean": true, "text": ["Description"] }
     }
   },
   "secretProperty": ["password", "passwd", "credential", "secret", "token", "productkey"],

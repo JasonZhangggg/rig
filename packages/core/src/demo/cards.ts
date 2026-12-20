@@ -3,12 +3,14 @@
 // person applies or undoes it. The verdicts come from the same check the app
 // runs, so the cards show real parsed commands and tiers.
 
-import { checkStep, nativeOps, type ApplyReply, type Command, type CommandUndo, type HelperStep, type HelperUndo, type NativeOp, type NativeRule, type PreviewReply, type RunResult, type Step, type Touch, type UndoReply } from "../change";
+import { checkStep, nativeOps, type ApplyReply, type Command, type CommandUndo, type HelperStep, type HelperUndo, type NativeOp, type NativeRule, type PreviewReply, type RestorePoint, type RunResult, type Step, type Touch, type UndoReply } from "../change";
 import type { Proposal } from "../client";
 import type { ScreenLook } from "../screen";
 import { recipeCommand, recipeDoes, recipeOf, setSteps, STORE_APPS, type RecipeStep } from "../shorthand";
 import { recipeWrites, SETTING_RECIPES, storeAppStep, windowsRead, type SettingsRead } from "../windowsSettings";
 import { FIRMWARE_SETTINGS } from "../firmware";
+import { RESTORE_POINT_WORDS, OPEN_RESTORE_WORDS } from "../restorePoints";
+import { DRIVE_CARE_WORDS, TRIM_ON, type DriveCareOp } from "../driveCare";
 
 interface DemoBase {
   /** A question that brings this card up in the demo chat. */
@@ -32,13 +34,20 @@ interface DemoBase {
 }
 
 export interface DemoCard extends DemoBase {
-  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | "ultimatePlan" | `setting:${string}` | `storeApp:${string}`;
+  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | "ultimatePlan" | "trim" | `setting:${string}` | `storeApp:${string}`;
   cmd: Command;
   /** The recipe the chat proposes; `cmd` is what it compiles to. */
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
-export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
+export interface DemoNativeCard extends DemoBase {
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}`;
+  op: NativeOp;
+  /** What the helper found in the app's window, for a screen step. */
+  look?: ScreenLook;
+  /** Only from a button the person pressed in the app (`byPerson`): previewed through its own route, never previewStep. */
+  byPerson?: true;
+}
 export type AnyDemoCard = DemoCard | DemoNativeCard;
 
 const extensions: RecipeStep = { kind: "recipe", id: "fileExtensions", params: { state: "show" } };
@@ -175,12 +184,13 @@ export const demoNativeCards: DemoNativeCard[] = [
   },
   {
     key: "restartToFirmware", ask: "How do I turn on Secure Boot?", asks: /secure boot|firmware setup|(into|enter|open|get to) (the )?bios|bios (setup|menu|settings)/,
-    says: "This PC's maker doesn't let Windows change Secure Boot, so it's done in firmware setup. Here are the steps from your board's manual.",
-    title: "Restart into firmware setup",
+    says: "This PC's maker doesn't let Windows change Secure Boot, so it's done in BIOS setup.",
+    title: "Restart into BIOS",
     op: { name: "restartToFirmware" },
-    read: "Windows can open firmware setup at the next restart.\nDrive encryption on drive C: off",
+    read: "Windows can open BIOS setup at the next restart.\nDrive encryption on drive C: off",
     values: [], after: "",
-    steps: ["Save your work.", "Restart into firmware setup with the button below.", "Open the Boot tab, then Secure Boot.", "Set Secure Boot to Enabled.", "Press F10 to save and restart."],
+    // Without a read manual: the usual places, not any one board's. With one, the demo's chat takes the path from it.
+    steps: ["Save your work.", "Restart into BIOS with the button below.", "Find Secure Boot, usually under Security or Boot.", "Set Secure Boot to Enabled.", "Save and exit, often with F10."],
   },
 ];
 
@@ -236,6 +246,76 @@ export const demoBootCards: DemoNativeCard[] = [
     after: `Disk 0 (${DEMO_SYSTEM_DISK.name}): GPT\nBoot mode: legacy BIOS\nDrive encryption on drive C: off`,
   },
 ];
+
+/** A local time as the helper writes it in a restore point line: "2026-12-20 14:02". */
+export const demoStamp = (ms: number) => {
+  const d = new Date(ms), p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+/**
+ * Restore points from the Safety tab: one made now on Atlas (its newest, #44, is three days old), System Protection
+ * turned on for Comet's C: (it's off there), and Windows' own System Restore window opened from a roll back's steps.
+ */
+export const demoRestoreCards: DemoNativeCard[] = [
+  {
+    key: "restorePoint:make", ask: "Make a restore point", asks: /make (a |me a )?restore point|create (a )?restore point/,
+    says: "Windows can save a restore point now, so there's something to go back to before you try something risky. It changes no setting, so there's nothing to undo.",
+    title: RESTORE_POINT_WORDS.make.title, op: { name: "restorePoint", action: "make" },
+    // Read when asked, so the times follow the demo's clock. The DemoClient reads both from the PC's own list instead.
+    get read() { return `C: newest restore point #44 made ${demoStamp(Date.now() - 3 * 864e5)}`; }, values: [], get after() { return `C: newest restore point #45 made ${demoStamp(Date.now())}`; },
+  },
+  {
+    key: "restorePoint:turnOn", ask: "Turn on System Protection", asks: /turn on (system protection|system restore|restore points)/,
+    says: "System Protection is off for C:, so Windows makes no restore points. Turning it on lets Windows and Rig make one before a risky change.",
+    title: RESTORE_POINT_WORDS.turnOn.title, op: { name: "restorePoint", action: "turnOn" }, read: "C: System Protection off", values: [], after: "C: System Protection on",
+  },
+  {
+    key: "openSystemRestore", ask: "", asks: /(?!)/, says: "", title: OPEN_RESTORE_WORDS.title, op: { name: "openSystemRestore" },
+    read: "System Restore isn't open", values: [], after: "System Restore is open", byPerson: true,
+  },
+];
+
+/** A local time as the helper writes it in a drive care line: "2026-12-14 09:30". */
+const stamp = (ms: number) => {
+  const d = new Date(ms), p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+const daysAgo = (n: number) => Date.now() - n * 86_400_000;
+/** When the demo PCs' drives were last optimized, by letter: the same days the demo's drive care read gives. */
+export const DEMO_OPTIMIZED: Record<string, number> = { C: 3, D: 10 };
+const careOp = (drive: string, action: DriveCareOp["action"]): DriveCareOp => ({ name: "driveCare", drive, action });
+
+/**
+ * Drive care from the storage map's drive rows: a scan of each demo drive, a retrim of the SSD and a defragment of the
+ * hard drive, and TRIM turned back on (the demo laptop has it off). Atlas's hard drive scan finds errors a spot fix mends.
+ */
+export const demoDriveCareCards: DemoNativeCard[] = [
+  {
+    key: "driveCare:scan:C", ask: "Scan my drive for errors", asks: /scan .*(drive|ssd|disk).*errors|check .*(drive|ssd|disk) for errors|chkdsk/,
+    says: "Windows can check C: for file system errors while you keep working. It only looks and fixes nothing, so there's nothing to undo.",
+    title: DRIVE_CARE_WORDS.scan.title("C"), op: careOp("C", "scan"), read: "C: Healthy", values: [], after: "C: Healthy",
+  },
+  {
+    key: "driveCare:scan:D", ask: "", asks: /(?!)/, says: "", title: DRIVE_CARE_WORDS.scan.title("D"), op: careOp("D", "scan"), read: "D: Healthy", values: [], after: "D: Spot fix needed",
+  },
+  {
+    key: "driveCare:retrim:C", ask: "Optimize my SSD", asks: /retrim|optimi[sz]e (my )?ssd/,
+    says: "Windows optimizes an SSD by retrimming it: telling the drive which space is free so it stays fast. Your files don't change, so there's nothing to undo.",
+    title: DRIVE_CARE_WORDS.retrim.title("C"), op: careOp("C", "retrim"), read: `C: last optimized ${stamp(daysAgo(DEMO_OPTIMIZED.C))}`, values: [], after: `C: last optimized ${stamp(Date.now())}`,
+  },
+  {
+    key: "driveCare:defrag:D", ask: "", asks: /(?!)/, says: "", title: DRIVE_CARE_WORDS.defrag.title("D"), op: careOp("D", "defrag"),
+    read: "D: 14% fragmented, Windows suggests optimizing", values: [], after: "D: 1% fragmented, Windows says it doesn't need optimizing",
+  },
+];
+
+/** TRIM turned back on, from a drive row of a PC where it's off. */
+export const demoTrimCard: DemoCard = (() => {
+  const recipe = TRIM_ON;
+  const cmd = recipeCommand(recipe) as Command;
+  return { key: "trim", ask: "Turn TRIM back on", asks: /turn (on|back on) trim|trim (is )?off/, says: "Windows isn't sending TRIM, so your SSD slows down as it fills. This turns it back on; it takes effect after a restart.", title: recipeOf("trim")!.title, cmd, recipe, read: "1", values: [["1", "0"]], after: "0" };
+})();
 
 /** Windows' own repair tools, offered from Safety, never from the chat. Each reads what it looks at and can't be undone. */
 const repair = (key: "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles", read: string, after: string): DemoCard => {
@@ -303,7 +383,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoSettingCards(), ...demoStoreAppCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();
@@ -311,8 +391,8 @@ const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();
 const looksOf = (c: AnyDemoCard) => ("look" in c && c.look ? [c.look] : []);
 
 /** What the helper would answer when it previews this card's command. */
-export function demoPreview(c: AnyDemoCard, tainted = false): PreviewReply {
-  const verdict = checkStep(stepOf(c), { tainted, looks: looksOf(c) });
+export function demoPreview(c: AnyDemoCard, tainted = false, byPerson = false): PreviewReply {
+  const verdict = checkStep(stepOf(c), { tainted, looks: looksOf(c), byPerson });
   if (verdict.status === "refused") return { outcome: "refused", verdict };
   return { outcome: "ready", nonce: `demo-${c.key}-${++reads}`, expiresAt: expires(), verdict, read: c.read, touches: touchesOf(c).map((touch, i) => ({ touch, value: c.values[i][0] })) };
 }
@@ -328,19 +408,26 @@ const result = (c: AnyDemoCard): RunResult => ({
   touches: touchesOf(c).map((touch, i) => ({ touch, before: c.values[i][0], after: c.values[i][1] })),
 });
 
-const kept = (c: AnyDemoCard) => ({
-  id: `undo-${c.key}`, outside: c.alsoChanged ?? [], fingerprint: `demo-${c.key}`,
-  restorePoint: { seq: 41, name: `Rig: before "${c.title}"`, at: new Date().toISOString() },
-});
-export const demoUndoRecord = (c: DemoCard): CommandUndo => ({ kind: "command", script: c.cmd.undo ?? undefined, ...kept(c) });
-const undoRecord = (c: AnyDemoCard): HelperUndo => ("cmd" in c ? demoUndoRecord(c) : { kind: "native", ...kept(c) });
+/**
+ * The restore point the helper names with a change as its last resort: the one it made, or found, just before it, or
+ * none (null) where it made none, as for a tier 1 step or with System Protection off. The DemoClient works out which,
+ * from the demo PC's own list; on its own, a card names one made just now.
+ */
+type PointArg = RestorePoint | null | undefined;
+const justNow = (): RestorePoint => ({ seq: 41, name: "Rig: before a change", at: new Date().toISOString() });
+const kept = (c: AnyDemoCard, point: PointArg) => {
+  const p = point === undefined ? justNow() : point;
+  return { id: `undo-${c.key}`, outside: c.alsoChanged ?? [], fingerprint: `demo-${c.key}`, ...(p ? { restorePoint: p } : {}) };
+};
+export const demoUndoRecord = (c: DemoCard, point?: RestorePoint | null): CommandUndo => ({ kind: "command", script: c.cmd.undo ?? undefined, ...kept(c, point) });
+const undoRecord = (c: AnyDemoCard, point: PointArg): HelperUndo => ("cmd" in c ? demoUndoRecord(c, point) : { kind: "native", ...kept(c, point) });
 
 /** The step a demo card proposes. */
 export const demoStep = stepOf;
 
 /** What the helper would answer when the person applies this card. */
-export function demoApply(c: AnyDemoCard): ApplyReply {
-  const preview = demoPreview(c);
+export function demoApply(c: AnyDemoCard, point?: RestorePoint | null): ApplyReply {
+  const preview = demoPreview(c, false, "byPerson" in c && !!c.byPerson);
   if (preview.outcome === "refused") return { outcome: "refused", verdict: preview.verdict };
   if (c.rollsBack) {
     return {
@@ -348,7 +435,7 @@ export function demoApply(c: AnyDemoCard): ApplyReply {
       sentinels: [{ sentinel: "run", before: "Discord, Steam, OneDrive", after: "Discord, Steam, OneDrive, ctxmenu.exe" }],
     };
   }
-  return { outcome: "applied", result: result(c), undo: undoRecord(c) };
+  return { outcome: "applied", result: result(c), undo: undoRecord(c, point) };
 }
 
 export function demoUndo(c: AnyDemoCard): UndoReply {

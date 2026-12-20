@@ -418,6 +418,31 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .bios-spots b .faint { font-weight: 400; }
 .bios-spots li span:not(.faint) { font-size: 13px; line-height: 1.45; color: var(--text-2); }
 .bios-spots .btn { flex: none; }
+/* The BIOS tab's card (BiosCard.tsx): the version and its Ask on the heading's line, then a strip of tiles, Home's
+   figure-and-label stat with a status dot, one per setting, so the whole picture reads at a glance. Under the strip, one
+   short row per setting: its name (a chip only when it's off), why it matters with its manual page, and Show me how. */
+.bios-card { display: grid; gap: 4px; max-width: 880px; padding: 16px 20px; }
+.bios-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.bios-card .part-card-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
+.bios-ver { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.bios-ver .faint { font-weight: 400; }
+.bios-tiles { margin: 0; padding: 12px 0 16px; list-style: none; gap: 14px 36px; border-bottom: 1px solid var(--line); }
+.bios-tile b { font-variant-numeric: tabular-nums; }
+.bios-tile[data-state="off"] b { color: var(--warn); }
+.bios-tile[data-state="reading"] b { color: var(--text-3); }
+.bios-tile > .chip { color: var(--text-2); font: 500 12px/1.3 var(--font); }
+.bios-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.bios-rows li { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.bios-rows li:first-child { border-top: 0; }
+.bios-rows li > div:first-child { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.bios-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.bios-rows b { font-weight: 500; }
+.bios-why { font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.bios-page { margin-left: 4px; font-size: 13px; white-space: nowrap; }
+.bios-acts { display: flex; flex: none; align-items: center; gap: 12px; }
+.bios-note { margin: 4px 0 0; font-size: 13px; }
+@media (max-width: 560px) { .bios-rows li { flex-direction: column; align-items: flex-start; gap: 8px; } }
+.bios-restart { display: grid; gap: 8px; max-width: 880px; margin-top: 16px; }
 @media (max-width: 560px) { .bios-spots li { flex-direction: column; align-items: flex-start; gap: 8px; } }
 
 /* Your parts (PartsEditor.tsx): one tight row per part, its kind in a narrow column, its name in a field, and its few

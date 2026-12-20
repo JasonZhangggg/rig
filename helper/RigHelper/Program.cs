@@ -64,6 +64,7 @@ public static class Program
             problems.AddRange(Reads.SelfChecks());
             problems.AddRange(PcKind.SelfChecks());
             problems.AddRange(DiskList.SelfChecks());
+            problems.AddRange(StorageMode.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
             problems.AddRange(Smart.SelfChecks());
             problems.AddRange(Boots.SelfChecks());
@@ -84,6 +85,8 @@ public static class Program
             var (bootChecks, bootProblems) = BootDiskSelfTest.Run();
             all["boot"] = bootChecks;
             problems.AddRange(bootProblems);
+            problems.AddRange(RestorePointStep.SelfChecks());
+            problems.AddRange(DriveCareStep.SelfChecks());
             problems.AddRange(NetworkCheck.SelfChecks(all));
             var (gpuChecks, gpuProblems) = Gpu.SelfTest();
             all["gpu"] = gpuChecks;

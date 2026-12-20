@@ -28,7 +28,8 @@ export type PcReadSpec =
   /**
    * Firmware (BIOS) settings: the PC's maker, whether its management class is there, whether a firmware password is set,
    * the settings on Rig's list with their values now and the ones Rig may set, the security chip (TPM), Secure Boot,
-   * drive encryption on the system drive, and whether Windows can open firmware setup at a restart.
+   * virtualization, boot mode (UEFI or legacy), memory speed now in MT/s, the BIOS version, the 2023 Secure Boot
+   * certificates, drive encryption on the system drive, and whether Windows can open firmware setup at a restart.
    */
   | { kind: "firmware" }
   /** A log: any event log channel, the events about one kind of change, crash dumps, crash reports, Reliability Monitor, a named log file, a maker's logs or firmware update status (logReads.ts). */
@@ -175,7 +176,7 @@ export function checkRead(raw: unknown): PcReadSpec | string {
         }
       }
       const entry = cimClass(ns, cls);
-      if (!entry) return `Rig doesn't read ${cls}${ns ? ` in ${ns}` : ""}. It reads hardware, Windows, power, display, TPM, services, devices and drivers, network and firewall classes, like Win32_VideoController or MSFT_NetAdapter in root\\StandardCimv2.`;
+      if (!entry) return `Rig doesn't read ${cls}${ns ? ` in ${ns}` : ""}. It reads hardware, Windows, power, display, TPM, services, devices and drivers, network, firewall, storage and restore point classes, like Win32_VideoController or MSFT_NetAdapter in root\\StandardCimv2.`;
       const named = [...(props ?? []), ...((filter ?? []) as CimFilter[]).map((f) => f.property)] as string[];
       const off = named.find((p) => has(entry.deny, p) || secretProperty(p));
       if (off) return `Rig never reads ${cls}.${off}.`;

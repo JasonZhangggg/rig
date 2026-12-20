@@ -1,6 +1,7 @@
-// The board's BIOS tab: how Windows starts (UEFI or legacy), as a three-step track to Secure Boot and Windows 11. When
-// Windows starts the older way from an MBR disk, Rig converts the disk to GPT on its red card, and gives the BIOS
-// steps for the rest with the board manual's page.
+// The board's BIOS tab, under the BIOS card: the system disk's layout (MBR or GPT) as a three-step track to Secure Boot
+// and Windows 11. The BIOS card's Boot mode tile already says UEFI or legacy, so this card doesn't, and it shows nothing
+// once the PC starts the modern way from a GPT disk. When Windows starts the older way from an MBR disk, Rig converts
+// the disk to GPT on its red card, and gives the BIOS steps for the rest with the board manual's page.
 import { useCallback, useEffect, useState } from "react";
 import { bootDiskLine, bootState, UEFI_MANUAL_WORDS, UEFI_STEPS, type BootDiskRead, type BootState, type HelperStep } from "@rig/core";
 import { RecipeCard } from "../../components/change";
@@ -29,8 +30,7 @@ function useUefiPage(): { manualId: string; page: number } | null {
 
 type Mark = "is-done" | "is-now" | "is-bad" | "is-next";
 /** Each state's three steps: the disk, the BIOS, Secure Boot. Written out, as the stylesheet check reads them. */
-const TRACK: Record<Exclude<BootState, "unknown">, [Mark, Mark, Mark]> = {
-  ready: ["is-done", "is-done", "is-next"],
+const TRACK: Record<Exclude<BootState, "unknown" | "ready">, [Mark, Mark, Mark]> = {
   convert: ["is-now", "is-next", "is-next"],
   blocked: ["is-bad", "is-next", "is-next"],
   switch: ["is-done", "is-now", "is-next"],
@@ -51,19 +51,17 @@ export function BootMode() {
   }, [client, pc.id]);
   useEffect(load, [load]);
   const state = bootState(read);
-  if (read === undefined || state === "unknown") return null;
+  if (read === undefined || state === "unknown" || state === "ready") return null;
   const disk = read!.disk!;
   const legacy = read!.bootMode === "legacy";
   const step: HelperStep = { kind: "native", op: { name: "convertToGpt", disk: disk.number, serial: disk.serial } };
   const sealed = read!.encryption === "on" || read!.encryption === "not known";
   const canApply = client.caps.applyChanges && !!client.previewStep;
-  const [m1, m2, track3] = TRACK[state];
-  const m3: Mark = state === "ready" && read!.secureBoot === "on" ? "is-done" : track3;
+  const [m1, m2, m3] = TRACK[state];
   return (
     <section className="gm-boot" aria-labelledby="gm-boot-h">
       <div className="gm-head">
-        <h3 id="gm-boot-h" className="bu-h">Boot mode</h3>
-        {legacy ? <span className="chip warn">Legacy BIOS (CSM)</span> : <span className="chip ok">UEFI</span>}
+        <h3 id="gm-boot-h" className="bu-h">System disk</h3>
         <span className="chip info no-dot">{disk.style.toUpperCase()} disk</span>
       </div>
       <p className="bu-note">{bootDiskLine(state, word)}</p>

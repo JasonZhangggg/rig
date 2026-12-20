@@ -21,7 +21,7 @@ describe("Windows' memory test from Ask", () => {
     const propose = toolDefinitions.find((t) => t.name === "propose_change")!;
     expect(propose.description).toContain("to schedule Windows' memory test {memoryTest}, never bcdedit or mdsched");
     expect(JSON.stringify(propose.input_schema)).toContain("nextRestart");
-    expect(SYSTEM).toContain("boot entries other than Windows' memory test at the next restart ({memoryTest})");
+    expect(SYSTEM).toContain("For Windows' memory test at the next restart, use {memoryTest}, not bcdedit.");
     expect(SYSTEM).toContain("converting it from MBR to GPT is the BIOS tab's own button, not a card");
   });
 

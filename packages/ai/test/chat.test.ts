@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanEvents, serviceCommand, type Change, type Command, type Manual, type PC, type PCEvent, type SystemFacts } from "@rig/core";
+import { checkRead, cleanEvents, serviceCommand, type Change, type Command, type Manual, type PC, type PCEvent, type SystemFacts } from "@rig/core";
 import { SYSTEM, compactReadings, describePC, toMessages } from "../src/chat";
 import { fixtures } from "@rig/core/demo";
 import { conversationPrompt } from "../src/claudeCode";
@@ -22,6 +22,16 @@ describe("what the chat knows about the PC", () => {
     expect(block).not.toContain("maxClockMhz");
     expect(block).toContain('"speedMTs":6000');
     expect(SYSTEM).toMatch(/unless the part has limitGuess/);
+  });
+
+  it("names the drive, restore point, network and power reads it can use, and each one checks as a read", () => {
+    expect(SYSTEM).toMatch(/drive health and partitions, restore points, network tests and power settings/);
+    for (const command of ["Get-PhysicalDisk", "Get-Partition -DiskNumber 0", "Get-PartitionSupportedSize -DriveLetter C", "Test-NetConnection example.com -Port 443", "Resolve-DnsName example.com", "ping -n 4 example.com", "tracert -d example.com", "powercfg /query", "powercfg /a", "powercfg /lastwake"]) {
+      expect(SYSTEM).toContain(command.split(" ")[0]);
+      expect(checkRead({ kind: "cmdlet", command })).toMatchObject({ kind: "cmdlet" });
+    }
+    expect(checkRead({ kind: "cim", class: "MSFT_StorageReliabilityCounter", namespace: "root\\Microsoft\\Windows\\Storage" })).toMatchObject({ kind: "cim" });
+    expect(checkRead({ kind: "cim", class: "SystemRestore", namespace: "root\\default" })).toMatchObject({ kind: "cim" });
   });
 
   it("tells the model what each blue screen code points at the same way the crash card does", () => {
