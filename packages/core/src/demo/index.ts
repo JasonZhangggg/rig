@@ -1,6 +1,9 @@
 import { manualLink, type Manual, type ManualDiagram, type ManualHit, type ManualPage, type ManualTarget } from "../manuals";
 import type { ManualFacts } from "../manualFacts";
-import { describeCall } from "../actions";
+import { describeCall, type ActionCall } from "../actions";
+import { newPlan, type Plan, type PlanPart } from "../plan";
+import { RESTART_SECONDS } from "../restart";
+import { checkRead, type PcRead, type PcReadResult } from "../reads";
 import { suggestedOff } from "../startup";
 import { appliedHelperStep, canonicalNative, cardTier, checkStep, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RestorePoint, type RunResult, type Step, type UndoReply } from "../change";
 import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo, demoWindowsUpdateCard, rememberDemoCard } from "./cards";
@@ -186,7 +189,7 @@ function demoRestoreApplied(facts: SystemFacts, key: string, now: number) {
   }
 }
 
-interface DemoPC { /** The restore point the helper last made or named before a change (its restore.json). */ lastPoint?: RestorePoint; /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number } }
+interface DemoPC { /** The restore point the helper last made or named before a change (its restore.json). */ lastPoint?: RestorePoint; /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number }; /** When Windows last started, and when it starts again after a restart a plan set (cleared by Cancel). */ bootAt: number; bootDue?: number }
 
 /**
  * A busy moment the slow-or-loud check sets going, so it has something to find. `unplugged`: the laptop came off the
@@ -251,9 +254,10 @@ export class DemoClient implements RigClient {
    * `newDrive` fits Atlas with a second NVMe SSD that isn't set up yet (the website's ?demo&newdrive). `optane` adds Forge,
    * an Intel desktop with an idle Optane Memory module, to the demo's PCs (the website's ?demo&optane). `atlasFull`:
    * Atlas's C: is nearly full (58 GB free), with big Videos and Downloads folders and games on it and room on its hard
-   * drive, as the website's demo shows it for the storage map's Make room panel. Tests leave it out.
+   * drive, as the website's demo shows it for the storage map's Make room panel. Tests leave it out. `stutter`: Atlas's
+   * Game Mode is off, so asking why games stutter gets a plan (the website's ?demo&stutter).
    */
-  constructor(opts: { newDrive?: boolean; optane?: boolean; atlasFull?: boolean } = {}) {
+  constructor(opts: { newDrive?: boolean; optane?: boolean; atlasFull?: boolean; stutter?: boolean } = {}) {
     const mk = (inv: Inventory, facts: SystemFacts, id: Identity, dust: number): DemoPC => {
       const full = !!opts.atlasFull && inv.machine.kind === "tower";
       if (full) inv = { ...inv, volumes: inv.volumes.map((v) => (v.letter === "C:" ? { ...v, freeGb: DEMO_FULL_FREE_GB } : v)) };
@@ -268,7 +272,7 @@ export class DemoClient implements RigClient {
         source: { events: async (since) => demoEvents(inv.machine.kind, Date.now(), since), processes: async () => demoProcesses(inv, Date.now()) },
         onChange: () => { const p = this.pcs[inv.machine.id]; if (p) recListeners.forEach((cb) => cb(this.recordingList(p))); },
       });
-      return { inv: structuredClone(inv), facts: freshSecurity(structuredClone(facts), Date.now()), id, dust, dayMax: {}, changes: [], alerts: emptyAlertState(), recorder, recListeners, scan: demoScan(inv, Date.now() - 3 * 36e5, false, full), moves: [], ...(full ? { full } : {}) };
+      return { inv: structuredClone(inv), facts: freshSecurity(structuredClone(facts), Date.now()), id, dust, dayMax: {}, changes: [], alerts: emptyAlertState(), recorder, recListeners, scan: demoScan(inv, Date.now() - 3 * 36e5, false, full), moves: [], bootAt: Date.now() - 5 * 36e5, ...(full ? { full } : {}) };
     };
     this.pcs = {
       // Atlas's owner already told Rig which graphics card it is, since Windows' ids don't name it, and which cooler: a
@@ -279,6 +283,7 @@ export class DemoClient implements RigClient {
       ...(opts.optane ? { "demo-forge": mk(fixtures.forge.inv, fixtures.forge.facts, { name: "Forge", accent: "#C8A13A" }, 2) } : {}),
     };
     if (opts.newDrive) this.pcs["demo-atlas"].inv.disks.push(structuredClone(DEMO_NEW_DRIVE));
+    if (opts.stutter) this.pcs["demo-atlas"].facts.gameMode = false;
     for (const c of demoPastChats("demo-atlas", "Atlas", Date.now())) void this.chatStore?.save(c);
     const board = this.pcs["demo-atlas"].inv.board;
     this.shelf.seed("demo-atlas", { part: "motherboard", kind: "motherboard", maker: makerName(board.manufacturer), model: board.product, source: "detected" });
@@ -778,6 +783,51 @@ export class DemoClient implements RigClient {
     return { outcome: "undone", printed: `${DEMO_PROFILE_PATH}\\${m.name}`, left: [] };
   }
 
+  /** The demo's plan for stutter in games: Game Mode on where it's off, High performance, a restart, then a check of both. Null when there's nothing to change. */
+  private stutterPlan(id: string): Plan | null {
+    const p = this.pcs[id];
+    const hp = p?.facts.powerPlans.find((x) => /high performance/i.test(x.name) && !x.active);
+    if (!p || (p.facts.gameMode && !hp)) return null;
+    const fix = (call: ActionCall): PlanPart => ({ step: { kind: "fix", call }, rows: [describeCall(call, p.facts, p.inv.displays)] });
+    const parts: PlanPart[] = [
+      ...(p.facts.gameMode ? [] : [fix({ kind: "windows.gameMode", enabled: true })]),
+      ...(hp ? [fix({ kind: "power.plan", guid: hp.guid })] : []),
+      { restart: true },
+      { check: [
+        ...(p.facts.gameMode ? [] : [{ label: "Game Mode", read: { kind: "registry", key: "HKCU\\Software\\Microsoft\\GameBar", value: "AutoGameModeEnabled" } }]),
+        { label: "Power plan", read: { kind: "cmdlet", command: "powercfg /getactivescheme" } },
+      ] },
+    ];
+    const plan = newPlan(uid(), "Fix stutter in games", "Game Mode puts the game first, and High performance keeps the processor from slowing down between frames.", parts);
+    return typeof plan === "string" ? null : plan;
+  }
+
+  /** A plan's Check reads on the demo PC: Game Mode and the power plan from its settings now; anything else isn't an example. */
+  async readPc(id: string, reads: PcRead[]): Promise<PcReadResult[]> {
+    const p = this.pcs[id];
+    await sleep(250 * DemoClient.pace);
+    return reads.map((r): PcReadResult => {
+      const spec = checkRead(r);
+      if (!p || typeof spec === "string") return { id: r.id, ok: false, error: typeof spec === "string" ? spec : "The demo reads only its own PCs." };
+      if (spec.kind === "registry" && /\\GameBar$/i.test(spec.key) && spec.value === "AutoGameModeEnabled") {
+        return { id: r.id, ok: true, text: JSON.stringify({ key: "HKCU\\Software\\Microsoft\\GameBar", value: "AutoGameModeEnabled", data: p.facts.gameMode ? 1 : 0, type: "DWord" }) };
+      }
+      if (spec.kind === "cmdlet" && /^powercfg \/getactivescheme$/i.test(spec.command.trim())) {
+        const on = p.facts.powerPlans.find((x) => x.active);
+        return on ? { id: r.id, ok: true, text: `Power Scheme GUID: ${on.guid}  (${on.name})` } : { id: r.id, ok: false, error: "No active power plan." };
+      }
+      return { id: r.id, ok: false, error: "The demo reads only its own examples." };
+    });
+  }
+
+  /** When Windows last started on the demo PC: a restart a plan set starts it again once its minute is up (sooner at a faster pace). */
+  async bootedAt(id: string): Promise<number | null> {
+    const p = this.pcs[id];
+    if (!p) return null;
+    if (p.bootDue && Date.now() >= p.bootDue) { p.bootAt = p.bootDue; p.bootDue = undefined; }
+    return p.bootAt;
+  }
+
   /** Reads the way the helper would for one of the demo's example changes. */
   async previewStep(id: string, step: HelperStep, tainted = false): Promise<PreviewReply> {
     if (step.kind === "native" && step.op.name === "moveKnownFolder" && this.pcs[id]) {
@@ -835,6 +885,8 @@ export class DemoClient implements RigClient {
     demoRestoreApplied(p.facts, card.key, now);
     if (card.key === "restorePoint:make") reply.result = { ...reply.result, before, after: newestLine(points()) };
     if (step.kind === "native" && step.op.name === "windowsUpdate") this.updateApplied(p, step.op, reply.undo.id);
+    // The restart happens once its minute is up, unless Cancel stops it.
+    if (step.kind === "native" && step.op.name === "restart") p.bootDue = now + RESTART_SECONDS * 1000 * DemoClient.pace + 500;
     const rows = runRows(reply.result, step);
     p.changes.unshift({
       id: uid(), machineId: id, at: new Date().toISOString(), title: meta.title ?? card.title, by: meta.by, status: "applied", why: meta.why ?? "", result: "", diff: rows,
@@ -876,6 +928,7 @@ export class DemoClient implements RigClient {
     if (!card || !c || c.status === "undone") return { outcome: "unknown" };
     await sleep(300 * DemoClient.pace);
     if (card.drifts && !force) return { outcome: "drifted", changed: card.drifts };
+    if (card.key === "restart") this.pcs[id].bootDue = undefined;
     const before = this.pcs[id].updatesBefore?.get(undoId);
     if (before && this.pcs[id].facts.security?.updates) this.pcs[id].facts.security!.updates!.list = before;
     c.status = "undone";
@@ -969,7 +1022,14 @@ export class DemoClient implements RigClient {
     const answer = demoAnswer(history[history.length - 1]?.text ?? "", this.view(id), p.inv);
     const optaneAsk = optaneOptionAsked(q);
     const optane = optaneAsk ? this.view(id).optane : undefined;
-    if (optane && optaneAsk) {
+    const stutter = /stutter/.test(q) ? this.stutterPlan(id) : null;
+    if (stutter) {
+      await doing("Reading Game Mode and the power plan");
+      const off = !p.facts.gameMode;
+      await say(`Stutter in games often comes from two settings on ${p.id.name ?? "this PC"}: ${off ? "Game Mode is off, so Windows doesn't put the game first, and " : ""}the power plan is ${p.facts.powerPlans.find((x) => x.active)?.name ?? "Balanced"}, which lets the processor slow down between frames. Here's a plan: ${off ? "turn Game Mode on, " : ""}switch to High performance, restart so it all takes hold, then Rig checks again.`);
+      await doing("Getting a plan ready for you to review");
+      onEvent({ type: "plan", plan: stutter });
+    } else if (optane && optaneAsk) {
       await doing("Reading your drives and storage controller");
       await say(demoOptaneSays(optane, optaneAsk));
       await doing("Writing out the steps");

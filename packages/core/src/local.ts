@@ -51,6 +51,7 @@ import { withDriveFacts } from "./smart";
 import { buildPC, type DayMax, type Identity } from "./view";
 import { SLOW_LOUD_APPS } from "./slowLoud";
 import { kvChats, type ChatStore } from "./chats";
+import { cimTime } from "./plan";
 
 /** How long one part of the settings read may take before the page stops waiting for the rest: the helper gives a read 20 seconds. */
 const SETTINGS_PART_MS = 60_000;
@@ -803,6 +804,22 @@ export class LocalClient implements RigClient {
     return firmwareStateOf(await this.link.read({ kind: "firmware" }).catch(() => null));
   }
 
+  /** A plan's Check step: reads that only look, each checked again here, through the helper as the person. */
+  async readPc(id: string, reads: PcRead[]): Promise<PcReadResult[]> {
+    if (!(await this.isLocal(id))) return reads.map((r) => ({ id: r.id, ok: false, error: `Rig reads ${this.word}s only from the Rig app on them.` }));
+    return this.readForChat(reads);
+  }
+
+  /** When Windows last started, from Win32_OperatingSystem's LastBootUpTime through the helper. Null when it can't be read. */
+  async bootedAt(id: string): Promise<number | null> {
+    if (!(await this.isLocal(id)) || !this.link.read) return null;
+    const text = await this.link.read({ kind: "cim", class: "Win32_OperatingSystem", properties: ["LastBootUpTime"] }).catch(() => null);
+    try {
+      const rows = JSON.parse(String(text ?? "")) as { LastBootUpTime?: unknown }[];
+      return cimTime(rows[0]?.LastBootUpTime);
+    } catch { return null; }
+  }
+
   async devices(id: string): Promise<DevicesReply> {
     if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
     if (!this.link.devices) return { kind: "unsupported", reason: "update" };
@@ -1485,7 +1502,7 @@ export class LocalClient implements RigClient {
   private async liveAsk() {
     if (!this.inv || !this.facts) return null;
     const probes = await this.customLogs();
-    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true, ...(this.link.test ? { tests: true, testResults: this.testRunner()!.view().results.slice(0, 6).map((r) => ({ at: r.at, line: resultLine(r) })) } : {}) };
+    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true, ...(this.link.step ? { plans: true } : {}), ...(this.link.test ? { tests: true, testResults: this.testRunner()!.view().results.slice(0, 6).map((r) => ({ at: r.at, line: resultLine(r) })) } : {}) };
   }
 
   /** What the person's AI reads while it answers: this PC from here, other PCs from the account. */

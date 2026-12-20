@@ -31,6 +31,8 @@ import type { DevicesReply } from "./devices";
 import type { DriversReply } from "./drivers";
 import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
+import type { Plan } from "./plan";
+import type { PcReadResult } from "./reads";
 
 export interface Proposal {
   id: string;
@@ -80,6 +82,8 @@ export interface ChatMessage {
   /** The app's own restart into firmware setup, offered under those steps: Rig's read, then what happened when the person pressed it. */
   restart?: RestartState;
   proposal?: Proposal;
+  /** A fix in several steps in a row, with a restart and a check after it: where it stands is kept here, with the chat. */
+  plan?: Plan;
   /** A recording Rig started with this answer. Its card follows the recording's live state. */
   recording?: RecordingRequest;
   /** A test Rig proposed with this answer ("Test my PC"). It runs only once the person presses Start on its card. */
@@ -150,6 +154,8 @@ export type ChatEvent =
   /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. */
   | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true }
   | { type: "proposal"; proposal: Proposal }
+  /** Rig proposed a plan: several steps in a row, a restart and a check. Nothing runs until the person approves each step. Apps from before plans ignore it. */
+  | { type: "plan"; plan: Plan }
   /** Rig started a recording. `queued` means the PC picks it up the next time its app checks in. */
   | { type: "recording"; request: RecordingRequest; queued: boolean }
   /** Rig proposed a drive speed test or a load test. Nothing runs until the person presses Start. */
@@ -338,6 +344,13 @@ export interface RigClient {
   conversation?(machineId: string): ChatMessage[];
   /** Where past conversations are kept on this device. The screens keep them in the browser when a client has none. */
   chatStore?: ChatStore;
+  /**
+   * Desktop and demo: runs reads that only look (a plan's Check step), each checked again first, through the helper as
+   * the person. Each answers with what it found or why it couldn't. Missing on the website.
+   */
+  readPc?(machineId: string, reads: PcRead[]): Promise<PcReadResult[]>;
+  /** Desktop and demo: when Windows last started on this PC, in ms, or null when it can't be read. A plan goes on after its restart from this. */
+  bootedAt?(machineId: string): Promise<number | null>;
   /** Has the helper read the current state for a command or native step and check it, so its card can show it. Only where changes can be made. */
   previewStep?(machineId: string, step: HelperStep, tainted: boolean): Promise<PreviewReply>;
   /** Reads what every Windows setting on the settings page is now. It only looks. `onPart` gets what is read so far as the read goes. Only where changes can be made. */
