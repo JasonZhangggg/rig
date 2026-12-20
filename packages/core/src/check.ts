@@ -14,7 +14,7 @@ interface Match { starts?: string[]; has?: string[]; prefix?: string[]; contains
 interface Outcome { says?: string; tier?: Tier; admin?: boolean; never?: string; refused?: string; undoes?: string[]; item?: boolean }
 interface Form { starts?: string[]; has?: string[]; params?: string[]; prefix?: string[]; free?: boolean; bare?: boolean }
 interface Targets { kind: "path" | "service"; values?: string[]; names?: string[]; renames?: string[]; leaves?: boolean; at?: number[]; write?: boolean; places?: boolean; content?: boolean }
-interface Entry extends Outcome { name: string; exe?: boolean; literal?: boolean; blocks?: boolean; read?: Form[]; when?: (Match & Outcome)[]; targets?: Targets }
+interface Entry extends Outcome { name: string; exe?: boolean; literal?: boolean; blocks?: boolean; read?: Form[]; when?: (Match & Outcome)[]; targets?: Targets; target?: string[] }
 interface TextRule { says: string; contains: string[] }
 interface ReadRoot { root: string; ends?: string[] }
 interface Rules {
@@ -182,13 +182,14 @@ function fitsParams(params: string[], args: Arg[], skip: number): boolean {
   });
 }
 
-/** Null when the arguments fit the read form, else the argument that doesn't. */
-function offForm(f: Form, args: Arg[]): string | null {
+/** Null when the arguments fit the read form, else the argument that doesn't. A program gets text, so for `exe` a hidden argument could be any switch. */
+function offForm(f: Form, args: Arg[], exe = false): string | null {
   const shown = shownOf(args), t = shown.map((a) => fold(a.text)), starts = (f.starts ?? []).map(fold);
   for (let k = 0; k < starts.length; k++) if (shown[k]?.kind === "hidden" || t[k] !== starts[k]) return shown[k]?.text || "its arguments";
   if (f.bare && shown.length > starts.length) return shown[starts.length].text || "an argument it can't see";
   if (f.has && !f.has.some((h) => t.includes(h))) return `no ${f.has[0]}`;
-  if (f.free) return shown.some((a) => a.kind === "hidden") ? "an argument it can't see" : null;
+  if ((f.free || exe) && shown.some((a) => a.kind === "hidden")) return "an argument it can't see";
+  if (f.free) return null;
   const params = f.params ?? [], prefix = f.prefix ?? [];
   for (const x of t.slice(starts.length)) {
     if (!((x.startsWith("-") || x.startsWith("/")) && x.length > 1)) continue;
@@ -340,7 +341,7 @@ function judge(call: Call, use: ScriptUse): Judged {
   const pass = (o: Outcome, tier: Tier, write: Write = NONE): Judged =>
     ({ found: found(`${name}: ${o.says ?? entry?.says ?? ""}`, tier), admin: use !== "read" && (o.admin ?? entry?.admin ?? false), ...(tier > 0 ? { write } : {}) });
 
-  const remote = !pathed && !exe && !entry?.exe && shownOf(call.args).some((a) => isParam(a) && R.remote.params.some((p) => abbreviates(headOf(a), p)))
+  const remote = !pathed && !exe && !entry?.exe && shownOf(call.args).some((a) => isParam(a) && !entry?.target?.includes(headOf(a)) && R.remote.params.some((p) => abbreviates(headOf(a), p)))
     ? stop(`Rig won't run ${name}: it ${R.remote.refused}.`) : null;
 
   if (base.includes(".")) return construct("script-file");
@@ -370,7 +371,7 @@ function judge(call: Call, use: ScriptUse): Judged {
   const item = !!(rule?.item ?? entry.item);
   const done = (j: Judged): Judged => ({ ...j, ...(joined.length ? { joined } : {}), ...(item ? { item } : {}) });
 
-  const off = entry.read ? entry.read.map((f) => offForm(f, call.args)) : ["anything"];
+  const off = entry.read ? entry.read.map((f) => offForm(f, call.args, !!entry.exe)) : ["anything"];
   const reads = off.includes(null);
   if (use === "read") {
     if (!reads) return block(entry) ?? construct("not-read", entry.read ? `${name} with ${off[off.length - 1]}` : name, "notRead");
