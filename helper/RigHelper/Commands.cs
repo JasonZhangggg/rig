@@ -359,14 +359,18 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "command.read": return ReadOnly(Str(p?["script"]) ?? "");
             case "firmware.after": return AfterRestart.Report(store);
             case "step.drift": return Drift(p?["ids"]);
-            case "screen.look":
-                return ScreenStep.LookFor(p, TestOnlyNativeOps, op =>
-                {
-                    using var person = Person.Find(appPid);
-                    return NativeWorker.Ask(person, store, "look", new NativeOpStep(ScreenStep.OpName, op), null, TestOnlyNativeOps);
-                });
+            case "screen.look": return ScreenStep.LookFor(p, TestOnlyNativeOps, op => Worker("look", op));
+            case "screen.classify": return ScreenAct.Classify(p, TestOnlyNativeOps, op => Worker("classify", op));
+            case "screen.act": return ScreenAct.Act(p, TestOnlyNativeOps, op => Worker("act", op));
             default: throw new RigException($"Rig's helper doesn't know \"{method}\".");
         }
+    }
+
+    /// Has a worker with the person's own sign-in make one part of a screen call.
+    NativeWorker.Answer Worker(string verb, JsonObject op)
+    {
+        using var person = Person.Find(appPid);
+        return NativeWorker.Ask(person, store, verb, new NativeOpStep(ScreenStep.OpName, op), null, TestOnlyNativeOps);
     }
 
     // ----- Check -----

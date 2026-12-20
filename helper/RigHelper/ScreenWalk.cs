@@ -1,7 +1,8 @@
 // One walk through an app's window, in the worker, as the person.
 //
 // Everything goes through Windows UI Automation's COM interface. Nothing here
-// types, moves the mouse or presses a place on the screen. The only calls that
+// types, moves the mouse or presses a place on the screen (that is only in
+// ScreenAct.cs, for an action approved by nonce). The only calls that
 // act are SelectionItem.Select, ExpandCollapse.Expand and Collapse,
 // Toggle.Toggle, RangeValue.SetValue and Invoke. Invoke is made on the app's
 // own Apply button at the end of an approved change, on OK only in a window
@@ -44,14 +45,26 @@ interface IUIAutomation
 {
     void _3(); void _4(); void _5();
     [PreserveSig] int ElementFromHandle(IntPtr hwnd, out IUIAutomationElement? element);
-    void _7(); void _8(); void _9(); void _10(); void _11(); void _12(); void _13(); void _14(); void _15(); void _16(); void _17();
+    [PreserveSig] int ElementFromPoint(UiaPoint point, out IUIAutomationElement? element);
+    [PreserveSig] int GetFocusedElement(out IUIAutomationElement? element);
+    void _9(); void _10(); void _11(); void _12(); void _13();
+    [PreserveSig] int get_ControlViewWalker(out IUIAutomationTreeWalker? walker);
+    void _15(); void _16(); void _17();
     [PreserveSig] int get_ControlViewCondition(out IntPtr condition);
 }
+
+/// A point on the screen in physical pixels, as UI Automation takes it.
+[StructLayout(LayoutKind.Sequential)]
+struct UiaPoint { public int X, Y; }
+
+[ComImport, Guid("4042c624-389c-4afc-a630-9df854a541fc"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IUIAutomationTreeWalker { [PreserveSig] int GetParentElement(IUIAutomationElement element, out IUIAutomationElement? parent); }
 
 [ComImport, Guid("d22108aa-8ac5-49a5-837b-37bbb3d7591e"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IUIAutomationElement
 {
-    void _3(); void _4(); void _5();
+    [PreserveSig] int SetFocus();
+    void _4(); void _5();
     [PreserveSig] int FindAll(int scope, IntPtr condition, out IUIAutomationElementArray? found);
     void _7(); void _8(); void _9();
     [PreserveSig] int GetCurrentPropertyValue(int property, [MarshalAs(UnmanagedType.Struct)] out object? value);
@@ -81,13 +94,16 @@ interface IUIAutomationExpandCollapsePattern { [PreserveSig] int Expand(); [Pres
 [ComImport, Guid("59213f4f-7346-49e5-b120-80555987a148"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IUIAutomationRangeValuePattern { [PreserveSig] int SetValue(double value); }
 
+[ComImport, Guid("a94cd8b1-0844-4cd6-9d2d-640537ab39e9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IUIAutomationValuePattern { [PreserveSig] int SetValue([MarshalAs(UnmanagedType.BStr)] string value); }
+
 /// UI Automation's numbers for properties, patterns and control types, and reads that answer a default when a control has gone.
 static class Uia
 {
-    public const int ProcessId = 30002, ControlType = 30003, Name = 30005, IsEnabled = 30010, AutomationId = 30011, ClassName = 30012, IsPassword = 30019, NativeWindowHandle = 30020,
+    public const int BoundingRectangle = 30001, ProcessId = 30002, ControlType = 30003, Name = 30005, IsEnabled = 30010, AutomationId = 30011, ClassName = 30012, IsPassword = 30019, NativeWindowHandle = 30020,
         ValueValue = 30045, RangeValue = 30047, RangeReadOnly = 30048, RangeMin = 30049, RangeMax = 30050, ExpandState = 30070, IsSelected = 30079, ToggleState = 30086;
-    public const int Invoke = 10000, Range = 10003, ExpandCollapse = 10005, SelectionItem = 10010, Toggle = 10015;
-    public const int Button = 50000, CheckBox = 50002, ComboBox = 50003, ListItem = 50007, RadioButton = 50013, Slider = 50015, TabItem = 50019, TreeItem = 50024,
+    public const int Invoke = 10000, ValuePattern = 10002, Range = 10003, ExpandCollapse = 10005, SelectionItem = 10010, Toggle = 10015;
+    public const int Button = 50000, CheckBox = 50002, ComboBox = 50003, Edit = 50004, ListItem = 50007, RadioButton = 50013, Slider = 50015, Spinner = 50016, TabItem = 50019, TreeItem = 50024,
         Group = 50026, DataItem = 50029, Document = 50030, MenuBar = 50010, ToolBar = 50021, TitleBar = 50037;
     const int Children = 2;
 
@@ -102,6 +118,18 @@ static class Uia
     public static bool Bool(IUIAutomationElement el, int property) => Value(el, property) is bool b && b;
     public static double Number(IUIAutomationElement el, int property) => Value(el, property) is double d ? d : double.NaN;
     public static string RuntimeId(IUIAutomationElement el) => Value(el, 30000) is int[] parts ? string.Join(".", parts) : "";
+    /// Where a control sits on the screen, in physical pixels: left, top, right, bottom. Empty when Windows won't say.
+    public static int[] Bounds(IUIAutomationElement el) =>
+        Value(el, BoundingRectangle) is double[] { Length: 4 } r && r.All(double.IsFinite) ? [(int)Math.Round(r[0]), (int)Math.Round(r[1]), (int)Math.Round(r[0] + r[2]), (int)Math.Round(r[1] + r[3])] : [];
+
+    static readonly string[] TypeNames =
+    [
+        "Button", "Calendar", "CheckBox", "ComboBox", "Edit", "Hyperlink", "Image", "ListItem", "List", "Menu", "MenuBar", "MenuItem", "ProgressBar", "RadioButton",
+        "ScrollBar", "Slider", "Spinner", "StatusBar", "Tab", "TabItem", "Text", "ToolBar", "ToolTip", "Tree", "TreeItem", "Custom", "Group", "Thumb", "DataGrid",
+        "DataItem", "Document", "SplitButton", "Window", "Pane", "Header", "HeaderItem", "Table", "TitleBar", "Separator",
+    ];
+    /// A control type's name, as UI Automation's documentation spells it.
+    public static string TypeName(int type) => type - Button is int at && at >= 0 && at < TypeNames.Length ? TypeNames[at] : $"Control {type}";
 
     public static T? Pattern<T>(IUIAutomationElement el, int pattern) where T : class
     {
@@ -415,6 +443,7 @@ sealed class ScreenWalk : IDisposable
 
     /// The worker drives only windows at its own level or below. A window Windows won't describe counts as higher.
     public static bool TooHigh(int window, int mine) => window == 0 || window > mine;
+    public static string Higher(string app) => $"{app} is running with admin rights, and Rig doesn't drive windows that have them. Close it, open it normally and ask again.";
 
     List<(IntPtr Hwnd, int Pid, string Image)> Windows(out bool minimised)
     {
@@ -462,8 +491,7 @@ sealed class ScreenWalk : IDisposable
         if (found.Count > 1) throw new RigException($"{app.Name} has more than one window open. Close the extra ones and ask again.");
         (hwnd, pid, image) = found[0];
         using var me = WindowsIdentity.GetCurrent();
-        if (TooHigh(Native.ProcessIntegrity(pid), Native.Integrity(me.Token)))
-            throw new RigException($"{app.Name} is running with admin rights, and Rig doesn't drive windows that have them. Close it, open it normally and ask again.");
+        if (TooHigh(Native.ProcessIntegrity(pid), Native.Integrity(me.Token))) throw new RigException(Higher(app.Name));
         before = [.. Win.Tops()];
         first = true;
     }

@@ -154,6 +154,21 @@ public static class ScreenRules
         return UnderRoots(path) && signer != null && (!path.StartsWith(Windows, StringComparison.Ordinal) || S.WindowsSigners.Contains(signer));
     }
 
+    /// What the rules say of a window's own program when Rig is asked to act in it (screen.classify): the app it is (a
+    /// listed one by its image, folders and package, else the program by its path), whether its words count as Rig's own
+    /// (`Trusted`), and why Rig won't drive it at all, or null. The self-test's own window stands in for an app.
+    public static (ScreenApp App, bool Trusted, string? Refused) Window(string image, string? family, string? signer, bool selfTest)
+    {
+        string path = image.ToLowerInvariant();
+        if (selfTest && path == Environment.ProcessPath!.ToLowerInvariant()) return (Resolve(SelfTestApp, selfTest: true), true, null);
+        var listed = S.Apps.Select(a => Of(a, new ScreenApp(a.Name, "", a.Image)))
+            .Append(Of(S.Settings, new ScreenApp(S.Settings.Name, "", S.Settings.Image, Settings: true)))
+            .FirstOrDefault(a => Is(a, image, family));
+        var app = listed ?? new ScreenApp(Plain(Path.GetFileNameWithoutExtension(path)), "", path);
+        string? refused = listed == null ? RefusedImage(Path.GetFileName(path)) : null;
+        return (app, refused == null && Trusted(app, image, signer, family), refused);
+    }
+
     /// Text from an app, as Rig passes it on: one line, plain ASCII, at most 80 characters.
     public static string Plain(string? text, int most = 80)
     {
