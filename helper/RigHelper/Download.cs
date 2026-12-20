@@ -43,6 +43,8 @@ public static class DownloadRules
     public static readonly long UnpackBytes = Table["unpack"]!["bytes"]!.GetValue<long>();
     public static readonly HashSet<string> Signed = Set(Table["unpack"]!["signed"], StringComparer.Ordinal);
     public static readonly HashSet<string> Skipped = Set(Table["unpack"]!["skipped"], StringComparer.Ordinal);
+    public static readonly HashSet<string> InstallerKinds = Set(Table["installers"]!["kinds"], StringComparer.Ordinal);
+    public static readonly int InstallerMinutes = Table["installers"]!["minutes"]!.GetValue<int>();
 
     /// A name's ending from its last dot, in lower case; "" when it has none.
     public static string End(string name) => name.LastIndexOf('.') is int at and >= 0 ? name[at..].ToLowerInvariant() : "";
@@ -141,7 +143,9 @@ sealed class HttpFetcher : IFetcher
 }
 
 /// What Rig kept: the file, and for a .zip the files it unpacked, each with the SHA-256 undo checks before it deletes.
-public sealed record Kept(string File, long Bytes, string Sha256, bool Matched, IReadOnlyList<string> Signers, int SignedInside, int LeftInZip, IReadOnlyList<(string Path, string Sha256)> Unpacked);
+/// `Signer` signed the file itself; `SignedBy` names who signed each unpacked file that had to be signed. The installer
+/// step starts a file only while the same signer signs it.
+public sealed record Kept(string File, long Bytes, string Sha256, bool Matched, IReadOnlyList<string> Signers, int SignedInside, int LeftInZip, IReadOnlyList<(string Path, string Sha256)> Unpacked, string? Signer = null, IReadOnlyDictionary<string, string>? SignedBy = null);
 
 /// Fetches, checks and keeps one file under `root`. `signer` answers who validly signed a file, by its own signature or by
 /// one of the given catalogs listing it (Signature.Signer, then Signature.SignerIn).
@@ -184,7 +188,7 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, IRead
         Inside(root, place.File);
     }
 
-    static string Size(long bytes) =>
+    internal static string Size(long bytes) =>
         bytes >= 1L << 30 ? string.Create(CultureInfo.InvariantCulture, $"{bytes / (double)(1L << 30):0.00} GB")
         : bytes >= 1L << 20 ? string.Create(CultureInfo.InvariantCulture, $"{bytes / (double)(1L << 20):0.0} MB")
         : string.Create(CultureInfo.InvariantCulture, $"{Math.Max(1, bytes / 1024)} KB");
@@ -194,7 +198,7 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, IRead
     /// A checksum as a sentence shows it: enough to tell two apart at a glance.
     static string Short(string sha) => sha[..12];
 
-    static string HashOf(string file)
+    internal static string HashOf(string file)
     {
         using var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
         return Hex(SHA256.HashData(f));
@@ -374,8 +378,10 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, IRead
 
             var signers = new List<string>();
             var unpacked = new List<(string Path, string Sha256)>();
+            var signedBy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            string? fileSigner = null;
             int signedInside = 0, left = 0;
-            if (partDir == null) signers.Add(SignedBy(part, place.Name, []));
+            if (partDir == null) signers.Add(fileSigner = SignedBy(part, place.Name, []));
             else
             {
                 Directory.CreateDirectory(partDir);
@@ -385,6 +391,7 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, IRead
                 {
                     // A catalog vouches for others only with its own signature, never by being listed in another catalog.
                     string who = SignedBy(file, rel, IsCatalog(file) ? [] : catalogs);
+                    signedBy[rel] = who;
                     if (IsCatalog(file)) catalogs.Add(file);
                     signedInside++;
                     if (!signers.Contains(who, StringComparer.OrdinalIgnoreCase)) signers.Add(who);
@@ -397,7 +404,7 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, IRead
             moved = true;
             File.Move(part, place.File, overwrite: false);
             MarkFromWeb(place.File, url);
-            return new Kept(place.File, bytes, sha, matched, signers, signedInside, left, unpacked);
+            return new Kept(place.File, bytes, sha, matched, signers, signedInside, left, unpacked, fileSigner, signedBy);
         }
         catch (Exception e) when (e is not RigException)
         {
@@ -545,12 +552,21 @@ sealed class DownloadStep : INativeStep
     public JsonObject Apply(JsonObject op)
     {
         var (url, sha) = Read(op);
-        var kept = new Downloader().Fetch(url, sha);
-        return new JsonObject
+        return Note(new Downloader().Fetch(url, sha));
+    }
+
+    /// What Apply keeps in the change's record: what undo deletes, and who signed each file, which the installer step reads.
+    internal static JsonObject Note(Kept kept)
+    {
+        JsonObject Entry((string Path, string Sha256) f)
         {
-            ["sha256"] = kept.Sha256, ["bytes"] = kept.Bytes,
-            ["unpacked"] = new JsonArray(kept.Unpacked.Select(f => (JsonNode)new JsonObject { ["path"] = f.Path, ["sha256"] = f.Sha256 }).ToArray()),
-        };
+            var o = new JsonObject { ["path"] = f.Path, ["sha256"] = f.Sha256 };
+            if (kept.SignedBy?.TryGetValue(f.Path, out string? who) == true) o["signer"] = who;
+            return o;
+        }
+        var note = new JsonObject { ["sha256"] = kept.Sha256, ["bytes"] = kept.Bytes, ["unpacked"] = new JsonArray(kept.Unpacked.Select(f => (JsonNode)Entry(f)).ToArray()) };
+        if (kept.Signer != null) note["signer"] = kept.Signer;
+        return note;
     }
 
     public string? Verify(JsonObject op)
@@ -727,6 +743,8 @@ sealed class DownloadStep : INativeStep
             // What passes is kept under Rig's own name, and undo deletes exactly that.
             var kept = rig.Fetch(Url("/ok/setup.exe"), goodSha);
             if (kept.File != Path.Combine(hostDir, "setup.exe") || !File.ReadAllBytes(kept.File).SequenceEqual(good) || !kept.Matched || kept.Signers.SingleOrDefault() != intel) problems.Add("download didn't keep a signed program as it was sent");
+            // The installer step starts a kept file only while the signer the record names still signs it.
+            if (Note(kept)["signer"]?.ToString() != intel || Note(kept)["sha256"]?.ToString() != goodSha) problems.Add($"the download's record doesn't name who signed the file: {Note(kept).ToJsonString()}");
             var (line, problem) = rig.Look(Url("/ok/setup.exe"), goodSha);
             if (problem != null || !line.Contains("Checksum matches") || !line.Contains($"Signed by {intel}") || !line.EndsWith($"SHA-256 {goodSha[..12]}.")) problems.Add($"download reads a kept program as: {line} ({problem})");
             Refuses2(() => rig.Fetch(Url("/ok/setup.exe"), goodSha), "already in Rig's downloads folder", "a second copy over the first");
@@ -753,6 +771,8 @@ sealed class DownloadStep : INativeStep
             string folder = Path.Combine(hostDir, "driver");
             if (!File.Exists(Path.Combine(folder, "driver.inf")) || !File.Exists(Path.Combine(folder, "x64", "driver.sys")) || pack.SignedInside != 2 || pack.Signers.Count != 2) problems.Add("download didn't unpack a signed driver zip beside it");
             if (File.Exists(Path.Combine(folder, "install.bat")) || pack.LeftInZip != 1) problems.Add("download unpacked a script");
+            var packNote = (Note(pack)["unpacked"] as JsonArray ?? []).ToDictionary(e => e!["path"]!.ToString(), e => e!["signer"]?.ToString());
+            if (packNote.GetValueOrDefault(@"x64\driver.sys") != intel || packNote.GetValueOrDefault("driver.inf") != null) problems.Add($"the download's record doesn't name who signed each unpacked program: {Note(pack).ToJsonString()}");
             if (rig.Look(Url("/zip/driver.zip"), null) is var (packLine, packProblem) && (packProblem != null || !packLine.Contains("1 script or shortcut stayed in the zip"))) problems.Add($"download reads a kept zip as: {packLine} ({packProblem})");
             if (Directory.EnumerateFileSystemEntries(hostDir, "rig-part.*").Any()) problems.Add("download left a part file after keeping a zip");
             string added = Path.Combine(folder, "x64", "notes.txt");

@@ -29,7 +29,7 @@ import {
   type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
   cleanAskContext, type AskContext, incidents, incidentKinds, changeLogCheck, changeStepKind, checkTimelineQuery, incidentDetail, logSummary, timeline, TIMELINE_KINDS, TIMELINE_MAX, type TimelineEntry,
-  DOWNLOADS, DOWNLOAD_WORDS, makerLinks, makerUrl, makerUrlsIn, MAX_LINKS, type MakerLink,
+  DOWNLOADS, DOWNLOAD_WORDS, makerLinks, makerUrl, makerUrlsIn, MAX_LINKS, type MakerLink, fromDownload, INSTALLER_WORDS, INSTALLERS,
 } from "@rig/core";
 import { excerpt, shortTitle, type PageMatch } from "./manuals";
 
@@ -117,6 +117,8 @@ export interface Progress {
   looks?: ScreenLook[];
   /** The makers' addresses Rig read so far in this answer (ToolSession.seen). */
   seen?: string[];
+  /** The addresses of the chat's download steps so far (ToolSession.downloads). */
+  downloads?: string[];
 }
 
 /** One request's part of an answer. */
@@ -128,6 +130,8 @@ export interface Turn {
   resume?: { progress: Progress; results: PcReadResult[] };
   /** The chat's id, from the app. */
   chat?: string;
+  /** The addresses of the download steps on the chat's earlier cards, from the app's own record (ChatRequest.downloads). */
+  downloads?: string[];
 }
 
 /** The one method of the SDK client the chat uses, so tests can stand in for it. */
@@ -176,7 +180,7 @@ ${topicsText()}
 Changes:
 - You can change this PC only with the propose_change tool. The person sees a card and decides. Nothing changes until they approve in the app on that PC.
 - Prefer a catalog fix (a fix step) when one fits; they show the value now and after and always undo. Use the exact GUIDs, app names and display names from the PC block.
-- Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {task}, {driver}, {app}, {gpu}, {firmware}, {download}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
+- Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {task}, {driver}, {app}, {gpu}, {firmware}, {download}, {runInstaller}, {safeMode}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
 - For a common Windows setting, use one of Rig's recipes ({recipe: {id, params}}) when one fits (the list is in propose_change). Rig built and tested each one, and the card says when it takes effect, so prefer a recipe to {registry} or a command. Use a catalog fix for Game Mode and visual effects.
 - The repair recipes (resetWindowsUpdate, resetNetwork, repairWindowsStore, repairSystemFiles) run Windows' own repair tools. Propose one only for the problem it fixes, after reading what's wrong, one per card, and never as a tune-up: none can be undone. For damaged system files, the file store repair goes first and the system file repair after it.
 - For one registry value, use a registry step ({registry: {key, name, type, value}}); for how a service starts, a service step ({service: {name, startType}}). Rig writes the PowerShell for them, so prefer these to writing it yourself.
@@ -185,11 +189,14 @@ Changes:
 - For a firmware (BIOS) setting, read with read_pc kind firmware first, then use {firmware} with a setting and value from Rig's list, only where the read says canSet. It applies at the next restart; say so, and never restart the PC or ask them to restart it from a command. Where the read says Rig can't change it (no maker tools, a firmware password, drive encryption, or the maker doesn't allow it), give the steps with show_steps and firmwareSetup: true: the app then offers a button that restarts into firmware setup. Base the steps on the board's manual when it has been read.
 - drive_app changes a setting only an app's own window has (NVIDIA Control Panel, a Settings page), and only when no fix, shorthand, command, {gpu}, {fileEdit} or {firmware} step can.
 - To install, update or uninstall an app, use {app} with its winget id (or Microsoft Store id with source msstore), never an installer file you found yourself: look it up first with read_pc (winget search, list or show), and for an update give from, the version installed now, so undo can go back to it. An install or update also accepts the app's licence for the person, and the card says so.
-- For a driver or tool its maker only offers as a download (a board maker's storage, chipset, network or audio driver), find the maker's own support page for this exact model, read it with web_fetch, and propose a {download} step with the file's address exactly as the page gives it, plus sha256 when the page lists a SHA-256 for that file. Rig fetches it from the maker's site itself, checks the checksum and who signed it, and keeps it in ${DOWNLOADS.folder}; a .zip is unpacked beside it. Rig only takes an address it read on a maker's page in this answer, on a maker's own site it knows, so never guess or rebuild one. Rig never runs a downloaded file, and neither do you: say where the file is and that they run the installer themselves. ({driver} can install a signed .inf from the unpacked folder, but only in a chat that hasn't read outside text, so never in the chat that read the maker's page.) When they only want the link, or Rig refuses the download, give it with show_steps links.
+- For a driver or tool its maker only offers as a download (a board maker's storage, chipset, network or audio driver), find the maker's own support page for this exact model, read it with web_fetch, and propose a {download} step with the file's address exactly as the page gives it, plus sha256 when the page lists a SHA-256 for that file. Rig fetches it from the maker's site itself, checks the checksum and who signed it, and keeps it in ${DOWNLOADS.folder}; a .zip is unpacked beside it. Rig only takes an address it read on a maker's page in this answer, on a maker's own site it knows, so never guess or rebuild one. ({driver} can install a signed .inf from the unpacked folder, but only in a chat that hasn't read outside text, so never in the chat that read the maker's page.) When they only want the link, or Rig refuses the download, give it with show_steps links.
+- Once a download is done (its card says so), {runInstaller} starts the installer it kept: place is the file Rig kept (an ${INSTALLERS.kinds.join(" or ")}), or for a .zip the installer in the folder Rig unpacked it to (read that folder with read_pc first). Rig starts only a file a {download} step in this chat kept, only while it's the exact file Rig kept and the same maker signed it, makes a restore point first, and starts it with no arguments behind Windows' permission prompt, so the person clicks through the installer themselves. It's a red card of its own, and Rig can't undo it. It's the one red step a chat that read outside text can still be offered. Never ask them to run a downloaded file another way.
+- {safeMode} with on: true makes Windows start in Safe Mode at each restart from then on; on: false makes it start as usual again. Rig never restarts the PC: say that they restart it, that in Safe Mode most apps (Rig's helper among them) don't start, and how to turn it off there (System Configuration, Boot, untick Safe boot). Like other red steps it isn't offered once the chat read outside text: then ask them to start a new chat and ask Rig to turn Safe Mode on or off, or give the steps.
+- For a setup that needs a maker's driver and a firmware change (like an Intel Optane drive on a board that needs Intel RST and the storage controller in RAID or Optane mode), go in the order the maker's or the board's own steps give, each card in its own answer: have them back up first; propose the {download} from the maker's page; {safeMode} on just before the firmware step; the firmware step itself as show_steps with firmwareSetup: true, which they do; once Windows has started in Safe Mode, they turn Safe Mode off there in System Configuration themselves, since Rig doesn't run in Safe Mode ({safeMode} off is for when they're back in Windows as usual with it still on, and Rig's app offers it then too); then {runInstaller} for the installer the download kept. Never restart the PC yourself.
 - For any other Windows setting, use a command step: does (one plain sentence), read (a PowerShell script that prints the current state; it must only look, like a read_pc script), run (the PowerShell that makes the change; write every path and key in full, like C:\\... or HKCU:\\..., and name -Path, -Name and -Value, since Rig refuses a place it can't tell the full path of), undo (the PowerShell that puts it back, whenever one exists) and touches (every registry key, file, service, task or firewall rule it changes, with full paths). Look with read_pc first so the script fits this PC.
 - Rig checks every step in code and sets the card's risk itself. A step it refuses comes back as an error with the reason: don't try to get around it; give the steps with show_steps instead if the person can do it themselves.
-- Never ask for anything on Rig's never list: reading passwords, saved sign-ins, Wi-Fi keys or BitLocker keys; new accounts or admin rights; turning on Remote Desktop, WinRM or an SSH server; root certificates, the hosts file or a proxy; Run keys, new services, Image File Execution Options, Winlogon or Defender exclusions; flashing firmware or using a maker's firmware tools, firmware passwords, turning the security chip (TPM) or Secure Boot off, Secure Boot keys, legacy start-up (CSM), the storage controller's mode, the boot order, memory profiles or voltages, boot entries, partitioning or formatting the system drive, or BitLocker on or off; running a downloaded file, or downloading with a command; Rig's own files.
-- Once this chat has read outside text (web pages, manuals, recordings, command or script output, or a read beyond Rig's list of plain settings and hardware facts), Rig won't offer a change it can't undo. Give the steps instead.
+- Never ask for anything on Rig's never list: reading passwords, saved sign-ins, Wi-Fi keys or BitLocker keys; new accounts or admin rights; turning on Remote Desktop, WinRM or an SSH server; root certificates, the hosts file or a proxy; Run keys, new services, Image File Execution Options, Winlogon or Defender exclusions; flashing firmware or using a maker's firmware tools, firmware passwords, turning the security chip (TPM) or Secure Boot off, Secure Boot keys, legacy start-up (CSM), the storage controller's mode, the boot order, memory profiles or voltages, boot entries, partitioning or formatting the system drive, or BitLocker on or off; starting any file but an installer a {download} step in this chat kept and its maker signed, through {runInstaller}; downloading with a command; any boot setting but Safe Mode on or off through {safeMode}; Rig's own files.
+- Once this chat has read outside text (web pages, manuals, recordings, command or script output, or a read beyond Rig's list of plain settings and hardware facts), Rig won't offer a red change (one it can't undo or that lowers a protection), except {runInstaller}. Give the steps instead.
 - Propose at most one card per answer, and only when it clearly helps with what they asked.
 - Never say a change was made. Say what the card will do and that they can review it.
 - For things no command can do (cleaning dust, firmware settings Rig can't change, reseating a part), give the steps with the show_steps tool, short and in order, and mention any risk.
@@ -440,6 +447,28 @@ const natives: Record<string, (raw: unknown) => NativeOp | string> = {
     const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
     return canonicalNative({ name: "download", url: r.url, ...(r.sha256 === undefined || r.sha256 === null ? {} : { sha256: r.sha256 }), what: r.name });
   },
+  runInstaller: (raw) => {
+    const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    return canonicalNative({ name: "runInstaller", place: r.place, what: r.name });
+  },
+  safeMode: (raw) => canonicalNative({ name: "safeMode", on: (raw as { on?: unknown } | null)?.on }),
+};
+
+const runInstallerSchema = {
+  type: "object",
+  description: `Start an installer that a {download} step in this chat kept, once that download is done. Rig starts it only while it's the exact file Rig kept and the same maker signed it, makes a restore point first, and starts it with no arguments behind Windows' permission prompt, so the person sees it and clicks through it. It can't be undone by Rig. Only ${INSTALLERS.kinds.join(" or ")}.`,
+  properties: {
+    place: { type: "string", description: `The full path Rig kept the file at (${DOWNLOADS.folder}\\<host>\\<file>), or a file in the folder Rig unpacked its zip to. Read the folder with read_pc first.` },
+    name: { type: "string", description: "Plain words for the card, like \"Intel RST 17.11 installer for the Z370-A PRO\"." },
+  },
+  required: ["place", "name"],
+};
+
+const safeModeSchema = {
+  type: "object",
+  description: "Make Windows start in Safe Mode at each restart from now on (on: true), or start as usual again (on: false). Rig never restarts the PC; the person does. Nothing else about how Windows starts can be changed.",
+  properties: { on: { type: "boolean" } },
+  required: ["on"],
 };
 
 const downloadSchema = {
@@ -480,7 +509,7 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
         why: { type: "string", description: "One sentence on why this helps with what they asked." },
         steps: {
           type: "array", minItems: 1, maxItems: 8,
-          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, download: downloadSchema, command: commandSchema } },
+          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, download: downloadSchema, runInstaller: runInstallerSchema, safeMode: safeModeSchema, command: commandSchema } },
         },
       },
       required: ["title", "why", "steps"],
@@ -878,7 +907,7 @@ function rowsFor(steps: Step[], ctx: ChatContext): DiffRow[] {
  * becomes the command Rig writes for it, checked like any other; a recipe stays a recipe step for an app that can show one.
  * Each general command's shape goes to `shapes`, refused or not. Errors are plain words for the model.
  */
-export function checkProposal(input: ProposeInput, ctx: ChatContext, tainted = false, looks: ScreenLook[] = [], shapes: string[] = [], seen: ReadonlySet<string> = new Set()): { steps: Step[]; tier: Tier; title: string; why: string } | string {
+export function checkProposal(input: ProposeInput, ctx: ChatContext, tainted = false, looks: ScreenLook[] = [], shapes: string[] = [], seen: ReadonlySet<string> = new Set(), downloads: ReadonlySet<string> = new Set()): { steps: Step[]; tier: Tier; title: string; why: string } | string {
   const raws: unknown[] | null = Array.isArray(input.steps) && input.steps.length
     ? input.steps
     : Array.isArray(input.calls) && input.calls.length ? input.calls.map((fix) => ({ fix })) : null;
@@ -919,6 +948,8 @@ export function checkProposal(input: ProposeInput, ctx: ChatContext, tainted = f
         step = native ? { kind: "native", op: made as NativeOp } : { kind: "command", cmd: made as Command };
         // The address must be one Rig read on a maker's page in this answer, not one Claude wrote from memory or was told to use.
         if (step.kind === "native" && step.op.name === "download" && !seen.has(step.op.url)) return `Step ${i + 1}: download: ${DOWNLOAD_WORDS.notSeen}`;
+        // Only a file a download in this chat keeps; the helper then holds it to its own record of that download.
+        if (step.kind === "native" && step.op.name === "runInstaller" && !fromDownload(step.op.place, downloads)) return `Step ${i + 1}: runInstaller: ${INSTALLER_WORDS.notDownloaded}`;
       }
       const v = checkStep(step, { tainted, looks });
       if (step.kind === "command" && given[0] === "command") shapes.push(commandShape(step.cmd, v));
@@ -1087,6 +1118,8 @@ export interface ToolSession {
   sources: Map<string, Source>;
   /** The makers' addresses Rig read this answer: each page it fetched and each address in a fetched page's text. A download or a link must be one of them. */
   seen: Set<string>;
+  /** The addresses of the chat's download steps: those on its earlier cards and any proposed since. An installer step must start a file one of them keeps. */
+  downloads: Set<string>;
   /** What the helper found in app windows so far. A screen step is checked against the look it names. */
   looks: ScreenLook[];
   /** The person's question, kept with a recording Rig starts for it. */
@@ -1196,7 +1229,7 @@ const askNow = (read: ReadNow, reads: PcRead[]) => read(reads).catch((): PcReadR
 async function propose(input: ProposeInput, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>): Promise<ToolOutcome> {
   if (s.proposed) return failed("Only one card per answer. Mention the other idea in words.");
   const shapes: string[] = [];
-  const checked = checkProposal(input, ctx, s.tainted, s.looks, shapes, s.seen);
+  const checked = checkProposal(input, ctx, s.tainted, s.looks, shapes, s.seen, s.downloads);
   // The count is only for Jason; an answer never waits on it or fails for it.
   if (shapes.length && ctx.countShapes) await ctx.countShapes(shapes).catch(() => {});
   if (typeof checked === "string") return failed(checked);
@@ -1209,6 +1242,7 @@ async function propose(input: ProposeInput, ctx: ChatContext, s: ToolSession, em
     ...(looks.length ? { looks } : {}),
   };
   s.proposed = true;
+  for (const x of checked.steps) if (x.kind === "native" && x.op.name === "download") s.downloads.add(x.op.url);
   await emit({ type: "proposal", proposal });
   return { content: "Shown as a card with Review and Not now. Nothing has changed yet. Finish with at most one short sentence." };
 }
@@ -1352,14 +1386,14 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
   const p: Progress = resume?.progress ?? {
     round: 0, tainted: !!turn.tainted, messages: toMessages(history, ctx.timeZone), results: [], reads: [],
     proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, text: "", sources: [],
-    question: [...history].reverse().find((m) => m.from === "you")?.text ?? "", resumes: 0,
+    question: [...history].reverse().find((m) => m.from === "you")?.text ?? "", resumes: 0, downloads: turn.downloads ?? [],
     ...(turn.chat ? { at: { chat: turn.chat, turn: history.filter((m) => m.from === "you").length } } : {}),
   };
   const messages = p.messages;
   if (!messages.length) { await emit({ type: "error", message: "Ask a question first." }); await emit({ type: "done" }); return; }
   const s: ToolSession = {
     tainted: p.tainted, proposed: p.proposed, recorded: p.recorded, added: p.added, sources: new Map(p.sources),
-    looks: p.looks ?? [], seen: new Set(p.seen ?? []), question: p.question, round: p.round, resumes: p.resumes,
+    looks: p.looks ?? [], seen: new Set(p.seen ?? []), downloads: new Set(p.downloads ?? []), question: p.question, round: p.round, resumes: p.resumes,
   };
   /** Tool results go back in the order the model asked for them. */
   const inOrder = (results: Anthropic.Beta.BetaToolResultBlockParam[]) => {
@@ -1473,7 +1507,7 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
         // written on, so cutting a web page or a citation out of an earlier turn makes the next request fail.
         const resumeWith = await ctx.pause({
           ...p, round: round + 1, resumes: s.resumes + 1, messages, results, reads, text,
-          tainted: s.tainted, proposed: s.proposed, recorded: s.recorded, added: s.added, sources: [...s.sources], looks: s.looks, seen: [...s.seen],
+          tainted: s.tainted, proposed: s.proposed, recorded: s.recorded, added: s.added, sources: [...s.sources], looks: s.looks, seen: [...s.seen], downloads: [...s.downloads],
         });
         await emit({ type: "reads", reads, resume: resumeWith });
         return;

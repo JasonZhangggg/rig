@@ -233,6 +233,13 @@ public sealed class CommandStore
     }
 
     public void SaveRecord(string id, JsonObject record) => WriteJson(Path.Combine(RecordDir(id), "record.json"), record);
+
+    /// Every record of an applied change that only admins could have written (Trusted), newest first.
+    public IEnumerable<JsonObject> Records() =>
+        new DirectoryInfo(Path.Combine(Root, "records")).EnumerateDirectories().Where(d => Id.IsMatch(d.Name))
+            .Select(d => Path.Combine(d.FullName, "record.json")).Where(f => File.Exists(f) && Trusted(f))
+            .Select(f => ReadJson(f) as JsonObject).OfType<JsonObject>()
+            .OrderByDescending(r => Json.Num(r["at"], 0));
     public JsonObject? Record(string id) => Id.IsMatch(id) ? ReadJson(Path.Combine(RecordDir(id), "record.json")) as JsonObject : null;
     public void DropRecord(string id) { try { Directory.Delete(RecordDir(id), recursive: true); } catch { } }
 }
@@ -249,10 +256,11 @@ static class RestorePoints
     }
 
     /// The restore point to name for a change made now: one from the last day, or a new one if Windows makes it in time.
-    public static JsonObject? Ensure(CommandStore store)
+    /// `fresh` asks Windows for a new one whatever the last day holds.
+    public static JsonObject? Ensure(CommandStore store, bool fresh = false)
     {
         if (!Native.IsAdmin() || ProtectionOff()) return null;
-        if (store.LastRestorePoint is JsonObject last && DateTimeOffset.TryParse(last["at"]?.ToString(), out var at) && at > DateTimeOffset.UtcNow.AddDays(-1)) return last;
+        if (!fresh && store.LastRestorePoint is JsonObject last && DateTimeOffset.TryParse(last["at"]?.ToString(), out var at) && at > DateTimeOffset.UtcNow.AddDays(-1)) return last;
         var making = Task.Run(Create);
         if (!making.Wait(WaitMs) || making.Result is not JsonObject made) return null;
         store.LastRestorePoint = made;
@@ -358,6 +366,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "step.undo" or "command.undo": return Undo(Str(p?["id"]) ?? "", p?["force"]?.GetValueKind() == System.Text.Json.JsonValueKind.True);
             case "command.read": return ReadOnly(Str(p?["script"]) ?? "");
             case "firmware.after": return AfterRestart.Report(store);
+            case "safeMode.state": return SafeModeStep.State();
             case "step.drift": return Drift(p?["ids"]);
             case "screen.look":
                 return ScreenStep.LookFor(p, TestOnlyNativeOps, op =>
@@ -416,7 +425,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case NativeOpStep n:
                 if (NativeSteps.Find(n.Name, TestOnlyNativeOps) is not INativeStep op) return No(Verdict.Refuse(UnknownOp));
                 NativeCheck found;
-                try { found = held == null ? op.Check(n.Op) : op.Recheck(n.Op, held); }
+                try { found = held == null ? op.CheckWith(n.Op, store) : op.Recheck(n.Op, held); }
                 catch (RigException e) { return No(Verdict.Refuse(e.Message)); }
                 // The op's own never list goes first, so the card says why in that kind's own words (checkStep in change.ts).
                 if (found.Never != null) return No(Verdict.Refuse($"{found.Never}.", "never"));
@@ -601,7 +610,9 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             return new Made(ran.Ok, ran.TimedOut, ran.Printed, error);
         }
         var said = Ask(person, "apply", (NativeOpStep)step, held);
-        return new Made(said.Ok, said.TimedOut, "", said.Ok ? null : $"The change didn't go through. {said.Error}", said.Result["back"] as JsonObject, said.Stopped);
+        // A native op's own words on how it went, like an installer's exit code, go out as what it printed.
+        string says = said.Result["back"]?["says"] is JsonValue v && v.TryGetValue(out string? text) ? text : "";
+        return new Made(said.Ok, said.TimedOut, says, said.Ok ? null : $"The change didn't go through. {said.Error}", said.Result["back"] as JsonObject, said.Stopped);
     }
 
     JsonObject Apply(string nonce)
@@ -669,7 +680,15 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             store.DropRecord(id);
             return new JsonObject { ["outcome"] = "limit", ["until"] = NextMidnight() };
         }
-        var point = verdict.Tier >= 2 && restorePoints ? RestorePoints.Ensure(store) : null;
+        var own = step is NativeOpStep ownStep ? NativeSteps.Find(ownStep.Name, TestOnlyNativeOps) : null;
+        bool fresh = own?.FreshRestorePoint == true;
+        var point = verdict.Tier >= 2 && restorePoints ? RestorePoints.Ensure(store, fresh) : null;
+        // The card said there would be a restore point first; with System Protection on and none made, nothing runs.
+        if (fresh && restorePoints && point == null && Native.IsAdmin() && !RestorePoints.ProtectionOff())
+        {
+            store.DropRecord(id);
+            return Refused("Windows didn't make a restore point in time, so Rig didn't start this. Nothing ran. Try again in a few minutes.");
+        }
         var watch = new Sentinels(person, store.Work);
         var (guarded, moving) = watch.Baseline();
         bool beforeTimedOut = false;
@@ -684,9 +703,11 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
 
         var guardedAfter = watch.Read();
         var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
-        var hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
-        // What an installer is expected to add (the rules' `expects`) is listed on the result, not put back; any other hit rolls it back.
-        var expects = TestOnlyExpects ?? RunRules.Expects(verdict.Commands, "run");
+        // A native op's own change to a never-list place is checked by its own read back, not counted as a hit.
+        var owns = own?.Owns ?? new HashSet<string>();
+        var hits = Sentinels.Differences(guarded, guardedAfter, watched, moving).Where(h => !owns.Contains(h.Sentinel)).ToList();
+        // What an installer is expected to add (the rules' `expects`, or a native op's own) is listed on the result, not put back; any other hit rolls it back.
+        var expects = TestOnlyExpects ?? (own?.Expects is { Count: > 0 } nativeExpects ? nativeExpects : RunRules.Expects(verdict.Commands, "run"));
         bool installs = TestOnlyExpects != null || RunRules.Installs(verdict.Commands);
         var expected = hits.Where(h => expects.Contains(h.Sentinel)).ToList();
         hits = hits.Except(expected).ToList();
@@ -738,7 +759,11 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                 else if (stopped) left.Add("what Rig set in the app: you pressed Stop, so Rig left its window alone. Check it there");
                 else if (Ask(person, "undo", undoing, check.Held, made.Back) is { Ok: false } stuck) left.Add($"Rig's own way back didn't finish ({stuck.Error.TrimEnd('.')})");
                 guardedAfter = watch.Read();
-                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
+                var after2 = Sentinels.Differences(guarded, guardedAfter, watched, moving).Where(h => !owns.Contains(h.Sentinel)).ToList();
+                // An installer can't be taken back: what it was expected to change stays, and is listed.
+                var waived = after2.Where(h => expects.Contains(h.Sentinel)).ToList();
+                left.AddRange(Sentinels.Hits(guarded, guardedAfter, waived).Select(h => $"{Sentinels.Words(h.Sentinel)}: {h.After}"));
+                hits = after2.Except(waived).ToList();
             }
             else
             {
@@ -965,7 +990,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             // What an uninstall is expected to take away with the app (the rules' `expects`) stays as it left it, and is listed.
             var expects = RunRules.Expects(check?.Verdict.Commands ?? [], "undo");
             var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
-            var all = Sentinels.Differences(guarded, guardedAfter, watched, moving);
+            var owns = step is NativeOpStep ownStep && NativeSteps.Find(ownStep.Name, TestOnlyNativeOps) is INativeStep own ? own.Owns : new HashSet<string>();
+            var all = Sentinels.Differences(guarded, guardedAfter, watched, moving).Where(h => !owns.Contains(h.Sentinel)).ToList();
             var hits = all.Where(h => !expects.Contains(h.Sentinel)).ToList();
             left.AddRange(Sentinels.Hits(guarded, guardedAfter, all.Except(hits).ToList()).Select(h => $"the uninstall also changed {Sentinels.Words(h.Sentinel)}: {h.After}"));
             if (hits.Count > 0)

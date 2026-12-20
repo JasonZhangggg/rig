@@ -44,7 +44,8 @@ export function chatRequest(machineId: string, history: ChatMessage[], live?: Om
     return { from, text, ...(seal ? { seal } : {}), ...(about.length ? { context: about } : {}) };
   });
   const chatId = history.find((m) => m.from === "you")?.id;
-  return { machineId, messages, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(chatId ? { chatId } : {}), ...live };
+  const downloads = [...new Set(history.flatMap((m) => (m.from === "rig" ? m.proposal?.steps ?? [] : [])).flatMap((s) => (s.kind === "native" && s.op.name === "download" ? [s.op.url] : [])))];
+  return { machineId, messages, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(chatId ? { chatId } : {}), ...(downloads.length ? { downloads } : {}), ...live };
 }
 
 /** Shown when Rig's AI hasn't been set up on this device. */

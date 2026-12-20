@@ -330,6 +330,18 @@ describe("your own Claude Code", () => {
     expect(of(await collect(c.ai, c.live), "proposal")).toEqual([]);
   });
 
+  it("offers an installer a download on the chat's cards keeps, even after a web search, and only that", async () => {
+    const card = { title: "Install Intel RST", why: "You asked for it.", steps: [{ runInstaller: { place: "C:\\Rig\\Downloads\\download.msi.com\\intel_rst_w10\\SetupRST.exe", name: "Intel RST 17.11" } }] };
+    const kept = claudeCode(() => searchedThen("propose_change", card, "Review the card to start it."));
+    const a = await claudeCodeAi(kept);
+    expect(of(await collect(a.ai, { ...a.live, downloads: ["https://download.msi.com/dvr_exe/mb/intel_rst_w10.zip"] }), "proposal")).toMatchObject([{ proposal: { tier: 3, steps: [{ kind: "native", op: { name: "runInstaller" } }] } }]);
+
+    const none = claudeCode(() => searchedThen("propose_change", card, "Download it first."));
+    const b = await claudeCodeAi(none);
+    expect(of(await collect(b.ai, b.live), "proposal")).toEqual([]);
+    expect(JSON.stringify(none.answers)).toContain("Rig only starts an installer a {download} step in this chat keeps");
+  });
+
   it("offers a change that can't be undone when nothing outside was read, and not on a later answer after one that was", async () => {
     const card: Lines = captured().map((l) => l.replaceAll("Turn on Game Mode", deleteFolder.title)).map((l) => {
       const line = JSON.parse(l);

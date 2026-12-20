@@ -79,6 +79,10 @@ public static class Program
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
             problems.AddRange(DownloadStep.SelfChecks());
+            problems.AddRange(InstallerSelfTest.Run());
+            // The app asks this over the pipe as it starts, for its notice when Windows is still set to start in Safe Mode.
+            try { if (h.Handle("safeMode.state", null) is not JsonObject { } safe || safe["now"] == null) problems.Add("safeMode.state didn't answer over the pipe"); }
+            catch (Exception e) { problems.Add($"safeMode.state over the pipe: {e.Message}"); }
             problems.AddRange(NetworkCheck.SelfChecks(all));
             var (gpuChecks, gpuProblems) = Gpu.SelfTest();
             all["gpu"] = gpuChecks;
@@ -513,7 +517,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "recorder.record" => RecordAsk.Edit(p),
         "read" => Reads.Read(p?["read"] as JsonObject, owner, commands.Value.WorkerRead),
         "protection.reverts" => Protections.Reverts(),
-        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "firmware.after" or "step.drift" => commands.Value.Handle(method, p),
+        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "firmware.after" or "step.drift" or "safeMode.state" => commands.Value.Handle(method, p),
         _ => throw new RigException($"Rig's helper doesn't know \"{method}\"."),
     };
 }

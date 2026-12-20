@@ -1,8 +1,8 @@
 // The cards for changes the helper's own code makes (graphics settings, a program's settings file), and what they show afterwards.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChatMessage, NativeOp, Proposal, StepOutcome } from "@rig/core";
-import { DemoClient, demoApply, demoCards, demoDownloadCard, demoNativeCards, demoProposal, demoUndo, type AnyDemoCard } from "@rig/core/demo";
+import { checkStep, type ChatMessage, type NativeOp, type Proposal, type StepOutcome } from "@rig/core";
+import { DemoClient, demoApply, demoCards, demoDownloadCard, demoInstallerCard, demoNativeCards, demoProposal, demoSafeModeCard, demoUndo, type AnyDemoCard } from "@rig/core/demo";
 import { ChangeCards, type ChangeCardsProps } from "../src/components/change";
 
 vi.mock("../src/scene", () => ({
@@ -14,7 +14,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
 const { AppProvider, useActions, useData } = await import("../src/state");
 
-const card = (key: string): AnyDemoCard => [...demoCards, ...demoNativeCards, demoDownloadCard].find((c) => c.key === key)!;
+const card = (key: string): AnyDemoCard => [...demoCards, ...demoNativeCards, demoDownloadCard, demoInstallerCard, demoSafeModeCard].find((c) => c.key === key)!;
 
 function show(p: Proposal, more: Partial<ChangeCardsProps> = {}) {
   const on = { onReviewFixes: vi.fn(), onDecline: vi.fn(), onCommandStep: vi.fn(), onSteps: vi.fn() };
@@ -115,6 +115,77 @@ describe("a download card", () => {
     expect(said).not.toContain((demoDownloadCard.op as { sha256: string }).sha256);
     fireEvent.click(button("Delete the download")!);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "undo");
+  });
+});
+
+describe("an installer card", () => {
+  it("is red, names the file Rig downloaded and what Rig checked, and says Rig can't undo it", () => {
+    show(demoProposal(card("runInstaller")));
+    expect(screen.getByRole("heading", { name: "Runs the installer AMD_Chipset_Software.exe" })).toBeTruthy();
+    expect(screen.getByText("This runs an installer, and Rig can't undo what it does.")).toBeTruthy();
+    const what = glance("What changes")!;
+    expect(what).toContain("AMD chipset driver for the MAG B650 TOMAHAWK WIFI (Claude's words)");
+    expect(what).toContain("C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\\AMD_Chipset_Software.exe");
+    expect(changes()).toEqual(["AMD_Chipset_Software.exe:Downloaded, not run yet→ changed to Starts once you approve"]);
+    expect(glance("Can it be undone")).toBe("No. Rig can't undo what an installer does. Uninstall it from Windows' Apps list, or go back to the restore point Rig makes first.");
+    expect(screen.getByText(/Rig makes a restore point first, then starts the installer with nothing added of its own, behind Windows' permission prompt/)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "The file Rig checked (on Atlas)" }).textContent).toContain("Signed by Advanced Micro Devices, Inc., as when Rig downloaded it.");
+  });
+
+  it("is still offered after the chat read the maker's page, and asks for the typed word", () => {
+    const on = show({ ...demoProposal(card("runInstaller")), tainted: true }, { tainted: true });
+    expect(screen.getByText(/suggested after reading outside text/)).toBeTruthy();
+    const apply = button("Apply") as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/to turn on Apply/), { target: { value: "install" } });
+    expect(apply.disabled).toBe(false);
+    fireEvent.click(apply);
+    expect(on.onCommandStep).toHaveBeenCalledWith(0, "apply");
+  });
+
+  it("refuses a file outside Rig's downloads folder, and one that isn't an installer", () => {
+    show(unread({ ...demoInstallerCard.op, place: "C:\\Windows\\System32\\cmd.exe" } as NativeOp));
+    expect(screen.getByRole("heading", { name: "Rig won't make this change" })).toBeTruthy();
+    expect(button("Apply")).toBeNull();
+    cleanup();
+    show(unread({ ...demoInstallerCard.op, place: "C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\\install.bat" } as NativeOp));
+    expect(screen.getByText(/Rig only starts an installer: a file ending in \.exe or \.msi/)).toBeTruthy();
+  });
+
+  it("says how the installer ended once it ran, and offers no Undo", () => {
+    show(demoProposal(card("runInstaller")), { outcomes: [{ apply: demoApply(card("runInstaller")) }] });
+    expect(screen.getByRole("status").textContent).toBe("Rig started AMD_Chipset_Software.exe. The installer finished without an error (exit code 0).");
+    expect(button("Undo")).toBeNull();
+  });
+});
+
+describe("a Safe Mode card", () => {
+  it("says what happens at the next restart, that Rig doesn't restart, how to turn it off, and asks for the recovery key", () => {
+    const on = show(demoProposal(card("safeMode")));
+    expect(screen.getByRole("heading", { name: "Turns on Safe Mode at the next start" })).toBeTruthy();
+    expect(screen.getByText("This makes your PC start in Safe Mode.")).toBeTruthy();
+    expect(changes()).toEqual(["Next restart:Windows as usual→ changed to Safe Mode"]);
+    expect(screen.getByText(/In Safe Mode most apps don't start, Rig's helper among them.*Rig won't restart the PC; you do\./)).toBeTruthy();
+    expect(screen.getByText(/open Rig after the restart and use its card, or open System Configuration \(msconfig\), go to Boot and untick Safe boot/)).toBeTruthy();
+    expect(screen.getByText("Drive encryption (BitLocker) is on. Windows may ask for its recovery key at the next start.")).toBeTruthy();
+    const apply = button("Apply") as HTMLButtonElement;
+    fireEvent.change(screen.getByLabelText(/to turn on Apply/), { target: { value: "safe" } });
+    expect(apply.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "I have my BitLocker recovery key." }));
+    expect(apply.disabled).toBe(false);
+    fireEvent.click(apply);
+    expect(on.onCommandStep).toHaveBeenCalledWith(0, "apply");
+  });
+
+  it("is refused after the chat read outside text", () => {
+    show({ ...demoProposal(card("safeMode")), previews: [] }, { tainted: true });
+    expect(screen.getByRole("heading", { name: "Rig won't make this change" })).toBeTruthy();
+  });
+
+  it("says Windows starts in Safe Mode next once it ran, and that Rig didn't restart it", () => {
+    show(demoProposal(card("safeMode")), { outcomes: [{ apply: demoApply(card("safeMode")) }] });
+    expect(screen.getByRole("status").textContent).toMatch(/^Windows starts in Safe Mode at the next restart\. Rig didn't restart it\./);
+    expect(button("Undo")).toBeTruthy();
   });
 });
 
@@ -399,5 +470,40 @@ describe("applying a native step through the app", () => {
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(await screen.findByText("Put back the way it was.", {}, { timeout: 4000 })).toBeTruthy();
+  });
+});
+
+describe("the notice when Windows is still set to start in Safe Mode", () => {
+  class StillSafe extends DemoClient {
+    constructor(private state: { next: boolean | null; now: boolean }) { super(); }
+    async safeModeState() { return this.state; }
+    override async previewStep(id: string, step: Parameters<DemoClient["previewStep"]>[1], tainted = false) {
+      if (step.kind !== "native" || step.op.name !== "safeMode") return super.previewStep(id, step, tainted);
+      const verdict = checkStep(step, { tainted });
+      if (verdict.status === "refused") return { outcome: "refused" as const, verdict };
+      return { outcome: "ready" as const, nonce: "safe-1", expiresAt: new Date(Date.now() + 6e5).toISOString(), verdict, read: "Next restart: Safe Mode (minimal)\nDrive encryption on drive C: off", touches: [] };
+    }
+  }
+
+  it("shows one line with a button that opens the same red card to turn it off, read first and from the person", async () => {
+    const client = new StillSafe({ next: true, now: false });
+    const preview = vi.spyOn(client, "previewStep");
+    render(<RigApp client={client} />);
+    const notice = await screen.findByRole("region", { name: "Windows is set to start in Safe Mode at the next restart." }, { timeout: 4000 });
+    fireEvent.click(within(notice).getByRole("button", { name: "Turn it off" }));
+    expect(await within(notice).findByRole("heading", { name: "Turns off Safe Mode at the next start" }, { timeout: 4000 })).toBeTruthy();
+    expect(preview).toHaveBeenCalledWith("demo-atlas", { kind: "native", op: { name: "safeMode", on: false } }, false);
+    expect(within(notice).getByText("This makes Windows start as usual again.")).toBeTruthy();
+    await waitFor(() => expect(within(notice).getAllByRole("listitem").map((li) => li.textContent)).toContain("Next restart:Safe Mode (minimal)→ changed to Windows as usual"));
+  });
+
+  it("doesn't show while this start is itself Safe Mode, or when Windows starts as usual", async () => {
+    for (const state of [{ next: true, now: true }, { next: false, now: false }, { next: null, now: false }]) {
+      render(<RigApp client={new StillSafe(state)} />);
+      await screen.findByText(/Things to look at/i);
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      expect(screen.queryByRole("region", { name: /Safe Mode at the next restart/ }), JSON.stringify(state)).toBeNull();
+      cleanup();
+    }
   });
 });

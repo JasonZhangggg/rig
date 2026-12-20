@@ -13,6 +13,8 @@ import { checkScript, covers, inspectScript, localFile, placeOf, rulesVersion, r
 import type { Change } from "./client";
 import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { downloadRule, type DownloadOp } from "./download";
+import { installerRule, type RunInstallerOp } from "./installer";
+import { safeModeRule, type SafeModeOp } from "./safeMode";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
 import type { DiffRow } from "./model";
@@ -47,7 +49,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, and the protection ops). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | DownloadOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | DownloadOp | RunInstallerOp | SafeModeOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -96,6 +98,12 @@ export interface NativeRule<O extends NativeOp> {
   tier(op: O): Tier;
   /** It runs in the helper with admin rights, behind Windows' permission prompt, because Windows allows it no other way. */
   admin?: true;
+  /**
+   * It may be offered at tier 3 in a chat that read outside text, because what vouches for it isn't anything the chat
+   * read. Only runInstaller, from `installers.inTaintedChat` in rules/downloads.json: the maker's signature and Rig's own
+   * record of the download vouch for the file.
+   */
+  inTaintedChat?: true;
   /** Why this tier. */
   reasons(op: O): string[];
   /** A short past-tense title for the changes log. */
@@ -176,6 +184,8 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
     rows: (_op, before, after) => [[CLEAR_TEMP_WORDS.place, before?.trim() || "As it is now", after?.trim() || CLEAR_TEMP_WORDS.after]],
   },
   download: downloadRule,
+  runInstaller: installerRule,
+  safeMode: safeModeRule,
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */
@@ -186,6 +196,13 @@ function lineParts(line: string | undefined): [string, string] | [] {
 
 const nativeRule = (name: unknown): NativeRule<NativeOp> | undefined =>
   typeof name === "string" && Object.hasOwn(nativeOps, name) ? (nativeOps[name as NativeOp["name"]] as NativeRule<NativeOp>) : undefined;
+
+/** Whether a tier 3 step may still be shown in a chat that read outside text: only an op whose rule says so (`inTaintedChat`). */
+export function allowedWhenTainted(step: HelperStep | Step): boolean {
+  if (step.kind !== "native") return false;
+  const op = canonicalNative(step.op);
+  return typeof op !== "string" && nativeRule(op.name)!.inTaintedChat === true;
+}
 
 /** A native op's rows for the card and the changes log, or null when its kind has none of its own. */
 export function nativeRows(raw: NativeOp, before?: string, after?: string): DiffRow[] | null {
@@ -356,7 +373,7 @@ export function checkStep(step: Step, ctx: CheckContext = { tainted: false }): V
         tier = 3;
         reasons.push(`${lowers}.`);
       }
-      if (tier === 3 && ctx.tainted) return refuse(`${ruleWords("tainted")}.`, "tainted");
+      if (tier === 3 && ctx.tainted && !rule.inTaintedChat) return refuse(`${ruleWords("tainted")}.`, "tainted");
       // The helper's worker makes it with the person's own rights, unless Windows allows it only with admin rights.
       return { status: "allowed", tier, admin: rule.admin === true, commands: [], reasons, rulesVersion };
     }
@@ -689,6 +706,8 @@ export interface StepRpc {
   "command.read": { params: { script: string }; reply: { verdict: Refused } | { printed: string } };
   /** The protections that are off for now and how the last ones ended. Missing on helpers from before them. */
   "protection.reverts": { params: Record<string, never>; reply: RevertsReply };
+  /** Whether Windows is set to start in Safe Mode at the next restart (null when Rig can't tell), and whether this start was one. Missing on helpers from before it. */
+  "safeMode.state": { params: Record<string, never>; reply: { next: boolean | null; now: boolean } };
 }
 
 /** The part of the helper link that carries steps. */

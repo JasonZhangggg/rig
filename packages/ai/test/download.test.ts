@@ -38,7 +38,7 @@ describe("what Ask is told about downloads", () => {
     expect(JSON.stringify(tool("propose_change").input_schema)).toContain("exactly as the maker's page gives it");
     expect(JSON.stringify(tool("show_steps").input_schema)).toContain("links");
     expect(SYSTEM).toContain("propose a {download} step");
-    expect(SYSTEM).toContain("Rig never runs a downloaded file, and neither do you");
+    expect(SYSTEM).toContain("Never ask them to run a downloaded file another way");
     expect(SYSTEM).not.toContain("never a download");
   });
 

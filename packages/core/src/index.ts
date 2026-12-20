@@ -17,6 +17,8 @@ export * from "./drift";
 export * from "./change";
 export * from "./screen";
 export * from "./download";
+export * from "./installer";
+export * from "./safeMode";
 export * from "./fileEdit";
 export * from "./shorthand";
 export * from "./reads";

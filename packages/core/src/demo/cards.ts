@@ -29,6 +29,8 @@ interface DemoBase {
   drifts?: string[];
   /** Steps Rig offers when the change is refused. */
   steps?: string[];
+  /** What the result says it printed; for a native op, its own words on how it ended. */
+  output?: string;
 }
 
 export interface DemoCard extends DemoBase {
@@ -38,7 +40,7 @@ export interface DemoCard extends DemoBase {
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
-export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "download"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
+export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "download" | "runInstaller" | "safeMode"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
 export type AnyDemoCard = DemoCard | DemoNativeCard;
 
 const extensions: RecipeStep = { kind: "recipe", id: "fileExtensions", params: { state: "show" } };
@@ -219,6 +221,27 @@ export const demoDownloadCard: DemoNativeCard = {
   steps: ["Review the card below, and Rig downloads and checks the driver.", "Open the folder Rig kept it in and run the installer yourself."],
 };
 
+/** Starting the installer a download kept: the one red step a chat that read the maker's page may still offer. */
+export const demoInstallerCard: DemoNativeCard = {
+  key: "runInstaller", ask: "Run the AMD chipset installer Rig downloaded", asks: /run the .*installer|install the .*driver rig downloaded/,
+  says: "Rig can start the AMD chipset installer it downloaded, once it has checked it's still the same file and AMD signed it. Its window opens for you to click through.",
+  title: "Run the AMD chipset installer",
+  op: { name: "runInstaller", place: "C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\\AMD_Chipset_Software.exe", what: "AMD chipset driver for the MAG B650 TOMAHAWK WIFI" },
+  read: "AMD_Chipset_Software.exe in C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\n52.4 MB. Signed by Advanced Micro Devices, Inc., as when Rig downloaded it. SHA-256 9a1c44e07b2d.",
+  values: [], after: "AMD_Chipset_Software.exe in C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\n52.4 MB. Signed by Advanced Micro Devices, Inc., as when Rig downloaded it. SHA-256 9a1c44e07b2d.",
+  output: "The installer finished without an error (exit code 0).",
+};
+
+/** Safe Mode at the next start, before a firmware step that needs it. */
+export const demoSafeModeCard: DemoNativeCard = {
+  key: "safeMode", ask: "Turn on Safe Mode for the next start", asks: /safe mode/,
+  says: "Rig can set Windows to start in Safe Mode at the next restart. Rig won't restart it: you do, once you're ready.",
+  title: "Turn on Safe Mode at the next start",
+  op: { name: "safeMode", on: true },
+  read: "Next restart: Windows as usual\nDrive encryption on drive C: on",
+  values: [], after: "Next restart: Safe Mode (minimal)\nDrive encryption on drive C: on",
+};
+
 /** Windows' own repair tools, offered from Safety, never from the chat. Each reads what it looks at and can't be undone. */
 const repair = (key: "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles", read: string, after: string): DemoCard => {
   const recipe: RecipeStep = { kind: "recipe", id: key, params: {} };
@@ -285,7 +308,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, demoDownloadCard, ...demoSettingCards(), ...demoStoreAppCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, demoDownloadCard, demoInstallerCard, demoSafeModeCard, ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();
@@ -306,7 +329,7 @@ export function demoProposal(c: AnyDemoCard, id = `demo-${c.key}`): Proposal {
 }
 
 const result = (c: AnyDemoCard): RunResult => ({
-  before: c.read, after: c.after, output: "", alsoChanged: c.alsoChanged ?? [],
+  before: c.read, after: c.after, output: c.output ?? "", alsoChanged: c.alsoChanged ?? [],
   touches: touchesOf(c).map((touch, i) => ({ touch, before: c.values[i][0], after: c.values[i][1] })),
 });
 

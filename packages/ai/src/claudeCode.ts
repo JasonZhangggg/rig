@@ -238,7 +238,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       if (typeof made === "string" || !prompt) { onEvent({ type: "error", message: typeof made === "string" ? made : "Ask a question first." }); onEvent({ type: "done" }); return; }
       const { ctx, turn } = made;
       const s: ToolSession = {
-        tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), looks: [],
+        tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(turn.downloads ?? []), looks: [],
         question: [...req.messages].reverse().find((m) => m.from === "you")?.text ?? "", round: 0, resumes: 0,
       };
       const stream = new AnswerStream(ctx, s, onEvent);

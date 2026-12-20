@@ -18,11 +18,14 @@
 //
 // The one exception is an op that Windows allows only with admin rights
 // (firmware settings, a restart into firmware setup: Firmware.cs; a protection
-// turned off for a while and kept off: Protection.cs). It runs in
+// turned off for a while and kept off: Protection.cs; starting an installer
+// Rig downloaded: Installer.cs; Safe Mode at the next start: SafeMode.cs). It runs in
 // the helper itself, only after Windows' own permission prompt approved it
 // like an admin command, and it is Rig's own code calling Windows: it loads no
 // driver or program of anyone else's and takes nothing from the op but keys
-// into Rig's own table.
+// into Rig's own table. The installer step alone starts a program of someone
+// else's: a maker's installer, as a program of its own, never loaded into the
+// helper, and only the copy of a file Rig downloaded that its record vouches for.
 //
 // A new op is one class that implements INativeStep and one line in
 // NativeSteps.All (and one member of NativeOp and one entry of nativeOps in
@@ -151,6 +154,23 @@ public interface INativeStep
     /// The check of a step that was applied, before its undo, with what its check held when it ran.
     NativeCheck Recheck(JsonObject op, JsonObject held) => Check(op);
 
+    /// The check before an op is stored and before it runs, with the helper's own store of applied changes, for an op that
+    /// rests on an earlier one: the installer step finds its download's record there.
+    NativeCheck CheckWith(JsonObject op, CommandStore store) => Check(op);
+
+    /// Never-list places (sentinels) that are this op's own change: its own read back checks them, so a change there is no
+    /// hit. Safe Mode's is the boot settings.
+    IReadOnlySet<string> Owns => NoSentinels;
+
+    /// Never-list places an installer this op starts may change: listed on the result, not put back (a rule's `expects`).
+    IReadOnlySet<string> Expects => NoSentinels;
+
+    /// Make a new restore point for this op, not one from the last day, and run nothing when System Protection is on but
+    /// Windows didn't make one.
+    bool FreshRestorePoint => false;
+
+    static readonly IReadOnlySet<string> NoSentinels = new HashSet<string>();
+
     // The four below run only in the worker, as the person, with the op exactly as Check returned it, plus `held`.
 
     /// The state the op changes, as one line that reads the same whenever the state is the same. It is shown on the card,
@@ -170,7 +190,7 @@ public interface INativeStep
 public static class NativeSteps
 {
     /// Every native op the helper makes.
-    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new DownloadStep()];
+    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep()];
 
     /// Known only inside --selftest. Nothing that comes over the pipe can ask for these. The protection ops' own copies
     /// there know the test rows, and stand in for the real ones.

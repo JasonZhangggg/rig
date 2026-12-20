@@ -798,6 +798,17 @@ describe("LocalClient", () => {
       client.stop();
     });
 
+    it("still asks the helper about an installer step after the chat read outside text, and no other tier 3 step", async () => {
+      const { client, helper } = withCommands({ admin: true });
+      await client.start();
+      const installer: HelperStep = { kind: "native", op: { name: "runInstaller", place: "C:\\Rig\\Downloads\\download.msi.com\\intel_rst_w10\\SetupRST.exe", what: "Intel RST" } };
+      expect(await client.previewStep(client.id, installer, true)).toMatchObject({ outcome: "ready", verdict: { tier: 3 } });
+      expect(helper.calls).toEqual(["step.preview"]);
+      expect(await client.previewStep(client.id, { kind: "native", op: { name: "safeMode", on: true } }, true)).toMatchObject({ outcome: "refused", verdict: { why: "tainted" } });
+      expect(helper.calls).toEqual(["step.preview"]);
+      client.stop();
+    });
+
     it("runs the chat's script and command reads through the helper's command read", async () => {
       const { ai, asks } = readingAi([{ id: "a", kind: "cmdlet", command: "Get-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name MenuShowDelay" }, { id: "b", kind: "script", script: "Get-Service -Name wuauserv" }]);
       const helper = commandHelper();
