@@ -313,7 +313,8 @@ describe("applying a native step through the app", () => {
     fireEvent.click(restart);
     expect((await screen.findByRole("timer", {}, { timeout: 4000 })).textContent).toMatch(/^Restarting in (1:00|0:5\d)\. Save your work now\. Firmware setup opens next\.$/);
     fireEvent.click(screen.getByRole("button", { name: "Cancel restart" }));
-    expect(await screen.findByText("Restart cancelled. Windows may still open firmware setup the next time Atlas restarts.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText("Restart cancelled. Atlas starts Windows as usual next time.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.queryByText(/may still open firmware setup/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancel restart" })).toBeNull();
   });
 

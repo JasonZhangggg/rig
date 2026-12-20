@@ -132,7 +132,7 @@ The `firmware` native op sets one firmware (BIOS) setting from Rig's table, `pac
 Where Rig can't change a firmware setting, the chat gives the steps with `show_steps` and `firmwareSetup: true` (only to the Rig app on that PC). The app then draws its own button under the steps (`packages/ui/src/pages/chat/FirmwareRestart.tsx`); the model fills no field of it, since a chat that read a manual is marked.
 
 - **The op** `restartToFirmware` takes nothing but its name. Its read checks that the PC starts in UEFI mode and that the firmware's `OsIndicationsSupported` allows opening setup, and refuses while drive encryption is on or not known.
-- **Approval** is the usual path: preview, a nonce, the red card, then Windows' prompt. Apply runs `System32\shutdown.exe /r /fw /t 60` by its full path. The card counts down the minute with a Cancel button, which is the step's undo, `shutdown /a`. A cancelled restart may still open firmware setup next time, and the card says so. A command with `shutdown /fw` or `/o` is refused.
+- **Approval** is the usual path: preview, a nonce, the red card, then Windows' prompt. Apply runs `System32\shutdown.exe /r /fw /t 60` by its full path. The card counts down the minute with a Cancel button, which is the step's undo, `shutdown /a /fw`: `/a` stops the restart and `/fw` clears the firmware-setup flag, so the next restart starts Windows as usual. A command with `shutdown /fw` or `/o` is refused.
 - **After the restart** the helper compares the security chip, Secure Boot and virtualization with how they read before, and the app says what changed.
 
 ## Protections off for a while

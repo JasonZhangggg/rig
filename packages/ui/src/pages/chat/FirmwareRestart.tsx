@@ -75,7 +75,7 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
         <div className="proposal-head"><h3>{part.title(op)}</h3>{undo?.outcome === "undone" ? <span className="state-word">Cancelled</span> : <span className="state-word bad">Restarting</span>}</div>
         <div className="cc-facts">
           {undo?.outcome === "undone" ? (
-            <p className="cc-note" role="status">Restart cancelled. Windows may still open firmware setup the next time {pc.name} restarts.</p>
+            <p className="cc-note" role="status">Restart cancelled. {pc.name} starts Windows as usual next time.</p>
           ) : (
             <p className="cc-refused" role="timer" aria-live="off">{left > 0 ? `Restarting in ${clock(left)}. Save your work now.` : "Restarting now."} Firmware setup opens next.</p>
           )}

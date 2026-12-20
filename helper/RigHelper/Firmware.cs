@@ -424,9 +424,13 @@ public static class Firmware
         return (buf[0] & 1) == 1 ? (true, true, "Windows can open firmware setup at the next restart.") : (true, false, "This PC's firmware doesn't let Windows open its setup. Press its setup key (often Del, F2 or F10) as it starts.");
     }
 
+    /// The self-test's stand-in for shutdown.exe: it gets the arguments and returns an exit code. Only code in this process can set it.
+    internal static Func<string[], int>? TestOnlyShutdown { get; set; }
+
     /// Runs System32's shutdown.exe by its full path and returns its exit code. Never with a path or text from anyone else.
     public static int Shutdown(params string[] args)
     {
+        if (TestOnlyShutdown != null) return TestOnlyShutdown(args);
         var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe")) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory };
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi) ?? throw new RigException("Windows didn't start its restart program.");
@@ -608,9 +612,13 @@ sealed class RestartToFirmwareStep : INativeStep, IAfterRestart
 
     public string? Verify(JsonObject op) => null;
 
+    /// Cancel: /a stops the waiting restart, and with /fw it also clears the firmware-setup flag, so the next restart
+    /// starts Windows as usual (Microsoft's shutdown docs: "Combine with /fw to clear any pending boots to firmware").
+    public static readonly string[] CancelArgs = ["/a", "/fw"];
+
     public void Undo(JsonObject op, JsonObject back)
     {
-        int code = Firmware.Shutdown("/a");
+        int code = Firmware.Shutdown(CancelArgs);
         // 1116: no restart is waiting, because it already happened or was stopped.
         if (code != 0 && code != 1116) throw new RigException($"Windows didn't stop the restart (code {code}).");
     }
