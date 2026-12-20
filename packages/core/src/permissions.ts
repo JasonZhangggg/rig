@@ -118,6 +118,9 @@ const WORDS = {
   passwordType: "Rig never types into a password box. Type it yourself.",
 } as const;
 
+/** Why Plan only acted on nothing, for a step the gate refuses before `decide`, like opening an app. */
+export const PLAN_WORDS = WORDS.plan;
+
 const ALWAYS_WORDS: Record<AlwaysAsk, string> = {
   send: "This sends a message, so Rig asks every time.",
   pay: "This could buy or pay for something, so Rig asks every time.",

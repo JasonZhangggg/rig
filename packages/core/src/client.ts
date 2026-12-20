@@ -2,6 +2,7 @@
 // the demo each provide their own implementation, so the UI never knows where
 // the data comes from.
 
+import type { ComputerControls } from "./computerGate";
 import type { ChangeDrift } from "./drift";
 import type { ActionCall } from "./actions";
 import type { AppliedStep, ApplyReply, HelperStep, PreviewReply, Step, Tier, UndoReply } from "./change";
@@ -161,6 +162,8 @@ export type Log = (level: "info" | "warn" | "error", message: string) => void;
 export interface RigClient {
   readonly kind: "desktop" | "web" | "demo";
   readonly caps: Capabilities;
+  /** Desktop and demo: computer use's mode, Always allows, cards and Stop. Missing where Rig can't drive apps. */
+  readonly computer?: ComputerControls;
 
   account(): Promise<Account | null>;
   /** Desktop: what the first read of this PC is waiting on, while it's still going. */

@@ -7,6 +7,8 @@ import { AiUnavailable, type ReadNow, type RigAi } from "./ai";
 import { cleanAskContext } from "./askContext";
 import type { Manual, ManualHit, ManualPage } from "./manuals";
 import type { PC } from "./model";
+import type { ComputerHost } from "./computer";
+import type { ChatWho } from "./computerGate";
 import type { PCEvent, Recording, RecordingInfo, RecordingRequest } from "./recordings";
 import type { Inventory, SystemFacts } from "./telemetry";
 
@@ -27,6 +29,11 @@ export interface AiData {
   manualPage(id: string, mid: string, n: number): Promise<ManualPage | null>;
   /** The PC Rig runs on, for an AI app connected over MCP. Missing where Rig doesn't run on a PC. */
   here?(): Promise<AiHere | null>;
+  /**
+   * Computer use for one answer: looking and acting in this PC's windows through the app's gate. Call `done` when the
+   * answer ends. Missing where Rig can't drive apps.
+   */
+  computer?(who: ChatWho): ComputerHost & { done(): void };
 }
 
 export interface AiHere {

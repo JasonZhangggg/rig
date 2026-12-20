@@ -4,6 +4,7 @@
 // first), and, when signed in, uploads the view so the website shows it and
 // reaches the other PCs on the account.
 
+import { ComputerGate, type ScreenHelper } from "./computerGate";
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "./manuals";
 import { searchPages } from "./manualSearch";
 import { factsFromManual, type ManualFacts } from "./manualFacts";
@@ -142,6 +143,8 @@ export interface LocalOptions {
   approveStep?: ((nonce: string, hash: string) => Promise<void>) | null;
   /** The person's own AI, which answers on this device. */
   ai?: RigAi | null;
+  /** The helper's screen verbs. With them, Rig's AI can look at and act in apps through the gate in `computer`. */
+  screen?: ScreenHelper | null;
 }
 
 const EVENTS_DAYS = 30;
@@ -235,10 +238,14 @@ export class LocalClient implements RigClient {
 
   /** Past Ask conversations, in the app's own store on this PC. */
   readonly chatStore: ChatStore;
+  /** Computer use's gate, with its mode and Always allows in this PC's store. */
+  readonly computer?: ComputerGate;
 
   constructor(private link: HelperLink, private store: LocalStore, private cloud: CloudClient | null, opts: LocalOptions = {}) {
     this.chatStore = kvChats(store);
-    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts };
+    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, screen: null, ...opts };
+    if (this.o.screen) this.computer = new ComputerGate({ helper: this.o.screen, store });
+    else delete (this.aiData as Partial<AiData>).computer;
     this.recorder = new Recorder({
       pcId: () => this.id, source: link, store, now: () => this.o.now(), limits: () => limitsOf(this.view()), chip: () => this.chip,
       onChange: () => this.emitRecordings(),
@@ -1351,6 +1358,7 @@ export class LocalClient implements RigClient {
     changes: (id) => this.changes(id),
     searchManuals: (id, q, o) => this.searchManuals(id, q, o),
     manualPage: (id, mid, n) => this.manualPage(id, mid, n),
+    computer: (who) => this.computer!.host(who),
     here: async () => {
       await this.start().catch(() => {});
       const live = await this.liveAsk();

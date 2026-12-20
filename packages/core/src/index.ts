@@ -108,3 +108,4 @@ export * from "./ai";
 export * from "./aiData";
 export * from "./windowsSettings";
 export * from "./computer";
+export * from "./computerGate";
