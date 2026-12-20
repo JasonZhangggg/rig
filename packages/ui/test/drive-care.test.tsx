@@ -43,7 +43,8 @@ describe("Check and tidy", () => {
     expect(ssd.getByRole("button", { name: "Scan for errors" })).toBeTruthy();
     expect(ssd.getByRole("button", { name: "Optimize" })).toBeTruthy();
     const hdd = await area("Seagate BarraCuda 4 TB");
-    expect(await hdd.findByText("Last optimized 10 days ago. Windows optimizes it every week.")).toBeTruthy();
+    // Past a week it says the day.
+    expect(await hdd.findByText(/^Last optimized on [A-Z][a-z]{2} \d{1,2}(, \d{4})?\. Windows optimizes it every week\.$/)).toBeTruthy();
     expect(hdd.queryByText(/TRIM/)).toBeNull();
   }, 20_000);
 
