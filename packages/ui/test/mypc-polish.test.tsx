@@ -182,6 +182,15 @@ describe("The battery's page", () => {
     expect(screen.queryByText("Capacity now")).toBeNull();
     expect(screen.getByText("Cycles")).toBeTruthy();
   });
+
+  it("says how worn the battery is on Battery life too, where people look for it", async () => {
+    await openBattery("demo-comet");
+    expect(screen.getByRole("tab", { name: "Battery life" }).getAttribute("aria-selected")).toBe("true");
+    const panel = screen.getByRole("tabpanel");
+    within(panel).getByText((_, el) => el?.classList.contains("batt-wear") === true && el.textContent === "Battery health: a full charge holds 68.9 Wh of 73 Wh, 94% of new.");
+    // One line, not the Specs tab's bar again.
+    expect(within(panel).queryByRole("region", { name: "Battery health" })).toBeNull();
+  });
 });
 
 describe("The heat line under a part's sentence", () => {
