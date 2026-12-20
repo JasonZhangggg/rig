@@ -1,7 +1,9 @@
 // A pretend Claude for tests: each call to the stream answers with the next scripted message, streamed the way Claude's are.
 import type { Streamer } from "./chat";
 
-export type FakeRound = { text?: string; tool?: { name: string; input: unknown }; tools?: { name: string; input: unknown }[]; blocks?: unknown[]; stop?: string; /** Fails after streaming the text, like a dropped connection. */ fail?: boolean };
+/** One tool call. `toolset` marks a member of a toolset, like "computer", whose name is the member's. */
+export type FakeUse = { name: string; input: unknown; toolset?: string };
+export type FakeRound = { text?: string; tool?: FakeUse; tools?: FakeUse[]; blocks?: unknown[]; stop?: string; /** Fails after streaming the text, like a dropped connection. */ fail?: boolean };
 
 /** A pretend Claude: each round answers with the next scripted message. `blocks` are server tool blocks, like a web fetch, put before the tool calls. */
 export function fakeClaude(rounds: FakeRound[]) {
@@ -22,7 +24,7 @@ export function fakeClaude(rounds: FakeRound[]) {
           }
           content.push(...(r.blocks ?? []));
           const uses = [...(r.tool ? [r.tool] : []), ...(r.tools ?? [])];
-          uses.forEach((u, n) => content.push({ type: "tool_use", id: n ? `tu_${i}_${n}` : `tu_${i}`, name: u.name, input: u.input }));
+          uses.forEach((u, n) => content.push({ type: "tool_use", id: n ? `tu_${i}_${n}` : `tu_${i}`, name: u.name, input: u.input, ...(u.toolset ? { toolset_name: u.toolset } : {}) }));
           // Tool calls stream as Claude's do: the block opens empty, its input comes as JSON, then it closes.
           content.forEach((b, index) => {
             const block = b as { type: string; input?: unknown };

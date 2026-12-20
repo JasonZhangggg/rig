@@ -2,7 +2,7 @@
 // (AiData). Nothing here is signed: the device runs the AI itself, so it reads the PC right away and keeps each answer's
 // taint as a plain mark on the answer.
 
-import type { AiData, Change, ChatRequest, Manual, ReadNow } from "@rig/core";
+import type { AiData, Change, ChatRequest, ComputerCaller, Manual, ReadNow } from "@rig/core";
 import type { ChatContext, Turn } from "./chat";
 import type { PageMatch } from "./manuals";
 
@@ -18,7 +18,7 @@ export function historyTainted(messages: ChatRequest["messages"]): boolean {
 }
 
 /** The answer's context and turn, or why Rig can't answer about this PC, in plain words. */
-export async function chatContext(req: ChatRequest, data: AiData, now: Date, read?: ReadNow): Promise<{ ctx: ChatContext; turn: Turn } | string> {
+export async function chatContext(req: ChatRequest, data: AiData, now: Date, read?: ReadNow, by: ComputerCaller["by"] = "chat"): Promise<{ ctx: ChatContext; turn: Turn } | string> {
   const id = req.machineId;
   const known = await data.machine(id).catch(() => null);
   // The Rig app on the PC sends its live view; elsewhere the answer is about the PC's last upload.
@@ -31,12 +31,15 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     data.changes ? data.changes(id).catch((): Change[] => []) : [],
   ]);
   const live = !!base.live;
+  // App windows only from the Rig app on the PC, which reads it live; the app gates them as this caller's.
+  const computer = live && read ? data.computer?.({ by, chat: req.chatId ?? "device" }) ?? undefined : undefined;
   const ctx: ChatContext = {
     ...base, now, events, recordings, manuals, changes,
     ...(typeof req.tz === "string" && req.tz.length <= 64 ? { timeZone: req.tz } : {}),
     ...(live && Array.isArray(req.probes) ? { probes: req.probes } : {}),
     ...(live && req.steps === true ? { commandSteps: true, ...(req.recipes === true ? { recipeSteps: true } : {}) } : {}),
     ...(live && read ? { readNow: read } : live ? { readsOff: "Rig's helper on this PC can't look at its settings yet. Update Rig." } : {}),
+    ...(computer ? { computer } : {}),
     ...(known ? {
       startRecording: (r) => data.record(id, r),
       readRecording: (rid) => data.recording(id, rid),

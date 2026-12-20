@@ -84,6 +84,15 @@ export interface PermissionAsk {
   crop?: string;
 }
 
+/**
+ * Who is driving, for the app's gate. Only Rig's own chat (the API key way) gets the person's mode and Always allows;
+ * Rig's Claude Code runs and AI apps over MCP always ask. `chat` scopes the "let Rig look at this app" question.
+ */
+export interface ComputerCaller {
+  by: "chat" | "claude-code" | "mcp";
+  chat: string;
+}
+
 export interface ComputerHost {
   /** The current mode, for the AI's words only. The gate reads it again at act time. */
   mode(): Mode;
