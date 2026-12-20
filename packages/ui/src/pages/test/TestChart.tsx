@@ -65,8 +65,12 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
           const top = li * (H + GAP) + 16;
           const vals = lane.series.flatMap((s) => samples.map((x) => x[s.key]).filter((v): v is number => typeof v === "number"));
           const lim = lane.unit === "temp" ? lane.series.map((s) => limits[s.part]).filter((v): v is number => !!v) : [];
-          const range = (vs: number[], zero: boolean): [number, number] => {
-            const lo = zero ? 0 : Math.min(...vs), hi = Math.max(...vs);
+          // A scale of its own spans at least 15% of the reading, so a clock that held within a few MHz draws
+          // flat instead of filling the lane with its noise.
+          const range = (vs: number[], zero: boolean, own = false): [number, number] => {
+            let lo = zero ? 0 : Math.min(...vs), hi = Math.max(...vs);
+            const least = own ? Math.abs(hi) * 0.15 : 0;
+            if (hi - lo < least) { const mid = (hi + lo) / 2; lo = mid - least / 2; hi = mid + least / 2; }
             const pad = Math.max(1, (hi - lo) * 0.12);
             return [zero ? 0 : lo - pad, hi + pad];
           };
@@ -75,17 +79,17 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
             <g key={lane.title} className="tc-lane">
               <text className="tc-title" x={LEFT} y={top - 6}>{lane.title}</text>
               <line className="tc-base" x1={LEFT} x2={LEFT + plotW} y1={top + H} y2={top + H} />
-              {lane.unit === "temp" && lane.series.map((s) => {
-                const l = limits[s.part];
-                if (!l) return null;
-                const y = top + H - ((l - shared[0]) / (shared[1] - shared[0])) * H;
-                return <g key={`lim-${s.part}`} className={`tc-limit ${PART_CLASS[s.part]}`}><line x1={LEFT} x2={LEFT + plotW} y1={y} y2={y} /><text x={LEFT + plotW + 6} y={y + 4}>limit {temp(l)}</text></g>;
-              })}
+              {lane.unit === "temp" && limitLines(lane.series, limits, (l) => top + H - ((l - shared[0]) / (shared[1] - shared[0])) * H, temp).map((m) => (
+                <g key={`lim-${m.part}`} className={`tc-limit ${PART_CLASS[m.part]}`}>
+                  <line x1={LEFT} x2={LEFT + plotW} y1={m.y} y2={m.y} />
+                  {m.text && <text x={LEFT + 4} y={m.y - 5}>{m.text}</text>}
+                </g>
+              ))}
               <g clipPath={`url(#${clip})`}>
                 {lane.series.map((s) => {
                   const pts = samples.filter((p) => typeof p[s.key] === "number");
                   if (pts.length < 2) return null;
-                  const [lo, hi] = lane.own ? range(pts.map((p) => p[s.key] as number), false) : shared;
+                  const [lo, hi] = lane.own ? range(pts.map((p) => p[s.key] as number), false, true) : shared;
                   const y = (v: number) => top + H - ((v - lo) / (hi - lo)) * H;
                   const d = pts.map((p, i) => `${i ? "L" : "M"}${x(p.s).toFixed(1)},${y(p[s.key] as number).toFixed(1)}`).join("");
                   return <path key={s.key} className={`tc-line ${PART_CLASS[s.part]}`} d={d} />;
@@ -116,4 +120,18 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
       )}
     </div>
   );
+}
+
+/**
+ * Each part's temperature limit as a dashed line, named at its left end where the lines start low, clear of the
+ * readings named on the right. Two limits close together share one name, so the words never sit on each other.
+ */
+function limitLines(series: Series[], limits: { cpu?: number; gpu?: number }, yOf: (l: number) => number, temp: (v: number) => string): { part: "cpu" | "gpu"; y: number; text?: string }[] {
+  const lines = series.flatMap((s) => (limits[s.part] ? [{ part: s.part, l: limits[s.part]!, y: yOf(limits[s.part]!), name: s.name }] : [])).sort((a, b) => a.y - b.y);
+  if (lines.length === 1) return [{ part: lines[0].part, y: lines[0].y, text: `limit ${temp(lines[0].l)}` }];
+  if (lines.length === 2 && lines[1].y - lines[0].y < 14) {
+    const words = lines[0].l === lines[1].l ? `Limit ${temp(lines[0].l)}, both` : `Limits: ${lines.map((x) => `${x.name.toLowerCase()} ${temp(x.l)}`).join(", ")}`;
+    return [{ part: lines[0].part, y: lines[0].y, text: words }, { part: lines[1].part, y: lines[1].y }];
+  }
+  return lines.map((x) => ({ part: x.part, y: x.y, text: `${x.name} limit ${temp(x.l)}` }));
 }
