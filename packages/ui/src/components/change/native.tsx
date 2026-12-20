@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { atLabel, canonicalNative, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { atLabel, canonicalNative, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -32,6 +32,10 @@ interface NativePart<O extends NativeOp> {
   back?(op: O, look?: ScreenLook): string;
   /** The Undo button's own words, or "none" when the step has nothing to undo. */
   button?: string | "none";
+  /** A tier 1 or 2 card's answer to "Can it be undone", when it isn't Rig's usual copy and Undo: like a scan, which changes nothing. */
+  undo?(op: O): string;
+  /** It changes nothing Undo could put back, so the Changes page offers no Undo for it either. */
+  nothing?: true;
 }
 
 /**
@@ -210,8 +214,42 @@ const clearTemp: NativePart<ClearTempOp> = {
   button: "none",
 };
 
+/** The drive the helper's restore point line is about: "C: newest restore point …" is C:. */
+const lineDrive = (read: string | undefined) => /^([A-Z]:) /.exec(read ?? "")?.[1];
+
+/** Making a restore point, or turning System Protection on, from the Safety tab. Neither has an Undo. */
+const restorePoint: NativePart<RestorePointOp> = {
+  does: (op) => RESTORE_POINT_WORDS[op.action].does,
+  title: (op) => RESTORE_POINT_WORDS[op.action].title,
+  where: (_op, read) => { const d = lineDrive(read); return d ? [{ label: "Drive", value: d }] : []; },
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  undo: (op) => RESTORE_POINT_WORDS[op.action].undo,
+  done: (op, result) => {
+    if (op.action === "turnOn") {
+      const d = lineDrive(result.after) ?? "the drive Windows is on";
+      return <p className="cc-note" role="status">{`System Protection is on for ${d}. Windows makes restore points before updates and driver installs now, and Rig can make one before a change.`}</p>;
+    }
+    const n = newestLine(result.after);
+    return <p className="cc-note" role="status">{`Windows made a restore point${n ? `: ${pointWhen(new Date(n.at.replace(" ", "T")).getTime())}` : ""}. It's at the top of the list on the Safety tab.`}</p>;
+  },
+  button: "none",
+  nothing: true,
+};
+
+/** Windows' own System Restore window, from the button under a roll back's steps. Rig rolls nothing back itself. */
+const openSystemRestore: NativePart<OpenSystemRestoreOp> = {
+  does: () => OPEN_RESTORE_WORDS.does,
+  title: () => OPEN_RESTORE_WORDS.title,
+  where: () => [{ label: "Program", value: "System Restore (rstrui.exe), part of Windows" }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  undo: () => OPEN_RESTORE_WORDS.undo,
+  done: () => <p className="cc-note" role="status">System Restore is open. Follow the steps there: pick the restore point, then Next and Finish. Nothing changes if you close it.</p>,
+  button: "none",
+  nothing: true,
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, restorePoint, openSystemRestore };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {
@@ -230,7 +268,7 @@ export function nativeOf(raw: unknown, looks?: ScreenLook[]): { op: NativeOp; pa
 /** Whether Rig won't put this native op back, by its part's own words. */
 export function nativeNoUndo(raw: unknown): boolean {
   const n = nativeOf(raw);
-  return !!n?.part.red?.(n.op).noUndo;
+  return !!n?.part.red?.(n.op).noUndo || !!n?.part.nothing;
 }
 
 /** Rig's own sentence on a native op, when its kind makes one, or null. */

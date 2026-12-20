@@ -634,6 +634,8 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 .cc-arrow { color: var(--text-3); }
 .cc-plain { gap: 4px; }
 .cc-plain li { overflow-wrap: anywhere; }
+.cc-steps { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 20px; }
+.cc-steps li { overflow-wrap: anywhere; }
 .cc-note, .cc-refused, .cc-undo-line, .cc-reach { margin: 0; font-size: 13px; color: var(--text-2); }
 .cc-refused { font-size: inherit; color: var(--text); font-weight: 500; }
 .cc-undo-line { padding-left: 12px; border-left: 2px solid var(--good-mark); color: var(--text); }

@@ -31,6 +31,7 @@ export * from "./askContext";
 export * from "./health";
 export * from "./safety";
 export * from "./recovery";
+export * from "./restorePoints";
 export * from "./limits";
 export * from "./diagnose";
 export * from "./incidents";

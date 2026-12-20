@@ -22,6 +22,7 @@ import { applyToFacts, demoNow, demoSaverPower } from "./apply";
 import { batteryView } from "../battery";
 import { CHARGE_SETTING, chargeReadable, type ChargeRead } from "../chargeLimit";
 import { firmwareMakerOf } from "../firmware";
+import { MADE_NOW_NAME, rollbackSteps } from "../restorePoints";
 import { demoSleepLog } from "./battery";
 import { MemoryStore } from "../local";
 import { kvChats, memoryKV, type ChatStore } from "../chats";
@@ -57,7 +58,7 @@ export { DEMO_RECORDING_ID, demoEvents, demoProcesses, demoRecording } from "./l
 export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
 export { demoNetwork } from "./network";
-export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
+export { demoApply, demoCards, demoRestoreCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
 export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
@@ -75,7 +76,13 @@ export function freshSecurity(facts: SystemFacts, now: number): SystemFacts {
       ...s, readAt: s.readAt + by,
       updates: s.updates && { ...s.updates, lastInstalledAt: at(s.updates.lastInstalledAt), restartSince: at(s.updates.restartSince) },
       backup: s.backup && { ...s.backup, fileHistoryAt: at(s.backup.fileHistoryAt) },
-      recovery: s.recovery && { ...s.recovery, restorePoints: s.recovery.restorePoints && { ...s.recovery.restorePoints, newestAt: at(s.recovery.restorePoints.newestAt) } },
+      recovery: s.recovery && {
+        ...s.recovery,
+        restorePoints: s.recovery.restorePoints && {
+          ...s.recovery.restorePoints, newestAt: at(s.recovery.restorePoints.newestAt),
+          ...(s.recovery.restorePoints.points ? { points: s.recovery.restorePoints.points.map((p) => ({ ...p, at: p.at + by })) } : {}),
+        },
+      },
     },
   };
 }
@@ -98,6 +105,26 @@ function demoChargeRead(p: DemoPC): ChargeRead | null {
   if (!maker || !chargeReadable(p.inv)) return null;
   const on = p.changes.some((c) => c.status === "applied" && c.applied.some((a) => a.step.kind === "native" && a.step.op.name === "firmware" && a.step.op.setting === CHARGE_SETTING && a.step.op.value === "on"));
   return { maker, now: on ? "on" : "off", canSet: true };
+}
+
+/**
+ * What the demo's restore point cards change in the PC's safety readings, as the helper would read them next: a new
+ * restore point from Make one now, System Protection on for C: once it's turned on.
+ */
+function demoRestoreApplied(facts: SystemFacts, key: string) {
+  const r = facts.security?.recovery?.restorePoints;
+  if (!r) return;
+  const now = Date.now();
+  if (key === "restorePoint:make") {
+    const seq = Math.max(0, ...(r.points ?? []).map((p) => p.seq)) + 1;
+    r.points = [{ seq, at: now, name: MADE_NOW_NAME, type: 12 }, ...(r.points ?? [])];
+    r.count = (r.count ?? 0) + 1;
+    r.newestAt = now;
+    if (r.space) r.space = { ...r.space, usedBytes: r.space.usedBytes + 310 * 1024 ** 2 };
+  } else if (key === "restorePoint:turnOn") {
+    r.drives = (r.drives ?? []).map((d) => (d.drive === "C:" ? { ...d, on: true } : d));
+    r.space = { usedBytes: 0, maxBytes: 51_200_000_000, driveBytes: 1_024_209_543_168 };
+  }
 }
 
 interface DemoPC { inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number }
@@ -468,6 +495,7 @@ export class DemoClient implements RigClient {
     await sleep(400 * DemoClient.pace);
     const reply = demoApply(card);
     if (reply.outcome !== "applied") return reply;
+    demoRestoreApplied(p.facts, card.key);
     const step = demoStep(card);
     const rows = runRows(reply.result, step);
     const tier = cardTier([step]);
@@ -477,6 +505,14 @@ export class DemoClient implements RigClient {
     });
     this.emit(id);
     return reply;
+  }
+
+  /** Windows' System Restore window, only from the button the person pressed (the real route's `byPerson`). */
+  async previewOpenSystemRestore(id: string): Promise<PreviewReply> {
+    const card = demoCardByStep({ kind: "native", op: { name: "openSystemRestore" } });
+    if (!this.pcs[id] || !card) throw new Error("The demo can only read its own example changes.");
+    await sleep(300 * DemoClient.pace);
+    return demoPreview(card, false, true);
   }
 
   async undoStep(id: string, undoId: string, force?: boolean): Promise<UndoReply> {
@@ -538,6 +574,12 @@ export class DemoClient implements RigClient {
       await doing("Writing out the steps");
       await say("Here's how to do it yourself in Windows Security. Rig doesn't change anything.");
       onEvent({ type: "steps", steps: refused.steps! });
+    } else if (/roll (it |the pc |my pc )?back|system restore|go back to a restore point/.test(q)) {
+      // Rig never rolls back itself: the steps, with the app's button that opens Windows' own window.
+      const newest = p.facts.security?.recovery?.restorePoints?.points?.[0];
+      await doing("Reading your restore points");
+      await say("Rig doesn't roll back by itself, but Windows' System Restore can. It restarts the PC and removes apps and drivers installed after the point you pick; your files stay.");
+      onEvent({ type: "steps", steps: newest ? rollbackSteps(newest) : rollbackSteps({ at: Date.now(), name: "" }), systemRestore: true });
     } else if (card?.key === "restartToFirmware") {
       await doing("Reading your BIOS settings");
       await say(card.says);

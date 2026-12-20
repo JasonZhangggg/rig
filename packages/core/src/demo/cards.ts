@@ -9,6 +9,7 @@ import type { ScreenLook } from "../screen";
 import { recipeCommand, recipeDoes, recipeOf, setSteps, STORE_APPS, type RecipeStep } from "../shorthand";
 import { recipeWrites, SETTING_RECIPES, storeAppStep, windowsRead, type SettingsRead } from "../windowsSettings";
 import { FIRMWARE_SETTINGS } from "../firmware";
+import { RESTORE_POINT_WORDS, OPEN_RESTORE_WORDS } from "../restorePoints";
 
 interface DemoBase {
   /** A question that brings this card up in the demo chat. */
@@ -38,7 +39,14 @@ export interface DemoCard extends DemoBase {
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
-export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
+export interface DemoNativeCard extends DemoBase {
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore";
+  op: NativeOp;
+  /** What the helper found in the app's window, for a screen step. */
+  look?: ScreenLook;
+  /** Only from a button the person pressed in the app (`byPerson`): previewed through its own route, never previewStep. */
+  byPerson?: true;
+}
 export type AnyDemoCard = DemoCard | DemoNativeCard;
 
 const extensions: RecipeStep = { kind: "recipe", id: "fileExtensions", params: { state: "show" } };
@@ -207,6 +215,35 @@ export const demoClearTempCard: DemoNativeCard = {
   values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
 };
 
+/** A local time as the helper writes it in a restore point line: "2026-12-20 14:02". */
+const stamp = (ms: number) => {
+  const d = new Date(ms), p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+/**
+ * Restore points from the Safety tab: one made now on Atlas (its newest, #44, is three days old), System Protection
+ * turned on for Comet's C: (it's off there), and Windows' own System Restore window opened from a roll back's steps.
+ */
+export const demoRestoreCards: DemoNativeCard[] = [
+  {
+    key: "restorePoint:make", ask: "Make a restore point", asks: /make (a |me a )?restore point|create (a )?restore point/,
+    says: "Windows can save a restore point now, so there's something to go back to before you try something risky. It changes no setting, so there's nothing to undo.",
+    title: RESTORE_POINT_WORDS.make.title, op: { name: "restorePoint", action: "make" },
+    // Read when asked, so the times follow the demo's clock.
+    get read() { return `C: newest restore point #44 made ${stamp(Date.now() - 3 * 864e5)}`; }, values: [], get after() { return `C: newest restore point #45 made ${stamp(Date.now())}`; },
+  },
+  {
+    key: "restorePoint:turnOn", ask: "Turn on System Protection", asks: /turn on (system protection|system restore|restore points)/,
+    says: "System Protection is off for C:, so Windows makes no restore points. Turning it on lets Windows and Rig make one before a risky change.",
+    title: RESTORE_POINT_WORDS.turnOn.title, op: { name: "restorePoint", action: "turnOn" }, read: "C: System Protection off", values: [], after: "C: System Protection on",
+  },
+  {
+    key: "openSystemRestore", ask: "", asks: /(?!)/, says: "", title: OPEN_RESTORE_WORDS.title, op: { name: "openSystemRestore" },
+    read: "System Restore isn't open", values: [], after: "System Restore is open", byPerson: true,
+  },
+];
+
 /** Windows' own repair tools, offered from Safety, never from the chat. Each reads what it looks at and can't be undone. */
 const repair = (key: "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles", read: string, after: string): DemoCard => {
   const recipe: RecipeStep = { kind: "recipe", id: key, params: {} };
@@ -273,7 +310,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoSettingCards(), ...demoStoreAppCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();
@@ -281,8 +318,8 @@ const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();
 const looksOf = (c: AnyDemoCard) => ("look" in c && c.look ? [c.look] : []);
 
 /** What the helper would answer when it previews this card's command. */
-export function demoPreview(c: AnyDemoCard, tainted = false): PreviewReply {
-  const verdict = checkStep(stepOf(c), { tainted, looks: looksOf(c) });
+export function demoPreview(c: AnyDemoCard, tainted = false, byPerson = false): PreviewReply {
+  const verdict = checkStep(stepOf(c), { tainted, looks: looksOf(c), byPerson });
   if (verdict.status === "refused") return { outcome: "refused", verdict };
   return { outcome: "ready", nonce: `demo-${c.key}-${++reads}`, expiresAt: expires(), verdict, read: c.read, touches: touchesOf(c).map((touch, i) => ({ touch, value: c.values[i][0] })) };
 }
@@ -310,7 +347,7 @@ export const demoStep = stepOf;
 
 /** What the helper would answer when the person applies this card. */
 export function demoApply(c: AnyDemoCard): ApplyReply {
-  const preview = demoPreview(c);
+  const preview = demoPreview(c, false, "byPerson" in c && !!c.byPerson);
   if (preview.outcome === "refused") return { outcome: "refused", verdict: preview.verdict };
   if (c.rollsBack) {
     return {
