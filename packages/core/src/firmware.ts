@@ -126,9 +126,9 @@ export function firmwareRows(op: FirmwareOp, before?: string, after?: string): D
 }
 
 export const RESTART_WORDS = {
-  tier: "Restarts this PC in one minute and opens its firmware setup. Save your work first; Cancel stops it.",
-  title: "Restarted into firmware setup",
-  row: ["Next restart", "Starts Windows", "Opens firmware setup"] as DiffRow,
+  tier: "Restarts this PC in one minute and opens its BIOS setup. Save your work first; Cancel stops it.",
+  title: "Restarted into BIOS setup",
+  row: ["Next restart", "Starts Windows", "Opens BIOS setup"] as DiffRow,
 };
 
 /**

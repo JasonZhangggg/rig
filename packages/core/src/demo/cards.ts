@@ -175,12 +175,13 @@ export const demoNativeCards: DemoNativeCard[] = [
   },
   {
     key: "restartToFirmware", ask: "How do I turn on Secure Boot?", asks: /secure boot|firmware setup|bios/,
-    says: "This PC's maker doesn't let Windows change Secure Boot, so it's done in firmware setup. Here are the steps from your board's manual.",
-    title: "Restart into firmware setup",
+    says: "This PC's maker doesn't let Windows change Secure Boot, so it's done in BIOS setup.",
+    title: "Restart into BIOS",
     op: { name: "restartToFirmware" },
-    read: "Windows can open firmware setup at the next restart.\nDrive encryption on drive C: off",
+    read: "Windows can open BIOS setup at the next restart.\nDrive encryption on drive C: off",
     values: [], after: "",
-    steps: ["Save your work.", "Restart into firmware setup with the button below.", "Open the Boot tab, then Secure Boot.", "Set Secure Boot to Enabled.", "Press F10 to save and restart."],
+    // Without a read manual: the usual places, not any one board's. With one, the demo's chat takes the path from it.
+    steps: ["Save your work.", "Restart into BIOS with the button below.", "Find Secure Boot, usually under Security or Boot.", "Set Secure Boot to Enabled.", "Save and exit, often with F10."],
   },
 ];
 
