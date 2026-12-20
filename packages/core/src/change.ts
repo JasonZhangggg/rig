@@ -12,13 +12,18 @@ import { actionInfo, titleFor, validateCall, type ActionCall } from "./actions";
 import { checkScript, covers, inspectScript, localFile, placeOf, rulesVersion, ruleWords, textLowersProtection, textNeedsAdmin, textOnNeverList, unpaired, type ScriptUse, type Write } from "./check";
 import type { Change } from "./client";
 import { driverCleanupRule, driverVersionRule, type DriverCleanupOp, type DriverVersionOp } from "./drivers";
+import { diskSetupRule, type DiskSetupOp } from "./diskSetup";
+import { driveCareRule, type DriveCareOp } from "./driveCare";
 import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
 import type { DiffRow } from "./model";
+import { canonicalConvertToGpt, GPT_WORDS, gptRows, type ConvertToGptOp } from "./bootDisk";
+import { canonicalMemoryTest, MEMORY_TEST_WORDS, memoryTestRows, type MemoryTestOp } from "./memoryTest";
 import { protectionKeepRule, protectionRule, type ProtectionKeepOp, type ProtectionOp, type RevertNote, type RevertsReply } from "./protection";
 import rulesJson from "./rules/commands.json";
 import { lookTakes, screenWords, type ScreenLook, type ScreenLookReply } from "./screen";
+import { openSystemRestoreRule, restorePointRule, type OpenSystemRestoreOp, type RestorePointOp } from "./restorePoints";
 import { recipeCommand, type RecipeStep } from "./shorthand";
 
 /** 0 read, 1 reversible fix, 2 general or disruptive, 3 no undo or lowers a protection. Never is a refusal, not a tier. */
@@ -44,10 +49,10 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
 
 /**
  * A change the helper's own code makes: as the person and never elevated, or, for the few ops whose rule says `admin`,
- * in the helper itself after Windows' permission prompt (firmware, and the protection ops). A new op is one member here, one entry in `nativeOps`, and one
+ * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | DriverVersionOp | DriverCleanupOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -166,6 +171,22 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
     title: () => RESTART_WORDS.title,
     rows: () => [RESTART_WORDS.row],
   },
+  memoryTest: {
+    canonical: canonicalMemoryTest,
+    tier: () => 3,
+    admin: true,
+    reasons: () => [MEMORY_TEST_WORDS.tier],
+    title: (op) => MEMORY_TEST_WORDS.title[op.when],
+    rows: memoryTestRows,
+  },
+  convertToGpt: {
+    canonical: canonicalConvertToGpt,
+    tier: () => 3,
+    admin: true,
+    reasons: () => [GPT_WORDS.tier],
+    title: () => GPT_WORDS.title,
+    rows: gptRows,
+  },
   protection: protectionRule,
   protectionKeep: protectionKeepRule,
   clearTemp: {
@@ -177,6 +198,10 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   },
   driverVersion: driverVersionRule,
   driverCleanup: driverCleanupRule,
+  diskSetup: diskSetupRule,
+  restorePoint: restorePointRule,
+  openSystemRestore: openSystemRestoreRule,
+  driveCare: driveCareRule,
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */
@@ -230,7 +255,7 @@ export type Touch =
 /** One command Rig found in a script, in plain words for the card, and which of the step's scripts it is in. */
 export interface FoundCommand { name: string; says: string; tier: Tier; script: ScriptUse }
 
-/** `never`: on the never list. `refused`: something Rig can't check. `notRead`: a read script that does more than look. `tainted`: tier 3 after the chat read outside text. */
+/** `never`: one of Rig's hard blocks. `refused`: something Rig can't check. `notRead`: a read script that does more than look. `tainted`: a screen step from a look that held outside text. */
 export type Refusal = "never" | "refused" | "notRead" | "tainted";
 
 export interface Refused {
@@ -263,6 +288,9 @@ export interface CheckContext {
   /** The step comes from a button the person pressed in the Rig app, not from Claude. Only the app's own code sets it. */
   byPerson?: boolean;
 }
+
+/** Why a red card in a chat that has read outside text asks for its typed word, as one of the card's reasons. */
+export const taintedReason = `${ruleWords("tainted")}.`;
 
 /** Programs that run only as the person, never with admin rights (`person` in the rules). */
 const asPerson = new Set((rulesJson.commands as unknown as { name: string; person?: boolean }[]).filter((e) => e.person).map((e) => e.name.toLowerCase()));
@@ -357,7 +385,8 @@ export function checkStep(step: Step, ctx: CheckContext = { tainted: false }): V
         tier = 3;
         reasons.push(`${lowers}.`);
       }
-      if (tier === 3 && ctx.tainted) return refuse(`${ruleWords("tainted")}.`, "tainted");
+      // After outside text a red card isn't refused: its typed word is the check, and the card says why it asks.
+      if (tier === 3 && ctx.tainted) reasons.push(taintedReason);
       // The helper's worker makes it with the person's own rights, unless Windows allows it only with admin rights.
       return { status: "allowed", tier, admin: rule.admin === true, commands: [], reasons, rulesVersion };
     }
@@ -402,9 +431,10 @@ function checkCommand(raw: Command, ctx: CheckContext): Verdict {
     tier = 3;
     reasons.push(`${ruleWords("no-undo")}.`);
   }
-  if (tier === 3 && ctx.tainted) return refuse(`${ruleWords("tainted")}.`, "tainted", commands);
+  if (tier === 3 && ctx.tainted) reasons.push(taintedReason);
   const admin = allowed.some((v) => v.admin) || cmd.touches.some((t) => t.kind === "service") || cmd.touches.map(touchText).some(textNeedsAdmin);
-  if (admin && commands.some((c) => asPerson.has(c.name.toLowerCase()))) return refuse(`${ruleWords("as-person")}.`, "refused", commands);
+  // A command Rig doesn't know runs only as the person too, whatever else the step holds.
+  if (admin && (run.person || undo?.person || commands.some((c) => asPerson.has(c.name.toLowerCase())))) return refuse(`${ruleWords("as-person")}.`, "refused", commands);
   return { status: "allowed", tier, admin, commands, reasons, rulesVersion };
 }
 
@@ -456,7 +486,7 @@ export function stepsTitle(steps: Step[]): string {
 
 /** Past-tense verbs Rig's own titles start with, and how a question asks for them. */
 const NOT_VERB = new Set(["Windows", "Settings", "Updates", "Drivers", "Apps", "Files", "Fans", "Games"]);
-const ASK_VERB: Record<string, string> = { Turned: "Turn", Changed: "Change", Capped: "Cap", Removed: "Remove", Kept: "Keep", Ran: "Run", Restarted: "Restart", Set: "Set", Let: "Let", Cleared: "Clear", Installed: "Install", Updated: "Update", Stopped: "Stop", Started: "Start" };
+const ASK_VERB: Record<string, string> = { Turned: "Turn", Changed: "Change", Capped: "Cap", Removed: "Remove", Kept: "Keep", Ran: "Run", Restarted: "Restart", Converted: "Convert", Set: "Set", Let: "Let", Cleared: "Clear", Installed: "Install", Updated: "Update", Stopped: "Stop", Started: "Start", Made: "Make", Opened: "Open" };
 
 /**
  * A change's title as the question before it's made: "Turned off 5 startup apps" asks "Turn off 5 startup apps". Titles
@@ -667,8 +697,8 @@ export async function stepHash(step: Step): Promise<string> {
 }
 
 /**
- * The helper checks everything again itself except taint: it can't see the chat, so a tainted chat's tier 3 card is
- * refused by the server before it is shown. A helper from before native ops answers the same four calls under
+ * The helper checks everything again itself except taint: it can't see the chat, so the server and the app add the
+ * reason a tainted chat's tier 3 card asks for its typed word. A helper from before native ops answers the same four calls under
  * "command." with `{ cmd }` in place of `{ step }`; this helper still answers those too.
  */
 export interface StepRpc {

@@ -38,6 +38,8 @@ public static class Program
         // Used by CI on a Windows runner, and handy for checking a PC by hand.
         if (Arg(args, "--selftest") is string outFile)
         {
+            // The self-test never runs the real bcdedit, mbr2gpt or shutdown for the boot ops: only their stand-ins.
+            BootDisk.SelfTesting = true;
             // CI's runner may have User Account Control off. The self-test stands in Windows' usual values, and checks that
             // approval refuses the turned-down ones (CommandSelfTest).
             Commands.TestOnlyUac = n => n switch { "EnableLUA" => 1, "ConsentPromptBehaviorAdmin" => 5, "PromptOnSecureDesktop" => 1, _ => null };
@@ -62,6 +64,7 @@ public static class Program
             problems.AddRange(Reads.SelfChecks());
             problems.AddRange(PcKind.SelfChecks());
             problems.AddRange(DiskList.SelfChecks());
+            problems.AddRange(StorageMode.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
             problems.AddRange(Smart.SelfChecks());
             problems.AddRange(Boots.SelfChecks());
@@ -79,6 +82,13 @@ public static class Program
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
             problems.AddRange(Drivers.SelfChecks());
+            problems.AddRange(DiskSetupStep.SelfChecks());
+            problems.AddRange(BootDisk.SelfChecks());
+            var (bootChecks, bootProblems) = BootDiskSelfTest.Run();
+            all["boot"] = bootChecks;
+            problems.AddRange(bootProblems);
+            problems.AddRange(RestorePointStep.SelfChecks());
+            problems.AddRange(DriveCareStep.SelfChecks());
             problems.AddRange(NetworkCheck.SelfChecks(all));
             var (gpuChecks, gpuProblems) = Gpu.SelfTest();
             all["gpu"] = gpuChecks;

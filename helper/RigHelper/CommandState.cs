@@ -10,13 +10,16 @@
 // the person's rights; the helper's admin rights are used only for places
 // the rules say need them, and only for a command approved as admin.
 //
-// Sentinels are the fixed places no command may change (the never list).
-// They are read twice before a run, which must agree, and once after; a
-// difference is a hit, and is put back where Windows lets it be: registry
-// values, the hosts file, new services, accounts, administrators and
-// scheduled tasks, service start types and remote access. Boot settings are
-// only reported: importing a saved copy over them can leave a PC unable to
-// start. What Windows changes by itself (drivers, its own services' updates,
+// Sentinels are the fixed places Rig watches around every command: the hard
+// blocks no command may change, and a few (services, the Run keys, scheduled
+// tasks, accounts, boot settings) that only the card's own change may move
+// (the rules' `changes`). They are read twice before a run, which must agree,
+// and once after; a difference the change wasn't meant to make is a hit, and
+// is put back where Windows lets it be: registry values, the hosts file, new
+// services, accounts, administrators and scheduled tasks, service start
+// types and remote access. Boot settings changed by anything but a bcdedit
+// card are only reported; a bcdedit card's own change is undone from the
+// copy Windows saved just before it (Guards.cs). What Windows changes by itself (drivers, its own services' updates,
 // its own scheduled tasks) isn't watched.
 
 using System.Diagnostics;
@@ -627,18 +630,68 @@ public sealed class Sentinels(Person person, string work)
             using var bcd = Registry.LocalMachine.OpenSubKey("BCD00000000");
             if (bcd == null) return;
             using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            void Walk(RegistryKey k)
+            using var once = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            bool anyOnce = false;
+            void Walk(RegistryKey k, bool inOnce)
             {
-                foreach (string v in k.GetValueNames().OrderBy(x => x, StringComparer.Ordinal)) sha.AppendData(Encoding.UTF8.GetBytes($"{k.Name}|{v}|{TouchStates.ReadValue(k, v).ToJsonString()}\n"));
-                foreach (string s in k.GetSubKeyNames().OrderBy(x => x, StringComparer.Ordinal)) { using var c = k.OpenSubKey(s); if (c != null) Walk(c); }
+                var into = inOnce ? once : sha;
+                foreach (string v in k.GetValueNames().OrderBy(x => x, StringComparer.Ordinal)) { into.AppendData(Encoding.UTF8.GetBytes($"{k.Name}|{v}|{TouchStates.ReadValue(k, v).ToJsonString()}\n")); anyOnce |= inOnce; }
+                foreach (string s in k.GetSubKeyNames().OrderBy(x => x, StringComparer.Ordinal)) { using var c = k.OpenSubKey(s); if (c != null) Walk(c, inOnce || IsOneTimeBoot(c.Name)); }
             }
-            Walk(bcd);
+            Walk(bcd, false);
             items["boot settings"] = Convert.ToHexString(sha.GetHashAndReset());
+            // The boot manager's one-time boot sequence on its own, so the memory test op may change it and nothing else.
+            if (anyOnce) items[OneTimeBoot] = Convert.ToHexString(once.GetHashAndReset());
         });
         return all;
     }
 
+    /// The command lines Windows would start for a watched item that is new (a service, a startup entry, a scheduled task),
+    /// or null when Rig can't tell what it starts.
+    public List<string>? StartsOf(Reading after, string sentinel, string item)
+    {
+        // A path with spaces that names a file as it stands is that file, the way Windows would find it.
+        static string Whole(string line) => !line.StartsWith('"') && line.Contains(' ') && line.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(line) ? $"\"{line}\"" : line;
+        int sep = item.IndexOf(Sep);
+        switch (sentinel)
+        {
+            case "services":
+                if (sep < 0) return null;
+                string name = item[..sep];
+                // A service that loads a DLL into Windows' own host isn't a program a card could have named.
+                if (after[sentinel].ContainsKey(name + Sep + "dll") || !after[sentinel].TryGetValue(name + Sep + "program", out string? image) || image.Length == 0) return null;
+                return [Whole(Environment.ExpandEnvironmentVariables(image))];
+            case "run":
+                if (sep < 0) return null;
+                using (var key = Open(item[..sep]))
+                    return key?.GetValue(item[(sep + 1)..], null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string value && value.Length > 0 ? [Whole(value)] : null;
+            case "scheduledTasks":
+                if (!after.Tasks.TryGetValue(item, out byte[]? xml)) return null;
+                using (var ms = new MemoryStream(xml))
+                {
+                    var actions = System.Xml.Linq.XDocument.Load(ms).Root?.Elements().Where(e => e.Name.LocalName == "Actions").Elements().ToList();
+                    if (actions == null || actions.Count == 0 || actions.Any(a => a.Name.LocalName != "Exec")) return null;
+                    return actions.Select(a =>
+                    {
+                        string command = a.Elements().FirstOrDefault(e => e.Name.LocalName == "Command")?.Value.Trim() ?? "";
+                        string arguments = a.Elements().FirstOrDefault(e => e.Name.LocalName == "Arguments")?.Value ?? "";
+                        return $"{(command.StartsWith('"') || !command.Contains(' ') ? command : $"\"{command}\"")} {arguments}".Trim();
+                    }).ToList();
+                }
+            default:
+                return null;
+        }
+    }
+
     static string Label(string item) => item.Replace(Sep, '\\');
+
+    /// The bcd item that holds only the boot manager's one-time boot sequence (BootDisk.SequenceKey).
+    public const string OneTimeBoot = "one-time boot";
+    static bool IsOneTimeBoot(string keyName) => keyName.EndsWith(BootDisk.SequenceKey, StringComparison.OrdinalIgnoreCase);
+
+    /// Whether a native op's check let it change this item: its whole sentinel ("bcd") or one item of it ("bcd/one-time boot").
+    static bool MayChange(IReadOnlyCollection<string>? may, string sentinel, string item) =>
+        may != null && (may.Contains(sentinel) || may.Contains($"{sentinel}/{item}"));
 
     static string Shown(string sentinel, string item, string value)
     {
@@ -672,7 +725,8 @@ public sealed class Sentinels(Person person, string work)
 
     /// The items that differ between two readings. A service named in `touches` may have its start type changed, and a
     /// scheduled task named in them may be turned on or off, and nothing else.
-    public static List<(string Sentinel, string Item)> Differences(Reading before, Reading after, IEnumerable<Touch> touches, IReadOnlySet<(string, string)>? moving = null)
+    /// `may`: what a native op's own check let it change (NativeCheck.MayChange), which is never a hit.
+    public static List<(string Sentinel, string Item)> Differences(Reading before, Reading after, IEnumerable<Touch> touches, IReadOnlySet<(string, string)>? moving = null, IReadOnlyCollection<string>? may = null)
     {
         var allowed = touches.Where(t => t.Kind == "service").Select(t => t.Text + Sep + "start").ToHashSet(StringComparer.OrdinalIgnoreCase);
         var tasks = touches.Where(t => t.Kind == "task").Select(t => t.Text).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -680,7 +734,7 @@ public sealed class Sentinels(Person person, string work)
         foreach (var (sentinel, item) in Changed(before, after))
         {
             bool gone = !after[sentinel].ContainsKey(item);
-            if (moving?.Contains((sentinel, item)) == true || KeyOnly(item)) continue;
+            if (moving?.Contains((sentinel, item)) == true || KeyOnly(item) || MayChange(may, sentinel, item)) continue;
             if (sentinel == "services" && allowed.Contains(item)) continue;
             if (sentinel == "scheduledTasks" && tasks.Contains(item) && before.Tasks.TryGetValue(item, out byte[]? was) && after.Tasks.TryGetValue(item, out byte[]? now) && OnlyEnabledDiffers(was, now)) continue;
             // A service, task or way in that went away is no one let in.
