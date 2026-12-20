@@ -4,7 +4,7 @@
 
 import type { ChatMessage } from "../client";
 import { captureKinds, cleanEvents, intervalFor, limitsOf, sampleFrom, summarise, toInfo, toRequest, type ProcessUse, type RawEvent, type Recording, type RecordingRequest } from "../recordings";
-import type { Inventory } from "../telemetry";
+import type { Inventory, Snapshot } from "../telemetry";
 import { buildPC } from "../view";
 import { activityAt, weekFor, type Activity } from "./schedule";
 import { simulate } from "./simulate";
@@ -44,16 +44,47 @@ export function hotEvening(now: number): number {
   return d.getTime();
 }
 
+/** The graphics card's limit on a demo PC, worked out once per PC. */
+const cardLimits = new WeakMap<Inventory, number | undefined>();
+const cardLimit = (inv: Inventory) => {
+  if (!cardLimits.has(inv)) cardLimits.set(inv, limitsOf(buildPC(inv, null, null)).gpu);
+  return cardLimits.get(inv);
+};
+
+/**
+ * A demo PC's sensors at a moment. The ten-minute history, the background log and its closer looks all read the PC
+ * through this, so each says the same hottest for the same evening. On Atlas's hot Wednesday evening of Cyberpunk, the
+ * graphics card warms more than the dust alone explains as the evening goes on, then holds itself a degree under its
+ * limit, as real cards do.
+ */
+export function demoRead(inv: Inventory, t: number, now: number, dust: number): Snapshot {
+  if (inv.machine.kind === "tower") {
+    const hot = hotEvening(now);
+    const from = hot - 100 * MIN, to = hot + 140 * MIN;
+    if (t >= from && t < to) {
+      const limit = cardLimit(inv);
+      return simulate(inv, t, { dust: dust + Math.min(1, (t - from) / (130 * MIN)) * 0.35, hold: limit != null ? limit - 1 : undefined });
+    }
+  }
+  return simulate(inv, t, { dust });
+}
+
 const RESET_AFTER = 31 * MIN + 24_000;
+
+/** When Atlas's two graphics driver resets happened: the one the recording caught, then the one a week before it. */
+export function demoResets(now: number): [latest: number, earlier: number] {
+  const reset = hotEvening(now) + RESET_AFTER;
+  return [reset, reset - 7 * DAY + 14 * MIN];
+}
 
 /** Atlas's event log for the last month: the driver reset the recording caught, an earlier one, and the usual odds and ends. */
 export function demoEvents(kind: Inventory["machine"]["kind"], now: number, sinceMs = 0): RawEvent[] {
   if (kind !== "tower") return [];
   const at = (daysAgo: number, h: number, m: number) => { const d = new Date(now - daysAgo * DAY); d.setHours(h, m, 12, 0); return d.getTime(); };
-  const reset = hotEvening(now) + RESET_AFTER;
+  const [reset, earlier] = demoResets(now);
   const list: RawEvent[] = [
     { t: reset, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
-    { t: reset - 7 * DAY + 14 * MIN, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
+    { t: earlier, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
     { t: at(2, 23, 12), log: "Application", source: "Application Error", id: 1000, level: "error", message: "Faulting application name: Discord.exe, version: 1.0.9171.0, faulting module name: discord_voice.node, exception code: 0xc0000005" },
     { t: at(9, 7, 55), log: "System", source: "Microsoft-Windows-Kernel-Power", id: 41, level: "critical", message: "The system has rebooted without cleanly shutting down first. This error could be caused if the system stopped responding, crashed, or lost power unexpectedly." },
     { t: at(12, 18, 3), log: "System", source: "Service Control Manager", id: 7031, level: "error", message: "The Steam Client Service service terminated unexpectedly. It has done this 1 time(s)." },

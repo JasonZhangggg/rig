@@ -1,10 +1,10 @@
 // The Safety tab of My PC: the verdict as its title, then Windows updates, virus protection, the firewall and backup,
 // one row each, as the helper last read them (packages/core/src/safety.ts), and under them restore points, drive
-// encryption and what a dead drive would cost (recovery.ts). A row needing a look gets a chip; Details
-// says why and what to do in Windows. A row with nothing to do says its one sentence of why under its line, with no
-// Details to open. Rig only reads these, so the section's one action, at its foot, asks the chat. Under it, Windows'
-// own repair tools for when something is broken (Repairs.tsx). Between them, Windows Update's own list, with installing,
-// pausing, hiding and uninstalling (WindowsUpdate.tsx).
+// encryption and what a dead drive would cost (recovery.ts). A row needing a look gets a chip; Details says why and what
+// to do in Windows. A row with nothing to do says its one sentence of why under its line, with no Details to open. Rig
+// only reads these, so the section's one action, at its foot, asks the chat. Under it, Windows Update's own list, with
+// installing, pausing, hiding and uninstalling (WindowsUpdate.tsx), then the restore points themselves
+// (RestorePoints.tsx), then Windows' own repair tools for when something is broken (Repairs.tsx).
 
 import { memo } from "react";
 import { recoveryRows, safetyRows, safetySummary, type RecoveryRow, type SafetyRow, type SafetyState } from "@rig/core";
@@ -16,6 +16,7 @@ import { askPath } from "../chat/starters";
 import { askAbout } from "../../askAbout";
 import { Repairs } from "./Repairs";
 import { WindowsUpdate } from "./WindowsUpdate";
+import { RestorePoints } from "./RestorePoints";
 
 /** Each row's state for a screen reader, said before its title: the chip and grey line say the same on screen. */
 const markLabel: Record<SafetyState, string> = { ok: "Fine:", look: "Needs a look:", none: "Not read:", unknown: "Not read:" };
@@ -83,6 +84,7 @@ export const SafetyTab = memo(function SafetyTab() {
         </div>
       </section>
       <WindowsUpdate />
+      <RestorePoints />
       <Repairs />
     </div>
   );

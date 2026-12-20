@@ -10,9 +10,10 @@ import { factsFromManual, type ManualFacts } from "./manualFacts";
 import { describeCall, needsRead, NOT_READ, nowFromUndo, powerSettings, validateCall, type ActionCall, type FixApplied, type FixNow } from "./actions";
 import { SAVER_SETTINGS, type PowerNow } from "./battery";
 import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
+import { firmwareStateOf, type FirmwareState } from "./biosCard";
 import { openRevert, protectionRow, revertResult, type OpenRevert } from "./protection";
-import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, type UndoReply } from "./change";
-import { checkScript, ruleWords, rulesVersion } from "./check";
+import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, taintedReason, type UndoReply } from "./change";
+import { checkScript, rulesVersion } from "./check";
 import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
 import { ApiError, SYNC_SEND_ALL, type BoardLayoutReply, type MachineSync, type ReadLayoutRequest, type SyncReply } from "./api";
@@ -32,10 +33,13 @@ import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec
 import { isLook, lookText, screenLookReply, type ScreenLook } from "./screen";
 import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
+import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
+import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import type { UpdatesCheck } from "./windowsUpdate";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
+import { cleanDrivers, type DriversReply } from "./drivers";
 import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
@@ -83,6 +87,8 @@ export interface HelperLink {
   updates?(start: false | "local" | "online"): Promise<UpdatesCheck>;
   /** The devices plugged in, by kind, with problem codes, USB link speed, Bluetooth battery and HDR (Devices.cs). Read-only; missing on older helpers. */
   devices?(): Promise<unknown>;
+  /** Each device's driver, every maker's package in the driver store and when Windows set each device up (Drivers.cs). Read-only; missing on older helpers. */
+  drivers?(): Promise<unknown>;
   /** One read the chat asked for: a registry key, CIM instances, or a command or script that checks as a read. Returns what it found as text. Missing on helpers before live reads. */
   read?(req: PcReadSpec): Promise<string>;
   /** Command and native steps: check, preview, apply, undo and read (StepRpc). Missing on helpers before general commands. */
@@ -262,6 +268,8 @@ export class LocalClient implements RigClient {
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
     if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
+    if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
+    if (!link.step) (this as Partial<Record<"driveCare", unknown>>).driveCare = undefined;
   }
 
   /** The background log as a recording sees it: on and writing, asked through the helper, read back from what's read of the log. */
@@ -728,6 +736,12 @@ export class LocalClient implements RigClient {
     return { kind: "done", reading: s.reading };
   }
 
+  /** What Windows reads of this PC's firmware, through the helper's firmware read. It only reads. Null for another PC, or a helper too old to read it. */
+  async firmware(id: string): Promise<FirmwareState | null> {
+    if (!(await this.isLocal(id)) || !this.link.read) return null;
+    return firmwareStateOf(await this.link.read({ kind: "firmware" }).catch(() => null));
+  }
+
   async devices(id: string): Promise<DevicesReply> {
     if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
     if (!this.link.devices) return { kind: "unsupported", reason: "update" };
@@ -737,6 +751,15 @@ export class LocalClient implements RigClient {
     // Kept for the cooler guess: a liquid cooler's USB controller among them draws a liquid cooler.
     this.deviceList = read.devices;
     this.emit();
+    return { kind: "done", read };
+  }
+
+  async drivers(id: string): Promise<DriversReply> {
+    if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
+    if (!this.link.drivers) return { kind: "unsupported", reason: "update" };
+    const began = performance.now();
+    const read = cleanDrivers(await this.link.drivers(), this.o.now());
+    this.o.log("info", `drivers: read ${read.devices.length} devices and ${read.packages.length} packages in ${Math.round(performance.now() - began)} ms`);
     return { kind: "done", read };
   }
 
@@ -760,6 +783,18 @@ export class LocalClient implements RigClient {
     if (start) this.o.log("info", `updates: ${start === "online" ? "checking with Microsoft" : "reading Windows Update's list"}`);
     else if (!reply.running && reply.error) this.o.log("warn", `updates: ${reply.error}`);
     return reply;
+  }
+
+  /** The drive rows' care read: Rig's own read-only script, checked here first, run by the helper as the person. */
+  async driveCare(id: string): Promise<DriveCareRead> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check its drives.");
+    const mine = checkScript(driveCareScript, "read");
+    if (mine.status === "refused") throw new Error(mine.refused);
+    const reply = await this.stepLink()("command.read", { script: driveCareScript });
+    if ("verdict" in reply) throw new Error(reply.verdict.refused);
+    const read = parseDriveCare(reply.printed);
+    this.o.log("info", `drives: care read (TRIM ${read.trim ?? "unknown"}, weekly optimize ${read.weekly ?? "unknown"}, ${Object.keys(read.last).length} drives optimized)`);
+    return read;
   }
 
   /** Reads what the background recorder added since the last read, at most once a minute (on every call while its first read runs). */
@@ -906,6 +941,15 @@ export class LocalClient implements RigClient {
       else if (was) out[id] = was;
     }
     this.power = out;
+  }
+
+  /** How Windows starts and the disk it starts from, from the helper's firmware read: it only reads. */
+  async bootDisk(id: string): Promise<BootDiskRead | null> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check how it starts.");
+    if (!this.link.read) return null;
+    const read = parseBootDisk(await this.link.read({ kind: "firmware" }));
+    this.o.log("info", `boot: ${read ? `${read.bootMode}, disk ${read.disk?.style ?? "not known"}${read.gptCheck ? `, GPT check ${read.gptCheck.ok ? "passed" : `code ${read.gptCheck.code}`}` : ""}, memory test ${read.memoryTest ?? "not known"}` : "no boot read from this helper"}`);
+    return read;
   }
 
   /**
@@ -1116,12 +1160,12 @@ export class LocalClient implements RigClient {
     if (reply.outcome !== "ready") return reply;
     // The helper runs what it stored, so a card is shown only for the step this app fingerprints the same way.
     if (reply.hash !== (await stepHash(canonical))) return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: STEP_DIFFERS, commands: [], rulesVersion } };
-    if (reply.verdict.tier === 3 && tainted) {
-      return { outcome: "refused", verdict: { status: "refused", why: "tainted", refused: `${ruleWords("tainted")}.`, commands: reply.verdict.commands, rulesVersion } };
-    }
+    // The helper can't see the chat, so the reason a red card asks for its typed word after outside text is added here.
+    const shown = reply.verdict.tier === 3 && tainted && !reply.verdict.reasons.includes(taintedReason)
+      ? { ...reply, verdict: { ...reply.verdict, reasons: [...reply.verdict.reasons, taintedReason] } } : reply;
     for (const [n, p] of this.previewed) if (!(Date.parse(p.expiresAt) > now)) this.previewed.delete(n);
     this.previewed.set(reply.nonce, { step: canonical, verdict: reply.verdict, expiresAt: reply.expiresAt });
-    return reply;
+    return shown;
   }
 
   async applyStep(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
@@ -1149,6 +1193,12 @@ export class LocalClient implements RigClient {
     } finally {
       await this.freshFacts().catch(() => {});
       if (held.step.kind === "native" && held.step.op.name === "firmware") await this.readCharge(true);
+      // A drive just set up shows on the storage map with its letter and free space, not as new any more.
+      if (held.step.kind === "native" && held.step.op.name === "diskSetup") {
+        this.inv = await this.link.inventory().then(withDriveFacts).catch(() => this.inv);
+        this.invAt = this.o.now();
+        await this.readStorage(this.o.now(), true).catch(() => {});
+      }
       this.emit();
     }
     this.o.log("info", `change: ${held.step.kind} ${reply.outcome}`);
@@ -1223,6 +1273,11 @@ export class LocalClient implements RigClient {
     const was = (await this.reverts(id)).find((r) => r.changeId === changeId && !r.kept);
     if (!was) return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: "It is already back on, so there is nothing to keep off.", commands: [], rulesVersion } };
     return this.previewAs(id, { kind: "native", op: { name: "protectionKeep", id: was.row.id } }, false, true);
+  }
+
+  /** Windows' System Restore window, opened as the person, only from the button they pressed under a roll back's steps. */
+  previewOpenSystemRestore(id: string): Promise<PreviewReply> {
+    return this.previewAs(id, { kind: "native", op: { name: "openSystemRestore" } }, false, true);
   }
 
   // ----- Manuals -----

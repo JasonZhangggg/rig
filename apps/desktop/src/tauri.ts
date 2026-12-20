@@ -24,6 +24,7 @@ export const tauriLink: HelperLink = {
   network: (start: boolean) => call<NetworkCheckState>("network", { start }),
   updates: (start: false | "local" | "online") => call<UpdatesCheck>("updates", { start: !!start, online: start === "online" }),
   devices: () => call<unknown>("devices"),
+  drivers: () => call<unknown>("drivers"),
   read: (req: PcReadSpec) => call<{ text: string }>("read", { read: req }).then((r) => r.text),
   step: <K extends keyof StepRpc>(method: K, params: StepRpc[K]["params"]) => call<StepRpc[K]["reply"]>(method, params),
 };

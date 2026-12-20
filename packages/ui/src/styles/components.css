@@ -277,6 +277,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .pal-foot > span:last-child { margin-left: auto; }
 .palette kbd { min-width: 20px; height: 20px; padding: 0 5px; border: 0; border-radius: 5px; background: var(--sel); color: var(--text-2); font: 500 11px/20px var(--font); }
 .pal-foot kbd + kbd { margin-left: -2px; }
+/* Keys mean nothing on a touch screen. */
+@media (pointer: coarse) { .pal-foot { display: none; } }
 
 /* ---------- Review sheet and toast ---------- */
 .scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
@@ -438,6 +440,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 :root[data-motion="reduce"] .toast-time { display: none; }
 /* A toast that goes, or that a newer one replaces, fades out where it was as the new one comes in. */
 .toast[data-closing] { pointer-events: none; transition: none; animation: drop-out 150ms ease-out forwards; }
+/* Its countdown was the live toast's: on the copy that fades out it would only start again from full. */
+.toast[data-closing] .toast-time { display: none; }
 @keyframes drop-out { to { opacity: 0; translate: 0 4px; } }
 .toast .btn { height: 32px; padding: 0 12px; border: 0; background: transparent; color: var(--accent); font-weight: 600; }
 .toast .btn:not(:disabled):active { background: color-mix(in srgb, currentColor 20%, transparent); }
@@ -445,7 +449,9 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 /* While a dialog is open the toast sits at the top, so it never covers the dialog's buttons. It fades in at its new
    place each time it moves, rather than jumping across the screen; a dialog that is only fading out doesn't count. */
 .toast:not([data-closing]) { animation: toast-at 160ms var(--ease-out); }
-body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom: auto; animation-name: toast-at-top; }
+body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom: auto; }
+/* Only a toast that stays fades in there: one fading out keeps fading out, rather than coming back over the dialog. */
+body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name: toast-at-top; }
 @keyframes toast-at { from { opacity: 0; } }
 @keyframes toast-at-top { from { opacity: 0; } }
 /* On a phone its button is a full finger's height. */
@@ -634,6 +640,8 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 .cc-arrow { color: var(--text-3); }
 .cc-plain { gap: 4px; }
 .cc-plain li { overflow-wrap: anywhere; }
+.cc-steps { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 20px; }
+.cc-steps li { overflow-wrap: anywhere; }
 .cc-note, .cc-refused, .cc-undo-line, .cc-reach { margin: 0; font-size: 13px; color: var(--text-2); }
 .cc-refused { font-size: inherit; color: var(--text); font-weight: 500; }
 .cc-undo-line { padding-left: 12px; border-left: 2px solid var(--good-mark); color: var(--text); }
@@ -669,6 +677,16 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 @media (hover: hover) and (pointer: fine) { .cc-tech > summary:hover { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) { .cc-tech > summary::before { transition: none; } }
 :root[data-motion="reduce"] .cc-tech > summary::before { transition: none; }
+/* A step that only looks, like a drive scan: "Nothing" where a change card lists values, and once it ran, what it found
+   first, in its colour with a rule beside it: sage for nothing wrong, amber for something to fix. */
+.cc-still { margin: 0; font-weight: 500; }
+.cc-found { display: grid; gap: 4px; margin: 0 0 14px; padding-left: 12px; border-left: 2px solid var(--line-strong); }
+.cc-found.ok { border-left-color: var(--good-mark); }
+.cc-found.warn { border-left-color: var(--look); }
+.cc-found-head { margin: 0; font: var(--t-title); font-size: 15px; }
+.cc-found.ok .cc-found-head { color: var(--ok); }
+.cc-found.warn .cc-found-head { color: var(--look-text); }
+.cc-found .cc-steps { font-size: 13px; }
 /* A read that found nothing there says so in one quiet word, not in a grey box. */
 .cc-quiet { margin: 0; color: var(--text-3); font-size: 13px; }
 @media (max-width: 560px) { .cc-sum > div { grid-template-columns: minmax(0, 1fr); } }
@@ -860,3 +878,12 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 :root[data-motion="reduce"] .ph { background: var(--surface-2); }
 /* The real rows that take a list's wait's place fade in, rather than swapping in one frame. */
 .arrive { animation: loading-in 200ms var(--ease-out); }
+
+/* Facts on a card or a panel as a short list with a coloured dot each: green fine, amber worth knowing, red the one
+   that matters most (the memory test's and the disk conversion's cards, BootMode, MemoryTest). */
+.gm-facts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; }
+.gm-facts li { position: relative; padding-left: 16px; line-height: 1.4; }
+.gm-facts li::before { content: ""; position: absolute; left: 2px; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
+.gm-facts li.is-ok::before { background: var(--good-mark); }
+.gm-facts li.is-warn::before { background: var(--look); }
+.gm-facts li.is-bad::before { background: var(--red); }

@@ -209,6 +209,11 @@
 .f-store { --st-0: var(--hi); --st-1: var(--data-quiet); --st-2: var(--data-faint); }
 .f-store-bar { height: 8px; }
 .f-store-list i { width: 6px; height: 6px; }
+/* Storage's name opens the drives, and Free up space closes the card, under what's free. */
+.f-store-open { color: inherit; text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .f-store-open:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
+.f-store > .f-store-clear { flex: none; align-self: flex-start; margin-top: auto; }
+.f-store[data-style="ring"] > .f-store-clear { grid-column: 1 / -1; justify-self: start; }
 
 /* Home's charts set text in three steps. The label is 12px medium in the second ink (the head, a key). What the data
    says is 13px medium in ink: an evening's day, a row's day, a row's figures. An axis or a note is 12px regular in the
@@ -300,10 +305,11 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
 .dash[data-cols="1"] .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head link" "dial why" "parts parts"; column-gap: 20px; }
 .dash[data-cols="1"] .f-hcard-dial { --d: 136px; place-self: center start; }
 .dash[data-cols="1"] .f-hcard-why { display: block; align-self: center; color: var(--text); font: 500 15px/1.4 var(--font); text-wrap: pretty; }
-/* Storage as a small square: how much is free closes it, in place of the list of drives. */
+/* Storage as a small square: how much is free and the way to free up space close it, in place of the list of drives. */
 @container wbox (max-width: 200px) {
   .f-store .f-store-list { display: none; }
-  .f-store[data-style="bar"] .f-store-free { display: grid; gap: 4px; margin-top: auto; }
+  .f-store[data-style="bar"] .f-store-free { display: flex; align-items: baseline; gap: 6px; margin-top: auto; }
+  .f-store[data-style="bar"] > .f-store-clear { margin-top: -14px; padding-bottom: 0; }
   .f-store[data-style="bar"] .pl-head .f-faint { display: none; }
   .f-store-free b { color: var(--text); font: 600 semi-condensed 20px/1.1 var(--font); letter-spacing: -.02em; }
   .f-store-free span { color: var(--text-3); font-size: 13px; font-weight: 500; }

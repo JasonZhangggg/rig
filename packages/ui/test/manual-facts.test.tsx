@@ -64,8 +64,10 @@ describe("Facts from the board's manual", { timeout: 20000 }, () => {
 
     await part(/^Motherboard/);
     fireEvent.click(await screen.findByRole("tab", { name: "BIOS" }));
-    expect((await fromManual()).getByText(/BIOS Flashback/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Your manual, page 3" })).toBeTruthy();
+    const bios = await fromManual();
+    expect(bios.getByText(/BIOS Flashback/)).toBeTruthy();
+    // The boot mode card above links the same page for its BIOS steps.
+    expect(bios.getByRole("button", { name: "Your manual, page 3" })).toBeTruthy();
   });
 
   it("Upgrades names the manual page a fit leans on, and opens it", async () => {

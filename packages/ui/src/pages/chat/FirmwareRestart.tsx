@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { dateText } from "../../dateText";
-import { RESTART_WORDS, type ChatMessage } from "@rig/core";
+import { RESTART_WORDS, restartChecked, type ChatMessage, type RestartState } from "@rig/core";
 import { ChangeList, nativeParts } from "../../components/change";
-import { useActions, useStillPC } from "../../state";
+import { BIOS_TAB, useActions, useAppSelector, useStillPC } from "../../state";
 
 const part = nativeParts.restartToFirmware;
 const op = { name: "restartToFirmware" } as const;
@@ -23,33 +23,85 @@ function useSecondsLeft(at: string | undefined, on: boolean): number {
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-/** The app's own button under firmware setup steps. It takes nothing from the chat: Rig reads first, Windows asks, and the restart waits a minute with Cancel. */
-export function FirmwareRestart({ m }: { m: ChatMessage }) {
-  const { client, firmwareRestart } = useActions();
+/** "Do steps 1 and 2 first.": what comes before the step done in firmware setup. */
+const first = (step: number) => (step === 2 ? "Do step 1 first." : step === 3 ? "Do steps 1 and 2 first." : `Do steps 1 to ${step - 1} first.`);
+
+/**
+ * The app's own button under firmware setup steps, or at the one step done there (`step`) when steps before it come
+ * first. It takes nothing from the chat: Rig reads first, Windows asks, and the restart waits a minute with Cancel.
+ */
+export function FirmwareRestart({ m, step }: { m: ChatMessage; step?: number }) {
+  return <RestartCard r={m.restart ?? {}} id={m.id} step={step} offer={(name) => step && step > 1 ? `${first(step)} Then Rig can restart ${name} into BIOS setup.` : `Rig can restart ${name} into BIOS setup for you.`} button="Restart into BIOS" />;
+}
+
+/**
+ * The same restart on the board's BIOS tab, where the person already looks at the BIOS: no chat needed. `main`: it's
+ * the tab's one main action, because no setting is off, so its button is the filled one.
+ */
+export function BiosRestart({ main = false }: { main?: boolean }) {
+  const r = useAppSelector((c) => c.data.biosRestart, Object.is);
+  const changes = useAppSelector((c) => c.data.changes, Object.is);
+  // What Rig read after the last restart into setup, until a new one is set here.
+  const last = r.outcome ? null : restartChecked(changes);
+  return (
+    <section className="bios-restart" aria-label="Restart into BIOS">
+      {last && <AfterRestart at={last.at} says={last.says} />}
+      <RestartCard r={r} id={BIOS_TAB} offer={(name) => `BIOS settings are changed in its setup screen. Rig can restart ${name} into it for you.`} button="Restart into BIOS" main={main} />
+    </section>
+  );
+}
+
+/** Why the restart was refused: drive encryption on or not known. The card then points to where the recovery key is checked. */
+const aboutEncryption = (why: string) => /drive encryption/i.test(why);
+
+/** What the helper read after the restart, against the reads it kept before: what changed and what didn't. */
+function AfterRestart({ at, says }: { at: string; says: string }) {
+  const t = Date.parse(at);
+  return (
+    <div className="cc-facts restart-after" role="status">
+      <p className="cc-note"><b>After the restart into setup on {dateText(t, { month: "short", day: "numeric" })}</b></p>
+      <p className="cc-note">{says}</p>
+    </div>
+  );
+}
+
+/** `step`: the card sits at the one step done in firmware setup, inside the list of steps. */
+function RestartCard({ r, id, offer, button, main = false, step }: { r: RestartState; id: string; offer: (name: string) => string; button: string; main?: boolean; step?: number }) {
+  const { client, firmwareRestart, go } = useActions();
   const pc = useStillPC();
+  const changes = useAppSelector((c) => c.data.changes, Object.is);
   const [busy, setBusy] = useState(false);
   const [ticked, setTicked] = useState(false);
-  const r = m.restart ?? {};
   const a = r.outcome?.apply;
   const set = a?.outcome === "applied" && r.outcome?.undo?.outcome !== "undone";
-  const over = set && !!r.at && Date.now() - Date.parse(r.at) > OVER_MS;
+  // Once Rig has checked after the restart, or long after the minute, the card says what happened, not that it's happening.
+  const checked = set && a?.outcome === "applied" ? restartChecked(changes, a.undo.id) : null;
+  const over = set && !!r.at && (!!checked || Date.now() - Date.parse(r.at) > OVER_MS);
   const left = useSecondsLeft(r.at, set && !over);
   if (!client.caps.applyChanges) return null;
-  const act = (what: Parameters<typeof firmwareRestart>[1]) => { setBusy(true); void firmwareRestart(m.id, what).finally(() => setBusy(false)); };
+  const act = (what: Parameters<typeof firmwareRestart>[1]) => { setBusy(true); void firmwareRestart(id, what).finally(() => setBusy(false)); };
 
   if (!r.preview) {
     return (
-      <div className="proposal-foot restart-offer">
-        <span className="faint">Rig can restart {pc.name} into firmware setup for you.</span>
-        <button className="btn sm" type="button" disabled={busy} onClick={() => act("read")}>{busy ? "Checking…" : "Restart into firmware setup"}</button>
+      <div className={`proposal-foot restart-offer${step ? " in-step" : ""}`}>
+        <span className="faint">{offer(pc.name)}</span>
+        <button className={main ? "btn primary sm" : "btn sm"} type="button" disabled={busy} onClick={() => act("read")}>{busy ? "Checking…" : button}</button>
       </div>
     );
   }
   if (r.preview.outcome === "refused") {
+    const why = r.preview.verdict.refused;
     return (
       <div className="proposal restart-card">
         <div className="proposal-head"><h3>{part.title(op)}</h3><span className="state-word">Nothing changed</span></div>
-        <div className="cc-facts"><p className="cc-refused">{r.preview.verdict.refused}</p></div>
+        <div className="cc-facts"><p className="cc-refused">{why}</p></div>
+        {aboutEncryption(why) && (
+          <div className="proposal-foot">
+            <span className="faint">Rig never reads the key itself.</span>
+            <button className="btn sm" type="button" onClick={() => go("safety")}>Check your recovery key</button>
+            <button className="f-link" type="button" disabled={busy} onClick={() => act("read")}>Check again</button>
+          </div>
+        )}
       </div>
     );
   }
@@ -61,9 +113,10 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
     const t = Date.parse(r.at!);
     return (
       <div className="proposal restart-card">
-        <div className="proposal-head"><h3>{part.title(op)}</h3><span className="state-word ok">Restart set</span></div>
+        <div className="proposal-head"><h3>{part.title(op)}</h3><span className="state-word ok">{checked ? "Checked after the restart" : "Restart set"}</span></div>
         <div className="cc-facts">
-          <p className="cc-note" role="status">Rig set {pc.name} to restart into firmware setup on {dateText(t, { month: "short", day: "numeric" })} at {dateText(t, { hour: "numeric", minute: "2-digit" })}.</p>
+          <p className="cc-note" role="status">Rig set {pc.name} to restart into BIOS setup on {dateText(t, { month: "short", day: "numeric" })} at {dateText(t, { hour: "numeric", minute: "2-digit" })}.</p>
+          {checked && <p className="cc-note">{checked.says}</p>}
         </div>
       </div>
     );
@@ -75,9 +128,9 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
         <div className="proposal-head"><h3>{part.title(op)}</h3>{undo?.outcome === "undone" ? <span className="state-word">Cancelled</span> : <span className="state-word bad">Restarting</span>}</div>
         <div className="cc-facts">
           {undo?.outcome === "undone" ? (
-            <p className="cc-note" role="status">Restart cancelled. Windows may still open firmware setup the next time {pc.name} restarts.</p>
+            <p className="cc-note" role="status">Restart cancelled. {pc.name} starts Windows as usual next time.</p>
           ) : (
-            <p className="cc-refused" role="timer" aria-live="off">{left > 0 ? `Restarting in ${clock(left)}. Save your work now.` : "Restarting now."} Firmware setup opens next.</p>
+            <p className="cc-refused" role="timer" aria-live="off">{left > 0 ? `Restarting in ${clock(left)}. Save your work now.` : "Restarting now."} BIOS setup opens next.</p>
           )}
           {undo && undo.outcome !== "undone" && <p className="cc-note cc-no" role="alert">Windows didn't stop the restart{undo.outcome === "failed" ? `: ${undo.error}` : "."}</p>}
         </div>

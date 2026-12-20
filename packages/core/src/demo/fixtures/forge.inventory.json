@@ -1,0 +1,145 @@
+{
+  "machine": {
+    "id": "demo-forge",
+    "hostname": "Forge",
+    "manufacturer": "Micro-Star International Co., Ltd.",
+    "model": "MS-7B48",
+    "kind": "tower",
+    "os": {
+      "name": "Windows 11 Home",
+      "version": "24H2",
+      "build": "26100.2314"
+    }
+  },
+  "cpu": {
+    "name": "Intel Core i7-8700K",
+    "cores": 6,
+    "threads": 12,
+    "maxClockMhz": 3700
+  },
+  "gpus": [
+    {
+      "name": "NVIDIA GeForce GTX 1080",
+      "vendor": "nvidia",
+      "vramMb": 8192,
+      "driverVersion": "566.36",
+      "driverDate": "Dec 5, 2026",
+      "integrated": false,
+      "link": {
+        "lanes": 16,
+        "maxLanes": 16,
+        "gen": 3,
+        "maxGen": 3
+      }
+    }
+  ],
+  "board": {
+    "manufacturer": "MSI",
+    "product": "Z370-A PRO (MS-7B48)",
+    "biosVersion": "7B48v2D",
+    "biosDate": "Aug 2024"
+  },
+  "memory": {
+    "totalMb": 16384,
+    "slotsTotal": 4,
+    "modules": [
+      {
+        "manufacturer": "Corsair",
+        "partNumber": "CMK16GX4M2B3000C15",
+        "capacityMb": 8192,
+        "speedMhz": 3000,
+        "slot": "DIMMA2",
+        "formFactor": 8,
+        "smbiosType": 26
+      },
+      {
+        "manufacturer": "Corsair",
+        "partNumber": "CMK16GX4M2B3000C15",
+        "capacityMb": 8192,
+        "speedMhz": 3000,
+        "slot": "DIMMB2",
+        "formFactor": 8,
+        "smbiosType": 26
+      }
+    ]
+  },
+  "disks": [
+    {
+      "model": "CT500MX500SSD1",
+      "sizeGb": 500,
+      "media": "ssd",
+      "status": "healthy",
+      "number": 0,
+      "healthPercent": 91,
+      "writtenTb": 21.4,
+      "powerOnHours": 14210
+    },
+    {
+      "model": "INTEL MEMPEK1J016GAH",
+      "sizeGb": 14,
+      "media": "nvme",
+      "status": "healthy",
+      "number": 1,
+      "healthPercent": 100,
+      "pciVendor": "8086",
+      "link": {
+        "lanes": 2,
+        "maxLanes": 2,
+        "gen": 3,
+        "maxGen": 3
+      }
+    },
+    {
+      "model": "Seagate FireCuda 520 SSD ZP1000GM30002",
+      "sizeGb": 1000,
+      "media": "nvme",
+      "status": "healthy",
+      "number": 2,
+      "healthPercent": 97,
+      "writtenTb": 9.8,
+      "powerOnHours": 6120,
+      "pciVendor": "1bb1",
+      "link": {
+        "lanes": 4,
+        "maxLanes": 4,
+        "gen": 3,
+        "maxGen": 4
+      }
+    }
+  ],
+  "volumes": [
+    {
+      "letter": "C:",
+      "label": "Windows",
+      "sizeGb": 931,
+      "freeGb": 512,
+      "disk": 2
+    },
+    {
+      "letter": "D:",
+      "label": "Data",
+      "sizeGb": 465,
+      "freeGb": 388,
+      "disk": 0
+    }
+  ],
+  "displays": [
+    {
+      "name": "ASUS VG248",
+      "width": 1920,
+      "height": 1080,
+      "refreshHz": 144,
+      "maxRefreshHz": 144,
+      "primary": true,
+      "connection": "displayport",
+      "gpu": "NVIDIA GeForce GTX 1080"
+    }
+  ],
+  "storage": {
+    "mode": "ahci",
+    "controller": "Standard SATA AHCI Controller",
+    "driver": "storahci",
+    "driverVersion": "10.0.26100.1",
+    "apps": []
+  }
+}

@@ -100,15 +100,20 @@ export function FreeSpace() {
   );
 }
 
+/** What can't be got back once it's cleared: the row says so itself, not only behind Details. */
+const NO_UNDO = new Set(["windowsOld", "recycleBin"]);
+
 /** One thing to clear: what it is, what it frees on the right, and the steps behind Details. */
 function CleanupRow({ c }: { c: Cleanup }) {
   const game = c.id.startsWith("game:");
+  const final = NO_UNDO.has(c.id) && !!c.note;
   return (
-    <Row name={c.title} title={c.title} meta={game ? c.what : undefined}
+    <Row name={c.title} title={c.title} meta={game ? c.what : final ? c.note : undefined}
+      tag={final ? <span className="chip warn">No undo</span> : undefined}
       figure={<RowFigure value={`${c.partial ? "At least " : ""}${spaceText(c.gb)}`} word={c.where ? `on ${c.where}` : "to clear"} />}
       details={<>
         {!game && c.what && <p>{c.what}</p>}
-        {c.note && <p className="muted">{c.note}</p>}
+        {c.note && !final && <p className="muted">{c.note}</p>}
         <ol className="fs-steps" aria-label={game ? `How to uninstall ${c.title}` : `How to clear ${c.title}`}>
           {c.how.steps.map((s) => <li key={s}>{s}</li>)}
         </ol>
