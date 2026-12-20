@@ -38,9 +38,11 @@ async function crop(name, loc, m = 16, minHeight = 0) {
   await p.waitForTimeout(300);
   let bb = await el.boundingBox();
   if (!bb) throw new Error(`no box for ${name}`);
-  const tall = minHeight > 0 || bb.height + 2 * m + 120 > SIZE.height;
+  // The window as it is now (a phone shot narrows it), so a tall crop keeps its width and goes back to it.
+  const was = p.viewportSize();
+  const tall = minHeight > 0 || bb.height + 2 * m + 120 > was.height;
   if (tall) {
-    await p.setViewportSize({ width: SIZE.width, height: Math.min(4000, Math.max(minHeight, Math.ceil(bb.height + 2 * m + 240))) });
+    await p.setViewportSize({ width: was.width, height: Math.min(4000, Math.max(minHeight, Math.ceil(bb.height + 2 * m + 240))) });
     await p.waitForTimeout(800);
   }
   await el.scrollIntoViewIfNeeded();
@@ -52,7 +54,7 @@ async function crop(name, loc, m = 16, minHeight = 0) {
   const clip = { x, y, width: Math.min(bb.width + 2 * m, vp.width - x), height: Math.min(bb.height + 2 * m, vp.height - y) };
   console.log("crop", name, JSON.stringify(clip), "viewport", vp.height);
   await shot(name, { clip });
-  if (tall) { await p.setViewportSize(SIZE); await p.waitForTimeout(500); }
+  if (tall) { await p.setViewportSize(was); await p.waitForTimeout(500); }
 }
 /** Runs one part; on failure says what was on the page, so the next run can be fixed. */
 async function step(name, f) {
