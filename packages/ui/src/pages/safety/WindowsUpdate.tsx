@@ -254,10 +254,8 @@ function UninstallWhy({ u, lines }: { u: PastUpdate; lines: string[] }) {
     <div className="wu-why" role="region" aria-label={`Why uninstall ${updateName(u)}`}>
       <ul className="wu-facts">
         {lines.length > 0
-          ? lines.map((l) => <li key={l} className="wu-fact is-warn">{l} That came after it, which doesn't prove it caused it.</li>)
+          ? <li className="wu-fact is-warn">The trouble above came after it, which doesn't prove it caused it. If it stops once this is gone, hide the update when Windows offers it again.</li>
           : <li className="wu-fact">Windows' logs show no crash after it. Uninstall it only if something broke when it came.</li>}
-        <li className="wu-fact is-info">A restart finishes it. Rig won't restart your PC.</li>
-        <li className="wu-fact">Windows Update offers it again later. Hide it once it shows under Waiting, if the trouble stops.</li>
       </ul>
     </div>
   );

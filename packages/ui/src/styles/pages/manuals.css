@@ -282,18 +282,17 @@
 .wu-fact { position: relative; padding-left: 16px; }
 .wu-fact::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--h-gray); }
 .wu-fact.is-warn::before { background: var(--look); }
-.wu-fact.is-info::before { background: var(--accent); }
 .wu-strip { margin: 6px 0 4px; }
 .wu-track { position: relative; height: 28px; border-radius: 8px; background: var(--data-wash); }
 .wu-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line-strong); }
 .wu-week { position: absolute; top: 6px; bottom: 6px; width: 1px; background: var(--hair); }
 .wu-band { position: absolute; top: 0; bottom: 0; background: var(--look-bg); }
-.wu-tickmark { position: absolute; top: 6px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--data); }
+.wu-tickmark { position: absolute; z-index: 2; top: 6px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--data); }
 .wu-tickmark[data-kind="security"] { background: var(--text); }
 .wu-tickmark[data-kind="definition"] { height: 8px; top: 10px; background: var(--data-quiet); }
 .wu-tickmark[data-ok="false"] { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--data-quiet); }
-.wu-tickmark[data-trouble] { background: var(--look); box-shadow: 0 0 0 2px var(--surface); }
-.wu-crash { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--surface); }
+.wu-tickmark[data-trouble] { top: 2px; width: 6px; height: 24px; margin-left: -3px; background: var(--look); box-shadow: 0 0 0 2px var(--surface); }
+.wu-crash { position: absolute; z-index: 1; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--surface); }
 .wu-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 12px; }
 .wu-key { display: inline-flex; align-items: center; gap: 4px 6px; }
 .wu-key-update, .wu-key-crash { display: inline-block; flex: none; }
