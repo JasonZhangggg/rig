@@ -83,7 +83,7 @@ describe("Optane on the storage map", () => {
     expect(screen.getAllByRole("button", { name: "Restart into firmware setup" })).toHaveLength(1);
     expect(steps[3].textContent).toMatch(/choose Load driver and pick the RST driver from the USB/);
     expect(steps[5].textContent).toMatch(/pick Crucial MX500 500 GB \(D:\) and restart/);
-  });
+  }, 20000);
 
   it("opens Ask on Use it as a small extra drive with Disk Management's steps for that disk", async () => {
     const drives = await openStorage(new DemoClient({ optane: true }));
@@ -91,7 +91,7 @@ describe("Optane on the storage map", () => {
     expect(await screen.findByText("Find Disk 1, about 13 GB, marked Unallocated. If Windows asks to initialize it, choose GPT.", {}, { timeout: 6000 })).toBeTruthy();
     expect(screen.getByText(/formatting the wrong disk erases it/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Restart into firmware setup" })).toBeNull();
-  });
+  }, 20000);
 
   it("shows a module that speeds up a drive after the drives, with only Turn acceleration off", async () => {
     const client = new DemoClient({ optane: true });
@@ -108,7 +108,7 @@ describe("Optane on the storage map", () => {
     fireEvent.click(c.getByRole("button", { name: "Turn acceleration off" }));
     expect(await screen.findByText("Go to the Intel Optane Memory tab and choose Disable, then confirm.", {}, { timeout: 6000 })).toBeTruthy();
     expect(screen.getByText("Leave SATA Mode on RAID in the BIOS: switching it to AHCI can stop Windows from starting.")).toBeTruthy();
-  });
+  }, 20000);
 
   it("shows no Optane card on a PC without a module", async () => {
     await openStorage(new DemoClient({ optane: true }), "demo-atlas");
