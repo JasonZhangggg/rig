@@ -297,8 +297,10 @@ sealed class AppProcessStep : INativeStep
 
             // A test process of the helper's own: ping waiting on itself for two minutes.
             test = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "PING.EXE"), "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+            // It starts at the helper's own priority, which a CI runner may have lowered; the test starts from Normal.
+            test.PriorityClass = ProcessPriorityClass.Normal;
             Thread.Sleep(500);
-            var r = Running.Read();
+            var r = Running.Read(all: true);
             if (!r.Apps.Any(a => a.Pids.Contains(test.Id) && a.Exe.Equals("ping.exe", StringComparison.OrdinalIgnoreCase))) problems.Add("Right now didn't list the self-test's ping");
             JsonObject Op(string action) => step.Check(new JsonObject { ["name"] = OpName, ["action"] = action, ["exe"] = "PING.EXE", ["pids"] = new JsonArray(test.Id, 4242424) }).Op;
             var lower = Op("lower");

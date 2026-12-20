@@ -52,7 +52,8 @@ public static class Running
     };
     static readonly HashSet<string> NoExe = new(StringComparer.OrdinalIgnoreCase) { "System", "Registry", "Memory Compression", "Secure System" };
 
-    public static ReadDto Read()
+    /// `all`: every app, not only those with a window and the busiest others (for the self-test).
+    public static ReadDto Read(bool all = false)
     {
         lock (gate)
         {
@@ -105,7 +106,7 @@ public static class Running
                 apps.Add((app, score, main.Path));
             }
             var windowed = apps.Where(a => a.App.Windows.Length > 0).ToList();
-            var rest = apps.Where(a => a.App.Windows.Length == 0).OrderByDescending(a => a.Score).Take(MaxBackground).ToList();
+            var rest = apps.Where(a => a.App.Windows.Length == 0).OrderByDescending(a => a.Score).Take(all ? int.MaxValue : MaxBackground).ToList();
             var withIcons = windowed.Concat(rest.Take(IconsForBackground)).Select(a => a.App.Key).ToHashSet();
             var list = windowed.Concat(rest).Select(a => withIcons.Contains(a.App.Key) && a.Path != null ? a.App with { Icon = Icons.Of(a.Path) } : a.App).ToList();
 
