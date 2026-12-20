@@ -63,6 +63,10 @@ static class ScreenSelfTest
     [DllImport("user32.dll")] static extern bool GetCursorPos(out UiaPoint point);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateDesktopW(string name, string? device, IntPtr mode, uint flags, uint access, IntPtr security);
+    [DllImport("user32.dll", SetLastError = true)] static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool SwitchDesktop(IntPtr desktop);
+    [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desktop);
 
     static int Tab => (int)Win.SendMessageW(tab, TCM_GETCURSEL, 0, 0);
     static bool Sharpen => Win.SendMessageW(sharpen, BM_GETCHECK, 0, 0) == 1;
@@ -255,6 +259,7 @@ static class ScreenSelfTest
         ("screen act: a closed, changed or covered window, focus taken, or a renamed control stops an act", () => OnDesktop(rig, store, ActChanged)),
         ("screen act: a nonce works once and runs out, and Stop drops every nonce", () => OnDesktop(rig, store, ActNonces)),
         ("screen act: a window with more rights than the worker is refused", () => OnDesktop(rig, store, _ => ActHigher(store))),
+        ("screen act: nothing is classified or done while another desktop is in front, as the secure screen is", () => OnDesktop(rig, store, ActSecure)),
         ("screen: a look at a program that ships with Windows and saves nothing with a button", () => OnDesktop(rig, store, RealProgram, last: true)),
     ];
 
@@ -1019,6 +1024,35 @@ static class ScreenSelfTest
             if (Refused(r) != ScreenWalk.Higher(Me) || r["nonce"] != null) found.Add($"a worker for an app started normally answered {r.ToJsonString()} for a window with admin rights");
         }
         finally { CommandSelfTest.Limited.Stop(app, token); }
+        return found;
+    }
+
+    /// Windows shows its permission prompts and lock screen on a desktop of their own. The self-test switches to a new
+    /// desktop of its own for a moment, which Rig must take the same way, and always switches back.
+    static IEnumerable<string> ActSecure(Commands rig)
+    {
+        if (Front(window) is string why) return [Skip + why];
+        var click = Classify(rig, window, At("left_click", twin2));
+        if (click["nonce"] == null) return [$"classifying a click answered {click.ToJsonString()}"];
+        const uint DESKTOP_SWITCHDESKTOP = 0x100, GENERIC_ALL = 0x10000000;
+        IntPtr home = OpenInputDesktop(0, false, DESKTOP_SWITCHDESKTOP), other = CreateDesktopW("RigSelftestSecure", null, IntPtr.Zero, 0, GENERIC_ALL, IntPtr.Zero);
+        JsonNode? during = null, acted = null;
+        try
+        {
+            if (home == IntPtr.Zero || other == IntPtr.Zero || !SwitchDesktop(other)) return [Skip + $"this runner wouldn't switch to another desktop (Windows error {Marshal.GetLastWin32Error()})"];
+            during = Classify(rig, window, At("mouse_move", twin2));
+            acted = Act(rig, click);
+        }
+        finally
+        {
+            if (home != IntPtr.Zero) { SwitchDesktop(home); CloseDesktop(home); }
+            if (other != IntPtr.Zero) CloseDesktop(other);
+        }
+        const string secure = "Windows is showing its secure screen (a permission prompt or the lock screen), and Rig never acts there.";
+        var found = new List<string>();
+        if (Refused(during) != secure || during?["nonce"] != null) found.Add($"classifying on another desktop answered {during?.ToJsonString()}");
+        if (Refused(acted) != secure) found.Add($"acting on another desktop answered {acted?.ToJsonString()}");
+        if (Checked(twin2)) found.Add("a click on another desktop still landed");
         return found;
     }
 }
