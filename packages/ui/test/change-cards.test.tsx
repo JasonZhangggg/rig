@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkStep, deviceCommand, driverCommand, taskCommand, fixSteps, type ApplyReply, type ChatMessage, type Command, type PreviewReply, type Proposal, type StepOutcome } from "@rig/core";
-import { DemoClient, demoApply, demoCards, demoProposal, demoUndo, demoUndoRecord } from "@rig/core/demo";
+import { DemoClient, demoApply, demoCards, demoPreview, demoProposal, demoUndo, demoUndoRecord } from "@rig/core/demo";
 import { ChangeCards, StepRecord, type ChangeCardsProps } from "../src/components/change";
 
 vi.mock("../src/scene", () => ({
@@ -259,6 +259,19 @@ describe("the red card", () => {
     expect(screen.getByText("1 of 2")).toBeTruthy();
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(screen.getByText("Apply 1 of 2 first.")).toBeTruthy();
+  });
+  it("still offers a change that can't be undone after the chat read outside text, says why it asks, and waits for the word", () => {
+    const c = card("uninstall");
+    const on = show({ ...demoProposal(c), previews: [demoPreview(c, true)] }, { tainted: true });
+    expect(screen.getByText("Rig read text from outside in this chat, like a web page, so it asks you to type the word before this runs.")).toBeTruthy();
+    // The card's own reason says it, so the general note isn't repeated.
+    expect(screen.queryByText(/This was suggested after reading outside text/)).toBeNull();
+    const apply = button("Apply") as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    fireEvent.change(screen.getByRole("textbox", { name: /Type permanent to turn on Apply/ }), { target: { value: "permanent" } });
+    expect(apply.disabled).toBe(false);
+    fireEvent.click(apply);
+    expect(on.onCommandStep).toHaveBeenCalledWith(0, "apply");
   });
 });
 

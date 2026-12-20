@@ -176,7 +176,7 @@ export function checkRead(raw: unknown): PcReadSpec | string {
         }
       }
       const entry = cimClass(ns, cls);
-      if (!entry) return `Rig doesn't read ${cls}${ns ? ` in ${ns}` : ""}. It reads hardware, Windows, power, display, TPM, services, devices and drivers, network and firewall classes, like Win32_VideoController or MSFT_NetAdapter in root\\StandardCimv2.`;
+      if (!entry) return `Rig doesn't read ${cls}${ns ? ` in ${ns}` : ""}. It reads hardware, Windows, power, display, TPM, services, devices and drivers, network, firewall, storage and restore point classes, like Win32_VideoController or MSFT_NetAdapter in root\\StandardCimv2.`;
       const named = [...(props ?? []), ...((filter ?? []) as CimFilter[]).map((f) => f.property)] as string[];
       const off = named.find((p) => has(entry.deny, p) || secretProperty(p));
       if (off) return `Rig never reads ${cls}.${off}.`;

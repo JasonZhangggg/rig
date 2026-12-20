@@ -2,6 +2,7 @@
 // the demo each provide their own implementation, so the UI never knows where
 // the data comes from.
 
+import type { DriveCareRead } from "./driveCare";
 import type { ChangeDrift } from "./drift";
 import type { ActionCall } from "./actions";
 import type { AppliedStep, ApplyReply, HelperStep, PreviewReply, Step, Tier, UndoReply } from "./change";
@@ -67,6 +68,10 @@ export interface ChatMessage {
   steps?: string[];
   /** The steps are done in firmware setup: the app offers a button that restarts into it. */
   firmwareSetup?: boolean;
+  /** Which step, counted from 1, is done in firmware setup, when steps before it come first: the restart button sits at that step. */
+  firmwareStep?: number;
+  /** The steps roll back with Windows' System Restore: the app offers a button that opens its window. */
+  systemRestore?: boolean;
   /** The app's own restart into firmware setup, offered under those steps: Rig's read, then what happened when the person pressed it. */
   restart?: RestartState;
   proposal?: Proposal;
@@ -132,8 +137,8 @@ export type ChatEvent =
    */
   | { type: "activity"; text: string; brief?: true }
   | { type: "sources"; sources: Source[] }
-  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it. */
-  | { type: "steps"; steps: string[]; firmwareSetup?: true }
+  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. */
+  | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true }
   | { type: "proposal"; proposal: Proposal }
   /** Rig started a recording. `queued` means the PC picks it up the next time its app checks in. */
   | { type: "recording"; request: RecordingRequest; queued: boolean }
@@ -233,6 +238,11 @@ export interface RigClient {
    */
   cleanupSizes?(machineId: string): Promise<CleanupRead>;
   /**
+   * Desktop and demo: whether Windows sends TRIM to SSDs, whether its weekly optimize is on, and when each drive letter
+   * was last optimized, for the storage map's drive rows. Only reads, as the person; only for this PC. Missing on the website.
+   */
+  driveCare?(machineId: string): Promise<DriveCareRead>;
+  /**
    * "Is it my PC or my internet?": reads the PC's network adapter and Wi-Fi, and pings its router and the internet from
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
    */
@@ -289,6 +299,11 @@ export interface RigClient {
   reverts?(machineId: string): Promise<OpenRevert[]>;
   /** Reads the person's own second choice to keep one of them off, for its own card; applyStep runs it. Only the Changes page's Keep it off button asks. */
   previewKeepOff?(machineId: string, changeId: string): Promise<PreviewReply>;
+  /**
+   * Reads the person's own choice to open Windows' System Restore window, for its card; applyStep opens it. Only the
+   * button under a roll back's steps asks, on the Safety tab or under the chat's steps. Missing on the website.
+   */
+  previewOpenSystemRestore?(machineId: string): Promise<PreviewReply>;
   /** Ask Rig. History is the conversation so far, newest last. */
   chat(machineId: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal): Promise<void>;
 }

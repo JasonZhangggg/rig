@@ -363,12 +363,14 @@ describe("the PC's log over time", () => {
 
   it("taints the chat only when it reads the events' messages", async () => {
     const plain = await chatSetup([{ tool: { name: "read_timeline", input: {} } }, propose, { text: "Review the card." }], history());
-    expect(of(await plain.live(ask("Turn on virtualization")), "proposal")).toHaveLength(1);
+    const untouched = of(await plain.live(ask("Turn on virtualization")), "proposal");
+    expect(untouched).toHaveLength(1);
+    expect(untouched[0].proposal.tainted).toBeUndefined();
 
     const words = await chatSetup([{ tool: { name: "read_timeline", input: { text: true } } }, propose, { text: "Here are the steps." }], history());
     const events = await words.live(ask("Turn on virtualization"));
     expect(lastToolResults(words.seen[1])).toContain(evil);
-    expect(of(events, "proposal")).toHaveLength(0);
-    expect(lastToolResults(words.seen[2])).toContain("Rig has read text from outside in this chat");
+    expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
+    expect(lastToolResults(words.seen[2])).toContain("This chat has read outside text");
   });
 });

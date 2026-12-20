@@ -63,28 +63,99 @@ public static class Recovery
 
     // ----- Restore points -----
 
+    /// The most restore points the list sends, newest first: Windows rarely keeps more.
+    public const int MaxPoints = 30;
+    const string SystemRestoreKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore";
+
     static object? RestorePoints()
     {
         int? count = null;
         long? newest = null;
-        var points = Query(@"root\default", "SELECT CreationTime FROM SystemRestore");
+        List<object>? list = null;
+        var points = Query(@"root\default", "SELECT SequenceNumber, CreationTime, Description, RestorePointType FROM SystemRestore");
         if (points != null)
         {
             count = points.Count;
+            var read = new List<(long Seq, long At, string Name, long? Type)>();
             foreach (var p in points)
             {
                 try
                 {
                     long t = new DateTimeOffset(ManagementDateTimeConverter.ToDateTime(Prop(p, "CreationTime")?.ToString() ?? "")).ToUnixTimeMilliseconds();
                     if (newest == null || t > newest) newest = t;
+                    if (Number(Prop(p, "SequenceNumber")) is long seq) read.Add((seq, t, Clip(Prop(p, "Description")?.ToString() ?? ""), Number(Prop(p, "RestorePointType"))));
                 }
                 catch { }
                 p.Dispose();
             }
+            list = read.OrderByDescending(r => r.Seq).Take(MaxPoints)
+                .Select(r => (object)new { seq = r.Seq, at = r.At, name = r.Name, type = r.Type }).ToList();
         }
         var drives = Protection();
         if (count == null && drives == null) return null;
-        return new { count, newestAt = newest, drives };
+        return new { count, newestAt = newest, drives, points = list, space = Space(), everyMinutes = EveryMinutes() };
+    }
+
+    /// A description other programs wrote: kept short and on one line.
+    public static string Clip(string s)
+    {
+        var t = new string(s.Where(c => !char.IsControl(c)).ToArray()).Trim();
+        return t.Length > 120 ? t[..120] : t;
+    }
+
+    /// SystemRestorePointCreationFrequency, in minutes, when it's set; null means Windows' own 24 hours.
+    public static long? EveryMinutes()
+    {
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey(SystemRestoreKey);
+            return k?.GetValue("SystemRestorePointCreationFrequency") is int m ? (uint)m : null;
+        }
+        catch { return null; }
+    }
+
+    /// Win32_ShadowStorage's MaxSpace when Windows set no limit.
+    const ulong NoLimit = ulong.MaxValue;
+
+    /// Whether a shadow storage's Volume reference, Win32_Volume.DeviceID="\\\\?\\Volume{...}\\" with its backslashes
+    /// doubled, names this volume's DeviceID.
+    public static bool OnVolume(string reference, string id)
+    {
+        var m = Regex.Match(reference, "DeviceID=\"(.*)\"");
+        return m.Success && id.Length > 0 && string.Equals(m.Groups[1].Value.Replace(@"\\", @"\"), id, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// The space set aside for restore points on the drive Windows is on: what they use, the most they may use, and the
+    /// drive's size. Null when there is none (System Protection never set any aside) or Windows didn't answer.
+    static object? Space()
+    {
+        try
+        {
+            string sys = (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").TrimEnd('\\').ToUpperInvariant();
+            if (!Regex.IsMatch(sys, @"^[A-Z]:\z")) return null;
+            var vol = Query(@"root\cimv2", $"SELECT DeviceID, Capacity FROM Win32_Volume WHERE DriveLetter = '{sys}'")?.FirstOrDefault();
+            if (vol == null) return null;
+            string id = Prop(vol, "DeviceID")?.ToString() ?? "";
+            long? size = Number(Prop(vol, "Capacity"));
+            vol.Dispose();
+            if (id.Length == 0) return null;
+            var all = Query(@"root\cimv2", "SELECT Volume, UsedSpace, MaxSpace FROM Win32_ShadowStorage");
+            if (all == null) return null;
+            object? found = null;
+            foreach (var s in all)
+            {
+                if (found == null && OnVolume(Prop(s, "Volume")?.ToString() ?? "", id) && Number(Prop(s, "UsedSpace")) is long used)
+                {
+                    ulong max = Prop(s, "MaxSpace") is object m ? Convert.ToUInt64(m, CultureInfo.InvariantCulture) : NoLimit;
+                    found = max == NoLimit
+                        ? new { usedBytes = used, noLimit = true, driveBytes = size }
+                        : new { usedBytes = used, maxBytes = (long)Math.Min(max, long.MaxValue), driveBytes = size };
+                }
+                s.Dispose();
+            }
+            return found;
+        }
+        catch { return null; }
     }
 
     /// System Protection on or off for each fixed drive. Null when the list couldn't be read.
@@ -241,6 +312,11 @@ public static class Recovery
         if (Known(new List<string> { "tpm" }, true) != null || Known(new List<string> { "tpm", "recovery-key" }, true) == null || Known(new List<string>(), false) == null) yield return "a protector that didn't read showed as no recovery key";
         if (!SavedDrives("BitLocker Drive Encryption recovery information for volume C: was backed up successfully to your Microsoft account.").SequenceEqual(new[] { "C:" })) yield return "a saved recovery key wasn't seen";
         if (SavedDrives("BitLocker Drive Encryption recovery information for volume C: was backed up successfully to your Azure AD.").Any()) yield return "a work account's backup read as a Microsoft account";
+        if (!OnVolume(@"\\.\root\cimv2:Win32_Volume.DeviceID=""\\\\?\\Volume{1b2c}\\""", @"\\?\Volume{1b2c}\") || OnVolume(@"Win32_Volume.DeviceID=""\\\\?\\Volume{9f}\\""", @"\\?\Volume{1b2c}\"))
+            yield return "a shadow storage's volume read wrong";
+        if (Clip("Installed\r\nApp " + new string('x', 200)).Length != 120 || Clip(" Windows Update\t") != "Windows Update") yield return "a restore point's description wasn't kept short and on one line";
+        // The first read of the space can start Windows' shadow copy service; the read after it is the one that counts.
+        Space();
         var clock = Stopwatch.StartNew();
         ReadNow();
         if (clock.ElapsedMilliseconds > 500) yield return $"the recovery read took {clock.ElapsedMilliseconds} ms";

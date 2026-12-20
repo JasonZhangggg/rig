@@ -34,7 +34,8 @@ describe("a settings file card", () => {
   it("shows the file, each value before and after from Rig's read, and its tier", () => {
     show(demoProposal(card("fileEdit")));
     expect(screen.getByRole("heading", { name: "Changes 2 values in GameUserSettings.ini" })).toBeTruthy();
-    expect(screen.getByText("Check first")).toBeTruthy();
+    // Tier 1: Rig saves the file first, so the card says low risk, not the amber Check first riskier changes get.
+    expect(screen.getByText("Low risk").className).toBe("chip ok");
     expect(glance("What changes")).toContain("GameUserSettings.ini");
     expect(glance("What changes")).toContain("C:\\Users\\Sam\\AppData\\Local\\Pal\\Saved\\Config\\Windows\\GameUserSettings.ini");
     expect(changes()).toEqual([

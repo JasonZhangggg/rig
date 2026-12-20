@@ -40,8 +40,8 @@ describe("a firmware step", () => {
     expect(v.status === "allowed" && v.reasons.join(" ")).toContain("applies at the next restart");
   });
 
-  it("is refused after the chat read outside text, like any tier 3 step", () => {
-    expect(verdict({ setting: "virtualization", value: "on" }, true)).toMatchObject({ status: "refused", why: "tainted" });
+  it("stays a red card after the chat read outside text, and says why it asks for the word, like any tier 3 step", () => {
+    expect(verdict({ setting: "virtualization", value: "on" }, true)).toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining([expect.stringContaining("asks you to type the word")]) });
   });
 
   it("never turns the security chip or Secure Boot off", () => {
