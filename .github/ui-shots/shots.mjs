@@ -140,6 +140,7 @@ if (video) {
       await card.getByText(/^Nothing to undo: it changes no setting/).waitFor({ timeout: 15000 });
       await wait(600);
       await crop("04-make-card", card);
+      await crop("04b-make-open", s);
       await approve(card, async () => { await wait(400); await crop("05-make-approve", card); });
       await s.getByText(/^Windows made a restore point: Today/).waitFor({ timeout: 20000 });
       await wait(1000);
