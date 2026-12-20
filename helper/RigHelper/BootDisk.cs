@@ -233,9 +233,8 @@ sealed class MemoryTestStep : INativeStep
         string when = When(op);
         BootDisk.Admin();
         if (!BootDisk.HasMemDiag()) throw new RigException("This PC's start-up settings have no entry for Windows' memory test, so Rig can't set it. Search Start for Windows Memory Diagnostic.");
-        var reasons = new List<string> { "Restarts into Windows' memory test, which takes about 15 to 30 minutes before Windows starts. You can't use the PC while it runs." };
-        reasons.Add(when == "restartNow" ? "Cancel stops the restart during that minute and takes the test off the next restart." : "Yes. Undo takes the test off the next restart.");
-        return new NativeCheck(new JsonObject { ["name"] = OpName, ["when"] = when }, 3, reasons, [], MayChange: ["bcd/" + Sentinels.OneTimeBoot]);
+        return new NativeCheck(new JsonObject { ["name"] = OpName, ["when"] = when }, 3,
+            ["Restarts into Windows' memory test, which takes about 15 to 30 minutes before Windows starts. You can't use the PC while it runs."], [], MayChange: ["bcd/" + Sentinels.OneTimeBoot]);
     }
 
     /// What the next restart does, as one line.

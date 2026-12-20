@@ -221,14 +221,12 @@ export const demoBootCards: DemoNativeCard[] = [
     title: "Test memory at the next restart",
     op: { name: "memoryTest", when: "nextRestart" },
     read: "Next restart: Starts Windows", values: [], after: "Next restart: Tests memory, then starts Windows",
-    alsoChanged: ["As planned, it also changed how Windows starts up (one-time boot)"],
   },
   {
     key: "memoryTestNow", ask: "", asks: /(?!)/, says: "",
     title: "Restart and test memory",
     op: { name: "memoryTest", when: "restartNow" },
     read: "Next restart: Starts Windows\nRestart: in 1 minute, with Cancel", values: [], after: "Next restart: Tests memory, then starts Windows",
-    alsoChanged: ["As planned, it also changed how Windows starts up (one-time boot)"],
   },
   {
     key: "convertToGpt", ask: "", asks: /(?!)/, says: "",
@@ -236,7 +234,6 @@ export const demoBootCards: DemoNativeCard[] = [
     op: { name: "convertToGpt", disk: DEMO_SYSTEM_DISK.number, serial: DEMO_SYSTEM_DISK.serial },
     read: `Disk 0 (${DEMO_SYSTEM_DISK.name}): MBR\nBoot mode: legacy BIOS\nDrive encryption on drive C: off`, values: [],
     after: `Disk 0 (${DEMO_SYSTEM_DISK.name}): GPT\nBoot mode: legacy BIOS\nDrive encryption on drive C: off`,
-    alsoChanged: ["As planned, it also changed how Windows starts up (boot settings)"],
   },
 ];
 
