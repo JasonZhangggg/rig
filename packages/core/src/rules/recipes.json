@@ -458,6 +458,14 @@
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem", "name": "LongPathsEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
+      "id": "trim", "group": "system", "windows": "on", "title": "TRIM for SSDs", "when": "Windows telling SSDs which space is free (TRIM), so they stay fast and wear evenly. Windows comes with it on; read DisableDeleteNotification first, and offer on only when it's off",
+      "caution": "Without TRIM an SSD slows down as it fills and wears faster. Turn it off only if the SSD's maker says to.",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Turns TRIM back on, so Windows tells your SSDs which space is free and they stay fast.", "off": "Turns TRIM off, so Windows stops telling your SSDs which space is free."},
+      "takesEffect": "restart",
+      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem", "name": "DisableDeleteNotification", "type": "dword", "value": {"on": 0, "off": 1}}]
+    },
+    {
       "id": "utcClock", "group": "system", "labels": {"utc": "UTC", "local": "Local time"}, "windows": "local", "title": "Hardware clock in UTC", "when": "Windows reading the hardware clock as UTC, as Linux does, so the time stays right on a computer that starts both",
       "fits": {"note": "only for a computer that also starts Linux"}, "caution": "Only for a computer that also starts Linux. On any other, the clock shows the wrong time after a restart.",
       "params": {"clock": {"values": ["utc", "local"]}},

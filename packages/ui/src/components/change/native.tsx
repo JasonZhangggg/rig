@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { atLabel, canonicalNative, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { atLabel, canonicalNative, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -32,6 +32,10 @@ interface NativePart<O extends NativeOp> {
   back?(op: O, look?: ScreenLook): string;
   /** The Undo button's own words, or "none" when the step has nothing to undo. */
   button?: string | "none";
+  /** A tier 1 or 2 card's answer to "Can it be undone", when it isn't Rig's usual copy and Undo: like a scan, which changes nothing. */
+  undo?(op: O): string;
+  /** It changes nothing Undo could put back, so the Changes page offers no Undo for it either. */
+  nothing?: true;
 }
 
 /**
@@ -210,8 +214,39 @@ const clearTemp: NativePart<ClearTempOp> = {
   button: "none",
 };
 
+/** A drive's error scan or optimize, from its row on the storage map. Each changes no file, so none has an undo. */
+const driveCare: NativePart<DriveCareOp> = {
+  does: (op) => DRIVE_CARE_WORDS[op.action].does(op.drive),
+  title: (op) => DRIVE_CARE_WORDS[op.action].title(op.drive),
+  where: (op) => [{ label: "Drive", value: `${op.drive}:` }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op, read) => {
+    if (op.action !== "defrag") return null;
+    const f = fragmentation(read);
+    if (!f) return null;
+    return <p className="cc-note">{f.suggested ? `Windows checked ${op.drive}: and suggests optimizing it: ${f.percent}% of it is in pieces.` : `Windows checked ${op.drive}: and says it doesn't need optimizing now: only ${f.percent}% is in pieces. You can still go ahead.`}</p>;
+  },
+  undo: () => "Nothing to undo: it changes none of your files.",
+  done: (op, result) => {
+    if (op.action === "scan") {
+      const next = scanNext(scanState(result.after), op.drive, op.drive === "C");
+      return (
+        <div className="cc-note" role="status">
+          <p><b>{next.head}.</b> {next.text}</p>
+          {next.steps.length > 0 && <ol className="cc-steps" aria-label={`How to fix ${op.drive}:`}>{next.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
+        </div>
+      );
+    }
+    if (op.action === "retrim") return <p className="cc-note" role="status">Windows retrimmed {op.drive}:, so the SSD knows which space is free.</p>;
+    const f = fragmentation(result.after);
+    return <p className="cc-note" role="status">Windows optimized {op.drive}:{f ? `. It's ${f.percent}% fragmented now` : ""}.</p>;
+  },
+  button: "none",
+  nothing: true,
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, driveCare };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {
@@ -230,7 +265,7 @@ export function nativeOf(raw: unknown, looks?: ScreenLook[]): { op: NativeOp; pa
 /** Whether Rig won't put this native op back, by its part's own words. */
 export function nativeNoUndo(raw: unknown): boolean {
   const n = nativeOf(raw);
-  return !!n?.part.red?.(n.op).noUndo;
+  return !!n?.part.red?.(n.op).noUndo || !!n?.part.nothing;
 }
 
 /** Rig's own sentence on a native op, when its kind makes one, or null. */

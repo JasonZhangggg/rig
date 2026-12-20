@@ -82,6 +82,16 @@
 .sm-unknown { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.4; }
 .sm-when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 13px; line-height: 1.4; }
 .sm-when .f-link { min-height: 32px; }
+/* Check and tidy: how Windows looks after the drive in a line or two, then a scan and an optimize, each opening its card here. */
+.dc { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.dc-line { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.dc-look { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--look-text); }
+.dc-look .f-link { min-height: 32px; }
+.dc-letter { display: grid; gap: 6px; }
+.dc-l { color: var(--text); font-weight: 500; }
+.dc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.dc-card { display: grid; gap: 8px; margin-top: 4px; }
+.dc-own { display: grid; gap: 6px; font-size: 13px; }
 
 
 /* Free up space: the total and the one change Rig can make, then the top three things to clear and the rest on request. */
