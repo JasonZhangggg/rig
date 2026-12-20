@@ -363,6 +363,9 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .opens-link { display: inline-flex; align-items: center; gap: 4px; }
 .opens-out { width: 14px; height: 14px; flex: none; }
 .batt-story { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.batt-head { display: grid; gap: 6px; }
+.batt-wear { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.batt-wear > b { color: var(--text); font-weight: 600; }
 
 @media (max-width: 1100px) {
   /* Stacked, the twelve columns' gaps alone would be wider than a small phone. */

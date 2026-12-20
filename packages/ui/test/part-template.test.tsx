@@ -5,6 +5,7 @@ import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { PC } from "@rig/core";
+import { AtTheLimit } from "./atTheLimit";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -94,7 +95,7 @@ describe("Storage", () => {
 
 describe("The graphics card", () => {
   it("leads with Home's finding and its next step, then a sentence with its readings, then its tabs, before any 3D view", async () => {
-    await openPart(/^Graphics card/);
+    await openPart(/^Graphics card/, new AtTheLimit());
     const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l?.textContent).toMatch(/hottest this week/); return l!; });
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
     expect(tabs).toEqual(["Ports", "Heat", "Specs", "Manual"]);

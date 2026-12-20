@@ -30,7 +30,7 @@ const sensorChipName = (name: string) => name.replace(/\(TM\)/g, "").replace(/\s
  * Readings for a demo PC at a moment. It follows the PC's weekly schedule
  * unless told what it's doing; a game on its own means both parts flat out.
  */
-export function simulate(inv: Inventory, t: number, opts: { game?: string | null; activity?: Activity; dust?: number; battery?: DemoBattery } = {}): Snapshot {
+export function simulate(inv: Inventory, t: number, opts: { game?: string | null; activity?: Activity; dust?: number; battery?: DemoBattery; /** °C the graphics card holds itself at or under, as a card at its limit does. */ hold?: number } = {}): Snapshot {
   const laptop = inv.machine.kind === "laptop";
   const battery = laptop ? opts.battery ?? demoBattery(inv, t) : null;
   // On battery the laptop does what its day on battery says (demo/battery.ts), not its usual week.
@@ -102,7 +102,8 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
     // In a game the card and the air in the case warm through over the first hour or so; dust raises where it settles.
     const soak = act.game && act.since != null ? 1 - Math.exp(-act.since / WARM_UP_MIN) : 1;
     // A laptop's chip has a small cooler of its own and no fans Windows can read: the laptop's fans cool it.
-    const gt = laptop ? 42 + act.gpu * (24 + 10 * soak) + wobble(t, 7000, 1.5) : 36 + act.gpu * (30 + 14 * soak) + dust * (3 + 6 * soak) + wobble(t, 7000, 1.5);
+    const raw = laptop ? 42 + act.gpu * (24 + 10 * soak) + wobble(t, 7000, 1.5) : 36 + act.gpu * (30 + 14 * soak) + dust * (3 + 6 * soak) + wobble(t, 7000, 1.5);
+    const gt = opts.hold != null ? Math.min(raw, opts.hold) : raw;
     // Asleep, the chip answers nothing but Windows' own 3D counter.
     const on = (v: number) => (awake ? v : null);
     add("gpu", gpu.name, "temperature", "GPU Core", on(gt));

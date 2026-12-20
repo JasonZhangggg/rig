@@ -32,7 +32,7 @@ import { appLink, stretchWords } from "../appLink";
 import { cardChip, mainDrive } from "../limits";
 import { demoBackground } from "./background";
 import { isBackground } from "../background";
-import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRecording } from "./logs";
+import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRead, demoRecording } from "./logs";
 import { demoCleanup, demoScan } from "./storage";
 import type { CleanupRead } from "../freeSpace";
 import type { SettingsRead } from "../windowsSettings";
@@ -346,7 +346,7 @@ export class DemoClient implements RigClient {
       if (!point) {
         const dust = p.dust * Math.max(0, 1 - (this.born - from) / rangeMs["30d"]);
         const w = new HistoryWindow(from, cardChip(p.inv), mainDrive(p.inv)?.model, mainDrive(p.inv)?.number);
-        for (const at of sampled(from)) w.add(simulate(p.inv, at, { dust }));
+        for (const at of sampled(from)) w.add(demoRead(p.inv, at, now, dust));
         if (w.onBattery) for (const at of sampled(from)) w.addApps(demoProcesses(p.inv, at));
         point = w.point();
         if (p.heavierUntil && from < p.heavierUntil && point.mem != null) point = { ...point, mem: point.mem + 5 };
