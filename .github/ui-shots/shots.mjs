@@ -101,29 +101,34 @@ async function ask(q) {
 }
 if (video) {
   const { go } = await open("demo-atlas");
+  /** Scrolls whatever holds the page so the element's top sits `gap` pixels from the window's top. */
+  const bring = async (loc, gap = 70) => {
+    const bb = await loc.first().boundingBox();
+    if (!bb) return;
+    await p.mouse.move(820, 450);
+    await p.mouse.wheel(0, bb.y - gap);
+    await wait(700);
+  };
   await step("video", async () => {
     await go("#test", 8000);
+    await wait(1200);
     mark();
-    await wait(1800);
-    await driveBox("C:").scrollIntoViewIfNeeded();
-    await wait(1600);
+    await wait(2200);
+    await bring(loadSection(), 40);
+    await wait(900);
     const setup = p.locator(".pt-setup");
-    await setup.scrollIntoViewIfNeeded();
-    await wait(800);
     await setup.getByRole("button", { name: "Both", exact: true }).click();
-    await setup.getByRole("button", { name: "1 min", exact: true }).click();
-    await wait(700);
+    await setup.getByRole("button", { name: "3 min", exact: true }).click();
+    await wait(800);
     await setup.getByRole("button", { name: "Start load test" }).click();
     await p.getByRole("button", { name: "Stop test" }).waitFor({ timeout: 10000 });
-    await p.locator(".pt-live").evaluate((e) => e.scrollIntoView({ block: "start" }));
-    await p.evaluate(() => scrollBy(0, -80));
-    await p.getByRole("region", { name: /^Processor: / }).waitFor({ timeout: 30000 });
-    await wait(600);
-    await p.locator(".pt-result").evaluate((e) => e.scrollIntoView({ block: "start" }));
-    await p.evaluate(() => scrollBy(0, -60));
-    await wait(3000);
-    await p.locator(".pt-result .tc").scrollIntoViewIfNeeded();
-    await wait(2500);
+    await bring(p.locator(".pt-live"), 40);
+    await p.getByRole("region", { name: /^Processor: / }).waitFor({ timeout: 40000 });
+    await wait(500);
+    await bring(p.locator(".pt-result"), 40);
+    await wait(3200);
+    await bring(p.locator(".pt-result .tc"), 60);
+    await wait(2800);
   });
   await done("load-video");
 } else if (prefix.startsWith("before")) {
