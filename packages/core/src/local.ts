@@ -38,6 +38,7 @@ import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./f
 import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
+import { cleanDrivers, type DriversReply } from "./drivers";
 import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
@@ -79,6 +80,8 @@ export interface HelperLink {
   network?(start: boolean): Promise<NetworkCheckState>;
   /** The devices plugged in, by kind, with problem codes, USB link speed, Bluetooth battery and HDR (Devices.cs). Read-only; missing on older helpers. */
   devices?(): Promise<unknown>;
+  /** Each device's driver, every maker's package in the driver store and when Windows set each device up (Drivers.cs). Read-only; missing on older helpers. */
+  drivers?(): Promise<unknown>;
   /** One read the chat asked for: a registry key, CIM instances, or a command or script that checks as a read. Returns what it found as text. Missing on helpers before live reads. */
   read?(req: PcReadSpec): Promise<string>;
   /** Command and native steps: check, preview, apply, undo and read (StepRpc). Missing on helpers before general commands. */
@@ -740,6 +743,15 @@ export class LocalClient implements RigClient {
     // Kept for the cooler guess: a liquid cooler's USB controller among them draws a liquid cooler.
     this.deviceList = read.devices;
     this.emit();
+    return { kind: "done", read };
+  }
+
+  async drivers(id: string): Promise<DriversReply> {
+    if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
+    if (!this.link.drivers) return { kind: "unsupported", reason: "update" };
+    const began = performance.now();
+    const read = cleanDrivers(await this.link.drivers(), this.o.now());
+    this.o.log("info", `drivers: read ${read.devices.length} devices and ${read.packages.length} packages in ${Math.round(performance.now() - began)} ms`);
     return { kind: "done", read };
   }
 

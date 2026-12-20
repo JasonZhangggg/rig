@@ -41,7 +41,7 @@ export interface DemoCard extends DemoBase {
 }
 /** A native op the demo can show, preview, apply and undo. */
 export interface DemoNativeCard extends DemoBase {
-  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}`;
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | `driver:${string}`;
   op: NativeOp;
   /** What the helper found in the app's window, for a screen step. */
   look?: ScreenLook;
@@ -383,7 +383,14 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards()];
+/** Cards the demo made from what a demo PC reads now, like a driver switch, kept so Apply and Undo find them. */
+const madeCards: AnyDemoCard[] = [];
+export function rememberDemoCard(c: AnyDemoCard): AnyDemoCard {
+  madeCards.push(c);
+  if (madeCards.length > 200) madeCards.shift();
+  return c;
+}
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards(), ...madeCards];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

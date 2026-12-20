@@ -3,7 +3,9 @@ import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
 import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RestorePoint, type Step, type UndoReply } from "../change";
-import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo } from "./cards";
+import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo, rememberDemoCard } from "./cards";
+import { demoDriverCard, demoDrivers } from "./drivers";
+import type { DriversReply } from "../drivers";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range } from "../client";
 import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type OptaneOption, type OptaneView, type PC } from "../model";
 import { optaneFirmwareStep, optaneOptionAsked, optaneSteps } from "../optane";
@@ -419,6 +421,14 @@ export class DemoClient implements RigClient {
     return { kind: "done", read: demoDevices(p.inv, Date.now()) };
   }
 
+  /** Each demo PC's drivers, with the driver changes made here played over them, after a short pause like the helper's read. */
+  async drivers(machineId: string): Promise<DriversReply> {
+    const p = this.pcs[machineId];
+    if (!p) return { kind: "unsupported", reason: "elsewhere" };
+    await sleep(300 * DemoClient.pace);
+    return { kind: "done", read: demoDrivers(p.inv, p.changes, Date.now()) };
+  }
+
   async account() { return { id: "demo", name: "You", email: "demo@rig.app" }; }
   async signOut() {}
 
@@ -600,12 +610,16 @@ export class DemoClient implements RigClient {
 
   /** Reads the way the helper would for one of the demo's example changes. */
   async previewStep(id: string, step: HelperStep, tainted = false): Promise<PreviewReply> {
-    if (step.kind === "native" && step.op.name === "diskSetup" && this.pcs[id]) {
+    const p = this.pcs[id];
+    if (step.kind === "native" && step.op.name === "diskSetup" && p) {
       await sleep(300 * DemoClient.pace);
-      return demoDiskPreview(this.pcs[id].inv, step, tainted, (nonce, op) => this.disks.set(nonce, op));
+      return demoDiskPreview(p.inv, step, tainted, (nonce, op) => this.disks.set(nonce, op));
     }
-    const card = demoCardByStep(step);
-    if (!this.pcs[id] || !card) throw new Error("The demo can only read its own example changes.");
+    const op = step.kind === "native" ? step.op : null;
+    // A driver op's card is made from what the demo PC reads now, so its Now and After match the picture.
+    const made = p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op) : null;
+    const card = made ? rememberDemoCard(made) : demoCardByStep(step);
+    if (!p || !card) throw new Error("The demo can only read its own example changes.");
     await sleep(300 * DemoClient.pace);
     const reply = demoPreview(card, tainted);
     // Make one now reads the newest restore point from the same list the Safety tab shows.

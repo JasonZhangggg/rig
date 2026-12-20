@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { atLabel, bytesGb, canonicalNative, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { atLabel, bytesWords, bytesGb, canonicalNative, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -229,6 +229,58 @@ const clearTemp: NativePart<ClearTempOp> = {
   button: "none",
 };
 
+/** A device switched to another version of its driver, from the Devices tab or the graphics card's page. */
+const driverVersion: NativePart<DriverVersionOp> = {
+  does: () => DRIVER_WORDS.switchDoes,
+  title: () => "Switches a driver to another version",
+  where: (op, read) => {
+    const line = parseSwitchLine(read);
+    return line ? [{ label: "Device", value: line.device }] : [{ label: "Package", value: op.inf }];
+  },
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (_op, read) => {
+    const line = parseSwitchLine(read);
+    return (
+      <>
+        {line?.to && <p className="cc-note">Both are in Windows' driver store already, from {line.to.provider || "the maker"}. Nothing is downloaded, and Rig makes a restore point first.</p>}
+        <p className="cc-note">{DRIVER_WORDS.switchUpdate} The screen may flicker or go dark for a moment while a graphics driver switches.</p>
+      </>
+    );
+  },
+  done: (_op, result, _look, undone) => {
+    const now = parseSwitchLine(result.after)?.now;
+    return <p className="cc-note" role="status">{undone ? "Switched back." : now ? `The device uses ${packageWords(now)} now.` : "Windows switched the driver."}</p>;
+  },
+  back: (_op) => "Undo switches the device back to the driver it used before, which stays in the driver store.",
+};
+
+/** Old driver versions no device uses, removed from the driver store, with or without a copy kept for undo. */
+const driverCleanup: NativePart<DriverCleanupOp> = {
+  does: (op) => `${DRIVER_WORDS.cleanDoes}${op.keep ? " Rig keeps a copy first." : ""}`,
+  title: (op) => (op.infs.length === 1 ? "Removes an old driver version" : `Removes ${op.infs.length} old driver versions`),
+  where: (op) => [{ label: "Copy for undo", value: op.keep ? DRIVER_WORDS.copies : "None" }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (_op, read) => {
+    const items = parseCleanupLine(read).filter((p) => !p.gone);
+    if (!items.length) return null;
+    return (
+      <ul className="cc-plain cc-drivers" aria-label="What goes">
+        {items.map((p) => <li key={p.inf}><b>{p.original}</b> {p.version} <span className="faint">{p.inf}, {bytesWords(p.bytes ?? 0)}</span></li>)}
+      </ul>
+    );
+  },
+  // Only a removal with no copy kept is tier 3; with a copy, Undo adds them back, so the Changes page offers it.
+  red: (op) => (op.keep
+    ? { kind: "lowers", undo: "Yes. Undo adds them back from Rig's copy.", noUndo: false }
+    : { kind: "none", words: { head: "This removes old drivers, and Rig can't bring them back.", chip: "Removes drivers", word: "remove" }, undo: `No. ${DRIVER_WORDS.goneWhy}`, noUndo: true }),
+  done: (op, result, _look, undone) => (
+    <p className="cc-note" role="status">
+      {undone ? "Rig added them back to Windows' driver store." : `Removed from Windows' driver store. Left now: ${cleanupCount(result.after).toLowerCase()}.${op.keep ? ` Rig's copy is in ${DRIVER_WORDS.copies} until you undo or delete it.` : ""}`}
+    </p>
+  ),
+  back: () => "Undo adds them back to Windows' driver store from Rig's copy. No device is switched to them.",
+};
+
 /** What the helper checked before the card could be approved, as a short list a person can scan. */
 export function DiskChecks({ op, read }: { op: DiskSetupOp; read?: string }) {
   const line = diskLine(read);
@@ -415,7 +467,7 @@ const driveCare: NativePart<DriveCareOp> = {
 };
 
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

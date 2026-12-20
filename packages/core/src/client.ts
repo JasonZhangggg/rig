@@ -25,6 +25,7 @@ import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
 import type { NetworkCheckReply } from "./network";
 import type { DevicesReply } from "./devices";
+import type { DriversReply } from "./drivers";
 import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
 
@@ -258,6 +259,11 @@ export interface RigClient {
   firmware?(machineId: string): Promise<FirmwareState | null>;
   /** The devices plugged into the PC, read when My PC's Devices tab opens. Only reads. Only the desktop app and the demo have it. */
   devices?(machineId: string): Promise<DevicesReply>;
+  /**
+   * Which driver each device with a maker's driver uses, when Windows set it up with each, and the older versions still in
+   * Windows' driver store, for the Devices tab and the graphics card's page. Only reads. Only the desktop app and the demo have it.
+   */
+  drivers?(machineId: string): Promise<DriversReply>;
 
   /** The PC's manuals, newest first. */
   manuals(machineId: string): Promise<Manual[]>;

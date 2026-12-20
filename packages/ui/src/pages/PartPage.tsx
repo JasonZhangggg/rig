@@ -41,6 +41,7 @@ import { BatteryHealth, BatteryLife, ChargeBar, batteryLede, capacityOf } from "
 import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
 import { askAbout } from "../askAbout";
+import { GpuDriver } from "./devices/Drivers";
 
 /**
  * What a part's page leads with: one sentence carrying its readings. Every part says them in the sentence, with no
@@ -522,7 +523,8 @@ function specRows(part: Part, id: string, inUnit: (v: string) => string, skip: s
   return part.specs.filter(([k]) => !skip.includes(k) && !(id === "ssd" && k === "Other drives")).map(([k, v]) => ({ key: k, name: k, value: inUnit(v) }));
 }
 
-/** A part's specs as a two-column list of names and values. The graphics card adds its model and driver here. */
+/** A part's specs as a two-column list of names and values. The graphics card adds its model and driver here: the driver's
+ *  picture with its older versions and Roll back once the drivers read has it (devices/Drivers.tsx), its one line until then. */
 function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[] }) {
   const inUnit = useTempText();
   const card = useCard();
@@ -536,26 +538,28 @@ function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[
       {id === "battery" && <BatteryHealth part={part} />}
       {rows.length > 0 && <dl className="spec-grid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{inUnit(v)}</dd></div>)}</dl>}
       {id === "gpu" && card && <CardModel model={card.shape.model} source={card.shape.source} />}
-      {id === "gpu" && part.driver && <Driver id={id} part={part} />}
+      {id === "gpu" && <GpuDriver partName={part.name} fallback={part.driver ? <Driver id={id} part={part} /> : null} after={part.driver ? <Driver id={id} part={part} actionsOnly /> : null} />}
       {part.soldered && <p className="part-note faint">Soldered to the board, so it can't be upgraded.</p>}
     </div>
   );
 }
 
 /** The driver or BIOS installed, and a way to ask whether there's a newer one. Rig never installs either itself. */
-function Driver({ id, part }: { id: string; part: Part }) {
+function Driver({ id, part, actionsOnly }: { id: string; part: Part; actionsOnly?: boolean }) {
   const { ask } = useApp();
   const d = part.driver;
   if (!d) return null;
   const bios = d.installed.startsWith("BIOS");
   const maker = Object.keys(chipDriverPages).find((k) => d.installed.startsWith(k) || part.name.includes(k));
   return (
-    <section className="part-driver" aria-label={bios ? "BIOS" : "Driver"}>
-      <dl className="spec-grid">
-        <div><dt>{bios ? "BIOS" : "Driver"}</dt><dd>{d.installed.replace(/^BIOS /, "")}</dd></div>
-        {d.latest && <div><dt>Latest</dt><dd>{d.latest}</dd></div>}
-        {d.note && <div><dt>{d.note.startsWith("From ") ? "Dated" : "Installed"}</dt><dd>{d.note.replace(/^(Installed|From) /, "").replace(/\.$/, "")}</dd></div>}
-      </dl>
+    <section className="part-driver" aria-label={actionsOnly ? "Newer drivers" : bios ? "BIOS" : "Driver"}>
+      {!actionsOnly && (
+        <dl className="spec-grid">
+          <div><dt>{bios ? "BIOS" : "Driver"}</dt><dd>{d.installed.replace(/^BIOS /, "")}</dd></div>
+          {d.latest && <div><dt>Latest</dt><dd>{d.latest}</dd></div>}
+          {d.note && <div><dt>{d.note.startsWith("From ") ? "Dated" : "Installed"}</dt><dd>{d.note.replace(/^(Installed|From) /, "").replace(/\.$/, "")}</dd></div>}
+        </dl>
+      )}
       <div className="detail-actions">
         <button className="btn primary sm" type="button" onClick={() => ask(`Is there a newer ${part.type.toLowerCase()} ${bios ? "BIOS" : "driver"} for my ${part.name}? I have ${d.installed}.`, { fresh: true, about: [askAbout.part(id, part)] })}>Ask if there's a newer one</button>
         {maker && <a className="f-link opens-link" href={chipDriverPages[maker]} target="_blank" rel="noreferrer">{maker} downloads<OpensOutside /></a>}

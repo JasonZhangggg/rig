@@ -14,3 +14,57 @@
 .devices-foot p { margin: 0; font-size: 13px; }
 .devices-foot .btn { margin-left: calc(-1 * var(--hang)); }
 .devices-foot svg { width: 16px; height: 16px; }
+
+/* Drivers: the version each device's driver is at, in a big figure with its date and maker, and every version Windows
+   still has in its driver store on one short line, oldest on the left: the one in use a filled accent dot, older ones
+   a ring, a newer one a dashed ring. A driver that went in just before new crashes sits in an amber box first, with
+   Roll back as its main button. Remove old versions opens a panel with a meter of the space picked, a tick per
+   version and whether Rig keeps a copy for undo. The same picture shows on the graphics card's page. */
+.drv-sec { display: grid; gap: 10px; }
+.drv-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.drv-line { margin: 0; font-size: 13px; }
+.drv-look { padding: 12px 14px; border-radius: 12px; background: var(--card-well); box-shadow: inset 3px 0 0 var(--look); }
+/* Once rolled back it stays where it was, with a green edge, so its card and Undo don't move away. */
+.drv-look.is-done { box-shadow: inset 3px 0 0 var(--good); }
+.drv { display: grid; gap: 10px; min-width: 0; }
+.drv-now { display: grid; gap: 2px; }
+.drv-now p { margin: 0; }
+.drv-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.drv-kind { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: var(--r-pill); background: var(--sel); color: var(--text-2); font-size: 12px; font-weight: 500; }
+.drv-ver { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.drv-num { font-size: 22px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.drv-since { font-size: 13px; }
+.drv-alert { display: grid; justify-items: start; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--look-bg); }
+.drv-alert-head { position: relative; margin: 0; padding-left: 16px; color: var(--look-text); font-weight: 600; }
+.drv-alert-head::before { content: ""; position: absolute; top: 7px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--look); }
+.drv-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(86px, 1fr); max-width: 560px; overflow-x: auto; list-style: none; margin: 4px 0 0; padding: 0 0 2px; }
+.drv-mark { position: relative; display: grid; justify-items: center; align-content: start; gap: 1px; padding: 20px 4px 0; text-align: center; font-size: 12px; }
+.drv-mark::before { content: ""; position: absolute; top: 7px; left: 0; right: 0; height: 2px; background: var(--line-strong); }
+.drv-mark:first-child::before { left: 50%; }
+.drv-mark:last-child::before { right: 50%; }
+.drv-dot { position: absolute; top: 2px; left: calc(50% - 6px); width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--text-3); background: var(--surface); }
+.drv-mark.is-now .drv-dot { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 3px var(--foam); }
+.drv-mark.is-newer .drv-dot { border-style: dashed; }
+.drv-mark-ver { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.drv-mark-state { color: var(--text-3); }
+.drv-mark.is-now .drv-mark-state { color: var(--accent); font-weight: 600; }
+.drv-use { font-size: 12px; }
+.drv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.drv-card { display: grid; gap: 6px; }
+.drv-clean-open { justify-self: start; }
+.drv-clean { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
+.drv-clean:focus { outline: none; }
+.drv-bar { height: 10px; max-width: 420px; overflow: hidden; border-radius: var(--r-pill); background: var(--data-soft); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.drv-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--good); }
+.drv-pick { display: grid; gap: 2px; list-style: none; margin: 0; padding: 0; }
+.drv-pick li { display: grid; gap: 0; padding-block: 4px; }
+.drv-pick li + li { border-top: 1px solid var(--hair); }
+.drv-pick label { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.drv-pick-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.drv-pick-size { font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
+.drv-pick-note { padding-left: 26px; font-size: 12px; }
+.drv-keep { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.drv-keep input { margin-top: 2px; }
+.drv-own { display: grid; gap: 6px; }
+.drv-part { display: grid; gap: 12px; padding-top: 8px; }
+.cc-drivers { font-size: 13px; }
