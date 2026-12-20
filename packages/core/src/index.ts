@@ -16,6 +16,7 @@ export * from "./tune";
 export * from "./drift";
 export * from "./change";
 export * from "./screen";
+export * from "./permissions";
 export * from "./fileEdit";
 export * from "./shorthand";
 export * from "./reads";
