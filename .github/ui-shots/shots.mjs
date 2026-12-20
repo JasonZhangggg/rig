@@ -110,6 +110,8 @@ const card = () => p.getByRole("heading", { level: 3, name: "Intel Optane Memory
     await p.getByRole("button", { name: "Restart into firmware setup" }).first().waitFor({ timeout: 15000 });
     await wait(1500);
     await shot("03-setup-chat");
+    // With Ask open the drive column is at its narrowest: the card must still read, words whole.
+    await crop("06-card-with-ask", card());
     await crop("04-setup-steps", p.locator(".msg.claude").last(), 20, 2000);
   });
 }
