@@ -228,6 +228,8 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
     );
   }
   const text = inUnit(m.text);
+  // The restart into firmware setup sits at the step done there when steps before it come first (a backup, an install USB), so it isn't pressed too soon.
+  const at = m.firmwareSetup && m.firmwareStep && m.steps && m.firmwareStep <= m.steps.length ? m.firmwareStep : undefined;
   const done = !m.pending && !m.error && !!text.trim();
   // Words fade in only in an answer watched arriving: one already under way when Ask opens shows as it stands.
   return (
@@ -237,9 +239,9 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
         {/* Words that are only spaces don't count as written yet: Thinking's clock and steps carry on. */}
         <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} worked={m.worked} />
         {text.trim() ? <Answer text={text} board={board} live={m.pending && fresh} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
-        {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
+        {m.steps && <ol className="steps">{m.steps.map((s, i) => <li key={s}>{inUnit(s)}{at === i + 1 && <FirmwareRestart m={m} step={at} />}</li>)}</ol>}
         {m.links && <StepLinks links={m.links} />}
-        {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
+        {m.steps && m.firmwareSetup && !at && <FirmwareRestart m={m} />}
         {m.steps && m.systemRestore && <SystemRestoreOpen />}
         {m.sources && <Sources sources={m.sources} />}
         {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit), m.links && makerLinks(m.links))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}

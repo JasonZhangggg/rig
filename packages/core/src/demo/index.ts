@@ -5,7 +5,8 @@ import { suggestedOff } from "../startup";
 import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RestorePoint, type Step, type UndoReply } from "../change";
 import { DEMO_OPTIMIZED, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo, DEMO_DOWNLOAD_PAGE } from "./cards";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range } from "../client";
-import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type PC } from "../model";
+import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type OptaneOption, type OptaneView, type PC } from "../model";
+import { optaneFirmwareStep, optaneOptionAsked, optaneSteps } from "../optane";
 import type { Inventory, Sensor, StorageScan, SystemFacts } from "../telemetry";
 import { buildPC, type DayMax, type Identity } from "../view";
 import { machineWord } from "../machineWord";
@@ -52,6 +53,7 @@ import cometInv from "./fixtures/comet.inventory.json";
 import atlasFacts from "./fixtures/atlas.facts.json";
 import pebbleFacts from "./fixtures/pebble.facts.json";
 import cometFacts from "./fixtures/comet.facts.json";
+import forgeInv from "./fixtures/forge.inventory.json";
 
 export { simulate } from "./simulate";
 export { activityAt, type Activity } from "./schedule";
@@ -95,6 +97,12 @@ export const fixtures = {
   pebble: { inv: pebbleInv as Inventory, facts: pebbleFacts as SystemFacts },
   /** A gaming laptop with two graphics chips: the Radeon built into its Ryzen, and an RTX 4060 that sleeps when nothing needs it. */
   comet: { inv: cometInv as Inventory, facts: cometFacts as SystemFacts },
+  /**
+   * An older Intel desktop (MSI Z370-A PRO, Core i7-8700K) with an Intel Optane Memory M10 module that isn't speeding
+   * anything up: the board's SATA controller is in AHCI mode, so the module is a small drive of its own with no volume.
+   * Windows runs from an NVMe SSD, which Optane can't speed up, beside a SATA SSD it could. Shown with `optane: true`.
+   */
+  forge: { inv: forgeInv as Inventory, facts: atlasFacts as SystemFacts },
 };
 
 const DAY_MS = 864e5;
@@ -188,6 +196,14 @@ function fixesOnly(steps: Step[]): FixStep[] {
   return steps.map((s) => { if (s.kind !== "fix") throw new Error("A command step runs from its own card."); return s; });
 }
 
+/** What the demo says before an Optane option's steps, from what Rig read. */
+function demoOptaneSays(o: OptaneView, option: OptaneOption): string {
+  if (option === "off") return `Your ${o.module} is turned off in Intel's app, not in Windows' settings. Rig doesn't run Intel's tools, so here are the steps.`;
+  if (option === "extra") return `Your ${o.module} isn't speeding anything up now, so Windows can use it as a small drive of its own. Disk Management does it in a minute.`;
+  const how = o.mode === "raid" ? "Your board's SATA controller is already in RAID mode, so Windows doesn't need reinstalling." : `Acceleration needs the board's SATA controller in RAID mode, and it's in ${o.mode === "ahci" ? "AHCI" : "a mode Rig can't read"} now.`;
+  return `${how} ${o.verdict.text}`;
+}
+
 /** The moments a demo history window reads the PC at. */
 const sampled = (from: number) => [from, from + HISTORY_WINDOW_MS / 2];
 
@@ -208,7 +224,8 @@ export class DemoClient implements RigClient {
   /** Past Ask conversations, in memory. Atlas starts with a couple. Tests swap it, or take it away as on the website. */
   chatStore?: ChatStore = kvChats(memoryKV());
 
-  constructor() {
+  /** `optane` adds Forge, an Intel desktop with an idle Optane Memory module, to the demo's PCs (the website's ?demo&optane). */
+  constructor(opts: { optane?: boolean } = {}) {
     const mk = (inv: Inventory, facts: SystemFacts, id: Identity, dust: number): DemoPC => {
       const store = new MemoryStore();
       const recListeners = new Set<(list: RecordingInfo[]) => void>();
@@ -229,6 +246,7 @@ export class DemoClient implements RigClient {
       "demo-atlas": mk(fixtures.atlas.inv, fixtures.atlas.facts, { name: "Atlas", accent: "#E8692E", picks: { gpu: "msi-ventus2x-4070s-oc", cooler: "arctic-lf3-360" } }, 1),
       "demo-pebble": mk(fixtures.pebble.inv, fixtures.pebble.facts, { name: "Pebble", accent: "#3C7BF0" }, 0),
       "demo-comet": mk(fixtures.comet.inv, fixtures.comet.facts, { name: "Comet", accent: "#7C5CE0" }, 0),
+      ...(opts.optane ? { "demo-forge": mk(fixtures.forge.inv, fixtures.forge.facts, { name: "Forge", accent: "#C8A13A" }, 2) } : {}),
     };
     for (const c of demoPastChats("demo-atlas", "Atlas", Date.now())) void this.chatStore?.save(c);
     const board = this.pcs["demo-atlas"].inv.board;
@@ -639,7 +657,16 @@ export class DemoClient implements RigClient {
     await doing(`Looking over the readings from ${p.id.name ?? "your PC"}`, true);
     const refused = /steps to do this myself/.test(q) && demoCards.find((c) => c.steps);
     const answer = demoAnswer(history[history.length - 1]?.text ?? "", this.view(id), p.inv);
-    if (refused) {
+    const optaneAsk = optaneOptionAsked(q);
+    const optane = optaneAsk ? this.view(id).optane : undefined;
+    if (optane && optaneAsk) {
+      await doing("Reading your drives and storage controller");
+      await say(demoOptaneSays(optane, optaneAsk));
+      await doing("Writing out the steps");
+      const ctx = { cpu: p.inv.cpu.name, boardMaker: p.inv.board.manufacturer };
+      const at = optaneFirmwareStep(optane, optaneAsk, ctx);
+      onEvent({ type: "steps", steps: optaneSteps(optane, optaneAsk, ctx), ...(at ? { firmwareSetup: true, firmwareStep: at } : {}) });
+    } else if (refused) {
       await doing("Writing out the steps");
       await say("Here's how to do it yourself in Windows Security. Rig doesn't change anything.");
       onEvent({ type: "steps", steps: refused.steps! });

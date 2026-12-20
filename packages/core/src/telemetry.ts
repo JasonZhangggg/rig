@@ -33,6 +33,8 @@ export interface Inventory {
   };
   disks: Disk[];
   volumes: Volume[];
+  /** The SATA controller's mode and Intel's storage apps, for Intel Optane Memory (optane.ts). Missing from older helpers. */
+  storage?: StorageSetup;
   battery?: { designWh?: number; fullWh?: number; cycles?: number };
   displays: {
     name: string; width: number; height: number; refreshHz: number; maxRefreshHz: number; primary: boolean;
@@ -41,6 +43,19 @@ export interface Inventory {
     /** Windows' name for the graphics that drive this screen ("NVIDIA GeForce RTX 4070 SUPER", "AMD Radeon(TM) Graphics"). Missing from older helpers. */
     gpu?: string;
   }[];
+}
+
+/** How the board's SATA controller runs, as Windows lists it (helper StorageMode.cs). */
+export interface StorageSetup {
+  /** "raid": RAID or Intel RST Premium mode, which Optane acceleration needs. "ahci": Windows' usual mode. */
+  mode: "raid" | "ahci" | "unknown";
+  /** The controller's name in Device Manager ("Standard SATA AHCI Controller"). */
+  controller?: string;
+  /** Its driver's Windows service: storahci (Windows' own), or Intel's iaStorAC, iaStorAVC, iaStorVD or iaStorA. */
+  driver?: string;
+  driverVersion?: string;
+  /** Intel's storage apps installed: "oms" Optane Memory and Storage Management, "rst" the older RST app, "optane" the older Optane Memory app. */
+  apps?: ("oms" | "rst" | "optane")[];
 }
 
 export interface Disk {

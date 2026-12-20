@@ -67,6 +67,8 @@ export interface ChatMessage {
   links?: MakerLink[];
   /** The steps are done in firmware setup: the app offers a button that restarts into it. */
   firmwareSetup?: boolean;
+  /** Which step, counted from 1, is done in firmware setup, when steps before it come first: the restart button sits at that step. */
+  firmwareStep?: number;
   /** The steps roll back with Windows' System Restore: the app offers a button that opens its window. */
   systemRestore?: boolean;
   /** The app's own restart into firmware setup, offered under those steps: Rig's read, then what happened when the person pressed it. */
@@ -134,8 +136,8 @@ export type ChatEvent =
    */
   | { type: "activity"; text: string; brief?: true }
   | { type: "sources"; sources: Source[] }
-  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. */
-  | { type: "steps"; steps: string[]; firmwareSetup?: true; systemRestore?: true; links?: MakerLink[] }
+  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. */
+  | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[] }
   | { type: "proposal"; proposal: Proposal }
   /** Rig started a recording. `queued` means the PC picks it up the next time its app checks in. */
   | { type: "recording"; request: RecordingRequest; queued: boolean }

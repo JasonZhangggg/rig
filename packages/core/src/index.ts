@@ -3,6 +3,7 @@ export * from "./telemetry";
 export * from "./drives";
 export * from "./driveCare";
 export * from "./driveName";
+export * from "./optane";
 export * from "./smart";
 export * from "./memoryMaker";
 export * from "./roomForGames";
