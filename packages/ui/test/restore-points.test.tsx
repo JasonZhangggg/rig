@@ -41,11 +41,19 @@ describe("Restore points", () => {
     expect(s.getByText("of up to 93 GB (5% of C:)")).toBeTruthy();
     expect(s.getByRole("meter", { name: "Space for restore points" }).getAttribute("aria-valuenow")).toBe("5");
     const rows = await items();
-    expect(rows.map((r) => r.querySelector(".rp-src")?.textContent)).toEqual(["Windows Update", "Driver install", "Windows, on its own", "Rig"]);
+    expect(rows.map((r) => r.querySelector(".rp-src")?.textContent)).toEqual(["Windows Update", "Driver install", "Windows checkpoint", "Rig"]);
     expect(rows.map((r) => r.querySelector(".rp-name")?.textContent)).toEqual(["Windows Modules Installer", "Installed NVIDIA Graphics Driver 566.36", "Scheduled Checkpoint", "Rig: before a change"]);
     // Within a week a point is named by its weekday and time, then by its date.
     expect(rows[0].querySelector(".rp-when")?.textContent).toMatch(/^[A-Z][a-z]{2} \d{2}:\d{2}$/);
     expect(rows[3].querySelector(".rp-when")?.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})? \d{2}:\d{2}$/);
+    // Each was made at its own time of day, as on a real PC.
+    const clocks = rows.map((r) => r.querySelector(".rp-when")?.textContent?.slice(-5));
+    expect(new Set(clocks).size).toBe(4);
+    expect(s.getByText("4 restore points, newest first")).toBeTruthy();
+    // Rig's own is marked as Rig's; Make one now is the section's one main action.
+    expect(rows[3].querySelector(".rp-src")?.getAttribute("data-source")).toBe("rig");
+    expect(rows[3].querySelector(".rp-src svg")).toBeTruthy();
+    expect(s.getByRole("button", { name: "Make one now" }).className).toContain("primary");
     // Rig's own restore point opens the change it was made before.
     const link = within(rows[3]).getByRole("button", { name: /^Before: / });
     fireEvent.click(link);
@@ -56,8 +64,14 @@ describe("Restore points", () => {
     const client = await openSafety();
     const before = (await client.changes("demo-atlas")).length;
     const s = await section();
+    const newest = (await items())[0].querySelector(".rp-when")!.textContent!;
     fireEvent.click(s.getByRole("button", { name: "Make one now" }));
-    const card = within(await screen.findByRole("region", { name: "Make a restore point now" }, { timeout: 4000 }));
+    // While the card shows, the button closes it.
+    expect(s.getByRole("button", { name: "Close" }).getAttribute("aria-expanded")).toBe("true");
+    const region = await screen.findByRole("region", { name: "Make a restore point now" }, { timeout: 4000 });
+    const card = within(region);
+    // The card's newest restore point is the top of the list, to the minute.
+    await waitFor(() => expect(region.querySelector(".cc-values")?.textContent).toContain(newest));
     expect(await card.findByText("Nothing to undo: it changes no setting. Windows deletes old restore points by itself as their space runs out.", {}, { timeout: 4000 })).toBeTruthy();
     // Reading first changed nothing.
     expect(await client.changes("demo-atlas")).toHaveLength(before);
@@ -74,6 +88,10 @@ describe("Restore points", () => {
     expect(made).toHaveLength(before + 1);
     expect(made[0]).toMatchObject({ title: "Made a restore point", by: "you", status: "applied" });
     expect(s.queryByRole("button", { name: /Undo/ })).toBeNull();
+    // Making one changed no setting, so it stands before no change: the older Rig point still lists only its own.
+    const rows = await items();
+    expect(within(rows[0]).queryByRole("button", { name: /^Before: / })).toBeNull();
+    expect(within(rows[4]).getAllByRole("button", { name: /^Before: / }).map((b) => b.textContent)).toEqual(["Before: Widgets off"]);
   }, 20_000);
 
   it("turns on System Protection where it's off, showing Off before On and how to turn it off again", async () => {
@@ -100,6 +118,10 @@ describe("Restore points", () => {
     const when = rows[1].querySelector(".rp-when")!.textContent!;
     fireEvent.click(within(rows[1]).getByRole("button", { name: `Roll back to ${when}` }));
     const panel = within(await screen.findByRole("region", { name: `Roll back to ${when}` }));
+    // While its steps show, the button says it closes them.
+    const toggle = within(rows[1]).getByRole("button", { name: `Close roll back to ${when}` });
+    expect(toggle.textContent).toBe("Close");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(panel.getByText("Restarts the PC. It takes 15 minutes or more, and can't be stopped once it starts.")).toBeTruthy();
     expect(panel.getByText("Your files stay: documents, photos and downloads don't change.")).toBeTruthy();
     // The startup change Rig made five days ago is newer than this point, so the roll back takes it back too.
@@ -116,6 +138,9 @@ describe("Restore points", () => {
     await apply(card);
     expect(await screen.findByText(/^System Restore is open\. Follow the steps there/, {}, { timeout: 4000 })).toBeTruthy();
     expect((await client.changes("demo-atlas"))[0]).toMatchObject({ title: "Opened System Restore", by: "you" });
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("region", { name: `Roll back to ${when}` })).toBeNull();
+    expect(within(rows[1]).getByRole("button", { name: `Roll back to ${when}` }).textContent).toBe("Roll back…");
   }, 20_000);
 
   it("answers a roll back in the chat with steps and the button that opens System Restore, never a change of its own", async () => {
