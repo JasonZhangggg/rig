@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalNative, checkRead, checkStep, FIRMWARE_MAKERS, FIRMWARE_SETTINGS, firmwareNever, firmwareSealed, nativeRows, readTaints, readWhat, stepsTitle, type Step } from "../src";
+import { canonicalNative, checkRead, checkStep, FIRMWARE_MAKERS, FIRMWARE_SETTINGS, firmwareNever, firmwareSealed, nativeRows, readTaints, readWhat, restartChecked, stepsTitle, type Change, type Step } from "../src";
 
 const step = (op: Record<string, unknown>): Step => ({ kind: "native", op: { name: "firmware", does: "Turns on virtualization so WSL 2 can run.", ...op } } as Step);
 const verdict = (op: Record<string, unknown>, tainted = false) => checkStep(step(op), { tainted });
@@ -99,5 +99,28 @@ describe("read_pc firmware", () => {
   it("doesn't read a maker's management classes directly", () => {
     expect(typeof checkRead({ kind: "cim", namespace: "root\\HP\\InstrumentedBIOS", class: "HP_BIOSEnumeration" })).toBe("string");
     expect(typeof checkRead({ kind: "cim", namespace: "root\\dcim\\sysman\\biosattributes", class: "EnumerationAttribute" })).toBe("string");
+  });
+});
+
+describe("the check after a restart into firmware setup", () => {
+  const change = (id: string, at: string, op: Record<string, unknown>, result: string): Change => ({
+    id, machineId: "pc", at, title: "Restarted into firmware setup", by: "rig", status: "applied", why: "", diff: [], result, tier: 3,
+    applied: [{ step: { kind: "native", op } as never, undo: { kind: "native", id: `u-${id}`, outside: [], fingerprint: "f" }, rows: [] }],
+  });
+  const restart = { name: "restartToFirmware" };
+  const said = "Since the restart into firmware setup: memory runs faster: 3200 MT/s now, was 2133 MT/s. As before: Secure Boot on.";
+
+  it("is the newest restart Rig checked, with what changed and what didn't", () => {
+    const changes = [
+      change("old", "2026-12-01T10:00:00.000Z", restart, "Since the restart into firmware setup, nothing Rig checks changed: Secure Boot off."),
+      change("new", "2026-12-03T10:00:00.000Z", restart, said),
+      change("waiting", "2026-12-04T10:00:00.000Z", restart, ""),
+      change("vt", "2026-12-05T10:00:00.000Z", { name: "firmware", setting: "virtualization", value: "on", does: "x" }, "After the restart, Windows reads Virtualization as on: the change took."),
+    ];
+    expect(restartChecked(changes)).toEqual({ at: "2026-12-03T10:00:00.000Z", says: said, undoId: "u-new" });
+    // A card asks about its own restart: one not checked yet has nothing to say.
+    expect(restartChecked(changes, "u-waiting")).toBeNull();
+    expect(restartChecked(changes, "u-old")?.says).toMatch(/nothing Rig checks changed/);
+    expect(restartChecked([])).toBeNull();
   });
 });

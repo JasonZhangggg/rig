@@ -133,7 +133,7 @@ Where Rig can't change a firmware setting, the chat gives the steps with `show_s
 
 - **The op** `restartToFirmware` takes nothing but its name. Its read checks that the PC starts in UEFI mode and that the firmware's `OsIndicationsSupported` allows opening setup, and refuses while drive encryption is on or not known. The refusal says to make sure the BitLocker recovery key is saved first, and the card links to the Safety tab, which shows whether it is.
 - **Approval** is the usual path: preview, a nonce, the red card, then Windows' prompt. Apply runs `System32\shutdown.exe /r /fw /t 60` by its full path. The card counts down the minute with a Cancel button, which is the step's undo, `shutdown /a /fw`: `/a` stops the restart and `/fw` clears the firmware-setup flag, so the next restart starts Windows as usual. A command with `shutdown /fw` or `/o` is refused.
-- **After the restart** the helper compares the security chip, Secure Boot and virtualization with how they read before, and the app says what changed.
+- **After the restart** the helper compares what Windows reads of the firmware with how it read before the restart: the security chip, Secure Boot, virtualization, boot mode (UEFI or legacy), memory speed (the lowest `ConfiguredClockSpeed`), the BIOS version and the 2023 Secure Boot certificates (`Servicing\UEFICA2023Status`, KB5068202). It says what changed and what didn't, in one note on the change; the restart card in the chat and on the BIOS tab shows it. `read_pc kind firmware` gives the same reads.
 
 ## Protections off for a while
 

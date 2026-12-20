@@ -371,9 +371,60 @@ public static class Firmware
         catch (Exception e) when (e is ManagementException or COMException) { return "not known"; }
     }
 
-    public static string WindowsSees(string what) => what switch { "tpm" => Tpm(), "secureBoot" => SecureBoot(), "virtualization" => Virtualization(), _ => "not known" };
+    /// "UEFI" or "legacy": how Windows started this time (GetFirmwareType). Legacy BIOS mode has no Secure Boot.
+    public static string BootMode() => GetFirmwareType(out int type) ? type switch { 1 => "legacy", 2 => "UEFI", _ => "not known" } : "not known";
 
-    public static JsonObject WindowsState() => new() { ["tpm"] = Tpm(), ["secureBoot"] = SecureBoot(), ["virtualization"] = Virtualization() };
+    /// The speed the memory runs at now, in MT/s: the lowest Win32_PhysicalMemory.ConfiguredClockSpeed, since every stick
+    /// runs at the slowest one's. Turning on XMP in setup raises it.
+    public static string MemorySpeed()
+    {
+        try
+        {
+            var speeds = Wmi.Query(@"root\cimv2", "SELECT ConfiguredClockSpeed FROM Win32_PhysicalMemory")
+                .Select(m => { try { return Convert.ToInt64(m["ConfiguredClockSpeed"] ?? 0L); } catch { return 0L; } }).Where(v => v is > 0 and < 100_000).ToList();
+            return speeds.Count > 0 ? speeds.Min().ToString(System.Globalization.CultureInfo.InvariantCulture) : "not known";
+        }
+        catch (Exception e) when (e is ManagementException or COMException) { return "not known"; }
+    }
+
+    /// The BIOS version the board reports (Win32_BIOS.SMBIOSBIOSVersion), as plain text of at most 64 characters.
+    public static string BiosVersion()
+    {
+        try
+        {
+            string v = Wmi.Query(@"root\cimv2", "SELECT SMBIOSBIOSVersion FROM Win32_BIOS").Select(o => o["SMBIOSBIOSVersion"]?.ToString()?.Trim()).FirstOrDefault() ?? "";
+            v = new string(v.Where(c => !char.IsControl(c)).ToArray());
+            return v.Length is > 0 and <= 64 ? v : "not known";
+        }
+        catch (Exception e) when (e is ManagementException or COMException) { return "not known"; }
+    }
+
+    /// Whether Windows has put Microsoft's 2023 Secure Boot certificates in the firmware, which replace the ones that expire
+    /// in 2026: Servicing\UEFICA2023Status, as Microsoft documents it (KB5068202), and UEFICA2023Error for a fault.
+    public static string SecureBootCerts()
+    {
+        using var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\SecureBoot\Servicing");
+        string? status = k?.GetValue("UEFICA2023Status") as string;
+        if (status == "Updated") return "updated";
+        if (k?.GetValue("UEFICA2023Error") is int err && err != 0) return "error";
+        return status switch { "InProgress" => "in progress", "NotStarted" => "not started", _ => "not known" };
+    }
+
+    /// What Windows reads of the firmware, by key: kept before a restart into firmware setup and compared after it.
+    public static readonly string[] Reads = ["tpm", "secureBoot", "virtualization", "bootMode", "memorySpeed", "biosVersion", "secureBootCerts"];
+
+    public static string WindowsSees(string what) => what switch
+    {
+        "tpm" => Tpm(), "secureBoot" => SecureBoot(), "virtualization" => Virtualization(), "bootMode" => BootMode(),
+        "memorySpeed" => MemorySpeed(), "biosVersion" => BiosVersion(), "secureBootCerts" => SecureBootCerts(), _ => "not known",
+    };
+
+    public static JsonObject WindowsState()
+    {
+        var o = new JsonObject();
+        foreach (var k in Reads) o[k] = WindowsSees(k);
+        return o;
+    }
 
     // ----- Firmware setup at a restart -----
 
@@ -474,9 +525,7 @@ public static class Firmware
             o["settings"] = list;
         }
         else o["next"] = NoInterface(maker);
-        o["tpm"] = Tpm();
-        o["secureBoot"] = SecureBoot();
-        o["virtualization"] = Virtualization();
+        foreach (var (k, v) in WindowsState()) o[k] = v?.DeepClone();
         o["driveEncryption"] = enc;
         var setup = Setup();
         o["firmwareSetupFromWindows"] = !setup.Readable ? "not known" : setup.Supported ? "yes" : "no";
@@ -693,19 +742,40 @@ public static class AfterRestart
         return new JsonObject { ["found"] = found };
     }
 
-    static readonly (string Key, string Name)[] Seen = [("tpm", "The security chip (TPM)"), ("secureBoot", "Secure Boot"), ("virtualization", "Virtualization")];
+    /// Each read's name, and its value in words, for the check after a restart into firmware setup.
+    static readonly (string Key, string Name, Func<string, string> Words)[] Seen =
+    [
+        ("tpm", "the security chip (TPM)", v => v), ("secureBoot", "Secure Boot", v => v), ("virtualization", "virtualization", v => v),
+        ("bootMode", "boot mode", v => v), ("memorySpeed", "memory speed", v => $"{v} MT/s"), ("biosVersion", "BIOS version", v => v),
+        ("secureBootCerts", "the 2023 Secure Boot certificates", v => v),
+    ];
+
+    /// What a restart into firmware setup changed and what it didn't, in plain words, from the reads kept before it.
+    /// A read that isn't known now or then, or that an older Rig didn't keep, is left out.
+    public static string RestartSays(JsonObject? before, Func<string, string> now)
+    {
+        var changed = new List<string>();
+        var same = new List<string>();
+        foreach (var (key, name, words) in Seen)
+        {
+            if (before?[key]?.ToString() is not string was || was == "not known") continue;
+            string seen = now(key);
+            if (seen == "not known") continue;
+            if (seen == was) { same.Add($"{name} {words(seen)}"); continue; }
+            bool faster = key == "memorySpeed" && long.TryParse(seen, out long a) && long.TryParse(was, out long b) && a > b;
+            changed.Add(faster ? $"memory runs faster: {words(seen)} now, was {words(was)}" : $"{name} is {words(seen)} now, was {words(was)}");
+        }
+        if (changed.Count == 0)
+            return same.Count > 0
+                ? $"Since the restart into firmware setup, nothing Rig checks changed: {string.Join(", ", same)}. If you changed something else, check it in Windows."
+                : "Since the restart into firmware setup, Rig couldn't read the settings it checks. Check them in Windows.";
+        string says = $"Since the restart into firmware setup: {string.Join("; ", changed)}.";
+        return same.Count > 0 ? $"{says} As before: {string.Join(", ", same)}." : says;
+    }
 
     static string? Says(JsonObject e)
     {
-        if (e["kind"]?.ToString() == "restart")
-        {
-            var before = e["before"] as JsonObject;
-            var changed = Seen.Where(x => before?[x.Key]?.ToString() is string was && was != "not known" && Firmware.WindowsSees(x.Key) is string now && now != "not known" && now != was)
-                .Select(x => $"{x.Name} is {Firmware.WindowsSees(x.Key)} now").ToList();
-            return changed.Count > 0
-                ? $"Since the restart into firmware setup: {string.Join("; ", changed)}."
-                : "Since the restart into firmware setup, the security chip, Secure Boot and virtualization read as before. If you changed something else, check it in Windows.";
-        }
+        if (e["kind"]?.ToString() == "restart") return RestartSays(e["before"] as JsonObject, Firmware.WindowsSees);
         if (!FirmwareTable.Rules.Settings.TryGetValue(e["setting"]?.ToString() ?? "", out var s)) return null;
         string want = s.Values.TryGetValue(e["value"]?.ToString() ?? "", out var w) ? w : "";
         if (s.Windows != null)

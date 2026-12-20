@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { BoardHover } from "../src/boardScene";
+import type { Change } from "@rig/core";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -61,18 +62,19 @@ type Inv = {
   board: { manufacturer: string; product: string; biosDate?: string }; memory: { modules: { speedMhz?: number; slot?: string }[] }; displays: { gpu?: string }[];
   disks: { model: string; sizeGb: number; media: string; number?: number }[]; volumes: { letter: string; label?: string; sizeGb: number; freeGb: number; disk?: number }[];
 };
-type DemoPCs = { pcs: Record<string, { inv: Inv }> };
+type DemoPCs = { pcs: Record<string, { inv: Inv; changes: Change[] }> };
 
 /**
  * Opens the board on My PC. With `named`, the board as Windows names it on another PC: maker and product. With `tweak`,
  * a change to what this PC's Windows reports first.
  */
-async function openBoard(named?: { manufacturer: string; product: string }, tweak?: (inv: Inv) => void) {
+async function openBoard(named?: { manufacturer: string; product: string }, tweak?: (inv: Inv) => void, past?: (changes: Change[]) => void) {
   location.hash = "pc";
   const client = new DemoClient();
   client.shelf.delay = 0;
   if (named) Object.assign((client as unknown as DemoPCs).pcs["demo-atlas"].inv.board, named);
   tweak?.((client as unknown as DemoPCs).pcs["demo-atlas"].inv);
+  past?.((client as unknown as DemoPCs).pcs["demo-atlas"].changes);
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
   await screen.findByRole("tab", { name: "Slots" });
@@ -434,6 +436,19 @@ describe("The motherboard on My PC", () => {
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     fireEvent.click(await screen.findByRole("button", { name: "Cancel restart" }));
     expect(await screen.findByText("Restart cancelled. Atlas starts Windows as usual next time.", {}, { timeout: 4000 })).toBeTruthy();
+  });
+
+  it("shows on the BIOS tab what changed after the last restart into setup, and what didn't", async () => {
+    const says = "Since the restart into firmware setup: Secure Boot is on now, was off; memory runs faster: 6000 MT/s now, was 4800 MT/s. As before: the security chip (TPM) on, virtualization on, boot mode UEFI, BIOS version 7D75v1H.";
+    await openBoard(undefined, undefined, (changes) => changes.push({
+      id: "restart1", machineId: "demo-atlas", at: "2026-12-03T10:00:00.000Z", title: "Restarted into firmware setup", by: "rig", status: "applied", why: "", diff: [], result: says, tier: 3,
+      applied: [{ step: { kind: "native", op: { name: "restartToFirmware" } }, undo: { kind: "native", id: "u-restart1", outside: [], fingerprint: "f" }, rows: [] }],
+    }));
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const card = await screen.findByRole("region", { name: "Restart into BIOS" });
+    const after = await within(card).findByRole("status");
+    expect(after.textContent).toBe(`After the restart into setup on Dec 3${says}`);
+    expect(within(card).getByRole("button", { name: "Restart into BIOS" })).toBeTruthy();
   });
 
   it("says why the BIOS tab won't restart while drive encryption is on, and points to the recovery key", async () => {

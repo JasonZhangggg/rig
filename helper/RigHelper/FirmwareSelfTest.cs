@@ -53,6 +53,7 @@ public static class FirmwareSelfTest
         Check("a firmware step is refused in plain words here", Refusals);
         Check("restart into firmware setup: the preview reads OsIndicationsSupported and never restarts", () => RestartPreview(notes));
         Check("restart into firmware setup: Cancel stops the restart and clears the firmware-setup flag (shutdown /a /fw)", RestartCancel);
+        Check("after a restart into firmware setup, it says what changed and what didn't", RestartSays);
         Check("with a stand-in maker class: preview, approve, apply, the check after the restart, undo", StandIn);
         Check("a firmware password or the never list stops a change", PasswordAndNever);
         Check("the battery charge limit: read, set and put back on a stand-in Dell, read on a stand-in HP", ChargeLimit);
@@ -97,8 +98,11 @@ public static class FirmwareSelfTest
         {
             ["tpm"] = ["on", "off", "not found", "not known"], ["secureBoot"] = ["on", "off", "not supported", "not known"],
             ["virtualization"] = ["on", "off", "not known"], ["driveEncryption"] = ["on", "off", "not known"], ["firmwareSetupFromWindows"] = ["yes", "no", "not known"],
+            ["bootMode"] = ["UEFI", "legacy", "not known"], ["secureBootCerts"] = ["updated", "in progress", "not started", "error", "not known"],
         };
         foreach (var (k, ok) in known) if (!ok.Contains(o[k]?.ToString())) yield return $"{k} reads {o[k]}";
+        if (o["memorySpeed"]?.ToString() is not string mem || (mem != "not known" && !long.TryParse(mem, out _))) yield return $"memorySpeed reads {o["memorySpeed"]}";
+        if (o["biosVersion"]?.ToString() is not { Length: > 0 and <= 64 }) yield return $"biosVersion reads {o["biosVersion"]}";
         if (Reads.Read(new JsonObject { ["kind"] = "firmware" }, null)["text"]?.ToString() is not string text || !text.Contains("\"makerTools\":false")) yield return "read_pc firmware doesn't reach the firmware read";
     }
 
@@ -188,6 +192,23 @@ public static class FirmwareSelfTest
             if (threw != "Windows didn't stop the restart (code 5).") yield return $"a failed Cancel said: {threw ?? "nothing"}";
         }
         finally { Firmware.TestOnlyShutdown = null; }
+    }
+
+    static IEnumerable<string> RestartSays()
+    {
+        var before = new JsonObject { ["tpm"] = "on", ["secureBoot"] = "off", ["virtualization"] = "on", ["bootMode"] = "UEFI", ["memorySpeed"] = "2133", ["biosVersion"] = "7B48v2D", ["secureBootCerts"] = "not known" };
+        var now = new Dictionary<string, string> { ["tpm"] = "on", ["secureBoot"] = "on", ["virtualization"] = "on", ["bootMode"] = "UEFI", ["memorySpeed"] = "3200", ["biosVersion"] = "7B48v2D", ["secureBootCerts"] = "updated" };
+        string says = AfterRestart.RestartSays(before, k => now[k]);
+        const string want = "Since the restart into firmware setup: Secure Boot is on now, was off; memory runs faster: 3200 MT/s now, was 2133 MT/s. As before: the security chip (TPM) on, virtualization on, boot mode UEFI, BIOS version 7B48v2D.";
+        if (says != want) yield return $"with Secure Boot and XMP turned on it said: {says}";
+        // A restart Rig noted before it kept these reads compares only the three it kept.
+        var old = new JsonObject { ["tpm"] = "on", ["secureBoot"] = "off", ["virtualization"] = "on" };
+        now["secureBoot"] = "off";
+        says = AfterRestart.RestartSays(old, k => now[k]);
+        if (says != "Since the restart into firmware setup, nothing Rig checks changed: the security chip (TPM) on, Secure Boot off, virtualization on. If you changed something else, check it in Windows.") yield return $"an older note said: {says}";
+        // The live reads go in the note the restart keeps.
+        var state = Firmware.WindowsState();
+        foreach (var k in Firmware.Reads) if (state[k]?.ToString() is not { Length: > 0 }) yield return $"the note before a restart has no {k}";
     }
 
     static IEnumerable<string> StandIn()

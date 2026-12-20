@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { dateText } from "../../dateText";
-import { RESTART_WORDS, type ChatMessage, type RestartState } from "@rig/core";
+import { RESTART_WORDS, restartChecked, type ChatMessage, type RestartState } from "@rig/core";
 import { ChangeList, nativeParts } from "../../components/change";
 import { BIOS_TAB, useActions, useAppSelector, useStillPC } from "../../state";
 
@@ -31,8 +31,12 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
 /** The same restart on the board's BIOS tab, where the person already looks at the BIOS: no chat needed. */
 export function BiosRestart() {
   const r = useAppSelector((c) => c.data.biosRestart, Object.is);
+  const changes = useAppSelector((c) => c.data.changes, Object.is);
+  // What Rig read after the last restart into setup, until a new one is set here.
+  const last = r.outcome ? null : restartChecked(changes);
   return (
     <section className="bios-restart" aria-label="Restart into BIOS">
+      {last && <AfterRestart at={last.at} says={last.says} />}
       <RestartCard r={r} id={BIOS_TAB} offer={(name) => `BIOS settings are changed in its setup screen. Rig can restart ${name} into it for you.`} button="Restart into BIOS" />
     </section>
   );
@@ -41,14 +45,28 @@ export function BiosRestart() {
 /** Why the restart was refused: drive encryption on or not known. The card then points to where the recovery key is checked. */
 const aboutEncryption = (why: string) => /drive encryption/i.test(why);
 
+/** What the helper read after the restart, against the reads it kept before: what changed and what didn't. */
+function AfterRestart({ at, says }: { at: string; says: string }) {
+  const t = Date.parse(at);
+  return (
+    <div className="cc-facts restart-after" role="status">
+      <p className="cc-note"><b>After the restart into setup on {dateText(t, { month: "short", day: "numeric" })}</b></p>
+      <p className="cc-note">{says}</p>
+    </div>
+  );
+}
+
 function RestartCard({ r, id, offer, button }: { r: RestartState; id: string; offer: (name: string) => string; button: string }) {
   const { client, firmwareRestart, go } = useActions();
   const pc = useStillPC();
+  const changes = useAppSelector((c) => c.data.changes, Object.is);
   const [busy, setBusy] = useState(false);
   const [ticked, setTicked] = useState(false);
   const a = r.outcome?.apply;
   const set = a?.outcome === "applied" && r.outcome?.undo?.outcome !== "undone";
-  const over = set && !!r.at && Date.now() - Date.parse(r.at) > OVER_MS;
+  // Once Rig has checked after the restart, or long after the minute, the card says what happened, not that it's happening.
+  const checked = set && a?.outcome === "applied" ? restartChecked(changes, a.undo.id) : null;
+  const over = set && !!r.at && (!!checked || Date.now() - Date.parse(r.at) > OVER_MS);
   const left = useSecondsLeft(r.at, set && !over);
   if (!client.caps.applyChanges) return null;
   const act = (what: Parameters<typeof firmwareRestart>[1]) => { setBusy(true); void firmwareRestart(id, what).finally(() => setBusy(false)); };
@@ -85,9 +103,10 @@ function RestartCard({ r, id, offer, button }: { r: RestartState; id: string; of
     const t = Date.parse(r.at!);
     return (
       <div className="proposal restart-card">
-        <div className="proposal-head"><h3>{part.title(op)}</h3><span className="state-word ok">Restart set</span></div>
+        <div className="proposal-head"><h3>{part.title(op)}</h3><span className="state-word ok">{checked ? "Checked after the restart" : "Restart set"}</span></div>
         <div className="cc-facts">
           <p className="cc-note" role="status">Rig set {pc.name} to restart into firmware setup on {dateText(t, { month: "short", day: "numeric" })} at {dateText(t, { hour: "numeric", minute: "2-digit" })}.</p>
+          {checked && <p className="cc-note">{checked.says}</p>}
         </div>
       </div>
     );
