@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { addressState, NET_FIX_WORDS, type NetFixOp, atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { addressState, dnsOwner, dnsState, NET_FIX_WORDS, type NetFixOp, atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -590,6 +590,12 @@ const netFix: NativePart<NetFixOp> = {
       case "restartAdapter": return <p className="cc-note" role="status">{/: connected/.test(result.after) ? `${op.adapter} is back on and connected.` : `${op.adapter} is back on. Windows is still connecting.`}</p>;
       case "dns": return null;
     }
+  },
+  // The servers' addresses are too long for the big pair, so it says whose they are: "Your router → Cloudflare".
+  readBack: (op, before, after) => {
+    if (op.action !== "dns") return null;
+    const was = dnsState(before), now = dnsState(after);
+    return was && now ? { name: "DNS", before: dnsOwner(was.servers, was.byHand) ?? "None", after: dnsOwner(now.servers, now.byHand) ?? "None" } : null;
   },
   button: (op) => (op.action === "dns" ? undefined : "none"),
   nothing: (op) => op.action !== "dns",

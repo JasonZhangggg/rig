@@ -148,7 +148,8 @@ function eventDetail(e: PCEvent): string {
   const stop = stopWords(e);
   if (stop) return `Stop code ${stop}`;
   if (e.kind === "crash") {
-    const mod = /faulting module name:\s*([^,\s]+)/i.exec(e.message)?.[1];
+    // The module's full path says which app or add-on it belongs to; its user folder is left out with the rest.
+    const mod = /faulting module path:\s*([^,\r\n]+)/i.exec(e.message)?.[1]?.trim() ?? /faulting module name:\s*([^,\s]+)/i.exec(e.message)?.[1];
     const code = /exception code:\s*(0x[0-9a-f]+)/i.exec(e.message)?.[1];
     return [mod && `in ${mod}`, code && `exception ${code}`].filter(Boolean).join(", ");
   }

@@ -127,5 +127,9 @@ describe("the report", () => {
     expect(r.markdown).toContain("NVIDIA GeForce RTX 4070 SUPER");
     expect(r.markdown).toContain("### Drivers");
     expect(r.markdown).not.toContain(live.name);
+    // The demo's Discord crash names its module by a path in the user's folder: the folder's name is left out.
+    expect(r.markdown).toContain("in C:\\Users\\[user]\\AppData\\Local\\Discord");
+    expect(r.markdown).not.toContain("Alex");
+    expect(r.hidden.path).toBe(1);
   });
 });

@@ -98,7 +98,7 @@ export function networkChain(r: NetworkReading): ChainNode[] {
     out.push({ id: "speed", label: "Link speed", value: "—", sub: "Not reported", tone: "quiet" });
   } else {
     const slow = a.kind === "ethernet" ? a.linkMbps < 1000 : wifi ? a.linkMbps < WIFI_SLOW_MBPS : false;
-    out.push({ id: "speed", label: "Link speed", value: linkSpeed(a.linkMbps), sub: wifi ? "Most the Wi-Fi carries" : a.kind === "ethernet" ? "Cable connects at" : "Adapter link", tone: slow ? "warn" : "ok" });
+    out.push({ id: "speed", label: "Link speed", value: linkSpeed(a.linkMbps), sub: wifi ? "Wi-Fi link" : a.kind === "ethernet" ? "Cable link" : "Adapter link", tone: slow ? "warn" : "ok" });
   }
   return out;
 }
