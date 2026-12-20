@@ -2,9 +2,8 @@
 //
 // The op is only on or off. The helper runs Windows' own bcdedit from System32 in exactly two forms,
 // `/set {current} safeboot minimal` and `/deletevalue {current} safeboot`, after Windows' permission prompt, and reads the
-// setting with `/enum {current}` before and after. It never restarts the PC. bcdedit stays on the commands never list,
-// so this op is the only way Rig changes how Windows starts. It refuses to touch another kind of Safe Mode someone set
-// (network, directory repair), since its undo could then put back only the minimal kind.
+// setting with `/enum {current}` before and after. It never restarts the PC. It refuses to touch another kind of Safe Mode
+// someone set (network, directory repair), since its undo could then put back only the minimal kind.
 
 using System.Diagnostics;
 using System.Runtime.InteropServices;

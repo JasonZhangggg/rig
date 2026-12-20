@@ -1,8 +1,9 @@
 // Looks up every command a script runs in rules/commands.json and works out
-// the script's tier, or refuses it. It is stricter than the rules on purpose:
-// anything it can't place is refused. The helper runs the same rules with
-// PowerShell's own parser and has the last word, so every test here is one
-// the rules file's `about` describes.
+// the script's tier, or refuses it. A command it doesn't know is tier 3 in a
+// change (the card shows exactly what runs) and refused in a read; what hides
+// what runs, and the hard blocks (`never`), are refused. The helper runs the
+// same rules with PowerShell's own parser and has the last word, so every
+// test here is one the rules file's `about` describes.
 
 import rulesJson from "./rules/commands.json";
 import { fold, scan, Unreadable, type Arg, type Call, type Find } from "./powershell";
@@ -10,12 +11,14 @@ import type { Allowed, FoundCommand, Refusal, Refused, Tier, Verdict } from "./c
 
 export type ScriptUse = "read" | "run" | "undo";
 
-interface Match { starts?: string[]; has?: string[]; prefix?: string[]; contains?: string[]; piped?: boolean; after?: string[]; params?: string[]; single?: boolean; positional?: boolean; fit?: Record<string, string>; use?: ScriptUse[] }
-interface Outcome { says?: string; tier?: Tier; admin?: boolean; never?: string; refused?: string; undoes?: string[]; item?: boolean }
+interface Match { starts?: string[]; has?: string[]; prefix?: string[]; contains?: string[]; piped?: boolean; after?: string[]; params?: string[]; built?: string[]; single?: boolean; positional?: boolean; fit?: Record<string, string>; use?: ScriptUse[] }
+interface Outcome { says?: string; tier?: Tier; admin?: boolean; never?: string; refused?: string; undoes?: string[]; item?: boolean; runs?: string[]; given?: string[]; only?: string[]; expects?: string[] }
 interface Form { starts?: string[]; has?: string[]; params?: string[]; prefix?: string[]; free?: boolean; bare?: boolean }
 interface Targets { kind: "path" | "service"; values?: string[]; names?: string[]; renames?: string[]; leaves?: boolean; at?: number[]; write?: boolean; places?: boolean; content?: boolean }
-interface Entry extends Outcome { name: string; exe?: boolean; literal?: boolean; blocks?: boolean; read?: Form[]; when?: (Match & Outcome)[]; targets?: Targets }
+interface Entry extends Outcome { name: string; exe?: boolean; literal?: boolean; blocks?: boolean; read?: Form[]; when?: (Match & Outcome)[]; targets?: Targets; target?: string[] }
 interface TextRule { says: string; contains: string[] }
+/** A protected place whose values name a program Windows starts by itself: `runs` are the parameters that give it, `writers` the commands that set one, `makers` those that may make the place with no value, `others` those that only read or remove. `empty`: a value written out as nothing names no program, so it may be set. */
+interface StartsRule extends TextRule { runs?: string[]; writers?: string[]; makers?: string[]; others?: string[]; empty?: boolean }
 interface ReadRoot { root: string; ends?: string[] }
 interface Rules {
   version: number;
@@ -24,7 +27,7 @@ interface Rules {
   exeSuffixes: string[];
   always: string[];
   readParams: string[];
-  roots: { known: string[]; unknown: string[] };
+  roots: { known: string[]; flat: string[]; inside: string[] };
   paths: { literal: string[]; literalPrefix: string; values: string[]; constants: string[]; wildcards: string[]; programs: string[]; readKinds: string[]; readRoots: ReadRoot[]; system: string };
   remote: { params: string[]; refused: string };
   writerVerbs: string[];
@@ -37,10 +40,11 @@ interface Rules {
   constructs: Record<string, string>;
   verbs: Record<string, Tier>;
   verbSays: string[];
+  unknownCommand: { changes: string[]; never: (TextRule & { args?: string[] })[]; hosts: { says: string; contains: string[]; is: string[] }; code: string[]; inline: string[]; launch: string[]; remote: string[]; fetched: string[] };
   aliases: Record<string, string>;
   neverText: (TextRule & { applies: "any" | "change" })[];
-  neverPlaces: { says: string; places: string[]; inside?: boolean }[];
-  protectText: TextRule[];
+  neverPlaces: { says: string; places: string[]; inside?: boolean; within?: boolean }[];
+  protectText: StartsRule[];
   fileEdit: { formats: Record<string, string[]>; never: TextRule[]; tier3: TextRule[]; at: string[]; iniValue: string[]; hidden: string[] };
   commands: Entry[];
 }
@@ -54,8 +58,11 @@ const DISGUISED = new RegExp(`[${R.disguised.map((r) => r.split("-").map((h) => 
 
 /** The form text rules are matched against. The helper does the same; see `about` in the rules. */
 function squash(text: string): string {
-  return fold(text).replaceAll("hkey_local_machine", "hklm").replaceAll("hkey_current_user", "hkcu").replaceAll("/", "\\")
-    .replace(/[`'"+: \t\r\n]/g, "").replace(/\\+/g, "\\");
+  let flat = fold(text).replaceAll("hkey_local_machine", "hklm").replaceAll("hkey_current_user", "hkcu").replaceAll("/", "\\")
+    .replace(/[`'"+:^ \t\r\n]/g, "").replace(/\\+/g, "\\");
+  // Windows reads a path without its `x\..` steps back, its `.` parts and the dots at the end of a part, so the text is matched without them.
+  for (let next = flat.replace(/[^\\]+\\\.\.\\/, ""); next !== flat; next = flat.replace(/[^\\]+\\\.\.\\/, "")) flat = next;
+  return flat.replace(/\.+\\/g, "\\").replace(/\\+/g, "\\");
 }
 const fits = (rule: TextRule, flat: string) => rule.contains.some((c) => flat.includes(squash(c)));
 
@@ -98,7 +105,13 @@ export function kindOf(place: string): PlaceKind {
 
 /** The touch covers the place when they are the same or the place is inside it. */
 export const covers = (touch: string, place: string) => place === touch || place.startsWith(`${touch}\\`);
-const dots = (place: string) => /(^|\\)\.\.(\\|$)/.test(place);
+/** A place Windows would read as another one: a `..` part, a `.` part after a backslash, or, in a file's full path, a part that ends in a dot or a space. */
+const dots = (place: string) => /(^|\\)\.\.(\\|$)/.test(place) || /\\\.(\\|$)/.test(place) || (/^[a-z]:\\/.test(place) && /[. ](\\|$)/.test(place));
+
+/** A file named with a colon after its drive letter: a stream, which Windows can read as the file itself (`x.exe::$DATA` is `x.exe`). */
+const streamed = (place: string) => /^[a-z]:\\/.test(place) && place.indexOf(":", 2) > 0;
+/** Whether a place names a program, script or shortcut by its ending, read the way Windows opens it. */
+const programPlace = (place: string) => R.paths.programs.some((p) => place.endsWith(p) || opened(place).endsWith(p));
 
 /** A variable or drive path that decides which program or parameters a command really gets. */
 function pinned(name: string): boolean {
@@ -112,6 +125,99 @@ const isParam = (a: Arg) => a.kind === "switch" || !!a.param;
 const headOf = (a: Arg) => a.param ?? fold(a.text).split(":")[0];
 /** The value joined to a parameter after its colon, or null when there is no colon. */
 const inlineOf = (a: Arg) => (a.text.length > headOf(a).length ? a.text.slice(headOf(a).length + 1) : null);
+/**
+ * The values a command gives for the listed names: after a parameter (`-execute`, `/tr`), or after a word that ends
+ * with = (`binpath=`), joined on or as the next argument.
+ */
+function valuesFor(shown: Arg[], names: string[]): Arg[] {
+  const out: Arg[] = [];
+  shown.forEach((a, k) => {
+    const joined = names.find((p) => p.endsWith("=") && a.kind !== "hidden" && fold(a.text).startsWith(p));
+    if (joined) {
+      const rest = a.text.slice(joined.length);
+      if (rest) out.push({ kind: "word", text: rest });
+      else if (shown[k + 1]) out.push(shown[k + 1]);
+      return;
+    }
+    if (!isParam(a) || !names.some((p) => !p.endsWith("=") && abbreviates(headOf(a), p))) return;
+    const inline = inlineOf(a);
+    if (inline) out.push({ kind: "word", text: inline });
+    else if (shown[k + 1]) out.push(shown[k + 1]);
+  });
+  return out;
+}
+
+/** The program a command line starts: the text in its first double quotes, else its first word. A path with a space in it has to be quoted, as Windows itself would cut it at the space. */
+function programOf(text: string): { prog: string; rest: string } {
+  const quoted = /^"([^"]+)"/.exec(text);
+  if (quoted) return { prog: quoted[1], rest: text.slice(quoted[0].length) };
+  const first = /^\S+/.exec(text)?.[0] ?? "";
+  return { prog: first, rest: text.slice(first.length) };
+}
+
+const U = R.unknownCommand;
+const switchLike = (low: string) => /^(-|--|\/)[a-z?]/.test(low);
+/** A name Rig takes for a script host or interpreter, which runs code the card can't show. */
+const hostName = (base: string) => U.hosts.contains.some((c) => base.includes(c)) || U.hosts.is.includes(base.replace(/[-_.]?(x?64|x?86|32)$/, "").replace(/[\d.]+$/, "").replace(/w$/, "")) || U.hosts.is.includes(base);
+
+/** A name Rig has an `exe` entry for, refuses by name, or takes for a script host. */
+const namesProgram = (base: string) => !!base && (R.commands.some((e) => e.exe && fold(e.name) === base) || U.never.some((n) => n.contains.some((c) => base.includes(fold(c)))) || hostName(base));
+
+/**
+ * What the arguments of a program Rig doesn't know hide, or null: code the card can't show (a script or program file,
+ * a switch that takes code, a file of more arguments) or another computer (a switch that names one, an address).
+ */
+function hides(texts: string[]): [string, string] | null {
+  for (const text of texts) {
+    const low = fold(text), head = low.split(/[:=]/)[0];
+    // A switch that takes code, or one with code joined straight on (-e"print(1)" reaches the program as -eprint(1)).
+    if (switchLike(low) && (U.inline.includes(head) || /[(;{]/.test(low))) return ["inline-code", text];
+    if (switchLike(low) && U.launch.some((w) => head.includes(w))) return ["launcher", text];
+    if (switchLike(low) && U.remote.some((p) => head.startsWith(p))) return ["other-computer", text];
+    if (low.startsWith("@") && low.length > 1) return ["runs-code", text];
+    for (const token of low.split(/[\s"'=,;|<>()]+/)) {
+      // The piece itself, and each part of it that ends before a colon (a stream, as in x.js::$DATA, or a value joined on).
+      const ends = [token, ...[...token.matchAll(/:/g)].map((m) => token.slice(0, m.index))].map((t) => t.replace(/[. ]+$/, ""));
+      if (ends.some((t) => U.code.some((x) => t.length > x.length && t.endsWith(x)))) return ["runs-code", text];
+      if (/(^|[^0-9.])(\d{1,3}\.){3}\d{1,3}($|[^0-9.])/.test(token)) return ["other-computer", text];
+      // Another program named without .exe: by a path, any program Rig has rules for or refuses by name; by a bare word, a shell, script host or launcher.
+      const pathed = token.includes("\\") || token.indexOf("/", 1) > 0;
+      const last = token.slice(Math.max(token.lastIndexOf("\\"), token.lastIndexOf("/")) + 1).split(":")[0].replace(/[. ]+$/, "").replace(/\.(exe|com)$/, "");
+      if (pathed ? namesProgram(last) : last.length > 1 && hostName(last)) return ["runs-code", text];
+    }
+  }
+  return null;
+}
+/** A command line's arguments as separate words, quotes dropped. */
+const wordsOf = (rest: string) => [...rest.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]).filter(Boolean);
+
+/**
+ * What is wrong with the program a change would have Windows start later (a service, a scheduled task, a startup
+ * entry), or null. It runs out of Rig's sight, so it must be an app's own .exe by its full path: not a Windows tool,
+ * a shell, a script host, or any program Rig has rules for, which could do then what Rig refuses now; and what it is
+ * given may hide no code and name no other computer. `native`: the command is a program, not a cmdlet. `given`: arguments
+ * written apart from the program (`-Argument`).
+ */
+function startsLater(values: Arg[], native: boolean, given: Arg[] = []): string | null {
+  if (!values.length) return "no program named";
+  if (given.some((v) => v.kind === "hidden")) return "arguments worked out while the script runs";
+  for (const v of values) {
+    if (v.kind === "hidden") return "a program worked out while the script runs";
+    const text = v.text.trim();
+    // PowerShell can't be relied on to hand a program double quotes inside an argument, so for sc, schtasks and reg the path has no spaces and no quotes.
+    if (native && text.includes('"')) return text;
+    const { prog, rest } = programOf(text);
+    const place = placeOf(prog), base = place.slice(place.lastIndexOf("\\") + 1).replace(/\.exe$/, "");
+    const ok = /^[a-z]:\\/.test(place) && place.endsWith(".exe") && !/[%$`~*?]/.test(text) && !dots(place) && !`${place}\\`.includes("\\windows\\")
+      && !R.commands.some((e) => e.exe && fold(e.name) === base) && !U.never.some((n) => n.contains.some((c) => base.includes(fold(c))))
+      && !hostName(base) && !U.fetched.some((f) => place.includes(f));
+    if (!ok) return prog || text || "no program named";
+    const hid = hides([...wordsOf(rest), ...given.flatMap((g) => wordsOf(g.text))]);
+    if (hid) return `${prog} ${hid[1]}`;
+  }
+  return null;
+}
+
 /** Matches a listed parameter the way PowerShell does, in either direction: `-co` and `-computername` both fit `-comp`. */
 const abbreviates = (head: string, listed: string) => head.length > 1 && (listed.startsWith(head) || head.startsWith(listed));
 
@@ -144,7 +250,7 @@ function matches(m: Match, call: Call, use: ScriptUse, strict: boolean, exe: boo
   const fitsPrefix = (x: string, a: Arg) => prefix!.some((p) => x.startsWith(p) || (/^[-/]/.test(x) && abbreviates(headOf(a), p)));
   if (prefix && !prefixUnseen && !shown.some((a, k) => fitsPrefix(t[k], a))) return false;
   if (contains && !unseen && !t.some((x) => contains.some((p) => x.includes(p)))) return false;
-  if (m.params && !fitsParams(m.params, call.args, starts?.length ?? 0)) return false;
+  if (m.params && !fitsParams(m.params, call.args, starts?.length ?? 0, m.built)) return false;
   if (m.single && !single(shownOf(call.args), starts?.length ?? 0)) return false;
   if (m.positional && single(shownOf(call.args), starts?.length ?? 0)) return false;
   if (m.fit && !fitsValues(m.fit, shownOf(call.args))) return false;
@@ -172,23 +278,24 @@ function fitsValues(fit: Record<string, string>, shown: Arg[]): boolean {
   });
 }
 
-/** A positive grammar for a rule that allows: nothing hidden, and every switch after `starts` is listed, written in full. */
-function fitsParams(params: string[], args: Arg[], skip: number): boolean {
+/** A positive grammar for a rule that allows: nothing hidden but the one value right after a `built` parameter, and every switch after `starts` is listed, written in full. */
+function fitsParams(params: string[], args: Arg[], skip: number, built?: string[]): boolean {
   const shown = shownOf(args), listed = params.map(fold);
-  if (shown.some((a) => a.kind === "hidden")) return false;
+  if (shown.some((a, k) => a.kind === "hidden" && !(built && k > 0 && isParam(shown[k - 1]) && built.includes(fold(shown[k - 1].text))))) return false;
   return shown.slice(skip).every((a) => {
     const x = fold(a.text);
     return !((x.startsWith("-") || x.startsWith("/")) && x.length > 1) || listed.includes(x.split(":")[0]);
   });
 }
 
-/** Null when the arguments fit the read form, else the argument that doesn't. */
-function offForm(f: Form, args: Arg[]): string | null {
+/** Null when the arguments fit the read form, else the argument that doesn't. A program gets text, so for `exe` a hidden argument could be any switch. */
+function offForm(f: Form, args: Arg[], exe = false): string | null {
   const shown = shownOf(args), t = shown.map((a) => fold(a.text)), starts = (f.starts ?? []).map(fold);
   for (let k = 0; k < starts.length; k++) if (shown[k]?.kind === "hidden" || t[k] !== starts[k]) return shown[k]?.text || "its arguments";
   if (f.bare && shown.length > starts.length) return shown[starts.length].text || "an argument it can't see";
   if (f.has && !f.has.some((h) => t.includes(h))) return `no ${f.has[0]}`;
-  if (f.free) return shown.some((a) => a.kind === "hidden") ? "an argument it can't see" : null;
+  if ((f.free || exe) && shown.some((a) => a.kind === "hidden")) return "an argument it can't see";
+  if (f.free) return null;
   const params = f.params ?? [], prefix = f.prefix ?? [];
   for (const x of t.slice(starts.length)) {
     if (!((x.startsWith("-") || x.startsWith("/")) && x.length > 1)) continue;
@@ -251,7 +358,9 @@ export interface Used { name: string; args: string[] }
 
 /** `joined`: the places a command's plain names make, held to the text rules like the script itself. */
 /** `item`: it acts on a whole file, folder or key (deletes, moves, renames, empties or makes it), not on a value in it. `loose`: places a cmdlet Rig doesn't know by name was given. */
-interface Judged { found: FoundCommand; admin: boolean; write?: Write; joined?: string[]; undoes?: Undoes; stop?: { words: string; why: Refusal }; item?: boolean; loose?: string[] }
+/** `program`: a program Rig has no entry for, run by a plain name. */
+/** `unknown`: a command Rig has no entry for, which runs only as the person. `only`: the other commands its script may hold. */
+interface Judged { found: FoundCommand; admin: boolean; write?: Write; joined?: string[]; undoes?: Undoes; stop?: { words: string; why: Refusal }; item?: boolean; loose?: string[]; program?: boolean; unknown?: boolean; only?: string[]; installs?: boolean }
 const NONE: Write = { kind: "none", places: [] };
 
 /** Refuses what the targets of a file, registry or service command can't be, and says what it writes to. */
@@ -272,13 +381,15 @@ function checkTargets(t: Targets, entry: Entry, call: Call, use: ScriptUse, name
     const loose = shown.find((x) => x.kind === "relative" || x.kind === "name");
     if (loose) return { stop: ["relative", at(loose), "refused"] };
     if (!shown.some((x) => x.kind === "registry" || x.kind === "file" || x.kind === "drive")) return { stop: ["full-path", name, "refused"] };
+    const stream = shown.find((x) => streamed(x.place));
+    if (stream) return { stop: ["stream", at(stream), "refused"] };
   }
   if (t.content) {
     const outside = shown.find((x) => x.kind !== "file" || !R.paths.readRoots.some((r) => underRoot(x.place, r)));
     if (outside || !shown.length) return { stop: ["read-place", outside ? at(outside) : name, use === "read" ? "notRead" : "refused"] };
   }
   if (t.places && use !== "read") {
-    const prog = shown.find((x) => R.paths.programs.some((p) => x.place.endsWith(p)));
+    const prog = shown.find((x) => programPlace(x.place));
     if (prog) return { stop: ["program-file", at(prog), "refused"] };
   }
   const places = shown.filter((x) => x.kind === "registry" || x.kind === "file").map((x) => x.place);
@@ -303,13 +414,25 @@ function opened(place: string): string {
   return [drive, ...rest.map((p) => p.split(":")[0].replace(/[. ]+$/, "")).filter((p) => p !== "" && p !== ".")].join("\\");
 }
 
-/** The never-list words for a change that acts on one of `neverPlaces` or a place that holds it, or (for one with `inside`) a place inside it. */
-function onNeverPlace(j: Judged): string | null {
-  const places = [...(j.write?.kind === "path" ? j.write.places : []), ...(j.loose ?? [])].map(opened);
-  return R.neverPlaces.find((g) => g.places.some((own) => places.some((p) => (covers(p, own) && (g.inside || j.item)) || (g.inside && covers(own, p)))))?.says ?? null;
+/** Whether `inner` is `outer` or inside it, where a * part of the rule's place (`own`, whichever side it is) stands for one folder name. */
+function coversOwn(outer: string, inner: string, own: string): boolean {
+  const a = outer.split("\\"), b = inner.split("\\"), wild = own.split("\\");
+  return a.length <= b.length && a.every((part, k) => part === b[k] || wild[k] === "*");
 }
 
-/** Refuses what a cmdlet Rig doesn't know by name can't be given in a change: anything hidden, a place with `..`, a wildcard in a full path, and for a writer a program file. */
+/**
+ * The never-list words for a change that acts on one of `neverPlaces` or a place that holds it, or (for one with `inside` or `within`) a place inside it.
+ * With `within`, a place that holds it counts only when a command with targets acts on that whole place itself, not when it makes or puts something in it.
+ */
+function onNeverPlace(j: Pick<Judged, "write" | "loose" | "item" | "joined">): string | null {
+  const written = (j.write?.kind === "path" ? j.write.places : []).map(opened), places = [...written, ...(j.loose ?? []).map(opened)];
+  const filled = (j.joined ?? []).map(opened).map((q) => q.slice(0, q.lastIndexOf("\\")));
+  return R.neverPlaces.find((g) => g.places.some((own) =>
+    (g.within ? !!j.item && written.some((p) => coversOwn(p, own, own) && !filled.includes(p)) : places.some((p) => coversOwn(p, own, own) && (g.inside || j.item)))
+    || ((g.inside || g.within) && places.some((p) => coversOwn(own, p, own)))))?.says ?? null;
+}
+
+/** Refuses what a command Rig doesn't know by name can't be given in a change: anything hidden, a place with `..`, a wildcard in a full path, and for a writer a program file. */
 function checkUnlisted(call: Call, verb: string, name: string): [string, string] | null {
   const shown = shownOf(call.args);
   if (shown.some((a) => a.kind === "hidden")) return ["not-literal-change", name];
@@ -320,8 +443,18 @@ function checkUnlisted(call: Call, verb: string, name: string): [string, string]
   const full = (v: string) => ["file", "registry"].includes(kindOf(placeOf(v)));
   const wild = values.find((v) => full(v) && R.paths.wildcards.some((w) => v.includes(w)));
   if (wild) return ["wildcard", at(wild)];
-  const prog = R.writerVerbs.includes(verb) ? values.find((v) => full(v) && R.paths.programs.some((p) => placeOf(v).endsWith(p))) : undefined;
+  const stream = values.find((v) => streamed(placeOf(v)));
+  if (stream) return ["stream", at(stream)];
+  const prog = R.writerVerbs.includes(verb) ? values.find((v) => full(v) && programPlace(placeOf(v))) : undefined;
   return prog ? ["program-file", at(prog)] : null;
+}
+
+/** Whether a program's path is in a folder only administrators write: under a `roots.known` folder, and for a `roots.flat` one (Windows' own, which hold folders anyone may write to) straight in it or under one of `roots.inside`. */
+function inKnownRoot(path: string): boolean {
+  const root = R.roots.known.find((r) => path.startsWith(r));
+  if (!root) return false;
+  const rest = path.slice(root.length);
+  return !R.roots.flat.includes(root) || !rest.includes("\\") || R.roots.inside.some((i) => rest.startsWith(i) && !rest.slice(i.length).includes("\\"));
 }
 
 function judge(call: Call, use: ScriptUse): Judged {
@@ -340,17 +473,40 @@ function judge(call: Call, use: ScriptUse): Judged {
   const pass = (o: Outcome, tier: Tier, write: Write = NONE): Judged =>
     ({ found: found(`${name}: ${o.says ?? entry?.says ?? ""}`, tier), admin: use !== "read" && (o.admin ?? entry?.admin ?? false), ...(tier > 0 ? { write } : {}) });
 
-  const remote = !pathed && !exe && !entry?.exe && shownOf(call.args).some((a) => isParam(a) && R.remote.params.some((p) => abbreviates(headOf(a), p)))
+  const remote = !pathed && !exe && !entry?.exe && shownOf(call.args).some((a) => isParam(a) && !entry?.target?.includes(headOf(a)) && R.remote.params.some((p) => abbreviates(headOf(a), p)))
     ? stop(`Rig won't run ${name}: it ${R.remote.refused}.`) : null;
 
   if (base.includes(".")) return construct("script-file");
-  if (pathed && (raw.includes("..") || !R.roots.known.some((r) => raw.startsWith(r)))) return construct("path");
+  if (pathed && (raw.includes("..") || !/^[a-z]:[\\/]/.test(raw))) return construct("path");
+  // A program outside the folders only admins write may not be the one its name says, so it is never more than unknown.
+  const elsewhere = pathed && !inKnownRoot(raw.replaceAll("/", "\\"));
+  /** A command Rig doesn't know, in a change: tier 3, as the person, with every argument written out. */
+  const unknown = (): Judged => {
+    // A plain name could be a script, a function or a batch file of that name: a program is named with .exe, a cmdlet as Verb-Noun.
+    if (!exe && (pathed || !/^[a-z]+-[a-z][a-z0-9]*$/.test(base))) return construct("unknown-name", name);
+    const odd = checkUnlisted(call, "", name);
+    if (odd) return construct(...odd);
+    if (exe) {
+      if (hostName(base)) return stop(`Rig won't run ${name}: it ${U.hosts.says}.`);
+      // What another command hands it isn't on the card, and a program Rig doesn't know may take that as code.
+      if (call.piped) return construct("piped-program", name);
+      if (pathed && U.fetched.some((f) => placeOf(raw).includes(f))) return construct("fetched-program", name);
+      const given = shownOf(call.args).map((a) => fold(a.text));
+      const word = U.never.find((n) => n.args?.some((w) => given.some((g) => g.includes(w))));
+      if (word) return stop(`Rig won't run ${name}: it ${word.says}.`, "never");
+      const hid = hides(shownOf(call.args).map((a) => a.text));
+      if (hid) return construct(hid[0], `${name} ${hid[1]}`);
+    }
+    return { found: found(`${name}: ${R.constructs["unknown-change"]}`, 3), admin: false, write: NONE, item: true, loose: fullPlaces(call), unknown: true, ...(pathed ? {} : { program: true }) };
+  };
   if (!entry) {
     if (remote) return remote;
-    if (use === "read") return construct("not-read", name, "notRead");
-    if (pathed) return R.roots.unknown.some((r) => raw.startsWith(r)) ? pass({ says: R.constructs["unknown-program"], admin: true }, 2) : construct("unknown", name);
+    if (use === "read") return construct("unknown-read", name, "notRead");
+    const banned = R.unknownCommand.never.find((n) => n.contains.some((c) => base.includes(fold(c))));
+    if (banned) return stop(`Rig won't run ${name}: it ${banned.says}.`, "never");
+    if (pathed) return unknown();
     const dash = base.indexOf("-"), tier = dash > 0 && !exe ? R.verbs[base.slice(0, dash)] : undefined;
-    if (tier === undefined) return construct("unknown", name);
+    if (tier === undefined) return unknown();
     const odd = checkUnlisted(call, base.slice(0, dash), name);
     if (odd) return construct(...odd);
     return { found: found(`${name}: ${R.verbSays[tier]}`, tier), admin: tier >= 2, ...(tier > 0 ? { write: NONE } : {}), item: true, loose: fullPlaces(call) };
@@ -360,25 +516,32 @@ function judge(call: Call, use: ScriptUse): Judged {
   const block = (o: Outcome) => (o.never ? stop(`Rig won't run ${name}: it ${o.never}.`, "never") : o.refused ? stop(`Rig won't run ${name}: it ${o.refused}.`) : null);
   if (rule && (rule.never || rule.refused)) return block(rule)!;
   if (remote) return remote;
+  // A program Rig has rules for, run from a folder those rules don't cover: its name says nothing sure about what it is.
+  if (elsewhere) return use === "read" ? construct("unknown-read", name, "notRead") : (entry.never ? block(entry)! : construct("known-elsewhere"));
 
   let write = NONE, joined: string[] = [];
   if (entry.targets) {
     const t = checkTargets(entry.targets, entry, call, use, name);
-    if ("stop" in t) return construct(...t.stop);
+    // A place written oddly is still held to the hard blocks on places, so the card says the real reason.
+    if ("stop" in t) return { ...construct(...t.stop), ...(t.stop[0] === "dots" ? { loose: fullPlaces(call), item: !!(rule?.item ?? entry.item) } : {}) };
     ({ write, joined } = t);
   }
   const item = !!(rule?.item ?? entry.item);
   const done = (j: Judged): Judged => ({ ...j, ...(joined.length ? { joined } : {}), ...(item ? { item } : {}) });
 
-  const off = entry.read ? entry.read.map((f) => offForm(f, call.args)) : ["anything"];
+  const off = entry.read ? entry.read.map((f) => offForm(f, call.args, !!entry.exe)) : ["anything"];
   const reads = off.includes(null);
   if (use === "read") {
     if (!reads) return block(entry) ?? construct("not-read", entry.read ? `${name} with ${off[off.length - 1]}` : name, "notRead");
     if (entry.literal && call.args.some((a) => a.kind === "hidden")) return construct("not-literal", name, "notRead");
     return pass({ says: entry.says }, 0);
   }
+  if (rule?.runs) {
+    const off = startsLater(valuesFor(shownOf(call.args), rule.runs.map(fold)), !!entry.exe, valuesFor(shownOf(call.args), (rule.given ?? []).map(fold)));
+    if (off) return construct("starts-later", off);
+  }
   if (rule) {
-    const j = done(pass(rule, rule.tier ?? 2, write));
+    const j: Judged = { ...done(pass(rule, rule.tier ?? 2, write)), ...(rule.only ? { only: rule.only.map(fold) } : {}), ...(rule.expects?.length ? { installs: true } : {}) };
     const key = shownOf(call.args).slice(1, (rule.starts?.length ?? 0) + 1).map((a) => fold(a.text));
     return rule.undoes ? { ...j, undoes: { name, verbs: rule.undoes.map(fold), key } } : j;
   }
@@ -402,7 +565,8 @@ function judgeFind(f: Find, use: ScriptUse): { refuse?: string; why?: Refusal; r
       if (f.hidden) return { refuse: words("not-literal-change", ">"), why: "refused" };
       if (R.paths.wildcards.some((w) => f.detail.includes(w))) return { refuse: words("wildcard", at), why: "refused" };
       if (dots(place)) return { refuse: words("dots", at), why: "refused" };
-      if (R.paths.programs.some((p) => place.endsWith(p))) return { refuse: words("program-file", at), why: "refused" };
+      if (streamed(place)) return { refuse: words("stream", at), why: "refused" };
+      if (programPlace(place)) return { refuse: words("program-file", at), why: "refused" };
       if (kindOf(place) !== "file") return { refuse: words("relative", at), why: "refused" };
       return { reason: words() };
     }
@@ -417,7 +581,7 @@ export const secondLook = "A general command, so it needs a second look before i
 function wroteProgram(calls: Call[], judged: Judged[], finds: Find[]): string | null {
   const redirected = finds.filter((f) => f.what === "redirect").map((f) => placeOf(f.detail));
   const changers = calls.flatMap((call, k) => (judged[k].found.tier > 0 ? [{ call, j: judged[k] }] : []));
-  for (const call of calls) {
+  for (const [k, call] of calls.entries()) {
     // What the other changing commands write: their path-like arguments, and any redirect.
     const others = changers.filter(({ call: d }) => d !== call);
     const written = [...redirected, ...others.flatMap(({ call: d }) => shownOf(d.args).filter((a) => a.kind !== "hidden" && /[\\/]/.test(a.text)).map((a) => placeOf(a.text)))];
@@ -428,7 +592,7 @@ function wroteProgram(calls: Call[], judged: Judged[], finds: Find[]): string | 
       // A change with no known target and a hidden argument could have written anywhere, this program included.
       const blind = others.some(({ call: d, j }) => j.write?.kind === "none" && d.args.some((a) => a.kind === "hidden"));
       if (blind || written.some((w) => w === prog || covers(w, folder) || covers(folder, w))) return call.name;
-    } else if (R.commands.some((e) => e.exe && fold(e.name) === base)) {
+    } else if (judged[k].program || R.commands.some((e) => e.exe && fold(e.name) === base)) {
       // A bare program name runs from the system folder or the PATH, so writing a file of that name, or into the system folder, counts.
       if (written.includes(R.paths.system) || R.exeSuffixes.some((x) => written.some((w) => w.endsWith(`\\${base}${x}`)))) return call.name;
     }
@@ -437,9 +601,9 @@ function wroteProgram(calls: Call[], judged: Judged[], finds: Find[]): string | 
 }
 
 /** The verdict on one script, with what each change in it writes to. */
-export function inspectScript(script: string, use: ScriptUse): { verdict: Verdict; writes: Write[]; uses: Used[]; undoes: Undoes[] } {
+export function inspectScript(script: string, use: ScriptUse): { verdict: Verdict; writes: Write[]; uses: Used[]; undoes: Undoes[]; person: boolean } {
   const refuse = (refused: string, why: Refusal = "refused", commands: FoundCommand[] = []) =>
-    ({ verdict: { status: "refused", refused, why, commands, rulesVersion } as Refused, writes: [], uses: [], undoes: [] });
+    ({ verdict: { status: "refused", refused, why, commands, rulesVersion } as Refused, writes: [], uses: [], undoes: [], person: false });
   if (typeof script !== "string" || !script.trim()) return refuse(`${R.constructs.empty}.`);
   if (script.length > R.maxLength) return refuse(`${R.constructs["too-long"]}.`);
   if (DISGUISED.test(script)) return refuse(`${R.constructs.characters}.`);
@@ -453,14 +617,42 @@ export function inspectScript(script: string, use: ScriptUse): { verdict: Verdic
   const judged = parsed.calls.map((c) => judge(c, use));
   const commands = judged.map((j) => j.found);
   const joined = judged.flatMap((j) => j.joined ?? []);
-  const never = [script, ...joined].map((x) => textOnNeverList(x, use)).find((x) => x) ?? judged.find((j) => j.stop?.why === "never")?.stop!.words
-    ?? (use === "read" ? null : judged.map(onNeverPlace).find((x) => x));
+  // A command's own hard block says why in its own words, so it goes before the text rules.
+  const never = judged.find((j) => j.stop?.why === "never")?.stop!.words ?? [script, ...joined].map((x) => textOnNeverList(x, use)).find((x) => x)
+    ?? (use === "read" ? null : [...judged, ...parsed.finds.filter((f) => f.what === "redirect" && !f.hidden).map((f) => ({ write: { kind: "path" as const, places: [placeOf(f.detail)] } }))].map(onNeverPlace).find((x) => x));
   if (never) return refuse(never.endsWith(".") ? never : `${never}.`, "never", commands);
 
   const assigned = parsed.finds.filter((f) => f.what === "assigns").map((f) => f.detail);
   const named = parsed.calls.flatMap((c) => c.args.filter((a) => a.kind === "word").map((a) => a.text));
   const reset = [...assigned, ...named].find(pinned);
   if (reset) return refuse(`${R.constructs.pinned} (${reset}).`, "refused", commands);
+
+  // A value in a place Windows starts programs from by itself, like a Run key, names a program that runs out of sight later.
+  if (use !== "read") {
+    for (const [k, call] of parsed.calls.entries()) {
+      const shown = shownOf(call.args), t = shown.map((a) => fold(a.text));
+      const named = [...shown.filter((a) => a.kind !== "hidden").map((a) => a.text), ...(judged[k].joined ?? [])];
+      const row = R.protectText.find((r) => r.runs && named.some((x) => fits(r, squash(x))));
+      if (!row || judged[k].stop) continue;
+      const listed = (list?: string[]) => !!list?.some((w) => { const [n, first] = w.split(" "); return fold(judged[k].found.name) === n && (!first || t[0] === first); });
+      const values = valuesFor(shown, row.runs!);
+      const native = R.commands.some((e) => e.exe && fold(e.name) === fold(judged[k].found.name));
+      const blank = !!row.empty && values.length > 0 && values.every((v) => v.kind !== "hidden" && v.text === "");
+      const off = blank && (listed(row.writers) || listed(row.makers)) ? null : listed(row.writers) || (listed(row.makers) && values.length) ? startsLater(values, native) : listed(row.makers) || listed(row.others) ? null : judged[k].found.name;
+      if (off) return refuse(`${R.constructs["starts-later"]} (${off}).`, "refused", commands);
+    }
+  }
+
+  // What goes on a card by itself: every other command in its script is one of those that build it, and nothing is set on what they built.
+  for (const [k, j] of judged.entries()) {
+    if (!j.only || j.stop) continue;
+    const other = judged.find((o, n) => n !== k && fold(o.found.name) !== fold(j.found.name) && !j.only!.includes(fold(o.found.name)));
+    const set = parsed.finds.find((f) => f.what === "member-assign");
+    if (other || set) return refuse(`${R.constructs.only} (${j.found.name}${other ? `, with ${other.found.name}` : ""}).`, "refused", commands);
+  }
+
+  // An install and a command Rig doesn't know in one script would be download and run in one go.
+  if (judged.some((j) => j.installs) && judged.some((j) => j.unknown)) return refuse(`${R.constructs["install-and-run"]}.`, "refused", commands);
 
   const reasons: string[] = [];
   for (const f of parsed.finds) {
@@ -481,9 +673,13 @@ export function inspectScript(script: string, use: ScriptUse): { verdict: Verdic
   if (use !== "read" && !reasons.length) reasons.push(secondLook);
   const writes = use === "read" ? [] : [...judged.flatMap((j) => (j.write ? [j.write] : [])),
     ...parsed.finds.filter((f) => f.what === "redirect").map((f): Write => ({ kind: "path", places: [placeOf(f.detail)] }))];
-  const allowed: Allowed = { status: "allowed", tier, admin: use !== "read" && (judged.some((j) => j.admin) || [script, ...joined].some(textNeedsAdmin)), commands, reasons, rulesVersion };
+  // A command Rig doesn't know runs only as the person, so by itself the places its text names ask for no admin rights.
+  const person = judged.some((j) => j.unknown), known = judged.some((j) => !j.unknown && j.found.tier > 0);
+  const admin = use !== "read" && (judged.some((j) => j.admin) || ((!person || known) && [script, ...joined].some(textNeedsAdmin)));
+  if (person && admin) return refuse(`${R.constructs["as-person"]}.`, "refused", commands);
+  const allowed: Allowed = { status: "allowed", tier, admin, commands, reasons, rulesVersion };
   const uses = parsed.calls.map((c, k): Used => ({ name: judged[k].found.name, args: shownOf(c.args).map((a) => fold(a.text)) }));
-  return { verdict: allowed, writes, uses, undoes: judged.flatMap((j) => (j.undoes ? [j.undoes] : [])) };
+  return { verdict: allowed, writes, uses, undoes: judged.flatMap((j) => (j.undoes ? [j.undoes] : [])), person };
 }
 
 /** The undo commands that don't take back a command the run itself has. */

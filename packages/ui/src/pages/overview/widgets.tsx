@@ -4,7 +4,7 @@ import { StageSlot } from "../../components/Stage";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm, useTween } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
-import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, partIcon, shortModel, shortType } from "../shared";
+import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, openFreeSpace, partIcon, shortModel, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit, useLeads } from "./parts";
 import { PartByPart } from "./PartByPart";
@@ -52,7 +52,10 @@ export function useHomeIssues() {
   useEffect(() => { settleDone(pc.id, ids ? ids.split("\n") : []); }, [pc.id, ids]);
   const issues = every.filter((i) => !(i.id in done));
   const open = issues.filter((i) => i.severity === "warn" || i.severity === "bad");
-  return { issues, open, summary: shownSummary(pc, alerts) };
+  // The score comes from Rig's checks alone, so an alert that needs a look takes nothing off it.
+  const alertIds = new Set(alerts.map((a) => alertIssue(a).id));
+  const unscored = open.filter((i) => alertIds.has(i.id));
+  return { issues, open, unscored, summary: shownSummary(pc, alerts) };
 }
 
 /** Marks a finding done: it goes from Things to look at, with Undo in the note that says so. */
@@ -66,17 +69,13 @@ export function useMarkDone() {
 }
 
 /**
- * Opens an issue the way its row does, in the viewer's temperature unit. One that opens as a question to Rig is then
- * done: the answer is in the chat, so it leaves Things to look at, with Undo in the note that says so.
+ * Opens an issue the way its row does, in the viewer's temperature unit. Asking about it leaves it in Things to look at:
+ * only Mark done clears it, since an answer doesn't mean it's fixed.
  */
 export function useOpenIssue() {
   const ctx = useApp();
   const inUnit = useTempText();
-  const done = useMarkDone();
-  return (i: Issue) => {
-    issueGo(i.ask ? { ...i, ask: inUnit(i.ask) } : i, ctx.pc, ctx);
-    if (!i.fix && !i.open && i.go === "chat" && i.ask) done(i);
-  };
+  return (i: Issue) => issueGo(i.ask ? { ...i, ask: inUnit(i.ask) } : i, ctx.pc, ctx);
 }
 
 export const checkupQuestion = (name: string) => `Give ${name} a checkup. Is anything running hotter or slower than it should?`;
@@ -171,6 +170,11 @@ export function healthWhy(breakdown: PC["breakdown"], fallback: string) {
   return breakdown?.length ? "Every check passed." : fallback;
 }
 
+/** What still needs a look that the score doesn't count, so the score and Things to look at never seem to disagree. */
+export const unscoredLine = (titles: string[]) => titles.length === 1
+  ? `Not in the score, but still needs a look: ${titles[0]}.`
+  : `Not in the score, but still needs a look: ${titles.length} things in Things to look at.`;
+
 /** The card over the score: the lowest areas and their scores, or that every check passed. */
 export function scoreTipOf(breakdown: PC["breakdown"], inUnit: (s: string) => string): TipContent {
   const low = (breakdown ?? []).filter((b) => b.sev !== "ok").sort((a, b) => a.value - b.value);
@@ -185,7 +189,7 @@ export function HealthWidget({ style, opts, box, editing }: WidgetProps) {
   const [at, setAt] = useState<HTMLElement | null>(null);
   // Focus comes back to the ring when what it opened closes; that shouldn't bring the tip up over the page again.
   const back = useRef(false);
-  const { summary } = useHomeIssues();
+  const { summary, unscored } = useHomeIssues();
   const ringC = 2 * Math.PI * 52;
   const known = scored(pc);
   // The ring lists the areas beside itself in a roomy tile even with the breakdown off (data-auto), since the room is there.
@@ -255,6 +259,7 @@ export function HealthWidget({ style, opts, box, editing }: WidgetProps) {
           <Popover anchor={at} label={label} onClose={() => { back.current = true; setAt(null); }} width={320}>
             <div className="f-hpop">
               <p>{healthWhy(pc.breakdown, summary)}</p>
+              {unscored.length > 0 && <p className="f-hpop-also">{unscoredLine(unscored.map((i) => inUnit(i.title)))}</p>}
               {(pc.breakdown?.length ?? 0) > 0 && (
                 <ul>
                   {[...pc.breakdown!].sort((a, b) => a.value - b.value).map((p) => (
@@ -403,7 +408,7 @@ export function AsksWidget({ style, opts, box }: WidgetProps) {
 
 
 export function StorageWidget({ style, opts, box }: WidgetProps) {
-  const { pc } = useApp();
+  const { pc, set, go } = useApp();
   const t = useTip();
   const st = pc.storage;
   // With several drives, the list is one line per drive (what's free on each) rather than per letter.
@@ -428,7 +433,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   if (!st || !st.totalGb) {
     return (
       <section className="f-store" data-style={style}>
-        <div className="pl-head"><div><h2>Storage</h2></div></div>
+        <div className="pl-head"><div><h2><a className="f-store-open" href="#pc/ssd">Storage</a></h2></div></div>
         <EmptyNote ghost={false}>Rig hasn't read the drives yet. How full they are shows up here soon.</EmptyNote>
       </section>
     );
@@ -440,7 +445,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   return (
     <section className="f-store" data-style={style}>
       <div className="pl-head">
-        <div><h2>Storage</h2>{style !== "number" && <span className="f-faint">{spaceText(free)} free of {spaceText(st.totalGb)}</span>}</div>
+        <div><h2><a className="f-store-open" href="#pc/ssd">Storage</a></h2>{style !== "number" && <span className="f-faint">{spaceText(free)} free of {spaceText(st.totalGb)}</span>}</div>
         {style !== "number" && <div className="pl-figure"><b>{counted ?? pct}%</b><span>Used</span></div>}
       </div>
       {style === "ring" ? (
@@ -459,7 +464,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
         </div>
       )}
       {m.node}
-      {style === "bar" && <div className="f-store-free" aria-hidden="true"><b>{spaceText(free)}</b><span>free of {spaceText(st.totalGb)}</span></div>}
+      {style === "bar" && <div className="f-store-free" aria-hidden="true"><b>{spaceText(free)}</b><span>free</span></div>}
       {list && (
         <ul className="f-store-list" ref={drives}>
           {rows.slice(0, fits).map((r, i) => (
@@ -471,6 +476,8 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
           ))}
         </ul>
       )}
+      {/* The Free up space list is on the drives' map, which a PC has once Rig has read its drives. */}
+      {(pc.drives?.length ?? 0) > 0 && <button type="button" className="f-link f-store-clear" onClick={() => openFreeSpace({ set, go })}>Free up space<Go /></button>}
       {t.node}
     </section>
   );

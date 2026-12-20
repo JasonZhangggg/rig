@@ -32,21 +32,21 @@ const check = async (steps: unknown[], seen: string[] = [], tainted = true) =>
   checkProposal({ title: "Download", why: "x", steps } as unknown as ProposeInput, await context(), tainted, [], [], new Set(seen));
 
 describe("what Ask is told about downloads", () => {
-  it("offers {download} and links, and still never runs a downloaded file", () => {
+  it("offers {download} and links, and the download never runs the file", () => {
     const tool = (name: string) => toolDefinitions.find((t) => t.name === name)!;
     expect(tool("propose_change").description).toContain("{download}");
     expect(JSON.stringify(tool("propose_change").input_schema)).toContain("exactly as the maker's page gives it");
     expect(JSON.stringify(tool("show_steps").input_schema)).toContain("links");
     expect(SYSTEM).toContain("propose a {download} step");
-    expect(SYSTEM).toContain("Never ask them to run a downloaded file another way");
+    expect(SYSTEM).toContain("The download step never runs the file.");
+    expect(SYSTEM).toContain("Prefer {runInstaller} for a file a {download} step saved: a plain command running it is a weaker red card");
     expect(SYSTEM).not.toContain("never a download");
   });
 
-  it("doesn't offer {driver} for the unpacked folder in the chat that read the maker's page, since Rig refuses it there", async () => {
+  it("offers {driver} for the unpacked folder in the chat that read the maker's page, as a red card", async () => {
     const folder = "C:\\Rig\\Downloads\\download.msi.com\\intel_rst_w10";
-    expect(await check([{ driver: { inf: `${folder}\\iaStorAC.inf`, catalog: `${folder}\\iaStorAC.cat` } }], [FILE])).toMatch(/^Step 1/);
-    expect(SYSTEM).toContain("only in a chat that hasn't read outside text, so never in the chat that read the maker's page");
-    expect(SYSTEM).not.toMatch(/offer \{driver\}[^.]*later answer/);
+    expect(await check([{ driver: { inf: `${folder}\\iaStorAC.inf`, catalog: `${folder}\\iaStorAC.cat` } }], [FILE])).toMatchObject({ tier: 3 });
+    expect(SYSTEM).toContain("{driver} can then install a signed .inf from the unpacked folder, as a red card");
   });
 });
 

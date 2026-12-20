@@ -307,7 +307,7 @@ static class InstallerSelfTest
             var rig = new Commands(store, Environment.ProcessId, restorePoints: false) { TestOnlyElevatedApp = false };
             var p = rig.Handle("step.preview", new JsonObject { ["step"] = Step(new JsonObject { ["name"] = SafeModeStep.OpName, ["on"] = true }) });
             if (p["outcome"]?.ToString() != "ready" || p["read"]?.ToString()?.StartsWith("Next restart: Windows as usual\n", StringComparison.Ordinal) != true || !Approve(store, p)) { problems.Add($"the runner's preview: {p.ToJsonString()}"); return problems; }
-            // Changing the boot settings is the op's own change, so the never-list watch doesn't roll it back.
+            // Changing the boot settings is the op's own change, so the watch on boot settings doesn't roll it back.
             var a = rig.Handle("step.apply", new JsonObject { ["nonce"] = p["nonce"]?.ToString() });
             if (a["outcome"]?.ToString() != "applied" || real.SafeBoot() != "minimal") problems.Add($"on the runner, turning it on: {a.ToJsonString()}, bcdedit reads {real.SafeBoot() ?? "nothing"}");
             if (SafeModeStep.State() is var state && (state["next"]?.GetValue<bool>() != true || state["now"]?.GetValue<bool>() != false)) problems.Add($"on the runner, the state reads {state.ToJsonString()}");

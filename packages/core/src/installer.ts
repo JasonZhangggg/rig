@@ -8,7 +8,7 @@ import type { DiffRow } from "./model";
 import { DOWNLOADS, downloadPlace } from "./download";
 import table from "./rules/downloads.json";
 
-export const INSTALLERS: { kinds: string[]; minutes: number; inTaintedChat: boolean } = table.installers;
+export const INSTALLERS: { kinds: string[]; minutes: number } = table.installers;
 
 export interface RunInstallerOp {
   name: "runInstaller";
@@ -85,7 +85,6 @@ export const installerRule: NativeRule<RunInstallerOp> = {
   canonical: canonicalInstaller,
   tier: () => 3,
   admin: true,
-  inTaintedChat: INSTALLERS.inTaintedChat === true ? true : undefined,
   reasons: () => [INSTALLER_WORDS.tier],
   title: (op) => INSTALLER_WORDS.title(installerFile(op)),
   // The helper's read is of the file, which the installer doesn't change: how it ended is the result's output.

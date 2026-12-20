@@ -1,8 +1,7 @@
 // Starting an installer Rig downloaded, and Safe Mode at the next start: two red steps the helper makes with admin rights.
-// An installer step may name only a place a download in the chat keeps, and it is the one tier 3 step a chat that read
-// outside text may still be offered. Safe Mode is only on or off.
+// An installer step may name only a place a download in the chat keeps. Safe Mode is only on or off.
 import { describe, expect, it } from "vitest";
-import { allowedWhenTainted, canonicalNative, chatRequest, checkStep, fromDownload, nativeOps, nativeRows, stepHash, stepsTitle, type ChatMessage, type NativeOp, type Step } from "../src";
+import { canonicalNative, chatRequest, checkStep, fromDownload, nativeRows, stepHash, stepsTitle, type ChatMessage, type NativeOp, type Step, taintedReason } from "../src";
 
 const ZIP = "https://download.msi.com/dvr_exe/mb/intel_rst_w10.zip";
 const EXE = "https://downloadmirror.intel.com/773229/SetupRST.exe";
@@ -21,14 +20,13 @@ describe("an installer step", () => {
     expect(v.status === "allowed" && v.reasons.join(" ")).toMatch(/exact file Rig kept and the same maker signed it.*restore point.*can't undo/);
   });
 
-  it("is the one tier 3 step a chat that read outside text may still be offered", () => {
-    expect(checkStep(installer(`${UNPACKED}\\SetupRST.exe`), { tainted: true })).toMatchObject({ status: "allowed", tier: 3 });
-    expect(allowedWhenTainted(installer(`${UNPACKED}\\SetupRST.exe`))).toBe(true);
-    const others = Object.entries(nativeOps).filter(([, rule]) => (rule as { inTaintedChat?: true }).inTaintedChat).map(([name]) => name);
-    expect(others).toEqual(["runInstaller"]);
-    expect(checkStep(safeMode(true), { tainted: true })).toMatchObject({ status: "refused", why: "tainted" });
-    expect(checkStep({ kind: "native", op: { name: "clearTemp" } }, { tainted: true })).toMatchObject({ status: "refused", why: "tainted" });
-    expect(allowedWhenTainted(safeMode(true))).toBe(false);
+  it("is offered in a chat that read outside text like any red card: the card says why it asks for its word", () => {
+    for (const step of [installer(`${UNPACKED}\\SetupRST.exe`), safeMode(true), safeMode(false)]) {
+      const v = checkStep(step, { tainted: true });
+      expect(v).toMatchObject({ status: "allowed", tier: 3 });
+      expect(v.status === "allowed" && v.reasons).toContain(taintedReason);
+      expect((checkStep(step) as { reasons: string[] }).reasons).not.toContain(taintedReason);
+    }
   });
 
   it("keeps Rig's own folder and host spelling, and drops anything else sent with it", () => {

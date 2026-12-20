@@ -1,6 +1,5 @@
 // Starting a downloaded installer and Safe Mode from Ask. An installer step is offered only for a file a download step in
-// this chat keeps, and it is the one red step a chat that read a web page may still get. Safe Mode is on or off, red,
-// and like any other red step refused once the chat read outside text.
+// this chat keeps. Safe Mode is on or off. Both are red, and like any red step still offered once the chat read outside text.
 import { describe, expect, it } from "vitest";
 import { buildPC, type ChatEvent, type PcRead, type PcReadResult } from "@rig/core";
 import { SimulatedLink, fixtures } from "@rig/core/demo";
@@ -30,18 +29,18 @@ const check = async (steps: unknown[], downloads: string[] = [], tainted = true)
   checkProposal({ title: "Install", why: "x", steps } as unknown as ProposeInput, await context(), tainted, [], [], new Set(), new Set(downloads));
 
 describe("what Ask is told", () => {
-  it("offers {runInstaller} and {safeMode}, and the never list names their limits instead of running a downloaded file", () => {
+  it("offers {runInstaller} and {safeMode}, preferred to a command that does the same", () => {
     const items = JSON.stringify((toolDefinitions.find((t) => t.name === "propose_change")!.input_schema as { properties: { steps: unknown } }).properties.steps);
     expect(items).toContain("runInstaller");
     expect(items).toContain("safeMode");
-    expect(SYSTEM).toContain("starting any file but an installer a {download} step in this chat kept and its maker signed, through {runInstaller}");
-    expect(SYSTEM).toContain("any boot setting but Safe Mode on or off through {safeMode}");
-    expect(SYSTEM).not.toContain("running a downloaded file");
-    expect(SYSTEM).toContain("Rig won't offer a red change (one it can't undo or that lowers a protection), except {runInstaller}");
+    expect(SYSTEM).toContain("Prefer {runInstaller} for a file a {download} step saved: a plain command running it is a weaker red card");
+    expect(SYSTEM).toContain("Prefer it to a bcdedit command for Safe Mode start");
+    expect(SYSTEM).toContain("For Safe Mode start, use {safeMode} instead.");
+    expect(SYSTEM).not.toContain("start a new chat");
   });
 
   it("is told the order for a setup with a maker's driver and a firmware step, and never to restart the PC", () => {
-    expect(SYSTEM).toMatch(/back up first; propose the \{download\}.*\{safeMode\} on just before the firmware step; the firmware step itself as show_steps with firmwareSetup: true.*then \{runInstaller\}.*Never restart the PC yourself/);
+    expect(SYSTEM).toMatch(/back up first; propose the \{download\}.*\{safeMode\} on just before the firmware step; the firmware step itself as show_steps with firmwareSetup: true.*then \{runInstaller\}.*stay in the same chat even after it read the maker's page.*Never restart the PC yourself/);
   });
 });
 
@@ -63,7 +62,7 @@ describe("an installer step", () => {
   it("starts a file from a download on an earlier card, which the app sends with the chat", async () => {
     const t = await chatSetup([{ blocks: [page], ...propose([install()]) }, { text: "Review the card to start the installer." }]);
     const events = await t.live(ask("Install the Intel RST driver Rig downloaded."), { downloads: [ZIP] });
-    expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, steps: [{ kind: "native", op: { name: "runInstaller", place: SETUP } }] } }]);
+    expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true, steps: [{ kind: "native", op: { name: "runInstaller", place: SETUP } }] } }]);
 
     const none = await chatSetup([propose([install()]), { text: "Download it first." }]);
     expect(of(await none.live(ask("Install the Intel RST driver.")), "proposal")).toEqual([]);
@@ -105,7 +104,8 @@ describe("a Safe Mode step", () => {
     expect(await check([{ safeMode: { on: true, element: "testsigning" } }], [], false)).toMatchObject({ steps: [{ op: { name: "safeMode", on: true } }] });
   });
 
-  it("is refused once the chat read outside text, like other red steps", async () => {
-    expect(await check([{ safeMode: { on: true } }], [], true)).toMatch(/^Step 1 was refused: .*outside/);
+  it("is still offered once the chat read outside text, like other red steps, with the reason on the card", async () => {
+    const checked = await check([{ safeMode: { on: true } }], [], true);
+    expect(checked).toMatchObject({ tier: 3, steps: [{ kind: "native", op: { name: "safeMode", on: true } }] });
   });
 });

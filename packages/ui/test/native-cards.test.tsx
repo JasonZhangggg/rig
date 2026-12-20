@@ -177,9 +177,16 @@ describe("a Safe Mode card", () => {
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "apply");
   });
 
-  it("is refused after the chat read outside text", () => {
-    show({ ...demoProposal(card("safeMode")), previews: [] }, { tainted: true });
-    expect(screen.getByRole("heading", { name: "Rig won't make this change" })).toBeTruthy();
+  it("is still offered after the chat read outside text, and asks for the typed word", () => {
+    const on = show({ ...demoProposal(card("safeMode")), tainted: true }, { tainted: true });
+    expect(screen.getByText(/suggested after reading outside text/)).toBeTruthy();
+    const apply = button("Apply") as HTMLButtonElement;
+    fireEvent.click(screen.getByRole("checkbox", { name: "I have my BitLocker recovery key." }));
+    expect(apply.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/to turn on Apply/), { target: { value: "safe" } });
+    expect(apply.disabled).toBe(false);
+    fireEvent.click(apply);
+    expect(on.onCommandStep).toHaveBeenCalledWith(0, "apply");
   });
 
   it("says Windows starts in Safe Mode next once it ran, and that Rig didn't restart it", () => {

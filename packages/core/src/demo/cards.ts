@@ -221,7 +221,7 @@ export const demoDownloadCard: DemoNativeCard = {
   steps: ["Review the card below, and Rig downloads and checks the driver.", "Open the folder Rig kept it in and run the installer yourself."],
 };
 
-/** Starting the installer a download kept: the one red step a chat that read the maker's page may still offer. */
+/** Starting the installer a download kept, red like any step Rig can't undo. */
 export const demoInstallerCard: DemoNativeCard = {
   key: "runInstaller", ask: "Run the AMD chipset installer Rig downloaded", asks: /run the .*installer|install the .*driver rig downloaded/,
   says: "Rig can start the AMD chipset installer it downloaded, once it has checked it's still the same file and AMD signed it. Its window opens for you to click through.",

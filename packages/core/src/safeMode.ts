@@ -1,7 +1,7 @@
 // Safe Mode at the next start: the safeMode native op. The helper (SafeMode.cs) runs only Windows' own
 // `bcdedit /set {current} safeboot minimal` to turn it on and `bcdedit /deletevalue {current} safeboot` to turn it off,
-// behind Windows' permission prompt, reading the setting before and after. It never restarts the PC. Every other boot
-// setting, and bcdedit in a command, stays on the never list.
+// behind Windows' permission prompt, reading the setting before and after. It never restarts the PC. Ask is told to prefer
+// it to a bcdedit command, which Rig also allows as a red card.
 
 import type { NativeRule } from "./change";
 import type { DiffRow } from "./model";
