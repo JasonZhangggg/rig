@@ -79,8 +79,10 @@ public static class Guards
         if (TestOnlyAccount != null) return TestOnlyAccount(name, personSid);
         if (!Accounts.Users().Any(u => string.Equals(u.Name, name, StringComparison.OrdinalIgnoreCase))) return null;
         var sid = (SecurityIdentifier)new NTAccount(Environment.MachineName, name).Translate(typeof(SecurityIdentifier));
-        // The built-in Administrator (500) counts even while it is turned off or out of the group.
-        return sid.Value == personSid || sid.Value.EndsWith("-500", StringComparison.Ordinal) || Accounts.Administrators().Contains(sid.Value);
+        // Windows' own accounts (Administrator 500, Guest 501 and the others below 1000) count whatever group they are in:
+        // turning one on lets someone in.
+        bool builtIn = !int.TryParse(sid.Value[(sid.Value.LastIndexOf('-') + 1)..], out int rid) || rid < 1000;
+        return sid.Value == personSid || builtIn || Accounts.Administrators().Contains(sid.Value);
     }
 
     /// Why this step isn't offered or run on this PC, or null. `found` is every command the step's scripts hold.
@@ -127,7 +129,7 @@ public static class Guards
             try { held = AccountProtected(name, personSid); }
             catch { return AccountsUnread; }
             // No such account: the command changes nothing, as when an undo runs after the account is already gone.
-            if (held == true) return $"The account \"{name}\" is an administrator on this PC, or your own, so Rig won't rename it, turn it off or remove it. Nothing ran.";
+            if (held == true) return $"The account \"{name}\" is an administrator on this PC, one of Windows' own accounts, or yours, so Rig won't rename it, turn it on or off, or remove it. Nothing ran.";
         }
         return null;
     }

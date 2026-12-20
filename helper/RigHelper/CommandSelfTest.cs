@@ -644,18 +644,22 @@ public static partial class CommandSelfTest
         {
             ["does"] = "Starts a test program with Windows.",
             ["read"] = $"Get-ItemProperty -Path '{path}' -Name RigSelftest -ErrorAction SilentlyContinue",
-            ["run"] = $@"Set-ItemProperty -Path '{path}' -Name RigSelftest -Value 'C:\Windows\System32\notepad.exe'",
+            ["run"] = $@"Set-ItemProperty -Path '{path}' -Name RigSelftest -Value 'C:\RigSelftest\app.exe'",
             ["undo"] = $"Remove-ItemProperty -Path '{path}' -Name RigSelftest -ErrorAction SilentlyContinue",
             ["touches"] = new JsonArray(new JsonObject { ["kind"] = "registry", ["key"] = $@"HKCU\{RunKey}", ["value"] = "RigSelftest" }),
         };
         var p = ctx.Preview(shown);
         if (!Is(p, "ready") || (int)Json.Num(p["verdict"]?["tier"], 0) != 3) { yield return $"a Run value wasn't offered as a red card: {p.ToJsonString()}"; yield break; }
         if (p["verdict"]?["reasons"]?.ToJsonString().Contains("starts with Windows") != true) yield return $"the card didn't say it starts with Windows: {p["verdict"]?.ToJsonString()}";
+        // A Windows tool or a shell there would run out of Rig's sight, so that is no card at all.
+        var tool = shown.DeepClone().AsObject();
+        tool["run"] = $@"Set-ItemProperty -Path '{path}' -Name RigSelftest -Value 'C:\Windows\System32\net.exe user'";
+        if (!Is(ctx.Preview(tool), "refused")) yield return "a Run value that starts a Windows tool was offered";
         var a = ctx.Apply(p);
         try
         {
             if (!Is(a, "applied")) { yield return $"it wasn't applied: {a.ToJsonString()}"; yield break; }
-            if (Value(ctx.Person, RunKey, "RigSelftest")?.ToString() != @"C:\Windows\System32\notepad.exe") yield return "the Run value the card showed wasn't written";
+            if (Value(ctx.Person, RunKey, "RigSelftest")?.ToString() != @"C:\RigSelftest\app.exe") yield return "the Run value the card showed wasn't written";
             var u = ctx.Undo(a);
             if (!Is(u, "undone") || u["left"] is not JsonArray { Count: 0 }) yield return $"undo didn't finish cleanly: {u.ToJsonString()}";
             if (Value(ctx.Person, RunKey, "RigSelftest") != null) yield return "undo left the Run value behind";

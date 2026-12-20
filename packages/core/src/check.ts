@@ -12,11 +12,13 @@ import type { Allowed, FoundCommand, Refusal, Refused, Tier, Verdict } from "./c
 export type ScriptUse = "read" | "run" | "undo";
 
 interface Match { starts?: string[]; has?: string[]; prefix?: string[]; contains?: string[]; piped?: boolean; after?: string[]; params?: string[]; single?: boolean; positional?: boolean; fit?: Record<string, string>; use?: ScriptUse[] }
-interface Outcome { says?: string; tier?: Tier; admin?: boolean; never?: string; refused?: string; undoes?: string[]; item?: boolean }
+interface Outcome { says?: string; tier?: Tier; admin?: boolean; never?: string; refused?: string; undoes?: string[]; item?: boolean; runs?: string[] }
 interface Form { starts?: string[]; has?: string[]; params?: string[]; prefix?: string[]; free?: boolean; bare?: boolean }
 interface Targets { kind: "path" | "service"; values?: string[]; names?: string[]; renames?: string[]; leaves?: boolean; at?: number[]; write?: boolean; places?: boolean; content?: boolean }
 interface Entry extends Outcome { name: string; exe?: boolean; literal?: boolean; blocks?: boolean; read?: Form[]; when?: (Match & Outcome)[]; targets?: Targets }
 interface TextRule { says: string; contains: string[] }
+/** A protected place whose values name a program Windows starts by itself: `runs` are the parameters that give it, `writers` the commands that set one, `makers` those that may make the place with no value, `others` those that only read or remove. */
+interface StartsRule extends TextRule { runs?: string[]; writers?: string[]; makers?: string[]; others?: string[] }
 interface ReadRoot { root: string; ends?: string[] }
 interface Rules {
   version: number;
@@ -42,7 +44,7 @@ interface Rules {
   aliases: Record<string, string>;
   neverText: (TextRule & { applies: "any" | "change" })[];
   neverPlaces: { says: string; places: string[]; inside?: boolean }[];
-  protectText: TextRule[];
+  protectText: StartsRule[];
   fileEdit: { formats: Record<string, string[]>; never: TextRule[]; tier3: TextRule[]; at: string[]; iniValue: string[]; hidden: string[] };
   commands: Entry[];
 }
@@ -114,6 +116,48 @@ const isParam = (a: Arg) => a.kind === "switch" || !!a.param;
 const headOf = (a: Arg) => a.param ?? fold(a.text).split(":")[0];
 /** The value joined to a parameter after its colon, or null when there is no colon. */
 const inlineOf = (a: Arg) => (a.text.length > headOf(a).length ? a.text.slice(headOf(a).length + 1) : null);
+/**
+ * The values a command gives for the listed names: after a parameter (`-execute`, `/tr`), or after a word that ends
+ * with = (`binpath=`), joined on or as the next argument.
+ */
+function valuesFor(shown: Arg[], names: string[]): Arg[] {
+  const out: Arg[] = [];
+  shown.forEach((a, k) => {
+    const joined = names.find((p) => p.endsWith("=") && a.kind !== "hidden" && fold(a.text).startsWith(p));
+    if (joined) {
+      const rest = a.text.slice(joined.length);
+      if (rest) out.push({ kind: "word", text: rest });
+      else if (shown[k + 1]) out.push(shown[k + 1]);
+      return;
+    }
+    if (!isParam(a) || !names.some((p) => !p.endsWith("=") && abbreviates(headOf(a), p))) return;
+    const inline = inlineOf(a);
+    if (inline) out.push({ kind: "word", text: inline });
+    else if (shown[k + 1]) out.push(shown[k + 1]);
+  });
+  return out;
+}
+
+/**
+ * What is wrong with the program a change would have Windows start later (a service, a scheduled task, a startup
+ * entry), or null. It runs out of Rig's sight, so it must be an app's own .exe by its full path: not a Windows tool,
+ * a shell, a script, or any program Rig has rules for, which could do then what Rig refuses now.
+ */
+function startsLater(values: Arg[]): string | null {
+  if (!values.length) return "no program named";
+  for (const v of values) {
+    if (v.kind === "hidden") return "a program worked out while the script runs";
+    const text = v.text.trim(), low = fold(text);
+    const quoted = /^"([^"]+)"/.exec(text);
+    const prog = quoted ? quoted[1] : !text.includes('"') && low.endsWith(".exe") ? text : (/^\S+/.exec(text)?.[0] ?? "");
+    const place = placeOf(prog), base = place.slice(place.lastIndexOf("\\") + 1).replace(/\.exe$/, "");
+    const ok = /^[a-z]:\\/.test(place) && place.endsWith(".exe") && !/[%$`~*?]/.test(text) && !dots(place) && !`${place}\\`.includes("\\windows\\")
+      && !R.commands.some((e) => e.exe && fold(e.name) === base) && !R.unknownCommand.never.some((n) => n.contains.some((c) => base.includes(fold(c))));
+    if (!ok) return prog || text || "no program named";
+  }
+  return null;
+}
+
 /** Matches a listed parameter the way PowerShell does, in either direction: `-co` and `-computername` both fit `-comp`. */
 const abbreviates = (head: string, listed: string) => head.length > 1 && (listed.startsWith(head) || head.startsWith(listed));
 
@@ -352,6 +396,8 @@ function judge(call: Call, use: ScriptUse): Judged {
   const elsewhere = pathed && !R.roots.known.some((r) => raw.startsWith(r));
   /** A command Rig doesn't know, in a change: tier 3, as the person, with every argument written out. */
   const unknown = (): Judged => {
+    // A plain name could be a script, a function or a batch file of that name: a program is named with .exe, a cmdlet as Verb-Noun.
+    if (!exe && !/^[a-z]+-[a-z][a-z0-9]*$/.test(base)) return construct("unknown-name", name);
     const odd = checkUnlisted(call, "", name);
     if (odd) return construct(...odd);
     return { found: found(`${name}: ${R.constructs["unknown-change"]}`, 3), admin: false, write: NONE, item: true, loose: fullPlaces(call), ...(pathed ? {} : { program: true }) };
@@ -390,6 +436,10 @@ function judge(call: Call, use: ScriptUse): Judged {
     if (!reads) return block(entry) ?? construct("not-read", entry.read ? `${name} with ${off[off.length - 1]}` : name, "notRead");
     if (entry.literal && call.args.some((a) => a.kind === "hidden")) return construct("not-literal", name, "notRead");
     return pass({ says: entry.says }, 0);
+  }
+  if (rule?.runs) {
+    const off = startsLater(valuesFor(shownOf(call.args), rule.runs.map(fold)));
+    if (off) return construct("starts-later", off);
   }
   if (rule) {
     const j = done(pass(rule, rule.tier ?? 2, write));
@@ -467,7 +517,8 @@ export function inspectScript(script: string, use: ScriptUse): { verdict: Verdic
   const judged = parsed.calls.map((c) => judge(c, use));
   const commands = judged.map((j) => j.found);
   const joined = judged.flatMap((j) => j.joined ?? []);
-  const never = [script, ...joined].map((x) => textOnNeverList(x, use)).find((x) => x) ?? judged.find((j) => j.stop?.why === "never")?.stop!.words
+  // A command's own hard block says why in its own words, so it goes before the text rules.
+  const never = judged.find((j) => j.stop?.why === "never")?.stop!.words ?? [script, ...joined].map((x) => textOnNeverList(x, use)).find((x) => x)
     ?? (use === "read" ? null : judged.map(onNeverPlace).find((x) => x));
   if (never) return refuse(never.endsWith(".") ? never : `${never}.`, "never", commands);
 
@@ -475,6 +526,19 @@ export function inspectScript(script: string, use: ScriptUse): { verdict: Verdic
   const named = parsed.calls.flatMap((c) => c.args.filter((a) => a.kind === "word").map((a) => a.text));
   const reset = [...assigned, ...named].find(pinned);
   if (reset) return refuse(`${R.constructs.pinned} (${reset}).`, "refused", commands);
+
+  // A value in a place Windows starts programs from by itself, like a Run key, names a program that runs out of sight later.
+  if (use !== "read") {
+    for (const [k, call] of parsed.calls.entries()) {
+      const shown = shownOf(call.args), t = shown.map((a) => fold(a.text));
+      const row = R.protectText.find((r) => r.runs && shown.some((a) => a.kind !== "hidden" && fits(r, squash(a.text))));
+      if (!row || judged[k].stop) continue;
+      const listed = (list?: string[]) => !!list?.some((w) => { const [n, first] = w.split(" "); return fold(judged[k].found.name) === n && (!first || t[0] === first); });
+      const values = valuesFor(shown, row.runs!);
+      const off = listed(row.writers) || (listed(row.makers) && values.length) ? startsLater(values) : listed(row.makers) || listed(row.others) ? null : judged[k].found.name;
+      if (off) return refuse(`${R.constructs["starts-later"]} (${off}).`, "refused", commands);
+    }
+  }
 
   const reasons: string[] = [];
   for (const f of parsed.finds) {

@@ -833,11 +833,12 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
     /// protectText rows its text and touches fit), and those a command Rig doesn't know in it may add to.
     static (HashSet<string> Meant, HashSet<string> MayAdd) Moves(IReadOnlyList<FoundCommand> found, string script, HelperStep step)
     {
+        // With a command Rig doesn't know in the same script, nothing says which of them moved a place, so only what is new may stay.
+        if (found.Any(c => c.Script == script && c.Unknown)) return ([], [.. CommandCheck.UnknownAdds]);
         var meant = found.Where(c => c.Script == script).SelectMany(c => c.Changes ?? []).ToHashSet();
         if (step is CommandStep { Cmd: var cmd })
             meant.UnionWith(CommandCheck.Moves(cmd.Touches.Select(t => t.RuleText).Append(script == "undo" ? cmd.Undo ?? "" : cmd.Run)));
-        HashSet<string> mayAdd = found.Any(c => c.Script == script && c.Unknown) ? [.. CommandCheck.UnknownAdds] : [];
-        return (meant, mayAdd);
+        return (meant, []);
     }
 
     /// Runs a script stored for the change: with the helper's rights only for a change approved as admin, otherwise as the person.

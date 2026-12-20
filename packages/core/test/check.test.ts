@@ -106,6 +106,64 @@ describe("the shared vectors", () => {
   });
 });
 
+describe("a command Rig doesn't know", () => {
+  const reasons = (script: string) => { const v = checkScript(script, "run"); return v.status === "allowed" ? v.reasons.join(" ") : `refused: ${v.refused}`; };
+
+  it("is a red card that says so in a change, run as the person, and refused in a read", () => {
+    expect(checkScript("C:\\Tools\\fantool.exe /reset", "run")).toMatchObject({ status: "allowed", tier: 3, admin: false });
+    expect(reasons("C:\\Tools\\fantool.exe /reset")).toBe("fantool: Rig doesn't know this command, so it shows exactly what runs. Rig can't promise to put this back.");
+    expect(checkScript("fantool.exe /reset", "run")).toMatchObject({ status: "allowed", tier: 3 });
+    expect(checkScript("Frobnicate-Widget -Now", "run")).toMatchObject({ status: "allowed", tier: 3 });
+    expect(checkScript("C:\\Tools\\fantool.exe /status", "read")).toMatchObject({ status: "refused", why: "notRead", refused: expect.stringContaining("propose it as a change instead") });
+  });
+
+  it("is still refused when the card couldn't show what really runs", () => {
+    expect(reasons("fantool /reset")).toContain("a plain name could be a script or a batch file");
+    expect(reasons("C:\\Tools\\fantool.exe $x")).toContain("worked out while the script runs");
+    expect(reasons(".\\fantool.exe")).toContain("write its full path");
+    expect(reasons("C:\\Tools\\setup.bat")).toContain("another script or file that Rig can't read");
+    expect(reasons("Copy-Item C:\\a\\t.dat C:\\Tools\\t.dat; C:\\Tools\\fantool.exe")).toContain("a place the same script changes");
+  });
+
+  it("is never more than unknown from outside Windows' own folders, whatever its name, and a blocked name stays blocked", () => {
+    expect(checkScript("C:\\Temp\\reg.exe add HKCU\\Software\\X /v a /d 1", "run")).toMatchObject({ status: "allowed", tier: 3 });
+    expect(checkScript("C:\\Temp\\whoami.exe", "read")).toMatchObject({ status: "refused", why: "notRead" });
+    expect(checkScript("C:\\Temp\\cmdkey.exe /list", "run")).toMatchObject({ status: "refused", why: "never" });
+    expect(checkScript("C:\\Temp\\cmd.exe /c x", "run")).toMatchObject({ status: "refused", why: "refused" });
+    expect(checkScript("C:\\Tools\\biosflash.exe /y", "run")).toMatchObject({ status: "refused", why: "never", refused: expect.stringContaining("flashes or rewrites the firmware") });
+  });
+});
+
+describe("a program Windows would start later", () => {
+  const run = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+  const verdict = (script: string) => checkScript(script, "run");
+
+  it("is a red card when it is an app's own program by its full path", () => {
+    expect(verdict(`Set-ItemProperty -Path '${run}' -Name U -Value '"C:\\Program Files\\App\\app.exe" /min'`)).toMatchObject({ status: "allowed", tier: 3 });
+    expect(verdict("New-Service -Name Updater -BinaryPathName 'C:\\Tools\\updater.exe'")).toMatchObject({ status: "allowed", tier: 3, admin: true });
+    expect(verdict("$a = New-ScheduledTaskAction -Execute 'C:\\Tools\\backup.exe' -Argument '--now'; Register-ScheduledTask -TaskName Backup -Action $a")).toMatchObject({ status: "allowed", tier: 3 });
+  });
+
+  it("is refused when it is a Windows tool, a shell, a script or not written out, since it would run out of Rig's sight", () => {
+    for (const value of ["cmd /c del x", "powershell -c x", "C:\\Windows\\System32\\reg.exe add x", "C:\\Tools\\run.bat", "C:\\Tools\\cmd.exe /c x", "%TEMP%\\a.exe", "a.exe"]) {
+      expect(verdict(`Set-ItemProperty -Path '${run}' -Name U -Value '${value}'`), value).toMatchObject({ status: "refused", refused: expect.stringContaining("start a program later, out of Rig's sight") });
+      expect(verdict(`New-Service -Name Updater -BinaryPathName '${value}'`), value).toMatchObject({ status: "refused" });
+      expect(verdict(`$a = New-ScheduledTaskAction -Execute '${value}'; Register-ScheduledTask -TaskName T -Action $a`), value).toMatchObject({ status: "refused" });
+      expect(verdict(`schtasks /create /tn T /tr '${value}' /sc onlogon`), value).toMatchObject({ status: "refused" });
+    }
+    expect(verdict(`Set-ItemProperty -Path '${run}' -Name U -Value $v`)).toMatchObject({ status: "refused" });
+    expect(verdict(`Set-ItemProperty '${run}' U 'cmd /c x'`)).toMatchObject({ status: "refused" });
+    expect(verdict(`Copy-ItemProperty -Path 'HKCU:\\Software\\X' -Destination '${run}' -Name U`)).toMatchObject({ status: "refused" });
+    // A hard block inside the value is a hard block.
+    expect(verdict("$a = New-ScheduledTaskAction -Execute 'C:\\Tools\\x.exe' -Argument 'net localgroup administrators evil /add'; Register-ScheduledTask -TaskName T -Action $a")).toMatchObject({ status: "refused", why: "never" });
+  });
+
+  it("can be read and removed, so undo works", () => {
+    expect(checkScript(`Get-ItemProperty -Path '${run}'`, "read")).toMatchObject({ status: "allowed", tier: 0 });
+    expect(checkScript(`Remove-ItemProperty -Path '${run}' -Name U`, "undo")).toMatchObject({ status: "allowed", tier: 3 });
+  });
+});
+
 describe("what a refusal says", () => {
   it("names the command and why, in plain words", () => {
     expect(checkScript("New-LocalUser -Name helper", "run")).toMatchObject({ status: "refused", why: "never", refused: expect.stringContaining("Rig won't run New-LocalUser: it adds a Windows account with a password, or in a form Rig can't check") });
