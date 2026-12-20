@@ -5,6 +5,7 @@ import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { PC } from "@rig/core";
+import { AtTheLimit } from "./atTheLimit";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -67,7 +68,7 @@ describe("Storage", () => {
     const section = within(await screen.findByRole("region", { name: "Free up space" }));
     // The total is a sentence with its figure set as a number.
     expect(await section.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "You could free about 38 GB")).toBeTruthy();
-    expect(section.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
+    expect(section.getAllByRole("listitem").map((li) => li.querySelector(".row-title > span")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
     fireEvent.click(section.getByRole("button", { name: "Show all 7" }));
     expect(within(section.getByRole("list", { name: "Safe to clear" })).getAllByRole("listitem")).toHaveLength(7);
     // What to look at first stays folded, as one line with its total.
@@ -94,7 +95,7 @@ describe("Storage", () => {
 
 describe("The graphics card", () => {
   it("leads with Home's finding and its next step, then a sentence with its readings, then its tabs, before any 3D view", async () => {
-    await openPart(/^Graphics card/);
+    await openPart(/^Graphics card/, new AtTheLimit());
     const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l?.textContent).toMatch(/hottest this week/); return l!; });
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
     expect(tabs).toEqual(["Ports", "Heat", "Specs", "Manual"]);
@@ -316,7 +317,7 @@ describe("A part's page", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Corsair RM750x" })).toBeTruthy();
     expect(screen.getByText(/You added it/)).toBeTruthy();
     expect(screen.queryByText(/Rig can't see your power supply/)).toBeNull();
-    fireEvent.change(screen.getByLabelText(/What wattage is it/), { target: { value: "750" } });
+    fireEvent.change(screen.getByLabelText(/What wattage is your Corsair RM750x\?/), { target: { value: "750" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByText(/Your power supply:/).textContent).toMatch(/750 W/);
     expect(JSON.parse(localStorage.getItem("rig.shop.demo-atlas")!).psuW).toBe(750);

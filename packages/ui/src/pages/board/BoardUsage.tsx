@@ -97,6 +97,19 @@ export function revealRow(id: string) {
 }
 
 /**
+ * Zooms the board to a slot picked in the list. On a phone the board sits above the list, so once the list is scrolled
+ * it's out of sight: it comes back into view, under the bar, to show the slot and its pins.
+ */
+function showOnBoard(id: string) {
+  boardStage.focus(id);
+  const stage = document.querySelector(".board-stage")?.closest<HTMLElement>(".part-stage");
+  if (!stage || typeof matchMedia !== "function" || !matchMedia("(max-width: 760px)").matches) return;
+  const top = stage.getBoundingClientRect().top;
+  // Scrolled by hand, to just under the bar: Chrome's scrollIntoView left the board's scroll margin out here.
+  if (top < 0) window.scrollBy({ top: top - (parseFloat(getComputedStyle(stage).scrollMarginTop) || 0), behavior: reducedMotion() ? "auto" : "smooth" });
+}
+
+/**
  * Which slots, ports and headers on the motherboard are in use, group by group, from what Windows reports. The first
  * two groups start open. Pointing at a group or a slot lights it on the board; clicking a slot zooms the board to it;
  * clicking something on the board opens its row and brings it into view.
@@ -164,7 +177,7 @@ function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; b
                 onPointerEnter={(e) => { boardStage.hover([s.id]); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
                 onPointerDown={tip.onPointerDown}
                 onFocus={(e) => { boardStage.hover([s.id]); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
-                onClick={() => boardStage.focus(s.id)}>
+                onClick={() => showOnBoard(s.id)}>
                 {g.key === "headers" ? headerText(s) : s.name || s.label}
               </button>
             );
@@ -217,7 +230,7 @@ function DriveRows({ g, board, pointed, focused }: { g: UsageGroup; board: Board
           onPointerEnter={(e) => { boardStage.hover(lights); on?.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); on?.onPointerLeave(e); }}
           onPointerDown={on?.onPointerDown}
           onFocus={(e) => { boardStage.hover(lights); on?.onFocus(e); }} onBlur={() => { boardStage.hover([]); on?.onBlur(); }}
-          onClick={() => { if (isPicked) boardStage.reset(); else boardStage.focus(lights[0]); }}>
+          onClick={() => { if (isPicked) boardStage.reset(); else showOnBoard(lights[0]); }}>
           {words}
         </button>
         {isPicked && pickedItem && <SlotCard key={pickedItem.id} item={pickedItem} use={picked!} brief />}
@@ -238,7 +251,7 @@ function DriveRows({ g, board, pointed, focused }: { g: UsageGroup; board: Board
                 onPointerEnter={(e) => { boardStage.hover([s.id]); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
                 onPointerDown={tip.onPointerDown}
                 onFocus={(e) => { boardStage.hover([s.id]); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
-                onClick={() => boardStage.focus(s.id)}>
+                onClick={() => showOnBoard(s.id)}>
                 {s.name || s.label}
               </button>
             );
@@ -325,7 +338,7 @@ function Heat({ heat, pointed }: { heat: HeatSpot[]; pointed: string | null }) {
                 onPointerEnter={(e) => { boardStage.hover(h.items); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
                 onPointerDown={tip.onPointerDown}
                 onFocus={(e) => { boardStage.hover(h.items); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
-                onClick={() => { if (show) boardStage.focus(h.items[0]); }}>
+                onClick={() => { if (show) showOnBoard(h.items[0]); }}>
                 {h.short} <span className="num">{temp(h.temp, { mark: "degree" })}</span>
               </button>
             );
@@ -405,7 +418,7 @@ function RearGroup({ board, pointed, toggled, onToggle }: { board: BoardShape; p
                 aria-label={`${portTitle(p)}${used ? `: ${p.screens.join(", ")}` : ""}. Show on the board`}
                 onPointerEnter={tip.onPointerEnter} onPointerLeave={tip.onPointerLeave} onPointerDown={tip.onPointerDown}
                 onFocus={(e) => { boardStage.hover(ids); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
-                onClick={() => boardStage.focus(panel.id)}>
+                onClick={() => showOnBoard(panel.id)}>
                 {portTitle(p)}
               </button>
             );
