@@ -1,8 +1,9 @@
 // Looks up every command a script runs in rules/commands.json and works out
-// the script's tier, or refuses it. It is stricter than the rules on purpose:
-// anything it can't place is refused. The helper runs the same rules with
-// PowerShell's own parser and has the last word, so every test here is one
-// the rules file's `about` describes.
+// the script's tier, or refuses it. A command it doesn't know is tier 3 in a
+// change (the card shows exactly what runs) and refused in a read; what hides
+// what runs, and the hard blocks (`never`), are refused. The helper runs the
+// same rules with PowerShell's own parser and has the last word, so every
+// test here is one the rules file's `about` describes.
 
 import rulesJson from "./rules/commands.json";
 import { fold, scan, Unreadable, type Arg, type Call, type Find } from "./powershell";
@@ -37,6 +38,7 @@ interface Rules {
   constructs: Record<string, string>;
   verbs: Record<string, Tier>;
   verbSays: string[];
+  unknownCommand: { changes: string[]; never: TextRule[] };
   aliases: Record<string, string>;
   neverText: (TextRule & { applies: "any" | "change" })[];
   neverPlaces: { says: string; places: string[]; inside?: boolean }[];
@@ -251,7 +253,8 @@ export interface Used { name: string; args: string[] }
 
 /** `joined`: the places a command's plain names make, held to the text rules like the script itself. */
 /** `item`: it acts on a whole file, folder or key (deletes, moves, renames, empties or makes it), not on a value in it. `loose`: places a cmdlet Rig doesn't know by name was given. */
-interface Judged { found: FoundCommand; admin: boolean; write?: Write; joined?: string[]; undoes?: Undoes; stop?: { words: string; why: Refusal }; item?: boolean; loose?: string[] }
+/** `program`: a program Rig has no entry for, run by a plain name. */
+interface Judged { found: FoundCommand; admin: boolean; write?: Write; joined?: string[]; undoes?: Undoes; stop?: { words: string; why: Refusal }; item?: boolean; loose?: string[]; program?: boolean }
 const NONE: Write = { kind: "none", places: [] };
 
 /** Refuses what the targets of a file, registry or service command can't be, and says what it writes to. */
@@ -309,7 +312,7 @@ function onNeverPlace(j: Judged): string | null {
   return R.neverPlaces.find((g) => g.places.some((own) => places.some((p) => (covers(p, own) && (g.inside || j.item)) || (g.inside && covers(own, p)))))?.says ?? null;
 }
 
-/** Refuses what a cmdlet Rig doesn't know by name can't be given in a change: anything hidden, a place with `..`, a wildcard in a full path, and for a writer a program file. */
+/** Refuses what a command Rig doesn't know by name can't be given in a change: anything hidden, a place with `..`, a wildcard in a full path, and for a writer a program file. */
 function checkUnlisted(call: Call, verb: string, name: string): [string, string] | null {
   const shown = shownOf(call.args);
   if (shown.some((a) => a.kind === "hidden")) return ["not-literal-change", name];
@@ -344,13 +347,23 @@ function judge(call: Call, use: ScriptUse): Judged {
     ? stop(`Rig won't run ${name}: it ${R.remote.refused}.`) : null;
 
   if (base.includes(".")) return construct("script-file");
-  if (pathed && (raw.includes("..") || !R.roots.known.some((r) => raw.startsWith(r)))) return construct("path");
+  if (pathed && (raw.includes("..") || !/^[a-z]:[\\/]/.test(raw))) return construct("path");
+  // A program outside the folders only admins write may not be the one its name says, so it is never more than unknown.
+  const elsewhere = pathed && !R.roots.known.some((r) => raw.startsWith(r));
+  /** A command Rig doesn't know, in a change: tier 3, as the person, with every argument written out. */
+  const unknown = (): Judged => {
+    const odd = checkUnlisted(call, "", name);
+    if (odd) return construct(...odd);
+    return { found: found(`${name}: ${R.constructs["unknown-change"]}`, 3), admin: false, write: NONE, item: true, loose: fullPlaces(call), ...(pathed ? {} : { program: true }) };
+  };
   if (!entry) {
     if (remote) return remote;
-    if (use === "read") return construct("not-read", name, "notRead");
-    if (pathed) return R.roots.unknown.some((r) => raw.startsWith(r)) ? pass({ says: R.constructs["unknown-program"], admin: true }, 2) : construct("unknown", name);
+    if (use === "read") return construct("unknown-read", name, "notRead");
+    const banned = R.unknownCommand.never.find((n) => n.contains.some((c) => base.includes(fold(c))));
+    if (banned) return stop(`Rig won't run ${name}: it ${banned.says}.`, "never");
+    if (pathed) return R.roots.unknown.some((r) => raw.startsWith(r)) ? pass({ says: R.constructs["unknown-program"], admin: true }, 2) : unknown();
     const dash = base.indexOf("-"), tier = dash > 0 && !exe ? R.verbs[base.slice(0, dash)] : undefined;
-    if (tier === undefined) return construct("unknown", name);
+    if (tier === undefined) return unknown();
     const odd = checkUnlisted(call, base.slice(0, dash), name);
     if (odd) return construct(...odd);
     return { found: found(`${name}: ${R.verbSays[tier]}`, tier), admin: tier >= 2, ...(tier > 0 ? { write: NONE } : {}), item: true, loose: fullPlaces(call) };
@@ -360,6 +373,7 @@ function judge(call: Call, use: ScriptUse): Judged {
   const block = (o: Outcome) => (o.never ? stop(`Rig won't run ${name}: it ${o.never}.`, "never") : o.refused ? stop(`Rig won't run ${name}: it ${o.refused}.`) : null);
   if (rule && (rule.never || rule.refused)) return block(rule)!;
   if (remote) return remote;
+  if (elsewhere) return use === "read" ? construct("unknown-read", name, "notRead") : rule || !(entry.never || entry.refused) ? unknown() : block(entry)!;
 
   let write = NONE, joined: string[] = [];
   if (entry.targets) {
@@ -417,7 +431,7 @@ export const secondLook = "A general command, so it needs a second look before i
 function wroteProgram(calls: Call[], judged: Judged[], finds: Find[]): string | null {
   const redirected = finds.filter((f) => f.what === "redirect").map((f) => placeOf(f.detail));
   const changers = calls.flatMap((call, k) => (judged[k].found.tier > 0 ? [{ call, j: judged[k] }] : []));
-  for (const call of calls) {
+  for (const [k, call] of calls.entries()) {
     // What the other changing commands write: their path-like arguments, and any redirect.
     const others = changers.filter(({ call: d }) => d !== call);
     const written = [...redirected, ...others.flatMap(({ call: d }) => shownOf(d.args).filter((a) => a.kind !== "hidden" && /[\\/]/.test(a.text)).map((a) => placeOf(a.text)))];
@@ -428,7 +442,7 @@ function wroteProgram(calls: Call[], judged: Judged[], finds: Find[]): string | 
       // A change with no known target and a hidden argument could have written anywhere, this program included.
       const blind = others.some(({ call: d, j }) => j.write?.kind === "none" && d.args.some((a) => a.kind === "hidden"));
       if (blind || written.some((w) => w === prog || covers(w, folder) || covers(folder, w))) return call.name;
-    } else if (R.commands.some((e) => e.exe && fold(e.name) === base)) {
+    } else if (judged[k].program || R.commands.some((e) => e.exe && fold(e.name) === base)) {
       // A bare program name runs from the system folder or the PATH, so writing a file of that name, or into the system folder, counts.
       if (written.includes(R.paths.system) || R.exeSuffixes.some((x) => written.some((w) => w.endsWith(`\\${base}${x}`)))) return call.name;
     }

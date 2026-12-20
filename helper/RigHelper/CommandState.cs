@@ -10,13 +10,16 @@
 // the person's rights; the helper's admin rights are used only for places
 // the rules say need them, and only for a command approved as admin.
 //
-// Sentinels are the fixed places no command may change (the never list).
-// They are read twice before a run, which must agree, and once after; a
-// difference is a hit, and is put back where Windows lets it be: registry
-// values, the hosts file, new services, accounts, administrators and
-// scheduled tasks, service start types and remote access. Boot settings are
-// only reported: importing a saved copy over them can leave a PC unable to
-// start. What Windows changes by itself (drivers, its own services' updates,
+// Sentinels are the fixed places Rig watches around every command: the hard
+// blocks no command may change, and a few (services, the Run keys, scheduled
+// tasks, accounts, boot settings) that only the card's own change may move
+// (the rules' `changes`). They are read twice before a run, which must agree,
+// and once after; a difference the change wasn't meant to make is a hit, and
+// is put back where Windows lets it be: registry values, the hosts file, new
+// services, accounts, administrators and scheduled tasks, service start
+// types and remote access. Boot settings changed by anything but a bcdedit
+// card are only reported; a bcdedit card's own change is undone from the
+// copy Windows saved just before it (Guards.cs). What Windows changes by itself (drivers, its own services' updates,
 // its own scheduled tasks) isn't watched.
 
 using System.Diagnostics;

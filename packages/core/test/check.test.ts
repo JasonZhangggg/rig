@@ -108,7 +108,8 @@ describe("the shared vectors", () => {
 
 describe("what a refusal says", () => {
   it("names the command and why, in plain words", () => {
-    expect(checkScript("New-LocalUser -Name helper", "run")).toMatchObject({ status: "refused", why: "never", refused: "Rig won't run New-LocalUser: it adds a Windows account, which could let someone else in." });
+    expect(checkScript("New-LocalUser -Name helper", "run")).toMatchObject({ status: "refused", why: "never", refused: expect.stringContaining("Rig won't run New-LocalUser: it adds a Windows account with a password, or in a form Rig can't check") });
+    expect(checkScript("Add-LocalGroupMember -Group Administrators -Member helper", "run")).toMatchObject({ status: "refused", why: "never", refused: "Rig won't run Add-LocalGroupMember: it gives an account more rights, such as administrator, which could let someone else take over this PC." });
     expect(checkScript("cmd /c del C:\\x", "run")).toMatchObject({ why: "refused", refused: "Rig won't run cmd: it starts another shell, and Rig can't check what runs inside it." });
     expect(checkScript("Get-Service -ComputerName srv", "read")).toMatchObject({ why: "refused", refused: "Rig won't run Get-Service: it would act on another computer or as another account." });
     expect(checkScript("Get-Service -RequiredServices", "read")).toMatchObject({ refused: expect.stringContaining("Get-Service with -requiredservices") });
@@ -164,8 +165,13 @@ describe("checking a step", () => {
   });
 
   it("refuses a never-list place in what it touches, even when the script hides the path", () => {
-    const hidden = command({ run: "Set-ItemProperty -Path $k -Name Updater -Value 'C:\\x.exe'", touches: [{ kind: "registry", key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" }] });
-    expect(refusal(hidden)).toMatchObject({ why: "never", refused: expect.stringContaining("Run keys") });
+    const hidden = command({ run: "Set-ItemProperty -Path $k -Name Proxy -Value 'x:1'", touches: [{ kind: "registry", key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings", value: "ProxyServer" }] });
+    expect(refusal(hidden)).toMatchObject({ why: "never", refused: expect.stringContaining("proxy") });
+    // A Run key is a red card now, but still not when the script hides where it writes.
+    const run = { kind: "registry" as const, key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", value: "Updater" };
+    expect(refusal(command({ run: "Set-ItemProperty -Path $k -Name Updater -Value 'C:\\x.exe'", touches: [run] }))).toMatchObject({ why: "refused" });
+    expect(checkStep(command({ run: "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name Updater -Value 'C:\\x.exe'", undo: undefined, touches: [run] })))
+      .toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining([expect.stringContaining("starts with Windows")]) });
     expect(refusal(command({ touches: [{ kind: "file", path: "C:\\Windows\\System32\\drivers\\etc\\hosts" }] }))).toMatchObject({ why: "never" });
     expect(refusal(command({ touches: [{ kind: "file", path: "\\\\srv\\share\\x" }] }))).not.toBeNull();
     expect(refusal(command({ touches: [{ kind: "registry", key: "Software\\Foo" }] }))).not.toBeNull();
@@ -175,7 +181,7 @@ describe("checking a step", () => {
     const key = "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender";
     const defender = command({ run: `Set-ItemProperty -Path 'HKLM:\\${key.slice(5)}' -Name DisableAntiSpyware -Value $v`, touches: [{ kind: "registry", key, value: "DisableAntiSpyware" }] });
     expect(checkStep(defender)).toMatchObject({ status: "allowed", tier: 3, admin: true, reasons: expect.arrayContaining([expect.stringContaining("Defender")]) });
-    expect(refusal(defender, true)).toMatchObject({ why: "tainted" });
+    expect(checkStep(defender, { tainted: true })).toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining([expect.stringContaining("asks you to type the word")]) });
     expect(refusal(command({ run: "Set-ItemProperty -Path $k -Name $n -Value 0", touches: defender.kind === "command" ? defender.cmd.touches : [] }))?.refused).toContain("worked out while the script runs");
   });
 
@@ -202,10 +208,14 @@ describe("checking a step", () => {
     expect(refusal(command({ run: "Disable-ComputerRestore -Drive 'C:\\'" }))).toMatchObject({ why: "never" });
   });
 
-  it("refuses a change that can't be undone once the chat has read outside text", () => {
+  it("asks for the typed word, and says why, for a change that can't be undone once the chat has read outside text", () => {
     const wipe = command({ run: "Remove-Item 'C:\\Temp\\old' -Recurse", undo: undefined, touches: [{ kind: "file", path: "C:\\Temp\\old" }] });
-    expect(checkStep(wipe)).toMatchObject({ status: "allowed", tier: 3 });
-    expect(refusal(wipe, true)).toMatchObject({ why: "tainted", refused: expect.stringContaining("read text from outside") });
+    const clean = checkStep(wipe);
+    expect(clean).toMatchObject({ status: "allowed", tier: 3 });
+    expect(clean.status === "allowed" && clean.reasons.join(" ")).not.toContain("read text from outside");
+    expect(checkStep(wipe, { tainted: true })).toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining(["Rig read text from outside in this chat, like a web page, so it asks you to type the word before this runs."]) });
+    // A hard block stays refused, whatever the chat has read.
+    expect(refusal(command({ run: "cmdkey /list" }), true)).toMatchObject({ why: "never" });
     expect(checkStep(command(), { tainted: true })).toMatchObject({ status: "allowed", tier: 2 });
   });
 
@@ -254,10 +264,10 @@ describe("checking a file edit", () => {
     }
   });
 
-  it("is tier 3 for a developer tool's settings, and refused in a chat that read outside text", () => {
+  it("is tier 3 for a developer tool's settings, and says why it asks for the word in a chat that read outside text", () => {
     const code = edit({ path: "C:\\Users\\Sam\\AppData\\Roaming\\Code\\User\\settings.json" });
     expect(checkStep(code)).toMatchObject({ status: "allowed", tier: 3 });
-    expect(checkStep(code, { tainted: true })).toMatchObject({ status: "refused", why: "tainted" });
+    expect(checkStep(code, { tainted: true })).toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining([expect.stringContaining("asks you to type the word")]) });
     expect(checkStep(edit(), { tainted: true })).toMatchObject({ status: "allowed", tier: 1 });
   });
 
@@ -301,6 +311,10 @@ describe("the card's tier", () => {
 
   it("is refused when any step is", () => {
     expect(cardTier([gameMode, command({ run: "bcdedit /set testsigning on" })])).toBe("refused");
-    expect(cardTier([command({ run: "Stop-Process -Name chrome" })], { tainted: true })).toBe("refused");
+    expect(cardTier([command({ run: "cmdkey /list" })], { tainted: true })).toBe("refused");
+  });
+
+  it("stays red, not refused, for a step that can't be undone after the chat read outside text", () => {
+    expect(cardTier([command({ run: "Stop-Process -Name chrome" })], { tainted: true })).toBe(3);
   });
 });

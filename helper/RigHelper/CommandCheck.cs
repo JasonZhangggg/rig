@@ -109,8 +109,12 @@ public sealed record Command(string Does, string Read, string Run, string? Undo,
 }
 
 /// One command found in a script, and which of the step's scripts it is in. `Expects`: the never-list places the rule it
-/// matched lets it change (the rules' `expects`), null when that rule has none.
-public sealed record FoundCommand(string Name, string Says, int Tier, string Script, IReadOnlyList<string>? Expects = null);
+/// matched lets it change (the rules' `expects`), null when that rule has none. `Changes`: the watched places the change on
+/// the card is meant to move (the rules' `changes`). `Unknown`: a command Rig has no entry for, which may add to the places
+/// in the rules' `unknownCommand.changes` but not change what is there. `Guards`: what Guards.cs checks on this PC before
+/// the card is shown and again before it runs (the rules' `guard`), as "disk:1", "letter:e", "account:name", "bcd", or
+/// "unreadable" when the rule's values couldn't be read.
+public sealed record FoundCommand(string Name, string Says, int Tier, string Script, IReadOnlyList<string>? Expects = null, IReadOnlyList<string>? Changes = null, bool Unknown = false, IReadOnlyList<string>? Guards = null);
 
 /// An undo command that only takes back the run's own command of one of `Verbs` with the same `Key` (the arguments after the verb, up to the app's id).
 public sealed record Undoes(string Name, IReadOnlyList<string> Verbs, IReadOnlyList<string> Key);
@@ -149,12 +153,14 @@ public sealed record Write(string Kind, IReadOnlyList<string> Places)
 public static class CommandCheck
 {
     class Outcome { public string? Says { get; set; } public int? Tier { get; set; } public bool? Admin { get; set; } public string? Never { get; set; } public string? Refused { get; set; } public bool? Item { get; set; } }
-    sealed class When : Outcome { public string[]? Use { get; set; } public string[]? Undoes { get; set; } public string[]? Expects { get; set; } public string[]? Starts { get; set; } public string[]? Has { get; set; } public string[]? Prefix { get; set; } public string[]? Contains { get; set; } public bool Piped { get; set; } public string[]? After { get; set; } public string[]? Params { get; set; } public bool Single { get; set; } public bool Positional { get; set; } public Dictionary<string, string>? Fit { get; set; } }
+    sealed class GuardRule { public string[]? Disks { get; set; } public string[]? Letters { get; set; } public string[]? Accounts { get; set; } public bool Bcd { get; set; } }
+    sealed class UnknownRules { public string[] Changes { get; set; } = []; public TextRule[] Never { get; set; } = []; }
+    sealed class When : Outcome { public string[]? Use { get; set; } public string[]? Undoes { get; set; } public string[]? Expects { get; set; } public string[]? Changes { get; set; } public GuardRule? Guard { get; set; } public string[]? Starts { get; set; } public string[]? Has { get; set; } public string[]? Prefix { get; set; } public string[]? Contains { get; set; } public bool Piped { get; set; } public string[]? After { get; set; } public string[]? Params { get; set; } public bool Single { get; set; } public bool Positional { get; set; } public Dictionary<string, string>? Fit { get; set; } }
     sealed class Form { public string[]? Starts { get; set; } public string[]? Has { get; set; } public string[]? Params { get; set; } public string[]? Prefix { get; set; } public bool Free { get; set; } public bool Bare { get; set; } }
     sealed class Targets { public string Kind { get; set; } = "path"; public string[]? Values { get; set; } public string[]? Names { get; set; } public string[]? Renames { get; set; } public bool Leaves { get; set; } public int[]? At { get; set; } public bool Write { get; set; } public bool Places { get; set; } public bool Content { get; set; } }
     sealed class Entry : Outcome { public string Name { get; set; } = ""; public bool Exe { get; set; } public bool Literal { get; set; } public bool Blocks { get; set; } public Form[]? Read { get; set; } public When[]? When { get; set; } public Targets? Targets { get; set; } }
     sealed class PlaceRule { public string Says { get; set; } = ""; public string[] Places { get; set; } = []; public bool Inside { get; set; } }
-    sealed class TextRule { public string Says { get; set; } = ""; public string[] Contains { get; set; } = []; public string Applies { get; set; } = "change"; }
+    sealed class TextRule { public string Says { get; set; } = ""; public string[] Contains { get; set; } = []; public string Applies { get; set; } = "change"; public string[]? Changes { get; set; } }
     sealed class ReadRoot { public string Root { get; set; } = ""; public string[]? Ends { get; set; } }
     sealed class FileEditRules
     {
@@ -200,6 +206,7 @@ public static class CommandCheck
         public Dictionary<string, string> Constructs { get; set; } = [];
         public Dictionary<string, int> Verbs { get; set; } = [];
         public string[] VerbSays { get; set; } = [];
+        public UnknownRules UnknownCommand { get; set; } = new();
         public Dictionary<string, string> Aliases { get; set; } = [];
         public TextRule[] NeverText { get; set; } = [];
         public PlaceRule[] NeverPlaces { get; set; } = [];
@@ -213,9 +220,10 @@ public static class CommandCheck
     sealed record Call(string Name, List<Arg> Args, bool Piped);
     sealed record Find(string What, string Detail, bool Hidden = false);
     sealed record Target(string Text, string Place, string Kind, bool Hidden, bool Literal);
+    /// `Program`: a program Rig has no entry for, run by a plain name.
     /// `Joined`: the places a command's plain names make, held to the text rules like the script itself. `Item`: it acts on a whole
     /// file, folder or key (deletes, moves, renames, empties or makes it), not on a value in it. `Loose`: places a cmdlet Rig doesn't know by name was given.
-    sealed record Judged(FoundCommand Found, bool Admin, Write? Write = null, string? Stop = null, string StopWhy = "refused", IReadOnlyList<string>? Joined = null, Undoes? Undoes = null, bool Item = false, IReadOnlyList<string>? Loose = null);
+    sealed record Judged(FoundCommand Found, bool Admin, Write? Write = null, string? Stop = null, string StopWhy = "refused", IReadOnlyList<string>? Joined = null, Undoes? Undoes = null, bool Item = false, IReadOnlyList<string>? Loose = null, bool Program = false);
     /// A plain name a command gives what it makes or renames, which Rig joins to the place it is in.
     sealed record Named(string Text, bool Rename);
 
@@ -280,6 +288,14 @@ public static class CommandCheck
     }
 
     public static string? LowersProtection(string text) { string flat = Squash(text); return R.ProtectText.FirstOrDefault(e => Fits(e, flat))?.Says; }
+    /// The watched places the protectText rows these texts fit say a change there is meant to move (the rules' `changes`).
+    public static HashSet<string> Moves(IEnumerable<string> texts)
+    {
+        var flat = texts.Select(Squash).ToList();
+        return R.ProtectText.Where(e => e.Changes != null && flat.Any(f => Fits(e, f))).SelectMany(e => e.Changes!).ToHashSet();
+    }
+    /// The watched places a command Rig doesn't know may add to.
+    public static IReadOnlyList<string> UnknownAdds => R.UnknownCommand.Changes;
     public static bool NeedsAdmin(string text) { string flat = Squash(text); return R.AdminText.Any(a => flat.Contains(Squash(a), StringComparison.Ordinal)); }
     /// A program, script or shortcut by its name's ending, which Rig never writes: programFile in check.ts.
     public static bool ProgramFile(string text) => R.Paths.Programs.Any(p => PlaceOf(text).EndsWith(p, StringComparison.Ordinal));
@@ -531,7 +547,7 @@ public static class CommandCheck
         return R.NeverPlaces.FirstOrDefault(g => g.Places.Any(own => places.Any(p => (Covers(p, own) && (g.Inside || j.Item)) || (g.Inside && Covers(own, p)))))?.Says;
     }
 
-    /// Refuses what a cmdlet Rig doesn't know by name can't be given in a change: anything hidden, a place with `..`, a wildcard in a full path, and for a writer a program file.
+    /// Refuses what a command Rig doesn't know by name can't be given in a change: anything hidden, a place with `..`, a wildcard in a full path, and for a writer a program file.
     static (string Key, string Detail)? CheckUnlisted(Call call, string verb, string name)
     {
         var shown = Shown(call.Args);
@@ -568,14 +584,23 @@ public static class CommandCheck
             ? Stop($"Rig won't run {name}: it {R.Remote.Refused}.") : null;
 
         if (b.Contains('.')) return Construct("script-file");
-        if (pathed && (raw.Contains("..") || !R.Roots.Known.Any(r => raw.StartsWith(r, StringComparison.Ordinal)))) return Construct("path");
+        if (pathed && (raw.Contains("..") || !Regex.IsMatch(raw, @"^[a-z]:[\\/]"))) return Construct("path");
+        // A program outside the folders only admins write may not be the one its name says, so it is never more than unknown.
+        bool elsewhere = pathed && !R.Roots.Known.Any(r => raw.StartsWith(r, StringComparison.Ordinal));
+        // A command Rig doesn't know, in a change: tier 3, as the person, with every argument written out.
+        Judged Unknown()
+        {
+            if (CheckUnlisted(call, "", name) is var (uKey, uDetail)) return Construct(uKey, uDetail);
+            return new Judged(Found($"{name}: {R.Constructs["unknown-change"]}", 3) with { Unknown = true }, false, Write.None, Item: true, Loose: FullPlaces(call), Program: !pathed);
+        }
         if (entry == null)
         {
             if (remote != null) return remote;
-            if (use == "read") return Construct("not-read", name, "notRead");
-            if (pathed) return R.Roots.Unknown.Any(r => raw.StartsWith(r, StringComparison.Ordinal)) ? Pass(new Outcome { Says = R.Constructs["unknown-program"], Admin = true }, 2) : Construct("unknown", name);
+            if (use == "read") return Construct("unknown-read", name, "notRead");
+            if (R.UnknownCommand.Never.FirstOrDefault(n => n.Contains.Any(c => b.Contains(Fold(c), StringComparison.Ordinal))) is TextRule banned) return Stop($"Rig won't run {name}: it {banned.Says}.", "never");
+            if (pathed) return R.Roots.Unknown.Any(r => raw.StartsWith(r, StringComparison.Ordinal)) ? Pass(new Outcome { Says = R.Constructs["unknown-program"], Admin = true }, 2) : Unknown();
             int dash = b.IndexOf('-');
-            if (dash <= 0 || exe || !R.Verbs.TryGetValue(b[..dash], out int verbTier)) return Construct("unknown", name);
+            if (dash <= 0 || exe || !R.Verbs.TryGetValue(b[..dash], out int verbTier)) return Unknown();
             if (CheckUnlisted(call, b[..dash], name) is var (oddKey, oddDetail)) return Construct(oddKey, oddDetail);
             return new Judged(Found($"{name}: {R.VerbSays[verbTier]}", verbTier), verbTier >= 2, verbTier > 0 ? Write.None : null, Item: true, Loose: FullPlaces(call));
         }
@@ -583,6 +608,7 @@ public static class CommandCheck
         var rule = entry.When?.FirstOrDefault(w => Matches(w, call, use, w.Never != null || w.Refused != null || w.Tier == 3, entry.Exe));
         if (rule != null && (rule.Never != null || rule.Refused != null)) return Block(rule)!;
         if (remote != null) return remote;
+        if (elsewhere) return use == "read" ? Construct("unknown-read", name, "notRead") : rule != null || !(entry.Never != null || entry.Refused != null) ? Unknown() : Block(entry)!;
 
         var write = Write.None;
         List<string> joined = [];
@@ -604,12 +630,32 @@ public static class CommandCheck
         if (rule != null)
         {
             var j = Done(Pass(rule, rule.Tier ?? 2, write));
-            j = j with { Found = j.Found with { Expects = rule.Expects } };
+            j = j with { Found = j.Found with { Expects = rule.Expects, Changes = rule.Changes, Guards = GuardsOf(rule.Guard, call) } };
             var key = Shown(call.Args).Skip(1).Take(rule.Starts?.Length ?? 0).Select(a => Fold(a.Text)).ToList();
             return rule.Undoes != null ? j with { Undoes = new Undoes(name, Folded(rule.Undoes)!, key) } : j;
         }
         if (reads) return Done(Pass(new Outcome { Says = entry.Says }, 0));
         return Block(entry) ?? Done(Pass(entry, entry.Tier ?? 2, write));
+    }
+
+    /// What a rule's guard asks the helper to check for this call: each value of the listed parameters, written out.
+    static List<string>? GuardsOf(GuardRule? g, Call call)
+    {
+        if (g == null) return null;
+        var shown = Shown(call.Args);
+        var list = new List<string>();
+        void Add(string[]? names, string kind)
+        {
+            if (names == null) return;
+            foreach (var v in ValuesAfter(shown, names)) list.Add(v.Kind == "hidden" ? "unreadable" : $"{kind}:{Fold(v.Text)}");
+        }
+        Add(g.Disks, "disk");
+        Add(g.Letters, "letter");
+        Add(g.Accounts, "account");
+        if (g.Bcd) list.Add("bcd");
+        // A guard that found nothing to check can't say the change is safe.
+        if (list.Count == 0) list.Add("unreadable");
+        return list;
     }
 
     /// Why a script with this find is refused, or null when it may stay. `Reason` is what a change may do but must say.
@@ -652,8 +698,9 @@ public static class CommandCheck
     {
         var redirected = finds.Where(f => f.What == "redirect").Select(f => PlaceOf(f.Hidden ? "" : f.Detail)).ToList();
         var changers = calls.Select((c, k) => (Call: c, J: judged[k])).Where(x => x.J.Found.Tier > 0).ToList();
-        foreach (var call in calls)
+        for (int k = 0; k < calls.Count; k++)
         {
+            var call = calls[k];
             var others = changers.Where(x => !ReferenceEquals(x.Call, call)).ToList();
             var written = redirected.Concat(others.SelectMany(x => Shown(x.Call.Args).Where(a => a.Kind != "hidden" && a.Text.IndexOfAny(['\\', '/']) >= 0).Select(a => PlaceOf(a.Text)))).ToList();
             string raw = Fold(call.Name);
@@ -664,7 +711,7 @@ public static class CommandCheck
                 bool blind = others.Any(x => x.J.Write?.Kind == "none" && x.Call.Args.Any(a => a.Kind == "hidden"));
                 if (blind || written.Any(w => w == prog || Covers(w, folder) || Covers(folder, w))) return call.Name;
             }
-            else if (R.Commands.Any(e => e.Exe && Fold(e.Name) == b))
+            else if (judged[k].Program || R.Commands.Any(e => e.Exe && Fold(e.Name) == b))
             {
                 if (written.Contains(R.Paths.System) || R.ExeSuffixes.Any(x => written.Any(w => w.EndsWith($@"\{b}{x}", StringComparison.Ordinal)))) return call.Name;
             }
@@ -772,7 +819,8 @@ public static class CommandCheck
     static string TouchKind(Touch t) => t.Kind == "service" ? "service" : "path";
 
     /// The verdict on a whole change request (checkStep in change.ts) and what its change script writes to.
-    /// `parse` gives the parser's answer for each script handed to it, in order. Taint is the server's to judge, not the helper's.
+    /// `parse` gives the parser's answer for each script handed to it, in order. Taint is the server's and the app's to add
+    /// (the reason a red card asks for its typed word), not the helper's.
     public static (Verdict Verdict, List<Write> Writes) CheckStep(Command? cmd, string? problem, Func<IReadOnlyList<string>, IReadOnlyList<JsonNode?>> parse)
     {
         if (cmd == null) return (Verdict.Refuse(problem ?? "This change request is missing a part."), []);

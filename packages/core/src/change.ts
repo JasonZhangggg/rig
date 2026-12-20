@@ -227,7 +227,7 @@ export type Touch =
 /** One command Rig found in a script, in plain words for the card, and which of the step's scripts it is in. */
 export interface FoundCommand { name: string; says: string; tier: Tier; script: ScriptUse }
 
-/** `never`: on the never list. `refused`: something Rig can't check. `notRead`: a read script that does more than look. `tainted`: tier 3 after the chat read outside text. */
+/** `never`: one of Rig's hard blocks. `refused`: something Rig can't check. `notRead`: a read script that does more than look. `tainted`: a screen step from a look that held outside text. */
 export type Refusal = "never" | "refused" | "notRead" | "tainted";
 
 export interface Refused {
@@ -260,6 +260,9 @@ export interface CheckContext {
   /** The step comes from a button the person pressed in the Rig app, not from Claude. Only the app's own code sets it. */
   byPerson?: boolean;
 }
+
+/** Why a red card in a chat that has read outside text asks for its typed word, as one of the card's reasons. */
+export const taintedReason = `${ruleWords("tainted")}.`;
 
 /** Programs that run only as the person, never with admin rights (`person` in the rules). */
 const asPerson = new Set((rulesJson.commands as unknown as { name: string; person?: boolean }[]).filter((e) => e.person).map((e) => e.name.toLowerCase()));
@@ -354,7 +357,8 @@ export function checkStep(step: Step, ctx: CheckContext = { tainted: false }): V
         tier = 3;
         reasons.push(`${lowers}.`);
       }
-      if (tier === 3 && ctx.tainted) return refuse(`${ruleWords("tainted")}.`, "tainted");
+      // After outside text a red card isn't refused: its typed word is the check, and the card says why it asks.
+      if (tier === 3 && ctx.tainted) reasons.push(taintedReason);
       // The helper's worker makes it with the person's own rights, unless Windows allows it only with admin rights.
       return { status: "allowed", tier, admin: rule.admin === true, commands: [], reasons, rulesVersion };
     }
@@ -399,7 +403,7 @@ function checkCommand(raw: Command, ctx: CheckContext): Verdict {
     tier = 3;
     reasons.push(`${ruleWords("no-undo")}.`);
   }
-  if (tier === 3 && ctx.tainted) return refuse(`${ruleWords("tainted")}.`, "tainted", commands);
+  if (tier === 3 && ctx.tainted) reasons.push(taintedReason);
   const admin = allowed.some((v) => v.admin) || cmd.touches.some((t) => t.kind === "service") || cmd.touches.map(touchText).some(textNeedsAdmin);
   if (admin && commands.some((c) => asPerson.has(c.name.toLowerCase()))) return refuse(`${ruleWords("as-person")}.`, "refused", commands);
   return { status: "allowed", tier, admin, commands, reasons, rulesVersion };
@@ -664,8 +668,8 @@ export async function stepHash(step: Step): Promise<string> {
 }
 
 /**
- * The helper checks everything again itself except taint: it can't see the chat, so a tainted chat's tier 3 card is
- * refused by the server before it is shown. A helper from before native ops answers the same four calls under
+ * The helper checks everything again itself except taint: it can't see the chat, so the server and the app add the
+ * reason a tainted chat's tier 3 card asks for its typed word. A helper from before native ops answers the same four calls under
  * "command." with `{ cmd }` in place of `{ step }`; this helper still answers those too.
  */
 export interface StepRpc {

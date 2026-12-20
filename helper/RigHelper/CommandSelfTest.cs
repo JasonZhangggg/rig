@@ -12,6 +12,7 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace Rig.Helper;
@@ -86,6 +87,8 @@ public static partial class CommandSelfTest
             Check("undo after something else changed it", () => Drift(ctx));
             Check("a failed change is rolled back", () => FailedRun(ctx));
             Check("a hidden write to the Run key is caught", () => HiddenRunKey(ctx));
+            Check("a Run value the card shows stays, and undo removes it", () => ShownRunKey(ctx));
+            Check("the disk Windows runs from and administrators are refused on this PC", Guarded);
             Check("an app running as administrator is refused", () => ElevatedApp(ctx));
             Check("command.read", () => ReadOnly(ctx));
             Check("a step's fingerprint", StepFingerprint);
@@ -107,6 +110,7 @@ public static partial class CommandSelfTest
                 Check("a store made under the object-creator owner policy is admins' own", () => CreatorOwnerStore(ctx));
                 Check("a change that needs admin rights", () => NeedsApproval(ctx));
                 Check("services, tasks and accounts a change made are put back", () => NeverPutBack(ctx));
+                Check("a boot settings change saves a copy first, and undo puts it back", () => BootCopy(ctx));
                 Check("a limited app token", () => LimitedToken(ctx));
                 Check("a native step for an app without admin rights", () => NativeLimited(ctx));
             }
@@ -628,6 +632,121 @@ public static partial class CommandSelfTest
         if (Value(ctx.Person, RunKey, "RigSelftest") != null) yield return "the Run value was left behind";
         if (!had && Exists(ctx.Person, RunKey)) yield return "the Run key the write made was left behind";
         if (Exists(ctx.Person, Key)) yield return "the rollback left the test key behind";
+    }
+
+    /// The same write as HiddenRunKey, but as the change on the card: a red card, which stays and is undone.
+    static IEnumerable<string> ShownRunKey(Context ctx)
+    {
+        Clean(ctx.Person);
+        if (!Exists(ctx.Person, RunKey)) { yield return $"{Skip}this account has no Run key"; yield break; }
+        const string path = @"HKCU:\Software\Microsoft\Windows\CurrentVersion\Run";
+        var shown = new JsonObject
+        {
+            ["does"] = "Starts a test program with Windows.",
+            ["read"] = $"Get-ItemProperty -Path '{path}' -Name RigSelftest -ErrorAction SilentlyContinue",
+            ["run"] = $@"Set-ItemProperty -Path '{path}' -Name RigSelftest -Value 'C:\Windows\System32\notepad.exe'",
+            ["undo"] = $"Remove-ItemProperty -Path '{path}' -Name RigSelftest -ErrorAction SilentlyContinue",
+            ["touches"] = new JsonArray(new JsonObject { ["kind"] = "registry", ["key"] = $@"HKCU\{RunKey}", ["value"] = "RigSelftest" }),
+        };
+        var p = ctx.Preview(shown);
+        if (!Is(p, "ready") || (int)Json.Num(p["verdict"]?["tier"], 0) != 3) { yield return $"a Run value wasn't offered as a red card: {p.ToJsonString()}"; yield break; }
+        if (p["verdict"]?["reasons"]?.ToJsonString().Contains("starts with Windows") != true) yield return $"the card didn't say it starts with Windows: {p["verdict"]?.ToJsonString()}";
+        var a = ctx.Apply(p);
+        try
+        {
+            if (!Is(a, "applied")) { yield return $"it wasn't applied: {a.ToJsonString()}"; yield break; }
+            if (Value(ctx.Person, RunKey, "RigSelftest")?.ToString() != @"C:\Windows\System32\notepad.exe") yield return "the Run value the card showed wasn't written";
+            var u = ctx.Undo(a);
+            if (!Is(u, "undone") || u["left"] is not JsonArray { Count: 0 }) yield return $"undo didn't finish cleanly: {u.ToJsonString()}";
+            if (Value(ctx.Person, RunKey, "RigSelftest") != null) yield return "undo left the Run value behind";
+        }
+        finally
+        {
+            using var hive = Hive(ctx.Person, RunKey, out string sub);
+            using var k = hive.OpenSubKey(sub, writable: true);
+            k?.DeleteValue("RigSelftest", throwOnMissingValue: false);
+        }
+    }
+
+    /// The guards' own rules, on a made-up PC: disk 0 holds Windows (C:) and a data drive (D:), disk 1 holds E:.
+    static IEnumerable<string> Guarded()
+    {
+        static FoundCommand With(params string[] guards) => new("Test", "", 3, "run", Guards: guards);
+        const string me = "S-1-5-21-1-2-3-1001";
+        var parts = new List<Guards.Part> { new(0, null, false, true), new(0, 'c', true, false), new(0, 'd', false, false), new(1, 'e', false, false), new(2, null, false, false) };
+        try
+        {
+            Guards.TestOnlyParts = () => parts;
+            Guards.TestOnlyOwn = () => new HashSet<char> { 'c' };
+            Guards.TestOnlyAccount = (name, _) => name switch { "boss" => true, "kid" => false, "broken" => throw new InvalidOperationException("no answer"), _ => null };
+            foreach (var (guard, refused) in new[]
+            {
+                ("disk:0", true), ("disk:1", false), ("disk:2", false), ("disk:x", true), ("disk:", true), ("disk:100", true),
+                ("letter:c", true), ("letter:c:", true), ("letter:d", false), ("letter:e", false), ("letter:e:", false), ("letter:z", true), ("letter:ee", true), ("letter:", true),
+                ("account:boss", true), ("account:kid", false), ("account:gone", false), ("account:broken", true), ("unreadable", true), ("bcd", false),
+            })
+            {
+                string? said = Guards.Check([With(guard)], me);
+                if ((said != null) != refused) yield return $"{guard} was {(said == null ? "let through" : $"refused: {said}")}";
+            }
+            if (Guards.Check([With("disk:1", "letter:c")], me) == null) yield return "one safe target hid an unsafe one";
+            if (Guards.Check([new FoundCommand("Test", "", 0, "read", Guards: ["disk:0"])], me) != null) yield return "a read was held to a guard";
+            if (Guards.Check([new FoundCommand("Test", "", 3, "undo", Guards: ["disk:0"])], me) == null) yield return "an undo script wasn't held to its guard";
+            // A partition Windows starts from that has a letter is refused by that letter too.
+            parts.Add(new Guards.Part(3, 's', false, true));
+            if (Guards.Check([With("letter:s")], me) == null || Guards.Check([With("disk:3")], me) == null) yield return "the partition this PC starts from wasn't refused";
+            Guards.TestOnlyParts = () => null;
+            if (Guards.Check([With("disk:1")], me) != Guards.DisksUnread) yield return "disks that couldn't be read weren't refused";
+            Guards.TestOnlyParts = () => [new(1, 'e', false, false)];
+            if (Guards.Check([With("letter:e")], me) != Guards.DisksUnread) yield return "a list of disks without Windows' own was trusted";
+        }
+        finally
+        {
+            Guards.TestOnlyParts = null;
+            Guards.TestOnlyOwn = null;
+            Guards.TestOnlyAccount = null;
+        }
+        // On this PC: the real readings refuse the drive Windows runs from and this account, and never throw.
+        char windows = char.ToLowerInvariant(Environment.SystemDirectory[0]);
+        if (Guards.Check([With($"letter:{windows}")], me) == null) yield return "the drive Windows runs from wasn't refused on this PC";
+        string? own = Guards.Check([With($"account:{Environment.UserName}")], System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value ?? me);
+        if (Accounts.Users().Any(u => u.Name.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase)) && own == null) yield return "this account wasn't refused on this PC";
+    }
+
+    /// bcdedit /timeout on this PC: the copy Windows saves first is what undo puts back, with no undo script at all.
+    static IEnumerable<string> BootCopy(Context ctx)
+    {
+        string Boot() => Admin(ctx, "bcdedit /enum '{bootmgr}'").Printed;
+        string was = Boot();
+        if (!was.Contains("timeout", StringComparison.OrdinalIgnoreCase)) { yield return $"{Skip}this PC's boot settings show no timeout to change"; yield break; }
+        if (Guards.BootFingerprint() == null) { yield return $"{Skip}this PC's boot settings can't be read from the registry"; yield break; }
+        var boot = new JsonObject
+        {
+            ["does"] = "Sets how long the start-up menu waits.",
+            ["read"] = "bcdedit /enum '{bootmgr}'",
+            ["run"] = "bcdedit /timeout 27",
+            ["touches"] = new JsonArray(new JsonObject { ["kind"] = "other", ["name"] = "The start-up menu's wait" }),
+        };
+        var p = ctx.Preview(boot);
+        if (!Is(p, "ready") || (int)Json.Num(p["verdict"]?["tier"], 0) != 3 || p["verdict"]?["admin"]?.GetValue<bool>() != true) { yield return $"a boot settings change wasn't offered as a red card with admin rights: {p.ToJsonString()}"; yield break; }
+        File.WriteAllText(Path.Combine(ctx.Store.Work, "approve.json"), new JsonObject { ["nonce"] = p["nonce"]?.ToString(), ["owner"] = ctx.Person.Sid }.ToJsonString());
+        if (Commands.ApproveFromFile(Path.Combine(ctx.Store.Work, "approve.json"), Command.From(boot, out _)!.Hash(), ctx.Store) != RecorderSetup.Ok) { yield return "the test change couldn't be approved"; yield break; }
+        var a = ctx.Apply(p);
+        try
+        {
+            if (!Is(a, "applied")) { yield return $"it wasn't applied: {a.ToJsonString()}"; yield break; }
+            if (!Regex.IsMatch(Boot(), @"timeout\s+27\b")) yield return "the change didn't set the wait";
+            if (a["result"]?["alsoChanged"] is not JsonArray { Count: 0 }) yield return $"the card's own change was listed as something else it changed: {a["result"]?["alsoChanged"]?.ToJsonString()}";
+            var u = ctx.Undo(a);
+            if (!Is(u, "undone")) yield return $"undo didn't finish: {u.ToJsonString()}";
+            if (Boot() != was) yield return "undo didn't put the boot settings back from the saved copy";
+        }
+        finally
+        {
+            // Whatever happened above, the runner's own wait goes back.
+            var m = Regex.Match(was, @"timeout\s+(\d+)");
+            if (m.Success && Boot() != was) Admin(ctx, $"bcdedit /timeout {m.Groups[1].Value}");
+        }
     }
 
     static IEnumerable<string> ElevatedApp(Context ctx)
