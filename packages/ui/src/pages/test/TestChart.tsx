@@ -10,6 +10,9 @@ type Key = keyof Omit<LoadSample, "s">;
 interface Series { part: "cpu" | "gpu"; key: Key; name: string }
 interface Lane { title: string; unit: "temp" | "clock" | "power"; series: Series[]; /** Each series on its own scale: the clocks, whose units and sizes differ. */ own?: boolean }
 
+/** Each part's class, written out so the stylesheet check finds them. */
+export const PART_CLASS = { cpu: "is-cpu", gpu: "is-gpu" } as const;
+
 const H = 84, GAP = 26, LEFT = 0, RIGHT = 96;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -76,7 +79,7 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
                 const l = limits[s.part];
                 if (!l) return null;
                 const y = top + H - ((l - shared[0]) / (shared[1] - shared[0])) * H;
-                return <g key={`lim-${s.part}`} className={`tc-limit is-${s.part}`}><line x1={LEFT} x2={LEFT + plotW} y1={y} y2={y} /><text x={LEFT + plotW + 6} y={y + 4}>limit {temp(l)}</text></g>;
+                return <g key={`lim-${s.part}`} className={`tc-limit ${PART_CLASS[s.part]}`}><line x1={LEFT} x2={LEFT + plotW} y1={y} y2={y} /><text x={LEFT + plotW + 6} y={y + 4}>limit {temp(l)}</text></g>;
               })}
               <g clipPath={`url(#${clip})`}>
                 {lane.series.map((s) => {
@@ -85,19 +88,19 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
                   const [lo, hi] = lane.own ? range(pts.map((p) => p[s.key] as number), false) : shared;
                   const y = (v: number) => top + H - ((v - lo) / (hi - lo)) * H;
                   const d = pts.map((p, i) => `${i ? "L" : "M"}${x(p.s).toFixed(1)},${y(p[s.key] as number).toFixed(1)}`).join("");
-                  return <path key={s.key} className={`tc-line is-${s.part}`} d={d} />;
+                  return <path key={s.key} className={`tc-line ${PART_CLASS[s.part]}`} d={d} />;
                 })}
               </g>
               {lane.series.map((s, k) => {
                 const last = [...samples].reverse().find((p) => typeof p[s.key] === "number");
                 if (!last) return null;
-                return <text key={`v-${s.key}`} className={`tc-end is-${s.part}`} x={LEFT + plotW + 6} y={top + 14 + k * 16}>{fmt(lane.unit, s.part, last[s.key] as number)}</text>;
+                return <text key={`v-${s.key}`} className={`tc-end ${PART_CLASS[s.part]}`} x={LEFT + plotW + 6} y={top + 14 + k * 16}>{fmt(lane.unit, s.part, last[s.key] as number)}</text>;
               })}
             </g>
           );
         })}
         {marks.map((m) => (
-          <g key={`${m.part}-${m.s}`} className={`tc-mark is-${m.part}`}>
+          <g key={`${m.part}-${m.s}`} className={`tc-mark ${PART_CLASS[m.part]}`}>
             <line x1={x(m.s)} x2={x(m.s)} y1={8} y2={height} />
             <text x={x(m.s) + 5} y={height - 4}>{m.label}</text>
           </g>
@@ -108,7 +111,7 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
       {near && (
         <div className="tc-tip" style={{ left: Math.min(x(near.s) + 10, Math.max(0, w - 190)) }} aria-hidden="true">
           <b>{secondsText(near.s)}</b>
-          {lanes.flatMap((l) => l.series.map((s) => typeof near[s.key] === "number" ? <span key={s.key} className={`is-${s.part}`}>{s.name} {l.title.toLowerCase()} <b>{fmt(l.unit, s.part, near[s.key] as number)}</b></span> : null))}
+          {lanes.flatMap((l) => l.series.map((s) => typeof near[s.key] === "number" ? <span key={s.key} className={PART_CLASS[s.part]}>{s.name} {l.title.toLowerCase()} <b>{fmt(l.unit, s.part, near[s.key] as number)}</b></span> : null))}
         </div>
       )}
     </div>

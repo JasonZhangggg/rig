@@ -52,7 +52,7 @@ describe("The Storage page's drives", { timeout: 15000 }, () => {
   });
 
   it("says each drive's temperature and link in its own box, and nothing more when all is well", async () => {
-    const list = await openStorage();
+    const list = await openStorage({ link: { lanes: 4, maxLanes: 4, gen: 4, maxGen: 4 } });
     const [ssd, hdd] = boxes(list);
     expect(within(ssd).getByRole("heading", { level: 3 }).textContent).toBe("Samsung 990 PRO 2 TB");
     expect(ssd.querySelector(".sm-live")!.textContent).toMatch(/^\d+°C, PCIe 4\.0 x4$/);

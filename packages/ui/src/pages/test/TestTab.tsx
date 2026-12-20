@@ -11,10 +11,13 @@ import {
 import { useActions, useAppSelector, useTemp, useTempText } from "../../state";
 import { Row, Rows } from "../../components/Rows";
 import { ago } from "../games/words";
-import { TestChart } from "./TestChart";
+import { PART_CLASS, TestChart } from "./TestChart";
 import { useTests } from "./useTests";
 
 const LOOK_CHIP: Record<Look, string> = { good: "ok", warn: "warn", bad: "bad", info: "info" };
+/** Each verdict's and step's class, written out so the stylesheet check finds them. */
+const LOOK_CLASS: Record<Look, string> = { good: "is-good", warn: "is-warn", bad: "is-bad", info: "is-info" };
+const STEP_CLASS = { done: "is-done", now: "is-now", next: "is-next" } as const;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
 
 export const TestTab = memo(function TestTab() {
@@ -114,7 +117,7 @@ function DriveCard({ drive, letter, result, running, busy, onStart, onStop }: { 
   const kind = drive.external ? "USB drive" : drive.media === "nvme" ? "NVMe SSD" : drive.media === "ssd" ? "SATA SSD" : drive.media === "hdd" ? "Hard drive" : "Drive";
   const name = result?.short ?? drive.model;
   return (
-    <li className={`pt-drive${v ? ` is-${v.look}` : ""}`} aria-labelledby={`pt-d-${letter}`}>
+    <li className={`pt-drive${v ? ` ${LOOK_CLASS[v.look]}` : ""}`} aria-labelledby={`pt-d-${letter}`}>
       <div className="pt-drive-head">
         <div>
           <h4 id={`pt-d-${letter}`}>{name}</h4>
@@ -153,7 +156,7 @@ export function SpeedBars({ r }: { r: DiskTestResult }) {
     <div className="pt-speed">
       <span className="pt-speed-label">{label}</span>
       <div className="pt-gauge" role="img" aria-label={`${label}: ${mbps(v)}. A drive like it: about ${Math.round(should).toLocaleString("en-US")} MB/s${e.cap ? `; this slot carries about ${e.cap.read.toLocaleString("en-US")}` : ""}.`}>
-        <i className={`pt-fill is-${r.verdict.look}`} style={{ width: pct(v) }} />
+        <i className={`pt-fill ${LOOK_CLASS[r.verdict.look]}`} style={{ width: pct(v) }} />
         {e.cap && <i className="pt-capmark" style={{ left: pct(e.cap.read * (should / e.read)) }} />}
         <i className="pt-should" style={{ left: pct(should) }} />
       </div>
@@ -181,8 +184,8 @@ export function DiskSteps({ run }: { run: RunningTest }) {
       <ol className="pt-steps">
         {STEPS.map((s, i) => {
           const v = run.disk?.[s.key];
-          const state = v != null ? "done" : i === at ? "now" : "next";
-          return <li key={s.phase} className={`is-${state}`} aria-current={state === "now" ? "step" : undefined}><span>{s.label}</span><b className="num">{v != null ? mbps(v) : state === "now" ? "Measuring…" : "–"}</b></li>;
+          const state: keyof typeof STEP_CLASS = v != null ? "done" : i === at ? "now" : "next";
+          return <li key={s.phase} className={STEP_CLASS[state]} aria-current={state === "now" ? "step" : undefined}><span>{s.label}</span><b className="num">{v != null ? mbps(v) : state === "now" ? "Measuring…" : "–"}</b></li>;
         })}
       </ol>
     </div>
@@ -246,7 +249,7 @@ export function LoadRunning({ run, parts, limits, onStop, compact }: { run: Runn
       <div className="bar pt-progress" role="progressbar" aria-label="Load test progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((run.s / total) * 100)}><i style={{ width: `${Math.min(100, (run.s / total) * 100)}%` }} /></div>
       <div className="pt-tiles">
         {tiles.map((t) => (
-          <div key={t.part} className={`pt-tile is-${t.part}`}>
+          <div key={t.part} className={`pt-tile ${PART_CLASS[t.part]}`}>
             <span className="pt-tile-name">{t.name}</span>
             <b className={`num pt-tile-fig${t.t != null && t.limit && t.t >= t.limit - 2 ? " is-hot" : ""}`}>{t.t != null ? temp(t.t) : "–"}</b>
             <span className="pt-tile-sub num">{t.clock != null ? clockOf(t.part, t.clock) : ""}{t.limit ? ` · limit ${temp(t.limit)}` : ""}</span>
@@ -288,13 +291,13 @@ function PartCard({ v, compact }: { v: PartVerdict; compact?: boolean }) {
   const { ask } = useActions();
   const inUnit = useTempText();
   return (
-    <section className={`pt-part is-${v.look}`} aria-label={`${v.part === "cpu" ? "Processor" : "Graphics card"}: ${inUnit(v.headline)}`}>
+    <section className={`pt-part ${LOOK_CLASS[v.look]}`} aria-label={`${v.part === "cpu" ? "Processor" : "Graphics card"}: ${inUnit(v.headline)}`}>
       <p className="pt-part-name"><span className={`chip ${LOOK_CHIP[v.look]}`}>{v.part === "cpu" ? "Processor" : "Graphics card"}</span> <span className="faint">{v.name}</span></p>
       <h4 className="pt-part-head">{inUnit(v.headline)}</h4>
       <p className="pt-part-sub">{inUnit(v.sub)}</p>
       {v.facts.length > 0 && (
         <dl className="pt-facts">
-          {v.facts.map((f) => <div key={f.label} className={f.look ? `is-${f.look}` : undefined}><dt>{f.label}</dt><dd className="num">{inUnit(f.value)}</dd>{f.sub && <dd className="pt-fact-sub">{inUnit(f.sub)}</dd>}</div>)}
+          {v.facts.map((f) => <div key={f.label} className={f.look ? LOOK_CLASS[f.look] : undefined}><dt>{f.label}</dt><dd className="num">{inUnit(f.value)}</dd>{f.sub && <dd className="pt-fact-sub">{inUnit(f.sub)}</dd>}</div>)}
         </dl>
       )}
       {!compact && v.next.length > 0 && <ol className="pt-next" aria-label="What to do">{v.next.map((n) => <li key={n}>{n}</li>)}</ol>}
