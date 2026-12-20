@@ -38,6 +38,8 @@ public static class Program
         // Used by CI on a Windows runner, and handy for checking a PC by hand.
         if (Arg(args, "--selftest") is string outFile)
         {
+            // The self-test never runs the real bcdedit, mbr2gpt or shutdown for the boot ops: only their stand-ins.
+            BootDisk.SelfTesting = true;
             // CI's runner may have User Account Control off. The self-test stands in Windows' usual values, and checks that
             // approval refuses the turned-down ones (CommandSelfTest).
             Commands.TestOnlyUac = n => n switch { "EnableLUA" => 1, "ConsentPromptBehaviorAdmin" => 5, "PromptOnSecureDesktop" => 1, _ => null };
@@ -62,6 +64,7 @@ public static class Program
             problems.AddRange(Reads.SelfChecks());
             problems.AddRange(PcKind.SelfChecks());
             problems.AddRange(DiskList.SelfChecks());
+            problems.AddRange(StorageMode.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
             problems.AddRange(Smart.SelfChecks());
             problems.AddRange(Boots.SelfChecks());
@@ -78,6 +81,15 @@ public static class Program
             problems.AddRange(Security.SelfChecks());
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
+            problems.AddRange(WindowsUpdateStep.SelfChecks());
+            problems.AddRange(Drivers.SelfChecks());
+            problems.AddRange(DiskSetupStep.SelfChecks());
+            problems.AddRange(BootDisk.SelfChecks());
+            var (bootChecks, bootProblems) = BootDiskSelfTest.Run();
+            all["boot"] = bootChecks;
+            problems.AddRange(bootProblems);
+            problems.AddRange(RestorePointStep.SelfChecks());
+            problems.AddRange(DriveCareStep.SelfChecks());
             problems.AddRange(NetworkCheck.SelfChecks(all));
             // Test my PC: a small drive test and a few seconds of load, before the checks that count on timing.
             var (testChecks, testProblems) = PcTest.SelfTest();
@@ -509,10 +521,12 @@ public class Handler(Sensors hw, int? appPid = null)
         "storage" => StorageScan.Read(p?["fresh"] is JsonValue fresh && fresh.TryGetValue(out bool f) && f),
         "cleanup.sizes" => Cleanup.Sizes(owner),
         "network" => NetworkCheck.Read(p?["start"] is JsonValue start && start.TryGetValue(out bool s) && s),
+        "updates" => WindowsUpdates.Read(p?["start"] is JsonValue go && go.TryGetValue(out bool g) && g, p?["online"] is JsonValue on && on.TryGetValue(out bool o) && o),
         "devices" => Json.From(Devices.Read()),
         "test.start" => PcTest.Start(p),
         "test.state" => PcTest.State(),
         "test.stop" => PcTest.Stop(),
+        "drivers" => Json.From(Drivers.Read()),
         "fix.read" => Steps.Read(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "apply" => Steps.Apply(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "recorder.probes" => ProbeStore.Edit(p, hw),
