@@ -69,12 +69,13 @@ describe("safe and up to date", () => {
   });
 
   it("adds restore points, drive encryption and what a dead drive would cost under the four rows, on each demo PC", async () => {
-    const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 864e5 - 5 * 60_000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    // The demo's newest restore points were made 2 days 15:23 ago on Atlas and 1 day 19:34 ago on Pebble.
+    const day = (days: number, h: number, m: number) => new Date(Date.now() - days * 864e5 - h * 36e5 - m * 60_000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const recoveryOf = async () => within(await screen.findByRole("list", { name: "Backups and recovery" })).getAllByRole("listitem");
     const seen = (rows: HTMLElement[]) => rows.map((r) => [r.querySelector(".row-title > span")?.textContent, (r.querySelector(".safety-meta > span:first-child") ?? r.querySelector(".row-meta"))?.textContent]);
     for (const [pc, expected] of [
-      ["demo-atlas", [["Restore points", `Newest ${day(3)}. System Protection on for C:`], ["Drive encryption", "On for C:. The recovery key is saved to your Microsoft account."], ["If a drive died", "512 GB of your files on C: and 64 GB on D:"]]],
-      ["demo-pebble", [["Restore points", `Newest ${day(1)}. System Protection on for C:`], ["Drive encryption", "On for C:. The recovery key is saved to your Microsoft account."], ["If a drive died", "208 GB of your files on C:"]]],
+      ["demo-atlas", [["Restore points", `Newest ${day(2, 15, 23)}. System Protection on for C:`], ["Drive encryption", "On for C:. The recovery key is saved to your Microsoft account."], ["If a drive died", "512 GB of your files on C: and 64 GB on D:"]]],
+      ["demo-pebble", [["Restore points", `Newest ${day(1, 19, 34)}. System Protection on for C:`], ["Drive encryption", "On for C:. The recovery key is saved to your Microsoft account."], ["If a drive died", "208 GB of your files on C:"]]],
     ] as const) {
       localStorage.setItem("rig.pc", pc);
       location.hash = "safety";

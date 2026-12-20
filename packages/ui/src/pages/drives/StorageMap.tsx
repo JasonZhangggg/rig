@@ -8,6 +8,8 @@ import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { ago } from "../games/words";
 import { useMarks } from "../../components/Tip";
 import { Facts, Lede, numbered } from "../../components/Lede";
+import { OptaneCard } from "./Optane";
+import { DriveCare, useDriveCare } from "./DriveCare";
 
 /** How each kind of drive connects, which says where to look for it in the PC. */
 const kindName: Record<DriveMap["media"], string> = { nvme: "M.2 NVMe SSD", ssd: "SATA SSD", hdd: "SATA hard drive", unknown: "Drive" };
@@ -33,7 +35,9 @@ const freeOf = (d: DriveMap) => d.freeGb ?? d.fills.find((f) => f.kind === "free
 const totalOf = (d: DriveMap) => d.fills.reduce((n, f) => n + f.gb, 0) || d.sizeGb;
 
 /** The Storage page's verdict: free space across the drives, and whether they're healthy. "2.6 TB free of 5.6 TB, both drives healthy". */
-export function drivesLine(drives: DriveMap[]) {
+export function drivesLine(all: DriveMap[]) {
+  // An Optane cache module holds no files, so it's left out of the space and the count.
+  const drives = all.filter((d) => d.optane !== "module");
   const free = drives.reduce((n, d) => n + freeOf(d), 0), total = drives.reduce((n, d) => n + totalOf(d), 0);
   const sick = drives.filter((d) => d.health.sev !== "ok");
   const health = sick.length ? `${sick.length === 1 ? sick[0].model : `${sick.length} drives`} ${sick.length === 1 ? "needs" : "need"} a look`
@@ -50,11 +54,13 @@ export function drivesLine(drives: DriveMap[]) {
  */
 export function DriveList() {
   const drives = useAppSelector((c) => c.pc.drives, Object.is);
+  const optane = useAppSelector((c) => c.pc.optane, Object.is);
   const noAdmin = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "needs-admin"));
   const board = useBoardShape();
   const now = useMemo(() => new Map(drivesNow(drives ?? [], board).map((d) => [d.index, d])), [drives, board]);
   const [own, setOwn] = useState<ReadonlySet<number>>(new Set());
   const [pointed, setPointed] = useState<number | null>(null);
+  const care = useDriveCare();
   const [picked, setPicked] = useState<number | null>(null);
   const lit = pointed ?? picked;
   useEffect(() => { getStage().scene.markDrive(lit); }, [lit]);
@@ -65,10 +71,14 @@ export function DriveList() {
   return (
     <>
       <ul className="sm-drives" aria-label="Drives">
-        {drives.map((d, i) => (
-          <Drive key={`${d.model}-${i}`} id={`sm-drive-${i}`} d={d} now={now.get(i)} all={drives} noAdmin={noAdmin} first={i === 0} open={own.has(i)} onToggle={() => toggle(i)}
+        {drives.map((d, i) => d.optane === "module" && optane ? (
+          <OptaneCard key={`${d.model}-${i}`} id={`sm-drive-${i}`} o={optane} lit={lit === i} onPoint={(on) => setPointed(on ? i : null)} onPick={() => setPicked(i)} />
+        ) : (
+          <Drive key={`${d.model}-${i}`} id={`sm-drive-${i}`} d={d} now={now.get(i)} all={drives} noAdmin={noAdmin} first={i === 0} open={own.has(i)} onToggle={() => toggle(i)} care={care}
             lit={lit === i} onPoint={(on) => setPointed(on ? i : null)} onPick={() => setPicked(i)} />
         ))}
+        {/* With acceleration on, Windows hides the module behind the drive it speeds up, so its card follows the drives. */}
+        {optane && !drives.some((d) => d.optane === "module") && <OptaneCard id="sm-optane" o={optane} />}
       </ul>
       {guessed && <p className="bu-note sm-guess">Windows doesn't say which M.2 slot a drive is in, so Rig shows the order boards fill them in.</p>}
     </>
@@ -96,9 +106,11 @@ function Measured() {
 type DriveProps = {
   id: string; d: DriveMap; now?: DriveNow; all: DriveMap[]; noAdmin: boolean; first: boolean; open: boolean; onToggle: () => void;
   lit: boolean; onPoint: (on: boolean) => void; onPick: () => void;
+  /** Check and tidy, where drives can be checked from here. */
+  care: ReturnType<typeof useDriveCare>;
 };
 
-function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, onPick }: DriveProps) {
+function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, onPick, care }: DriveProps) {
   const temp = useTemp();
   const more = useId();
   const total = totalOf(d);
@@ -209,6 +221,7 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
         )}
         {first && <Measured />}
       </div>
+      {care && <DriveCare d={d} care={care} />}
       </div>
       <Facts className="sm-facts" label={`${d.model}: space`} facts={[
         { key: "used", label: "Used", value: spaceText(used), tone: full && "look" },
