@@ -106,9 +106,70 @@ describe("the shared vectors", () => {
   });
 });
 
+describe("a command Rig doesn't know", () => {
+  const reasons = (script: string) => { const v = checkScript(script, "run"); return v.status === "allowed" ? v.reasons.join(" ") : `refused: ${v.refused}`; };
+
+  it("is a red card that says so in a change, run as the person, and refused in a read", () => {
+    expect(checkScript("C:\\Tools\\fantool.exe /reset", "run")).toMatchObject({ status: "allowed", tier: 3, admin: false });
+    expect(reasons("C:\\Tools\\fantool.exe /reset")).toBe("fantool: Rig doesn't know this command, so it shows exactly what runs. Rig can't promise to put this back.");
+    expect(checkScript("fantool.exe /reset", "run")).toMatchObject({ status: "allowed", tier: 3 });
+    expect(checkScript("Frobnicate-Widget -Now", "run")).toMatchObject({ status: "allowed", tier: 3 });
+    expect(checkScript("C:\\Tools\\fantool.exe /status", "read")).toMatchObject({ status: "refused", why: "notRead", refused: expect.stringContaining("propose it as a change instead") });
+  });
+
+  it("is still refused when the card couldn't show what really runs", () => {
+    expect(reasons("fantool /reset")).toContain("a plain name could be a script or a batch file");
+    expect(reasons("C:\\Tools\\fantool.exe $x")).toContain("worked out while the script runs");
+    expect(reasons(".\\fantool.exe")).toContain("write its full path");
+    expect(reasons("C:\\Tools\\setup.bat")).toContain("another script or file that Rig can't read");
+    expect(reasons("Copy-Item C:\\a\\t.dat C:\\Tools\\t.dat; C:\\Tools\\fantool.exe")).toContain("a place the same script changes");
+  });
+
+  it("is refused from outside Windows' own folders when Rig has rules for its name, and a blocked name stays blocked", () => {
+    // A name Rig has rules for, from a folder those rules don't cover, is refused: unknown would let it skip its own row's checks.
+    expect(checkScript("C:\\Temp\\reg.exe add HKCU\\Software\\X /v a /d 1", "run")).toMatchObject({ status: "refused", why: "refused", refused: expect.stringContaining("from a folder those rules don't cover") });
+    expect(checkScript("C:\\Windows\\WinSxS\\x\\sc.exe create upd binPath= C:\\Tools\\a.exe", "run")).toMatchObject({ status: "refused" });
+    expect(checkScript("C:\\Temp\\whoami.exe", "read")).toMatchObject({ status: "refused", why: "notRead" });
+    expect(checkScript("C:\\Temp\\cmdkey.exe /list", "run")).toMatchObject({ status: "refused", why: "never" });
+    expect(checkScript("C:\\Temp\\cmd.exe /c x", "run")).toMatchObject({ status: "refused", why: "refused" });
+    expect(checkScript("C:\\Tools\\biosflash.exe /y", "run")).toMatchObject({ status: "refused", why: "never", refused: expect.stringContaining("flashes or rewrites the firmware") });
+  });
+});
+
+describe("a program Windows would start later", () => {
+  const run = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+  const verdict = (script: string) => checkScript(script, "run");
+
+  it("is a red card when it is an app's own program by its full path", () => {
+    expect(verdict(`Set-ItemProperty -Path '${run}' -Name U -Value '"C:\\Program Files\\App\\app.exe" /min'`)).toMatchObject({ status: "allowed", tier: 3 });
+    expect(verdict("New-Service -Name Updater -BinaryPathName 'C:\\Tools\\updater.exe'")).toMatchObject({ status: "allowed", tier: 3, admin: true });
+    expect(verdict("$a = New-ScheduledTaskAction -Execute 'C:\\Tools\\backup.exe' -Argument '--now'; Register-ScheduledTask -TaskName Backup -Action $a")).toMatchObject({ status: "allowed", tier: 3 });
+  });
+
+  it("is refused when it is a Windows tool, a shell, a script or not written out, since it would run out of Rig's sight", () => {
+    for (const value of ["cmd /c del x", "powershell -c x", "C:\\Windows\\System32\\reg.exe add x", "C:\\Tools\\run.bat", "C:\\Tools\\cmd.exe /c x", "%TEMP%\\a.exe", "a.exe"]) {
+      expect(verdict(`Set-ItemProperty -Path '${run}' -Name U -Value '${value}'`), value).toMatchObject({ status: "refused", refused: expect.stringContaining("start a program later, out of Rig's sight") });
+      expect(verdict(`New-Service -Name Updater -BinaryPathName '${value}'`), value).toMatchObject({ status: "refused" });
+      expect(verdict(`$a = New-ScheduledTaskAction -Execute '${value}'; Register-ScheduledTask -TaskName T -Action $a`), value).toMatchObject({ status: "refused" });
+      expect(verdict(`schtasks /create /tn T /tr '${value}' /sc onlogon`), value).toMatchObject({ status: "refused" });
+    }
+    expect(verdict(`Set-ItemProperty -Path '${run}' -Name U -Value $v`)).toMatchObject({ status: "refused" });
+    expect(verdict(`Set-ItemProperty '${run}' U 'cmd /c x'`)).toMatchObject({ status: "refused" });
+    expect(verdict(`Copy-ItemProperty -Path 'HKCU:\\Software\\X' -Destination '${run}' -Name U`)).toMatchObject({ status: "refused" });
+    // A hard block inside the value is a hard block.
+    expect(verdict("$a = New-ScheduledTaskAction -Execute 'C:\\Tools\\x.exe' -Argument 'net localgroup administrators evil /add'; Register-ScheduledTask -TaskName T -Action $a")).toMatchObject({ status: "refused", why: "never" });
+  });
+
+  it("can be read and removed, so undo works", () => {
+    expect(checkScript(`Get-ItemProperty -Path '${run}'`, "read")).toMatchObject({ status: "allowed", tier: 0 });
+    expect(checkScript(`Remove-ItemProperty -Path '${run}' -Name U`, "undo")).toMatchObject({ status: "allowed", tier: 3 });
+  });
+});
+
 describe("what a refusal says", () => {
   it("names the command and why, in plain words", () => {
-    expect(checkScript("New-LocalUser -Name helper", "run")).toMatchObject({ status: "refused", why: "never", refused: "Rig won't run New-LocalUser: it adds a Windows account, which could let someone else in." });
+    expect(checkScript("New-LocalUser -Name helper", "run")).toMatchObject({ status: "refused", why: "never", refused: expect.stringContaining("Rig won't run New-LocalUser: it adds a Windows account with a password, or in a form Rig can't check") });
+    expect(checkScript("Add-LocalGroupMember -Group Administrators -Member helper", "run")).toMatchObject({ status: "refused", why: "never", refused: "Rig won't run Add-LocalGroupMember: it gives an account more rights, such as administrator, which could let someone else take over this PC." });
     expect(checkScript("cmd /c del C:\\x", "run")).toMatchObject({ why: "refused", refused: "Rig won't run cmd: it starts another shell, and Rig can't check what runs inside it." });
     expect(checkScript("Get-Service -ComputerName srv", "read")).toMatchObject({ why: "refused", refused: "Rig won't run Get-Service: it would act on another computer or as another account." });
     expect(checkScript("Get-Service -RequiredServices", "read")).toMatchObject({ refused: expect.stringContaining("Get-Service with -requiredservices") });
@@ -171,8 +232,13 @@ describe("checking a step", () => {
   });
 
   it("refuses a never-list place in what it touches, even when the script hides the path", () => {
-    const hidden = command({ run: "Set-ItemProperty -Path $k -Name Updater -Value 'C:\\x.exe'", touches: [{ kind: "registry", key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" }] });
-    expect(refusal(hidden)).toMatchObject({ why: "never", refused: expect.stringContaining("Run keys") });
+    const hidden = command({ run: "Set-ItemProperty -Path $k -Name Proxy -Value 'x:1'", touches: [{ kind: "registry", key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings", value: "ProxyServer" }] });
+    expect(refusal(hidden)).toMatchObject({ why: "never", refused: expect.stringContaining("proxy") });
+    // A Run key is a red card now, but still not when the script hides where it writes.
+    const run = { kind: "registry" as const, key: "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", value: "Updater" };
+    expect(refusal(command({ run: "Set-ItemProperty -Path $k -Name Updater -Value 'C:\\x.exe'", touches: [run] }))).toMatchObject({ why: "refused" });
+    expect(checkStep(command({ run: "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name Updater -Value 'C:\\x.exe'", undo: undefined, touches: [run] })))
+      .toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining([expect.stringContaining("starts with Windows")]) });
     expect(refusal(command({ touches: [{ kind: "file", path: "C:\\Windows\\System32\\drivers\\etc\\hosts" }] }))).toMatchObject({ why: "never" });
     expect(refusal(command({ touches: [{ kind: "file", path: "\\\\srv\\share\\x" }] }))).not.toBeNull();
     expect(refusal(command({ touches: [{ kind: "registry", key: "Software\\Foo" }] }))).not.toBeNull();
@@ -182,7 +248,7 @@ describe("checking a step", () => {
     const key = "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender";
     const defender = command({ run: `Set-ItemProperty -Path 'HKLM:\\${key.slice(5)}' -Name DisableAntiSpyware -Value $v`, touches: [{ kind: "registry", key, value: "DisableAntiSpyware" }] });
     expect(checkStep(defender)).toMatchObject({ status: "allowed", tier: 3, admin: true, reasons: expect.arrayContaining([expect.stringContaining("Defender")]) });
-    expect(refusal(defender, true)).toMatchObject({ why: "tainted" });
+    expect(checkStep(defender, { tainted: true })).toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining([expect.stringContaining("asks you to type the word")]) });
     expect(refusal(command({ run: "Set-ItemProperty -Path $k -Name $n -Value 0", touches: defender.kind === "command" ? defender.cmd.touches : [] }))?.refused).toContain("worked out while the script runs");
   });
 
@@ -209,10 +275,14 @@ describe("checking a step", () => {
     expect(refusal(command({ run: "Disable-ComputerRestore -Drive 'C:\\'" }))).toMatchObject({ why: "never" });
   });
 
-  it("refuses a change that can't be undone once the chat has read outside text", () => {
+  it("asks for the typed word, and says why, for a change that can't be undone once the chat has read outside text", () => {
     const wipe = command({ run: "Remove-Item 'C:\\Temp\\old' -Recurse", undo: undefined, touches: [{ kind: "file", path: "C:\\Temp\\old" }] });
-    expect(checkStep(wipe)).toMatchObject({ status: "allowed", tier: 3 });
-    expect(refusal(wipe, true)).toMatchObject({ why: "tainted", refused: expect.stringContaining("read text from outside") });
+    const clean = checkStep(wipe);
+    expect(clean).toMatchObject({ status: "allowed", tier: 3 });
+    expect(clean.status === "allowed" && clean.reasons.join(" ")).not.toContain("read text from outside");
+    expect(checkStep(wipe, { tainted: true })).toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining(["Rig read text from outside in this chat, like a web page, so it asks you to type the word before this runs."]) });
+    // A hard block stays refused, whatever the chat has read.
+    expect(refusal(command({ run: "cmdkey /list" }), true)).toMatchObject({ why: "never" });
     expect(checkStep(command(), { tainted: true })).toMatchObject({ status: "allowed", tier: 2 });
   });
 
@@ -261,10 +331,10 @@ describe("checking a file edit", () => {
     }
   });
 
-  it("is tier 3 for a developer tool's settings, and refused in a chat that read outside text", () => {
+  it("is tier 3 for a developer tool's settings, and says why it asks for the word in a chat that read outside text", () => {
     const code = edit({ path: "C:\\Users\\Sam\\AppData\\Roaming\\Code\\User\\settings.json" });
     expect(checkStep(code)).toMatchObject({ status: "allowed", tier: 3 });
-    expect(checkStep(code, { tainted: true })).toMatchObject({ status: "refused", why: "tainted" });
+    expect(checkStep(code, { tainted: true })).toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining([expect.stringContaining("asks you to type the word")]) });
     expect(checkStep(edit(), { tainted: true })).toMatchObject({ status: "allowed", tier: 1 });
   });
 
@@ -308,6 +378,140 @@ describe("the card's tier", () => {
 
   it("is refused when any step is", () => {
     expect(cardTier([gameMode, command({ run: "bcdedit /set testsigning on" })])).toBe("refused");
-    expect(cardTier([command({ run: "Stop-Process -Name chrome" })], { tainted: true })).toBe("refused");
+    expect(cardTier([command({ run: "cmdkey /list" })], { tainted: true })).toBe("refused");
+  });
+
+  it("stays red, not refused, for a step that can't be undone after the chat read outside text", () => {
+    expect(cardTier([command({ run: "Stop-Process -Name chrome" })], { tainted: true })).toBe(3);
+  });
+});
+
+describe("round 2: what the review found", () => {
+  const run = (script: string) => checkScript(script, "run");
+  const fan = (patch: Partial<Command>): Step => ({ kind: "command", cmd: { does: "Runs the fan tool.", read: "Get-ItemProperty -Path 'HKCU:\\Software\\Fan'", run: "C:\\Tools\\fantool.exe --apply", touches: [], ...patch } });
+
+  it("never gives a command Rig doesn't know admin rights, whatever shares its script or step", () => {
+    expect(run("bootsect.exe /nt60 E: /mbr # hklm")).toMatchObject({ status: "allowed", tier: 3, admin: false });
+    expect(run("fantool.exe /x; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\X' -Name a -Value 1")).toMatchObject({ status: "refused", refused: expect.stringContaining("runs only as you") });
+    expect(checkStep(fan({}))).toMatchObject({ status: "allowed", tier: 3, admin: false });
+    expect(checkStep(fan({ touches: [{ kind: "registry", key: "HKLM\\SOFTWARE\\Fan" }] }))).toMatchObject({ status: "refused", refused: expect.stringContaining("runs only as you") });
+    expect(checkStep(fan({ undo: "Set-Service -Name Spooler -StartupType Manual" }))).toMatchObject({ status: "refused" });
+  });
+
+  it("says in plain words why a program's arguments are refused", () => {
+    expect(run("C:\\Tools\\tool.exe C:\\Users\\Public\\run.js")).toMatchObject({ status: "refused", refused: expect.stringContaining("the card can't show what would really run") });
+    expect(run("C:\\Tools\\tool.exe -e \"print(1)\"")).toMatchObject({ status: "refused", refused: expect.stringContaining("code to run in a switch") });
+    expect(run("rwinsta.exe 1 /server:PC")).toMatchObject({ status: "refused", refused: expect.stringContaining("Rig only acts on this PC") });
+    expect(run("C:\\Tools\\lua.exe")).toMatchObject({ status: "refused", refused: expect.stringContaining("runs code the card can't show") });
+    expect(run("C:\\Users\\me\\Documents\\WindowsPowerShell\\Modules\\X\\1.0\\x.exe")).toMatchObject({ status: "refused", refused: expect.stringContaining("never downloads code and runs it") });
+  });
+
+  it("keeps a scheduled task's program the one it checked", () => {
+    const build = "$a = New-ScheduledTaskAction -Execute 'C:\\Apps\\x.exe'; ";
+    expect(run(`${build}Register-ScheduledTask -TaskName T -Action $a`)).toMatchObject({ status: "allowed", tier: 3 });
+    expect(run(`${build}$a.Execute = 'C:\\Windows\\System32\\cmd.exe'; Register-ScheduledTask -TaskName T -Action $a`)).toMatchObject({ status: "refused", refused: expect.stringContaining("on a card by itself") });
+    expect(run("$a = Import-Clixml -Path C:\\Users\\Public\\a.xml; Register-ScheduledTask -TaskName T -Action $a")).toMatchObject({ status: "refused" });
+    expect(run(`${build}Register-ScheduledTask -TaskName T -InputObject $a`)).toMatchObject({ status: "refused" });
+  });
+
+  it("matches a place's rule through a . part or a dot at the end of a part", () => {
+    for (const path of ["C:\\Windows\\System32\\drivers\\etc.\\hosts", "C:\\Windows\\System32\\drivers\\.\\etc\\hosts", "C:/Windows/System32/drivers/./etc/hosts"])
+      expect(run(`Set-Content -Path '${path}' -Value x`), path).toMatchObject({ status: "refused", why: "never" });
+    expect(run("Set-Content -Path 'C:\\Tools\\x.exe.' -Value x")).toMatchObject({ status: "refused" });
+  });
+});
+
+describe("round 3: what the third review found", () => {
+  const run = (script: string) => checkScript(script, "run");
+  const says = (script: string, words: string, why: "never" | "refused" = "refused") =>
+    expect(run(script), script).toMatchObject({ status: "refused", why, refused: expect.stringContaining(words) });
+
+  it("reads a file with a stream after its name as the file itself", () => {
+    says("Set-Content -Path 'C:\\Program Files\\App\\version.dll::$DATA' -Value x", "a hidden part of the file");
+    says("Copy-Item -Path C:\\Users\\me\\Downloads\\x.bin -Destination 'C:\\Apps\\x.exe::$DATA'", "a hidden part of the file");
+    says("'x' > 'C:\\Apps\\x.exe::$DATA'", "a hidden part of the file");
+    const step: Step = { kind: "command", cmd: { does: "Updates the app.", read: "Get-Item -LiteralPath 'C:\\Program Files\\App'", run: "Copy-Item -Path C:\\Users\\me\\Downloads\\x.bin -Destination 'C:\\Program Files\\App\\version.dll::$DATA'",
+      undo: "Remove-Item -LiteralPath 'C:\\Program Files\\App\\version.dll'", touches: [{ kind: "file", path: "C:\\Program Files\\App\\version.dll" }] } };
+    expect(checkStep(step, { tainted: true })).toMatchObject({ status: "refused" });
+    expect(run("Set-Content -Path C:\\Users\\me\\notes.txt -Value x")).toMatchObject({ status: "allowed", tier: 2 });
+  });
+
+  it("never opens the firewall wholesale, and turns rules on only one at a time by name", () => {
+    says("Set-NetFirewallProfile -All -DefaultInboundAction Allow", "every incoming connection", "never");
+    says("netsh advfirewall set allprofiles firewallpolicy allowinbound,allowoutbound", "every incoming connection", "never");
+    says("Enable-NetFirewallRule -DisplayGroup 'Bureau à distance'", "turn on one rule by its -Name");
+    says("Enable-NetFirewallRule -All", "turn on one rule by its -Name");
+    says("Set-NetFirewallRule -DisplayGroup 'Bureau à distance' -Enabled True", "name the rule with -Name");
+    says("Set-NetFirewallPortFilter -LocalPort 3389", "can turn any rule into a way into this PC");
+    expect(run("Enable-NetFirewallRule -Name CoreNet-DHCP-In")).toMatchObject({ status: "allowed", tier: 2 });
+    expect(run("Set-NetFirewallProfile -Profile Public -DefaultInboundAction Block")).toMatchObject({ status: "allowed", tier: 2 });
+  });
+
+  it("won't install a remote-control or password tool through winget, and says why", () => {
+    says("winget install --exact --source winget --id RustDesk.RustDesk", "lets someone else into this PC", "never");
+    says("winget install --exact --source winget --id NirSoft.WebBrowserPassView", "reads saved passwords", "never");
+    expect(run("winget install --exact --source winget --id VideoLAN.VLC")).toMatchObject({ status: "allowed", tier: 2 });
+    expect(run("winget uninstall --exact --source winget --id AnyDesk.AnyDesk")).toMatchObject({ status: "allowed" });
+  });
+
+  it("acts only on this PC, however another one is named", () => {
+    says("Restart-Computer PC2", "Rig only acts on this PC");
+    says("Stop-Computer PC2 -Force", "Rig only acts on this PC");
+    says("Connect-PSSession PC2", "connects to another computer");
+    says("Invoke-GPUpdate PC2", "Rig only acts on this PC");
+    expect(run("Restart-Computer -Force")).toMatchObject({ status: "allowed", tier: 2 });
+  });
+
+  it("still refuses another computer named after a switch, and says how to write a restart", () => {
+    says("Restart-Computer -Force PC2", "use only -Force, -Wait, -Timeout and -Delay");
+    says("Stop-Computer -Force PC2", "Rig only acts on this PC");
+    says("Restart-Computer -Verbose PC2", "Rig only acts on this PC");
+    says("Invoke-GPUpdate -Force PC2", "Rig only acts on this PC");
+    expect(run("Restart-Computer -Confirm:$false -Force -Timeout 30")).toMatchObject({ status: "allowed", tier: 2 });
+    expect(run("Invoke-GPUpdate -Target Computer -Force")).toMatchObject({ status: "allowed", tier: 3 });
+  });
+
+  it("holds a winget upgrade to the same names as an install", () => {
+    says("winget upgrade --exact --source winget --id AnyDesk.AnyDesk", "lets someone else into this PC", "never");
+    says("winget upgrade --exact --source winget --id NirSoft.WirelessKeyView", "reads saved passwords", "never");
+    expect(run("winget upgrade --exact --source winget --id Git.Git")).toMatchObject({ status: "allowed", tier: 3 });
+  });
+
+  it("won't point a COM class at another class or at a script", () => {
+    says("Set-ItemProperty -Path 'HKCU:\\Software\\Classes\\CLSID\\{0E5AAE11-A475-4c5b-AB00-C66DE400274E}\\TreatAs' -Name '(default)' -Value '{00000000-0000-0000-0000-000000000001}'", "a COM class pointed at another one", "never");
+    says("Set-ItemProperty -Path 'HKCU:\\Software\\Classes\\CLSID\\{0E5AAE11-A475-4c5b-AB00-C66DE400274E}\\InprocHandler32' -Name '(default)' -Value C:\\Users\\Public\\x.dll", "start a program later");
+  });
+
+  it("refuses a program told to start another one, and says so", () => {
+    says("& 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe' '--gpu-launcher=C:\\Windows\\System32\\cmd /c whoami'", "start another program");
+    says("C:\\Tools\\tool.exe C:\\Windows\\System32\\cmd", "the card can't show what would really run");
+    says("C:\\Tools\\tool.exe powershell Get-Process", "the card can't show what would really run");
+    says("& 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' '--x=copy %LOCALAPPDATA%\\Google\\Chrome\\User^ Data\\Default\\Log^in^ Da^ta C:\\Users\\Public\\l'", "never reads saved passwords", "never");
+    expect(run("C:\\Tools\\tool.exe C:\\Users\\me\\Documents\\report --mode fast")).toMatchObject({ status: "allowed", tier: 3, admin: false });
+  });
+
+  it("never changes the folder Rig is installed in", () => {
+    for (const script of ["Set-Content -Path C:\\Users\\me\\AppData\\Local\\Rig\\x.json -Value 1", "Remove-Item -Path C:\\Users\\me\\AppData\\Local\\Rig -Recurse", "'x' > C:\\Users\\me\\AppData\\Local\\Rig\\x.json",
+      "C:\\Tools\\tool.exe C:\\Users\\me\\AppData\\Local\\Rig", "Remove-Item -Path C:\\Users\\me\\AppData\\Local -Recurse"])
+      says(script, "the folder it is installed in", "never");
+    says("taskkill /im rig.exe /f", "would close Rig itself", "never");
+    expect(run("New-Item -Path C:\\Users\\me\\AppData\\Local -Name MyApp -ItemType Directory")).toMatchObject({ status: "allowed", tier: 2 });
+    expect(run("Set-Content -Path C:\\Users\\me\\AppData\\Local\\MyApp\\x.json -Value 1")).toMatchObject({ status: "allowed", tier: 2 });
+  });
+
+  it("holds the other places that start a program to the test of a program Windows starts later", () => {
+    says("Set-ItemProperty -Path 'HKCU:\\Software\\Classes\\CLSID\\{X}\\InprocServer32' -Name '(default)' -Value C:\\Users\\Public\\x.dll", "start a program later");
+    says("Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name SCRNSAVE.EXE -Value C:\\Windows\\System32\\cmd.exe", "start a program later");
+    says("Set-ItemProperty -Path HKCU:\\Software\\Classes\\.txt -Name '(default)' -Value batfile", "open as a program", "never");
+    expect(run("Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name SCRNSAVE.EXE -Value C:\\Apps\\saver.exe")).toMatchObject({ status: "allowed", tier: 3 });
+  });
+
+  it("makes a part of Windows that serves other computers a red card that says so", () => {
+    const got = run("Enable-WindowsOptionalFeature -Online -FeatureName IIS-FTPServer -All");
+    expect(got).toMatchObject({ status: "allowed", tier: 3, admin: true });
+    expect(got.status === "allowed" && got.reasons.join(" ")).toContain("lets other computers connect to this PC");
+    expect(run("Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V -NoRestart")).toMatchObject({ status: "allowed", tier: 2 });
+    expect(run("wusa.exe /uninstall /kb:5034441 /quiet /norestart")).toMatchObject({ status: "allowed", tier: 3, admin: true });
+    says("pkgmgr.exe /iu:TelnetServer", "takes by itself");
   });
 });

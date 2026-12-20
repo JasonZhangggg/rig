@@ -59,8 +59,8 @@ describe("driving an app's window", () => {
       { ok: true, text: "", look: { ...look, clean: false } },
     );
     expect(lastToolResults(seen[1])).toContain("this chat now counts as having read outside text");
-    expect(of(events, "proposal")).toHaveLength(0);
-    expect(lastToolResults(seen[2])).toContain("Rig has read text from outside in this chat");
+    expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
+    expect(lastToolResults(seen[2])).toContain("This chat has read outside text");
     expect(of(events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
   });
 
