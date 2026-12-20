@@ -72,14 +72,14 @@ describe("Check and tidy", () => {
     fireEvent.click(hdd.getByRole("button", { name: "Scan for errors" }));
     const region = await screen.findByRole("region", { name: "Scan D: for errors" }, { timeout: 4000 });
     const card = within(region);
-    expect(await card.findByText("Nothing to undo: your files don't change.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await card.findByText("Nothing to undo.", {}, { timeout: 4000 })).toBeTruthy();
     // Low risk, not the amber chip riskier changes get.
     expect(card.getByText("Low risk").className).toBe("chip ok");
     expect(card.queryByText("Check first")).toBeNull();
     // The health is read now, and shown as a fact; what changes is nothing, with no value struck through.
     expect(card.getByText("Health now").parentElement!.textContent).toBe("Health now Healthy");
     expect(card.getByText("Healthy").className).toBe("chip ok");
-    expect(glanceOf(region, "What changes")).toContain("Nothing. Windows only looks.");
+    expect(glanceOf(region, "What changes")).toBe("Drive D:Health now HealthyNothing");
     expect(region.querySelector(".cc-before")).toBeNull();
     expect(region.textContent).not.toMatch(/→|What the scan finds|::/);
     // Reading first changed nothing.
@@ -116,7 +116,7 @@ describe("Check and tidy", () => {
     const hdd = await area("Seagate BarraCuda 4 TB");
     fireEvent.click(hdd.getByRole("button", { name: "Optimize" }));
     const region = await screen.findByRole("region", { name: "Optimize D: (defragment)" }, { timeout: 4000 });
-    await within(region).findByText("Nothing to undo: your files don't change.", {}, { timeout: 4000 });
+    await within(region).findByText("Nothing to undo.", {}, { timeout: 4000 });
     expect(computed(region, "box-shadow")).toBe("none");
     expect(computed(region, "padding-left")).toBe("0");
     const glance = region.querySelector(".cc-glance")!;

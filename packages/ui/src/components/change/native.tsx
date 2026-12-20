@@ -234,14 +234,15 @@ const driveCare: NativePart<DriveCareOp> = {
     ...(op.action === "scan" && read?.trim() ? [{ label: "Health now", value: scanWords(read), tone: scanState(read) === "healthy" ? "ok" as const : "warn" as const }] : []),
   ],
   changes: (op, before, after) => op.action === "scan" ? [] : (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
-  still: (op) => (op.action === "scan" ? "Nothing. Windows only looks." : ""),
+  still: (op) => (op.action === "scan" ? "Nothing" : ""),
   more: (op, read) => {
     if (op.action !== "defrag") return null;
     const f = fragmentation(read);
     if (!f) return null;
     return <p className="cc-note">{f.suggested ? `Windows checked ${op.drive}: and suggests optimizing it: ${f.percent}% of it is in pieces.` : `Windows checked ${op.drive}: and says it doesn't need optimizing now: only ${f.percent}% is in pieces. You can still go ahead.`}</p>;
   },
-  undo: () => "Nothing to undo: your files don't change.",
+  // The risk line already says why (no file changes), so the undo column only answers the question.
+  undo: () => "Nothing to undo.",
   found: (op, result) => {
     if (op.action !== "scan") return null;
     const state = scanState(result.after);

@@ -57,7 +57,7 @@ export function DriveCare({ d, care }: { d: DriveMap; care: NonNullable<ReturnTy
   const chips: Chip[] = read ? [
     ...(ssd && read.trim ? [read.trim === "on"
       ? { key: "trim", text: "TRIM on", tone: "ok" as const, why: "TRIM is on: Windows tells this SSD which space is free, so it stays fast." }
-      : { key: "trim", text: "TRIM off", tone: "look" as const, why: "TRIM is off: Windows isn't telling this SSD which space is free, so it slows down as it fills." }] : []),
+      : { key: "trim", text: "TRIM off", tone: "look" as const, why: "TRIM is off." }] : []),
     ...letters.map((l) => {
       const c = optimizedChip(read.last[l]);
       return { key: `opt-${l}`, text: many ? `${l}: ${c.text.charAt(0).toLowerCase()}${c.text.slice(1)}` : c.text, tone: c.tone, why: `${many ? `${l}: ` : ""}${optimizedLine(read.last[l])}` };
