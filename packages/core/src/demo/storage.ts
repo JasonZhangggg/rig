@@ -4,10 +4,26 @@
 import type { FillKind, Inventory, StorageScan } from "../telemetry";
 import type { CleanupRead, SpotKind } from "../freeSpace";
 import { weekFor } from "./schedule";
+import { KNOWN_FOLDERS, type KnownFolder, type KnownFolderSize, type Launcher } from "../moveFolders";
 
-type Fill = [FillKind, number, [string, number][]?];
+type Fill = [FillKind, number, ([string, number] | [string, number, Launcher])[]?];
 
 const byLetter: Record<string, Record<string, Fill[]>> = {
+  // Atlas after years on one drive, as the web demo shows it: C: nearly full with big Videos and Downloads folders and
+  // games, the hard drive beside it roomy. 58 GB free of 1.82 TB.
+  towerFull: {
+    "C:": [
+      ["windows", 41],
+      ["apps", 196, [["Adobe", 52], ["NVIDIA Corporation", 14], ["Microsoft Office", 9]]],
+      ["games", 386, [["Baldur's Gate 3", 148, "steam"], ["Starfield", 125, "xbox"], ["Counter-Strike 2", 61, "steam"], ["Fortnite", 52, "epic"]]],
+      ["files", 1085, [["Videos", 412], ["Downloads", 318], ["Projects", 140], ["Pictures", 96], ["Documents", 41]]],
+      ["system", 36],
+    ],
+    "D:": [
+      ["games", 1702, [["Call of Duty", 238], ["Microsoft Flight Simulator", 186], ["Cyberpunk 2077", 78], ["Red Dead Redemption 2", 121], ["Forza Horizon 5", 132]]],
+      ["files", 64, [["Backups", 64]]],
+    ],
+  },
   tower: {
     "C:": [
       ["windows", 41],
@@ -41,17 +57,51 @@ const byLetter: Record<string, Record<string, Fill[]>> = {
   },
 };
 
-/** The demo's folder scan, as if it finished at `at`. */
-export function demoScan(inv: Inventory, at: number, running = false): StorageScan {
-  const table = byLetter[weekFor(inv)];
-  return {
-    at,
-    running,
-    volumes: inv.volumes.filter((v) => table[v.letter]).map((v) => ({
-      letter: v.letter,
-      fills: table[v.letter].map(([kind, gb, top]) => ({ kind, gb, ...(top ? { top: top.map(([name, g]) => ({ name, gb: g })) } : {}) })),
-    })),
-  };
+/** Atlas's C: in the web demo, nearly full: its free space, in place of the fixture's. */
+export const DEMO_FULL_FREE_GB = 58;
+
+/** A known folder the person moved in the demo: which, how big, and from and to which drive letter ("C:", "D:"). */
+export interface DemoMoved { name: string; gb: number; from: string; to: string }
+
+/** The demo's folder scan, as if it finished at `at`, on Atlas's full C: when `full`, with the folders moved since. */
+export function demoScan(inv: Inventory, at: number, running = false, full = false, moved: DemoMoved[] = []): StorageScan {
+  const table = byLetter[full && weekFor(inv) === "tower" ? "towerFull" : weekFor(inv)];
+  const volumes = inv.volumes.filter((v) => table[v.letter]).map((v) => ({
+    letter: v.letter,
+    fills: table[v.letter].map(([kind, gb, top]) => ({ kind, gb, ...(top ? { top: top.map(([name, g, launcher]) => ({ name, gb: g, ...(launcher ? { launcher } : {}) })) } : {}) })),
+  }));
+  for (const m of moved) {
+    const from = volumes.find((v) => v.letter === m.from)?.fills.find((f) => f.kind === "files");
+    if (from) { from.gb -= m.gb; from.top = from.top?.filter((t) => t.name !== m.name); }
+    const at = volumes.find((v) => v.letter === m.to);
+    if (!at) continue;
+    let files = at.fills.find((f) => f.kind === "files");
+    if (!files) at.fills.push(files = { kind: "files", gb: 0, top: [] });
+    files.gb += m.gb;
+    files.top = [...(files.top ?? []), { name: m.name, gb: m.gb }].sort((a, b) => b.gb - a.gb).slice(0, 5);
+  }
+  return { at, running, volumes };
+}
+
+/** The demo account's own folder, in each demo PC's Users folder. */
+export const DEMO_PROFILE = "C:\\Users\\Alex";
+
+/**
+ * Where the demo account's known folders are and how big, as the helper's `step.folders` would answer: sized from the
+ * scan's folders of the same names, the rest small. On Atlas's full C:, Documents is kept in OneDrive.
+ */
+export function demoKnownFolders(inv: Inventory, full: boolean, movedTo: Partial<Record<KnownFolder, string>>): KnownFolderSize[] {
+  const table = byLetter[full && weekFor(inv) === "tower" ? "towerFull" : weekFor(inv)];
+  const top = table["C:"]?.find(([k]) => k === "files")?.[2] ?? [];
+  const small: Record<KnownFolder, number> = { downloads: 2.4, documents: 1.8, pictures: 3.1, videos: 1.2, music: 6.2, desktop: 0.9 };
+  return (Object.keys(KNOWN_FOLDERS) as KnownFolder[]).map((id) => {
+    const name = KNOWN_FOLDERS[id].name;
+    const gb = top.find(([n]) => n === name)?.[1] ?? small[id];
+    const oneDrive = full && id === "documents";
+    const letter = movedTo[id];
+    const path = letter ? `${letter}\\Users\\Alex\\${name}` : oneDrive ? `${DEMO_PROFILE}\\OneDrive\\${name}` : `${DEMO_PROFILE}\\${name}`;
+    return { id, path, gb, files: Math.round(gb * 37 + 12), ...(oneDrive ? { oneDrive: true } : {}) };
+  });
 }
 
 type Spot = [SpotKind, number, string, number?];

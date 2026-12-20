@@ -105,7 +105,9 @@ export function ReadBack({ step, recipe, outcome, looks }: { step: HelperStep; r
   if (found) return found.node;
   // One of Rig's settings reads as the setting, Hidden → Shown; its registry values wait under Technical details.
   const setting = recipe && recipeChangeWords(recipe, a.result.touches);
-  const pairs = native
+  const short = native?.part.readBack?.(native.op, a.result.before, a.result.after);
+  const pairs = short ? [short]
+    : native
     ? native.part.changes(native.op, a.result.before, a.result.after, native.look).map((c) => ({ name: c.place.split("›").pop()!.replace(/:$/, "").trim(), before: c.before, after: c.after }))
     : setting ? [setting]
     : a.result.touches.map((t) => ({ name: touchShort(t.touch), before: value(t.before), after: value(t.after) }));
@@ -155,7 +157,8 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
   const native = step.kind === "native" ? nativeOf(step.op, looks) : null;
   const own = native?.part.red?.(native.op, word);
   const reach = step.kind === "command" ? undoReach(step.cmd, a.undo, runs) : nativeReach(a.undo, own?.words ? own : undefined, native?.part.back?.(native.op, native.look));
-  const button = native?.part.button;
+  const ownButton = native?.part.button;
+  const button = typeof ownButton === "function" ? ownButton(native!.op) : ownButton;
   const again = outcome.undo?.outcome === "failed";
   const drifted = outcome.undo?.outcome === "drifted";
   const readLabel = step.kind === "command" ? "After undo, the read script printed" : "After undo, Rig read";
@@ -182,7 +185,7 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
       {(!outcome.undo || again) && button !== "none" && (
         <div className="cc-undo">
           {!again && <p className={reach.can ? "faint" : "cc-undo-line none"}>{reach.line}<Untied names={reach.untied} after />{reach.can && !canApply && <> Undo it in the Rig app on {pcName}.</>}</p>}
-          {reach.can && canApply && <button className="btn sm" type="button" disabled={busy} onClick={() => onUndo()}>{busy ? (button ? "Turning it back on…" : "Undoing…") : again ? (button ? "Try again" : "Try undo again") : button ?? "Undo"}</button>}
+          {reach.can && canApply && <button className="btn sm" type="button" disabled={busy} onClick={() => onUndo()}>{busy ? (button ? native?.part.busy ?? "Turning it back on…" : "Undoing…") : again ? (button ? "Try again" : "Try undo again") : button ?? "Undo"}</button>}
         </div>
       )}
     </>

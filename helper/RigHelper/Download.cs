@@ -505,6 +505,8 @@ sealed class DownloadStep : INativeStep
     public string Name => OpName;
     /// A big driver on a slow line: longer than other ops, and still bounded. The download itself stops sooner (Downloader's budget).
     public int TimeoutMs => 30 * 60_000;
+    /// Previewing and verifying ask the maker's site again, which can be as slow as the download's first answer.
+    public int CheckTimeoutMs => TimeoutMs;
 
     static readonly Regex Sha = new(@"^[0-9a-fA-F]{64}\z", RegexOptions.CultureInvariant);
     static readonly Regex What = new(@"^[\x20-\x7e]{1,120}\z", RegexOptions.CultureInvariant);

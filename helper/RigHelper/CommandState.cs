@@ -512,6 +512,13 @@ public sealed class Sentinels(Person person, string work)
     static readonly HashSet<string> NewVersions = new(StringComparer.OrdinalIgnoreCase)
         { "WinDefend", "WdNisSvc", "MDCoreSvc", "Sense", "SecurityHealthService", "MicrosoftEdgeElevationService" };
 
+    /// A service a driver package installs runs from that package's folder in Windows' driver store, whose name ends in a
+    /// hash that changes with each version ("nv_dispi.inf_amd64_9b3f1c3fbb6e3a0d"). Only Windows' own driver setup can
+    /// put files there, and switching the driver to another version moves the service to that version's folder, so the
+    /// hash is left out: the service is still seen, and a move to another package or anywhere else is still a change.
+    internal static string DriverStoreNeutral(string path) =>
+        Regex.Replace(path, @"(\\DriverStore\\FileRepository\\[^\\]+?\.inf_[a-z0-9]+_)[0-9a-f]{16}(?=\\)", "$1*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     /// Google's updater adds a service for each version it installs, named for that version and nothing else: a new one is
     /// still seen, but what it runs and how it starts aren't watched.
     static readonly Regex PerVersion = new(@"^GoogleUpdater(Internal)?Service\d+(\.\d+){3}\z", RegexOptions.CultureInvariant);
@@ -580,7 +587,7 @@ public sealed class Sentinels(Person person, string work)
                     items[name + Sep + "program"] = "";
                     continue;
                 }
-                items[name + Sep + "program"] = NewVersions.Contains(name) ? "" : s.GetValue("ImagePath", "", RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? "";
+                items[name + Sep + "program"] = NewVersions.Contains(name) ? "" : DriverStoreNeutral(s.GetValue("ImagePath", "", RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? "");
                 if (!SelfStarting.Contains(name)) items[name + Sep + "start"] = s.GetValue("Start")?.ToString() ?? "";
                 using var p = s.OpenSubKey("Parameters");
                 if (p?.GetValue("ServiceDll", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string dll) items[name + Sep + "dll"] = dll;
@@ -623,13 +630,18 @@ public sealed class Sentinels(Person person, string work)
             using var bcd = Registry.LocalMachine.OpenSubKey("BCD00000000");
             if (bcd == null) return;
             using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            void Walk(RegistryKey k)
+            using var once = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            bool anyOnce = false;
+            void Walk(RegistryKey k, bool inOnce)
             {
-                foreach (string v in k.GetValueNames().OrderBy(x => x, StringComparer.Ordinal)) sha.AppendData(Encoding.UTF8.GetBytes($"{k.Name}|{v}|{TouchStates.ReadValue(k, v).ToJsonString()}\n"));
-                foreach (string s in k.GetSubKeyNames().OrderBy(x => x, StringComparer.Ordinal)) { using var c = k.OpenSubKey(s); if (c != null) Walk(c); }
+                var into = inOnce ? once : sha;
+                foreach (string v in k.GetValueNames().OrderBy(x => x, StringComparer.Ordinal)) { into.AppendData(Encoding.UTF8.GetBytes($"{k.Name}|{v}|{TouchStates.ReadValue(k, v).ToJsonString()}\n")); anyOnce |= inOnce; }
+                foreach (string s in k.GetSubKeyNames().OrderBy(x => x, StringComparer.Ordinal)) { using var c = k.OpenSubKey(s); if (c != null) Walk(c, inOnce || IsOneTimeBoot(c.Name)); }
             }
-            Walk(bcd);
+            Walk(bcd, false);
             items["boot settings"] = Convert.ToHexString(sha.GetHashAndReset());
+            // The boot manager's one-time boot sequence on its own, so the memory test op may change it and nothing else.
+            if (anyOnce) items[OneTimeBoot] = Convert.ToHexString(once.GetHashAndReset());
         });
         return all;
     }
@@ -673,6 +685,14 @@ public sealed class Sentinels(Person person, string work)
 
     static string Label(string item) => item.Replace(Sep, '\\');
 
+    /// The bcd item that holds only the boot manager's one-time boot sequence (BootDisk.SequenceKey).
+    public const string OneTimeBoot = "one-time boot";
+    static bool IsOneTimeBoot(string keyName) => keyName.EndsWith(BootDisk.SequenceKey, StringComparison.OrdinalIgnoreCase);
+
+    /// Whether a native op's check let it change this item: its whole sentinel ("bcd") or one item of it ("bcd/one-time boot").
+    static bool MayChange(IReadOnlyCollection<string>? may, string sentinel, string item) =>
+        may != null && (may.Contains(sentinel) || may.Contains($"{sentinel}/{item}"));
+
     static string Shown(string sentinel, string item, string value)
     {
         int colon = value.IndexOf(':');
@@ -705,7 +725,8 @@ public sealed class Sentinels(Person person, string work)
 
     /// The items that differ between two readings. A service named in `touches` may have its start type changed, and a
     /// scheduled task named in them may be turned on or off, and nothing else.
-    public static List<(string Sentinel, string Item)> Differences(Reading before, Reading after, IEnumerable<Touch> touches, IReadOnlySet<(string, string)>? moving = null)
+    /// `may`: what a native op's own check let it change (NativeCheck.MayChange), which is never a hit.
+    public static List<(string Sentinel, string Item)> Differences(Reading before, Reading after, IEnumerable<Touch> touches, IReadOnlySet<(string, string)>? moving = null, IReadOnlyCollection<string>? may = null)
     {
         var allowed = touches.Where(t => t.Kind == "service").Select(t => t.Text + Sep + "start").ToHashSet(StringComparer.OrdinalIgnoreCase);
         var tasks = touches.Where(t => t.Kind == "task").Select(t => t.Text).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -713,7 +734,7 @@ public sealed class Sentinels(Person person, string work)
         foreach (var (sentinel, item) in Changed(before, after))
         {
             bool gone = !after[sentinel].ContainsKey(item);
-            if (moving?.Contains((sentinel, item)) == true || KeyOnly(item)) continue;
+            if (moving?.Contains((sentinel, item)) == true || KeyOnly(item) || MayChange(may, sentinel, item)) continue;
             if (sentinel == "services" && allowed.Contains(item)) continue;
             if (sentinel == "scheduledTasks" && tasks.Contains(item) && before.Tasks.TryGetValue(item, out byte[]? was) && after.Tasks.TryGetValue(item, out byte[]? now) && OnlyEnabledDiffers(was, now)) continue;
             // A service, task or way in that went away is no one let in.

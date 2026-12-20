@@ -3,13 +3,14 @@
 //! start the elevated helper, keep data on disk, keep the sign-in token and
 //! the person's Anthropic key in the keychain, run the person's Claude Code,
 //! relay Rig's MCP tools to their Claude app, start with Windows when the
-//! person turns that on, read the background recorder's log, and install updates.
+//! person turns that on, read the background recorder's log and how far a folder move has come, and install updates.
 
 mod claude;
 mod clipboard;
 mod helper;
 mod maker_site;
 pub mod mcp;
+mod progress;
 mod recorder;
 mod secrets;
 mod store;
@@ -166,6 +167,14 @@ fn open_logs(app: tauri::AppHandle) -> R<()> {
     app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
+/// How far a folder move has come while the helper copies, from the file its worker writes beside the app's own
+/// data (src/progress.rs): bytes copied and all it copies, or None when nothing is copying.
+#[tauri::command]
+fn step_progress(app: tauri::AppHandle) -> Option<Value> {
+    let dir = app.path().app_local_data_dir().ok()?;
+    progress::read(&dir.join("step-progress")).map(|(done, total)| serde_json::json!({ "done": done, "total": total }))
+}
+
 /// The text on the clipboard, for Paste in Rig's own right-click menu
 /// (src/contextmenu.ts). The page can't read the clipboard by itself.
 #[tauri::command]
@@ -218,7 +227,7 @@ pub fn run() {
             helper_call, kv_get, kv_set, history_add, history_since, changes_list, change_put, token_get, token_set,
             ai_key_get, ai_key_set, claude_code_info, claude_code_sign_in, claude_code_install, claude_code_choose, claude_code_run, claude_code_cancel,
             mcp_launch, mcp_serve, mcp_send, mcp_add_to_claude_desktop,
-            recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, clipboard_text,
+            recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, clipboard_text, step_progress,
             maker_site::maker_site_open, maker_site::maker_site_close
         ])
         .run(tauri::generate_context!())

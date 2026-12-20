@@ -346,7 +346,7 @@ describe("applying a native step through the app", () => {
     expect(chat[0].proposal!.outcomes![0]!.undo?.outcome).toBe("undone");
   });
 
-  it("offers the restart into firmware setup under the steps, counts down a minute, and cancels it", async () => {
+  it("offers the restart into BIOS setup under the steps, calling it BIOS throughout, counts down a minute, and cancels it", async () => {
     const client = new DemoClient();
     const preview = vi.spyOn(client, "previewStep");
     render(<RigApp client={client} />);
@@ -355,15 +355,20 @@ describe("applying a native step through the app", () => {
     const box = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: card("restartToFirmware").ask } });
     fireEvent.keyDown(box, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("button", { name: "Restart into firmware setup" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Restart into BIOS" }, { timeout: 4000 }));
     expect(preview).toHaveBeenCalledWith("demo-atlas", { kind: "native", op: { name: "restartToFirmware" } }, false);
     const restart = await screen.findByRole("button", { name: "Restart in 1 minute" }, { timeout: 4000 });
     expect(screen.getByText("This restarts your PC in one minute.")).toBeTruthy();
-    expect(changes()).toEqual(["Next restart:Starts Windows→ changed to Opens firmware setup"]);
+    // One name for it: the button says BIOS, and so does the card it opens.
+    expect(screen.getByRole("heading", { name: "Restarts into BIOS setup" })).toBeTruthy();
+    expect(screen.getByText(/^Restarts this PC in one minute and opens its BIOS setup\./)).toBeTruthy();
+    expect(screen.queryByText(/firmware setup/i)).toBeNull();
+    expect(changes()).toEqual(["Next restart:Starts Windows→ changed to Opens BIOS setup"]);
     fireEvent.click(restart);
-    expect((await screen.findByRole("timer", {}, { timeout: 4000 })).textContent).toMatch(/^Restarting in (1:00|0:5\d)\. Save your work now\. Firmware setup opens next\.$/);
+    expect((await screen.findByRole("timer", {}, { timeout: 4000 })).textContent).toMatch(/^Restarting in (1:00|0:5\d)\. Save your work now\. BIOS setup opens next\.$/);
     fireEvent.click(screen.getByRole("button", { name: "Cancel restart" }));
-    expect(await screen.findByText("Restart cancelled. Windows may still open firmware setup the next time Atlas restarts.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText("Restart cancelled. Atlas starts Windows as usual next time.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.queryByText(/may still open (firmware|BIOS) setup/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancel restart" })).toBeNull();
   });
 
