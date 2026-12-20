@@ -22,7 +22,7 @@ export interface MemoryTestOp { name: "memoryTest"; when: MemoryTestWhen }
 export const MEMORY_TEST_WORDS = {
   title: { nextRestart: "Set Windows' memory test for the next restart", restartNow: "Restarted to test memory" },
   tier: "Restarts into Windows' memory test, which takes about 15 to 30 minutes before Windows starts. You can't use the PC while it runs.",
-  row: ["Next restart", "Windows", "Memory test first"] as DiffRow,
+  row: ["Next restart", "Windows", "Memory test"] as DiffRow,
   /** What the test does, on the card. */
   does: "Windows Memory Diagnostic checks every part of memory for errors before Windows starts. It changes nothing, and Windows logs the result.",
   undo: { nextRestart: "Yes. Undo takes the test off the next restart.", restartNow: "Cancel stops the restart during that minute and takes the test off the next restart." },

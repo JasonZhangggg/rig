@@ -142,6 +142,8 @@ describe("Windows' memory test, from the memory page", () => {
     await approve("restart");
     expect((await within(dialog()).findByRole("timer")).textContent).toMatch(/^Restarting in [01]:\d\d\. Save your work now\. The memory test runs first, then Windows starts\.$/);
     expect(within(dialog()).getByRole("button", { name: "Cancel restart" })).toBeTruthy();
+    // The choice of when is settled once the change is made.
+    expect(within(dialog()).queryByRole("group", { name: "When" })).toBeNull();
     fireEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
     const day = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const chip = await within(test).findByText(`No memory errors found, ${day}`);
