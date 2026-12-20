@@ -68,12 +68,17 @@ describe("Make room on C:", () => {
     expect(shift.getByText("C:").parentElement!.textContent).toBe("C:58 GB free→then376 GB free");
     expect(shift.getByText("D:").parentElement!.textContent).toBe("D:1.9 TB free→then1.6 TB free");
     expect(await row.findByText("Moves Downloads to D:")).toBeTruthy();
-    expect((await row.findAllByText("D:\\Users\\Alex\\Downloads")).length).toBeGreaterThan(0);
+    // Where it is and where it goes, once: one row of the change list, not the same paths again as separate lines.
+    const changes = await row.findByRole("list", { name: "What changes" });
+    await waitFor(() => expect(within(changes).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Downloads folder:C:\\Users\\Alex\\Downloads→ changed to D:\\Users\\Alex\\Downloads"]));
+    expect(row.queryByText("Now in")).toBeNull();
     fireEvent.click(await row.findByRole("button", { name: "Show what runs" }));
     const go = row.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(go.disabled).toBe(false));
     fireEvent.click(go);
     expect(await row.findByText("Downloads now lives on D:. Windows, File Explorer and your apps use the new place.")).toBeTruthy();
+    // The result leads with the drives, short enough to read at a glance, not two paths cut short.
+    expect(document.querySelector(".cc-readback-pair")!.textContent).toBe("DownloadsC:→ changed to D:");
     // The drive got its room back, and the panel stays open with the result.
     await waitFor(() => expect(p.getByText((_, el) => el?.className === "fs-big" && el.textContent === "C: is 80% full: 376 GB free of 1.8 TB.")).toBeTruthy());
     fireEvent.click(row.getByRole("button", { name: "Undo" }));

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { eventTitle, findChats, machineWord, type AskContext, type ChatWords, type Change, type Game, type PCEvent, type Route, type Upgrade } from "@rig/core";
+import { eventTitle, findChats, gameLibrary, insightContext, machineWord, type AskContext, type ChatWords, type Change, type Game, type GameStats, type PCEvent, type Route, type Upgrade } from "@rig/core";
 import { useApp, useTemp, useUI } from "../state";
 import { focusSection, introOf, settingsSections } from "../pages/settings/sections";
 import { clock, customWord, kindWord, minutes, shortDay, stateWord, whenRan } from "../pages/logs/words";
@@ -11,10 +11,11 @@ import { useManualSearch } from "../manuals/Search";
 import { useManuals } from "../manuals/useManuals";
 import { openManual } from "../manuals/viewerState";
 import { partOf } from "../pages/upgrades/PCUpgrades";
-import { shopCatOf } from "../pages/shared";
+import { openFreeSpace, shopCatOf } from "../pages/shared";
 import { netCheckQuestion } from "./NetCheck";
 import { dateText } from "../dateText";
 import { gameSlug } from "../pages/Games";
+import { hours } from "../pages/games/words";
 import { useScrollFade } from "./scrollFade";
 
 /** What a page is about, so a search in a person's own words finds it. */
@@ -28,10 +29,10 @@ const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
   devices: [`On My ${word}: monitors, mice, keyboards, audio, controllers, USB and Bluetooth`, "devices device manager monitor monitors screen display refresh rate hz hdr mouse mice keyboard audio headset headphones speakers microphone controller gamepad usb port drive bluetooth battery driver problem code not working"],
   chat: [`Ask Rig anything about your ${word}`, "ask chat help question"],
   logs: ["Every sensor, live or back to the last month", "logs readings live now real time realtime sensors temperature history temps heat chart graph day week month usage load cpu gpu memory ram fans performance task manager hwmonitor recordings recorded background log closer look custom log yesterday"],
-  events: ["In Logs: everything that happened, newest first", "events log feed tail alerts windows event log crashes errors blue screen driver shutdown problems closer look"],
+  events: ["In Logs: everything that happened, newest first", "events log feed tail alerts windows event log crash crashed crashes crashing errors blue screen bsod stop error driver shutdown restarted rebooted problems closer look freeze froze frozen freezing hang hung"],
   changes: ["What Rig or you changed, with undo", "changes undo fixes applied review"],
-  tune: [`Make your ${word} faster or quieter, and see what each change gained`, "tune faster speed speed up slow quiet quieter noise noisy loud fan fans startup background apps widgets power plan free up space boost performance optimize lighter memory"],
-  settings: ["Appearance, units, notifications and your account", "settings preferences appearance colors theme units notifications account"],
+  tune: [`Make your ${word} faster or quieter, and see what each change gained`, "tune faster speed speed up slow quiet quieter noise noisy loud fan fans startup background apps widgets power plan boost performance optimize lighter memory"],
+  settings: ["Appearance, units, notifications and your account", "settings preferences options"],
 });
 
 type Kind = "check" | "pages" | "parts" | "chats" | "events" | "manuals" | "changes" | "games" | "upgrades" | "logs" | "settings";
@@ -41,7 +42,98 @@ const kinds: Kind[] = ["check", "pages", "parts", "chats", "events", "manuals", 
  * searchOnly items show once something typed matches them. `ask` is what Ctrl Enter asks Rig about the item, with the item
  * as the question's context.
  */
-interface Item { id: string; kind: Kind; title: string; sub: string; keys?: string; searchOnly?: boolean; hit?: boolean; badge?: { text: string; tone: string }; ask?: { q: string; about: AskContext }; run: () => void }
+interface Item { id: string; kind: Kind; title: string; sub: string; keys?: string; alias?: string; searchOnly?: boolean; hit?: boolean; rank?: number; badge?: { text: string; tone: string }; ask?: { q: string; about: AskContext }; run: () => void }
+
+/**
+ * Other names for a part, which find it as its own name does ("gpu" finds the RTX 4070), and words about it that find it
+ * with its name ("drive health"). Read from its key and type.
+ */
+const partWords: [RegExp, string, string][] = [
+  [/^cpu|processor/, "cpu processor", ""],
+  [/^gpu|graphics/, "gpu graphics card video card", ""],
+  [/^ram|memory/, "ram memory", ""],
+  [/^(ssd|hdd|drive|disk)|storage/, "ssd hdd nvme drive disk storage", "health smart failing dying wear"],
+  [/^(motherboard|board)|motherboard/, "motherboard mobo mainboard", ""],
+  [/^psu|power supply/, "psu power supply", ""],
+  [/^fans|cooling/, "fans fan cooling", ""],
+  [/battery/, "battery", "health charge limit wear capacity"],
+];
+const partNames = (id: string, type: string) => {
+  const of = `${id} ${type}`.toLowerCase();
+  const hits = partWords.filter(([re]) => re.test(of));
+  return { alias: hits.map(([, a]) => a).join(" "), keys: hits.map(([, , k]) => k).join(" ") };
+};
+
+const wordsOf = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}°]+/u).filter(Boolean);
+/** At most one letter added, dropped, changed or two swapped: "temprature", "setings". */
+function oneSlip(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 1 || a === b) return a === b;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const ra = a.slice(i + 1), rb = b.slice(i + 1);
+  return ra === b.slice(i) || a.slice(i) === rb || ra === rb || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+interface Prepared { text: string; title: string[]; alias: string[]; rest: string[]; whole: string }
+const prepared = new WeakMap<Item, Prepared>();
+function prepare(i: Item): Prepared {
+  let p = prepared.get(i);
+  if (!p) {
+    p = { text: `${i.title} ${i.sub} ${i.keys ?? ""} ${i.alias ?? ""}`.toLowerCase(), title: wordsOf(i.title), alias: wordsOf(i.alias ?? ""), rest: wordsOf(`${i.sub} ${i.keys ?? ""}`), whole: wordsOf(i.title).join(" ") };
+    prepared.set(i, p);
+  }
+  return p;
+}
+/** How well one typed word fits one of a list of words: 3 a whole word, 2 a word's start, and whether only a slip fits. */
+function wordFit(t: string, words: string[]): [number, boolean] {
+  if (words.includes(t)) return [3, false];
+  if (words.some((w) => w.startsWith(t))) return [2, false];
+  if (t.length < 5) return [0, false];
+  const near = words.filter((w) => w[0] === t[0]);
+  if (near.some((w) => oneSlip(t, w))) return [2.4, true];
+  if (near.some((w) => w.length > t.length && (oneSlip(t, w.slice(0, t.length)) || oneSlip(t, w.slice(0, t.length + 1))))) return [1.6, true];
+  return [0, false];
+}
+/** The same for a typed word that holds more than one ("wi-fi"): each has to fit. */
+function fit(parts: string[], words: string[]): [number, boolean] {
+  let n = parts.length ? Infinity : 0, slip = false;
+  for (const t of parts) {
+    const [m, s] = wordFit(t, words);
+    if (!m) return [0, false];
+    n = Math.min(n, m);
+    slip ||= s;
+  }
+  return [n, slip];
+}
+/** Things a person goes to, whose name is what they'd type; the rest are records whose titles are sentences. */
+const places = new Set<Kind>(["check", "pages", "parts", "games", "settings"]);
+/**
+ * How well an item fits what's typed, 0 when it doesn't. Every word typed has to be in it somewhere, as it's written or
+ * with one slip in a word of 5 letters or more. Another name of the thing counts most ("gpu" for the graphics card), then
+ * a word in a place's name, then its description and keywords. A title that is just what's typed comes first, and a short
+ * place name over a long one. A fit that needs a slip comes after every fit that doesn't.
+ */
+function score(i: Item, terms: string[], query: string): number {
+  const p = prepare(i);
+  const place = places.has(i.kind);
+  let sum = 0, inTitle = true, slipped = false;
+  for (const t of terms) {
+    const parts = wordsOf(t);
+    const [title, alias, rest] = [p.title, p.alias, p.rest].map((words) => fit(parts, words));
+    const tiers: [number, boolean][] = [[title[0] && title[0] + (place ? 2 : 0), title[1]], [alias[0] && alias[0] + 3, alias[1]], rest];
+    const exact = Math.max(...tiers.map(([n, slip]) => (slip ? 0 : n)));
+    let s = exact || (p.text.includes(t) ? 1 : 0);
+    if (!s) {
+      s = Math.max(...tiers.map(([n]) => n));
+      slipped = true;
+    }
+    if (!s) return 0;
+    if (!title[0]) inTitle = false;
+    sum += s;
+  }
+  const q = wordsOf(query).join(" ");
+  const total = sum / terms.length + (p.whole === q ? 3 : 0) + (place && inTitle ? q.length / Math.max(p.whole.length, 1) : 0);
+  return slipped ? total / 10 : total;
+}
 
 const kindLabel: Record<Kind, string> = { check: "Check", pages: "Pages", parts: "Parts", chats: "Chats", events: "Events", manuals: "Manuals", changes: "Changes", games: "Games", upgrades: "Upgrades", logs: "Logs", settings: "Settings" };
 const recTone = { pending: "muted", recording: "info", done: "ok", cancelled: "muted", failed: "warn" } as const;
@@ -78,13 +170,15 @@ function OpenPalette() {
   const ctx = useApp();
   const { ui, pc, data, set, go, ask, client, openRecording, openChat, chatWords } = ctx;
   const temp = useTemp();
-  const [extra, setExtra] = useState<{ games: Game[]; upgrades: Upgrade[]; events: PCEvent[]; chats: ChatWords[] }>({ games: [], upgrades: [], events: [], chats: [] });
+  const [extra, setExtra] = useState<{ games: Game[]; played: GameStats[]; upgrades: Upgrade[]; events: PCEvent[]; chats: ChatWords[] }>({ games: [], played: [], upgrades: [], events: [], chats: [] });
   useEffect(() => {
     if (!ui.palette) return;
     let live = true;
     // Each comes in on its own, so a slow one doesn't hold back the others.
     const add = (patch: Partial<typeof extra>) => { if (live) setExtra((x) => ({ ...x, ...patch })); };
     client.games(pc.id).then((games) => add({ games }), () => {});
+    // The games played this month, most played first, as Logs > Games lists them.
+    client.history(pc.id, "30d").then((points) => add({ played: gameLibrary(points, insightContext(pc)).games }), () => {});
     client.upgrades(pc.id).then((upgrades) => add({ upgrades }), () => {});
     client.events(pc.id).then((events) => add({ events }), () => {});
     chatWords().then((chats) => add({ chats }), () => {});
@@ -135,11 +229,11 @@ function OpenPalette() {
     const items: Item[] = [];
     const word = machineWord(pc.kind);
     const words = pageWords(word);
-    items.push({ id: "slow-loud", kind: "check", title: `Why is ${pc.name} slow or loud?`, sub: `Checks ${pc.name}'s readings and busiest apps now`, keys: "slow loud noisy noise fan fans laggy lag sluggish stutter hot busy why check now", run: () => { set({ slowLoud: true }); close(); } });
+    items.push({ id: "slow-loud", kind: "check", title: `Why is ${pc.name} slow or loud?`, sub: `Checks ${pc.name}'s readings and busiest apps now`, keys: "slow loud noisy noise fan fans laggy lag sluggish stutter hot busy why check now pc computer laptop freeze froze frozen freezing hang hangs stuck not responding", run: () => { set({ slowLoud: true }); close(); } });
     items.push({ id: "can-run", kind: "check", title: `Can ${pc.name} run a game?`, sub: `Compares a game's minimum and recommended specs with this ${word}`, keys: "can it run game games requirements specs system requirements minimum recommended play will run fps", run: () => { set({ canRun: "" }); close(); } });
     // "can it run forza", "requirements for cs2": the check for that game, whatever else matches.
     const named = canRunGame(q);
-    if (named) items.push({ id: "can-run-named", kind: "check", title: `Can ${pc.name} run ${named}?`, sub: `Compares its minimum and recommended specs with this ${word}`, hit: true, searchOnly: true, run: () => { set({ canRun: named }); close(); } });
+    if (named) items.push({ id: "can-run-named", kind: "check", title: `Can ${pc.name} run ${named}?`, sub: `Compares its minimum and recommended specs with this ${word}`, hit: true, rank: 100, searchOnly: true, run: () => { set({ canRun: named }); close(); } });
     for (const [route] of navItems) {
       const [sub, keys] = words[route] ?? ["", ""];
       items.push({ id: `page-${route}`, kind: "pages", title: navLabel(route, word), sub, keys, searchOnly: true, run: () => open(route, route === "logs" || route === "events" ? { recordingId: null } : {}) });
@@ -151,9 +245,11 @@ function OpenPalette() {
       const on = startup.filter((a) => a.enabled).length;
       items.push({ id: "startup-apps", kind: "pages", title: "Startup apps", sub: `Choose which apps start with Windows, ${on} of ${startup.length} on`, keys: "startup apps start with windows boot slow autostart sign in login background", searchOnly: true, run: () => { close(); set({ startupApps: true }); } });
     }
+    // The drive's Free up space list, which Tune lists only when the drive is nearly full.
+    if (pc.drives?.length) items.push({ id: "free-space", kind: "pages", title: "Free up space", sub: `See what fills ${pc.name}'s drives and what's safe to clear`, keys: "disk space storage full drive full low on space clean up cleanup clear delete junk temp files big files", searchOnly: true, run: () => { openFreeSpace({ set, go }); close(); } });
     for (const [id, p] of Object.entries(pc.parts ?? {})) {
       items.push({
-        id: `p-${id}`, kind: "parts", title: p.name, sub: [p.type, p.temp !== undefined ? `${temp(p.temp)} now` : p.sub].filter(Boolean).join(", "),
+        id: `p-${id}`, kind: "parts", title: p.name, ...partNames(id, p.type), sub: [p.type, p.temp !== undefined ? `${temp(p.temp)} now` : p.sub].filter(Boolean).join(", "),
         // A warned part may be hot, worn or draining: the word says only that it needs a look, as its page says why.
         badge: p.warn ? { text: "Needs a look", tone: "warn" } : undefined,
         ask: { q: `How is ${pc.name}'s ${p.type.toLowerCase()} doing?`, about: askAbout.part(id, p) },
@@ -172,7 +268,15 @@ function OpenPalette() {
       run: () => showChange(c),
     });
     // A game opens its own page, as a part or a recording does.
-    for (const g of extra.games) items.push({ id: `g-${g.id}`, kind: "games", title: g.name, sub: [g.res, g.now && `${g.now.avg} fps`].filter(Boolean).join(", "), badge: g.now && g.tuned ? { text: `+${g.tuned.avg - g.now.avg} fps possible`, tone: "info" } : undefined, ask: { q: `How does ${g.name} run on ${pc.name}, and can it run better?`, about: askAbout.game(g.id, g.name) }, run: () => { location.hash = `games/${gameSlug(g.name)}`; close(); } });
+    // Every game played this month, most played first, with what Rig measured for it, then measured games not played lately.
+    const measured = new Map(extra.games.map((g) => [g.name.toLowerCase(), g]));
+    const games = [...extra.played.map((s) => ({ name: s.name, played: s, g: measured.get(s.name.toLowerCase()) })), ...extra.games.filter((g) => !extra.played.some((s) => s.name.toLowerCase() === g.name.toLowerCase())).map((g) => ({ name: g.name, played: undefined, g }))];
+    for (const { name, played, g } of games) items.push({
+      id: `g-${g?.id ?? gameSlug(name)}`, kind: "games", title: name, sub: [played && `${hours(played.hours)} this month`, g?.res, g?.now && `${g.now.avg} fps`].filter(Boolean).join(", "),
+      badge: g?.now && g.tuned ? { text: `+${g.tuned.avg - g.now.avg} fps possible`, tone: "info" } : undefined,
+      ask: { q: `How does ${name} run on ${pc.name}, and can it run better?`, about: askAbout.game(g?.id ?? gameSlug(name), name) },
+      run: () => { location.hash = `games/${gameSlug(name)}`; close(); },
+    });
     for (const u of extra.upgrades) {
       const part = partOf(u, pc);
       items.push({ id: `u-${u.title}`, kind: "upgrades", title: u.title, sub: [u.part, u.price].filter(Boolean).join(", "), badge: u.fit === "fits" ? { text: "Fits", tone: "ok" } : u.fit === "check" ? { text: "Check first", tone: "warn" } : undefined, ask: part ? { q: `${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`, about: askAbout.upgrade(part, u.title) } : undefined, run: () => open("upgrades", { shopCat: part ? shopCatOf[part] ?? null : null }) });
@@ -207,18 +311,20 @@ function OpenPalette() {
   const words = q.trim().toLowerCase();
   // Every word typed has to match, in any order, so "logs folder" finds the same thing as "folder logs".
   const terms = words.split(/\s+/).filter(Boolean);
-  const matched = all.filter((i) => {
-    if (i.hit) return true;
-    if (!terms.length) return !i.searchOnly;
-    const text = `${i.title} ${i.sub} ${i.keys ?? ""}`.toLowerCase();
-    return terms.every((t) => text.includes(t));
-  });
+  // The best fit first; equal fits in the order the groups show in. With nothing typed, everything keeps its place.
+  const matched = all.flatMap((i, at) => {
+    if (!terms.length) return i.searchOnly && !i.hit ? [] : [{ i, at, s: 0 }];
+    const s = i.rank ?? (score(i, terms, words) || (i.hit ? 1 : 0));
+    return s ? [{ i, at, s }] : [];
+  }).sort((a, b) => b.s - a.s || kinds.indexOf(a.i.kind) - kinds.indexOf(b.i.kind) || a.at - b.at).map((m) => m.i);
   const counts = matched.reduce<Record<string, number>>((a, i) => ({ ...a, [i.kind]: (a[i.kind] ?? 0) + 1 }), {});
   const tabs = (["all", "parts", "chats", "events", "manuals", "changes", "games", "upgrades", "logs"] as const).filter((t) => t === "all" || t === tab || counts[t]);
   const picked = tab === "all"
     ? [...matched.filter((i) => i.kind !== "settings").slice(0, 9), ...matched.filter((i) => i.kind === "settings")]
     : matched.filter((i) => i.kind === tab).slice(0, 20);
-  const groups = kinds.map((k) => [k, picked.filter((i) => i.kind === k)] as const).filter(([, l]) => l.length);
+  // Each group where its best line falls, so the line on top is the best fit.
+  const order = [...new Set(matched.filter((i) => picked.includes(i)).map((i) => i.kind))];
+  const groups = order.map((k) => [k, picked.filter((i) => i.kind === k)] as const);
   // In the order they're drawn, so the line Enter opens is the line that's lit.
   const shown = groups.flatMap(([, l]) => l);
   const askText = words ? `Ask Rig about "${q.trim()}"` : `What's going on with ${pc.name}?`;

@@ -11,13 +11,12 @@ import { useTip } from "../components/Tip";
 import { reducedMotion } from "../appearance";
 import { PartManual } from "../manuals/PartManual";
 import { OpensOutside } from "../manuals/ManualOutline";
-import { useManuals } from "../manuals/useManuals";
 import { FromManual, useManualFacts } from "../manuals/manualFacts";
-import { manualRows, modelName } from "../manuals/words";
-import { useApp, useAppSelector, useStillPC, useTemp, useTempText, useTempUnit } from "../state";
+import { useApp, useAppSelector, useTemp, useTempText, useTempUnit } from "../state";
 import { CLEAN_EVERY, daysSince, issueAction, partOfShopCat, shopCatOf } from "./shared";
 import { PartUpgrade, partOf, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { PsuWatts } from "./upgrades/Shop";
+import { PartsEditor } from "./PartsEditor";
 import { useHomeIssues, useOpenIssue } from "./overview/widgets";
 import { TempRange, rangePart, roomText, useTempRange, whenText } from "./TempRange";
 import { BoardView, useUsage } from "./board/BoardView";
@@ -436,7 +435,7 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "heat": return part.temp !== undefined && part.limit && rangePart(id) ? <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} /> : null;
     case "manual": return <PartManual id={id} about={part.name} />;
     case "drives": return <><Split stage="part" label="Drives"><DriveList /><ManualFacts part="storage" /></Split><MakeRoom /><FreeSpace /></>;
-    case "life": return pc.battery ? <BatteryLife battery={pc.battery} /> : null;
+    case "life": return pc.battery ? <BatteryLife battery={pc.battery} part={part} /> : null;
     case "bios": case "drivers": return <><Driver id={id} part={part} />{tab === "bios" && id === "motherboard" && <BiosSpot />}{tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>}</>;
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
@@ -553,7 +552,7 @@ function Driver({ id, part }: { id: string; part: Part }) {
       <dl className="spec-grid">
         <div><dt>{bios ? "BIOS" : "Driver"}</dt><dd>{d.installed.replace(/^BIOS /, "")}</dd></div>
         {d.latest && <div><dt>Latest</dt><dd>{d.latest}</dd></div>}
-        {d.note && <div><dt>Installed</dt><dd>{d.note.replace(/^(Installed|From) /, "").replace(/\.$/, "")}</dd></div>}
+        {d.note && <div><dt>{d.note.startsWith("From ") ? "Dated" : "Installed"}</dt><dd>{d.note.replace(/^(Installed|From) /, "").replace(/\.$/, "")}</dd></div>}
       </dl>
       <div className="detail-actions">
         <button className="btn primary sm" type="button" onClick={() => ask(`Is there a newer ${part.type.toLowerCase()} ${bios ? "BIOS" : "driver"} for my ${part.name}? I have ${d.installed}.`, { fresh: true, about: [askAbout.part(id, part)] })}>Ask if there's a newer one</button>
@@ -625,8 +624,21 @@ function FansBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["
       {rest.length > 0 && <PartTable label="Fans" rows={rest} />}
       <ManualFacts part="fans" />
       <section className="part-side-sec" aria-labelledby="dust-h"><h2 id="dust-h" className="part-side-h">Dust</h2><DustClean /></section>
+      <TooLoud />
       <SideUpgrade ideas={ideas} cat="fans" />
     </div>
+  );
+}
+
+/** The way to quieter fans: Slow or loud? finds what's making them spin up. */
+function TooLoud() {
+  const { pc, set } = useApp();
+  return (
+    <section className="part-side-sec" aria-labelledby="loud-h">
+      <h2 id="loud-h" className="part-side-h">Too loud?</h2>
+      <p className="muted">Rig finds what's making {pc.name}'s fans spin up and what to do about it.</p>
+      <button type="button" className="btn sm" onClick={() => set({ slowLoud: true })}>Find out why</button>
+    </section>
   );
 }
 
@@ -656,12 +668,12 @@ const modelUnset = (part: Part) => part.specs.some(([k, v]) => k === "Model" && 
  * name it. Once named, its rows; the case keeps a big picture of itself, since it is the thing.
  */
 function ModelBody({ id, part, onTab }: { id: string; part: Part; onTab: (t: string) => void }) {
-  const still = useStillPC();
-  const manuals = useManuals();
   const unset = modelUnset(part);
   const name = id === "psu" ? "power supply" : "case";
-  // The model the person typed on the Manual tab names the part from then on.
-  const added = unset && manuals.manuals ? manualRows(still, manuals).find((r) => r.target.part === id)?.target : undefined;
+  // The model the person named, here or in Your parts: one name, kept with the PC's edits, the same everywhere.
+  const named = unset && part.detected ? part.name : undefined;
+  const [renaming, setRenaming] = useState(false);
+  const changeBtn = useRef<HTMLButtonElement>(null);
   const inUnit = useTempText();
   // The Manual tab's form takes the keyboard, so the next key goes on from the field to fill in, not the top of the window.
   const addModel = () => {
@@ -677,14 +689,16 @@ function ModelBody({ id, part, onTab }: { id: string; part: Part; onTab: (t: str
       </div>
     );
   }
-  if (added) {
+  if (named) {
     return (
       <div className="part-model">
         <section className="part-named" aria-labelledby="part-named-h">
           <span className="label">Model</span>
-          <h2 id="part-named-h">{modelName(added)}</h2>
-          <p className="faint">You added it. <button type="button" className="f-link" onClick={() => onTab("manual")}>Change</button></p>
+          <h2 id="part-named-h">{named}</h2>
+          <p className="faint">You added it. <button ref={changeBtn} type="button" className="f-link" onClick={() => setRenaming(true)}>Change</button></p>
         </section>
+        {/* Changed where every name is changed, so it is the same name everywhere. */}
+        {renaming && <PartsEditor onClose={() => { setRenaming(false); requestAnimationFrame(() => changeBtn.current?.focus({ preventScroll: true })); }} />}
         {watts}
       </div>
     );

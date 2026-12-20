@@ -34,6 +34,8 @@ interface NativePart<O extends NativeOp> {
   button?: string | "none";
   /** A tier 1 or 2 card's answer to "Can it be undone", when it isn't Rig's usual copy and Undo: like a scan, which changes nothing. */
   undo?(op: O): string;
+  /** The short pair the result leads with once it ran, when the values are too long to read at a glance (folder paths). */
+  readBack?(op: O, before?: string, after?: string): { name: string; before: string; after: string } | null;
 }
 
 /**
@@ -220,10 +222,8 @@ const driveOf = (path: string | undefined) => (path && /^[A-Za-z]:/.test(path) ?
 const moveKnownFolder: NativePart<MoveFolderOp> = {
   does: (op) => `Moves your ${folderName(op)} folder to ${moveLetter(op)}:, the way Windows' own Location tab does, so Windows and your apps find it there.`,
   title: (op) => `Moves ${folderName(op)} to ${moveLetter(op)}:`,
-  where: (op, read) => {
-    const r = moveRead(read);
-    return [{ label: "Folder", value: folderName(op) }, ...(r.now ? [{ label: "Now in", value: r.now }] : []), { label: "Moves to", value: r.to ?? (op.to.length === 1 ? `${op.to}:` : op.to) }];
-  },
+  // The paths, from where it is to where it goes, are the change list's single row just below.
+  where: (op) => [{ label: "Folder", value: folderName(op) }],
   changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
   more: (op) => (
     <p className="cc-note">Rig copies every file to {moveLetter(op)}:, checks each copy, then points Windows and your apps at the new place. The old copy goes only after that. A big folder takes a while, so leave the PC on until it's done.</p>
@@ -231,6 +231,10 @@ const moveKnownFolder: NativePart<MoveFolderOp> = {
   done: (op, result, _look, undone) => {
     const from = driveOf(moveRead(result.before).now);
     return <p className="cc-note" role="status">{undone ? `${folderName(op)} is back${from ? ` on ${from}` : ""}.` : `${folderName(op)} now lives on ${moveLetter(op)}:. Windows, File Explorer and your apps use the new place.`}</p>;
+  },
+  readBack: (op, before, after) => {
+    const from = driveOf(moveRead(before).now), to = driveOf(moveRead(after).now);
+    return from && to ? { name: folderName(op), before: from, after: to } : null;
   },
   back: (op) => `Undo moves ${folderName(op)} back the same way. That needs as much free room again on the drive it came from.`,
   undo: () => `Yes. ${MOVE_WORDS.undo}`,
