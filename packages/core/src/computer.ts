@@ -78,12 +78,16 @@ export type ActResult =
 /** What the gate shows on a card and gets back. The UI implements `ask`; the app's gate calls it. */
 export interface PermissionAsk {
   classified: Classified;
+  /** Rig's name for the app: its name in rules/apps.json, or its program's file name. For "Always allow in <app>". */
+  app: string;
   /** Plain words: what Rig is about to do. Built by Rig's code from the classification, never the model's words. */
   doing: string;
   why: string;
   canAlways: boolean;
-  /** A crop of the last picture around the target, when there is one. */
-  crop?: string;
+  /** What Rig would type, the value it would set or the keys it would press: the AI's words, shown labelled as such. */
+  text?: string;
+  /** The last picture of the window and the spot in it the step would land on, in picture pixels, for the card to crop. */
+  crop?: { png: string; width: number; height: number; at: [number, number] };
 }
 
 export interface ComputerHost {

@@ -24,6 +24,8 @@ import { CHARGE_SETTING, chargeReadable, type ChargeRead } from "../chargeLimit"
 import { firmwareMakerOf } from "../firmware";
 import { demoSleepLog } from "./battery";
 import { MemoryStore } from "../local";
+import { ComputerGate } from "../computerGate";
+import { DEMO_NIGHT_LIGHT, DEMO_SETTINGS_WINDOW, DemoScreen } from "./screen";
 import { kvChats, memoryKV, type ChatStore } from "../chats";
 import { demoPastChats } from "./chats";
 import { Recorder } from "../recorder";
@@ -149,6 +151,8 @@ export class DemoClient implements RigClient {
   private used = new Set<string>();
   /** Past Ask conversations, in memory. Atlas starts with a couple. Tests swap it, or take it away as on the website. */
   chatStore?: ChatStore = kvChats(memoryKV());
+  /** Computer use over pretend windows: asking about Night light shows a permission card. */
+  readonly computer = new ComputerGate({ helper: new DemoScreen(), store: new MemoryStore() });
 
   constructor() {
     const mk = (inv: Inventory, facts: SystemFacts, id: Identity, dust: number): DemoPC => {
@@ -521,6 +525,21 @@ export class DemoClient implements RigClient {
   async removeManual(id: string, mid: string): Promise<void> { return this.shelf.remove(id, mid); }
   async manualFacts(id: string, mid: string): Promise<ManualFacts | null> { return this.shelf.facts(id, mid); }
 
+  /** Rig switches Night light in the demo's pretend Settings, through the same gate and cards as on a PC. */
+  private async driveDemo(history: ChatMessage[], doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>) {
+    const host = this.computer.host({ chatId: history.find((m) => m.from === "you")?.id ?? "demo" });
+    try {
+      await doing("Looking at Settings");
+      const tree = await host.tree(DEMO_SETTINGS_WINDOW);
+      if ("done" in tree) { await say(tree.words); return; }
+      await doing("Switching \"Night light\" in Settings");
+      const r = await host.act(DEMO_SETTINGS_WINDOW, { via: "element", treeId: tree.treeId, node: DEMO_NIGHT_LIGHT, verb: "toggle" });
+      await say(r.done ? "Night light is switched in Settings. Your screen shows warmer colors in the evening, which is easier on your eyes." : r.words);
+    } finally {
+      host.done();
+    }
+  }
+
   async chat(id: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
     const p = this.pcs[id];
     const q = history[history.length - 1]?.text.toLowerCase() ?? "";
@@ -538,6 +557,8 @@ export class DemoClient implements RigClient {
       await doing("Writing out the steps");
       await say("Here's how to do it yourself in Windows Security. Rig doesn't change anything.");
       onEvent({ type: "steps", steps: refused.steps! });
+    } else if (/night light/.test(q)) {
+      await this.driveDemo(history, doing, say);
     } else if (card?.key === "restartToFirmware") {
       await doing("Reading your BIOS settings");
       await say(card.says);
@@ -637,3 +658,4 @@ export class DemoClient implements RigClient {
     onEvent({ type: "done" });
   }
 }
+export { DemoScreen, DEMO_SETTINGS_WINDOW, DEMO_NIGHT_LIGHT } from "./screen";

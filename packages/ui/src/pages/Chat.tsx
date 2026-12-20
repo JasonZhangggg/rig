@@ -19,6 +19,7 @@ import { AiWith } from "../ai/AiNeeded";
 import { reducedMotion } from "../appearance";
 import { useAi } from "../ai/store";
 import { useScrollFade } from "../components/scrollFade";
+import { ComputerCards, DrivingBar } from "./chat/PermissionCard";
 
 /** Ask, as its own page or, with `panel`, beside another page (components/AskPanel.tsx). Both show the same chat. */
 export function Chat({ panel = false }: { panel?: boolean }) {
@@ -62,6 +63,7 @@ function AskRig({ panel }: { panel: boolean }) {
             <Part className="sr-only">Conversation</Part>
             <div className="thread">
               {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} board={board} />)}
+              <ComputerCards />
             </div>
           </>
         )}
@@ -69,6 +71,7 @@ function AskRig({ panel }: { panel: boolean }) {
           {!empty && <JumpToLatest {...latest} />}
           {!empty && <FollowUps starters={next} />}
           <AiFix />
+          <DrivingBar />
           <Composer ref={box} big={empty} />
           <p className="chat-rules">
             <AiWith />
