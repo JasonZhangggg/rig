@@ -102,3 +102,45 @@
 .fs-card { display: grid; gap: 10px; padding: 4px 0 12px; }
 .fs-card > p { margin: 0; font-size: 14px; }
 .fs-on { font-weight: 500; }
+
+/* A new drive that isn't set up: an amber dot and its state as the headline, then a dashed empty bar where its space
+   would be, one line on what that means, and the one way forward. The dashes say "nothing here yet", not "full". */
+.ds-new { display: grid; gap: 10px; }
+.ds-head { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--text); font: var(--t-lede-sm); letter-spacing: -.01em; }
+.ds-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--look); box-shadow: 0 0 0 3px var(--look-bg); }
+.ds-bar { display: flex; align-items: center; justify-content: center; height: 22px; border: 1.5px dashed var(--line-strong); border-radius: var(--r-pill);
+  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--line) 55%, transparent) 6px 7px); }
+.ds-bar span { padding: 0 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--text-2); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ds-line { margin: 0; max-width: 60ch; color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.ds-acts { display: flex; gap: 8px; }
+
+/* The dialog's choices: letter and name side by side, the two file systems as tiles, and the drive as File Explorer
+   will show it, so the result is seen before the card. */
+.ds-form { display: grid; gap: 16px; }
+.ds-fields { display: grid; grid-template-columns: minmax(120px, 160px) minmax(0, 1fr); gap: 12px; }
+.ds-field { display: grid; gap: 6px; }
+.ds-field-name { color: var(--text-2); font: var(--t-label); }
+.ds-fs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; border: 0; }
+.ds-fs legend { margin-bottom: 6px; padding: 0; }
+.ds-fs-opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; }
+.ds-fs-opt.is-on { border-color: var(--hi); box-shadow: inset 0 0 0 1px var(--hi); }
+.ds-fs-opt input { margin: 2px 0 0; accent-color: var(--hi); }
+.ds-fs-text { display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
+.ds-fs-text b { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
+.ds-fs-text .chip { font-weight: 400; }
+@media (max-width: 560px) { .ds-fields, .ds-fs { grid-template-columns: minmax(0, 1fr); } }
+.ds-tile { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r); background: var(--surface-2); }
+.ds-tile-icon { flex: none; color: var(--text-2); }
+.ds-tile-text { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
+.ds-tile-text b { font-weight: 500; overflow-wrap: anywhere; }
+.ds-tile-bar { display: block; width: min(240px, 100%); height: 8px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ds-tile-bar i { display: block; width: 2px; height: 100%; border-radius: var(--r-pill) 0 0 var(--r-pill); background: var(--hi); }
+.ds-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.ds-review { display: grid; gap: 10px; }
+.ds-back { justify-self: start; }
+
+/* What Rig checked on the drive, on the card: a short list with a tick each. */
+.ds-checks { display: grid; gap: 6px; }
+.ds-check-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-2); }
+.ds-check-list li { display: flex; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; }
+.ds-check-list svg { flex: none; margin-top: 2px; color: var(--good-text); }

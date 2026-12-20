@@ -44,7 +44,7 @@ function choices(r: Recipe): { value: string | number; does: string }[] {
  * A change in a dialog of its own, over the page: its title, one line about it, then the change. Tab stays inside,
  * Escape or Close puts it away, and focus goes back to the button that opened it.
  */
-function ChangeDialog({ label, title, sub, onClose, children }: { label: string; title: string; sub?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function ChangeDialog({ label, title, sub, onClose, children }: { label: string; title: string; sub?: ReactNode; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const id = useId();

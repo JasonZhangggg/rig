@@ -128,6 +128,7 @@ export function driveMaps(inv: Pick<Inventory, "disks" | "volumes">, scan: Stora
       unknown: disk ? unknownOf(disk) : ["Which drive these volumes are on"],
       ...(disk?.external ? { external: true } : {}),
       ...(disk?.link ? { link: disk.link } : {}),
+      ...(disk?.blank && disk.number != null && !hasVol ? { blank: { disk: disk.number, ...disk.blank } } : {}),
     };
   });
   return maps.sort((a, b) => Number(b.system) - Number(a.system));

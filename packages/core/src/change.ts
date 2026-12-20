@@ -11,6 +11,7 @@
 import { actionInfo, titleFor, validateCall, type ActionCall } from "./actions";
 import { checkScript, covers, inspectScript, localFile, placeOf, rulesVersion, ruleWords, textLowersProtection, textNeedsAdmin, textOnNeverList, unpaired, type ScriptUse, type Write } from "./check";
 import type { Change } from "./client";
+import { diskSetupRule, type DiskSetupOp } from "./diskSetup";
 import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
@@ -43,10 +44,10 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
 
 /**
  * A change the helper's own code makes: as the person and never elevated, or, for the few ops whose rule says `admin`,
- * in the helper itself after Windows' permission prompt (firmware, and the protection ops). A new op is one member here, one entry in `nativeOps`, and one
+ * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | DiskSetupOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -174,6 +175,7 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
     title: () => CLEAR_TEMP_WORDS.title,
     rows: (_op, before, after) => [[CLEAR_TEMP_WORDS.place, before?.trim() || "As it is now", after?.trim() || CLEAR_TEMP_WORDS.after]],
   },
+  diskSetup: diskSetupRule,
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */

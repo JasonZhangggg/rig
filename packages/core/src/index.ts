@@ -1,6 +1,7 @@
 export * from "./model";
 export * from "./telemetry";
 export * from "./drives";
+export * from "./diskSetup";
 export * from "./driveName";
 export * from "./smart";
 export * from "./memoryMaker";

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { atLabel, canonicalNative, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { atLabel, bytesGb, canonicalNative, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -210,8 +210,57 @@ const clearTemp: NativePart<ClearTempOp> = {
   button: "none",
 };
 
+/** What the helper checked before the card could be approved, as a short list a person can scan. */
+export function DiskChecks({ op, read }: { op: DiskSetupOp; read?: string }) {
+  const line = diskLine(read);
+  if (!line) return null;
+  const checks = [
+    line.state === "raw" ? "Never set up: no partitions and no file system of any kind" : "No partitions and nothing on it",
+    "Not the drive Windows starts from",
+    `The drive you picked: serial ${line.serial}`,
+    `${spaceText(bytesGb(line.bytes))}, the size Windows reported`,
+  ];
+  return (
+    <div className="ds-checks">
+      <p className="cc-note">Rig checked Disk {op.disk}, and checks again right before it runs:</p>
+      <ul className="ds-check-list" aria-label={`What Rig checked on Disk ${op.disk}`}>
+        {checks.map((c) => <li key={c}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>{c}</li>)}
+      </ul>
+    </div>
+  );
+}
+
+const diskSetup: NativePart<DiskSetupOp> = {
+  does: (op) => `Sets up Disk ${op.disk} from empty as ${plannedWords(op)}, so it shows in File Explorer.`,
+  title: (op) => `Sets up Disk ${op.disk} as a new drive`,
+  where: (op, read) => {
+    const line = diskLine(read);
+    return [{ label: "Drive", value: line?.model || `Disk ${op.disk}` }, ...(line ? [{ label: "Size", value: spaceText(bytesGb(line.bytes)) }] : [])];
+  },
+  changes: (op, before, after) => [{ place: `Disk ${op.disk}`, before: diskStateWords(diskLine(before)) ?? "Not set up", after: diskStateWords(diskLine(after)) ?? plannedWords(op) }],
+  more: (op, read) => (
+    <>
+      <p className="cc-note">{FS_NAME[op.fs]}: {FS_WHY[op.fs]} Windows makes it GPT, with one partition over the whole drive.</p>
+      <DiskChecks op={op} read={read} />
+    </>
+  ),
+  red: () => ({ kind: "none", words: { head: DISK_SETUP_WORDS.head, chip: DISK_SETUP_WORDS.chip, word: DISK_SETUP_WORDS.word }, undo: DISK_SETUP_WORDS.noUndo, noUndo: true }),
+  confirm: (_op, read) => {
+    const line = diskLine(read);
+    return `This is the new drive I put in${line?.model ? `: ${line.model}` : ""}.`;
+  },
+  done: (op, result) => (
+    <>
+      <p className="cc-note" role="status">{doneWords(op, result.after)}</p>
+      <p className="faint">{DISK_SETUP_WORDS.noUndo}</p>
+    </>
+  ),
+  back: () => DISK_SETUP_WORDS.noUndo,
+  button: "none",
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, diskSetup };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

@@ -34,6 +34,9 @@ import { demoBackground } from "./background";
 import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRecording } from "./logs";
 import { demoCleanup, demoScan } from "./storage";
+import { DEMO_NEW_DRIVE, demoDiskApply, demoDiskPreview } from "./newDrive";
+import type { DiskSetupOp } from "../diskSetup";
+import { driveName } from "../driveName";
 import type { CleanupRead } from "../freeSpace";
 import type { SettingsRead } from "../windowsSettings";
 import { demoNetwork } from "./network";
@@ -56,6 +59,7 @@ export { SimulatedLink } from "./link";
 export { DEMO_RECORDING_ID, demoEvents, demoProcesses, demoRecording } from "./logs";
 export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
+export { DEMO_NEW_DRIVE } from "./newDrive";
 export { demoNetwork } from "./network";
 export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
 export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
@@ -150,7 +154,11 @@ export class DemoClient implements RigClient {
   /** Past Ask conversations, in memory. Atlas starts with a couple. Tests swap it, or take it away as on the website. */
   chatStore?: ChatStore = kvChats(memoryKV());
 
-  constructor() {
+  /** Setting up a new drive: what each preview read, by its nonce, for the apply. */
+  private disks = new Map<string, DiskSetupOp>();
+
+  /** `newDrive` fits Atlas with a second NVMe SSD that isn't set up yet (the website's ?demo&newdrive). */
+  constructor(opts: { newDrive?: boolean } = {}) {
     const mk = (inv: Inventory, facts: SystemFacts, id: Identity, dust: number): DemoPC => {
       const store = new MemoryStore();
       const recListeners = new Set<(list: RecordingInfo[]) => void>();
@@ -172,6 +180,7 @@ export class DemoClient implements RigClient {
       "demo-pebble": mk(fixtures.pebble.inv, fixtures.pebble.facts, { name: "Pebble", accent: "#3C7BF0" }, 0),
       "demo-comet": mk(fixtures.comet.inv, fixtures.comet.facts, { name: "Comet", accent: "#7C5CE0" }, 0),
     };
+    if (opts.newDrive) this.pcs["demo-atlas"].inv.disks.push(structuredClone(DEMO_NEW_DRIVE));
     for (const c of demoPastChats("demo-atlas", "Atlas", Date.now())) void this.chatStore?.save(c);
     const board = this.pcs["demo-atlas"].inv.board;
     this.shelf.seed("demo-atlas", { part: "motherboard", kind: "motherboard", maker: makerName(board.manufacturer), model: board.product, source: "detected" });
@@ -445,6 +454,10 @@ export class DemoClient implements RigClient {
 
   /** Reads the way the helper would for one of the demo's example changes. */
   async previewStep(id: string, step: HelperStep, tainted = false): Promise<PreviewReply> {
+    if (step.kind === "native" && step.op.name === "diskSetup" && this.pcs[id]) {
+      await sleep(300 * DemoClient.pace);
+      return demoDiskPreview(this.pcs[id].inv, step, tainted, (nonce, op) => this.disks.set(nonce, op));
+    }
     const card = demoCardByStep(step);
     if (!this.pcs[id] || !card) throw new Error("The demo can only read its own example changes.");
     await sleep(300 * DemoClient.pace);
@@ -462,6 +475,8 @@ export class DemoClient implements RigClient {
   /** Answers the way the helper would for one of the demo's example changes. Nothing on the demo PC changes. */
   async applyStep(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
     const p = this.pcs[id];
+    const disk = this.disks.get(nonce);
+    if (p && disk) return this.applyDisk(id, nonce, disk, meta);
     const card = demoCardByNonce(nonce);
     if (!p || !card || this.used.has(nonce)) return { outcome: "expired" };
     this.used.add(nonce);
@@ -474,6 +489,23 @@ export class DemoClient implements RigClient {
     p.changes.unshift({
       id: uid(), machineId: id, at: new Date().toISOString(), title: meta.title ?? card.title, by: meta.by, status: "applied", why: meta.why ?? "", result: "", diff: rows,
       tier: tier === "refused" ? 3 : tier, applied: [appliedHelperStep(step, reply.undo, rows, { before: reply.result.before, after: reply.result.after })], from: meta.from,
+    });
+    this.emit(id);
+    return reply;
+  }
+
+  /** Sets up the new drive on the demo PC, as the helper would: it then shows with its letter and free space. */
+  private async applyDisk(id: string, nonce: string, op: DiskSetupOp, meta: ApplyMeta): Promise<ApplyReply> {
+    const p = this.pcs[id];
+    this.disks.delete(nonce);
+    await sleep(900 * DemoClient.pace);
+    const reply = demoDiskApply(p.inv, op);
+    if (reply.outcome !== "applied") return reply;
+    const step: HelperStep = { kind: "native", op };
+    const rows = runRows(reply.result, step);
+    p.changes.unshift({
+      id: uid(), machineId: id, at: new Date().toISOString(), title: meta.title ?? stepsTitle([step]), by: meta.by, status: "applied", why: meta.why ?? "", result: "", diff: rows,
+      tier: 3, applied: [appliedHelperStep(step, reply.undo, rows, { before: reply.result.before, after: reply.result.after })], from: meta.from,
     });
     this.emit(id);
     return reply;
@@ -532,12 +564,20 @@ export class DemoClient implements RigClient {
     const ready = () => doing("Getting a change ready for you to review");
     const display = p.inv.displays.find((d) => d.refreshHz < d.maxRefreshHz);
     const card = demoCardFor(q);
+    const blank = p.inv.disks.find((d) => d.blank && d.number != null);
     await doing(`Looking over the readings from ${p.id.name ?? "your PC"}`, true);
     const refused = /steps to do this myself/.test(q) && demoCards.find((c) => c.steps);
     if (refused) {
       await doing("Writing out the steps");
       await say("Here's how to do it yourself in Windows Security. Rig doesn't change anything.");
       onEvent({ type: "steps", steps: refused.steps! });
+    } else if (blank && /\b(new|second|extra|another) (drive|ssd|nvme|hard drive)\b|set (up )?(my|the|a) (new )?(drive|ssd)|initiali[sz]e|(drive|ssd) (doesn't|does not|isn't|won't) show/.test(q)) {
+      await doing("Reading your drives");
+      await say(`Windows sees your ${driveName(blank)} as Disk ${blank.number}, but it isn't set up yet, so it has no letter and File Explorer doesn't show it. Rig can set it up from empty: one NTFS partition over the whole drive, named Data. Rig checked there's nothing on it, and checks again right before it runs.`);
+      await ready();
+      const step: HelperStep = { kind: "native", op: { name: "diskSetup", disk: blank.number!, serial: blank.blank!.serial, style: "gpt", fs: "ntfs", label: "Data" } };
+      const preview = demoDiskPreview(p.inv, step, false, (nonce, op) => this.disks.set(nonce, op));
+      onEvent({ type: "proposal", proposal: { id: uid(), title: "Set up the new drive", why: "So it gets a letter and shows in File Explorer.", steps: [step], tier: 3, rows: [], status: "waiting", previews: [preview] } });
     } else if (card?.key === "restartToFirmware") {
       await doing("Reading your BIOS settings");
       await say(card.says);
