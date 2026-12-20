@@ -29,28 +29,32 @@ export interface DriveCareOp {
 
 const LETTER = /^[A-Z]$/;
 
-/** The words for each action, the same on the card, in the changes log and in Ask. */
-export const DRIVE_CARE_WORDS: Record<DriveCareAction, { title: (d: string) => string; done: (d: string) => string; does: (d: string) => string; why: string; place: (d: string) => string }> = {
+/**
+ * The words for each action, the same on the card, in the changes log and in Ask. `place` names what the card and the
+ * log show before and after. It leaves the drive out: the title and the card's Drive line carry it, and a label ends in
+ * a colon of its own, so "Health of D:" would read "Health of D::".
+ */
+export const DRIVE_CARE_WORDS: Record<DriveCareAction, { title: (d: string) => string; done: (d: string) => string; does: (d: string) => string; why: string; place: string }> = {
   scan: {
     title: (d) => `Scan ${d}: for errors`,
     done: (d) => `Scanned ${d}: for errors`,
     does: (d) => `Has Windows check ${d}: for file system errors while you keep working. It fixes nothing and changes none of your files.`,
     why: "Changes nothing: Windows only looks for errors and notes what it finds. There's nothing to undo.",
-    place: (d) => `Health of ${d}:`,
+    place: "Health",
   },
   retrim: {
     title: (d) => `Optimize ${d}: (retrim)`,
     done: (d) => `Optimized ${d}: (retrim)`,
     does: (d) => `Tells the SSD which space on ${d}: is free, so it stays fast. It's what Windows' own weekly optimize does for an SSD.`,
     why: "Safe: your files don't change, so there's nothing to undo. The drive is a little busier for a minute or two.",
-    place: (d) => `Last optimized ${d}:`,
+    place: "Last optimized",
   },
   defrag: {
     title: (d) => `Optimize ${d}: (defragment)`,
     done: (d) => `Optimized ${d}: (defragmented)`,
     does: (d) => `Moves the pieces of each file on ${d}: together, so the hard drive reads them faster. It's what Windows' own weekly optimize does for a hard drive.`,
     why: "Your files don't change, so there's nothing to undo. It can take an hour or more on a big drive, and the drive is busy until it's done.",
-    place: (d) => `Fragmented on ${d}:`,
+    place: "Fragmented",
   },
 };
 
@@ -105,12 +109,32 @@ export function fragmentation(line: string | undefined): { percent: number; sugg
 export function optimizedWords(at: string | null, now = new Date()): string {
   if (!at) return "Not in Windows' log";
   const d = new Date(at.replace(" ", "T"));
-  if (Number.isNaN(d.getTime())) return at;
-  const days = Math.floor((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5);
+  const days = daysSince(at, now);
+  if (days === null) return at;
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 7) return `${days} days ago`;
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
+}
+
+/** Days since a local "2026-12-14 09:30", by calendar day, or null when it can't be read. */
+function daysSince(at: string, now: Date): number | null {
+  const d = new Date(at.replace(" ", "T"));
+  return Number.isNaN(d.getTime()) ? null : Math.floor((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5);
+}
+
+/** Past this, a drive Windows should optimize every week has gone a long time without it. */
+export const OPTIMIZED_LONG_AGO_DAYS = 30;
+
+/**
+ * The row's status chip for when a drive was last optimized: "Optimized 3 days ago", amber ("look") when it's been over
+ * a month, grey ("quiet") when Windows' log doesn't say.
+ */
+export function optimizedChip(at: string | null | undefined, now = new Date()): { text: string; tone: "ok" | "look" | "quiet" } {
+  if (!at) return { text: "Not in Windows' optimize log", tone: "quiet" };
+  const w = optimizedWords(at, now);
+  const days = daysSince(at, now);
+  return { text: `Optimized ${/^(Today|Yesterday)$/.test(w) ? w.toLowerCase() : w}`, tone: days !== null && days > OPTIMIZED_LONG_AGO_DAYS ? "look" : "ok" };
 }
 
 /** The row's sentence on when a drive was last optimized. */
@@ -120,15 +144,16 @@ export function optimizedLine(at: string | null | undefined, now = new Date()): 
   return `Last optimized ${/^(Today|Yesterday)$/.test(w) ? w.toLowerCase() : /ago$/.test(w) ? w : `on ${w}`}.`;
 }
 
-const scanWords = (line: string | undefined): string => {
+/** The health a scan line gives, in Windows' own words: "Healthy", "Spot fix needed". */
+export const scanWords = (line: string | undefined): string => {
   const s = scanState(line);
   return s === "unknown" ? (line?.trim() ? "Not reported" : "As it is now") : SCAN_LINES[s];
 };
 
 function rows(op: DriveCareOp, before?: string, after?: string): [string, string, string][] {
-  const place = DRIVE_CARE_WORDS[op.action].place(op.drive);
+  const place = DRIVE_CARE_WORDS[op.action].place;
   switch (op.action) {
-    case "scan": return [[place, scanWords(before), after === undefined ? "What the scan finds" : scanWords(after)]];
+    case "scan": return [[place, scanWords(before), after === undefined ? "Unchanged" : scanWords(after)]];
     case "retrim": return [[place, before === undefined ? "As it is now" : optimizedWords(optimizedAt(before)), after === undefined ? "Now" : optimizedWords(optimizedAt(after))]];
     case "defrag": {
       const pct = (line?: string) => { const f = fragmentation(line); return f ? `${f.percent}%` : "Not read"; };

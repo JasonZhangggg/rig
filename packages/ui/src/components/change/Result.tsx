@@ -40,13 +40,15 @@ export function TechFold({ open, children }: { open?: boolean; children: ReactNo
   );
 }
 
+const changes = (native: NonNullable<ReturnType<typeof nativeOf>>, reply: Applied) => native.part.changes(native.op, reply.result.before, reply.result.after, native.look);
+
 /** A native op's values before and after, as the helper read them. */
 function NativeApplied({ step, reply, looks, undone }: { step: NativeStep; reply: Applied; looks?: ScreenLook[]; undone: boolean }) {
   const native = nativeOf(step.op, looks);
   return (
     <>
       {native?.part.done?.(native.op, reply.result, native.look, undone)}
-      {native && !reply.result.stopped && <Fact label="What changed" note="read by Rig before and after"><ChangeList label="What changed" changes={native.part.changes(native.op, reply.result.before, reply.result.after, native.look)} /></Fact>}
+      {native && !reply.result.stopped && changes(native, reply).length > 0 && <Fact label="What changed" note="read by Rig before and after"><ChangeList label="What changed" changes={changes(native, reply)} /></Fact>}
       <AlsoChanged items={reply.result.alsoChanged} />
     </>
   );
@@ -96,6 +98,9 @@ export function ReadBack({ step, outcome, looks }: { step: HelperStep; outcome: 
   const a = outcome.apply;
   if (a.outcome !== "applied" || a.result.stopped || outcome.undo?.outcome === "undone") return null;
   const native = step.kind === "native" ? nativeOf(step.op, looks) : null;
+  // A step that only looks, like a scan, leads with what it found: nothing changed to read back.
+  const found = native?.part.found?.(native.op, a.result);
+  if (found) return found.node;
   const pairs = native
     ? native.part.changes(native.op, a.result.before, a.result.after, native.look).map((c) => ({ name: c.place.split("›").pop()!.replace(/:$/, "").trim(), before: c.before, after: c.after }))
     : a.result.touches.map((t) => ({ name: touchShort(t.touch), before: value(t.before), after: value(t.after) }));

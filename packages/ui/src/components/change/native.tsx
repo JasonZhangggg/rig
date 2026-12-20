@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { atLabel, canonicalNative, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { atLabel, canonicalNative, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -16,8 +16,11 @@ interface NativePart<O extends NativeOp> {
   does?(op: O): string | undefined;
   /** The card's heading, like a command card's: "Changes Vertical sync for game.exe". */
   title(op: O, look?: ScreenLook): string;
-  /** What it changes and where, above the values, from the op and the helper's read. `note` says whose words the value is. */
-  where(op: O, read?: string, look?: ScreenLook): { label: string; value: string; full?: string; note?: string }[];
+  /**
+   * What it changes and where, above the values, from the op and the helper's read. `note` says whose words the value
+   * is; `tone` shows the value as a status (a dot in its colour), for a fact the step only reads, like a drive's health.
+   */
+  where(op: O, read?: string, look?: ScreenLook): { label: string; value: string; full?: string; note?: string; tone?: "ok" | "warn" }[];
   /** Each value, from the helper's read before and, once it ran, after. */
   changes(op: O, before?: string, after?: string, look?: ScreenLook): NativeChange[];
   /** What else the person should see from the helper's read. */
@@ -36,6 +39,13 @@ interface NativePart<O extends NativeOp> {
   undo?(op: O): string;
   /** It changes nothing Undo could put back, so the Changes page offers no Undo for it either. */
   nothing?: true;
+  /** For a step that only looks, like a scan: what the card says under What changes, in place of values before and after. */
+  still?(op: O): string;
+  /**
+   * What it found, first on the card once it ran, in place of a value before and after: for a step that only looks.
+   * `chip` is the card's status in place of Applied.
+   */
+  found?(op: O, result: RunResult): { node: ReactNode; chip: { tone: "ok" | "warn" | "quiet"; text: string } } | null;
 }
 
 /**
@@ -218,25 +228,38 @@ const clearTemp: NativePart<ClearTempOp> = {
 const driveCare: NativePart<DriveCareOp> = {
   does: (op) => DRIVE_CARE_WORDS[op.action].does(op.drive),
   title: (op) => DRIVE_CARE_WORDS[op.action].title(op.drive),
-  where: (op) => [{ label: "Drive", value: `${op.drive}:` }],
-  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  // A scan changes nothing, so the drive's health shows as a fact read now, not as a value it changes.
+  where: (op, read) => [
+    { label: "Drive", value: `${op.drive}:` },
+    ...(op.action === "scan" && read?.trim() ? [{ label: "Health now", value: scanWords(read), tone: scanState(read) === "healthy" ? "ok" as const : "warn" as const }] : []),
+  ],
+  changes: (op, before, after) => op.action === "scan" ? [] : (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  still: (op) => (op.action === "scan" ? "Nothing. Windows only looks." : ""),
   more: (op, read) => {
     if (op.action !== "defrag") return null;
     const f = fragmentation(read);
     if (!f) return null;
     return <p className="cc-note">{f.suggested ? `Windows checked ${op.drive}: and suggests optimizing it: ${f.percent}% of it is in pieces.` : `Windows checked ${op.drive}: and says it doesn't need optimizing now: only ${f.percent}% is in pieces. You can still go ahead.`}</p>;
   },
-  undo: () => "Nothing to undo: it changes none of your files.",
-  done: (op, result) => {
-    if (op.action === "scan") {
-      const next = scanNext(scanState(result.after), op.drive, op.drive === "C");
-      return (
-        <div className="cc-note" role="status">
-          <p><b>{next.head}.</b> {next.text}</p>
+  undo: () => "Nothing to undo: your files don't change.",
+  found: (op, result) => {
+    if (op.action !== "scan") return null;
+    const state = scanState(result.after);
+    const next = scanNext(state, op.drive, op.drive === "C");
+    const tone = state === "healthy" ? "ok" : state === "unknown" || state === "scanNeeded" ? "quiet" : "warn";
+    return {
+      chip: { tone, text: state === "healthy" ? "No errors" : tone === "warn" ? "Needs a fix" : "Scanned" },
+      node: (
+        <div className={`cc-found ${tone}`} role="status">
+          <p className="cc-found-head">{next.head}</p>
+          <p className="cc-note">{next.text}</p>
           {next.steps.length > 0 && <ol className="cc-steps" aria-label={`How to fix ${op.drive}:`}>{next.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
         </div>
-      );
-    }
+      ),
+    };
+  },
+  done: (op, result) => {
+    if (op.action === "scan") return null;
     if (op.action === "retrim") return <p className="cc-note" role="status">Windows retrimmed {op.drive}:, so the SSD knows which space is free.</p>;
     const f = fragmentation(result.after);
     return <p className="cc-note" role="status">Windows optimized {op.drive}:{f ? `. It's ${f.percent}% fragmented now` : ""}.</p>;
@@ -304,11 +327,11 @@ export function NativeWhat({ op, part, read, look }: { op: NativeOp; part: Nativ
     <>
       {part.where(op, read, look).map((w) => (
         <p key={w.label} className="cc-where-line">
-          <span className="cc-tag">{w.label}</span> <b>{w.value}</b>{w.note && <span className="faint"> ({w.note})</span>}
+          <span className="cc-tag">{w.label}</span> {w.tone ? <span className={`chip ${w.tone}`}>{w.value}</span> : <b>{w.value}</b>}{w.note && <span className="faint"> ({w.note})</span>}
           {w.full && w.full !== w.value && <Claim className="cc-where" text={w.full} max={96} />}
         </p>
       ))}
-      <ChangeList changes={part.changes(op, read, undefined, look)} />
+      {part.still?.(op) ? <p className="cc-still">{part.still(op)}</p> : <ChangeList changes={part.changes(op, read, undefined, look)} />}
     </>
   );
 }
