@@ -26,7 +26,7 @@ import {
   RECIPE_SETS,
   taskCommand, TASKS_TO_TURN_OFF, STORE_APPS,
   recipeOf,
-  type ComputerHost, type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
+  type ComputerCaller, type ComputerHost, type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
   cleanAskContext, type AskContext, incidents, incidentKinds, changeLogCheck, changeStepKind, checkTimelineQuery, incidentDetail, logSummary, timeline, TIMELINE_KINDS, TIMELINE_MAX, type TimelineEntry,
 } from "@rig/core";
@@ -93,6 +93,8 @@ export interface ChatContext {
   computer?: ComputerHost;
   /** Where the gate reads whether this answer has read outside text: set to the tool session's own mark once it exists. */
   computerTaint?: { now: () => boolean };
+  /** Who is answering: Rig's own chat, a Claude Code run in it, or an AI app over MCP. Stamped on each card. */
+  by?: ComputerCaller["by"];
 }
 
 /** Where an answer sits: the chat (an id the app sends) and the question it answers, counted from 1. */
@@ -179,7 +181,7 @@ ${topicsText()}
 - Add text: true only when the facts don't say enough: the messages are text other programs wrote, so after that read changes that can't be undone aren't offered for the rest of the chat. Reading channels, file or vendor counts the same way.
 
 Changes:
-- You can change this PC only with the propose_change tool. The person sees a card and decides. Nothing changes until they approve in the app on that PC.
+- You can change this PC only with the propose_change tool. The person sees a card and decides. Nothing changes until they approve in the app on that PC, except that in Auto the app itself may make a small change once it has checked it; the tool result says when.
 - Prefer a catalog fix (a fix step) when one fits; they show the value now and after and always undo. Use the exact GUIDs, app names and display names from the PC block.
 - Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {task}, {driver}, {app}, {gpu}, {firmware}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
 - For a common Windows setting, use one of Rig's recipes ({recipe: {id, params}}) when one fits (the list is in propose_change). Rig built and tested each one, and the card says when it takes effect, so prefer a recipe to {registry} or a command. Use a catalog fix for Game Mode and visual effects.
@@ -1187,10 +1189,15 @@ async function propose(input: ProposeInput, ctx: ChatContext, s: ToolSession, em
     // Apps from before steps read the fixes from `calls`.
     ...(calls.length === checked.steps.length ? { calls } : {}),
     ...(looks.length ? { looks } : {}),
+    ...(s.tainted ? { tainted: true } : {}),
+    ...(ctx.by ? { by: ctx.by } : {}),
   };
   s.proposed = true;
   await emit({ type: "proposal", proposal });
-  return { content: "Shown as a card with Review and Not now. Nothing has changed yet. Finish with at most one short sentence." };
+  const mayRun = ctx.by === "chat" && checked.tier <= 1 && !s.tainted && ctx.computer?.mode() === "auto";
+  return { content: mayRun
+    ? "Shown as a card with Review and Not now. Auto is on, so the app may make this small change on its own once it has checked it, and the card shows what happened. Don't say it's done. Finish with at most one short sentence."
+    : "Shown as a card with Review and Not now. Nothing has changed yet. Finish with at most one short sentence." };
 }
 
 async function startRecording(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>, now: Date): Promise<ToolOutcome> {

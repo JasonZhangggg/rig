@@ -100,6 +100,24 @@ describe("Rig's tools for another host", () => {
     expect(await runTool("propose_change", input, ctx, s, emit, new Date())).toEqual({ content: "Only one card per answer. Mention the other idea in words.", isError: true });
   });
 
+  it("marks each card with who made it and whether the chat read outside text, and says when Auto may make it", async () => {
+    const input = { title: "Turn on Game Mode", why: "Smoother games.", steps: [{ fix: { kind: "windows.gameMode", enabled: true } }] };
+    const card = async (over: Partial<ChatContext>, tainted = false) => {
+      const events: ChatEvent[] = [];
+      const out = await runTool("propose_change", input, await pc(over), session({ tainted }), (e) => { events.push(e); }, new Date());
+      return { out, proposal: of(events, "proposal")[0].proposal };
+    };
+    const auto = { mode: () => "auto" } as unknown as NonNullable<ChatContext["computer"]>;
+    const mine = await card({ by: "chat", computer: auto });
+    expect(mine.proposal).toMatchObject({ by: "chat" });
+    expect(mine.proposal.tainted).toBeUndefined();
+    expect(mine.out).toMatchObject({ content: expect.stringContaining("Auto is on, so the app may make this small change on its own") });
+    const read = await card({ by: "chat", computer: auto }, true);
+    expect(read.proposal).toMatchObject({ by: "chat", tainted: true });
+    expect(read.out).toMatchObject({ content: expect.stringContaining("Nothing has changed yet.") });
+    expect((await card({ by: "claude-code", computer: auto })).out).toMatchObject({ content: expect.stringContaining("Nothing has changed yet.") });
+  });
+
   it("refuses a change that can't be undone once the session has read outside text", async () => {
     const out = await runTool("propose_change", { title: "Delete", why: "x", steps: [{ command: deleteFolder }] }, await pc(), session({ tainted: true }), () => {}, new Date());
     expect(out).toMatchObject({ isError: true, content: expect.stringContaining("Rig has read text from outside in this chat") });

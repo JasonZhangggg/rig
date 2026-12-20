@@ -62,8 +62,8 @@ const AUTO: [string, Subject, [Seen, Seen, Seen, Seen]][] = [
   ["navigate in an unsigned app", screen({ app: UNSIGNED, clean: false }), ["ask", "ask", "ask", "ask"]],
   ["navigate in a document app", screen({ app: NOTEPAD, clean: false }), ["ask", "ask", "ask", "ask"]],
   ["a refused window", screen({ refused: "Rig doesn't drive password managers." }), ["refuse", "refuse", "refuse", "refuse"]],
-  ["a tier 0 change", tier(0), ["ask", "ask", "ask", "ask"]],
-  ["a tier 1 change", tier(1), ["ask", "ask", "ask", "ask"]],
+  ["a tier 0 change", tier(0), ["run", "ask", "run", "ask"]],
+  ["a tier 1 change", tier(1), ["run", "ask", "run", "ask"]],
   ["a tier 2 change", tier(2), ["ask", "ask", "ask", "ask"]],
   ["a tier 3 change", tier(3), ["ask", "refuse", "ask", "refuse"]],
   ["a refused change", step({ status: "refused", why: "never", refused: "This is on Rig's never list.", commands: [], rulesVersion: 1 }), ["refuse", "refuse", "refuse", "refuse"]],
@@ -130,22 +130,20 @@ describe("decide: what the person sees in each mode", () => {
   });
 });
 
-// AUTO_GREEN: whether a green change card runs unasked in Auto changes CLAUDE.md's "approved in the app" rule, so it
-// stays behind `autoGreen`, off by default, until Jason says yes.
-describe("decide: green change cards in Auto (needs Jason's yes, off by default)", () => {
-  const ctx = (tainted: boolean) => ({ tainted, now: NOW, autoGreen: true });
+describe("decide: green change cards", () => {
   it.each([
     [0, "run"],
     [1, "run"],
     [2, "ask"],
     [3, "ask"],
-  ] as const)("tier %i with autoGreen on: %s", (t, want) => {
-    expect(seen(decide(tier(t), "auto", [], ctx(false)))).toBe(want);
-    expect(seen(decide(tier(t), "ask", [], ctx(false)))).toBe("ask");
-    expect(seen(decide(tier(t), "plan", [], ctx(false)))).toBe("refuse");
+  ] as const)("tier %i: %s in Auto, asks in Ask every time, refused in Plan only", (t, want) => {
+    const ctx = { tainted: false, now: NOW };
+    expect(seen(decide(tier(t), "auto", [], ctx))).toBe(want);
+    expect(seen(decide(tier(t), "ask", [], ctx))).toBe("ask");
+    expect(seen(decide(tier(t), "plan", [], ctx))).toBe("refuse");
   });
-  it("is off unless asked for", () => {
-    expect(seen(decide(tier(0), "auto", [], { tainted: false, now: NOW }))).toBe("ask");
+  it("asks after outside text, and says why", () => {
+    expect(decide(tier(1), "auto", [], { tainted: true, now: NOW })).toEqual({ ask: true, canAlways: false, why: "Rig has read text from outside in this chat, so it asks before it changes your PC." });
   });
 });
 

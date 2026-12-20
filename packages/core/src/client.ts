@@ -2,6 +2,7 @@
 // the demo each provide their own implementation, so the UI never knows where
 // the data comes from.
 
+import type { ComputerCaller } from "./computer";
 import type { ComputerControls } from "./computerGate";
 import type { ChangeDrift } from "./drift";
 import type { ActionCall } from "./actions";
@@ -46,10 +47,12 @@ export interface Proposal {
   tainted?: boolean;
   /** The looks its screen steps came from, as the helper answered them: the app, the path and the value, all in the app's own words. */
   looks?: ScreenLook[];
+  /** Who proposed it, set by Rig's own code: Rig's own chat, a Claude Code run in it, or an AI app over MCP. Only Rig's own chat's cards run on their own in Auto. */
+  by?: ComputerCaller["by"];
 }
 
 /** One command step after the person pressed Apply, and after Undo if they pressed that too. */
-export interface StepOutcome { apply: ApplyReply; undo?: UndoReply }
+export interface StepOutcome { apply: ApplyReply; undo?: UndoReply; /** Applied without a press, because the person picked Auto. */ auto?: true }
 
 /** Where an answer came from. `url` is a web page, or a place in Rig that Rig linked itself (manualLink, appLink). */
 export interface Source { label: string; kind: "Manual" | "Maker" | "Your PC" | "Web"; url?: string }

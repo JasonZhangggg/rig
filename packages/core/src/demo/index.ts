@@ -567,7 +567,7 @@ export class DemoClient implements RigClient {
     } else if (card) {
       await say(card.says);
       await ready();
-      onEvent({ type: "proposal", proposal: demoProposal(card, uid()) });
+      onEvent({ type: "proposal", proposal: { ...demoProposal(card, uid()), by: "chat" } });
     } else if (/recording|what did (it|rig) find/.test(q)) {
       await p.recorder.load();
       const done = p.recorder.list().find((r) => r.state === "done" || r.state === "cancelled");
@@ -612,13 +612,13 @@ export class DemoClient implements RigClient {
       await say(`${on.length} apps start with Windows that you can open yourself when you need them. Turning them off makes startup faster and frees memory. You can still open each one normally.`);
       await ready();
       const steps = fixSteps(on.map((a) => ({ kind: "startup.app", name: a.name, enabled: false })));
-      onEvent({ type: "proposal", proposal: { id: uid(), title: stepsTitle(steps), steps, tier: 1, rows: await this.preview(id, steps), status: "waiting" } });
+      onEvent({ type: "proposal", proposal: { id: uid(), title: stepsTitle(steps), steps, tier: 1, rows: await this.preview(id, steps), status: "waiting", by: "chat" } });
     } else if (display && /screen|monitor|smooth|hz|refresh|fps|stutter/.test(q)) {
       await doing("Looking at your displays");
       await say(`Your ${display.name} can run at ${display.maxRefreshHz} Hz, but Windows has it at ${display.refreshHz} Hz. That's a common default after a new cable or driver. Switching makes games and scrolling look smoother and changes nothing else.`);
       await ready();
       const steps = fixSteps([{ kind: "display.refreshRate", display: display.name, hz: display.maxRefreshHz }]);
-      onEvent({ type: "proposal", proposal: { id: uid(), title: `Run ${display.name} at ${display.maxRefreshHz} Hz`, steps, tier: 1, rows: await this.preview(id, steps), status: "waiting" } });
+      onEvent({ type: "proposal", proposal: { id: uid(), title: `Run ${display.name} at ${display.maxRefreshHz} Hz`, steps, tier: 1, rows: await this.preview(id, steps), status: "waiting", by: "chat" } });
     } else if (/graphics card/.test(q) && /up from/.test(q)) {
       // Home's finding about a part running warmer than it used to.
       await doing("Reading your temperature history");

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   actReply, ComputerGate, MemoryStore, PERMISSIONS_KEY, refusedClassified, refusedResult, screenWords,
-  type ActingApp, type Classified, type Grant, type Prompt, type PromptAnswer, type ScreenAction, type ScreenHelper, type ScreenWindow,
+  type ActingApp, type Classified, type Grant, type Prompt, type PromptAnswer, type ScreenAction, type ScreenHelper, type ScreenWindow, type Verdict,
 } from "../src";
 
 const NOW = new Date("2026-12-20T12:00:00.000Z");
@@ -405,5 +405,36 @@ describe("Settings", () => {
     await t.store.set(PERMISSIONS_KEY, { mode: "yolo", grants: [{ scope: { kind: "app", image: "x" } }, "junk"] });
     await t.gate.load();
     expect(t.gate.state()).toMatchObject({ mode: "ask", grants: [] });
+  });
+});
+
+describe("change cards in Auto", () => {
+  const green: Verdict = { status: "allowed", tier: 1, admin: false, commands: [], reasons: [], rulesVersion: 1 };
+  const runs = (t: ReturnType<typeof setup>, verdict: Verdict, by?: "chat" | "claude-code" | "mcp", tainted = false) => t.gate.changeRuns(verdict, { by, tainted });
+
+  it("runs a green card from Rig's own chat only in Auto", async () => {
+    expect(await runs(setup({ mode: "auto" }), green, "chat")).toBe(true);
+    expect(await runs(setup({ mode: "ask" }), green, "chat")).toBe(false);
+    expect(await runs(setup({ mode: "plan" }), green, "chat")).toBe(false);
+    expect(await runs(setup(), green, "chat")).toBe(false);
+  });
+  it("asks for amber and red cards, and after outside text", async () => {
+    const t = setup({ mode: "auto" });
+    expect(await runs(t, { ...green, tier: 2 } as Verdict, "chat")).toBe(false);
+    expect(await runs(t, { ...green, tier: 3 } as Verdict, "chat")).toBe(false);
+    expect(await runs(t, green, "chat", true)).toBe(false);
+  });
+  it("asks for cards from Claude Code, an AI app over MCP, or nobody named", async () => {
+    const t = setup({ mode: "auto" });
+    expect(await runs(t, green, "claude-code")).toBe(false);
+    expect(await runs(t, green, "mcp")).toBe(false);
+    expect(await runs(t, green)).toBe(false);
+  });
+  it("reads the mode the person picked at that moment", async () => {
+    const t = setup({ mode: "auto" });
+    await t.gate.setMode("ask");
+    expect(await runs(t, green, "chat")).toBe(false);
+    await t.store.set(PERMISSIONS_KEY, { mode: "auto", grants: [] });
+    expect(await runs(t, green, "chat")).toBe(true);
   });
 });

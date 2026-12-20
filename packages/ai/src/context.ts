@@ -49,6 +49,7 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
       searchManuals: (query, part) => searchManuals(data, id, manuals, query, part),
     } satisfies Partial<ChatContext> : {}),
     seal: async (_text, tainted) => (tainted ? SEAL.tainted : SEAL.clean),
+    by,
   };
   return { ctx, turn: { history: req.messages, tainted, chat: req.chatId ?? "device" } };
 }

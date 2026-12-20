@@ -466,6 +466,8 @@ function resultChip(o: StepOutcome) {
   return <span className="chip quiet">{a === "rolledBack" ? "Put back" : "Nothing changed"}</span>;
 }
 
+const AUTO_RAN = "Auto is on, so Rig made this small change without asking. To check each change first, pick Ask every time in the chat box.";
+
 function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus: boolean }) {
   const [busy, run] = useBusy();
   const a = p.outcome.apply.outcome;
@@ -473,6 +475,7 @@ function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus
     <Frame tone="plain" title={p.look.title} place={p.place} chips={resultChip(p.outcome)} focus={p.focus}>
       <ReadBack step={p.step} outcome={p.outcome} looks={p.looks} />
       <div className="cc-facts">
+        {p.outcome.auto && a === "applied" && <p className="cc-note" role="status">{AUTO_RAN}</p>}
         {!p.tidy && p.look.says}
         <ResultView step={p.step} outcome={p.outcome} runs={p.look.runs} pcName={p.pcName} word={p.word} canApply={p.canApply} looks={p.looks} busy={busy} tidy={p.tidy} onUndo={(force) => run(() => p.onUndo(force))} />
       </div>

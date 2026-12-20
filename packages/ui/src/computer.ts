@@ -5,7 +5,7 @@ import { useActions } from "./state";
 
 export const MODES: { mode: Mode; label: string; line: string }[] = [
   { mode: "ask", label: "Ask every time", line: "Rig checks with you before each step in an app." },
-  { mode: "auto", label: "Auto", line: "Safe steps and your Always allows run on their own. Rig asks for the rest." },
+  { mode: "auto", label: "Auto", line: "Safe steps, small changes Rig can undo and your Always allows run on their own. Rig asks for the rest." },
   { mode: "plan", label: "Plan only", line: "Rig looks and suggests, and changes nothing." },
 ];
 export const modeLabel = (m: Mode) => MODES.find((x) => x.mode === m)!.label;

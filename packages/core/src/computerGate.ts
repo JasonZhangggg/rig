@@ -5,6 +5,7 @@
 // helper get the nonce. The tables below hold each step's choices; nothing the AI passes reaches the mode or a grant.
 
 import type { ActResult, ComputerCaller, ComputerHost, PermissionAsk, ScreenAction, ScreenHelper, ScreenShot, ScreenWindow } from "./computer";
+import type { Verdict } from "./change";
 import { decide, grantExpired, grantFrom, PLAN_WORDS, scopeFor, type Classified, type Decision, type Grant, type Mode, type Outcome, type Scope, type Subject } from "./permissions";
 import rulesJson from "./rules/commands.json";
 import { knownApp } from "./knownApps";
@@ -56,6 +57,11 @@ export interface ComputerControls {
   stop(): void;
   /** Forgets which apps the person let Rig look at in a chat. */
   forget(chatId: string): void;
+  /**
+   * Whether a change card's step runs without a press: the mode the person picked, read from the store now, is Auto
+   * and `decide` runs this verdict. Only cards from Rig's own chat; Claude Code and AI apps over MCP always ask.
+   */
+  changeRuns(verdict: Verdict, who: { by?: ComputerCaller["by"]; tainted: boolean }): Promise<boolean>;
 }
 
 /** The apps Rig never looks at or touches, grouped with Rig's words for why. */
@@ -201,6 +207,12 @@ export class ComputerGate implements ComputerControls {
     this.looks.delete(chatId);
     this.sawOutside.delete(chatId);
     for (const k of [...this.shots.keys()]) if (k.startsWith(`${chatId}\n`)) this.shots.delete(k);
+  }
+
+  async changeRuns(verdict: Verdict, who: { by?: ComputerCaller["by"]; tainted: boolean }): Promise<boolean> {
+    if (who.by !== "chat") return false;
+    const { mode, grants } = await this.settings();
+    return "run" in decide({ kind: "step", verdict }, mode, grants, { tainted: who.tainted, now: this.now() });
   }
 
   // ----- the store -----

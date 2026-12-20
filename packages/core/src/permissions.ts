@@ -8,7 +8,7 @@
 import { ruleWords } from "./check";
 import type { Tier, Verdict } from "./change";
 
-/** Picked in the chat box and saved per PC. ask: every acting step asks. auto: low-risk steps and Always allows run. plan: nothing acts. */
+/** Picked in the chat box and saved per PC. ask: every acting step asks. auto: low-risk steps, green change cards and Always allows run. plan: nothing acts. */
 export type Mode = "ask" | "auto" | "plan";
 
 /** What a screen action does, as the helper classifies it. Only navigate and set can ever run without a card. */
@@ -101,11 +101,6 @@ export interface PermissionContext {
   /** The chat has read text from outside: the web, a manual, a screenshot or a UI tree. */
   tainted: boolean;
   now: Date;
-  /**
-   * NEEDS JASON'S YES: green (tier 0-1) change cards running in Auto without a press changes CLAUDE.md's "approved in
-   * the app" rule. Off by default; nothing turns it on yet.
-   */
-  autoGreen?: boolean;
 }
 
 const GRANT_DAYS = 30;
@@ -137,7 +132,7 @@ const ALWAYS_WORDS: Record<AlwaysAsk, string> = {
 };
 
 /** Why Auto stopped to ask when nothing above applied. */
-type Wait = CheckAsk | "unresolved" | "web" | "unknownApp" | "acts" | "unclean" | "green" | "amber";
+type Wait = CheckAsk | "unresolved" | "web" | "unknownApp" | "acts" | "unclean" | "green" | "greenAfterOutside" | "amber";
 const WAIT_WORDS: Record<Wait, string> = {
   unnamed: "Rig can't read a name for what this would touch, so it asks first.",
   offList: "Rig only acts on its own for a short list of safe steps, and this isn't one.",
@@ -147,6 +142,7 @@ const WAIT_WORDS: Record<Wait, string> = {
   acts: "Rig asks before it presses, clicks or types in an app.",
   unclean: "This window shows text that isn't the app's own, so Rig asks first.",
   green: "This changes your PC, so Rig asks first.",
+  greenAfterOutside: "Rig has read text from outside in this chat, so it asks before it changes your PC.",
   amber: "This is a bigger change, so Rig asks every time.",
 };
 
@@ -194,10 +190,9 @@ function stepFacts(v: Verdict, ctx: PermissionContext): Facts {
     refused: tier === 3 && ctx.tainted ? `${ruleWords("tainted")}.` : null,
     always: tier === 3 ? "tier3" : null,
     inputAfterOutside: false,
-    // NEEDS JASON'S YES (see PermissionContext.autoGreen).
-    autoRuns: ctx.autoGreen === true && tier <= 1,
+    autoRuns: tier <= 1 && !ctx.tainted,
     scope: null,
-    wait: tier === 2 ? "amber" : "green",
+    wait: tier === 2 ? "amber" : ctx.tainted ? "greenAfterOutside" : "green",
   };
 }
 
