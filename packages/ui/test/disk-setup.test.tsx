@@ -103,6 +103,9 @@ describe("Setting up a new drive", () => {
       "The drive you picked: serial S7U4NJ0X402183R",
       "932 GB, the size Windows reported",
     ]);
+    // What Rig checked sits with the risk and the undo, not folded under Technical details.
+    expect(card.getByRole("list", { name: "What Rig checked on Disk 2" }).closest("details")).toBeNull();
+    expect(card.getByText("Rig checks all of this again right before it runs.")).toBeTruthy();
     expect(card.getByText("Nothing to undo: the drive was empty. To start over, Windows' Disk Management can delete the partition.")).toBeTruthy();
     // Apply needs the tick and the word.
     const go = card.getByRole("button", { name: "Apply" }) as HTMLButtonElement;

@@ -44,7 +44,7 @@ describe("setting up a new drive: the op", () => {
     expect(cardTier([step()])).toBe(3);
     const v = checkStep(step());
     expect(v.status === "allowed" && v.reasons).toEqual([
-      "It sets up a drive from empty: Windows writes a new partition and file system on it.",
+      "Windows writes a new partition table and file system on the drive.",
       "Rig checked the drive is empty, and checks again right before it runs. It never sets up a drive with anything on it.",
     ]);
     expect(checkStep(step(), { tainted: true })).toMatchObject({ status: "refused", why: "tainted" });

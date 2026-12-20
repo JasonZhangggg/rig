@@ -37,7 +37,7 @@ sealed class DiskSetupStep : INativeStep
     /// The same reasons as diskSetupRule in packages/core/src/diskSetup.ts.
     static readonly string[] Reasons =
     [
-        "It sets up a drive from empty: Windows writes a new partition and file system on it.",
+        "Windows writes a new partition table and file system on the drive.",
         "Rig checked the drive is empty, and checks again right before it runs. It never sets up a drive with anything on it.",
     ];
     /// How much of the drive's start is read to look for a file system Windows doesn't know: past Btrfs's mark at 64 KiB.

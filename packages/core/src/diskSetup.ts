@@ -50,7 +50,7 @@ const SERIAL = /^[\x21-\x7e](?:[\x20-\x7e]{0,62}[\x21-\x7e])?$/;
 const LETTER = /^[D-Z]$/;
 
 export const DISK_SETUP_WORDS = {
-  tier: "It sets up a drive from empty: Windows writes a new partition and file system on it.",
+  tier: "Windows writes a new partition table and file system on the drive.",
   checked: "Rig checked the drive is empty, and checks again right before it runs. It never sets up a drive with anything on it.",
   noUndo: "Nothing to undo: the drive was empty. To start over, Windows' Disk Management can delete the partition.",
   head: "This sets up the drive from empty, and there's nothing to undo.",

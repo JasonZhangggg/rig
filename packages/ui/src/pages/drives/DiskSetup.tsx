@@ -114,7 +114,7 @@ export function SetupDialog({ d, onClose }: { d: DriveMap; onClose: () => void }
         </form>
       ) : typeof op !== "string" && (
         <div className="ds-review">
-          {!done && <button type="button" className="f-link ds-back" onClick={() => setReview(false)}>Change choices</button>}
+          {!done && <button type="button" className="f-link ds-back" onClick={() => setReview(false)}><span aria-hidden="true">‹ </span>Change choices</button>}
           <RecipeCard step={{ kind: "native", op }} title={title} why={WHY} tidy onClose={onClose} onChanged={() => setDone(true)} />
         </div>
       )}
