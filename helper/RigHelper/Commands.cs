@@ -982,6 +982,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case CommandStep { Cmd.Undo: string script } c:
                 if (check.Verdict.Admin && !admin) backProblem = "Rig's rules no longer allow the undo script, so it wasn't run";
                 else if (OtherAccount(admin, Person.Mine(), person.Sid, c.Cmd, check.Writes) != null) backProblem = "the undo script would run as another account, so it wasn't run";
+                // A disk or an account the undo script names is checked on the PC again, as it was before the change ran.
+                else if (Guards.Check(check.Verdict.Commands.Where(f => f.Script == "undo"), person.Sid) != null) backProblem = "the undo script would change a disk or an account Rig protects on this PC, so it wasn't run";
                 else back = () =>
                 {
                     var ran = RunScript(person, admin, dir, id + "-undo.ps1", script, stopOnError: false, RunRules.TimeoutMs(check.Verdict.Commands, "undo", RunTimeoutMs), winget);
