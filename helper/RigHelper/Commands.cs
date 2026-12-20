@@ -365,11 +365,21 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                     using var person = Person.Find(appPid);
                     return NativeWorker.Ask(person, store, "look", new NativeOpStep(ScreenStep.OpName, op), null, TestOnlyNativeOps);
                 });
+            case "screen.classify": return ScreenAct.Classify(p, TestOnlyNativeOps, appPid, Worker);
+            case "screen.act": return ScreenAct.Act(p, TestOnlyNativeOps, appPid, Worker);
             default: throw new RigException($"Rig's helper doesn't know \"{method}\".");
         }
     }
 
     // ----- Check -----
+
+    /// Has a worker with the person's own sign-in do one part of a checked screen action (ScreenAct.cs).
+    NativeWorker.Answer Worker(string verb, JsonObject op)
+    {
+        using var person = Person.Find(appPid);
+        return NativeWorker.Ask(person, store, verb, new NativeOpStep(ScreenStep.OpName, op), null, TestOnlyNativeOps, ScreenActTimeoutMs);
+    }
+    const int ScreenActTimeoutMs = 30_000;
 
     /// Runs the fixed parse script over these scripts, with this process's rights and nothing of the person's on its path.
     public IReadOnlyList<JsonNode?> Parse(IReadOnlyList<string> scripts)

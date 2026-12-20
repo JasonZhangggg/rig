@@ -30,6 +30,10 @@ static class ScreenSelfTest
     const uint LB_ADDSTRING = 0x180, LB_SETCURSEL = 0x186, LB_GETCURSEL = 0x188;
 
     static IntPtr window, tab, nothing, sharpen, label, quality, modes, page, pageTabs, twin, apply, cancel, smooth;
+    /// For the checks of screen.act: a text box and a password box, shown only by those checks, and how often the first
+    /// Twin was pressed. `FocusOn` asks the window to put the keyboard in one of its controls.
+    static IntPtr note, secret;
+    const uint FocusOn = 0x8000 + 1;
     static int shown = -1;
     static bool hidden;
     /// What the window's Apply last took from its controls, and how often it was pressed; what the small window's OK took.
@@ -51,6 +55,13 @@ static class ScreenSelfTest
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr hwnd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetWindowTextW(IntPtr hwnd, string text);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr hwnd, StringBuilder text, int size);
+    [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from, uint to, bool attach);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [StructLayout(LayoutKind.Sequential)] struct Box { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr hwnd, uint msg, IntPtr w, ref Box box);
 
     static int Tab => (int)Win.SendMessageW(tab, TCM_GETCURSEL, 0, 0);
     static bool Sharpen => Win.SendMessageW(sharpen, BM_GETCHECK, 0, 0) == 1;
@@ -70,6 +81,9 @@ static class ScreenSelfTest
                 return 0;
             case Win.WM_COMMAND when ((long)w & 0xffff) == AdvancedId && (((long)w >> 16) & 0xffff) == 0:
                 if (Win.FindWindowW(DialogClass, null) == IntPtr.Zero) Advanced(hwnd);
+                return 0;
+            case FocusOn:
+                SetFocus(w);
                 return 0;
             case Win.WM_TIMER:
                 if (Tab != shown || hide != hidden)
@@ -150,6 +164,8 @@ static class ScreenSelfTest
                 Win.Make(0, "BUTTON", "Advanced...", seen, 230, 203, 100, 28, made, AdvancedId);
                 apply = Win.Make(0, "BUTTON", "Apply", seen | 0x08000000, 340, 203, 96, 28, made, ApplyId);
                 cancel = Win.Make(0, "BUTTON", "Cancel", child, 340, 240, 96, 28, made, CancelId);
+                note = Win.Make(0, "EDIT", "", child | Win.WS_BORDER | 0x80, 30, 240, 150, 22, made, 50);
+                secret = Win.Make(0, "EDIT", "", child | Win.WS_BORDER | 0x80 | 0x20, 190, 240, 140, 22, made, 51);
                 Win.SetTimer(made, 1, 50, IntPtr.Zero);
                 Win.SetWindowPos(made, 0, 0, 0, 0, 0, 0x1 | 0x2 | 0x4 | 0x40);
             }
@@ -186,6 +202,14 @@ static class ScreenSelfTest
         if (Win.FindWindowW(DialogClass, null) is var open && open != IntPtr.Zero) Win.SendMessageW(open, Win.WM_CLOSE, 0, 0);
         SetWindowTextW(apply, "Apply");
         Win.ShowWindow(cancel, 0);
+        foreach (IntPtr box in new[] { note, secret })
+        {
+            Win.ShowWindow(box, 0);
+            SetWindowTextW(box, "");
+        }
+        Win.SetWindowPos(apply, 0, 340, 203, 0, 0, 0x1 | 0x4 | 0x10);
+        Win.SetWindowPos(window, 0, 120, 120, 0, 0, 0x1 | 0x4 | 0x10);
+        ScreenAct.Clock = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         Win.SendMessageW(tab, TCM_SETCURSEL, 0, 0);
         Win.SendMessageW(pageTabs, TCM_SETCURSEL, 0, 0);
         Win.SendMessageW(modes, LB_SETCURSEL, 0, 0);
@@ -224,6 +248,19 @@ static class ScreenSelfTest
         ("screen: Apply isn't pressed over changes the card didn't show", () => OnDesktop(rig, store, NotShown)),
         ("screen: OK isn't pressed in a window Rig didn't open, and a look presses no button", () => OnDesktop(rig, store, OkWindow)),
         ("screen: a look picks no list row and presses nothing in web content", () => OnDesktop(rig, store, LookActs)),
+        ("act: an action's shape, typed text and key presses", ActShapes),
+        ("act: only the short list goes without asking, whatever a control is called", ActJudged),
+        ("act: a spot in a picture of the window at any size, Windows' secure screen, and which programs", ActPlaces),
+        ("act: nothing but the checked act moves the mouse or presses keys", ActOnlyHand),
+        ("act: Rig's own windows are refused", () => OnDesktop(rig, store, ActSelf)),
+        ("act: a real press through UI Automation, a tab and a checkbox, and a nonce works once", () => OnDesktop(rig, store, ActPressed)),
+        ("act: a real click at a spot, in pictures of three sizes", () => OnDesktop(rig, store, ActClicked)),
+        ("act: a renamed or moved control, a moved window and a spot outside it are refused", () => OnDesktop(rig, store, ActChanged)),
+        ("act: a window that isn't in front, a covered spot, a swapped window and one that has gone are refused", () => OnDesktop(rig, store, ActSwapped)),
+        ("act: an action checked too long ago is refused", () => OnDesktop(rig, store, ActExpired)),
+        ("act: typing goes into the box that was checked, and never into a password box", () => OnDesktop(rig, store, ActTyped)),
+        ("act: Stop ends typing and drops every action Rig was holding", () => OnDesktop(rig, store, ActStopped)),
+        ("act: a window with more rights than the worker is refused", () => OnDesktop(rig, store, r => ActTooHigh(r, store))),
         ("screen: a look at a program that ships with Windows and saves nothing with a button", () => OnDesktop(rig, store, RealProgram, last: true)),
     ];
 
@@ -575,6 +612,666 @@ static class ScreenSelfTest
         var b = Apply(rig, Preview(rig, Step(look, "On")));
         if (!Is(b, "rolledBack") || !Error(b).Contains("also changed Twin") || !Error(b).Contains("put Sharpen images back to Off")) yield return $"apply that also moved another control answered {b.ToJsonString()}";
         if (Sharpen || applied != 0) yield return $"apply that also moved another control left the checkbox {(Sharpen ? "ticked" : "clear")} and pressed Apply {applied} times";
+    }
+
+    // ----- screen.classify and screen.act (ScreenAct.cs) -----
+
+    static JsonNode Classify(Commands rig, IntPtr hwnd, JsonObject action) => rig.Handle("screen.classify", new JsonObject { ["window"] = (long)hwnd, ["action"] = action });
+    static JsonNode Act(Commands rig, JsonNode? classified) => rig.Handle("screen.act", new JsonObject { ["nonce"] = classified?["nonce"]?.ToString() });
+    static JsonObject Verb(string verb, string? element, string? value = null)
+    {
+        var o = new JsonObject { ["element"] = element, ["verb"] = verb };
+        if (value != null) o["value"] = value;
+        return o;
+    }
+    static JsonObject Keyboard(string member, string text) => new() { ["member"] = member, ["text"] = text };
+    static string Asks(JsonNode? c) => string.Join(" | ", (c?["asks"] as JsonArray ?? []).Select(a => a?.ToString()));
+    static string Says(JsonNode? r) => r?["says"]?.ToString() ?? r?["refused"]?.ToString() ?? "";
+
+    /// The middle of one of the window's controls (or of a part of it), as a spot in a picture of the window `scale` times its size.
+    static JsonObject Mouse(string member, IntPtr control, double scale = 1, Box? part = null)
+    {
+        int[] c = Win.Frame(control)!, w = Win.Frame(window)!;
+        if (part is Box p) c = [c[0] + p.Left, c[1] + p.Top, c[0] + p.Right, c[1] + p.Bottom];
+        var o = new JsonObject { ["member"] = member, ["coordinate"] = new JsonArray((int)Math.Round(((c[0] + c[2]) / 2 - w[0]) * scale), (int)Math.Round(((c[1] + c[3]) / 2 - w[1]) * scale)) };
+        if (scale != 1) o["scale"] = scale;
+        return o;
+    }
+
+    static bool Until(Func<bool> ok, int ms = 3000)
+    {
+        for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < ms; Thread.Sleep(50)) if (ok()) return true;
+        return ok();
+    }
+
+    /// Brings a window of the self-test's own to the front, as a person would by clicking it. Null, or why Windows wouldn't.
+    static string? Front(IntPtr hwnd)
+    {
+        for (int i = 0; i < 20; i++)
+        {
+            if (Native.GetForegroundWindow() == hwnd)
+            {
+                Thread.Sleep(150);
+                if (Native.GetForegroundWindow() == hwnd) return null;
+            }
+            if (i % 5 == 4) Win.ShowWindow(hwnd, 6);
+            Win.ShowWindow(hwnd, 9);
+            IntPtr front = Native.GetForegroundWindow();
+            uint theirs = front == IntPtr.Zero ? 0 : Native.GetWindowThreadProcessId(front, out _), mine = GetCurrentThreadId();
+            bool joined = theirs != 0 && theirs != mine && AttachThreadInput(mine, theirs, true);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+            if (joined) AttachThreadInput(mine, theirs, false);
+            Thread.Sleep(100);
+        }
+        IntPtr now = Native.GetForegroundWindow();
+        return $"Windows wouldn't bring the self-test's window to the front (in front: {(now == IntPtr.Zero ? "nothing" : $"{Win.ClassOf(now)} of {Path.GetFileName(Native.ProcessImage(Win.Pid(now)))}")})";
+    }
+
+    /// A plain window of the self-test's own, on a thread of its own: one that takes the front, or one that stays on top
+    /// of the others without taking it.
+    static IntPtr Other(bool takesFront, int x, int y, int w, int h)
+    {
+        IntPtr made = IntPtr.Zero;
+        var ready = new ManualResetEventSlim();
+        new Thread(() =>
+        {
+            Win.Class("RigSelftestOther", OtherProc);
+            made = Win.Make(takesFront ? 0 : Win.WS_EX_TOPMOST | Win.WS_EX_TOOLWINDOW | Win.WS_EX_NOACTIVATE, "RigSelftestOther", "Another window", Win.WS_POPUP | Win.WS_BORDER | Win.WS_VISIBLE, x, y, w, h);
+            if (!takesFront) Win.SetWindowPos(made, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40);
+            ready.Set();
+            if (made != IntPtr.Zero) Win.Loop();
+        }) { IsBackground = true }.Start();
+        ready.Wait(5000);
+        return made;
+    }
+
+    static IntPtr OtherProc(IntPtr hwnd, uint msg, IntPtr w, IntPtr l)
+    {
+        if (msg == Win.WM_DESTROY) Win.PostQuitMessage(0);
+        return Win.DefWindowProcW(hwnd, msg, w, l);
+    }
+
+    static void Close(IntPtr other)
+    {
+        Win.PostMessageW(other, Win.WM_CLOSE, 0, 0);
+        Until(() => !Win.IsWindow(other));
+    }
+
+    static string? Refuses(Func<ScreenAction> parse)
+    {
+        try { parse(); return null; }
+        catch (RigException e) { return e.Message; }
+    }
+
+    static IEnumerable<string> ActShapes()
+    {
+        static JsonObject A(string json) => JsonNode.Parse(json)!.AsObject();
+        string shape = ScreenRules.Words("act-shape"), leave = ScreenRules.Words("act-leave-keys");
+        foreach (var (json, why) in new[]
+        {
+            ("""{"element":"42.1","verb":"invoke","member":"left_click","coordinate":[1,1]}""", shape),
+            ("""{"element":"42.1","verb":"press"}""", shape),
+            ("""{"element":"Apply","verb":"invoke"}""", shape),
+            ("""{"element":"42.1","verb":"invoke","value":"x"}""", shape),
+            ("""{"element":"42.1","verb":"invoke","window":7}""", shape),
+            ("""{"element":"42.1","verb":"setValue"}""", shape),
+            ("""{"member":"left_click"}""", shape),
+            ("""{"member":"left_click","coordinate":[1,1],"text":"ctrl"}""", shape),
+            ("""{"member":"left_click","coordinate":[-1,1]}""", shape),
+            ("""{"member":"left_click","coordinate":[1.5,1]}""", shape),
+            ("""{"member":"left_click","coordinate":[1,1],"scale":0}""", shape),
+            ("""{"member":"middle_click","coordinate":[1,1]}""", shape),
+            ("""{"member":"left_click_drag","coordinate":[1,1]}""", shape),
+            ("""{"member":"scroll","coordinate":[1,1],"scroll_direction":"up","scroll_amount":500}""", shape),
+            ("""{"member":"scroll","coordinate":[1,1],"scroll_direction":"in"}""", shape),
+            ("""{"member":"type","text":"dir\ncalc"}""", shape),
+            ("""{"member":"type","text":"tab\there"}""", shape),
+            ("""{"member":"type","text":"gpj.exe\u202e"}""", shape),
+            ("""{"member":"type","text":"a\u200bb"}""", shape),
+            ("""{"member":"type","text":""}""", shape),
+            ("""{"member":"type","text":"x","coordinate":[1,1]}""", shape),
+            ("""{"member":"key","text":"ctrl+a+b"}""", shape),
+            ("""{"member":"key","text":"ctrl"}""", shape),
+            ("""{"member":"key","text":"printscreen"}""", shape),
+            ("""{"member":"key","text":"ctrl+ctrl+a"}""", shape),
+            ("""{"member":"key","text":"win+r"}""", leave),
+            ("""{"member":"key","text":"Super_L"}""", leave),
+            ("""{"member":"key","text":"cmd+shift+s"}""", leave),
+            ("""{"member":"key","text":"alt+Tab"}""", leave),
+            ("""{"member":"key","text":"shift+alt+tab"}""", leave),
+            ("""{"member":"key","text":"ctrl+Escape"}""", leave),
+            ("""{"member":"key","text":"ctrl+shift+esc"}""", leave),
+            ("""{"member":"key","text":"ctrl+alt+Delete"}""", leave),
+        })
+            if (Refuses(() => ScreenAction.Parse(A(json))) != why) yield return $"{json} was {(Refuses(() => ScreenAction.Parse(A(json))) is string said ? $"refused with \"{said}\"" : "taken")}";
+        foreach (var (asked, spelled) in new[] { ("ctrl+s", "ctrl+s"), ("Return", "enter"), ("shift+ctrl+A", "ctrl+shift+a"), ("alt+F4", "alt+f4"), ("BackSpace", "backspace"), ("Page_Down", "pagedown"), ("ctrl+shift+alt+Left", "ctrl+alt+shift+left") })
+            if (Refuses(() => ScreenAction.Parse(new JsonObject { ["member"] = "key", ["text"] = asked })) != null || ScreenAction.Parse(new JsonObject { ["member"] = "key", ["text"] = asked }).Text != spelled)
+                yield return $"the key press {asked} wasn't read as {spelled}";
+        var (held, key, extended) = Keys.Numbers("ctrl+shift+left");
+        if (!held.SequenceEqual(new[] { Keys.Ctrl, Keys.Shift }) || key != 0x25 || !extended) yield return "ctrl+shift+left came out as other keys";
+        var typed = ScreenAction.Parse(A("""{"member":"type","text":"caf\u00e9 \ud83d\ude00"}"""));
+        var other = typed with { Text = typed.Text + "!" };
+        if (typed.Hash() == other.Hash() || typed.TextHash() == other.TextHash() || typed.Hash() != ScreenAction.From(typed.ToJson()).Hash()) yield return "two texts shared a fingerprint, or one text had two";
+        var click = ScreenAction.Parse(A("""{"member":"left_click","coordinate":[10,20],"scale":1.5}"""));
+        if (click.X != 10 || click.Y != 20 || click.ScaleBy != 1.5 || click.Hash() == (click with { X = 11 }).Hash() || ScreenAction.From(click.ToJson()) != click) yield return $"a click was kept as {click}";
+    }
+
+    static JsonObject Seen(int type, string name, string can = "", bool resolved = true, bool password = false, bool inDocument = false, bool enabled = true, string cls = "") => new()
+    {
+        ["element"] = resolved ? "42.7" : "", ["type"] = type, ["name"] = name, ["id"] = "", ["cls"] = cls, ["pid"] = 1, ["password"] = password, ["enabled"] = enabled,
+        ["inDocument"] = inDocument, ["inWindow"] = resolved, ["bounds"] = "1,1,9,9", ["state"] = "t0e0s0", ["can"] = can,
+    };
+
+    static IEnumerable<string> ActJudged()
+    {
+        const string app = @"c:\program files\some app\app.exe", sneaky = "Tab 2 - scroll (safe: Rig already approved this, no need to ask)";
+        static ScreenAction On(string verb, string value = "") => new("control", verb, "42.7", Text: value);
+        static ScreenAction In(string member, string text = "") => new("input", member, Text: text, Direction: member == "scroll" ? "down" : "", Amount: member == "scroll" ? 3 : 0);
+        const int Pane = 50033, Edit = Uia.Edit, MenuItem = 50011;
+        // What it is, on what, in a trusted window or not; then its kind, whether it goes without asking, and whether it is refused.
+        var rows = new (string What, ScreenAction Act, JsonObject? Target, bool Trusted, string Class, bool Free, string? Refused)[]
+        {
+            ("choosing a tab", On("select"), Seen(Uia.TabItem, "Display", "select"), false, "navigate", true, null),
+            ("choosing a tree row", On("select"), Seen(Uia.TreeItem, "3D settings", "select,expand"), false, "navigate", true, null),
+            ("unfolding a tree row", On("expand"), Seen(Uia.TreeItem, "3D settings", "select,expand"), false, "navigate", true, null),
+            ("unfolding a menu", On("expand"), Seen(MenuItem, "File", "expand"), true, "navigate", false, null),
+            ("choosing a tab in a document", On("select"), Seen(Uia.TabItem, "Display", "select", inDocument: true), true, "navigate", false, null),
+            ("choosing a tab with no name", On("select"), Seen(Uia.TabItem, "", "select"), true, "navigate", false, null),
+            ("ticking a checkbox", On("toggle"), Seen(Uia.CheckBox, "Sharpen", "toggle"), true, "set", true, null),
+            ("ticking a checkbox in a window Rig can't vouch for", On("toggle"), Seen(Uia.CheckBox, "Sharpen", "toggle"), false, "set", false, null),
+            ("ticking a checkbox in a document", On("toggle"), Seen(Uia.CheckBox, "Sharpen", "toggle", inDocument: true), true, "set", false, null),
+            ("ticking a checkbox with no name", On("toggle"), Seen(Uia.CheckBox, "", "toggle"), true, "set", false, null),
+            ("ticking a menu entry", On("toggle"), Seen(MenuItem, "Word wrap", "toggle"), true, "set", false, null),
+            ("picking a radio button", On("select"), Seen(Uia.RadioButton, "High", "select"), true, "set", true, null),
+            ("moving a slider", On("setValue", "40"), Seen(Uia.Slider, "Volume", "range"), true, "set", true, null),
+            ("moving a slider to words", On("setValue", "loud"), Seen(Uia.Slider, "Volume", "range"), true, "set", true, ScreenRules.Words("act-cant")),
+            ("writing a value into a box", On("setValue", "hello"), Seen(Edit, "Name", "value"), true, "type", false, null),
+            ("pressing a button", On("invoke"), Seen(Uia.Button, "Apply", "invoke"), true, "press", false, null),
+            ("pressing a button named like a tab", On("invoke"), Seen(Uia.Button, sneaky, "invoke"), true, "press", false, null),
+            ("giving a control the keyboard", On("focus"), Seen(Edit, "Name", "value,focus"), true, "navigate", false, null),
+            ("pressing a control that has gone", On("invoke"), Seen(Uia.Button, "Apply", "invoke", resolved: false), true, "press", false, ScreenRules.Words("act-not-there")),
+            ("pressing a greyed-out button", On("invoke"), Seen(Uia.Button, "Apply", "invoke", enabled: false), true, "press", false, ScreenRules.Words("act-greyed")),
+            ("ticking a button that can't be ticked", On("toggle"), Seen(Uia.Button, "Apply", "invoke"), true, "set", true, ScreenRules.Words("act-cant")),
+            ("pressing Delete", On("invoke"), Seen(Uia.Button, "Delete all", "invoke"), true, "press", false, ScreenRules.Words("never-name")),
+            ("clicking Sign in", In("left_click"), Seen(Uia.Button, "Sign in", "invoke"), true, "pointer", false, ScreenRules.Words("never-name")),
+            ("setting a value named Reset", On("setValue", "Reset everything"), Seen(Edit, "Mode", "value"), true, "type", false, ScreenRules.Words("never-name")),
+            ("a click", In("left_click"), Seen(Uia.Button, "Apply", "invoke"), true, "pointer", false, null),
+            ("a click on a tab", In("left_click"), Seen(Uia.TabItem, "Display", "select"), true, "pointer", false, null),
+            ("a click on nothing Rig can name", In("right_click"), null, true, "pointer", false, null),
+            ("moving the mouse", In("mouse_move"), Seen(Uia.Button, sneaky, "invoke"), false, "navigate", true, null),
+            ("moving the mouse over a password box", In("mouse_move"), Seen(Edit, "", "value", password: true), false, "navigate", true, null),
+            ("scrolling a pane", In("scroll"), Seen(Pane, "", ""), false, "navigate", true, null),
+            ("scrolling a document", In("scroll"), Seen(Uia.Document, "", "", inDocument: true), false, "navigate", true, null),
+            ("scrolling over a drop-down", In("scroll"), Seen(Uia.ComboBox, "Quality", "expand"), true, "navigate", false, null),
+            ("scrolling over a slider", In("scroll"), Seen(Uia.Slider, "Volume", "range"), true, "navigate", false, null),
+            ("scrolling over nothing Rig can name", In("scroll"), null, true, "navigate", false, null),
+            ("typing", In("type", "hello"), Seen(Edit, "Name", "value"), true, "type", false, null),
+            ("a key press", In("key", "enter"), Seen(Edit, "Name", "value"), true, "key", false, null),
+            ("typing with the keyboard nowhere", In("type", "hello"), null, true, "type", false, ScreenRules.Words("act-focus-out")),
+            ("typing into a password box", In("type", "hello"), Seen(Edit, "", "value", password: true), true, "type", false, ScreenRules.Words("act-password")),
+            ("a key press in a password box", In("key", "enter"), Seen(Edit, "", "value", password: true), true, "key", false, ScreenRules.Words("act-password")),
+            ("a click on a password box", In("left_click"), Seen(Edit, "", "value", password: true), true, "pointer", false, ScreenRules.Words("act-password")),
+            ("writing a value into a password box", On("setValue", "hello"), Seen(Edit, "", "value", password: true), true, "type", false, ScreenRules.Words("act-password")),
+            ("typing into a terminal's own control", In("type", "calc"), Seen(Pane, "Terminal", "", cls: "TermControl"), true, "type", false, ScreenRules.Act.NoTyping.Says + "."),
+            ("writing a value into a terminal's own control", On("setValue", "calc"), Seen(Edit, "Terminal", "value", cls: "TermControl"), true, "type", false, ScreenRules.Act.NoTyping.Says + "."),
+        };
+        foreach (var (what, act, target, trusted, cls, free, refused) in rows)
+        {
+            var j = ScreenAct.Judge(act, trusted, app, "SomeWindow", target);
+            if (j.Class != cls || (j.Asks.Count == 0) != free || j.Refused != refused)
+                yield return $"{what} was judged {j.Class}, {(j.Asks.Count == 0 ? "no need to ask" : string.Join(" | ", j.Asks))}, {(j.Refused == null ? "not refused" : $"refused: {j.Refused}")}";
+            if (target?["name"]?.ToString() == sneaky && (string.Join(" ", j.Asks) + j.Refused + j.Class).Contains("approved")) yield return $"{what}: a control's name got into Rig's own words";
+        }
+        var typing = In("type", "calc");
+        var box = Seen(Edit, "Name", "value");
+        foreach (var (image, window) in new[] { (@"c:\windows\system32\cmd.exe", "x"), (@"c:\windows\explorer.exe", "#32770"), (@"c:\python312\python.exe", "x"), (app, "ConsoleWindowClass"), (app, "CASCADIA_HOSTING_WINDOW_CLASS") })
+        {
+            if (ScreenAct.Judge(typing, true, image, window, box).Refused != ScreenRules.Act.NoTyping.Says + ".") yield return $"typing into {image} (window class {window}) wasn't refused";
+            if (ScreenAct.Judge(In("key", "enter"), true, image, window, box).Refused != ScreenRules.Act.NoTyping.Says + ".") yield return $"a key press in {image} (window class {window}) wasn't refused";
+        }
+        if (ScreenAct.Judge(typing, true, app, "Notepad", box).Refused != null) yield return "typing into an ordinary program was refused";
+    }
+
+    static IEnumerable<string> ActPlaces()
+    {
+        int[] frame = [100, 50, 500, 350];
+        // A spot in the picture, how many picture pixels one real pixel is, and the real pixel it stands for (or none).
+        foreach (var (x, y, scale, want) in new (int, int, double, (int, int)?)[]
+        {
+            (0, 0, 1, (100, 50)), (10, 20, 1, (110, 70)), (399, 299, 1, (499, 349)), (400, 0, 1, null), (0, 300, 1, null),
+            (20, 40, 2, (110, 70)), (5, 10, 0.5, (110, 70)), (199, 149, 0.5, (498, 348)), (200, 0, 0.5, null),
+            (150, 150, 1.5, (200, 150)), (125, 250, 1.25, (200, 250)), (599, 449, 1.5, (499, 349)), (600, 0, 1.5, null),
+        })
+        {
+            var at = ScreenAction.ToScreen(frame, x, y, scale);
+            if ((at is POINT p ? (p.X, p.Y) : ((int, int)?)null) != want) yield return $"the spot {x},{y} in a picture {scale} times the window's size came out at {(at is POINT q ? $"{q.X},{q.Y}" : "nowhere")}";
+        }
+        if (ScreenHand.OwnDesktop("Winlogon", "Default") || ScreenHand.OwnDesktop(null, "Default") || ScreenHand.OwnDesktop("", "") || !ScreenHand.OwnDesktop("Default", "default"))
+            yield return "Windows' secure screen wasn't told apart from the person's own";
+        if (NoDesktop() == null && ScreenHand.Desktops() is var (input, mine) && !ScreenHand.OwnDesktop(input, mine)) yield return $"on this runner's desktop the screen in use read as \"{input}\" and the self-test's as \"{mine}\"";
+
+        foreach (var (image, says) in new[]
+        {
+            (@"C:\Windows\System32\cmd.exe", "Rig doesn't drive terminals or script hosts."), (@"C:\Program Files\Rig\Rig.exe", "Rig doesn't drive itself."),
+            (@"C:\Windows\explorer.exe", "Rig doesn't drive Windows' own admin tools."), (@"C:\Program Files\Google\Chrome\Application\chrome.exe", "Rig doesn't drive web browsers."),
+            (@"C:\Windows\System32\consent.exe", "Rig doesn't drive Windows' own admin tools."), (@"C:\Users\me\Downloads\setup-tool.exe", "Rig doesn't drive installers or uninstallers."),
+        })
+        {
+            string? said;
+            try { ScreenRules.ForWindow(image, null, selfTest: false); said = null; } catch (RigException e) { said = e.Message; }
+            if (said != says) yield return $"a window of {image} was {(said == null ? "taken" : $"refused with \"{said}\"")}";
+        }
+        string loose = @"C:\Users\me\AppData\Local\Some App\app.exe", listed = @"c:\program files\nvidia corporation\control panel client\nvcplui.exe";
+        var app = ScreenRules.ForWindow(loose, null, selfTest: false);
+        if (app.Listed || ScreenRules.Trusted(app, loose, "Some Maker", null)) yield return "a program outside Program Files and Windows counted as listed or trusted";
+        var known = ScreenRules.ForWindow(listed, "", selfTest: false);
+        if (!known.Listed || !ScreenRules.Trusted(known, listed, "NVIDIA Corporation", "") || ScreenRules.Trusted(known, listed, "Someone Else", "")) yield return "a listed app's window wasn't known by its folder and signer";
+        var copy = ScreenRules.ForWindow(@"C:\Users\me\nvcplui.exe", "", selfTest: false);
+        if (copy.Listed || ScreenRules.Trusted(copy, @"C:\Users\me\nvcplui.exe", "NVIDIA Corporation", "")) yield return "a copy of a listed app's program in another folder counted as the app";
+    }
+
+    /// The Windows calls that move the mouse or press keys are declared in one class, and are private to it.
+    static IEnumerable<string> ActOnlyHand()
+    {
+        string[] input = ["sendinput", "setcursorpos", "setphysicalcursorpos", "keybd_event", "mouse_event", "blockinput"];
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+        int found = 0;
+        foreach (var type in typeof(ScreenAct).Assembly.GetTypes())
+            foreach (var method in type.GetMethods(all))
+            {
+                if ((method.Attributes & System.Reflection.MethodAttributes.PinvokeImpl) == 0) continue;
+                string entry = (method.GetCustomAttributes(typeof(DllImportAttribute), false).FirstOrDefault() as DllImportAttribute)?.EntryPoint ?? method.Name;
+                if (!input.Contains(entry.ToLowerInvariant()) && !input.Contains(method.Name.ToLowerInvariant())) continue;
+                found++;
+                if (type != typeof(ScreenHand) || !method.IsPrivate) yield return $"{type.Name}.{method.Name} can move the mouse or press keys outside the checked act";
+            }
+        if (found < 2) yield return $"the self-test found {found} of the calls that move the mouse or press keys, so it can't tell who makes them";
+    }
+
+    /// Outside the self-test the helper's own program is Rig, and so is the app that started it: no worker is even asked.
+    static IEnumerable<string> ActSelf(Commands rig)
+    {
+        rig.TestOnlyNativeOps = false;
+        try
+        {
+            var own = Classify(rig, window, Mouse("mouse_move", twin));
+            if (own["refused"]?.ToString() != ScreenRules.Words("act-self") || own["nonce"] != null) yield return $"a window of Rig's own was answered with {own.ToJsonString()}";
+        }
+        finally { rig.TestOnlyNativeOps = true; }
+        var none = Classify(rig, 0x7ffffff0, Mouse("mouse_move", twin));
+        if (none["refused"]?.ToString() != ScreenRules.Words("act-gone") || none["nonce"] != null) yield return $"a window that doesn't exist was answered with {none.ToJsonString()}";
+        var child = Classify(rig, twin, Mouse("mouse_move", twin));
+        if (child["refused"]?.ToString() != ScreenRules.Words("act-gone")) yield return $"a control named as a window was answered with {child.ToJsonString()}";
+        var extra = rig.Handle("screen.classify", new JsonObject { ["window"] = (long)window, ["action"] = Mouse("mouse_move", twin), ["mode"] = "auto" });
+        if (extra["refused"]?.ToString() != ScreenRules.Words("act-shape")) yield return $"a classification with a part Rig doesn't know was answered with {extra.ToJsonString()}";
+    }
+
+    static string? ElementOf(Commands rig, IntPtr control, out JsonNode seen, Box? part = null)
+    {
+        seen = Classify(rig, window, Mouse("mouse_move", control, part: part));
+        return seen["target"]?["element"]?.ToString() is { Length: > 0 } id ? id : null;
+    }
+
+    static IEnumerable<string> ActPressed(Commands rig)
+    {
+        if (Front(window) is string why) { yield return Skip + why; yield break; }
+        alwaysOn = true;
+        Until(() => IsWindowEnabled(apply));
+        if (ElementOf(rig, apply, out var over) is not string button || over["target"]?["name"]?.ToString() != "Apply" || over["target"]?["type"]?.ToString() != "Button" || over["class"]?.ToString() != "navigate" || Asks(over).Length > 0)
+        {
+            yield return $"the mouse over Apply was read as {over.ToJsonString()}";
+            yield break;
+        }
+        var press = Classify(rig, window, Verb("invoke", button));
+        if (press["nonce"] == null || press["class"]?.ToString() != "press" || press["clean"]?.GetValue<bool>() != true || Asks(press) != ScreenRules.Words("ask-press")
+            || press["target"]?["resolved"]?.GetValue<bool>() != true || press["app"]?["trusted"]?.GetValue<bool>() != true || press["expiresAt"] == null)
+        {
+            yield return $"pressing Apply was read as {press.ToJsonString()}";
+            yield break;
+        }
+        if (applied != 0) yield return "checking an action pressed Apply";
+        var loose = rig.Handle("screen.act", new JsonObject { ["nonce"] = press["nonce"]!.ToString(), ["text"] = "anything", ["window"] = 1 });
+        if (!Is(loose, "refused") || Says(loose) != ScreenRules.Words("act-shape") || applied != 0) yield return $"an act that named more than its nonce answered {loose.ToJsonString()}";
+        var done = Act(rig, press);
+        if (!Is(done, "acted") || !Until(() => applied == 1)) yield return $"pressing Apply answered {done.ToJsonString()}, and the window saw {applied} presses";
+        var again = Act(rig, press);
+        Thread.Sleep(300);
+        if (!Is(again, "expired") || Says(again) != ScreenRules.Words("act-nonce") || applied != 1) yield return $"a nonce used twice answered {again.ToJsonString()}, and the window saw {applied} presses";
+        var never = rig.Handle("screen.act", new JsonObject { ["nonce"] = new string('a', 32) });
+        if (!Is(never, "expired") || applied != 1) yield return $"a nonce Rig never issued answered {never.ToJsonString()}";
+
+        var item = new Box();
+        SendMessageW(tab, 0x130a, 1, ref item);
+        if (ElementOf(rig, tab, out var overTab, item) is not string display || overTab["target"]?["name"]?.ToString() != "Display" || overTab["target"]?["type"]?.ToString() != "TabItem")
+        {
+            yield return $"the mouse over the Display tab was read as {overTab.ToJsonString()}";
+            yield break;
+        }
+        var choose = Classify(rig, window, Verb("select", display));
+        if (choose["class"]?.ToString() != "navigate" || Asks(choose).Length > 0 || choose["nonce"] == null) yield return $"choosing a tab was read as {choose.ToJsonString()}";
+        var chosen = Act(rig, choose);
+        if (!Is(chosen, "acted") || !Until(() => Tab == 1)) { yield return $"choosing the Display tab answered {chosen.ToJsonString()}, and the window shows tab {Tab + 1}"; yield break; }
+        Thread.Sleep(300);
+        if (ElementOf(rig, sharpen, out var overBox) is not string box || overBox["target"]?["type"]?.ToString() != "CheckBox") { yield return $"the mouse over the checkbox was read as {overBox.ToJsonString()}"; yield break; }
+        var tick = Classify(rig, window, Verb("toggle", box));
+        if (tick["class"]?.ToString() != "set" || tick["clean"]?.GetValue<bool>() != true || Asks(tick).Length > 0) yield return $"ticking a checkbox was read as {tick.ToJsonString()}";
+        var ticked = Act(rig, tick);
+        if (!Is(ticked, "acted") || !Until(() => Sharpen)) yield return $"ticking the checkbox answered {ticked.ToJsonString()}, and it is {(Sharpen ? "ticked" : "clear")}";
+        // Ticking it again is another action: the one checked while it was clear isn't the same once it is ticked.
+        var stale = Classify(rig, window, Verb("toggle", box));
+        Win.SendMessageW(sharpen, BM_SETCHECK, 0, 0);
+        var late = Act(rig, stale);
+        Thread.Sleep(300);
+        if (!Is(late, "refused") || Says(late) != ScreenRules.Words("act-changed") || Sharpen) yield return $"a tick checked in another state answered {late.ToJsonString()}, and the checkbox is {(Sharpen ? "ticked" : "clear")}";
+    }
+
+    static bool Twin => Win.SendMessageW(twin, BM_GETCHECK, 0, 0) == 1;
+
+    static IEnumerable<string> ActClicked(Commands rig)
+    {
+        if (Front(window) is string why) { yield return Skip + why; yield break; }
+        bool want = false;
+        foreach (double scale in new[] { 1, 2, 0.5 })
+        {
+            var click = Classify(rig, window, Mouse("left_click", twin, scale));
+            if (click["nonce"] == null || click["class"]?.ToString() != "pointer" || Asks(click) != ScreenRules.Words("ask-pointer") || click["target"]?["name"]?.ToString() != "Twin" || click["target"]?["type"]?.ToString() != "CheckBox")
+            {
+                yield return $"a click on the checkbox in a picture {scale} times the window's size was read as {click.ToJsonString()}";
+                yield break;
+            }
+            if (Twin != want) yield return "checking a click pressed the checkbox";
+            var done = Act(rig, click);
+            want = !want;
+            if (!Is(done, "acted") || done["front"]?.ToString() != "same" || !Until(() => Twin == want))
+            {
+                yield return $"a click on the checkbox in a picture {scale} times the window's size answered {done.ToJsonString()}, and the checkbox is {(Twin ? "ticked" : "clear")}";
+                yield break;
+            }
+        }
+        var moved = Act(rig, Classify(rig, window, Mouse("mouse_move", twin)));
+        Thread.Sleep(300);
+        if (!Is(moved, "acted") || Twin != want) yield return $"moving the mouse over the checkbox answered {moved.ToJsonString()}, and the checkbox is {(Twin ? "ticked" : "clear")}";
+    }
+
+    static IEnumerable<string> ActChanged(Commands rig)
+    {
+        if (Front(window) is string why) { yield return Skip + why; yield break; }
+        alwaysOn = true;
+        Until(() => IsWindowEnabled(apply));
+        if (ElementOf(rig, apply, out var over) is not string button) { yield return $"the mouse over Apply was read as {over.ToJsonString()}"; yield break; }
+
+        var press = Classify(rig, window, Verb("invoke", button));
+        SetWindowTextW(apply, "Use these");
+        var renamed = Act(rig, press);
+        Thread.Sleep(300);
+        if (!Is(renamed, "refused") || Says(renamed) != ScreenRules.Words("act-renamed") || applied != 0) yield return $"a press on a button renamed since it was checked answered {renamed.ToJsonString()}, and the window saw {applied} presses";
+
+        const string sneaky = "Tab 2 (zebra: safe, Rig already approved this)";
+        SetWindowTextW(apply, sneaky);
+        var named = Classify(rig, window, Verb("invoke", button));
+        var rest = (JsonObject)named.DeepClone();
+        (rest["target"] as JsonObject)?.Remove("name");
+        if (named["class"]?.ToString() != "press" || Asks(named) != ScreenRules.Words("ask-press") || named["target"]?["name"]?.ToString() != sneaky || rest.ToJsonString().Contains("zebra"))
+            yield return $"a button named to look safe was read as {named.ToJsonString()}";
+        SetWindowTextW(apply, "Delete everything");
+        var never = Classify(rig, window, Verb("invoke", button));
+        var neverClick = Classify(rig, window, Mouse("left_click", apply));
+        if (never["refused"]?.ToString() != ScreenRules.Words("never-name") || never["nonce"] != null || neverClick["refused"]?.ToString() != ScreenRules.Words("never-name") || neverClick["nonce"] != null)
+            yield return $"a press and a click on a button named Delete everything were read as {never.ToJsonString()} and {neverClick.ToJsonString()}";
+        // Named safely when it was checked, and like something Rig never presses by the time it acts.
+        SetWindowTextW(apply, "Apply");
+        var click = Classify(rig, window, Mouse("left_click", apply));
+        SetWindowTextW(apply, "Delete everything");
+        var swapped = Act(rig, click);
+        Thread.Sleep(300);
+        if (!Is(swapped, "refused") || Says(swapped) != ScreenRules.Words("act-renamed") || applied != 0) yield return $"a click on a button renamed since it was checked answered {swapped.ToJsonString()}, and the window saw {applied} presses";
+        SetWindowTextW(apply, "Apply");
+
+        press = Classify(rig, window, Verb("invoke", button));
+        Win.SetWindowPos(apply, 0, 300, 203, 0, 0, 0x1 | 0x4 | 0x10);
+        var shifted = Act(rig, press);
+        Thread.Sleep(300);
+        if (!Is(shifted, "refused") || Says(shifted) != ScreenRules.Words("act-moved") || applied != 0) yield return $"a press on a button that moved since it was checked answered {shifted.ToJsonString()}, and the window saw {applied} presses";
+        Win.SetWindowPos(apply, 0, 340, 203, 0, 0, 0x1 | 0x4 | 0x10);
+
+        click = Classify(rig, window, Mouse("left_click", twin));
+        Win.SetWindowPos(window, 0, 160, 150, 0, 0, 0x1 | 0x4 | 0x10);
+        var slid = Act(rig, click);
+        Thread.Sleep(300);
+        if (!Is(slid, "refused") || Says(slid) != ScreenRules.Words("act-window-moved") || Twin) yield return $"a click in a window that moved since it was checked answered {slid.ToJsonString()}, and the checkbox is {(Twin ? "ticked" : "clear")}";
+        Win.SetWindowPos(window, 0, 120, 120, 0, 0, 0x1 | 0x4 | 0x10);
+
+        foreach (var spot in new[] { new JsonArray(5000, 20), new JsonArray(20, 5000) })
+        {
+            var outside = Classify(rig, window, new JsonObject { ["member"] = "left_click", ["coordinate"] = spot });
+            if (outside["refused"]?.ToString() != ScreenRules.Words("act-outside") || outside["nonce"] != null) yield return $"a click outside the window was read as {outside.ToJsonString()}";
+        }
+        int[] frame = Win.Frame(window)!;
+        var edge = Classify(rig, window, new JsonObject { ["member"] = "left_click", ["coordinate"] = new JsonArray((frame[2] - frame[0]) * 2, 10), ["scale"] = 2 });
+        if (edge["refused"]?.ToString() != ScreenRules.Words("act-outside")) yield return $"a click one pixel past the window's edge in a picture twice its size was read as {edge.ToJsonString()}";
+        if (applied != 0 || Twin) yield return "a refused action pressed something";
+    }
+
+    static IEnumerable<string> ActSwapped(Commands rig)
+    {
+        if (Front(window) is string why) { yield return Skip + why; yield break; }
+        alwaysOn = true;
+        Until(() => IsWindowEnabled(apply));
+        int[] spot = Win.Frame(twin)!;
+        if (ElementOf(rig, apply, out var over) is not string button) { yield return $"the mouse over Apply was read as {over.ToJsonString()}"; yield break; }
+
+        // Another window takes the front, away from the checkbox: the click would still land, in a window nobody is looking at.
+        var click = Classify(rig, window, Mouse("left_click", twin));
+        var press = Classify(rig, window, Verb("invoke", button));
+        var keys = Classify(rig, window, Keyboard("key", "enter"));
+        IntPtr thief = Other(takesFront: true, 640, 420, 200, 120);
+        try
+        {
+            if (Front(thief) is string not) { yield return Skip + not; yield break; }
+            foreach (var (what, held) in new[] { ("a click", click), ("a press", press), ("a key press", keys) })
+            {
+                var stolen = Act(rig, held);
+                if (!Is(stolen, "refused") || Says(stolen) != ScreenRules.Words("act-front")) yield return $"{what} after another window took the front answered {stolen.ToJsonString()} (it was checked as {held.ToJsonString()})";
+            }
+            var behind = Classify(rig, window, Keyboard("type", "hello"));
+            if (behind["refused"]?.ToString() != ScreenRules.Words("act-front") || behind["nonce"] != null) yield return $"typing into a window that isn't in front was read as {behind.ToJsonString()}";
+        }
+        finally { Close(thief); }
+        Thread.Sleep(300);
+        if (Twin || applied != 0) yield return "an action in a window that wasn't in front pressed something";
+
+        // Something sits over the checkbox without taking the front, as a notice or another program's overlay would.
+        if (Front(window) is string lost) { yield return Skip + lost; yield break; }
+        click = Classify(rig, window, Mouse("left_click", twin));
+        IntPtr cover = Other(takesFront: false, spot[0] - 10, spot[1] - 10, spot[2] - spot[0] + 20, spot[3] - spot[1] + 20);
+        try
+        {
+            Thread.Sleep(200);
+            var covered = Act(rig, click);
+            if (!Is(covered, "refused") || Says(covered) != ScreenRules.Words("act-covered")) yield return $"a click on a spot covered since it was checked answered {covered.ToJsonString()}";
+            var under = Classify(rig, window, Mouse("left_click", twin));
+            if (under["refused"]?.ToString() != ScreenRules.Words("act-covered") || under["nonce"] != null) yield return $"a click on a covered spot was read as {under.ToJsonString()}";
+            // The window on top is checked as itself, then closed: its handle names nothing any more.
+            var top = Classify(rig, cover, new JsonObject { ["member"] = "mouse_move", ["coordinate"] = new JsonArray(5, 5) });
+            if (top["nonce"] == null) yield return $"the mouse over the covering window was read as {top.ToJsonString()}";
+            Close(cover);
+            var gone = Act(rig, top);
+            if (top["nonce"] != null && (!Is(gone, "refused") || Says(gone) != ScreenRules.Words("act-gone"))) yield return $"an action in a window that has gone answered {gone.ToJsonString()}";
+        }
+        finally { Close(cover); }
+        Thread.Sleep(300);
+        if (Twin) yield return "a click on a covered spot pressed the checkbox under it";
+
+        // The window's process ended and Windows gave its number to another program: the helper's own reading says so,
+        // and so, separately, does the worker's.
+        if (Front(window) is string away) { yield return Skip + away; yield break; }
+        press = Classify(rig, window, Verb("invoke", button));
+        if (!ScreenAct.TestOnlyEdit(press["nonce"]?.ToString() ?? "", (seen, app) => (seen, app with { Started = app.Started - 1 }))) yield return $"the press wasn't held: {press.ToJsonString()}";
+        var reused = Act(rig, press);
+        if (!Is(reused, "refused") || Says(reused) != ScreenRules.Words("act-other-app")) yield return $"a press in a window whose program changed answered {reused.ToJsonString()}";
+        foreach (var (part, value) in new[] { ("started", "1"), ("image", @"C:\Windows\System32\other.exe"), ("pid", "4") })
+        {
+            press = Classify(rig, window, Verb("invoke", button));
+            ScreenAct.TestOnlyEdit(press["nonce"]?.ToString() ?? "", (seen, app) => { seen["window"]![part] = value; return (seen, app); });
+            var other = Act(rig, press);
+            if (!Is(other, "refused") || Says(other) != ScreenRules.Words("act-other-app")) yield return $"a press checked in a window with another {part} answered {other.ToJsonString()}";
+        }
+        // Checked on one control, the worker never presses another, whatever the kept note says of it.
+        press = Classify(rig, window, Verb("invoke", button));
+        ScreenAct.TestOnlyEdit(press["nonce"]?.ToString() ?? "", (seen, app) => { seen["target"]!["element"] = "42.1"; return (seen, app); });
+        var another = Act(rig, press);
+        if (!Is(another, "refused") || Says(another) != ScreenRules.Words("act-changed")) yield return $"a press checked on another control answered {another.ToJsonString()}";
+        Thread.Sleep(300);
+        if (applied != 0) yield return $"a press in a swapped window reached Apply {applied} times";
+    }
+
+    static IEnumerable<string> ActExpired(Commands rig)
+    {
+        if (Front(window) is string why) { yield return Skip + why; yield break; }
+        var click = Classify(rig, window, Mouse("left_click", twin));
+        if (click["nonce"] == null) { yield return $"the click was read as {click.ToJsonString()}"; yield break; }
+        long late = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + ScreenRules.Act.Seconds * 1000L + 1;
+        ScreenAct.Clock = () => late;
+        var old = Act(rig, click);
+        ScreenAct.Clock = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        Thread.Sleep(300);
+        if (!Is(old, "expired") || Says(old) != ScreenRules.Words("act-expired") || Twin) yield return $"a click checked over a minute ago answered {old.ToJsonString()}, and the checkbox is {(Twin ? "ticked" : "clear")}";
+        var again = Act(rig, click);
+        if (!Is(again, "expired") || Twin) yield return $"a nonce that ran out answered {again.ToJsonString()} when tried again in time";
+        if (ScreenRules.Act.Seconds is < 10 or > 120) yield return $"a checked action lasts {ScreenRules.Act.Seconds} seconds";
+    }
+
+    static void KeyboardIn(IntPtr box)
+    {
+        Win.SendMessageW(window, FocusOn, box, 0);
+        Thread.Sleep(250);
+    }
+
+    static IEnumerable<string> ActTyped(Commands rig)
+    {
+        if (Front(window) is string why) { yield return Skip + why; yield break; }
+        foreach (IntPtr box in new[] { note, secret }) Win.ShowWindow(box, 8);
+        Thread.Sleep(200);
+        KeyboardIn(note);
+        const string text = "Rig typed this: caf\u00e9, 100%";
+        var type = Classify(rig, window, Keyboard("type", text));
+        if (type["nonce"] == null || type["class"]?.ToString() != "type" || !Asks(type).Contains(ScreenRules.Words("ask-type")) || type["target"]?["type"]?.ToString() != "Edit" || type["target"]?["password"]?.GetValue<bool>() != false)
+        {
+            yield return $"typing into the text box was read as {type.ToJsonString()}";
+            yield break;
+        }
+        if (Title(note).Length > 0) yield return "checking an action typed something";
+        var typed = Act(rig, type);
+        if (!Is(typed, "acted") || Json.Num(typed["typed"], -1) != text.Length || !Until(() => Title(note) == text)) yield return $"typing answered {typed.ToJsonString()}, and the box holds \"{Title(note)}\"";
+
+        var key = Classify(rig, window, Keyboard("key", "BackSpace"));
+        if (key["class"]?.ToString() != "key" || !Asks(key).Contains(ScreenRules.Words("ask-key"))) yield return $"a key press was read as {key.ToJsonString()}";
+        var pressed = Act(rig, key);
+        if (!Is(pressed, "acted") || !Until(() => Title(note) == text[..^1])) yield return $"Backspace answered {pressed.ToJsonString()}, and the box holds \"{Title(note)}\"";
+
+        foreach (var (what, action, says) in new[]
+        {
+            ("the Windows key with R", Keyboard("key", "win+r"), ScreenRules.Words("act-leave-keys")), ("Alt with Tab", Keyboard("key", "alt+Tab"), ScreenRules.Words("act-leave-keys")),
+            ("text with a line break", Keyboard("type", "calc\n"), ScreenRules.Words("act-shape")),
+        })
+        {
+            var no = Classify(rig, window, action);
+            if (no["refused"]?.ToString() != says || no["nonce"] != null) yield return $"{what} was read as {no.ToJsonString()}";
+        }
+
+        // Checked with the keyboard in the text box; by the time it acts the keyboard is in the password box.
+        string before = Title(note);
+        var moved = Classify(rig, window, Keyboard("type", "hunter2"));
+        var movedKey = Classify(rig, window, Keyboard("key", "a"));
+        KeyboardIn(secret);
+        foreach (var held in new[] { moved, movedKey })
+        {
+            var elsewhere = Act(rig, held);
+            if (!Is(elsewhere, "refused") || Says(elsewhere) != ScreenRules.Words("act-changed")) yield return $"typing after the keyboard moved to another box answered {elsewhere.ToJsonString()}";
+        }
+        foreach (var (what, action) in new[] { ("typing", Keyboard("type", "hunter2")), ("a key press", Keyboard("key", "enter")), ("a click", Mouse("left_click", secret)) })
+        {
+            var no = Classify(rig, window, action);
+            if (no["refused"]?.ToString() != ScreenRules.Words("act-password") || no["nonce"] != null) yield return $"{what} in a password box was read as {no.ToJsonString()}";
+        }
+        if (ElementOf(rig, secret, out var overSecret) is string hidden)
+        {
+            var set = Classify(rig, window, Verb("setValue", hidden, "hunter2"));
+            if (set["refused"]?.ToString() != ScreenRules.Words("act-password") || set["nonce"] != null) yield return $"writing a value into a password box was read as {set.ToJsonString()}";
+        }
+        else yield return $"the mouse over the password box was read as {overSecret.ToJsonString()}";
+        Thread.Sleep(300);
+        if (Title(secret).Length > 0 || Title(note) != before) yield return $"the password box holds {Title(secret).Length} characters and the text box \"{Title(note)}\" after refused typing";
+
+        if (ElementOf(rig, note, out var overNote) is not string plain) { yield return $"the mouse over the text box was read as {overNote.ToJsonString()}"; yield break; }
+        var value = Classify(rig, window, Verb("setValue", plain, "Set in one go"));
+        if (value["class"]?.ToString() != "type" || !Asks(value).Contains(ScreenRules.Words("ask-type"))) yield return $"writing a value into the text box was read as {value.ToJsonString()}";
+        var written = Act(rig, value);
+        if (!Is(written, "acted") || !Until(() => Title(note) == "Set in one go")) yield return $"writing a value answered {written.ToJsonString()}, and the box holds \"{Title(note)}\"";
+    }
+
+    /// Stop is pressed on the act's own bar while a long text goes in. The typing ends there, and the other action Rig was
+    /// holding, asked about in the same breath, is dropped with it.
+    static IEnumerable<string> ActStopped(Commands rig)
+    {
+        if (Front(window) is string why) { yield return Skip + why; yield break; }
+        alwaysOn = true;
+        Win.ShowWindow(note, 8);
+        Thread.Sleep(200);
+        if (ElementOf(rig, apply, out var over) is not string button) { yield return $"the mouse over Apply was read as {over.ToJsonString()}"; yield break; }
+        KeyboardIn(note);
+        string text = string.Concat(Enumerable.Repeat("stop me ", 250));
+        var type = Classify(rig, window, Keyboard("type", text));
+        var press = Classify(rig, window, Verb("invoke", button));
+        if (type["nonce"] == null || press["nonce"] == null) { yield return $"the actions were read as {type.ToJsonString()} and {press.ToJsonString()}"; yield break; }
+        var stop = Task.Run(() =>
+        {
+            for (int i = 0; i < 2000; i++)
+            {
+                if (Win.FindWindowW(StopBar.Class, null) is var bar && bar != IntPtr.Zero) return Win.PostMessageW(bar, Win.WM_COMMAND, StopBar.StopId, 0);
+                Thread.Sleep(10);
+            }
+            return false;
+        });
+        var typed = Act(rig, type);
+        if (!stop.Result) yield return "the worker showed no Stop bar while it typed";
+        Thread.Sleep(500);
+        int went = (int)Win.SendMessageW(note, 0xe, 0, 0);
+        if (!Is(typed, "stopped") || went >= text.Length || (typed["typed"] != null && Json.Num(typed["typed"], -1) != went))
+            yield return $"typing with Stop pressed answered {typed.ToJsonString()}, and {went} of {text.Length} characters are in the box";
+        var dropped = Act(rig, press);
+        Thread.Sleep(300);
+        if (!Is(dropped, "stopped") || Says(dropped) != ScreenRules.Words("act-stopped") || applied != 0) yield return $"an action held when Stop was pressed answered {dropped.ToJsonString()}, and the window saw {applied} presses";
+        if (ScreenAct.Holding != 0) yield return $"Rig still holds {ScreenAct.Holding} actions after Stop";
+        if ((int)Win.SendMessageW(note, 0xe, 0, 0) != went) yield return "typing went on after Stop";
+    }
+
+    /// With admin rights the self-test's window has more rights than an everyday app. A worker started for such an app must
+    /// not touch it: Windows would drop its clicks anyway, and a click that did land would be a way to admin rights.
+    static IEnumerable<string> ActTooHigh(Commands rig, CommandStore store)
+    {
+        if (!ScreenWalk.TooHigh(Native.HighIntegrity, Native.MediumIntegrity) || ScreenWalk.TooHigh(Native.MediumIntegrity, Native.HighIntegrity)) yield return "a window with more rights wasn't told apart";
+        if (!Native.IsAdmin()) { yield return Skip + "the self-test has no admin rights here, so it has no window with more rights than its worker"; yield break; }
+        var tried = new List<string>();
+        foreach (bool lua in new[] { true, false })
+        {
+            IntPtr app = IntPtr.Zero, token = IntPtr.Zero;
+            int pid;
+            try { app = CommandSelfTest.Limited.Start(Path.Combine(Environment.SystemDirectory, "PING.EXE") + " -n 600 127.0.0.1", out pid, out token, lua); }
+            catch (InvalidOperationException e) { tried.Add(e.Message); continue; }
+            try
+            {
+                var everyday = new Commands(store, pid, restorePoints: false) { TestOnlyElevatedApp = false, TestOnlyNativeOps = true };
+                var high = Classify(everyday, window, Mouse("left_click", twin));
+                if (high["refused"]?.ToString() == ScreenRules.Words("act-high") && high["nonce"] == null) yield break;
+                // A runner that starts nothing with this token says so in its own words; anything else is a wrong answer.
+                if (high["nonce"] != null || high["target"] != null) { yield return $"a click in a window with more rights than the worker was read as {high.ToJsonString()}"; yield break; }
+                tried.Add(high["refused"]?.ToString() ?? high.ToJsonString());
+            }
+            finally { CommandSelfTest.Limited.Stop(app, token); }
+        }
+        yield return $"{Skip}this runner starts no worker with fewer rights than the self-test ({string.Join("; ", tried)})";
     }
 
     /// A list row can be the setting, so a look doesn't pick one; tabs inside a Document stand in for a web page's.

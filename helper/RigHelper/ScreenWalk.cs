@@ -44,14 +44,20 @@ interface IUIAutomation
 {
     void _3(); void _4(); void _5();
     [PreserveSig] int ElementFromHandle(IntPtr hwnd, out IUIAutomationElement? element);
-    void _7(); void _8(); void _9(); void _10(); void _11(); void _12(); void _13(); void _14(); void _15(); void _16(); void _17();
+    [PreserveSig] int ElementFromPoint(POINT at, out IUIAutomationElement? element);
+    [PreserveSig] int GetFocusedElement(out IUIAutomationElement? element);
+    void _9(); void _10(); void _11(); void _12(); void _13();
+    [PreserveSig] int get_ControlViewWalker(out IUIAutomationTreeWalker? walker);
+    void _15(); void _16(); void _17();
     [PreserveSig] int get_ControlViewCondition(out IntPtr condition);
 }
 
 [ComImport, Guid("d22108aa-8ac5-49a5-837b-37bbb3d7591e"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IUIAutomationElement
 {
-    void _3(); void _4(); void _5();
+    /// Only ScreenAct.cs calls it, for an action the person was asked about.
+    [PreserveSig] int SetFocus();
+    void _4(); void _5();
     [PreserveSig] int FindAll(int scope, IntPtr condition, out IUIAutomationElementArray? found);
     void _7(); void _8(); void _9();
     [PreserveSig] int GetCurrentPropertyValue(int property, [MarshalAs(UnmanagedType.Struct)] out object? value);
@@ -81,14 +87,24 @@ interface IUIAutomationExpandCollapsePattern { [PreserveSig] int Expand(); [Pres
 [ComImport, Guid("59213f4f-7346-49e5-b120-80555987a148"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IUIAutomationRangeValuePattern { [PreserveSig] int SetValue(double value); }
 
+[ComImport, Guid("a94cd8b1-0844-4cd6-9d2d-640537ab39e9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IUIAutomationValuePattern { [PreserveSig] int SetValue([MarshalAs(UnmanagedType.BStr)] string value); }
+
+[ComImport, Guid("4042c624-389c-4afc-a630-9df854a541fc"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IUIAutomationTreeWalker { [PreserveSig] int GetParentElement(IUIAutomationElement element, out IUIAutomationElement? parent); }
+
+/// A place on the screen, in real pixels.
+[StructLayout(LayoutKind.Sequential)]
+struct POINT { public int X, Y; }
+
 /// UI Automation's numbers for properties, patterns and control types, and reads that answer a default when a control has gone.
 static class Uia
 {
     public const int ProcessId = 30002, ControlType = 30003, Name = 30005, IsEnabled = 30010, AutomationId = 30011, ClassName = 30012, IsPassword = 30019, NativeWindowHandle = 30020,
-        ValueValue = 30045, RangeValue = 30047, RangeReadOnly = 30048, RangeMin = 30049, RangeMax = 30050, ExpandState = 30070, IsSelected = 30079, ToggleState = 30086;
-    public const int Invoke = 10000, Range = 10003, ExpandCollapse = 10005, SelectionItem = 10010, Toggle = 10015;
+        ValueValue = 30045, ValueReadOnly = 30046, RangeValue = 30047, RangeReadOnly = 30048, RangeMin = 30049, RangeMax = 30050, ExpandState = 30070, IsSelected = 30079, ToggleState = 30086;
+    public const int Invoke = 10000, ValuePattern = 10002, Range = 10003, ExpandCollapse = 10005, SelectionItem = 10010, Toggle = 10015;
     public const int Button = 50000, CheckBox = 50002, ComboBox = 50003, ListItem = 50007, RadioButton = 50013, Slider = 50015, TabItem = 50019, TreeItem = 50024,
-        Group = 50026, DataItem = 50029, Document = 50030, MenuBar = 50010, ToolBar = 50021, TitleBar = 50037;
+        Group = 50026, DataItem = 50029, Document = 50030, Edit = 50004, MenuBar = 50010, ToolBar = 50021, TitleBar = 50037;
     const int Children = 2;
 
     static object? Value(IUIAutomationElement el, int property)
@@ -102,6 +118,9 @@ static class Uia
     public static bool Bool(IUIAutomationElement el, int property) => Value(el, property) is bool b && b;
     public static double Number(IUIAutomationElement el, int property) => Value(el, property) is double d ? d : double.NaN;
     public static string RuntimeId(IUIAutomationElement el) => Value(el, 30000) is int[] parts ? string.Join(".", parts) : "";
+    /// Where a control is on the screen, in real pixels, as left, top, right, bottom; null when it shows nowhere.
+    public static int[]? Bounds(IUIAutomationElement el) =>
+        Value(el, 30001) is double[] { Length: 4 } r && r.All(double.IsFinite) && r[2] > 0 && r[3] > 0 ? [(int)Math.Round(r[0]), (int)Math.Round(r[1]), (int)Math.Round(r[0] + r[2]), (int)Math.Round(r[1] + r[3])] : null;
 
     public static T? Pattern<T>(IUIAutomationElement el, int pattern) where T : class
     {
@@ -228,6 +247,21 @@ static class Win
         ((long)GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != 0 || !GetWindowRect(hwnd, out RECT r) || r.Right <= r.Left || r.Bottom <= r.Top;
 
     public static bool Owned(IntPtr hwnd) => GetWindow(hwnd, GW_OWNER) != IntPtr.Zero;
+
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint which);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPhysicalPoint(POINT at);
+
+    /// The top-level window this one sits in (itself when it is one).
+    public static IntPtr Root(IntPtr hwnd) => hwnd == IntPtr.Zero ? IntPtr.Zero : GetAncestor(hwnd, 2);
+
+    /// The top-level window a click at this place on the screen would go to.
+    public static IntPtr RootAt(POINT at) => Root(WindowFromPhysicalPoint(at));
+
+    /// Whether a person could see this window right now: shown, and not hidden away by Windows.
+    public static bool Showing(IntPtr hwnd) => IsWindowVisible(hwnd) && !(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, 4) == 0 && cloaked != 0);
+
+    /// Where a window is on the screen, as left, top, right, bottom in real pixels; null when Windows won't say.
+    public static int[]? Frame(IntPtr hwnd) => GetWindowRect(hwnd, out RECT r) && r.Right > r.Left && r.Bottom > r.Top ? [r.Left, r.Top, r.Right, r.Bottom] : null;
 
     public static long Style(IntPtr hwnd) => (long)GetWindowLongPtrW(hwnd, GWL_STYLE);
 
