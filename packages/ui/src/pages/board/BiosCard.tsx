@@ -38,7 +38,7 @@ function useManualPages(client: RigClient, pcId: string, rows: BiosRow[]): { man
   return m ? { manualId: m.id, pages } : null;
 }
 
-const STATE: Record<BiosRow["state"], string> = { on: "ok", off: "look", unknown: "unknown" };
+const STATE: Record<BiosRow["state"], string> = { on: "is-ok", off: "is-look", unknown: "is-unknown" };
 
 export function BiosCard({ id, part }: { id: string; part: Part }) {
   const { client, ask } = useActions();
@@ -78,10 +78,10 @@ export function BiosCard({ id, part }: { id: string; part: Part }) {
         {rows.map((r) => {
           const page = manual?.pages[r.key];
           return (
-            <li key={r.key} data-state={STATE[r.state]}>
+            <li key={r.key} data-state={r.state}>
               <div>
                 <b>{r.name}</b>
-                <span className={`bios-value is-${STATE[r.state]}`}>{r.value}</span>
+                <span className={`bios-value ${STATE[r.state]}`}>{r.value}</span>
                 <span className="bios-why">{r.why}</span>
               </div>
               <div className="bios-acts">
