@@ -277,6 +277,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .pal-foot > span:last-child { margin-left: auto; }
 .palette kbd { min-width: 20px; height: 20px; padding: 0 5px; border: 0; border-radius: 5px; background: var(--sel); color: var(--text-2); font: 500 11px/20px var(--font); }
 .pal-foot kbd + kbd { margin-left: -2px; }
+/* Keys mean nothing on a touch screen. */
+@media (pointer: coarse) { .pal-foot { display: none; } }
 
 /* ---------- Review sheet and toast ---------- */
 .scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
@@ -438,6 +440,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 :root[data-motion="reduce"] .toast-time { display: none; }
 /* A toast that goes, or that a newer one replaces, fades out where it was as the new one comes in. */
 .toast[data-closing] { pointer-events: none; transition: none; animation: drop-out 150ms ease-out forwards; }
+/* Its countdown was the live toast's: on the copy that fades out it would only start again from full. */
+.toast[data-closing] .toast-time { display: none; }
 @keyframes drop-out { to { opacity: 0; translate: 0 4px; } }
 .toast .btn { height: 32px; padding: 0 12px; border: 0; background: transparent; color: var(--accent); font-weight: 600; }
 .toast .btn:not(:disabled):active { background: color-mix(in srgb, currentColor 20%, transparent); }
@@ -445,7 +449,9 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 /* While a dialog is open the toast sits at the top, so it never covers the dialog's buttons. It fades in at its new
    place each time it moves, rather than jumping across the screen; a dialog that is only fading out doesn't count. */
 .toast:not([data-closing]) { animation: toast-at 160ms var(--ease-out); }
-body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom: auto; animation-name: toast-at-top; }
+body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom: auto; }
+/* Only a toast that stays fades in there: one fading out keeps fading out, rather than coming back over the dialog. */
+body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name: toast-at-top; }
 @keyframes toast-at { from { opacity: 0; } }
 @keyframes toast-at-top { from { opacity: 0; } }
 /* On a phone its button is a full finger's height. */

@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import { AtTheLimit } from "./atTheLimit";
 import { computed } from "./cascade";
 
 vi.mock("../src/scene", () => ({
@@ -133,13 +134,13 @@ describe("a game's sessions", () => {
 describe("a game's heat", () => {
   // Hot squares and hot readings were the amber Rig keeps for "look at this"; heat has its own orange.
   it("draws what ran hot in heat's orange, and keeps amber for over the limit", async () => {
-    await show("games/cyberpunk-2077");
+    await show("games/cyberpunk-2077", new AtTheLimit());
     const sessions = await screen.findByRole("list", { name: "Sessions" }, { timeout: 3000 });
     const heat = sessions.closest(".gm-heat")!;
     expect(computed(heat, "--hq-hot")).toBe("var(--hot)");
     expect(computed(sessions.querySelector(".hq-hot")!, "background")).toBe("var(--hq-hot)");
     expect(computed(sessions.querySelector(".gm-heat-peak")!, "color")).toBe("var(--hot-text)");
-    // At or over its limit is still a thing to look at: the demo card's hottest is right at its 90°C limit.
+    // At or over its limit is still a thing to look at: this card's hottest is right at its 90°C limit.
     const over = screen.getByText(/^90°/, { selector: ".lede b.n" });
     expect(computed(over, "color")).toBe("var(--look-text)");
   });

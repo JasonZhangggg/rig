@@ -36,7 +36,6 @@ describe("Rig's recipes", () => {
       expect(r.group, r.id).toMatch(/^(privacy|start|explorer|look|input|system|power|network|performance|browsers|updates|repair)$/);
       const values = Object.values(r.params).flatMap((p) => ("values" in p ? p.values : []));
       if (r.windows !== undefined) expect(values, r.id).toContain(r.windows);
-      if (r.windows !== undefined) expect(r.caution ?? r.fits, `${r.id} says Windows' value only to scope a caution or a fit`).toBeDefined();
       if (r.caution) expect(r.caution, r.id).toMatch(/^[A-Z].{10,200}\.$/);
     }
     expect(recipeCaution(recipe("hibernation", { state: "off" }))).toMatch(/^Turns off fast startup/);

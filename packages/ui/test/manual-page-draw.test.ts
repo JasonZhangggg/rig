@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 type Task = { promise: Promise<void>; cancel: () => void; finish: () => void; canvas: HTMLCanvasElement };
 const fake = vi.hoisted(() => ({ tasks: [] as Task[], cleanups: 0 }));
 
-vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "worker.js" }));
-vi.mock("pdfjs-dist", () => {
+vi.mock("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url", () => ({ default: "worker.js" }));
+vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => {
   // US Letter, in points.
   const page = {
     getViewport: ({ scale }: { scale: number }) => ({ width: 612 * scale, height: 792 * scale, scale }),

@@ -152,7 +152,10 @@ export interface Recipe {
   fits?: RecipeFits;
   /** How the settings page names a value whose word doesn't read well on its own. */
   labels?: Record<string, string>;
-  /** The value Windows comes with. The caution and the fit are about the other values; without it, about every value. */
+  /**
+   * The value Windows comes with, given where Rig knows it on every Windows it supports: the settings page says it when
+   * nothing is set ("Hidden (Windows default)"). The caution and the fit are about the other values; without it, about every value.
+   */
   windows?: string;
 }
 
@@ -240,14 +243,20 @@ export function recipeDoes(step: RecipeStep): string {
 const word = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
 /**
- * What an unset value means. A policy that isn't set leaves the choice to the program's own setting (Edge's for a policy
- * under Microsoft\Edge, Windows' for the rest), so "Not set" there would hide that the program still does what its
+ * What an unset value means. A policy that isn't set leaves the choice to the program's own setting (Edge's or Brave's for
+ * a policy under theirs, Windows' for the rest), so "Not set" there would hide that the program still does what its
  * own setting says. A plain registry value that's missing is only "Not set": Rig doesn't know the default.
  */
 function unsetWords(recipe: Recipe): string {
+  const owner = policyOwner(recipe);
+  return owner ? `${owner} own setting` : "Not set";
+}
+
+/** Whose own setting applies while a recipe's policy isn't set, as "Edge's", "Brave's" or "Windows'"; undefined without a policy. */
+export function policyOwner(recipe: Recipe): string | undefined {
   const [policy] = recipe.policy ?? [];
-  if (!policy) return "Not set";
-  return /^Microsoft\\Edge(\\|$)/i.test(policy.key) ? "Edge's own setting" : "Windows' own setting";
+  if (!policy) return undefined;
+  return /^Microsoft\\Edge(\\|$)/i.test(policy.key) ? "Edge's" : /^BraveSoftware(\\|$)/i.test(policy.key) ? "Brave's" : "Windows'";
 }
 
 /**

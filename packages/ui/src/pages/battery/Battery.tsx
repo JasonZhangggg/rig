@@ -54,12 +54,19 @@ export function ChargeBar({ battery, part }: { battery: BatteryView; part: Part 
   );
 }
 
-/** On the battery's Specs tab, how much a full charge holds now against new, as a bar, before its rows. */
-export function BatteryHealth({ part }: { part: Part }) {
+/** What a full charge holds now, what it held new, and that as a share. Null when Windows didn't say. */
+function wearOf(part: Part) {
   const cap = capacityOf(part);
   if (!cap) return null;
   // When new, as exactly as the share is worked out from, so 66.8 of 74.6 reads as 90% and not as 66.8 of 75.
-  const design = cap.design ?? /^(\d+) Wh battery$/.exec(part.name)?.[1];
+  return { ...cap, design: cap.design ?? /^(\d+) Wh battery$/.exec(part.name)?.[1] };
+}
+
+/** On the battery's Specs tab, how much a full charge holds now against new, as a bar, before its rows. */
+export function BatteryHealth({ part }: { part: Part }) {
+  const cap = wearOf(part);
+  if (!cap) return null;
+  const design = cap.design;
   return (
     <section className="batt-health" aria-label="Battery health">
       <p className="batt-health-said">
@@ -70,12 +77,19 @@ export function BatteryHealth({ part }: { part: Part }) {
   );
 }
 
-/** The Battery life tab: what drained it today, and ways to make it last longer. */
-export function BatteryLife({ battery }: { battery: BatteryView }) {
+/** The Battery life tab: how worn the battery is, what drained it today, and ways to make it last longer. */
+export function BatteryLife({ battery, part }: { battery: BatteryView; part?: Part }) {
   const offer = battery.charge?.offer;
+  // Wear is part of how long it lasts, so it's said here too, in a line, and on Specs with its bar.
+  const wear = part && wearOf(part);
   return (
     <div className="batt">
-      {battery.story && <p className="batt-story">{battery.story}</p>}
+      {(wear || battery.story) && (
+        <div className="batt-head">
+          {wear && <p className="batt-wear">Battery health: a full charge holds <b className="num">{wear.wh} Wh</b>{wear.design && <> of {wear.design} Wh</>}, <b className="num">{wear.share}%</b> of new.</p>}
+          {battery.story && <p className="batt-story">{battery.story}</p>}
+        </div>
+      )}
       <div className="part-cols">
         {battery.sleeps?.length ? <Sleeps sleeps={battery.sleeps} /> : null}
         <section className="card part-card batt-savers" aria-labelledby="batt-savers-h">
