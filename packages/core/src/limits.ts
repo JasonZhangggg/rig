@@ -3,7 +3,7 @@
 // limit that's too low warns about a healthy PC, and the wrong sensor (an
 // offset Tctl, a hot spot) reads 10 to 20 degrees off.
 
-import type { Inventory, PCKind, Sensor, Snapshot } from "./telemetry";
+import type { Inventory, PCKind, Sensor, Snapshot, Volume } from "./telemetry";
 
 /**
  * The first sensor of this hardware and type whose name matches a pattern, trying the patterns in order. With `chip`,
@@ -71,9 +71,15 @@ export function cardChip(inv: Pick<Inventory, "gpus" | "machine">): string | und
   return inv.gpus.length > 1 ? graphicsCard(inv)?.name : undefined;
 }
 
-/** The drive Rig shows as the PC's drive, on Home, its own page and in Logs: its first NVMe drive, or its first drive. */
-export function mainDrive<D extends Inventory["disks"][number]>(inv: { disks: readonly D[] }): D | undefined {
-  return inv.disks.find((d) => d.media === "nvme") ?? inv.disks[0];
+/**
+ * The drive Rig shows as the PC's drive, on Home, its own page and in Logs: the one Windows runs from (C:), else the
+ * first NVMe drive with a volume on it, else the first NVMe drive, else the first drive. A small cache module such as
+ * Intel Optane Memory is an NVMe drive with no volume, and often comes before the real drive in Windows' order.
+ */
+export function mainDrive<D extends Inventory["disks"][number]>(inv: { disks: readonly D[]; volumes?: readonly Pick<Volume, "letter" | "disk">[] }): D | undefined {
+  const holds = (d: D, f: (v: Pick<Volume, "letter" | "disk">) => boolean) => d.number != null && (inv.volumes ?? []).some((v) => v.disk === d.number && f(v));
+  const nvme = inv.disks.filter((d) => d.media === "nvme");
+  return inv.disks.find((d) => holds(d, (v) => v.letter.toUpperCase().startsWith("C"))) ?? nvme.find((d) => holds(d, () => true)) ?? nvme[0] ?? inv.disks[0];
 }
 
 /**

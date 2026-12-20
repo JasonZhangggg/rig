@@ -136,6 +136,11 @@ const rules: Rule[] = [
     const rest = m.slice(c[0].length);
     return { maker: "SK hynix", product: c[1]?.toUpperCase() ?? (c[2] ? undefined : tidy(rest) || undefined), sizeGb: c[2] ? Number(c[2]) * (c[3].toUpperCase() === "T" ? 1000 : 1) : sizeIn(m) };
   },
+  // Intel Optane Memory cache modules: MEMPEK1W016GA (Optane Memory 16 GB), MEMPEK1J032GA (Optane Memory M10 32 GB).
+  (m) => {
+    const c = /^(?:INTEL[_ ]+)?MEMPEK1([WJ])(\d{3})G/i.exec(m);
+    return c ? { maker: "Intel", product: c[1].toUpperCase() === "J" ? "Optane Memory M10" : "Optane Memory", sizeGb: Number(c[2]) } : undefined;
+  },
   // Intel and Solidigm: SSDPEKNW010T8 (660p 1 TB), SSDPEKKW256G8 (760p), SSDPFKNU010TZ (Solidigm P41 Plus).
   (m) => {
     const c = /^(INTEL|SOLIDIGM)?[_ ]*SSD(P[EF]|SC)([A-Z0-9]{2,4}?)(\d{3})([GT])/i.exec(m);
