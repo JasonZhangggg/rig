@@ -624,8 +624,21 @@ function FansBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["
       {rest.length > 0 && <PartTable label="Fans" rows={rest} />}
       <ManualFacts part="fans" />
       <section className="part-side-sec" aria-labelledby="dust-h"><h2 id="dust-h" className="part-side-h">Dust</h2><DustClean /></section>
+      <TooLoud />
       <SideUpgrade ideas={ideas} cat="fans" />
     </div>
+  );
+}
+
+/** The way to quieter fans: Slow or loud? finds what's making them spin up. */
+function TooLoud() {
+  const { pc, set } = useApp();
+  return (
+    <section className="part-side-sec" aria-labelledby="loud-h">
+      <h2 id="loud-h" className="part-side-h">Too loud?</h2>
+      <p className="muted">Rig finds what's making {pc.name}'s fans spin up and what to do about it.</p>
+      <button type="button" className="btn sm" onClick={() => set({ slowLoud: true })}>Find out why</button>
+    </section>
   );
 }
 

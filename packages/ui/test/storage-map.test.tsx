@@ -169,18 +169,31 @@ describe("Free up space", () => {
     expect(section.getByRole("heading", { level: 2 }).textContent).toBe("You could free about 38 GB");
     expect(section.getByRole("button", { name: "3 bigger things to check yourself, 321 GB" })).toBeTruthy();
     const safe = within(section.getByRole("list", { name: "Safe to clear" }));
-    expect(safe.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
+    expect(safe.getAllByRole("listitem").map((li) => li.querySelector(".row-title > span")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
     fireEvent.click(section.getByRole("button", { name: "Show all 7" }));
-    expect(safe.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual([
+    expect(safe.getAllByRole("listitem").map((li) => li.querySelector(".row-title > span")?.textContent)).toEqual([
       "Previous version of Windows", "Temporary files", "Windows Update files", "Delivery Optimization files", "Recycle Bin", "Crash reports", "Picture previews",
     ]);
     expect(safe.getByText("18 GB")).toBeTruthy();
     fireEvent.click(safe.getByRole("button", { name: "Details: Previous version of Windows" }));
-    expect(safe.getByText(/you can't go back to the previous version of Windows/)).toBeTruthy();
     const how = within(safe.getByRole("list", { name: "How to clear Previous version of Windows" }));
     expect(how.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "Open Settings, then go to System > Storage > Temporary files.", "Tick Previous Windows installation(s), then choose Remove files.",
     ]);
+  });
+
+  // "You can't go back" showed only once Details was open, so it was easy to clear without reading it.
+  it("says on the row itself when clearing something can't be undone", async () => {
+    await openStorage();
+    const section = within(await screen.findByRole("region", { name: "Free up space" }));
+    fireEvent.click(await section.findByRole("button", { name: "Show all 7" }));
+    const rowOf = (title: string) => section.getAllByRole("listitem").find((li) => li.querySelector(".row-title > span")?.textContent === title)!;
+    for (const [title, line] of [["Previous version of Windows", /you can't go back to the previous version of Windows/], ["Recycle Bin", /removes them for good/]] as const) {
+      const row = within(rowOf(title));
+      expect(row.getByText("No undo")).toBeTruthy();
+      expect(row.getByText(line).closest("[hidden]")).toBeNull();
+    }
+    expect(within(rowOf("Temporary files")).queryByText("No undo")).toBeNull();
   });
 
   it("lists games not played in months as uninstalls from their launcher, never as files to delete", async () => {

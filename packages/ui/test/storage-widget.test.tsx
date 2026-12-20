@@ -1,5 +1,5 @@
-// Home's Storage card with several drives: a line per drive with what's free on it.
-import { cleanup, render, waitFor } from "@testing-library/react";
+// Home's Storage card: a line per drive with what's free on it, its name a way to the drives, and Free up space.
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
@@ -31,5 +31,15 @@ describe("Storage on Home", () => {
     expect(widths).toEqual(drives.map((d) => `${Math.round((d.usedGb! / (d.usedGb! + d.freeGb!)) * 100)}%`));
     // The heading says what's free across every drive, not only their total size.
     expect(document.querySelector(".f-store .pl-head")!.textContent).toMatch(/^Storage[\d.]+ [GT]B free of [\d.]+ [GT]B/);
+  });
+
+  // Only the thin bar opened Storage: the card's name and what's free did nothing.
+  it("opens the drives from its name, and the Free up space list from its own link", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    const card = within((await screen.findByRole("link", { name: "Storage" })).closest("section")!);
+    expect(card.getByRole("link", { name: "Storage" }).getAttribute("href")).toBe("#pc/ssd");
+    fireEvent.click(card.getByRole("button", { name: "Free up space" }));
+    expect(await screen.findByRole("region", { name: "Free up space" })).toBeTruthy();
+    expect(location.hash).toBe("#pc/ssd");
   });
 });

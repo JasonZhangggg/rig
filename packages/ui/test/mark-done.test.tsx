@@ -34,17 +34,19 @@ describe("Marking a finding done", () => {
     expect(Number(homeCount())).toBe(count);
   });
 
-  it("is done once you ask Rig about it, and Undo puts it back", async () => {
+  // Asking marked it done at once, so Home said "Nothing needs a look" while the answer was still coming in.
+  it("stays on the list after you ask Rig about it, until you mark it done", async () => {
     render(<RigApp client={new DemoClient()} />);
     const title = "Graphics card runs hotter than it used to";
     const row = (await todo()).getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && b.textContent!.includes(title))!;
     expect(row.textContent).toContain("Ask about it");
+    const count = Number(homeCount());
     fireEvent.click(row);
     await screen.findByRole("complementary", { name: "Ask" });
-    expect(screen.getByText(`Marked done: ${title}`)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    location.hash = "";
+    expect(screen.queryByText(`Marked done: ${title}`)).toBeNull();
     expect(await titles()).toContain(title);
+    expect(Number(homeCount())).toBe(count);
+    expect(document.querySelector(".f-head")!.textContent).toMatch(/One thing needs a look\./);
   });
 
   it("stays done after Rig opens again", async () => {
