@@ -4,7 +4,8 @@ import { Row, RowFigure, Rows } from "../../components/Rows";
 import { getStage } from "../../components/Stage";
 import { heatLevel } from "../../heat";
 import { useBoardShape } from "../board/boardStage";
-import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
+import { useActions, useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
+import { useHere } from "../logs/Recorder";
 import { ago } from "../games/words";
 import { useMarks } from "../../components/Tip";
 import { Facts, Lede, numbered } from "../../components/Lede";
@@ -117,6 +118,9 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
   const parts = [...shares.map((f) => ({ label: f.label, gb: f.gb })), ...(free > 0 ? [{ label: "Free", gb: free }] : [])];
   const m = useMarks({ n: parts.length, side: "below", tip: (k) => ({ title: parts[k].label, rows: [{ name: "Size", value: spaceText(parts[k].gb) }, { name: "Share", value: share(parts[k].gb) }] }) });
   const name = useId();
+  // The speed test is on My PC's Test tab, for a drive with a letter on the PC the Rig app runs on.
+  const { client } = useActions();
+  const testable = useHere() && !!client.startTest && d.volumes.some((v) => /^[A-Z]:/i.test(v));
   // How it connects and where it sits, then its letters and its size when the name doesn't say it.
   const where = d.external ? `USB ${d.media === "hdd" ? "hard drive" : d.media === "unknown" ? "drive" : "SSD"}` : now?.slot === "Drive bay" ? `${kindName[d.media]}, in the drive bay`
     : now?.slot && !/slot/i.test(now.slot) ? `${kindName[d.media]}, slot ${now.slot}` : kindName[d.media];
@@ -164,7 +168,10 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
         </p>
       )}
 
-      <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={onToggle}>{open ? "Hide what's on it" : "What's on it"}</button>
+      <div className="sm-links">
+        <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={onToggle}>{open ? "Hide what's on it" : "What's on it"}</button>
+        {testable && <a className="f-link sm-test-link" href="#test" aria-label={`Test the speed of ${d.model}`}>Test speed</a>}
+      </div>
       <div id={more} className="sm-more" hidden={!open}>
         {words && <p className="sm-detail">{words.detail}</p>}
         {!unscanned && shares.length > 0 && (

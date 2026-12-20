@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } fr
 import { cleanAskContext, type ChatMessage } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
+import { TestCard } from "./chat/TestCard";
 import { ChatBar } from "./chat/ChatBar";
 import { FirmwareRestart } from "./chat/FirmwareRestart";
 import { ProbeNote, ScriptCard } from "./chat/ScriptCard";
@@ -241,6 +242,7 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
         {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
         {m.proposal && <ProposalCard p={m.proposal} />}
         {m.recording && <RecordingCard request={m.recording} />}
+        {m.test && <TestCard req={m.test} />}
         {m.probe && <ProbeNote m={m} />}
         {m.script && <ScriptCard m={m} />}
         {m.error && !m.pending && last && <Retry id={m.id} />}

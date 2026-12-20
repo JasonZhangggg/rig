@@ -56,6 +56,8 @@
 .sm-key i { width: 10px; height: 10px; border-radius: 3px; }
 .sm-key.is-full .sm-step { background: var(--look); }
 .sm-more-btn { justify-self: start; min-height: 32px; }
+.sm-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
+.sm-test-link { display: inline-flex; align-items: center; min-height: 32px; }
 /* "on C:" under a row's figure stays whole on a phone. */
 .fs .row-fig { min-width: max-content; }
 .fs-lead:focus { outline: none; }

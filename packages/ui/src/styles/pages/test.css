@@ -1,0 +1,136 @@
+/* ---------- Test my PC (My PC's Test tab) ----------
+   The verdict as the tab's title, then each drive in its own box like the storage map: its speeds as bars against the
+   speed a drive like it should reach (a tick in ink) and the most its slot carries (a dashed tick), the bar green when
+   it's as fast as it should be and amber when it isn't. Under load: what to load and for how long, then each part's
+   verdict as a box with its figures, and the readings over the whole test. Processor grey, graphics card blue. */
+.pt { gap: 34px; }
+.pt-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; }
+.pt-verdict.is-fine::before, .pt-verdict.is-look::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-3px); }
+.pt-verdict.is-fine::before { background: var(--good); }
+.pt-verdict.is-look::before { background: var(--look); }
+.pt-intro p { margin: 0; max-width: 62ch; }
+.pt-error { margin: 8px 0 0; color: var(--look-text); font-weight: 500; }
+.pt-h { margin: 0 0 10px; font: var(--t-label); text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); }
+.pt-small { margin: 0; color: var(--text-2); font-size: 13px; }
+.pt-small b { color: var(--text); font-weight: 600; }
+.pt-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pt-when { font-size: 13px; }
+
+/* Drives */
+.pt-drives { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.pt-drive { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); }
+.pt-drive.is-warn { border-color: color-mix(in srgb, var(--look) 45%, var(--line)); }
+.pt-drive-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pt-drive-head h4 { margin: 0; font: var(--t-title); }
+.pt-drive-head .chip { flex: none; margin-top: 1px; font-weight: 500; }
+.pt-cap { margin: 2px 0 0; color: var(--text-3); font-size: 13px; }
+.pt-none { margin: 0; font-size: 13px; }
+
+.pt-bars { display: grid; gap: 8px; }
+.pt-speed { display: grid; grid-template-columns: 44px minmax(0, 1fr) 92px; align-items: center; gap: 10px; font-size: 13px; }
+.pt-speed-label { color: var(--text-2); }
+.pt-speed-val { text-align: right; font-weight: 600; }
+.pt-gauge { position: relative; height: 12px; border-radius: var(--r-pill); background: var(--surface-2); }
+.pt-fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--data); transition: width .6s var(--ease-out); }
+.pt-fill.is-good { background: var(--good); }
+.pt-fill.is-warn { background: var(--look); }
+.pt-should, .pt-capmark { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px solid var(--text); transform: translateX(-1px); }
+.pt-capmark { border-left: 2px dashed var(--look-text); }
+.pt-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 2px 0 0 54px; color: var(--text-3); font-size: 12px; }
+.pt-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.pt-key-should, .pt-key-cap { display: inline-block; width: 0; height: 12px; border-left: 2px solid var(--text); }
+.pt-key-cap { border-left-style: dashed; border-left-color: var(--look-text); }
+.pt-bars .pt-small { margin-left: 54px; }
+@media (prefers-reduced-motion: reduce) { .pt-fill { transition: none; } }
+
+.pt-causes { display: grid; gap: 8px; margin: 0; padding: 10px 12px 10px 30px; border-radius: var(--r-sm); background: var(--look-bg); font-size: 13px; line-height: 1.45; }
+.pt-causes b { font-weight: 600; }
+
+.pt-run { display: grid; gap: 10px; }
+.pt-progress { height: 6px; background: var(--s-track); }
+.pt-progress i { background: var(--hi); transition: width .4s linear; }
+.pt-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.pt-steps li { display: grid; gap: 2px; padding-top: 6px; border-top: 2px solid var(--line); color: var(--text-3); }
+.pt-steps li b { font-size: 13px; font-weight: 600; color: var(--text-3); }
+.pt-steps li.is-done { border-top-color: var(--good); color: var(--text-2); }
+.pt-steps li.is-done b { color: var(--text); }
+.pt-steps li.is-now { border-top-color: var(--hi); color: var(--text); }
+.pt-steps li.is-now b { color: var(--text-2); font-weight: 500; }
+
+/* Load: picking what and how long, what it costs, then Start. */
+.pt-setup { display: grid; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); }
+.pt-pick { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+.pt-pick-row { display: flex; align-items: center; gap: 12px; }
+.pt-pick-label { color: var(--text-3); font: var(--t-label); }
+.pt-glance { margin: 0; }
+
+/* While it runs: time left, each part's temperature now, and the readings growing across the chart. */
+.pt-live { display: grid; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); }
+.pt-live-head { display: flex; align-items: center; gap: 14px; }
+.pt-left { margin-right: auto; font-weight: 600; }
+.pt-tiles { display: flex; flex-wrap: wrap; gap: 12px 40px; }
+.pt-tile { display: grid; gap: 2px; padding-left: 12px; border-left: 3px solid var(--p-cpu); }
+.pt-tile.is-gpu { border-left-color: var(--p-gpu); }
+.pt-tile-name { color: var(--text-3); font: var(--t-label); }
+.pt-tile-fig { font: var(--t-figure); }
+.pt-tile-fig.is-hot { color: var(--hot-text); }
+.pt-tile-sub { color: var(--text-2); font-size: 13px; }
+
+/* A finished load test: one box per part, then the chart. */
+.pt-result { display: grid; gap: 14px; margin-top: 16px; }
+.pt-result-when { margin: 0; font-size: 13px; }
+.pt-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.pt-part { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); }
+.pt-part.is-warn { border-color: color-mix(in srgb, var(--look) 45%, var(--line)); }
+.pt-part.is-bad { border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
+.pt-part-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 13px; }
+.pt-part-name .chip { font-weight: 600; }
+.pt-part-head { margin: 0; font: var(--t-lead); letter-spacing: -.01em; }
+.pt-part-sub { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.pt-facts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 4px 0 0; }
+.pt-facts > div { display: grid; gap: 1px; }
+.pt-facts dt { color: var(--text-3); font: var(--t-label); }
+.pt-facts dd { margin: 0; font-size: 17px; font-weight: 600; }
+.pt-facts dd.pt-fact-sub { font-size: 12px; font-weight: 400; color: var(--text-3); }
+.pt-facts .is-warn dd:not(.pt-fact-sub) { color: var(--look-text); }
+.pt-next { display: grid; gap: 4px; margin: 4px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.45; }
+.pt-ask { align-self: flex-start; margin-left: calc(-1 * var(--hang, 11px)); }
+
+/* The chart: three small charts on one time line. */
+.tc { position: relative; padding: 4px 0 0; }
+.tc-key { display: flex; gap: 16px; margin-bottom: 4px; color: var(--text-2); font-size: 12px; }
+.tc-key span { display: inline-flex; align-items: center; gap: 6px; }
+.tc-key i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.tc-key-cpu i { background: var(--p-cpu); }
+.tc-key-gpu i { background: var(--p-gpu); }
+.tc-svg { display: block; overflow: visible; }
+.tc-title { fill: var(--text-3); font: var(--t-label); }
+.tc-base { stroke: var(--line); }
+.tc-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.tc-line.is-cpu { stroke: var(--p-cpu); }
+.tc-line.is-gpu { stroke: var(--p-gpu); }
+.tc-end { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tc-end.is-cpu { fill: var(--text-2); }
+.tc-end.is-gpu { fill: var(--hi-wash-ink); }
+.tc-limit line { stroke-width: 1; stroke-dasharray: 3 3; }
+.tc-limit.is-cpu line { stroke: var(--data-quiet); }
+.tc-limit.is-gpu line { stroke: var(--hi); opacity: .6; }
+.tc-limit text { fill: var(--text-3); font-size: 11px; }
+.tc-mark line { stroke: var(--look); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.tc-mark text { fill: var(--look-text); font-size: 12px; font-weight: 600; }
+.tc-tick { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tc-cursor { stroke: var(--text-3); stroke-width: 1; }
+.tc-tip { position: absolute; top: 24px; display: grid; gap: 2px; width: 180px; padding: 8px 10px; border-radius: var(--r-menu); background: var(--glass-solid); box-shadow: var(--shadow-glass); font-size: 12px; pointer-events: none; }
+.tc-tip span { color: var(--text-2); }
+.tc-tip span.is-gpu b { color: var(--hi-wash-ink); }
+
+/* The test card in Ask. */
+.test-card .pt-result { margin-top: 4px; }
+.test-card .pt-parts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.test-card .pt-part-head { font: var(--t-title); font-size: 15px; }
+.test-card .pt-drive { border: 0; padding: 0; }
+
+@media (max-width: 760px) {
+  .pt-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pt-glance { grid-template-columns: minmax(0, 1fr); }
+}

@@ -100,6 +100,8 @@ export * from "./battery";
 export * from "./chargeLimit";
 export * from "./sleeps";
 export * from "./network";
+export * from "./pcTest";
+export * from "./testRun";
 export * from "./devices";
 export * from "./slowLoud";
 export * from "./canItRun";

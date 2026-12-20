@@ -79,6 +79,10 @@ public static class Program
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
             problems.AddRange(NetworkCheck.SelfChecks(all));
+            // Test my PC: a small drive test and a few seconds of load, before the checks that count on timing.
+            var (testChecks, testProblems) = PcTest.SelfTest();
+            all["pcTest"] = testChecks;
+            problems.AddRange(testProblems);
             var (gpuChecks, gpuProblems) = Gpu.SelfTest();
             all["gpu"] = gpuChecks;
             problems.AddRange(gpuProblems);
@@ -506,6 +510,9 @@ public class Handler(Sensors hw, int? appPid = null)
         "cleanup.sizes" => Cleanup.Sizes(owner),
         "network" => NetworkCheck.Read(p?["start"] is JsonValue start && start.TryGetValue(out bool s) && s),
         "devices" => Json.From(Devices.Read()),
+        "test.start" => PcTest.Start(p),
+        "test.state" => PcTest.State(),
+        "test.stop" => PcTest.Stop(),
         "fix.read" => Steps.Read(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "apply" => Steps.Apply(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "recorder.probes" => ProbeStore.Edit(p, hw),

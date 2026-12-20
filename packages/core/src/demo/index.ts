@@ -40,6 +40,11 @@ import { demoNetwork } from "./network";
 import type { NetworkCheckReply } from "../network";
 import type { DevicesReply } from "../devices";
 import { demoDevices } from "./devices";
+import { demoSeedResults, demoTestSource } from "./tests";
+import { TestRunner } from "../testRun";
+import { checkTestRequest, testableDrives, type TestRequest, type TestView, type TestsOff } from "../pcTest";
+
+const testableDrivesOf = (pc: PC) => testableDrives(pc).map((d) => d.letter);
 import { DemoManuals } from "./manualShelf";
 import { makerName } from "../manualParts";
 import atlasInv from "./fixtures/atlas.inventory.json";
@@ -57,6 +62,7 @@ export { DEMO_RECORDING_ID, demoEvents, demoProcesses, demoRecording } from "./l
 export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
 export { demoNetwork } from "./network";
+export { demoDiskSpeeds, demoLoadSnapshot, demoSeedResults } from "./tests";
 export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
 export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
@@ -281,6 +287,39 @@ export class DemoClient implements RigClient {
     await sleep(2400 * DemoClient.pace);
     return { kind: "done", reading: demoNetwork(p.inv, Date.now()) };
   }
+
+  /** Each demo PC's tests, made on first look. Atlas starts with a test of each drive and a load test from two days ago. */
+  private testRunners = new Map<string, TestRunner>();
+  private testsOf(id: string): TestRunner | null {
+    const p = this.pcs[id];
+    if (!p) return null;
+    let r = this.testRunners.get(id);
+    if (!r) {
+      // A minute of test takes five seconds on the website; tests set the pace to 0 and it's all but instant.
+      const pace = DemoClient.pace;
+      r = new TestRunner(demoTestSource({ inv: () => p.inv, pc: () => this.view(id), now: Date.now, speed: pace ? 12 / pace : 600, pollMs: pace ? 400 * pace : 5 }), new MemoryStore());
+      const seed = demoSeedResults(p.inv, this.view(id), Date.now());
+      if (seed.length) void r.seed(seed);
+      this.testRunners.set(id, r);
+    }
+    return r;
+  }
+
+  watchTests(machineId: string, cb: (v: TestView | TestsOff) => void) {
+    const r = this.testsOf(machineId);
+    if (!r) { cb("elsewhere"); return () => {}; }
+    return r.watch(cb);
+  }
+
+  async startTest(machineId: string, req: TestRequest): Promise<void> {
+    const r = this.testsOf(machineId);
+    if (!r) throw new Error("Tests run from the Rig app on that PC.");
+    const checked = checkTestRequest(req, this.view(machineId));
+    if (typeof checked === "string") throw new Error(checked);
+    await r.start(checked);
+  }
+
+  async stopTest(machineId: string): Promise<void> { await this.testRunners.get(machineId)?.stop(); }
 
   /** Each demo PC's devices, after a short pause like the helper's read. */
   async devices(machineId: string): Promise<DevicesReply> {
@@ -585,6 +624,16 @@ export class DemoClient implements RigClient {
         await say(`I can't tell from the latest readings alone, so I've started recording: temperatures, how hard each part works, the busiest apps and anything Windows logs. Nothing on the PC changes.\n\nOn your own PC I'd record for half an hour or more. This is the demo, so it's one minute: check back at ${back}.`);
         onEvent({ type: "recording", request: toRequest(info), queued: false });
       }
+    } else if (/throttl|stress|load test|benchmark|speed test|test my (pc|laptop)|as fast as it should|(drive|ssd|nvme).*(speed|slow|fast)|upgrade work/.test(q)) {
+      const disk = /drive|ssd|nvme|disk|speed test/.test(q);
+      const letter = disk ? (testableDrivesOf(this.view(id))[0] ?? "C") : "C";
+      const req: TestRequest = disk ? { kind: "disk", drive: letter } : { kind: "load", target: this.view(id).parts?.gpu ? "both" : "cpu", minutes: 3 };
+      await doing(disk ? "Looking at your drives" : "Looking at your processor and graphics card");
+      await say(disk
+        ? `The readings can't say how fast ${letter}: really is, but a speed test can. Rig writes a 1 GB file, reads it back, deletes it, and sets the speeds against what a drive like it should do. It changes nothing and takes under a minute.`
+        : "The readings at rest can't show it, but a load test can: Rig works the processor and graphics card flat out for three minutes and watches whether each keeps its clock or slows down, and at what temperature. It changes nothing, but the fans will get loud. You can stop it any time.");
+      await doing("Getting a test ready", true);
+      onEvent({ type: "test", request: req });
     } else if (/startup|slow|boot/.test(q)) {
       await doing("Looking at your startup apps");
       const on = suggestedOff(p.facts.startupApps);
