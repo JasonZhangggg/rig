@@ -3,7 +3,7 @@ import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
 import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RestorePoint, type Step, type UndoReply } from "../change";
-import { demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo } from "./cards";
+import { DEMO_OPTIMIZED, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo } from "./cards";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range } from "../client";
 import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type PC } from "../model";
 import type { Inventory, Sensor, StorageScan, SystemFacts } from "../telemetry";
@@ -37,6 +37,7 @@ import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRead, demoRecording } from "./logs";
 import { demoCleanup, demoScan } from "./storage";
 import type { CleanupRead } from "../freeSpace";
+import type { DriveCareRead } from "../driveCare";
 import type { SettingsRead } from "../windowsSettings";
 import { demoNetwork } from "./network";
 import type { NetworkCheckReply } from "../network";
@@ -60,7 +61,7 @@ export { DEMO_RECORDING_ID, demoEvents, demoProcesses, demoRecording } from "./l
 export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
 export { demoNetwork } from "./network";
-export { demoApply, demoCards, demoRestoreCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
+export { demoApply, demoCards, demoRestoreCards, demoDriveCareCards, demoTrimCard, DEMO_OPTIMIZED, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
 export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
@@ -323,6 +324,31 @@ export class DemoClient implements RigClient {
     await sleep(300 * DemoClient.pace);
     const on = p.inv.machine.kind === "laptop" || p.changes.some((c) => c.status === "applied" && c.applied.some((a) => a.undo.kind === "command" && a.undo.id === "undo-storageSense"));
     return demoCleanup(p.inv, Date.now(), on);
+  }
+
+  /**
+   * The drive rows' care read on the demo PCs: Windows' weekly optimize is on everywhere, and TRIM too, except on Comet,
+   * the laptop, which has it off until its card turns it back on.
+   */
+  async driveCare(machineId: string): Promise<DriveCareRead> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to check its drives.");
+    await sleep(200 * DemoClient.pace);
+    const fixed = p.changes.some((c) => c.status === "applied" && c.applied.some((a) => a.undo.kind === "command" && a.undo.id === "undo-trim"));
+    const p2 = (n: number) => String(n).padStart(2, "0");
+    const at = (days: number) => { const d = new Date(Date.now() - days * 86_400_000); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} 03:${p2(10 + days)}`; };
+    const last: Record<string, string> = {};
+    for (const v of p.inv.volumes) { const l = v.letter.replace(":", "").toUpperCase(); if (DEMO_OPTIMIZED[l] !== undefined) last[l] = at(DEMO_OPTIMIZED[l]); }
+    // An optimize made here in the demo reads as just now, like Windows' log after the real one. Changes are newest first.
+    for (const c of [...p.changes].reverse()) {
+      for (const a of c.applied) {
+        if (c.status === "applied" && a.step.kind === "native" && a.step.op.name === "driveCare" && a.step.op.action !== "scan") {
+          const d = new Date(c.at);
+          last[a.step.op.drive] = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+        }
+      }
+    }
+    return { trim: machineId === "demo-comet" && !fixed ? "off" : "on", weekly: "on", last };
   }
 
   async measureDrives(machineId: string) {

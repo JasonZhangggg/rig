@@ -789,12 +789,17 @@ describe("LocalClient", () => {
       client.stop();
     });
 
-    it("refuses a tier 3 command after the chat read outside text, before the helper sees it", async () => {
+    it("shows a tier 3 command after the chat read outside text, with why it asks for the word", async () => {
       const { client, helper } = withCommands();
       await client.start();
       const noUndo: Command = { ...menuDelay, undo: null, touches: [{ kind: "other", name: "The menu delay" }] };
-      expect(await client.previewStep(client.id, { kind: "command", cmd: noUndo }, true)).toMatchObject({ outcome: "refused", verdict: { why: "tainted" } });
-      expect(helper.calls).toHaveLength(0);
+      const shown = await client.previewStep(client.id, { kind: "command", cmd: noUndo }, true);
+      expect(shown).toMatchObject({ outcome: "ready", verdict: { tier: 3 } });
+      // The helper can't see the chat, so the app adds the reason to the verdict the card shows.
+      expect(shown.outcome === "ready" && shown.verdict.reasons).toContain("Rig read text from outside in this chat, like a web page, so it asks you to type the word before this runs.");
+      expect(helper.calls).toEqual(["step.preview"]);
+      const clean = await client.previewStep(client.id, { kind: "command", cmd: noUndo }, false);
+      expect(clean.outcome === "ready" && clean.verdict.reasons.join(" ")).not.toContain("read text from outside");
       client.stop();
     });
 

@@ -11,8 +11,8 @@ import { describeCall, needsRead, NOT_READ, nowFromUndo, powerSettings, validate
 import { SAVER_SETTINGS, type PowerNow } from "./battery";
 import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
 import { openRevert, protectionRow, revertResult, type OpenRevert } from "./protection";
-import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, type UndoReply } from "./change";
-import { checkScript, ruleWords, rulesVersion } from "./check";
+import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, taintedReason, type UndoReply } from "./change";
+import { checkScript, rulesVersion } from "./check";
 import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
 import { ApiError, SYNC_SEND_ALL, type BoardLayoutReply, type MachineSync, type ReadLayoutRequest, type SyncReply } from "./api";
@@ -33,6 +33,7 @@ import { isLook, lookText, screenLookReply, type ScreenLook } from "./screen";
 import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
+import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
 import { suggestUpgrades } from "./upgrades";
@@ -254,6 +255,7 @@ export class LocalClient implements RigClient {
     if (!cloud) (this as Partial<Record<"deleteAccount", unknown>>).deleteAccount = undefined;
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
+    if (!link.step) (this as Partial<Record<"driveCare", unknown>>).driveCare = undefined;
   }
 
   /** The background log as a recording sees it: on and writing, asked through the helper, read back from what's read of the log. */
@@ -745,6 +747,18 @@ export class LocalClient implements RigClient {
     return { sizes, ...playedFrom(await this.store.history(0)) };
   }
 
+  /** The drive rows' care read: Rig's own read-only script, checked here first, run by the helper as the person. */
+  async driveCare(id: string): Promise<DriveCareRead> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check its drives.");
+    const mine = checkScript(driveCareScript, "read");
+    if (mine.status === "refused") throw new Error(mine.refused);
+    const reply = await this.stepLink()("command.read", { script: driveCareScript });
+    if ("verdict" in reply) throw new Error(reply.verdict.refused);
+    const read = parseDriveCare(reply.printed);
+    this.o.log("info", `drives: care read (TRIM ${read.trim ?? "unknown"}, weekly optimize ${read.weekly ?? "unknown"}, ${Object.keys(read.last).length} drives optimized)`);
+    return read;
+  }
+
   /** Reads what the background recorder added since the last read, at most once a minute (on every call while its first read runs). */
   private readBackground(force = false): Promise<void> {
     const rec = this.o.recorder;
@@ -1099,12 +1113,12 @@ export class LocalClient implements RigClient {
     if (reply.outcome !== "ready") return reply;
     // The helper runs what it stored, so a card is shown only for the step this app fingerprints the same way.
     if (reply.hash !== (await stepHash(canonical))) return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: STEP_DIFFERS, commands: [], rulesVersion } };
-    if (reply.verdict.tier === 3 && tainted) {
-      return { outcome: "refused", verdict: { status: "refused", why: "tainted", refused: `${ruleWords("tainted")}.`, commands: reply.verdict.commands, rulesVersion } };
-    }
+    // The helper can't see the chat, so the reason a red card asks for its typed word after outside text is added here.
+    const shown = reply.verdict.tier === 3 && tainted && !reply.verdict.reasons.includes(taintedReason)
+      ? { ...reply, verdict: { ...reply.verdict, reasons: [...reply.verdict.reasons, taintedReason] } } : reply;
     for (const [n, p] of this.previewed) if (!(Date.parse(p.expiresAt) > now)) this.previewed.delete(n);
     this.previewed.set(reply.nonce, { step: canonical, verdict: reply.verdict, expiresAt: reply.expiresAt });
-    return reply;
+    return shown;
   }
 
   async applyStep(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {

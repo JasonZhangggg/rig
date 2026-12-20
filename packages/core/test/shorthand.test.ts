@@ -72,7 +72,8 @@ describe("registryCommand", () => {
   });
 
   it("is held to the never list and the protections like any command", () => {
-    expect(verdict(reg("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "Updater", "string", "C:\\x.exe"))).toMatchObject({ status: "refused", why: "never" });
+    expect(verdict(reg("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "Updater", "string", "C:\\x.exe"))).toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining([expect.stringContaining("starts with Windows")]) });
+    expect(verdict(reg("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings", "ProxyServer", "string", "x:1"))).toMatchObject({ status: "refused", why: "never" });
     expect(verdict(reg("HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows", "Load", "string", "C:\\x.exe"))).toMatchObject({ status: "refused", why: "never" });
     expect(verdict(reg("HKLM\\SYSTEM\\Setup", "CmdLine", "string", "C:\\x.exe"))).toMatchObject({ status: "refused", why: "never" });
     expect(verdict(reg("HKLM\\SYSTEM\\CurrentControlSet\\Services\\Spooler", "ObjectName", "string", "LocalSystem"))).toMatchObject({ status: "refused", why: "never" });

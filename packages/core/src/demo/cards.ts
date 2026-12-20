@@ -10,6 +10,7 @@ import { recipeCommand, recipeDoes, recipeOf, setSteps, STORE_APPS, type RecipeS
 import { recipeWrites, SETTING_RECIPES, storeAppStep, windowsRead, type SettingsRead } from "../windowsSettings";
 import { FIRMWARE_SETTINGS } from "../firmware";
 import { RESTORE_POINT_WORDS, OPEN_RESTORE_WORDS } from "../restorePoints";
+import { DRIVE_CARE_WORDS, TRIM_ON, type DriveCareOp } from "../driveCare";
 
 interface DemoBase {
   /** A question that brings this card up in the demo chat. */
@@ -33,14 +34,14 @@ interface DemoBase {
 }
 
 export interface DemoCard extends DemoBase {
-  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | "ultimatePlan" | `setting:${string}` | `storeApp:${string}`;
+  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | "ultimatePlan" | "trim" | `setting:${string}` | `storeApp:${string}`;
   cmd: Command;
   /** The recipe the chat proposes; `cmd` is what it compiles to. */
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
 export interface DemoNativeCard extends DemoBase {
-  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore";
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}`;
   op: NativeOp;
   /** What the helper found in the app's window, for a screen step. */
   look?: ScreenLook;
@@ -244,6 +245,47 @@ export const demoRestoreCards: DemoNativeCard[] = [
   },
 ];
 
+/** A local time as the helper writes it in a drive care line: "2026-12-14 09:30". */
+const stamp = (ms: number) => {
+  const d = new Date(ms), p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+const daysAgo = (n: number) => Date.now() - n * 86_400_000;
+/** When the demo PCs' drives were last optimized, by letter: the same days the demo's drive care read gives. */
+export const DEMO_OPTIMIZED: Record<string, number> = { C: 3, D: 10 };
+const careOp = (drive: string, action: DriveCareOp["action"]): DriveCareOp => ({ name: "driveCare", drive, action });
+
+/**
+ * Drive care from the storage map's drive rows: a scan of each demo drive, a retrim of the SSD and a defragment of the
+ * hard drive, and TRIM turned back on (the demo laptop has it off). Atlas's hard drive scan finds errors a spot fix mends.
+ */
+export const demoDriveCareCards: DemoNativeCard[] = [
+  {
+    key: "driveCare:scan:C", ask: "Scan my drive for errors", asks: /scan .*(drive|ssd|disk).*errors|check .*(drive|ssd|disk) for errors|chkdsk/,
+    says: "Windows can check C: for file system errors while you keep working. It only looks and fixes nothing, so there's nothing to undo.",
+    title: DRIVE_CARE_WORDS.scan.title("C"), op: careOp("C", "scan"), read: "C: Healthy", values: [], after: "C: Healthy",
+  },
+  {
+    key: "driveCare:scan:D", ask: "", asks: /(?!)/, says: "", title: DRIVE_CARE_WORDS.scan.title("D"), op: careOp("D", "scan"), read: "D: Healthy", values: [], after: "D: Spot fix needed",
+  },
+  {
+    key: "driveCare:retrim:C", ask: "Optimize my SSD", asks: /retrim|optimi[sz]e (my )?ssd/,
+    says: "Windows optimizes an SSD by retrimming it: telling the drive which space is free so it stays fast. Your files don't change, so there's nothing to undo.",
+    title: DRIVE_CARE_WORDS.retrim.title("C"), op: careOp("C", "retrim"), read: `C: last optimized ${stamp(daysAgo(DEMO_OPTIMIZED.C))}`, values: [], after: `C: last optimized ${stamp(Date.now())}`,
+  },
+  {
+    key: "driveCare:defrag:D", ask: "", asks: /(?!)/, says: "", title: DRIVE_CARE_WORDS.defrag.title("D"), op: careOp("D", "defrag"),
+    read: "D: 14% fragmented, Windows suggests optimizing", values: [], after: "D: 1% fragmented, Windows says it doesn't need optimizing",
+  },
+];
+
+/** TRIM turned back on, from a drive row of a PC where it's off. */
+export const demoTrimCard: DemoCard = (() => {
+  const recipe = TRIM_ON;
+  const cmd = recipeCommand(recipe) as Command;
+  return { key: "trim", ask: "Turn TRIM back on", asks: /turn (on|back on) trim|trim (is )?off/, says: "Windows isn't sending TRIM, so your SSD slows down as it fills. This turns it back on; it takes effect after a restart.", title: recipeOf("trim")!.title, cmd, recipe, read: "1", values: [["1", "0"]], after: "0" };
+})();
+
 /** Windows' own repair tools, offered from Safety, never from the chat. Each reads what it looks at and can't be undone. */
 const repair = (key: "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles", read: string, after: string): DemoCard => {
   const recipe: RecipeStep = { kind: "recipe", id: key, params: {} };
@@ -310,7 +352,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoSettingCards(), ...demoStoreAppCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

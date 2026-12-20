@@ -43,8 +43,8 @@ describe("checking a screen step", () => {
     expect(lookTakes(slider, "-1")).toBe(false);
   });
 
-  it("is refused as tainted when the chat read outside text, or the look itself wasn't clean", () => {
-    expect(check(screen(), [look], true)).toMatchObject({ status: "refused", why: "tainted" });
+  it("asks for the typed word when the chat read outside text, and is refused when the look itself wasn't clean", () => {
+    expect(check(screen(), [look], true)).toMatchObject({ status: "allowed", tier: 3, reasons: expect.arrayContaining([expect.stringContaining("asks you to type the word")]) });
     expect(check(screen(), [{ ...look, clean: false }])).toMatchObject({ status: "refused", why: "tainted" });
     expect(cardTier([screen()], { tainted: false, looks: [{ ...look, clean: false }] })).toBe("refused");
   });
