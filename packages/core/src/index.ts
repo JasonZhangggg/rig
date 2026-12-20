@@ -4,7 +4,7 @@ export * from "./drives";
 export * from "./driveName";
 export * from "./smart";
 export * from "./memoryMaker";
-export * from "./roomForGames";
+export * from "./driveGames";
 export * from "./freeSpace";
 export * from "./space";
 export * from "./actions";

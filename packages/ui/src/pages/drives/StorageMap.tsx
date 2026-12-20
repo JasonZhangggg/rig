@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { drivesNow, moveOne, roomFor, roomWords, type DriveMap, type DriveNow, spaceText } from "@rig/core";
+import { drivesNow, moveOne, type DriveMap, type DriveNow, spaceText } from "@rig/core";
 import { Row, RowFigure, Rows } from "../../components/Rows";
 import { getStage } from "../../components/Stage";
 import { heatLevel } from "../../heat";
@@ -20,15 +20,6 @@ const STEP = ["s0", "s1", "s2", "s3", "s4"];
 
 const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`;
 
-/** "12,242 hours, about 1 year 5 months": hours powered on, with a length people can picture. */
-function hoursText(h: number) {
-  const days = h / 24;
-  const months = Math.round(days / 30.44);
-  const about = months < 2 ? plural(Math.round(days), "day") : months < 12 ? plural(months, "month")
-    : [plural(Math.floor(months / 12), "year"), months % 12 ? plural(months % 12, "month") : ""].filter(Boolean).join(" ");
-  return `${h.toLocaleString("en-US")} hours, about ${about}`;
-}
-
 const freeOf = (d: DriveMap) => d.freeGb ?? d.fills.find((f) => f.kind === "free")?.gb ?? 0;
 const totalOf = (d: DriveMap) => d.fills.reduce((n, f) => n + f.gb, 0) || d.sizeGb;
 
@@ -43,7 +34,7 @@ export function drivesLine(drives: DriveMap[]) {
 
 /**
  * The drives, each in its own box with its name over it: how it connects and where it sits, its letters and size, its
- * temperature and link, then how much room it has in games as a sentence, one bar of used and free with its two biggest
+ * temperature and link, then its free space, one bar of used and free with its two biggest
  * shares named, and the rest behind What's on it. Pointing at a drive's box, or pressing it, lights that drive up in the
  * 3D view beside the list. Folder sizes come from a scan the helper runs in the background and keeps for a day, so this
  * never waits on the disk.
@@ -106,10 +97,7 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
   const used = d.usedGb ?? total - free;
   const shares = d.fills.filter((f) => f.kind !== "free");
   const unscanned = shares.length === 1 && shares[0].label === "Used";
-  const room = d.scanning && unscanned ? null : roomFor(d, all);
-  const words = room && roomWords(room);
-  const move = room && moveOne(d, all);
-  const one = room?.big ? "big game" : "game";
+  const move = d.scanning && unscanned ? null : moveOne(d, all);
   const full = total > 0 && used / total > FULL;
   const share = (gb: number) => { const p = (gb / total) * 100; return p > 0 && p < 1 ? "Under 1%" : `${Math.round(p)}%`; };
   const summary = d.fills.map((f) => `${f.label} ${spaceText(f.gb)}`).join(", ");
@@ -140,7 +128,7 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
       </div>
       {checks.length > 0 && <ul className="bu-checks sm-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
 
-      <Lede size="section" className="sm-room">{words ? numbered(words.headline, { bare: true, tone: full && "look" }) : d.scanning ? "Measuring…" : numbered(`${spaceText(free)} free`)}</Lede>
+      <Lede size="section" className="sm-room">{d.scanning && unscanned ? "Measuring…" : numbered(`${spaceText(free)} free`, { tone: full && "look" })}</Lede>
 
       {total > 0 && (
         <div className={`sm-bar${full ? " is-full" : ""}${d.scanning && unscanned ? " is-scanning" : ""}`} role="img" aria-label={`${d.model}: ${summary}`} {...m.groupProps}>
@@ -166,7 +154,6 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
 
       <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={onToggle}>{open ? "Hide what's on it" : "What's on it"}</button>
       <div id={more} className="sm-more" hidden={!open}>
-        {words && <p className="sm-detail">{words.detail}</p>}
         {!unscanned && shares.length > 0 && (
           <ul className="sm-fills" aria-label={`What fills ${d.model}`}>
             {shares.map((f, i) => (
@@ -183,21 +170,21 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
           <dl className="sm-health" role="group" aria-label={`Health of ${d.model}`}>
             {d.writtenTb != null && <div><dt>Written so far</dt><dd className="num">{d.writtenTb.toFixed(1)} TB</dd></div>}
             {d.readTb != null && <div><dt>Read so far</dt><dd className="num">{d.readTb.toFixed(1)} TB</dd></div>}
-            {d.powerOnHours != null && <div><dt>Powered on</dt><dd className="num">{hoursText(d.powerOnHours)}</dd></div>}
+            {d.powerOnHours != null && <div><dt>Powered on</dt><dd className="num">{plural(d.powerOnHours, "hour")}</dd></div>}
             {d.powerCycles != null && <div><dt>Turned on</dt><dd className="num">{plural(d.powerCycles, "time")}</dd></div>}
             {d.unsafeShutdowns != null && <div><dt>Lost power</dt><dd className="num">{d.unsafeShutdowns ? `${plural(d.unsafeShutdowns, "time")} without shutting down` : "Never without shutting down"}</dd></div>}
             {d.temp != null && <div><dt>Temperature</dt><dd className="num">{temp(d.temp)}</dd></div>}
             {d.errors ? <div><dt>Errors it couldn't fix</dt><dd className="num">{d.errors.toLocaleString()}</dd></div> : null}
           </dl>
         )}
-        {move && room && (
+        {move && (
           <div className="sm-move">
-            <p className="sm-move-label">{room.count === 0 ? "To make room" : "If it fills up"}</p>
+            <p className="sm-move-label">{full ? "To make room" : "If it fills up"}</p>
             <Rows label={`Move one thing to ${move.to}`}>
               <Row name={move.game.name}
                 title={<>Move {move.game.name} to {move.to}</>}
-                meta={[spaceText(move.game.gb), move.speed === "slower" ? "most likely loads slower from a hard drive" : move.speed === "faster" ? "most likely loads faster from an SSD" : null].filter(Boolean).join(", ")}
-                figure={move.gain > 0 ? <RowFigure value={`+${move.gain}`} word={move.gain === 1 ? one : `${one}s`} /> : <RowFigure value={`+${spaceText(move.game.gb)}`} word="free" />}
+                meta={move.speed === "slower" ? "Most likely loads slower from a hard drive" : move.speed === "faster" ? "Most likely loads faster from an SSD" : undefined}
+                figure={<RowFigure value={`+${spaceText(move.game.gb)}`} word="free" />}
                 details={<p>Move it from the launcher it came from, so the game still starts: Steam and the Xbox app have a Move button in the game's own settings. Dragging the folder yourself usually leaves the launcher looking in the old place.</p>} />
             </Rows>
           </div>

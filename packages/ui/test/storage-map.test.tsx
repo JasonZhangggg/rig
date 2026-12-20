@@ -95,7 +95,7 @@ describe("Storage map", () => {
     const ssd = within(screen.getByRole("group", { name: "Health of Samsung 990 PRO 2 TB" }));
     expect(within(screen.getByRole("list", { name: "Drives" })).getByText("98%")).toBeTruthy();
     expect(ssd.getByText("14.2 TB")).toBeTruthy();
-    expect(ssd.getByText("3,120 hours, about 4 months")).toBeTruthy();
+    expect(ssd.getByText("3,120 hours")).toBeTruthy();
     const hdd = within(screen.getByRole("list", { name: "What Windows doesn't tell Rig about Seagate BarraCuda 4 TB" }));
     expect(hdd.getByText("Wear: hard drives don't count it")).toBeTruthy();
   });
@@ -116,11 +116,11 @@ describe("Storage map", () => {
     const nvme = within(screen.getByRole("group", { name: "Health of Seagate NVMe SSD 960 GB" }));
     expect(nvme.getByText("7.6 TB")).toBeTruthy();
     expect(nvme.getByText("6.8 TB")).toBeTruthy();
-    expect(nvme.getByText("42,356 hours, about 4 years 10 months")).toBeTruthy();
+    expect(nvme.getByText("42,356 hours")).toBeTruthy();
     const sata = screen.getByRole("group", { name: "Health of Crucial MX500 500 GB" });
     expect([...sata.querySelectorAll("dt")].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`)).toEqual([
       "Written so far: 43.2 TB",
-      "Powered on: 12,242 hours, about 1 year 5 months",
+      "Powered on: 12,242 hours",
       "Turned on: 10,305 times",
       "Lost power: 237 times without shutting down",
     ]);
@@ -143,17 +143,17 @@ describe("Storage map", () => {
     expect(await screen.findByText(/Measuring folders now/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Measuring…" }) as HTMLButtonElement).disabled).toBe(true);
   });
-  it("counts each drive's free space in the games on it, and offers one game to move to the roomier drive", async () => {
+  it("gives each drive's free space as space, never as a count of games, and offers one game to move to the roomier drive", async () => {
     await openStorage();
-    expect(screen.getByText(whole("Room for about 4 more big games"))).toBeTruthy();
-    expect(screen.getByText("726 GB free: 4 installs the size of Baldur's Gate 3 (148 GB), with 134 GB to spare.")).toBeTruthy();
-    expect(screen.getByText(whole("Room for about 8 more big games"))).toBeTruthy();
+    expect(screen.getByText(whole("726 GB free"))).toBeTruthy();
+    expect(screen.getByText(whole("1.9 TB free"))).toBeTruthy();
     openDetails();
+    expect(screen.queryByText(/more (big )?games|installs the size of|Room for about/)).toBeNull();
     // Only C: has a roomier drive to move to.
     const move = within(screen.getByRole("list", { name: "Move one thing to D:" }));
     expect(move.getByText("Move Baldur's Gate 3 to D:")).toBeTruthy();
-    expect(move.getByText("148 GB, most likely loads slower from a hard drive")).toBeTruthy();
-    expect(move.getByText("+1")).toBeTruthy();
+    expect(move.getByText("Most likely loads slower from a hard drive")).toBeTruthy();
+    expect(move.getByText("+148 GB")).toBeTruthy();
     fireEvent.click(move.getByRole("button", { name: "Details: Baldur's Gate 3" }));
     expect(move.getByText(/Move it from the launcher it came from/)).toBeTruthy();
     expect(screen.queryAllByRole("list", { name: /^Move one thing to/ })).toHaveLength(1);

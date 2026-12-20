@@ -16,7 +16,7 @@
 
 import { spaceText } from "./space";
 import type { DriveMap, HistoryPoint } from "./model";
-import { gamesOn } from "./roomForGames";
+import { gamesOn } from "./driveGames";
 import type { RecipeStep } from "./shorthand";
 
 /** The places the helper sizes. */
