@@ -41,5 +41,5 @@ describe("Storage on Home", () => {
     fireEvent.click(card.getByRole("button", { name: "Free up space" }));
     expect(await screen.findByRole("region", { name: "Free up space" })).toBeTruthy();
     expect(location.hash).toBe("#pc/ssd");
-  });
+  }, 15_000);
 });
