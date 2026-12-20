@@ -30,6 +30,8 @@ interface NativePart<O extends NativeOp> {
   done?(op: O, result: RunResult, look?: ScreenLook, undone?: boolean): ReactNode;
   /** What Undo does once it ran, when it isn't putting back exactly what Rig read before. Says the same as `red.undo`. */
   back?(op: O, look?: ScreenLook): string;
+  /** What Rig checked before the card could be approved, from the helper's read: shown beside the risk, never folded away. */
+  checked?(op: O, read: string | undefined): ReactNode;
   /** The Undo button's own words, or "none" when the step has nothing to undo. */
   button?: string | "none";
 }
@@ -222,10 +224,10 @@ export function DiskChecks({ op, read }: { op: DiskSetupOp; read?: string }) {
   ];
   return (
     <div className="ds-checks">
-      <p className="cc-note">Rig checked Disk {op.disk}, and checks again right before it runs:</p>
       <ul className="ds-check-list" aria-label={`What Rig checked on Disk ${op.disk}`}>
         {checks.map((c) => <li key={c}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>{c}</li>)}
       </ul>
+      <p className="faint ds-again">Rig checks all of this again right before it runs.</p>
     </div>
   );
 }
@@ -238,12 +240,8 @@ const diskSetup: NativePart<DiskSetupOp> = {
     return [{ label: "Drive", value: line?.model || `Disk ${op.disk}` }, ...(line ? [{ label: "Size", value: spaceText(bytesGb(line.bytes)) }] : [])];
   },
   changes: (op, before, after) => [{ place: `Disk ${op.disk}`, before: diskStateWords(diskLine(before)) ?? "Not set up", after: diskStateWords(diskLine(after)) ?? plannedWords(op) }],
-  more: (op, read) => (
-    <>
-      <p className="cc-note">{FS_NAME[op.fs]}: {FS_WHY[op.fs]} Windows makes it GPT, with one partition over the whole drive.</p>
-      <DiskChecks op={op} read={read} />
-    </>
-  ),
+  more: (op) => <p className="cc-note">{FS_NAME[op.fs]}: {FS_WHY[op.fs]} Windows makes it GPT, with one partition over the whole drive.</p>,
+  checked: (op, read) => <DiskChecks op={op} read={read} />,
   red: () => ({ kind: "none", words: { head: DISK_SETUP_WORDS.head, chip: DISK_SETUP_WORDS.chip, word: DISK_SETUP_WORDS.word }, undo: DISK_SETUP_WORDS.noUndo, noUndo: true }),
   confirm: (_op, read) => {
     const line = diskLine(read);

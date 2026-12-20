@@ -144,3 +144,4 @@
 .ds-check-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-2); }
 .ds-check-list li { display: flex; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; }
 .ds-check-list svg { flex: none; margin-top: 2px; color: var(--good-text); }
+.ds-again { margin: 4px 0 0; font-size: 12px; }
