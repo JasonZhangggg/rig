@@ -190,26 +190,33 @@ static class InstallerSelfTest
         return problems;
     }
 
-    /// Starts a program Microsoft signed in itself, as a download Rig kept, through the real copy, signature check and start.
+    /// Starts a program a listed maker signed in itself, as a download Rig kept, through the real copy, signature check and
+    /// start. vswhere (Visual Studio's own finder, on CI's runners) only prints and exits.
     static IEnumerable<string> RealStart(JsonObject summary)
     {
-        string dotnet = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
-        string? who = File.Exists(dotnet) ? Signature.Embedded(dotnet) : null;
-        summary["realStart"] = $"skipped: {(who == null ? "no program signed in itself by Microsoft at " + dotnet : $"{dotnet} is signed by {who}")}; the start was checked through the stand-in";
-        if (who != "Microsoft Corporation") return [];
+        string[] candidates =
+        [
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft Visual Studio", "Installer", "vswhere.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe"),
+        ];
+        var seen = candidates.Where(File.Exists).Select(c => (Path: c, Who: Signature.Embedded(c))).ToList();
+        summary["realStart"] = $"skipped: no program here is signed in itself by a maker on Rig's list ({(seen.Count == 0 ? "none of " + string.Join(", ", candidates.Select(Path.GetFileName)) + " is here" : string.Join("; ", seen.Select(c => $"{Path.GetFileName(c.Path)} by {c.Who ?? "no one"}")))}); the start was checked through the stand-in";
+        var (program, signer) = seen.FirstOrDefault(c => c.Who != null && DownloadRules.Signers.Contains(c.Who));
+        if (program == null) return [];
+        string name = Path.GetFileName(program);
         string downloads = Root("installer-real"), copies = Root("installer-real-copies");
         try
         {
-            byte[] bytes = File.ReadAllBytes(dotnet);
-            Write(Path.Combine(downloads, "download.microsoft.com", "dotnet.exe"), bytes);
+            byte[] bytes = File.ReadAllBytes(program);
+            Write(Path.Combine(downloads, "download.microsoft.com", name), bytes);
             var real = new Installer(downloads, copies, Signature.Embedded, Installer.Start, 1);
-            var kept = new KeptInstaller("selftest", Path.Combine(downloads, "download.microsoft.com"), "dotnet.exe", Sha(bytes), "Microsoft Corporation", [("dotnet.exe", Sha(bytes))]);
-            if (real.Look(kept).Problem is string problem) return [$"a program Microsoft signed reads as: {problem}"];
+            var kept = new KeptInstaller("selftest", Path.Combine(downloads, "download.microsoft.com"), name, Sha(bytes), signer!, [(name, Sha(bytes))]);
+            if (real.Look(kept).Problem is string problem) return [$"{name}, signed by {signer}, reads as: {problem}"];
             var s = real.Run(kept);
-            summary["realStart"] = $"started a copy of {dotnet}: {Installer.Says(s, 1)}";
-            return s.Ended && Installer.Says(s, 1).Contains($"exit code {s.Exit}") ? [] : [$"a program Microsoft signed {(s.Ended ? $"ended as: {Installer.Says(s, 1)}" : "was still running after a minute")}"];
+            summary["realStart"] = $"started a copy of {program}, signed by {signer}: {Installer.Says(s, 1)}";
+            return s.Ended && Installer.Says(s, 1).Contains($"exit code {s.Exit}") ? [] : [$"{name} {(s.Ended ? $"ended as: {Installer.Says(s, 1)}" : "was still running after a minute")}"];
         }
-        catch (RigException e) { return [$"a program Microsoft signed didn't start: {e.Message}"]; }
+        catch (RigException e) { return [$"{name} didn't start: {e.Message}"]; }
         finally
         {
             foreach (string dir in new[] { downloads, copies }) try { Directory.Delete(dir, recursive: true); } catch { }
