@@ -16,8 +16,8 @@ const HISTORY_DAYS = 30;
 /** The desktop sends at most this many points per sync. */
 const HISTORY_MAX = 2000;
 const GAME_NAME_MAX = 120;
-/** A PC counts as online when it synced this recently. The desktop syncs every 5 minutes. */
-const ONLINE_MS = 12 * 60_000;
+/** A PC counts as online when it synced this recently. The desktop syncs every 5 minutes, every 30 while minimised. */
+const ONLINE_MS = 40 * 60_000;
 /** Recordings kept per PC, and for how long. */
 const RECORDINGS_MAX = 20;
 const RECORDINGS_DAYS = 90;
@@ -384,7 +384,7 @@ export class Store {
     return new Map(rows.map((r) => [r.query, new Date(r.fetched_at)]));
   }
 
-  /** The kept answers as probeSavedManual and the hourly job use them. */
+  /** The kept answers as probeSavedManual and the daily job use them. */
   savedIndexCopies(): SavedIndexCopies {
     return { get: (q) => this.savedIndex(q), put: (q, f, at) => this.saveSavedIndex(q, f, at), ages: () => this.savedIndexAges() };
   }

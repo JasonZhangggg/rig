@@ -587,7 +587,7 @@ const SAVED_INDEX_MAX_BYTES = 2 * 1024 * 1024;
 export interface SavedIndexCopies {
   get(query: string): Promise<{ files: SavedFile[]; at: Date } | null>;
   put(query: string, files: SavedFile[], at: Date): Promise<void>;
-  /** When each kept answer was read, for the hourly job. */
+  /** When each kept answer was read, for the daily job. */
   ages(): Promise<Map<string, Date>>;
 }
 
@@ -643,14 +643,14 @@ export async function probeSavedManual(
   return live ?? (opts.keptOnly ? null : savedCopy(pick));
 }
 
-/** Index answers the hourly job reads in one run: a few, one after another, well inside a scheduled Worker's 15 minutes. */
+/** Index answers the daily job reads in one run: a few, one after another, well inside a scheduled Worker's 15 minutes. */
 export const SAVED_INDEX_WARM_MAX = 10;
 const SAVED_INDEX_WARM_TIMEOUT_MS = 60_000;
-/** The gap between the hourly job's requests, and before its one more try at an answer the Archive turned away. */
+/** The gap between the daily job's requests, and before its one more try at an answer the Archive turned away. */
 const SAVED_INDEX_WARM_GAP_MS = 5000;
 
 /**
- * The hourly job: reads again the index answers Rig has no copy of, then the oldest copies past
+ * The daily job: reads again the index answers Rig has no copy of, then the oldest copies past
  * SAVED_INDEX_REFRESH_DAYS, a few per run, a few seconds apart, so searches find a recent copy and don't wait on the
  * Archive. An answer the Archive turns away quickly gets one more try; a copy stays when the Archive doesn't answer. Gives how many answers it kept.
  */

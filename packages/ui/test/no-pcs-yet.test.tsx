@@ -43,6 +43,22 @@ describe("no PCs yet", () => {
     await vi.waitFor(() => expect(screen.queryByText("No PCs yet.")).toBeNull());
   });
 
+  it("stops asking while the tab is in the background, and asks again when it's shown", async () => {
+    const now = Date.now();
+    vi.useRealTimers(); vi.useFakeTimers({ shouldAdvanceTime: true, now });
+    const client = new NewAccount();
+    render(<RigApp client={client} requireAccount />);
+    await screen.findByText("No PCs yet.");
+    const asks = vi.spyOn(client, "machines");
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(asks).not.toHaveBeenCalled();
+    client.arrive();
+    visibility.mockReturnValue("visible");
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    await vi.waitFor(() => expect(screen.queryByText("No PCs yet.")).toBeNull());
+  });
+
   it("lets someone signed in to the wrong account switch", async () => {
     const client = new NewAccount();
     const signOut = vi.spyOn(client, "signOut").mockResolvedValue();

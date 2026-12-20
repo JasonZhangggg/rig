@@ -356,6 +356,32 @@ describe("LocalClient", () => {
     expect(week).toEqual(month.filter((p) => p.t >= Date.parse("2026-11-17T21:00:00") - 7 * 864e5));
   });
 
+  it("uploads every 5 minutes while Rig shows, every 30 while it's minimised, and at once when it's shown again", async () => {
+    let t = new Date("2026-11-17T20:00:00").getTime();
+    const uploads: number[] = [];
+    const cloud = { signedIn: async () => true, sync: async () => { uploads.push(t); return { identity: {} }; }, machines: async () => [], account: async () => null } as unknown as CloudClient;
+    const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => t });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const client = new LocalClient(sim, new MemoryStore(), cloud, { tickMs: 1e9, quietTickMs: 1e9, now: () => t });
+      await client.start();
+      await vi.waitFor(() => expect(uploads).toHaveLength(1));
+      const minutes = async (n: number) => { for (let i = 0; i < n / 5; i++) { t += 5 * 60_000; vi.advanceTimersByTime(5 * 60_000); await Promise.resolve(); } };
+      const settle = () => new Promise((r) => setTimeout(r, 20));
+      await minutes(5); await settle();
+      expect(uploads).toHaveLength(2);
+      client.setQuiet(true);
+      await minutes(25); await settle();
+      expect(uploads).toHaveLength(2);
+      await minutes(5); await settle();
+      expect(uploads).toHaveLength(3);
+      await minutes(10); await settle();
+      client.setQuiet(false); await settle();
+      expect(uploads).toHaveLength(4);
+      client.stop();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("uploads only the parts of this PC that changed since the account last took them", async () => {
     const sent: MachineSync[] = [];
     let answer: (p: MachineSync) => Promise<unknown> = async () => ({ identity: {} });

@@ -30,7 +30,7 @@ const page = () => (globalThis as unknown as { location: { href: string } }).loc
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Reads now and every POLL_MS while the page shows. A PC only uploads every 5 minutes, so a tab left in the background
+ * Reads now and every POLL_MS while the page shows. A PC only uploads every 5 to 30 minutes, so a tab left in the background
  * stops asking, and reads again the moment it's shown. A failed read is skipped; the next one tries again.
  */
 function poll<T>(read: () => Promise<T>, cb: (v: T) => void) {

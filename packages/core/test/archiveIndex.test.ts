@@ -140,7 +140,7 @@ describe("the Internet Archive's index of a maker's manual folder", () => {
   });
 });
 
-describe("the index answers the hourly job keeps a copy of", () => {
+describe("the index answers the daily job keeps a copy of", () => {
   it("covers the answers a search for any Gigabyte board reads, once each", () => {
     const warm = savedIndexWarmQueries();
     const queries = warm.map((w) => w.query);

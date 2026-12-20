@@ -117,6 +117,11 @@ export interface LocalOptions {
   historyEveryMs?: number;
   /** Upload to the account this often while signed in. */
   syncEveryMs?: number;
+  /**
+   * Upload this often instead while Rig's window is minimised or hidden (setQuiet). The account's database sleeps
+   * only after 5 minutes without a query, so a 5-minute upload from a PC nobody is looking at kept it on all day.
+   */
+  quietSyncEveryMs?: number;
   /** Settings are re-read this often, and right after every change. */
   factsEveryMs?: number;
   /** Drives and the rest of the inventory are re-read this often, so free space stays current. */
@@ -192,6 +197,8 @@ export class LocalClient implements RigClient {
   private running = false;
   /** Rig's window is minimised or hidden: read less often, and only tell the screens when the alerts change. */
   private quiet = false;
+  /** When the last upload started, on the clock in `now`. */
+  private syncedAt = -Infinity;
   private emitted = "";
   private ready: Promise<void> | null = null;
   /** What start() is waiting on, so a stalled first read can say where it's stuck. */
@@ -231,7 +238,7 @@ export class LocalClient implements RigClient {
 
   constructor(private link: HelperLink, private store: LocalStore, private cloud: CloudClient | null, opts: LocalOptions = {}) {
     this.chatStore = kvChats(store);
-    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts };
+    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts };
     this.recorder = new Recorder({
       pcId: () => this.id, source: link, store, now: () => this.o.now(), limits: () => limitsOf(this.view()), chip: () => this.chip,
       onChange: () => this.emitRecordings(),
@@ -295,7 +302,7 @@ export class LocalClient implements RigClient {
       void this.afterRestart();
       void this.afterUpdate();
       if (this.cloud) {
-        this.timers.push(setInterval(() => void this.sync(), this.o.syncEveryMs));
+        this.timers.push(setInterval(() => this.syncDue(), this.o.syncEveryMs));
         void this.sync();
       }
     })();
@@ -322,7 +329,17 @@ export class LocalClient implements RigClient {
     if (quiet === this.quiet) return;
     this.quiet = quiet;
     this.schedule();
-    if (!quiet) { this.emit(); void this.tick(); }
+    if (!quiet) { this.emit(); void this.tick(); if (this.running) this.syncDue(); }
+  }
+
+  /**
+   * The timer's upload: every syncEveryMs while Rig's window shows, every quietSyncEveryMs while it's minimised or
+   * hidden. Half a timer step of slack, so a tick that lands a moment early isn't put off to the next one.
+   */
+  private syncDue() {
+    const every = this.quiet ? this.o.quietSyncEveryMs : this.o.syncEveryMs;
+    if (this.o.now() - this.syncedAt < every - this.o.syncEveryMs / 2) return;
+    void this.sync();
   }
 
   /** The sensor timer at the pace for now: quick while shown or recording, slower while quiet. */
@@ -466,6 +483,7 @@ export class LocalClient implements RigClient {
   /** Uploads this PC to the account so the website shows it. Quietly does nothing when signed out. */
   async sync() {
     if (!this.cloud || !this.inv || !this.facts || !(await this.signedIn())) return;
+    this.syncedAt = this.o.now();
     const parts: Required<Pick<MachineSync, SyncPart>> = {
       inventory: this.inv, facts: this.facts, changes: (await this.changes(this.id)).slice(0, 200), games: await this.games(this.id),
       events: await this.windowsEvents().catch(() => []),
