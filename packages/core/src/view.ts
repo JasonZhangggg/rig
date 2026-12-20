@@ -10,6 +10,7 @@ import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Sna
 import { cardChip, chipSensorName, gpuAsleep, gpuLimitKnown, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
 import { driveName } from "./driveName";
+import { optaneOf } from "./optane";
 import { withDriveFacts } from "./smart";
 import { memoryMaker, partNumberOf } from "./memoryMaker";
 import { batteryView, type PowerNow } from "./battery";
@@ -315,6 +316,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const battery = batteryView(inv, snap, facts, { history: evidence.history, power, now: evidence.now, sleep: evidence.sleep, charge });
   const issues: Issue[] = fs.length ? fs : [{ id: "all-good", severity: "ok", title: "Nothing needs a look", body: allGoodBody(snap, inv, facts), action: "Ask Rig anything", go: "chat" }];
 
+  const optane = optaneOf(inv, (d) => driveName(d));
   // The maker the short way, as on its own site: "ASUS", not "ASUSTeK COMPUTER INC.".
   const maker = makerName(inv.machine.manufacturer);
   // The person's names for parts and the parts they added win over what Rig read.
@@ -333,6 +335,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     stats, issues, fans,
     storage: { slices, totalGb: Math.round(totalGb) },
     drives: driveMaps(inv, scan, snap),
+    ...(optane ? { optane } : {}),
     model: { source: "generic", label: laptop ? "Built from your laptop's size" : "Built from your parts' sizes" },
     parts,
     settings: facts ? { gameMode: facts.gameMode, visualEffects: facts.visualEffects, powerPlans: facts.powerPlans, startupOn: facts.startupApps.filter((a) => a.enabled).length, startup: facts.startupApps.map(({ name, enabled, scope }) => ({ name, enabled, scope })), maxProcessorState: facts.maxProcessorState, ...(facts.powerMode ? { powerMode: facts.powerMode } : {}), ...(facts.gpuPreferences ? { gpuPreferences: facts.gpuPreferences } : {}), ...(bootSummary(facts.boots) ? { boot: bootSummary(facts.boots), boots: cleanBoots(facts.boots) } : {}) } : undefined,
