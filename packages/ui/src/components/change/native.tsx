@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { atLabel, canonicalNative, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { useEffect, useState } from "react";
+import { atLabel, canonicalNative, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -30,8 +31,10 @@ interface NativePart<O extends NativeOp> {
   done?(op: O, result: RunResult, look?: ScreenLook, undone?: boolean): ReactNode;
   /** What Undo does once it ran, when it isn't putting back exactly what Rig read before. Says the same as `red.undo`. */
   back?(op: O, look?: ScreenLook): string;
-  /** The Undo button's own words, or "none" when the step has nothing to undo. */
-  button?: string | "none";
+  /** The Undo button's own words, or "none" when the step has nothing to undo; for some kinds, from the op. */
+  button?: string | "none" | ((op: O) => string | undefined);
+  /** The Undo button's words while it runs, with a button of its own. */
+  busy?: string;
 }
 
 /**
@@ -210,8 +213,69 @@ const clearTemp: NativePart<ClearTempOp> = {
   button: "none",
 };
 
+/** A fact's dot: green fine, amber worth knowing, red the step that matters most. Written out, as the stylesheet check reads them. */
+export const FACT_TONE = { ok: "is-ok", warn: "is-warn", bad: "is-bad" } as const;
+
+const RESTART_SECONDS = 60;
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** The minute before the restart, counted from when the card showed it was set, as the firmware restart's card counts it. */
+function RestartClock() {
+  const [from] = useState(Date.now);
+  const [now, setNow] = useState(from);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, RESTART_SECONDS - Math.floor((now - from) / 1000));
+  return <p className="cc-refused" role="timer" aria-live="off">{left > 0 ? `Restarting in ${clock(left)}. Save your work now.` : "Restarting now."} The memory test runs first, then Windows starts.</p>;
+}
+
+const memoryTest: NativePart<MemoryTestOp> = {
+  does: () => MEMORY_TEST_WORDS.does,
+  title: (op) => (op.when === "restartNow" ? "Restarts and tests memory" : "Tests memory at the next restart"),
+  where: (op) => [{ label: "When", value: op.when === "restartNow" ? "Restart in 1 minute" : "The next time you restart" }],
+  changes: (op, before, after) => memoryTestRows(op, before, after).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op, _read, _pcName, _look, word = "PC") => (
+    <ul className="gm-facts" aria-label="Before you start">
+      <li className="is-ok">Your files and settings stay. The test only reads memory.</li>
+      <li className="is-warn">It takes about 15 to 30 minutes before Windows starts. You can't use the {word} meanwhile.</li>
+      <li className="is-ok">Windows logs the result, and Rig shows it on the memory page.</li>
+      {op.when === "restartNow" && <li className="is-bad">The {word} restarts one minute after you press Apply. Save your work first.</li>}
+    </ul>
+  ),
+  red: (op, word = "PC") => op.when === "restartNow"
+    ? { kind: "lowers", words: { head: `This restarts your ${word} in one minute and tests its memory.`, chip: `Restarts the ${word}`, word: "restart" }, undo: MEMORY_TEST_WORDS.undo.restartNow, noUndo: false }
+    : { kind: "lowers", words: { head: "This changes how Windows starts once: the next restart runs Windows' memory test first.", chip: "Next restart", word: "test" }, undo: MEMORY_TEST_WORDS.undo.nextRestart, noUndo: false },
+  done: (op, _result, _look, undone) => (undone
+    ? <p className="cc-note" role="status">{op.when === "restartNow" ? "Restart cancelled. The next restart starts Windows as usual." : "The memory test is off the next restart."}</p>
+    : op.when === "restartNow" ? <RestartClock /> : <p className="cc-note" role="status">Windows' memory test runs the next time you restart. Rig shows the result on the memory page after.</p>),
+  back: (op) => MEMORY_TEST_WORDS.undo[op.when],
+  button: (op) => (op.when === "restartNow" ? "Cancel restart" : undefined),
+  busy: "Cancelling…",
+};
+
+const convertToGpt: NativePart<ConvertToGptOp> = {
+  does: () => "Converts the disk Windows starts from to GPT with Windows' own converter, keeping every file, so the BIOS can then start it the modern way (UEFI).",
+  title: () => "Converts the system disk to GPT",
+  where: (op, read) => {
+    const name = /^Disk \d+ \(([^)]+)\):/m.exec(read ?? "")?.[1];
+    return [{ label: "Disk", value: `Disk ${op.disk}${name ? `, ${name}` : ""}` }];
+  },
+  changes: (op, before, after) => gptRows(op, before, after).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: () => (
+    <ul className="gm-facts" aria-label="Before you convert">
+      {GPT_WORDS.facts.map((f) => <li key={f.text} className={FACT_TONE[f.tone]}>{f.text}</li>)}
+    </ul>
+  ),
+  red: () => ({ kind: "none", words: { head: "This converts the disk Windows starts from, and it can't be undone. Switch the BIOS to UEFI right after.", chip: "Can't be undone", word: "convert" }, undo: GPT_WORDS.undo, noUndo: true }),
+  confirm: () => "I'll switch the BIOS to UEFI right after, before Windows needs to start again.",
+  done: () => <p className="cc-note" role="status">The disk is GPT now, and your files are where they were. Next: switch the BIOS to UEFI. Until you do, Windows won't start.</p>,
+  button: "none",
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, memoryTest, convertToGpt };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

@@ -24,11 +24,13 @@ import { BoardView, useUsage } from "./board/BoardView";
 import { BoardUsage, Fold } from "./board/BoardUsage";
 import { BoardCables } from "./board/BoardCables";
 import { BiosSpot } from "./board/BiosSpot";
+import { BootMode } from "./board/BootMode";
 import { boardStage, useBoardShape } from "./board/boardStage";
 import { GpuView } from "./gpu/GpuView";
 import { GpuPorts } from "./gpu/GpuPorts";
 import { CpuNow } from "./cpu/CpuNow";
 import { MemorySticks } from "./memory/MemorySticks";
+import { MemoryTest } from "./memory/MemoryTest";
 import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
 import { DriveList, drivesLine } from "./drives/StorageMap";
@@ -436,7 +438,7 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "manual": return <PartManual id={id} about={part.name} />;
     case "drives": return <><Split stage="part" label="Drives"><DriveList /><ManualFacts part="storage" /></Split><FreeSpace /></>;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} /> : null;
-    case "bios": case "drivers": return <><Driver id={id} part={part} />{tab === "bios" && id === "motherboard" && <BiosSpot />}{tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>}</>;
+    case "bios": case "drivers": return <><Driver id={id} part={part} />{tab === "bios" && id === "motherboard" && <><BiosSpot /><BootMode /></>}{tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>}</>;
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
       if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;
@@ -585,6 +587,7 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
       {/* How much is in use leads the page as its sentence and bar, and the slots filled sit under the name and in the
           Slots row, so the table doesn't say either again. */}
       <PartTable label="Memory" rows={[slots, ...specRows(part, "ram", inUnit, ["In use", "Slots used"])]} />
+      <MemoryTest />
       {!part.soldered && <ManualFacts part="memory" />}
       <SideUpgrade ideas={ideas} cat="memory" none={part.soldered ? "Nothing to add: it's built in." : "Nothing worth adding for what you run now."} />
     </div>

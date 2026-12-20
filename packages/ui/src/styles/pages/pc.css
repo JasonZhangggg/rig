@@ -437,3 +437,35 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .pe-add-row > select { flex: 0 0 auto; width: auto; height: var(--ctl-sm); font-size: 13px; }
 .pe-add-row > .input:not(select) { flex: 1 1 12em; min-width: 0; height: var(--ctl-sm); font-size: 13px; }
 @media (max-width: 560px) { .pe-row { grid-template-columns: minmax(0, 1fr) auto; } .pe-type, .pe-cooler, .pe-manual { grid-column: 1 / -1; } }
+
+/* The BIOS tab's boot mode and the memory page's memory test (BootMode.tsx, MemoryTest.tsx): a heading with its status
+   chips, one plain line, then what to do. The boot mode's three steps run as a track: done green, now in ink with a
+   ring, a problem red, the rest grey. */
+:is(.gm-boot, .gm-memtest) { display: grid; gap: 10px; max-width: 880px; margin-top: 24px; }
+.gm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.gm-head .bu-h { flex: none; }
+.gm-track { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 4px 0 2px; padding: 0; list-style: none; counter-reset: gm-step; }
+.gm-track li { position: relative; display: grid; gap: 1px; padding: 22px 12px 0 0; font-size: 13px; line-height: 1.35; counter-increment: gm-step; }
+.gm-track li::before { content: counter(gm-step); position: absolute; top: 0; left: 0; z-index: 1; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 600; background: var(--surface); color: var(--text-3); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.gm-track li::after { content: ""; position: absolute; top: 7px; left: 20px; right: 4px; height: 2px; border-radius: 1px; background: var(--line); }
+.gm-track li:last-child::after { display: none; }
+.gm-track li.is-done::before { content: "✓"; background: var(--good-mark); color: var(--on-good); box-shadow: none; }
+.gm-track li.is-done::after { background: var(--good-mark); }
+.gm-track li.is-now::before { background: var(--text); color: var(--surface); box-shadow: 0 0 0 3px var(--look-bg); }
+.gm-track li.is-bad::before { content: "!"; background: var(--red); color: var(--on-red); box-shadow: none; }
+.gm-track li b { font-weight: 500; }
+.gm-track li.is-next b { color: var(--text-2); font-weight: 400; }
+.gm-track li span:not(.faint) { color: var(--text-2); }
+.gm-track li .faint { font-size: 12px; }
+.gm-check { position: relative; margin: 0; padding-left: 16px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.gm-check::before { content: ""; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
+.gm-check.is-ok::before { background: var(--good-mark); }
+.gm-check.is-bad::before { background: var(--red); }
+.gm-check b { color: var(--text); font-weight: 500; }
+.gm-alert { margin: 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--look-bg); font-size: 13px; line-height: 1.45; }
+.gm-alert b { font-weight: 500; }
+.gm-after { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.gm-sub { margin: 0; font-size: 14px; font-weight: 500; }
+.gm-steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.gm-when { margin-bottom: 12px; }
+@media (max-width: 760px) { .gm-track { grid-template-columns: 1fr; gap: 10px; } .gm-track li::after { display: none; } }
