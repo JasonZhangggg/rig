@@ -18,7 +18,8 @@
 //
 // The one exception is an op that Windows allows only with admin rights
 // (firmware settings, a restart into firmware setup: Firmware.cs; a protection
-// turned off for a while and kept off: Protection.cs; making a restore point
+// turned off for a while and kept off: Protection.cs; Windows' memory test at
+// the next restart and the system disk to GPT: BootDisk.cs; making a restore point
 // or turning System Protection on: RestorePoint.cs; a drive's error scan or
 // optimize: DriveCare.cs). It runs in
 // the helper itself, only after Windows' own permission prompt approved it
@@ -124,7 +125,10 @@ public sealed record NativeOpStep(string Name, JsonObject Op) : HelperStep
 /// beyond those places. `Held` is what the helper itself knows about the op and the app never sent: the worker gets it as
 /// the op's `held`, and it is kept with the record of an applied step. `Expect` is the line Preview must give for the change
 /// to be the one the person saw; when the state reads otherwise, nothing is approved or run.
-public sealed record NativeCheck(JsonObject Op, int Tier, IReadOnlyList<string> Reasons, IReadOnlyList<Touch> Touches, JsonObject? Held = null, string? Expect = null, string? Never = null);
+/// `MayChange` names the never-list places (Sentinels) the op's own code changes on purpose, as "sentinel" or
+/// "sentinel/item", which are then listed on the result and not rolled back: only Rig's own ops that change how Windows
+/// starts set it (the memory test's one-time boot, the disk conversion's boot files, BootDisk.cs).
+public sealed record NativeCheck(JsonObject Op, int Tier, IReadOnlyList<string> Reasons, IReadOnlyList<Touch> Touches, JsonObject? Held = null, string? Expect = null, string? Never = null, IReadOnlyList<string>? MayChange = null);
 
 /// An op whose change only shows after the next restart: what to check then, kept in the admin store (AfterRestart).
 public interface IAfterRestart
@@ -169,7 +173,7 @@ public interface INativeStep
 public static class NativeSteps
 {
     /// Every native op the helper makes.
-    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep()];
+    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MemoryTestStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep()];
 
     /// Known only inside --selftest. Nothing that comes over the pipe can ask for these. The protection ops' own copies
     /// there know the test rows, and stand in for the real ones.

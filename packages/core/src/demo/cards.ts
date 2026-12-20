@@ -41,7 +41,7 @@ export interface DemoCard extends DemoBase {
 }
 /** A native op the demo can show, preview, apply and undo. */
 export interface DemoNativeCard extends DemoBase {
-  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}`;
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}`;
   op: NativeOp;
   /** What the helper found in the app's window, for a screen step. */
   look?: ScreenLook;
@@ -217,6 +217,36 @@ export const demoClearTempCard: DemoNativeCard = {
   values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
 };
 
+/** Atlas's system disk, as the demo's boot read names it: Windows' disk 0, the NVMe drive it starts from. */
+export const DEMO_SYSTEM_DISK = { number: 0, style: "mbr" as const, serial: "S6B0NL0W123456", name: "Samsung SSD 990 PRO 2TB" };
+
+/**
+ * Windows' memory test (from the memory page and Ask) and converting Atlas's disk to GPT (from the BIOS tab). In the demo,
+ * Atlas starts the older way from an MBR disk, like a PC set up years ago.
+ */
+export const demoBootCards: DemoNativeCard[] = [
+  {
+    key: "memoryTest", ask: "Test my memory", asks: /test (my |the )?(memory|ram)|memory test|memory diagnostic|memtest/,
+    says: "Windows has its own memory test. It runs once at the next restart, before Windows starts, and takes 15 to 30 minutes. I'll read the result from Windows' log after.",
+    title: "Test memory at the next restart",
+    op: { name: "memoryTest", when: "nextRestart" },
+    read: "Next restart: Starts Windows", values: [], after: "Next restart: Tests memory, then starts Windows",
+  },
+  {
+    key: "memoryTestNow", ask: "", asks: /(?!)/, says: "",
+    title: "Restart and test memory",
+    op: { name: "memoryTest", when: "restartNow" },
+    read: "Next restart: Starts Windows\nRestart: in 1 minute, with Cancel", values: [], after: "Next restart: Tests memory, then starts Windows",
+  },
+  {
+    key: "convertToGpt", ask: "", asks: /(?!)/, says: "",
+    title: "Convert the system disk to GPT",
+    op: { name: "convertToGpt", disk: DEMO_SYSTEM_DISK.number, serial: DEMO_SYSTEM_DISK.serial },
+    read: `Disk 0 (${DEMO_SYSTEM_DISK.name}): MBR\nBoot mode: legacy BIOS\nDrive encryption on drive C: off`, values: [],
+    after: `Disk 0 (${DEMO_SYSTEM_DISK.name}): GPT\nBoot mode: legacy BIOS\nDrive encryption on drive C: off`,
+  },
+];
+
 /** A local time as the helper writes it in a restore point line: "2026-12-20 14:02". */
 export const demoStamp = (ms: number) => {
   const d = new Date(ms), p = (n: number) => String(n).padStart(2, "0");
@@ -353,7 +383,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

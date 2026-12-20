@@ -3,7 +3,7 @@ import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
 import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RestorePoint, type Step, type UndoReply } from "../change";
-import { DEMO_OPTIMIZED, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo } from "./cards";
+import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo } from "./cards";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range } from "../client";
 import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type OptaneOption, type OptaneView, type PC } from "../model";
 import { optaneFirmwareStep, optaneOptionAsked, optaneSteps } from "../optane";
@@ -30,7 +30,7 @@ import { MemoryStore } from "../local";
 import { kvChats, memoryKV, type ChatStore } from "../chats";
 import { demoPastChats } from "./chats";
 import { Recorder } from "../recorder";
-import { checkRequest, cleanEvents, cleanProcesses, eventTitle, limitsOf, toInfo, toRequest, type Recording, type RecordingInfo } from "../recordings";
+import { checkRequest, cleanEvents, cleanProcesses, eventTitle, limitsOf, toInfo, toRequest, type RawEvent, type Recording, type RecordingInfo } from "../recordings";
 import { appLink, stretchWords } from "../appLink";
 import { cardChip, mainDrive } from "../limits";
 import { demoBackground } from "./background";
@@ -38,6 +38,7 @@ import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRead, demoRecording } from "./logs";
 import { demoCleanup, demoScan } from "./storage";
 import type { CleanupRead } from "../freeSpace";
+import type { BootDiskRead } from "../bootDisk";
 import type { DriveCareRead } from "../driveCare";
 import type { SettingsRead } from "../windowsSettings";
 import { demoNetwork } from "./network";
@@ -64,6 +65,7 @@ export { DEMO_RECORDING_ID, demoEvents, demoProcesses, demoRecording } from "./l
 export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
 export { demoNetwork } from "./network";
+export { DEMO_SYSTEM_DISK, demoBootCards } from "./cards";
 export { demoApply, demoCards, demoRestoreCards, demoDriveCareCards, demoTrimCard, DEMO_OPTIMIZED, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
 export { biosPlaceLine, sampleBiosPlaces, sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
@@ -486,7 +488,33 @@ export class DemoClient implements RigClient {
   /** Atlas's sample frame rates, measured at its screen's size. Other demo PCs have none. */
   async games(id: string) { return this.pcs[id].inv.machine.kind === "tower" ? demoGames : []; }
 
-  async events(id: string) { const p = this.pcs[id]; return p ? cleanEvents(demoEvents(p.inv.machine.kind, Date.now())) : []; }
+  async events(id: string) {
+    const p = this.pcs[id];
+    if (!p) return [];
+    // A memory test the demo restarted for reads as done, with no errors, right after: the real one logs it after the restart.
+    const tests = p.changes.filter((c) => c.status === "applied" && c.applied.some((a) => a.step.kind === "native" && a.step.op.name === "memoryTest" && a.step.op.when === "restartNow"))
+      .map((c): RawEvent => ({ t: Date.parse(c.at) + 1000, log: "System", source: "Microsoft-Windows-MemoryDiagnostics-Results", id: 1201, level: "info", message: "The Windows Memory Diagnostic tested the computer's memory and detected no errors." }));
+    return cleanEvents([...tests, ...demoEvents(p.inv.machine.kind, Date.now())].sort((a, b) => b.t - a.t));
+  }
+
+  /**
+   * How the demo PCs start: Atlas the older way (legacy BIOS) from an MBR disk that Windows' check says can be converted,
+   * until its card converts it; the others the modern way. The memory test reads as set while a change here set it.
+   */
+  async bootDisk(machineId: string): Promise<BootDiskRead | null> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to check how it starts.");
+    await sleep(200 * DemoClient.pace);
+    const made = (name: string, when?: string) => p.changes.some((c) => c.status === "applied" && c.applied.some((a) => a.step.kind === "native" && a.step.op.name === name && (!when || (a.step.op as { when?: string }).when === when)));
+    // A restart to test memory has, in the demo, already happened: only a test for the next restart still waits.
+    const memoryTest = made("memoryTest", "nextRestart") ? "set" as const : "not set" as const;
+    if (machineId !== "demo-atlas") return { bootMode: "uefi", disk: { number: 0, style: "gpt", serial: "", name: p.inv.disks[0]?.model }, encryption: "off", memoryTest, secureBoot: "on" };
+    const converted = made("convertToGpt");
+    return {
+      bootMode: "legacy", disk: { ...DEMO_SYSTEM_DISK, style: converted ? "gpt" : "mbr" }, encryption: "off", memoryTest, secureBoot: "not supported",
+      ...(converted ? {} : { gptCheck: { ok: true, code: 0, says: "Windows' check passed: this disk can be converted." } }),
+    };
+  }
 
   watchRecordings(id: string, cb: (list: RecordingInfo[]) => void) {
     const p = this.pcs[id];

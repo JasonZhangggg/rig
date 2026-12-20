@@ -529,6 +529,8 @@ public static class Firmware
         o["driveEncryption"] = enc;
         var setup = Setup();
         o["firmwareSetupFromWindows"] = !setup.Readable ? "not known" : setup.Supported ? "yes" : "no";
+        // How Windows starts, the disk it starts from and whether the memory test is set (BootDisk.cs).
+        try { o["boot"] = BootDisk.Read(); } catch (Exception e) when (e is RigException or ManagementException or COMException or UnauthorizedAccessException or IOException) { }
         return o.ToJsonString();
     }
 }
