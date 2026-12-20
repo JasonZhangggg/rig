@@ -197,7 +197,7 @@ if (prefix.startsWith("before")) {
       await wait(800);
       await crop("12-pause-card", card, 20);
       await approve(card);
-      await s.getByText(/^Paused until [A-Z][a-z]{2} \d{1,2}\.$/).waitFor({ timeout: 20000 });
+      await s.getByText(/^Paused until [A-Z][a-z]{2} \d{1,2}(, \d{4})?\.$/).waitFor({ timeout: 20000 });
       await wait(800);
       await p.evaluate(() => scrollTo(0, 0));
       await crop("13-paused", s, 16);
