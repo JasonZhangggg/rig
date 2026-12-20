@@ -13,28 +13,28 @@
   ],
   "recipes": [
     {
-      "id": "fileExtensions", "group": "explorer", "title": "File extensions", "when": "show or hide extensions like .txt on file names in File Explorer",
+      "id": "fileExtensions", "group": "explorer", "windows": "hide", "title": "File extensions", "when": "show or hide extensions like .txt on file names in File Explorer",
       "params": {"state": {"values": ["show", "hide"]}},
       "does": {"show": "Shows file extensions, like .txt, on file names in File Explorer.", "hide": "Hides file extensions, like .txt, on file names in File Explorer."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "HideFileExt", "type": "dword", "value": {"show": 0, "hide": 1}}]
     },
     {
-      "id": "hiddenFiles", "group": "explorer", "title": "Hidden files", "when": "show or hide hidden files and folders in File Explorer",
+      "id": "hiddenFiles", "group": "explorer", "windows": "hide", "title": "Hidden files", "when": "show or hide hidden files and folders in File Explorer",
       "params": {"state": {"values": ["show", "hide"]}},
       "does": {"show": "Shows hidden files and folders in File Explorer.", "hide": "Hides hidden files and folders in File Explorer again."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Hidden", "type": "dword", "value": {"show": 1, "hide": 2}}]
     },
     {
-      "id": "explorerOpensTo", "group": "explorer", "labels": {"thisPC": "Drives view"}, "title": "Where File Explorer opens", "when": "make File Explorer open to the drives view or to Home",
+      "id": "explorerOpensTo", "group": "explorer", "windows": "home", "labels": {"thisPC": "Drives view"}, "title": "Where File Explorer opens", "when": "make File Explorer open to the drives view or to Home",
       "params": {"state": {"values": ["thisPC", "home"]}},
       "does": {"thisPC": "Makes File Explorer open to This PC.", "home": "Makes File Explorer open to Home."},
       "takesEffect": "app restart", "app": "File Explorer",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "LaunchTo", "type": "dword", "value": {"thisPC": 1, "home": 2}}]
     },
     {
-      "id": "darkMode", "group": "look", "title": "Dark mode", "when": "dark or light colors for Windows and apps",
+      "id": "darkMode", "group": "look", "windows": "light", "title": "Dark mode", "when": "dark or light colors for Windows and apps",
       "params": {"state": {"values": ["dark", "light"]}},
       "does": {"dark": "Turns on dark mode for Windows and your apps.", "light": "Turns on light mode for Windows and your apps."},
       "takesEffect": "sign out",
@@ -44,7 +44,7 @@
       ]
     },
     {
-      "id": "transparency", "group": "look", "title": "Transparency effects", "when": "see-through windows, taskbar and Start menu",
+      "id": "transparency", "group": "look", "windows": "on", "title": "Transparency effects", "when": "see-through windows, taskbar and Start menu",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns on transparency effects for windows, the taskbar and Start.", "off": "Turns off transparency effects for windows, the taskbar and Start."},
       "takesEffect": "sign out",
@@ -65,14 +65,14 @@
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search", "name": "SearchboxTaskbarMode", "type": "dword", "value": {"hidden": 0, "icon": 1, "box": 2}}]
     },
     {
-      "id": "taskViewButton", "group": "start", "title": "Task view button", "when": "show or hide the Task view button on the taskbar",
+      "id": "taskViewButton", "group": "start", "windows": "show", "title": "Task view button", "when": "show or hide the Task view button on the taskbar",
       "params": {"state": {"values": ["show", "hide"]}},
       "does": {"show": "Shows the Task view button on the taskbar.", "hide": "Hides the Task view button on the taskbar."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShowTaskViewButton", "type": "dword", "value": {"show": 1, "hide": 0}}]
     },
     {
-      "id": "startRecentItems", "group": "start", "title": "Recent files in Start", "when": "show or hide recently opened files in Start, jump lists and File Explorer",
+      "id": "startRecentItems", "group": "start", "windows": "show", "title": "Recent files in Start", "when": "show or hide recently opened files in Start, jump lists and File Explorer",
       "params": {"state": {"values": ["show", "hide"]}},
       "does": {"show": "Shows recently opened files in Start, jump lists and File Explorer.", "hide": "Stops showing recently opened files in Start, jump lists and File Explorer."},
       "takesEffect": "sign out",
@@ -201,7 +201,7 @@
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\DataCollection", "name": "DoNotShowFeedbackNotifications", "type": "dword", "value": {"on": 0, "off": 1}}]
     },
     {
-      "id": "windowsSuggestions", "group": "privacy", "title": "Tips and suggested content", "when": "Windows' tips and suggestions in notifications, and the suggested content in the Settings app",
+      "id": "windowsSuggestions", "group": "privacy", "windows": "on", "title": "Tips and suggested content", "when": "Windows' tips and suggestions in notifications, and the suggested content in the Settings app",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns Windows' tips and suggestions, and the suggested content in Settings, back on.", "off": "Turns off Windows' tips and suggestions, and the suggested content in Settings."},
       "takesEffect": "now",
@@ -318,21 +318,21 @@
       "policy": [{"scope": "machine", "key": "WindowsNotepad", "name": "DisableAIFeatures", "type": "dword", "value": {"on": 0, "off": 1}}]
     },
     {
-      "id": "startLayout", "group": "start", "title": "Start menu layout", "when": "Windows 11's newer Start menu, or the layout before it with pinned apps on top and the recommended list below",
+      "id": "startLayout", "group": "start", "windows": "current", "title": "Start menu layout", "when": "Windows 11's newer Start menu, or the layout before it with pinned apps on top and the recommended list below",
       "params": {"layout": {"values": ["previous", "current"]}},
       "does": {"previous": "Puts back the Start menu layout from before the latest update.", "current": "Gives Start the layout Windows chooses for this version."},
       "takesEffect": "restart",
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\3036241548", "name": "EnabledState", "type": "dword", "value": {"previous": 1, "current": 0}}]
     },
     {
-      "id": "endTaskOnTaskbar", "group": "start", "title": "End task on the taskbar", "when": "an End task item when you right-click an app on the taskbar, to close an app that's stuck",
+      "id": "endTaskOnTaskbar", "group": "start", "windows": "off", "title": "End task on the taskbar", "when": "an End task item when you right-click an app on the taskbar, to close an app that's stuck",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Adds End task to the menu when you right-click an app on the taskbar.", "off": "Takes End task off the menu when you right-click an app on the taskbar."},
       "takesEffect": "now",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings", "name": "TaskbarEndTask", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "startRecommendations", "group": "start", "title": "Recommendations in Start", "when": "Start's recommended apps, tips and most-used apps",
+      "id": "startRecommendations", "group": "start", "windows": "on", "title": "Recommendations in Start", "when": "Start's recommended apps, tips and most-used apps",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Shows recommended apps, tips and your most-used apps in Start again.", "off": "Stops Start showing recommended apps, tips and your most-used apps."},
       "takesEffect": "now",
@@ -342,14 +342,14 @@
       ]
     },
     {
-      "id": "settingsHome", "group": "start", "title": "Home page in Settings", "when": "the Home page the Settings app opens on, with suggestions and Microsoft account offers",
+      "id": "settingsHome", "group": "start", "windows": "shown", "title": "Home page in Settings", "when": "the Home page the Settings app opens on, with suggestions and Microsoft account offers",
       "params": {"state": {"values": ["shown", "hidden"]}},
       "does": {"shown": "Shows the Home page in the Settings app again.", "hidden": "Hides the Home page in the Settings app, so Settings opens on System."},
       "takesEffect": "app restart", "app": "Settings",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "name": "SettingsPageVisibility", "type": "string", "value": {"shown": "show:home", "hidden": "hide:home"}}]
     },
     {
-      "id": "explorerHomeGallery", "group": "explorer", "title": "Home and Gallery in File Explorer", "when": "the Home and Gallery entries at the top of File Explorer's side panel",
+      "id": "explorerHomeGallery", "group": "explorer", "windows": "shown", "title": "Home and Gallery in File Explorer", "when": "the Home and Gallery entries at the top of File Explorer's side panel",
       "params": {"state": {"values": ["shown", "hidden"]}},
       "does": {"shown": "Shows Home and Gallery in File Explorer's side panel.", "hidden": "Hides Home and Gallery from File Explorer's side panel."},
       "takesEffect": "app restart", "app": "File Explorer",
@@ -373,14 +373,14 @@
       "registry": [{"key": "HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32", "name": "", "type": "string", "value": {"full": ""}}]
     },
     {
-      "id": "scrollbars", "group": "look", "title": "Scrollbars always shown", "when": "whether scrollbars in Windows' own apps stay shown or shrink away when you're not using them",
+      "id": "scrollbars", "group": "look", "windows": "auto", "title": "Scrollbars always shown", "when": "whether scrollbars in Windows' own apps stay shown or shrink away when you're not using them",
       "params": {"state": {"values": ["always", "auto"]}},
       "does": {"always": "Keeps scrollbars in Windows' own apps shown all the time.", "auto": "Lets scrollbars in Windows' own apps shrink away when you're not using them."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Control Panel\\Accessibility", "name": "DynamicScrollbars", "type": "dword", "value": {"always": 0, "auto": 1}}]
     },
     {
-      "id": "signInBlur", "group": "look", "title": "Blur on the sign-in screen", "when": "the blurred picture behind where you type your PIN or password",
+      "id": "signInBlur", "group": "look", "windows": "on", "title": "Blur on the sign-in screen", "when": "the blurred picture behind where you type your PIN or password",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Blurs the picture behind the sign-in box, as Windows comes.", "off": "Shows the sign-in picture sharp, without blur, set as a policy."},
       "takesEffect": "restart",
@@ -394,7 +394,7 @@
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\Personalization", "name": "NoLockScreen", "type": "dword", "value": {"shown": 0, "skipped": 1}}]
     },
     {
-      "id": "crashDetails", "group": "look", "title": "Details on the crash screen", "when": "the blue crash screen showing the error's details instead of a sad face, which helps find what crashed",
+      "id": "crashDetails", "group": "look", "windows": "off", "title": "Details on the crash screen", "when": "the blue crash screen showing the error's details instead of a sad face, which helps find what crashed",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Makes the blue crash screen show the error's details, which helps find what crashed.", "off": "Makes the blue crash screen show a sad face and a short code, as Windows comes."},
       "takesEffect": "restart",
@@ -444,14 +444,14 @@
       "registry": [{"key": "HKCU\\Control Panel\\Keyboard", "name": "InitialKeyboardIndicators", "type": "string", "value": {"on": "2", "off": "0"}}]
     },
     {
-      "id": "windowSnapping", "group": "input", "title": "Window snapping", "when": "windows snapping to the side or a corner of the screen when you drag them there",
+      "id": "windowSnapping", "group": "input", "windows": "on", "title": "Window snapping", "when": "windows snapping to the side or a corner of the screen when you drag them there",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets windows snap to the side or a corner when you drag them there.", "off": "Stops windows snapping when you drag them to the side or a corner."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Control Panel\\Desktop", "name": "WindowArrangementActive", "type": "string", "value": {"on": "1", "off": "0"}}]
     },
     {
-      "id": "longPaths", "group": "system", "title": "Long file paths", "when": "apps being able to use file paths longer than 260 characters, which some developer tools and deep folders need",
+      "id": "longPaths", "group": "system", "windows": "off", "title": "Long file paths", "when": "apps being able to use file paths longer than 260 characters, which some developer tools and deep folders need",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets apps use file paths longer than 260 characters.", "off": "Keeps file paths to 260 characters, as Windows comes."},
       "takesEffect": "restart",

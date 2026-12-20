@@ -18,6 +18,15 @@ describe("why is it slow or loud", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
+  // The fans page offered only "I cleaned it today" and upgrades, with no way to find out why they're loud.
+  it("opens from the fans page too", async () => {
+    location.hash = "pc/fans";
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Find out why" }));
+    const dialog = within(screen.getByRole("dialog", { name: /./ }));
+    expect(await dialog.findByRole("heading", { name: "The fans are loud. Here's why." })).toBeTruthy();
+  });
+
   it("opens from Home and names what keeps the PC busy, with a step for each cause", async () => {
     const dialog = within(await openFromHome());
     // The demo desktop is in a game with a Windows Security scan beside it whenever it's checked.

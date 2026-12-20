@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { checkStep, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
+import { checkStep, recipeChangeWords, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type RecipeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
 import { ChangeList, nativeOf } from "./native";
 import { Claim, ClaudeSays, Fact, Printed, ReadCompare, Scripts, TouchList, Untied } from "./parts";
 import { clip, declinedLine, limitLine, nativeReach, runCommands, sentinelWords, snapshotted, touchName, touchShort, undoneLine, undoReach, value } from "./words";
@@ -17,7 +17,7 @@ export function AlsoChanged({ items }: { items: string[] }) {
   );
 }
 
-function AppliedResult({ reply, pcName, tidy }: { reply: Applied; pcName: string; tidy?: boolean }) {
+function AppliedResult({ reply, pcName, tidy, undone }: { reply: Applied; pcName: string; tidy?: boolean; undone?: ReactNode }) {
   const read = (
     <>
       <ReadCompare before={reply.result.before} after={reply.result.after} pcName={pcName} />
@@ -25,8 +25,9 @@ function AppliedResult({ reply, pcName, tidy }: { reply: Applied; pcName: string
     </>
   );
   const printed = reply.result.output.trim() && <Printed label="The change script printed" text={reply.result.output} />;
-  // In a dialog of its own, what Rig read before and after waits under Technical details; what else changed stays out.
-  if (tidy) return <><AlsoChanged items={reply.result.alsoChanged} /><TechFold>{read}{printed}</TechFold></>;
+  // In a dialog of its own, what Rig read before and after waits under Technical details, with what it read after an
+  // undo in the same fold; what else changed stays out.
+  if (tidy) return <><AlsoChanged items={reply.result.alsoChanged} /><TechFold>{read}{printed}{undone}</TechFold></>;
   return <>{read}<AlsoChanged items={reply.result.alsoChanged} />{printed}</>;
 }
 
@@ -79,13 +80,14 @@ function RolledBackResult({ reply, native, word }: { reply: RolledBack; native: 
   );
 }
 
-function Undone({ undo, readLabel, tidy }: { undo: UndoReply; readLabel: string; tidy?: boolean }) {
+/** `folded`: what Rig read after the undo goes in the card's one Technical details, not here. */
+function Undone({ undo, readLabel, tidy, folded }: { undo: UndoReply; readLabel: string; tidy?: boolean; folded?: boolean }) {
   return (
     <div className="cc-undone" role="status">
       <p><b>{undoneLine(undo)}</b></p>
       {undo.outcome === "drifted" && undo.changed.length > 0 && <Fact label="Changed since"><ul className="cc-plain">{undo.changed.map((x) => <li key={x}>{x}</li>)}</ul></Fact>}
       {undo.outcome === "undone" && undo.left.length > 0 && <Fact label="Rig couldn't put back"><ul className="cc-plain">{undo.left.map((x) => <li key={x}>{x}</li>)}</ul></Fact>}
-      {undo.outcome === "undone" && (tidy ? <TechFold><Printed label={readLabel} text={undo.printed} /></TechFold> : <Printed label={readLabel} text={undo.printed} />)}
+      {undo.outcome === "undone" && !folded && (tidy ? <TechFold><Printed label={readLabel} text={undo.printed} /></TechFold> : <Printed label={readLabel} text={undo.printed} />)}
     </div>
   );
 }
@@ -94,15 +96,18 @@ function Undone({ undo, readLabel, tidy }: { undo: UndoReply; readLabel: string;
  * The result first, once a change is applied: what Rig read back, before and after, for the first value that changed,
  * with a tick. The full list is further down the card. Nothing shows once it's undone, or if nothing read differently.
  */
-export function ReadBack({ step, outcome, looks }: { step: HelperStep; outcome: StepOutcome; looks?: ScreenLook[] }) {
+export function ReadBack({ step, recipe, outcome, looks }: { step: HelperStep; recipe?: RecipeStep; outcome: StepOutcome; looks?: ScreenLook[] }) {
   const a = outcome.apply;
   if (a.outcome !== "applied" || a.result.stopped || outcome.undo?.outcome === "undone") return null;
   const native = step.kind === "native" ? nativeOf(step.op, looks) : null;
   // A step that only looks, like a scan, leads with what it found: nothing changed to read back.
   const found = native?.part.found?.(native.op, a.result);
   if (found) return found.node;
+  // One of Rig's settings reads as the setting, Hidden → Shown; its registry values wait under Technical details.
+  const setting = recipe && recipeChangeWords(recipe, a.result.touches);
   const pairs = native
     ? native.part.changes(native.op, a.result.before, a.result.after, native.look).map((c) => ({ name: c.place.split("›").pop()!.replace(/:$/, "").trim(), before: c.before, after: c.after }))
+    : setting ? [setting]
     : a.result.touches.map((t) => ({ name: touchShort(t.touch), before: value(t.before), after: value(t.after) }));
   const changed = pairs.filter((x) => x.before !== x.after);
   if (!changed.length) return null;
@@ -153,10 +158,21 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
   const button = native?.part.button;
   const again = outcome.undo?.outcome === "failed";
   const drifted = outcome.undo?.outcome === "drifted";
+  const readLabel = step.kind === "command" ? "After undo, the read script printed" : "After undo, Rig read";
   return (
     <>
-      {step.kind === "command" ? <AppliedResult reply={a} pcName={pcName} tidy={tidy} /> : <NativeApplied step={step} reply={a} looks={looks} undone={outcome.undo?.outcome === "undone"} />}
-      {outcome.undo ? <Undone undo={outcome.undo} tidy={tidy} readLabel={step.kind === "command" ? "After undo, the read script printed" : "After undo, Rig read"} /> : null}
+      {tidy && step.kind === "command" ? (
+        // On a tidy card the undo's line comes first, then one Technical details for everything Rig read.
+        <>
+          {outcome.undo && <Undone undo={outcome.undo} tidy folded readLabel={readLabel} />}
+          <AppliedResult reply={a} pcName={pcName} tidy undone={outcome.undo?.outcome === "undone" && <Printed label={readLabel} text={outcome.undo.printed} />} />
+        </>
+      ) : (
+        <>
+          {step.kind === "command" ? <AppliedResult reply={a} pcName={pcName} /> : <NativeApplied step={step} reply={a} looks={looks} undone={outcome.undo?.outcome === "undone"} />}
+          {outcome.undo ? <Undone undo={outcome.undo} tidy={tidy} readLabel={readLabel} /> : null}
+        </>
+      )}
       {drifted && canApply && (
         <div className="cc-undo">
           <p className="faint">Putting it back anyway sets these to what Rig saved, over whatever changed them since.</p>

@@ -7,15 +7,15 @@ import { BackgroundLog, backgroundRecordings } from "../background";
 import { customRecordings, CustomLog, type ProbeSpec, type ProbeStatus } from "../probes";
 import type { Limits, Recording } from "../recordings";
 import type { Inventory, Snapshot } from "../telemetry";
-import { demoEvents, demoProcesses, hotEvening } from "./logs";
-import type { Activity } from "./schedule";
-import { simulate } from "./simulate";
+import { demoEvents, demoProcesses, demoRead } from "./logs";
 
 const SEC = 1000, MIN = 60_000, DAY = 864e5;
 /** What the recorder keeps: every temperature, load, fan, power, level and fan-control sensor, but no drives. */
 const kept = new Set(["temperature", "load", "fan", "power", "level", "control"]);
 const GPU_HOT = 88;
 const LOOK_MS = 3 * MIN;
+/** Heat this close to a Windows event is the same evening, and that event's closer look covers it. */
+const HEAT_NEAR_MS = 2 * 60 * MIN;
 
 export const DEMO_PROBE_ID = "discord-mem";
 
@@ -26,13 +26,8 @@ const pause = () => new Promise<void>((r) => setTimeout(r, 0));
 export async function demoRecorderLines(inv: Inventory, now: number, dust: number): Promise<unknown[]> {
   if (inv.machine.kind !== "tower") return [];
   const from = new Date(now - 7 * DAY); from.setHours(0, 0, 0, 0);
-  const hot = hotEvening(now);
-  // That Wednesday's Cyberpunk evening: the card creeps up as the dust takes hold, the way the finished recording shows it.
-  const session = { from: hot - 100 * MIN, to: hot + 140 * MIN };
-  const game: Activity = { cpu: 0.7, gpu: 1, game: "Cyberpunk 2077" };
-  const read = (t: number): Snapshot => t >= session.from && t <= session.to
-    ? simulate(inv, t, { activity: game, dust: -0.35 + Math.min(1, Math.max(0, (t - session.from) / (130 * MIN))) * 0.99 })
-    : simulate(inv, t, { dust });
+  // Dust builds up over the month before now, as in the demo's history, so the log and the history are one PC's readings.
+  const read = (t: number): Snapshot => demoRead(inv, t, now, dust * Math.max(0, 1 - (now - t) / (30 * DAY)));
   const sensors = read(from.getTime()).sensors.filter((s) => kept.has(s.type) && s.hw !== "storage");
   const ids = sensors.map((s) => s.id);
   const gpuCore = sensors.findIndex((s) => s.hw === "gpu" && s.type === "temperature");
@@ -51,20 +46,22 @@ export async function demoRecorderLines(inv: Inventory, now: number, dust: numbe
     if (base.length % 100 === 0) await pause();
   }
 
-  // Closer looks: the graphics card at 88°C or more two readings running (once a day at most), and the Windows events that start one.
+  // Closer looks: the Windows events that start one, and the graphics card at 88°C or more two readings running (once a
+  // day at most). Heat close to an event is in that event's look already, so that day's heat starts no look of its own.
   const events = demoEvents(inv.machine.kind, now, from.getTime()).sort((a, b) => a.t - b.t);
   const looks: { t: number; why: string; text: string }[] = [];
   const day = (t: number) => new Date(t).toDateString();
-  base.forEach((l, i) => {
-    const g = l.v[gpuCore], p = base[i - 1]?.v[gpuCore];
-    if (g == null || p == null || g < GPU_HOT || p < GPU_HOT) return;
-    if (looks.some((x) => x.why === "gpu-hot" && day(x.t) === day(l.t))) return;
-    looks.push({ t: l.t, why: "gpu-hot", text: `The graphics card reached ${Math.round(g)}°C` });
-  });
   for (const e of events) {
     if (e.level === "info" || looks.some((l) => Math.abs(l.t - e.t) < 5 * MIN)) continue;
     looks.push({ t: e.t, why: "event", text: `Windows logged ${e.source} event ${e.id}` });
   }
+  const heatSeen = new Set<string>();
+  base.forEach((l, i) => {
+    const g = l.v[gpuCore], p = base[i - 1]?.v[gpuCore];
+    if (g == null || p == null || g < GPU_HOT || p < GPU_HOT || heatSeen.has(day(l.t))) return;
+    heatSeen.add(day(l.t));
+    if (!looks.some((x) => Math.abs(x.t - l.t) < HEAT_NEAR_MS)) looks.push({ t: l.t, why: "gpu-hot", text: `The graphics card reached ${Math.round(g)}°C` });
+  });
 
   // Every 5 seconds from 5 minutes before a closer look to 3 minutes after it.
   const close = (t: number) => looks.some((l) => t >= l.t - 5 * MIN && t <= l.t + LOOK_MS);

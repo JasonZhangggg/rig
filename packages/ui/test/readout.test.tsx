@@ -25,6 +25,8 @@ describe("Home's head", () => {
     const head = h1.closest("header")!;
     expect(head.querySelector(".f-verdict")!.textContent).toBe("Atlas is running well. One thing needs a look.");
     expect(within(head).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "Slow or loud? Check now"]);
+    // The words on the button say what it checks, not only "Check now".
+    expect(within(head).getByRole("button", { name: "Slow or loud? Check now" }).textContent).toBe("Slow or loud?");
   });
 
   it("says when the PC isn't at its best, and turns the score's block the look color only then", async () => {
@@ -119,5 +121,20 @@ describe("Health's ring", () => {
     expect(card.getByRole("link", { name: "See readings" }).getAttribute("href")).toBe("#logs");
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Health / })).toBeNull());
+  });
+
+  // It said "Every other check passed" with Temperatures at 100, beside a graphics card that runs hot in Things to look at.
+  it("names what still needs a look that the score doesn't count, until it's marked done", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    const title = "Graphics card runs hotter than it used to";
+    fireEvent.click(await screen.findByRole("button", { name: /^Health \d+ of 100$/ }));
+    let card = within(await screen.findByRole("dialog", { name: /^Health \d+ of 100$/ }));
+    expect(card.getByText(`Not in the score, but still needs a look: ${title}.`)).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Health / })).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: `Mark done: ${title}` }));
+    fireEvent.click(screen.getByRole("button", { name: /^Health \d+ of 100$/ }));
+    card = within(await screen.findByRole("dialog", { name: /^Health \d+ of 100$/ }));
+    expect(card.queryByText(/Not in the score/)).toBeNull();
   });
 });
