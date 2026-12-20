@@ -66,9 +66,9 @@ describe("drivers on the Devices tab", () => {
     const card = within(await g.findByRole("region", { name: "Switches a driver to another version" }, { timeout: 4000 }));
     await card.findByText("NVIDIA GeForce RTX 4070 SUPER", { selector: "b" }, { timeout: 4000 });
     const what = card.getByRole("list", { name: "What changes" }).textContent;
-    expect(what).toContain("Driver:");
-    expect(what).toContain("565.90 (Oct 22, 2026)");
-    expect(what).toContain("560.94 (Aug 27, 2026)");
+    // Now → after, each version with its maker's date.
+    expect(what).toMatch(/Driver:565\.90→ changed to 560\.94/);
+    expect(what).toMatch(/Driver date:Oct 22, 2026→ changed to Aug 27, 2026/);
     expect(card.getByText("Check first")).toBeTruthy();
     expect(g.getByText("Rig makes a restore point first, and Undo switches back to 565.90 (Oct 22, 2026).")).toBeTruthy();
     expect(card.getByText(/Windows Update can put the newer one back later/)).toBeTruthy();
@@ -108,6 +108,11 @@ describe("drivers on the Devices tab", () => {
     expect(card.getByText(/keeps a copy of each in its own folder first, so Undo can add them back/)).toBeTruthy();
     await apply(card);
     await waitFor(() => expect(screen.getByText("3 older versions in the store, 1.4 GB")).toBeTruthy(), { timeout: 4000 });
+    // The card stays on what it removed after the read refreshes, with its result and Undo, not a card for nothing.
+    const result = within(screen.getByRole("region", { name: "Removes an old driver version" }));
+    expect(result.getByText("Applied")).toBeTruthy();
+    expect(result.getByRole("button", { name: /^Undo/ })).toBeTruthy();
+    expect(screen.queryByText("Rig won't make this change")).toBeNull();
     expect(line(await gpu())).toEqual(["560.94 Older, in store", "565.90 In use"]);
     const done = (await client.changes("demo-atlas"))[0];
     expect(done.title).toBe("Removed an old driver version");
