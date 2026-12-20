@@ -55,15 +55,18 @@ static class InstallerSelfTest
     static JsonObject Step(JsonObject op) => new() { ["kind"] = "native", ["op"] = op };
     static JsonObject Install(string place) => Step(new JsonObject { ["name"] = RunInstallerStep.OpName, ["place"] = place, ["what"] = "Intel RST 17.11 for the Z370-A PRO" });
 
-    public static IEnumerable<string> Run()
+    /// What ran for real on this runner, for the self-test's output, and the problems found.
+    public static (JsonObject Summary, List<string> Problems) Run()
     {
-        if (!OperatingSystem.IsWindows() || !Native.IsAdmin()) return [];
-        return [.. Installers().Select(p => $"installer: {p}"), .. SafeMode().Select(p => $"safe mode: {p}")];
+        var summary = new JsonObject();
+        if (!OperatingSystem.IsWindows() || !Native.IsAdmin()) return (new JsonObject { ["skipped"] = "the self-test has no admin rights" }, []);
+        List<string> problems = [.. Installers(summary).Select(p => $"installer: {p}"), .. SafeMode(summary).Select(p => $"safe mode: {p}")];
+        return (summary, problems);
     }
 
     // ----- runInstaller -----
 
-    static IEnumerable<string> Installers()
+    static IEnumerable<string> Installers(JsonObject summary)
     {
         var problems = new List<string>();
         string storeRoot = Root("installer"), downloads = Root("installer-downloads"), copies = Root("installer-copies");
@@ -176,7 +179,7 @@ static class InstallerSelfTest
             var pinned = new RunInstallerStep().Check(new JsonObject { ["name"] = RunInstallerStep.OpName, ["place"] = @"c:\rig\downloads\Download.MSI.com\intel_rst_w10\SetupRST.exe", ["what"] = "Intel RST 17.11 for the Z370-A PRO", ["args"] = "/quiet" });
             if (new NativeOpStep(RunInstallerStep.OpName, pinned.Op).Hash() is var print && print != "1f4264ad7e1bb5e38cd94d217a828fb7f865b58f118edd781550351c329f936b") problems.Add($"the fingerprint is {print}, not the app's: {pinned.Op.ToJsonString()}");
 
-            problems.AddRange(RealStart());
+            problems.AddRange(RealStart(summary));
         }
         catch (Exception e) { problems.Add($"it stopped: {e.Message}"); }
         finally
@@ -188,10 +191,12 @@ static class InstallerSelfTest
     }
 
     /// Starts a program Microsoft signed in itself, as a download Rig kept, through the real copy, signature check and start.
-    static IEnumerable<string> RealStart()
+    static IEnumerable<string> RealStart(JsonObject summary)
     {
         string dotnet = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
-        if (!File.Exists(dotnet) || Signature.Embedded(dotnet) != "Microsoft Corporation") return [];
+        string? who = File.Exists(dotnet) ? Signature.Embedded(dotnet) : null;
+        summary["realStart"] = $"skipped: {(who == null ? "no program signed in itself by Microsoft at " + dotnet : $"{dotnet} is signed by {who}")}; the start was checked through the stand-in";
+        if (who != "Microsoft Corporation") return [];
         string downloads = Root("installer-real"), copies = Root("installer-real-copies");
         try
         {
@@ -201,6 +206,7 @@ static class InstallerSelfTest
             var kept = new KeptInstaller("selftest", Path.Combine(downloads, "download.microsoft.com"), "dotnet.exe", Sha(bytes), "Microsoft Corporation", [("dotnet.exe", Sha(bytes))]);
             if (real.Look(kept).Problem is string problem) return [$"a program Microsoft signed reads as: {problem}"];
             var s = real.Run(kept);
+            summary["realStart"] = $"started a copy of {dotnet}: {Installer.Says(s, 1)}";
             return s.Ended && Installer.Says(s, 1).Contains($"exit code {s.Exit}") ? [] : [$"a program Microsoft signed {(s.Ended ? $"ended as: {Installer.Says(s, 1)}" : "was still running after a minute")}"];
         }
         catch (RigException e) { return [$"a program Microsoft signed didn't start: {e.Message}"]; }
@@ -220,7 +226,7 @@ static class InstallerSelfTest
         public void Delete() => Value = null;
     }
 
-    static IEnumerable<string> SafeMode()
+    static IEnumerable<string> SafeMode(JsonObject summary)
     {
         var problems = new List<string>();
         var bcd = new MemoryBcd(null);
@@ -272,12 +278,12 @@ static class InstallerSelfTest
             Firmware.TestOnlyEncryption = null;
             try { Directory.Delete(root, recursive: true); } catch { }
         }
-        problems.AddRange(RealBoot());
+        problems.AddRange(RealBoot(summary));
         return problems;
     }
 
     /// The runner's own boot setting, set and cleared through Rig's whole path, then left exactly as it was found.
-    static IEnumerable<string> RealBoot()
+    static IEnumerable<string> RealBoot(JsonObject summary)
     {
         var problems = new List<string>();
         var real = new Bcdedit();
@@ -285,6 +291,7 @@ static class InstallerSelfTest
         try { found = real.SafeBoot(); }
         catch (RigException e) { return [$"the runner's boot setting couldn't be read: {e.Message}"]; }
         // A runner already set to start in Safe Mode isn't one to change.
+        summary["realBoot"] = found == null ? "set and cleared safeboot on the runner through the whole approval path" : $"skipped: the runner already has safeboot {found}";
         if (found != null) return [];
         string root = Root("safemode-real");
         try

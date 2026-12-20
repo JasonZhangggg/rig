@@ -79,7 +79,9 @@ public static class Program
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
             problems.AddRange(DownloadStep.SelfChecks());
-            problems.AddRange(InstallerSelfTest.Run());
+            var (installerChecks, installerProblems) = InstallerSelfTest.Run();
+            all["installers"] = installerChecks;
+            problems.AddRange(installerProblems);
             // The app asks this over the pipe as it starts, for its notice when Windows is still set to start in Safe Mode.
             try { if (h.Handle("safeMode.state", null) is not JsonObject { } safe || safe["now"] == null) problems.Add("safeMode.state didn't answer over the pipe"); }
             catch (Exception e) { problems.Add($"safeMode.state over the pipe: {e.Message}"); }
