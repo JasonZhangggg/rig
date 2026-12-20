@@ -39,6 +39,7 @@ import type { SettingsRead } from "../windowsSettings";
 import { demoNetwork } from "./network";
 import type { NetworkCheckReply } from "../network";
 import type { DevicesReply } from "../devices";
+import type { FirmwareState } from "../biosCard";
 import { demoDevices } from "./devices";
 import { DemoManuals } from "./manualShelf";
 import { makerName } from "../manualParts";
@@ -283,6 +284,15 @@ export class DemoClient implements RigClient {
   }
 
   /** Each demo PC's devices, after a short pause like the helper's read. */
+  /** The demo PCs' firmware as Windows would read it: Secure Boot off, so the BIOS tab has one to show how; the rest on. */
+  async firmware(machineId: string): Promise<FirmwareState | null> {
+    const p = this.pcs[machineId];
+    if (!p) return null;
+    await sleep(300 * DemoClient.pace);
+    const speeds = p.inv.memory.modules.map((m) => m.speedMhz).filter((v): v is number => !!v);
+    return { secureBoot: "off", tpm: "on", virtualization: "on", bootMode: "UEFI", ...(speeds.length ? { memorySpeed: Math.min(...speeds) } : {}), driveEncryption: "on" };
+  }
+
   async devices(machineId: string): Promise<DevicesReply> {
     const p = this.pcs[machineId];
     if (!p) return { kind: "unsupported", reason: "elsewhere" };

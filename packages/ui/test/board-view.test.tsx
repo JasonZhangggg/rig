@@ -465,6 +465,36 @@ describe("The motherboard on My PC", () => {
     await waitFor(() => expect(location.hash).toBe("#safety"));
   });
 
+  it("shows the BIOS settings on the BIOS tab, each with why it matters, its manual page, and Show me how where it's off", async () => {
+    await openBoard();
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const card = await screen.findByRole("region", { name: "BIOS" });
+    await within(card).findByText("Secure Boot", undefined, { timeout: 4000 });
+    const rows = [...card.querySelectorAll("li")].map((li) => [li.querySelector("b")!.textContent, li.querySelector(".bios-value")!.textContent]);
+    expect(rows).toEqual([
+      ["Version", "7D75v1H, from Mar 2026"],
+      ["Memory speed (EXPO)", "Runs at 6000 MT/s, its rated speed"],
+      ["Secure Boot", "Off"],
+      ["Security chip (TPM)", "On"],
+      ["Virtualization", "On"],
+      ["Boot mode", "UEFI"],
+    ]);
+    const row = (name: string) => within([...card.querySelectorAll("li")].find((li) => li.querySelector("b")!.textContent === name)!);
+    expect(row("Secure Boot").getByText("Windows 11 needs it. It stops malware that loads before Windows.")).toBeTruthy();
+    expect(row("Virtualization").getByText("WSL, Android apps on Windows and emulators need it.")).toBeTruthy();
+    expect(row("Version").getByText("Rig hasn't checked for a newer one, and never installs BIOS updates by itself.")).toBeTruthy();
+    // Only what's off offers Show me how.
+    expect(within(card).getAllByRole("button", { name: /^Show me how/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Show me how: Secure Boot"]);
+    // The board's manual has been read, so each setting it mentions links to its page, found by the setting's own words.
+    fireEvent.click(await row("Secure Boot").findByRole("button", { name: "Secure Boot in your manual, page 2" }));
+    expect(((await screen.findByRole("textbox", { name: "Page number" })) as HTMLInputElement).value).toBe("2");
+    act(() => closeManual());
+    // Show me how asks the chat beside the page, which gives the steps with the restart button under them.
+    fireEvent.click(within(card).getByRole("button", { name: "Show me how: Secure Boot" }));
+    expect(await screen.findByText("Set Secure Boot to Enabled.", undefined, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Restart into firmware setup" }, { timeout: 4000 })).toBeTruthy();
+  });
+
   it("keeps the BIOS tab quiet about age while the BIOS is recent", async () => {
     await openBoard();
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));

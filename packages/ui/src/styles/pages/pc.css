@@ -413,6 +413,22 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .bios-spots b .faint { font-weight: 400; }
 .bios-spots li span:not(.faint) { font-size: 13px; line-height: 1.45; color: var(--text-2); }
 .bios-spots .btn { flex: none; }
+/* The BIOS tab's card: the version, then each setting with its state, why it matters, its manual page and Show me how. */
+.bios-card { display: grid; gap: 8px; max-width: 880px; padding: 16px 20px; }
+.bios-card .part-card-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
+.bios-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.bios-rows li { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.bios-rows li:first-child { border-top: 0; padding-top: 4px; }
+.bios-rows li > div:first-child { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.bios-rows b { font-weight: 500; }
+.bios-value { font-size: 14px; }
+.bios-value.is-ok { color: var(--ok); }
+.bios-value.is-look { color: var(--warn); }
+.bios-value.is-look::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--look); vertical-align: .08em; }
+.bios-why { font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.bios-acts { display: flex; flex: none; align-items: center; gap: 12px; }
+.bios-note { margin: 0; font-size: 13px; }
+@media (max-width: 560px) { .bios-rows li { flex-direction: column; align-items: flex-start; gap: 8px; } }
 .bios-restart { display: grid; gap: 8px; max-width: 880px; margin-top: 16px; }
 @media (max-width: 560px) { .bios-spots li { flex-direction: column; align-items: flex-start; gap: 8px; } }
 

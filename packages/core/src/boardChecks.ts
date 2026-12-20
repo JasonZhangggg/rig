@@ -5,6 +5,7 @@ import type { BoardFacts } from "./model";
 import type { BoardShape } from "./build";
 import { memoryIn } from "./boardUsage";
 import { speedGap } from "./diagnose";
+import { memoryProfile as profile } from "./biosCard";
 
 export interface BoardCheck {
   key: "mem-speed" | "mem-channel" | "mem-single" | "mem-slots" | "gpu-lanes";
@@ -18,12 +19,6 @@ export interface BoardCheck {
   says: string;
 }
 
-/** The memory profile's name in the BIOS, from who makes the processor. */
-function profile(cpu?: string) {
-  if (/\bAMD\b|Ryzen|Threadripper/i.test(cpu ?? "")) return "EXPO";
-  if (/\bIntel\b|Core|Xeon/i.test(cpu ?? "")) return "XMP";
-  return "XMP or EXPO";
-}
 
 /**
  * The checks that apply now, memory first. cpu is the processor's name, for the BIOS words. A check Rig can't be sure

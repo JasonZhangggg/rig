@@ -1,0 +1,124 @@
+// The board's BIOS tab card: the settings that matter, each on or off as Windows reads them, with one plain line on why
+// it matters. Windows reads them through the helper's firmware read (read_pc kind firmware, Firmware.Read in the
+// helper); memory speed comes from the inventory, against the speed its part number is sold at. Rig changes none of
+// these on a board like MSI's: it reads, explains, opens the manual at the page, and restarts into setup.
+
+import { ratedSpeed, speedGap, transferRate } from "./diagnose";
+import type { BoardFacts } from "./model";
+
+/** What Windows reads of the firmware, from the helper's firmware read. "unknown": Windows didn't say, or the helper is older. */
+export interface FirmwareState {
+  /** legacy: the PC starts in the older BIOS mode, which has no Secure Boot. */
+  secureBoot: "on" | "off" | "legacy" | "unknown";
+  /** none: Windows sees no security chip at all. */
+  tpm: "on" | "off" | "none" | "unknown";
+  virtualization: "on" | "off" | "unknown";
+  bootMode: "UEFI" | "legacy" | "unknown";
+  /** The speed the memory runs at now, MT/s. */
+  memorySpeed?: number;
+  driveEncryption: "on" | "off" | "unknown";
+}
+
+/** The helper's firmware read as Rig's state, or null when the text isn't that read. */
+export function firmwareStateOf(text: string | null | undefined): FirmwareState | null {
+  let o: Record<string, unknown>;
+  try { o = JSON.parse(text ?? ""); } catch { return null; }
+  if (!o || typeof o !== "object" || typeof o.makerTools !== "boolean") return null;
+  const pick = <T extends string>(v: unknown, map: Record<string, T>): T | "unknown" => (typeof v === "string" && Object.hasOwn(map, v) ? map[v] : "unknown");
+  const mts = typeof o.memorySpeed === "string" ? Number(o.memorySpeed) : NaN;
+  return {
+    secureBoot: pick(o.secureBoot, { on: "on", off: "off", "not supported": "legacy" }),
+    tpm: pick(o.tpm, { on: "on", off: "off", "not found": "none" }),
+    virtualization: pick(o.virtualization, { on: "on", off: "off" }),
+    bootMode: pick(o.bootMode, { UEFI: "UEFI", legacy: "legacy" }),
+    ...(Number.isInteger(mts) && mts > 0 ? { memorySpeed: mts } : {}),
+    driveEncryption: pick(o.driveEncryption, { on: "on", off: "off" }),
+  };
+}
+
+export type BiosRowKey = "memory" | "secureBoot" | "tpm" | "virtualization" | "bootMode";
+
+export interface BiosRow {
+  key: BiosRowKey;
+  name: string;
+  state: "on" | "off" | "unknown";
+  /** The value in a few words: "On", "Runs at 4800 MT/s, made for 6000". */
+  value: string;
+  /** Why it matters, in one plain line. */
+  why: string;
+  /** Words to search the board's manual for this setting, the likeliest first. The first that finds a page wins. */
+  find: string[];
+  /** The question for the chat when it's off and the person may want it on: the chat gives the steps and the restart button. */
+  ask?: string;
+  /** The button's words for ask. */
+  action?: "Show me how" | "Ask about it";
+}
+
+/** The memory profile's name in the BIOS, from who makes the processor. */
+export function memoryProfile(cpu?: string): string {
+  if (/\bAMD\b|Ryzen|Threadripper/i.test(cpu ?? "")) return "EXPO";
+  if (/\bIntel\b|Core|Xeon/i.test(cpu ?? "")) return "XMP";
+  return "XMP or EXPO";
+}
+
+const amd = (cpu?: string) => /\bAMD\b|Ryzen|Threadripper/i.test(cpu ?? "");
+
+const words = (s: "on" | "off" | "unknown") => (s === "on" ? "On" : s === "off" ? "Off" : "Not known");
+
+/**
+ * The BIOS settings that matter, in order: memory speed, Secure Boot, the security chip, virtualization, boot mode.
+ * Without a firmware read (the website, or a read that failed) only the memory row is there, since that comes from the
+ * inventory.
+ */
+export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: FirmwareState | null | undefined, cpu?: string): BiosRow[] {
+  const rows: BiosRow[] = [];
+  const profile = memoryProfile(cpu);
+  const sticks = (board?.memory ?? []).map((m) => ({ speedMhz: m.mts, partNumber: m.partNumber }));
+  if (sticks.some((m) => m.speedMhz)) {
+    const name = `Memory speed (${profile})`;
+    const why = `${profile} runs memory at the speed it's made for. Off, it runs at a slower standard speed.`;
+    const find = amd(cpu) ? ["EXPO", "DOCP", "XMP"] : ["X.M.P.", "XMP", "EXPO"];
+    const gap = speedGap(sticks);
+    const rated = Math.max(0, ...sticks.map((m) => ratedSpeed(m.partNumber) ?? 0));
+    const running = Math.min(...sticks.filter((m) => m.speedMhz).map((m) => transferRate(m.speedMhz!, m.partNumber)));
+    if (gap) rows.push({ key: "memory", name, state: "off", value: `Runs at ${gap.running} MT/s, made for ${gap.rated}`, why, find, action: "Show me how", ask: `My memory runs at ${gap.running} MT/s but is rated for ${gap.rated}. How do I turn on ${profile} in my BIOS?` });
+    else if (rated && running >= rated * 0.97) rows.push({ key: "memory", name, state: "on", value: `Runs at ${running} MT/s, its rated speed`, why, find });
+    else if (rated) rows.push({ key: "memory", name, state: "unknown", value: `Runs at ${running} MT/s, made for ${rated}`, why, find });
+    // Without a speed from its part number, Rig can't tell whether the profile is on, so it doesn't guess.
+    else rows.push({ key: "memory", name, state: "unknown", value: `Runs at ${running} MT/s`, why: `${why} Rig can't tell this kit's rated speed from its part number.`, find });
+  }
+  if (!fw) return rows;
+
+  const legacy = fw.bootMode === "legacy" || fw.secureBoot === "legacy";
+  rows.push({
+    key: "secureBoot", name: "Secure Boot", state: fw.secureBoot === "legacy" ? "off" : fw.secureBoot,
+    value: fw.secureBoot === "legacy" ? "Off: the PC starts in legacy mode" : words(fw.secureBoot),
+    why: "Windows 11 needs it. It stops malware that loads before Windows.",
+    find: ["Secure Boot"],
+    ...(fw.secureBoot === "off" && !legacy ? { action: "Show me how" as const, ask: "Secure Boot is off on my PC. How do I turn it on in my BIOS?" } : {}),
+  });
+  const chip = amd(cpu) ? "AMD fTPM" : "Intel PTT";
+  rows.push({
+    key: "tpm", name: "Security chip (TPM)", state: fw.tpm === "none" ? "off" : fw.tpm,
+    value: fw.tpm === "none" ? "Off: Windows sees none" : words(fw.tpm),
+    why: `Windows 11 needs it. BitLocker and Windows Hello keep their keys in it. On this board it's ${chip}.`,
+    find: amd(cpu) ? ["fTPM", "Trusted Computing", "TPM"] : ["Security Device Support", "Trusted Computing", "PTT", "TPM"],
+    ...(fw.tpm === "off" || fw.tpm === "none" ? { action: "Show me how" as const, ask: `The security chip (TPM) is off on my PC. How do I turn on ${chip} in my BIOS?` } : {}),
+  });
+  rows.push({
+    key: "virtualization", name: "Virtualization", state: fw.virtualization, value: words(fw.virtualization),
+    why: "WSL, Android apps on Windows and emulators need it.",
+    find: amd(cpu) ? ["SVM Mode", "SVM", "Virtualization"] : ["Intel Virtualization Tech", "Virtualization", "VT-x"],
+    ...(fw.virtualization === "off" ? { action: "Show me how" as const, ask: `Virtualization is off on my PC. How do I turn on ${amd(cpu) ? "SVM Mode" : "Intel Virtualization Technology"} in my BIOS?` } : {}),
+  });
+  rows.push({
+    key: "bootMode", name: "Boot mode", state: fw.bootMode === "UEFI" ? "on" : fw.bootMode === "legacy" ? "off" : "unknown",
+    value: fw.bootMode === "UEFI" ? "UEFI" : fw.bootMode === "legacy" ? "Legacy (CSM)" : "Not known",
+    why: fw.bootMode === "legacy"
+      ? "Secure Boot and Windows 11 need UEFI. Switching an installed Windows needs its drive converted first, or it won't start."
+      : "Secure Boot and Windows 11 need UEFI mode.",
+    find: ["Boot Mode Select", "WHQL", "CSM"],
+    ...(fw.bootMode === "legacy" ? { action: "Ask about it" as const, ask: "My PC starts in legacy (CSM) BIOS mode. How do I move it to UEFI without breaking Windows?" } : {}),
+  });
+  return rows;
+}

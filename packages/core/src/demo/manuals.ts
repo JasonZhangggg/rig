@@ -128,6 +128,7 @@ export function sampleBoardManual(maker: string, model: string): SampleManual {
     "Most first builds that do not start have one of three causes: the 8-pin processor power cable is missing, the memory is not pushed fully into its slot, or the power switch wire is on the wrong pins of the front panel header. Check those three before anything else.",
     "Your processor cooler's fan goes on CPU_FAN, near the top of the board. If the board cannot see a fan there, it shows a warning when it starts, which is there to protect the processor.",
     "Keep this manual. The board layout on page 4 shows where every header is, and the pages after it explain each one.",
+    "BIOS setup opens when you press Delete as the PC starts. The memory profile (EXPO) is on the OC tab. Secure Boot and the security chip (AMD fTPM, under Trusted Computing) are under Settings, Security. Virtualization is SVM Mode, under OC, CPU Features.",
   ]) y = p.para(48, y, 499, s, { size: 11, color: ink, lead: 16 }) + 10;
   finish(p, 2);
 

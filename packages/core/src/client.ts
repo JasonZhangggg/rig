@@ -23,6 +23,7 @@ import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
 import type { NetworkCheckReply } from "./network";
 import type { DevicesReply } from "./devices";
+import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
 
 export interface Proposal {
@@ -236,6 +237,8 @@ export interface RigClient {
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
    */
   checkNetwork?(machineId: string): Promise<NetworkCheckReply>;
+  /** What Windows reads of the PC's firmware (Secure Boot, the security chip, virtualization, boot mode, memory speed), for the board's BIOS tab. Only in the Rig app on that PC; null when it can't be read. */
+  firmware?(machineId: string): Promise<FirmwareState | null>;
   /** The devices plugged into the PC, read when My PC's Devices tab opens. Only reads. Only the desktop app and the demo have it. */
   devices?(machineId: string): Promise<DevicesReply>;
 

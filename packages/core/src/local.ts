@@ -10,6 +10,7 @@ import { factsFromManual, type ManualFacts } from "./manualFacts";
 import { describeCall, needsRead, NOT_READ, nowFromUndo, powerSettings, validateCall, type ActionCall, type FixApplied, type FixNow } from "./actions";
 import { SAVER_SETTINGS, type PowerNow } from "./battery";
 import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
+import { firmwareStateOf, type FirmwareState } from "./biosCard";
 import { openRevert, protectionRow, revertResult, type OpenRevert } from "./protection";
 import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, type UndoReply } from "./change";
 import { checkScript, ruleWords, rulesVersion } from "./check";
@@ -718,6 +719,12 @@ export class LocalClient implements RigClient {
     if (!s.reading) throw new Error("Rig couldn't check the connection. Try again.");
     this.o.log("info", `network: checked in ${Math.round(performance.now() - began)} ms (${s.reading.adapter?.kind ?? "not connected"})`);
     return { kind: "done", reading: s.reading };
+  }
+
+  /** What Windows reads of this PC's firmware, through the helper's firmware read. It only reads. Null for another PC, or a helper too old to read it. */
+  async firmware(id: string): Promise<FirmwareState | null> {
+    if (!(await this.isLocal(id)) || !this.link.read) return null;
+    return firmwareStateOf(await this.link.read({ kind: "firmware" }).catch(() => null));
   }
 
   async devices(id: string): Promise<DevicesReply> {
