@@ -83,6 +83,7 @@ export * from "./boardNames";
 export * from "./boardUsage";
 export * from "./boardHeat";
 export * from "./boardChecks";
+export * from "./biosCard";
 export * from "./slotSpec";
 export * from "./boardPlan";
 export * from "./rearPanel";

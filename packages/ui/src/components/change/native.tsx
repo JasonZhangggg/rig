@@ -172,7 +172,7 @@ const firmware: NativePart<FirmwareOp> = {
 };
 
 const restartToFirmware: NativePart<RestartFirmwareOp> = {
-  title: () => "Restarts into firmware setup",
+  title: () => "Restarts into BIOS setup",
   where: () => [],
   changes: () => [{ place: RESTART_WORDS.row[0], before: RESTART_WORDS.row[1], after: RESTART_WORDS.row[2] }],
   more: (_op, read) => (firmwareSealed(read) ? <p className="cc-note cc-no" role="note">{sealedLine}</p> : null),

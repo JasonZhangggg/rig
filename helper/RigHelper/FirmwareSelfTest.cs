@@ -1,8 +1,8 @@
 // The firmware part of --selftest. CI runs on a virtual machine with no Dell,
 // HP or Lenovo tools, so it proves the table, the "no maker tools" path, the
-// refusals, the restart's preview (never the restart itself: nothing here
-// runs shutdown.exe) and, with a stand-in for a maker's class, the whole
-// approval path in the helper with admin rights: preview, approve, apply, the
+// refusals, the restart's preview and its Cancel (never the restart itself:
+// nothing here runs shutdown.exe; a stand-in takes its arguments) and, with a
+// stand-in for a maker's class, the whole approval path in the helper with admin rights: preview, approve, apply, the
 // check after the restart and undo, and the refusals while drive encryption
 // is on or not known.
 
@@ -52,6 +52,8 @@ public static class FirmwareSelfTest
         Check("the read says when there are no maker tools, in Rig's own words", () => NoTools(notes));
         Check("a firmware step is refused in plain words here", Refusals);
         Check("restart into firmware setup: the preview reads OsIndicationsSupported and never restarts", () => RestartPreview(notes));
+        Check("restart into firmware setup: Cancel stops the restart and clears the firmware-setup flag (shutdown /a /fw)", RestartCancel);
+        Check("after a restart into firmware setup, it says what changed and what didn't", RestartSays);
         Check("with a stand-in maker class: preview, approve, apply, the check after the restart, undo", StandIn);
         Check("a firmware password or the never list stops a change", PasswordAndNever);
         Check("the battery charge limit: read, set and put back on a stand-in Dell, read on a stand-in HP", ChargeLimit);
@@ -96,8 +98,11 @@ public static class FirmwareSelfTest
         {
             ["tpm"] = ["on", "off", "not found", "not known"], ["secureBoot"] = ["on", "off", "not supported", "not known"],
             ["virtualization"] = ["on", "off", "not known"], ["driveEncryption"] = ["on", "off", "not known"], ["firmwareSetupFromWindows"] = ["yes", "no", "not known"],
+            ["bootMode"] = ["UEFI", "legacy", "not known"], ["secureBootCerts"] = ["updated", "in progress", "not started", "error", "not known"],
         };
         foreach (var (k, ok) in known) if (!ok.Contains(o[k]?.ToString())) yield return $"{k} reads {o[k]}";
+        if (o["memorySpeed"]?.ToString() is not string mem || (mem != "not known" && !long.TryParse(mem, out _))) yield return $"memorySpeed reads {o["memorySpeed"]}";
+        if (o["biosVersion"]?.ToString() is not { Length: > 0 and <= 64 }) yield return $"biosVersion reads {o["biosVersion"]}";
         if (Reads.Read(new JsonObject { ["kind"] = "firmware" }, null)["text"]?.ToString() is not string text || !text.Contains("\"makerTools\":false")) yield return "read_pc firmware doesn't reach the firmware read";
     }
 
@@ -159,6 +164,51 @@ public static class FirmwareSelfTest
             Firmware.TestOnlyEncryption = null;
             try { Directory.Delete(root, recursive: true); } catch { }
         }
+    }
+
+    /// The restart's apply and its Cancel, with a stand-in for shutdown.exe so nothing restarts. Cancel must pass /fw with /a:
+    /// /a alone stops the minute's countdown but leaves the flag set, so the next restart still opens firmware setup.
+    static IEnumerable<string> RestartCancel()
+    {
+        var ran = new List<string>();
+        var exit = 0;
+        Firmware.TestOnlyShutdown = args => { ran.Add(string.Join(" ", args)); return exit; };
+        try
+        {
+            var step = new RestartToFirmwareStep();
+            var op = new JsonObject { ["name"] = RestartToFirmwareStep.OpName };
+            var back = step.Apply(op);
+            if (ran.LastOrDefault() != "/r /fw /t 60") yield return $"the restart ran shutdown {ran.LastOrDefault()}";
+            if (back["before"] is not JsonObject before || before["tpm"] == null || before["secureBoot"] == null) yield return $"the restart kept no reads from before: {back.ToJsonString()}";
+            step.Undo(op, back);
+            if (ran.LastOrDefault() != "/a /fw") yield return $"Cancel ran shutdown {ran.LastOrDefault()}, which leaves firmware setup set for the next restart";
+            // Nothing waiting (the restart already happened, or was stopped) is not an error.
+            exit = 1116;
+            string? threw = null;
+            try { step.Undo(op, back); } catch (RigException e) { threw = e.Message; }
+            if (threw != null) yield return $"Cancel with nothing waiting said: {threw}";
+            exit = 5;
+            try { step.Undo(op, back); threw = null; } catch (RigException e) { threw = e.Message; }
+            if (threw != "Windows didn't stop the restart (code 5).") yield return $"a failed Cancel said: {threw ?? "nothing"}";
+        }
+        finally { Firmware.TestOnlyShutdown = null; }
+    }
+
+    static IEnumerable<string> RestartSays()
+    {
+        var before = new JsonObject { ["tpm"] = "on", ["secureBoot"] = "off", ["virtualization"] = "on", ["bootMode"] = "UEFI", ["memorySpeed"] = "2133", ["biosVersion"] = "7B48v2D", ["secureBootCerts"] = "not known" };
+        var now = new Dictionary<string, string> { ["tpm"] = "on", ["secureBoot"] = "on", ["virtualization"] = "on", ["bootMode"] = "UEFI", ["memorySpeed"] = "3200", ["biosVersion"] = "7B48v2D", ["secureBootCerts"] = "updated" };
+        string says = AfterRestart.RestartSays(before, k => now[k]);
+        const string want = "Since the restart into BIOS setup: Secure Boot is on now, was off; memory runs faster: 3200 MT/s now, was 2133 MT/s. As before: the security chip (TPM) on, virtualization on, boot mode UEFI, BIOS version 7B48v2D.";
+        if (says != want) yield return $"with Secure Boot and XMP turned on it said: {says}";
+        // A restart Rig noted before it kept these reads compares only the three it kept.
+        var old = new JsonObject { ["tpm"] = "on", ["secureBoot"] = "off", ["virtualization"] = "on" };
+        now["secureBoot"] = "off";
+        says = AfterRestart.RestartSays(old, k => now[k]);
+        if (says != "Since the restart into BIOS setup, nothing Rig checks changed: the security chip (TPM) on, Secure Boot off, virtualization on. If you changed something else, check it in Windows.") yield return $"an older note said: {says}";
+        // The live reads go in the note the restart keeps.
+        var state = Firmware.WindowsState();
+        foreach (var k in Firmware.Reads) if (state[k]?.ToString() is not { Length: > 0 }) yield return $"the note before a restart has no {k}";
     }
 
     static IEnumerable<string> StandIn()
@@ -320,7 +370,7 @@ public static class FirmwareSelfTest
                     continue;
                 }
                 if (set?["status"]?.ToString() != "refused" || set["refused"]?.ToString() is not string no || !no.StartsWith(says, StringComparison.Ordinal) || !no.Contains("so Rig won't change Virtualization (Intel VT-x or AMD-V)")) yield return $"with encryption {enc}, a change: {set?.ToJsonString()}";
-                if (restart?["status"]?.ToString() != "refused" || restart["refused"]?.ToString() is not string noRestart || !noRestart.StartsWith(says, StringComparison.Ordinal) || !noRestart.Contains("so Rig won't restart into firmware setup")) yield return $"with encryption {enc}, the restart: {restart?.ToJsonString()}";
+                if (restart?["status"]?.ToString() != "refused" || restart["refused"]?.ToString() is not string noRestart || !noRestart.StartsWith(says, StringComparison.Ordinal) || !noRestart.Contains("so Rig won't restart into BIOS setup")) yield return $"with encryption {enc}, the restart: {restart?.ToJsonString()}";
                 if (row?["canSet"] != null || row?["why"] == null) yield return $"with encryption {enc}, the read offers a change: {row?.ToJsonString()}";
             }
 

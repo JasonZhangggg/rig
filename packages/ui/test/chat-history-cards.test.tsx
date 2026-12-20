@@ -59,7 +59,7 @@ describe("Cards in past chats", () => {
     const box = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: card("restartToFirmware").ask } });
     fireEvent.keyDown(box, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("button", { name: "Restart into firmware setup" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Restart into BIOS" }, { timeout: 4000 }));
     fireEvent.click(await screen.findByRole("button", { name: "Restart in 1 minute" }, { timeout: 4000 }));
     await screen.findByRole("timer", {}, { timeout: 4000 });
     const title = (await store.list("demo-atlas"))[0].title;
@@ -82,7 +82,7 @@ describe("Cards in past chats", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Past chats" }));
     const btn = [...document.querySelectorAll<HTMLButtonElement>(".past-open")].find((b) => b.querySelector("b")!.textContent === title)!;
     fireEvent.click(btn);
-    expect(await screen.findByText(/^Rig set Atlas to restart into firmware setup on /)).toBeTruthy();
+    expect(await screen.findByText(/^Rig set Atlas to restart into BIOS setup on /)).toBeTruthy();
     expect(screen.queryByRole("timer")).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancel restart" })).toBeNull();
   });

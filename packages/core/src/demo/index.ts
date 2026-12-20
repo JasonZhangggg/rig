@@ -1,4 +1,4 @@
-import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "../manuals";
+import { manualLink, type Manual, type ManualDiagram, type ManualHit, type ManualPage, type ManualTarget } from "../manuals";
 import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
@@ -43,6 +43,7 @@ import type { SettingsRead } from "../windowsSettings";
 import { demoNetwork } from "./network";
 import type { NetworkCheckReply } from "../network";
 import type { DevicesReply } from "../devices";
+import type { FirmwareState } from "../biosCard";
 import { demoDevices } from "./devices";
 import { DemoManuals } from "./manualShelf";
 import { demoAnswer } from "./answers";
@@ -64,7 +65,7 @@ export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
 export { demoNetwork } from "./network";
 export { demoApply, demoCards, demoRestoreCards, demoDriveCareCards, demoTrimCard, DEMO_OPTIMIZED, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
-export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
+export { biosPlaceLine, sampleBiosPlaces, sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
 export { createDemoAi, resetDemoAi, DEMO_CLAUDE_CODE_VERSION, DEMO_CLAUDE_CODE_PATH, DEMO_MCP_APP, type DemoAiOptions } from "./ai";
@@ -389,6 +390,15 @@ export class DemoClient implements RigClient {
   }
 
   /** Each demo PC's devices, after a short pause like the helper's read. */
+  /** The demo PCs' firmware as Windows would read it: Secure Boot off, so the BIOS tab has one to show how; the rest on. */
+  async firmware(machineId: string): Promise<FirmwareState | null> {
+    const p = this.pcs[machineId];
+    if (!p) return null;
+    await sleep(300 * DemoClient.pace);
+    const speeds = p.inv.memory.modules.map((m) => m.speedMhz).filter((v): v is number => !!v);
+    return { secureBoot: "off", tpm: "on", virtualization: "on", bootMode: "UEFI", ...(speeds.length ? { memorySpeed: Math.min(...speeds) } : {}), driveEncryption: "on" };
+  }
+
   async devices(machineId: string): Promise<DevicesReply> {
     const p = this.pcs[machineId];
     if (!p) return { kind: "unsupported", reason: "elsewhere" };
@@ -683,9 +693,18 @@ export class DemoClient implements RigClient {
       if (answer.sources) onEvent({ type: "sources", sources: answer.sources });
     } else if (card?.key === "restartToFirmware") {
       await doing("Reading your BIOS settings");
-      await say(card.says);
-      await doing("Writing out the steps");
-      onEvent({ type: "steps", steps: card.steps!, firmwareSetup: true });
+      // Where the setting is comes from the board's manual when Rig has read it, and the answer says so only then.
+      const at = this.shelf.biosPlace(id, "secureBoot");
+      if (at) {
+        await say(`${card.says} Your board's manual puts it under ${at.path.slice(0, -1).join(", ")} (page ${at.page}).`);
+        await doing("Writing out the steps");
+        onEvent({ type: "steps", steps: ["Save your work.", "Restart into BIOS with the button below.", `Open ${at.path.join(", then ")}.`, "Set Secure Boot to Enabled.", "Press F10 to save and restart."], firmwareSetup: true });
+        onEvent({ type: "sources", sources: [{ kind: "Manual", label: `${at.manual.title}, p. ${at.page}`, url: manualLink(at.manual.id, at.page) }] });
+      } else {
+        await say(`${card.says} Rig hasn't read this board's manual, so these are the usual steps.`);
+        await doing("Writing out the steps");
+        onEvent({ type: "steps", steps: card.steps!, firmwareSetup: true });
+      }
     } else if (card) {
       await say(card.says);
       await ready();
