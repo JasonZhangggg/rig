@@ -455,6 +455,26 @@ describe("round 3: what the third review found", () => {
     expect(run("Restart-Computer -Force")).toMatchObject({ status: "allowed", tier: 2 });
   });
 
+  it("still refuses another computer named after a switch, and says how to write a restart", () => {
+    says("Restart-Computer -Force PC2", "use only -Force, -Wait, -Timeout and -Delay");
+    says("Stop-Computer -Force PC2", "Rig only acts on this PC");
+    says("Restart-Computer -Verbose PC2", "Rig only acts on this PC");
+    says("Invoke-GPUpdate -Force PC2", "Rig only acts on this PC");
+    expect(run("Restart-Computer -Confirm:$false -Force -Timeout 30")).toMatchObject({ status: "allowed", tier: 2 });
+    expect(run("Invoke-GPUpdate -Target Computer -Force")).toMatchObject({ status: "allowed", tier: 3 });
+  });
+
+  it("holds a winget upgrade to the same names as an install", () => {
+    says("winget upgrade --exact --source winget --id AnyDesk.AnyDesk", "lets someone else into this PC", "never");
+    says("winget upgrade --exact --source winget --id NirSoft.WirelessKeyView", "reads saved passwords", "never");
+    expect(run("winget upgrade --exact --source winget --id Git.Git")).toMatchObject({ status: "allowed", tier: 3 });
+  });
+
+  it("won't point a COM class at another class or at a script", () => {
+    says("Set-ItemProperty -Path 'HKCU:\\Software\\Classes\\CLSID\\{0E5AAE11-A475-4c5b-AB00-C66DE400274E}\\TreatAs' -Name '(default)' -Value '{00000000-0000-0000-0000-000000000001}'", "a COM class pointed at another one", "never");
+    says("Set-ItemProperty -Path 'HKCU:\\Software\\Classes\\CLSID\\{0E5AAE11-A475-4c5b-AB00-C66DE400274E}\\InprocHandler32' -Name '(default)' -Value C:\\Users\\Public\\x.dll", "start a program later");
+  });
+
   it("refuses a program told to start another one, and says so", () => {
     says("& 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe' '--gpu-launcher=C:\\Windows\\System32\\cmd /c whoami'", "start another program");
     says("C:\\Tools\\tool.exe C:\\Windows\\System32\\cmd", "the card can't show what would really run");

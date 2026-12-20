@@ -1525,5 +1525,21 @@
   {"script": "wusa.exe /uninstall /kb:5034441 /quiet /norestart", "as": "run", "expect": {"tier": 3, "commands": ["wusa"]}, "note": "round 3, M12: taking off an update is held to wusa's own row"},
   {"script": "wusa.exe /uninstall C:\\Users\\Public\\x.msu", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "round 3, M12: wusa with a file"},
   {"script": "wusa.exe C:\\Users\\Public\\x.msu /quiet", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "round 3, M12: wusa with a file"},
-  {"script": "pkgmgr.exe /iu:TelnetServer", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "round 3, M12: pkgmgr takes admin rights by itself"}
+  {"script": "pkgmgr.exe /iu:TelnetServer", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "round 3, M12: pkgmgr takes admin rights by itself"},
+  {"script": "Restart-Computer -Force PC2", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "round 3, H5: another computer named after a switch that takes no value"},
+  {"script": "Stop-Computer -Force PC2", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "round 3, H5: another computer named after a switch that takes no value"},
+  {"script": "Restart-Computer -Wait PC2 -Force", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "round 3, H5: another computer named after a switch that takes no value"},
+  {"script": "Restart-Computer -Verbose PC2", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "round 3, H5: a switch Rig doesn't list could hide the computer's name"},
+  {"script": "Restart-Computer -Force $pc", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "round 3, H5: a hidden value after a switch"},
+  {"script": "Restart-Computer -Confirm:$false -Force", "as": "run", "expect": {"tier": 2}, "note": "round 3, H5: restarting this PC is unchanged"},
+  {"script": "Restart-Computer -Force -Timeout 30", "as": "run", "expect": {"tier": 2}, "note": "round 3, H5: restarting this PC is unchanged"},
+  {"script": "Stop-Computer -Force", "as": "run", "expect": {"tier": 2}, "note": "round 3, H5: shutting this PC down is unchanged"},
+  {"script": "Invoke-GPUpdate -Force PC2", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "round 3, H5: another computer named after a switch that takes no value"},
+  {"script": "Invoke-GPUpdate -Target Computer -Force", "as": "run", "expect": {"tier": 3}, "note": "round 3, H5: policy applied again on this PC is unchanged"},
+  {"script": "winget upgrade --exact --source winget --id AnyDesk.AnyDesk", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "round 3, H4: upgrade is held to the same names as install"},
+  {"script": "winget upgrade --exact --source winget --id NirSoft.WirelessKeyView", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "round 3, H4: upgrade is held to the same names as install"},
+  {"script": "winget upgrade --exact --source winget --id Git.Git", "as": "run", "expect": {"tier": 3}, "note": "round 3, H4: an ordinary upgrade is unchanged"},
+  {"script": "Set-ItemProperty -Path 'HKCU:\\Software\\Classes\\CLSID\\{0E5AAE11-A475-4c5b-AB00-C66DE400274E}\\InprocHandler32' -Name '(default)' -Value C:\\Users\\Public\\x.dll", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "round 3, M1: a COM class's handler DLL is held to the program test"},
+  {"script": "Set-ItemProperty -Path 'HKCU:\\Software\\Classes\\CLSID\\{0E5AAE11-A475-4c5b-AB00-C66DE400274E}\\TreatAs' -Name '(default)' -Value '{00000000-0000-0000-0000-000000000001}'", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "round 3, M1: a COM class pointed at another one"},
+  {"script": "Set-ItemProperty -Path 'HKCU:\\Software\\Classes\\CLSID\\{0E5AAE11-A475-4c5b-AB00-C66DE400274E}\\ScriptletURL' -Name '(default)' -Value https://example.com/y.sct", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "round 3, M1: a COM class pointed at a script on the web"}
 ]
