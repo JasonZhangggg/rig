@@ -38,8 +38,11 @@ describe("Storage on Home", () => {
     render(<RigApp client={new DemoClient()} />);
     const card = within((await screen.findByRole("link", { name: "Storage" })).closest("section")!);
     expect(card.getByRole("link", { name: "Storage" }).getAttribute("href")).toBe("#pc/ssd");
+    // Wait for the PC to settle: a click while it's still arriving can be undone as the 3D view catches up.
+    await screen.findByText(/One thing needs a look/);
     fireEvent.click(card.getByRole("button", { name: "Free up space" }));
-    expect(await screen.findByRole("region", { name: "Free up space" })).toBeTruthy();
+    // A text query: a role query over the whole app is slow enough in jsdom to run past the wait.
+    expect(await screen.findByText("Free up space", { selector: ".fs-label" })).toBeTruthy();
     expect(location.hash).toBe("#pc/ssd");
   }, 15_000);
 });
