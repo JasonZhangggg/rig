@@ -473,7 +473,7 @@ function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus
   const a = p.outcome.apply.outcome;
   return (
     <Frame tone="plain" title={p.look.title} place={p.place} chips={resultChip(p.outcome)} focus={p.focus}>
-      <ReadBack step={p.step} outcome={p.outcome} looks={p.looks} />
+      <ReadBack step={p.step} recipe={p.recipe} outcome={p.outcome} looks={p.looks} />
       <div className="cc-facts">
         {p.outcome.auto && a === "applied" && <p className="cc-note" role="status">{AUTO_RAN}</p>}
         {!p.tidy && p.look.says}

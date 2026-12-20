@@ -32,14 +32,18 @@ export function addedKey(kind: AddedKind, name: string, edits: PartEdits = {}): 
 /**
  * The maker and model in a name the person typed. A name that starts with the maker Rig read keeps it ("MSI Z370-A
  * PRO"); one that starts with a maker Rig knows takes that one ("ASUS DUAL RTX 4070 OC" on a card Windows says NVIDIA
- * made); otherwise the maker Rig read stays, or the first word when Rig read none ("Montech AIR 903").
+ * made, "Fractal Design North"); otherwise the maker Rig read stays, or the first word when Rig read none ("Montech AIR 903").
  */
 export function makerAndModel(name: string, known?: string): { maker?: string; model: string } {
   const n = name.replace(/\s+/g, " ").trim();
   const words = n.split(" ");
   const short = known ? makerName(known) : "";
   if (short && n.toLowerCase().startsWith(`${short.toLowerCase()} `)) return { maker: known, model: n.slice(short.length + 1) };
-  if (words.length > 1 && makerDomains(words[0])) return { maker: words[0], model: words.slice(1).join(" ") };
+  // A maker's name can take more than one word: "Fractal Design North", "be quiet! Pure Power 12 M".
+  for (let n = Math.min(3, words.length - 1); n >= 1; n--) {
+    const maker = words.slice(0, n).join(" ");
+    if (makerDomains(maker)) return { maker, model: words.slice(n).join(" ") };
+  }
   if (known) return { maker: known, model: n };
   return words.length > 1 ? { maker: words[0], model: words.slice(1).join(" ") } : { model: n };
 }
