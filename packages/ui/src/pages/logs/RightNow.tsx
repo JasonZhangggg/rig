@@ -77,8 +77,10 @@ export function RightNow() {
   const gone = open && read && !read.apps.some((a) => a.key === open) ? seen.current.get(open) : undefined;
 
   const toggle = (key: string) => { setCard(null); setOpen(open === key ? null : key); };
+  // An app that's gone stays in its own place in the list, as the same row, so its card keeps what it showed.
+  const withGone = (list: RunningApp[], windowed: boolean) => (gone && (gone.windows.length > 0 && !gone.service) === windowed ? [...list, gone] : list);
   const rows = (list: RunningApp[]) => ordered(list).map((a) => (
-    <AppRow key={a.key} app={a} sort={sort} memTotal={read?.totals.memTotalMb ?? 0} open={open === a.key} onToggle={() => toggle(a.key)}
+    <AppRow key={a.key} app={a} ended={a === gone} sort={sort} memTotal={read?.totals.memTotalMb ?? 0} open={open === a.key} onToggle={() => toggle(a.key)}
       card={card?.key === a.key ? card.action : null} onCard={(action) => setCard(action ? { key: a.key, action } : null)} onDone={again} />
   ));
 
@@ -109,19 +111,11 @@ export function RightNow() {
               ))}
             </div>
             <ul className="rn-list" aria-label="Apps">
-              {gone && gone.windows.length > 0 && !gone.service && (
-                <AppRow key={gone.key} app={gone} ended sort={sort} memTotal={read.totals.memTotalMb} open onToggle={() => toggle(gone.key)}
-                  card={card?.key === gone.key ? card.action : null} onCard={(action) => setCard(action ? { key: gone.key, action } : null)} onDone={again} />
-              )}
-              {rows(grouped!.apps)}
+              {rows(withGone(grouped!.apps, true))}
             </ul>
             <h2 className="lg-h rn-bg-h" id="rn-bg-h">Background ({grouped!.background.length})</h2>
             <ul className="rn-list" aria-labelledby="rn-bg-h">
-              {gone && (gone.windows.length === 0 || gone.service) && (
-                <AppRow key={gone.key} app={gone} ended sort={sort} memTotal={read.totals.memTotalMb} open onToggle={() => toggle(gone.key)}
-                  card={card?.key === gone.key ? card.action : null} onCard={(action) => setCard(action ? { key: gone.key, action } : null)} onDone={again} />
-              )}
-              {rows(shownBackground)}
+              {rows(withGone(shownBackground, false))}
             </ul>
             {grouped!.background.length > BACKGROUND_ROWS && (
               <button type="button" className="f-link lv-more" onClick={() => setAllBackground(!allBackground)}>{allBackground ? "Show fewer" : `Show all ${grouped!.background.length}`}</button>
@@ -186,7 +180,7 @@ function AppRow({ app, sort, memTotal, open, ended, onToggle, card, onCard, onDo
   const kind = runningKind(app);
   const lowered = app.priority && app.priority !== "Normal";
   return (
-    <li className={`rn-row${open ? " is-open" : ""}${app.hung ? " is-hung" : ""}${ended ? " is-gone" : ""}`} id={`rn-${app.key}`}>
+    <li className={`rn-row${open ? " is-open" : ""}${app.hung && !ended ? " is-hung" : ""}${ended ? " is-gone" : ""}`} id={`rn-${app.key}`}>
       <button type="button" className="rn-main" aria-expanded={open} onClick={onToggle}>
         <span className="rn-who">
           <AppIcon app={app} />

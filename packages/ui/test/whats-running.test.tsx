@@ -94,6 +94,10 @@ describe("Right now", () => {
     expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
     // Its row stays while it's open, marked Ended, until the next read leaves it out.
     await waitFor(() => expect(within(row("Microsoft Excel")).getByText("Ended", { selector: ".chip" })).toBeTruthy(), { timeout: 4000 });
+    // Once the next read leaves it out, the same row keeps the card's result: nothing is read or asked again.
+    await new Promise((r) => setTimeout(r, 2300));
+    expect(within(row("Microsoft Excel")).getByText("Excel is closed. Rig checked: none of its processes are running.")).toBeTruthy();
+    expect(within(row("Microsoft Excel")).queryByRole("button", { name: "Show what runs" })).toBeNull();
     expect((await client.changes("demo-atlas"))[0]).toMatchObject({ title: "End Excel", by: "you", status: "applied" });
     fireEvent.click(within(row("Microsoft Excel")).getByRole("button", { expanded: true }));
     await waitFor(() => expect(screen.queryByText("Microsoft Excel", { selector: ".rn-name b" })).toBeNull(), { timeout: 4000 });

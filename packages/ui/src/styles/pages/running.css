@@ -37,7 +37,7 @@
 @media (hover: hover) and (pointer: fine) { .rn-main:hover { background: var(--hover); } }
 .rn-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .rn-icon { flex: none; width: 24px; height: 24px; border-radius: var(--r-sm); object-fit: contain; }
-.rn-letter { display: grid; place-items: center; color: var(--on-fill); font-size: 13px; font-weight: 600; }
+.rn-letter { display: grid; place-items: center; color: var(--surface); font-size: 13px; font-weight: 600; }
 .rn-letter.t0 { background: var(--h-blue); }
 .rn-letter.t1 { background: var(--h-green); }
 .rn-letter.t2 { background: var(--h-amber); }
@@ -72,7 +72,10 @@
 .cc-app-windows { display: grid; gap: 2px; margin: 0; padding: 0 0 0 16px; font-size: 13px; }
 
 @media (max-width: 760px) {
-  .rn-cols { display: none; }
+  /* The measures' names stay over their columns, so each figure says what it is. */
+  .rn-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 10px; padding: 0 10px; }
+  .rn-col-app { display: none; }
+  .rn-tile-fig { font-size: 22px; white-space: nowrap; }
   .rn-main { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; padding: 8px 10px; }
   .rn-who { grid-column: 1 / -1; }
   .rn-detail { padding: 4px 10px 14px; }
