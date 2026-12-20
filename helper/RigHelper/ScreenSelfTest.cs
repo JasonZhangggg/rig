@@ -625,6 +625,12 @@ static class ScreenSelfTest
             }
             Thread.Sleep(500);
             look = LookAt(rig, exe, "Advanced view");
+            // A busy runner can take longer than that to show the window: look again until the look finds it, up to 30 s.
+            for (int i = 0; i < 60 && look["refused"]?.ToString().Contains(ScreenRules.Words("not-open")) == true; i++)
+            {
+                Thread.Sleep(500);
+                look = LookAt(rig, exe, "Advanced view");
+            }
         }
         finally
         {
