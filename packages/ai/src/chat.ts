@@ -177,6 +177,7 @@ Changes:
 - Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {task}, {driver}, {app}, {gpu}, {firmware}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
 - For a common Windows setting, use one of Rig's recipes ({recipe: {id, params}}) when one fits (the list is in propose_change). Rig built and tested each one, and the card says when it takes effect, so prefer a recipe to {registry} or a command. Use a catalog fix for Game Mode and visual effects.
 - The repair recipes (resetWindowsUpdate, resetNetwork, repairWindowsStore, repairSystemFiles) run Windows' own repair tools. Propose one only for the problem it fixes, after reading what's wrong, one per card, and never as a tune-up: none can be undone. For damaged system files, the file store repair goes first and the system file repair after it.
+- Drive care: {driveCare} scans a drive for errors (scan) or optimizes it (retrim for an SSD, defrag for a hard drive), and the trim recipe turns TRIM back on; read TRIM with fsutil behavior query DisableDeleteNotify and wear with Get-StorageReliabilityCounter first. Never run chkdsk /f or a repair: when a scan finds errors, give the fix as steps with show_steps.
 - For one registry value, use a registry step ({registry: {key, name, type, value}}); for how a service starts, a service step ({service: {name, startType}}). Rig writes the PowerShell for them, so prefer these to writing it yourself.
 - To change values in a program's or game's own settings file, use {fileEdit}: the file's full path, its format (json, or ini for key=value files, .cfg included) and each value's place as a list of keys. Rig changes only those values' text, saves a copy first and keeps the rest of the file as it is. Look at the file with read_pc first. A key the file doesn't have yet needs add: true.
 - Likewise use {firewall} to add one firewall rule or turn a rule on or off, {policy} for one value under Software\\Policies (not on a PC a work or school manages), {device} to turn one device off or on by its instance id, {task} to turn one Windows scheduled task off or on, {driver} to install a signed .inf already on the PC (never a download), and {gpu} for one NVIDIA graphics setting from Rig's list (read it first with read_pc kind gpu; AMD and Intel settings can't be changed yet, so give the steps). Look with read_pc first for rule names, instance ids and file paths.
@@ -441,12 +442,23 @@ const natives: Record<string, (raw: unknown) => NativeOp | string> = {
   firmware: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "firmware" }),
   protection: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "protection" }),
   clearTemp: () => canonicalNative({ name: "clearTemp" }),
+  driveCare: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "driveCare" }),
 };
 
 const clearTempSchema = {
   type: "object",
   description: "Takes nothing. Rig picks the folder (the person's own temp folder) and which files go (those unchanged since before yesterday, not in use).",
   properties: {},
+};
+
+const driveCareSchema = {
+  type: "object",
+  description: "One drive, by its letter: scan runs Windows' online error scan, which fixes nothing (Repair-Volume -Scan); retrim tells an SSD which space is free (Optimize-Volume -ReTrim); defrag defragments a hard drive, after the card shows Windows' own analysis. None changes a file, so none has an undo.",
+  properties: {
+    drive: { type: "string", description: "The volume's drive letter, like D." },
+    action: { type: "string", enum: ["scan", "retrim", "defrag"], description: "scan for errors; retrim for an SSD or NVMe drive; defrag for a hard drive only." },
+  },
+  required: ["drive", "action"],
 };
 
 /** The steps Rig writes the command for, by their key in a proposal. */
@@ -461,7 +473,7 @@ const stepList = stepKinds.filter((k) => k !== "screen").map((k) => `{${k}}`).jo
 export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
   {
     name: "propose_change",
-    description: `Show the person a card proposing changes to their PC. They review and approve it in the Rig app; nothing changes before that. Each step is one of ${stepList}. Prefer a fix when one fits; these are the fixes:\n${catalogText}\nFor a common Windows setting, use one of Rig's recipes when one fits; these are the recipes:\n${recipeText}\nSome wishes take a few recipes on one card; these are the sets:\n${setText}\nThese Windows scheduled tasks are fine to turn off with {task}, for the same wishes; check with read_pc (Get-ScheduledTask) that each is on this PC and turned on first, and leave out any that aren't:\n${taskText}\nThese Store apps come with Windows and people often remove them. To remove one, use {app} with action uninstall, source msstore and the Store id here; check with read_pc (Get-AppxPackage -Name and the package name) that it is installed first, and leave out any that aren't:\n${storeAppText}\nFor one registry value use {registry}, for values in a program's JSON or INI settings file {fileEdit}, for how a service starts {service}, for a firewall rule {firewall}, for a policy value {policy}, to turn a device off or on {device}, to turn a scheduled task off or on {task}, for a driver on disk {driver}, to install, update or uninstall an app {app}, for an NVIDIA graphics setting {gpu}, for a firmware (BIOS) setting from Rig's list {firmware}, to clear the person's temp files {clearTemp}, never a command with Remove-Item (deleted files have no undo, so it's Rig's strongest check), and to turn Windows Firewall, Defender's real-time protection or SmartScreen off for a while {protection}, never a command, so that it comes back on by itself: Rig writes and checks the PowerShell for them, so prefer them to a hand-written command. For anything else use a command: look with read_pc first, write read as a script that only looks, list everything it touches, and give an undo when one exists. Rig sets the card's risk from the steps and refuses what it can't allow, with the reason.`,
+    description: `Show the person a card proposing changes to their PC. They review and approve it in the Rig app; nothing changes before that. Each step is one of ${stepList}. Prefer a fix when one fits; these are the fixes:\n${catalogText}\nFor a common Windows setting, use one of Rig's recipes when one fits; these are the recipes:\n${recipeText}\nSome wishes take a few recipes on one card; these are the sets:\n${setText}\nThese Windows scheduled tasks are fine to turn off with {task}, for the same wishes; check with read_pc (Get-ScheduledTask) that each is on this PC and turned on first, and leave out any that aren't:\n${taskText}\nThese Store apps come with Windows and people often remove them. To remove one, use {app} with action uninstall, source msstore and the Store id here; check with read_pc (Get-AppxPackage -Name and the package name) that it is installed first, and leave out any that aren't:\n${storeAppText}\nFor one registry value use {registry}, for values in a program's JSON or INI settings file {fileEdit}, for how a service starts {service}, for a firewall rule {firewall}, for a policy value {policy}, to turn a device off or on {device}, to turn a scheduled task off or on {task}, for a driver on disk {driver}, to install, update or uninstall an app {app}, for an NVIDIA graphics setting {gpu}, for a firmware (BIOS) setting from Rig's list {firmware}, to check a drive for errors or optimize it {driveCare}, to clear the person's temp files {clearTemp}, never a command with Remove-Item (deleted files have no undo, so it's Rig's strongest check), and to turn Windows Firewall, Defender's real-time protection or SmartScreen off for a while {protection}, never a command, so that it comes back on by itself: Rig writes and checks the PowerShell for them, so prefer them to a hand-written command. For anything else use a command: look with read_pc first, write read as a script that only looks, list everything it touches, and give an undo when one exists. Rig sets the card's risk from the steps and refuses what it can't allow, with the reason.`,
     eager_input_streaming: true,
     input_schema: {
       type: "object",
@@ -470,7 +482,7 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
         why: { type: "string", description: "One sentence on why this helps with what they asked." },
         steps: {
           type: "array", minItems: 1, maxItems: 8,
-          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, command: commandSchema } },
+          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, driveCare: driveCareSchema, command: commandSchema } },
         },
       },
       required: ["title", "why", "steps"],
