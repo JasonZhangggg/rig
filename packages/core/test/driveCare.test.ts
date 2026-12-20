@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  canonicalNative, checkScript, checkStep, driveCareScript, driveLetters, nativeRows, optimizeAction, optimizedLine, parseDriveCare,
+  canonicalNative, checkScript, checkStep, driveCareScript, driveLetters, nativeRows, optimizeAction, optimizedChip, optimizedLine, parseDriveCare,
   recipeCaution, recipeCommand, recipeSetting, scanNext, scanState, stepHash, stepsTitle, takesEffectWords, recipeOf, TRIM_ON, type Command, type Step,
 } from "../src";
 
@@ -30,8 +30,18 @@ describe("a drive's scan and optimize", () => {
   it("are titled for the changes log, and show the drive's state before and after", () => {
     expect(stepsTitle([care("D", "scan")])).toBe("Scanned D: for errors");
     expect(stepsTitle([care("C", "retrim")])).toBe("Optimized C: (retrim)");
-    expect(nativeRows({ name: "driveCare", drive: "D", action: "scan" }, "D: Healthy", "D: Spot fix needed")).toEqual([["Health of D:", "Healthy", "Spot fix needed"]]);
-    expect(nativeRows({ name: "driveCare", drive: "D", action: "defrag" }, "D: 14% fragmented, Windows suggests optimizing")).toEqual([["Fragmented on D:", "14%", "Less"]]);
+    expect(nativeRows({ name: "driveCare", drive: "D", action: "scan" }, "D: Healthy", "D: Spot fix needed")).toEqual([["Health", "Healthy", "Spot fix needed"]]);
+    // Before it runs, a scan's row says the health stays as it is: a scan only looks.
+    expect(nativeRows({ name: "driveCare", drive: "D", action: "scan" }, "D: Healthy")).toEqual([["Health", "Healthy", "Unchanged"]]);
+    expect(nativeRows({ name: "driveCare", drive: "D", action: "defrag" }, "D: 14% fragmented, Windows suggests optimizing")).toEqual([["Fragmented", "14%", "Less"]]);
+  });
+
+  it("name each value without the drive's letter, so a label's own colon never doubles it", () => {
+    // The card writes "place:" and the title and its Drive line carry the letter: "Health of D:" read "Health of D::".
+    for (const a of ["scan", "retrim", "defrag"] as const) {
+      const [[place]] = nativeRows({ name: "driveCare", drive: "D", action: a }, "D: Healthy")!;
+      expect(place).not.toMatch(/[A-Z]:$|:$/);
+    }
   });
 
   it("approve exactly the drive and the action the card showed", async () => {
@@ -117,5 +127,10 @@ describe("the row's read", () => {
     expect(optimizedLine("2026-12-17 03:10", now)).toBe("Last optimized 3 days ago.");
     expect(optimizedLine("2026-11-02 03:10", now)).toBe("Last optimized on Nov 2.");
     expect(optimizedLine(undefined, now)).toBe("Windows' log doesn't say when it was last optimized.");
+    // The row's chip: fine within a month, amber past it, grey when the log doesn't say.
+    expect(optimizedChip("2026-12-17 03:10", now)).toEqual({ text: "Optimized 3 days ago", tone: "ok" });
+    expect(optimizedChip("2026-12-20 03:10", now)).toEqual({ text: "Optimized today", tone: "ok" });
+    expect(optimizedChip("2026-11-02 03:10", now)).toEqual({ text: "Optimized Nov 2", tone: "look" });
+    expect(optimizedChip(undefined, now)).toEqual({ text: "Not in Windows' optimize log", tone: "quiet" });
   });
 });

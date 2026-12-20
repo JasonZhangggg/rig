@@ -671,6 +671,16 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 @media (hover: hover) and (pointer: fine) { .cc-tech > summary:hover { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) { .cc-tech > summary::before { transition: none; } }
 :root[data-motion="reduce"] .cc-tech > summary::before { transition: none; }
+/* A step that only looks, like a drive scan: "Nothing" where a change card lists values, and once it ran, what it found
+   first, in its colour with a rule beside it: sage for nothing wrong, amber for something to fix. */
+.cc-still { margin: 0; font-weight: 500; }
+.cc-found { display: grid; gap: 4px; margin: 0 0 14px; padding-left: 12px; border-left: 2px solid var(--line-strong); }
+.cc-found.ok { border-left-color: var(--good-mark); }
+.cc-found.warn { border-left-color: var(--look); }
+.cc-found-head { margin: 0; font: var(--t-title); font-size: 15px; }
+.cc-found.ok .cc-found-head { color: var(--ok); }
+.cc-found.warn .cc-found-head { color: var(--look-text); }
+.cc-found .cc-steps { font-size: 13px; }
 /* A read that found nothing there says so in one quiet word, not in a grey box. */
 .cc-quiet { margin: 0; color: var(--text-3); font-size: 13px; }
 @media (max-width: 560px) { .cc-sum > div { grid-template-columns: minmax(0, 1fr); } }
