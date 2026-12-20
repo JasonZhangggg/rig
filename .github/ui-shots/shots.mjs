@@ -19,25 +19,40 @@ async function open(pc, query = "?demo") {
   p = await ctx.newPage();
   t0 = Date.now();
   p.on("pageerror", (e) => console.log("pageerror", e.message));
+  p.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") console.log("console", m.type(), m.text().slice(0, 300)); });
   return { go: async (hash, wait = 6000) => {
     await p.goto(`${origin}/app/${query}${hash}`);
     await p.waitForTimeout(wait);
     if (await p.locator(".ai-scrim").count()) { await p.keyboard.press("Escape"); await p.waitForTimeout(400); }
+    // Closing the AI picker leaves a toast for a few seconds; wait it out so it isn't in the pictures.
+    await p.getByText("No problem. Set up Rig's AI any time").waitFor({ state: "hidden", timeout: 15000 }).catch(() => {});
   } };
 }
 const page = () => p;
 const shot = async (name, opts = {}) => { await p.screenshot({ path: `${out}/${prefix}-${name}.png`, animations: "disabled", ...opts }); console.log("shot", prefix, name); };
-/** The element with a margin round it, from the whole page so a tall one isn't cut by the window. */
+/** The element with a margin round it. A tall one gets a taller window for the shot, so an inner scroller (the Ask
+ *  panel) shows all of it too; the window goes back after. */
 async function crop(name, loc, m = 16) {
-  await loc.first().scrollIntoViewIfNeeded();
-  await p.waitForTimeout(400);
-  const bb = await loc.first().boundingBox();
+  const el = loc.first();
+  await el.scrollIntoViewIfNeeded();
+  await p.waitForTimeout(300);
+  let bb = await el.boundingBox();
   if (!bb) throw new Error(`no box for ${name}`);
-  const { sx, sy, W, H } = await p.evaluate(() => ({ sx: scrollX, sy: scrollY, W: document.documentElement.scrollWidth, H: document.documentElement.scrollHeight }));
-  const x = Math.max(0, bb.x + sx - m), y = Math.max(0, bb.y + sy - m);
-  const clip = { x, y, width: Math.min(bb.width + 2 * m, W - x), height: Math.min(bb.height + 2 * m, Math.max(H, bb.y + sy + bb.height) - y) };
-  console.log("crop", name, JSON.stringify(clip), "scroll", sx, sy);
-  await shot(name, { fullPage: true, clip });
+  const tall = bb.height + 2 * m + 120 > SIZE.height;
+  if (tall) {
+    await p.setViewportSize({ width: SIZE.width, height: Math.min(4000, Math.ceil(bb.height + 2 * m + 240)) });
+    await p.waitForTimeout(800);
+  }
+  await el.scrollIntoViewIfNeeded();
+  await el.evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await p.waitForTimeout(500);
+  bb = await el.boundingBox();
+  const vp = p.viewportSize();
+  const x = Math.max(0, bb.x - m), y = Math.max(0, bb.y - m);
+  const clip = { x, y, width: Math.min(bb.width + 2 * m, vp.width - x), height: Math.min(bb.height + 2 * m, vp.height - y) };
+  console.log("crop", name, JSON.stringify(clip), "viewport", vp.height);
+  await shot(name, { clip });
+  if (tall) { await p.setViewportSize(SIZE); await p.waitForTimeout(500); }
 }
 /** Runs one part; on failure says what was on the page, so the next run can be fixed. */
 async function step(name, f) {
@@ -57,13 +72,16 @@ const mark = () => { cut = (Date.now() - t0) / 1000; console.log("video cut at",
 /** Closes the page; a video is cut to start at the mark and saved as webm and mp4. */
 async function done(name = "video") {
   const v = video ? p.video() : null;
+  const end = (Date.now() - t0) / 1000;
   await ctx.close(); ctx = null;
   if (v) {
     const raw = await v.path();
     const base = `${out}/${prefix}-${name}`;
     const ss = Math.max(0, cut - 0.3).toFixed(2);
     try {
-      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", ss, "-i", raw, "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "32", "-an", `${base}.webm`]);
+      console.log("video raw", execFileSync("ffprobe", ["-v", "error", "-count_frames", "-show_entries", "stream=nb_read_frames,r_frame_rate", "-of", "csv=p=0", raw]).toString().trim(), "end", end, "cut", cut);
+      // Seek after -i: Playwright's webm has no cues, so a seek before it can land at the start. Stop before the close.
+      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", raw, "-ss", ss, "-t", Math.max(1, end - cut - 0.2).toFixed(2), "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "32", "-an", `${base}.webm`]);
       execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", `${base}.webm`, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", `${base}.mp4`]);
       console.log("video", base, execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", `${base}.webm`]).toString().trim(), "s");
     } catch (e) { console.log("ffmpeg failed, keeping the raw video", e.message); if (existsSync(raw)) renameSync(raw, `${base}.webm`); }
@@ -92,7 +110,7 @@ const card = () => p.getByRole("heading", { level: 3, name: "Intel Optane Memory
     await p.getByRole("button", { name: "Restart into firmware setup" }).first().waitFor({ timeout: 15000 });
     await wait(1500);
     await shot("03-setup-chat");
-    await crop("04-setup-steps", warn.locator("xpath=ancestor::ol[1]"), 24);
+    await crop("04-setup-steps", p.locator(".msg.claude").last(), 20);
   });
 }
 {
@@ -104,7 +122,7 @@ const card = () => p.getByRole("heading", { level: 3, name: "Intel Optane Memory
     const s = p.getByText("Find Disk 1, about 13 GB, marked Unallocated. If Windows asks to initialize it, choose GPT.").first();
     await s.waitFor({ timeout: 25000 });
     await wait(1500);
-    await crop("05-extra-drive-steps", s.locator("xpath=ancestor::ol[1]"), 24);
+    await crop("05-extra-drive-steps", p.locator(".msg.claude").last(), 20);
   });
 }
 await finish();
