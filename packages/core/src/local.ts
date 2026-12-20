@@ -37,6 +37,7 @@ import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
+import type { UpdatesCheck } from "./windowsUpdate";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
 import { cleanDrivers, type DriversReply } from "./drivers";
 import { suggestUpgrades } from "./upgrades";
@@ -78,6 +79,12 @@ export interface HelperLink {
    * Read-only; missing on helpers before the check.
    */
   network?(start: boolean): Promise<NetworkCheckState>;
+  /**
+   * Windows Update's list (WindowsUpdate.cs): `start` begins a read on the helper's own thread, unless one is running,
+   * and answers at once; later calls say whether it's still running, and give the last one finished. Read-only; missing
+   * on helpers before it.
+   */
+  updates?(start: false | "local" | "online"): Promise<UpdatesCheck>;
   /** The devices plugged in, by kind, with problem codes, USB link speed, Bluetooth battery and HDR (Devices.cs). Read-only; missing on older helpers. */
   devices?(): Promise<unknown>;
   /** Each device's driver, every maker's package in the driver store and when Windows set each device up (Drivers.cs). Read-only; missing on older helpers. */
@@ -260,6 +267,7 @@ export class LocalClient implements RigClient {
     if (!cloud) (this as Partial<Record<"deleteAccount", unknown>>).deleteAccount = undefined;
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
+    if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
     if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
     if (!link.step) (this as Partial<Record<"driveCare", unknown>>).driveCare = undefined;
   }
@@ -766,6 +774,15 @@ export class LocalClient implements RigClient {
     const sizes = cleanSizes(await this.link.cleanupSizes!());
     // The whole history this PC keeps (90 days), so a game can be called unplayed only when the history reaches back that far.
     return { sizes, ...playedFrom(await this.store.history(0)) };
+  }
+
+  /** Windows Update's list, from the helper's own read of it. A read it starts runs on the helper's thread; this answers at once. */
+  async windowsUpdates(id: string, start?: "local" | "online"): Promise<UpdatesCheck> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check its updates.");
+    const reply = await this.link.updates!(start ?? false);
+    if (start) this.o.log("info", `updates: ${start === "online" ? "checking with Microsoft" : "reading Windows Update's list"}`);
+    else if (!reply.running && reply.error) this.o.log("warn", `updates: ${reply.error}`);
+    return reply;
   }
 
   /** The drive rows' care read: Rig's own read-only script, checked here first, run by the helper as the person. */

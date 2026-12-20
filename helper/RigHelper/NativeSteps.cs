@@ -18,7 +18,8 @@
 //
 // The one exception is an op that Windows allows only with admin rights
 // (firmware settings, a restart into firmware setup: Firmware.cs; a protection
-// turned off for a while and kept off: Protection.cs; a device's driver
+// turned off for a while and kept off: Protection.cs; installing, hiding or
+// uninstalling a Windows update and pausing updates: WindowsUpdate.cs; a device's driver
 // switched, or old driver versions removed: Drivers.cs; a new empty drive set up:
 // DiskSetup.cs; Windows' memory test at
 // the next restart and the system disk to GPT: BootDisk.cs; making a restore point
@@ -139,6 +140,13 @@ public interface IAfterRestart
     JsonObject Note(JsonObject op, JsonObject? back);
 }
 
+/// An op that may change never-list places as an installer does (an update's install adds services and tasks): those
+/// places are listed on the result, not put back, like the `expects` of an app install's command rule.
+public interface IExpectsChanges
+{
+    IReadOnlySet<string> Expects(JsonObject op);
+}
+
 public interface INativeStep
 {
     /// The op's name: `name` in its payload.
@@ -175,7 +183,7 @@ public interface INativeStep
 public static class NativeSteps
 {
     /// Every native op the helper makes.
-    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep()];
+    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep()];
 
     /// Known only inside --selftest. Nothing that comes over the pipe can ask for these. The protection ops' own copies
     /// there know the test rows, and stand in for the real ones.

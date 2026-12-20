@@ -3,7 +3,7 @@
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { isAiMode, type AiHost, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun, type McpHost, type McpPeer, scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes } from "@rig/core";
+import { isAiMode, type AiHost, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun, type McpHost, type McpPeer, scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes, type UpdatesCheck } from "@rig/core";
 
 export const inTauri = "__TAURI_INTERNALS__" in window;
 
@@ -22,6 +22,7 @@ export const tauriLink: HelperLink = {
   storage: (fresh?: boolean) => call<StorageScan>("storage", { fresh: !!fresh }),
   cleanupSizes: () => call<CleanupSizes>("cleanup.sizes"),
   network: (start: boolean) => call<NetworkCheckState>("network", { start }),
+  updates: (start: false | "local" | "online") => call<UpdatesCheck>("updates", { start: !!start, online: start === "online" }),
   devices: () => call<unknown>("devices"),
   drivers: () => call<unknown>("drivers"),
   read: (req: PcReadSpec) => call<{ text: string }>("read", { read: req }).then((r) => r.text),

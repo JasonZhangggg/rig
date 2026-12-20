@@ -16,6 +16,7 @@ import { diskSetupRule, type DiskSetupOp } from "./diskSetup";
 import { driveCareRule, type DriveCareOp } from "./driveCare";
 import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
+import { windowsUpdateRule, type WindowsUpdateOp } from "./windowsUpdate";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
 import type { DiffRow } from "./model";
 import { canonicalConvertToGpt, GPT_WORDS, gptRows, type ConvertToGptOp } from "./bootDisk";
@@ -52,7 +53,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -196,6 +197,7 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
     title: () => CLEAR_TEMP_WORDS.title,
     rows: (_op, before, after) => [[CLEAR_TEMP_WORDS.place, before?.trim() || "As it is now", after?.trim() || CLEAR_TEMP_WORDS.after]],
   },
+  windowsUpdate: windowsUpdateRule,
   driverVersion: driverVersionRule,
   driverCleanup: driverCleanupRule,
   diskSetup: diskSetupRule,

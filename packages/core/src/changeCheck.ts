@@ -84,13 +84,36 @@ const watches: Watch[] = [
 ];
 
 /** Incidents worth comparing, in the order they're named. App crashes are left out: too many come and go on their own. */
-const COMPARED: { kind: IncidentKind; one: string }[] = [
+export const COMPARED: { kind: IncidentKind; one: string }[] = [
   { kind: "blueScreen", one: "blue screen" },
   { kind: "shutdown", one: "sudden shutdown" },
   { kind: "hardware", one: "hardware error" },
   { kind: "driverReset", one: "graphics driver reset" },
   { kind: "disk", one: "disk error" },
 ];
+
+/**
+ * Serious incidents from `at` until `until` against the same kinds in the week before `at`, one line per kind with more
+ * after than before: "1 sudden shutdown since this change, none in the week before." `what` names the thing.
+ */
+function incidentLines(events: readonly PCEvent[], at: number, until: number, what: string): string[] {
+  const found = incidents(events);
+  const tally = (kind: IncidentKind, start: number, end: number) => found.filter((i) => i.kind === kind && i.start >= start && i.start < end).length;
+  const lines: string[] = [];
+  for (const { kind, one } of COMPARED) {
+    const after = tally(kind, at, until), before = tally(kind, at - CHECK_DAYS * D, at);
+    if (after > before) lines.push(`${count(after, one)} since ${what}, ${before ? before : "none"} in the week before.`);
+  }
+  return lines;
+}
+
+/**
+ * The same check for something that isn't a change Rig made, like a Windows update installed at `at`: serious incidents
+ * in the week after it against the week before, one line per kind with more after.
+ */
+export function troubleAround(at: number, events: readonly PCEvent[], now: number, what: string): string[] {
+  return incidentLines(events, at, Math.min(now, at + CHECK_DAYS * D), what);
+}
 
 /**
  * Whether Windows logged trouble after `c`, from the PC's events. The time after runs from the change for a week, and
@@ -116,12 +139,7 @@ export function checkChange(c: Change, events: readonly PCEvent[], now: number):
     }
   }
 
-  const found = incidents(events);
-  const tally = (kind: IncidentKind, start: number, end: number) => found.filter((i) => i.kind === kind && i.start >= start && i.start < end).length;
-  for (const { kind, one } of COMPARED) {
-    const after = tally(kind, at, until), before = tally(kind, at - span, at);
-    if (after > before) lines.push(`${count(after, one)} since this change, ${before ? before : "none"} in the week before.`);
-  }
+  lines.push(...incidentLines(events, at, until, "this change"));
 
   if (lines.length) return { status: "trouble", text: "Windows logged trouble after this change. Undo puts it back.", lines };
   if (until >= at + span) return { status: "clear", text: "No trouble in Windows' logs in the week after this change.", lines };

@@ -5,6 +5,7 @@
 import type { BootDiskRead } from "./bootDisk";
 import type { DriveCareRead } from "./driveCare";
 import type { ChangeDrift } from "./drift";
+import type { UpdatesCheck } from "./windowsUpdate";
 import type { ActionCall } from "./actions";
 import type { AppliedStep, ApplyReply, HelperStep, PreviewReply, Step, Tier, UndoReply } from "./change";
 import type { OpenRevert } from "./protection";
@@ -239,6 +240,13 @@ export interface RigClient {
    * like), and when each game in the recorded history last played. Only reads; only for this PC. Missing on the website.
    */
   cleanupSizes?(machineId: string): Promise<CleanupRead>;
+  /**
+   * Desktop and demo: Windows Update's list of waiting, hidden and recent updates, read by the helper on its own thread.
+   * `start` begins a read ("local": what Windows found at its own last check; "online": asks Microsoft, as Check now does)
+   * unless one is running, and answers at once; later calls say whether it's still running and give the last one
+   * finished. Only reads; only for this PC. Missing on the website, where the list comes with the safety facts.
+   */
+  windowsUpdates?(machineId: string, start?: "local" | "online"): Promise<UpdatesCheck>;
   /**
    * Desktop and demo: how Windows starts (UEFI or legacy), the disk it starts from and whether Windows' own check says it
    * can be converted to GPT, and whether the memory test is set for the next restart. From the helper's firmware read, so
