@@ -15,6 +15,8 @@ import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
 import type { DiffRow } from "./model";
+import { canonicalConvertToGpt, GPT_WORDS, gptRows, type ConvertToGptOp } from "./bootDisk";
+import { canonicalMemoryTest, MEMORY_TEST_WORDS, memoryTestRows, type MemoryTestOp } from "./memoryTest";
 import { protectionKeepRule, protectionRule, type ProtectionKeepOp, type ProtectionOp, type RevertNote, type RevertsReply } from "./protection";
 import rulesJson from "./rules/commands.json";
 import { lookTakes, screenWords, type ScreenLook, type ScreenLookReply } from "./screen";
@@ -46,7 +48,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, and the protection ops). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MemoryTestOp | ConvertToGptOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -164,6 +166,22 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
     reasons: () => [RESTART_WORDS.tier],
     title: () => RESTART_WORDS.title,
     rows: () => [RESTART_WORDS.row],
+  },
+  memoryTest: {
+    canonical: canonicalMemoryTest,
+    tier: () => 3,
+    admin: true,
+    reasons: (op) => [MEMORY_TEST_WORDS.tier, MEMORY_TEST_WORDS.undo[op.when]],
+    title: (op) => MEMORY_TEST_WORDS.title[op.when],
+    rows: memoryTestRows,
+  },
+  convertToGpt: {
+    canonical: canonicalConvertToGpt,
+    tier: () => 3,
+    admin: true,
+    reasons: () => [GPT_WORDS.tier],
+    title: () => GPT_WORDS.title,
+    rows: gptRows,
   },
   protection: protectionRule,
   protectionKeep: protectionKeepRule,
@@ -453,7 +471,7 @@ export function stepsTitle(steps: Step[]): string {
 
 /** Past-tense verbs Rig's own titles start with, and how a question asks for them. */
 const NOT_VERB = new Set(["Windows", "Settings", "Updates", "Drivers", "Apps", "Files", "Fans", "Games"]);
-const ASK_VERB: Record<string, string> = { Turned: "Turn", Changed: "Change", Capped: "Cap", Removed: "Remove", Kept: "Keep", Ran: "Run", Restarted: "Restart", Set: "Set", Let: "Let", Cleared: "Clear", Installed: "Install", Updated: "Update", Stopped: "Stop", Started: "Start" };
+const ASK_VERB: Record<string, string> = { Turned: "Turn", Changed: "Change", Capped: "Cap", Removed: "Remove", Kept: "Keep", Ran: "Run", Restarted: "Restart", Converted: "Convert", Set: "Set", Let: "Let", Cleared: "Clear", Installed: "Install", Updated: "Update", Stopped: "Stop", Started: "Start" };
 
 /**
  * A change's title as the question before it's made: "Turned off 5 startup apps" asks "Turn off 5 startup apps". Titles

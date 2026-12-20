@@ -23,6 +23,8 @@ export * from "./activity";
 export * from "./logReads";
 export * from "./gpu";
 export * from "./firmware";
+export * from "./bootDisk";
+export * from "./memoryTest";
 export * from "./protection";
 export { checkScript, rulesVersion, secondLook, type ScriptUse } from "./check";
 export * from "./client";

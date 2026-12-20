@@ -2,6 +2,7 @@
 // the demo each provide their own implementation, so the UI never knows where
 // the data comes from.
 
+import type { BootDiskRead } from "./bootDisk";
 import type { ChangeDrift } from "./drift";
 import type { ActionCall } from "./actions";
 import type { AppliedStep, ApplyReply, HelperStep, PreviewReply, Step, Tier, UndoReply } from "./change";
@@ -228,6 +229,12 @@ export interface RigClient {
    * like), and when each game in the recorded history last played. Only reads; only for this PC. Missing on the website.
    */
   cleanupSizes?(machineId: string): Promise<CleanupRead>;
+  /**
+   * Desktop and demo: how Windows starts (UEFI or legacy), the disk it starts from and whether Windows' own check says it
+   * can be converted to GPT, and whether the memory test is set for the next restart. From the helper's firmware read, so
+   * it only reads; only for this PC. Null from a helper from before it. Missing on the website.
+   */
+  bootDisk?(machineId: string): Promise<BootDiskRead | null>;
   /**
    * "Is it my PC or my internet?": reads the PC's network adapter and Wi-Fi, and pings its router and the internet from
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.

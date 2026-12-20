@@ -38,7 +38,7 @@ export interface DemoCard extends DemoBase {
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
-export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
+export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
 export type AnyDemoCard = DemoCard | DemoNativeCard;
 
 const extensions: RecipeStep = { kind: "recipe", id: "fileExtensions", params: { state: "show" } };
@@ -207,6 +207,39 @@ export const demoClearTempCard: DemoNativeCard = {
   values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
 };
 
+/** Atlas's system disk, as the demo's boot read names it: Windows' disk 0, the NVMe drive it starts from. */
+export const DEMO_SYSTEM_DISK = { number: 0, style: "mbr" as const, serial: "S6B0NL0W123456", name: "Samsung SSD 990 PRO 2TB" };
+
+/**
+ * Windows' memory test (from the memory page and Ask) and converting Atlas's disk to GPT (from the BIOS tab). In the demo,
+ * Atlas starts the older way from an MBR disk, like a PC set up years ago.
+ */
+export const demoBootCards: DemoNativeCard[] = [
+  {
+    key: "memoryTest", ask: "Test my memory", asks: /test (my |the )?(memory|ram)|memory test|memory diagnostic|memtest/,
+    says: "Windows has its own memory test. It runs once at the next restart, before Windows starts, and takes 15 to 30 minutes. I'll read the result from Windows' log after.",
+    title: "Test memory at the next restart",
+    op: { name: "memoryTest", when: "nextRestart" },
+    read: "Next restart: Starts Windows", values: [], after: "Next restart: Tests memory, then starts Windows",
+    alsoChanged: ["As planned, it also changed how Windows starts up (one-time boot)"],
+  },
+  {
+    key: "memoryTestNow", ask: "", asks: /(?!)/, says: "",
+    title: "Restart and test memory",
+    op: { name: "memoryTest", when: "restartNow" },
+    read: "Next restart: Starts Windows\nRestart: in 1 minute, with Cancel", values: [], after: "Next restart: Tests memory, then starts Windows",
+    alsoChanged: ["As planned, it also changed how Windows starts up (one-time boot)"],
+  },
+  {
+    key: "convertToGpt", ask: "", asks: /(?!)/, says: "",
+    title: "Convert the system disk to GPT",
+    op: { name: "convertToGpt", disk: DEMO_SYSTEM_DISK.number, serial: DEMO_SYSTEM_DISK.serial },
+    read: `Disk 0 (${DEMO_SYSTEM_DISK.name}): MBR\nBoot mode: legacy BIOS\nDrive encryption on drive C: off`, values: [],
+    after: `Disk 0 (${DEMO_SYSTEM_DISK.name}): GPT\nBoot mode: legacy BIOS\nDrive encryption on drive C: off`,
+    alsoChanged: ["As planned, it also changed how Windows starts up (boot settings)"],
+  },
+];
+
 /** Windows' own repair tools, offered from Safety, never from the chat. Each reads what it looks at and can't be undone. */
 const repair = (key: "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles", read: string, after: string): DemoCard => {
   const recipe: RecipeStep = { kind: "recipe", id: key, params: {} };
@@ -273,7 +306,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoSettingCards(), ...demoStoreAppCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

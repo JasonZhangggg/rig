@@ -32,6 +32,7 @@ import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec
 import { isLook, lookText, screenLookReply, type ScreenLook } from "./screen";
 import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
+import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
@@ -254,6 +255,7 @@ export class LocalClient implements RigClient {
     if (!cloud) (this as Partial<Record<"deleteAccount", unknown>>).deleteAccount = undefined;
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
+    if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
   }
 
   /** The background log as a recording sees it: on and writing, asked through the helper, read back from what's read of the log. */
@@ -889,6 +891,15 @@ export class LocalClient implements RigClient {
       else if (was) out[id] = was;
     }
     this.power = out;
+  }
+
+  /** How Windows starts and the disk it starts from, from the helper's firmware read: it only reads. */
+  async bootDisk(id: string): Promise<BootDiskRead | null> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check how it starts.");
+    if (!this.link.read) return null;
+    const read = parseBootDisk(await this.link.read({ kind: "firmware" }));
+    this.o.log("info", `boot: ${read ? `${read.bootMode}, disk ${read.disk?.style ?? "not known"}${read.gptCheck ? `, GPT check ${read.gptCheck.ok ? "passed" : `code ${read.gptCheck.code}`}` : ""}, memory test ${read.memoryTest ?? "not known"}` : "no boot read from this helper"}`);
+    return read;
   }
 
   /**
