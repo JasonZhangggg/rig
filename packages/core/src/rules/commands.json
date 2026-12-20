@@ -807,6 +807,13 @@
     {"name": "Debug-Process", "refused": "downloads or runs code in a form Rig can't check, or hides what runs; Install-Module with -Name goes on a red card, and a command goes on a card as itself"},
     {"name": "Debug-Job", "refused": "downloads or runs code in a form Rig can't check, or hides what runs; Install-Module with -Name goes on a red card, and a command goes on a card as itself"},
     {"name": "Debug-Runspace", "refused": "downloads or runs code in a form Rig can't check, or hides what runs; Install-Module with -Name goes on a red card, and a command goes on a card as itself"},
-    {"name": "Enable-ComputerRestore", "tier": 2, "admin": true, "says": "turns System Restore on for a drive, so Windows can make restore points there"}
+    {"name": "Enable-ComputerRestore", "tier": 2, "admin": true, "says": "turns System Restore on for a drive, so Windows can make restore points there"},
+    {"name": "repair-bde", "exe": true, "never": "works with BitLocker recovery keys and passwords, which Rig never handles"},
+    {"name": "dsregcmd", "exe": true, "says": "shows whether this PC is joined to a work or school account", "never": "joins this PC to a network someone else controls, or takes it out of one", "read": [{"starts": ["/status"], "bare": true}]},
+    {"name": "deviceenroller", "exe": true, "never": "hands the management of this PC to someone else"},
+    {"name": "wecutil", "exe": true, "never": "connects this PC to another computer, runs commands on one, or lets someone else into this one"},
+    {"name": "shrpubw", "exe": true, "never": "connects this PC to another computer, runs commands on one, or lets someone else into this one"},
+    {"name": "diskraid", "exe": true, "never": "erases or re-divides disks in a form Rig can't check against the drive Windows runs from"},
+    {"name": "rasdial", "exe": true, "refused": "connects to another network with an account's name and password, which Rig never handles; connect in Windows' own network settings"}
   ]
 }

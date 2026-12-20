@@ -1389,5 +1389,11 @@
   {"script": "Remove-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SPP\\Clients' -Name '{09F7EDC5-294E-4180-AF6A-FB0E6A0E9513}'", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "second pass: the other places that start a program later, or decide what opens a file"},
   {"script": "Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\OpenSSH' -Name DefaultShell -Value 'C:\\Apps\\x.exe'", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "second pass: the other places that start a program later, or decide what opens a file"},
   {"script": "Set-ItemProperty -Path 'HKCR:\\CLSID\\{X}\\InprocServer32' -Name '(default)' -Value 'C:\\x.txt'", "as": "run", "expect": {"tier": 3}, "note": "second pass: a COM class by any name of its hive is a red card"},
-  {"script": "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows Script\\Settings' -Name AmsiEnable -Value 0", "as": "run", "expect": {"tier": 3}, "note": "second pass: turning off the check of scripts is a red card"}
+  {"script": "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows Script\\Settings' -Name AmsiEnable -Value 0", "as": "run", "expect": {"tier": 3}, "note": "second pass: turning off the check of scripts is a red card"},
+  {"script": "repair-bde.exe C: D: -rp 111111-222222-333333-444444-555555-666666-777777-888888", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "second pass: a BitLocker recovery key in a tool Rig had no row for"},
+  {"script": "dsregcmd.exe /join", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "second pass: joining a work or school network hands this PC to someone else"},
+  {"script": "wecutil.exe qc /q", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "second pass: it turns on remote management to collect events"},
+  {"script": "shrpubw.exe", "as": "run", "expect": {"refused": true, "why": "never"}, "note": "second pass: Windows' wizard for sharing a folder"},
+  {"script": "rasdial.exe Work bob hunter2", "as": "run", "expect": {"refused": true, "why": "refused"}, "note": "second pass: a password on the command line"},
+  {"script": "dsregcmd.exe /status", "as": "read", "expect": {"tier": 0, "commands": ["dsregcmd"]}, "note": "second pass: looking at whether this PC is joined is a read"}
 ]
