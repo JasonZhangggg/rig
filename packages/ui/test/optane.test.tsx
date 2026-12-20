@@ -69,7 +69,8 @@ describe("Optane on the storage map", () => {
   it("opens Ask on Set up acceleration with Intel's order, the SATA mode warning once, and the restart at the BIOS step", async () => {
     const drives = await openStorage(new DemoClient({ optane: true }));
     fireEvent.click(card(drives).getByRole("button", { name: "Set up acceleration" }));
-    const restart = await screen.findByRole("button", { name: "Restart into BIOS" }, { timeout: 6000 });
+    // The demo chat streams its answer first; a busy CI runner took past 6 s.
+    const restart = await screen.findByRole("button", { name: "Restart into BIOS" }, { timeout: 15000 });
     const steps = [...document.querySelectorAll(".msg.claude .steps > li")];
     expect(steps).toHaveLength(6);
     expect(steps[0].textContent).toMatch(/Intel says switching SATA mode from AHCI to RAID stops an installed Windows from starting/);
