@@ -91,7 +91,7 @@ describe("the steps behind each option", () => {
 
   it("says what each option gets in a few words, and marks the one that fits an idle module best", () => {
     const o = read(jason, jasonVolumes)!;
-    expect(o.options.map((k) => optaneOptionHint(o, k))).toEqual(["13 GB of fast space with its own letter.", "Speeds up D:. Needs a fresh Windows install."]);
+    expect(o.options.map((k) => optaneOptionHint(o, k))).toEqual(["13 GB of fast space with its own letter.", "Speeds up D:, after a fresh Windows install."]);
     expect(optaneBestOption(o)).toBe("extra");
     const on = read([{ model: "Intel Optane+477GBSSD", media: "unknown", sizeGb: 512, number: 0 }], [], { mode: "raid", driver: "iaStorAC", apps: ["oms"] })!;
     expect(optaneBestOption(on)).toBeUndefined();

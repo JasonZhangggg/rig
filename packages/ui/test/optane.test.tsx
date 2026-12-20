@@ -53,7 +53,7 @@ describe("Optane on the storage map", () => {
     // The options read as choices: tiles under "Your options", each with what it gets, the one that fits marked.
     expect(options(c)).toEqual([
       { name: "Use it as a small extra drive", tile: "Use it as a small extra driveBest here13 GB of fast space with its own letter." },
-      { name: "Set up acceleration", tile: "Set up accelerationSpeeds up D:. Needs a fresh Windows install." },
+      { name: "Set up acceleration", tile: "Set up accelerationSpeeds up D:, after a fresh Windows install." },
     ]);
     expect(c.getByRole("button", { name: "Set up acceleration" }).getAttribute("class")).toBe("op-option");
     expect(c.getByText(/Rig doesn't change BIOS settings or run Intel's tools\./)).toBeTruthy();
