@@ -129,7 +129,7 @@ export function optaneOptionHint(o: OptaneView, option: OptaneOption): string {
     case "setup": {
       const t = o.candidates.find((c) => c.media === "hdd") ?? o.candidates[0];
       const what = t ? t.volumes.join(", ") || t.name : "a SATA drive";
-      return `Speeds up ${what}. ${o.mode === "raid" ? "No reinstall needed." : "Needs a fresh Windows install."}`;
+      return `Speeds up ${what}, ${o.mode === "raid" ? "with no reinstall" : "after a fresh Windows install"}.`;
     }
     case "off": return "Stops the cache. Back up first.";
     case "extra": return `${o.sizeGb != null ? spaceText(o.sizeGb) : "A little"} of fast space with its own letter.`;
