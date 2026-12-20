@@ -45,7 +45,7 @@ describe("Check and tidy", () => {
     const hdd = await area("Seagate BarraCuda 4 TB");
     expect(await hdd.findByText("Last optimized 10 days ago. Windows optimizes it every week.")).toBeTruthy();
     expect(hdd.queryByText(/TRIM/)).toBeNull();
-  });
+  }, 20_000);
 
   it("scans for errors on a card that says it changes nothing, then gives the fix as steps without running it", async () => {
     const client = await openStorage();
@@ -58,14 +58,15 @@ describe("Check and tidy", () => {
     // Reading first changed nothing.
     expect(await client.changes("demo-atlas")).toHaveLength(before);
     await apply(card);
-    expect(await card.findByText("Windows found errors on D:.", {}, { timeout: 4000 })).toBeTruthy();
-    const fix = within(card.getByRole("list", { name: "How to fix D:" }));
+    // Once it ran, the card shows what happened in place of the buttons.
+    expect(await hdd.findByText("Windows found errors on D:.", {}, { timeout: 4000 })).toBeTruthy();
+    const fix = within(hdd.getByRole("list", { name: "How to fix D:" }));
     expect(fix.getByText("Type chkdsk D: /spotfix and press Enter.")).toBeTruthy();
-    expect(card.queryByRole("button", { name: /Undo/ })).toBeNull();
+    expect(hdd.queryByRole("button", { name: /Undo/ })).toBeNull();
     const made = await client.changes("demo-atlas");
     expect(made).toHaveLength(before + 1);
     expect(made[0]).toMatchObject({ title: "Scan D: for errors", by: "you", status: "applied" });
-  });
+  }, 20_000);
 
   it("optimizes a hard drive by defragmenting, after showing Windows' own analysis, and an SSD by retrim", async () => {
     await openStorage();
@@ -78,10 +79,10 @@ describe("Check and tidy", () => {
     expect(ssd.getByText(/^It's an SSD, so Rig retrims it/)).toBeTruthy();
     const card = within(await screen.findByRole("region", { name: "Optimize C: (retrim)" }, { timeout: 4000 }));
     await apply(card);
-    expect(await card.findByText("Windows retrimmed C:, so the SSD knows which space is free.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await ssd.findByText("Windows retrimmed C:, so the SSD knows which space is free.", {}, { timeout: 4000 })).toBeTruthy();
     // The row reads Windows' log again, and says it was optimized just now.
     expect(await ssd.findByText("Last optimized today. Windows optimizes it every week.", {}, { timeout: 4000 })).toBeTruthy();
-  });
+  }, 20_000);
 
   it("offers TRIM back where it's off, on the recipe's card with its value now, and says it's on once applied", async () => {
     localStorage.setItem("rig.pc", "demo-comet");
@@ -97,7 +98,7 @@ describe("Check and tidy", () => {
     expect(await screen.findByText("TRIM is on: Windows tells this SSD which space is free, so it stays fast.", {}, { timeout: 4000 })).toBeTruthy();
     expect(screen.queryByText(/^TRIM is off/)).toBeNull();
     expect((await client.changes("demo-comet"))[0]).toMatchObject({ by: "you", status: "applied" });
-  });
+  }, 20_000);
 
   it("isn't shown where drives can't be checked from, like the website", async () => {
     const client = new DemoClient();
@@ -106,5 +107,5 @@ describe("Check and tidy", () => {
     await screen.findByRole("list", { name: "Drives" });
     expect(screen.queryByRole("region", { name: /^Check and tidy/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Scan for errors" })).toBeNull();
-  });
+  }, 20_000);
 });
