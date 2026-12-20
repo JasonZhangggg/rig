@@ -174,7 +174,7 @@ public static class BootDiskSelfTest
         Firmware.TestOnlyEncryption = "on";
         if (Refused(GptOp())?.Contains("Drive encryption (BitLocker or device encryption) is on") != true) yield return $"with encryption on it said {Refused(GptOp())}";
         Firmware.TestOnlyEncryption = "not known";
-        if (Refused(GptOp())?.Contains("Have your recovery key ready") != true) yield return $"with encryption not known it said {Refused(GptOp())}";
+        if (Refused(GptOp()) is not string unsure || !unsure.Contains("Rig couldn't tell whether drive encryption") || !unsure.Contains("make sure your recovery key is saved")) yield return $"with encryption not known it said {Refused(GptOp())}";
         Firmware.TestOnlyEncryption = "off";
         if (Refused(GptOp(serial: "OTHER")) != "The disk Windows starts from isn't the one you looked at, so Rig changed nothing. Look again.") yield return $"another disk: {Refused(GptOp(serial: "OTHER"))}";
         if (Refused(GptOp(disk: 64)) != "disk must be Windows' number for the system disk.") yield return $"disk 64: {Refused(GptOp(disk: 64))}";
