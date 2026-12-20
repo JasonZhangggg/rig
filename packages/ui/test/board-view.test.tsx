@@ -204,6 +204,40 @@ describe("The motherboard on My PC", () => {
     expect(document.querySelector(".tip")).toBeNull();
   });
 
+  it("says to pick a header to see its pins, and a pick shows them", async () => {
+    await openBoard();
+    const headers = group("Front panel, USB, audio and lighting");
+    fireEvent.click(within(headers).getByRole("button", { name: "Front panel, USB, audio and lighting" }));
+    expect(within(headers).getByText(/Pick one to see its pins\./)).toBeTruthy();
+    expect(within(headers).queryByText(/Point at/)).toBeNull();
+    fireEvent.click(within(headers).getByRole("button", { name: /^Front panel header \(JFP1\)/ }));
+    expect(board.calls.at(-1)?.[0]).toBe("highlight");
+    expect(screen.getByRole("region", { name: "Front panel header (JFP1)" })).toBeTruthy();
+  });
+
+  it("on a phone, brings the board back into view when a header further down is picked", async () => {
+    await openBoard();
+    const stage = document.querySelector(".board-stage")!.closest<HTMLElement>(".part-stage")!;
+    const scrolled = vi.fn();
+    vi.stubGlobal("scrollBy", scrolled);
+    // Scrolled down the list: the board is well above the screen.
+    stage.getBoundingClientRect = () => ({ top: -1380, bottom: -900 } as DOMRect);
+    const jfp1 = () => within(group("Front panel, USB, audio and lighting")).getByRole("button", { name: /^Front panel header \(JFP1\)/ });
+    // On a wide screen the board sits beside the list, so the page stays where it is.
+    fireEvent.click(jfp1());
+    expect(scrolled).not.toHaveBeenCalled();
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 760px"), media: q, addEventListener() {}, removeEventListener() {} }));
+    fireEvent.click(jfp1());
+    // Up by the board's distance above the screen, plus room for the bar over the page.
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled.mock.calls[0][0].top).toBeLessThanOrEqual(-1380);
+    // Already in view, it stays put.
+    scrolled.mockClear();
+    stage.getBoundingClientRect = () => ({ top: 60, bottom: 540 } as DOMRect);
+    fireEvent.click(within(group("Memory")).getByRole("button", { name: /^Memory slot B2/ }));
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
   it("lights a row's slots on the board while it's pointed at, and zooms in on a click", async () => {
     await openBoard();
     const memory = group("Memory");
@@ -416,6 +450,15 @@ describe("The motherboard on My PC", () => {
     fireEvent.click(within(spot).getByRole("button", { name: "Show on the board" }));
     expect((await screen.findByRole("tab", { name: "Slots" })).getAttribute("aria-selected")).toBe("true");
     await waitFor(() => expect(board.calls.filter(([n]) => n === "highlight").at(-1)).toEqual(["highlight", { id: "io" }]));
+  });
+
+  it("gives the BIOS's own date on its tab, not an install date", async () => {
+    await openBoard();
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const bios = await screen.findByRole("region", { name: "BIOS" });
+    const row = within(bios).getByText("Dated").closest("div")!;
+    expect(row.textContent).toBe("DatedMar 2026");
+    expect(within(bios).queryByText("Installed")).toBeNull();
   });
 
   it("keeps the BIOS tab quiet about age while the BIOS is recent", async () => {
