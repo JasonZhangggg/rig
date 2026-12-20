@@ -314,7 +314,7 @@ const pauseWords = (line: string | undefined) => {
   const day = pauseLine(line);
   if (!day) return line?.trim() ? "Not paused" : "As it is now";
   const d = new Date(`${day}T12:00:00`);
-  return `Paused until ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+  return `Paused to ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 };
 
 function rows(op: WindowsUpdateOp, before?: string, after?: string): [string, string, string][] {
@@ -326,7 +326,8 @@ function rows(op: WindowsUpdateOp, before?: string, after?: string): [string, st
     }
     case "pause": {
       const end = new Date(Date.now() + (op.weeks ?? 1) * 7 * D);
-      return [["Windows Update", pauseWords(before), after === undefined ? `Paused until ${end.toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : pauseWords(after)]];
+      // "Paused to Dec 27" stays short enough for the card's big before and after.
+      return [["Windows Update", pauseWords(before), after === undefined ? `Paused to ${end.toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : pauseWords(after)]];
     }
     case "resume":
       return [["Windows Update", pauseWords(before), after === undefined ? "Not paused" : pauseWords(after)]];

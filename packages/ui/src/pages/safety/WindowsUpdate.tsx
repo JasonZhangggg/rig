@@ -284,7 +284,7 @@ function Strip({ recent, trouble, events, now }: { recent: PastUpdate[]; trouble
       </div>
       <figcaption className="wu-axis faint">
         <span>{SPAN_DAYS} days ago</span>
-        <span className="wu-key"><i className="wu-key-update" />Update <i className="wu-key-crash" />Crash or sudden stop</span>
+        <span className="wu-key"><i className="wu-key-update" />Update{crashes.length > 0 && <> <i className="wu-key-crash" />Crash or sudden stop</>}</span>
         <span>Today</span>
       </figcaption>
     </figure>

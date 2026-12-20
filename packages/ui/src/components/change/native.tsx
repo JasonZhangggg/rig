@@ -251,7 +251,7 @@ const windowsUpdate: NativePart<WindowsUpdateOp> = {
     }
   },
   red: (op) => op.action === "uninstall"
-    ? { kind: "none", words: { head: "This uninstalls a Windows update, and Rig can't put it back.", chip: "Uninstalls an update", word: "uninstall" }, undo: "No. Windows Update offers it again later, and you can install it then.", noUndo: true }
+    ? { kind: "none", words: { head: "This uninstalls a Windows update, and Rig can't put it back.", chip: "Uninstalls an update", word: "uninstall" }, undo: "No. You can install it again from Waiting once Windows offers it.", noUndo: true }
     : op.action === "install"
       ? { kind: "none", undo: "Not in one step.", noUndo: true }
       : { kind: "lowers", undo: "Yes. Undo puts it back as it was.", noUndo: false },
