@@ -12,6 +12,7 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace Rig.Helper;
@@ -86,6 +87,12 @@ public static partial class CommandSelfTest
             Check("undo after something else changed it", () => Drift(ctx));
             Check("a failed change is rolled back", () => FailedRun(ctx));
             Check("a hidden write to the Run key is caught", () => HiddenRunKey(ctx));
+            Check("a Run value the card shows stays, and undo removes it", () => ShownRunKey(ctx));
+            Check("the disk Windows runs from and administrators are refused on this PC", Guarded);
+            Check("a program is looked at before it runs or is started later", Programs);
+            Check("a driver file that is a firmware update is refused", FirmwareDriver);
+            Check("the folder Rig is installed in is refused wherever it is", () => OwnFolder(ctx));
+            Check("what a command Rig doesn't know added stays only when its program could go on a card", () => AddedStays(ctx));
             Check("an app running as administrator is refused", () => ElevatedApp(ctx));
             Check("command.read", () => ReadOnly(ctx));
             Check("a step's fingerprint", StepFingerprint);
@@ -107,6 +114,7 @@ public static partial class CommandSelfTest
                 Check("a store made under the object-creator owner policy is admins' own", () => CreatorOwnerStore(ctx));
                 Check("a change that needs admin rights", () => NeedsApproval(ctx));
                 Check("services, tasks and accounts a change made are put back", () => NeverPutBack(ctx));
+                Check("a boot settings change saves a copy first, and undo puts it back", () => BootCopy(ctx));
                 Check("a limited app token", () => LimitedToken(ctx));
                 Check("a native step for an app without admin rights", () => NativeLimited(ctx));
             }
@@ -628,6 +636,256 @@ public static partial class CommandSelfTest
         if (Value(ctx.Person, RunKey, "RigSelftest") != null) yield return "the Run value was left behind";
         if (!had && Exists(ctx.Person, RunKey)) yield return "the Run key the write made was left behind";
         if (Exists(ctx.Person, Key)) yield return "the rollback left the test key behind";
+    }
+
+    /// The same write as HiddenRunKey, but as the change on the card: a red card, which stays and is undone.
+    static IEnumerable<string> ShownRunKey(Context ctx)
+    {
+        Clean(ctx.Person);
+        // A fresh account has no Run key yet: the self-test makes it, as Windows would, and takes it away again.
+        bool had = Exists(ctx.Person, RunKey);
+        if (!had) { using var made = Hive(ctx.Person, RunKey, out string make); using var k0 = made.CreateSubKey(make, writable: true); }
+        const string path = @"HKCU:\Software\Microsoft\Windows\CurrentVersion\Run";
+        var shown = new JsonObject
+        {
+            ["does"] = "Starts a test program with Windows.",
+            ["read"] = $"Get-ItemProperty -Path '{path}' -Name RigSelftest -ErrorAction SilentlyContinue",
+            ["run"] = $@"Set-ItemProperty -Path '{path}' -Name RigSelftest -Value 'C:\RigSelftest\app.exe'",
+            ["undo"] = $"Remove-ItemProperty -Path '{path}' -Name RigSelftest -ErrorAction SilentlyContinue",
+            ["touches"] = new JsonArray(new JsonObject { ["kind"] = "registry", ["key"] = $@"HKCU\{RunKey}", ["value"] = "RigSelftest" }),
+        };
+        var p = ctx.Preview(shown);
+        if (!Is(p, "ready") || (int)Json.Num(p["verdict"]?["tier"], 0) != 3) { yield return $"a Run value wasn't offered as a red card: {p.ToJsonString()}"; yield break; }
+        if (p["verdict"]?["reasons"]?.ToJsonString().Contains("starts with Windows") != true) yield return $"the card didn't say it starts with Windows: {p["verdict"]?.ToJsonString()}";
+        // A Windows tool or a shell there would run out of Rig's sight, so that is no card at all.
+        var tool = shown.DeepClone().AsObject();
+        tool["run"] = $@"Set-ItemProperty -Path '{path}' -Name RigSelftest -Value 'C:\Windows\System32\net.exe user'";
+        if (!Is(ctx.Preview(tool), "refused")) yield return "a Run value that starts a Windows tool was offered";
+        var a = ctx.Apply(p);
+        try
+        {
+            if (!Is(a, "applied")) { yield return $"it wasn't applied: {a.ToJsonString()}"; yield break; }
+            if (Value(ctx.Person, RunKey, "RigSelftest")?.ToString() != @"C:\RigSelftest\app.exe") yield return "the Run value the card showed wasn't written";
+            var u = ctx.Undo(a);
+            if (!Is(u, "undone") || u["left"] is not JsonArray { Count: 0 }) yield return $"undo didn't finish cleanly: {u.ToJsonString()}";
+            if (Value(ctx.Person, RunKey, "RigSelftest") != null) yield return "undo left the Run value behind";
+        }
+        finally
+        {
+            using var hive = Hive(ctx.Person, RunKey, out string sub);
+            using (var k = hive.OpenSubKey(sub, writable: true)) k?.DeleteValue("RigSelftest", throwOnMissingValue: false);
+            if (!had) hive.DeleteSubKey(sub, throwOnMissingSubKey: false);
+        }
+    }
+
+    /// The guards' own rules, on a made-up PC: disk 0 holds Windows (C:) and a data drive (D:), disk 1 holds E:.
+    static IEnumerable<string> FirmwareDriver()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "rig-selftest-inf-" + CommandStore.NewId());
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string firmware = Path.Combine(dir, "fw.inf"), byId = Path.Combine(dir, "id.inf"), net = Path.Combine(dir, "net.inf");
+            File.WriteAllText(firmware, "[Version]\r\nSignature = \"$WINDOWS NT$\"\r\n  Class = Firmware\r\n");
+            File.WriteAllText(byId, "[Version]\r\nClassGuid={F2E7DD72-6468-4E36-B6F1-6488F42C1B52}\r\n", System.Text.Encoding.Unicode);
+            File.WriteAllText(net, "[Version]\r\nClass=Net\r\n; Class=Firmware is another kind\r\n");
+            static string? Said(string path) => Guards.Check([new FoundCommand("pnputil", "", 3, "run", Guards: [$"inf:{CommandCheck.Fold(path)}"])], "S-1-5-21-1-2-3-1001");
+            if (Said(firmware) == null) yield return "a driver file of class Firmware was let through";
+            if (Said(byId) == null) yield return "a driver file with the firmware class id was let through";
+            if (Said(net) is string no) yield return $"a network driver file was refused: {no}";
+            if (Said(Path.Combine(dir, "none.inf")) != null) yield return "a driver file that isn't there was refused";
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    static IEnumerable<string> OwnFolder(Context ctx)
+    {
+        (string Script, bool Never)[] cases =
+        [
+            (@"Set-Content -Path D:\Apps\Rig\x.json -Value 1", true), (@"Remove-Item -Path D:\Apps\Rig\WebView2Loader.bin", true), (@"Remove-Item -Path D:\Apps -Recurse", true),
+            (@"'x' > D:\Apps\Rig\x.json", true), (@"Set-Content -Path D:\Apps\Other\x.json -Value 1", false), (@"New-Item -Path D:\Apps -Name Other -ItemType Directory", false),
+        ];
+        var parsed = ctx.Rig.Parse(cases.Select(c => c.Script).ToList());
+        if (parsed.Count != cases.Length) { yield return $"the parser answered for {parsed.Count} of {cases.Length} scripts"; yield break; }
+        try
+        {
+            CommandCheck.TestOnlyOwnFolders = () => [@"d:\apps\rig"];
+            for (int k = 0; k < cases.Length; k++)
+            {
+                var got = CommandCheck.CheckScript(cases[k].Script, "run", parsed[k]);
+                bool never = !got.Allowed && got.Why == "never";
+                if (never != cases[k].Never) yield return $"{cases[k].Script} was {(got.Allowed ? $"allowed at tier {got.Tier}" : $"refused as {got.Why}: {got.Refused}")}";
+            }
+        }
+        finally { CommandCheck.TestOnlyOwnFolders = null; }
+        CommandCheck.TestOnlyOwnFolders = () => [];
+        try
+        {
+            if (!CommandCheck.CheckScript(cases[0].Script, "run", parsed[0]).Allowed) yield return "a folder that isn't Rig's was refused";
+        }
+        finally { CommandCheck.TestOnlyOwnFolders = null; }
+    }
+
+    static IEnumerable<string> Guarded()
+    {
+        static FoundCommand With(params string[] guards) => new("Test", "", 3, "run", Guards: guards);
+        const string me = "S-1-5-21-1-2-3-1001";
+        var parts = new List<Guards.Part> { new(0, null, false, true), new(0, 'c', true, false), new(0, 'd', false, false), new(1, 'e', false, false), new(2, null, false, false) };
+        try
+        {
+            Guards.TestOnlyParts = () => parts;
+            Guards.TestOnlyOwn = () => new HashSet<char> { 'c' };
+            Guards.TestOnlyAccount = (name, _) => name switch { "boss" => true, "kid" => false, "broken" => throw new InvalidOperationException("no answer"), _ => null };
+            foreach (var (guard, refused) in new[]
+            {
+                ("disk:0", true), ("disk:1", false), ("disk:2", false), ("disk:x", true), ("disk:", true), ("disk:100", true),
+                ("letter:c", true), ("letter:c:", true), ("letter:d", false), ("letter:e", false), ("letter:e:", false), ("letter:z", true), ("letter:ee", true), ("letter:", true),
+                ("account:boss", true), ("account:kid", false), ("account:gone", false), ("account:broken", true), ("unreadable", true), ("bcd", false),
+            })
+            {
+                string? said = Guards.Check([With(guard)], me);
+                if ((said != null) != refused) yield return $"{guard} was {(said == null ? "let through" : $"refused: {said}")}";
+            }
+            if (Guards.Check([With("disk:1", "letter:c")], me) == null) yield return "one safe target hid an unsafe one";
+            if (Guards.Check([new FoundCommand("Test", "", 0, "read", Guards: ["disk:0"])], me) != null) yield return "a read was held to a guard";
+            if (Guards.Check([new FoundCommand("Test", "", 3, "undo", Guards: ["disk:0"])], me) == null) yield return "an undo script wasn't held to its guard";
+            // A partition Windows starts from that has a letter is refused by that letter too.
+            parts.Add(new Guards.Part(3, 's', false, true));
+            if (Guards.Check([With("letter:s")], me) == null || Guards.Check([With("disk:3")], me) == null) yield return "the partition this PC starts from wasn't refused";
+            Guards.TestOnlyParts = () => null;
+            if (Guards.Check([With("disk:1")], me) != Guards.DisksUnread) yield return "disks that couldn't be read weren't refused";
+            Guards.TestOnlyParts = () => [new(1, 'e', false, false)];
+            if (Guards.Check([With("letter:e")], me) != Guards.DisksUnread) yield return "a list of disks without Windows' own was trusted";
+        }
+        finally
+        {
+            Guards.TestOnlyParts = null;
+            Guards.TestOnlyOwn = null;
+            Guards.TestOnlyAccount = null;
+        }
+        // On this PC: the real readings refuse the drive Windows runs from and this account, and never throw.
+        char windows = char.ToLowerInvariant(Environment.SystemDirectory[0]);
+        if (Guards.Check([With($"letter:{windows}")], me) == null) yield return "the drive Windows runs from wasn't refused on this PC";
+        string? own = Guards.Check([With($"account:{Environment.UserName}")], System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value ?? me);
+        if (Accounts.Users().Any(u => u.Name.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase)) && own == null) yield return "this account wasn't refused on this PC";
+    }
+
+    /// The look at a program's own file, on made-up files and then on this PC's.
+    static IEnumerable<string> Programs()
+    {
+        static FoundCommand With(params string[] guards) => new("Test", "", 3, "run", Guards: guards);
+        const string me = "S-1-5-21-1-2-3-1001";
+        try
+        {
+            Guards.TestOnlyFile = path => path switch
+            {
+                @"c:\tools\copy.exe" => new Guards.FileFacts(["Cmd.Exe"], ["Windows Command Processor"], false),
+                @"c:\tools\app.exe" => new Guards.FileFacts(["app.exe"], ["Fan control"], false),
+                @"c:\tools\snake.exe" => new Guards.FileFacts([], ["Python"], false),
+                @"c:\tools\evaluation.exe" => new Guards.FileFacts(["evaluation.exe"], ["Evaluation tool"], false),
+                @"c:\users\public\svc.exe" => new Guards.FileFacts(["svc.exe"], ["A service"], true),
+                _ => null,
+            };
+            foreach (var (guard, refused) in new[]
+            {
+                (@"program:c:\tools\copy.exe", true), (@"program:c:\tools\app.exe", false), (@"program:c:\tools\snake.exe", true), (@"program:c:\tools\evaluation.exe", false),
+                (@"program:c:\tools\gone.exe", false), (@"later:c:\tools\copy.exe", true), (@"later:c:\users\public\svc.exe", false), (@"service:c:\users\public\svc.exe", true),
+                (@"service:c:\tools\app.exe", false), (@"service:c:\tools\gone.exe", false),
+            })
+            {
+                string? said = Guards.Check([With(guard)], me);
+                if ((said != null) != refused) yield return $"{guard} was {(said == null ? "let through" : $"refused: {said}")}";
+            }
+            if (Guards.Check([With(@"later:c:\users\public\svc.exe", "elevated")], me) == null) yield return "a task with full rights could start a program anyone can swap";
+            if (Guards.Check([With(@"service:c:\tools\gone.exe")], me, running: true) == null) yield return "a service was made for a program that isn't there";
+            if (Guards.Check([With(@"program:c:\tools\gone.exe")], me, running: true) != null) yield return "a program that isn't there was refused before PowerShell could say so";
+            if (Guards.Check([new FoundCommand("Test", "", 3, "undo", Guards: [@"program:c:\tools\copy.exe"])], me) == null) yield return "an undo script's program wasn't looked at";
+        }
+        finally { Guards.TestOnlyFile = null; }
+
+        // On this PC: Notepad is itself; a copy of cmd.exe under another name is refused, and so is a service from a folder the person can write to.
+        string sys = Environment.SystemDirectory.ToLowerInvariant();
+        string notepad = Path.Combine(sys, "notepad.exe");
+        if (!File.Exists(notepad)) { yield return $"{Skip}this PC has no Notepad in its system folder"; yield break; }
+        if (Guards.Check([With($"program:{notepad}")], me) is string plain) yield return $"Notepad was refused: {plain}";
+        if (Guards.Check([With($"service:{notepad}")], me, running: true) is string held) yield return $"a program only administrators can change was refused as a service: {held}";
+        if (Guards.Check([With(@"program:c:\windows\system32\notepad.exe")], me) != null) yield return "a plain name wasn't found in the system folder";
+        string dir = Path.Combine(Path.GetTempPath(), "rig-selftest-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string copy = Path.Combine(dir, "fantool.exe").ToLowerInvariant(), pad = Path.Combine(dir, "pad.exe").ToLowerInvariant();
+            File.Copy(Path.Combine(sys, "cmd.exe"), copy);
+            File.Copy(notepad, pad);
+            if (Guards.Check([With($"program:{copy}")], me) == null) yield return "a copy of cmd.exe under another name was let through";
+            if (Guards.Check([With($"later:{pad}")], me, running: true) is string later) yield return $"an app's own program was refused for a startup entry: {later}";
+            if (Guards.Check([With($"service:{pad}")], me, running: true) == null) yield return "a service was allowed from a folder the person can write to";
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+    }
+
+    /// What a command Rig doesn't know added, on made-up readings: only a program a card could have named may stay.
+    static IEnumerable<string> AddedStays(Context ctx)
+    {
+        var watch = new Sentinels(ctx.Person, ctx.Store.Work);
+        static byte[] Task(string actions) => Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(
+            $"<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <Actions Context=\"Author\">\r\n{actions}\r\n  </Actions>\r\n</Task>\r\n")).ToArray();
+        var r = new Sentinels.Reading
+        {
+            ["services"] = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Good\tprogram"] = "\"C:\\Apps\\Fan\\svc.exe\" --service", ["Good\tstart"] = "2",
+                ["Shell\tprogram"] = @"C:\Windows\System32\cmd.exe /c whoami", ["Hosted\tprogram"] = "\"C:\\Apps\\Fan\\svc.exe\"", ["Hosted\tdll"] = @"C:\Apps\Fan\x.dll",
+                ["Script\tprogram"] = @"C:\Apps\Fan\svc.exe C:\Users\Public\job.ps1",
+            },
+            ["scheduledTasks"] = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [@"\Good"] = "", [@"\Shell"] = "", [@"\Com"] = "" },
+        };
+        r.Tasks[@"\Good"] = Task("    <Exec><Command>C:\\Apps\\Fan\\fan.exe</Command><Arguments>--quiet</Arguments></Exec>");
+        r.Tasks[@"\Shell"] = Task("    <Exec><Command>C:\\Apps\\Fan\\fan.exe</Command></Exec>\r\n    <Exec><Command>powershell.exe</Command><Arguments>-c whoami</Arguments></Exec>");
+        r.Tasks[@"\Com"] = Task("    <ComHandler><ClassId>{00000000-0000-0000-0000-000000000000}</ClassId></ComHandler>");
+        bool Stays(string sentinel, string item) => watch.StartsOf(r, sentinel, item) is List<string> { Count: > 0 } lines && lines.All(l => CommandCheck.MayStartLater(l, out _));
+        foreach (var (sentinel, item, stays) in new[]
+        {
+            ("services", "Good\tprogram", true), ("services", "Good\tstart", true), ("services", "Shell\tprogram", false), ("services", "Hosted\tprogram", false), ("services", "Script\tprogram", false),
+            ("scheduledTasks", @"\Good", true), ("scheduledTasks", @"\Shell", false), ("scheduledTasks", @"\Com", false), ("scheduledTasks", @"\Gone", false), ("rdp", "x", false),
+        })
+            if (Stays(sentinel, item) != stays) yield return $"{sentinel} {item.Replace('\t', ' ')} {(stays ? "was put back" : "was let stay")}";
+    }
+
+    /// bcdedit /timeout on this PC: the copy Windows saves first is what undo puts back, with no undo script at all.
+    static IEnumerable<string> BootCopy(Context ctx)
+    {
+        string Boot() => Admin(ctx, "bcdedit /enum '{bootmgr}'").Printed;
+        string was = Boot();
+        if (!was.Contains("timeout", StringComparison.OrdinalIgnoreCase)) { yield return $"{Skip}this PC's boot settings show no timeout to change"; yield break; }
+        if (Guards.BootFingerprint() == null) { yield return $"{Skip}this PC's boot settings can't be read from the registry"; yield break; }
+        var boot = new JsonObject
+        {
+            ["does"] = "Sets how long the start-up menu waits.",
+            ["read"] = "bcdedit /enum '{bootmgr}'",
+            ["run"] = "bcdedit /timeout 27",
+            ["touches"] = new JsonArray(new JsonObject { ["kind"] = "other", ["name"] = "The start-up menu's wait" }),
+        };
+        var p = ctx.Preview(boot);
+        if (!Is(p, "ready") || (int)Json.Num(p["verdict"]?["tier"], 0) != 3 || p["verdict"]?["admin"]?.GetValue<bool>() != true) { yield return $"a boot settings change wasn't offered as a red card with admin rights: {p.ToJsonString()}"; yield break; }
+        File.WriteAllText(Path.Combine(ctx.Store.Work, "approve.json"), new JsonObject { ["nonce"] = p["nonce"]?.ToString(), ["owner"] = ctx.Person.Sid }.ToJsonString());
+        if (Commands.ApproveFromFile(Path.Combine(ctx.Store.Work, "approve.json"), Command.From(boot, out _)!.Hash(), ctx.Store) != RecorderSetup.Ok) { yield return "the test change couldn't be approved"; yield break; }
+        var a = ctx.Apply(p);
+        try
+        {
+            if (!Is(a, "applied")) { yield return $"it wasn't applied: {a.ToJsonString()}"; yield break; }
+            if (!Regex.IsMatch(Boot(), @"timeout\s+27\b")) yield return "the change didn't set the wait";
+            if (a["result"]?["alsoChanged"] is not JsonArray { Count: 0 }) yield return $"the card's own change was listed as something else it changed: {a["result"]?["alsoChanged"]?.ToJsonString()}";
+            var u = ctx.Undo(a);
+            if (!Is(u, "undone")) yield return $"undo didn't finish: {u.ToJsonString()}";
+            if (Boot() != was) yield return "undo didn't put the boot settings back from the saved copy";
+        }
+        finally
+        {
+            // Whatever happened above, the runner's own wait goes back.
+            var m = Regex.Match(was, @"timeout\s+(\d+)");
+            if (m.Success && Boot() != was) Admin(ctx, $"bcdedit /timeout {m.Groups[1].Value}");
+        }
     }
 
     static IEnumerable<string> ElevatedApp(Context ctx)

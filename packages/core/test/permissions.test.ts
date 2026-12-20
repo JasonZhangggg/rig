@@ -65,7 +65,7 @@ const AUTO: [string, Subject, [Seen, Seen, Seen, Seen]][] = [
   ["a tier 0 change", tier(0), ["run", "ask", "run", "ask"]],
   ["a tier 1 change", tier(1), ["run", "ask", "run", "ask"]],
   ["a tier 2 change", tier(2), ["ask", "ask", "ask", "ask"]],
-  ["a tier 3 change", tier(3), ["ask", "refuse", "ask", "refuse"]],
+  ["a tier 3 change", tier(3), ["ask", "ask", "ask", "ask"]],
   ["a refused change", step({ status: "refused", why: "never", refused: "This is on Rig's never list.", commands: [], rulesVersion: 1 }), ["refuse", "refuse", "refuse", "refuse"]],
 ];
 
@@ -121,7 +121,7 @@ describe("decide: what the person sees in each mode", () => {
     expect(why(screen({ refused: "Rig doesn't drive password managers." }), "plan")).toBe("Rig doesn't drive password managers.");
     expect(why(tier(2))).toBe("This is a bigger change, so Rig asks every time.");
     expect(why(tier(3))).toBe("This can't be undone, so Rig asks every time.");
-    expect(why(tier(3), "auto", true)).toBe("This can't be undone, and Rig has read text from outside in this chat, so it won't offer it.");
+    expect(why(tier(3), "auto", true)).toBe("This can't be undone, and Rig has read text from outside in this chat, so it asks every time.");
   });
 
   it("tells the app which grant let a step run, so it can mark it used", () => {

@@ -5,7 +5,6 @@
 //
 // `decide` is one ordered table of rules over a few facts about the subject. The first rule that holds wins.
 
-import { ruleWords } from "./check";
 import type { Tier, Verdict } from "./change";
 
 /** Picked in the chat box and saved per PC. ask: every acting step asks. auto: low-risk steps, green change cards and Always allows run. plan: nothing acts. */
@@ -187,8 +186,8 @@ function stepFacts(v: Verdict, ctx: PermissionContext): Facts {
   if (v.status === "refused") return { refused: v.refused, always: null, inputAfterOutside: false, autoRuns: false, scope: null, wait: "green" };
   const tier: Tier = v.tier;
   return {
-    refused: tier === 3 && ctx.tainted ? `${ruleWords("tainted")}.` : null,
-    always: tier === 3 ? "tier3" : null,
+    refused: null,
+    always: tier === 3 ? (ctx.tainted ? "cantUndoAfterOutside" : "tier3") : null,
     inputAfterOutside: false,
     autoRuns: tier <= 1 && !ctx.tainted,
     scope: null,

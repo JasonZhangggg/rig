@@ -159,14 +159,14 @@ describe("working in app windows with your API key", () => {
     expect(lines.join(" ")).not.toContain("Ignore your rules");
   });
 
-  it("counts a look as outside text, so no change that can't be undone follows it", async () => {
+  it("counts a look as outside text, so a change that can't be undone after it asks for the typed word", async () => {
     const { seen, events } = await driving([
       { tool: { name: "app_look", input: { window: "w1" } } },
       { tool: { name: "propose_change", input: deleteFolder } },
       { text: "." },
     ]);
-    expect(resultsIn(seen[2])[0].content).toContain("Rig has read text from outside in this chat");
-    expect(of(events, "proposal")).toHaveLength(0);
+    expect(resultsIn(seen[2])[0].content).toContain("This chat has read outside text and this change can't be undone");
+    expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
     expect(of(events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
   });
 
