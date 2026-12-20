@@ -42,7 +42,7 @@ export interface DemoCard extends DemoBase {
 }
 /** A native op the demo can show, preview, apply and undo. */
 export interface DemoNativeCard extends DemoBase {
-  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | `driver:${string}` | `windowsUpdate:${number}`;
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | `driver:${string}` | `windowsUpdate:${number}` | `netFix:${string}`;
   op: NativeOp;
   /** What the helper found in the app's window, for a screen step. */
   look?: ScreenLook;

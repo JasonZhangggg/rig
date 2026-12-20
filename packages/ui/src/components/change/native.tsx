@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { addressState, NET_FIX_WORDS, type NetFixOp, atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -42,8 +42,8 @@ interface NativePart<O extends NativeOp> {
   busy?: string;
   /** A tier 1 or 2 card's answer to "Can it be undone", when it isn't Rig's usual copy and Undo: like a scan, which changes nothing. */
   undo?(op: O): string;
-  /** It changes nothing Undo could put back, so the Changes page offers no Undo for it either. */
-  nothing?: true;
+  /** It changes nothing Undo could put back, so the Changes page offers no Undo for it either; for some kinds, from the op. */
+  nothing?: true | ((op: O) => boolean);
   /** For a step that only looks, like a scan: what the card says under What changes, in place of values before and after. */
   still?(op: O): string;
   /**
@@ -576,8 +576,27 @@ const driveCare: NativePart<DriveCareOp> = {
   nothing: true,
 };
 
+/** A network fix from the connection check's chain. Only a DNS switch has an undo; the rest Windows sets up again itself. */
+const netFix: NativePart<NetFixOp> = {
+  does: (op) => NET_FIX_WORDS[op.action].does(op),
+  title: (op) => NET_FIX_WORDS[op.action].title(op),
+  where: (op) => (op.adapter ? [{ label: "Connection", value: op.adapter }] : [{ label: "Where", value: "Every connection on this PC" }]),
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  undo: (op) => (op.action === "dns" ? "Yes: Undo puts back the DNS servers it uses now." : "Nothing to undo."),
+  done: (op, result) => {
+    switch (op.action) {
+      case "flushDns": return <p className="cc-note" role="status">Windows cleared its saved lookups. Sites look their address up again the next time they load.</p>;
+      case "renew": { const a = addressState(result.after); return <p className="cc-note" role="status">{a.state === "ok" ? `${op.adapter} has the address ${a.ip} from your router.` : `Your router didn't hand ${op.adapter} an address. Restart the router, then check again.`}</p>; }
+      case "restartAdapter": return <p className="cc-note" role="status">{/: connected/.test(result.after) ? `${op.adapter} is back on and connected.` : `${op.adapter} is back on. Windows is still connecting.`}</p>;
+      case "dns": return null;
+    }
+  },
+  button: (op) => (op.action === "dns" ? undefined : "none"),
+  nothing: (op) => op.action !== "dns",
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, netFix };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {
@@ -596,7 +615,8 @@ export function nativeOf(raw: unknown, looks?: ScreenLook[]): { op: NativeOp; pa
 /** Whether Rig won't put this native op back, by its part's own words. */
 export function nativeNoUndo(raw: unknown): boolean {
   const n = nativeOf(raw);
-  return !!n?.part.red?.(n.op).noUndo || !!n?.part.nothing;
+  const nothing = n?.part.nothing;
+  return !!n?.part.red?.(n.op).noUndo || (typeof nothing === "function" ? nothing(n!.op) : !!nothing);
 }
 
 /** Rig's own sentence on a native op, when its kind makes one, or null. */

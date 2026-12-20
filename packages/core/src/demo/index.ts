@@ -48,7 +48,7 @@ import type { CleanupRead } from "../freeSpace";
 import type { BootDiskRead } from "../bootDisk";
 import type { DriveCareRead } from "../driveCare";
 import type { SettingsRead } from "../windowsSettings";
-import { demoNetwork } from "./network";
+import { demoNetFixCard, demoNetwork, type DemoNetState } from "./network";
 import type { NetworkCheckReply } from "../network";
 import type { DevicesReply } from "../devices";
 import type { FirmwareState } from "../biosCard";
@@ -251,9 +251,14 @@ export class DemoClient implements RigClient {
    * `newDrive` fits Atlas with a second NVMe SSD that isn't set up yet (the website's ?demo&newdrive). `optane` adds Forge,
    * an Intel desktop with an idle Optane Memory module, to the demo's PCs (the website's ?demo&optane). `atlasFull`:
    * Atlas's C: is nearly full (58 GB free), with big Videos and Downloads folders and games on it and room on its hard
-   * drive, as the website's demo shows it for the storage map's Make room panel. Tests leave it out.
+   * drive, as the website's demo shows it for the storage map's Make room panel. Tests leave it out. `netTrouble: "dns"`:
+   * Atlas's website lookups fail until a network fix switches its DNS (the connection check's chain shows it red).
    */
-  constructor(opts: { newDrive?: boolean; optane?: boolean; atlasFull?: boolean } = {}) {
+  /** Something the demo's connection gets wrong until it's fixed (the website's ?demo&net=dns). */
+  private netTrouble?: DemoNetState["trouble"];
+
+  constructor(opts: { newDrive?: boolean; optane?: boolean; atlasFull?: boolean; netTrouble?: "dns" } = {}) {
+    this.netTrouble = opts.netTrouble;
     const mk = (inv: Inventory, facts: SystemFacts, id: Identity, dust: number): DemoPC => {
       const full = !!opts.atlasFull && inv.machine.kind === "tower";
       if (full) inv = { ...inv, volumes: inv.volumes.map((v) => (v.letter === "C:" ? { ...v, freeGb: DEMO_FULL_FREE_GB } : v)) };
@@ -436,7 +441,15 @@ export class DemoClient implements RigClient {
     const p = this.pcs[machineId];
     if (!p) return { kind: "unsupported", reason: "elsewhere" };
     await sleep(2400 * DemoClient.pace);
-    return { kind: "done", reading: demoNetwork(p.inv, Date.now()) };
+    return { kind: "done", reading: this.netReading(p) };
+  }
+
+  /** The PC's connection now: the demo's trouble, and the DNS a network fix switched it to that's still in place. */
+  private netReading(p: DemoPC) {
+    const dns = p.changes.find((c) => c.applied.some((a) => a.step.kind === "native" && a.step.op.name === "netFix" && a.step.op.action === "dns"));
+    const op = dns?.applied.find((a) => a.step.kind === "native" && a.step.op.name === "netFix")?.step;
+    const resolver = dns?.status === "applied" && op?.kind === "native" && op.op.name === "netFix" && op.op.dns && op.op.dns !== "auto" ? op.op.dns : null;
+    return demoNetwork(p.inv, Date.now(), { trouble: this.netTrouble, resolver });
   }
 
   /** Each demo PC's tests, made on first look. Atlas starts with a test of each drive and a load test from two days ago. */
@@ -796,6 +809,11 @@ export class DemoClient implements RigClient {
       await sleep(300 * DemoClient.pace);
       return demoPreview(demoWindowsUpdateCard(op, p.facts.security?.updates?.list), tainted);
     }
+    // A network fix's card is read from the demo PC's connection now.
+    if (op?.name === "netFix" && p) {
+      await sleep(300 * DemoClient.pace);
+      return demoPreview(rememberDemoCard(demoNetFixCard(op, this.netReading(p))), tainted);
+    }
     // A driver op's card is made from what the demo PC reads now, so its Now and After match the picture.
     const made = p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op) : null;
     const card = made ? rememberDemoCard(made) : demoCardByStep(step);
@@ -993,6 +1011,12 @@ export class DemoClient implements RigClient {
       await doing("Reading your restore points");
       await say("Rig doesn't roll back by itself, but Windows' System Restore can. It restarts the PC and removes apps and drivers installed after the point you pick; your files stay.");
       onEvent({ type: "steps", steps: newest ? rollbackSteps(newest) : rollbackSteps({ at: Date.now(), name: "" }), systemRestore: true });
+    } else if (/\breddit\b|\bforum\b|share (a |my )?(pc )?report|report (to|for) (share|post)|ask (for help )?online|post (about|for help)|send (my )?specs/.test(q)) {
+      // A report to post: Rig builds it itself with personal details left out, from the app's own button.
+      await doing("Reading your parts, crashes and drivers");
+      await say("People who help on forums ask for the same things first: your parts, temperatures, recent crashes with their stop codes, drivers and what changed. Rig can put all of it in one piece of text for you, with your PC's name, user name, serial numbers and addresses left out.");
+      await doing("Writing out the steps");
+      onEvent({ type: "steps", steps: ["Press Share a report below.", "Untick anything you'd rather not share. Personal details are left out already.", "Press Copy as text, then paste it into your post under a line saying what goes wrong and when.", "Say what you've tried so far, so nobody suggests it again."], shareReport: true });
     } else if (answer) {
       for (const d of answer.doing) await doing(d);
       await say(answer.text);

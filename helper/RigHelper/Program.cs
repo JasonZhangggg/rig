@@ -92,6 +92,7 @@ public static class Program
             problems.AddRange(bootProblems);
             problems.AddRange(RestorePointStep.SelfChecks());
             problems.AddRange(DriveCareStep.SelfChecks());
+            problems.AddRange(NetFixStep.SelfChecks());
             problems.AddRange(NetworkCheck.SelfChecks(all));
             // Test my PC: a small drive test and a few seconds of load, before the checks that count on timing.
             var (testChecks, testProblems) = PcTest.SelfTest();

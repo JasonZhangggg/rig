@@ -20,6 +20,7 @@ import type { SceneTheme } from "./scene";
 import { Overview } from "./pages/Overview";
 import { PCPage } from "./pages/PCPage";
 import { NetCheck } from "./components/NetCheck";
+import { ShareReport } from "./components/ShareReport";
 import { CloseGuard } from "./components/CloseGuard";
 import { Chat } from "./pages/Chat";
 import { Changes } from "./pages/Changes";
@@ -312,6 +313,7 @@ function Root() {
       <PartsAsk />
       <ManualViewer />
       <NetCheck />
+      <ShareReport />
       <SlowLoudSheet />
       <CanItRunSheet />
       <Palette />
