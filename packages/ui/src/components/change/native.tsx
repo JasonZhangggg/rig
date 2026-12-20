@@ -622,7 +622,6 @@ function AppWindows({ op }: { op: AppProcessOp }) {
   if (!app) return null;
   return (
     <div className="cc-app">
-      {app.hung && <p className="cc-note"><span className="chip bad">Not responding</span> Windows says it isn't responding. It may come back by itself in a minute.</p>}
       {app.windows.length > 0 && (
         <>
           <p className="cc-tag">{app.windows.length === 1 ? "Its window closes" : `Its ${app.windows.length} windows close`}</p>
