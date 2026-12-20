@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { atLabel, canonicalNative, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { atLabel, canonicalNative, downloadPlace, type DownloadOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -210,8 +210,37 @@ const clearTemp: NativePart<ClearTempOp> = {
   button: "none",
 };
 
+/** Where a download comes from and goes, by Rig's own rule for the address. The card never shows a place Claude named. */
+const placeOf = (op: DownloadOp) => downloadPlace(op) ?? { host: "", file: "", folder: undefined };
+
+const download: NativePart<DownloadOp> = {
+  does: (op) => `Downloads ${fileName(placeOf(op).file)} from ${placeOf(op).host}, checks it and keeps it. Rig doesn't run it.`,
+  title: (op) => `Downloads ${fileName(placeOf(op).file)} from ${placeOf(op).host}`,
+  where: (op) => {
+    const { host, file, folder } = placeOf(op);
+    return [
+      { label: "File", value: op.what, note: "Claude's words" },
+      { label: "From", value: host, full: op.url },
+      { label: "Kept as", value: fileName(file), full: file },
+      ...(folder ? [{ label: "Unpacked to", value: fileName(folder), full: folder }] : []),
+      { label: "Maker's checksum", value: op.sha256 ? "Listed on the maker's page" : "None listed", ...(op.sha256 ? { full: `SHA-256 ${op.sha256}` } : {}) },
+    ];
+  },
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place: fileName(place), before: was, after: to })),
+  more: (op) => (
+    <p className="cc-note">
+      Rig takes the file only from {placeOf(op).host}, over a secure connection. It keeps it only if {op.sha256 ? "its checksum is the one the maker's page lists and " : ""}it's signed by a maker Rig knows; otherwise Rig deletes it. Rig never runs a file it downloads.
+    </p>
+  ),
+  done: (op, result, _look, undone) => undone ? null : (
+    <p className="cc-note" role="status">Rig downloaded and checked {fileName(placeOf(op).file)}. {result.after.trim()} It's in {placeOf(op).file.slice(0, placeOf(op).file.lastIndexOf("\\"))}. Rig didn't run it.</p>
+  ),
+  back: () => "Undo deletes the file Rig kept and what it unpacked. A file that changed since stays.",
+  button: "Delete the download",
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, download };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

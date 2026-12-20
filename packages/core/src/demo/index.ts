@@ -3,7 +3,7 @@ import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
 import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type Step, type UndoReply } from "../change";
-import { demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStep, demoUndo } from "./cards";
+import { demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStep, demoUndo, DEMO_DOWNLOAD_PAGE } from "./cards";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range } from "../client";
 import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type PC } from "../model";
 import type { Inventory, Sensor, StorageScan, SystemFacts } from "../telemetry";
@@ -57,7 +57,7 @@ export { DEMO_RECORDING_ID, demoEvents, demoProcesses, demoRecording } from "./l
 export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
 export { demoNetwork } from "./network";
-export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
+export { demoApply, demoCards, demoDownloadCard, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
 export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
@@ -543,6 +543,12 @@ export class DemoClient implements RigClient {
       await say(card.says);
       await doing("Writing out the steps");
       onEvent({ type: "steps", steps: card.steps!, firmwareSetup: true });
+    } else if (card?.key === "download") {
+      await doing("Reading MSI's support page for your board");
+      await say(card.says);
+      onEvent({ type: "steps", steps: card.steps!, links: [{ label: "MAG B650 TOMAHAWK WIFI drivers on msi.com", url: DEMO_DOWNLOAD_PAGE }] });
+      await ready();
+      onEvent({ type: "proposal", proposal: demoProposal(card, uid()) });
     } else if (card) {
       await say(card.says);
       await ready();

@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, NativeOp, Proposal, StepOutcome } from "@rig/core";
-import { DemoClient, demoApply, demoCards, demoNativeCards, demoProposal, demoUndo, type AnyDemoCard } from "@rig/core/demo";
+import { DemoClient, demoApply, demoCards, demoDownloadCard, demoNativeCards, demoProposal, demoUndo, type AnyDemoCard } from "@rig/core/demo";
 import { ChangeCards, type ChangeCardsProps } from "../src/components/change";
 
 vi.mock("../src/scene", () => ({
@@ -14,7 +14,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
 const { AppProvider, useActions, useData } = await import("../src/state");
 
-const card = (key: string): AnyDemoCard => [...demoCards, ...demoNativeCards].find((c) => c.key === key)!;
+const card = (key: string): AnyDemoCard => [...demoCards, ...demoNativeCards, demoDownloadCard].find((c) => c.key === key)!;
 
 function show(p: Proposal, more: Partial<ChangeCardsProps> = {}) {
   const on = { onReviewFixes: vi.fn(), onDecline: vi.fn(), onCommandStep: vi.fn(), onSteps: vi.fn() };
@@ -66,6 +66,52 @@ describe("a settings file card", () => {
     expect(risk).toContain("The file isn't in your own folders");
     expect(changes()).toEqual(["intro:As it is now→ changed to false"]);
     expect(button("Read current settings")).toBeTruthy();
+  });
+});
+
+describe("a download card", () => {
+  it("shows the maker's site, where Rig keeps the file, the checksum and that Rig never runs it", () => {
+    show(demoProposal(card("download")));
+    expect(screen.getByRole("heading", { name: "Downloads amd_chipset_am5.zip from download.msi.com" })).toBeTruthy();
+    expect(screen.getByText("Check first")).toBeTruthy();
+    const what = glance("What changes")!;
+    expect(what).toContain("From download.msi.com");
+    expect(what).toContain("https://download.msi.com/dvr_exe/mb/amd_chipset_am5.zip");
+    expect(what).toContain("C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5.zip");
+    expect(what).toContain("Unpacked to amd_chipset_am5");
+    expect(what).toContain("Maker's checksum Listed on the maker's page");
+    expect(what).toContain("SHA-256 5d2c7a9e41b0");
+    expect(what).toContain("AMD chipset driver for the MAG B650 TOMAHAWK WIFI (Claude's words)");
+    expect(changes()).toEqual(["amd_chipset_am5.zip:Not downloaded yet→ changed to Downloaded, checked and kept"]);
+    expect(glance("How risky")).toMatch(/It never runs it/);
+    expect(glance("Can it be undone")).toBe("Yes. Undo deletes the file Rig kept and what it unpacked. A file that changed since stays.");
+    expect(screen.getByText(/It keeps it only if its checksum is the one the maker's page lists and it's signed by a maker Rig knows; otherwise Rig deletes it\. Rig never runs a file it downloads\./)).toBeTruthy();
+  });
+
+  it("says so when the maker's page lists no checksum, and still asks for a signature", () => {
+    const { sha256: _s, ...op } = demoDownloadCard.op as NativeOp & { sha256?: string };
+    show(unread(op as NativeOp));
+    expect(glance("What changes")).toContain("Maker's checksum None listed");
+    expect(screen.getByText(/It keeps it only if it's signed by a maker Rig knows/)).toBeTruthy();
+  });
+
+  it("shows Rig's own place for the file, never one a proposal names, and refuses a site that isn't a maker's", () => {
+    show(unread({ ...demoDownloadCard.op, to: "C:\\Windows\\System32\\evil.exe", file: "evil.exe" } as unknown as NativeOp));
+    expect(document.body.textContent).not.toMatch(/evil|System32/);
+    cleanup();
+    show(unread({ ...demoDownloadCard.op, url: "https://download.msi.com.evil.example/amd_chipset_am5.zip" } as NativeOp));
+    expect(screen.getByText(/Rig only downloads from the makers' own sites on its list/)).toBeTruthy();
+    expect(button("Apply")).toBeNull();
+  });
+
+  it("says the size, the checksum result and who signed it once it ran, and offers to delete it", () => {
+    const on = show(demoProposal(card("download")), { outcomes: [{ apply: demoApply(card("download")) }] });
+    const said = screen.getByRole("status").textContent!;
+    expect(said).toContain("Rig downloaded and checked amd_chipset_am5.zip.");
+    expect(said).toContain("61.8 MB. Checksum matches the maker's page. 23 signed files inside, by Advanced Micro Devices, Inc.");
+    expect(said).toContain("It's in C:\\Rig\\Downloads\\download.msi.com. Rig didn't run it.");
+    fireEvent.click(button("Delete the download")!);
+    expect(on.onCommandStep).toHaveBeenCalledWith(0, "undo");
   });
 });
 
@@ -315,6 +361,20 @@ describe("applying a native step through the app", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel restart" }));
     expect(await screen.findByText("Restart cancelled. Windows may still open firmware setup the next time Atlas restarts.", {}, { timeout: 4000 })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cancel restart" })).toBeNull();
+  });
+
+  it("gives the maker's real page as a link under the steps, and a card to download the file, in the demo", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: demoDownloadCard.ask } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    const link = await screen.findByRole("link", { name: /MAG B650 TOMAHAWK WIFI drivers on msi\.com/ }, { timeout: 4000 }) as HTMLAnchorElement;
+    expect(link.href).toBe("https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/support");
+    expect(link.target).toBe("_blank");
+    expect(link.textContent).toContain("(opens in your browser)");
+    expect(await screen.findByRole("heading", { name: "Downloads amd_chipset_am5.zip from download.msi.com" }, { timeout: 4000 })).toBeTruthy();
   });
 
   it("reads, applies and undoes from the card in the demo", async () => {

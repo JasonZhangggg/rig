@@ -135,6 +135,15 @@ Where Rig can't change a firmware setting, the chat gives the steps with `show_s
 - **Approval** is the usual path: preview, a nonce, the red card, then Windows' prompt. Apply runs `System32\shutdown.exe /r /fw /t 60` by its full path. The card counts down the minute with a Cancel button, which is the step's undo, `shutdown /a`. A cancelled restart may still open firmware setup next time, and the card says so. A command with `shutdown /fw` or `/o` is refused.
 - **After the restart** the helper compares the security chip, Secure Boot and virtualization with how they read before, and the app says what changed.
 
+## Downloads from makers' sites
+
+The `download` native op fetches one file from a maker's own site and keeps it under `C:\Rig\Downloads\<host>\<file>`, unpacking a .zip beside it. It never runs it. Tier 2, as the person, with no admin rights. The rules are `packages/core/src/rules/downloads.json`: the hosts, the signers, the folder, the size cap and the kinds of file. The code is `packages/core/src/download.ts` and `helper/RigHelper/Download.cs`.
+
+- **Which address.** Ask offers a download, or a link under its steps, only for an address Rig itself read on a page in that answer (`ToolSession.seen` in `packages/ai/src/chat.ts`), and only on a listed host. The address is https, with no sign-in, port, `..` or character outside plain ASCII, read the same way by the app and the helper (`makerUrl`, `MakerUrl.Parse`).
+- **Where it goes.** The file's name comes from the address, cleaned by Rig; nothing in a proposal names a place. The helper follows redirects itself, only to listed hosts, and stops if the last one names another file.
+- **What stays.** The file is written under a part name, checked, and renamed last: its size, the maker's SHA-256 when the page gave one, that it is the kind its name says, and a valid signature from a listed signer. In a .zip, every program, installer, driver and catalog must be signed by a listed signer (anything that starts like a Windows program counts, whatever its name), no entry may land outside the unpack folder, and scripts and shortcuts stay inside the zip. Anything else deletes everything that run wrote.
+- **Undo** deletes the file and what was unpacked, each only while its SHA-256 is still the one Rig wrote down. Commands can't write under `C:\Rig` (`neverPlaces` in `commands.json`), and no command can start a program from there.
+
 ## Protections off for a while
 
 The `protection` native op turns one row of `packages/core/src/rules/protections.json` off (Windows Firewall per profile, Defender's real-time protection, SmartScreen for apps) for 15, 60 or 240 minutes, and Rig's background service (`RigRecorder`, running as the system) turns it back on. No script text anywhere: the helper's own code reads, lowers and raises each row (`helper/RigHelper/Protection.cs`). Always tier 3 and admin. A row whose setting is owned by policy is refused, and so is pausing Defender while Tamper Protection is on, since Windows would ignore it. User Account Control is never a row.

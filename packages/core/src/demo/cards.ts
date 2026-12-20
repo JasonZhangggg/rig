@@ -38,7 +38,7 @@ export interface DemoCard extends DemoBase {
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
-export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
+export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "download"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
 export type AnyDemoCard = DemoCard | DemoNativeCard;
 
 const extensions: RecipeStep = { kind: "recipe", id: "fileExtensions", params: { state: "show" } };
@@ -207,6 +207,18 @@ export const demoClearTempCard: DemoNativeCard = {
   values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
 };
 
+/** Downloading a maker's file: Ask gives the maker's page as a link and offers the download as a card. */
+export const DEMO_DOWNLOAD_PAGE = "https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/support";
+export const demoDownloadCard: DemoNativeCard = {
+  key: "download", ask: "Download the AMD chipset driver from MSI's page for my board", asks: /download .*driver|chipset driver/,
+  says: "MSI lists the AMD chipset driver for your MAG B650 TOMAHAWK WIFI on its support page. Rig can download it from MSI, check it and keep it for you. Rig won't run it: open the folder and run the installer yourself when you're ready.",
+  title: "Download the AMD chipset driver",
+  op: { name: "download", url: "https://download.msi.com/dvr_exe/mb/amd_chipset_am5.zip", sha256: "5d2c7a9e41b08f36c1e7a4d09b3f6e2a8c5d1f07e94b3a6082d7c1e5f9a04b63", what: "AMD chipset driver for the MAG B650 TOMAHAWK WIFI" },
+  read: "Not downloaded yet",
+  values: [[null, null], [null, null]], after: "61.8 MB. Checksum matches the maker's page. 23 signed files inside, by Advanced Micro Devices, Inc. and Microsoft Windows Hardware Compatibility Publisher. SHA-256 5d2c7a9e41b08f36c1e7a4d09b3f6e2a8c5d1f07e94b3a6082d7c1e5f9a04b63",
+  steps: ["Review the card below, and Rig downloads and checks the driver.", "Open the folder Rig kept it in and run the installer yourself."],
+};
+
 /** Windows' own repair tools, offered from Safety, never from the chat. Each reads what it looks at and can't be undone. */
 const repair = (key: "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles", read: string, after: string): DemoCard => {
   const recipe: RecipeStep = { kind: "recipe", id: key, params: {} };
@@ -273,7 +285,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoSettingCards(), ...demoStoreAppCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, demoDownloadCard, ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

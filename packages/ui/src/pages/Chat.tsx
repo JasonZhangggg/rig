@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { cleanAskContext, type ChatMessage } from "@rig/core";
+import { cleanAskContext, makerLinks, type ChatMessage } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
 import { ChatBar } from "./chat/ChatBar";
@@ -19,6 +19,7 @@ import { AiWith } from "../ai/AiNeeded";
 import { reducedMotion } from "../appearance";
 import { useAi } from "../ai/store";
 import { useScrollFade } from "../components/scrollFade";
+import { OpensOutside } from "../manuals/ManualOutline";
 
 /** Ask, as its own page or, with `panel`, beside another page (components/AskPanel.tsx). Both show the same chat. */
 export function Chat({ panel = false }: { panel?: boolean }) {
@@ -236,6 +237,7 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
         <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} worked={m.worked} />
         {text.trim() ? <Answer text={text} board={board} live={m.pending && fresh} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
+        {m.links && <StepLinks links={m.links} />}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
         {m.sources && <Sources sources={m.sources} />}
         {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
@@ -248,6 +250,20 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
     </div>
   );
 });
+
+/**
+ * The makers' pages and files an answer's steps use, as buttons that open in the browser. Each address is checked again
+ * here against Rig's own list of makers' sites, so a stored answer can never show a link to anywhere else.
+ */
+function StepLinks({ links }: { links: NonNullable<ChatMessage["links"]> }) {
+  const safe = makerLinks(links);
+  if (!safe.length) return null;
+  return (
+    <ul className="step-links" aria-label="Links">
+      {safe.map((l) => <li key={l.url}><a className="btn ghost sm" href={l.url} target="_blank" rel="noreferrer" title={l.url}>{l.label}<OpensOutside /></a></li>)}
+    </ul>
+  );
+}
 
 /** What Copy under an answer copies: its words as they read, then its numbered steps. */
 function copyText(text: string, steps?: string[]): string {

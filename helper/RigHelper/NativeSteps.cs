@@ -139,6 +139,9 @@ public interface INativeStep
     /// True for the few ops Windows allows only with admin rights: they run in the helper, after Windows' permission prompt.
     bool Admin => false;
 
+    /// How long the worker may take over one part of this op before the helper stops it.
+    int TimeoutMs => NativeWorker.TimeoutMs;
+
     /// Runs in the helper, before the op is stored, again before it runs and again before it is undone. Changes nothing.
     /// Throws a RigException that says in plain words why the op is refused. The tier is this code's own judgment, never
     /// something the payload says. The touches are held to the never list like a command's. Checking what it returned
@@ -167,7 +170,7 @@ public interface INativeStep
 public static class NativeSteps
 {
     /// Every native op the helper makes.
-    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep()];
+    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new DownloadStep()];
 
     /// Known only inside --selftest. Nothing that comes over the pipe can ask for these. The protection ops' own copies
     /// there know the test rows, and stand in for the real ones.

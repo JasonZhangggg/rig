@@ -11,6 +11,7 @@ import type { Identity } from "./view";
 import type { AskContext } from "./askContext";
 import type { DataExport } from "./export";
 import type { DiffRow, HistoryPoint, PC, Upgrade, Game } from "./model";
+import type { MakerLink } from "./download";
 import type { Shop } from "./shop";
 import type { GameRequirements } from "./canItRun";
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "./manuals";
@@ -61,6 +62,8 @@ export interface ChatMessage {
   context?: AskContext[];
   sources?: Source[];
   steps?: string[];
+  /** Pages and files on makers' own sites, shown as link buttons under the steps. */
+  links?: MakerLink[];
   /** The steps are done in firmware setup: the app offers a button that restarts into it. */
   firmwareSetup?: boolean;
   /** The app's own restart into firmware setup, offered under those steps: Rig's read, then what happened when the person pressed it. */
@@ -128,8 +131,8 @@ export type ChatEvent =
    */
   | { type: "activity"; text: string; brief?: true }
   | { type: "sources"; sources: Source[] }
-  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it. */
-  | { type: "steps"; steps: string[]; firmwareSetup?: true }
+  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it. `links`: makers' pages Rig read for them. */
+  | { type: "steps"; steps: string[]; firmwareSetup?: true; links?: MakerLink[] }
   | { type: "proposal"; proposal: Proposal }
   /** Rig started a recording. `queued` means the PC picks it up the next time its app checks in. */
   | { type: "recording"; request: RecordingRequest; queued: boolean }

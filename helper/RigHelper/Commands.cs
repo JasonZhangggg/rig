@@ -511,9 +511,9 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
     }
 
     NativeWorker.Answer Ask(Person person, string verb, NativeOpStep step, JsonObject? held, JsonObject? back = null) =>
-        NativeSteps.Find(step.Name, TestOnlyNativeOps) is { Admin: true } op
-            ? NativeWorker.Here(op, verb, step.Op, held, back)
-            : NativeWorker.Ask(person, store, verb, step, back, TestOnlyNativeOps, held: held);
+        NativeSteps.Find(step.Name, TestOnlyNativeOps) is not INativeStep op ? NativeWorker.Ask(person, store, verb, step, back, TestOnlyNativeOps, held: held)
+            : op.Admin ? NativeWorker.Here(op, verb, step.Op, held, back)
+            : NativeWorker.Ask(person, store, verb, step, back, TestOnlyNativeOps, op.TimeoutMs, held);
 
     static string Moved(string now, string expect) =>
         $"What this changes has moved since Rig looked: it reads \"{now}\" now, not \"{expect}\". Nothing ran. Look again.";

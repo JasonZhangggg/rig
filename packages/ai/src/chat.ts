@@ -29,6 +29,7 @@ import {
   type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
   cleanAskContext, type AskContext, incidents, incidentKinds, changeLogCheck, changeStepKind, checkTimelineQuery, incidentDetail, logSummary, timeline, TIMELINE_KINDS, TIMELINE_MAX, type TimelineEntry,
+  DOWNLOADS, DOWNLOAD_WORDS, makerLinks, makerUrl, makerUrlsIn, MAX_LINKS, type MakerLink,
 } from "@rig/core";
 import { excerpt, shortTitle, type PageMatch } from "./manuals";
 
@@ -114,6 +115,8 @@ export interface Progress {
   at?: SealAt;
   /** What the helper found in app windows so far in this answer. A screen step is checked against the look it names. */
   looks?: ScreenLook[];
+  /** The makers' addresses Rig read so far in this answer (ToolSession.seen). */
+  seen?: string[];
 }
 
 /** One request's part of an answer. */
@@ -173,18 +176,19 @@ ${topicsText()}
 Changes:
 - You can change this PC only with the propose_change tool. The person sees a card and decides. Nothing changes until they approve in the app on that PC.
 - Prefer a catalog fix (a fix step) when one fits; they show the value now and after and always undo. Use the exact GUIDs, app names and display names from the PC block.
-- Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {task}, {driver}, {app}, {gpu}, {firmware}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
+- Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {task}, {driver}, {app}, {gpu}, {firmware}, {download}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
 - For a common Windows setting, use one of Rig's recipes ({recipe: {id, params}}) when one fits (the list is in propose_change). Rig built and tested each one, and the card says when it takes effect, so prefer a recipe to {registry} or a command. Use a catalog fix for Game Mode and visual effects.
 - The repair recipes (resetWindowsUpdate, resetNetwork, repairWindowsStore, repairSystemFiles) run Windows' own repair tools. Propose one only for the problem it fixes, after reading what's wrong, one per card, and never as a tune-up: none can be undone. For damaged system files, the file store repair goes first and the system file repair after it.
 - For one registry value, use a registry step ({registry: {key, name, type, value}}); for how a service starts, a service step ({service: {name, startType}}). Rig writes the PowerShell for them, so prefer these to writing it yourself.
 - To change values in a program's or game's own settings file, use {fileEdit}: the file's full path, its format (json, or ini for key=value files, .cfg included) and each value's place as a list of keys. Rig changes only those values' text, saves a copy first and keeps the rest of the file as it is. Look at the file with read_pc first. A key the file doesn't have yet needs add: true.
-- Likewise use {firewall} to add one firewall rule or turn a rule on or off, {policy} for one value under Software\\Policies (not on a PC a work or school manages), {device} to turn one device off or on by its instance id, {task} to turn one Windows scheduled task off or on, {driver} to install a signed .inf already on the PC (never a download), and {gpu} for one NVIDIA graphics setting from Rig's list (read it first with read_pc kind gpu; AMD and Intel settings can't be changed yet, so give the steps). Look with read_pc first for rule names, instance ids and file paths.
+- Likewise use {firewall} to add one firewall rule or turn a rule on or off, {policy} for one value under Software\\Policies (not on a PC a work or school manages), {device} to turn one device off or on by its instance id, {task} to turn one Windows scheduled task off or on, {driver} to install a signed .inf already on the PC (one Rig downloaded and unpacked counts), and {gpu} for one NVIDIA graphics setting from Rig's list (read it first with read_pc kind gpu; AMD and Intel settings can't be changed yet, so give the steps). Look with read_pc first for rule names, instance ids and file paths.
 - For a firmware (BIOS) setting, read with read_pc kind firmware first, then use {firmware} with a setting and value from Rig's list, only where the read says canSet. It applies at the next restart; say so, and never restart the PC or ask them to restart it from a command. Where the read says Rig can't change it (no maker tools, a firmware password, drive encryption, or the maker doesn't allow it), give the steps with show_steps and firmwareSetup: true: the app then offers a button that restarts into firmware setup. Base the steps on the board's manual when it has been read.
 - drive_app changes a setting only an app's own window has (NVIDIA Control Panel, a Settings page), and only when no fix, shorthand, command, {gpu}, {fileEdit} or {firmware} step can.
-- To install, update or uninstall an app, use {app} with its winget id (or Microsoft Store id with source msstore), never a download or an installer file: look it up first with read_pc (winget search, list or show), and for an update give from, the version installed now, so undo can go back to it. An install or update also accepts the app's licence for the person, and the card says so.
+- To install, update or uninstall an app, use {app} with its winget id (or Microsoft Store id with source msstore), never an installer file you found yourself: look it up first with read_pc (winget search, list or show), and for an update give from, the version installed now, so undo can go back to it. An install or update also accepts the app's licence for the person, and the card says so.
+- For a driver or tool its maker only offers as a download (a board maker's storage, chipset, network or audio driver), find the maker's own support page for this exact model, read it with web_fetch, and propose a {download} step with the file's address exactly as the page gives it, plus sha256 when the page lists a SHA-256 for that file. Rig fetches it from the maker's site itself, checks the checksum and who signed it, and keeps it in ${DOWNLOADS.folder}; a .zip is unpacked beside it. Rig only takes an address it read on a maker's page in this answer, on a maker's own site it knows, so never guess or rebuild one. Rig never runs a downloaded file, and neither do you: say where the file is and that they run the installer themselves, or, when the unpacked folder holds a signed .inf, offer {driver} for it in a later answer. When they only want the link, or Rig refuses the download, give it with show_steps links.
 - For any other Windows setting, use a command step: does (one plain sentence), read (a PowerShell script that prints the current state; it must only look, like a read_pc script), run (the PowerShell that makes the change; write every path and key in full, like C:\\... or HKCU:\\..., and name -Path, -Name and -Value, since Rig refuses a place it can't tell the full path of), undo (the PowerShell that puts it back, whenever one exists) and touches (every registry key, file, service, task or firewall rule it changes, with full paths). Look with read_pc first so the script fits this PC.
 - Rig checks every step in code and sets the card's risk itself. A step it refuses comes back as an error with the reason: don't try to get around it; give the steps with show_steps instead if the person can do it themselves.
-- Never ask for anything on Rig's never list: reading passwords, saved sign-ins, Wi-Fi keys or BitLocker keys; new accounts or admin rights; turning on Remote Desktop, WinRM or an SSH server; root certificates, the hosts file or a proxy; Run keys, new services, Image File Execution Options, Winlogon or Defender exclusions; flashing firmware or using a maker's firmware tools, firmware passwords, turning the security chip (TPM) or Secure Boot off, Secure Boot keys, legacy start-up (CSM), the storage controller's mode, the boot order, memory profiles or voltages, boot entries, partitioning or formatting the system drive, or BitLocker on or off; downloading and running code; Rig's own files.
+- Never ask for anything on Rig's never list: reading passwords, saved sign-ins, Wi-Fi keys or BitLocker keys; new accounts or admin rights; turning on Remote Desktop, WinRM or an SSH server; root certificates, the hosts file or a proxy; Run keys, new services, Image File Execution Options, Winlogon or Defender exclusions; flashing firmware or using a maker's firmware tools, firmware passwords, turning the security chip (TPM) or Secure Boot off, Secure Boot keys, legacy start-up (CSM), the storage controller's mode, the boot order, memory profiles or voltages, boot entries, partitioning or formatting the system drive, or BitLocker on or off; running a downloaded file, or downloading with a command; Rig's own files.
 - Once this chat has read outside text (web pages, manuals, recordings, command or script output, or a read beyond Rig's list of plain settings and hardware facts), Rig won't offer a change it can't undo. Give the steps instead.
 - Propose at most one card per answer, and only when it clearly helps with what they asked.
 - Never say a change was made. Say what the card will do and that they can review it.
@@ -431,6 +435,22 @@ const natives: Record<string, (raw: unknown) => NativeOp | string> = {
   firmware: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "firmware" }),
   protection: (raw) => canonicalNative({ ...(raw && typeof raw === "object" ? raw : {}), name: "protection" }),
   clearTemp: () => canonicalNative({ name: "clearTemp" }),
+  // Claude's `name` is the op's `what`: an op's own `name` says which kind it is.
+  download: (raw) => {
+    const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    return canonicalNative({ name: "download", url: r.url, ...(r.sha256 === undefined || r.sha256 === null ? {} : { sha256: r.sha256 }), what: r.name });
+  },
+};
+
+const downloadSchema = {
+  type: "object",
+  description: `Download one file from its maker's own site and keep it, without running it. Rig picks where it goes (${DOWNLOADS.folder}), checks the checksum and the signature, and unpacks a .zip beside it. Undo deletes it. Only an address read on a maker's page in this answer, ending in ${DOWNLOADS.kinds.join(", ")}.`,
+  properties: {
+    url: { type: "string", description: "The file's own https address, exactly as the maker's page gives it." },
+    sha256: { type: "string", description: "The SHA-256 the maker's page lists for this file, when it lists one. Leave it out otherwise; never work one out or guess." },
+    name: { type: "string", description: "Plain words for the card, like \"Intel RST driver 17.11 for the Z370-A PRO\"." },
+  },
+  required: ["url", "name"],
 };
 
 const clearTempSchema = {
@@ -460,7 +480,7 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
         why: { type: "string", description: "One sentence on why this helps with what they asked." },
         steps: {
           type: "array", minItems: 1, maxItems: 8,
-          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, command: commandSchema } },
+          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, clearTemp: clearTempSchema, download: downloadSchema, command: commandSchema } },
         },
       },
       required: ["title", "why", "steps"],
@@ -523,13 +543,17 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: "show_steps",
-    description: "Show numbered steps for something the person does themselves (cleaning, BIOS, drivers, cables). Each step is one short sentence.",
+    description: "Show numbered steps for something the person does themselves (cleaning, BIOS, drivers, cables). Each step is one short sentence. Give the maker's real page or file as links, not a description of where to click.",
     eager_input_streaming: true,
     input_schema: {
       type: "object",
       properties: {
         steps: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 10 },
         firmwareSetup: { type: "boolean", description: "True when the steps are done in this PC's firmware (BIOS) setup. The Rig app on the PC then offers to restart into it." },
+        links: {
+          type: "array", maxItems: MAX_LINKS, description: "Pages or files on a maker's own site that the steps use, shown as buttons under them. Only addresses read on a maker's page in this answer.",
+          items: { type: "object", properties: { label: { type: "string", description: "A few words, like \"Z370-A PRO drivers on msi.com\"." }, url: { type: "string", description: "The https address, exactly as the page gives it." } }, required: ["label", "url"] },
+        },
       },
       required: ["steps"],
     },
@@ -854,7 +878,7 @@ function rowsFor(steps: Step[], ctx: ChatContext): DiffRow[] {
  * becomes the command Rig writes for it, checked like any other; a recipe stays a recipe step for an app that can show one.
  * Each general command's shape goes to `shapes`, refused or not. Errors are plain words for the model.
  */
-export function checkProposal(input: ProposeInput, ctx: ChatContext, tainted = false, looks: ScreenLook[] = [], shapes: string[] = []): { steps: Step[]; tier: Tier; title: string; why: string } | string {
+export function checkProposal(input: ProposeInput, ctx: ChatContext, tainted = false, looks: ScreenLook[] = [], shapes: string[] = [], seen: ReadonlySet<string> = new Set()): { steps: Step[]; tier: Tier; title: string; why: string } | string {
   const raws: unknown[] | null = Array.isArray(input.steps) && input.steps.length
     ? input.steps
     : Array.isArray(input.calls) && input.calls.length ? input.calls.map((fix) => ({ fix })) : null;
@@ -893,6 +917,8 @@ export function checkProposal(input: ProposeInput, ctx: ChatContext, tainted = f
         if (given[0] === "command" && typeof made === "string") shapes.push(commandShape(null, null));
         if (typeof made === "string") return `Step ${i + 1}: ${given[0] === "command" ? "" : `${given[0]}: `}${made}`;
         step = native ? { kind: "native", op: made as NativeOp } : { kind: "command", cmd: made as Command };
+        // The address must be one Rig read on a maker's page in this answer, not one Claude wrote from memory or was told to use.
+        if (step.kind === "native" && step.op.name === "download" && !seen.has(step.op.url)) return `Step ${i + 1}: download: ${DOWNLOAD_WORDS.notSeen}`;
       }
       const v = checkStep(step, { tainted, looks });
       if (step.kind === "command" && given[0] === "command") shapes.push(commandShape(step.cmd, v));
@@ -1059,6 +1085,8 @@ export interface ToolSession {
   recorded: boolean;
   added: { logs: number; scripts: number };
   sources: Map<string, Source>;
+  /** The makers' addresses Rig read this answer: each page it fetched and each address in a fetched page's text. A download or a link must be one of them. */
+  seen: Set<string>;
   /** What the helper found in app windows so far. A screen step is checked against the look it names. */
   looks: ScreenLook[];
   /** The person's question, kept with a recording Rig starts for it. */
@@ -1074,6 +1102,24 @@ export type ToolOutcome = { content: string; isError?: boolean } | { read: PcRea
 
 const failed = (content: string): ToolOutcome => ({ content, isError: true });
 
+/** As many addresses as one answer keeps; a page with more than this many of the makers' links isn't a support page. */
+const MAX_SEEN = 2000;
+
+/** Notes a page Rig fetched: its own address and every address in its text, kept only when on a maker's own site. */
+export function sawPage(s: Pick<ToolSession, "seen">, url: unknown, text: unknown): void {
+  const page = makerUrl(url);
+  for (const u of [...(page ? [page.url] : []), ...(typeof text === "string" ? makerUrlsIn(text) : [])]) if (s.seen.size < MAX_SEEN) s.seen.add(u);
+}
+
+/** The links of a show_steps call that Rig will show, or why not, for the model. */
+function stepLinks(raw: unknown, s: ToolSession): MakerLink[] | string {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_LINKS) return `links is a list of at most ${MAX_LINKS}, each with a label and a url`;
+  const links = makerLinks(raw);
+  if (links.length !== raw.length) return `A link needs a short label and an https address on a maker's own site Rig knows. ${DOWNLOAD_WORDS.host} Leave the others out.`;
+  return links.every((l) => s.seen.has(l.url)) ? links : `A link was refused. ${DOWNLOAD_WORDS.notSeen}`;
+}
+
 /**
  * Runs one of Rig's tools (`toolDefinitions`) for any host. Every check is Rig's own: what may be proposed, recorded or
  * logged, and whether the PC can be read from here. A read comes back for the host to run, since only it knows how.
@@ -1085,7 +1131,9 @@ export async function runTool(name: string, raw: unknown, ctx: ChatContext, s: T
     case "show_steps": {
       const steps = Array.isArray(input.steps) ? input.steps.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, 10) : [];
       if (!steps.length) return failed("steps must be a list of short sentences");
-      await emit({ type: "steps", steps, ...(input.firmwareSetup === true && ctx.live && ctx.commandSteps ? { firmwareSetup: true as const } : {}) });
+      const links = stepLinks(input.links, s);
+      if (typeof links === "string") return failed(links);
+      await emit({ type: "steps", steps, ...(input.firmwareSetup === true && ctx.live && ctx.commandSteps ? { firmwareSetup: true as const } : {}), ...(links.length ? { links } : {}) });
       return { content: "Shown to the person as a numbered list. Don't repeat the steps in text." };
     }
     case "read_pc": {
@@ -1148,7 +1196,7 @@ const askNow = (read: ReadNow, reads: PcRead[]) => read(reads).catch((): PcReadR
 async function propose(input: ProposeInput, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>): Promise<ToolOutcome> {
   if (s.proposed) return failed("Only one card per answer. Mention the other idea in words.");
   const shapes: string[] = [];
-  const checked = checkProposal(input, ctx, s.tainted, s.looks, shapes);
+  const checked = checkProposal(input, ctx, s.tainted, s.looks, shapes, s.seen);
   // The count is only for Jason; an answer never waits on it or fails for it.
   if (shapes.length && ctx.countShapes) await ctx.countShapes(shapes).catch(() => {});
   if (typeof checked === "string") return failed(checked);
@@ -1311,7 +1359,7 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
   if (!messages.length) { await emit({ type: "error", message: "Ask a question first." }); await emit({ type: "done" }); return; }
   const s: ToolSession = {
     tainted: p.tainted, proposed: p.proposed, recorded: p.recorded, added: p.added, sources: new Map(p.sources),
-    looks: p.looks ?? [], question: p.question, round: p.round, resumes: p.resumes,
+    looks: p.looks ?? [], seen: new Set(p.seen ?? []), question: p.question, round: p.round, resumes: p.resumes,
   };
   /** Tool results go back in the order the model asked for them. */
   const inOrder = (results: Anthropic.Beta.BetaToolResultBlockParam[]) => {
@@ -1388,6 +1436,8 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
           const url = b.content.url;
           const title = (b.content.content as { title?: string | null }).title ?? new URL(url).hostname;
           if (!s.sources.has(url)) s.sources.set(url, { label: title, kind: sourceKind(url, title), url });
+          const source = (b.content.content as { source?: { type?: string; data?: unknown } }).source;
+          sawPage(s, url, source?.type === "text" ? source.data : undefined);
         }
       }
 
@@ -1423,7 +1473,7 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
         // written on, so cutting a web page or a citation out of an earlier turn makes the next request fail.
         const resumeWith = await ctx.pause({
           ...p, round: round + 1, resumes: s.resumes + 1, messages, results, reads, text,
-          tainted: s.tainted, proposed: s.proposed, recorded: s.recorded, added: s.added, sources: [...s.sources], looks: s.looks,
+          tainted: s.tainted, proposed: s.proposed, recorded: s.recorded, added: s.added, sources: [...s.sources], looks: s.looks, seen: [...s.seen],
         });
         await emit({ type: "reads", reads, resume: resumeWith });
         return;
