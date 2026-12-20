@@ -21,6 +21,7 @@ import type { ProbeSpec } from "./probes";
 import type { PcRead } from "./reads";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
+import type { KnownFolderRead } from "./moveFolders";
 import type { NetworkCheckReply } from "./network";
 import type { DevicesReply } from "./devices";
 import type { ChatStore } from "./chats";
@@ -111,6 +112,9 @@ export interface Change {
   /** What Rig found moved after a Windows update (drift.ts). Missing when nothing was. */
   drift?: ChangeDrift;
 }
+
+/** How far a step that copies files has come: bytes copied of all it copies. */
+export interface StepProgress { done: number; total: number }
 
 export interface ApplyMeta { title?: string; why?: string; by: "you" | "rig"; from?: Provenance }
 
@@ -228,6 +232,17 @@ export interface RigClient {
    * like), and when each game in the recorded history last played. Only reads; only for this PC. Missing on the website.
    */
   cleanupSizes?(machineId: string): Promise<CleanupRead>;
+  /**
+   * Desktop and demo: where the person's own folders are (Downloads, Documents, Pictures, Videos, Music, Desktop) and how
+   * much each holds, read by the helper as the person, for the storage map's Make room panel. Only reads; only for this
+   * PC. Missing on the website.
+   */
+  knownFolders?(machineId: string): Promise<KnownFolderRead>;
+  /**
+   * Desktop and demo: how far a step that copies files (a folder move) has come while it runs, in bytes, or null when
+   * none is copying. Read beside the running step, not through the helper, which is busy with it. Missing on the website.
+   */
+  stepProgress?(machineId: string): Promise<StepProgress | null>;
   /**
    * "Is it my PC or my internet?": reads the PC's network adapter and Wi-Fi, and pings its router and the internet from
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.

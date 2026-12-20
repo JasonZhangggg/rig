@@ -2,9 +2,9 @@ import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from 
 import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
-import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type Step, type UndoReply } from "../change";
+import { appliedHelperStep, cardTier, checkStep, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RunResult, type Step, type UndoReply } from "../change";
 import { demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStep, demoUndo } from "./cards";
-import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range } from "../client";
+import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range, type StepProgress } from "../client";
 import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type PC } from "../model";
 import type { Inventory, Sensor, StorageScan, SystemFacts } from "../telemetry";
 import { buildPC, type DayMax, type Identity } from "../view";
@@ -33,7 +33,8 @@ import { cardChip, mainDrive } from "../limits";
 import { demoBackground } from "./background";
 import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRecording } from "./logs";
-import { demoCleanup, demoScan } from "./storage";
+import { DEMO_FULL_FREE_GB, DEMO_PROFILE as DEMO_PROFILE_PATH, demoCleanup, demoKnownFolders, demoScan, type DemoMoved } from "./storage";
+import { canonicalMove, folderBlock, KEEP_FREE_GB, KNOWN_FOLDERS, type KnownFolder, type KnownFolderRead, type MoveFolderOp } from "../moveFolders";
 import type { CleanupRead } from "../freeSpace";
 import type { SettingsRead } from "../windowsSettings";
 import { demoNetwork } from "./network";
@@ -100,7 +101,7 @@ function demoChargeRead(p: DemoPC): ChargeRead | null {
   return { maker, now: on ? "on" : "off", canSet: true };
 }
 
-interface DemoPC { inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number }
+interface DemoPC { inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number } }
 
 /**
  * A busy moment the slow-or-loud check sets going, so it has something to find. `unplugged`: the laptop came off the
@@ -150,8 +151,14 @@ export class DemoClient implements RigClient {
   /** Past Ask conversations, in memory. Atlas starts with a couple. Tests swap it, or take it away as on the website. */
   chatStore?: ChatStore = kvChats(memoryKV());
 
-  constructor() {
+  /**
+   * `atlasFull`: Atlas's C: is nearly full (58 GB free), with big Videos and Downloads folders and games on it and room on
+   * its hard drive, as the website's demo shows it for the storage map's Make room panel. Tests leave it out.
+   */
+  constructor(opts: { atlasFull?: boolean } = {}) {
     const mk = (inv: Inventory, facts: SystemFacts, id: Identity, dust: number): DemoPC => {
+      const full = !!opts.atlasFull && inv.machine.kind === "tower";
+      if (full) inv = { ...inv, volumes: inv.volumes.map((v) => (v.letter === "C:" ? { ...v, freeGb: DEMO_FULL_FREE_GB } : v)) };
       const store = new MemoryStore();
       const recListeners = new Set<(list: RecordingInfo[]) => void>();
       // Atlas starts with the recording its example conversation asked for.
@@ -163,7 +170,7 @@ export class DemoClient implements RigClient {
         source: { events: async (since) => demoEvents(inv.machine.kind, Date.now(), since), processes: async () => demoProcesses(inv, Date.now()) },
         onChange: () => { const p = this.pcs[inv.machine.id]; if (p) recListeners.forEach((cb) => cb(this.recordingList(p))); },
       });
-      return { inv: structuredClone(inv), facts: freshSecurity(structuredClone(facts), Date.now()), id, dust, dayMax: {}, changes: [], alerts: emptyAlertState(), recorder, recListeners, scan: demoScan(inv, Date.now() - 3 * 36e5) };
+      return { inv: structuredClone(inv), facts: freshSecurity(structuredClone(facts), Date.now()), id, dust, dayMax: {}, changes: [], alerts: emptyAlertState(), recorder, recListeners, scan: demoScan(inv, Date.now() - 3 * 36e5, false, full), moves: [], ...(full ? { full } : {}) };
     };
     this.pcs = {
       // Atlas's owner already told Rig which graphics card it is, since Windows' ids don't name it, and which cooler: a
@@ -270,7 +277,7 @@ export class DemoClient implements RigClient {
     p.scan = { ...p.scan, running: true };
     this.emit(machineId);
     await sleep(4000);
-    p.scan = demoScan(p.inv, Date.now());
+    p.scan = demoScan(p.inv, Date.now(), false, p.full, p.moves);
     this.emit(machineId);
   }
 
@@ -443,8 +450,114 @@ export class DemoClient implements RigClient {
     return change;
   }
 
+  /** The demo account's known folders, where they are now and how big, as the helper's worker would read them. */
+  async knownFolders(machineId: string): Promise<KnownFolderRead> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to see its folders.");
+    await sleep(250 * DemoClient.pace);
+    return { folders: demoKnownFolders(p.inv, !!p.full, Object.fromEntries(p.moves.map((m) => [m.id, m.to]))) };
+  }
+
+  /** How far the demo's folder move has come: it copies at a steady pace for a few seconds. */
+  async stepProgress(machineId: string): Promise<StepProgress | null> {
+    const c = this.pcs[machineId]?.copying;
+    if (!c) return null;
+    const share = c.ms > 0 ? Math.min(1, (Date.now() - c.at) / c.ms) : 1;
+    return { done: Math.round(c.total * share), total: c.total };
+  }
+
+  /** Where a known folder is in the demo, and where a move would take it: the helper's read for the card. */
+  private moveRead(p: DemoPC, op: MoveFolderOp): { line: string; folder: ReturnType<typeof demoKnownFolders>[number]; target: string } {
+    const folder = demoKnownFolders(p.inv, !!p.full, Object.fromEntries(p.moves.map((m) => [m.id, m.to]))).find((f) => f.id === op.folder)!;
+    const target = op.to.length === 1 ? `${op.to}:\\Users\\Alex\\${KNOWN_FOLDERS[op.folder].name}` : op.to;
+    return { line: folder.path === target ? folder.path : `${folder.path}\nto ${target}`, folder, target };
+  }
+
+  /** Why the demo's helper wouldn't move this folder, in its words, when it wouldn't. */
+  private moveRefusal(p: DemoPC, op: MoveFolderOp, folder: { path: string; gb: number; oneDrive?: boolean }): string | null {
+    const name = KNOWN_FOLDERS[op.folder].name;
+    if (folder.oneDrive) return folderBlock({ kind: "folder", id: op.folder, name, gb: folder.gb, oneDrive: true })!.why;
+    const letter = `${op.to.charAt(0)}:`;
+    if (folder.path.toUpperCase().startsWith(letter.toUpperCase())) return `${name} is already on ${letter}`;
+    const vol = p.inv.volumes.find((v) => v.letter.toUpperCase() === letter.toUpperCase());
+    if (!vol) return `Rig can't find ${letter} on this PC.`;
+    if (vol.freeGb - folder.gb < KEEP_FREE_GB) return `${letter} has ${Math.round(vol.freeGb)} GB free, and ${name} needs ${Math.round(folder.gb)} GB with room to spare, so Rig didn't move it.`;
+    return null;
+  }
+
+  /** Free space moves with a folder: `sign` 1 for the move, -1 for its undo. */
+  private shiftSpace(p: DemoPC, m: DemoMoved, sign: 1 | -1) {
+    p.inv = { ...p.inv, volumes: p.inv.volumes.map((v) => (v.letter === m.from ? { ...v, freeGb: v.freeGb + sign * m.gb } : v.letter === m.to ? { ...v, freeGb: v.freeGb - sign * m.gb } : v)) };
+    p.scan = demoScan(p.inv, Date.now(), false, p.full, p.moves);
+  }
+
+  private movePreview(p: DemoPC, step: HelperStep, tainted: boolean): PreviewReply {
+    const verdict = checkStep(step, { tainted });
+    if (verdict.status === "refused") return { outcome: "refused", verdict };
+    const op = canonicalMove((step as Extract<HelperStep, { kind: "native" }>).op as unknown as Record<string, unknown>) as MoveFolderOp;
+    const { line, folder } = this.moveRead(p, op);
+    const no = this.moveRefusal(p, op, folder);
+    if (no) return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: `Rig couldn't read what this would change, so there is nothing to approve. ${no}`, commands: [], rulesVersion: verdict.rulesVersion } };
+    const nonce = `demo-move-${uid()}`;
+    this.movesWaiting.set(nonce, { step, read: line });
+    return { outcome: "ready", nonce, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(), verdict, read: line, touches: [] };
+  }
+
+  /** Previewed folder moves by nonce, until applied. */
+  private movesWaiting = new Map<string, { step: HelperStep; read: string }>();
+
+  private async moveApply(id: string, p: DemoPC, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
+    const waiting = this.movesWaiting.get(nonce);
+    if (!waiting || this.used.has(nonce)) return { outcome: "expired" };
+    this.used.add(nonce);
+    this.movesWaiting.delete(nonce);
+    const step = waiting.step as Extract<HelperStep, { kind: "native" }>;
+    const op = step.op as MoveFolderOp;
+    const { folder, target } = this.moveRead(p, op);
+    const ms = 5000 * DemoClient.pace;
+    p.copying = { total: Math.round(folder.gb * 1024 ** 3), at: Date.now(), ms };
+    await sleep(ms);
+    p.copying = undefined;
+    const undoId = `undo-move-${uid()}`;
+    const m = { id: op.folder, name: KNOWN_FOLDERS[op.folder].name, gb: folder.gb, from: `${folder.path.charAt(0).toUpperCase()}:`, to: `${target.charAt(0).toUpperCase()}:`, undoId };
+    p.moves.push(m);
+    this.shiftSpace(p, m, 1);
+    const result: RunResult = { before: waiting.read, after: target, touches: [], output: "", alsoChanged: [] };
+    const undo = { kind: "native" as const, id: undoId, outside: [], fingerprint: `demo-${undoId}`, restorePoint: { seq: 42, name: `Rig: before "${meta.title ?? stepsTitle([step])}"`, at: new Date().toISOString() } };
+    const rows = runRows(result, step);
+    p.changes.unshift({
+      id: uid(), machineId: id, at: new Date().toISOString(), title: meta.title ?? stepsTitle([step]), by: meta.by, status: "applied", why: meta.why ?? "", result: "", diff: rows,
+      tier: 2, applied: [appliedHelperStep(step, undo, rows, { before: result.before, after: result.after })], from: meta.from,
+    });
+    this.emit(id);
+    return { outcome: "applied", result, undo };
+  }
+
+  private async moveUndo(id: string, p: DemoPC, undoId: string): Promise<UndoReply> {
+    const at = p.moves.findIndex((m) => m.undoId === undoId);
+    const c = p.changes.find((x) => x.applied.some((a) => a.undo.kind !== "fix" && a.undo.id === undoId));
+    if (at < 0 || !c || c.status === "undone") return { outcome: "unknown" };
+    const m = p.moves[at];
+    const back = p.inv.volumes.find((v) => v.letter === m.from);
+    if (back && back.freeGb - m.gb < KEEP_FREE_GB) {
+      return { outcome: "failed", error: `${m.from} has ${Math.round(back.freeGb)} GB free, and ${m.name} needs ${Math.round(m.gb)} GB there with room to spare. Make room on ${m.from} first. Nothing moved.` };
+    }
+    p.copying = { total: Math.round(m.gb * 1024 ** 3), at: Date.now(), ms: 4000 * DemoClient.pace };
+    await sleep(4000 * DemoClient.pace);
+    p.copying = undefined;
+    p.moves.splice(at, 1);
+    this.shiftSpace(p, m, -1);
+    c.status = "undone";
+    this.emit(id);
+    return { outcome: "undone", printed: `${DEMO_PROFILE_PATH}\\${m.name}`, left: [] };
+  }
+
   /** Reads the way the helper would for one of the demo's example changes. */
   async previewStep(id: string, step: HelperStep, tainted = false): Promise<PreviewReply> {
+    if (step.kind === "native" && step.op.name === "moveKnownFolder" && this.pcs[id]) {
+      await sleep(300 * DemoClient.pace);
+      return this.movePreview(this.pcs[id], step, tainted);
+    }
     const card = demoCardByStep(step);
     if (!this.pcs[id] || !card) throw new Error("The demo can only read its own example changes.");
     await sleep(300 * DemoClient.pace);
@@ -462,6 +575,7 @@ export class DemoClient implements RigClient {
   /** Answers the way the helper would for one of the demo's example changes. Nothing on the demo PC changes. */
   async applyStep(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
     const p = this.pcs[id];
+    if (p && nonce.startsWith("demo-move-")) return this.moveApply(id, p, nonce, meta);
     const card = demoCardByNonce(nonce);
     if (!p || !card || this.used.has(nonce)) return { outcome: "expired" };
     this.used.add(nonce);
@@ -480,6 +594,7 @@ export class DemoClient implements RigClient {
   }
 
   async undoStep(id: string, undoId: string, force?: boolean): Promise<UndoReply> {
+    if (this.pcs[id] && undoId.startsWith("undo-move-")) return this.moveUndo(id, this.pcs[id], undoId);
     const card = demoCardByUndo(undoId);
     const c = this.pcs[id]?.changes.find((x) => x.applied.some((a) => a.undo.kind !== "fix" && a.undo.id === undoId));
     if (!card || !c || c.status === "undone") return { outcome: "unknown" };

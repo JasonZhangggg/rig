@@ -5,6 +5,7 @@ export * from "./driveName";
 export * from "./smart";
 export * from "./memoryMaker";
 export * from "./roomForGames";
+export * from "./moveFolders";
 export * from "./freeSpace";
 export * from "./space";
 export * from "./actions";

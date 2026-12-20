@@ -3,7 +3,7 @@
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { isAiMode, type AiHost, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun, type McpHost, type McpPeer, scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes } from "@rig/core";
+import { isAiMode, type AiHost, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun, type McpHost, type McpPeer, scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes, type StepProgress } from "@rig/core";
 
 export const inTauri = "__TAURI_INTERNALS__" in window;
 
@@ -25,6 +25,8 @@ export const tauriLink: HelperLink = {
   devices: () => call<unknown>("devices"),
   read: (req: PcReadSpec) => call<{ text: string }>("read", { read: req }).then((r) => r.text),
   step: <K extends keyof StepRpc>(method: K, params: StepRpc[K]["params"]) => call<StepRpc[K]["reply"]>(method, params),
+  // Read beside the helper, which is busy with the move it reports on.
+  progress: () => invoke<StepProgress | null>("step_progress"),
 };
 
 /** Windows asks for permission to run a step that needs admin rights; the helper approves only the step with this hash. */

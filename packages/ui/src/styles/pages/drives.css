@@ -102,3 +102,70 @@
 .fs-card { display: grid; gap: 10px; padding: 4px 0 12px; }
 .fs-card > p { margin: 0; font-size: 14px; }
 .fs-on { font-weight: 500; }
+
+/* Make room on C:: the full drive's bar (what stays, what could move striped, what's free), then one row per thing that
+   could move: its name and where it is, its size as a bar against the biggest, the drive it goes to, and its button.
+   An open row shows both drives before and after, how far a copy has come, and the card or the steps. */
+.sm-room-btn { justify-self: start; }
+.mr .fs-top { align-items: flex-start; }
+.mr-can { display: grid; justify-items: end; gap: 0; margin: 0; text-align: right; font-size: 13px; }
+.mr-can-n { font: var(--t-figure); font-variant-numeric: tabular-nums; color: var(--good-text); }
+.mr-full { display: grid; gap: 6px; margin: 4px 0 8px; }
+.mr-meter { display: flex; gap: 2px; height: 8px; overflow: hidden; border-radius: var(--r-pill); background: transparent; }
+.mr-meter.is-tall { height: 14px; }
+.mr-meter i { flex-basis: 0; min-width: 2px; }
+.mr-meter i:first-child { border-radius: var(--r-pill) 0 0 var(--r-pill); }
+.mr-meter i:last-child { border-radius: 0 var(--r-pill) var(--r-pill) 0; }
+.mr-meter i:only-child { border-radius: var(--r-pill); }
+.mr-stay { background: color-mix(in srgb, var(--data) 45%, var(--surface)); }
+/* What leaves a drive: striped in the amber of a full drive. What lands: the chart's blue. */
+.mr-leaving { background: repeating-linear-gradient(135deg, var(--look) 0 4px, color-mix(in srgb, var(--look) 55%, var(--surface)) 4px 8px); }
+.mr-arriving { background: var(--hi); }
+.mr-free { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.mr-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; color: var(--text-2); font-size: 12px; }
+.mr-key > span { display: inline-flex; align-items: center; gap: 6px; }
+.mr-key i { width: 10px; height: 10px; border-radius: 3px; }
+
+.mr-rows { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.mr-row { border-bottom: 1px solid var(--line); }
+.mr-row:last-child { border-bottom: 0; }
+.mr-line { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(120px, 1fr) minmax(96px, auto) minmax(108px, auto); align-items: center; gap: 6px 16px; padding: 10px 0; }
+.mr-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.mr-name b { font-weight: 500; }
+.mr-chip { font-size: 12px; }
+.mr-meta { flex-basis: 100%; color: var(--text-3); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.mr-size { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.mr-size .mr-meter { display: block; background: color-mix(in srgb, var(--data) 8%, transparent); }
+.mr-size .mr-meter i { display: block; height: 100%; border-radius: var(--r-pill); }
+.mr-gb { min-width: 4.5em; text-align: right; font-weight: 500; }
+.mr-to { color: var(--text-2); font-size: 13px; white-space: nowrap; }
+.mr-pick { display: inline-flex; align-items: center; gap: 6px; }
+.mr-pick select { min-height: 30px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--surface); color: var(--text); font: inherit; }
+.mr-act { justify-self: end; }
+.mr-open { display: grid; gap: 12px; padding: 2px 0 14px; }
+@media (max-width: 760px) {
+  .mr-line { grid-template-columns: minmax(0, 1fr) auto; }
+  .mr-size { grid-column: 1 / -1; grid-row: 2; }
+  .mr-to { grid-row: 3; }
+  .mr-act { grid-row: 3; }
+}
+
+/* Both drives before and after, side by side. */
+.mr-shift { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px 24px; padding: 10px 12px; border-radius: var(--r); background: color-mix(in srgb, var(--data) 5%, transparent); }
+.mr-drive { display: grid; gap: 6px; }
+.mr-drive-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 13px; }
+.mr-gain { color: var(--good-text); }
+
+/* A copy under way: how far it has come, as a bar and in bytes. */
+.mr-copy { display: grid; gap: 6px; }
+.mr-copy-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: 14px; }
+.mr-copy .mr-meter { display: block; height: 10px; background: color-mix(in srgb, var(--data) 10%, transparent); }
+.mr-copy .mr-meter i { display: block; height: 100%; border-radius: var(--r-pill); transition: width .4s var(--ease-out); }
+.mr-copy .mr-meter i.is-waiting { opacity: .35; animation: sm-scan 1.4s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .mr-copy .mr-meter i { transition: none; } .mr-copy .mr-meter i.is-waiting { animation: none; } }
+.mr-copy-note { margin: 0; font-size: 12px; }
+
+.mr-steps { display: grid; gap: 8px; }
+.mr-steps > p { margin: 0; font-size: 14px; line-height: 1.45; }
+.mr-steps-head { font-weight: 500; }
+.mr-steps .f-link { justify-self: start; }
