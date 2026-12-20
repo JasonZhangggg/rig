@@ -111,7 +111,7 @@ if (prefix.startsWith("before")) {
     const sheet = p.getByRole("dialog");
     await sheet.getByText(/Here's|Nothing looks wrong|The fans/).first().waitFor({ timeout: 15000 });
     await wait(3000);
-    await crop("02-slow-loud", sheet.locator(".sheet"));
+    await crop("02-slow-loud", sheet);
   });
 } else if (video) {
   const { go } = await open("demo-atlas");
@@ -124,7 +124,7 @@ if (prefix.startsWith("before")) {
     const cause = sheet.getByText("Microsoft Excel isn't responding", { exact: true });
     await cause.waitFor({ timeout: 15000 });
     await wait(2500);
-    await sheet.locator("li", { has: cause }).getByRole("button", { name: "Show the app" }).click();
+    await sheet.getByRole("button", { name: "Show the app" }).first().click();
     await p.getByRole("list", { name: "Apps" }).waitFor({ timeout: 15000 });
     await wait(2500);
     await rowOf("Microsoft Excel").getByRole("button", { name: "End this app…" }).click();
@@ -151,10 +151,10 @@ if (prefix.startsWith("before")) {
       await crop("03-apps", p.locator(".rn-list-box"));
     });
     await step("sort", async () => {
-      await p.getByRole("button", { name: "Memory", exact: true }).click();
+      await p.locator(".rn-cols").getByRole("button", { name: "Memory", exact: true }).click();
       await wait(1200);
       await crop("04-sort-memory", p.locator(".rn-list-box").getByRole("list", { name: "Apps" }));
-      await p.getByRole("button", { name: "Processor", exact: true }).click();
+      await p.locator(".rn-cols").getByRole("button", { name: "Processor", exact: true }).click();
       await wait(600);
     });
     await step("excel", async () => {
@@ -204,7 +204,7 @@ if (prefix.startsWith("before")) {
       const sheet = p.getByRole("dialog");
       await sheet.getByText("Microsoft Excel isn't responding", { exact: true }).waitFor({ timeout: 15000 });
       await wait(3000);
-      await crop("13-slow-loud", sheet.locator(".sheet"));
+      await crop("13-slow-loud", sheet);
       await sheet.getByRole("button", { name: "Show the app" }).first().click();
       await p.getByRole("list", { name: "Apps" }).waitFor({ timeout: 15000 });
       await wait(1500);
