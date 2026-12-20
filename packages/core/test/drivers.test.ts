@@ -148,8 +148,9 @@ describe("switching a driver and removing old versions", () => {
     const after = "NVIDIA GeForce RTX 4070 SUPER: driver 32.0.15.6094 (2026-08-27, oem31.inf, NVIDIA); oem31.inf is 32.0.15.6094 (2026-08-27, NVIDIA)";
     expect(parseSwitchLine(before)?.device).toBe("NVIDIA GeForce RTX 4070 SUPER");
     const op = { name: "driverVersion" as const, device: GPU, inf: "oem31.inf" };
-    expect(nativeRows(op, before)).toEqual([["Driver", "565.90 (Oct 22, 2026)", "560.94 (Aug 27, 2026)"]]);
-    expect(nativeRows(op, before, after)).toEqual([["Driver", "565.90 (Oct 22, 2026)", "560.94 (Aug 27, 2026)"]]);
+    const rows = [["Driver", "565.90", "560.94"], ["Driver date", "Oct 22, 2026", "Aug 27, 2026"]];
+    expect(nativeRows(op, before)).toEqual(rows);
+    expect(nativeRows(op, before, after)).toEqual(rows);
     expect(nativeRows(op)).toEqual([["Driver", "As it is now", "oem31.inf"]]);
     const line = "oem19.inf: nv_dispi.inf 32.0.15.5612, 1352000000 bytes; oem8.inf: e2f.inf 1.1.4.43, 2100000 bytes";
     expect(parseCleanupLine(line)).toHaveLength(2);
@@ -181,7 +182,7 @@ describe("the demo", () => {
     const preview = await c.previewStep!("demo-atlas", step);
     expect(preview.outcome).toBe("ready");
     if (preview.outcome !== "ready") return;
-    expect(nativeRows(step.op, preview.read)).toEqual([["Driver", "565.90 (Oct 22, 2026)", "560.94 (Aug 27, 2026)"]]);
+    expect(nativeRows(step.op, preview.read)).toEqual([["Driver", "565.90", "560.94"], ["Driver date", "Oct 22, 2026", "Aug 27, 2026"]]);
     const applied = await c.applyStep!("demo-atlas", preview.nonce, { title: "Rolled back", by: "you" });
     expect(applied.outcome).toBe("applied");
     const after = await c.drivers!("demo-atlas");

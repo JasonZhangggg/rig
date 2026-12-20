@@ -187,13 +187,15 @@ function Cleanup({ read, onClose, onDone }: { read: DriversRead; onClose: () => 
   // The one a roll back would go to stays, unless the person ticks it too.
   const [picked, setPicked] = useState(() => new Set(old.filter((o) => !o.newest).map((o) => o.pkg.inf)));
   const [keep, setKeep] = useState(true);
-  const [review, setReview] = useState(false);
+  // What the card removes, fixed when the person asks for it: once it runs, the read no longer lists those packages,
+  // and the card has to keep showing what it did, with its Undo.
+  const [review, setReview] = useState<{ infs: string[]; keep: boolean } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
   const total = old.reduce((n, o) => n + (o.pkg.bytes ?? 0), 0);
   const chosen = old.filter((o) => picked.has(o.pkg.inf));
   const bytes = chosen.reduce((n, o) => n + (o.pkg.bytes ?? 0), 0);
-  const flip = (inf: string) => { const next = new Set(picked); if (next.has(inf)) next.delete(inf); else next.add(inf); setPicked(next); setReview(false); };
+  const flip = (inf: string) => { const next = new Set(picked); if (next.has(inf)) next.delete(inf); else next.add(inf); setPicked(next); setReview(null); };
   const infs = chosen.map((o) => o.pkg.inf);
   return (
     <div className="drv-clean" role="region" aria-label="Remove old versions" tabIndex={-1} ref={ref}>
@@ -214,17 +216,18 @@ function Cleanup({ read, onClose, onDone }: { read: DriversRead; onClose: () => 
         ))}
       </ul>
       <label className="drv-keep">
-        <input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); setReview(false); }} />
+        <input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); setReview(null); }} />
         <span>Keep a copy so this can be undone<span className="faint"> · in {DRIVER_WORDS.copies}, taking the same space until you delete it</span></span>
       </label>
       {!review ? (
         <div className="drv-acts">
           <button type="button" className="btn ghost sm" onClick={onClose}>Not now</button>
-          <button type="button" className="btn primary sm" disabled={!infs.length} onClick={() => setReview(true)}>{infs.length === 1 ? "Remove 1 old version…" : `Remove ${infs.length} old versions…`}</button>
+          <button type="button" className="btn primary sm" disabled={!infs.length} onClick={() => setReview({ infs, keep })}>{infs.length === 1 ? "Remove 1 old version…" : `Remove ${infs.length} old versions…`}</button>
         </div>
       ) : (
-        <DriverCard key={`${infs.join(",")}:${keep}`} step={{ kind: "native", op: { name: "driverCleanup", infs, keep } }} title={`Removed ${infs.length === 1 ? "an old driver version" : `${infs.length} old driver versions`}`}
-          why="You chose old driver versions no device uses on the Devices tab." onClose={() => setReview(false)} onDone={() => { onDone(); }} />
+        <DriverCard key={`${review.infs.join(",")}:${review.keep}`} step={{ kind: "native", op: { name: "driverCleanup", infs: review.infs, keep: review.keep } }}
+          title={`Removed ${review.infs.length === 1 ? "an old driver version" : `${review.infs.length} old driver versions`}`}
+          why="You chose old driver versions no device uses on the Devices tab." onClose={() => setReview(null)} onDone={onDone} />
       )}
     </div>
   );

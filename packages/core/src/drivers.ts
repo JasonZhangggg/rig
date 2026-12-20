@@ -387,13 +387,16 @@ export function parseCleanupLine(line: string | undefined): CleanupItem[] {
   });
 }
 
-const lineWords = (p: PackageLine) => packageWords(p);
-
+/**
+ * Two rows: the version, then the maker's date, each now and after. The card's big read-back shows the first, which has
+ * room for a version and not a date beside it.
+ */
 function switchRows(op: DriverVersionOp, before?: string, after?: string): [string, string, string][] {
   const b = parseSwitchLine(before), a = parseSwitchLine(after);
-  const now = b ? lineWords(b.now) : "As it is now";
-  const to = a ? lineWords(a.now) : b?.to ? lineWords(b.to) : op.inf;
-  return [["Driver", now, to]];
+  const to = a?.now ?? b?.to;
+  const rows: [string, string, string][] = [["Driver", b ? versionWords(b.now) : "As it is now", to ? versionWords(to) : op.inf]];
+  if (b && to) rows.push(["Driver date", dateWords(b.now.date) || "Not given", dateWords(to.date) || "Not given"]);
+  return rows;
 }
 
 /** What the store holds of the named packages, in words: "2 in the store, 2.7 GB". */
