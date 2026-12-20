@@ -98,12 +98,14 @@ const finish = async () => { if (ctx) await ctx.close(); await b.close(); };
     // After: wait for the settings and the manual links, which come from a search of the manual.
     await p.getByRole("region", { name: "BIOS", exact: true }).getByText("Secure Boot", { exact: true }).waitFor({ timeout: 8000 }).catch(() => {});
     await p.getByRole("button", { name: /in your manual, page/ }).first().waitFor({ timeout: 8000 }).catch(() => {});
+    await p.getByRole("button", { name: "Boot mode in your manual, page 3" }).waitFor({ timeout: 8000 }).catch(() => {});
     await wait(800);
     await p.evaluate(() => scrollTo(0, 0));
     await shot("01-bios-tab", { fullPage: true });
     await crop("02-bios-panel", p.getByRole("tabpanel", { name: "BIOS" }));
   });
   await step("card", async () => crop("03-bios-card", p.getByRole("region", { name: "BIOS", exact: true })));
+  await step("tiles", async () => crop("03b-bios-tiles", p.getByRole("list", { name: "BIOS settings at a glance" })));
   await step("restart", async () => crop("04-restart-card", p.getByRole("region", { name: "Restart into BIOS" })));
   await step("restart-read", async () => {
     const card = p.getByRole("region", { name: "Restart into BIOS" });
@@ -113,12 +115,12 @@ const finish = async () => { if (ctx) await ctx.close(); await b.close(); };
     await crop("05-restart-ready", card);
   });
   await step("manual", async () => {
-    await p.getByRole("button", { name: "Secure Boot in your manual, page 2" }).click();
+    await p.getByRole("button", { name: "Virtualization in your manual, page 6" }).click();
     await p.getByRole("textbox", { name: "Page number" }).waitFor({ timeout: 10000 });
     await wait(2500);
     await shot("06-manual-page");
     const again = p.getByRole("button", { name: "Try again" });
-    if (await again.count()) { console.log("MANUAL page 2 didn't draw; trying again"); await again.click(); await wait(4000); await shot("06b-manual-page-again"); }
+    if (await again.count()) { console.log("MANUAL page 6 didn't draw; trying again"); await again.click(); await wait(4000); await shot("06b-manual-page-again"); }
     await p.keyboard.press("Escape");
     await wait(800);
   });
@@ -130,7 +132,7 @@ const finish = async () => { if (ctx) await ctx.close(); await b.close(); };
     await btn.waitFor({ timeout: 8000 });
     await btn.click();
     await p.getByText("Set Secure Boot to Enabled.").first().waitFor({ timeout: 20000 });
-    await p.getByRole("button", { name: "Restart into firmware setup" }).first().waitFor({ timeout: 15000 });
+    await p.locator(".msg.claude").last().getByRole("button", { name: "Restart into BIOS" }).waitFor({ timeout: 15000 });
     await wait(1500);
     await shot("07-show-me-how");
     await crop("08-show-me-how-steps", p.locator(".msg.claude").last(), 20, 2000);
