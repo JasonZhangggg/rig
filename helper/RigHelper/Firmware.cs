@@ -338,7 +338,7 @@ public static class Firmware
     {
         if (enc == "off") return null;
         string state = enc == "on" ? $"Drive encryption (BitLocker or device encryption) is on for drive {SystemDrive()}" : $"Rig couldn't tell whether drive encryption (BitLocker or device encryption) is on for drive {SystemDrive()}";
-        return $"{state}, so Rig won't {wont}: a firmware change can make Windows ask for the recovery key at the next start. Have your recovery key ready, then {next}.";
+        return $"{state}, so Rig won't {wont}: a firmware change can make Windows ask for the BitLocker recovery key at the next start. First make sure your recovery key is saved (Rig's Safety tab shows whether it's in your Microsoft account), then {next}.";
     }
 
     public static string Tpm()

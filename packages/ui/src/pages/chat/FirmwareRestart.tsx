@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { dateText } from "../../dateText";
-import { RESTART_WORDS, type ChatMessage } from "@rig/core";
+import { RESTART_WORDS, type ChatMessage, type RestartState } from "@rig/core";
 import { ChangeList, nativeParts } from "../../components/change";
-import { useActions, useStillPC } from "../../state";
+import { BIOS_TAB, useActions, useAppSelector, useStillPC } from "../../state";
 
 const part = nativeParts.restartToFirmware;
 const op = { name: "restartToFirmware" } as const;
@@ -25,31 +25,55 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 
 /** The app's own button under firmware setup steps. It takes nothing from the chat: Rig reads first, Windows asks, and the restart waits a minute with Cancel. */
 export function FirmwareRestart({ m }: { m: ChatMessage }) {
-  const { client, firmwareRestart } = useActions();
+  return <RestartCard r={m.restart ?? {}} id={m.id} offer={(name) => `Rig can restart ${name} into firmware setup for you.`} button="Restart into firmware setup" />;
+}
+
+/** The same restart on the board's BIOS tab, where the person already looks at the BIOS: no chat needed. */
+export function BiosRestart() {
+  const r = useAppSelector((c) => c.data.biosRestart, Object.is);
+  return (
+    <section className="bios-restart" aria-label="Restart into BIOS">
+      <RestartCard r={r} id={BIOS_TAB} offer={(name) => `BIOS settings are changed in its setup screen. Rig can restart ${name} into it for you.`} button="Restart into BIOS" />
+    </section>
+  );
+}
+
+/** Why the restart was refused: drive encryption on or not known. The card then points to where the recovery key is checked. */
+const aboutEncryption = (why: string) => /drive encryption/i.test(why);
+
+function RestartCard({ r, id, offer, button }: { r: RestartState; id: string; offer: (name: string) => string; button: string }) {
+  const { client, firmwareRestart, go } = useActions();
   const pc = useStillPC();
   const [busy, setBusy] = useState(false);
   const [ticked, setTicked] = useState(false);
-  const r = m.restart ?? {};
   const a = r.outcome?.apply;
   const set = a?.outcome === "applied" && r.outcome?.undo?.outcome !== "undone";
   const over = set && !!r.at && Date.now() - Date.parse(r.at) > OVER_MS;
   const left = useSecondsLeft(r.at, set && !over);
   if (!client.caps.applyChanges) return null;
-  const act = (what: Parameters<typeof firmwareRestart>[1]) => { setBusy(true); void firmwareRestart(m.id, what).finally(() => setBusy(false)); };
+  const act = (what: Parameters<typeof firmwareRestart>[1]) => { setBusy(true); void firmwareRestart(id, what).finally(() => setBusy(false)); };
 
   if (!r.preview) {
     return (
       <div className="proposal-foot restart-offer">
-        <span className="faint">Rig can restart {pc.name} into firmware setup for you.</span>
-        <button className="btn sm" type="button" disabled={busy} onClick={() => act("read")}>{busy ? "Checking…" : "Restart into firmware setup"}</button>
+        <span className="faint">{offer(pc.name)}</span>
+        <button className="btn sm" type="button" disabled={busy} onClick={() => act("read")}>{busy ? "Checking…" : button}</button>
       </div>
     );
   }
   if (r.preview.outcome === "refused") {
+    const why = r.preview.verdict.refused;
     return (
       <div className="proposal restart-card">
         <div className="proposal-head"><h3>{part.title(op)}</h3><span className="state-word">Nothing changed</span></div>
-        <div className="cc-facts"><p className="cc-refused">{r.preview.verdict.refused}</p></div>
+        <div className="cc-facts"><p className="cc-refused">{why}</p></div>
+        {aboutEncryption(why) && (
+          <div className="proposal-foot">
+            <span className="faint">Rig never reads the key itself.</span>
+            <button className="btn sm" type="button" onClick={() => go("safety")}>Check your recovery key</button>
+            <button className="f-link" type="button" disabled={busy} onClick={() => act("read")}>Check again</button>
+          </div>
+        )}
       </div>
     );
   }

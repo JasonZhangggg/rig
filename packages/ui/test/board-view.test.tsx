@@ -418,6 +418,38 @@ describe("The motherboard on My PC", () => {
     await waitFor(() => expect(board.calls.filter(([n]) => n === "highlight").at(-1)).toEqual(["highlight", { id: "io" }]));
   });
 
+  it("restarts into BIOS from the BIOS tab with the chat's read and Windows' prompt, keeps Cancel across tabs, and says setup won't open after Cancel", async () => {
+    const client = await openBoard();
+    const preview = vi.spyOn(client, "previewStep");
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const card = await screen.findByRole("region", { name: "Restart into BIOS" });
+    expect(within(card).getByText("BIOS settings are changed in its setup screen. Rig can restart Atlas into it for you.")).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Restart into BIOS" }));
+    // The same op as the chat's button, its name alone.
+    expect(preview).toHaveBeenCalledWith("demo-atlas", { kind: "native", op: { name: "restartToFirmware" } }, false);
+    fireEvent.click(await within(card).findByRole("button", { name: "Restart in 1 minute" }, { timeout: 4000 }));
+    expect((await within(card).findByRole("timer", {}, { timeout: 4000 })).textContent).toMatch(/^Restarting in (1:00|0:5\d)\. Save your work now\. Firmware setup opens next\.$/);
+    // Leaving the tab during the minute keeps the countdown and its Cancel.
+    fireEvent.click(screen.getByRole("tab", { name: "Slots" }));
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel restart" }));
+    expect(await screen.findByText("Restart cancelled. Atlas starts Windows as usual next time.", {}, { timeout: 4000 })).toBeTruthy();
+  });
+
+  it("says why the BIOS tab won't restart while drive encryption is on, and points to the recovery key", async () => {
+    const client = await openBoard();
+    const refused = "Drive encryption (BitLocker or device encryption) is on for drive C:, so Rig won't restart into firmware setup: a firmware change can make Windows ask for the BitLocker recovery key at the next start. First make sure your recovery key is saved (Rig's Safety tab shows whether it's in your Microsoft account), then press the PC's setup key (often Del, F2 or F10) as it starts.";
+    vi.spyOn(client, "previewStep").mockResolvedValue({ outcome: "refused", verdict: { status: "refused", why: "refused", refused, commands: [], rulesVersion: 1 } } as never);
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const card = await screen.findByRole("region", { name: "Restart into BIOS" });
+    fireEvent.click(within(card).getByRole("button", { name: "Restart into BIOS" }));
+    expect(await within(card).findByText(refused)).toBeTruthy();
+    expect(within(card).getByText("Nothing changed")).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Restart in 1 minute" })).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Check your recovery key" }));
+    await waitFor(() => expect(location.hash).toBe("#safety"));
+  });
+
   it("keeps the BIOS tab quiet about age while the BIOS is recent", async () => {
     await openBoard();
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
