@@ -295,12 +295,12 @@ describe("your own Claude Code", () => {
     expect(events.slice(-2)).toEqual([{ type: "seal", seal: SEAL.clean }, { type: "done" }]);
   });
 
-  it("counts a web search as outside text, so a change that can't be undone is refused after it", async () => {
+  it("counts a web search as outside text, so a change that can't be undone after it asks for its typed word", async () => {
     const fake = claudeCode(() => searchedThen("propose_change", deleteFolder, "Delete that folder yourself if you're sure."));
     const { ai, live } = await claudeCodeAi(fake);
     const events = await collect(ai, live);
-    expect(of(events, "proposal")).toEqual([]);
-    expect(JSON.stringify(fake.answers)).toContain("Rig has read text from outside in this chat");
+    expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
+    expect(JSON.stringify(fake.answers)).toContain("This chat has read outside text");
     expect(of(events, "activity").map((e) => e.text)).toContain("Searching the web for “clean up old installers”");
     expect(of(events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
   });
@@ -330,7 +330,7 @@ describe("your own Claude Code", () => {
     expect(of(await collect(c.ai, c.live), "proposal")).toEqual([]);
   });
 
-  it("offers a change that can't be undone when nothing outside was read, and not on a later answer after one that was", async () => {
+  it("offers a change that can't be undone when nothing outside was read, and marks it on a later answer after one that was", async () => {
     const card: Lines = captured().map((l) => l.replaceAll("Turn on Game Mode", deleteFolder.title)).map((l) => {
       const line = JSON.parse(l);
       for (const c of line.message?.content ?? []) if (c.type === "tool_use") c.input = deleteFolder;
@@ -338,9 +338,11 @@ describe("your own Claude Code", () => {
       return line;
     });
     const { ai, live } = await claudeCodeAi(claudeCode(() => card));
-    expect(of(await collect(ai, live), "proposal")).toMatchObject([{ proposal: { tier: 3 } }]);
+    const clean = of(await collect(ai, live), "proposal");
+    expect(clean).toMatchObject([{ proposal: { tier: 3 } }]);
+    expect(clean[0].proposal.tainted).toBeUndefined();
     const after = await collect(ai, { ...live, messages: [...ask("Clean up"), { from: "rig", text: "I searched.", seal: SEAL.tainted }, ...ask("Delete it then")] });
-    expect(of(after, "proposal")).toEqual([]);
+    expect(of(after, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
   });
 
   it("answers Rig's tools only for the run's own session, and taints a call it can't place in Claude Code's stream", async () => {
@@ -450,14 +452,14 @@ describe("Rig's tools in your own Claude app", () => {
     expect(seen.at(-1)).toBe(3);
   });
 
-  it("refuses a change that can't be undone, since Rig can't see what else Claude read", async () => {
+  it("marks a change that can't be undone so its card asks for the typed word, since Rig can't see what else Claude read", async () => {
     const { ai, call } = await mcpAi();
     const r = await call("propose_change", deleteFolder);
-    expect(r.isError).toBe(true);
-    expect(r.content[0].text).toContain("Rig has read text from outside in this chat");
+    expect(r.isError).toBeUndefined();
+    expect(r.content[0].text).toContain("This chat has read outside text");
     const [entry] = ai.mcp!.activity();
-    expect(entry.proposal).toBeUndefined();
-    expect(entry.error).toContain("Rig has read text from outside in this chat");
+    expect(entry.proposal).toMatchObject({ tier: 3, tainted: true });
+    expect(entry.error).toBeUndefined();
   });
 
   it("refuses its tools when the person picked another way", async () => {

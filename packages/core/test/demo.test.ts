@@ -192,12 +192,13 @@ describe("the demo's approval cards", () => {
     expect((await demo.changes("demo-atlas"))[0].status).toBe("undone");
   });
 
-  it("refuses a tier 3 card when the chat read outside text", async () => {
+  it("shows a tier 3 card, with why it asks for the word, when the chat read outside text", async () => {
     const { demoCards } = await import("../src/demo");
     const demo = new DemoClient();
     const uninstall = demoCards.find((c) => c.key === "uninstall")!;
     const read = await demo.previewStep("demo-atlas", { kind: "command", cmd: uninstall.cmd }, true);
-    expect(read.outcome === "refused" && read.verdict.why).toBe("tainted");
+    expect(read.outcome === "ready" && read.verdict.tier).toBe(3);
+    expect(read.outcome === "ready" && read.verdict.reasons.join(" ")).toContain("asks you to type the word");
     expect((await demo.previewStep("demo-atlas", { kind: "command", cmd: uninstall.cmd }, false)).outcome).toBe("ready");
   });
 });

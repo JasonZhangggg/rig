@@ -70,14 +70,14 @@ describe("reading the PC while answering, from the Rig app on it", () => {
     expect(lastToolResults(t.seen[1])).toContain("At most 6 reads at a time.");
   });
 
-  it("counts a look that isn't clean as outside text, so a change that can't be undone is refused after it", async () => {
+  it("counts a look that isn't clean as outside text, so a change that can't be undone after it asks for its typed word", async () => {
     const t = await askOnPc(
       [{ tool: { name: "drive_app", input: lookAt } }, { tool: { name: "propose_change", input: { title: "Delete", why: "x", steps: [{ command: deleteFolder }] } } }, { text: "." }],
       (r) => ({ id: r.id, ok: true, text: "", look: { ...look, clean: false } }),
     );
     expect(lastToolResults(t.seen[1])).toContain("this chat now counts as having read outside text");
-    expect(lastToolResults(t.seen[2])).toContain("Rig has read text from outside in this chat");
-    expect(of(t.events, "proposal")).toHaveLength(0);
+    expect(lastToolResults(t.seen[2])).toContain("This chat has read outside text and this change can't be undone, so its card says so and asks the person to type a word");
+    expect(of(t.events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
   });
 });
 
@@ -100,9 +100,14 @@ describe("Rig's tools for another host", () => {
     expect(await runTool("propose_change", input, ctx, s, emit, new Date())).toEqual({ content: "Only one card per answer. Mention the other idea in words.", isError: true });
   });
 
-  it("refuses a change that can't be undone once the session has read outside text", async () => {
-    const out = await runTool("propose_change", { title: "Delete", why: "x", steps: [{ command: deleteFolder }] }, await pc(), session({ tainted: true }), () => {}, new Date());
-    expect(out).toMatchObject({ isError: true, content: expect.stringContaining("Rig has read text from outside in this chat") });
+  it("offers a change that can't be undone once the session has read outside text, marked so its card asks for the typed word", async () => {
+    const events: ChatEvent[] = [];
+    const out = await runTool("propose_change", { title: "Delete", why: "x", steps: [{ command: deleteFolder }] }, await pc(), session({ tainted: true }), (e) => { events.push(e); }, new Date());
+    expect(out).toEqual({ content: expect.stringContaining("This chat has read outside text and this change can't be undone, so its card says so and asks the person to type a word") });
+    expect(of(events, "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true } }]);
+    // A hard block stays refused, whatever the session has read.
+    const blocked = await runTool("propose_change", { title: "Keys", why: "x", steps: [{ command: { ...deleteFolder, run: "cmdkey /list" } }] }, await pc(), session({ tainted: true }), () => {}, new Date());
+    expect(blocked).toMatchObject({ isError: true, content: expect.stringContaining("reads or changes saved passwords") });
   });
 
   it("hands a read back to the host, which runs it on the PC and gets the same fenced answer", async () => {

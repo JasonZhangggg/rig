@@ -50,6 +50,25 @@ describe("CIM reads", () => {
     expect(taints({ kind: "cim", class: "MSFT_NetFirewallRule", namespace: "root\\StandardCimv2" })).toBe(true);
     expect(taints({ kind: "cim", class: "Win32_Process", properties: ["Name"] })).toBe(true);
   });
+
+  it("reads drive health, partitions and restore points, which PowerShell reads can't without admin rights", () => {
+    const storage = "root\\Microsoft\\Windows\\Storage";
+    for (const cls of ["MSFT_Disk", "MSFT_Partition", "MSFT_Volume", "MSFT_PhysicalDisk", "MSFT_StorageReliabilityCounter"]) {
+      expect(read({ kind: "cim", class: cls, namespace: storage })).toMatchObject({ class: cls, namespace: storage });
+    }
+    expect(taints({ kind: "cim", class: "MSFT_StorageReliabilityCounter", namespace: storage, properties: ["DeviceId", "Wear", "Temperature", "ReadErrorsTotal"] })).toBe(false);
+    expect(taints({ kind: "cim", class: "MSFT_Partition", namespace: storage })).toBe(false);
+    // A volume's label and a pool disk's name are typed in by whoever set them up.
+    expect(taints({ kind: "cim", class: "MSFT_Volume", namespace: storage, properties: ["DriveLetter", "SizeRemaining"] })).toBe(false);
+    expect(taints({ kind: "cim", class: "MSFT_Volume", namespace: storage, properties: ["FileSystemLabel"] })).toBe(true);
+    expect(taints({ kind: "cim", class: "MSFT_PhysicalDisk", namespace: storage, properties: ["MediaType", "HealthStatus"] })).toBe(false);
+    expect(taints({ kind: "cim", class: "MSFT_PhysicalDisk", namespace: storage })).toBe(true);
+    // A restore point's description is written by whatever app made it.
+    expect(read({ kind: "cim", class: "SystemRestore", namespace: "root\\default" })).toMatchObject({ class: "SystemRestore" });
+    expect(taints({ kind: "cim", class: "SystemRestore", namespace: "root\\default", properties: ["SequenceNumber", "CreationTime", "RestorePointType"] })).toBe(false);
+    expect(taints({ kind: "cim", class: "SystemRestore", namespace: "root\\default", properties: ["Description"] })).toBe(true);
+    expect(refused({ kind: "cim", class: "SystemRestore" })).toContain("doesn't read");
+  });
 });
 
 describe("registry reads", () => {
