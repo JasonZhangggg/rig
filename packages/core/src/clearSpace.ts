@@ -20,6 +20,7 @@
 import type { NativeRule } from "./change";
 import type { DiffRow } from "./model";
 import { spaceText } from "./space";
+import { textOnNeverList } from "./check";
 
 // ----- cleanup -----
 
@@ -205,7 +206,8 @@ export const recycleRule: NativeRule<RecycleOp> = {
   tier: (op) => (op.action === "empty" ? 3 : 2),
   reasons: (op) => [op.action === "empty" ? RECYCLE_WORDS.emptyTier : RECYCLE_WORDS.sendTier],
   title: (op) => (op.action === "empty" ? "Emptied the Recycle Bin" : `Sent ${op.paths.length === 1 ? fileName(op.paths[0]) : itemsWord(op.paths.length)} to the Recycle Bin`),
-  touches: (op) => (op.action === "send" ? op.paths.map((p) => ({ kind: "other" as const, name: p })) : []),
+  // Each path is held to the never list, so Rig's own files never go (the helper's check gives the same).
+  never: (op) => (op.action === "send" ? op.paths.map((p) => textOnNeverList(p, "run")).find((x) => x) ?? null : null),
   rows: recycleRows,
 };
 
@@ -285,6 +287,8 @@ export interface DupeGroup {
   bytes: number;
   /** Newest first: the first is the one Rig keeps. */
   files: { path: string; modified: number }[];
+  /** Too big to read whole in time: the same size, and the same at 256 places along each file. Never ticked for the person. */
+  sampled?: true;
 }
 export interface DupeRead {
   /** Most space wasted first. */
@@ -310,7 +314,7 @@ export function cleanDupes(raw: unknown): DupeRead {
     });
     const unique = files.filter((f, i) => files.findIndex((o) => o.path.toLowerCase() === f.path.toLowerCase()) === i);
     if (unique.length < 2) continue;
-    groups.push({ bytes, files: unique.sort((a, b) => b.modified - a.modified) });
+    groups.push({ bytes, files: unique.sort((a, b) => b.modified - a.modified), ...(g.sampled === true ? { sampled: true as const } : {}) });
   }
   groups.sort((a, b) => b.bytes * (b.files.length - 1) - a.bytes * (a.files.length - 1));
   const looked = (Array.isArray(r.looked) ? r.looked : []).filter((l): l is string => typeof l === "string" && l.length > 0 && l.length <= 80);
