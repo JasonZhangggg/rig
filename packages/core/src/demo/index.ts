@@ -67,6 +67,10 @@ import type { DevicesReply } from "../devices";
 import type { FirmwareState } from "../biosCard";
 import { demoDeviceCard, demoDevices, demoLevels } from "./devices";
 import { endpointFlow, type SoundFlow, type SoundTestReply } from "../sound";
+import { demoGameReady, demoScreensRead, demoSgiFor, DemoSgiOps, isSgiOp, type DemoSgi } from "./screensInput";
+import type { ScreensRead } from "../screens";
+import type { InputRead } from "../inputSettings";
+import type { GameReadyRead } from "../gameReady";
 import { demoSeedResults, demoTestSource } from "./tests";
 import { TestRunner } from "../testRun";
 import { checkTestRequest, testableDrives, type TestRequest, type TestView, type TestsOff } from "../pcTest";
@@ -200,7 +204,7 @@ function demoRestoreApplied(facts: SystemFacts, key: string, now: number) {
   }
 }
 
-interface DemoPC { /** The restore point the helper last made or named before a change (its restore.json). */ lastPoint?: RestorePoint; /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number }; /** What's on its drives, folder by folder, once the drill-down first opens. */ space?: Record<string, DemoNode>; /** Old versions of updates were cleared once already. */ updatesTidied?: boolean; /** Gigabytes left in each safe-to-clear place the demo cleared, by kind. */ cleanLeft?: Partial<Record<SpotKind, number>>; /** The Recycle Bin's gigabytes on each drive, once it changed, with what was sent there by undo id. */ bin?: { gb: Record<string, number>; held: Map<string, { taken: { node: DemoNode; parent: string; at: number }[]; drive: string; gb: number }[]> }; /** When Windows last started, and when it starts again after a restart a plan set (cleared by Cancel). */ bootAt: number; bootDue?: number }
+interface DemoPC { /** The restore point the helper last made or named before a change (its restore.json). */ lastPoint?: RestorePoint; /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number }; /** Screens, keyboard and mouse settings and the Ready for games values (screensInput.ts), made when first read. */ sgi?: DemoSgi; /** What's on its drives, folder by folder, once the drill-down first opens. */ space?: Record<string, DemoNode>; /** Old versions of updates were cleared once already. */ updatesTidied?: boolean; /** Gigabytes left in each safe-to-clear place the demo cleared, by kind. */ cleanLeft?: Partial<Record<SpotKind, number>>; /** The Recycle Bin's gigabytes on each drive, once it changed, with what was sent there by undo id. */ bin?: { gb: Record<string, number>; held: Map<string, { taken: { node: DemoNode; parent: string; at: number }[]; drive: string; gb: number }[]> }; /** When Windows last started, and when it starts again after a restart a plan set (cleared by Cancel). */ bootAt: number; bootDue?: number }
 
 /**
  * A busy moment the slow-or-loud check sets going, so it has something to find. `unplugged`: the laptop came off the
@@ -615,6 +619,37 @@ export class DemoClient implements RigClient {
     return { trim: machineId === "demo-comet" && !fixed ? "off" : "on", weekly: "on", last };
   }
 
+  private sgiOps = new DemoSgiOps();
+  private sgiOf(p: DemoPC): DemoSgi { return (p.sgi ??= demoSgiFor(p.inv)); }
+
+  /** The demo PC's screens, as the helper's worker would read them. */
+  async screens(machineId: string): Promise<ScreensRead> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to see its screens.");
+    await sleep(200 * DemoClient.pace);
+    return demoScreensRead(p.inv, this.sgiOf(p));
+  }
+
+  async keepScreenChange(machineId: string, undoId: string): Promise<"kept" | "reverted" | "unknown"> {
+    return this.pcs[machineId] ? this.sgiOps.keep(undoId) : "unknown";
+  }
+
+  /** The demo PC's keyboards and pointer settings. */
+  async inputSettings(machineId: string): Promise<InputRead> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to see its keyboard and mouse settings.");
+    await sleep(200 * DemoClient.pace);
+    return structuredClone(this.sgiOf(p).input);
+  }
+
+  /** The values the Games page's Ready for games reads on the demo PC. */
+  async gameReady(machineId: string): Promise<GameReadyRead> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to check it for games.");
+    await sleep(200 * DemoClient.pace);
+    return demoGameReady(this.sgiOf(p), p.changes);
+  }
+
   /** The Sleep and wake tab's read on a demo PC, in Windows' own words (demo/power.ts), with the changes made here. */
   async sleepWake(machineId: string): Promise<SleepWakeView> {
     const p = this.pcs[machineId];
@@ -697,7 +732,7 @@ export class DemoClient implements RigClient {
     const p = this.pcs[machineId];
     if (!p) return { kind: "unsupported", reason: "elsewhere" };
     await sleep(300 * DemoClient.pace);
-    return { kind: "done", read: demoDevices(p.inv, Date.now(), p.changes) };
+    return { kind: "done", read: demoDevices(p.inv, Date.now(), p.changes, p.sgi && demoScreensRead(p.inv, p.sgi).screens) };
   }
 
   /** The demo's chime plays at once; its microphone hears a voice that rises and falls. */
@@ -1047,6 +1082,11 @@ export class DemoClient implements RigClient {
 
   /** Reads the way the helper would for one of the demo's example changes. */
   async previewStep(id: string, step: HelperStep, tainted = false): Promise<PreviewReply> {
+    if (isSgiOp(step) && this.pcs[id]) {
+      await sleep(250 * DemoClient.pace);
+      this.sgiOf(this.pcs[id]);
+      return this.sgiOps.preview(this.pcs[id] as DemoPC & { sgi: DemoSgi }, step, tainted);
+    }
     if (step.kind === "native" && (step.op.name === "cleanup" || step.op.name === "recycle") && this.pcs[id]) {
       await sleep(300 * DemoClient.pace);
       return this.cleanPreview(this.pcs[id], step, tainted);
@@ -1107,6 +1147,12 @@ export class DemoClient implements RigClient {
   async applyStep(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
     const p = this.pcs[id];
     if (p && nonce.startsWith("demo-move-")) return this.moveApply(id, p, nonce, meta);
+    if (p && this.sgiOps.owns(nonce)) {
+      await sleep(350 * DemoClient.pace);
+      const reply = this.sgiOps.apply(id, p as DemoPC & { sgi: DemoSgi }, nonce, meta);
+      this.emit(id);
+      return reply;
+    }
     if (p && nonce.startsWith("demo-clean-")) return this.cleanApply(id, p, nonce, meta);
     const disk = this.disks.get(nonce);
     if (p && disk) return this.applyDisk(id, nonce, disk, meta);
@@ -1165,6 +1211,12 @@ export class DemoClient implements RigClient {
 
   async undoStep(id: string, undoId: string, force?: boolean): Promise<UndoReply> {
     if (this.pcs[id] && undoId.startsWith("undo-move-")) return this.moveUndo(id, this.pcs[id], undoId);
+    if (this.pcs[id] && this.sgiOps.ownsUndo(undoId)) {
+      await sleep(250 * DemoClient.pace);
+      const reply = this.sgiOps.undo(this.pcs[id] as DemoPC & { sgi: DemoSgi }, undoId);
+      this.emit(id);
+      return reply;
+    }
     if (this.pcs[id] && undoId.startsWith("undo-clean-")) return this.cleanUndo(id, this.pcs[id], undoId);
     const card = demoCardByUndo(undoId);
     const c = this.pcs[id]?.changes.find((x) => x.applied.some((a) => a.undo.kind !== "fix" && a.undo.id === undoId));

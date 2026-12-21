@@ -11,6 +11,7 @@
 
 import type { Device, DevicesRead } from "../devices";
 import type { Inventory } from "../telemetry";
+import type { ScreenInfo } from "../screens";
 import type { Change } from "../client";
 import type { Command, HelperStep, NativeOp } from "../change";
 import type { Endpoint, Sound } from "../sound";
@@ -20,11 +21,13 @@ import type { AnyDemoCard } from "./cards";
 
 const HDR_SCREENS = new Set(["LG 27GP850"]);
 
-function screens(inv: Inventory, oled: boolean): Device[] {
-  return inv.displays.map((d) => ({
-    kind: "monitor", name: d.name, id: d.name, refreshHz: d.refreshHz, maxRefreshHz: d.maxRefreshHz,
-    ...(HDR_SCREENS.has(d.name) || (oled && d.connection === "internal") ? { hdr: "off" as const } : {}),
-  }));
+/** Each screen with its HDR as the demo's Screens set it, once they've been read, else as the PC came. */
+function screens(inv: Inventory, oled: boolean, layout?: ScreenInfo[]): Device[] {
+  return inv.displays.map((d) => {
+    const own = layout?.find((s) => s.name === d.name);
+    const hdr = own ? own.hdr : HDR_SCREENS.has(d.name) || (oled && d.connection === "internal") ? "off" as const : null;
+    return { kind: "monitor", name: d.name, id: d.name, refreshHz: d.refreshHz, maxRefreshHz: d.maxRefreshHz, ...(hdr ? { hdr } : {}) };
+  });
 }
 
 /** An endpoint id in Windows' shape, made from a short number so each demo PC's are its own. */
@@ -113,10 +116,10 @@ function appliedSteps(changes: readonly Change[] = []): HelperStep[] {
 const setDefault = (list: Endpoint[], id: string) => { if (list.some((e) => e.id === id)) for (const e of list) { e.isDefault = e.id === id; e.isCalls = e.id === id; } };
 
 /** The demo PC's devices, sound and printers, with the changes made here played over them. */
-export function demoDevices(inv: Inventory, now: number, changes?: readonly Change[]): DevicesRead {
+export function demoDevices(inv: Inventory, now: number, changes?: readonly Change[], layout?: ScreenInfo[]): DevicesRead {
   const pc = which(inv);
   const rest = pc === "atlas" ? atlas : pc === "comet" ? comet : pebble;
-  let devices: Device[] = [...screens(inv, pc === "pebble"), ...structuredClone(rest)];
+  let devices: Device[] = [...screens(inv, pc === "pebble", layout), ...structuredClone(rest)];
   const sound = structuredClone(SOUND[pc]);
   const printers = structuredClone(PRINTERS[pc]);
   for (const step of appliedSteps(changes)) {

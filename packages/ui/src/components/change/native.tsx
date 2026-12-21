@@ -5,6 +5,7 @@ import { APP_PROCESS_WORDS, appLine, appTitle, findApp, type AppProcessOp, type 
 import { useActions, useAppSelector } from "../../state";
 import { driveOf as fhDrive, fileHistoryLine, FILE_HISTORY_WORDS, OPEN_BACKUP_WORDS, RECOVERY_WORDS, WAKE_WORDS, type FileHistoryOp, type OpenWindowsBackupOp, type RestartRecoveryOp, type WakeOp } from "@rig/core";
 import { CLEAN_WORDS, CLEANUP_WORDS, cleanupFreed, RECYCLE_WORDS, recycleRead, type CleanupOp, type RecycleOp } from "@rig/core";
+import { DIRECTX_KEYS, DISPLAY_WORDS, displayDoes, HOTKEY_WORDS, inputDoes, KEEP_SECONDS, modeWords, SIDE_WORDS, type DirectxOp, type DisplayOp, type InputOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -755,6 +756,62 @@ const safeMode: NativePart<SafeModeOp> = {
 
 const rowsOf = (op: NativeOp, before?: string, after?: string): NativeChange[] => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to }));
 
+/** A screen's resolution, scale, HDR, whether it's the main one, or where it sits: kept only once the person chooses Keep. */
+const display: NativePart<DisplayOp> = {
+  does: displayDoes,
+  title: (op) => {
+    switch (op.set) {
+      case "mode": return `Sets ${op.screen} to ${modeWords(op.width, op.height, op.hz)}`;
+      case "scale": return `Sets ${op.screen}'s scale to ${op.scale}%`;
+      case "hdr": return `Turns HDR ${op.hdr} on ${op.screen}`;
+      case "main": return `Makes ${op.screen} the main screen`;
+      case "place": return `Moves ${op.screen} ${SIDE_WORDS[op.side].toLowerCase()} ${op.beside}`;
+    }
+  },
+  where: (op) => [{ label: "Screen", value: op.screen }],
+  changes: rowsOf,
+  // The result leads with the part that changed, short enough to read at a glance: the rate alone when the resolution stays.
+  readBack: (op, before, after) => {
+    const m = (l?: string) => /^(\d+)x(\d+)@(\d+)$/.exec(l?.trim() ?? "");
+    const b = m(before), a = m(after);
+    if (op.set !== "mode" || !b || !a) return null;
+    return b[1] === a[1] && b[2] === a[2]
+      ? { name: "Refresh rate", before: `${b[3]} Hz`, after: `${a[3]} Hz` }
+      : { name: "Resolution", before: `${b[1]} × ${b[2]}`, after: `${a[1]} × ${a[2]}` };
+  },
+  more: () => <p className="cc-note">{`Once it changes, Rig asks whether to keep it. With no answer in ${KEEP_SECONDS} seconds it goes back by itself, so a screen that goes black comes back.`}</p>,
+  undo: () => DISPLAY_WORDS.undo,
+};
+
+/** One keyboard, mouse or size setting, applied now. */
+const input: NativePart<InputOp> = {
+  does: inputDoes,
+  title: (op) => {
+    switch (op.set) {
+      case "pointerSpeed": return `Sets pointer speed to ${op.value} of 20`;
+      case "precision": return `Turns Enhance pointer precision ${op.on ? "on" : "off"}`;
+      case "repeat": return "Changes how held keys repeat";
+      case "cursorSize": return `Sets the pointer size to ${op.value} of 15`;
+      case "textSize": return `Sets text size to ${op.value}%`;
+      case "hotkey": return op.key === "none" ? "Stops keys switching the keyboard" : `Makes ${HOTKEY_WORDS[op.key]} switch keyboards`;
+      case "removeKeyboard": return "Removes a keyboard";
+    }
+  },
+  // The list under it names the setting; only a keyboard's id needs saying.
+  where: (op) => (op.set === "removeKeyboard" ? [{ label: "Keyboard", value: op.keyboard }] : []),
+  changes: rowsOf,
+  more: (op) => (op.set === "removeKeyboard" ? <p className="cc-note">Your files and other keyboards stay as they are. Undo adds the same keyboard back.</p> : <p className="cc-note">It applies the moment you approve: no signing out.</p>),
+};
+
+/** One key of DirectX's own settings for every game. */
+const directx: NativePart<DirectxOp> = {
+  does: (op) => (op.on ? DIRECTX_KEYS[op.setting].on : DIRECTX_KEYS[op.setting].off),
+  title: (op) => `Turns ${DIRECTX_KEYS[op.setting].name} ${op.on ? "on" : "off"}`,
+  where: () => [{ label: "Where", value: "Settings, Display, Graphics" }],
+  changes: rowsOf,
+  more: () => <p className="cc-note">Games pick it up the next time they start. Rig changes only this one setting and keeps the others, like Auto HDR, as they are.</p>,
+};
+
 /** A speaker or microphone made the default for apps and calls, from the Devices tab's Sound tiles. */
 const audioDefault: NativePart<AudioDefaultOp> = {
   does: (op) => (op.flow === "render"
@@ -935,7 +992,7 @@ const recycle: NativePart<RecycleOp> = {
   busy: "Putting back…",
 };
 
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, restart, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, wake, fileHistory, openWindowsBackup, restartToRecovery, netFix, appProcess, cleanup, recycle, audioDefault, bluetoothForget, printer, printerAdmin };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, restart, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, wake, fileHistory, openWindowsBackup, restartToRecovery, netFix, appProcess, cleanup, recycle, audioDefault, bluetoothForget, printer, printerAdmin, display, input, directx };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

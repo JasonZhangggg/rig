@@ -95,6 +95,9 @@ public static class Program
             problems.AddRange(bootProblems);
             problems.AddRange(RestorePointStep.SelfChecks());
             problems.AddRange(DriveCareStep.SelfChecks());
+            problems.AddRange(DisplayStep.SelfChecks());
+            problems.AddRange(InputStep.SelfChecks());
+            problems.AddRange(DirectxStep.SelfChecks());
             problems.AddRange(Audio.SelfChecks());
             problems.AddRange(BluetoothForgetStep.SelfChecks());
             problems.AddRange(Printers.SelfChecks());
@@ -562,7 +565,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "recorder.record" => RecordAsk.Edit(p),
         "read" => Reads.Read(p?["read"] as JsonObject, owner, commands.Value.WorkerRead),
         "protection.reverts" => Protections.Reverts(),
-        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "screen.classify" or "screen.act" or "screen.windows" or "screen.shot" or "screen.tree" or "screen.open" or "firmware.after" or "step.drift" or "step.folders" or "step.space" or "step.dupes" or "step.power" or "safeMode.state" => commands.Value.Handle(method, p),
+        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "screen.classify" or "screen.act" or "screen.windows" or "screen.shot" or "screen.tree" or "screen.open" or "firmware.after" or "step.drift" or "step.folders" or "step.displays" or "step.input" or "step.keep" or "step.space" or "step.dupes" or "step.power" or "safeMode.state" => commands.Value.Handle(method, p),
         _ => throw new RigException($"Rig's helper doesn't know \"{method}\"."),
     };
 }

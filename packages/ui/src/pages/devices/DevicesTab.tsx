@@ -1,10 +1,11 @@
 // The Devices tab of My PC: what Rig found about the PC's devices first, each with what to do and Ask, then every
 // device by kind, as the helper reads them when the tab opens (packages/core/src/devices.ts). A finding that Rig's fix
 // catalog covers (the refresh rate) has its button, which opens the usual review sheet; the rest give steps only.
-// Sound (./Sound.tsx) and Printers (./Printers.tsx) come next, each with its own tests and cards, then Drivers
-// (./Drivers.tsx): each device's driver, its older versions, Roll back and Remove old versions. A device's row offers
-// Restart and Reinstall in its ⋯ menu, and a paired Bluetooth device Forget, each on Rig's usual card in place; a problem
-// that a restart or a fresh setup usually clears gets that as its finding's main button.
+// Screens (./Screens.tsx) come first after the list: the screens drawn where Windows has them with their resolution,
+// refresh rate, scale, HDR and place. Sound (./Sound.tsx) and Printers (./Printers.tsx) come next, each with its own
+// tests and cards, then Drivers (./Drivers.tsx): each device's driver, its older versions, Roll back and Remove old
+// versions. A device's row offers Restart and Reinstall in its ⋯ menu, and a paired Bluetooth device Forget, each on
+// Rig's usual card in place; a problem that a restart or a fresh setup usually clears gets that as its finding's main button.
 
 import { memo, useEffect, useRef, useState } from "react";
 import { bluetoothAddress, DEVICE_ACTION_WORDS, deviceActionCommand, deviceActions, deviceFindings, deviceGroups, deviceLine, devicesSummary, findingAction, findingLabel, fixSteps, FORGET_WORDS, isTurnedOff, problemWhy, type Device, type DeviceAction, type DeviceFinding, type DevicesRead, type DevicesReply, type HelperStep } from "@rig/core";
@@ -18,6 +19,7 @@ import { useActions, useAppSelector, useData, useMachineWord } from "../../state
 import { Icon } from "../../components/common";
 import { askPath } from "../chat/starters";
 import { DriversSection } from "./Drivers";
+import { ScreensSection } from "./Screens";
 
 /** A step open in place: under the findings, or under the group of the device it's for. */
 type Open = { where: string; key: string; step: HelperStep; title: string; why: string; own: string; rigBuilt?: string };
@@ -126,6 +128,7 @@ export const DevicesTab = memo(function DevicesTab() {
         )}
         {card("found")}
       </section>
+      <ScreensSection />
       {shown.read.sound && <SoundSection sound={shown.read.sound} />}
       {shown.read.printers && <PrintersSection read={shown.read.printers} />}
       <DriversSection />
