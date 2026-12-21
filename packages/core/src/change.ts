@@ -18,6 +18,9 @@ import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { downloadRule, type DownloadOp } from "./download";
 import { installerRule, type RunInstallerOp } from "./installer";
 import { safeModeRule, type SafeModeOp } from "./safeMode";
+import { audioDefaultRule, type AudioDefaultOp } from "./sound";
+import { bluetoothForgetRule, type BluetoothForgetOp } from "./deviceActions";
+import { printerAdminRule, printerRule, type PrinterAdminOp, type PrinterOp } from "./printers";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
 import { windowsUpdateRule, type WindowsUpdateOp } from "./windowsUpdate";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
@@ -57,7 +60,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp | AudioDefaultOp | BluetoothForgetOp | PrinterOp | PrinterAdminOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -212,6 +215,10 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   download: downloadRule,
   runInstaller: installerRule,
   safeMode: safeModeRule,
+  audioDefault: audioDefaultRule,
+  bluetoothForget: bluetoothForgetRule,
+  printer: printerRule,
+  printerAdmin: printerAdminRule,
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */

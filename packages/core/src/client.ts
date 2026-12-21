@@ -31,6 +31,7 @@ import type { KnownFolderRead } from "./moveFolders";
 import type { NetworkCheckReply } from "./network";
 import type { TestRequest, TestView, TestsOff } from "./pcTest";
 import type { DevicesReply } from "./devices";
+import type { SoundFlow, SoundTestReply } from "./sound";
 import type { DriversReply } from "./drivers";
 import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
@@ -306,6 +307,11 @@ export interface RigClient {
   firmware?(machineId: string): Promise<FirmwareState | null>;
   /** The devices plugged into the PC, read when My PC's Devices tab opens. Only reads. Only the desktop app and the demo have it. */
   devices?(machineId: string): Promise<DevicesReply>;
+  /**
+   * Plays a short chime on one speaker (`render`), or listens to one microphone for half a second and answers only how
+   * loud it was (`capture`). Changes nothing and keeps no sound. Only the desktop app and the demo have it.
+   */
+  soundTest?(machineId: string, flow: SoundFlow, endpoint: string): Promise<SoundTestReply>;
   /**
    * Which driver each device with a maker's driver uses, when Windows set it up with each, and the older versions still in
    * Windows' driver store, for the Devices tab and the graphics card's page. Only reads. Only the desktop app and the demo have it.

@@ -54,7 +54,8 @@ import { demoNetwork } from "./network";
 import type { NetworkCheckReply } from "../network";
 import type { DevicesReply } from "../devices";
 import type { FirmwareState } from "../biosCard";
-import { demoDevices } from "./devices";
+import { demoDeviceCard, demoDevices, demoLevels } from "./devices";
+import { endpointFlow, type SoundFlow, type SoundTestReply } from "../sound";
 import { demoSeedResults, demoTestSource } from "./tests";
 import { TestRunner } from "../testRun";
 import { checkTestRequest, testableDrives, type TestRequest, type TestView, type TestsOff } from "../pcTest";
@@ -490,7 +491,18 @@ export class DemoClient implements RigClient {
     const p = this.pcs[machineId];
     if (!p) return { kind: "unsupported", reason: "elsewhere" };
     await sleep(300 * DemoClient.pace);
-    return { kind: "done", read: demoDevices(p.inv, Date.now()) };
+    return { kind: "done", read: demoDevices(p.inv, Date.now(), p.changes) };
+  }
+
+  /** The demo's chime plays at once; its microphone hears a voice that rises and falls. */
+  async soundTest(machineId: string, flow: SoundFlow, endpoint: string): Promise<SoundTestReply> {
+    const p = this.pcs[machineId];
+    if (!p) return { kind: "unsupported", reason: "elsewhere" };
+    const sound = demoDevices(p.inv, Date.now(), p.changes).sound;
+    const list = flow === "render" ? sound?.outputs : sound?.inputs;
+    if (endpointFlow(endpoint) !== flow || !list?.some((e) => e.id === endpoint)) return { kind: "failed", reason: "gone", message: "Windows doesn't see it now. Check it's plugged in or connected, then try again." };
+    await sleep((flow === "render" ? 900 : 500) * DemoClient.pace);
+    return flow === "render" ? { kind: "played" } : { kind: "heard", levels: demoLevels(Date.now()) };
   }
 
   /** Each demo PC's drivers, with the driver changes made here played over them, after a short pause like the helper's read. */
@@ -801,7 +813,10 @@ export class DemoClient implements RigClient {
       return demoPreview(demoWindowsUpdateCard(op, p.facts.security?.updates?.list), tainted);
     }
     // A driver op's card is made from what the demo PC reads now, so its Now and After match the picture.
-    const made = p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op) : null;
+    const made = p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op)
+      // The Devices tab's steps are made from what the demo PC reads now, so Now and After match the picture.
+      : p && (step.kind === "command" || op?.name === "audioDefault" || op?.name === "bluetoothForget" || op?.name === "printer" || op?.name === "printerAdmin") ? demoDeviceCard(demoDevices(p.inv, Date.now(), p.changes), step)
+      : null;
     const card = made ? rememberDemoCard(made) : demoCardByStep(step);
     if (!p || !card) throw new Error("The demo can only read its own example changes.");
     await sleep(300 * DemoClient.pace);

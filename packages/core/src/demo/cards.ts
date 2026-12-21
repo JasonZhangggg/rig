@@ -37,14 +37,14 @@ interface DemoBase {
 }
 
 export interface DemoCard extends DemoBase {
-  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | "ultimatePlan" | "trim" | `setting:${string}` | `storeApp:${string}`;
+  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | "ultimatePlan" | "trim" | `setting:${string}` | `storeApp:${string}` | `devices:${string}`;
   cmd: Command;
   /** The recipe the chat proposes; `cmd` is what it compiles to. */
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
 export interface DemoNativeCard extends DemoBase {
-  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | "download" | "runInstaller" | "safeMode" | `driver:${string}` | `windowsUpdate:${number}`;
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | "download" | "runInstaller" | "safeMode" | `driver:${string}` | `windowsUpdate:${number}` | `devices:${string}`;
   op: NativeOp;
   /** What the helper found in the app's window, for a screen step. */
   look?: ScreenLook;

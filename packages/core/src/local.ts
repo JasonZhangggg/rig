@@ -45,6 +45,7 @@ import { checkTestRequest, resultLine, type HelperTestStart, type HelperTestStat
 import { TestRunner } from "./testRun";
 import type { UpdatesCheck } from "./windowsUpdate";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
+import { cleanSoundTest, endpointFlow, SOUND_FAILED, type SoundFlow, type SoundTestReply } from "./sound";
 import { cleanDrivers, type DriversReply } from "./drivers";
 import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
@@ -99,6 +100,8 @@ export interface HelperLink {
   updates?(start: false | "local" | "online"): Promise<UpdatesCheck>;
   /** The devices plugged in, by kind, with problem codes, USB link speed, Bluetooth battery and HDR (Devices.cs). Read-only; missing on older helpers. */
   devices?(): Promise<unknown>;
+  /** A chime on one speaker, or how loud one microphone is for half a second (Audio.cs). Changes nothing; missing on older helpers. */
+  audio?(method: "play" | "listen", params: { endpoint: string }): Promise<unknown>;
   /** Each device's driver, every maker's package in the driver store and when Windows set each device up (Drivers.cs). Read-only; missing on older helpers. */
   drivers?(): Promise<unknown>;
   /** One read the chat asked for: a registry key, CIM instances, or a command or script that checks as a read. Returns what it found as text. Missing on helpers before live reads. */
@@ -858,6 +861,13 @@ export class LocalClient implements RigClient {
     this.deviceList = read.devices;
     this.emit();
     return { kind: "done", read };
+  }
+
+  async soundTest(id: string, flow: SoundFlow, endpoint: string): Promise<SoundTestReply> {
+    if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
+    if (!this.link.audio) return { kind: "unsupported", reason: "update" };
+    if (endpointFlow(endpoint) !== flow) return { kind: "failed", reason: "other", message: SOUND_FAILED.other };
+    return cleanSoundTest(await this.link.audio(flow === "render" ? "play" : "listen", { endpoint }));
   }
 
   async drivers(id: string): Promise<DriversReply> {
