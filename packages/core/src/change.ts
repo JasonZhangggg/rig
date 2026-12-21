@@ -30,6 +30,9 @@ import rulesJson from "./rules/commands.json";
 import { lookTakes, screenWords, type ScreenLook, type ScreenLookReply } from "./screen";
 import { openSystemRestoreRule, restorePointRule, type OpenSystemRestoreOp, type RestorePointOp } from "./restorePoints";
 import { recipeCommand, type RecipeStep } from "./shorthand";
+import { displayRule, type DisplayOp } from "./screens";
+import { inputRule, type InputOp } from "./inputSettings";
+import { directxRule, type DirectxOp } from "./gameReady";
 
 /** 0 read, 1 reversible fix, 2 general or disruptive, 3 no undo or lowers a protection. Never is a refusal, not a tier. */
 export type Tier = 0 | 1 | 2 | 3;
@@ -57,7 +60,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp | DisplayOp | InputOp | DirectxOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -212,6 +215,9 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   download: downloadRule,
   runInstaller: installerRule,
   safeMode: safeModeRule,
+  display: displayRule,
+  input: inputRule,
+  directx: directxRule,
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */
@@ -612,6 +618,12 @@ export interface RunResult {
   stopped?: true;
   /** A protection turned off for a while: the ledger's id for it and when Rig's service turns it back on (ISO time). */
   revert?: { id: string; dueAt: string };
+  /**
+   * A screen change (`display`): it stays only if the person chooses Keep within `seconds`, else the card goes back, and
+   * the helper puts it back itself a little after that when the app never answers. `id` is the change's undo id, `at`
+   * when it was made (ms since 1970), so a card drawn again later doesn't count down again.
+   */
+  keep?: { id: string; seconds: number; at: number };
 }
 
 /** A run's touches as rows for the changes log: what, before, after. */
@@ -746,6 +758,15 @@ export interface StepRpc {
   "protection.reverts": { params: Record<string, never>; reply: RevertsReply };
   /** Whether Windows is set to start in Safe Mode at the next restart (null when Rig can't tell), and whether this start was one. Missing on helpers from before it. */
   "safeMode.state": { params: Record<string, never>; reply: { next: boolean | null; now: boolean } };
+  /** Where each screen sits, its modes, scale and HDR, read by the helper's worker as the person (screens.ts cleans it). It only reads. */
+  "step.displays": { params: Record<string, never>; reply: unknown };
+  /** The keyboards, the keys that switch them, pointer speed, key repeat, pointer and text size, read by the worker as the person. It only reads. */
+  "step.input": { params: Record<string, never>; reply: unknown };
+  /**
+   * Keep a screen change, by its undo id: it no longer goes back by itself. `reverted` says the helper had already put it
+   * back, since the app didn't answer in time; the change's undo then answers what that put back. Go back is its undo.
+   */
+  "step.keep": { params: { id: string }; reply: { outcome: "kept" | "reverted" | "unknown" } };
 }
 
 /** The part of the helper link that carries steps. */

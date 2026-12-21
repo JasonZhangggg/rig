@@ -155,3 +155,34 @@
 .bars-pair { display: flex; flex-direction: column; gap: 10px; border-radius: 4px; }
 .bars-pair:focus { outline: none; }
 .bars-pair:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+
+/* Ready for games: one verdict with a pip per check, then a row per check: a dot, what it does for games, its value now
+   → what Rig suggests, and its own Change (games/GameReady.tsx). */
+.gr { display: grid; gap: 12px; margin-bottom: 16px; }
+.gr-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 24px; }
+.gr-verdict { display: grid; gap: 3px; min-width: 0; max-width: 64ch; }
+.gr-title { margin: 0; font: var(--t-title); font-size: 16px; font-weight: 600; }
+.gr-sub { margin: 0; font-size: 13px; }
+.gr-pips { display: flex; gap: 4px; list-style: none; margin: 6px 0 0; padding: 0; }
+.gr-pips li { width: 22px; height: 8px; border-radius: var(--r-pill); background: var(--look); }
+.gr-pips li.is-ready { background: var(--good-mark); }
+.gr-list { list-style: none; margin: 0 -8px; padding: 0; }
+.gr-row { display: grid; grid-template-columns: 10px minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; min-height: 48px; padding: 8px; }
+.gr-row + .gr-row { border-top: 1px solid var(--hair); }
+.gr-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--look); }
+.gr-row.is-ready .gr-dot { background: var(--good-mark); }
+.gr-name { display: grid; gap: 1px; min-width: 0; }
+.gr-name b { font-size: 14px; font-weight: 500; }
+.gr-name .faint { font-size: 12px; }
+.gr-vals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.gr-now, .gr-arrow { color: var(--text-3); }
+.gr-to { font-weight: 600; }
+.gr-row.is-ready .gr-to { color: var(--text-2); font-weight: 500; }
+.gr-note { flex-basis: 100%; font-size: 12px; }
+.gr-act { justify-self: end; }
+.gr-card { grid-column: 2 / -1; margin-top: 6px; }
+@media (max-width: 760px) {
+  .gr-row { grid-template-columns: 10px minmax(0, 1fr) auto; }
+  .gr-vals { grid-column: 2; grid-row: 2; }
+  .gr-act { grid-row: 1 / span 2; grid-column: 3; }
+}

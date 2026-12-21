@@ -6,14 +6,17 @@
 
 import type { Device, DevicesRead } from "../devices";
 import type { Inventory } from "../telemetry";
+import type { ScreenInfo } from "../screens";
 
 const HDR_SCREENS = new Set(["LG 27GP850"]);
 
-function screens(inv: Inventory, oled: boolean): Device[] {
-  return inv.displays.map((d) => ({
-    kind: "monitor", name: d.name, id: d.name, refreshHz: d.refreshHz, maxRefreshHz: d.maxRefreshHz,
-    ...(HDR_SCREENS.has(d.name) || (oled && d.connection === "internal") ? { hdr: "off" as const } : {}),
-  }));
+/** Each screen with its HDR as the demo's Screens set it, once they've been read, else as the PC came. */
+function screens(inv: Inventory, oled: boolean, layout?: ScreenInfo[]): Device[] {
+  return inv.displays.map((d) => {
+    const own = layout?.find((s) => s.name === d.name);
+    const hdr = own ? own.hdr : HDR_SCREENS.has(d.name) || (oled && d.connection === "internal") ? "off" as const : null;
+    return { kind: "monitor", name: d.name, id: d.name, refreshHz: d.refreshHz, maxRefreshHz: d.maxRefreshHz, ...(hdr ? { hdr } : {}) };
+  });
 }
 
 const atlas: Device[] = [
@@ -48,8 +51,8 @@ const comet: Device[] = [
   { kind: "camera", name: "Integrated Camera", id: "USB\\VID_13D3&PID_56FB&MI_00\\6&2A3B4C5D&0&0000", problem: 22 },
 ];
 
-export function demoDevices(inv: Inventory, now: number): DevicesRead {
+export function demoDevices(inv: Inventory, now: number, layout?: ScreenInfo[]): DevicesRead {
   const laptop = inv.machine.kind === "laptop";
   const rest = !laptop ? atlas : inv.machine.id === "demo-comet" ? comet : pebble;
-  return { at: now, devices: [...screens(inv, laptop && inv.machine.id === "demo-pebble"), ...structuredClone(rest)] };
+  return { at: now, devices: [...screens(inv, laptop && inv.machine.id === "demo-pebble", layout), ...structuredClone(rest)] };
 }

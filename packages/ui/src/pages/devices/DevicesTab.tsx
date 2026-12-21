@@ -1,7 +1,8 @@
 // The Devices tab of My PC: what Rig found about the PC's devices first, each with what to do and Ask, then every
 // device by kind, as the helper reads them when the tab opens (packages/core/src/devices.ts). A finding that Rig's fix
 // catalog covers (the refresh rate) has its button, which opens the usual review sheet; the rest give steps only.
-// Drivers (./Drivers.tsx) sit between the two: each device's driver, its older versions, Roll back and Remove old versions.
+// Screens (./Screens.tsx) and Drivers (./Drivers.tsx) sit between the two: the screens drawn where Windows has them with
+// their resolution, refresh rate, scale, HDR and place, and each device's driver with its older versions.
 
 import { memo, useEffect, useRef, useState } from "react";
 import { deviceFindings, deviceGroups, deviceLine, devicesSummary, fixSteps, isTurnedOff, type Device, type DeviceFinding, type DevicesRead, type DevicesReply } from "@rig/core";
@@ -10,6 +11,7 @@ import { useActions, useAppSelector, useData, useMachineWord } from "../../state
 import { Icon } from "../../components/common";
 import { askPath } from "../chat/starters";
 import { DriversSection } from "./Drivers";
+import { ScreensSection } from "./Screens";
 
 type Shown =
   | { kind: "reading" }
@@ -81,6 +83,7 @@ export const DevicesTab = memo(function DevicesTab() {
           </Rows>
         )}
       </section>
+      <ScreensSection />
       <DriversSection />
       {deviceGroups(devices).map((g) => (
         <section key={g.kind} aria-labelledby={`devices-${g.kind}`} className="devices-group">

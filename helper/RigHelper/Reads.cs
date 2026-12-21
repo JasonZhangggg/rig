@@ -56,6 +56,9 @@ public static class Reads
             "gpu" => worker != null ? worker(Gpu.Request(req!)) : throw new RigException("Rig can't read graphics settings here."),
             "cim" => CimRead(req!),
             "firmware" => Firmware.Read(),
+            // The person's own screens and keyboard and mouse settings, read by the worker in their session.
+            "screens" => worker != null ? worker(new JsonObject { ["kind"] = "displays" }) : throw new RigException("Rig can't read the screens here."),
+            "input" => worker != null ? worker(new JsonObject { ["kind"] = "input" }) : throw new RigException("Rig can't read the keyboard and mouse settings here."),
             "log" => LogReads.Read(req!, owner),
             "cmdlet" or "script" => throw new RigException("Rig can't run PowerShell reads on this PC yet. Look with a registry or CIM read instead, or answer from what Rig already knows."),
             _ => throw new RigException("Rig's helper doesn't know that kind of read."),

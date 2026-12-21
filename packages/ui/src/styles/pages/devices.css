@@ -68,3 +68,35 @@
 .drv-own { display: grid; gap: 6px; }
 .drv-part { display: grid; gap: 12px; padding-top: 8px; }
 .cc-drivers { font-size: 13px; }
+
+/* Screens: the screens drawn to scale where Windows has them, then the picked one's settings as rows of label, now and
+   a choice (devices/Screens.tsx). */
+.scr { display: grid; gap: 10px; margin-block: 8px 20px; }
+.scr-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.scr-map { width: 100%; max-width: 560px; height: auto; display: block; }
+.scr-box { cursor: pointer; outline: none; }
+.scr-box rect { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 1.5; transition: fill 120ms ease, stroke 120ms ease; }
+.scr-box.is-on rect { fill: var(--foam); stroke: var(--accent); stroke-width: 2; }
+.scr-box:focus-visible rect { stroke: var(--focus); stroke-width: 3; }
+.scr-box-name { fill: var(--text); font: 600 13px/1 var(--font); }
+.scr-box-mode { fill: var(--text-3); font: 500 11px/1 var(--font); font-variant-numeric: tabular-nums; }
+.scr-box-main { fill: var(--accent); font: 600 10px/1 var(--font); letter-spacing: .04em; text-transform: uppercase; }
+@media (hover: hover) and (pointer: fine) { .scr-box:hover rect { stroke: var(--text-3); } }
+.scr-hint { margin: -4px 0 0; font-size: 12px; }
+.scr-panel { display: grid; gap: 6px; max-width: 760px; padding: 12px 14px; border-radius: var(--r); background: var(--card-well); }
+.scr-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font: var(--t-title); font-size: 15px; font-weight: 600; }
+.scr-note { margin: 0; padding-left: 10px; border-left: 2px solid var(--look); font-size: 13px; }
+.scr-rows { display: grid; margin: 0; }
+.scr-row { display: grid; grid-template-columns: 9em minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; min-height: 40px; padding-block: 4px; }
+.scr-row + .scr-row { border-top: 1px solid var(--hair); }
+.scr-row dt { color: var(--text-3); font: var(--t-label); }
+.scr-row dd { margin: 0; min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.scr-row dd b { font-weight: 600; }
+.scr-act { justify-self: end; display: flex; align-items: center; gap: 8px; }
+.scr-act .seg { margin-inline: 0; }
+.scr-pick { max-width: 16em; height: var(--ctl-sm); padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.scr-card { max-width: 760px; }
+@media (max-width: 760px) {
+  .scr-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .scr-row dt { grid-column: 1 / -1; }
+}

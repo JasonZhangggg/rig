@@ -32,6 +32,10 @@ export type PcReadSpec =
    * certificates, drive encryption on the system drive, and whether Windows can open firmware setup at a restart.
    */
   | { kind: "firmware" }
+  /** The screens: where each sits, its resolution and the ones it offers, refresh rate, scale, HDR and which is main (screens.ts). */
+  | { kind: "screens" }
+  /** The keyboards Windows switches between, the keys that switch them, pointer speed and precision, key repeat, pointer and text size (inputSettings.ts). */
+  | { kind: "input" }
   /** A log: any event log channel, the events about one kind of change, crash dumps, crash reports, Reliability Monitor, a named log file, a maker's logs or firmware update status (logReads.ts). */
   | LogRead;
 
@@ -217,10 +221,14 @@ export function checkRead(raw: unknown): PcReadSpec | string {
     }
     case "firmware":
       return { kind: "firmware" };
+    case "screens":
+      return { kind: "screens" };
+    case "input":
+      return { kind: "input" };
     case "log":
       return checkLogRead(r);
     default:
-      return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware or log.";
+      return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware, screens, input or log.";
   }
 }
 
@@ -234,6 +242,8 @@ export function readWhat(r: PcReadSpec): string {
     case "gpu": return `${r.vendor} graphics settings${r.app ? ` for ${r.app}` : ""}`;
     case "screen": return `${r.app}: ${r.goal.join(" › ")}`;
     case "firmware": return "firmware settings";
+    case "screens": return "the screens";
+    case "input": return "keyboard and mouse settings";
     case "log": return logWhat(r);
   }
 }

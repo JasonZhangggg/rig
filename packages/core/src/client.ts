@@ -6,6 +6,9 @@ import type { ComputerCaller } from "./computer";
 import type { ComputerControls } from "./computerGate";
 import type { BootDiskRead } from "./bootDisk";
 import type { DriveCareRead } from "./driveCare";
+import type { ScreensRead } from "./screens";
+import type { InputRead } from "./inputSettings";
+import type { GameReadyRead } from "./gameReady";
 import type { ChangeDrift } from "./drift";
 import type { UpdatesCheck } from "./windowsUpdate";
 import type { ActionCall } from "./actions";
@@ -287,6 +290,26 @@ export interface RigClient {
    * was last optimized, for the storage map's drive rows. Only reads, as the person; only for this PC. Missing on the website.
    */
   driveCare?(machineId: string): Promise<DriveCareRead>;
+  /**
+   * Desktop and demo: where each screen sits, its resolution and the ones it offers, refresh rate, scale and HDR, for the
+   * Devices tab's Screens. Read by the helper's worker as the person; only reads; only for this PC. Missing on the website.
+   */
+  screens?(machineId: string): Promise<ScreensRead>;
+  /**
+   * Desktop and demo: keep a screen change, by its undo id, so it doesn't go back by itself. `reverted`: the helper had
+   * already put it back, since nothing answered in time.
+   */
+  keepScreenChange?(machineId: string, undoId: string): Promise<"kept" | "reverted" | "unknown">;
+  /**
+   * Desktop and demo: the keyboards Windows switches between and the keys that switch them, pointer speed and precision,
+   * key repeat, pointer and text size. Read by the worker as the person; only reads; only for this PC.
+   */
+  inputSettings?(machineId: string): Promise<InputRead>;
+  /**
+   * Desktop and demo: the Windows values the Games page's Ready for games checklist reads (GPU scheduling, DirectX's game
+   * settings, Game Bar's recording, the Windows build), with one fixed read-only script as the person. Only for this PC.
+   */
+  gameReady?(machineId: string): Promise<GameReadyRead>;
   /**
    * "Is it my PC or my internet?": reads the PC's network adapter and Wi-Fi, and pings its router and the internet from
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.

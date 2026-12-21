@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { DIRECTX_KEYS, DISPLAY_WORDS, displayDoes, HOTKEY_WORDS, inputDoes, KEEP_SECONDS, modeWords, SIDE_WORDS, type DirectxOp, type DisplayOp, type InputOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -647,8 +648,56 @@ const safeMode: NativePart<SafeModeOp> = {
   back: (op) => (op.on ? "Undo makes Windows start as usual again." : "Undo sets Safe Mode for the next start again."),
 };
 
+const rowsOf = (op: NativeOp, before?: string, after?: string) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to }));
+
+/** A screen's resolution, scale, HDR, whether it's the main one, or where it sits: kept only once the person chooses Keep. */
+const display: NativePart<DisplayOp> = {
+  does: displayDoes,
+  title: (op) => {
+    switch (op.set) {
+      case "mode": return `Sets ${op.screen} to ${modeWords(op.width, op.height, op.hz)}`;
+      case "scale": return `Sets ${op.screen}'s scale to ${op.scale}%`;
+      case "hdr": return `Turns HDR ${op.hdr} on ${op.screen}`;
+      case "main": return `Makes ${op.screen} the main screen`;
+      case "place": return `Moves ${op.screen} ${SIDE_WORDS[op.side].toLowerCase()} ${op.beside}`;
+    }
+  },
+  where: (op) => [{ label: "Screen", value: op.screen }],
+  changes: rowsOf,
+  more: () => <p className="cc-note">{`Once it changes, Rig asks whether to keep it. With no answer in ${KEEP_SECONDS} seconds it goes back by itself, so a screen that goes black comes back.`}</p>,
+  undo: () => DISPLAY_WORDS.undo,
+};
+
+/** One keyboard, mouse or size setting, applied now. */
+const input: NativePart<InputOp> = {
+  does: inputDoes,
+  title: (op) => {
+    switch (op.set) {
+      case "pointerSpeed": return `Sets pointer speed to ${op.value} of 20`;
+      case "precision": return `Turns Enhance pointer precision ${op.on ? "on" : "off"}`;
+      case "repeat": return "Changes how held keys repeat";
+      case "cursorSize": return `Sets the pointer size to ${op.value} of 15`;
+      case "textSize": return `Sets text size to ${op.value}%`;
+      case "hotkey": return op.key === "none" ? "Stops keys switching the keyboard" : `Makes ${HOTKEY_WORDS[op.key]} switch keyboards`;
+      case "removeKeyboard": return "Removes a keyboard";
+    }
+  },
+  where: (op) => [{ label: "Setting", value: op.set === "removeKeyboard" ? `Keyboard ${op.keyboard}` : op.set === "hotkey" ? "Keys that switch keyboards" : op.set === "repeat" ? "Key repeat" : op.set === "cursorSize" ? "Pointer size" : op.set === "textSize" ? "Text size" : op.set === "precision" ? "Enhance pointer precision" : "Pointer speed" }],
+  changes: rowsOf,
+  more: (op) => (op.set === "removeKeyboard" ? <p className="cc-note">Your files and other keyboards stay as they are. Undo adds the same keyboard back.</p> : <p className="cc-note">It applies the moment you approve: no signing out.</p>),
+};
+
+/** One key of DirectX's own settings for every game. */
+const directx: NativePart<DirectxOp> = {
+  does: (op) => (op.on ? DIRECTX_KEYS[op.setting].on : DIRECTX_KEYS[op.setting].off),
+  title: (op) => `Turns ${DIRECTX_KEYS[op.setting].name} ${op.on ? "on" : "off"}`,
+  where: () => [{ label: "Where", value: "Settings, Display, Graphics" }],
+  changes: rowsOf,
+  more: () => <p className="cc-note">Games pick it up the next time they start. Rig changes only this one setting and keeps the others, like Auto HDR, as they are.</p>,
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, display, input, directx };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

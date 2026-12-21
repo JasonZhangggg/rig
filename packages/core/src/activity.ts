@@ -114,6 +114,8 @@ export function readActivity(r: PcReadSpec, word = "PC"): string {
     case "gpu": return `Reading your ${vendorName(r.vendor)} driver settings${r.app ? ` for ${r.app}` : ""}`;
     case "screen": return `Looking in ${settingsPage(r.app)}`;
     case "firmware": return "Reading your BIOS settings";
+    case "screens": return "Looking at your screens";
+    case "input": return "Reading your keyboard and mouse settings";
     case "log":
       switch (r.source) {
         case "topic": return `Checking Windows' logs for ${(r.topic && TOPICS[r.topic]) ?? "what changed"}`;

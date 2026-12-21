@@ -729,6 +729,19 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-confirm .input { flex: 1; min-width: 140px; max-width: 220px; height: 36px; }
 .cc-undo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
 .cc-undo p { flex: 1; min-width: 200px; margin: 0; font-size: 13px; }
+/* After a screen change: "Keep these settings? Going back in 15 s", with a ring that empties as the seconds go (Keep.tsx). */
+.cc-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 4px 0 12px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--look-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--look) 35%, transparent); }
+.cc-keep-ring { flex: none; transform: rotate(-90deg); }
+.cc-keep-ring circle { fill: none; stroke-width: 3.5; }
+.cc-keep-track { stroke: color-mix(in srgb, var(--look) 25%, transparent); }
+.cc-keep-fill { stroke: var(--look); stroke-linecap: round; transition: stroke-dasharray 250ms linear; }
+.cc-keep-ring text { transform: rotate(90deg); transform-origin: 18px 18px; fill: var(--text); font: 600 13px/1 var(--font); font-variant-numeric: tabular-nums; }
+.cc-keep-words { flex: 1; min-width: 180px; display: grid; gap: 1px; }
+.cc-keep-words p { margin: 0; font-size: 13px; }
+.cc-keep-head { font-weight: 600; }
+.cc-keep-acts { display: flex; gap: 8px; }
+.cc-keep-done { margin: 4px 0 12px; padding-left: 12px; border-left: 2px solid var(--good-mark); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .cc-keep-fill { transition: none; } }
 /* An applied card's result, first: a tick, "Rig read it back", then the first value that changed, before and after. */
 .cc-readback { display: grid; gap: 2px; margin: 0 0 14px; }
 .cc-readback-head { display: flex; align-items: center; gap: 6px; margin: 0; font: var(--t-label); color: var(--ok); }

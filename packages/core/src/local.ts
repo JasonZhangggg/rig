@@ -40,6 +40,9 @@ import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import { cleanFolders, type KnownFolderRead } from "./moveFolders";
 import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
+import { cleanScreens, type ScreensRead } from "./screens";
+import { cleanInput, type InputRead } from "./inputSettings";
+import { gameReadyScript, parseGameReady, type GameReadyRead } from "./gameReady";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { checkTestRequest, resultLine, type HelperTestStart, type HelperTestState, type TestRequest, type TestView, type TestsOff } from "./pcTest";
 import { TestRunner } from "./testRun";
@@ -333,7 +336,7 @@ export class LocalClient implements RigClient {
     if (!link.test) for (const k of ["startTest", "stopTest"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
     if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
-    if (!link.step) (this as Partial<Record<"driveCare", unknown>>).driveCare = undefined;
+    if (!link.step) for (const k of ["driveCare", "screens", "keepScreenChange", "inputSettings", "gameReady"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
   }
 
   /** The background log as a recording sees it: on and writing, asked through the helper, read back from what's read of the log. */
@@ -899,6 +902,12 @@ export class LocalClient implements RigClient {
 
   /** After a folder moved: the drives' free space and what fills them have changed, so both are read again. */
   private async afterMove(step: HelperStep) {
+    // A screen's resolution, refresh rate or place changed: the inventory's screens are read again.
+    if (step.kind === "native" && step.op.name === "display") {
+      this.inv = withDriveFacts(await this.link.inventory().catch(() => this.inv!));
+      this.invAt = this.o.now();
+      return;
+    }
     if (step.kind !== "native" || step.op.name !== "moveKnownFolder") return;
     this.inv = withDriveFacts(await this.link.inventory().catch(() => this.inv!));
     this.invAt = this.o.now();
@@ -923,6 +932,44 @@ export class LocalClient implements RigClient {
     if ("verdict" in reply) throw new Error(reply.verdict.refused);
     const read = parseDriveCare(reply.printed);
     this.o.log("info", `drives: care read (TRIM ${read.trim ?? "unknown"}, weekly optimize ${read.weekly ?? "unknown"}, ${Object.keys(read.last).length} drives optimized)`);
+    return read;
+  }
+
+  /** Where each screen sits and what it offers, read by the helper's worker as the person. */
+  async screens(id: string): Promise<ScreensRead> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to see its screens.");
+    const read = cleanScreens(await this.stepLink()("step.displays", {}));
+    this.o.log("info", `screens: read ${read.screens.length}`);
+    return read;
+  }
+
+  /** Keeps a screen change, so the helper doesn't put it back by itself. */
+  async keepScreenChange(id: string, undoId: string): Promise<"kept" | "reverted" | "unknown"> {
+    if (!(await this.isLocal(id))) return "unknown";
+    const reply = await this.stepLink()("step.keep", { id: undoId });
+    const outcome = reply?.outcome === "kept" || reply?.outcome === "reverted" ? reply.outcome : "unknown";
+    this.o.log("info", `screens: ${outcome === "kept" ? "kept a change" : outcome === "reverted" ? "the helper had already put a change back" : "no change to keep"}`);
+    return outcome;
+  }
+
+  /** The keyboards and pointer settings, read by the helper's worker as the person. */
+  async inputSettings(id: string): Promise<InputRead> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to see its keyboard and mouse settings.");
+    const read = cleanInput(await this.stepLink()("step.input", {}));
+    this.o.log("info", `input: read ${read.keyboards.length} keyboards`);
+    return read;
+  }
+
+  /** The Ready for games read: Rig's own read-only script, checked here first, run by the helper as the person. */
+  async gameReady(id: string): Promise<GameReadyRead> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check it for games.");
+    const mine = checkScript(gameReadyScript, "read");
+    if (mine.status === "refused") throw new Error(mine.refused);
+    const reply = await this.stepLink()("command.read", { script: gameReadyScript });
+    if ("verdict" in reply) throw new Error(reply.verdict.refused);
+    const read = parseGameReady(reply.printed);
+    if (!read) throw new Error("The read didn't finish. Try again in a moment.");
+    this.o.log("info", "games: read the Ready for games values");
     return read;
   }
 
