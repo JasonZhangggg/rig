@@ -5,7 +5,7 @@ import {
 } from "../src";
 import { DemoClient } from "../src/demo";
 
-const step = (op: Record<string, unknown>): HelperStep => ({ kind: "native", op } as HelperStep);
+const step = (op: object): HelperStep => ({ kind: "native", op } as unknown as HelperStep);
 const app = (over: Partial<AppUpdate> = {}): AppUpdate => ({ id: "Discord.Discord", name: "Discord", version: "1.0.9170", available: "1.0.9175", source: "winget", ...over });
 
 describe("updating apps on one card", () => {

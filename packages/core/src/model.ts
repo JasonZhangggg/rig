@@ -10,7 +10,7 @@ import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
 
 export type Severity = "warn" | "info" | "ok" | "bad";
-export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "windows" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "devices" | "test" | "web" | "signin" | "settings";
+export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "windows" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "devices" | "apps" | "test" | "web" | "signin" | "settings";
 
 /** One row of a before and after table: [setting, now, after]. */
 export type DiffRow = [string, string, string];

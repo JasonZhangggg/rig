@@ -55,7 +55,7 @@ import type { NetworkCheckReply } from "../network";
 import type { DevicesReply } from "../devices";
 import type { FirmwareState } from "../biosCard";
 import { demoDevices } from "./devices";
-import { demoAppUpdates, demoDevCard, demoDevSetup } from "./devSetup";
+import { demoAppUpdates, demoDevCard, demoDevSetup, isDemoRestart } from "./devSetup";
 import type { AppUpdatesReply } from "../appUpdates";
 import type { DevSetupReply } from "../devSetup";
 import { demoSeedResults, demoTestSource } from "./tests";
@@ -818,11 +818,11 @@ export class DemoClient implements RigClient {
     const native = step.kind === "native" ? canonicalNative(step.op) : null;
     const op = native && typeof native !== "string" ? native : null;
     // Apps and setup: each card is made from what the demo PC reads now; one the helper would refuse at preview says why.
-    if (p && op && DEV_OPS.has(op.name)) {
+    if (p && ((op && DEV_OPS.has(op.name)) || isDemoRestart(step))) {
       await sleep(300 * DemoClient.pace);
-      const verdict = checkStep({ kind: "native", op }, { tainted });
+      const verdict = checkStep(op ? { kind: "native", op } : step, { tainted });
       if (verdict.status === "refused") return { outcome: "refused", verdict };
-      const made = demoDevCard(p.inv, p.changes, { kind: "native", op });
+      const made = demoDevCard(p.inv, p.changes, op ? { kind: "native", op } : step);
       if (typeof made === "string" || !made) return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: `Rig couldn't read what this would change, so there is nothing to approve. ${made ?? "The demo can't make this one."}`, commands: [], rulesVersion: verdict.rulesVersion } };
       return demoPreview(rememberDemoCard(made), tainted);
     }

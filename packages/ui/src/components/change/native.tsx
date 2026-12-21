@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { APP_UPDATE_WORDS, appOutcomes, DEV_WORDS, FEATURES, featureLine, featureRestarts, folderLine, pathFolders, type AppUpdateOp, type FolderAccessOp, type UserPathOp, type WindowsFeatureOp, type WslOp, atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -647,8 +647,112 @@ const safeMode: NativePart<SafeModeOp> = {
   back: (op) => (op.on ? "Undo makes Windows start as usual again." : "Undo sets Safe Mode for the next start again."),
 };
 
+
+// ----- Apps and setup (packages/core/src/appUpdates.ts, devSetup.ts) -----
+
+const appsWord = (n: number) => (n === 1 ? "1 app" : `${n} apps`);
+
+const appUpdate: NativePart<AppUpdateOp> = {
+  does: (op) => `Updates ${appsWord(op.apps.length)} with winget, one at a time, as you. ${APP_UPDATE_WORDS.undo}`,
+  title: (op) => `Updates ${appsWord(op.apps.length)}`,
+  where: () => [{ label: "With", value: "winget, as you", note: "Windows' App Installer" }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: () => <p className="cc-note">Each app's own installer runs and accepts its licence for you. One that needs admin rights asks with Windows' own prompt. An app that's open may not update: close it first. It can take a few minutes per app, and the card shows which one it's on.</p>,
+  red: (op) => ({ kind: "unsure", words: { head: `This runs ${op.apps.length === 1 ? "an app's own installer" : `${op.apps.length} apps' own installers`}, and Rig can't promise to put the old versions back.`, chip: "Runs app installers", word: "update" }, undo: `Not for sure. ${APP_UPDATE_WORDS.undo}`, noUndo: false }),
+  done: (op, result, _look, undone) => {
+    if (undone) return <p className="cc-note" role="status">Rig put back the old versions it could.</p>;
+    const each = appOutcomes(op, result.after, result.output);
+    const ok = each.filter((e) => e.outcome === "updated").length;
+    return (
+      <div className="ap-done" role="status">
+        <p className="cc-note"><b>{ok === each.length ? `All ${appsWord(ok)} updated.` : `${ok} of ${each.length} updated.`}</b>{ok < each.length && " The others stayed as they were."}</p>
+        <ul className="cc-plain ap-done-list" aria-label="Each app">
+          {each.map((e) => (
+            <li key={e.item.id} data-ok={e.outcome === "updated" || undefined}>
+              <span className="ap-done-dot" aria-hidden="true" />
+              <b>{e.item.id}</b> {e.outcome === "updated" ? `${e.item.from} → ${e.now ?? e.item.to}` : e.outcome === "notStarted" ? `not started${e.why ? `: ${e.why}` : ""}` : `didn't update${e.why ? `: ${e.why}` : ""}`}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  },
+  back: () => APP_UPDATE_WORDS.undo,
+};
+
+const WSL_DOES: Record<WslOp["action"], (op: WslOp) => string> = {
+  install: (op) => `Installs ${op.distro} in WSL from Microsoft's own list.`,
+  update: () => "Updates WSL itself from Microsoft.",
+  shutdown: () => "Stops every Linux running in WSL now.",
+  setDefault: (op) => `Makes ${op.distro} the Linux that opens when you type wsl.`,
+  unregister: (op) => `Removes ${op.distro} from WSL, with every file in it.`,
+};
+
+const wsl: NativePart<WslOp> = {
+  does: (op) => WSL_DOES[op.action](op),
+  title: (op) => WSL_DOES[op.action](op).replace(/ (in WSL|from Microsoft|now|with every file in it).*$/, "").replace(/\.$/, ""),
+  where: (op) => (op.distro ? [{ label: "Linux", value: op.distro }] : [{ label: "Part", value: "WSL" }]),
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op) => op.action === "install" ? <p className="cc-note">Once it's in, open {op.distro} from Start once to pick your Linux user name.</p>
+    : op.action === "shutdown" ? <p className="cc-note">Anything unsaved in a running Linux is lost. Each starts again the next time you open it.</p>
+    : op.action === "update" ? <p className="cc-note">Windows may ask for permission while it updates.</p> : null,
+  // Only removing a Linux is red; the others' answer to "Can it be undone" is `undo` below.
+  red: (op) => op.action === "unregister"
+    ? { kind: "none", words: { head: `This deletes ${op.distro ?? "this Linux"} and every file in it.`, chip: "Deletes a Linux", word: "delete" }, undo: "No. Rig can't bring its files back. Copy out anything you want to keep first.", noUndo: true }
+    : { kind: "lowers", undo: "Yes.", noUndo: op.action === "update" || op.action === "shutdown" },
+  undo: (op) => op.action === "install" ? "Yes. Undo removes it again, with every file in it." : op.action === "setDefault" ? "Yes. Undo makes the one before the default again." : op.action === "update" ? "No. WSL can't go back to the version before." : "There's nothing to undo: each Linux starts again when you open it.",
+  button: (op) => (op.action === "update" || op.action === "shutdown" ? "none" : undefined),
+  done: (op, result, _look, undone) => (undone || op.action !== "install" ? null : <p className="cc-note" role="status">{result.output?.trim() || `${op.distro} is installed.`}</p>),
+};
+
+const windowsFeature: NativePart<WindowsFeatureOp> = {
+  does: (op) => `Turns ${op.on ? "on" : "off"} ${FEATURES[op.feature].name}, the way Turn Windows features on or off does.`,
+  title: (op) => `Turns ${op.on ? "on" : "off"} ${FEATURES[op.feature].name}`,
+  where: (op) => [{ label: "Feature", value: FEATURES[op.feature].name, note: "Turn Windows features on or off" }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op) => (
+    <>
+      <p className="cc-note">{FEATURES[op.feature].does}{op.on && FEATURES[op.feature].caution ? ` ${FEATURES[op.feature].caution}` : ""}</p>
+      <p className="cc-note">{DEV_WORDS.restart}</p>
+    </>
+  ),
+  undo: (op) => `Yes. Undo turns it ${op.on ? "off" : "on"} again, and a restart finishes that too.`,
+  done: (op, result, _look, undone) => (undone ? null : featureRestarts(featureLine(result.after))
+    ? <p className="cc-note" role="status">{FEATURES[op.feature].name} is {op.on ? "on" : "off"} once you restart. Rig didn't restart your PC.</p>
+    : <p className="cc-note" role="status">{FEATURES[op.feature].name} is {op.on ? "on" : "off"}.</p>),
+};
+
+const userPath: NativePart<UserPathOp> = {
+  does: (op) => `Adds ${op.folder} to the end of your PATH, so programs in it run by name.`,
+  title: () => "Adds a folder to your PATH",
+  where: (op) => [{ label: "Folder", value: op.folder }, { label: "Where", value: "The end of your own PATH", note: "never the PC's, never ahead of another" }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op, read) => {
+    const list = pathFolders(read);
+    if (!read) return null;
+    return (
+      <ol className="ap-path cc-plain" aria-label="Your PATH after this change">
+        {list.map((f, i) => <li key={`${i}:${f}`}>{f}</li>)}
+        <li className="ap-path-new"><b>+ {op.folder}</b></li>
+      </ol>
+    );
+  },
+  undo: () => "Yes. Undo removes exactly this folder from your PATH.",
+  done: (op, _result, _look, undone) => (undone ? null : <p className="cc-note" role="status">Programs you open from now on find what's in {op.folder}. A terminal that's open now needs opening again.</p>),
+};
+
+const folderAccess: NativePart<FolderAccessOp> = {
+  does: (op) => `Gives your own account Full control of ${op.path} and what inside takes its permissions from it. Nobody else gets access, and the owner stays as it is.`,
+  title: () => "Gives your account access to a folder",
+  where: (op, read) => [{ label: "Folder", value: op.path }, ...(folderLine(read)?.old ? [{ label: "Belongs to", value: "An account from another Windows", tone: "warn" as const }] : [])],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: () => <p className="cc-note">This is what fixes "Access denied" on a drive from an old PC. Rig only adds your account: no other account, and no one else's access goes.</p>,
+  undo: () => "Yes. Undo puts the folder's permissions back exactly as they were.",
+  done: (op, result, _look, undone) => (undone ? null : <p className="cc-note" role="status">{result.output?.trim() || `Your account can open ${op.path} now.`}</p>),
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, appUpdate, wsl, windowsFeature, userPath, folderAccess };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

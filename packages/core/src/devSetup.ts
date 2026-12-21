@@ -316,6 +316,17 @@ export function folderLine(line: string | undefined): { owner: string; you: Acce
   return { owner: m[1].replace(/^S-1-[\d-]+ \(an account from another Windows\)$/, "An account from another Windows"), you: m[2] as AccessLevel, old: /another Windows/.test(m[1]) };
 }
 
+/**
+ * The restart that finishes a feature change, on Rig's own card: Windows' shutdown, which warns open apps first. It's a
+ * plain command (red: a restart can't be taken back) until a restart step of Rig's own takes its place.
+ */
+export const RESTART_COMMAND = {
+  does: "Restarts this PC to finish turning Windows features on or off. Windows gives open apps a short warning first.",
+  read: "Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object -ExpandProperty LastBootUpTime",
+  run: "shutdown.exe /r",
+  touches: [] as never[],
+};
+
 // ----- The page -----
 
 /** The verdict for the dev setup group, from what was read. */

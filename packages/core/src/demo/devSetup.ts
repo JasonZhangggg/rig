@@ -8,9 +8,9 @@
 import type { HelperStep } from "../change";
 import type { Change } from "../client";
 import { appLines, type AppUpdate, type AppUpdatesRead } from "../appUpdates";
-import { FEATURES, FEATURE_STATE_WORDS, type DevSetupRead, type FeatureId, type FeatureState, type PathEntry } from "../devSetup";
+import { FEATURES, FEATURE_STATE_WORDS, RESTART_COMMAND, type DevSetupRead, type FeatureId, type FeatureState, type PathEntry } from "../devSetup";
 import type { Inventory } from "../telemetry";
-import type { DemoNativeCard } from "./cards";
+import type { DemoCard, DemoNativeCard } from "./cards";
 import { DEMO_PROFILE } from "./storage";
 
 const P = DEMO_PROFILE;
@@ -49,10 +49,13 @@ function applied(changes: readonly Change[] = []): { step: HelperStep; after: st
   const out: { step: HelperStep; after: string }[] = [];
   for (const c of [...changes].reverse()) {
     if (c.status !== "applied") continue;
-    for (const a of c.applied) if (a.step.kind === "native") out.push({ step: a.step, after: "verify" in a && a.verify ? a.verify.after : "" });
+    for (const a of c.applied) if (a.step.kind === "native" || a.step.kind === "command") out.push({ step: a.step, after: "verify" in a && a.verify ? a.verify.after : "" });
   }
   return out;
 }
+
+/** The demo's restart: Rig's own restart command. Once it's applied, what waited for a restart is done. */
+export const isDemoRestart = (step: HelperStep) => step.kind === "command" && step.cmd.run === RESTART_COMMAND.run && step.cmd.read === RESTART_COMMAND.read;
 
 /** The demo PC's apps with updates, with the updates made here taken off. */
 export function demoAppUpdates(inv: Inventory, now: number, changes?: readonly Change[]): AppUpdatesRead {
@@ -99,6 +102,10 @@ export function demoDevSetup(inv: Inventory, now: number, changes?: readonly Cha
     },
   };
   for (const { step } of applied(changes)) {
+    if (isDemoRestart(step)) {
+      for (const f of read.features!) f.state = f.state === "onAfterRestart" ? "on" : f.state === "offAfterRestart" ? "off" : f.state;
+      continue;
+    }
     if (step.kind !== "native") continue;
     const op = step.op;
     if (op.name === "windowsFeature") {
@@ -135,7 +142,11 @@ function folderNow(inv: Inventory, path: string, changes?: readonly Change[]): s
 let made = 0;
 
 /** The card for one of these ops from what the demo PC reads now, or why the helper would refuse it at preview. */
-export function demoDevCard(inv: Inventory, changes: readonly Change[], step: HelperStep, now = Date.now()): DemoNativeCard | string | null {
+export function demoDevCard(inv: Inventory, changes: readonly Change[], step: HelperStep, now = Date.now()): DemoNativeCard | DemoCard | string | null {
+  if (isDemoRestart(step) && step.kind === "command") {
+    const pending = demoDevSetup(inv, now, changes).features?.some((f) => f.state === "onAfterRestart" || f.state === "offAfterRestart");
+    return { ask: "", asks: /(?!)/, says: "", key: `devices:restart${++made}` as `devices:${string}`, title: "Restart this PC", cmd: step.cmd, read: "Started 3 days ago", values: [], after: pending ? "Restarted just now" : "Started 3 days ago", output: "Windows restarted the demo PC." };
+  }
   if (step.kind !== "native") return null;
   const base = { ask: "", asks: /(?!)/, says: "", key: `apps:${++made}` as const, values: [] as [string | null, string | null][] };
   const op = step.op;
