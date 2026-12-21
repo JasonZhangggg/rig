@@ -178,6 +178,9 @@ public interface INativeStep
     /// rests on an earlier one: the installer step finds its download's record there.
     NativeCheck CheckWith(JsonObject op, CommandStore store) => Check(op);
 
+    /// The same, with the SID of the account the Rig app runs as, for an op that acts for that account alone (folder access).
+    NativeCheck CheckFor(JsonObject op, CommandStore store, Func<string> personSid) => CheckWith(op, store);
+
     /// Never-list places (sentinels) that are this op's own change: its own read back checks them, so a change there is no
     /// hit. Safe Mode's is the boot settings.
     IReadOnlySet<string> Owns => NoSentinels;
@@ -210,7 +213,7 @@ public interface INativeStep
 public static class NativeSteps
 {
     /// Every native op the helper makes.
-    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MoveFolderStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep()];
+    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MoveFolderStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep(), new AppUpdateStep(), new WslStep(), new WindowsFeatureStep(), new UserPathStep(), new FolderAccessStep()];
 
     /// Known only inside --selftest. Nothing that comes over the pipe can ask for these. The protection ops' own copies
     /// there know the test rows, and stand in for the real ones.
@@ -312,6 +315,9 @@ public static class NativeWorker
                 "gpu" => new JsonObject { ["text"] = Gpu.Read(read) },
                 // Where the person's own folders are and how big: their own account's answer, so it's read as them.
                 "folders" => new JsonObject { ["text"] = KnownFolders.Read().ToJsonString() },
+                // The apps with updates, WSL and the PATH: the person's own winget, Linux and settings, so they're read as them.
+                "appUpdates" => new JsonObject { ["text"] = AppUpdates.Read().ToJsonString() },
+                "devSetup" => new JsonObject { ["text"] = DevSetup.WorkerRead().ToJsonString() },
                 _ => throw new RigException("Rig's worker was asked for something it doesn't do."),
             }
             : throw new RigException("Rig's worker was asked for something it doesn't do.");

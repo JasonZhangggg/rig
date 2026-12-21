@@ -369,6 +369,13 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "safeMode.state": return SafeModeStep.State();
             case "step.drift": return Drift(p?["ids"]);
             case "step.folders": return Folders();
+            case "step.appUpdates": return WorkerText("appUpdates", 150_000);
+            case "step.devSetup":
+            {
+                var o = WorkerText("devSetup", 120_000);
+                DevSetup.HelperRead(o);
+                return o;
+            }
             case "screen.look":
                 return ScreenStep.LookFor(p, TestOnlyNativeOps, op =>
                 {
@@ -458,7 +465,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case NativeOpStep n:
                 if (NativeSteps.Find(n.Name, TestOnlyNativeOps) is not INativeStep op) return No(Verdict.Refuse(UnknownOp));
                 NativeCheck found;
-                try { found = held == null ? op.CheckWith(n.Op, store) : op.Recheck(n.Op, held); }
+                try { found = held == null ? op.CheckFor(n.Op, store, PersonSid) : op.Recheck(n.Op, held); }
                 catch (RigException e) { return No(Verdict.Refuse(e.Message)); }
                 // The op's own never list goes first, so the card says why in that kind's own words (checkStep in change.ts).
                 if (found.Never != null) return No(Verdict.Refuse($"{found.Never}.", "never"));
@@ -570,6 +577,22 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         var said = NativeWorker.Read(person, store, new JsonObject { ["kind"] = "folders" }, TestOnlyNativeOps);
         if (!said.Ok) throw new RigException(said.Error);
         return JsonNode.Parse(said.Result["text"]?.ToString() ?? "{}") ?? new JsonObject();
+    }
+
+    /// A read the worker makes as the person and answers as JSON text: the apps with updates, or WSL and the PATH.
+    JsonObject WorkerText(string kind, int timeoutMs)
+    {
+        using var person = Person.Find(appPid);
+        var said = NativeWorker.Read(person, store, new JsonObject { ["kind"] = kind }, TestOnlyNativeOps, timeoutMs);
+        if (!said.Ok) throw new RigException(said.Error);
+        return JsonNode.Parse(said.Result["text"]?.ToString() ?? "{}") as JsonObject ?? [];
+    }
+
+    /// The account the Rig app runs as, for an op that acts for that account alone. In the self-test, with no app, this one's.
+    string PersonSid()
+    {
+        try { using var person = Person.Find(appPid); return person.Sid; }
+        catch (RigException) when (TestOnlyNativeOps) { return Person.Mine(); }
     }
 
     static string Moved(string now, string expect) =>
