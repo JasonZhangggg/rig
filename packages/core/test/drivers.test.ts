@@ -160,7 +160,7 @@ describe("switching a driver and removing old versions", () => {
 });
 
 describe("the demo", () => {
-  it("Atlas's graphics card has two older versions, and its driver changed two days before the first graphics reset", async () => {
+  it("Atlas's graphics card has two older versions, and its driver changed two days before the first graphics reset and blue screen", async () => {
     DemoClient.pace = 0;
     const c = new DemoClient();
     const r = await c.drivers!("demo-atlas");
@@ -171,7 +171,9 @@ describe("the demo", () => {
     const now = Date.now();
     const link = changedBeforeCrashes(gpu, cleanEvents(demoEvents("tower", now)), now);
     expect(link?.at).toBe(demoGpuChangedAt(now));
-    expect(link?.crashes).toBe(2);
+    // Its two graphics resets and the two blue screens after it.
+    expect(link?.crashes).toBe(4);
+    expect(link?.kinds).toEqual(expect.arrayContaining(["blueScreen", "driverReset"]));
     DemoClient.pace = 1;
   });
 

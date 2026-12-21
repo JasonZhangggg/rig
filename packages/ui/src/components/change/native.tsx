@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { SCAN_WORDS, scanLineParts, type DefenderScanOp, atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -576,6 +576,38 @@ const driveCare: NativePart<DriveCareOp> = {
   nothing: true,
 };
 
+/** A Microsoft Defender scan, from the Safety tab's check-up or Ask. It only looks, so there's nothing to undo. */
+const defenderScan: NativePart<DefenderScanOp> = {
+  does: (op) => SCAN_WORDS[op.scan].does,
+  title: (op) => SCAN_WORDS[op.scan].title,
+  where: (op, read) => {
+    const p = scanLineParts(read);
+    return [
+      { label: "Scanner", value: "Microsoft Defender, part of Windows" },
+      ...(p.last ? [{ label: op.scan === "quick" ? "Last quick scan" : "Last full scan", value: p.last }] : []),
+    ];
+  },
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  undo: () => "Nothing to undo.",
+  found: (op, result) => {
+    if (op.scan !== "quick") return null;
+    const was = scanLineParts(result.before).threats ?? 0, now = scanLineParts(result.after).threats;
+    const fresh = now == null ? null : Math.max(0, now - was);
+    return {
+      chip: fresh === 0 ? { tone: "ok", text: "Nothing found" } : fresh == null ? { tone: "quiet", text: "Scanned" } : { tone: "warn", text: fresh === 1 ? "Found 1 threat" : `Found ${fresh} threats` },
+      node: (
+        <div className={`cc-found ${fresh === 0 ? "ok" : fresh == null ? "quiet" : "warn"}`} role="status">
+          <p className="cc-found-head">{fresh === 0 ? "Defender's quick scan found nothing" : fresh == null ? "Defender finished its quick scan" : `Defender found ${fresh === 1 ? "a threat" : `${fresh} threats`}`}</p>
+          <p className="cc-note">{fresh ? "See Found before on the Safety tab for what it is and what Defender did about it." : "No threat in the places threats usually hide. A full scan checks every file."}</p>
+        </div>
+      ),
+    };
+  },
+  done: (op) => (op.scan === "full" ? <p className="cc-note" role="status">Defender is scanning every file in the background. It takes an hour or more; what it finds shows under Found before on the Safety tab.</p> : null),
+  button: "none",
+  nothing: true,
+};
+
 /** Where a download comes from and goes, by Rig's own rule for the address. The card never shows a place Claude named. */
 const placeOf = (op: DownloadOp) => downloadPlace(op) ?? { host: "", file: "", folder: undefined };
 
@@ -648,7 +680,7 @@ const safeMode: NativePart<SafeModeOp> = {
 };
 
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, defenderScan };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

@@ -15,8 +15,9 @@ import {
 } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Row, Rows } from "../../components/Rows";
-import { useActions, useAppSelector, useData, useMachineWord } from "../../state";
+import { useActions, useAppSelector, useData, useMachineWord, useUI } from "../../state";
 import { useHere } from "../logs/Recorder";
+import { useCrashCauses } from "../logs/CrashCause";
 
 export type DriversLoad =
   | { state: "reading" }
@@ -56,8 +57,24 @@ const ORDER = ["display", "net", "media", "bluetooth"];
 const rank = (d: DeviceDriver) => (ORDER.includes(d.class.toLowerCase()) ? ORDER.indexOf(d.class.toLowerCase()) : ORDER.length) - (d.others.length ? 10 : 0);
 
 /** The Drivers section of the Devices tab. */
+/** How many blue screen dumps point at a device's driver (crashCauses.ts), with the driver's file. */
+interface DumpLink { count: number; of: number; file: string }
+
 export function DriversSection() {
   const { load, again } = useDrivers();
+  const causes = useCrashCauses();
+  const ui = useUI();
+  const { set } = useActions();
+  // The device a blue screen's likely cause opened, taken once: it shows first, and comes into view.
+  const [asked] = useState(() => ui.driverAt);
+  useEffect(() => { if (asked) set({ driverAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const sectionRef = useRef<HTMLElement>(null);
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!asked || scrolled.current || load.state !== "read") return;
+    const el = sectionRef.current?.querySelector<HTMLElement>(`[data-device="${CSS.escape(asked.toUpperCase())}"]`);
+    if (el) { scrolled.current = true; el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
+  });
   const name = useAppSelector((c) => c.pc.name, Object.is);
   const can = useCanChange();
   const [cleaning, setCleaning] = useState(false);
@@ -79,20 +96,26 @@ export function DriversSection() {
   const { read, events } = load;
   const now = Date.now();
   const links = new Map(read.devices.map((d) => [d.device, changedBeforeCrashes(d, events, now)]));
-  for (const d of read.devices) if (links.get(d.device)) pinned.current.add(d.device);
+  const dumps = new Map<string, DumpLink>();
+  for (const d of read.devices) {
+    // Only dumps made with the version in use now: after a roll back they no longer speak of this driver.
+    const hits = causes?.dumps.filter((x) => x.cause && !x.cause.windows && x.cause.devices.some((id) => id.toUpperCase() === d.device.toUpperCase()) && (!x.cause.version || x.cause.version === d.current.version)) ?? [];
+    if (hits.length) dumps.set(d.device, { count: hits.length, of: causes!.dumps.length, file: hits[0].cause!.file });
+  }
+  for (const d of read.devices) if (links.get(d.device) || dumps.has(d.device) || d.device.toUpperCase() === asked?.toUpperCase()) pinned.current.add(d.device);
   const flagged = read.devices.filter((d) => pinned.current.has(d.device));
   const rest = read.devices.filter((d) => !pinned.current.has(d.device)).sort((a, b) => rank(a) - rank(b));
   const old = oldVersions(read);
   const oldBytes = old.reduce((n, o) => n + (o.pkg.bytes ?? 0), 0);
   return (
-    <section className="drv-sec" aria-labelledby="drv-h">
+    <section className="drv-sec" aria-labelledby="drv-h" ref={sectionRef}>
       <div className="drv-top">
         {head}
         {old.length > 0 && <span className="chip quiet">{old.length === 1 ? "1 older version" : `${old.length} older versions`} in the store, {bytesWords(oldBytes)}</span>}
       </div>
       {flagged.map((d) => (
-        <div key={d.device} className={links.get(d.device) ? "drv-look" : "drv-look is-done"}>
-          <DriverPicture d={d} link={links.get(d.device)} can={can} onDone={again} />
+        <div key={d.device} className={links.get(d.device) || dumps.has(d.device) ? "drv-look" : "drv-look is-done"} data-device={d.device.toUpperCase()} tabIndex={-1}>
+          <DriverPicture d={d} link={links.get(d.device)} dumps={dumps.get(d.device)} can={can} onDone={again} />
         </div>
       ))}
       {read.devices.length === 0 ? <p className="faint drv-line">Every device uses a driver that comes with Windows, so there are no other versions to go back to.</p> : rest.length > 0 && (
@@ -119,7 +142,7 @@ export function DriversSection() {
 }
 
 /** One device's driver: the version now, a line of every version in the store, and Roll back. `bare` leaves out the name, for a row that already shows it. */
-export function DriverPicture({ d, link, can, onDone, bare }: { d: DeviceDriver; link?: CrashLink | null; can: boolean; onDone: () => void; bare?: boolean }) {
+export function DriverPicture({ d, link, dumps, can, onDone, bare }: { d: DeviceDriver; link?: CrashLink | null; /** Blue screen dumps that point at this driver. */ dumps?: DumpLink; can: boolean; onDone: () => void; bare?: boolean }) {
   const { openLink } = useActions();
   const [open, setOpen] = useState<DriverPackage | null>(null);
   const now = Date.now();
@@ -136,11 +159,12 @@ export function DriverPicture({ d, link, can, onDone, bare }: { d: DeviceDriver;
         <p className="drv-ver"><span className="drv-num">{versionWords(d.current)}</span><span className="faint">{[dateWords(d.current.date), d.current.provider].filter(Boolean).join(" · ")}</span></p>
         <p className="drv-since faint">{since != null ? `In use since ${new Date(since).toLocaleDateString("en-US", { month: "short", day: "numeric" })} (${whenWords(since, now)})` : "Windows' logs don't say when it went in."}</p>
       </div>
-      {words && (
+      {(words || dumps) && (
         <div className="drv-alert" role="note">
-          <p className="drv-alert-head">{words.title}</p>
-          <p className="drv-line">{words.line}</p>
-          <button type="button" className="f-link" onClick={() => openLink({ kind: "event", ...link!.event })}>See the first one</button>
+          {dumps && <p className={words ? "drv-dumps" : "drv-alert-head"}>{dumpsWords(dumps)}</p>}
+          {words && <p className="drv-alert-head">{words.title}</p>}
+          {words && <p className="drv-line">{words.line}</p>}
+          {words && <button type="button" className="f-link" onClick={() => openLink({ kind: "event", ...link!.event })}>See the first one</button>}
         </div>
       )}
       {marks.length > 1 && (
@@ -161,7 +185,7 @@ export function DriverPicture({ d, link, can, onDone, bare }: { d: DeviceDriver;
       )}
       <div className="drv-acts">
         {target && can && !why && (
-          <button type="button" className={open?.inf === target.inf ? "btn sm" : link ? "btn primary sm" : "btn sm"} aria-expanded={open?.inf === target.inf} onClick={() => pick(target)}>
+          <button type="button" className={open?.inf === target.inf ? "btn sm" : link || dumps ? "btn primary sm" : "btn sm"} aria-expanded={open?.inf === target.inf} onClick={() => pick(target)}>
             {open?.inf === target.inf ? "Close" : `Roll back to ${versionWords(target)}…`}
           </button>
         )}
@@ -172,13 +196,19 @@ export function DriverPicture({ d, link, can, onDone, bare }: { d: DeviceDriver;
       {open && can && (
         <div className="drv-card">
           <DriverCard step={sw(d, open)} title={`${compareVersions(open.version, d.current.version) < 0 ? "Rolled back" : "Switched"} ${d.name} to ${versionWords(open)}`}
-            why={link ? `${crashLinkWords(d, link, now).title}. You chose to go back to the version before.` : "You chose another version of this driver on the Devices tab."}
+            why={link ? `${crashLinkWords(d, link, now).title}. You chose to go back to the version before.` : dumps ? `${dumpsWords(dumps)}. You chose to go back to the version before.` : "You chose another version of this driver on the Devices tab."}
             undoLine={`Rig makes a restore point first, and Undo switches back to ${packageWords(d.current)}.`}
             onClose={() => setOpen(null)} onDone={onDone} />
         </div>
       )}
     </section>
   );
+}
+
+/** "Both blue screen dumps point at nvlddmkm.sys": the dumps that name this driver, in a few words. */
+export function dumpsWords(x: DumpLink): string {
+  const which = x.count === x.of ? (x.of === 1 ? "The last blue screen's crash dump points" : x.of === 2 ? "Both blue screen crash dumps point" : `All ${x.of} blue screen crash dumps point`) : `${x.count} of ${x.of} blue screen crash dumps point`;
+  return `${which} at ${x.file}, this driver`;
 }
 
 /** Old versions no device uses, picked one by one, with a copy kept for undo unless unticked. */

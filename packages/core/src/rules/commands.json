@@ -322,6 +322,8 @@
     {"name": "Get-ScheduledTask", "says": "lists scheduled tasks", "tier": 0, "read": [{"params": ["-taskname", "-taskpath"]}]},
     {"name": "Get-MpComputerStatus", "says": "shows Defender's status", "tier": 0, "read": [{}]},
     {"name": "Get-MpPreference", "says": "shows Defender's settings", "tier": 0, "read": [{}]},
+    {"name": "Get-MpThreatDetection", "says": "shows what Defender found and what it did about it", "tier": 0, "read": [{}]},
+    {"name": "Get-MpThreat", "says": "shows the threats Defender knows on this PC", "tier": 0, "read": [{}]},
     {"name": "Get-WinEvent", "says": "reads the Windows event log", "tier": 0, "read": [{"params": ["-logname", "-maxevents", "-filterhashtable", "-providername"]}], "when": [{"prefix": ["-comp", "-cn", "-cred"], "refused": "would read another computer"}]},
     {"name": "Get-AppxPackage", "says": "lists installed Store apps", "tier": 0, "read": [{"params": ["-name", "-allusers"]}]},
     {"name": "Get-LocalUser", "says": "lists this PC's accounts", "tier": 0, "read": [{"params": ["-name"]}]},

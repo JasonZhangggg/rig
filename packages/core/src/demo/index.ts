@@ -49,6 +49,9 @@ import { driveName } from "../driveName";
 import type { CleanupRead } from "../freeSpace";
 import type { BootDiskRead } from "../bootDisk";
 import type { DriveCareRead } from "../driveCare";
+import { checkupView, type CheckupView } from "../checkup";
+import { crashCausesView, type CrashCausesView } from "../crashCauses";
+import { demoCheckup, demoCrashes, demoScanCard, type DemoScans } from "./security";
 import type { SettingsRead } from "../windowsSettings";
 import { demoNetwork } from "./network";
 import type { NetworkCheckReply } from "../network";
@@ -250,6 +253,8 @@ export class DemoClient implements RigClient {
 
   /** Setting up a new drive: what each preview read, by its nonce, for the apply. */
   private disks = new Map<string, DiskSetupOp>();
+  /** When Scan now last ran on each demo PC. */
+  private scans = new Map<string, DemoScans>();
 
   /**
    * `newDrive` fits Atlas with a second NVMe SSD that isn't set up yet (the website's ?demo&newdrive). `optane` adds Forge,
@@ -422,6 +427,22 @@ export class DemoClient implements RigClient {
       }
     }
     return { trim: machineId === "demo-comet" && !fixed ? "off" : "on", weekly: "on", last };
+  }
+
+  /** The Safety tab's security check-up on a demo PC (demo/security.ts), with any scan run here. */
+  async securityCheckup(machineId: string): Promise<CheckupView> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to check it for problems.");
+    await sleep(350 * DemoClient.pace);
+    return checkupView(demoCheckup(p.inv, this.scans.get(machineId) ?? {}, Date.now()));
+  }
+
+  /** Each blue screen's likely driver on a demo PC: Atlas's two point at NVIDIA's driver. */
+  async crashCauses(machineId: string): Promise<CrashCausesView> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to read its crash dumps.");
+    await sleep(250 * DemoClient.pace);
+    return crashCausesView(demoCrashes(p.inv, Date.now()));
   }
 
   async measureDrives(machineId: string) {
@@ -801,7 +822,8 @@ export class DemoClient implements RigClient {
       return demoPreview(demoWindowsUpdateCard(op, p.facts.security?.updates?.list), tainted);
     }
     // A driver op's card is made from what the demo PC reads now, so its Now and After match the picture.
-    const made = p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op) : null;
+    const made = p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op)
+      : p && op?.name === "defenderScan" ? demoScanCard(op, demoCheckup(p.inv, this.scans.get(id) ?? {}, Date.now()), Date.now()) : null;
     const card = made ? rememberDemoCard(made) : demoCardByStep(step);
     if (!p || !card) throw new Error("The demo can only read its own example changes.");
     await sleep(300 * DemoClient.pace);
@@ -839,6 +861,7 @@ export class DemoClient implements RigClient {
     demoRestoreApplied(p.facts, card.key, now);
     if (card.key === "restorePoint:make") reply.result = { ...reply.result, before, after: newestLine(points()) };
     if (step.kind === "native" && step.op.name === "windowsUpdate") this.updateApplied(p, step.op, reply.undo.id);
+    if (step.kind === "native" && step.op.name === "defenderScan") this.scans.set(id, { ...this.scans.get(id), [step.op.scan]: now });
     const rows = runRows(reply.result, step);
     p.changes.unshift({
       id: uid(), machineId: id, at: new Date().toISOString(), title: meta.title ?? card.title, by: meta.by, status: "applied", why: meta.why ?? "", result: "", diff: rows,

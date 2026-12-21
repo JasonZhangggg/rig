@@ -369,6 +369,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "safeMode.state": return SafeModeStep.State();
             case "step.drift": return Drift(p?["ids"]);
             case "step.folders": return Folders();
+            case "step.checkup": { using var person = Person.Find(appPid); return Checkup.Read(person.Sid); }
+            case "step.crashes": return Minidump.ReadAll();
             case "screen.look":
                 return ScreenStep.LookFor(p, TestOnlyNativeOps, op =>
                 {
