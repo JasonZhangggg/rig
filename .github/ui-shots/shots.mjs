@@ -193,7 +193,9 @@ if (video) {
       await crop("07-check", stepAt(3), 12);
       await plan().getByRole("button", { name: "Undo the plan" }).click({ timeout: 10000 });
       await plan().getByText("Undone", { exact: true }).first().waitFor({ timeout: 15000 });
-      await wait(1200);
+      // The toast that says so is gone before the picture.
+      await p.getByText("Undone: every step of the plan that could be put back.").waitFor({ state: "hidden", timeout: 15000 }).catch(() => {});
+      await wait(800);
       await crop("08-undone", plan());
     });
   }
