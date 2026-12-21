@@ -798,7 +798,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (e.type === "text") edit((m) => ({ ...m, text: m.text + e.text }));
         else if (e.type === "activity") edit((m) => ({ ...m, activity: [...(m.activity ?? []), { text: e.text, at: m.text.length, ...(e.brief ? { brief: true as const } : {}) }].slice(-30) }));
         else if (e.type === "sources") edit((m) => ({ ...m, sources: [...(m.sources ?? []), ...e.sources] }));
-        else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true, ...(e.firmwareStep ? { firmwareStep: e.firmwareStep } : {}) } : {}), ...(e.systemRestore ? { systemRestore: true } : {}) }));
+        else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true, ...(e.firmwareStep ? { firmwareStep: e.firmwareStep } : {}) } : {}), ...(e.systemRestore ? { systemRestore: true } : {}), ...(e.links?.length ? { links: e.links } : {}) }));
         else if (e.type === "proposal") {
           edit((m) => ({ ...m, proposal: e.proposal }));
           if (!ab.signal.aborted) void autoApply(e.proposal, reply.id);

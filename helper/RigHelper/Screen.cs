@@ -219,6 +219,70 @@ public static class Signature
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
 
+    /// The signer's name when one of `catalogs` lists the file's hash and that catalog's own signature is valid, else null.
+    /// For a driver package's .cat files, which Windows hasn't installed, so Signer can't find them.
+    public static string? SignerIn(string path, IReadOnlyList<string> catalogs)
+    {
+        if (catalogs.Count == 0) return null;
+        try
+        {
+            foreach (string? algorithm in new[] { "SHA256", null })
+            {
+                if (!CryptCATAdminAcquireContext2(out IntPtr admin, IntPtr.Zero, algorithm, IntPtr.Zero, 0)) continue;
+                try
+                {
+                    byte[]? hash = null;
+                    using (var f = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                    {
+                        uint size = 0;
+                        CryptCATAdminCalcHashFromFileHandle2(admin, f, ref size, null, 0);
+                        if (size > 0)
+                        {
+                            hash = new byte[size];
+                            if (!CryptCATAdminCalcHashFromFileHandle2(admin, f, ref size, hash, 0)) hash = null;
+                        }
+                    }
+                    if (hash == null) continue;
+                    foreach (string catalog in catalogs) if (Member(admin, catalog, path, hash)) return Subject(catalog);
+                }
+                finally { CryptCATAdminReleaseContext(admin, 0); }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException) { }
+        return null;
+    }
+
+    /// Windows' own check that `catalog` lists this hash for `member` and is validly signed.
+    static bool Member(IntPtr admin, string catalog, string member, byte[] hash)
+    {
+        IntPtr cat = Marshal.StringToHGlobalUni(catalog), file = Marshal.StringToHGlobalUni(member), tag = Marshal.StringToHGlobalUni(Convert.ToHexString(hash));
+        IntPtr bytes = Marshal.AllocHGlobal(hash.Length), info = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_CATALOG_INFO>());
+        try
+        {
+            Marshal.Copy(hash, 0, bytes, hash.Length);
+            Marshal.StructureToPtr(new WINTRUST_CATALOG_INFO
+            {
+                cbStruct = (uint)Marshal.SizeOf<WINTRUST_CATALOG_INFO>(), pcwszCatalogFilePath = cat, pcwszMemberTag = tag, pcwszMemberFilePath = file,
+                pbCalculatedFileHash = bytes, cbCalculatedFileHash = (uint)hash.Length, hCatAdmin = admin,
+            }, info, false);
+            var data = new WINTRUST_DATA
+            {
+                cbStruct = (uint)Marshal.SizeOf<WINTRUST_DATA>(), dwUIChoice = WTD_UI_NONE, fdwRevocationChecks = WTD_REVOKE_NONE,
+                dwUnionChoice = WTD_CHOICE_CATALOG, pFile = info, dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL,
+            };
+            var action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+            return WinVerifyTrust(IntPtr.Zero, ref action, ref data) == 0;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(info);
+            Marshal.FreeHGlobal(bytes);
+            Marshal.FreeHGlobal(tag);
+            Marshal.FreeHGlobal(file);
+            Marshal.FreeHGlobal(cat);
+        }
+    }
+
     static string Subject(string file)
     {
         try
@@ -280,9 +344,15 @@ public static class Signature
         return null;
     }
 
-    const uint WTD_UI_NONE = 2, WTD_REVOKE_NONE = 0, WTD_CHOICE_FILE = 1, WTD_CACHE_ONLY_URL_RETRIEVAL = 0x1000;
+    const uint WTD_UI_NONE = 2, WTD_REVOKE_NONE = 0, WTD_CHOICE_FILE = 1, WTD_CHOICE_CATALOG = 2, WTD_CACHE_ONLY_URL_RETRIEVAL = 0x1000;
 
     [StructLayout(LayoutKind.Sequential)] struct WINTRUST_FILE_INFO { public uint cbStruct; public IntPtr pcwszFilePath, hFile, pgKnownSubject; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct WINTRUST_CATALOG_INFO
+    {
+        public uint cbStruct, dwCatalogVersion; public IntPtr pcwszCatalogFilePath, pcwszMemberTag, pcwszMemberFilePath, hMemberFile, pbCalculatedFileHash;
+        public uint cbCalculatedFileHash; public IntPtr pcCatalogContext, hCatAdmin;
+    }
     [StructLayout(LayoutKind.Sequential)]
     struct WINTRUST_DATA
     {

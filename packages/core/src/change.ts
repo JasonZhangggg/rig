@@ -15,6 +15,7 @@ import { driverCleanupRule, driverVersionRule, type DriverCleanupOp, type Driver
 import { diskSetupRule, type DiskSetupOp } from "./diskSetup";
 import { driveCareRule, type DriveCareOp } from "./driveCare";
 import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
+import { downloadRule, type DownloadOp } from "./download";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
 import { windowsUpdateRule, type WindowsUpdateOp } from "./windowsUpdate";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
@@ -54,7 +55,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -206,6 +207,7 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   restorePoint: restorePointRule,
   openSystemRestore: openSystemRestoreRule,
   driveCare: driveCareRule,
+  download: downloadRule,
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */
@@ -490,7 +492,7 @@ export function stepsTitle(steps: Step[]): string {
 
 /** Past-tense verbs Rig's own titles start with, and how a question asks for them. */
 const NOT_VERB = new Set(["Windows", "Settings", "Updates", "Drivers", "Apps", "Files", "Fans", "Games"]);
-const ASK_VERB: Record<string, string> = { Turned: "Turn", Changed: "Change", Capped: "Cap", Removed: "Remove", Kept: "Keep", Ran: "Run", Restarted: "Restart", Converted: "Convert", Set: "Set", Let: "Let", Cleared: "Clear", Installed: "Install", Updated: "Update", Stopped: "Stop", Started: "Start", Made: "Make", Opened: "Open" };
+const ASK_VERB: Record<string, string> = { Turned: "Turn", Changed: "Change", Capped: "Cap", Removed: "Remove", Kept: "Keep", Ran: "Run", Restarted: "Restart", Converted: "Convert", Set: "Set", Let: "Let", Cleared: "Clear", Installed: "Install", Updated: "Update", Downloaded: "Download", Stopped: "Stop", Started: "Start", Made: "Make", Opened: "Open" };
 
 /**
  * A change's title as the question before it's made: "Turned off 5 startup apps" asks "Turn off 5 startup apps". Titles

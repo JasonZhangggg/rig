@@ -547,8 +547,10 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
     {
         var op = NativeSteps.Find(step.Name, TestOnlyNativeOps);
         if (op is { Admin: true }) return NativeWorker.Here(op, verb, step.Op, held, back);
-        // An op that copies a lot (a folder move) gets its own time to apply or undo; every other part gets the usual.
-        int timeout = verb is "apply" or "undo" && op != null ? Math.Max(NativeWorker.TimeoutMs, op.TimeoutMs) : NativeWorker.TimeoutMs;
+        // An op that copies a lot (a folder move) gets its own time to apply or undo, and one that reads a slow network
+        // (a download) its own time to preview or verify; every other part gets the usual.
+        int timeout = op == null ? NativeWorker.TimeoutMs
+            : Math.Max(NativeWorker.TimeoutMs, verb is "apply" or "undo" ? op.TimeoutMs : op.CheckTimeoutMs);
         return NativeWorker.Ask(person, store, verb, step, back, TestOnlyNativeOps, timeout, held);
     }
 

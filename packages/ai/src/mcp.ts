@@ -177,7 +177,7 @@ export class McpServer {
     entry.text = activityFor(name, args, ctx, prior) ?? `Used ${name.replace(/_/g, " ")}`;
     if (name === "propose_script") return done(text("Rig shows a script for approval only in its own chat. Use add_custom_log, or tell the person to ask in Rig.", true), "Rig only shows scripts in its own chat");
     const s: ToolSession = {
-      tainted: true, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), looks: prior?.looks ?? [], question: "", round: 0, resumes: 0,
+      tainted: true, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), looks: prior?.looks ?? [], question: "", round: 0, resumes: 0,
       ...(prior?.screen ? { screen: prior.screen } : {}),
     };
     this.sessions.set(peerId, s);

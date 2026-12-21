@@ -3,7 +3,7 @@ import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
 import { appliedHelperStep, canonicalNative, cardTier, checkStep, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RestorePoint, type RunResult, type Step, type UndoReply } from "../change";
-import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo, demoWindowsUpdateCard, rememberDemoCard } from "./cards";
+import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo, demoWindowsUpdateCard, rememberDemoCard, DEMO_DOWNLOAD_PAGE } from "./cards";
 import { demoDriverCard, demoDrivers } from "./drivers";
 import type { DriversReply } from "../drivers";
 import type { UpdateList, UpdatesCheck, WindowsUpdateOp } from "../windowsUpdate";
@@ -82,7 +82,7 @@ export { DEMO_NEW_DRIVE } from "./newDrive";
 export { demoNetwork } from "./network";
 export { demoDiskSpeeds, demoLoadSnapshot, demoSeedResults } from "./tests";
 export { DEMO_SYSTEM_DISK, demoBootCards } from "./cards";
-export { demoApply, demoCards, demoWindowsUpdateCard, demoRestoreCards, demoDriveCareCards, demoTrimCard, DEMO_OPTIMIZED, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
+export { demoApply, demoCards, demoDownloadCard, demoWindowsUpdateCard, demoRestoreCards, demoDriveCareCards, demoTrimCard, DEMO_OPTIMIZED, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
 export { biosPlaceLine, sampleBiosPlaces, sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
@@ -1033,6 +1033,12 @@ export class DemoClient implements RigClient {
         await doing("Writing out the steps");
         onEvent({ type: "steps", steps: card.steps!, firmwareSetup: true });
       }
+    } else if (card?.key === "download") {
+      await doing("Reading MSI's support page for your board");
+      await say(card.says);
+      onEvent({ type: "steps", steps: card.steps!, links: [{ label: "MAG B650 TOMAHAWK WIFI drivers on msi.com", url: DEMO_DOWNLOAD_PAGE }] });
+      await ready();
+      onEvent({ type: "proposal", proposal: demoProposal(card, uid()) });
     } else if (card) {
       await say(card.says);
       await ready();

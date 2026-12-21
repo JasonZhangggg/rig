@@ -38,7 +38,7 @@ async function askOnPc(rounds: FakeRound[], reply: (r: PcRead) => PcReadResult) 
 }
 
 const session = (over: Partial<ToolSession> = {}): ToolSession => ({
-  tainted: false, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), looks: [], question: "", round: 0, resumes: 0, ...over,
+  tainted: false, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), looks: [], question: "", round: 0, resumes: 0, ...over,
 });
 
 describe("reading the PC while answering, from the Rig app on it", () => {

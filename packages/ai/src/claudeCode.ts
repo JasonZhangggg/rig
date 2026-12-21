@@ -6,7 +6,7 @@ import {
   AiUnavailable, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
   type ClaudeCodeRun, type Source,
 } from "@rig/core";
-import { SYSTEM, activityFor, answerSources, describePC, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
+import { SYSTEM, activityFor, answerSources, describePC, sawPage, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
 import { SEAL, chatContext } from "./context";
 import { MANUAL_RULES, manualQuestion } from "./manuals";
 import { REQUIREMENTS_RULES, checkRequirements, requirementsSchema, type RequirementsReport } from "./requirements";
@@ -197,6 +197,8 @@ export class AnswerStream {
         const title = this.titles.get(url) ?? new URL(url).hostname;
         this.sources.set(url, { label: title, kind: sourceKind(url, title), url });
       }
+      // What Claude Code read from the page is what Rig saw of it: a download or a link must be an address from there.
+      if (call.name === "WebFetch") sawPage(this.s, call.input.url, typeof r.content === "string" ? r.content : Array.isArray(r.content) ? r.content.map((c: { text?: unknown }) => (typeof c?.text === "string" ? c.text : "")).join("\n") : undefined);
     }
   }
 }
@@ -241,7 +243,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       }
       const { ctx, turn } = made;
       const s: ToolSession = {
-        tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), looks: [],
+        tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), looks: [],
         question: [...req.messages].reverse().find((m) => m.from === "you")?.text ?? "", round: 0, resumes: 0,
       };
       if (ctx.computerTaint) ctx.computerTaint.now = () => s.tainted;

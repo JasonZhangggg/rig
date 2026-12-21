@@ -42,7 +42,7 @@ export interface DemoCard extends DemoBase {
 }
 /** A native op the demo can show, preview, apply and undo. */
 export interface DemoNativeCard extends DemoBase {
-  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | `driver:${string}` | `windowsUpdate:${number}`;
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | "download" | `driver:${string}` | `windowsUpdate:${number}`;
   op: NativeOp;
   /** What the helper found in the app's window, for a screen step. */
   look?: ScreenLook;
@@ -216,6 +216,18 @@ export const demoClearTempCard: DemoNativeCard = {
   op: { name: "clearTemp" },
   read: `2.31 GB in 4,812 files from before ${yesterday()}`,
   values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
+};
+
+/** Downloading a maker's file: Ask gives the maker's page as a link and offers the download as a card. */
+export const DEMO_DOWNLOAD_PAGE = "https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/support";
+export const demoDownloadCard: DemoNativeCard = {
+  key: "download", ask: "Download the AMD chipset driver from MSI's page for my board", asks: /download .*driver|chipset driver/,
+  says: "MSI lists the AMD chipset driver for your MAG B650 TOMAHAWK WIFI on its support page. Rig can download it from MSI, check it and keep it for you. Rig won't run it: open the folder and run the installer yourself when you're ready.",
+  title: "Download the AMD chipset driver",
+  op: { name: "download", url: "https://download.msi.com/dvr_exe/mb/amd_chipset_am5.zip", sha256: "5d2c7a9e41b08f36c1e7a4d09b3f6e2a8c5d1f07e94b3a6082d7c1e5f9a04b63", what: "AMD chipset driver for the MAG B650 TOMAHAWK WIFI" },
+  read: "Not downloaded yet",
+  values: [[null, null], [null, null]], after: "61.8 MB. Checksum matches the maker's page. 23 signed files inside, by Advanced Micro Devices, Inc. and Microsoft Windows Hardware Compatibility Publisher. SHA-256 5d2c7a9e41b0.",
+  steps: ["Review the card below, and Rig downloads and checks the driver.", "Open the folder Rig kept it in and run the installer yourself."],
 };
 
 /** A local time as the helper writes it in a pause line: "2026-12-27 14:00". */
@@ -441,7 +453,7 @@ export function rememberDemoCard(c: AnyDemoCard): AnyDemoCard {
   if (madeCards.length > 200) madeCards.shift();
   return c;
 }
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards(), ...updateCards.values(), ...madeCards];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, demoDownloadCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards(), ...updateCards.values(), ...madeCards];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

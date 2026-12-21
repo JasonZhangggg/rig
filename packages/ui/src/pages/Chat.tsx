@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { cleanAskContext, type ChatMessage } from "@rig/core";
+import { cleanAskContext, makerLinks, makerUrl, type ChatMessage, type MakerLink } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
 import { TestCard } from "./chat/TestCard";
@@ -22,6 +22,7 @@ import { reducedMotion } from "../appearance";
 import { useAi } from "../ai/store";
 import { useScrollFade } from "../components/scrollFade";
 import { ComputerCards, DrivingBar } from "./chat/PermissionCard";
+import { OpensOutside } from "../manuals/ManualOutline";
 
 /** Ask, as its own page or, with `panel`, beside another page (components/AskPanel.tsx). Both show the same chat. */
 export function Chat({ panel = false }: { panel?: boolean }) {
@@ -244,10 +245,11 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
         <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} worked={m.worked} />
         {text.trim() ? <Answer text={text} board={board} live={m.pending && fresh} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
         {m.steps && <ol className="steps">{m.steps.map((s, i) => <li key={s}>{inUnit(s)}{at === i + 1 && <FirmwareRestart m={m} step={at} />}</li>)}</ol>}
+        {m.links && <StepLinks links={m.links} />}
         {m.steps && m.firmwareSetup && !at && <FirmwareRestart m={m} />}
         {m.steps && m.systemRestore && <SystemRestoreOpen />}
         {m.sources && <Sources sources={m.sources} />}
-        {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
+        {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit), m.links && makerLinks(m.links))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
         {m.proposal && <ProposalCard p={m.proposal} />}
         {m.recording && <RecordingCard request={m.recording} />}
         {m.test && <TestCard req={m.test} />}
@@ -259,10 +261,31 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
   );
 });
 
-/** What Copy under an answer copies: its words as they read, then its numbered steps. */
-function copyText(text: string, steps?: string[]): string {
-  const plain = plainAnswer(text);
-  return steps?.length ? `${plain}\n\n${steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : plain;
+/**
+ * The makers' pages and files an answer's steps use, as buttons that open in the browser. Each address is checked again
+ * here against Rig's own list of makers' sites, so a stored answer can never show a link to anywhere else.
+ */
+function StepLinks({ links }: { links: NonNullable<ChatMessage["links"]> }) {
+  const safe = makerLinks(links);
+  if (!safe.length) return null;
+  return (
+    <ul className="step-links" aria-label="Links">
+      {safe.map((l) => (
+        <li key={l.url}>
+          <a className="btn ghost sm" href={l.url} target="_blank" rel="noreferrer" title={l.url}>{l.label}<OpensOutside /></a>
+          <span className="faint">{makerUrl(l.url)!.host}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What Copy under an answer copies: its words as they read, then its numbered steps, then its links with their addresses. */
+function copyText(text: string, steps?: string[], links?: MakerLink[]): string {
+  const parts = [plainAnswer(text)];
+  if (steps?.length) parts.push(steps.map((s, i) => `${i + 1}. ${s}`).join("\n"));
+  if (links?.length) parts.push(links.map((l) => `${l.label}: ${l.url}`).join("\n"));
+  return parts.join("\n\n");
 }
 
 /**
