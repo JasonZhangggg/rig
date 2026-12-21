@@ -161,8 +161,8 @@ export function DriverPicture({ d, link, dumps, can, onDone, bare }: { d: Device
       </div>
       {(words || dumps) && (
         <div className="drv-alert" role="note">
-          {dumps && <p className={words ? "drv-dumps" : "drv-alert-head"}>{dumpsWords(dumps)}</p>}
-          {words && <p className="drv-alert-head">{words.title}</p>}
+          {dumps && <p className="drv-alert-head">{dumpsWords(dumps)}</p>}
+          {words && (dumps ? <p className="drv-dumps"><b>{words.title}</b></p> : <p className="drv-alert-head">{words.title}</p>)}
           {words && <p className="drv-line">{words.line}</p>}
           {words && <button type="button" className="f-link" onClick={() => openLink({ kind: "event", ...link!.event })}>See the first one</button>}
         </div>

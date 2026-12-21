@@ -384,6 +384,67 @@ public static class Minidump
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
-        return new JsonObject { ["dumps"] = seen };
+        var answer = new JsonObject { ["dumps"] = seen };
+        try { answer["live"] = LiveTriage(problems); } catch (Exception e) { answer["live"] = $"couldn't: {e.Message}"; }
+        return answer;
+    }
+
+    // ----- A real small dump, made here without a crash -----
+
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    static extern int NtSystemDebugControl(int command, IntPtr input, uint inputLength, IntPtr output, uint outputLength, out uint returned);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr OpenThread(uint access, bool inherit, uint threadId);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern uint GetCurrentThreadId();
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr h);
+
+    /// For the self-test only: Windows' own triage dump of this thread (SysDbgGetTriageDump, the kind a small dump is),
+    /// read with Parse, so the layout is checked against a dump Windows wrote and not only Rig's own sample. When Windows
+    /// won't make one (no debug privilege, a newer Windows), that's reported, not a problem. One it made that Parse can't
+    /// read, or whose drivers don't include Windows' kernel, is a problem.
+    static JsonNode LiveTriage(List<string> problems)
+    {
+        const int SysDbgGetTriageDump = 29;
+        try { System.Diagnostics.Process.EnterDebugMode(); } catch (Exception e) { return $"no debug privilege: {e.Message}"; }
+        IntPtr thread = OpenThread(0x1FFFFF, false, GetCurrentThreadId());
+        if (thread == IntPtr.Zero) return "couldn't open this thread";
+        IntPtr handles = System.Runtime.InteropServices.Marshal.AllocHGlobal(8), input = System.Runtime.InteropServices.Marshal.AllocHGlobal(56), output = System.Runtime.InteropServices.Marshal.AllocHGlobal(4 << 20);
+        try
+        {
+            System.Runtime.InteropServices.Marshal.WriteIntPtr(handles, thread);
+            var bytes = new byte[56];
+            BitConverter.GetBytes(0xE2u).CopyTo(bytes, 4); // a made-up stop code, as Windows' own live reports use
+            BitConverter.GetBytes(1u).CopyTo(bytes, 44);    // one thread handle
+            System.Runtime.InteropServices.Marshal.Copy(bytes, 0, input, 56);
+            System.Runtime.InteropServices.Marshal.WriteIntPtr(input, 48, handles);
+            int status = NtSystemDebugControl(SysDbgGetTriageDump, input, 56, output, 4u << 20, out uint got);
+            if (status != 0 || got < HeaderSize) return $"Windows didn't make one (status 0x{status:X8}, {got} bytes)";
+            var b = new byte[got];
+            System.Runtime.InteropServices.Marshal.Copy(output, b, 0, (int)got);
+            var o = new JsonObject { ["bytes"] = got, ["signature"] = Encoding.ASCII.GetString(b, 0, 8), ["type"] = U32(b, DumpTypeAt) };
+            var (r, why) = Parse(b);
+            if (r == null)
+            {
+                o["note"] = why;
+                if (o["signature"]?.ToString() == "PAGEDU64" && U32(b, DumpTypeAt) == TriageDump) problems.Add($"Windows' own triage dump didn't read: {why}");
+            }
+            else
+            {
+                o["drivers"] = r.Drivers.Count;
+                o["first"] = new JsonArray(r.Drivers.Take(4).Select(d => (JsonNode)d.Name).ToArray());
+                o["likely"] = Candidates(r).FirstOrDefault().Name;
+                if (!r.Drivers.Any(d => Core.Contains(d.Name))) problems.Add("Windows' own triage dump read, but its driver list has no kernel");
+            }
+            return o;
+        }
+        finally
+        {
+            System.Runtime.InteropServices.Marshal.FreeHGlobal(output);
+            System.Runtime.InteropServices.Marshal.FreeHGlobal(input);
+            System.Runtime.InteropServices.Marshal.FreeHGlobal(handles);
+            CloseHandle(thread);
+        }
     }
 }

@@ -219,12 +219,12 @@ export function dumpForEvent(e: Pick<PCEvent, "t" | "message">, view: CrashCause
   return view.dumps.filter((d) => Math.abs(e.t - d.at) <= NEAR_MS).sort((a, b) => Math.abs(e.t - a.at) - Math.abs(e.t - b.at))[0];
 }
 
-/** How the dump points at it, in a few words. */
+/** How the dump points at it, in a few words that follow "From the crash dump Windows kept:". */
 export const BY_WORDS: Record<CauseBy, string> = {
   named: "Windows named this driver when it stopped",
-  address: "The crash happened inside this driver",
-  value: "The stop code points into this driver",
-  stack: "This driver was working when Windows stopped",
+  address: "the crash happened inside this driver",
+  value: "the stop code points into this driver",
+  stack: "this driver was working when Windows stopped",
 };
 
 /** The likely cause as the row says it: "nvlddmkm.sys, NVIDIA's graphics driver". */

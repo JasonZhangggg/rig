@@ -33,7 +33,7 @@ describe("blue screens and their likely driver", () => {
     expect(cause.getByText("nvlddmkm.sys, NVIDIA's graphics driver")).toBeTruthy();
     expect(cause.getByText("NVIDIA, version 32.0.15.6590")).toBeTruthy();
     expect(cause.getByText("In 2 of 2 crash dumps")).toBeTruthy();
-    expect(cause.getByText("The crash happened inside this driver, by the crash dump Windows kept.")).toBeTruthy();
+    expect(cause.getByText("From the crash dump Windows kept: the crash happened inside this driver.")).toBeTruthy();
     fireEvent.click(cause.getByRole("button", { name: "See it on the Drivers tab" }));
     await waitFor(() => expect(location.hash).toBe("#devices"));
     const gpu = within(await screen.findByRole("region", { name: "NVIDIA GeForce RTX 4070 SUPER driver" }, { timeout: 4000 }));
