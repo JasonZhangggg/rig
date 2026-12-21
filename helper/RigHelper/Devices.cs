@@ -25,7 +25,12 @@ public static class Devices
     /// Code 45: Windows remembers the device, but it isn't plugged in.
     const int Unplugged = 45;
 
-    public static object Read() => new { at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), devices = List() };
+    /// The devices, with the speakers and microphones (Audio.cs) and the printers (Printers.cs). `owner` is the Rig app's
+    /// account, whose own settings say which printer is the default and whether Windows picks it.
+    public static object Read(string? owner = null) => new { at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), devices = List(), sound = Safe(Audio.Read), printers = Safe(() => Printers.Read(owner)) };
+
+    /// A part of the read that fails is left out, so the rest still shows.
+    static object? Safe(Func<object?> read) { try { return read(); } catch (Exception) { return null; } }
 
     static List<Device> List()
     {

@@ -6,7 +6,7 @@ import { helperStep, type HelperStep, type PreviewReply, type StepOutcome } from
 import { StepCard } from "./change";
 import { useActions, useAppSelector, useMachineWord } from "../state";
 
-export function InlineStep({ step, title, why, own, onClose, onDone }: {
+export function InlineStep({ step, title, why, own, rigBuilt, onClose, onDone }: {
   step: HelperStep;
   /** The changes log's title. */
   title: string;
@@ -14,6 +14,8 @@ export function InlineStep({ step, title, why, own, onClose, onDone }: {
   why: string;
   /** How to do it yourself, for the card's "Show me how instead". */
   own: string;
+  /** A command Rig wrote itself (a device's restart), by its card's heading: the card says it's Rig's, not Claude's. */
+  rigBuilt?: string;
   onClose: () => void;
   /** After it ran or was undone: the page reads again. */
   onDone?: () => void;
@@ -44,7 +46,7 @@ export function InlineStep({ step, title, why, own, onClose, onDone }: {
     );
   }
   return (
-    <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
+    <StepCard step={step} byPerson {...(rigBuilt ? { rigBuilt: { title: rigBuilt } } : {})} preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
       onRead={read}
       onApply={() => run("do it", async () => {
         if (preview?.outcome !== "ready" || !client.applyStep) return;

@@ -53,6 +53,8 @@ public static class Program
                 ("events", new JsonObject { ["sinceMs"] = weekAgo }), ("processes", new JsonObject { ["top"] = 8 }),
                 // Answers at once with the last scan (none yet on a fresh runner) and starts one in the background.
                 ("storage", null),
+                // The Devices tab's read, with the speakers and microphones and the printers, for the record.
+                ("devices", null),
             };
             foreach (var (m, p) in calls)
             {
@@ -93,6 +95,9 @@ public static class Program
             problems.AddRange(bootProblems);
             problems.AddRange(RestorePointStep.SelfChecks());
             problems.AddRange(DriveCareStep.SelfChecks());
+            problems.AddRange(Audio.SelfChecks());
+            problems.AddRange(BluetoothForgetStep.SelfChecks());
+            problems.AddRange(Printers.SelfChecks());
             problems.AddRange(Power.SelfChecks());
             problems.AddRange(Backup.SelfChecks());
             try { all["power"] = Power.Read(); } catch (Exception e) { all["power"] = new JsonObject { ["error"] = e.ToString() }; }
@@ -526,6 +531,9 @@ public class Handler(Sensors hw, int? appPid = null)
     /// Reads of HKCU go to the hive of the account the Rig app runs as, which isn't this process's own when someone else typed the admin password.
     readonly string? owner = appPid is int pid ? Native.ProcessUserSid(pid) : null;
 
+    /// The endpoint a sound test names: a speaker's or microphone's id, checked again where it's used.
+    static string Endpoint(JsonNode? p) => p?["endpoint"] is JsonValue v && v.TryGetValue(out string? id) && Audio.FlowOf(id) != null ? id : throw new RigException("That isn't a speaker's or microphone's id.");
+
     public static JsonNode? Hello() => Json.From(new { version = typeof(Handler).Assembly.GetName().Version?.ToString() ?? "0", elevated = Native.IsAdmin(), driver = Sensors.Driver() });
 
     public JsonNode? Handle(string method, JsonNode? p) => method switch
@@ -541,7 +549,9 @@ public class Handler(Sensors hw, int? appPid = null)
         "cleanup.sizes" => Cleanup.Sizes(owner),
         "network" => NetworkCheck.Read(p?["start"] is JsonValue start && start.TryGetValue(out bool s) && s),
         "updates" => WindowsUpdates.Read(p?["start"] is JsonValue go && go.TryGetValue(out bool g) && g, p?["online"] is JsonValue on && on.TryGetValue(out bool o) && o),
-        "devices" => Json.From(Devices.Read()),
+        "devices" => Json.From(Devices.Read(owner)),
+        "audio.play" => Audio.Play(Endpoint(p)),
+        "audio.listen" => Audio.Listen(Endpoint(p)),
         "test.start" => PcTest.Start(p),
         "test.state" => PcTest.State(),
         "test.stop" => PcTest.Stop(),

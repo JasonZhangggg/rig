@@ -25,6 +25,7 @@ export const tauriLink: HelperLink = {
   network: (start: boolean) => call<NetworkCheckState>("network", { start }),
   updates: (start: false | "local" | "online") => call<UpdatesCheck>("updates", { start: !!start, online: start === "online" }),
   devices: () => call<unknown>("devices"),
+  audio: (method: "play" | "listen", params: { endpoint: string }) => call<unknown>(`audio.${method}`, params),
   test: (method: "start" | "state" | "stop", params?: HelperTestStart) => call<HelperTestState>(`test.${method}`, params ?? null),
   drivers: () => call<unknown>("drivers"),
   read: (req: PcReadSpec) => call<{ text: string }>("read", { read: req }).then((r) => r.text),

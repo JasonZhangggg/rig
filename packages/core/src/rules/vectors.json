@@ -1652,5 +1652,8 @@
   {"script": "powercfg /devicequery wake_armed", "as": "read", "expect": {"tier": 0}, "note": "power: devices that can wake the PC are a read"},
   {"script": "powercfg /requestsoverride Process game.exe Display", "as": "read", "expect": {"refused": true}, "note": "power: an override changes what keeps the PC awake"},
   {"script": "powercfg /batteryreport", "as": "read", "expect": {"refused": true}, "note": "power: a report writes a file, so it isn't a read"},
-  {"script": "powercfg /energy", "as": "read", "expect": {"refused": true}, "note": "power: a report writes a file, so it isn't a read"}
+  {"script": "powercfg /energy", "as": "read", "expect": {"refused": true}, "note": "power: a report writes a file, so it isn't a read"},
+  {"script": "Get-PrintJob -PrinterName 'HP OfficeJet Pro 9015e'", "as": "read", "expect": {"tier": 0, "commands": ["Get-PrintJob"]}, "note": "printers: the jobs waiting at one printer only look"},
+  {"script": "Get-PrintJob -PrinterName 'HP OfficeJet Pro 9015e' -ComputerName office-pc", "as": "read", "expect": {"refused": true}, "note": "printers: another computer's print jobs aren't a read Rig takes"},
+  {"script": "Get-PrintJob -PrinterName 'HP OfficeJet Pro 9015e' | Remove-PrintJob", "as": "read", "expect": {"refused": true}, "note": "printers: cancelling jobs isn't a read"}
 ]

@@ -1,9 +1,13 @@
 // The devices plugged into a PC, as the helper reads them when My PC's Devices tab opens (helper/RigHelper/Devices.cs),
 // grouped by kind, and what Rig finds about them in plain words: a Device Manager problem code's meaning and fix, a
 // fast drive on a slow USB port, a screen below its best refresh rate or with HDR off, a low Bluetooth battery.
-// Only the refresh rate has a fix in Rig's catalog; everything else gives steps and a question for Ask.
+// The refresh rate has a fix in Rig's catalog; a device can be restarted or reinstalled and a Bluetooth device forgotten
+// (deviceActions.ts); speakers, microphones (sound.ts) and printers (printers.ts) have their own sections. The rest gives
+// steps and a question for Ask.
 
 import type { ActionCall } from "./actions";
+import { cleanPrinters, type PrintersRead } from "./printers";
+import { cleanSound, type Sound } from "./sound";
 
 export type DeviceKind = "monitor" | "mouse" | "keyboard" | "audio" | "camera" | "controller" | "usb" | "bluetooth" | "other";
 
@@ -24,7 +28,14 @@ export interface Device {
   hdr?: "on" | "off";
 }
 
-export interface DevicesRead { at: number; devices: Device[] }
+export interface DevicesRead {
+  at: number;
+  devices: Device[];
+  /** Speakers and microphones with Windows' defaults (sound.ts). Missing from a helper too old to read them. */
+  sound?: Sound;
+  /** Printers, their queues and the print service (printers.ts). Missing from a helper too old to read them. */
+  printers?: PrintersRead;
+}
 
 export type DevicesReply =
   | { kind: "done"; read: DevicesRead }
@@ -242,7 +253,7 @@ const PC_ITSELF = /^\{?0{8}-0{4}-0{4}-f{4}-f{12}\}?$/i;
 
 /** The helper's answer, read as outside data: unknown kinds, blank names and figures out of range are dropped. */
 export function cleanDevices(raw: unknown, now: number): DevicesRead {
-  const r = (raw ?? {}) as { at?: unknown; devices?: unknown };
+  const r = (raw ?? {}) as { at?: unknown; devices?: unknown; sound?: unknown; printers?: unknown };
   const devices: Device[] = [];
   // Each device's container (Windows' id for one physical thing), to name a webcam's microphone after the webcam.
   const containers = new Map<Device, string>();
@@ -275,5 +286,6 @@ export function cleanDevices(raw: unknown, now: number): DevicesRead {
     const cam = devices.find((x) => x.kind === "camera" && containers.get(x) === c);
     if (cam) d.name = `${cam.name} microphone`;
   }
-  return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices };
+  const sound = cleanSound(r.sound), printers = cleanPrinters(r.printers);
+  return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices, ...(sound ? { sound } : {}), ...(printers ? { printers } : {}) };
 }
