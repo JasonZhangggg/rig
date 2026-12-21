@@ -2,7 +2,7 @@
 // developer features on; Pebble, the laptop, has WSL set up.
 
 /** The read the demo's admin card shows: one Rig's rules mark as needing admin rights. */
-export const DEMO_FEATURES_READ = "Get-WindowsOptionalFeature -Online | Where-Object -Property State -EQ -Value Enabled | Select-Object -Property FeatureName, State";
+export const DEMO_FEATURES_READ = "Get-WindowsOptionalFeature -Online | Select-Object -Property FeatureName, State";
 
 export interface DemoFeature { name: string; on: boolean; what: string }
 
