@@ -53,6 +53,8 @@ public static class Program
                 ("events", new JsonObject { ["sinceMs"] = weekAgo }), ("processes", new JsonObject { ["top"] = 8 }),
                 // Answers at once with the last scan (none yet on a fresh runner) and starts one in the background.
                 ("storage", null),
+                // The Devices tab's read, with the speakers and microphones and the printers, for the record.
+                ("devices", null),
             };
             foreach (var (m, p) in calls)
             {

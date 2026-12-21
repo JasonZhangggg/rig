@@ -124,7 +124,7 @@ function Tile({ flow, e, can, open, onDefault, onAct }: { flow: SoundFlow; e: En
       <span className="snd-text">
         <b>{e.name}</b>
         <span className="snd-tags">
-          {e.isDefault ? <span className="chip ok">Default</span> : <span className="chip quiet">Not the default</span>}
+          {e.isDefault && <span className="chip ok">Default</span>}
           {e.isCalls && !e.isDefault && <span className="chip quiet">Default for calls</span>}
           {e.isDefault && !e.isCalls && <span className="chip quiet">Not used for calls</span>}
         </span>

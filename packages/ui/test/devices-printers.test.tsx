@@ -37,7 +37,7 @@ describe("Sound", () => {
     expect(sound.getByText("Apps play through Speakers (Realtek USB Audio) and listen to Microphone (Shure MV7+).")).toBeTruthy();
     const out = within(sound.getByRole("group", { name: "Output" }));
     expect(chips(out.getByText("Speakers (Realtek USB Audio)").closest("li")!)).toEqual(["Default"]);
-    expect(chips(out.getByText("Headphones (WH-1000XM5)").closest("li")!)).toEqual(["Not the default"]);
+    expect(chips(out.getByText("Headphones (WH-1000XM5)").closest("li")!)).toEqual([]);
     // The default has no Make default; the other one does.
     expect(tileOf(out, "Speakers (Realtek USB Audio)").queryByRole("button", { name: "Make default" })).toBeNull();
     expect(tileOf(out, "Headphones (WH-1000XM5)").getByRole("button", { name: "Make default" })).toBeTruthy();
