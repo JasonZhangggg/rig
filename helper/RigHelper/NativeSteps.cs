@@ -14,7 +14,9 @@
 // data from outside, like a script's output.
 //
 // The gpu read is made by the worker the same way, because it loads the
-// graphics driver's own code.
+// graphics driver's own code. Ending an app or changing its priority
+// (AppProcess.cs) is a worker op like any other, so it reaches only what
+// the person's own Task Manager could.
 //
 // The one exception is an op that Windows allows only with admin rights
 // (firmware settings, a restart into firmware setup: Firmware.cs; a protection
@@ -25,7 +27,9 @@
 // the next restart and the system disk to GPT: BootDisk.cs; making a restore point
 // or turning System Protection on: RestorePoint.cs; a drive's error scan or
 // optimize: DriveCare.cs; starting an installer Rig downloaded: Installer.cs;
-// Safe Mode at the next start: SafeMode.cs). It runs in
+// Safe Mode at the next start: SafeMode.cs; what may wake the PC and the restart into
+// recovery options: Power.cs; a network fix under the connection check: NetFix.cs; clearing a printer's stuck jobs or
+// removing a printer: Printers.cs; a Defender scan: Checkup.cs). It runs in
 // the helper itself, only after Windows' own permission prompt approved it
 // like an admin command, and it is Rig's own code calling Windows: it loads no
 // driver or program of anyone else's and takes nothing from the op but keys
@@ -79,8 +83,10 @@ public abstract record HelperStep
     public static HelperStep? Sent(string method, JsonNode? p, out string? problem) =>
         From(method.StartsWith("command.", StringComparison.Ordinal) ? Wrapped(p?["cmd"]) : p?["step"], out problem);
 
-    /// The step in something the store holds, which before native ops held the command alone as `cmd`.
-    public static HelperStep? Stored(JsonObject o) => From(o["step"] ?? Wrapped(o["cmd"]), out _);
+    /// The step in something the store holds, which before native ops held the command alone as `cmd`. A read with admin
+    /// rights is stored the same way, and only ever comes back from the store: no request sends one as a step.
+    public static HelperStep? Stored(JsonObject o) =>
+        o["step"] is JsonObject s && Str(s["kind"]) == ReadStep.KindName ? (Str(s["script"]) is string script ? new ReadStep(script) : null) : From(o["step"] ?? Wrapped(o["cmd"]), out _);
 
     static JsonNode Wrapped(JsonNode? cmd) => new JsonObject { ["kind"] = "command", ["cmd"] = cmd?.DeepClone() };
 
@@ -115,6 +121,17 @@ public sealed record CommandStep(Command Cmd) : HelperStep
     public override JsonObject ToJson() => new() { ["kind"] = Kind, ["cmd"] = Cmd.ToJson() };
     /// A command's fingerprint is the one it had before native ops, so a Rig app from before them still approves it.
     public override string Hash() => Cmd.Hash();
+}
+
+/// A read that needs admin rights, held for Windows' prompt to approve (Commands.AdminReadPreview). It is never a change:
+/// Apply and Undo refuse it, and only read.admin.run takes its nonce. adminReadHash in packages/core/src/adminRead.ts
+/// gives the same fingerprint.
+public sealed record ReadStep(string Script) : HelperStep
+{
+    public const string KindName = "read";
+    public override string Kind => KindName;
+    public override JsonObject ToJson() => new() { ["kind"] = Kind, ["script"] = Script };
+    public override string Hash() => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("rig-read-1\n" + Script))).ToLowerInvariant();
 }
 
 /// A native op by name with its payload. `Op` is as it was sent until the op's own Check has rewritten it.
@@ -213,7 +230,7 @@ public interface INativeStep
 public static class NativeSteps
 {
     /// Every native op the helper makes.
-    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MoveFolderStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep(), new AppUpdateStep(), new WslStep(), new WindowsFeatureStep(), new UserPathStep(), new FolderAccessStep()];
+    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MoveFolderStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new RestartStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep(), new DefenderScanStep(), new DisplayStep(), new InputStep(), new DirectxStep(), new AudioDefaultStep(), new BluetoothForgetStep(), new PrinterStep(), new PrinterAdminStep(), new CleanupStep(), new RecycleStep(), new WakeStep(), new RestartToRecoveryStep(), new FileHistoryStep(), new OpenWindowsBackupStep(), new NetFixStep(), new AppProcessStep(), new AppUpdateStep(), new WslStep(), new WindowsFeatureStep(), new UserPathStep(), new FolderAccessStep()];
 
     /// Known only inside --selftest. Nothing that comes over the pipe can ask for these. The protection ops' own copies
     /// there know the test rows, and stand in for the real ones.
@@ -318,6 +335,12 @@ public static class NativeWorker
                 // The apps with updates, WSL and the PATH: the person's own winget, Linux and settings, so they're read as them.
                 "appUpdates" => new JsonObject { ["text"] = AppUpdates.Read().ToJsonString() },
                 "devSetup" => new JsonObject { ["text"] = DevSetup.WorkerRead().ToJsonString() },
+                // The screens and the keyboard and mouse settings belong to the person's session (Screens.cs, InputSettings.cs).
+                "displays" => new JsonObject { ["text"] = Screens.Read().ToJsonString() },
+                "input" => new JsonObject { ["text"] = InputSettings.Read().ToJsonString() },
+                // A folder's biggest children and duplicates: what the person could open themselves, so they're read as them.
+                "space" => new JsonObject { ["text"] = Space.Folder(read["path"]?.ToString()).ToJsonString() },
+                "dupes" => new JsonObject { ["text"] = Space.Dupes().ToJsonString() },
                 _ => throw new RigException("Rig's worker was asked for something it doesn't do."),
             }
             : throw new RigException("Rig's worker was asked for something it doesn't do.");

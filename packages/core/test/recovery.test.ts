@@ -99,7 +99,8 @@ describe("backups and recovery", () => {
     const pcs = await new DemoClient().machines();
     const of = (id: string) => pcs.find((p) => p.id === id)!;
     const rows = (id: string) => recoveryRows(of(id).security, of(id).drives, Date.now(), of(id).kind);
-    expect(rows("demo-atlas").map((r) => r.state)).toEqual(["ok", "ok", "ok"]);
+    // Atlas backs nothing up, so a dead drive would take its files with it.
+    expect(rows("demo-atlas").map((r) => r.state)).toEqual(["ok", "ok", "none"]);
     expect(rows("demo-atlas")[1].line).toBe("On for C:. The recovery key is saved to your Microsoft account.");
     expect(rows("demo-pebble").map((r) => r.state)).toEqual(["ok", "ok", "ok"]);
     expect(rows("demo-comet").map((r) => [r.state, r.chip])).toEqual([["look", "Off"], ["ok", undefined], ["ok", undefined]]);

@@ -4,7 +4,8 @@
 // read has to check as tier 0, and registry and CIM reads are built from
 // fixed parts, never free WQL.
 
-import { checkScript, textOnNeverList } from "./check";
+import { checkScript, readNeedsAdmin, textOnNeverList } from "./check";
+import { ADMIN_READ_WORDS } from "./adminRead";
 import { gpuApp, gpuSetting, GPU_VENDORS, type GpuVendor } from "./gpu";
 import { checkLogRead, logTaints, logWhat, type LogRead } from "./logReads";
 import { screenApp, screenNeverName, screenWords, type ScreenLookReply } from "./screen";
@@ -17,10 +18,13 @@ export type PcReadSpec =
   | { kind: "registry"; key: string; value?: string }
   /** Instances of a CIM class, like Win32_VideoController. The filter is property = literal pairs, joined with AND. */
   | { kind: "cim"; class: string; namespace?: string; properties?: string[]; filter?: CimFilter[] }
-  /** One PowerShell command line, like `Get-Service -Name wuauserv`. Must check as a read. */
-  | { kind: "cmdlet"; command: string }
-  /** A short PowerShell script that only looks. Must check as a read. */
-  | { kind: "script"; script: string }
+  /**
+   * One PowerShell command line, like `Get-Service -Name wuauserv`. Must check as a read. `admin`: it reads what Windows
+   * shows only with admin rights, so the person is asked first and Windows' prompt runs it (adminRead.ts).
+   */
+  | { kind: "cmdlet"; command: string; admin?: true }
+  /** A short PowerShell script that only looks. Must check as a read. `admin` as for a cmdlet. */
+  | { kind: "script"; script: string; admin?: true }
   /** Graphics driver settings from Rig's table (rules/gpu.json): one game's (by its exe name) or the whole PC's. */
   | { kind: "gpu"; vendor: GpuVendor; app?: string; settings?: string[] }
   /** A walk to one control in an app's window, read without changing anything: the app by Rig's name for it, and each control's name on the way. */
@@ -34,6 +38,10 @@ export type PcReadSpec =
   | { kind: "firmware" }
   /** WSL (version, Linux distributions installed and offered), five Windows features (WSL, Virtual Machine Platform, Hyper-V, Windows Sandbox, .NET 3.5) and your PATH, read by Rig's own code (devSetup.ts). */
   | { kind: "devSetup" }
+  /** The screens: where each sits, its resolution and the ones it offers, refresh rate, scale, HDR and which is main (screens.ts). */
+  | { kind: "screens" }
+  /** The keyboards Windows switches between, the keys that switch them, pointer speed and precision, key repeat, pointer and text size (inputSettings.ts). */
+  | { kind: "input" }
   /** A log: any event log channel, the events about one kind of change, crash dumps, crash reports, Reliability Monitor, a named log file, a maker's logs or firmware update status (logReads.ts). */
   | LogRead;
 
@@ -197,7 +205,9 @@ export function checkRead(raw: unknown): PcReadSpec | string {
       const v = checkScript(text, "read");
       if (v.status === "refused") return v.refused;
       if (v.tier !== 0) return "Rig only runs reads that look and change nothing.";
-      return r.kind === "cmdlet" ? { kind: "cmdlet", command: text.trim() } : { kind: "script", script: text };
+      if (r.admin === true && !readNeedsAdmin(text).length) return ADMIN_READ_WORDS.notNeeded;
+      const admin = r.admin === true ? { admin: true as const } : {};
+      return r.kind === "cmdlet" ? { kind: "cmdlet", command: text.trim(), ...admin } : { kind: "script", script: text, ...admin };
     }
     case "gpu": {
       if (!GPU_VENDORS.includes(r.vendor as GpuVendor)) return "A gpu read needs vendor: nvidia, amd or intel.";
@@ -221,10 +231,14 @@ export function checkRead(raw: unknown): PcReadSpec | string {
       return { kind: "firmware" };
     case "devSetup":
       return { kind: "devSetup" };
+    case "screens":
+      return { kind: "screens" };
+    case "input":
+      return { kind: "input" };
     case "log":
       return checkLogRead(r);
     default:
-      return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware, devSetup or log.";
+      return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware, screens, input, devSetup or log.";
   }
 }
 
@@ -233,12 +247,14 @@ export function readWhat(r: PcReadSpec): string {
   switch (r.kind) {
     case "registry": return `registry ${r.key}${r.value !== undefined ? ` value ${r.value || "(default)"}` : ""}`;
     case "cim": return `CIM ${r.class}${r.filter?.length ? ` where ${r.filter.map((f) => `${f.property} = ${JSON.stringify(f.value)}`).join(" and ")}` : ""}`;
-    case "cmdlet": return `command ${r.command.slice(0, 120)}`;
-    case "script": return "a read-only script";
+    case "cmdlet": return `command ${r.command.slice(0, 120)}${r.admin ? " with admin rights" : ""}`;
+    case "script": return `a read-only script${r.admin ? " with admin rights" : ""}`;
     case "gpu": return `${r.vendor} graphics settings${r.app ? ` for ${r.app}` : ""}`;
     case "screen": return `${r.app}: ${r.goal.join(" › ")}`;
     case "firmware": return "firmware settings";
     case "devSetup": return "WSL, Windows features and your PATH";
+    case "screens": return "the screens";
+    case "input": return "keyboard and mouse settings";
     case "log": return logWhat(r);
   }
 }

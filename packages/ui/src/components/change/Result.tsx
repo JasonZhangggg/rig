@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { checkStep, recipeChangeWords, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type RecipeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
 import { ChangeList, nativeOf } from "./native";
+import { KeepBar, keepAsking } from "./Keep";
+import { useState } from "react";
 import { Claim, ClaudeSays, Fact, Printed, ReadCompare, Scripts, TouchList, Untied } from "./parts";
 import { clip, declinedLine, limitLine, nativeReach, runCommands, sentinelWords, snapshotted, touchName, touchShort, undoneLine, undoReach, value } from "./words";
 
@@ -149,6 +151,7 @@ export interface ResultViewProps {
 /** What happened after Apply: before and after, what else changed, a rollback, and Undo with what it can reach. */
 export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply, looks, busy, tidy, onUndo }: ResultViewProps) {
   const a = outcome.apply;
+  const [asking, setAsking] = useState(() => a.outcome === "applied" && keepAsking(a.result.keep));
   if (a.outcome === "expired") return <p className="cc-note">This card was too old to run, so nothing changed on {pcName}. Ask again and Rig will read the settings fresh.</p>;
   if (a.outcome === "refused") return <p className="cc-note"><b>Rig didn't run this, so nothing changed on {pcName}.</b> {a.verdict.refused}</p>;
   if (a.outcome === "rolledBack") return <RolledBackResult reply={a} native={step.kind === "native"} word={word} />;
@@ -162,6 +165,8 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
   const again = outcome.undo?.outcome === "failed";
   const drifted = outcome.undo?.outcome === "drifted";
   const readLabel = step.kind === "command" ? "After undo, the read script printed" : "After undo, Rig read";
+  // While a screen change waits for Keep or Go back, Go back is its undo, so the usual Undo waits.
+  const waiting = asking && !outcome.undo && canApply;
   return (
     <>
       {tidy && step.kind === "command" ? (
@@ -176,13 +181,14 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
           {outcome.undo ? <Undone undo={outcome.undo} tidy={tidy} readLabel={readLabel} /> : null}
         </>
       )}
+      {step.kind === "native" && a.result.keep && !outcome.undo && canApply && <KeepBar keep={a.result.keep} onBack={() => onUndo()} onKept={() => setAsking(false)} />}
       {drifted && canApply && (
         <div className="cc-undo">
           <p className="faint">Putting it back anyway sets these to what Rig saved, over whatever changed them since.</p>
           <button className="btn sm" type="button" disabled={busy} onClick={() => onUndo(true)}>{busy ? "Undoing…" : "Put back anyway"}</button>
         </div>
       )}
-      {(!outcome.undo || again) && button !== "none" && (
+      {(!outcome.undo || again) && button !== "none" && !waiting && (
         <div className="cc-undo">
           {!again && <p className={reach.can ? "faint" : "cc-undo-line none"}>{reach.line}<Untied names={reach.untied} after />{reach.can && !canApply && <> Undo it in the Rig app on {pcName}.</>}</p>}
           {reach.can && canApply && <button className="btn sm" type="button" disabled={busy} onClick={() => onUndo()}>{busy ? (button ? native?.part.busy ?? "Turning it back on…" : "Undoing…") : again ? (button ? "Try again" : "Try undo again") : button ?? "Undo"}</button>}

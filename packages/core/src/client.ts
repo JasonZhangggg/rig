@@ -6,6 +6,13 @@ import type { ComputerCaller } from "./computer";
 import type { ComputerControls } from "./computerGate";
 import type { BootDiskRead } from "./bootDisk";
 import type { DriveCareRead } from "./driveCare";
+import type { CheckupView } from "./checkup";
+import type { CrashCausesView } from "./crashCauses";
+import type { ScreensRead } from "./screens";
+import type { InputRead } from "./inputSettings";
+import type { GameReadyRead } from "./gameReady";
+import type { SleepWakeView } from "./sleepWake";
+import type { RunningRead } from "./running";
 import type { ChangeDrift } from "./drift";
 import type { UpdatesCheck } from "./windowsUpdate";
 import type { ActionCall } from "./actions";
@@ -25,17 +32,24 @@ import type { BoardLayoutReply, ReadLayoutRequest } from "./api";
 import type { PCEvent, ProcessUse, Recording, RecordingInfo, RecordingRequest } from "./recordings";
 import type { ProbeSpec } from "./probes";
 import type { PcRead } from "./reads";
+import type { Attachment } from "./attachments";
+import type { AdminReadAsk } from "./adminRead";
+import type { Watch } from "./watches";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
+import type { DupeRead, SpaceFolder } from "./clearSpace";
 import type { KnownFolderRead } from "./moveFolders";
 import type { NetworkCheckReply } from "./network";
 import type { TestRequest, TestView, TestsOff } from "./pcTest";
 import type { DevicesReply } from "./devices";
 import type { AppUpdatesReply } from "./appUpdates";
 import type { DevSetupReply } from "./devSetup";
+import type { SoundFlow, SoundTestReply } from "./sound";
 import type { DriversReply } from "./drivers";
 import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
+import type { Plan } from "./plan";
+import type { PcReadResult } from "./reads";
 
 export interface Proposal {
   id: string;
@@ -68,7 +82,8 @@ export interface StepOutcome { apply: ApplyReply; undo?: UndoReply; /** Applied 
 export interface RestartState { preview?: PreviewReply; outcome?: StepOutcome; /** ISO time the restart was set. */ at?: string }
 
 /** Where an answer came from. `url` is a web page, or a place in Rig that Rig linked itself (manualLink, appLink). */
-export interface Source { label: string; kind: "Manual" | "Maker" | "Your PC" | "Web"; url?: string }
+/** `Attached`: a picture or file the person attached to the question. */
+export interface Source { label: string; kind: "Manual" | "Maker" | "Your PC" | "Web" | "Attached"; url?: string }
 
 export interface ChatMessage {
   id: string;
@@ -76,6 +91,8 @@ export interface ChatMessage {
   text: string;
   /** What the person was looking at when they asked, shown as chips over the question. Only on theirs. */
   context?: AskContext[];
+  /** Pictures and files the person showed Rig with the question, read once as they were attached. Only on theirs. */
+  attachments?: Attachment[];
   sources?: Source[];
   steps?: string[];
   /** Pages and files on makers' own sites, shown as link buttons under the steps. */
@@ -86,15 +103,23 @@ export interface ChatMessage {
   firmwareStep?: number;
   /** The steps roll back with Windows' System Restore: the app offers a button that opens its window. */
   systemRestore?: boolean;
+  /** The steps share a report on a forum: the app offers its Share a report button under them. */
+  shareReport?: boolean;
   /** The app's own restart into firmware setup, offered under those steps: Rig's read, then what happened when the person pressed it. */
   restart?: RestartState;
   proposal?: Proposal;
+  /** A fix in several steps in a row, with a restart and a check after it: where it stands is kept here, with the chat. */
+  plan?: Plan;
   /** A recording Rig started with this answer. Its card follows the recording's live state. */
   recording?: RecordingRequest;
   /** A test Rig proposed with this answer ("Test my PC"). It runs only once the person presses Start on its card. */
   test?: TestRequest;
   /** A custom log Rig set up or turned off with this answer, and whether that worked on the PC. */
   probe?: { op: "add" | "remove"; id: string; label?: string; error?: string };
+  /** A watch Rig set up with this answer: its card follows the watch's live state from the client. */
+  watch?: { id: string; label: string; mode: Watch["mode"]; error?: string };
+  /** Reads with admin rights this answer asked for, each waiting on the person's Look or done. */
+  adminReads?: AdminReadAsk[];
   /** A script Rig proposed. It runs only once the person approves it, here in Rig. */
   script?: { probe: ProbeSpec; status: "waiting" | "approved" | "declined"; error?: string };
   /** What Rig did while it answered, in order, like "Reading Intel's support page". The newest is going on while it's pending. */
@@ -156,9 +181,11 @@ export type ChatEvent =
    */
   | { type: "activity"; text: string; brief?: true }
   | { type: "sources"; sources: Source[] }
-  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. */
-  | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[] }
+  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. `shareReport`: they post a report, so the app offers Share a report. */
+  | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[]; shareReport?: true }
   | { type: "proposal"; proposal: Proposal }
+  /** Rig proposed a plan: several steps in a row, a restart and a check. Nothing runs until the person approves each step. Apps from before plans ignore it. */
+  | { type: "plan"; plan: Plan }
   /** Rig started a recording. `queued` means the PC picks it up the next time its app checks in. */
   | { type: "recording"; request: RecordingRequest; queued: boolean }
   /** Rig proposed a drive speed test or a load test. Nothing runs until the person presses Start. */
@@ -173,6 +200,13 @@ export type ChatEvent =
    * with `resume` and the results. The stream ends after this event, without `done`.
    */
   | { type: "reads"; reads: PcRead[]; resume: string }
+  /** Rig set up a watch (watches.ts). The Rig app on the PC keeps it; `error` is set when that failed. */
+  | { type: "watch"; watch: Watch; error?: string }
+  /**
+   * Desktop and demo: a read that needs admin rights waits on the person's press (adminRead.ts), and how it went after.
+   * The same id again updates the card. The app answers with answerAdminRead.
+   */
+  | { type: "adminRead"; ask: AdminReadAsk }
   /** Keep this on the answer (ChatMessage.seal) and send it back with the history. */
   | { type: "seal"; seal: string }
   | { type: "error"; message: string }
@@ -267,6 +301,16 @@ export interface RigClient {
    */
   knownFolders?(machineId: string): Promise<KnownFolderRead>;
   /**
+   * Desktop and demo: one folder's biggest children, each sized with what's below it, read by the helper's worker as the
+   * person, for the storage map's Biggest on this drive. Only reads; only for this PC. Missing on the website.
+   */
+  spaceFolder?(machineId: string, path: string): Promise<SpaceFolder>;
+  /**
+   * Desktop and demo: files with the same size and contents in the person's own folders and on other drives, read by the
+   * helper's worker as the person. Only reads; only for this PC. Missing on the website.
+   */
+  duplicates?(machineId: string): Promise<DupeRead>;
+  /**
    * Desktop and demo: how far a step that copies files (a folder move) has come while it runs, in bytes, or null when
    * none is copying. Read beside the running step, not through the helper, which is busy with it. Missing on the website.
    */
@@ -289,6 +333,41 @@ export interface RigClient {
    * was last optimized, for the storage map's drive rows. Only reads, as the person; only for this PC. Missing on the website.
    */
   driveCare?(machineId: string): Promise<DriveCareRead>;
+  /** What stops this PC sleeping now, what woke it lately, its wake timers and the devices allowed to wake it. Only in the Rig app on that PC. */
+  sleepWake?(machineId: string): Promise<SleepWakeView>;
+  /**
+   * Desktop and demo: every app running on the PC this moment, grouped the way Task Manager groups it, with what each
+   * uses, its windows and whether one isn't responding, for Logs' Right now view. Only reads; only for this PC. Missing
+   * on the website.
+   */
+  runningApps?(machineId: string): Promise<RunningRead>;
+  /**
+   * Desktop and demo: where each screen sits, its resolution and the ones it offers, refresh rate, scale and HDR, for the
+   * Devices tab's Screens. Read by the helper's worker as the person; only reads; only for this PC. Missing on the website.
+   */
+  screens?(machineId: string): Promise<ScreensRead>;
+  /**
+   * Desktop and demo: keep a screen change, by its undo id, so it doesn't go back by itself. `reverted`: the helper had
+   * already put it back, since nothing answered in time.
+   */
+  keepScreenChange?(machineId: string, undoId: string): Promise<"kept" | "reverted" | "unknown">;
+  /**
+   * Desktop and demo: the keyboards Windows switches between and the keys that switch them, pointer speed and precision,
+   * key repeat, pointer and text size. Read by the worker as the person; only reads; only for this PC.
+   */
+  inputSettings?(machineId: string): Promise<InputRead>;
+  /**
+   * Desktop and demo: the Windows values the Games page's Ready for games checklist reads (GPU scheduling, DirectX's game
+   * settings, Game Bar's recording, the Windows build), with one fixed read-only script as the person. Only for this PC.
+   */
+  gameReady?(machineId: string): Promise<GameReadyRead>;
+  /**
+   * The Safety tab's security check-up: Defender and what it found before, what starts by itself and who signed it, the
+   * hosts file, browser extensions, and the apps that used the camera and microphone. Only reads. Only in the Rig app on that PC.
+   */
+  securityCheckup?(machineId: string): Promise<CheckupView>;
+  /** Each blue screen's likely driver, read from the crash dumps Windows kept on that PC. Only reads. Only in the Rig app on that PC. */
+  crashCauses?(machineId: string): Promise<CrashCausesView>;
   /**
    * "Is it my PC or my internet?": reads the PC's network adapter and Wi-Fi, and pings its router and the internet from
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
@@ -312,6 +391,11 @@ export interface RigClient {
   appUpdates?(machineId: string): Promise<AppUpdatesReply>;
   /** WSL and its Linux distributions, five Windows features and both PATHs, for the Apps and setup tab. Only reads. Only the desktop app and the demo have it. */
   devSetup?(machineId: string): Promise<DevSetupReply>;
+  /**
+   * Plays a short chime on one speaker (`render`), or listens to one microphone for half a second and answers only how
+   * loud it was (`capture`). Changes nothing and keeps no sound. Only the desktop app and the demo have it.
+   */
+  soundTest?(machineId: string, flow: SoundFlow, endpoint: string): Promise<SoundTestReply>;
   /**
    * Which driver each device with a maker's driver uses, when Windows set it up with each, and the older versions still in
    * Windows' driver store, for the Devices tab and the graphics card's page. Only reads. Only the desktop app and the demo have it.
@@ -353,6 +437,13 @@ export interface RigClient {
   conversation?(machineId: string): ChatMessage[];
   /** Where past conversations are kept on this device. The screens keep them in the browser when a client has none. */
   chatStore?: ChatStore;
+  /**
+   * Desktop and demo: runs reads that only look (a plan's Check step), each checked again first, through the helper as
+   * the person. Each answers with what it found or why it couldn't. Missing on the website.
+   */
+  readPc?(machineId: string, reads: PcRead[]): Promise<PcReadResult[]>;
+  /** Desktop and demo: when Windows last started on this PC, in ms, or null when it can't be read. A plan goes on after its restart from this. */
+  bootedAt?(machineId: string): Promise<number | null>;
   /** Has the helper read the current state for a command or native step and check it, so its card can show it. Only where changes can be made. */
   previewStep?(machineId: string, step: HelperStep, tainted: boolean): Promise<PreviewReply>;
   /** Reads what every Windows setting on the settings page is now. It only looks. `onPart` gets what is read so far as the read goes. Only where changes can be made. */
@@ -377,4 +468,13 @@ export interface RigClient {
   previewOpenSystemRestore?(machineId: string): Promise<PreviewReply>;
   /** Ask Rig. History is the conversation so far, newest last. */
   chat(machineId: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal): Promise<void>;
+  /** Desktop and demo: the person's Look (true) or Not now (false) on a "Look with admin rights" card. */
+  answerAdminRead?(askId: string, yes: boolean): void;
+  /** Desktop and demo: what Rig watches for on this PC and what it found (watches.ts). */
+  watches?(machineId: string): Promise<Watch[]>;
+  /** A watch set up from a card, like Check back in 7 days after a change. */
+  addWatch?(machineId: string, w: Watch): Promise<Watch>;
+  stopWatch?(machineId: string, id: string): Promise<void>;
+  /** The person opened what a watch found: it no longer opens its chat. */
+  seenWatch?(machineId: string, id: string): Promise<void>;
 }

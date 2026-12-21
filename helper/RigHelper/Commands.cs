@@ -362,9 +362,14 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         {
             case "step.check" or "command.check": { var step = HelperStep.Sent(method, p, out string? problem); return new JsonObject { ["verdict"] = Check(step, problem).Verdict.ToJson() }; }
             case "step.preview" or "command.preview": { var step = HelperStep.Sent(method, p, out string? problem); return Preview(step, problem); }
-            case "step.apply" or "command.apply": return Apply(Str(p?["nonce"]) ?? "");
-            case "step.undo" or "command.undo": return Undo(Str(p?["id"]) ?? "", p?["force"]?.GetValueKind() == System.Text.Json.JsonValueKind.True);
+            case "step.apply" or "command.apply": lock (Gate) return Apply(Str(p?["nonce"]) ?? "");
+            case "step.undo" or "command.undo": lock (Gate) return Undo(Str(p?["id"]) ?? "", p?["force"]?.GetValueKind() == System.Text.Json.JsonValueKind.True);
+            case "step.keep": lock (Gate) return Keep(Str(p?["id"]) ?? "");
+            case "step.displays": return WorkerJson("displays");
+            case "step.input": return WorkerJson("input");
             case "command.read": return ReadOnly(Str(p?["script"]) ?? "");
+            case "read.admin.preview": return AdminReadPreview(Str(p?["script"]) ?? "");
+            case "read.admin.run": return AdminReadRun(Str(p?["nonce"]) ?? "");
             case "firmware.after": return AfterRestart.Report(store);
             case "safeMode.state": return SafeModeStep.State();
             case "step.drift": return Drift(p?["ids"]);
@@ -376,6 +381,11 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                 DevSetup.HelperRead(o);
                 return o;
             }
+            case "step.checkup": { using var person = Person.Find(appPid); return Checkup.Read(person.Sid); }
+            case "step.crashes": return Minidump.ReadAll();
+            case "step.space": return WorkerJson(new JsonObject { ["kind"] = "space", ["path"] = Str(p?["path"]) });
+            case "step.dupes": return WorkerJson(new JsonObject { ["kind"] = "dupes" });
+            case "step.power": return Power.Read();
             case "screen.look":
                 return ScreenStep.LookFor(p, TestOnlyNativeOps, op =>
                 {
@@ -534,16 +544,73 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
 
     static string Took(int ms) => ms > RunTimeoutMs && ms % 60_000 == 0 ? $"{ms / 60_000} minutes" : $"{ms / 1000} seconds";
 
-    /// command.read: a read on its own, which must check as a read, run as the person.
-    JsonObject ReadOnly(string script)
+    /// A read's verdict: it must check as a read with PowerShell's own parser.
+    Verdict ReadVerdict(string script)
     {
-        Verdict verdict;
         try
         {
             var parsed = CommandCheck.Precheck(script) == null ? Parse([script]) : [];
-            verdict = CommandCheck.CheckScript(script, "read", parsed.Count > 0 ? parsed[0] : null);
+            return CommandCheck.CheckScript(script, "read", parsed.Count > 0 ? parsed[0] : null);
         }
-        catch (Exception e) { verdict = Verdict.Refuse($"{CommandCheck.Words("unreadable")}: {e.Message.TrimEnd('.')}."); }
+        catch (Exception e) { return Verdict.Refuse($"{CommandCheck.Words("unreadable")}: {e.Message.TrimEnd('.')}."); }
+    }
+
+    public const string AdminReadNotNeeded = "This read doesn't need admin rights, so Rig reads it as you.";
+    public const string AdminReadWinget = "winget runs only as you, so Rig won't read it with admin rights. Read winget on its own.";
+    public const string AdminReadNoRights = "Rig's helper is running without admin rights, so it can't look with them. Restart Rig and choose Yes when Windows asks, then try again.";
+
+    /// read.admin.preview: a read Windows answers fully only with admin rights (adminRead.ts). It must check as a tier 0
+    /// read that uses a command whose row says admin. It is held under a nonce, like a change, for Windows' prompt to
+    /// approve by its fingerprint (--approve-step); nothing runs here.
+    JsonObject AdminReadPreview(string script)
+    {
+        var verdict = ReadVerdict(script);
+        if (!verdict.Allowed || verdict.Tier != 0) return new JsonObject { ["verdict"] = (verdict.Allowed ? Verdict.Refuse($"{CommandCheck.Words("not-read")}.", "notRead", verdict.Commands) : verdict).ToJson() };
+        if (CommandCheck.ReadNeedsAdmin(verdict).Count == 0) return new JsonObject { ["verdict"] = Verdict.Refuse(AdminReadNotNeeded, "refused", verdict.Commands).ToJson() };
+        // winget is never run with the helper's rights.
+        if (Winget.Uses(verdict.Commands)) return new JsonObject { ["verdict"] = Verdict.Refuse(AdminReadWinget, "refused", verdict.Commands).ToJson() };
+        if (!Native.IsAdmin()) return new JsonObject { ["verdict"] = Verdict.Refuse(AdminReadNoRights, "refused", verdict.Commands).ToJson() };
+        using var person = Person.Find(appPid);
+        var step = new ReadStep(script);
+        var pending = new Pending(CommandStore.NewId(), step.Hash(), step, verdict, person.Sid, DateTimeOffset.UtcNow.AddMinutes(NonceMinutes).ToUnixTimeMilliseconds(), 0);
+        store.Save(pending);
+        Issued[pending.Nonce] = pending.Hash;
+        return new JsonObject { ["nonce"] = pending.Nonce, ["hash"] = pending.Hash, ["expiresAt"] = DateTimeOffset.FromUnixTimeMilliseconds(pending.ExpiresAt).ToString("yyyy-MM-ddTHH:mm:ss.fffZ") };
+    }
+
+    /// read.admin.run: the read a nonce holds, once Windows' prompt approved it, checked again and run once with the
+    /// helper's rights. It changes nothing, so it keeps no record and no undo.
+    JsonObject AdminReadRun(string nonce)
+    {
+        var expired = new JsonObject { ["outcome"] = "expired" };
+        if (!Issued.TryGetValue(nonce, out string? issued) || store.Peek(nonce) is not Pending { Step: ReadStep } waiting) return expired;
+        using var person = Person.Find(appPid);
+        if (person.Sid != waiting.Person) return expired;
+        if (!Native.IsAdmin()) return Refused(AdminReadNoRights);
+        // Windows' prompt wasn't answered with Yes: nothing ran, and the card can ask again until the nonce runs out.
+        if (waiting.ApprovedAt == 0) return new JsonObject { ["outcome"] = "declined" };
+        if (store.Take(nonce) is not Pending { Step: ReadStep read } pending) return expired;
+        Issued.TryRemove(nonce, out _);
+        if (read.Hash() != pending.Hash || pending.Hash != issued) return Refused("The read Rig stored isn't the one you approved, so it didn't run. Ask again.");
+        var verdict = ReadVerdict(read.Script);
+        if (!verdict.Allowed || verdict.Tier != 0 || CommandCheck.ReadNeedsAdmin(verdict).Count == 0 || Winget.Uses(verdict.Commands))
+            return Refused("Rig's check of this read came out differently than when you approved it, so it didn't run. Ask again.");
+        string dir = Path.Combine(store.Root, "reads");
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, CommandStore.NewId() + ".ps1");
+        try
+        {
+            PowerShellHost.Write(file, read.Script, stopOnError: false);
+            var ran = PowerShellHost.RunHere(PowerShellHost.Args(file), ReadTimeoutMs, store.Empty(), store.Work);
+            return new JsonObject { ["printed"] = ran.TimedOut ? $"The read didn't finish in {ReadTimeoutMs / 1000} seconds, so Rig stopped it." : ran.Printed };
+        }
+        finally { try { File.Delete(file); } catch { } }
+    }
+
+    /// command.read: a read on its own, which must check as a read, run as the person.
+    JsonObject ReadOnly(string script)
+    {
+        var verdict = ReadVerdict(script);
         if (!verdict.Allowed || verdict.Tier != 0 || verdict.Admin) return new JsonObject { ["verdict"] = (verdict.Allowed ? Verdict.Refuse($"{CommandCheck.Words("not-read")}.", "notRead", verdict.Commands) : verdict).ToJson() };
         using var person = Person.Find(appPid);
         string? winget = WingetFor(person, verdict.Commands, out string? noWinget);
@@ -593,6 +660,58 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
     {
         try { using var person = Person.Find(appPid); return person.Sid; }
         catch (RigException) when (TestOnlyNativeOps) { return Person.Mine(); }
+    }
+
+    /// A read the worker makes as the person and answers as JSON: the screens (Screens.Read) or the keyboard and mouse settings (InputSettings.Read).
+    JsonNode WorkerJson(string kind)
+    {
+        using var person = Person.Find(appPid);
+        var said = NativeWorker.Read(person, store, new JsonObject { ["kind"] = kind }, TestOnlyNativeOps);
+        if (!said.Ok) throw new RigException(said.Error);
+        return JsonNode.Parse(said.Result["text"]?.ToString() ?? "{}") ?? new JsonObject();
+    }
+
+    // ----- Keep or go back, after a screen change -----
+
+    /// How long the app's card waits for Keep (screens.ts KEEP_SECONDS), and how much longer the helper waits before it puts
+    /// the change back itself, for when the app doesn't answer: hung, closed, or on a screen nobody can see.
+    public const int KeepSeconds = 15, KeepGraceSeconds = 10;
+
+    /// Apply, Undo and Keep run one at a time, also when a guard runs out on its own timer.
+    static readonly object Gate = new();
+    /// Each screen change waiting for Keep, by its record id.
+    static readonly ConcurrentDictionary<string, Timer> Waiting = new();
+    /// What each screen change the helper put back by itself came to, by its record id, for the app's next undo or keep.
+    static readonly ConcurrentDictionary<string, JsonObject> Reverted = new();
+
+    void Guard(string id)
+    {
+        var timer = new Timer(_ =>
+        {
+            lock (Gate)
+            {
+                if (!Waiting.TryRemove(id, out var t)) return;
+                t.Dispose();
+                var back = Undo(id, force: false);
+                Reverted[id] = back;
+            }
+        }, null, (KeepSeconds + KeepGraceSeconds) * 1000, Timeout.Infinite);
+        Waiting[id] = timer;
+    }
+
+    JsonObject Keep(string id)
+    {
+        if (Waiting.TryRemove(id, out var t)) { t.Dispose(); return new JsonObject { ["outcome"] = "kept" }; }
+        return new JsonObject { ["outcome"] = Reverted.ContainsKey(id) ? "reverted" : "unknown" };
+    }
+
+    /// A read the worker makes as the person and answers as JSON: a folder's biggest children, duplicates (Space.cs).
+    JsonNode WorkerJson(JsonObject read)
+    {
+        using var person = Person.Find(appPid);
+        var said = NativeWorker.Read(person, store, read, TestOnlyNativeOps);
+        if (!said.Ok) throw new RigException(said.Error);
+        return JsonNode.Parse(said.Result["text"]?.ToString() ?? "{}") ?? new JsonObject();
     }
 
     static string Moved(string now, string expect) =>
@@ -692,7 +811,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
     JsonObject Apply(string nonce)
     {
         var expired = new JsonObject { ["outcome"] = "expired" };
-        if (!Issued.TryGetValue(nonce, out string? issued) || store.Peek(nonce) is not Pending waiting) return expired;
+        // A read held for admin rights is never a change: only read.admin.run takes its nonce.
+        if (!Issued.TryGetValue(nonce, out string? issued) || store.Peek(nonce) is not Pending waiting || waiting.Step is ReadStep) return expired;
         using var person = Person.Find(appPid);
         if (person.Sid != waiting.Person) return expired;
         if (TestOnlyElevatedApp ?? person.Elevated) return Refused(AppElevated);
@@ -920,6 +1040,12 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         }
         store.SaveRecord(id, record);
         if (step is NativeOpStep later && NativeSteps.Find(later.Name, TestOnlyNativeOps) is IAfterRestart noted) AfterRestart.Note(store, id, noted.Note(later.Op, made.Back));
+        // A screen change stays only once the person chooses Keep; the helper puts it back itself if nothing answers.
+        if (step is NativeOpStep { Name: DisplayStep.OpName })
+        {
+            Guard(id);
+            result["keep"] = new JsonObject { ["id"] = id, ["seconds"] = KeepSeconds, ["at"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+        }
         var undo = new JsonObject { ["kind"] = step.Kind, ["id"] = id };
         if (step is CommandStep { Cmd.Undo: string script }) undo["script"] = script;
         if (point != null) undo["restorePoint"] = point;
@@ -1009,6 +1135,9 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
 
     JsonObject Undo(string id, bool force)
     {
+        // Go back on a screen change: its guard stops; one the helper already put back answers what that came to.
+        if (Waiting.TryRemove(id, out var waiting)) waiting.Dispose();
+        if (Reverted.TryRemove(id, out var reverted)) return reverted;
         var unknown = new JsonObject { ["outcome"] = "unknown" };
         if (store.Record(id) is not JsonObject rec || HelperStep.Stored(rec) is not HelperStep step || rec["undone"] != null) return unknown;
         using var person = Person.Find(appPid);
@@ -1030,6 +1159,11 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         }
         // The restart waits only a minute, so Cancel stops it before anything is read; the undo below checks that it stopped.
         if (step is NativeOpStep { Name: RestartToFirmwareStep.OpName })
+        {
+            try { Firmware.Shutdown("/a"); } catch (RigException) { }
+        }
+        // Likewise the restart into recovery options.
+        if (step is NativeOpStep { Name: RestartToRecoveryStep.OpName })
         {
             try { Firmware.Shutdown("/a"); } catch (RigException) { }
         }

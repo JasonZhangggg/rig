@@ -5,6 +5,7 @@ import type { Change, ChatEvent, ChatMessage } from "./client";
 import type { ChatRequest } from "./api";
 import { AiUnavailable, type ReadNow, type RigAi } from "./ai";
 import { cleanAskContext } from "./askContext";
+import { cleanAttachments } from "./attachments";
 import type { ComputerCaller, ComputerHost } from "./computer";
 import type { Manual, ManualHit, ManualPage } from "./manuals";
 import type { PC } from "./model";
@@ -47,9 +48,10 @@ export interface AiHere {
 
 /** What an ask sends Rig's AI: the conversation, and from the Rig app on the PC its live view (`live`). */
 export function chatRequest(machineId: string, history: ChatMessage[], live?: Omit<ChatRequest, "machineId" | "messages">): ChatRequest {
-  const messages = history.map(({ from, text, seal, context }) => {
+  const messages = history.map(({ from, text, seal, context, attachments }) => {
     const about = from === "you" ? cleanAskContext(context) : [];
-    return { from, text, ...(seal ? { seal } : {}), ...(about.length ? { context: about } : {}) };
+    const files = from === "you" ? cleanAttachments(attachments) : [];
+    return { from, text, ...(seal ? { seal } : {}), ...(about.length ? { context: about } : {}), ...(files.length ? { attachments: files } : {}) };
   });
   const chatId = history.find((m) => m.from === "you")?.id;
   const downloads = [...new Set(history.flatMap((m) => (m.from === "rig" ? m.proposal?.steps ?? [] : [])).flatMap((s) => (s.kind === "native" && s.op.name === "download" ? [s.op.url] : [])))];

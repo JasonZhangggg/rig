@@ -53,3 +53,40 @@
 .ws-none p, .ws-only { margin: 0; }
 .ws-note { margin: 0 0 8px; max-width: 70ch; }
 .ws-set-acts { display: inline-flex; gap: 8px; }
+
+/* Keyboard and mouse, and Easier to see, on the Windows settings page (windows/KeyboardMouse.tsx): the keyboards as chips,
+   the keys that switch them, then a slider per setting with now → picked and a preview. */
+.km { display: grid; gap: 12px; }
+.km-now { margin-left: 8px; vertical-align: 2px; font-size: 12px; font-weight: 500; }
+.km-line { margin: 0; font-size: 13px; }
+.km-block { display: grid; gap: 8px; }
+.km-block .label { margin: 0; }
+.km-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.km-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 12px; border-radius: var(--r-pill); background: var(--card-well); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 500; }
+.km-chip:not(:has(.km-x)) { padding-right: 12px; }
+.km-x { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-3); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .km-x:hover { background: var(--hover); color: var(--text); } }
+.km-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; font-size: 13px; }
+.km-switch b { font-weight: 600; }
+.km-warn { margin: 0; padding-left: 10px; border-left: 2px solid var(--look); font-size: 13px; }
+.km-h { margin: 6px 0 0; font: var(--t-title); font-weight: 600; }
+.km-sliders { display: grid; }
+/* Every row lines up on the same columns: label, value, slider, preview, buttons. */
+.km-row { display: grid; grid-template-columns: 14em minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; min-height: 44px; padding-block: 6px; }
+.km-row + .km-row { border-top: 1px solid var(--hair); }
+.km-slide { grid-template-columns: 14em minmax(8em, 1fr) 260px minmax(0, 190px) 9.5em; }
+.km-label { color: var(--text-2); font-size: 13px; font-weight: 500; }
+.km-val { min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.km-val b { font-weight: 600; }
+.km-was, .km-arrow { color: var(--text-3); margin-right: 6px; }
+.km-track { display: flex; align-items: center; gap: 8px; }
+.km-range { flex: 1; min-width: 100px; accent-color: var(--accent); }
+.km-end { font-size: 11px; }
+.km-preview { display: flex; align-items: center; min-width: 0; min-height: 28px; overflow: hidden; color: var(--text); }
+.km-text { overflow: hidden; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
+.km-cursor { display: block; fill: var(--surface); stroke: var(--text); stroke-width: 1.2; stroke-linejoin: round; }
+.km-go { display: flex; justify-content: flex-end; gap: 6px; min-width: 7.5em; }
+@media (max-width: 760px) {
+  .km-row, .km-slide { grid-template-columns: minmax(0, 1fr) auto; }
+  .km-track, .km-preview { grid-column: 1 / -1; }
+}

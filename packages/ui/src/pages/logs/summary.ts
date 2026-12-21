@@ -15,7 +15,7 @@ export interface Highlight {
 
 const many = (n: number, one: string, more = `${one}s`) => (n === 1 ? one : more);
 const app = (e: PCEvent) => /^(?:faulting application name|the program):?\s+([^\s,]+)/i.exec(e.message)?.[1]?.replace(/\.exe$/i, "");
-const blueScreen = (e: PCEvent) => /bugcheck|systemerrorreporting/i.test(e.source);
+export const blueScreen = (e: PCEvent) => /bugcheck|systemerrorreporting/i.test(e.source);
 const froze = (e: PCEvent) => /hang/i.test(e.source);
 
 /** One plain-words line per kind of thing that went wrong, so repeats read as one. */

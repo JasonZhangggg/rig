@@ -154,7 +154,7 @@ describe("navigation", () => {
     fireEvent.click(palette.getByRole("button", { name: /^Devices On My PC/ }));
     expect(location.hash).toBe("#devices");
     const tabs = within(await screen.findByRole("navigation", { name: "My PC" }));
-    expect(tabs.getAllByRole("link").map((a) => a.textContent)).toEqual(["Parts", "Upgrades", "Manuals and drivers", "Safety", "Devices", "Apps and setup", "Test"]);
+    expect(tabs.getAllByRole("link").map((a) => a.textContent)).toEqual(["Parts", "Upgrades", "Manuals and drivers", "Safety", "Devices", "Sleep and wake", "Apps and setup", "Test"]);
     expect(tabs.getByRole("link", { name: "Devices" }).getAttribute("aria-current")).toBe("page");
     // The sidebar marks My PC, the page the tab belongs to.
     expect(screen.getByRole("link", { name: /^My PC/ }).getAttribute("aria-current")).toBe("page");

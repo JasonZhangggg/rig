@@ -10,6 +10,7 @@ import { ChangeDialog } from "../components/ChangeDialog";
 import { Row, Rows } from "../components/Rows";
 import { useActions, useAppSelector, useMachineWord } from "../state";
 import { useHere } from "./logs/Recorder";
+import { KeyboardMouse, keyboardMouseShown } from "./windows/KeyboardMouse";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const WHY = "You chose this on the Windows settings page.";
@@ -71,7 +72,9 @@ export function WindowsSettings() {
   }, [canSet, client, pc.id]);
   useEffect(() => { void readAll(); }, [readAll]);
 
-  const groups = settingGroups(read, pc, search);
+  // With the keyboard and mouse card live, its precision switch applies at once, so the recipe that waits for a sign out stays off the list.
+  const live = canSet && !!client.inputSettings;
+  const groups = settingGroups(read, pc, search).map((g) => ({ ...g, rows: g.rows.filter((r) => !(live && r.recipe.id === "mouseAcceleration")) })).filter((g) => g.rows.length > 0);
   const apps = storeAppRows(read, search);
   const clean = clearTempShown(search);
   const sets = search.trim() ? [] : [...setRows(read, pc), ...copies.map((c) => setRow(c, read, pc)).filter((r) => r.todo.length > 0 || r.made > 0)];
@@ -115,7 +118,8 @@ export function WindowsSettings() {
             </Rows>
           </section>
         )}
-        {groups.length === 0 && apps.length === 0 && !clean && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
+        {canSet && <KeyboardMouse search={search} />}
+        {groups.length === 0 && apps.length === 0 && !clean && !(live && keyboardMouseShown(search)) && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
         {groups.map((g) => (
           <section key={g.group} className="card tn-card ws-cols" aria-labelledby={`ws-${g.group}`}>
             <div className="card-head"><h2 id={`ws-${g.group}`}>{g.title} <span className="faint num">{g.rows.length}</span></h2></div>

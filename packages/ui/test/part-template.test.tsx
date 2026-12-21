@@ -57,7 +57,7 @@ describe("The wheel over a 3D view", () => {
 });
 
 describe("Storage", () => {
-  it("lists the drives beside them in 3D, and what's safe to clear as one total and the top three", async () => {
+  it("lists the drives beside them in 3D, and what's safe to clear as one total, its tiles and what's left to do yourself", async () => {
     await openPart(/Storage/);
     expect(screen.getByRole("region", { name: "3D view" }).closest(".part-split")!.querySelector(".part-side [aria-label='Drives']")).toBeTruthy();
     expect(screen.getByText("2.6 TB free of 5.5 TB, both drives healthy")).toBeTruthy();
@@ -67,10 +67,9 @@ describe("Storage", () => {
     expect(screen.queryByText(/39°C/)).toBeNull();
     const section = within(await screen.findByRole("region", { name: "Free up space" }));
     // The total is a sentence with its figure set as a number.
-    expect(await section.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "You could free about 38 GB")).toBeTruthy();
-    expect(section.getAllByRole("listitem").map((li) => li.querySelector(".row-title > span")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
-    fireEvent.click(section.getByRole("button", { name: "Show all 7" }));
-    expect(within(section.getByRole("list", { name: "Safe to clear" })).getAllByRole("listitem")).toHaveLength(7);
+    expect(await section.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "Rig can free about 33 GB")).toBeTruthy();
+    expect(within(section.getByRole("list", { name: "What Rig can clear" })).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(section.getByRole("list", { name: "Clear yourself" })).getAllByRole("listitem")).toHaveLength(2);
     // What to look at first stays folded, as one line with its total.
     const more = section.getByRole("button", { name: "3 bigger things to check yourself, 321 GB" });
     expect(more.getAttribute("aria-expanded")).toBe("false");

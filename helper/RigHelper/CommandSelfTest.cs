@@ -113,6 +113,7 @@ public static partial class CommandSelfTest
                 Check("a store file the person's own account owns is refused and the store rebuilt", () => OwnedStore(ctx));
                 Check("a store made under the object-creator owner policy is admins' own", () => CreatorOwnerStore(ctx));
                 Check("a change that needs admin rights", () => NeedsApproval(ctx));
+                Check("a read with admin rights runs once, only after Windows' prompt", () => AdminRead(ctx));
                 Check("services, tasks and accounts a change made are put back", () => NeverPutBack(ctx));
                 Check("a boot settings change saves a copy first, and undo puts it back", () => BootCopy(ctx));
                 Check("a limited app token", () => LimitedToken(ctx));
@@ -1009,6 +1010,32 @@ public static partial class CommandSelfTest
             try { Directory.Delete(root, recursive: true); } catch { }
             try { Directory.Delete(root + "-files", recursive: true); } catch { }
         }
+    }
+
+    /// Look with admin rights (adminRead.ts): only a tier 0 read whose rows say admin is held, nothing runs before Windows'
+    /// prompt approved its fingerprint, the nonce works once, and it is never a change.
+    static IEnumerable<string> AdminRead(Context ctx)
+    {
+        const string script = "Get-WindowsOptionalFeature -Online -FeatureName NetFx3";
+        // The same fingerprint as adminReadHash in packages/core/src/adminRead.ts (its test holds the same value).
+        if (new ReadStep(script).Hash() != "8f49fbbb3d37a490aafdd9e6a7b03023e1a994a09a8d754290c6ed21aa35c628") yield return "an admin read's fingerprint isn't the app's";
+        var plain = ctx.Call("read.admin.preview", new JsonObject { ["script"] = @"Get-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name MenuShowDelay" });
+        if (plain["verdict"]?["refused"]?.ToString() != Commands.AdminReadNotNeeded) yield return $"a read that needs no admin rights was held for them: {plain.ToJsonString()}";
+        var change = ctx.Call("read.admin.preview", new JsonObject { ["script"] = @"Enable-WindowsOptionalFeature -Online -FeatureName TelnetClient" });
+        if (change["verdict"]?["status"]?.ToString() != "refused" || change["nonce"] != null) yield return $"a change was held as an admin read: {change.ToJsonString()}";
+        var p = ctx.Call("read.admin.preview", new JsonObject { ["script"] = script });
+        string nonce = p["nonce"]?.ToString() ?? "", hash = p["hash"]?.ToString() ?? "";
+        if (nonce.Length != 32 || hash != new ReadStep(script).Hash()) { yield return $"the feature list wasn't held with its fingerprint: {p.ToJsonString()}"; yield break; }
+        if (ctx.Call("read.admin.run", new JsonObject { ["nonce"] = nonce })["outcome"]?.ToString() != "declined") yield return "an admin read ran without Windows' prompt";
+        // Its nonce is never a change's.
+        if (!Is(ctx.Call("step.apply", new JsonObject { ["nonce"] = nonce }), "expired")) yield return "an admin read's nonce was taken as a change";
+        string request = Path.Combine(ctx.Store.Work, "approve-read.json");
+        File.WriteAllText(request, new JsonObject { ["nonce"] = nonce, ["owner"] = ctx.Person.Sid }.ToJsonString());
+        if (Commands.ApproveFromFile(request, new string('0', 64), ctx.Store) != Commands.Changed) yield return "an admin read was approved with the wrong fingerprint";
+        if (Commands.ApproveFromFile(request, hash, ctx.Store) != RecorderSetup.Ok) { yield return "an admin read couldn't be approved with its fingerprint"; yield break; }
+        var ran = ctx.Call("read.admin.run", new JsonObject { ["nonce"] = nonce });
+        if (ran["printed"]?.ToString() is not string printed || !printed.Contains("State", StringComparison.Ordinal) || printed.Contains("elevation", StringComparison.OrdinalIgnoreCase)) yield return $"the approved read didn't print the feature: {ran.ToJsonString()}";
+        if (ctx.Call("read.admin.run", new JsonObject { ["nonce"] = nonce })["outcome"]?.ToString() != "expired") yield return "an admin read's nonce worked twice";
     }
 
     static IEnumerable<string> NeedsApproval(Context ctx)

@@ -1,8 +1,10 @@
 // The Safety tab of My PC: the verdict as its title, then Windows updates, virus protection, the firewall and backup,
 // one row each, as the helper last read them (packages/core/src/safety.ts), and under them restore points, drive
 // encryption and what a dead drive would cost (recovery.ts). A row needing a look gets a chip; Details says why and what
-// to do in Windows. A row with nothing to do says its one sentence of why under its line, with no Details to open. Rig
-// only reads these, so the section's one action, at its foot, asks the chat. Under it, Windows Update's own list, with
+// to do in Windows. Under the section, Check for problems (Checkup.tsx): Defender and Scan now, what it found before,
+// what starts by itself, the hosts file, browser extensions, camera and microphone. A row with nothing to do says its one sentence of why under its line, with no Details to open. Rig
+// only reads these, so the section's one action, at its foot, asks the chat. Under it, whether anything backs the PC up,
+// with File History, Windows Backup and the restart into recovery options (Backups.tsx), then Windows Update's own list, with
 // installing, pausing, hiding and uninstalling (WindowsUpdate.tsx), then the restore points themselves
 // (RestorePoints.tsx), then Windows' own repair tools for when something is broken (Repairs.tsx).
 
@@ -17,9 +19,11 @@ import { askAbout } from "../../askAbout";
 import { Repairs } from "./Repairs";
 import { WindowsUpdate } from "./WindowsUpdate";
 import { RestorePoints } from "./RestorePoints";
+import { Checkup } from "./Checkup";
+import { Backups } from "./Backups";
 
 /** Each row's state for a screen reader, said before its title: the chip and grey line say the same on screen. */
-const markLabel: Record<SafetyState, string> = { ok: "Fine:", look: "Needs a look:", none: "Not read:", unknown: "Not read:" };
+const markLabel: Record<SafetyState, string> = { ok: "Fine:", look: "Needs a look:", none: "Nothing set up:", unknown: "Not read:" };
 const markOf: Record<SafetyState, Mark> = { ok: "dot", look: "look", none: "hollow", unknown: "hollow" };
 
 /** "Nothing needs a look, checked 5 minutes ago". On the website the age is how old the PC's last upload is. */
@@ -83,6 +87,8 @@ export const SafetyTab = memo(function SafetyTab() {
           <p className="faint">{sec ? "Rig only reads these. It never changes them by itself." : `Rig reads these with the rest of ${pc.name}'s settings, from the Rig app on it.`}</p>
         </div>
       </section>
+      <Checkup />
+      <Backups />
       <WindowsUpdate />
       <RestorePoints />
       <Repairs />

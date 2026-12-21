@@ -32,6 +32,14 @@ export interface NetworkReading {
     /** The driver's date as the driver gives it, YYYY-MM-DD. */
     driverDate?: string;
     driverVersion?: string;
+    /** Its IPv4 address: one from the router, one Windows made up because no router answered (169.254.x.x), or none. Missing from older helpers. */
+    address?: "ok" | "self" | "none";
+    /** The router hands it its address (DHCP), rather than one typed in by hand. */
+    dhcp?: boolean;
+    /** The DNS servers it asks now, IPv4, in order. Missing from older helpers. */
+    dnsServers?: string[];
+    /** Those servers were typed in by hand, not handed out by the router. */
+    dnsByHand?: boolean;
   } | null;
   /** Only on Wi-Fi. */
   wifi?: {
