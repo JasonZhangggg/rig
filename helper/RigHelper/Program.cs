@@ -92,6 +92,8 @@ public static class Program
             problems.AddRange(bootProblems);
             problems.AddRange(RestorePointStep.SelfChecks());
             problems.AddRange(DriveCareStep.SelfChecks());
+            problems.AddRange(Running.SelfChecks());
+            problems.AddRange(AppProcessStep.SelfChecks());
             problems.AddRange(DownloadStep.SelfChecks());
             var (installerChecks, installerProblems) = InstallerSelfTest.Run();
             all["installers"] = installerChecks;
@@ -529,6 +531,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "snapshot" => Json.From(hw.Snapshot()),
         "events" => Json.From(EventLogs.Read((long)Json.Num(p?["sinceMs"], 0), (int)Json.Num(p?["max"], EventLogs.MaxEvents))),
         "processes" => Json.From(Processes.Top((int)Json.Num(p?["top"], 8))),
+        "running" => Json.From(Running.Read()),
         "storage" => StorageScan.Read(p?["fresh"] is JsonValue fresh && fresh.TryGetValue(out bool f) && f),
         "cleanup.sizes" => Cleanup.Sizes(owner),
         "network" => NetworkCheck.Read(p?["start"] is JsonValue start && start.TryGetValue(out bool s) && s),

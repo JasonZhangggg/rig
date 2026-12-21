@@ -6,6 +6,7 @@ import type { ComputerCaller } from "./computer";
 import type { ComputerControls } from "./computerGate";
 import type { BootDiskRead } from "./bootDisk";
 import type { DriveCareRead } from "./driveCare";
+import type { RunningRead } from "./running";
 import type { ChangeDrift } from "./drift";
 import type { UpdatesCheck } from "./windowsUpdate";
 import type { ActionCall } from "./actions";
@@ -287,6 +288,12 @@ export interface RigClient {
    * was last optimized, for the storage map's drive rows. Only reads, as the person; only for this PC. Missing on the website.
    */
   driveCare?(machineId: string): Promise<DriveCareRead>;
+  /**
+   * Desktop and demo: every app running on the PC this moment, grouped the way Task Manager groups it, with what each
+   * uses, its windows and whether one isn't responding, for Logs' Right now view. Only reads; only for this PC. Missing
+   * on the website.
+   */
+  runningApps?(machineId: string): Promise<RunningRead>;
   /**
    * "Is it my PC or my internet?": reads the PC's network adapter and Wi-Fi, and pings its router and the internet from
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
