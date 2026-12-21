@@ -29,6 +29,14 @@ export function KeyboardMouse({ search }: { search: string }) {
   const [load, setLoad] = useState<Load>({ state: "reading" });
   const [tries, setTries] = useState(0);
   const [open, setOpen] = useState<Open>(null);
+  // Sliders with a value picked and not yet reviewed, the last one moved first: only that one's Review is the primary.
+  const [waiting, setWaiting] = useState<string[]>([]);
+  const moved = (label: string) => (on: boolean) => setWaiting((w) => {
+    if (on && w[0] === label) return w;
+    const rest = w.filter((l) => l !== label);
+    return on ? [label, ...rest] : rest.length === w.length ? w : rest;
+  });
+  const slide = (label: string) => ({ label, primary: waiting[0] === label, onMoved: moved(label) });
   const can = here && !!client.inputSettings && !!client.previewStep && !!client.applyStep;
   useEffect(() => {
     if (!can) return;
@@ -40,6 +48,8 @@ export function KeyboardMouse({ search }: { search: string }) {
   const r = load.state === "read" ? load.read : null;
   const many = (r?.keyboards.length ?? 0) > 1;
   const slips = many && r?.hotkey && r.hotkey !== "none";
+  // One main action on the card: a slider waiting for Review outranks the switch keys' button.
+  const switchPrimary = slips && !waiting.length;
   return (
     <section className="card tn-card km" aria-labelledby="ws-km">
       <div className="card-head"><h2 id="ws-km">Keyboard and mouse <span className="chip ok km-now">Applies at once</span></h2></div>
@@ -68,7 +78,7 @@ export function KeyboardMouse({ search }: { search: string }) {
                   ? <span>Switch with <b>{HOTKEY_WORDS[r.hotkey]}</b><span className="faint">, and Windows key + Space</span></span>
                   : <span>Switch with <b>Windows key + Space</b><span className="faint"> only. No other keys switch.</span></span>}
                 {r.hotkey !== "none"
-                  ? <button type="button" className={slips ? "btn primary sm" : "btn sm"} onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "none" }), title: `Stop ${HOTKEY_WORDS[r.hotkey!]} switching the keyboard`, sub: "Windows key + Space still switches, so you can always change keyboards on purpose." })}>Stop {HOTKEY_WORDS[r.hotkey]} switching</button>
+                  ? <button type="button" className={switchPrimary ? "btn primary sm" : "btn sm"} onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "none" }), title: `Stop ${HOTKEY_WORDS[r.hotkey!]} switching the keyboard`, sub: "Windows key + Space still switches, so you can always change keyboards on purpose." })}>Stop {HOTKEY_WORDS[r.hotkey]} switching</button>
                   : <button type="button" className="btn sm" onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "altShift" }), title: "Let Left Alt + Shift switch keyboards", sub: "Windows' own way to switch keyboards from the keys." })}>Use Left Alt + Shift</button>}
               </div>
             )}
@@ -76,7 +86,7 @@ export function KeyboardMouse({ search }: { search: string }) {
           </div>
 
           <div className="km-sliders">
-            <Slider label="Pointer speed" min={1} max={20} now={r.pointerSpeed} words={(v) => `${v} of 20${v === POINTER_DEFAULT ? " (Windows' own)" : ""}`}
+            <Slider {...slide("Pointer speed")} min={1} max={20} now={r.pointerSpeed} words={(v) => `${v} of 20${v === POINTER_DEFAULT ? " (Windows' own)" : ""}`}
               onPick={(v) => setOpen({ step: step({ name: "input", set: "pointerSpeed", value: v }), title: `Pointer speed ${v} of 20`, sub: "How far the pointer moves for each move of the mouse." })} />
             {r.precision != null && (
               <div className="km-row">
@@ -86,17 +96,17 @@ export function KeyboardMouse({ search }: { search: string }) {
               </div>
             )}
             {r.repeatDelay != null && r.repeatRate != null && (
-              <Slider label="Wait before a held key repeats" min={0} max={3} now={3 - r.repeatDelay} words={(v) => repeatDelayWords(3 - v)} ends={["Long", "Short"]}
+              <Slider {...slide("Wait before a held key repeats")} min={0} max={3} now={3 - r.repeatDelay} words={(v) => repeatDelayWords(3 - v)} ends={["Long", "Short"]}
                 onPick={(v) => setOpen({ step: step({ name: "input", set: "repeat", delay: 3 - v, rate: r.repeatRate! }), title: `Wait ${repeatDelayWords(3 - v)} before a key repeats`, sub: "How long you hold a key before it types again and again." })} />
             )}
           </div>
 
           <h3 className="km-h">Easier to see</h3>
           <div className="km-sliders">
-            <Slider label="Text size" min={100} max={225} stepBy={5} now={r.textSize} words={(v) => `${v}%`}
+            <Slider {...slide("Text size")} min={100} max={225} stepBy={5} now={r.textSize} words={(v) => `${v}%`}
               preview={(v) => <span className="km-text" style={{ fontSize: `${(13 * v) / 100}px` }}>Text looks like this</span>}
               onPick={(v) => setOpen({ step: step({ name: "input", set: "textSize", value: v }), title: `Text size ${v}%`, sub: "Text in Windows and apps. Apps that are open may need closing and opening again to show it." })} />
-            <Slider label="Pointer size" min={1} max={15} now={r.cursorSize} words={(v) => `${v} of 15${v === 1 ? " (Windows' own)" : ""}`}
+            <Slider {...slide("Pointer size")} min={1} max={15} now={r.cursorSize} words={(v) => `${v} of 15${v === 1 ? " (Windows' own)" : ""}`}
               preview={(v) => (
                 <svg className="km-cursor" viewBox="0 0 16 22" width={10 + v * 3} height={(10 + v * 3) * 1.375} aria-hidden="true">
                   <path d="M1 1v17l4.5-4.2 3 6.6 2.6-1.2-3-6.4H14Z" />
@@ -115,15 +125,17 @@ export function KeyboardMouse({ search }: { search: string }) {
   );
 }
 
-/** A slider with the value now, the one picked, a preview of it, and Review once it differs. */
-function Slider({ label, min, max, stepBy = 1, now, words, ends, preview, onPick }: {
+/** A slider with the value now, the one picked, a preview of it, and Review once it differs (the primary only when
+ *  it's the last slider moved, so the card never shows two main actions). */
+function Slider({ label, min, max, stepBy = 1, now, words, ends, preview, primary, onMoved, onPick }: {
   label: string; min: number; max: number; stepBy?: number; now: number | null; words: (v: number) => string;
-  ends?: [string, string]; preview?: (v: number) => ReactNode; onPick: (v: number) => void;
+  ends?: [string, string]; preview?: (v: number) => ReactNode; primary: boolean; onMoved: (moved: boolean) => void; onPick: (v: number) => void;
 }) {
   const [v, setV] = useState(now ?? min);
   useEffect(() => { if (now != null) setV(now); }, [now]);
+  const moved = now != null && v !== now;
+  useEffect(() => { onMoved(moved); }, [moved, v]); // eslint-disable-line react-hooks/exhaustive-deps
   if (now == null) return null;
-  const moved = v !== now;
   return (
     <div className="km-row km-slide">
       <span className="km-label">{label}</span>
@@ -136,7 +148,7 @@ function Slider({ label, min, max, stepBy = 1, now, words, ends, preview, onPick
         {ends && <span className="faint km-end">{ends[1]}</span>}
       </span>
       <span className="km-preview">{preview?.(v)}</span>
-      <span className="km-go">{moved && <button type="button" className="btn primary sm" onClick={() => onPick(v)}>Review</button>}{moved && <button type="button" className="btn sm" onClick={() => setV(now)}>Reset</button>}</span>
+      <span className="km-go">{moved && <button type="button" className={primary ? "btn primary sm" : "btn sm"} onClick={() => onPick(v)}>Review</button>}{moved && <button type="button" className="btn sm" onClick={() => setV(now)}>Reset</button>}</span>
     </div>
   );
 }

@@ -174,4 +174,25 @@ describe("Keyboard and mouse on the Windows settings page", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Pointer speed 14 of 20" }));
     expect(await dialog.findByText("It applies the moment you approve: no signing out.", {}, { timeout: 4000 })).toBeTruthy();
   }, 20_000);
+
+  it("keeps one main action when two sliders wait for Review: the last one moved", async () => {
+    await open("windows");
+    const km = within(await screen.findByRole("region", { name: /^Keyboard and mouse/ }, { timeout: 4000 }));
+    const text = await km.findByRole("slider", { name: "Text size" }, { timeout: 4000 });
+    const pointer = km.getByRole("slider", { name: "Pointer size" });
+    const review = (s: HTMLElement) => within(s.closest(".km-row") as HTMLElement).getByRole("button", { name: "Review" });
+    const primaries = () => document.querySelectorAll(".km .btn.primary");
+    fireEvent.change(text, { target: { value: "150" } });
+    expect(review(text).className).toBe("btn primary sm");
+    // The switch keys' button steps back while a slider waits.
+    expect(km.getByRole("button", { name: "Stop Left Alt + Shift switching" }).className).toBe("btn sm");
+    fireEvent.change(pointer, { target: { value: "5" } });
+    expect(review(pointer).className).toBe("btn primary sm");
+    expect(review(text).className).toBe("btn sm");
+    expect(primaries()).toHaveLength(1);
+    // Reset the pointer size: the text size's Review is the main action again.
+    fireEvent.click(within(pointer.closest(".km-row") as HTMLElement).getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(review(text).className).toBe("btn primary sm"));
+    expect(primaries()).toHaveLength(1);
+  }, 20_000);
 });
