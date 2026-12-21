@@ -287,7 +287,7 @@ if (video) {
         await wait(800);
         await crop("17-hotkey-done", dialog);
         await dialog.getByRole("button", { name: /Close/ }).first().click();
-        await km().getByText(", only Windows key + Space").waitFor({ timeout: 15000 });
+        await km().getByText(/only\. No other keys switch\./).waitFor({ timeout: 15000 });
         await wait(600);
         await km().getByRole("slider", { name: "Text size" }).fill("150");
         await km().getByRole("slider", { name: "Pointer size" }).fill("5");
