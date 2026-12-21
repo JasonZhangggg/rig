@@ -41,7 +41,7 @@ export function CrashCause({ cause, of }: { cause: Cause; of: number }) {
     <div className={cause.windows ? "cz is-windows" : "cz"} role="group" aria-label="Likely cause">
       <p className="cz-head"><span>Likely cause</span><b>{causeLine(cause)}</b></p>
       {facts.length > 0 && <ul className="cz-facts">{facts.map((f) => <li key={f}>{f}</li>)}</ul>}
-      <p className="faint cz-head">{BY_WORDS[cause.by]}, by the crash dump Windows kept.</p>
+      <p className="faint cz-head">From the crash dump Windows kept: {BY_WORDS[cause.by]}.</p>
       {cause.devices.length > 0 && !cause.windows && (
         <div className="cz-acts">
           <button type="button" className="btn sm" onClick={() => openDriver(cause.devices[0])}>See it on the Drivers tab</button>
