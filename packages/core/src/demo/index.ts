@@ -41,6 +41,10 @@ import { cardChip, mainDrive } from "../limits";
 import { cleanAttachments, shortName, type Attachment } from "../attachments";
 import { adminReadSays, type AdminReadAsk } from "../adminRead";
 import { DEMO_FEATURES_READ, demoFeatures } from "./features";
+import { WatchKeeper, checkWatch, watchResult, type Watch } from "../watches";
+
+/** The demo watch that checked back after Atlas restarted by itself. */
+export const DEMO_RESTART_WATCH = "w-demo-restart";
 import { demoBackground } from "./background";
 import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRead, demoRecording } from "./logs";
@@ -997,6 +1001,23 @@ export class DemoClient implements RigClient {
     onEvent({ type: "sources", sources: files.map((f) => ({ label: shortName(f.name), kind: "Attached" as const })) });
   }
 
+  /** The demo's watch_for: tell each time the screen goes black (a graphics driver reset) or any crash, or check back in a week. */
+  private async watchDemo(id: string, q: string, chatId: string | undefined, doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>, onEvent: (e: ChatEvent) => void) {
+    const check = /check back|did (the|that|my) fix work/.test(q);
+    const what = /black|screen|driver|graphics/.test(q) ? "driverReset" : /blue ?screen/.test(q) ? "blueScreen" : "problems";
+    const changes = await this.changes(id);
+    const last = check ? changes.find((c) => c.status === "applied") : undefined;
+    const w = checkWatch({ what, mode: check ? "check" : "tell", days: 7, ...(last ? { change_id: last.id } : {}) }, { id: `w-${uid()}`, machineId: id, ...(chatId ? { chatId } : {}), now: Date.now(), changes });
+    if (typeof w === "string") { await say("Rig couldn't set that up."); return; }
+    await doing("Setting up a watch");
+    const error = await this.addWatch(id, w).then(() => undefined, (e: unknown) => (e instanceof Error ? e.message : String(e)));
+    onEvent({ type: "watch", watch: w, ...(error ? { error } : {}) });
+    const ends = new Date(w.endsAt).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    await say(check
+      ? `I'll check back on ${ends}: Rig counts ${w.label} since ${last ? `"${last.title}"` : "today"} against the week before, and a notification brings you back here with the result.`
+      : `I'll watch for ${w.label} until ${ends}. Each time it happens, a notification brings you back to this chat.`);
+  }
+
   /** The demo's "Look with admin rights": Windows' features list, shown only once the person presses Look. */
   private async adminReadDemo(laptop: boolean, doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
     const script = DEMO_FEATURES_READ;
@@ -1024,6 +1045,36 @@ export class DemoClient implements RigClient {
     await say(`Here's what's on:\n\n${list.map((f) => `- **${f.name}**: ${f.on ? "on" : "off"}. ${f.what}`).join("\n")}\n\n${list.find((f) => f.name.startsWith("Windows Subsystem"))?.on ? "WSL is ready to use." : "WSL isn't on yet. It needs Windows Subsystem for Linux and Virtual Machine Platform, then a restart."}`);
   }
 
+  // ----- Watches -----
+  private watchKeepers = new Map<string, WatchKeeper>();
+  private keeper(id: string): WatchKeeper {
+    let k = this.watchKeepers.get(id);
+    if (!k) {
+      let kept: Watch[] = [];
+      let seeded = false;
+      k = new WatchKeeper({
+        get: async () => {
+          // Atlas checked back after it restarted by itself (a past chat): no sudden shutdown since.
+          if (!seeded && this.pcs[id]?.inv.machine.kind === "tower") {
+            seeded = true;
+            const now = Date.now();
+            const seed: Watch = { id: DEMO_RESTART_WATCH, machineId: id, chatId: "demo-past-restart", what: "shutdown", label: "sudden shutdowns", mode: "check", createdAt: now - 8 * 864e5, endsAt: now - 3_600_000, since: now - 8 * 864e5, hits: [], state: "watching" };
+            const events = await this.events(id);
+            kept = [{ ...seed, state: "done", result: watchResult(seed, events, () => [], now - 3_600_000) }];
+          }
+          return kept;
+        },
+        set: async (v) => { kept = v; }, now: () => Date.now(), notify: () => {},
+      });
+      this.watchKeepers.set(id, k);
+    }
+    return k;
+  }
+  async watches(id: string): Promise<Watch[]> { const k = this.keeper(id); return k.step(await this.events(id), () => []); }
+  async addWatch(id: string, w: Watch): Promise<Watch> { return this.keeper(id).add({ ...w, machineId: id }); }
+  async stopWatch(id: string, wid: string) { await this.keeper(id).stop(wid); }
+  async seenWatch(id: string, wid: string) { await this.keeper(id).seen(wid); }
+
   /** The person's Look or Not now on a demo "Look with admin rights" card. */
   answerAdminRead(askId: string, yes: boolean) { this.adminAsks.get(askId)?.(yes); }
   private adminAsks = new Map<string, (yes: boolean) => void>();
@@ -1048,6 +1099,8 @@ export class DemoClient implements RigClient {
     const attached = cleanAttachments(history[history.length - 1]?.attachments);
     if (attached.length) {
       await this.attachedDemo(attached, doing, say, onEvent);
+    } else if (/tell me if|let me know if|check back|did (the|that|my) fix work|if it happens again|watch for/.test(q)) {
+      await this.watchDemo(id, q, history.find((m) => m.from === "you")?.id, doing, say, onEvent);
     } else if (/windows features|optional features|which features|(wsl|hyper-v|windows sandbox|\.net 3\.5|virtual machine platform)\b.*\b(on|installed|turned on|enabled)\b/.test(q)) {
       await this.adminReadDemo(p.inv.machine.kind === "laptop", doing, say, onEvent, signal);
     } else if (optane && optaneAsk) {

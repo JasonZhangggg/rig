@@ -31,6 +31,7 @@ import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
 import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
 import { CustomLog, customRecordings, type ProbeStatus } from "./probes";
 import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec } from "./reads";
+import { WatchKeeper, logTimes, type Watch } from "./watches";
 import { ADMIN_READ_WAIT_MS, ADMIN_READ_WORDS, adminReadHash, adminReadSays, type AdminReadAsk } from "./adminRead";
 import { isLook, lookText, screenLookReply, screenWords, type ScreenLook } from "./screen";
 import type { ScreenHelper } from "./computer";
@@ -164,6 +165,8 @@ export interface LocalOptions {
   now?: () => number;
   /** Shows a notification outside the app's window when a recording finishes. */
   notify?: (n: { title: string; body: string }) => void;
+  /** Shows a notification when something Rig watches for happens, or a check back is due (watches.ts). Defaults to notify. */
+  notifyWatch?: (n: { title: string; body: string }) => void;
   /** Rig's background recorder service, which keeps a log while the app is closed. Missing where there's none. */
   recorder?: RecorderLink | null;
   /** How often to read what the background recorder added. */
@@ -257,6 +260,11 @@ export class LocalClient implements RigClient {
   private bgRecs: Recording[] = [];
   /** What the custom logs wrote, and what the recorder says about them. Kept on this PC only too. */
   private custom = new CustomLog();
+  /** What Rig watches for on this PC, kept in the store and looked at with the events (watches.ts). */
+  private watcher = new WatchKeeper({
+    get: () => this.store.get("watches"), set: (v) => this.store.set("watches", v), now: () => this.o.now(),
+    notify: (n) => this.o.notifyWatch(n),
+  });
   private customCursor: RecorderCursor | null = null;
   private probeStatus: ProbeStatus[] | null = null;
   /** The helper's last folder scan, and when Rig last asked for it. */
@@ -312,7 +320,7 @@ export class LocalClient implements RigClient {
 
   constructor(private link: HelperLink, private store: LocalStore, private cloud: CloudClient | null, opts: LocalOptions = {}) {
     this.chatStore = kvChats(store);
-    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts };
+    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts, notifyWatch: opts.notifyWatch ?? opts.notify ?? (() => {}) };
     // Computer use needs the helper's step channel; without it the AI isn't offered app windows at all.
     if (link.step) this.computer = new ComputerGate({ helper: this.screen, store });
     else delete (this.aiData as Partial<AiData>).computer;
@@ -384,6 +392,9 @@ export class LocalClient implements RigClient {
       this.schedule();
       void this.afterRestart();
       void this.afterUpdate();
+      // Watches are looked at as often as Windows' events are read again.
+      void this.stepWatches();
+      this.timers.push(setInterval(() => void this.stepWatches(), EVENTS_EVERY_MS));
       if (this.cloud) {
         this.timers.push(setInterval(() => this.syncDue(), this.o.syncEveryMs));
         void this.sync();
@@ -1539,11 +1550,40 @@ export class LocalClient implements RigClient {
         this.adminAsks.set(a.id, done);
       });
     };
+    const chatId = history.find((m) => m.from === "you")?.id;
     await askAi(this.o.ai ?? undefined, chatRequest(id, history, live ?? undefined), (e) => {
       if (e.type === "probe" && live) send(async () => onEvent({ ...e, error: await this.applyProbe(e) }));
+      else if (e.type === "watch" && live) send(async () => {
+        const w = { ...e.watch, machineId: this.id, ...(chatId ? { chatId } : {}) };
+        const error = await this.addWatch(this.id, w).then(() => undefined, (x: unknown) => (x instanceof Error ? x.message : String(x)));
+        onEvent({ ...e, watch: w, ...(error ? { error } : {}) });
+      });
       else send(() => onEvent(e));
     }, signal, live?.reads ? (reads) => this.readForChat(reads, { ask, tell: (a) => onEvent({ type: "adminRead", ask: a }) }) : undefined);
     await applying;
+  }
+
+  // ----- Watches -----
+
+  async watches(id: string): Promise<Watch[]> { return (await this.isLocal(id)) ? this.watcher.list() : []; }
+  async addWatch(id: string, w: Watch): Promise<Watch> {
+    if (!(await this.isLocal(id))) throw new Error("Rig watches from the Rig app on the PC itself.");
+    const kept = await this.watcher.add({ ...w, machineId: this.id });
+    void this.stepWatches();
+    return kept;
+  }
+  async stopWatch(id: string, wid: string) { if (await this.isLocal(id)) await this.watcher.stop(wid); }
+  async seenWatch(id: string, wid: string) { if (await this.isLocal(id)) await this.watcher.seen(wid); }
+
+  /** Looks at every watch against the events and custom logs Rig holds now. Never throws. */
+  private async stepWatches(): Promise<void> {
+    try {
+      if (!(await this.watcher.list()).some((w) => w.state === "watching")) return;
+      const events = await this.events(this.id);
+      await this.watcher.step(events, (log) => logTimes(this.custom, log));
+    } catch (e) {
+      this.o.log("warn", `watches: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   /** The person's Look or Not now on a "Look with admin rights" card. */
@@ -1594,7 +1634,8 @@ export class LocalClient implements RigClient {
   private async liveAsk() {
     if (!this.inv || !this.facts) return null;
     const probes = await this.customLogs();
-    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true, ...(this.link.test ? { tests: true, testResults: this.testRunner()!.view().results.slice(0, 6).map((r) => ({ at: r.at, line: resultLine(r) })) } : {}) };
+    const watches = await this.watcher.list().catch((): Watch[] => []);
+    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), watches, ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true, ...(this.link.test ? { tests: true, testResults: this.testRunner()!.view().results.slice(0, 6).map((r) => ({ at: r.at, line: resultLine(r) })) } : {}) };
   }
 
   /** What the person's AI reads while it answers: this PC from here, other PCs from the account. */

@@ -260,6 +260,8 @@ interface Entry {
 }
 
 const MAX_ROWS = 5000;
+/** How a note starts when a custom log's condition was met: a watch counts these (watches.ts). */
+export const CONDITION_MET = "The condition was met";
 
 /** What the recorder's custom logs wrote, line by line, for the last few days. */
 export class CustomLog {
@@ -291,7 +293,7 @@ export class CustomLog {
           e.events.push({ t, log: typeof x.log === "string" ? x.log as RawEvent["log"] : "System", source: String(x.source ?? ""), id: Number(x.id) || 0, level: (x.level as RawEvent["level"]) ?? "info", message: String(x.message ?? "") });
           if (e.events.length > MAX_ROWS) e.events.splice(0, e.events.length - MAX_ROWS);
         }
-        if (typeof r.when === "boolean") e.notes.push({ t, text: r.when ? `The condition was met${typeof r.cv === "number" ? ` (${r.cv})` : ""}, so it logs more often.` : "The condition no longer holds." });
+        if (typeof r.when === "boolean") e.notes.push({ t, text: r.when ? `${CONDITION_MET}${typeof r.cv === "number" ? ` (${r.cv})` : ""}, so it logs more often.` : "The condition no longer holds." });
         if (typeof r.err === "string") e.notes.push({ t, text: r.err });
       }
     }

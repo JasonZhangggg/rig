@@ -41,6 +41,7 @@ export * from "./chats";
 export * from "./askContext";
 export * from "./attachments";
 export * from "./adminRead";
+export * from "./watches";
 export * from "./health";
 export * from "./safety";
 export * from "./recovery";

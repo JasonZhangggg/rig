@@ -2,7 +2,7 @@
 // (AiData). Nothing here is signed: the device runs the AI itself, so it reads the PC right away and keeps each answer's
 // taint as a plain mark on the answer.
 
-import { cleanAttachments, downloadPlace, makerUrl, type AiData, type Change, type ChatRequest, type ComputerCaller, type Manual, type ReadNow } from "@rig/core";
+import { cleanAttachments, cleanWatches, downloadPlace, makerUrl, type AiData, type Change, type ChatRequest, type ComputerCaller, type Manual, type ReadNow } from "@rig/core";
 import type { ChatContext, Turn } from "./chat";
 import type { PageMatch } from "./manuals";
 
@@ -42,6 +42,7 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     ...base, now, events, recordings, manuals, changes,
     ...(typeof req.tz === "string" && req.tz.length <= 64 ? { timeZone: req.tz } : {}),
     ...(live && Array.isArray(req.probes) ? { probes: req.probes } : {}),
+    ...(live && Array.isArray(req.watches) ? { watches: cleanWatches(req.watches) } : {}),
     ...(live && req.steps === true ? { commandSteps: true, ...(req.recipes === true ? { recipeSteps: true } : {}) } : {}),
     ...(live && req.tests === true ? { testSteps: true } : {}),
     ...(live && Array.isArray(req.testResults) ? { tests: req.testResults.filter((t) => typeof t?.at === "number" && typeof t.line === "string").slice(0, 6).map((t) => ({ at: t.at, line: t.line.slice(0, 300) })) } : {}),

@@ -424,5 +424,21 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .admin-read .ar-script summary { width: fit-content; color: var(--text-2); font-size: 12px; cursor: pointer; }
 .admin-read .ar-script .script-text { margin-top: 6px; }
 .admin-read .ar-note { margin: 0; font-size: 12px; }
-.admin-read.is-done .ar-line svg { color: var(--ok); }
-.admin-read.is-declined, .admin-read.is-waiting:not(:has(.proposal-foot)) { opacity: .8; }
+
+/* Watch for it and check back: a bar that runs to its day, when it happened, and a check's before → after. */
+.watch-card .watch-body { display: grid; gap: 10px; padding: 2px 0 8px; }
+.watch-card .watch-line { margin: 0; }
+.watch-bar { height: 6px; border-radius: var(--r-pill); background: var(--well); overflow: hidden; }
+.watch-bar span { display: block; height: 100%; border-radius: inherit; background: var(--good); }
+.watch-hits { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-2); }
+.watch-hits li { display: flex; align-items: center; gap: 8px; }
+.watch-hits .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+.watch-none { margin: 0; font-size: 12px; }
+.watch-compare { display: flex; align-items: flex-end; gap: 18px; }
+.watch-compare > div { display: grid; gap: 2px; }
+.watch-compare .label { font: var(--t-label); color: var(--text-3); }
+.watch-n { font: var(--t-figure); font-variant-numeric: tabular-nums; }
+.watch-n.ok, .watch-verdict.ok { color: var(--ok); }
+.watch-n.warn, .watch-verdict.warn { color: var(--warn); }
+.watch-arrow { padding-bottom: 6px; color: var(--text-3); }
+.check-back { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 14px; border: 1px dashed var(--line-strong); border-radius: var(--r-card); font-size: 13px; color: var(--text-2); }

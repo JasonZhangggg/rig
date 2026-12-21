@@ -260,6 +260,12 @@ A recipe **set** (`sets` in recipes.json, `RECIPE_SETS` and `setSteps`) is a few
 
 To see which recipe to add next, the server counts each general command proposal by its shape in `command_shapes(day, shape, count)`: the commands.json rows its script runs, the kinds of place it touches and the verdict. Only words from Rig's own lists, never script text, hashes or anything about the PC or the person.
 
+## What Ask is shown, admin reads and watches
+
+- **Pictures and files.** The message box takes a picture or a text file (a log, a settings file) pasted, dropped on it or picked in the app's own file dialog (`pages/chat/Composer.tsx`, `attach.ts`). The app reads each once as it's attached: a big picture is redrawn at most 1568 px on its longer side, a long text keeps its end (`packages/core/src/attachments.ts`). Nothing takes a path from the model. The question carries them (`ChatMessage.attachments`), shown as chips; the model sees a picture as an image and a file's text fenced as the person's attachment, and a chat with one counts as having read outside text (`historyTainted` in `packages/ai/src/context.ts`).
+- **Look with admin rights.** Reads run as the person. A read whose rows say admin (`readNeedsAdmin`, the same in `CommandCheck.ReadNeedsAdmin`) can ask for admin rights (`read_pc` with `admin: true`). The answer waits on a green card in the chat; Look brings Windows' prompt. The helper holds the read under a nonce (`read.admin.preview`, a `ReadStep` in the admin store), Windows' prompt approves it by its fingerprint through `--approve-step` as for an admin change, and `read.admin.run` checks it again and runs it once with the helper's rights. Its nonce is never a change's; it keeps no record. Never without the press, and never for an AI app over MCP (`packages/core/src/adminRead.ts`).
+- **Watches.** `watch_for` and a change card's Check back in 7 days keep a watch in the app's store (`packages/core/src/watches.ts`): it counts incidents Rig already reads from Windows' events, or a custom log's entries. A tell watch sends a Windows notification each time; a check back counts since the change against as many days before on its day, with Undo the fix when it didn't help. A watch that fired opens its chat the next time Rig's window comes to the front (`WatchOpener`).
+
 ## Left out for now
 
 - Changing AMD and Intel graphics settings. Rig reads neither yet.

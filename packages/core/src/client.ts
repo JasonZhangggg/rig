@@ -27,6 +27,7 @@ import type { ProbeSpec } from "./probes";
 import type { PcRead } from "./reads";
 import type { Attachment } from "./attachments";
 import type { AdminReadAsk } from "./adminRead";
+import type { Watch } from "./watches";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
 import type { KnownFolderRead } from "./moveFolders";
@@ -98,6 +99,8 @@ export interface ChatMessage {
   test?: TestRequest;
   /** A custom log Rig set up or turned off with this answer, and whether that worked on the PC. */
   probe?: { op: "add" | "remove"; id: string; label?: string; error?: string };
+  /** A watch Rig set up with this answer: its card follows the watch's live state from the client. */
+  watch?: { id: string; label: string; mode: Watch["mode"]; error?: string };
   /** Reads with admin rights this answer asked for, each waiting on the person's Look or done. */
   adminReads?: AdminReadAsk[];
   /** A script Rig proposed. It runs only once the person approves it, here in Rig. */
@@ -178,6 +181,8 @@ export type ChatEvent =
    * with `resume` and the results. The stream ends after this event, without `done`.
    */
   | { type: "reads"; reads: PcRead[]; resume: string }
+  /** Rig set up a watch (watches.ts). The Rig app on the PC keeps it; `error` is set when that failed. */
+  | { type: "watch"; watch: Watch; error?: string }
   /**
    * Desktop and demo: a read that needs admin rights waits on the person's press (adminRead.ts), and how it went after.
    * The same id again updates the card. The app answers with answerAdminRead.
@@ -385,4 +390,11 @@ export interface RigClient {
   chat(machineId: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal): Promise<void>;
   /** Desktop and demo: the person's Look (true) or Not now (false) on a "Look with admin rights" card. */
   answerAdminRead?(askId: string, yes: boolean): void;
+  /** Desktop and demo: what Rig watches for on this PC and what it found (watches.ts). */
+  watches?(machineId: string): Promise<Watch[]>;
+  /** A watch set up from a card, like Check back in 7 days after a change. */
+  addWatch?(machineId: string, w: Watch): Promise<Watch>;
+  stopWatch?(machineId: string, id: string): Promise<void>;
+  /** The person opened what a watch found: it no longer opens its chat. */
+  seenWatch?(machineId: string, id: string): Promise<void>;
 }

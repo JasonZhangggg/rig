@@ -34,6 +34,7 @@ import {
   DOWNLOADS, DOWNLOAD_WORDS, makerLinks, makerUrl, makerUrlsIn, MAX_LINKS, type MakerLink, fromDownload, INSTALLER_WORDS, INSTALLERS,
   memoryTestFact,
   cleanAttachments, fileSize, modelText, shortName, type Attachment, readNeedsAdmin,
+  WATCH_WHATS, WATCH_LIMITS, checkWatch, describeWatches, type Watch,
 } from "@rig/core";
 import { excerpt, shortTitle, type PageMatch } from "./manuals";
 import {
@@ -70,6 +71,8 @@ export interface ChatContext {
   live?: boolean;
   /** The custom logs the PC's background recorder is keeping. Missing when the question didn't come from a PC that can keep them. */
   probes?: ProbeStatus[];
+  /** What Rig is watching for on the PC (watches.ts). Missing when the question didn't come from the Rig app on the PC. */
+  watches?: Watch[];
   /** Files a recording for the PC. Returns the one already waiting or running when there is one. Missing when Rig hasn't seen this PC. */
   startRecording?: (req: RecordingRequest) => Promise<{ info: RecordingInfo; created: boolean }>;
   readRecording?: (id: string) => Promise<Recording | null>;
@@ -271,6 +274,10 @@ Custom logs:
 - Read no more often than the problem needs, and for no longer: a few days is usually enough. Use a condition (like "every 2 seconds while the graphics card is above 85°C") instead of reading fast all the time.
 - When nothing else can read what's needed, propose_script proposes a PowerShell or cmd script. Show what it does in plain words. It runs only after the person reads it and chooses Approve in Rig; one that runs as admin also needs Windows' own permission prompt. Never say a script is running or approved. Keep scripts short and read-only, and ask for admin only when the script can't work without it.
 - Use remove_custom_log when a log has done its job or the person asks. Tell the person what you set up, what it reads and when it ends, in a sentence or two.
+
+Watching and checking back:
+- When the PC block has watches, Rig can watch for something it already keeps and tell the person: blue screens, sudden shutdowns, hardware errors, graphics driver resets, disk errors, app crashes (one program with app), all of those (problems), or what a custom log wrote (log, by its id). Use watch_for with mode tell when they ask to be told if it happens again: each time, a Windows notification, and the chat opens on it. Use mode check to check a fix worked: on the day (days, 7 by default), Rig counts since the change against as many days before and shows the result with Undo when it didn't help. Pass the change's id from rigChanges when it checks one. To watch something Rig doesn't keep yet, add_custom_log first, then watch_for with what log and its id.
+- After a change meant to stop a problem that comes and goes (crashes, shutdowns, resets), offer to check back in a week, and set it up when they agree. One watch_for per answer. Say what it counts and when it tells them, in a sentence.
 
 Sources:
 - Rig lists what an answer rests on under it, and each opens its place in Rig. Recordings and manual pages you read are listed by themselves.
@@ -811,6 +818,23 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
     },
   },
   {
+    name: "watch_for",
+    description: "Watch for something Rig already keeps on the PC and tell the person: each time it happens (mode tell, with a Windows notification that opens this chat), or a before-and-after result on the day (mode check), to check a fix worked. It only counts; it changes nothing.",
+    input_schema: {
+      type: "object",
+      properties: {
+        what: { type: "string", enum: WATCH_WHATS, description: "blueScreen, shutdown (sudden ones), hardware (errors), driverReset (graphics), disk (errors), appCrash, problems (all of those), or log (a custom log's entries, with log)." },
+        mode: { type: "string", enum: ["tell", "check"] },
+        days: { type: "integer", minimum: 1, maximum: WATCH_LIMITS.maxDays, description: `tell: how long to watch. check: when to check back. Default ${WATCH_LIMITS.defaultDays}.` },
+        label: { type: "string", description: "What it counts in a few plain words, like \"blue screens\". Leave out to use Rig's own." },
+        app: { type: "string", description: "appCrash: one program by its file name, like game.exe." },
+        log: { type: "string", description: "log: the custom log's id from the PC block (or one added in this answer)." },
+        change_id: { type: "string", description: "check: the change it checks, by its id in rigChanges. Counting starts when it was made." },
+      },
+      required: ["what", "mode"],
+    },
+  },
+  {
     name: "remove_custom_log",
     description: "Turn off a custom log on the PC. What it wrote stays in Logs until the recorder's usual clean-up.",
     input_schema: { type: "object", properties: { log_id: { type: "string", description: "The custom log's id from the PC block." } }, required: ["log_id"] },
@@ -990,6 +1014,7 @@ export function describePC(ctx: ChatContext): string {
     rigChanges: ctx.changes?.slice(0, MAX_CHANGES).map((c) => ({ id: c.id, at: at(Date.parse(c.at)), by: c.by, status: c.status, steps: c.applied.map((a) => changeStepKind(a.step)), ...logCheck(c) })),
     manuals: ctx.manuals?.map((m) => ({ id: m.id, part: m.part, kind: m.kind, pageCount: m.pageCount, indexed: m.indexed, diagrams: m.diagrams.map((d) => `${d.kind}, page ${d.page}`) })),
     recordings: ctx.recordings?.slice(0, 6).map((r) => ({ id: r.id, state: r.state, by: r.by, minutes: r.minutes, started: at(r.startedAt), ends: at(r.endsAt), problem: r.error })),
+    watches: ctx.watches && describeWatches(ctx.watches, ctx.timeZone),
     customLogs: ctx.probes && describeProbes(ctx.probes).map((p) => { const { label: _label, ...rest } = p as { label?: string; ends: string }; return { ...rest, ends: at(Date.parse(rest.ends)) }; }),
     restorePoints: restorePointsForModel(view.security?.recovery?.restorePoints, view.drives?.filter((d) => d.system).flatMap((d) => d.volumes.map((v) => /^[A-Z]:/i.exec(v)?.[0].toUpperCase())).find(Boolean) ?? "C:", nowMs, (t) => at(t)!),
     liveReads: !!(ctx.pause || ctx.readNow),
@@ -1314,6 +1339,7 @@ export function activityFor(name: string, raw: unknown, ctx: Pick<ChatContext, "
     case "propose_change": return "Getting a change ready for you to review";
     case "show_steps": return "Writing out the steps";
     case "add_custom_log": return "Setting up a custom log";
+    case "watch_for": return "Setting up a watch";
     case "remove_custom_log": return "Turning off a custom log";
     case "propose_script": return "Writing a script for you to check";
     default: return null;
@@ -1356,6 +1382,10 @@ export interface ToolSession {
   resumes: number;
   /** What it has seen of the PC's app windows. */
   screen?: ScreenSession;
+  /** This answer set up a watch already: one per answer. */
+  watched?: boolean;
+  /** Custom logs this answer added, by id, so a watch can count one at once. */
+  logsAdded?: string[];
 }
 
 /** What a tool call gives back: the result for the model, or a read of the PC that the host runs (`runRead`) for it. */
@@ -1413,9 +1443,10 @@ export async function runTool(name: string, raw: unknown, ctx: ChatContext, s: T
     case "read_recording": return readRecording(input, ctx, s);
     case "read_timeline": return readTimeline(input, ctx, now);
     case "add_custom_log": case "propose_script": case "remove_custom_log": {
-      const content = await customLog(name, input, ctx, now, s.added, emit);
+      const content = await customLog(name, input, ctx, now, s.added, emit, (s.logsAdded ??= []));
       return { content, ...(content.startsWith("Error: ") ? { isError: true } : {}) };
     }
+    case "watch_for": return watchFor(input, ctx, s, emit, now);
     case "search_manuals": return searchManuals(input, ctx, s);
     case "cite": return cite(input, ctx, s, now);
     default: return isAppTool(name) ? runAppTool(name, input, ctx, s) : failed(`Unknown tool ${name}`);
@@ -1817,10 +1848,25 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
   await emit({ type: "done" });
 }
 
+/** watch_for: a watch the Rig app on the PC keeps (watches.ts). The app fills in the chat and the PC. */
+async function watchFor(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>, now: Date): Promise<ToolOutcome> {
+  if (!ctx.live || !ctx.watches) return failed("Watching is set up from the Rig app on the PC. Tell the person to ask there.");
+  if (s.watched) return failed("One watch per answer. Mention the other idea in words.");
+  const logs = [...(ctx.probes ?? []).map((p) => p.id), ...(s.logsAdded ?? [])];
+  const w = checkWatch(input, { id: `w-${uid()}`, machineId: ctx.view.id, now: now.getTime(), ...(ctx.changes ? { changes: ctx.changes } : {}), logs });
+  if (typeof w === "string") return failed(`Error: ${w}`);
+  s.watched = true;
+  await emit({ type: "watch", watch: w });
+  const ends = localTime(new Date(w.endsAt), ctx.timeZone);
+  return { content: w.mode === "tell"
+    ? `Sent to the PC: Rig watches for ${w.label} until ${ends} and sends a Windows notification each time, which opens this chat. A card under your answer shows it. Tell the person in a sentence.`
+    : `Sent to the PC: on ${ends} Rig counts ${w.label} since ${w.change ? `"${w.change.title}"` : "now"} against as many days before, and sends a Windows notification that opens this chat on the result. A card under your answer counts down. Tell the person in a sentence.` };
+}
+
 /** The custom log tools. The PC makes the change (or, for a script, shows it for approval) when the event reaches it. */
 export async function customLog(
   name: "add_custom_log" | "propose_script" | "remove_custom_log", input: Record<string, unknown>, ctx: ChatContext, now: Date,
-  added: { logs: number; scripts: number }, emit: (e: ChatEvent) => void | Promise<void>,
+  added: { logs: number; scripts: number }, emit: (e: ChatEvent) => void | Promise<void>, logsAdded?: string[],
 ): Promise<string> {
   if (!ctx.live || !ctx.probes) return "Error: Custom logs are set up from the Rig app on the PC, with its background recorder on. Tell the person to ask there, and to turn on \"Keep a log while Rig is closed\" in Settings if it's off.";
   if (name === "remove_custom_log") {
@@ -1855,6 +1901,7 @@ export async function customLog(
     return `Shown to the person as a card with the exact script and Approve and Not now. Nothing runs until they approve it in Rig${probe.source.kind === "script" && probe.source.admin ? ", and Windows asks them for permission because it runs as admin" : ""}. If approved it runs ${probeWhen(probe)} until ${ends}. Say what it does in a sentence and that it runs only if they approve it.`;
   }
   added.logs++;
+  logsAdded?.push(probe.id);
   await emit({ type: "probe", op: "add", probe });
   return `Sent to the PC: logging ${probeWhat(probe.source)} ${probeWhen(probe)} until ${ends} (id ${probe.id}). If the PC can't, the person sees why next to this answer. Tell them in a sentence what it reads, until when, and that it's in Logs.`;
 }
