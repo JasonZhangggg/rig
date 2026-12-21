@@ -657,6 +657,12 @@ const audioDefault: NativePart<AudioDefaultOp> = {
   title: (op) => (op.flow === "render" ? "Changes the default speaker" : "Changes the default microphone"),
   where: (op, read) => { const s = soundLine(read); return s ? [{ label: op.flow === "render" ? "Speaker" : "Microphone", value: s.picked }] : []; },
   changes: rowsOf,
+  // Windows' names run long ("Speakers (Realtek USB Audio)"), so the read back leads with the part before the brackets.
+  readBack: (op, before, after) => {
+    const b = soundLine(before)?.default, a = soundLine(after)?.default;
+    const short = (n: string) => n.replace(/\s*\(.*\)\s*$/, "") || n;
+    return b && a ? { name: op.flow === "render" ? "Default speaker" : "Default microphone", before: short(b), after: short(a) } : null;
+  },
   done: (op, result, _look, undone) => {
     if (undone) return null;
     const now = soundLine(result.after)?.default;
