@@ -67,8 +67,8 @@ describe("the places Rig clears itself", () => {
 
   it("shows each place before and after from the helper's lines, and what it freed", () => {
     const op = { name: "cleanup" as const, places: ["temp" as const, "updateCleanup" as const] };
-    expect(nativeRows(op, "temp=6.0\nupdateCleanup=?")).toEqual([["Temporary files", "6 GB", "Cleared"], ["Old versions of updates", "Windows works it out", "Cleared"]]);
-    expect(nativeRows(op, "temp=6.0\nupdateCleanup=?", "temp=0.3\nupdateCleanup=?")).toEqual([["Temporary files", "6 GB", "0.3 GB"], ["Old versions of updates", "Windows works it out", "Cleared"]]);
+    expect(nativeRows(op, "temp=6.0\nupdateCleanup=?")).toEqual([["Temporary files", "6 GB", "Cleared"], ["Old versions of updates", "Sized by Windows", "Cleared"]]);
+    expect(nativeRows(op, "temp=6.0\nupdateCleanup=?", "temp=0.3\nupdateCleanup=?")).toEqual([["Temporary files", "6 GB", "0.3 GB"], ["Old versions of updates", "Sized by Windows", "Cleared"]]);
     expect(cleanupFreed("temp=6.0\ncrashDumps=2.3", "temp=0.3\ncrashDumps=0.0")).toBe(8);
     expect(cleanupFreed("updateCleanup=?", "updateCleanup=?")).toBeNull();
   });
@@ -96,9 +96,9 @@ describe("sending to the Recycle Bin", () => {
 
   it("shows where the items are before and after, and the bin's size when it's emptied", () => {
     const op = { name: "recycle" as const, action: "send" as const, paths: ["D:\\a.mp4", "D:\\b.mp4"] };
-    expect(nativeRows(op, "2 of 2 here, 4.20 GB")).toEqual([["2 items (4.2 GB)", "In their folders", "In the Recycle Bin"]]);
-    expect(nativeRows(op, "2 of 2 here, 4.20 GB", "0 of 2 here")).toEqual([["2 items (4.2 GB)", "In their folders", "In the Recycle Bin"]]);
-    expect(nativeRows(op, "2 of 2 here, 4.20 GB", "1 of 2 here, 2.10 GB")).toEqual([["2 items (4.2 GB)", "In their folders", "1 of 2 in their folders"]]);
+    expect(nativeRows(op, "2 of 2 here, 4.20 GB")).toEqual([["2 items (4.2 GB)", "Their folders", "Recycle Bin"]]);
+    expect(nativeRows(op, "2 of 2 here, 4.20 GB", "0 of 2 here")).toEqual([["2 items (4.2 GB)", "Their folders", "Recycle Bin"]]);
+    expect(nativeRows(op, "2 of 2 here, 4.20 GB", "1 of 2 here, 2.10 GB")).toEqual([["2 items (4.2 GB)", "Their folders", "1 of 2 in their folders"]]);
     expect(nativeRows({ name: "recycle", action: "empty" }, "37 items, 3.00 GB", "Empty")).toEqual([["Recycle Bin", "37 items, 3 GB", "Empty"]]);
   });
 });

@@ -55,13 +55,12 @@ describe("Free up space, cleared by Rig", () => {
     await openStorage();
     const fs = await region("Free up space");
     expect(await fs.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "Rig can free about 33 GB")).toBeTruthy();
-    expect(fs.getByText("C: has 726 GB free.")).toBeTruthy();
     expect(fs.getByRole("img", { name: "C: 726 GB free now, 738 GB free once the ticked places are cleared" })).toBeTruthy();
     expect(tileTitles(fs)).toEqual(["Temporary files", "Delivery Optimization files", "Crash reports", "Old versions of updates", "Previous version of Windows", "Recycle Bin"]);
     // Windows' caches are ticked and say they come back; what can't come back says so in red, unticked.
     const box = (name: RegExp) => fs.getByRole("checkbox", { name }) as HTMLInputElement;
     expect(box(/^Temporary files, 6 GB/).checked).toBe(true);
-    expect(box(/^Old versions of updates, Windows works it out/).checked).toBe(true);
+    expect(box(/^Old versions of updates, Sized by Windows/).checked).toBe(true);
     expect(box(/^Previous version of Windows, 18 GB/).checked).toBe(false);
     expect(box(/^Recycle Bin, 3 GB/).checked).toBe(false);
     expect(fs.getAllByText("No undo: Windows makes these again")).toHaveLength(4);
@@ -93,7 +92,7 @@ describe("Free up space, cleared by Rig", () => {
     expect(made).toHaveLength(before + 1);
     expect(made[0]).toMatchObject({ by: "you", status: "applied", tier: 2, why: "You chose to clear these from the storage map's Free up space." });
     await waitFor(() => expect(tileTitles(fs)).toEqual(["Temporary files", "Old versions of updates", "Previous version of Windows", "Recycle Bin"]));
-    await waitFor(() => expect(fs.getByText("C: has 739 GB free.")).toBeTruthy());
+    await waitFor(() => expect(fs.getByRole("img", { name: /^C: 739 GB free now/ })).toBeTruthy());
   });
 
   it("puts the previous Windows and the Recycle Bin each on a red card of its own, with the typed word and no undo", async () => {
@@ -149,7 +148,7 @@ describe("Biggest on this drive", () => {
     fireEvent.click(list().getByRole("checkbox", { name: "Pick Win11_24H2_English_x64 (1).iso" }));
     fireEvent.click(big.getByRole("button", { name: "Send 2 to the Recycle Bin, 37 GB…" }));
     const SEND = "Sends 2 items to the Recycle Bin";
-    expect(await within(await screen.findByRole("region", { name: SEND })).findByText("In their folders")).toBeTruthy();
+    expect(await within(await screen.findByRole("region", { name: SEND })).findByText("Their folders")).toBeTruthy();
     expect(cardOf(SEND).getByText(/The space comes back once the Recycle Bin is emptied/)).toBeTruthy();
     await apply(SEND);
     expect(cardOf(SEND).getByText("In the Recycle Bin now. The space comes back once you empty it.")).toBeTruthy();

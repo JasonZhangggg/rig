@@ -53,7 +53,7 @@ export const CLEANUP_WORDS = {
   noUndo: "No. Windows makes these again as it needs them, so there's nothing to put back.",
   oldNoUndo: "No. Once it's gone you can't go back to the previous version of Windows.",
   /** The size Windows works out itself, for old versions of updates. */
-  windowsDecides: "Windows works it out",
+  windowsDecides: "Sized by Windows",
   cleared: "Cleared",
 } as const;
 
@@ -128,8 +128,8 @@ export const RECYCLE_WORDS = {
   emptyHow: "Windows empties the Recycle Bin on every drive. Look inside it first if you're not sure.",
   sendUndo: "Yes. Undo puts each one back where it was, as long as it's still in the Recycle Bin.",
   emptyUndo: "No. Emptied files are gone for good.",
-  here: "In their folders",
-  inBin: "In the Recycle Bin",
+  here: "Their folders",
+  inBin: "Recycle Bin",
   empty: "Empty",
   path: "Each item needs its full path, like D:\\Videos\\old.mp4.",
   tooMany: `Rig sends up to ${RECYCLE_MAX} items on one card.`,

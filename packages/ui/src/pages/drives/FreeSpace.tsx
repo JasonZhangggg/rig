@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { cleanTiles, clearSteps, clearWords, freeSpaceWords, freeUpSpace, helperStep, redWhy, spaceText, TILE_ROWS, type CleanTile, type Cleanup, type CleanupRead, type DriveMap, type HelperStep, type PreviewReply, type StepOutcome, type StorageSenseOffer } from "@rig/core";
+import { CLEANUP_WORDS, cleanTiles, clearSteps, clearWords, freeSpaceWords, freeUpSpace, helperStep, redWhy, spaceText, TILE_ROWS, type CleanTile, type Cleanup, type CleanupRead, type DriveMap, type HelperStep, type PreviewReply, type StepOutcome, type StorageSenseOffer } from "@rig/core";
 import { useHere } from "../logs/Recorder";
 import { ClearCard } from "./ClearCard";
 import { ListSection, Row, RowFigure, Rows } from "../../components/Rows";
@@ -161,7 +161,7 @@ function ClearSpace({ read, plan, drives, again, quiet }: { read: CleanupRead; p
         <div className="fs-head">
           <p id="fs-h" className="fs-label">Free up space</p>
           <h2 className="fs-big">{numbered(w.headline)}</h2>
-          {w.detail && <p className="faint cl-detail">{w.detail}</p>}
+          {w.detail && !(sys && w.afterGb != null) && <p className="faint cl-detail">{w.detail}</p>}
         </div>
         {plan.storageSense && !sense && <button className="btn" type="button" onClick={() => setSense(true)}>Turn on Storage Sense…</button>}
       </div>
@@ -218,10 +218,14 @@ function FreeMeter({ letter, sizeGb, freeGb, afterGb }: { letter: string; sizeGb
     <div className="cl-meter" role="img" aria-label={`${letter} ${spaceText(freeGb)} free now, ${spaceText(afterGb)} free once the ticked places are cleared`}>
       <p className="mr-drive-head">
         <b>{letter}</b>
-        <span className="num faint">{spaceText(freeGb)} free</span>
-        <span aria-hidden="true" className="faint">→</span>
-        <b className={`num${gain >= 0.1 ? " mr-gain" : ""}`}>{spaceText(afterGb)} free</b>
-        <span className="faint">once the ticked places are cleared</span>
+        {gain >= 0.1 ? (
+          <>
+            <span className="num faint">{spaceText(freeGb)} free</span>
+            <span aria-hidden="true" className="faint">→</span>
+            <b className="num mr-gain">{spaceText(afterGb)} free</b>
+            <span className="faint">once the ticked places are cleared</span>
+          </>
+        ) : <span className="num">{spaceText(freeGb)} free</span>}
       </p>
       <div className="mr-meter is-tall" aria-hidden="true">
         <i className="mr-stay" style={{ flexGrow: Math.max(0, used - gain) }} />
@@ -234,7 +238,7 @@ function FreeMeter({ letter, sizeGb, freeGb, afterGb }: { letter: string; sizeGb
 
 /** One place to clear: a tick, its size as a bar against the biggest, what it is, and whether it can come back. */
 function Tile({ t, on, most, locked, onFlip }: { t: CleanTile; on: boolean; most: number; locked: boolean; onFlip: () => void }) {
-  const size = t.gb == null ? "Windows works it out" : `${t.partial ? "At least " : ""}${spaceText(t.gb)}`;
+  const size = t.gb == null ? CLEANUP_WORDS.windowsDecides : `${t.partial ? "At least " : ""}${spaceText(t.gb)}`;
   const why = redWhy(t);
   return (
     <li className={`cl-tile${t.red ? " is-red" : ""}${on ? " is-on" : ""}`}>
