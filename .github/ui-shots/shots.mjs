@@ -227,7 +227,10 @@ if (video) {
     await step("phone", async () => {
       await p.setViewportSize({ width: 390, height: 844 });
       await storage(go);
-      await crop("15-phone-tiles", fs());
+      await fs().scrollIntoViewIfNeeded();
+      await wait(500);
+      // crop() widens a tall window back to the desktop width, so the phone picture is the element's own.
+      await fs().screenshot({ path: `${out}/${prefix}-15-phone-tiles.png`, animations: "disabled" });
       await p.setViewportSize(SIZE);
     });
   }
