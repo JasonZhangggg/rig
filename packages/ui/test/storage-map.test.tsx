@@ -181,7 +181,7 @@ describe("Free up space", () => {
   it("says on the tile itself, in red, when clearing something can't come back, and leaves it unticked", async () => {
     await openStorage();
     const section = within(await screen.findByRole("region", { name: "Free up space" }));
-    const tile = (title: string) => within((await section.findByRole("checkbox", { name: new RegExp(`^${title},`) })).closest("li")!);
+    const tile = async (title: string) => within((await section.findByRole("checkbox", { name: new RegExp(`^${title},`) })).closest("li")!);
     for (const [title, line] of [["Previous version of Windows", /you won't be able to go back to the previous Windows/], ["Recycle Bin", /emptied files are gone for good/]] as const) {
       const t = await tile(title);
       expect(t.getByText(line).closest("[hidden]")).toBeNull();
