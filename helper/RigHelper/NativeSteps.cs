@@ -213,7 +213,7 @@ public interface INativeStep
 public static class NativeSteps
 {
     /// Every native op the helper makes.
-    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MoveFolderStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new RestartStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep(), new WakeStep(), new RestartToRecoveryStep(), new FileHistoryStep(), new OpenWindowsBackupStep(), new NetFixStep(), new AppProcessStep()];
+    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MoveFolderStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new RestartStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep(), new CleanupStep(), new RecycleStep(), new WakeStep(), new RestartToRecoveryStep(), new FileHistoryStep(), new OpenWindowsBackupStep(), new NetFixStep(), new AppProcessStep()];
 
     /// Known only inside --selftest. Nothing that comes over the pipe can ask for these. The protection ops' own copies
     /// there know the test rows, and stand in for the real ones.
@@ -315,6 +315,9 @@ public static class NativeWorker
                 "gpu" => new JsonObject { ["text"] = Gpu.Read(read) },
                 // Where the person's own folders are and how big: their own account's answer, so it's read as them.
                 "folders" => new JsonObject { ["text"] = KnownFolders.Read().ToJsonString() },
+                // A folder's biggest children and duplicates: what the person could open themselves, so they're read as them.
+                "space" => new JsonObject { ["text"] = Space.Folder(read["path"]?.ToString()).ToJsonString() },
+                "dupes" => new JsonObject { ["text"] = Space.Dupes().ToJsonString() },
                 _ => throw new RigException("Rig's worker was asked for something it doesn't do."),
             }
             : throw new RigException("Rig's worker was asked for something it doesn't do.");

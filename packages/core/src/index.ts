@@ -15,6 +15,7 @@ export * from "./memoryMaker";
 export * from "./roomForGames";
 export * from "./moveFolders";
 export * from "./freeSpace";
+export * from "./clearSpace";
 export * from "./space";
 export * from "./actions";
 export * from "./startup";

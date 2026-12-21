@@ -29,6 +29,7 @@ import type { ProbeSpec } from "./probes";
 import type { PcRead } from "./reads";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
+import type { DupeRead, SpaceFolder } from "./clearSpace";
 import type { KnownFolderRead } from "./moveFolders";
 import type { NetworkCheckReply } from "./network";
 import type { TestRequest, TestView, TestsOff } from "./pcTest";
@@ -274,6 +275,16 @@ export interface RigClient {
    * PC. Missing on the website.
    */
   knownFolders?(machineId: string): Promise<KnownFolderRead>;
+  /**
+   * Desktop and demo: one folder's biggest children, each sized with what's below it, read by the helper's worker as the
+   * person, for the storage map's Biggest on this drive. Only reads; only for this PC. Missing on the website.
+   */
+  spaceFolder?(machineId: string, path: string): Promise<SpaceFolder>;
+  /**
+   * Desktop and demo: files with the same size and contents in the person's own folders and on other drives, read by the
+   * helper's worker as the person. Only reads; only for this PC. Missing on the website.
+   */
+  duplicates?(machineId: string): Promise<DupeRead>;
   /**
    * Desktop and demo: how far a step that copies files (a folder move) has come while it runs, in bytes, or null when
    * none is copying. Read beside the running step, not through the helper, which is busy with it. Missing on the website.

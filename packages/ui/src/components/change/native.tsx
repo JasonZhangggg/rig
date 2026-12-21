@@ -4,6 +4,7 @@ import { addressState, dnsOwner, dnsState, NET_FIX_WORDS, type NetFixOp, atLabel
 import { APP_PROCESS_WORDS, appLine, appTitle, findApp, type AppProcessOp, type RunningApp } from "@rig/core";
 import { useActions, useAppSelector } from "../../state";
 import { driveOf as fhDrive, fileHistoryLine, FILE_HISTORY_WORDS, OPEN_BACKUP_WORDS, RECOVERY_WORDS, WAKE_WORDS, type FileHistoryOp, type OpenWindowsBackupOp, type RestartRecoveryOp, type WakeOp } from "@rig/core";
+import { CLEAN_WORDS, CLEANUP_WORDS, cleanupFreed, RECYCLE_WORDS, recycleRead, type CleanupOp, type RecycleOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -811,7 +812,59 @@ const restartToRecovery: NativePart<RestartRecoveryOp> = {
 };
 
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, restart, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, wake, fileHistory, openWindowsBackup, restartToRecovery, netFix, appProcess };
+
+const placesWords = (op: CleanupOp) => op.places.map((p) => CLEAN_WORDS[p].short);
+const listOf = (w: string[]) => (w.length <= 1 ? w[0] ?? "" : `${w.slice(0, -1).join(", ")} and ${w[w.length - 1]}`);
+
+/** Windows' own Disk Cleanup for the places the person ticked (Space.cs). The previous Windows is the only red one. */
+const cleanup: NativePart<CleanupOp> = {
+  does: (op) => op.places[0] === "windowsOld"
+    ? "Has Windows' own Disk Cleanup remove the copy of your previous Windows that the last big update left."
+    : `Has Windows' own Disk Cleanup clear ${listOf(placesWords(op))}.`,
+  title: (op) => (op.places[0] === "windowsOld" ? "Removes the previous version of Windows" : `Clears ${op.places.length === 1 ? CLEAN_WORDS[op.places[0]].short : `${op.places.length} of Windows' places`}`),
+  where: () => [{ label: "Done by", value: "Windows' own Disk Cleanup" }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: () => <p className="cc-note">{CLEANUP_WORDS.how}</p>,
+  red: () => ({ kind: "none", words: { head: "This removes your previous Windows, and you can't go back to it.", chip: "Can't come back", word: "remove" }, undo: CLEANUP_WORDS.oldNoUndo, noUndo: true }),
+  undo: () => CLEANUP_WORDS.noUndo,
+  done: (op, result) => {
+    const freed = cleanupFreed(result.before, result.after);
+    return <p className="cc-note" role="status">{op.places[0] === "windowsOld" ? "Windows removed the previous version of Windows." : `Windows cleared ${listOf(placesWords(op))}.`}{freed != null && freed >= 0.1 ? ` That freed about ${spaceText(freed)}.` : ""}</p>;
+  },
+  button: "none",
+  nothing: true,
+};
+
+/** Files to the Recycle Bin and back, or the Recycle Bin emptied: the shell's own delete, as the person (Space.cs). */
+const recycle: NativePart<RecycleOp> = {
+  does: (op) => (op.action === "empty" ? "Empties your Recycle Bin on every drive, the way Empty Recycle Bin does." : `Moves ${op.paths.length === 1 ? "it" : `these ${op.paths.length}`} to the Recycle Bin, the way Delete in File Explorer does.`),
+  title: (op) => (op.action === "empty" ? "Empties the Recycle Bin" : `Sends ${op.paths.length === 1 ? fileName(op.paths[0]) : `${op.paths.length} items`} to the Recycle Bin`),
+  where: (op) => op.action === "empty" ? [{ label: "Where", value: "Your Recycle Bin, every drive" }]
+    : op.paths.length === 1 ? [{ label: "Item", value: fileName(op.paths[0]), full: op.paths[0] }] : [{ label: "Items", value: `${op.paths.length}`, full: op.paths.join("\n") }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op) => op.action === "empty" ? <p className="cc-note">{RECYCLE_WORDS.emptyHow}</p> : (
+    <>
+      {op.paths.length > 1 && <ul className="cc-list" aria-label="What goes to the Recycle Bin">{op.paths.slice(0, 8).map((p) => <li key={p} title={p}>{fileName(p)}</li>)}{op.paths.length > 8 && <li className="faint">and {op.paths.length - 8} more</li>}</ul>}
+      <p className="cc-note">{RECYCLE_WORDS.sendHow} The space comes back once the Recycle Bin is emptied.</p>
+    </>
+  ),
+  red: (op) => (op.action === "empty"
+    ? { kind: "none", words: { head: "This empties the Recycle Bin, and what's in it is gone for good.", chip: "Can't come back", word: "empty" }, undo: RECYCLE_WORDS.emptyUndo, noUndo: true }
+    : { kind: "unsure", undo: RECYCLE_WORDS.sendUndo, noUndo: false }),
+  back: () => "Put back moves each one from the Recycle Bin to where it was, as long as it's still there.",
+  undo: (op) => (op.action === "empty" ? RECYCLE_WORDS.emptyUndo : RECYCLE_WORDS.sendUndo),
+  done: (op, result, _look, undone) => {
+    if (op.action === "empty") return <p className="cc-note" role="status">The Recycle Bin is empty. Its space is free again.</p>;
+    if (undone) return <p className="cc-note" role="status">{op.paths.length === 1 ? "It's" : "They're"} back where {op.paths.length === 1 ? "it was" : "they were"}.</p>;
+    const r = recycleRead(result.after);
+    const left = r.here ?? 0;
+    return <p className="cc-note" role="status">{left > 0 ? `${left} of ${op.paths.length} couldn't go: an app may have them open. ` : ""}In the Recycle Bin now. The space comes back once you empty it.</p>;
+  },
+  button: (op) => (op.action === "empty" ? "none" : "Put back"),
+  busy: "Putting back…",
+};
+
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, restart, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, wake, fileHistory, openWindowsBackup, restartToRecovery, netFix, appProcess, cleanup, recycle };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

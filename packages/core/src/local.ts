@@ -39,6 +39,7 @@ import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry"
 import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import { cleanFolders, type KnownFolderRead } from "./moveFolders";
+import { cleanDupes, cleanSpace, type DupeRead, type SpaceFolder } from "./clearSpace";
 import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
 import { sleepWakeView, type SleepWakeView } from "./sleepWake";
 import { cleanRunning, type RunningRead } from "./running";
@@ -333,7 +334,7 @@ export class LocalClient implements RigClient {
     if (!cloud) (this as Partial<Record<"deleteAccount", unknown>>).deleteAccount = undefined;
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
-    if (!link.step) (this as Partial<Record<"knownFolders", unknown>>).knownFolders = undefined;
+    if (!link.step) for (const k of ["knownFolders", "spaceFolder", "duplicates"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.progress) (this as Partial<Record<"stepProgress", unknown>>).stepProgress = undefined;
     if (!link.test) for (const k of ["startTest", "stopTest"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
@@ -916,6 +917,23 @@ export class LocalClient implements RigClient {
     if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to see its folders.");
     const read = cleanFolders(await this.stepLink()("step.folders", {}));
     this.o.log("info", `drives: read ${read.folders.length} known folders`);
+    return read;
+  }
+
+  /** One folder's biggest children, read by the helper's worker as the person. */
+  async spaceFolder(id: string, path: string): Promise<SpaceFolder> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to see what fills its drives.");
+    const began = performance.now();
+    const read = cleanSpace(await this.stepLink()("step.space", { path }));
+    this.o.log("info", `drives: sized ${read.entries.length} things in a folder in ${Math.round(performance.now() - began)} ms${read.partial ? " (partial)" : ""}`);
+    return read;
+  }
+
+  /** Files with the same contents, found by the helper's worker as the person. */
+  async duplicates(id: string): Promise<DupeRead> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to look for duplicates there.");
+    const read = cleanDupes(await this.stepLink()("step.dupes", {}));
+    this.o.log("info", `drives: found ${read.groups.length} sets of duplicates${read.partial ? " (partial)" : ""}`);
     return read;
   }
 
