@@ -12,6 +12,9 @@ import { FIRMWARE_SETTINGS } from "../firmware";
 import { windowsUpdateTitle, type UpdateList, type WaitingUpdate, type WindowsUpdateOp } from "../windowsUpdate";
 import { RESTORE_POINT_WORDS, OPEN_RESTORE_WORDS } from "../restorePoints";
 import { DRIVE_CARE_WORDS, TRIM_ON, type DriveCareOp } from "../driveCare";
+import { WAKE_WORDS } from "../sleepWake";
+import { FILE_HISTORY_WORDS, OPEN_BACKUP_WORDS, RECOVERY_WORDS } from "../backups";
+import { DEMO_ETHERNET, DEMO_LAUNCHER, DEMO_WIFI } from "./power";
 
 interface DemoBase {
   /** A question that brings this card up in the demo chat. */
@@ -44,7 +47,7 @@ export interface DemoCard extends DemoBase {
 }
 /** A native op the demo can show, preview, apply and undo. */
 export interface DemoNativeCard extends DemoBase {
-  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | "download" | "runInstaller" | "safeMode" | `driver:${string}` | `windowsUpdate:${number}`;
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "restart" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | "download" | "runInstaller" | "safeMode" | `driver:${string}` | `windowsUpdate:${number}` | `wake:${string}` | `fileHistory:${string}` | "openWindowsBackup" | "restartToRecovery" | `netFix:${string}` | `appProcess:${string}`;
   op: NativeOp;
   /** What the helper found in the app's window, for a screen step. */
   look?: ScreenLook;
@@ -325,6 +328,12 @@ export const demoBootCards: DemoNativeCard[] = [
     read: "Next restart: Starts Windows\nRestart: in 1 minute, with Cancel", values: [], after: "Next restart: Tests memory, then starts Windows",
   },
   {
+    key: "restart", ask: "", asks: /(?!)/, says: "",
+    title: "Restart the PC",
+    op: { name: "restart" },
+    read: "Restart: in 1 minute, with Cancel", values: [], after: "Restart: in 1 minute, with Cancel",
+  },
+  {
     key: "convertToGpt", ask: "", asks: /(?!)/, says: "",
     title: "Convert the system disk to GPT",
     op: { name: "convertToGpt", disk: DEMO_SYSTEM_DISK.number, serial: DEMO_SYSTEM_DISK.serial },
@@ -359,6 +368,37 @@ export const demoRestoreCards: DemoNativeCard[] = [
   {
     key: "openSystemRestore", ask: "", asks: /(?!)/, says: "", title: OPEN_RESTORE_WORDS.title, op: { name: "openSystemRestore" },
     read: "System Restore isn't open", values: [], after: "System Restore is open", byPerson: true,
+  },
+];
+
+/**
+ * Sleep and wake, from its tab: each demo device stopped from waking the PC or let again, and Atlas's game launcher
+ * ignored when it keeps the PC awake or heeded again.
+ */
+export const demoWakeCards: DemoNativeCard[] = [
+  ...[DEMO_ETHERNET, DEMO_WIFI, "HID Keyboard Device", "HID-compliant mouse", "HID-compliant touch pad"].flatMap((d): DemoNativeCard[] => [false, true].map((allow) => ({
+    key: `wake:device:${allow ? "on" : "off"}:${d}` as const, ask: "", asks: /(?!)/, says: "", title: WAKE_WORDS.deviceTitle(d, allow), op: { name: "wake", device: d, allow },
+    read: `${d}: ${allow ? "can't" : "can"} wake this PC`, values: [], after: `${d}: ${allow ? "can" : "can't"} wake this PC`,
+  }))),
+  ...[false, true].map((allow): DemoNativeCard => ({
+    key: `wake:app:${allow ? "on" : "off"}:${DEMO_LAUNCHER}` as const, ask: "", asks: /(?!)/, says: "", title: WAKE_WORDS.appTitle(DEMO_LAUNCHER, allow), op: { name: "wake", app: DEMO_LAUNCHER, allow },
+    read: `${DEMO_LAUNCHER}: ${allow ? "Windows ignores it" : "can keep this PC awake"}`, values: [], after: `${DEMO_LAUNCHER}: ${allow ? "can keep this PC awake" : "Windows ignores it"}`,
+  })),
+];
+
+/** Backups and recovery, from the Safety tab: File History to Atlas's second drive, Windows Backup, and the restart into recovery options. */
+export const demoBackupCards: DemoNativeCard[] = [
+  {
+    key: "fileHistory:D", ask: "", asks: /(?!)/, says: "", title: FILE_HISTORY_WORDS.title("D"), op: { name: "fileHistory", drive: "D" },
+    read: "File History: never set up\nD:\\ (Games): Windows can copy to it, 1,914 GB free", values: [], after: "File History: on, to D:\\ (Games)",
+  },
+  {
+    key: "openWindowsBackup", ask: "", asks: /(?!)/, says: "", title: OPEN_BACKUP_WORDS.title, op: { name: "openWindowsBackup" },
+    read: "Windows Backup isn't open", values: [], after: "Windows Backup is open",
+  },
+  {
+    key: "restartToRecovery", ask: "", asks: /(?!)/, says: "", title: RECOVERY_WORDS.button, op: { name: "restartToRecovery" },
+    read: "Windows' recovery tools are on, so recovery options can open at the next restart.\nDrive encryption on drive C: off", values: [], after: "",
   },
 ];
 
@@ -476,7 +516,7 @@ export function rememberDemoCard(c: AnyDemoCard): AnyDemoCard {
   if (madeCards.length > 200) madeCards.shift();
   return c;
 }
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, demoDownloadCard, demoInstallerCard, demoSafeModeCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards(), ...updateCards.values(), ...madeCards];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, demoDownloadCard, demoInstallerCard, demoSafeModeCard, ...demoRestoreCards, ...demoDriveCareCards, ...demoWakeCards, ...demoBackupCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards(), ...updateCards.values(), ...madeCards];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

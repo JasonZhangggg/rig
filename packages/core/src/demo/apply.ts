@@ -7,13 +7,13 @@ import type { Inventory, SystemFacts } from "../telemetry";
 import { SAVER_SETTINGS, type PowerNow } from "../battery";
 
 const demoPower: Record<string, [number, number]> = {
-  usbSelectiveSuspend: [1, 1], pcieLinkState: [0, 2], sleepAfter: [1800, 900], displayOffAfter: [600, 300], hibernateAfter: [0, 10800], processorMin: [5, 5], coolingPolicy: [1, 0],
+  usbSelectiveSuspend: [1, 1], pcieLinkState: [0, 2], sleepAfter: [1800, 900], displayOffAfter: [600, 300], hibernateAfter: [0, 10800], processorMin: [5, 5], coolingPolicy: [1, 0], wakeTimers: [1, 1],
 };
 /**
  * Pebble's battery side was never tuned: the screen stays on 15 minutes and it sleeps after an hour, so the battery page has
  * savers to show. Neither laptop hibernates on its own, so after the gaming laptop's bad night that's offered too.
  */
-const laptopPower: Record<string, [number, number]> = { ...demoPower, sleepAfter: [1800, 3600], displayOffAfter: [600, 900], hibernateAfter: [0, 0] };
+const laptopPower: Record<string, [number, number]> = { ...demoPower, sleepAfter: [1800, 3600], displayOffAfter: [600, 900], hibernateAfter: [0, 0], wakeTimers: [1, 2] };
 
 const settings = new WeakMap<SystemFacts, Map<string, { ac: number; dc: number }>>();
 function settingsOf(inv: Inventory, f: SystemFacts) {
@@ -37,6 +37,12 @@ function power(inv: Inventory, f: SystemFacts, subgroup: string, setting: string
 /** What a power setting holds in the made-up settings, as the helper's read would say. Undefined for the other fixes. */
 export function demoNow(inv: Inventory, f: SystemFacts, call: ActionCall): FixNow | undefined {
   return call.kind === "power.setting" ? { kind: "power.setting", ...power(inv, f, call.subgroup, call.setting).now } : undefined;
+}
+
+/** One power setting in the made-up settings by its id in rules/fixes.json, plugged in and on battery, or undefined. */
+export function demoPowerSetting(inv: Inventory, f: SystemFacts, id: string): { ac: number; dc: number } | undefined {
+  const s = settingsOf(inv, f).get(id);
+  return s && { ...s };
 }
 
 /** The power settings the battery savers look at, as the helper would read them on a demo laptop. */

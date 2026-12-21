@@ -41,6 +41,8 @@ import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./f
 import { cleanFolders, type KnownFolderRead } from "./moveFolders";
 import { cleanDupes, cleanSpace, type DupeRead, type SpaceFolder } from "./clearSpace";
 import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
+import { sleepWakeView, type SleepWakeView } from "./sleepWake";
+import { cleanRunning, type RunningRead } from "./running";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { checkTestRequest, resultLine, type HelperTestStart, type HelperTestState, type TestRequest, type TestView, type TestsOff } from "./pcTest";
 import { TestRunner } from "./testRun";
@@ -55,6 +57,7 @@ import { withDriveFacts } from "./smart";
 import { buildPC, type DayMax, type Identity } from "./view";
 import { SLOW_LOUD_APPS } from "./slowLoud";
 import { kvChats, type ChatStore } from "./chats";
+import { cimTime } from "./plan";
 
 /** How long one part of the settings read may take before the page stops waiting for the rest: the helper gives a read 20 seconds. */
 const SETTINGS_PART_MS = 60_000;
@@ -73,6 +76,8 @@ export interface HelperLink {
   events?(sinceMs: number): Promise<RawEvent[]>;
   /** The busiest apps right now, by processor and memory use. Read-only. */
   processes?(): Promise<ProcessUse[]>;
+  /** Every app running now, grouped the way Task Manager groups it, with its windows and whether it responds (Running.cs). Read-only; missing on older helpers. */
+  running?(): Promise<unknown>;
   /**
    * What fills each drive, from the helper's last folder scan; it starts another in the background when that's a day old,
    * or now when `fresh`. Answers at once. Read-only; missing on helpers before 0.1.8.
@@ -335,6 +340,8 @@ export class LocalClient implements RigClient {
     if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
     if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
     if (!link.step) (this as Partial<Record<"driveCare", unknown>>).driveCare = undefined;
+    if (!link.step) (this as Partial<Record<"sleepWake", unknown>>).sleepWake = undefined;
+    if (!link.running || !link.step) (this as Partial<Record<"runningApps", unknown>>).runningApps = undefined;
   }
 
   /** The background log as a recording sees it: on and writing, asked through the helper, read back from what's read of the log. */
@@ -757,6 +764,12 @@ export class LocalClient implements RigClient {
     return cleanProcesses(await this.link.processes(), SLOW_LOUD_APPS, this.chip);
   }
 
+  /** Every app running now, from the helper. Only for this PC. */
+  async runningApps(id: string): Promise<RunningRead> {
+    if (!(await this.isLocal(id)) || !this.link.running) throw new Error("Open Rig on that PC to see what's running there.");
+    return cleanRunning(await this.link.running());
+  }
+
   /** Windows' event log, plus what the background recorder caught: power events, and anything Windows has since dropped. */
   async events(id: string): Promise<PCEvent[]> {
     if (!(await this.isLocal(id))) return this.cloud?.events(id) ?? [];
@@ -847,6 +860,22 @@ export class LocalClient implements RigClient {
   async firmware(id: string): Promise<FirmwareState | null> {
     if (!(await this.isLocal(id)) || !this.link.read) return null;
     return firmwareStateOf(await this.link.read({ kind: "firmware" }).catch(() => null));
+  }
+
+  /** A plan's Check step: reads that only look, each checked again here, through the helper as the person. */
+  async readPc(id: string, reads: PcRead[]): Promise<PcReadResult[]> {
+    if (!(await this.isLocal(id))) return reads.map((r) => ({ id: r.id, ok: false, error: `Rig reads ${this.word}s only from the Rig app on them.` }));
+    return this.readForChat(reads);
+  }
+
+  /** When Windows last started, from Win32_OperatingSystem's LastBootUpTime through the helper. Null when it can't be read. */
+  async bootedAt(id: string): Promise<number | null> {
+    if (!(await this.isLocal(id)) || !this.link.read) return null;
+    const text = await this.link.read({ kind: "cim", class: "Win32_OperatingSystem", properties: ["LastBootUpTime"] }).catch(() => null);
+    try {
+      const rows = JSON.parse(String(text ?? "")) as { LastBootUpTime?: unknown }[];
+      return cimTime(rows[0]?.LastBootUpTime);
+    } catch { return null; }
   }
 
   async devices(id: string): Promise<DevicesReply> {
@@ -942,6 +971,15 @@ export class LocalClient implements RigClient {
     const read = parseDriveCare(reply.printed);
     this.o.log("info", `drives: care read (TRIM ${read.trim ?? "unknown"}, weekly optimize ${read.weekly ?? "unknown"}, ${Object.keys(read.last).length} drives optimized)`);
     return read;
+  }
+
+  /** The Sleep and wake tab's read: the helper's own, with admin rights, since Windows lists what keeps a PC awake only to an admin. */
+  async sleepWake(id: string): Promise<SleepWakeView> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to see what wakes it.");
+    const raw = await this.stepLink()("step.power", {});
+    const view = sleepWakeView(raw && typeof raw === "object" ? raw : {}, this.o.now());
+    this.o.log("info", `power: ${view.awake.length} keeping it awake, ${view.wakes.length} wakes this week, ${view.timers.length} wake timers, ${view.devices.length} devices may wake it${view.missing.length ? `; couldn't read ${view.missing.join(", ")}` : ""}`);
+    return view;
   }
 
   /** Reads what the background recorder added since the last read, at most once a minute (on every call while its first read runs). */
@@ -1554,7 +1592,7 @@ export class LocalClient implements RigClient {
   private async liveAsk() {
     if (!this.inv || !this.facts) return null;
     const probes = await this.customLogs();
-    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true, ...(this.link.test ? { tests: true, testResults: this.testRunner()!.view().results.slice(0, 6).map((r) => ({ at: r.at, line: resultLine(r) })) } : {}) };
+    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true, ...(this.link.step ? { plans: true } : {}), ...(this.link.test ? { tests: true, testResults: this.testRunner()!.view().results.slice(0, 6).map((r) => ({ at: r.at, line: resultLine(r) })) } : {}) };
   }
 
   /** What the person's AI reads while it answers: this PC from here, other PCs from the account. */

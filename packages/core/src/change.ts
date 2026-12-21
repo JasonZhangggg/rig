@@ -14,10 +14,14 @@ import type { Change } from "./client";
 import { driverCleanupRule, driverVersionRule, type DriverCleanupOp, type DriverVersionOp } from "./drivers";
 import { diskSetupRule, type DiskSetupOp } from "./diskSetup";
 import { driveCareRule, type DriveCareOp } from "./driveCare";
+import { netFixRule, type NetFixOp } from "./netFix";
+import { appProcessRule, type AppProcessOp } from "./running";
 import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { downloadRule, type DownloadOp } from "./download";
 import { installerRule, type RunInstallerOp } from "./installer";
 import { safeModeRule, type SafeModeOp } from "./safeMode";
+import { wakeRule, type SleepWakeRaw, type WakeOp } from "./sleepWake";
+import { fileHistoryRule, openWindowsBackupRule, restartToRecoveryRule, type FileHistoryOp, type OpenWindowsBackupOp, type RestartRecoveryOp } from "./backups";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
 import { windowsUpdateRule, type WindowsUpdateOp } from "./windowsUpdate";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
@@ -25,6 +29,7 @@ import type { DiffRow } from "./model";
 import { moveFolderRule, type MoveFolderOp } from "./moveFolders";
 import { canonicalConvertToGpt, GPT_WORDS, gptRows, type ConvertToGptOp } from "./bootDisk";
 import { canonicalMemoryTest, MEMORY_TEST_WORDS, memoryTestRows, type MemoryTestOp } from "./memoryTest";
+import { canonicalRestart, RESTART_PC_WORDS, restartRows, type RestartOp } from "./restart";
 import { protectionKeepRule, protectionRule, type ProtectionKeepOp, type ProtectionOp, type RevertNote, type RevertsReply } from "./protection";
 import rulesJson from "./rules/commands.json";
 import { lookTakes, screenWords, type ScreenLook, type ScreenLookReply } from "./screen";
@@ -58,7 +63,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp | CleanupOp | RecycleOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp | CleanupOp | RecycleOp | WakeOp | FileHistoryOp | OpenWindowsBackupOp | RestartRecoveryOp | NetFixOp | RestartOp | AppProcessOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -185,6 +190,14 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
     title: (op) => MEMORY_TEST_WORDS.title[op.when],
     rows: memoryTestRows,
   },
+  restart: {
+    canonical: canonicalRestart,
+    tier: () => 3,
+    admin: true,
+    reasons: () => [RESTART_PC_WORDS.tier],
+    title: () => RESTART_PC_WORDS.title,
+    rows: restartRows,
+  },
   convertToGpt: {
     canonical: canonicalConvertToGpt,
     tier: () => 3,
@@ -210,11 +223,17 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   restorePoint: restorePointRule,
   openSystemRestore: openSystemRestoreRule,
   driveCare: driveCareRule,
+  netFix: netFixRule,
   download: downloadRule,
   runInstaller: installerRule,
   safeMode: safeModeRule,
   cleanup: cleanupRule,
   recycle: recycleRule,
+  wake: wakeRule,
+  fileHistory: fileHistoryRule,
+  openWindowsBackup: openWindowsBackupRule,
+  restartToRecovery: restartToRecoveryRule,
+  appProcess: appProcessRule,
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */
@@ -753,6 +772,8 @@ export interface StepRpc {
   "protection.reverts": { params: Record<string, never>; reply: RevertsReply };
   /** Whether Windows is set to start in Safe Mode at the next restart (null when Rig can't tell), and whether this start was one. Missing on helpers from before it. */
   "safeMode.state": { params: Record<string, never>; reply: { next: boolean | null; now: boolean } };
+  /** Windows' own text from powercfg's sleep and wake reads, the last week's wake events and the plan's wake timer setting, read by the helper with admin rights. It only reads. Missing on helpers from before it. */
+  "step.power": { params: Record<string, never>; reply: SleepWakeRaw };
 }
 
 /** The part of the helper link that carries steps. */

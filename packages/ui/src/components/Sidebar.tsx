@@ -48,10 +48,11 @@ const Check = () => <svg className="sh-check" viewBox="0 0 20 20" width="16" hei
 const MenuIcon = ({ d }: { d: string }) => <span className="sh-ico"><Icon d={d} /></span>;
 const ALL_PCS = "M3.5 3.5h5v5h-5zM11.5 3.5h5v5h-5zM3.5 11.5h5v5h-5zM11.5 11.5h5v5h-5z";
 const SIGN_IN = "M11 4h4.5v12H11M3.5 10h8M8.5 7l3 3-3 3";
+const SHARE = "M10 3.5v9M6.5 7 10 3.5 13.5 7M5 10.5v5h10v-5";
 const SIGN_OUT = "M9 4H4.5v12H9M8 10h8.5M13.5 7l3 3-3 3";
 
 function PCMenu({ onPick, how }: { onPick: () => void; how: string }) {
-  const { data, pc, pickPC, toast, client } = useApp();
+  const { data, pc, pickPC, toast, client, set } = useApp();
   const word = useMachineWord();
   const mine = data.pcs.filter((x) => x.parts);
   return (
@@ -65,6 +66,7 @@ function PCMenu({ onPick, how }: { onPick: () => void; how: string }) {
         </button>
       ))}
       <hr />
+      <button type="button" role="menuitem" onClick={() => { onPick(); set({ shareReport: true }); }}><MenuIcon d={SHARE} /><span className="sh-text">Share a report<small>Specs, health and crashes, for a forum post</small></span></button>
       <a href="#web" role="menuitem" onClick={onPick}><MenuIcon d={ALL_PCS} /><span className="sh-text">All your PCs</span></a>
       <button type="button" role="menuitem" onClick={() => { onPick(); toast(client.kind === "web" ? "Install Rig on the PC and sign in with this account. It shows up here on its own." : "Install Rig on the other PC and sign in with the same account."); }}><MenuIcon d="M10 4.5v11M4.5 10h11" /><span className="sh-text">Add a PC</span></button>
     </div>
