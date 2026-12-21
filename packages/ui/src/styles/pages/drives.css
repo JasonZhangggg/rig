@@ -359,10 +359,10 @@
 .bg-block.is-folder { cursor: pointer; }
 .bg-block b { overflow: hidden; font-size: 12px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 .bg-block span { font-size: 11px; opacity: .9; }
-.bg-block.t0 { background: var(--fill-ink); }
-.bg-block.t1 { background: var(--game-b); }
-.bg-block.t2 { background: var(--game-c); }
-.bg-block.t3 { background: color-mix(in srgb, var(--data) 30%, var(--surface)); color: var(--text); }
+.bg-block.t0 { background: color-mix(in srgb, var(--text) 72%, var(--surface)); color: var(--surface); }
+.bg-block.t1 { background: color-mix(in srgb, var(--text) 56%, var(--surface)); color: var(--surface); }
+.bg-block.t2 { background: color-mix(in srgb, var(--text) 32%, var(--surface)); color: var(--text); }
+.bg-block.t3 { background: color-mix(in srgb, var(--text) 14%, var(--surface)); color: var(--text); }
 .bg-block.is-kept { background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--surface) 14%, transparent) 6px 12px); }
 .bg-block.is-picked { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) { .bg-block.is-folder:hover { filter: brightness(1.15); } }
