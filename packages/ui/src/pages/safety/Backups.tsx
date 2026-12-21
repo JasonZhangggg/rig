@@ -58,7 +58,7 @@ export function Backups() {
             <span className="bk-offer-what">
               <b>File History</b>
               <span className="faint">
-                {fhOn ? `On, copying to ${driveOf(fh?.target ?? "")}${fh?.lastAt != null ? `. Last copy ${agoText(fh.lastAt)}` : ""}.`
+                {fhOn ? `On · copying to ${driveOf(fh?.target ?? "")} · ${fh?.lastAt != null ? `last copy ${agoText(fh.lastAt)}` : "first copy within the hour"}`
                   : fh?.state === "policy" ? "Your organization turned it off on this PC."
                     : "Copies the folders in your user folder to another drive every hour, and keeps older versions."}
               </span>
