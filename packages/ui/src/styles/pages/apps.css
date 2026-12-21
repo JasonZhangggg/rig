@@ -74,7 +74,7 @@
 /* Windows features: tiles, each its name and state, what it's for, and its button at the foot. */
 .ap-restart { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-radius: var(--r); background: var(--look-bg); font-size: 13px; }
 .ap-restart .btn { margin-left: auto; }
-.ap-feats { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ap-feats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .ap-feat { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); }
 .ap-feat[data-state="absent"] { color: var(--text-3); }
 .ap-feat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
