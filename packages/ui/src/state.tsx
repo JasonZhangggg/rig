@@ -4,7 +4,7 @@ import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, sys
 import { aiStore, type AiLink } from "./ai/store";
 import { goBack, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState } from "@rig/core";
+import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "devices", "test", "web", "signin", "settings"];
 
@@ -724,6 +724,45 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const patchScript = (messageId: string, patch: Partial<NonNullable<ChatMessage["script"]>>, home = homeNow()) =>
       patchChat(home, (m) => (m.id === messageId && m.script ? { ...m, script: { ...m.script, ...patch } } : m));
 
+    /**
+     * A card from Rig's own chat makes its green steps by itself, in order, when the person picked Auto: the gate reads
+     * the mode from the store at each step and judges Rig's own verdict, never anything the AI says. It stops at the
+     * first step that asks, and when the helper's read finds a different tier than the card's.
+     */
+    const autoApply = (arrived: Proposal, messageId: string) => once(`auto:${arrived.id}`, async () => {
+      const gate = client.computer;
+      if (!gate || arrived.by !== "chat" || !client.caps.applyChanges || !client.previewStep || !client.applyStep) return;
+      const home = homeNow();
+      const now = () => proposalOf(arrived.id)?.p ?? arrived;
+      const who = { by: arrived.by, tainted: !!arrived.tainted };
+      for (const [index, asked] of arrived.steps.entries()) {
+        if (asked.kind === "fix") return;
+        const step = helperStep(asked);
+        if (typeof step === "string") return;
+        const card = checkStep(step, { tainted: who.tainted, looks: arrived.looks });
+        if (card.status === "refused" || !(await gate.changeRuns(card, who))) return;
+        let made = false;
+        await once(`command:${arrived.id}:${index}`, async () => {
+          const at = <T,>(list: (T | null | undefined)[] | undefined, v: T | null) => arrived.steps.map((_, i) => (i === index ? v : list?.[i] ?? null));
+          const free = () => now().status !== "declined" && !now().outcomes?.[index];
+          if (!free()) return;
+          try {
+            const preview = await client.previewStep!(pcId, step, who.tainted);
+            patchProposal(arrived.id, (q) => ({ previews: at(q.previews, preview), outcomes: at(q.outcomes, null) }), home);
+            if (preview.outcome !== "ready" || preview.verdict.tier !== card.tier || !(await gate.changeRuns(preview.verdict, who)) || !free()) return;
+            const apply = await client.applyStep!(pcId, preview.nonce, { title: stepHeadline(asked, preview.verdict.commands, arrived.looks, machineWord(pcOf().kind)), why: arrived.why, by: "rig", from: { proposalId: arrived.id, messageId } });
+            patchProposal(arrived.id, (q) => ({ outcomes: at(q.outcomes, { apply, auto: true }) }), home);
+            const changes = await client.changes(pcId);
+            setData((d) => ({ ...d, changes }));
+            made = apply.outcome === "applied";
+          } catch (e) {
+            fail(`Rig couldn't make this change. ${e instanceof Error ? e.message : ""} Try again, and if it keeps happening, restart Rig.`.replace(/\s+/g, " ").trim());
+          }
+        });
+        if (!made) return;
+      }
+    });
+
     /** Sends a question, first taking `drop` (a failed question and its answer) out of the chat, or starting a fresh chat. */
     const send = (q: string, drop: string[] = [], fresh = false, about?: AskContext[]) => {
       if (!q.trim() || dataNow.current.answering) return;
@@ -761,8 +800,11 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (e.type === "text") edit((m) => ({ ...m, text: m.text + e.text }));
         else if (e.type === "activity") edit((m) => ({ ...m, activity: [...(m.activity ?? []), { text: e.text, at: m.text.length, ...(e.brief ? { brief: true as const } : {}) }].slice(-30) }));
         else if (e.type === "sources") edit((m) => ({ ...m, sources: [...(m.sources ?? []), ...e.sources] }));
-        else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true, ...(e.firmwareStep ? { firmwareStep: e.firmwareStep } : {}) } : {}), ...(e.systemRestore ? { systemRestore: true } : {}), ...(e.shareReport ? { shareReport: true } : {}) }));
-        else if (e.type === "proposal") edit((m) => ({ ...m, proposal: e.proposal }));
+        else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true, ...(e.firmwareStep ? { firmwareStep: e.firmwareStep } : {}) } : {}), ...(e.systemRestore ? { systemRestore: true } : {}), ...(e.links?.length ? { links: e.links } : {}), ...(e.shareReport ? { shareReport: true } : {}) }));
+        else if (e.type === "proposal") {
+          edit((m) => ({ ...m, proposal: e.proposal }));
+          if (!ab.signal.aborted) void autoApply(e.proposal, reply.id);
+        }
         else if (e.type === "recording") edit((m) => ({ ...m, recording: e.request }));
         else if (e.type === "test") edit((m) => ({ ...m, test: e.request }));
         else if (e.type === "probe") edit((m) => ({ ...m, probe: e.op === "add" ? { op: "add", id: e.probe.id, label: e.probe.label, error: e.error } : { op: "remove", id: e.id, error: e.error } }));

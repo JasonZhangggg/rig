@@ -587,6 +587,24 @@ describe("copying an answer", () => {
     expect(copy.querySelector(".copy-tick")).toBeTruthy();
   });
 
+  it("copies the steps and each maker's link with its address, and shows the maker's site beside each link", async () => {
+    const support = "https://www.msi.com/Motherboard/Z370-A-PRO/support";
+    const c = new DemoClient();
+    c.chat = async (_pc, _h, on) => {
+      on({ type: "text", text: "MSI lists the driver on its support page." });
+      on({ type: "steps", steps: ["Open MSI's page.", "Download the Intel RST driver."], links: [{ label: "Z370-A PRO drivers", url: support }, { label: "Elsewhere", url: "https://evil.example/x.zip" }] });
+      on({ type: "done" });
+    };
+    await openAsk(c);
+    await send("Where's the RST driver?");
+    const link = await screen.findByRole("link", { name: /Z370-A PRO drivers/ });
+    expect(link.closest("li")!.textContent).toContain("www.msi.com");
+    expect(screen.queryByRole("link", { name: /Elsewhere/ })).toBeNull();
+    const last = [...document.querySelectorAll<HTMLElement>(".thread .msg.claude")].pop()!;
+    await act(async () => { fireEvent.click(within(last).getByRole("button", { name: "Copy Rig's answer" })); });
+    expect(writeText).toHaveBeenCalledWith(`MSI lists the driver on its support page.\n\n1. Open MSI's page.\n2. Download the Intel RST driver.\n\nZ370-A PRO drivers: ${support}`);
+  });
+
   it("is faint until the answer is pointed at, only where there's a pointer, and never on the newest", () => {
     const hover = "(hover: hover) and (pointer: fine)";
     expect(at("pages/chat.css", ".msg.claude:not(.is-last, :hover, :focus-within) .msg-copy:not([data-said])", hover).opacity).toBe(".4");

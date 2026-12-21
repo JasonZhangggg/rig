@@ -59,6 +59,18 @@ static partial class Native
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool QueryFullProcessImageNameW(IntPtr process, uint flags, System.Text.StringBuilder name, ref int size);
 
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetProcessTimes(IntPtr process, out long created, out long exited, out long kernel, out long user);
+
+    /// When a process started, as Windows counts it, or 0 when Windows won't say. With its id it names one process for good:
+    /// Windows hands an id out again once its process has ended, never with the same start.
+    public static long ProcessStarted(int pid)
+    {
+        IntPtr p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (p == IntPtr.Zero) return 0;
+        try { return GetProcessTimes(p, out long created, out _, out _, out _) ? created : 0; }
+        finally { CloseHandle(p); }
+    }
+
     /// The full path of the program a process runs, or null when Windows won't say.
     public static string? ProcessImage(int pid)
     {

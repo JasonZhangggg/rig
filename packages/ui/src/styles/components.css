@@ -477,6 +477,8 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .update-notice-text b { font: var(--t-title); }
 .update-notice-text p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
 .update-notice-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* Safe Mode at the next start: at the top, so it never sits on the update notice, and wide enough for its card once opened. */
+.safe-mode-notice { top: 20px; bottom: auto; width: min(460px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow-y: auto; }
 @media (prefers-reduced-motion: reduce) {
   .sh-menu { transition: opacity 150ms var(--ease-out) !important; }
   .toast { transition: opacity 200ms var(--ease-out) !important; }
