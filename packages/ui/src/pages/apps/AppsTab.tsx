@@ -122,8 +122,8 @@ function Verdict({ apps, appsReading, dev }: { apps: AppUpdatesRead | null; apps
       <ul className="ap-tiles" aria-label="At a glance">
         <Tile label="App updates" figure={apps ? String(updatable) : "…"} note={apps ? (updatable ? "ready to update" : "all up to date") : "checking"} tone={apps ? (updatable ? "look" : "ok") : "quiet"} href="#ap-updates" />
         <Tile label="Linux (WSL)" figure={dev?.wsl ? (dev.wsl.installed ? String(linux) : "Off") : "…"} note={dev?.wsl ? (dev.wsl.installed ? `${linux === 1 ? "Linux" : "Linux distributions"}${dev.wsl.version ? ` · WSL ${dev.wsl.version.split(".").slice(0, 2).join(".")}` : ""}` : "not installed") : "reading"} tone={dev?.wsl?.installed ? "ok" : "quiet"} href="#ap-wsl" />
-        <Tile label="Windows features" figure={dev?.features ? `${on}/${FEATURE_IDS.length}` : "…"} note={restart ? "restart to finish" : "on"} tone={restart ? "look" : "quiet"} href="#ap-features" />
-        <Tile label="Your PATH" figure={dev?.path ? String(dev.path.user.length) : "…"} note={missing ? `${missing} not there` : "folders, all there"} tone={missing ? "look" : dev?.path ? "ok" : "quiet"} href="#ap-path" />
+        <Tile label="Windows features" figure={dev?.features ? `${on}/${FEATURE_IDS.length}` : "…"} note={restart ? "restart to finish" : "turned on"} tone={restart ? "look" : "quiet"} href="#ap-features" />
+        <Tile label="Your PATH" figure={dev?.path ? String(dev.path.user.length) : "…"} note={missing ? `${missing} not there` : dev?.path?.user.length === 1 ? "folder, there" : "folders, all there"} tone={missing ? "look" : dev?.path ? "ok" : "quiet"} href="#ap-path" />
       </ul>
     </section>
   );
@@ -316,7 +316,7 @@ function Updating({ op, apps, since, progress }: { op: ReturnType<typeof appUpda
 
 // ----- Windows features -----
 
-const stateTone = (s: FeatureState) => (s === "on" ? "ok" : featureRestarts(s) ? "look" : "quiet");
+const stateTone = (s: FeatureState) => (s === "on" ? "ok" : featureRestarts(s) ? "warn" : "quiet");
 
 const RESTART: Command = RESTART_COMMAND;
 
