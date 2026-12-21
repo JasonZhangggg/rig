@@ -161,39 +161,34 @@ describe("Storage map", () => {
 });
 
 describe("Free up space", () => {
-  it("lists what's safe to clear under the drives, with what each frees and the steps behind Details", async () => {
+  it("shows the places Rig clears itself as tiles under the drives, and what's left to clear yourself with the steps behind Details", async () => {
     await openStorage();
     const section = within(await screen.findByRole("region", { name: "Free up space" }));
-    expect(await section.findByText(whole("You could free about 38 GB"))).toBeTruthy();
+    expect(await section.findByText(whole("Rig can free about 33 GB"))).toBeTruthy();
     // The total is the card's heading, not a line under a small "Free up space" one.
-    expect(section.getByRole("heading", { level: 2 }).textContent).toBe("You could free about 38 GB");
+    expect(section.getByRole("heading", { level: 2 }).textContent).toBe("Rig can free about 33 GB");
     expect(section.getByRole("button", { name: "3 bigger things to check yourself, 321 GB" })).toBeTruthy();
-    const safe = within(section.getByRole("list", { name: "Safe to clear" }));
-    expect(safe.getAllByRole("listitem").map((li) => li.querySelector(".row-title > span")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
-    fireEvent.click(section.getByRole("button", { name: "Show all 7" }));
-    expect(safe.getAllByRole("listitem").map((li) => li.querySelector(".row-title > span")?.textContent)).toEqual([
-      "Previous version of Windows", "Temporary files", "Windows Update files", "Delivery Optimization files", "Recycle Bin", "Crash reports", "Picture previews",
-    ]);
-    expect(safe.getByText("18 GB")).toBeTruthy();
-    fireEvent.click(safe.getByRole("button", { name: "Details: Previous version of Windows" }));
-    const how = within(safe.getByRole("list", { name: "How to clear Previous version of Windows" }));
-    expect(how.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "Open Settings, then go to System > Storage > Temporary files.", "Tick Previous Windows installation(s), then choose Remove files.",
-    ]);
+    expect(within(section.getByRole("list", { name: "What Rig can clear" })).getAllByRole("listitem")).toHaveLength(6);
+    const yourself = within(section.getByRole("list", { name: "Clear yourself" }));
+    expect(yourself.getAllByRole("listitem").map((li) => li.querySelector(".row-title > span")?.textContent)).toEqual(["Windows Update files", "Picture previews"]);
+    expect(yourself.getByText("4.1 GB")).toBeTruthy();
+    fireEvent.click(yourself.getByRole("button", { name: "Details: Windows Update files" }));
+    const how = within(yourself.getByRole("list", { name: "How to clear Windows Update files" }));
+    expect(how.getAllByRole("listitem")[0].textContent).toMatch(/finish any update that's waiting/);
   });
 
   // "You can't go back" showed only once Details was open, so it was easy to clear without reading it.
-  it("says on the row itself when clearing something can't be undone", async () => {
+  it("says on the tile itself, in red, when clearing something can't come back, and leaves it unticked", async () => {
     await openStorage();
     const section = within(await screen.findByRole("region", { name: "Free up space" }));
-    fireEvent.click(await section.findByRole("button", { name: "Show all 7" }));
-    const rowOf = (title: string) => section.getAllByRole("listitem").find((li) => li.querySelector(".row-title > span")?.textContent === title)!;
-    for (const [title, line] of [["Previous version of Windows", /you can't go back to the previous version of Windows/], ["Recycle Bin", /removes them for good/]] as const) {
-      const row = within(rowOf(title));
-      expect(row.getByText("No undo")).toBeTruthy();
-      expect(row.getByText(line).closest("[hidden]")).toBeNull();
+    const tile = (title: string) => within((await section.findByRole("checkbox", { name: new RegExp(`^${title},`) })).closest("li")!);
+    for (const [title, line] of [["Previous version of Windows", /you won't be able to go back to the previous Windows/], ["Recycle Bin", /emptied files are gone for good/]] as const) {
+      const t = await tile(title);
+      expect(t.getByText(line).closest("[hidden]")).toBeNull();
+      expect(t.getByText(line).className).toBe("cl-undo red");
+      expect((t.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
     }
-    expect(within(rowOf("Temporary files")).queryByText("No undo")).toBeNull();
+    expect((await tile("Temporary files")).getByText("No undo: Windows makes these again").className).toBe("cl-undo amber");
   });
 
   it("lists games not played in months as uninstalls from their launcher, never as files to delete", async () => {
