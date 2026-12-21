@@ -233,7 +233,8 @@ public sealed class FolderAccessStep : INativeStep
             locked.InsertAce(1, new CommonAce(AceFlags.ContainerInherit | AceFlags.ObjectInherit, AceQualifier.AccessAllowed, Full, new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), false, null));
             Privileged.Do(() => Win.SetDacl(dir, locked, protectedDacl: true));
             original = Read(dir).Sddl;
-            var op = new JsonObject { ["name"] = OpName, ["path"] = dir, ["held"] = new JsonObject { ["sid"] = me, ["profile"] = null } };
+            // The folder is in this account's own profile, as the op's check would have held it.
+            var op = new JsonObject { ["name"] = OpName, ["path"] = dir, ["held"] = new JsonObject { ["sid"] = me, ["profile"] = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) } };
             string before = step.Preview(op);
             if (!before.Contains("You: none")) problems.Add($"it read {before} before");
             var back = step.Apply(op);

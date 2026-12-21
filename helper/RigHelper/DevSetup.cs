@@ -224,7 +224,7 @@ public static class DevSetup
     public static IEnumerable<string> SelfChecks()
     {
         var problems = new List<string>();
-        var list = ParseList("  NAME              STATE           VERSION\n* Ubuntu-24.04      Stopped         2\n  docker-desktop    Running         2\n  bad name          Stopped         2\n  Legacy            Arrêté          1\n");
+        var list = ParseList("  NAME              STATE           VERSION\n* Ubuntu-24.04      Stopped         2\n  docker-desktop    Running         2\n  bad!name          Stopped         2\n  Legacy            Arrêté          1\n");
         if (string.Join(",", list.Select(d => $"{d.Name}:{d.State}:{d.Version}:{d.Default}")) != "Ubuntu-24.04:Stopped:2:True,docker-desktop:Running:2:False,Legacy:Arrêté:1:False")
             problems.Add($"wsl read the list as {string.Join(",", list.Select(d => $"{d.Name}:{d.State}:{d.Version}:{d.Default}"))}");
         var online = ParseOnline("The following is a list of valid distributions that can be installed.\nInstall using 'wsl.exe --install <Distro>'.\n\nNAME                            FRIENDLY NAME\nUbuntu                          Ubuntu\nUbuntu-24.04                    Ubuntu 24.04 LTS\nkali-linux                      Kali Linux Rolling\n");

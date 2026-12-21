@@ -107,7 +107,7 @@
 .ap-path-n { color: var(--text-3); font-variant-numeric: tabular-nums; font-size: 12px; text-align: right; }
 .ap-path-folder { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .ap-pc-path { justify-self: start; }
-.ap-path-add { display: grid; grid-template-columns: auto minmax(0, 360px) auto; align-items: center; gap: 6px 10px; }
+.ap-path-add { display: grid; grid-template-columns: auto minmax(0, 360px) auto; justify-content: start; align-items: center; gap: 6px 10px; }
 .ap-path-label { font: var(--t-label); color: var(--text-2); }
 .ap-path-add .input { width: 100%; font-family: var(--mono); font-size: 12px; }
 .ap-why { grid-column: 2 / -1; font-size: 12px; }

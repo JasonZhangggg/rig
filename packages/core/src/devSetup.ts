@@ -298,7 +298,9 @@ export const folderAccessRule: NativeRule<FolderAccessOp> = {
   never: (op) => textOnNeverList(op.path, "run"),
   rows: (_op, before, after) => {
     const b = folderLine(before), a = folderLine(after);
-    return [["Owner", b?.owner ?? "As it is now", a?.owner ?? b?.owner ?? "Stays the same"], ["Your account", b ? ACCESS_WORDS[b.you] : "As it is now", a ? ACCESS_WORDS[a.you] : ACCESS_WORDS.full]];
+    // The owner stays as it is, so the card names it above the change rather than as a row that changes.
+    const rows: DiffRow[] = [["Your account", b ? ACCESS_WORDS[b.you] : "As it is now", a ? ACCESS_WORDS[a.you] : ACCESS_WORDS.full]];
+    return b && a && a.owner !== b.owner ? [["Owner", b.owner, a.owner], ...rows] : rows;
   },
 };
 

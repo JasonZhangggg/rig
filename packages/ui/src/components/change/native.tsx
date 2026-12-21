@@ -678,6 +678,12 @@ const appUpdate: NativePart<AppUpdateOp> = {
     );
   },
   back: () => APP_UPDATE_WORDS.undo,
+  // The result leads with how many updated, not the first app's versions: each app's line is under it.
+  readBack: (op, _before, after) => {
+    if (after === undefined) return null;
+    const ok = appOutcomes(op, after, undefined).filter((e) => e.outcome === "updated").length;
+    return { name: "Apps", before: `${op.apps.length} to update`, after: `${ok} updated` };
+  },
 };
 
 const WSL_DOES: Record<WslOp["action"], (op: WslOp) => string> = {
@@ -744,7 +750,10 @@ const userPath: NativePart<UserPathOp> = {
 const folderAccess: NativePart<FolderAccessOp> = {
   does: (op) => `Gives your own account Full control of ${op.path} and what inside takes its permissions from it. Nobody else gets access, and the owner stays as it is.`,
   title: () => "Gives your account access to a folder",
-  where: (op, read) => [{ label: "Folder", value: op.path }, ...(folderLine(read)?.old ? [{ label: "Belongs to", value: "An account from another Windows", tone: "warn" as const }] : [])],
+  where: (op, read) => {
+    const l = folderLine(read);
+    return [{ label: "Folder", value: op.path }, ...(l ? [{ label: "Owner", value: l.owner, note: "stays as it is", ...(l.old ? { tone: "warn" as const } : {}) }] : [])];
+  },
   changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
   more: () => <p className="cc-note">This is what fixes "Access denied" on a drive from an old PC. Rig only adds your account: no other account, and no one else's access goes.</p>,
   undo: () => "Yes. Undo puts the folder's permissions back exactly as they were.",

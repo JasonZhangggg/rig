@@ -69,7 +69,7 @@ describe("WSL, Windows features, PATH and folder access", () => {
     const l = folderLine("Owner: S-1-5-21-1-2-3-1001 (an account from another Windows) | You: none | Entries: 3");
     expect(l).toEqual({ owner: "An account from another Windows", you: "none", old: true });
     expect(nativeRows({ name: "folderAccess", path: "D:\\Photos" }, "Owner: S-1-5-21-1-2-3-1001 (an account from another Windows) | You: none | Entries: 3", "Owner: S-1-5-21-1-2-3-1001 (an account from another Windows) | You: full | Entries: 4"))
-      .toEqual([["Owner", "An account from another Windows", "An account from another Windows"], ["Your account", "No access", "Full control"]]);
+      .toEqual([["Your account", "No access", "Full control"]]);
   });
 
   it("adds to the end of your PATH only, and finds a folder already there either way", () => {
