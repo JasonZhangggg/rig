@@ -1170,7 +1170,7 @@ Remove-LocalUser -Name {TestUser} -ErrorAction SilentlyContinue");
 
     /// A stand-in for a Rig app started normally: the self-test's own token with its administrators group turned off and
     /// its privileges taken away, at medium integrity, as Windows' everyday token for an administrator is.
-    static class Limited
+    internal static class Limited
     {
         public static IntPtr Start(string cmd, out int pid, out IntPtr limited, bool lua = true)
         {

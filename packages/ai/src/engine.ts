@@ -37,15 +37,18 @@ async function mcpStatus(host: AiHost, server: McpServer): Promise<AiStatus> {
   return apps.length ? { mode: "mcp", state: "connected", apps } : { mode: "mcp", state: "waiting" };
 }
 
+/** The conversation an MCP peer's calls belong to, for the app's gate. */
+const mcpChat = (peer: string) => `mcp:${peer}`;
+
 export function createRigAi(host: AiHost, deps: AiDeps): RigAi {
-  const here = async (): Promise<Here> => {
+  const here = async (peer: string, app?: string): Promise<Here> => {
     const data = deps.data();
     const at = await data.here?.().catch(() => null);
     if (!at) return "Rig's tools work from the Rig app on the PC itself. Open Rig there.";
-    const made = await chatContext({ ...at.req, messages: [] }, data, deps.now(), at.read);
+    const made = await chatContext({ ...at.req, messages: [], chatId: mcpChat(peer) }, data, deps.now(), at.read, "mcp", app);
     return typeof made === "string" ? made : { ctx: made.ctx, settle: at.settle };
   };
-  const server = new McpServer({ mode: () => host.mode(), here, now: deps.now });
+  const server = new McpServer({ mode: () => host.mode(), here, left: (peer) => deps.data().forgetComputer?.(mcpChat(peer)), now: deps.now });
   const ways: Record<AiMode, Way> = {
     "api-key": apiKeyWay(host, deps),
     "claude-code": claudeCodeWay(host, deps, server.runs),
