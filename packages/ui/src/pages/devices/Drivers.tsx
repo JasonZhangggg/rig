@@ -72,7 +72,7 @@ export function DriversSection() {
   const scrolled = useRef(false);
   useEffect(() => {
     if (!asked || scrolled.current || load.state !== "read") return;
-    const el = sectionRef.current?.querySelector<HTMLElement>(`[data-device="${CSS.escape(asked.toUpperCase())}"]`);
+    const el = [...(sectionRef.current?.querySelectorAll<HTMLElement>("[data-device]") ?? [])].find((x) => x.dataset.device === asked.toUpperCase());
     if (el) { scrolled.current = true; el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
   });
   const name = useAppSelector((c) => c.pc.name, Object.is);
