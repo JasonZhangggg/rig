@@ -121,8 +121,8 @@ export const SOUND_FAILED: Record<"privacy" | "gone" | "busy" | "other", string>
   other: "Windows didn't let Rig use it just now. Try again in a moment.",
 };
 
-/** A level loud enough to say Rig heard you: about a quiet voice near the microphone. */
-export const HEARD_LEVEL = 8;
+/** A level loud enough to say Rig heard you: on the helper's scale (-60 dB is 0, full is 100), about -42 dB, a quiet voice near the microphone and above a quiet room. */
+export const HEARD_LEVEL = 30;
 
 /** The defaults' names for a summary line: "Speakers (Realtek USB Audio)", or null when none is set. */
 export const defaultOf = (list: readonly Endpoint[]) => list.find((e) => e.isDefault) ?? null;

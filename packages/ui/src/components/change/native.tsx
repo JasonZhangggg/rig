@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { FORGET_WORDS, jobsLine, pairedName, PRINTER_WORDS, soundLine, type AudioDefaultOp, type BluetoothForgetOp, type PrinterAdminOp, type PrinterOp, atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -42,8 +42,8 @@ interface NativePart<O extends NativeOp> {
   busy?: string;
   /** A tier 1 or 2 card's answer to "Can it be undone", when it isn't Rig's usual copy and Undo: like a scan, which changes nothing. */
   undo?(op: O): string;
-  /** It changes nothing Undo could put back, so the Changes page offers no Undo for it either. */
-  nothing?: true;
+  /** It changes nothing Undo could put back, so the Changes page offers no Undo for it either; for some kinds, from the op. */
+  nothing?: true | ((op: O) => boolean);
   /** For a step that only looks, like a scan: what the card says under What changes, in place of values before and after. */
   still?(op: O): string;
   /**
@@ -647,8 +647,73 @@ const safeMode: NativePart<SafeModeOp> = {
   back: (op) => (op.on ? "Undo makes Windows start as usual again." : "Undo sets Safe Mode for the next start again."),
 };
 
+const rowsOf = (op: NativeOp, before?: string, after?: string): NativeChange[] => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to }));
+
+/** A speaker or microphone made the default for apps and calls, from the Devices tab's Sound tiles. */
+const audioDefault: NativePart<AudioDefaultOp> = {
+  does: (op) => (op.flow === "render"
+    ? "Makes this speaker the one apps play through, for music, games and calls, the way Windows' sound settings do."
+    : "Makes this microphone the one apps listen to, for calls and recording, the way Windows' sound settings do."),
+  title: (op) => (op.flow === "render" ? "Changes the default speaker" : "Changes the default microphone"),
+  where: (op, read) => { const s = soundLine(read); return s ? [{ label: op.flow === "render" ? "Speaker" : "Microphone", value: s.picked }] : []; },
+  changes: rowsOf,
+  done: (op, result, _look, undone) => {
+    if (undone) return null;
+    const now = soundLine(result.after)?.default;
+    return <p className="cc-note" role="status">{now ? `${now} is the default ${op.flow === "render" ? "speaker" : "microphone"} now, for apps and calls.` : "Windows changed the default."}</p>;
+  },
+};
+
+/** A paired Bluetooth device forgotten, from its row on the Devices tab. It's paired again in Windows. */
+const bluetoothForget: NativePart<BluetoothForgetOp> = {
+  does: () => FORGET_WORDS.does("the device"),
+  title: () => "Forgets a Bluetooth device",
+  where: (op, read) => [{ label: "Device", value: pairedName(read) ?? "Not paired now" }, { label: "Address", value: op.address.replace(/(..)(?!$)/g, "$1:") }],
+  changes: rowsOf,
+  red: () => ({ kind: "none", words: { head: FORGET_WORDS.head, chip: "Can't undo", word: "forget" }, undo: FORGET_WORDS.undo, noUndo: true }),
+  done: () => <p className="cc-note" role="status">Windows forgot it. To use it again, put it in pairing mode and add it in Settings, Bluetooth &amp; devices.</p>,
+  button: "none",
+};
+
+/** The default printer or a test page, from a printer's tile on the Devices tab. */
+const printer: NativePart<PrinterOp> = {
+  does: (op) => PRINTER_WORDS[op.action].does(op.printer),
+  title: (op) => (op.action === "default" ? "Changes the default printer" : "Prints a test page"),
+  where: (op, read) => [
+    { label: "Printer", value: op.printer },
+    ...(op.action === "testPage" && read?.includes(": ") ? [{ label: "Now", value: read.slice(read.lastIndexOf(": ") + 2), tone: /^(Ready|Printing)$/.test(read.slice(read.lastIndexOf(": ") + 2)) ? "ok" as const : "warn" as const }] : []),
+  ],
+  changes: (op, before, after) => (op.action === "testPage" ? [] : rowsOf(op, before, after)),
+  still: (op) => (op.action === "testPage" ? "Nothing on this PC: it prints one page" : ""),
+  undo: (op) => (op.action === "testPage" ? "Nothing to undo." : "Yes. Undo sets the default printer back, and whether Windows picks it."),
+  done: (op, _result, _look, undone) => (undone ? null : op.action === "testPage"
+    ? <p className="cc-note" role="status">{`Windows sent the test page to ${op.printer}. If nothing comes out, check the printer's own screen or lights.`}</p>
+    : <p className="cc-note" role="status">{`${op.printer} is the default printer now. Windows won't change it by itself.`}</p>),
+  button: (op) => (op.action === "testPage" ? "none" : undefined),
+  nothing: (op) => op.action === "testPage",
+};
+
+/** Clearing a printer's stuck jobs, or removing a printer, from its tile. Neither has an undo. */
+const printerAdmin: NativePart<PrinterAdminOp> = {
+  does: (op) => PRINTER_WORDS[op.action].does(op.printer),
+  title: (op) => (op.action === "clearJobs" ? "Clears stuck print jobs" : "Removes a printer"),
+  where: (op) => [{ label: "Printer", value: op.printer }],
+  changes: rowsOf,
+  undo: (op) => (op.action === "clearJobs" ? "No. The jobs are cancelled: print them again from their app." : "No. Add it again from Settings, Bluetooth & devices, Printers & scanners."),
+  red: (op) => (op.action === "remove"
+    ? { kind: "none", words: { head: `This removes ${op.printer} from Windows, and Rig can't add it back.`, chip: "Can't undo", word: "remove" }, undo: "No. Add it again from Settings, Bluetooth & devices, Printers & scanners, Add device.", noUndo: true }
+    : { kind: "none", words: { head: "This cancels the jobs, and Rig can't bring them back.", chip: "Can't undo", word: "clear" }, undo: "No. The jobs are cancelled: print them again from their app.", noUndo: true }),
+  done: (op, result) => {
+    if (op.action === "remove") return <p className="cc-note" role="status">{`${op.printer} is removed. Its driver stays in Windows, so adding it again is quick.`}</p>;
+    const was = jobsLine(result.before), left = jobsLine(result.after);
+    return <p className="cc-note" role="status">{left ? `${left} still waiting. Restart the PC to clear them.` : `Rig cancelled ${was === 1 ? "1 job" : `${was ?? "the"} jobs`}. Once the printer is ready, print them again from their app.`}</p>;
+  },
+  button: "none",
+  nothing: true,
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, audioDefault, bluetoothForget, printer, printerAdmin };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {
@@ -667,7 +732,8 @@ export function nativeOf(raw: unknown, looks?: ScreenLook[]): { op: NativeOp; pa
 /** Whether Rig won't put this native op back, by its part's own words. */
 export function nativeNoUndo(raw: unknown): boolean {
   const n = nativeOf(raw);
-  return !!n?.part.red?.(n.op).noUndo || !!n?.part.nothing;
+  const nothing = n?.part.nothing;
+  return !!n?.part.red?.(n.op).noUndo || (typeof nothing === "function" ? nothing(n!.op) : !!nothing);
 }
 
 /** Rig's own sentence on a native op, when its kind makes one, or null. */

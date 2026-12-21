@@ -20,14 +20,18 @@ import { plain, quote } from "./shorthands/text";
 export type DeviceAction = "restart" | "reinstall";
 
 /** What each does, in the words the menu, the card and Ask use. */
-export const DEVICE_ACTION_WORDS: Record<DeviceAction, { label: string; does: (name: string) => string; why: string }> = {
+export const DEVICE_ACTION_WORDS: Record<DeviceAction, { label: string; title: (name: string) => string; does: (name: string) => string; done: (name: string) => string; why: string }> = {
   restart: {
     label: "Restart this device",
+    title: (n) => `Restart ${n}`,
+    done: (n) => `Restarted ${n}`,
     does: (n) => `Restarts ${n}: Windows stops it and starts it again, the way unplugging it would. Nothing else changes.`,
     why: "It's gone for a few seconds while Windows starts it again. Rig can't undo a restart, so it asks you to type the word.",
   },
   reinstall: {
     label: "Reinstall",
+    title: (n) => `Reinstall ${n}`,
+    done: (n) => `Reinstalled ${n}`,
     does: (n) => `Removes ${n} from Windows and has Windows look for it again, so it sets it up fresh with its driver. Its settings in Windows start over.`,
     why: "Windows sets it up again by itself, which can take a minute. Rig can't put the old setup back, so it asks you to type the word.",
   },
