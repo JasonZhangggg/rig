@@ -293,7 +293,7 @@ public static partial class Space
             Make(@"big\deeper\b.bin", 3_000_000, 1);
             Make(@"big\deeper\c.bin", 3_000_000, 2);
             Make(@"small\d.bin", 1000, 3);
-            Make(@"outside\far.bin", 9_000_000, 4);
+            Make(@"outside\far.bin", 10_000_000, 4);
             Make("loose.bin", 2_000_000, 5);
             string link = Path.Combine(root, "link");
             bool linked = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{Path.Combine(root, "outside")}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!.WaitForExit(10_000) && Directory.Exists(link);
@@ -301,7 +301,7 @@ public static partial class Space
             var read = Folder(root);
             var entries = read["entries"]!.AsArray().Select(e => (Name: e!["name"]!.ToString(), Bytes: (long)Json.Num(e["bytes"], -1), Kind: e["kind"]!.ToString())).ToList();
             var first = entries.FirstOrDefault();
-            if (first.Name != "outside" || first.Bytes != 9_000_000) problems.Add($"space: the folder read put {first.Name} ({first.Bytes}) first, not outside");
+            if (first.Name != "outside" || first.Bytes != 10_000_000) problems.Add($"space: the folder read put {first.Name} ({first.Bytes}) first, not outside");
             if (entries.FirstOrDefault(e => e.Name == "big") is var big && big.Bytes != 9_000_000) problems.Add($"space: big read as {big.Bytes} bytes, not 9000000");
             if (entries.FirstOrDefault(e => e.Name == "loose.bin").Kind != "file") problems.Add("space: a file in the folder wasn't listed as a file");
             if (linked && entries.FirstOrDefault(e => e.Name == "link") is var l && (l.Kind != "link" || l.Bytes != 0)) problems.Add("space: the folder read followed a link");
