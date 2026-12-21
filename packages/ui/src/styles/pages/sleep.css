@@ -1,0 +1,88 @@
+/* ---------- Sleep and wake (My PC tab) ---------- */
+.sw-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; }
+.sw-verdict::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-3px); background: var(--text-3); }
+.sw-verdict.is-ok::before { background: var(--good); }
+.sw-verdict.is-look::before { background: var(--look); }
+.sw-age { display: inline-flex; align-items: baseline; gap: 10px; font-size: 13px; }
+.sw-line { margin: 0 0 14px; max-width: 64ch; color: var(--text-2); font-size: 14px; }
+.sw-h { font-size: 15px; }
+.sw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.sw-head .mt-h { margin-bottom: 8px; }
+.sw-note { margin: 6px 0 0; font-size: 13px; }
+.sw-none { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; }
+.sw-ok { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--good-mark); }
+.sw-card { margin-top: 10px; }
+.sw-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; font-size: 13px; }
+.sw .rows > .row { padding-left: 20px; }
+.sw .rows > .row::before { content: ""; position: absolute; top: 20px; left: 0; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: var(--good-mark); }
+.sw .rows > .row.mark-look::before { background: var(--look); }
+.sw .rows > .row.mark-hollow::before { border: 1.5px solid var(--text-3); background: transparent; }
+
+/* The last seven nights, 8 PM to 8 AM, a dot at each wake. */
+.sw-nights { display: grid; gap: 6px; max-width: 720px; padding: 14px 16px 12px; border-radius: 12px; background: var(--card-well); }
+.sw-axis, .sw-night { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 2.5em; align-items: center; gap: 12px; }
+.sw-ticks { display: flex; justify-content: space-between; color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.sw-ticks i { font-style: normal; }
+.sw-night-list { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.sw-day { font-size: 13px; font-weight: 500; white-space: nowrap; }
+.sw-track { position: relative; height: 18px; border-radius: var(--r-pill); background: linear-gradient(90deg, transparent calc(25% - .5px), var(--hair) calc(25% - .5px), var(--hair) calc(25% + .5px), transparent calc(25% + .5px), transparent calc(50% - .5px), var(--hair) calc(50% - .5px), var(--hair) calc(50% + .5px), transparent calc(50% + .5px), transparent calc(75% - .5px), var(--hair) calc(75% - .5px), var(--hair) calc(75% + .5px), transparent calc(75% + .5px)), var(--data-soft); }
+.sw-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--h-gray); box-shadow: 0 0 0 2px var(--surface); }
+.sw-track .sw-dot { position: absolute; top: 4px; margin-left: -5px; }
+.sw-dot[data-kind="network"] { background: var(--hot); }
+.sw-dot[data-kind="wifi"] { background: var(--h-blue); }
+.sw-dot[data-kind="timer"] { background: var(--look); border-radius: 2px; transform: rotate(45deg); }
+.sw-dot[data-kind="device"] { background: var(--data-quiet); }
+.sw-dot[data-kind="you"] { background: var(--good-mark); }
+.sw-count { justify-self: end; color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sw-count.is-look { color: var(--text); font-weight: 600; }
+.sw-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 4px 0 0; padding: 0; color: var(--text-2); font-size: 12px; }
+.sw-legend li { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Devices allowed to wake it: an icon, the name and what stopping it costs, the button on the right. */
+.sw-devices { display: grid; list-style: none; margin: 0; padding: 0; }
+.sw-device { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; padding: 10px 0; }
+.sw-device + .sw-device { border-top: 1px solid var(--hair); }
+.sw-icon { width: 20px; height: 20px; margin-top: 2px; fill: none; stroke: var(--text-2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sw-device.is-top .sw-icon { stroke: var(--hot); }
+.sw-dev-main { display: grid; justify-items: start; gap: 3px; min-width: 0; font-size: 13px; }
+.sw-dev-main b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.inline-own { display: grid; gap: 6px; }
+
+/* ---------- Backups and recovery (Safety tab) ---------- */
+.bk-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; }
+.bk-verdict::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-3px); background: var(--text-3); }
+.bk-verdict.is-backed::before { background: var(--good); }
+.bk-verdict.is-partly::before { background: var(--look); }
+.bk-verdict.is-not::before { background: var(--red); }
+.bk-line { margin: 0 0 12px; max-width: 64ch; color: var(--text-2); font-size: 14px; }
+.bk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
+.bk-cell { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--card-well); box-shadow: inset 3px 0 0 var(--line-strong); }
+.bk-cell[data-state="yes"] { box-shadow: inset 3px 0 0 var(--good-mark); }
+.bk-cell[data-state="part"] { box-shadow: inset 3px 0 0 var(--look); }
+.bk-cell[data-state="no"] { box-shadow: inset 3px 0 0 var(--red); }
+.bk-mark { width: 20px; height: 20px; padding: 2px; box-sizing: border-box; border-radius: 50%; fill: none; stroke: var(--surface); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; background: var(--h-gray); }
+.bk-cell[data-state="yes"] .bk-mark { background: var(--good-mark); }
+.bk-cell[data-state="part"] .bk-mark { background: var(--look); fill: var(--surface); stroke: none; }
+.bk-cell[data-state="no"] .bk-mark { background: var(--red); }
+.bk-what { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
+.bk-what b { font-weight: 600; }
+.bk-offers { display: grid; gap: 4px; margin-top: 16px; }
+.bk-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; }
+.bk-offer + .bk-offer, .bk-card + .bk-offer { border-top: 1px solid var(--hair); }
+.bk-offer-what { display: grid; gap: 2px; max-width: 52ch; font-size: 13px; }
+.bk-offer-what b { font-size: 14px; font-weight: 600; }
+.bk-drives { display: flex; flex-wrap: wrap; gap: 8px; }
+.bk-drive { display: inline-flex; align-items: baseline; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.bk-drive.is-on { border-color: var(--accent); background: var(--foam); }
+@media (hover: hover) and (pointer: fine) {
+  .bk-drive:not(.is-on):hover { background: var(--hover); }
+}
+.bk-hint { font-size: 13px; }
+.bk-card { margin: 4px 0 8px; }
+.bk-recovery { margin-top: 8px; }
+.bk-note { margin: 8px 0 0; font-size: 13px; }
+@media (max-width: 760px) {
+  .sw-axis, .sw-night { grid-template-columns: 5.5em minmax(0, 1fr) 2em; gap: 8px; }
+  .sw-device { grid-template-columns: 24px minmax(0, 1fr); }
+  .sw-device > .btn { grid-column: 2; justify-self: start; }
+}

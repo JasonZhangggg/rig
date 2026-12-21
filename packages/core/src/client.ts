@@ -4,6 +4,7 @@
 
 import type { BootDiskRead } from "./bootDisk";
 import type { DriveCareRead } from "./driveCare";
+import type { SleepWakeView } from "./sleepWake";
 import type { ChangeDrift } from "./drift";
 import type { UpdatesCheck } from "./windowsUpdate";
 import type { ActionCall } from "./actions";
@@ -281,6 +282,8 @@ export interface RigClient {
    * was last optimized, for the storage map's drive rows. Only reads, as the person; only for this PC. Missing on the website.
    */
   driveCare?(machineId: string): Promise<DriveCareRead>;
+  /** What stops this PC sleeping now, what woke it lately, its wake timers and the devices allowed to wake it. Only in the Rig app on that PC. */
+  sleepWake?(machineId: string): Promise<SleepWakeView>;
   /**
    * "Is it my PC or my internet?": reads the PC's network adapter and Wi-Fi, and pings its router and the internet from
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.

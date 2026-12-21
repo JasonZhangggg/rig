@@ -92,6 +92,9 @@ public static class Program
             problems.AddRange(bootProblems);
             problems.AddRange(RestorePointStep.SelfChecks());
             problems.AddRange(DriveCareStep.SelfChecks());
+            problems.AddRange(Power.SelfChecks());
+            problems.AddRange(Backup.SelfChecks());
+            try { all["power"] = Power.Read(); } catch (Exception e) { all["power"] = new JsonObject { ["error"] = e.ToString() }; }
             problems.AddRange(DownloadStep.SelfChecks());
             var (installerChecks, installerProblems) = InstallerSelfTest.Run();
             all["installers"] = installerChecks;
@@ -542,7 +545,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "recorder.record" => RecordAsk.Edit(p),
         "read" => Reads.Read(p?["read"] as JsonObject, owner, commands.Value.WorkerRead),
         "protection.reverts" => Protections.Reverts(),
-        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "firmware.after" or "step.drift" or "step.folders" or "safeMode.state" => commands.Value.Handle(method, p),
+        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "firmware.after" or "step.drift" or "step.folders" or "step.power" or "safeMode.state" => commands.Value.Handle(method, p),
         _ => throw new RigException($"Rig's helper doesn't know \"{method}\"."),
     };
 }

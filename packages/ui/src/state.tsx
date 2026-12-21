@@ -4,9 +4,9 @@ import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, sys
 import { aiStore, type AiLink } from "./ai/store";
 import { goBack, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState } from "@rig/core";
+import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState } from "@rig/core";
 
-export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "devices", "test", "web", "signin", "settings"];
+export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "devices", "sleep", "test", "web", "signin", "settings"];
 
 /** What the app around the screens can do beyond the client. The desktop app passes these; the website passes none. */
 export interface AppHost {
@@ -153,10 +153,14 @@ export interface Data {
   claude: Record<string, Proposal>;
   /** The restart into firmware setup offered on the board's BIOS tab, kept here so leaving the tab keeps its Cancel. */
   biosRestart: RestartState;
+  /** The restart into Windows' recovery options offered on the Safety tab, kept here for the same reason. */
+  recoveryRestart: RestartState;
 }
 
 /** The key firmwareRestart takes for the BIOS tab's own restart, in place of a chat message's id. */
 export const BIOS_TAB = "bios-tab";
+/** The key firmwareRestart takes for the Safety tab's restart into recovery options: the restartToRecovery op. */
+export const RECOVERY_TAB = "recovery-tab";
 
 /** A live reading of the whole PC: its main readings as a history point, and every sensor's value by id. */
 export type LivePoint = HistoryPoint & { vals: Record<string, number> };
@@ -272,7 +276,7 @@ export interface Ctx {
   commandStep: (proposalId: string, index: number, act: "read" | "apply" | "undo" | "forceUndo") => Promise<void>;
   /** The person approved a script Rig proposed. Runs as admin only after Windows' own prompt. Never called by the chat. */
   approveScript: (messageId: string) => Promise<void>;
-  /** The button under firmware setup steps, or on the board's BIOS tab (BIOS_TAB): read, restart in a minute (after Windows' own prompt), or cancel that restart. Takes nothing from the chat. */
+  /** The button under firmware setup steps, on the board's BIOS tab (BIOS_TAB), or the Safety tab's restart into recovery options (RECOVERY_TAB): read, restart in a minute (after Windows' own prompt), or cancel that restart. Takes nothing from the chat. */
   firmwareRestart: (messageId: string, act: "read" | "apply" | "cancel" | "reset") => Promise<void>;
   declineScript: (messageId: string) => void;
   toggleChange: (id: string) => Promise<void>;
@@ -475,7 +479,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, asked: 0, recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
-  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {} });
+  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {}, recoveryRestart: {} });
   const [loaded, setLoaded] = useState(false);
   /** Why the first read failed or stalled, or null while it hasn't. */
   const [failed, setFailed] = useState<string | null>(null);
@@ -521,7 +525,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     storage.set("rig.pc", ui.pcId);
     const id = ui.pcId;
     firstRead.current = null;
-    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], recordings: [], unseenChanges: 0, live: [], biosRestart: {} }));
+    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
     setUI((u) => ({ ...u, recordingId: null }));
     const stop = client.watch(id, (next) => setData((d) => {
       const pc = keepUnchanged(d.pc?.id === next.id ? d.pc : null, next);
@@ -932,30 +936,34 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }),
 
       firmwareRestart: (messageId, act) => once(`restart:${messageId}`, async () => {
-        const tab = messageId === BIOS_TAB;
+        const recovery = messageId === RECOVERY_TAB;
+        const tab = messageId === BIOS_TAB || recovery;
         const m = tab ? null : dataNow.current.chat.find((x) => x.id === messageId);
         if (!tab && !m?.firmwareSetup) return;
-        if (!client.caps.applyChanges || !client.previewStep || !client.applyStep || !client.undoStep) { toast(`Rig can restart into BIOS setup only in the Rig app on ${pcOf().name}.`); return; }
-        const was = (tab ? dataNow.current.biosRestart : m?.restart) ?? {};
+        const into = recovery ? "recovery options" : "BIOS setup";
+        if (!client.caps.applyChanges || !client.previewStep || !client.applyStep || !client.undoStep) { toast(`Rig can restart into ${into} only in the Rig app on ${pcOf().name}.`); return; }
+        const was = (recovery ? dataNow.current.recoveryRestart : tab ? dataNow.current.biosRestart : m?.restart) ?? {};
         const home = homeNow();
-        const keep = (restart: RestartState) => tab
-          ? setData((d) => ({ ...d, biosRestart: restart }))
-          : patchChat(home, (x) => (x.id === messageId ? { ...x, restart } : x));
+        const keep = (restart: RestartState) => recovery
+          ? setData((d) => ({ ...d, recoveryRestart: restart }))
+          : tab
+            ? setData((d) => ({ ...d, biosRestart: restart }))
+            : patchChat(home, (x) => (x.id === messageId ? { ...x, restart } : x));
         const applied = was.outcome?.apply.outcome === "applied";
         try {
           if (act === "reset" && !applied) keep({});
           // The op is only its name, so nothing the chat read can reach it.
-          else if (act === "read" && !applied) keep({ preview: await client.previewStep(pcId, { kind: "native", op: { name: "restartToFirmware" } }, false) });
+          else if (act === "read" && !applied) keep({ preview: await client.previewStep(pcId, { kind: "native", op: { name: recovery ? "restartToRecovery" : "restartToFirmware" } }, false) });
           else if (act === "apply" && was.preview?.outcome === "ready" && !applied) {
             if (stale(was.preview.expiresAt)) { keep({}); return; }
-            const apply = await client.applyStep(pcId, was.preview.nonce, { title: RESTART_WORDS.title, by: "rig" });
+            const apply = await client.applyStep(pcId, was.preview.nonce, { title: recovery ? RECOVERY_WORDS.title : RESTART_WORDS.title, by: recovery ? "you" : "rig" });
             keep({ ...was, outcome: { apply }, at: new Date().toISOString() });
           } else if (act === "cancel" && was.outcome?.apply.outcome === "applied" && was.outcome.undo?.outcome !== "undone") {
             keep({ ...was, outcome: { ...was.outcome, undo: await client.undoStep(pcId, was.outcome.apply.undo.id) } });
           } else return;
           if (act === "apply" || act === "cancel") { const changes = await client.changes(pcId); setData((d) => ({ ...d, changes })); }
         } catch (e) {
-          const what = act === "read" ? "check whether it can restart into BIOS setup" : act === "apply" ? "set the restart" : "cancel the restart";
+          const what = act === "read" ? `check whether it can restart into ${into}` : act === "apply" ? "set the restart" : "cancel the restart";
           fail(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim());
         }
       }),

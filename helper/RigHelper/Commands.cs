@@ -369,6 +369,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "safeMode.state": return SafeModeStep.State();
             case "step.drift": return Drift(p?["ids"]);
             case "step.folders": return Folders();
+            case "step.power": return Power.Read();
             case "screen.look":
                 return ScreenStep.LookFor(p, TestOnlyNativeOps, op =>
                 {
@@ -975,6 +976,11 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         }
         // The restart waits only a minute, so Cancel stops it before anything is read; the undo below checks that it stopped.
         if (step is NativeOpStep { Name: RestartToFirmwareStep.OpName })
+        {
+            try { Firmware.Shutdown("/a"); } catch (RigException) { }
+        }
+        // Likewise the restart into recovery options.
+        if (step is NativeOpStep { Name: RestartToRecoveryStep.OpName })
         {
             try { Firmware.Shutdown("/a"); } catch (RigException) { }
         }
