@@ -483,7 +483,8 @@ const restart: NativePart<RestartOp> = {
   does: () => RESTART_PC_WORDS.does,
   title: (_op) => "Restarts the PC",
   where: () => [{ label: "When", value: "In 1 minute, with Cancel" }],
-  changes: () => [{ place: RESTART_PC_WORDS.row[0], before: RESTART_PC_WORDS.row[1], after: RESTART_PC_WORDS.row[2] }],
+  // Once it's set, the countdown says it all: no values read back under it.
+  changes: (_op, _before, after) => (after === undefined ? [{ place: RESTART_PC_WORDS.row[0], before: RESTART_PC_WORDS.row[1], after: RESTART_PC_WORDS.row[2] }] : []),
   more: (_op, _read, _pcName, _look, word = "PC") => (
     <ul className="gm-facts" aria-label="Before you restart">
       <li className="is-bad">Open apps close when the {word} restarts. Save your work first.</li>

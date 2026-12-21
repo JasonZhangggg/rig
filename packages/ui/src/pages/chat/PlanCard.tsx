@@ -204,7 +204,7 @@ export function PlanCard({ m }: { m: ChatMessage & { plan: Plan } }) {
       {open && p.together && run.length > 0 && canApply && (
         <div className="plan-together" role="group" aria-label="Approve together">
           <p className="cc-note">{runReady
-            ? `Rig read steps ${run.map((k) => k + 1).join(", ")} as they are now. Approve them together, and Rig runs them in order. ${p.items.some((i) => isRestart(i) || (i.kind === "change" && i.tier === 3)) ? "A red step or the restart still asks on its own." : ""}`.trim()
+            ? `Rig read ${run.length === 1 ? `step ${run[0] + 1}` : `steps ${run.slice(0, -1).map((k) => k + 1).join(", ")} and ${run[run.length - 1] + 1}`} as they are now. Approve them together, and Rig runs them in order. ${p.items.some((i) => isRestart(i) || (i.kind === "change" && i.tier === 3)) ? "A red step or the restart still asks on its own." : ""}`.trim()
             : `Rig reads each of the next ${run.length === 1 ? "step" : `${run.length} steps`} first, so you see what changes before you approve.`}</p>
           <div className="proposal-foot">
             {runReady
