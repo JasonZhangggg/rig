@@ -46,7 +46,9 @@ import { canonicalMove, folderBlock, KEEP_FREE_GB, KNOWN_FOLDERS, type KnownFold
 import { DEMO_NEW_DRIVE, demoDiskApply, demoDiskPreview } from "./newDrive";
 import type { DiskSetupOp } from "../diskSetup";
 import { driveName } from "../driveName";
-import type { CleanupRead } from "../freeSpace";
+import type { CleanupRead, SpotKind } from "../freeSpace";
+import { canonicalCleanup, canonicalRecycle, type CleanPlace, type CleanupOp, type DupeRead, type RecycleOp, type SpaceFolder } from "../clearSpace";
+import { demoBytes, demoDrives, demoDupes, demoNode, demoPutBack, demoSpace, demoTake, type DemoNode } from "./space";
 import type { BootDiskRead } from "../bootDisk";
 import type { DriveCareRead } from "../driveCare";
 import type { SettingsRead } from "../windowsSettings";
@@ -188,7 +190,7 @@ function demoRestoreApplied(facts: SystemFacts, key: string, now: number) {
   }
 }
 
-interface DemoPC { /** The restore point the helper last made or named before a change (its restore.json). */ lastPoint?: RestorePoint; /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number } }
+interface DemoPC { /** The restore point the helper last made or named before a change (its restore.json). */ lastPoint?: RestorePoint; /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number }; /** What's on its drives, folder by folder, once the drill-down first opens. */ space?: Record<string, DemoNode>; /** Old versions of updates were cleared once already. */ updatesTidied?: boolean; /** Gigabytes left in each safe-to-clear place the demo cleared, by kind. */ cleanLeft?: Partial<Record<SpotKind, number>>; /** The Recycle Bin's gigabytes on each drive, once it changed, with what was sent there by undo id. */ bin?: { gb: Record<string, number>; held: Map<string, { taken: { node: DemoNode; parent: string; at: number }[]; drive: string; gb: number }[]> } }
 
 /**
  * A busy moment the slow-or-loud check sets going, so it has something to find. `unplugged`: the laptop came off the
@@ -396,7 +398,166 @@ export class DemoClient implements RigClient {
     if (!p) throw new Error("Open Rig on that PC to see what's safe to clear there.");
     await sleep(300 * DemoClient.pace);
     const on = p.inv.machine.kind === "laptop" || p.changes.some((c) => c.status === "applied" && c.applied.some((a) => a.undo.kind === "command" && a.undo.id === "undo-storageSense"));
-    return demoCleanup(p.inv, Date.now(), on);
+    return this.cleanRead(p, demoCleanup(p.inv, Date.now(), on));
+  }
+
+  /** The demo's sizes with what its cleanups and the Recycle Bin changed since. */
+  private cleanRead(p: DemoPC, read: CleanupRead): CleanupRead {
+    const bin = this.binOf(p, read);
+    const spots = read.sizes.spots.flatMap((s) => {
+      if (s.kind === "recycleBin") return [];
+      const left = p.cleanLeft?.[s.kind];
+      return left === undefined ? [s] : left > 0 ? [{ ...s, gb: left }] : [];
+    });
+    for (const [drive, gb] of Object.entries(bin.gb)) if (gb >= 0.05) spots.push({ kind: "recycleBin", gb: Math.round(gb * 10) / 10, drive });
+    return { ...read, sizes: { ...read.sizes, spots } };
+  }
+
+  private binOf(p: DemoPC, read?: CleanupRead) {
+    if (!p.bin) {
+      const r = read ?? demoCleanup(p.inv, Date.now(), false);
+      const gb: Record<string, number> = {};
+      for (const s of r.sizes.spots) if (s.kind === "recycleBin" && s.drive) gb[s.drive] = (gb[s.drive] ?? 0) + s.gb;
+      p.bin = { gb, held: new Map() };
+    }
+    return p.bin;
+  }
+
+  private spaceOf(p: DemoPC) {
+    return (p.space ??= demoDrives(p.inv.machine.kind === "laptop" ? "laptop" : "tower"));
+  }
+
+  /** One folder's biggest children on the demo PC, as the worker would read them as the person. */
+  async spaceFolder(machineId: string, path: string): Promise<SpaceFolder> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to see what fills its drives.");
+    await sleep(350 * DemoClient.pace);
+    return demoSpace(this.spaceOf(p), path, Date.now());
+  }
+
+  /** Duplicates on the demo PC: the same videos, installers and backups in two or three places. */
+  async duplicates(machineId: string): Promise<DupeRead> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to look for duplicates there.");
+    await sleep(900 * DemoClient.pace);
+    return demoDupes(this.spaceOf(p), Date.now());
+  }
+
+  /** The line the helper reads for a cleanup: each place's gigabytes now, "?" where Windows works it out. */
+  private cleanupLine(p: DemoPC, op: CleanupOp): string {
+    const spots = this.cleanRead(p, demoCleanup(p.inv, Date.now(), false)).sizes.spots;
+    const kinds: Record<CleanPlace, SpotKind[]> = { temp: ["userTemp", "windowsTemp"], deliveryOptimization: ["deliveryOptimization"], crashDumps: ["crashDumps"], updateCleanup: [], windowsOld: ["windowsOld"] };
+    return op.places.map((pl) => (pl === "updateCleanup" ? `${pl}=?` : `${pl}=${spots.filter((s) => kinds[pl].includes(s.kind)).reduce((n, s) => n + s.gb, 0).toFixed(1)}`)).join("\n");
+  }
+
+  /** The line the helper reads for the Recycle Bin, or for items about to go there. */
+  private recycleLine(p: DemoPC, op: RecycleOp): string {
+    if (op.action === "empty") {
+      const gb = Object.values(this.binOf(p).gb).reduce((n, g) => n + g, 0);
+      return gb < 0.05 ? "Empty" : `${Math.round(gb * 12.4)} items, ${gb.toFixed(2)} GB`;
+    }
+    const here = op.paths.map((x) => demoNode(this.spaceOf(p), x)).filter((n): n is DemoNode => !!n);
+    const gb = here.reduce((n, x) => n + demoBytes(x), 0) / 1024 ** 3;
+    return `${here.length} of ${op.paths.length} here${here.length ? `, ${gb.toFixed(2)} GB` : ""}`;
+  }
+
+  /** Previewed cleanups and Recycle Bin steps by nonce, until applied. */
+  private cleansWaiting = new Map<string, { step: HelperStep; op: CleanupOp | RecycleOp; read: string }>();
+
+  private cleanPreview(p: DemoPC, step: HelperStep, tainted: boolean): PreviewReply {
+    const verdict = checkStep(step, { tainted });
+    if (verdict.status === "refused") return { outcome: "refused", verdict };
+    const raw = (step as Extract<HelperStep, { kind: "native" }>).op as unknown as Record<string, unknown>;
+    const op = (raw.name === "cleanup" ? canonicalCleanup(raw) : canonicalRecycle(raw)) as CleanupOp | RecycleOp;
+    const read = op.name === "cleanup" ? this.cleanupLine(p, op) : this.recycleLine(p, op);
+    const no = op.name === "recycle" && op.action === "send" && !read.startsWith(`${op.paths.length} of`) ? "Something on the card isn't there any more." : null;
+    if (no) return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: `Rig couldn't read what this would change, so there is nothing to approve. ${no}`, commands: [], rulesVersion: verdict.rulesVersion } };
+    const nonce = `demo-clean-${uid()}`;
+    this.cleansWaiting.set(nonce, { step, op, read });
+    return { outcome: "ready", nonce, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(), verdict, read, touches: [] };
+  }
+
+  /** Free space on a demo drive goes up by what a cleanup freed there. */
+  private freeUp(p: DemoPC, drive: string, gb: number) {
+    if (gb <= 0) return;
+    p.inv = { ...p.inv, volumes: p.inv.volumes.map((v) => (v.letter === drive ? { ...v, freeGb: Math.round((v.freeGb + gb) * 10) / 10 } : v)) };
+  }
+
+  private async cleanApply(id: string, p: DemoPC, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
+    const waiting = this.cleansWaiting.get(nonce);
+    if (!waiting || this.used.has(nonce)) return { outcome: "expired" };
+    this.used.add(nonce);
+    this.cleansWaiting.delete(nonce);
+    const { step, op } = waiting;
+    if ((op.name === "cleanup" ? this.cleanupLine(p, op) : this.recycleLine(p, op)) !== waiting.read) {
+      return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: "What this would change is different now from when you looked, so nothing ran. Look at it again.", commands: [], rulesVersion: 0 } };
+    }
+    await sleep((op.name === "cleanup" ? 1600 : 700) * DemoClient.pace);
+    const now = Date.now();
+    const undoId = `undo-clean-${uid()}`;
+    if (op.name === "cleanup") {
+      const read = demoCleanup(p.inv, now, false).sizes.spots;
+      const left: Partial<Record<SpotKind, number>> = { userTemp: 0.3, windowsTemp: 0.1 };
+      const kinds: Record<CleanPlace, SpotKind[]> = { temp: ["userTemp", "windowsTemp"], deliveryOptimization: ["deliveryOptimization"], crashDumps: ["crashDumps"], updateCleanup: [], windowsOld: ["windowsOld"] };
+      let freed = op.places.includes("updateCleanup") && !p.updatesTidied ? (p.inv.machine.kind === "laptop" ? 0.6 : 1.4) : 0;
+      if (op.places.includes("updateCleanup")) p.updatesTidied = true;
+      p.cleanLeft ??= {};
+      for (const pl of op.places) for (const k of kinds[pl]) {
+        const was = p.cleanLeft[k] ?? read.filter((s) => s.kind === k).reduce((n, s) => n + s.gb, 0);
+        const to = Math.min(was, left[k] ?? 0);
+        freed += was - to;
+        p.cleanLeft[k] = to;
+      }
+      this.freeUp(p, "C:", freed);
+    } else if (op.action === "empty") {
+      const bin = this.binOf(p);
+      for (const [drive, gb] of Object.entries(bin.gb)) this.freeUp(p, drive, gb);
+      bin.gb = {};
+      bin.held.clear();
+    } else {
+      const bin = this.binOf(p);
+      const sent: { taken: { node: DemoNode; parent: string; at: number }[]; drive: string; gb: number }[] = [];
+      for (const path of op.paths) {
+        const taken = demoTake(this.spaceOf(p), path);
+        if (!taken) continue;
+        const drive = path.slice(0, 2).toUpperCase(), gb = demoBytes(taken.node) / 1024 ** 3;
+        bin.gb[drive] = (bin.gb[drive] ?? 0) + gb;
+        sent.push({ taken: [taken], drive, gb });
+      }
+      bin.held.set(undoId, sent);
+    }
+    p.scan = demoScan(p.inv, now, false, p.full, p.moves);
+    const after = op.name === "cleanup" ? this.cleanupLine(p, op) : this.recycleLine(p, op);
+    const result: RunResult = { before: waiting.read, after, touches: [], output: "", alsoChanged: [] };
+    const tier = cardTier([step]);
+    const point = tier !== "refused" && tier >= 2 ? pointBefore(p, now) : null;
+    const undo = { kind: "native" as const, id: undoId, outside: [], fingerprint: `demo-${undoId}`, ...(point ? { restorePoint: point } : {}) };
+    const rows = runRows(result, step);
+    p.changes.unshift({
+      id: uid(), machineId: id, at: new Date().toISOString(), title: meta.title ?? stepsTitle([step]), by: meta.by, status: "applied", why: meta.why ?? "", result: "", diff: rows,
+      tier: tier === "refused" ? 3 : tier, applied: [appliedHelperStep(step, undo, rows, { before: result.before, after: result.after })], from: meta.from,
+    });
+    this.emit(id);
+    return { outcome: "applied", result, undo };
+  }
+
+  /** Puts back what the demo sent to the Recycle Bin, while it's still there. Cleanups and an emptied bin have no undo. */
+  private async cleanUndo(id: string, p: DemoPC, undoId: string): Promise<UndoReply> {
+    const c = p.changes.find((x) => x.applied.some((a) => a.undo.kind !== "fix" && a.undo.id === undoId));
+    if (!c || c.status === "undone") return { outcome: "unknown" };
+    const op = c.applied.find((a) => a.undo.kind !== "fix" && a.undo.id === undoId)?.step;
+    if (op?.kind === "native" && (op.op.name === "cleanup" || (op.op.name === "recycle" && op.op.action === "empty"))) return { outcome: "failed", error: "This can't be undone: what was cleared is gone." };
+    const sent = p.bin?.held.get(undoId);
+    if (!sent) return { outcome: "failed", error: "They're no longer in the Recycle Bin, so Rig can't put them back." };
+    await sleep(500 * DemoClient.pace);
+    for (const s of sent) {
+      for (const t of s.taken) demoPutBack(this.spaceOf(p), t);
+      p.bin!.gb[s.drive] = Math.max(0, (p.bin!.gb[s.drive] ?? 0) - s.gb);
+    }
+    p.bin!.held.delete(undoId);
+    c.status = "undone";
+    this.emit(id);
+    return { outcome: "undone", printed: `${sent.length} of ${sent.length} here`, left: [] };
   }
 
   /**
@@ -784,6 +945,10 @@ export class DemoClient implements RigClient {
 
   /** Reads the way the helper would for one of the demo's example changes. */
   async previewStep(id: string, step: HelperStep, tainted = false): Promise<PreviewReply> {
+    if (step.kind === "native" && (step.op.name === "cleanup" || step.op.name === "recycle") && this.pcs[id]) {
+      await sleep(300 * DemoClient.pace);
+      return this.cleanPreview(this.pcs[id], step, tainted);
+    }
     if (step.kind === "native" && step.op.name === "moveKnownFolder" && this.pcs[id]) {
       await sleep(300 * DemoClient.pace);
       return this.movePreview(this.pcs[id], step, tainted);
@@ -822,6 +987,7 @@ export class DemoClient implements RigClient {
   async applyStep(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
     const p = this.pcs[id];
     if (p && nonce.startsWith("demo-move-")) return this.moveApply(id, p, nonce, meta);
+    if (p && nonce.startsWith("demo-clean-")) return this.cleanApply(id, p, nonce, meta);
     const disk = this.disks.get(nonce);
     if (p && disk) return this.applyDisk(id, nonce, disk, meta);
     const card = demoCardByNonce(nonce);
@@ -875,6 +1041,7 @@ export class DemoClient implements RigClient {
 
   async undoStep(id: string, undoId: string, force?: boolean): Promise<UndoReply> {
     if (this.pcs[id] && undoId.startsWith("undo-move-")) return this.moveUndo(id, this.pcs[id], undoId);
+    if (this.pcs[id] && undoId.startsWith("undo-clean-")) return this.cleanUndo(id, this.pcs[id], undoId);
     const card = demoCardByUndo(undoId);
     const c = this.pcs[id]?.changes.find((x) => x.applied.some((a) => a.undo.kind !== "fix" && a.undo.id === undoId));
     if (!card || !c || c.status === "undone") return { outcome: "unknown" };

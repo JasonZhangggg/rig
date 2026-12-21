@@ -30,6 +30,7 @@ import rulesJson from "./rules/commands.json";
 import { lookTakes, screenWords, type ScreenLook, type ScreenLookReply } from "./screen";
 import { openSystemRestoreRule, restorePointRule, type OpenSystemRestoreOp, type RestorePointOp } from "./restorePoints";
 import { recipeCommand, type RecipeStep } from "./shorthand";
+import { cleanupRule, recycleRule, type CleanupOp, type RecycleOp } from "./clearSpace";
 
 /** 0 read, 1 reversible fix, 2 general or disruptive, 3 no undo or lowers a protection. Never is a refusal, not a tier. */
 export type Tier = 0 | 1 | 2 | 3;
@@ -57,7 +58,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp | CleanupOp | RecycleOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -212,6 +213,8 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   download: downloadRule,
   runInstaller: installerRule,
   safeMode: safeModeRule,
+  cleanup: cleanupRule,
+  recycle: recycleRule,
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */
@@ -742,6 +745,10 @@ export interface StepRpc {
   "command.read": { params: { script: string }; reply: { verdict: Refused } | { printed: string } };
   /** Where the person's known folders are and how much each holds, read by the helper's worker as the person. It only reads. Missing on helpers from before folder moves. */
   "step.folders": { params: Record<string, never>; reply: unknown };
+  /** One folder's biggest children, each sized, read by the worker as the person (cleanSpace reads it). It only reads. */
+  "step.space": { params: { path: string }; reply: unknown };
+  /** Files with the same contents in the person's own folders and on other drives, read by the worker as the person (cleanDupes). It only reads. */
+  "step.dupes": { params: Record<string, never>; reply: unknown };
   /** The protections that are off for now and how the last ones ended. Missing on helpers from before them. */
   "protection.reverts": { params: Record<string, never>; reply: RevertsReply };
   /** Whether Windows is set to start in Safe Mode at the next restart (null when Rig can't tell), and whether this start was one. Missing on helpers from before it. */
