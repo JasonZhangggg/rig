@@ -988,9 +988,11 @@ export class DemoClient implements RigClient {
     for (const f of texts) {
       await doing(`Reading ${shortName(f.name)}`);
       const lines = f.data.split("\n").map((l) => l.trim()).filter(Boolean);
-      const bad = [...lines].reverse().find((l) => /\b(error|exception|fail(ed|ure)?|crash(ed)?|fatal|access violation|0x[0-9a-f]{8})\b/i.test(l));
+      // The last line that names an error beats one that only mentions a crash, like "Writing crash dump".
+      const last = (re: RegExp) => [...lines].reverse().find((l) => re.test(l));
+      const bad = last(/\b(error|exception|fatal|access violation|0x[0-9a-f]{8})/i) ?? last(/\b(fail(ed|ure)?|crash(ed)?)\b/i);
       parts.push(bad
-        ? `The last problem ${shortName(f.name)} reports is near its end:\n\n> ${bad.slice(0, 200)}\n\nThat's the line to search for, or to show the game's or app's support.`
+        ? `The last problem ${shortName(f.name)} reports is near its end:\n\n“${bad.slice(0, 200)}”\n\nThat's the line to search for, or to show the game's or app's support.`
         : `${shortName(f.name)} has ${lines.length} lines and none of them reports an error. If the problem happened after it was written, start the game or app again, let it go wrong, and attach the log once more.`);
     }
     if (pictures.length) {

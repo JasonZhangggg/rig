@@ -31,7 +31,7 @@ export function AdminReadCard({ a, live }: { a: AdminReadAsk; live: boolean }) {
         <span className="cc-chips">{status}</span>
       </div>
       <div className="ar-body">
-        <p className="ar-line"><Shield /><span>{adminReadLine(a.says)} <span className="faint">{ADMIN_READ_WORDS.changesNothing}</span></span></p>
+        <p className="ar-line"><Shield /><span>{adminReadLine(a.says)}</span></p>
         <details className="ar-script">
           <summary>Show what runs</summary>
           <pre className="script-text">{a.script}</pre>
