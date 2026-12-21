@@ -16,6 +16,8 @@ import { diskSetupRule, type DiskSetupOp } from "./diskSetup";
 import { driveCareRule, type DriveCareOp } from "./driveCare";
 import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { downloadRule, type DownloadOp } from "./download";
+import { installerRule, type RunInstallerOp } from "./installer";
+import { safeModeRule, type SafeModeOp } from "./safeMode";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
 import { windowsUpdateRule, type WindowsUpdateOp } from "./windowsUpdate";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
@@ -55,7 +57,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -208,6 +210,8 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   openSystemRestore: openSystemRestoreRule,
   driveCare: driveCareRule,
   download: downloadRule,
+  runInstaller: installerRule,
+  safeMode: safeModeRule,
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */
@@ -740,6 +744,8 @@ export interface StepRpc {
   "step.folders": { params: Record<string, never>; reply: unknown };
   /** The protections that are off for now and how the last ones ended. Missing on helpers from before them. */
   "protection.reverts": { params: Record<string, never>; reply: RevertsReply };
+  /** Whether Windows is set to start in Safe Mode at the next restart (null when Rig can't tell), and whether this start was one. Missing on helpers from before it. */
+  "safeMode.state": { params: Record<string, never>; reply: { next: boolean | null; now: boolean } };
 }
 
 /** The part of the helper link that carries steps. */

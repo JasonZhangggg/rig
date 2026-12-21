@@ -23,6 +23,8 @@ export * from "./change";
 export * from "./screen";
 export * from "./permissions";
 export * from "./download";
+export * from "./installer";
+export * from "./safeMode";
 export * from "./fileEdit";
 export * from "./shorthand";
 export * from "./reads";

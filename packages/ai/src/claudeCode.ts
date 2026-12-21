@@ -243,7 +243,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       }
       const { ctx, turn } = made;
       const s: ToolSession = {
-        tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), looks: [],
+        tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(turn.downloads ?? []), looks: [],
         question: [...req.messages].reverse().find((m) => m.from === "you")?.text ?? "", round: 0, resumes: 0,
       };
       if (ctx.computerTaint) ctx.computerTaint.now = () => s.tainted;

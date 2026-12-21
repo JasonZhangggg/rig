@@ -1365,6 +1365,12 @@ export class LocalClient implements RigClient {
     return reply;
   }
 
+  async safeModeState(id: string): Promise<{ next: boolean | null; now: boolean } | null> {
+    await this.local(id);
+    if (!this.link.step) return null;
+    return this.stepLink()("safeMode.state", {}).catch(() => null);
+  }
+
   /**
    * The protections that are off because of a change made here. Asks the helper how its ledger stands first, and
    * files every change whose protection is back on as undone, with how that came about.
