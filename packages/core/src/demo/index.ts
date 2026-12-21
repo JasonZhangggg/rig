@@ -56,6 +56,9 @@ import { canonicalCleanup, canonicalRecycle, type CleanPlace, type CleanupOp, ty
 import { demoBytes, demoDrives, demoDupes, demoNode, demoPutBack, demoSpace, demoTake, type DemoNode } from "./space";
 import type { BootDiskRead } from "../bootDisk";
 import type { DriveCareRead } from "../driveCare";
+import { checkupView, type CheckupView } from "../checkup";
+import { crashCausesView, type CrashCausesView } from "../crashCauses";
+import { demoCheckup, demoCrashes, demoScanCard, type DemoScans } from "./security";
 import { sleepWakeView, type SleepWakeView } from "../sleepWake";
 import type { FileHistoryFacts } from "../backups";
 import { demoSleepWake } from "./power";
@@ -266,6 +269,8 @@ export class DemoClient implements RigClient {
 
   /** Setting up a new drive: what each preview read, by its nonce, for the apply. */
   private disks = new Map<string, DiskSetupOp>();
+  /** When Scan now last ran on each demo PC. */
+  private scans = new Map<string, DemoScans>();
 
   /**
    * `newDrive` fits Atlas with a second NVMe SSD that isn't set up yet (the website's ?demo&newdrive). `optane` adds Forge,
@@ -617,6 +622,22 @@ export class DemoClient implements RigClient {
       }
     }
     return { trim: machineId === "demo-comet" && !fixed ? "off" : "on", weekly: "on", last };
+  }
+
+  /** The Safety tab's security check-up on a demo PC (demo/security.ts), with any scan run here. */
+  async securityCheckup(machineId: string): Promise<CheckupView> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to check it for problems.");
+    await sleep(350 * DemoClient.pace);
+    return checkupView(demoCheckup(p.inv, this.scans.get(machineId) ?? {}, Date.now()));
+  }
+
+  /** Each blue screen's likely driver on a demo PC: Atlas's two point at NVIDIA's driver. */
+  async crashCauses(machineId: string): Promise<CrashCausesView> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to read its crash dumps.");
+    await sleep(250 * DemoClient.pace);
+    return crashCausesView(demoCrashes(p.inv, Date.now()));
   }
 
   private sgiOps = new DemoSgiOps();
@@ -1126,6 +1147,7 @@ export class DemoClient implements RigClient {
     const made = p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op)
       // The Devices tab's steps are made from what the demo PC reads now, so Now and After match the picture.
       : p && (step.kind === "command" || op?.name === "audioDefault" || op?.name === "bluetoothForget" || op?.name === "printer" || op?.name === "printerAdmin") ? demoDeviceCard(demoDevices(p.inv, Date.now(), p.changes), step)
+      : p && op?.name === "defenderScan" ? demoScanCard(op, demoCheckup(p.inv, this.scans.get(id) ?? {}, Date.now()), Date.now())
       : null;
     const card = made ? rememberDemoCard(made) : demoCardByStep(step);
     if (!p || !card) throw new Error("The demo can only read its own example changes.");
@@ -1171,6 +1193,7 @@ export class DemoClient implements RigClient {
     demoRestoreApplied(p.facts, card.key, now);
     if (card.key === "restorePoint:make") reply.result = { ...reply.result, before, after: newestLine(points()) };
     if (step.kind === "native" && step.op.name === "windowsUpdate") this.updateApplied(p, step.op, reply.undo.id);
+    if (step.kind === "native" && step.op.name === "defenderScan") this.scans.set(id, { ...this.scans.get(id), [step.op.scan]: now });
     const fhOp = step.kind === "native" && step.op.name === "fileHistory" ? step.op : null;
     if (fhOp) this.fileHistoryNow(id, { state: "on", target: `${fhOp.drive}:\\`, targetName: p.inv.volumes.find((v) => v.letter === `${fhOp.drive}:`)?.label });
     // The restart happens once its minute is up, unless Cancel stops it.

@@ -20,6 +20,8 @@ import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { downloadRule, type DownloadOp } from "./download";
 import { installerRule, type RunInstallerOp } from "./installer";
 import { safeModeRule, type SafeModeOp } from "./safeMode";
+import { defenderScanRule, type DefenderScanOp, type CheckupRaw } from "./checkup";
+import type { CrashCausesRaw } from "./crashCauses";
 import { audioDefaultRule, type AudioDefaultOp } from "./sound";
 import { bluetoothForgetRule, type BluetoothForgetOp } from "./deviceActions";
 import { printerAdminRule, printerRule, type PrinterAdminOp, type PrinterOp } from "./printers";
@@ -69,7 +71,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp | DisplayOp | InputOp | DirectxOp | AudioDefaultOp | BluetoothForgetOp | PrinterOp | PrinterAdminOp | CleanupOp | RecycleOp | WakeOp | FileHistoryOp | OpenWindowsBackupOp | RestartRecoveryOp | NetFixOp | RestartOp | AppProcessOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp | DefenderScanOp | DisplayOp | InputOp | DirectxOp | AudioDefaultOp | BluetoothForgetOp | PrinterOp | PrinterAdminOp | CleanupOp | RecycleOp | WakeOp | FileHistoryOp | OpenWindowsBackupOp | RestartRecoveryOp | NetFixOp | RestartOp | AppProcessOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -233,6 +235,7 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   download: downloadRule,
   runInstaller: installerRule,
   safeMode: safeModeRule,
+  defenderScan: defenderScanRule,
   display: displayRule,
   input: inputRule,
   directx: directxRule,
@@ -791,6 +794,10 @@ export interface StepRpc {
   "protection.reverts": { params: Record<string, never>; reply: RevertsReply };
   /** Whether Windows is set to start in Safe Mode at the next restart (null when Rig can't tell), and whether this start was one. Missing on helpers from before it. */
   "safeMode.state": { params: Record<string, never>; reply: { next: boolean | null; now: boolean } };
+  /** The Safety tab's security check-up: Defender's state and threat history, what starts by itself and who signed it, the hosts file, browser extensions' manifests and camera and microphone use, read by the helper with admin rights. Only reads. Missing on helpers from before it. */
+  "step.checkup": { params: Record<string, never>; reply: CheckupRaw };
+  /** Each small crash dump's likely driver, read from the dump itself (no debugger, no symbols), with that driver's file details and devices. Only reads. Missing on helpers from before it. */
+  "step.crashes": { params: Record<string, never>; reply: CrashCausesRaw };
   /** Where each screen sits, its modes, scale and HDR, read by the helper's worker as the person (screens.ts cleans it). It only reads. */
   "step.displays": { params: Record<string, never>; reply: unknown };
   /** The keyboards, the keys that switch them, pointer speed, key repeat, pointer and text size, read by the worker as the person. It only reads. */

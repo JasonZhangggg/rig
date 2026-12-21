@@ -41,6 +41,8 @@ import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./f
 import { cleanFolders, type KnownFolderRead } from "./moveFolders";
 import { cleanDupes, cleanSpace, type DupeRead, type SpaceFolder } from "./clearSpace";
 import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
+import { checkupView, type CheckupView } from "./checkup";
+import { crashCausesView, type CrashCausesView } from "./crashCauses";
 import { cleanScreens, type ScreensRead } from "./screens";
 import { cleanInput, type InputRead } from "./inputSettings";
 import { gameReadyScript, parseGameReady, type GameReadyRead } from "./gameReady";
@@ -348,6 +350,8 @@ export class LocalClient implements RigClient {
     if (!link.step) for (const k of ["driveCare", "screens", "keepScreenChange", "inputSettings", "gameReady"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.step) (this as Partial<Record<"sleepWake", unknown>>).sleepWake = undefined;
     if (!link.running || !link.step) (this as Partial<Record<"runningApps", unknown>>).runningApps = undefined;
+    if (!link.step) (this as Partial<Record<"securityCheckup" | "crashCauses", unknown>>).securityCheckup = undefined;
+    if (!link.step) (this as Partial<Record<"securityCheckup" | "crashCauses", unknown>>).crashCauses = undefined;
   }
 
   /** The background log as a recording sees it: on and writing, asked through the helper, read back from what's read of the log. */
@@ -990,6 +994,25 @@ export class LocalClient implements RigClient {
     const read = parseDriveCare(reply.printed);
     this.o.log("info", `drives: care read (TRIM ${read.trim ?? "unknown"}, weekly optimize ${read.weekly ?? "unknown"}, ${Object.keys(read.last).length} drives optimized)`);
     return read;
+  }
+
+  /** The Safety tab's security check-up: the helper's own read, with admin rights, since Defender's history and the hosts file need them. */
+  async securityCheckup(id: string): Promise<CheckupView> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check it for problems.");
+    const raw = await this.stepLink()("step.checkup", {});
+    const view = checkupView(raw && typeof raw === "object" ? raw : {}, this.o.now());
+    const n = (x: unknown[] | null) => (x ? String(x.length) : "not read");
+    this.o.log("info", `checkup: ${view.verdict.head}; defender ${view.defender.state}, ${n(view.threats)} threats, ${n(view.autoruns)} start by themselves, hosts ${view.hosts.state}, ${n(view.extensions)} extensions`);
+    return view;
+  }
+
+  /** Each blue screen's likely driver: the helper reads the small dumps in Windows' Minidump folder, which only an admin may open. */
+  async crashCauses(id: string): Promise<CrashCausesView> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to read its crash dumps.");
+    const raw = await this.stepLink()("step.crashes", {});
+    const view = crashCausesView(raw && typeof raw === "object" ? raw : {}, this.o.now());
+    this.o.log("info", `crashes: ${view.dumps.length} dumps, ${view.dumps.filter((d) => d.cause).length} with a likely driver${view.top ? `; most often ${view.top.file} (${view.top.count})` : ""}`);
+    return view;
   }
 
   /** Where each screen sits and what it offers, read by the helper's worker as the person. */

@@ -6,6 +6,8 @@ import type { ComputerCaller } from "./computer";
 import type { ComputerControls } from "./computerGate";
 import type { BootDiskRead } from "./bootDisk";
 import type { DriveCareRead } from "./driveCare";
+import type { CheckupView } from "./checkup";
+import type { CrashCausesView } from "./crashCauses";
 import type { ScreensRead } from "./screens";
 import type { InputRead } from "./inputSettings";
 import type { GameReadyRead } from "./gameReady";
@@ -340,6 +342,13 @@ export interface RigClient {
    * settings, Game Bar's recording, the Windows build), with one fixed read-only script as the person. Only for this PC.
    */
   gameReady?(machineId: string): Promise<GameReadyRead>;
+  /**
+   * The Safety tab's security check-up: Defender and what it found before, what starts by itself and who signed it, the
+   * hosts file, browser extensions, and the apps that used the camera and microphone. Only reads. Only in the Rig app on that PC.
+   */
+  securityCheckup?(machineId: string): Promise<CheckupView>;
+  /** Each blue screen's likely driver, read from the crash dumps Windows kept on that PC. Only reads. Only in the Rig app on that PC. */
+  crashCauses?(machineId: string): Promise<CrashCausesView>;
   /**
    * "Is it my PC or my internet?": reads the PC's network adapter and Wi-Fi, and pings its router and the internet from
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.

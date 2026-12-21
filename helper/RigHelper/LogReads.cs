@@ -360,6 +360,8 @@ public static class LogReads
                     o["stopCode"] = code;
                     if (Rules.Bugchecks.TryGetValue(code, out var name)) o["name"] = name;
                     o["params"] = new JsonArray(h.Params.Select(p => (JsonNode)LogParse.Hex(p)).ToArray());
+                    // A small dump also names the driver it points at (Minidump.cs): a file name Windows wrote in the dump.
+                    if (f.Kind == "blue screen" && f.File.Length <= 16 << 20 && Minidump.LikelyName(File.ReadAllBytes(f.File.FullName)) is string likely) o["likelyDriver"] = likely;
                 }
                 else o["note"] = "Rig couldn't read this dump's header";
             }

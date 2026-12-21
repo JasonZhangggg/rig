@@ -44,8 +44,10 @@ describe("drivers on the Devices tab", () => {
     await openDevices();
     const g = await gpu();
     // In the amber box first, before the list of the rest.
-    expect(g.getByText(/^Driver changed .*, then new graphics resets$/)).toBeTruthy();
-    expect(g.getByText("Graphics driver resets started 2 days after 565.90 went in. 2 since. Going back to the version before is a quick test.")).toBeTruthy();
+    expect(g.getByText(/^Driver changed .*, then new crashes$/)).toBeTruthy();
+    expect(g.getByText("Crashes started a day after 565.90 went in. 4 since. Going back to the version before is a quick test.")).toBeTruthy();
+    // Both blue screens' dumps point at this driver too.
+    expect(await g.findByText("Both blue screen crash dumps point at nvlddmkm.sys, this driver", {}, { timeout: 4000 })).toBeTruthy();
     expect(g.getByText("565.90", { selector: ".drv-num" })).toBeTruthy();
     expect(g.getByText("Oct 22, 2026 · NVIDIA")).toBeTruthy();
     expect(line(g)).toEqual(["556.12 Older, in store", "560.94 Older, in store", "565.90 In use"]);
@@ -77,7 +79,8 @@ describe("drivers on the Devices tab", () => {
     const changes = await client.changes("demo-atlas");
     expect(changes[0].title).toBe("Rolled back NVIDIA GeForce RTX 4070 SUPER to 560.94");
     // The crash note is gone: the driver in use now isn't the one that went in before them.
-    expect(screen.queryByText(/then new graphics resets/)).toBeNull();
+    expect(screen.queryByText(/then new crashes/)).toBeNull();
+    expect(screen.queryByText(/crash dumps point at/)).toBeNull();
     const undone = within(await screen.findByRole("region", { name: "Switches a driver to another version" }));
     fireEvent.click(undone.getByRole("button", { name: /^Undo/ }));
     await waitFor(async () => {

@@ -372,6 +372,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "safeMode.state": return SafeModeStep.State();
             case "step.drift": return Drift(p?["ids"]);
             case "step.folders": return Folders();
+            case "step.checkup": { using var person = Person.Find(appPid); return Checkup.Read(person.Sid); }
+            case "step.crashes": return Minidump.ReadAll();
             case "step.space": return WorkerJson(new JsonObject { ["kind"] = "space", ["path"] = Str(p?["path"]) });
             case "step.dupes": return WorkerJson(new JsonObject { ["kind"] = "dupes" });
             case "step.power": return Power.Read();

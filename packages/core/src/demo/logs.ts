@@ -77,12 +77,34 @@ export function demoResets(now: number): [latest: number, earlier: number] {
   return [reset, reset - 7 * DAY + 14 * MIN];
 }
 
+/**
+ * Atlas's two blue screens, newest first: both after NVIDIA's 565.90 went in, the first a day after it, and both dumps
+ * point at the graphics driver (demo/security.ts).
+ */
+export function demoBlueScreenTimes(now: number): [latest: number, earlier: number] {
+  const [latest, earlier] = demoResets(now);
+  return [latest - 2 * DAY - 52 * MIN, earlier - DAY + 2 * 3_600_000 + 7 * MIN];
+}
+
+/** The name Windows gives a small dump written at `t`: "121926-10921-01.dmp" (month, day, two-digit year, then a number). */
+export function demoDumpFile(t: number, n: number): string {
+  const d = new Date(t), p = (x: number) => String(x).padStart(2, "0");
+  return `${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getFullYear() % 100)}-${n}-01.dmp`;
+}
+
 /** Atlas's event log for the last month: the driver reset the recording caught, an earlier one, and the usual odds and ends. */
 export function demoEvents(kind: Inventory["machine"]["kind"], now: number, sinceMs = 0): RawEvent[] {
   if (kind !== "tower") return [];
   const at = (daysAgo: number, h: number, m: number) => { const d = new Date(now - daysAgo * DAY); d.setHours(h, m, 12, 0); return d.getTime(); };
   const [reset, earlier] = demoResets(now);
+  const [bsod, bsodEarlier] = demoBlueScreenTimes(now);
+  const bugcheck = (t: number, code: string, params: string, n: number): RawEvent => ({
+    t: t + 95_000, log: "System", source: "Microsoft-Windows-WER-SystemErrorReporting", id: 1001, level: "error",
+    message: `The computer has rebooted from a bugcheck.  The bugcheck was: ${code} (${params}). A dump was saved in: C:\\WINDOWS\\Minidump\\${demoDumpFile(t, n)}. Report Id: 6f1c2a4e-3b7d-4e19-9a52-${n}a7c3e5f.`,
+  });
   const list: RawEvent[] = [
+    bugcheck(bsod, "0x0000003b", "0x00000000c0000005, 0xfffff8065a7c1d2b, 0xffffd60c4e8f6920, 0x0000000000000000", 10921),
+    bugcheck(bsodEarlier, "0x000000d1", "0x0000000000000010, 0x0000000000000002, 0x0000000000000000, 0xfffff8065a6e3f10", 11234),
     { t: reset, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
     { t: earlier, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
     { t: at(2, 23, 12), log: "Application", source: "Application Error", id: 1000, level: "error", message: "Faulting application name: Discord.exe, version: 1.0.9171.0, faulting module name: discord_voice.node, exception code: 0xc0000005, faulting module path: C:\\Users\\Alex\\AppData\\Local\\Discord\\app-1.0.9171\\modules\\discord_voice\\discord_voice.node" },

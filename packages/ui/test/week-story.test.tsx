@@ -58,9 +58,12 @@ describe("The week as a story", () => {
       expect(titles).toEqual([
         "Cyberpunk 2077 took the graphics card to 89°C, and the graphics driver reset",
         "Discord crashed",
+        // Two days before the reset, a blue screen (its dump points at the graphics driver: blue-screens.test.tsx).
+        "Windows crashed (blue screen)",
         "Turned off NVIDIA Broadcast at startup",
       ]);
-      within(list).getByText(/^The graphics card was at \d+°C then, \d+° under its 90°C limit\.$/);
+      // The reset and the blue screen each say how warm the card was then.
+      expect(within(list).getAllByText(/^The graphics card was at \d+°C then, \d+° under its 90°C limit\.$/)).toHaveLength(2);
       within(list).getByText(/^The graphics card has rested at .*°C since/);
       // Nothing claims the change was the cause.
       expect(list.textContent).not.toMatch(/helped|because/i);

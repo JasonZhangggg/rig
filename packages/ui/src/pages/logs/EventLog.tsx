@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { eventTitle, logTitle, type Alert, type AskContext, type PCEvent, type RecordingInfo } from "@rig/core";
+import { dumpForEvent, eventTitle, logTitle, type Alert, type AskContext, type PCEvent, type RecordingInfo } from "@rig/core";
 import { Close, Icon } from "../../components/common";
 import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC, useUI } from "../../state";
@@ -9,7 +9,8 @@ import { Counters, EventRow, MINOR, type EventPick } from "./Events";
 import { LogsHead } from "./Head";
 import { Loading } from "../../components/Loading";
 import { LoadFailed } from "./LoadFailed";
-import { highlights, serious } from "./summary";
+import { blueScreen, highlights, serious } from "./summary";
+import { causeMeta, CrashCause, CrashSummary, useCrashCauses } from "./CrashCause";
 import { clock, dayName } from "./words";
 import { askAbout } from "../../askAbout";
 
@@ -60,6 +61,8 @@ export function EventLog() {
   const data = useData("recordings", "answering");
   const alerts = useAppSelector((c) => c.pc.alerts ?? []);
   const read = useEventsRead(EVENTS_EVERY_MS);
+  // Each blue screen's likely driver, from the crash dumps Windows kept.
+  const causes = useCrashCauses();
   const events = read.events;
   const [pick, setPick] = useState<EventPick>(null);
   // How far the log was opened with "Show older", kept for Back from a recording or another page.
@@ -105,6 +108,10 @@ export function EventLog() {
     for (const e of windows) n.set(eventTitle(e), (n.get(eventTitle(e)) ?? 0) + 1);
     return n;
   }, [windows]);
+  const crashOf = (e: PCEvent) => {
+    const d = blueScreen(e) ? dumpForEvent(e, causes) : undefined;
+    return d?.cause ? { meta: causeMeta(d.cause), node: <CrashCause cause={d.cause} of={causes!.dumps.length} /> } : undefined;
+  };
   const timesOf = (e: PCEvent) => { const n = repeats.get(eventTitle(e)) ?? 1; return n > 1 ? `${n} times in ${DAYS} days` : undefined; };
 
   if (events != null && !known.current) known.current = new Set(entries.map((e) => e.key));
@@ -125,6 +132,7 @@ export function EventLog() {
     <div className="page lg-page lv-page">
       <LogsHead />
       {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
+      {causes && windows.some(blueScreen) && <CrashSummary view={causes} />}
       <section className="lv-feed" aria-labelledby="lv-feed-h">
         <div className="lg-ev-head">
           <h2 id="lv-feed-h" className="lg-h">Log</h2>
@@ -148,7 +156,7 @@ export function EventLog() {
                     <DayLabel day={g.day} count={g.list.length} one="entry" many="entries" />
                     <Rows timeline>
                       {g.list.map((en) => en.event
-                        ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} fresh={fresh(en.key)} cited={en.key === cited} caught={en.look && <CaughtLink look={en.look} title={eventTitle(en.event)} onOpen={openRecording} />} />
+                        ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} crash={crashOf(en.event)} fresh={fresh(en.key)} cited={en.key === cited} caught={en.look && <CaughtLink look={en.look} title={eventTitle(en.event)} onOpen={openRecording} />} />
                         : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
                     </Rows>
                   </section>
