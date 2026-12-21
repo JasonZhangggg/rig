@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { addressState, dnsOwner, dnsState, NET_FIX_WORDS, type NetFixOp, atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp, type RestartOp, RESTART_PC_WORDS } from "@rig/core";
 import { APP_PROCESS_WORDS, appLine, appTitle, findApp, type AppProcessOp, type RunningApp } from "@rig/core";
 import { useActions, useAppSelector } from "../../state";
+import { driveOf as fhDrive, fileHistoryLine, FILE_HISTORY_WORDS, OPEN_BACKUP_WORDS, RECOVERY_WORDS, WAKE_WORDS, type FileHistoryOp, type OpenWindowsBackupOp, type RestartRecoveryOp, type WakeOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -751,8 +752,66 @@ const safeMode: NativePart<SafeModeOp> = {
   back: (op) => (op.on ? "Undo makes Windows start as usual again." : "Undo sets Safe Mode for the next start again."),
 };
 
+/** A device stopped from waking the PC, or an app's requests to keep it awake ignored, from the Sleep and wake tab. */
+const wake: NativePart<WakeOp> = {
+  does: (op) => ("device" in op
+    ? (op.allow ? `Lets ${op.device} wake the PC from sleep again.` : `Stops ${op.device} waking the PC from sleep. It still works as usual while the PC is on.`)
+    : (op.allow ? `Lets ${op.app} keep the PC awake again.` : `Tells Windows to ignore ${op.app} when it asks to keep the PC or its screen awake, so the PC sleeps on time.`)),
+  title: (op) => ("device" in op ? WAKE_WORDS.deviceTitle(op.device, op.allow) : WAKE_WORDS.appTitle(op.app, op.allow)),
+  where: (op) => ("device" in op ? [{ label: "Device", value: op.device }] : [{ label: "App", value: op.app }]),
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op) => ("app" in op && !op.allow ? <p className="cc-note">If it's downloading or playing something, that may stop once the PC sleeps. Undo lets it keep the PC awake again.</p> : null),
+  back: (op) => ("device" in op ? (op.allow ? `Undo stops ${op.device} waking the PC again.` : `Undo lets ${op.device} wake the PC again.`) : (op.allow ? `Undo has Windows ignore ${op.app} again.` : `Undo lets ${op.app} keep the PC awake again.`)),
+};
+
+/** File History turned on to a drive, from the Safety tab's backup card. */
+const fileHistory: NativePart<FileHistoryOp> = {
+  does: (op) => `Turns on File History, which copies the folders in your user folder to ${op.drive}: every hour and keeps older versions.`,
+  title: (op) => FILE_HISTORY_WORDS.title(op.drive),
+  where: (op, read) => {
+    const drive = read?.split("\n").find((l) => /^[A-Z]:\\/.test(l));
+    return [{ label: "Copies to", value: drive ? drive.replace(/: Windows can copy to it,?/, ",") : `${op.drive}:` }];
+  },
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op, read, _pcName, _look, word = "PC") => {
+    const now = fileHistoryLine(read);
+    return (
+      <>
+        {now?.state === "on" && <p className="cc-note">File History copies to {fhDrive(now.target ?? "")} now. This moves it to {op.drive}:.</p>}
+        <p className="cc-note">If {op.drive}: is inside this {word}, it keeps your files safe when the drive Windows is on fails, but not from theft, a fire or a power surge. A drive you keep elsewhere is safer.</p>
+      </>
+    );
+  },
+  done: (op, _result, _look, undone) => (undone
+    ? <p className="cc-note" role="status">File History is off. The copies it made stay on {op.drive}:.</p>
+    : <p className="cc-note" role="status">File History is on. Its first copy starts within the hour; keep {op.drive}: connected.</p>),
+  back: (op) => `Undo turns File History off. The copies on ${op.drive}: stay.`,
+};
+
+/** Settings opened at Windows Backup, from the Safety tab. */
+const openWindowsBackup: NativePart<OpenWindowsBackupOp> = {
+  does: () => OPEN_BACKUP_WORDS.why,
+  title: () => OPEN_BACKUP_WORDS.title,
+  where: () => [{ label: "Opens", value: "Settings, Windows Backup" }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  undo: () => "Nothing to undo: Rig only opens Settings. Close it to leave everything as it is.",
+  done: () => <p className="cc-note" role="status">Settings is open at Windows Backup. Choose what to back up there; nothing changes if you close it.</p>,
+  button: "none",
+  nothing: true,
+};
+
+/** A restart into Windows' recovery options, from the Safety tab's own button. */
+const restartToRecovery: NativePart<RestartRecoveryOp> = {
+  title: () => "Restarts into recovery options",
+  where: () => [],
+  changes: () => [{ place: RECOVERY_WORDS.row[0], before: RECOVERY_WORDS.row[1], after: RECOVERY_WORDS.row[2] }],
+  more: (_op, read) => (firmwareSealed(read) ? <p className="cc-note cc-no" role="note">{sealedLine}</p> : null),
+  red: (_op, word = "PC") => ({ kind: "lowers", words: { head: `This restarts your ${word} in one minute.`, chip: `Restarts the ${word}`, word: "restart" }, undo: "Cancel stops the restart during that minute.", noUndo: false }),
+  confirm: (_op, read) => (firmwareSealed(read) ? recoveryKey : null),
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, restart, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, netFix, appProcess };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, restart, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, wake, fileHistory, openWindowsBackup, restartToRecovery, netFix, appProcess };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

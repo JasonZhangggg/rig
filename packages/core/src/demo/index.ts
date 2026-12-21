@@ -54,6 +54,10 @@ import { driveName } from "../driveName";
 import type { CleanupRead } from "../freeSpace";
 import type { BootDiskRead } from "../bootDisk";
 import type { DriveCareRead } from "../driveCare";
+import { sleepWakeView, type SleepWakeView } from "../sleepWake";
+import type { FileHistoryFacts } from "../backups";
+import { demoSleepWake } from "./power";
+import { demoPowerSetting } from "./apply";
 import type { SettingsRead } from "../windowsSettings";
 import { demoNetFixCard, demoNetwork, type DemoNetState } from "./network";
 import type { NetworkCheckReply } from "../network";
@@ -107,7 +111,7 @@ export function freshSecurity(facts: SystemFacts, now: number): SystemFacts {
         ...s.updates, lastInstalledAt: at(s.updates.lastInstalledAt), restartSince: at(s.updates.restartSince),
         ...(s.updates.list ? { list: { ...s.updates.list, checkedAt: s.updates.list.checkedAt + by, pausedUntil: at(s.updates.list.pausedUntil ?? undefined) ?? null, recent: s.updates.list.recent.map((u) => ({ ...u, at: u.at + by })) } } : {}),
       },
-      backup: s.backup && { ...s.backup, fileHistoryAt: at(s.backup.fileHistoryAt) },
+      backup: s.backup && { ...s.backup, fileHistoryAt: at(s.backup.fileHistoryAt), ...(s.backup.images ? { images: s.backup.images.map((i) => ({ ...i, at: i.at + by })) } : {}) },
       recovery: s.recovery && {
         ...s.recovery,
         restorePoints: s.recovery.restorePoints && {
@@ -447,6 +451,14 @@ export class DemoClient implements RigClient {
       }
     }
     return { trim: machineId === "demo-comet" && !fixed ? "off" : "on", weekly: "on", last };
+  }
+
+  /** The Sleep and wake tab's read on a demo PC, in Windows' own words (demo/power.ts), with the changes made here. */
+  async sleepWake(machineId: string): Promise<SleepWakeView> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to see what wakes it.");
+    await sleep(250 * DemoClient.pace);
+    return sleepWakeView(demoSleepWake(machineId, p.changes, demoPowerSetting(p.inv, p.facts, "wakeTimers")));
   }
 
   async measureDrives(machineId: string) {
@@ -932,6 +944,8 @@ export class DemoClient implements RigClient {
     demoRestoreApplied(p.facts, card.key, now);
     if (card.key === "restorePoint:make") reply.result = { ...reply.result, before, after: newestLine(points()) };
     if (step.kind === "native" && step.op.name === "windowsUpdate") this.updateApplied(p, step.op, reply.undo.id);
+    const fhOp = step.kind === "native" && step.op.name === "fileHistory" ? step.op : null;
+    if (fhOp) this.fileHistoryNow(id, { state: "on", target: `${fhOp.drive}:\\`, targetName: p.inv.volumes.find((v) => v.letter === `${fhOp.drive}:`)?.label });
     // The restart happens once its minute is up, unless Cancel stops it.
     if (step.kind === "native" && step.op.name === "restart") p.bootDue = now + RESTART_SECONDS * 1000 * DemoClient.pace + 500;
     const rows = runRows(reply.result, step);
@@ -978,9 +992,20 @@ export class DemoClient implements RigClient {
     if (card.key === "restart") this.pcs[id].bootDue = undefined;
     const before = this.pcs[id].updatesBefore?.get(undoId);
     if (before && this.pcs[id].facts.security?.updates) this.pcs[id].facts.security!.updates!.list = before;
+    if (c.applied.some((a) => a.step.kind === "native" && a.step.op.name === "fileHistory")) this.fileHistoryNow(id, { ...this.pcs[id].facts.security?.backup?.fileHistory, state: "off" });
     c.status = "undone";
     this.emit(id);
     return demoUndo(card);
+  }
+
+  /** File History as the next safety read would find it, after a card here turned it on or its undo off. */
+  private fileHistoryNow(id: string, fh: FileHistoryFacts) {
+    const p = this.pcs[id];
+    const sec = p?.facts.security;
+    if (!sec) return;
+    // A new object, not the old one changed: the app keeps an unchanged part of the view as it was, by identity.
+    p.facts.security = { ...sec, backup: { ...sec.backup, fileHistory: fh } };
+    this.emit(id);
   }
 
   /** What an applied Windows Update card changes in the demo PC's list, as the helper would read it next. */

@@ -40,6 +40,7 @@ import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import { cleanFolders, type KnownFolderRead } from "./moveFolders";
 import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
+import { sleepWakeView, type SleepWakeView } from "./sleepWake";
 import { cleanRunning, type RunningRead } from "./running";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { checkTestRequest, resultLine, type HelperTestStart, type HelperTestState, type TestRequest, type TestView, type TestsOff } from "./pcTest";
@@ -338,6 +339,7 @@ export class LocalClient implements RigClient {
     if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
     if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
     if (!link.step) (this as Partial<Record<"driveCare", unknown>>).driveCare = undefined;
+    if (!link.step) (this as Partial<Record<"sleepWake", unknown>>).sleepWake = undefined;
     if (!link.running || !link.step) (this as Partial<Record<"runningApps", unknown>>).runningApps = undefined;
   }
 
@@ -951,6 +953,15 @@ export class LocalClient implements RigClient {
     const read = parseDriveCare(reply.printed);
     this.o.log("info", `drives: care read (TRIM ${read.trim ?? "unknown"}, weekly optimize ${read.weekly ?? "unknown"}, ${Object.keys(read.last).length} drives optimized)`);
     return read;
+  }
+
+  /** The Sleep and wake tab's read: the helper's own, with admin rights, since Windows lists what keeps a PC awake only to an admin. */
+  async sleepWake(id: string): Promise<SleepWakeView> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to see what wakes it.");
+    const raw = await this.stepLink()("step.power", {});
+    const view = sleepWakeView(raw && typeof raw === "object" ? raw : {}, this.o.now());
+    this.o.log("info", `power: ${view.awake.length} keeping it awake, ${view.wakes.length} wakes this week, ${view.timers.length} wake timers, ${view.devices.length} devices may wake it${view.missing.length ? `; couldn't read ${view.missing.join(", ")}` : ""}`);
+    return view;
   }
 
   /** Reads what the background recorder added since the last read, at most once a minute (on every call while its first read runs). */

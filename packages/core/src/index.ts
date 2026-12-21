@@ -29,6 +29,8 @@ export * from "./permissions";
 export * from "./download";
 export * from "./installer";
 export * from "./safeMode";
+export * from "./sleepWake";
+export * from "./backups";
 export * from "./fileEdit";
 export * from "./shorthand";
 export * from "./reads";

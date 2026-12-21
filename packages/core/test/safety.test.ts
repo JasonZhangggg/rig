@@ -160,6 +160,6 @@ describe("the demo's safety readings", () => {
     expect(safetyRows(atlas.security)[0].line).toBe("Last update yesterday, restart to finish it");
     expect(atlas.issues?.some((i) => /restart/i.test(i.title))).toBe(false);
     expect(safetyRows(pebble.security).filter((r) => r.state === "look").map((r) => r.chip)).toEqual(["9 days old"]);
-    expect(safetyRows(pebble.security).find((r) => r.id === "backup")!.line).toBe("File History copied 2 days ago");
+    expect(safetyRows(pebble.security).find((r) => r.id === "backup")!.line).toBe("File History copied 2 days ago, and a system image");
   });
 });
