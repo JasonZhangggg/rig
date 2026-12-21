@@ -61,6 +61,7 @@ describe("Backups and recovery", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Your files are backed up" }, { timeout: 4000 })).toBeTruthy();
     const cs = await cells();
     expect(within(cellOf(cs, "Documents")).getByText("File History to D:")).toBeTruthy();
+    expect(screen.getByText("On · copying to D: · first copy within the hour")).toBeTruthy();
     expect((await client.changes("demo-atlas"))[0]).toMatchObject({ title: "Turned on File History to D:", tier: 1 });
     // Undo turns it off again, and says the copies stay.
     const done = within(await screen.findByRole("region", { name: "Turn on File History to D:" }));
@@ -102,7 +103,7 @@ describe("Backups and recovery", () => {
     const cs = await cells();
     expect(cs.map((c) => c.getAttribute("data-state"))).toEqual(["yes", "yes", "yes", "yes", "yes"]);
     expect(within(cellOf(cs, "Windows, apps and settings")).getByText(/^System image on E:, /)).toBeTruthy();
-    expect(screen.getByText(/^On, copying to E:\. Last copy 2 days ago\.$/)).toBeTruthy();
+    expect(screen.getByText(/^On · copying to E: · last copy 2 days ago$/)).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Turn on File History to" })).toBeNull();
   }, 20_000);
 });
