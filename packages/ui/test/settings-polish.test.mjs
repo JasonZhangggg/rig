@@ -88,11 +88,11 @@ describe("Is it my PC or my internet?", () => {
   it("fades the answer in, figures one after another, and not under reduced motion", () => {
     const [sel, d] = [...moving("components.css")].find(([s]) => s.includes(".nc-swap")) ?? [];
     expect(sel).toMatch(/:root:not\(\[data-motion="reduce"\]\)/);
-    expect(sel).toMatch(/\.net-check-facts > div/);
+    expect(sel).toMatch(/\.nc-chain > li/);
     expect(d.animation).toMatch(/^nc-in /);
     expect(ms(d.animation)).toBeLessThanOrEqual(300);
     expect(keyframes("components.css", "nc-in")).toEqual(["opacity", "transform"]);
-    expect(rule("components.css", ".net-check-facts > div:nth-child(4)")["--nc-at"]).toBe("90ms");
+    expect(rule("components.css", ".nc-chain > li:nth-child(4)")["--nc-at"]).toBe("90ms");
   });
 });
 

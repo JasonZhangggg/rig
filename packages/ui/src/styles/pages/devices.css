@@ -100,3 +100,57 @@
   .scr-row { grid-template-columns: minmax(0, 1fr) auto; }
   .scr-row dt { grid-column: 1 / -1; }
 }
+
+/* A step opened in place from a finding, a device's row, a sound tile or a printer tile: Rig's usual card, under what
+   it's for. "Show me how instead" swaps it for the steps. */
+.devices-card, .snd-card, .prn-card { display: grid; gap: 6px; max-width: 720px; }
+.devices .inline-own { display: grid; gap: 6px; }
+
+/* Sound: Output and Input side by side, each device a tile with its icon, its name, a green dot on the default, its test
+   and Make default. The default tile has a green edge. The microphone meter is a row of 20 cells that light green as the
+   microphone hears you, with the loudest so far in a paler green. */
+.snd, .prn { display: grid; gap: 12px; }
+.snd-top, .prn-top { display: grid; gap: 2px; }
+.snd-line, .prn-line, .snd-none { margin: 0; font-size: 13px; }
+.snd-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px 24px; align-items: start; }
+.snd-col { display: grid; gap: 6px; min-width: 0; }
+.snd-list, .prn-list, .prn-steps { list-style: none; margin: 0; padding: 0; }
+.snd-list { display: grid; gap: 8px; }
+.snd-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 10px 12px; border-radius: var(--r); background: var(--card-well); }
+.snd-tile.is-default { box-shadow: inset 3px 0 0 var(--good); }
+.snd-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface); color: var(--text-2); }
+.snd-icon svg, .prn-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.snd-tile.is-default .snd-icon { color: var(--good-text); }
+.snd-text { display: grid; gap: 2px; min-width: 0; }
+.snd-text b { font-weight: 500; overflow-wrap: anywhere; }
+.snd-tags { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.snd-acts, .prn-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.snd-acts { padding-left: 44px; }
+.snd-meter-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-left: 44px; }
+.snd-meter { display: inline-flex; gap: 3px; }
+.snd-meter i { width: 8px; height: 14px; border-radius: 2px; background: var(--data-soft); transition: background-color 60ms linear; }
+.snd-meter i.peak { background: color-mix(in srgb, var(--good) 35%, transparent); }
+.snd-meter i.on { background: var(--good); }
+.snd-say { font-size: 13px; }
+.snd-said { grid-column: 1 / -1; position: relative; padding-left: 60px; font-size: 13px; }
+.snd-said::before { content: ""; position: absolute; top: 6px; left: 44px; width: 7px; height: 7px; border-radius: 50%; background: var(--good-mark); }
+.snd-said.is-look::before { background: var(--look); }
+@media (prefers-reduced-motion: reduce) { .snd-meter i { transition: none; } }
+
+/* Printers: one tile each, the default marked, its state and queue as status dots, the steps to try for one that's
+   offline, and its buttons. A printer that needs a look has an amber edge; Windows' own file printers sit last and
+   quieter. */
+.prn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 10px; }
+.prn-tile { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 14px 16px; border-radius: 12px; background: var(--card-well); }
+.prn-tile.is-look { box-shadow: inset 3px 0 0 var(--look); }
+.prn-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.prn-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--surface); color: var(--text-2); }
+.prn-tile.is-look .prn-icon { color: var(--look-text); }
+.prn-name { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.prn-tile.is-quiet .prn-name { color: var(--text-2); font-weight: 400; }
+.prn-default { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: var(--r-pill); background: var(--sel); color: var(--text-2); font-size: 12px; font-weight: 500; }
+.prn-default::before { content: "\2605"; color: var(--text); font-size: 11px; }
+.prn-facts { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.prn-steps { display: grid; gap: 4px; counter-reset: prn; font-size: 13px; }
+.prn-steps li { position: relative; padding-left: 22px; counter-increment: prn; }
+.prn-steps li::before { content: counter(prn); position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); color: var(--text-2); font-size: 11px; font-weight: 600; }
