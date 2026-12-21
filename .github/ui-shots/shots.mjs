@@ -194,7 +194,7 @@ if (video) {
       await crop("10-restart", f);
       await f.getByRole("button", { name: "Restart now…" }).click();
       const r = region("Restart this PC");
-      await r.getByText("shutdown.exe /r").waitFor({ timeout: 15000 });
+      await r.getByText("Started 3 days ago").waitFor({ timeout: 15000 });
       await wait(600);
       await crop("11-restart-card", r);
     });
