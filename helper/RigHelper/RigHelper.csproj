@@ -34,6 +34,8 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\packages\core\src\rules\commands.json" LogicalName="Rig.Rules.commands.json" />
     <EmbeddedResource Include="..\..\packages\core\src\rules\vectors.json" LogicalName="Rig.Rules.vectors.json" />
+    <EmbeddedResource Include="..\..\packages\core\src\rules\act-vectors.json" LogicalName="Rig.Rules.act-vectors.json" />
+    <EmbeddedResource Include="..\..\packages\core\src\rules\apps.json" LogicalName="Rig.Rules.apps.json" />
     <EmbeddedResource Include="..\..\packages\core\src\rules\reads.json" LogicalName="Rig.Rules.reads.json" />
     <EmbeddedResource Include="..\..\packages\core\src\rules\gpu.json" LogicalName="Rig.Rules.gpu.json" />
     <EmbeddedResource Include="..\..\packages\core\src\rules\firmware.json" LogicalName="Rig.Rules.firmware.json" />

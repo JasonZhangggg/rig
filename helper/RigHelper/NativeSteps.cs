@@ -341,6 +341,12 @@ public static class NativeWorker
         verb switch
         {
             "look" when step is ScreenStep screen => screen.Look(op, selfTest),
+            "classify" when step is ScreenStep => ScreenHand.Classify(op),
+            "act" when step is ScreenStep => ScreenHand.Act(op),
+            "windows" when step is ScreenStep => ScreenHand.Windows(op),
+            "shot" when step is ScreenStep => ScreenHand.Shot(op),
+            "tree" when step is ScreenStep => ScreenHand.Tree(op),
+            "open" when step is ScreenStep => ScreenHand.Open(op),
             "preview" => new JsonObject { ["now"] = step.Preview(op) },
             "apply" => new JsonObject { ["back"] = step.Apply(op) },
             "verify" => new JsonObject { ["problem"] = step.Verify(op), ["now"] = step.Preview(op) },

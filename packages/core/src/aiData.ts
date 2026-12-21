@@ -5,6 +5,7 @@ import type { Change, ChatEvent, ChatMessage } from "./client";
 import type { ChatRequest } from "./api";
 import { AiUnavailable, type ReadNow, type RigAi } from "./ai";
 import { cleanAskContext } from "./askContext";
+import type { ComputerCaller, ComputerHost } from "./computer";
 import type { Manual, ManualHit, ManualPage } from "./manuals";
 import type { PC } from "./model";
 import type { PCEvent, Recording, RecordingInfo, RecordingRequest } from "./recordings";
@@ -25,6 +26,13 @@ export interface AiData {
   changes?(id: string): Promise<Change[]>;
   searchManuals(id: string, query: string, opts?: { manualId?: string; limit?: number }): Promise<ManualHit[]>;
   manualPage(id: string, mid: string, n: number): Promise<ManualPage | null>;
+  /**
+   * The PC's app windows for one answer (or one MCP call), through the app's gate as this caller's. Call `done` when it
+   * ends. Missing where Rig can't drive apps (the website).
+   */
+  computer?(caller: ComputerCaller): ComputerHost;
+  /** Forgets what the gate keeps for a conversation that ended, like an MCP peer's that disconnected. */
+  forgetComputer?(chat: string): void;
   /** The PC Rig runs on, for an AI app connected over MCP. Missing where Rig doesn't run on a PC. */
   here?(): Promise<AiHere | null>;
 }
