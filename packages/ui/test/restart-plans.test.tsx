@@ -102,6 +102,9 @@ describe("A plan from Ask", () => {
     await restart();
     expect(within(steps()[2]).getByRole("timer").textContent).toMatch(/^Restarting in (1:00|0:59|0:58)\. Save your work now\. Rig goes on with the plan once Windows starts again\.$/);
     expect(within(steps()[2]).getByRole("button", { name: "Cancel restart" })).toBeTruthy();
+    // The countdown says it all: no values read back under it.
+    expect(within(steps()[2]).queryByText("Rig read it back")).toBeNull();
+    expect(within(steps()[2]).queryByText("What changed")).toBeNull();
     expect(chipOf()).toBe("Restarting");
 
     // Windows starts again: the plan goes on by itself and runs the check.
@@ -157,7 +160,7 @@ describe("A plan from Ask", () => {
     expect(within(group).queryByRole("button", { name: /^Approve/ })).toBeNull();
     fireEvent.click(within(group).getByRole("button", { name: "Read 2 steps" }));
     const approve = await within(group).findByRole("button", { name: "Approve 2 steps" });
-    expect(within(group).getByText("Rig read steps 1, 2 as they are now. Approve them together, and Rig runs them in order. A red step or the restart still asks on its own.")).toBeTruthy();
+    expect(within(group).getByText("Rig read steps 1 and 2 as they are now. Approve them together, and Rig runs them in order. A red step or the restart still asks on its own.")).toBeTruthy();
     fireEvent.click(approve);
     await waitFor(() => expect(steps().slice(0, 2).map(stateOf)).toEqual(["is-done", "is-done"]));
     // The restart is red: it asks on its own, with its word.

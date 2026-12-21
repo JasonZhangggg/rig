@@ -16,7 +16,7 @@ export const RESTART_SECONDS = 60;
 export const RESTART_PC_WORDS = {
   title: "Restarted the PC",
   tier: "Restarts this PC in one minute. Open apps close, so save your work first; Cancel stops it.",
-  does: "Restarts Windows so the changes before it take effect. Rig opens again after and checks them.",
+  does: "Restarts Windows so the changes before it take effect.",
   row: ["Restart", "Not waiting", "In 1 minute"] as DiffRow,
   undo: "Cancel stops the restart during that minute. After it, there's nothing to put back.",
 } as const;
