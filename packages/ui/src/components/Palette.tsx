@@ -32,6 +32,7 @@ const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
   chat: [`Ask Rig anything about your ${word}`, "ask chat help question"],
   logs: ["Every sensor, live or back to the last month", "logs readings live now real time realtime sensors temperature history temps heat chart graph day week month usage load cpu gpu memory ram fans performance task manager hwmonitor recordings recorded background log closer look custom log yesterday"],
   events: ["In Logs: everything that happened, newest first", "events log feed tail alerts windows event log crash crashed crashes crashing errors blue screen bsod stop error driver shutdown restarted rebooted problems closer look freeze froze frozen freezing hang hung"],
+  running: ["In Logs: what each app is using right now, with End and Lower priority", "right now running apps processes task manager end task kill close app frozen froze not responding hung stuck slow cpu hog processor memory ram disk graphics network priority lower priority"],
   changes: ["What Rig or you changed, with undo", "changes undo fixes applied review"],
   tune: [`Make your ${word} faster or quieter, and see what each change gained`, "tune faster speed speed up slow quiet quieter noise noisy loud fan fans startup background apps widgets power plan boost performance optimize lighter memory"],
   settings: ["Appearance, units, notifications and your account", "settings preferences options"],
@@ -242,6 +243,7 @@ function OpenPalette() {
     }
     // Read-only checks that run on the PC and answer in a dialog.
     items.push({ id: "check-network", kind: "check", title: netCheckQuestion(word), sub: `Checks ${pc.name}'s connection, your router and the internet`, keys: "internet slow wifi wi-fi wireless network connection lag ping latency router modem dns vpn ethernet cable signal", run: () => { close(); set({ netCheck: true }); } });
+    items.push({ id: "share-report", kind: "check", title: "Share a report", sub: `${pc.name}'s specs, health, crashes and drivers, to paste on a forum`, keys: "share report forum reddit post help specs export copy markdown text file send friend system info dxdiag speccy", run: () => { close(); set({ shareReport: true }); } });
     const startup = pc.settings?.startup;
     if (startup) {
       const on = startup.filter((a) => a.enabled).length;

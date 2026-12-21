@@ -1,5 +1,5 @@
 // "Is it my PC or my internet?": opened from Ctrl K or the Ask page, it runs the demo's check and answers in plain words.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
@@ -98,5 +98,66 @@ describe("Is it my PC or my internet?", () => {
     expect(await within(dialog).findByRole("heading", { name: "Rig couldn't check the connection" })).toBeTruthy();
     expect(within(dialog).getByText("The check took too long. Try again.")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Check again" })).toBeTruthy();
+  });
+
+  it("draws the chain from the adapter to the internet, each link with its value", async () => {
+    const dialog = await openFromSearch();
+    await within(dialog).findByRole("heading", { name: /^Your PC's connection is fine/ });
+    const chain = within(dialog).getByRole("list", { name: "What Rig measured" });
+    const links = within(chain).getAllByRole("listitem");
+    expect(links.map((li) => li.querySelector(".nc-label")?.textContent)).toEqual(["Adapter", "Cable", "Router", "DNS", "Internet", "Link speed"]);
+    expect(links.map((li) => li.getAttribute("data-tone"))).toEqual(["ok", "ok", "ok", "ok", "ok", "ok"]);
+    expect(links[0].getAttribute("aria-label")).toBe("Adapter: Ethernet, Realtek Gaming 2.5GbE, fine");
+    expect(links[3].querySelector(".nc-sub")?.textContent).toBe("Your router");
+    // Nothing fails, so no fixes lead; Rig's network fixes wait under a link.
+    expect(within(dialog).queryByRole("list", { name: "Fixes to try" })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Network fixes" }));
+    expect(within(within(dialog).getByRole("list", { name: "More fixes" })).getAllByRole("listitem").map((li) => li.querySelector("b")?.textContent))
+      .toEqual(["Clear saved lookups", "Get a new address", "Use Cloudflare DNS (1.1.1.1)", "Restart the Ethernet adapter", "Reset network settings"]);
+  });
+
+  it("turns Pebble's weak Wi-Fi red and offers the steps for a stronger signal", async () => {
+    localStorage.setItem("rig.pc", "demo-pebble");
+    const dialog = await openFromSearch(new DemoClient(), "laptop");
+    await within(dialog).findByRole("heading", { name: /Wi-Fi signal is weak/ });
+    const wifi = within(within(dialog).getByRole("list", { name: "What Rig measured" })).getAllByRole("listitem")[1];
+    expect(wifi.getAttribute("aria-label")).toBe("Wi-Fi: 34%, 2.4 GHz, Wi-Fi 5, a problem");
+    const fixes = within(within(dialog).getByRole("list", { name: "Fixes to try" }));
+    fireEvent.click(fixes.getByRole("button", { name: "Get a stronger Wi-Fi signal: show the steps" }));
+    expect(fixes.getByRole("list", { name: "Steps: Get a stronger Wi-Fi signal" }).textContent).toMatch(/5 GHz network/);
+  });
+
+  it("when lookups fail, offers a public DNS with the servers now beside the new ones, switches it, and puts it back", async () => {
+    const dialog = await openFromSearch(new DemoClient({ netTrouble: "dns" }));
+    expect(await within(dialog).findByRole("heading", { name: "Looking up websites isn't working" })).toBeTruthy();
+    const dns = within(within(dialog).getByRole("list", { name: "What Rig measured" })).getAllByRole("listitem")[3];
+    expect(dns.getAttribute("data-tone")).toBe("bad");
+    expect(dns.querySelector(".nc-value")?.textContent).toBe("Failed");
+    const fixes = within(within(dialog).getByRole("list", { name: "Fixes to try" }));
+    expect(fixes.getAllByRole("listitem").map((li) => li.querySelector("b")?.textContent)).toEqual(["Clear saved lookups", "Use Cloudflare DNS (1.1.1.1)"]);
+    fireEvent.click(fixes.getByRole("button", { name: "Use Cloudflare DNS (1.1.1.1): see what it does" }));
+    expect(await within(dialog).findByText("192.168.1.1 (your router)")).toBeTruthy();
+    expect(within(dialog).getByText("1.1.1.1, 1.0.0.1 (Cloudflare)")).toBeTruthy();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Show what runs" }));
+    const go = within(dialog).getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    await waitFor(() => expect(go.disabled).toBe(false));
+    fireEvent.click(go);
+    expect(await within(dialog).findByRole("button", { name: /^Undo/ })).toBeTruthy();
+
+    // Checked again, lookups work through Cloudflare.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Check again" }));
+    expect(await within(dialog).findByRole("heading", { name: /^Your PC's connection is fine/ })).toBeTruthy();
+    const after = within(within(dialog).getByRole("list", { name: "What Rig measured" })).getAllByRole("listitem")[3];
+    expect(after.getAttribute("data-tone")).toBe("ok");
+    expect(after.querySelector(".nc-sub")?.textContent).toBe("Cloudflare");
+  });
+
+  it("offers only the steps away from the PC: Rig's own fixes run in the Rig app on it", async () => {
+    const client = new DemoClient({ netTrouble: "dns" });
+    (client as { previewStep?: unknown }).previewStep = undefined;
+    const dialog = await openFromSearch(client);
+    await within(dialog).findByRole("heading", { name: "Looking up websites isn't working" });
+    expect(within(dialog).queryByRole("list", { name: "Fixes to try" })).toBeNull();
+    expect(within(dialog).getByText("Rig's own fixes run from the Rig app on Atlas.")).toBeTruthy();
   });
 });

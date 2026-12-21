@@ -172,6 +172,17 @@ public static class Processes
 
     static bool GpuReusable() => gpuShareAt != 0 && Stopwatch.GetElapsedTime(gpuShareAt) < GpuEvery;
 
+    /// Each process's share of the graphics chip it uses most, for Right now (Running.cs): read fresh, unless a reading
+    /// is newer than `within`. Null on the very first reading and when Windows' counters can't be read.
+    public static Dictionary<int, double>? GpuByPid(TimeSpan within)
+    {
+        lock (gate)
+        {
+            var share = gpuShareAt != 0 && Stopwatch.GetElapsedTime(gpuShareAt) < within ? gpuShare : GpuShare(true);
+            return share?.ToDictionary(e => e.Key, e => e.Value.Count > 0 ? e.Value.Values.Max() : 0);
+        }
+    }
+
     /// Each app's graphics share: read now, or the last one while it's recent enough and fresh isn't asked for.
     static Dictionary<int, Dictionary<string, double>>? GpuShare(bool fresh)
     {

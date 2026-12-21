@@ -14,6 +14,8 @@ import type { Change } from "./client";
 import { driverCleanupRule, driverVersionRule, type DriverCleanupOp, type DriverVersionOp } from "./drivers";
 import { diskSetupRule, type DiskSetupOp } from "./diskSetup";
 import { driveCareRule, type DriveCareOp } from "./driveCare";
+import { netFixRule, type NetFixOp } from "./netFix";
+import { appProcessRule, type AppProcessOp } from "./running";
 import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { downloadRule, type DownloadOp } from "./download";
 import { installerRule, type RunInstallerOp } from "./installer";
@@ -27,6 +29,7 @@ import type { DiffRow } from "./model";
 import { moveFolderRule, type MoveFolderOp } from "./moveFolders";
 import { canonicalConvertToGpt, GPT_WORDS, gptRows, type ConvertToGptOp } from "./bootDisk";
 import { canonicalMemoryTest, MEMORY_TEST_WORDS, memoryTestRows, type MemoryTestOp } from "./memoryTest";
+import { canonicalRestart, RESTART_PC_WORDS, restartRows, type RestartOp } from "./restart";
 import { protectionKeepRule, protectionRule, type ProtectionKeepOp, type ProtectionOp, type RevertNote, type RevertsReply } from "./protection";
 import rulesJson from "./rules/commands.json";
 import { lookTakes, screenWords, type ScreenLook, type ScreenLookReply } from "./screen";
@@ -59,7 +62,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp | WakeOp | FileHistoryOp | OpenWindowsBackupOp | RestartRecoveryOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp | WakeOp | FileHistoryOp | OpenWindowsBackupOp | RestartRecoveryOp | NetFixOp | RestartOp | AppProcessOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -186,6 +189,14 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
     title: (op) => MEMORY_TEST_WORDS.title[op.when],
     rows: memoryTestRows,
   },
+  restart: {
+    canonical: canonicalRestart,
+    tier: () => 3,
+    admin: true,
+    reasons: () => [RESTART_PC_WORDS.tier],
+    title: () => RESTART_PC_WORDS.title,
+    rows: restartRows,
+  },
   convertToGpt: {
     canonical: canonicalConvertToGpt,
     tier: () => 3,
@@ -211,6 +222,7 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   restorePoint: restorePointRule,
   openSystemRestore: openSystemRestoreRule,
   driveCare: driveCareRule,
+  netFix: netFixRule,
   download: downloadRule,
   runInstaller: installerRule,
   safeMode: safeModeRule,
@@ -218,6 +230,7 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   fileHistory: fileHistoryRule,
   openWindowsBackup: openWindowsBackupRule,
   restartToRecovery: restartToRecoveryRule,
+  appProcess: appProcessRule,
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { addressState, dnsOwner, dnsState, NET_FIX_WORDS, type NetFixOp, atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp, type RestartOp, RESTART_PC_WORDS } from "@rig/core";
+import { APP_PROCESS_WORDS, appLine, appTitle, findApp, type AppProcessOp, type RunningApp } from "@rig/core";
+import { useActions, useAppSelector } from "../../state";
 import { driveOf as fhDrive, fileHistoryLine, FILE_HISTORY_WORDS, OPEN_BACKUP_WORDS, RECOVERY_WORDS, WAKE_WORDS, type FileHistoryOp, type OpenWindowsBackupOp, type RestartRecoveryOp, type WakeOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
@@ -43,8 +45,8 @@ interface NativePart<O extends NativeOp> {
   busy?: string;
   /** A tier 1 or 2 card's answer to "Can it be undone", when it isn't Rig's usual copy and Undo: like a scan, which changes nothing. */
   undo?(op: O): string;
-  /** It changes nothing Undo could put back, so the Changes page offers no Undo for it either. */
-  nothing?: true;
+  /** It changes nothing Undo could put back, so the Changes page offers no Undo for it either; for some kinds, from the op. */
+  nothing?: true | ((op: O) => boolean);
   /** For a step that only looks, like a scan: what the card says under What changes, in place of values before and after. */
   still?(op: O): string;
   /**
@@ -443,8 +445,8 @@ export const FACT_TONE = { ok: "is-ok", warn: "is-warn", bad: "is-bad" } as cons
 const RESTART_SECONDS = 60;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-/** The minute before the restart, counted from when the card showed it was set, as the firmware restart's card counts it. */
-function RestartClock() {
+/** The minute before the restart, counted from when the card showed it was set, as the firmware restart's card counts it. `next`: what happens after. */
+function RestartClock({ next }: { next: string }) {
   const [from] = useState(Date.now);
   const [now, setNow] = useState(from);
   useEffect(() => {
@@ -452,7 +454,7 @@ function RestartClock() {
     return () => clearInterval(t);
   }, []);
   const left = Math.max(0, RESTART_SECONDS - Math.floor((now - from) / 1000));
-  return <p className="cc-refused" role="timer" aria-live="off">{left > 0 ? `Restarting in ${clock(left)}. Save your work now.` : "Restarting now."} The memory test runs first, then Windows starts.</p>;
+  return <p className="cc-refused" role="timer" aria-live="off">{left > 0 ? `Restarting in ${clock(left)}. Save your work now.` : "Restarting now."} {next}</p>;
 }
 
 const memoryTest: NativePart<MemoryTestOp> = {
@@ -473,9 +475,32 @@ const memoryTest: NativePart<MemoryTestOp> = {
     : { kind: "lowers", words: { head: "This changes how Windows starts once: the next restart runs Windows' memory test first.", chip: "Next restart", word: "test" }, undo: MEMORY_TEST_WORDS.undo.nextRestart, noUndo: false },
   done: (op, _result, _look, undone) => (undone
     ? <p className="cc-note" role="status">{op.when === "restartNow" ? "Restart cancelled. The next restart starts Windows as usual." : "The memory test is off the next restart."}</p>
-    : op.when === "restartNow" ? <RestartClock /> : <p className="cc-note" role="status">Windows' memory test runs the next time you restart. Rig shows the result on the memory page after.</p>),
+    : op.when === "restartNow" ? <RestartClock next="The memory test runs first, then Windows starts." /> : <p className="cc-note" role="status">Windows' memory test runs the next time you restart. Rig shows the result on the memory page after.</p>),
   back: (op) => MEMORY_TEST_WORDS.undo[op.when],
   button: (op) => (op.when === "restartNow" ? "Cancel restart" : undefined),
+  busy: "Cancelling…",
+};
+
+/** A plan's Restart step: a plain restart in a minute, with Cancel. */
+const restart: NativePart<RestartOp> = {
+  does: () => RESTART_PC_WORDS.does,
+  title: (_op) => "Restarts the PC",
+  where: () => [{ label: "When", value: "In 1 minute, with Cancel" }],
+  // Once it's set, the countdown says it all: no values read back under it.
+  changes: (_op, _before, after) => (after === undefined ? [{ place: RESTART_PC_WORDS.row[0], before: RESTART_PC_WORDS.row[1], after: RESTART_PC_WORDS.row[2] }] : []),
+  more: (_op, _read, _pcName, _look, word = "PC") => (
+    <ul className="gm-facts" aria-label="Before you restart">
+      <li className="is-bad">Open apps close when the {word} restarts. Save your work first.</li>
+      <li className="is-ok">Nothing else changes. The steps before it take effect.</li>
+      <li className="is-ok">Once Windows starts again, Rig opens the plan where it stopped and checks it worked.</li>
+    </ul>
+  ),
+  red: (_op, word = "PC") => ({ kind: "lowers", words: { head: `This restarts your ${word} in one minute.`, chip: `Restarts the ${word}`, word: "restart" }, undo: RESTART_PC_WORDS.undo, noUndo: false }),
+  done: (_op, _result, _look, undone) => (undone
+    ? <p className="cc-note" role="status">Restart cancelled. Nothing else changed.</p>
+    : <RestartClock next="Rig goes on with the plan once Windows starts again." />),
+  back: () => RESTART_PC_WORDS.undo,
+  button: "Cancel restart",
   busy: "Cancelling…",
 };
 
@@ -576,6 +601,85 @@ const driveCare: NativePart<DriveCareOp> = {
   button: "none",
   nothing: true,
 };
+
+/** A network fix from the connection check's chain. Only a DNS switch has an undo; the rest Windows sets up again itself. */
+const netFix: NativePart<NetFixOp> = {
+  does: (op) => NET_FIX_WORDS[op.action].does(op),
+  title: (op) => NET_FIX_WORDS[op.action].title(op),
+  where: (op) => (op.adapter ? [{ label: "Connection", value: op.adapter }] : [{ label: "Where", value: "Every connection on this PC" }]),
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  undo: (op) => (op.action === "dns" ? "Yes: Undo puts back the DNS servers it uses now." : "Nothing to undo."),
+  done: (op, result) => {
+    switch (op.action) {
+      case "flushDns": return <p className="cc-note" role="status">Windows cleared its saved lookups. Sites look their address up again the next time they load.</p>;
+      case "renew": { const a = addressState(result.after); return <p className="cc-note" role="status">{a.state === "ok" ? `${op.adapter} has the address ${a.ip} from your router.` : `Your router didn't hand ${op.adapter} an address. Restart the router, then check again.`}</p>; }
+      case "restartAdapter": return <p className="cc-note" role="status">{/: connected/.test(result.after) ? `${op.adapter} is back on and connected.` : `${op.adapter} is back on. Windows is still connecting.`}</p>;
+      case "dns": return null;
+    }
+  },
+  // The servers' addresses are too long for the big pair, so it says whose they are: "Your router → Cloudflare".
+  readBack: (op, before, after) => {
+    if (op.action !== "dns") return null;
+    const was = dnsState(before), now = dnsState(after);
+    return was && now ? { name: "DNS", before: dnsOwner(was.servers, was.byHand) ?? "None", after: dnsOwner(now.servers, now.byHand) ?? "None" } : null;
+  },
+  button: (op) => (op.action === "dns" ? undefined : "none"),
+  nothing: (op) => op.action !== "dns",
+};
+
+/** Ending an app, restarting File Explorer, or an app's priority, from Logs' Right now or from Ask. */
+const appProcess: NativePart<AppProcessOp> = {
+  does: (op) => APP_PROCESS_WORDS[op.action].does(appTitle(op.exe)),
+  title: (op) => APP_PROCESS_WORDS[op.action].title(appTitle(op.exe)),
+  where: (op, read) => {
+    const line = appLine(read);
+    return [
+      { label: "App", value: `${appTitle(op.exe)} (${op.exe})` },
+      ...(op.action === "end" || op.action === "restartExplorer" ? [{ label: "Processes", value: `${op.pids.length}` }] : []),
+      ...(line && !line.running ? [{ label: "Now", value: "Not running", tone: "warn" as const }] : []),
+    ];
+  },
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op) => (op.action === "end" ? <AppWindows op={op} /> : null),
+  undo: (op) => APP_PROCESS_WORDS[op.action].undo,
+  done: (op, result, _look, undone) => {
+    const name = appTitle(op.exe);
+    const line = appLine(result.after);
+    if (undone) return null;
+    switch (op.action) {
+      case "end": return <p className="cc-note" role="status">{line && !line.running ? `${name} is closed. Rig checked: none of its processes are running.` : `Windows didn't end all of ${name}. It may run as administrator: close it from its own window, or in Task Manager.`}</p>;
+      case "restartExplorer": return <p className="cc-note" role="status">{line?.running ? "File Explorer is running again: the taskbar and desktop are back." : "File Explorer didn't start again. Press Ctrl+Shift+Esc, choose Run new task, type explorer and press Enter."}</p>;
+      case "lower": return <p className="cc-note" role="status">{`${name} runs at Below normal priority now, so your other apps go first. It goes back to normal when it restarts, or with Undo.`}</p>;
+      case "normal": return <p className="cc-note" role="status">{`${name} runs at Normal priority again.`}</p>;
+    }
+  },
+  button: (op) => (op.action === "end" || op.action === "restartExplorer" ? "none" : undefined),
+  nothing: (op) => op.action === "end" || op.action === "restartExplorer",
+};
+
+/** The app's open windows as Rig reads them now, with whether it responds, so the card shows what closes with it. */
+function AppWindows({ op }: { op: AppProcessOp }) {
+  const { client } = useActions();
+  const pcId = useAppSelector((c) => c.pc.id, Object.is);
+  const [app, setApp] = useState<RunningApp | null | undefined>(undefined);
+  useEffect(() => {
+    if (!client.runningApps) return;
+    let live = true;
+    client.runningApps(pcId).then((r) => live && setApp(findApp(r.apps, op.exe) ?? null), () => live && setApp(null));
+    return () => { live = false; };
+  }, [client, pcId, op.exe]);
+  if (!app) return null;
+  return (
+    <div className="cc-app">
+      {app.windows.length > 0 && (
+        <>
+          <p className="cc-tag">{app.windows.length === 1 ? "Its window closes" : `Its ${app.windows.length} windows close`}</p>
+          <ul className="cc-app-windows" aria-label="Open windows">{app.windows.map((w, i) => <li key={`${i}${w}`}>{clip(w, 80)}</li>)}</ul>
+        </>
+      )}
+    </div>
+  );
+}
 
 /** Where a download comes from and goes, by Rig's own rule for the address. The card never shows a place Claude named. */
 const placeOf = (op: DownloadOp) => downloadPlace(op) ?? { host: "", file: "", folder: undefined };
@@ -707,7 +811,7 @@ const restartToRecovery: NativePart<RestartRecoveryOp> = {
 };
 
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, wake, fileHistory, openWindowsBackup, restartToRecovery };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, restart, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, wake, fileHistory, openWindowsBackup, restartToRecovery, netFix, appProcess };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {
@@ -726,7 +830,8 @@ export function nativeOf(raw: unknown, looks?: ScreenLook[]): { op: NativeOp; pa
 /** Whether Rig won't put this native op back, by its part's own words. */
 export function nativeNoUndo(raw: unknown): boolean {
   const n = nativeOf(raw);
-  return !!n?.part.red?.(n.op).noUndo || !!n?.part.nothing;
+  const nothing = n?.part.nothing;
+  return !!n?.part.red?.(n.op).noUndo || (typeof nothing === "function" ? nothing(n!.op) : !!nothing);
 }
 
 /** Rig's own sentence on a native op, when its kind makes one, or null. */

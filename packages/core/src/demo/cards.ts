@@ -47,7 +47,7 @@ export interface DemoCard extends DemoBase {
 }
 /** A native op the demo can show, preview, apply and undo. */
 export interface DemoNativeCard extends DemoBase {
-  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | "download" | "runInstaller" | "safeMode" | `driver:${string}` | `windowsUpdate:${number}` | `wake:${string}` | `fileHistory:${string}` | "openWindowsBackup" | "restartToRecovery";
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "restart" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | "download" | "runInstaller" | "safeMode" | `driver:${string}` | `windowsUpdate:${number}` | `wake:${string}` | `fileHistory:${string}` | "openWindowsBackup" | "restartToRecovery" | `netFix:${string}` | `appProcess:${string}`;
   op: NativeOp;
   /** What the helper found in the app's window, for a screen step. */
   look?: ScreenLook;
@@ -326,6 +326,12 @@ export const demoBootCards: DemoNativeCard[] = [
     title: "Restart and test memory",
     op: { name: "memoryTest", when: "restartNow" },
     read: "Next restart: Starts Windows\nRestart: in 1 minute, with Cancel", values: [], after: "Next restart: Tests memory, then starts Windows",
+  },
+  {
+    key: "restart", ask: "", asks: /(?!)/, says: "",
+    title: "Restart the PC",
+    op: { name: "restart" },
+    read: "Restart: in 1 minute, with Cancel", values: [], after: "Restart: in 1 minute, with Cancel",
   },
   {
     key: "convertToGpt", ask: "", asks: /(?!)/, says: "",
