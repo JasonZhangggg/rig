@@ -20,8 +20,11 @@ namespace Rig.Helper;
 
 /// Five pings to one place. AvgMs is the average of the ones that came back, or null when none did.
 public record PingResult(string Target, int Sent, int Received, double? AvgMs);
-/// Kind is "wifi", "ethernet" or "other". DriverDate is YYYY-MM-DD.
-public record NetAdapter(string Kind, string Name, string? Description, double? LinkMbps, string? DriverDate, string? DriverVersion);
+/// Kind is "wifi", "ethernet" or "other". DriverDate is YYYY-MM-DD. Address is "ok" (one from the router), "self" (only
+/// one Windows made up, 169.254.x.x, because no router answered) or "none". DnsServers are the IPv4 ones it asks now, and
+/// DnsByHand says they were typed in, not handed out by the router.
+public record NetAdapter(string Kind, string Name, string? Description, double? LinkMbps, string? DriverDate, string? DriverVersion,
+    string? Address = null, bool? Dhcp = null, IReadOnlyList<string>? DnsServers = null, bool? DnsByHand = null);
 /// Signal is Windows' signal quality, 0 to 100. Band is "2.4 GHz", "5 GHz" or "6 GHz"; Radio is like "802.11ax".
 public record WifiLink(int Signal, string? Band, int? Channel, string? Radio);
 /// Ms is null when the lookup failed or took longer than the check waits.
@@ -159,7 +162,13 @@ public static class NetworkCheck
             }
             catch (NetworkInformationException) { }
         }
-        if (found.Count == 0) return (null, null);
+        // No adapter with a router: one that's connected but got no address from a router still counts, so the check
+        // can say so and offer to ask for one again.
+        if (found.Count == 0)
+        {
+            var lone = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(ni => ni.OperationalStatus == OperationalStatus.Up && Kind(ni) != "other" && !LooksLikeVpn(ni));
+            return (lone, null);
+        }
         uint best = 0;
         try
         {
@@ -188,7 +197,39 @@ public static class NetworkCheck
         // Some drivers report a made-up speed (the largest number there is) while the link settles.
         try { if (ni.Speed > 0 && ni.Speed <= 400_000_000_000L) mbps = Math.Round(ni.Speed / 1e6, 1); } catch { }
         var (date, version) = Driver(ni.Id);
-        return new NetAdapter(Kind(ni), ni.Name, ni.Description, mbps, date, version);
+        string? address = null;
+        bool? dhcp = null;
+        List<string>? dns = null;
+        try
+        {
+            var props = ni.GetIPProperties();
+            address = AddressState(props.UnicastAddresses.Select(a => a.Address));
+            try { dhcp = props.GetIPv4Properties()?.IsDhcpEnabled; } catch (NetworkInformationException) { }
+            dns = props.DnsAddresses.Where(a => a.AddressFamily == AddressFamily.InterNetwork).Select(a => a.ToString()).ToList();
+        }
+        catch (NetworkInformationException) { }
+        return new NetAdapter(Kind(ni), ni.Name, ni.Description, mbps, date, version, address, dhcp, dns, DnsByHand(ni.Id));
+    }
+
+    /// "ok" with an IPv4 address from a router, "self" with only one Windows made up (169.254.x.x), "none" with none.
+    public static string AddressState(IEnumerable<IPAddress> addresses)
+    {
+        var v4 = addresses.Where(a => a.AddressFamily == AddressFamily.InterNetwork).Select(a => a.ToString()).ToList();
+        if (v4.Count == 0) return "none";
+        return v4.Any(a => !a.StartsWith("169.254.", StringComparison.Ordinal)) ? "ok" : "self";
+    }
+
+    /// Whether the adapter's IPv4 DNS servers were typed in by hand: Windows keeps those as NameServer, and the router's
+    /// as DhcpNameServer, under the adapter's own key.
+    public static bool? DnsByHand(string id)
+    {
+        if (!Guid.TryParse(id, out var guid)) return null;
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\{guid.ToString("B")}");
+            return k == null ? null : !string.IsNullOrWhiteSpace(k.GetValue("NameServer") as string);
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
     }
 
     const string NetClass = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
@@ -383,6 +424,9 @@ public static class NetworkCheck
         if (r.Wifi is { Signal: < 0 or > 100 }) problems.Add($"the Wi-Fi signal read {r.Wifi.Signal}");
         if (WifiText.Band("    Band                   : 5 GHz\r\n") != "5 GHz" || WifiText.Band("    Bande : 2,4 GHz\r\n") != "2.4 GHz") problems.Add("netsh's band wasn't read");
         if (DriverDate("8-14-2023") != "2023-08-14") problems.Add("a driver date wasn't read");
+        if (AddressState([IPAddress.Parse("169.254.3.9")]) != "self" || AddressState([IPAddress.Parse("169.254.3.9"), IPAddress.Parse("192.168.1.23")]) != "ok" || AddressState([IPAddress.IPv6Loopback]) != "none") problems.Add("an adapter's address wasn't read as ok, self or none");
+        if (r.Adapter is { Address: not ("ok" or "self" or "none") }) problems.Add($"the adapter's address read {r.Adapter.Address}");
+        if (r.Adapter?.DnsServers is { } servers && servers.Any(x => !IPAddress.TryParse(x, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork)) problems.Add("the adapter's DNS servers weren't IPv4 addresses");
         return problems;
     }
 }

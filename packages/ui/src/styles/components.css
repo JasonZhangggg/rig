@@ -729,6 +729,19 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-confirm .input { flex: 1; min-width: 140px; max-width: 220px; height: 36px; }
 .cc-undo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
 .cc-undo p { flex: 1; min-width: 200px; margin: 0; font-size: 13px; }
+/* After a screen change: "Keep these settings? Going back in 15 s", with a ring that empties as the seconds go (Keep.tsx). */
+.cc-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 4px 0 12px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--look-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--look) 35%, transparent); }
+.cc-keep-ring { flex: none; transform: rotate(-90deg); }
+.cc-keep-ring circle { fill: none; stroke-width: 3.5; }
+.cc-keep-track { stroke: color-mix(in srgb, var(--look) 25%, transparent); }
+.cc-keep-fill { stroke: var(--look); stroke-linecap: round; transition: stroke-dasharray 250ms linear; }
+.cc-keep-ring text { transform: rotate(90deg); transform-origin: 18px 18px; fill: var(--text); font: 600 13px/1 var(--font); font-variant-numeric: tabular-nums; }
+.cc-keep-words { flex: 1; min-width: 180px; display: grid; gap: 1px; }
+.cc-keep-words p { margin: 0; font-size: 13px; }
+.cc-keep-head { font-weight: 600; }
+.cc-keep-acts { display: flex; gap: 8px; }
+.cc-keep-done { margin: 4px 0 12px; padding-left: 12px; border-left: 2px solid var(--good-mark); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .cc-keep-fill { transition: none; } }
 /* An applied card's result, first: a tick, "Rig read it back", then the first value that changed, before and after. */
 .cc-readback { display: grid; gap: 2px; margin: 0 0 14px; }
 .cc-readback-head { display: flex; align-items: center; gap: 6px; margin: 0; font: var(--t-label); color: var(--ok); }
@@ -754,17 +767,60 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 }
 @media (prefers-reduced-motion: reduce) { .cc-fold summary::before { transition: none; } }
 
-/* "Is it my PC or my internet?" (components/NetCheck.tsx): the findings as rows, then what was measured in one quiet line of figures. */
+/* "Is it my PC or my internet?" (components/NetCheck.tsx): the chain of what was measured, the findings as rows, then the fixes. */
 /* While the check runs, its heading is the wait: a shade darker than other waiting words, as it's a heading. */
 .net-check .shimmer { --sh-base: var(--text-2); }
+/* Wide enough for the chain's six links to keep their words on a line or two. */
+.sheet.net-check { width: min(720px, 100%); }
 .net-check-rows { padding: 4px var(--sheet-pad) 0; }
-.net-check-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; margin: 12px var(--sheet-pad) 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.net-check-facts dt { color: var(--text-3); font-size: 12px; font-weight: 500; }
-.net-check-facts dd { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 0; }
-.net-check-facts b { font-weight: 500; }
-.net-check-facts span { color: var(--text-3); font-size: 12px; }
-.net-check-facts .look :is(dt, b, span) { color: var(--look-text); }
-@media (max-width: 560px) { .net-check-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The chain: six links from the adapter to the internet, joined by a line, each a dot in its tone over its label, value
+   and a few words. The line into a link takes that link's tone, so a break shows where it starts. A phone stacks them. */
+.nc-chain { --nc-c: var(--text-3); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 8px; list-style: none; margin: 14px var(--sheet-pad) 6px; padding: 14px 0 0; border-top: 1px solid var(--line); }
+.nc-node { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+.nc-node[data-tone="ok"] { --nc-c: var(--good-mark); --nc-on: var(--on-good); }
+.nc-node[data-tone="warn"] { --nc-c: var(--look); --nc-on: var(--on-look); }
+.nc-node[data-tone="bad"] { --nc-c: var(--red); --nc-on: var(--on-red); }
+.nc-node[data-tone="quiet"] { --nc-c: var(--text-3); }
+.nc-node[data-tone="skip"] { --nc-c: var(--line-strong, var(--line)); }
+.nc-node + .nc-node::before { content: ""; position: absolute; top: 9px; right: calc(100% - 4px); width: calc(100% - 14px); height: 2px; border-radius: 1px; background: var(--nc-c); opacity: .55; }
+.nc-node[data-tone="skip"]::before { background: none !important; border-top: 2px dashed var(--line); height: 0; opacity: 1; }
+.nc-dot { display: grid; place-items: center; width: 20px; height: 20px; margin-bottom: 6px; border-radius: 50%; color: var(--nc-on, var(--on-fill)); background: var(--nc-c); }
+.nc-node[data-tone="quiet"] .nc-dot, .nc-node[data-tone="skip"] .nc-dot { color: var(--text-3); background: var(--surface-2, var(--line)); box-shadow: inset 0 0 0 1.5px var(--line); }
+.nc-label { color: var(--text-3); font-size: 12px; font-weight: 500; }
+.nc-value { font-weight: 600; font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-sub { color: var(--text-3); font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+.nc-node[data-tone="warn"] :is(.nc-value, .nc-sub) { color: var(--look-text); }
+.nc-node[data-tone="bad"] :is(.nc-value, .nc-sub) { color: var(--red-text); }
+.nc-node[data-tone="skip"] :is(.nc-value, .nc-label) { color: var(--text-3); }
+@media (max-width: 560px) {
+  .nc-chain { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .nc-node { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+  .nc-node .nc-dot { grid-row: span 2; margin: 0; }
+  .nc-node .nc-value { grid-column: 3; grid-row: 1; text-align: right; }
+  .nc-node .nc-sub { grid-column: 2 / 4; }
+  .nc-node + .nc-node::before { top: -10px; left: 9px; right: auto; width: 2px; height: 10px; }
+  .nc-node[data-tone="skip"]::before { border-top: 0; border-left: 2px dashed var(--line); width: 0; height: 10px; }
+}
+/* The fixes: each a row with a bar in its link's tone, what it does, the link it's for, and its button; its card or
+   steps open under it. */
+.nc-fixes { margin: 8px var(--sheet-pad) 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.nc-fixes-h { margin: 0 0 8px; font-size: var(--t-label, 13px); font-weight: 600; }
+.nc-fixes-note { margin: 6px 0; font-size: 12px; }
+.nc-fix-list { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.nc-fix { --nc-c: var(--text-3); padding: 10px 12px; border-radius: 10px; background: var(--surface-2, transparent); box-shadow: inset 3px 0 0 var(--nc-c); }
+.nc-fix[data-tone="warn"] { --nc-c: var(--look); }
+.nc-fix[data-tone="bad"] { --nc-c: var(--red); }
+.nc-fix[data-tone="quiet"] { --nc-c: var(--line); }
+.nc-fix-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; }
+.nc-fix-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nc-fix-what b { font-weight: 600; }
+.nc-fix-what .faint { font-size: 12px; line-height: 1.35; }
+.nc-steps { margin: 10px 0 2px; }
+.nc-card { margin-top: 10px; }
+.nc-more { margin-top: 10px; display: inline-block; }
+.nc-fix-list + .nc-more { margin-top: 10px; }
+.nc-more + .nc-fix-list { margin-top: 8px; }
+@media (max-width: 560px) { .nc-fix-head { grid-template-columns: minmax(0, 1fr) auto; } .nc-fix-for { display: none; } }
 /* In the dialog the rows keep Details and Ask on the title's line at every width, and Done stays in reach while it scrolls. */
 .net-check .row { grid-template-columns: minmax(0, 1fr) auto; }
 /* rows.css hangs a phone row's buttons into the title's column, since there they drop under it; here they stay beside it, so they keep their gap and hang right. */
@@ -780,12 +836,15 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .nc-swap { display: block; }
 @keyframes nc-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="reduce"]) .net-check:not([aria-busy="true"]) :is(.nc-swap, .net-check-rows, .net-check-facts > div, .note) { animation: nc-in 220ms var(--ease-out) var(--nc-at, 0ms) backwards; }
+  :root:not([data-motion="reduce"]) .net-check:not([aria-busy="true"]) :is(.nc-swap, .net-check-rows, .nc-chain > li, .nc-fixes, .note) { animation: nc-in 220ms var(--ease-out) var(--nc-at, 0ms) backwards; }
 }
-.net-check-facts > div:nth-child(2) { --nc-at: 30ms; }
-.net-check-facts > div:nth-child(3) { --nc-at: 60ms; }
-.net-check-facts > div:nth-child(4) { --nc-at: 90ms; }
-.net-check > .note { --nc-at: 120ms; }
+.nc-chain > li:nth-child(2) { --nc-at: 30ms; }
+.nc-chain > li:nth-child(3) { --nc-at: 60ms; }
+.nc-chain > li:nth-child(4) { --nc-at: 90ms; }
+.nc-chain > li:nth-child(5) { --nc-at: 120ms; }
+.nc-chain > li:nth-child(6) { --nc-at: 150ms; }
+.nc-fixes { --nc-at: 180ms; }
+.net-check > .note { --nc-at: 200ms; }
 
 /* A card: what any page puts on the ground. Inside it the quiet fill is a step darker than the card. */
 .dw[data-frame="tile"]:not(.tone-dark) { --bg: var(--surface); --surface-2: var(--card-well); }
@@ -889,3 +948,33 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .gm-facts li.is-ok::before { background: var(--good-mark); }
 .gm-facts li.is-warn::before { background: var(--look); }
 .gm-facts li.is-bad::before { background: var(--red); }
+
+/* Share a report (components/ShareReport.tsx): what goes in and what stays out on the left, the report as it will paste
+   on the right. A phone stacks them, the preview under the choices. */
+.sheet.share-report { width: min(940px, 100%); }
+.sr-body { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 16px; padding: 4px var(--sheet-pad) 0; }
+.sr-pick { display: grid; gap: 14px; align-content: start; }
+.sr-group { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.sr-group legend { margin-bottom: 4px; padding: 0; color: var(--text-3); font: var(--t-cap); }
+.sr-opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+.sr-opt input { margin: 0; accent-color: var(--accent, var(--focus)); }
+.sr-opt-text { display: flex; flex-direction: column; min-width: 0; }
+.sr-opt-text b { font-weight: 500; font-size: 13px; }
+.sr-opt-text .faint { font-size: 12px; line-height: 1.3; }
+.sr-opt:not([data-on]):not(.sr-hide) .sr-opt-text b { color: var(--text-3); }
+.sr-count { min-width: 22px; padding: 1px 7px; border-radius: 10px; background: var(--surface-2); color: var(--text-2); font-size: 12px; text-align: center; }
+.sr-private { padding: 8px 6px 6px; border-radius: 10px; background: var(--good-bg); }
+.sr-private legend { float: left; width: 100%; padding: 0 4px; color: var(--good-text); }
+.sr-hide { padding: 5px 6px; }
+.sr-found { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.sr-found.some { color: var(--good-text); font-weight: 500; }
+.sr-hide:not([data-out]) .sr-found.some { color: var(--look-text); }
+.sr-note { margin: 4px 6px 0; font-size: 12px; }
+.sr-preview-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sr-preview-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sr-preview-head .faint { font-size: 12px; }
+.sr-preview { flex: 1; min-height: 320px; max-height: min(56vh, 520px); margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text); font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.sr-wait { display: grid; place-items: center; font: inherit; color: var(--text-3); }
+@media (hover: hover) and (pointer: fine) { .sr-opt:hover { background: var(--surface-2); } .sr-private .sr-opt:hover { background: color-mix(in srgb, var(--good) 10%, transparent); } }
+@media (max-width: 760px) { .sr-body { grid-template-columns: minmax(0, 1fr); } .sr-preview { min-height: 220px; max-height: 40vh; } }
+.lg-head-acts { display: flex; align-items: center; gap: 8px; }

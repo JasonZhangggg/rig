@@ -67,6 +67,8 @@ describe("Ctrl K finds what people type", () => {
       ["stress test", "Pages: Test my PC"],
       ["speed test", "Pages: Test my PC"],
       ["throttling", "Pages: Test my PC"],
+      ["lower priority", "Pages: Right now"],
+      ["end task", "Pages: Right now"],
     ];
     const got = cases.map(([q]) => { type(p, q); return [q, top(p)]; });
     expect(got).toEqual(cases);

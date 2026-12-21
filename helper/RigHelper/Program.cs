@@ -53,6 +53,8 @@ public static class Program
                 ("events", new JsonObject { ["sinceMs"] = weekAgo }), ("processes", new JsonObject { ["top"] = 8 }),
                 // Answers at once with the last scan (none yet on a fresh runner) and starts one in the background.
                 ("storage", null),
+                // The Devices tab's read, with the speakers and microphones and the printers, for the record.
+                ("devices", null),
             };
             foreach (var (m, p) in calls)
             {
@@ -81,6 +83,7 @@ public static class Program
             problems.AddRange(Security.SelfChecks());
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
+            problems.AddRange(Space.SelfChecks());
             problems.AddRange(MoveFolderStep.SelfChecks());
             all["moveFolder"] = MoveFolderStep.WholeNote;
             problems.AddRange(WindowsUpdateStep.SelfChecks());
@@ -97,6 +100,18 @@ public static class Program
             try { var c = Checkup.Read(null); all["checkup"] = new JsonObject { ["parts"] = new JsonArray(c.Select(kv => (JsonNode)$"{kv.Key}: {(kv.Value is JsonArray a ? a.Count.ToString() : kv.Value is JsonValue ? "read" : "object")}").ToArray()), ["defender"] = c["defender"]?.DeepClone() }; }
             catch (Exception e) { all["checkup"] = new JsonObject { ["error"] = e.ToString() }; }
             try { all["minidumps"] = Minidump.OnThisPc(problems); } catch (Exception e) { all["minidumps"] = new JsonObject { ["error"] = e.ToString() }; }
+            problems.AddRange(DisplayStep.SelfChecks());
+            problems.AddRange(InputStep.SelfChecks());
+            problems.AddRange(DirectxStep.SelfChecks());
+            problems.AddRange(Audio.SelfChecks());
+            problems.AddRange(BluetoothForgetStep.SelfChecks());
+            problems.AddRange(Printers.SelfChecks());
+            problems.AddRange(Power.SelfChecks());
+            problems.AddRange(Backup.SelfChecks());
+            try { all["power"] = Power.Read(); } catch (Exception e) { all["power"] = new JsonObject { ["error"] = e.ToString() }; }
+            problems.AddRange(NetFixStep.SelfChecks());
+            problems.AddRange(Running.SelfChecks());
+            problems.AddRange(AppProcessStep.SelfChecks());
             problems.AddRange(DownloadStep.SelfChecks());
             var (installerChecks, installerProblems) = InstallerSelfTest.Run();
             all["installers"] = installerChecks;
@@ -524,6 +539,9 @@ public class Handler(Sensors hw, int? appPid = null)
     /// Reads of HKCU go to the hive of the account the Rig app runs as, which isn't this process's own when someone else typed the admin password.
     readonly string? owner = appPid is int pid ? Native.ProcessUserSid(pid) : null;
 
+    /// The endpoint a sound test names: a speaker's or microphone's id, checked again where it's used.
+    static string Endpoint(JsonNode? p) => p?["endpoint"] is JsonValue v && v.TryGetValue(out string? id) && Audio.FlowOf(id) != null ? id : throw new RigException("That isn't a speaker's or microphone's id.");
+
     public static JsonNode? Hello() => Json.From(new { version = typeof(Handler).Assembly.GetName().Version?.ToString() ?? "0", elevated = Native.IsAdmin(), driver = Sensors.Driver() });
 
     public JsonNode? Handle(string method, JsonNode? p) => method switch
@@ -534,11 +552,14 @@ public class Handler(Sensors hw, int? appPid = null)
         "snapshot" => Json.From(hw.Snapshot()),
         "events" => Json.From(EventLogs.Read((long)Json.Num(p?["sinceMs"], 0), (int)Json.Num(p?["max"], EventLogs.MaxEvents))),
         "processes" => Json.From(Processes.Top((int)Json.Num(p?["top"], 8))),
+        "running" => Json.From(Running.Read()),
         "storage" => StorageScan.Read(p?["fresh"] is JsonValue fresh && fresh.TryGetValue(out bool f) && f),
         "cleanup.sizes" => Cleanup.Sizes(owner),
         "network" => NetworkCheck.Read(p?["start"] is JsonValue start && start.TryGetValue(out bool s) && s),
         "updates" => WindowsUpdates.Read(p?["start"] is JsonValue go && go.TryGetValue(out bool g) && g, p?["online"] is JsonValue on && on.TryGetValue(out bool o) && o),
-        "devices" => Json.From(Devices.Read()),
+        "devices" => Json.From(Devices.Read(owner)),
+        "audio.play" => Audio.Play(Endpoint(p)),
+        "audio.listen" => Audio.Listen(Endpoint(p)),
         "test.start" => PcTest.Start(p),
         "test.state" => PcTest.State(),
         "test.stop" => PcTest.Stop(),
@@ -549,7 +570,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "recorder.record" => RecordAsk.Edit(p),
         "read" => Reads.Read(p?["read"] as JsonObject, owner, commands.Value.WorkerRead),
         "protection.reverts" => Protections.Reverts(),
-        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "screen.classify" or "screen.act" or "screen.windows" or "screen.shot" or "screen.tree" or "screen.open" or "firmware.after" or "step.drift" or "step.folders" or "step.checkup" or "step.crashes" or "safeMode.state" => commands.Value.Handle(method, p),
+        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "screen.classify" or "screen.act" or "screen.windows" or "screen.shot" or "screen.tree" or "screen.open" or "firmware.after" or "step.drift" or "step.folders" or "step.checkup" or "step.crashes" or "step.displays" or "step.input" or "step.keep" or "step.space" or "step.dupes" or "step.power" or "safeMode.state" => commands.Value.Handle(method, p),
         _ => throw new RigException($"Rig's helper doesn't know \"{method}\"."),
     };
 }

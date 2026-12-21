@@ -539,7 +539,9 @@ describe("My PC's Safety tab", () => {
     location.hash = "safety";
     render(<RigApp client={new DemoClient()} />);
     const rows = within(await screen.findByRole("list", { name: "Safe and up to date" })).getAllByRole("listitem");
-    expect(rows.map((r) => r.className)).toEqual(["row", "row", "row", "row"]);
+    // Atlas backs nothing up: the Backup row was read and has nothing set up, so its dot is a ring.
+    expect(rows.map((r) => r.className)).toEqual(["row", "row", "row", "row mark-hollow"]);
+    expect(within(rows[3]).getByText("Nothing set up:")).toBeTruthy();
     // Every row looked the same: now each draws a dot, green when fine, terracotta for a look, a ring when not read.
     expect(at("pages/manuals.css", ".safety .rows > .row::before").background).toBe("var(--good-mark)");
     expect(at("pages/manuals.css", ".safety .rows > .row.mark-look::before").background).toBe("var(--look)");

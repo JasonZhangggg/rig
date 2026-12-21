@@ -28,5 +28,7 @@
 @import "./pages/devices.css";
 @import "./pages/security.css";
 @import "./pages/test.css";
+@import "./pages/sleep.css";
+@import "./pages/running.css";
 @import "./pages/ai.css";
 @import "./label-icons.css";
