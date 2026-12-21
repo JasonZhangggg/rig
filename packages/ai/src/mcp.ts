@@ -152,7 +152,7 @@ export class McpServer {
     if (name === "propose_script") return done(text("Rig shows a script for approval only in its own chat. Use add_custom_log, or tell the person to ask in Rig.", true), "Rig only shows scripts in its own chat");
     const prior = this.sessions.get(peerId);
     const s: ToolSession = {
-      tainted: true, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), looks: prior?.looks ?? [], question: "", round: 0, resumes: 0,
+      tainted: true, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(prior?.downloads ?? []), looks: prior?.looks ?? [], question: "", round: 0, resumes: 0,
     };
     this.sessions.set(peerId, s);
     let failed: string | undefined;

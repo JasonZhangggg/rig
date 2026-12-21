@@ -38,7 +38,8 @@ describe("what Ask is told about downloads", () => {
     expect(JSON.stringify(tool("propose_change").input_schema)).toContain("exactly as the maker's page gives it");
     expect(JSON.stringify(tool("show_steps").input_schema)).toContain("links");
     expect(SYSTEM).toContain("propose a {download} step");
-    expect(SYSTEM).toContain("The download step never runs the file. Once it's saved, running the installer is a red card of its own");
+    expect(SYSTEM).toContain("The download step never runs the file.");
+    expect(SYSTEM).toContain("Prefer {runInstaller} for a file a {download} step saved: a plain command running it is a weaker red card");
     expect(SYSTEM).not.toContain("never a download");
   });
 

@@ -183,6 +183,14 @@ public static class Signature
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
 
+    /// The signer's name when the file carries a valid signature of its own (empty when Windows won't name the signer), else
+    /// null. Never a catalog's: the installer step starts only a file signed in itself.
+    public static string? Embedded(string path)
+    {
+        try { return Valid(path) ? Subject(path) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException) { return null; }
+    }
+
     /// The signer's name when one of `catalogs` lists the file's hash and that catalog's own signature is valid, else null.
     /// For a driver package's .cat files, which Windows hasn't installed, so Signer can't find them.
     public static string? SignerIn(string path, IReadOnlyList<string> catalogs)

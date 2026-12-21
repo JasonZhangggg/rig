@@ -2,7 +2,7 @@
 // (AiData). Nothing here is signed: the device runs the AI itself, so it reads the PC right away and keeps each answer's
 // taint as a plain mark on the answer.
 
-import type { AiData, Change, ChatRequest, Manual, ReadNow } from "@rig/core";
+import { downloadPlace, makerUrl, type AiData, type Change, type ChatRequest, type Manual, type ReadNow } from "@rig/core";
 import type { ChatContext, Turn } from "./chat";
 import type { PageMatch } from "./manuals";
 
@@ -46,7 +46,8 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     } satisfies Partial<ChatContext> : {}),
     seal: async (_text, tainted) => (tainted ? SEAL.tainted : SEAL.clean),
   };
-  return { ctx, turn: { history: req.messages, tainted: historyTainted(req.messages), chat: req.chatId ?? "device" } };
+  const downloads = Array.isArray(req.downloads) ? [...new Set(req.downloads.flatMap((u) => (downloadPlace({ url: u }) ? [makerUrl(u)!.url] : [])))].slice(0, 50) : [];
+  return { ctx, turn: { history: req.messages, tainted: historyTainted(req.messages), chat: req.chatId ?? "device", ...(downloads.length ? { downloads } : {}) } };
 }
 
 /** The chat's manual search over the client's: the best pages, each with its whole text. `part` is a part key or kind. */

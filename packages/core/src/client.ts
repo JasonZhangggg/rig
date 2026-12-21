@@ -351,6 +351,11 @@ export interface RigClient {
   undoStep?(machineId: string, undoId: string, force?: boolean): Promise<UndoReply>;
   /** The protections that are off because of a change made here, after asking the helper which are back on. */
   reverts?(machineId: string): Promise<OpenRevert[]>;
+  /**
+   * Whether Windows is set to start in Safe Mode at the next restart (`next`, null when Rig can't tell) and whether this
+   * start is one (`now`). Null when the helper can't say. Only where changes can be made.
+   */
+  safeModeState?(machineId: string): Promise<{ next: boolean | null; now: boolean } | null>;
   /** Reads the person's own second choice to keep one of them off, for its own card; applyStep runs it. Only the Changes page's Keep it off button asks. */
   previewKeepOff?(machineId: string, changeId: string): Promise<PreviewReply>;
   /**
