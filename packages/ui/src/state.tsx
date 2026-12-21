@@ -4,7 +4,8 @@ import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, sys
 import { aiStore, type AiLink } from "./ai/store";
 import { goBack, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState } from "@rig/core";
+import { APP_OPENED, planActions, type PlanAct } from "./planActions";
+import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "running", "manuals", "safety", "devices", "test", "web", "signin", "settings"];
 
@@ -274,6 +275,8 @@ export interface Ctx {
   commandStep: (proposalId: string, index: number, act: "read" | "apply" | "undo" | "forceUndo") => Promise<void>;
   /** The person approved a script Rig proposed. Runs as admin only after Windows' own prompt. Never called by the chat. */
   approveScript: (messageId: string) => Promise<void>;
+  /** The one way a plan card reads, applies, checks, goes on after the restart or undoes its steps. Each change step still goes the way it would alone. */
+  plan: (messageId: string, act: PlanAct) => Promise<void>;
   /** The button under firmware setup steps, or on the board's BIOS tab (BIOS_TAB): read, restart in a minute (after Windows' own prompt), or cancel that restart. Takes nothing from the chat. */
   firmwareRestart: (messageId: string, act: "read" | "apply" | "cancel" | "reset") => Promise<void>;
   declineScript: (messageId: string) => void;
@@ -538,6 +541,29 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     return () => { live = false; stop(); stopRecordings(); };
   }, [client, chatStore, ui.pcId]);
 
+  // A plan that restarted the PC goes on once Windows has started again: the chat opens at it, and the plan card goes on
+  // from where it stopped. Only the newest few chats are looked at, from the store the desktop keeps them in.
+  useEffect(() => {
+    if (!ui.pcId || !client.bootedAt || !client.caps.applyChanges) return;
+    const id = ui.pcId;
+    let live = true;
+    void (async () => {
+      const list = await chatStore.list(id).catch(() => []);
+      for (const c of list.slice(0, 5)) {
+        const saved = await chatStore.get(id, c.id).catch(() => null);
+        const waiting = saved?.messages.find((x) => x.plan?.status === "restarting")?.plan;
+        if (!saved || !waiting) continue;
+        const booted = await client.bootedAt!(id).catch(() => null);
+        if (!live || !resumeDue(waiting, booted, APP_OPENED)) return;
+        savedChat.current = saved.messages;
+        setData((d) => (d.chatFor !== id || d.answering ? d : { ...d, chat: saved.messages, chatId: saved.id }));
+        if (!uiNow.current.askPanel && location.hash !== "#chat") location.hash = "chat";
+        return;
+      }
+    })();
+    return () => { live = false; };
+  }, [client, chatStore, ui.pcId]);
+
   // The Changes badge counts only what you haven't seen, and opening Changes clears it.
   const onChanges = ui.route === "changes";
   useEffect(() => {
@@ -654,12 +680,19 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   // The chat on screen is saved each time it settles: after an answer, and when a card on it changes. Not while Rig is
   // still answering, and not a chat that was just opened as it was saved.
   const savedChat = useRef<ChatMessage[] | null>(null);
+  /** What was saved last, as text: a chat rebuilt with the same words and cards isn't saved again. */
+  const savedText = useRef("");
   /** Saving failed once already, so the person has been told. */
   const saveFailed = useRef(false);
   useEffect(() => {
     const { chat, chatFor, answering } = data;
     if (!chatFor || answering || !chat.length || chat === savedChat.current || chat.some((m) => m.pending)) return;
     savedChat.current = chat;
+    // A card's change made while another update is drawn can come back as a new list with the same contents on each
+    // draw; saving it again would set the list of chats again, draw again, and never settle.
+    const text = `${chatFor}|${data.chatId ?? ""}|${JSON.stringify(chat)}`;
+    if (text === savedText.current) return;
+    savedText.current = text;
     const id = data.chatId ?? chat[0].id;
     const now = new Date().toISOString();
     const summary: ChatSummary = { id, machineId: chatFor, title: chatTitle(chat), startedAt: data.chats.find((c) => c.id === id)?.startedAt ?? now, updatedAt: now };
@@ -805,6 +838,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           edit((m) => ({ ...m, proposal: e.proposal }));
           if (!ab.signal.aborted) void autoApply(e.proposal, reply.id);
         }
+        else if (e.type === "plan") edit((m) => ({ ...m, plan: e.plan }));
         else if (e.type === "recording") edit((m) => ({ ...m, recording: e.request }));
         else if (e.type === "test") edit((m) => ({ ...m, test: e.request }));
         else if (e.type === "probe") edit((m) => ({ ...m, probe: e.op === "add" ? { op: "add", id: e.probe.id, label: e.probe.label, error: e.error } : { op: "remove", id: e.id, error: e.error } }));
@@ -1002,6 +1036,19 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           const what = act === "read" ? "check whether it can restart into BIOS setup" : act === "apply" ? "set the restart" : "cancel the restart";
           fail(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim());
         }
+      }),
+
+      plan: (messageId, a) => once(`plan:${messageId}:${a.kind}`, async () => {
+        const home = homeNow();
+        const onScreen = () => dataNow.current.chatFor === home.pc && chatOf(dataNow.current) === home.id;
+        await planActions({
+          client, pcId,
+          planOf: (id) => (onScreen() ? dataNow.current.chat.find((x) => x.id === id)?.plan : undefined),
+          patch: (id, f) => patchChat(home, (x) => (x.id === id && x.plan ? { ...x, plan: f(x.plan) } : x)),
+          toast, fail,
+          refreshChanges: async () => { const changes = await client.changes(pcId).catch(() => null); if (changes) setData((d) => ({ ...d, changes })); },
+          pcName: () => pcOf().name, pcKind: () => pcOf().kind,
+        })(messageId, a);
       }),
 
       declineProposal: (proposalId) => {

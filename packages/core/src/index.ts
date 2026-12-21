@@ -35,6 +35,8 @@ export * from "./gpu";
 export * from "./firmware";
 export * from "./bootDisk";
 export * from "./memoryTest";
+export * from "./restart";
+export * from "./plan";
 export * from "./protection";
 export { checkScript, rulesVersion, secondLook, type ScriptUse } from "./check";
 export * from "./client";
