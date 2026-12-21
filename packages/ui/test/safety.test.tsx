@@ -28,7 +28,7 @@ describe("safe and up to date", () => {
     expect(within(rows[1]).getByText("9 days old")).toBeTruthy();
     expect(within(rows[1]).getByText("Microsoft Defender, on, updated 9 days ago")).toBeTruthy();
     expect(within(rows[2]).getByText("On for every network")).toBeTruthy();
-    expect(within(rows[3]).getByText("File History copied 2 days ago")).toBeTruthy();
+    expect(within(rows[3]).getByText("File History copied 2 days ago, and a system image")).toBeTruthy();
     expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(1);
     // The verdict is the tab's title, and the one row that needs a look is its one filled button, at the foot.
     expect(screen.getByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();

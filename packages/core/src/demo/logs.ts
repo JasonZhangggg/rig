@@ -85,7 +85,7 @@ export function demoEvents(kind: Inventory["machine"]["kind"], now: number, sinc
   const list: RawEvent[] = [
     { t: reset, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
     { t: earlier, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
-    { t: at(2, 23, 12), log: "Application", source: "Application Error", id: 1000, level: "error", message: "Faulting application name: Discord.exe, version: 1.0.9171.0, faulting module name: discord_voice.node, exception code: 0xc0000005" },
+    { t: at(2, 23, 12), log: "Application", source: "Application Error", id: 1000, level: "error", message: "Faulting application name: Discord.exe, version: 1.0.9171.0, faulting module name: discord_voice.node, exception code: 0xc0000005, faulting module path: C:\\Users\\Alex\\AppData\\Local\\Discord\\app-1.0.9171\\modules\\discord_voice\\discord_voice.node" },
     { t: at(9, 7, 55), log: "System", source: "Microsoft-Windows-Kernel-Power", id: 41, level: "critical", message: "The system has rebooted without cleanly shutting down first. This error could be caused if the system stopped responding, crashed, or lost power unexpectedly." },
     { t: at(12, 18, 3), log: "System", source: "Service Control Manager", id: 7031, level: "error", message: "The Steam Client Service service terminated unexpectedly. It has done this 1 time(s)." },
     { t: at(15, 21, 47), log: "System", source: "Microsoft-Windows-WHEA-Logger", id: 19, level: "warning", message: "A corrected hardware error has occurred. Reported by component: Processor Core. Error Source: Corrected Machine Check." },

@@ -6,6 +6,8 @@ import type { ComputerCaller } from "./computer";
 import type { ComputerControls } from "./computerGate";
 import type { BootDiskRead } from "./bootDisk";
 import type { DriveCareRead } from "./driveCare";
+import type { SleepWakeView } from "./sleepWake";
+import type { RunningRead } from "./running";
 import type { ChangeDrift } from "./drift";
 import type { UpdatesCheck } from "./windowsUpdate";
 import type { ActionCall } from "./actions";
@@ -27,6 +29,7 @@ import type { ProbeSpec } from "./probes";
 import type { PcRead } from "./reads";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
+import type { DupeRead, SpaceFolder } from "./clearSpace";
 import type { KnownFolderRead } from "./moveFolders";
 import type { NetworkCheckReply } from "./network";
 import type { TestRequest, TestView, TestsOff } from "./pcTest";
@@ -35,6 +38,8 @@ import type { SoundFlow, SoundTestReply } from "./sound";
 import type { DriversReply } from "./drivers";
 import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
+import type { Plan } from "./plan";
+import type { PcReadResult } from "./reads";
 
 export interface Proposal {
   id: string;
@@ -85,9 +90,13 @@ export interface ChatMessage {
   firmwareStep?: number;
   /** The steps roll back with Windows' System Restore: the app offers a button that opens its window. */
   systemRestore?: boolean;
+  /** The steps share a report on a forum: the app offers its Share a report button under them. */
+  shareReport?: boolean;
   /** The app's own restart into firmware setup, offered under those steps: Rig's read, then what happened when the person pressed it. */
   restart?: RestartState;
   proposal?: Proposal;
+  /** A fix in several steps in a row, with a restart and a check after it: where it stands is kept here, with the chat. */
+  plan?: Plan;
   /** A recording Rig started with this answer. Its card follows the recording's live state. */
   recording?: RecordingRequest;
   /** A test Rig proposed with this answer ("Test my PC"). It runs only once the person presses Start on its card. */
@@ -155,9 +164,11 @@ export type ChatEvent =
    */
   | { type: "activity"; text: string; brief?: true }
   | { type: "sources"; sources: Source[] }
-  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. */
-  | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[] }
+  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. `shareReport`: they post a report, so the app offers Share a report. */
+  | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[]; shareReport?: true }
   | { type: "proposal"; proposal: Proposal }
+  /** Rig proposed a plan: several steps in a row, a restart and a check. Nothing runs until the person approves each step. Apps from before plans ignore it. */
+  | { type: "plan"; plan: Plan }
   /** Rig started a recording. `queued` means the PC picks it up the next time its app checks in. */
   | { type: "recording"; request: RecordingRequest; queued: boolean }
   /** Rig proposed a drive speed test or a load test. Nothing runs until the person presses Start. */
@@ -266,6 +277,16 @@ export interface RigClient {
    */
   knownFolders?(machineId: string): Promise<KnownFolderRead>;
   /**
+   * Desktop and demo: one folder's biggest children, each sized with what's below it, read by the helper's worker as the
+   * person, for the storage map's Biggest on this drive. Only reads; only for this PC. Missing on the website.
+   */
+  spaceFolder?(machineId: string, path: string): Promise<SpaceFolder>;
+  /**
+   * Desktop and demo: files with the same size and contents in the person's own folders and on other drives, read by the
+   * helper's worker as the person. Only reads; only for this PC. Missing on the website.
+   */
+  duplicates?(machineId: string): Promise<DupeRead>;
+  /**
    * Desktop and demo: how far a step that copies files (a folder move) has come while it runs, in bytes, or null when
    * none is copying. Read beside the running step, not through the helper, which is busy with it. Missing on the website.
    */
@@ -288,6 +309,14 @@ export interface RigClient {
    * was last optimized, for the storage map's drive rows. Only reads, as the person; only for this PC. Missing on the website.
    */
   driveCare?(machineId: string): Promise<DriveCareRead>;
+  /** What stops this PC sleeping now, what woke it lately, its wake timers and the devices allowed to wake it. Only in the Rig app on that PC. */
+  sleepWake?(machineId: string): Promise<SleepWakeView>;
+  /**
+   * Desktop and demo: every app running on the PC this moment, grouped the way Task Manager groups it, with what each
+   * uses, its windows and whether one isn't responding, for Logs' Right now view. Only reads; only for this PC. Missing
+   * on the website.
+   */
+  runningApps?(machineId: string): Promise<RunningRead>;
   /**
    * "Is it my PC or my internet?": reads the PC's network adapter and Wi-Fi, and pings its router and the internet from
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
@@ -353,6 +382,13 @@ export interface RigClient {
   conversation?(machineId: string): ChatMessage[];
   /** Where past conversations are kept on this device. The screens keep them in the browser when a client has none. */
   chatStore?: ChatStore;
+  /**
+   * Desktop and demo: runs reads that only look (a plan's Check step), each checked again first, through the helper as
+   * the person. Each answers with what it found or why it couldn't. Missing on the website.
+   */
+  readPc?(machineId: string, reads: PcRead[]): Promise<PcReadResult[]>;
+  /** Desktop and demo: when Windows last started on this PC, in ms, or null when it can't be read. A plan goes on after its restart from this. */
+  bootedAt?(machineId: string): Promise<number | null>;
   /** Has the helper read the current state for a command or native step and check it, so its card can show it. Only where changes can be made. */
   previewStep?(machineId: string, step: HelperStep, tainted: boolean): Promise<PreviewReply>;
   /** Reads what every Windows setting on the settings page is now. It only looks. `onPart` gets what is read so far as the read goes. Only where changes can be made. */

@@ -10,6 +10,7 @@ import { isPlaceholderName } from "./partNames";
 import { useUpgrades } from "./upgrades/PCUpgrades";
 import { SafetyTab } from "./safety/SafetyTab";
 import { DevicesTab } from "./devices/DevicesTab";
+import { SleepWakeTab } from "./sleep/SleepWakeTab";
 import { TestTab } from "./test/TestTab";
 import { UpgradesTab } from "./upgrades/Shop";
 import { Warm } from "../components/common";
@@ -21,7 +22,7 @@ import { ExplodeIcon, useHomeIssues, useMarkDone, useOpenIssue } from "./overvie
 export { limitWords };
 
 /** The tabs of My PC, each its own address so a link opens the right one. */
-const pcViews: [Route, string][] = [["pc", "Parts"], ["upgrades", "Upgrades"], ["manuals", "Manuals and drivers"], ["safety", "Safety"], ["devices", "Devices"], ["test", "Test"]];
+const pcViews: [Route, string][] = [["pc", "Parts"], ["upgrades", "Upgrades"], ["manuals", "Manuals and drivers"], ["safety", "Safety"], ["devices", "Devices"], ["sleep", "Sleep and wake"], ["test", "Test"]];
 
 export function PCPage() {
   const { ui, pc, set } = useApp();
@@ -100,7 +101,7 @@ export function PCPage() {
         )}
         {partsOpen && <PartsEditor onClose={() => { setPartsOpen(false); customizeBtn.current?.focus(); }} />}
       </div>
-      {view === "upgrades" ? <UpgradesTab ups={ups} said={sub} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : view === "devices" ? <DevicesTab /> : view === "test" ? <TestTab /> : (
+      {view === "upgrades" ? <UpgradesTab ups={ups} said={sub} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : view === "devices" ? <DevicesTab /> : view === "sleep" ? <SleepWakeTab /> : view === "test" ? <TestTab /> : (
       <div className="pc-view" ref={viewRef}>
         <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />

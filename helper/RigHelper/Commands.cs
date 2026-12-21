@@ -369,6 +369,9 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "safeMode.state": return SafeModeStep.State();
             case "step.drift": return Drift(p?["ids"]);
             case "step.folders": return Folders();
+            case "step.space": return WorkerJson(new JsonObject { ["kind"] = "space", ["path"] = Str(p?["path"]) });
+            case "step.dupes": return WorkerJson(new JsonObject { ["kind"] = "dupes" });
+            case "step.power": return Power.Read();
             case "screen.look":
                 return ScreenStep.LookFor(p, TestOnlyNativeOps, op =>
                 {
@@ -568,6 +571,15 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
     {
         using var person = Person.Find(appPid);
         var said = NativeWorker.Read(person, store, new JsonObject { ["kind"] = "folders" }, TestOnlyNativeOps);
+        if (!said.Ok) throw new RigException(said.Error);
+        return JsonNode.Parse(said.Result["text"]?.ToString() ?? "{}") ?? new JsonObject();
+    }
+
+    /// A read the worker makes as the person and answers as JSON: a folder's biggest children, duplicates (Space.cs).
+    JsonNode WorkerJson(JsonObject read)
+    {
+        using var person = Person.Find(appPid);
+        var said = NativeWorker.Read(person, store, read, TestOnlyNativeOps);
         if (!said.Ok) throw new RigException(said.Error);
         return JsonNode.Parse(said.Result["text"]?.ToString() ?? "{}") ?? new JsonObject();
     }
@@ -1007,6 +1019,11 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         }
         // The restart waits only a minute, so Cancel stops it before anything is read; the undo below checks that it stopped.
         if (step is NativeOpStep { Name: RestartToFirmwareStep.OpName })
+        {
+            try { Firmware.Shutdown("/a"); } catch (RigException) { }
+        }
+        // Likewise the restart into recovery options.
+        if (step is NativeOpStep { Name: RestartToRecoveryStep.OpName })
         {
             try { Firmware.Shutdown("/a"); } catch (RigException) { }
         }

@@ -440,6 +440,8 @@ describe("Rig's tools in your own Claude app", () => {
     expect(names).toEqual(expect.arrayContaining(["describe_pc", "read_pc", "propose_change", "show_steps"]));
     expect(names).not.toContain("propose_script");
     expect(names).not.toContain("cite");
+    // A plan needs Rig's own chat to keep its place across the restart.
+    expect(names).not.toContain("propose_plan");
     expect(await b.rpc("desk", "resources/list")).toMatchObject({ error: { code: -32601 } });
 
     b.disconnect("desk");
