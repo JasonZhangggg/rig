@@ -355,6 +355,81 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 /* A header or slot name on the PC's board ("F_PANEL") is a link-styled button in its sentence: it shows that spot on the board. */
 .linkish.board-name { font: inherit; font-weight: 500; }
 
+/* ---------- A plan: several steps in a row, a restart and a check ----------
+   One card. A segmented meter under the title shows how far it has come, then the steps on a vertical track: each
+   node in Rig's colour for its risk (green undoes easily, amber Rig can undo, red asks first, grey only reads), a
+   tick once done. The step that's next opens its own card inside, flat, as the same card it would be alone. */
+.plan-card { display: grid; gap: 10px; }
+.plan-card > .proposal-head { padding-bottom: 0; align-items: flex-start; }
+.plan-title { display: grid; gap: 2px; min-width: 0; }
+.plan-kicker { font: var(--t-label); color: var(--text-3); }
+.plan-why { margin: 0; color: var(--text-2); }
+.plan-meter { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; height: 5px; }
+.plan-meter i { border-radius: var(--r-pill); background: var(--line); }
+.plan-meter i.m-done { background: var(--good-mark); }
+.plan-meter i.m-now { background: var(--text); }
+.plan-meter i.m-warn { background: var(--look); }
+.plan-meter i.m-bad { background: var(--red); }
+.plan-meter i.m-next { background: var(--line); }
+.plan-mode { display: inline-flex; justify-self: start; gap: 2px; padding: 2px; border-radius: var(--r-btn); background: var(--well); }
+.plan-mode button { padding: 4px 10px; border: 0; border-radius: calc(var(--r-btn) - 2px); background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.plan-mode button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+.plan-note { position: relative; margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.plan-note::before { content: ""; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
+.plan-note.is-ok::before { background: var(--good-mark); }
+.plan-note.is-warn::before { background: var(--look); }
+.plan-track { display: grid; gap: 0; margin: 2px 0 0; padding: 0; list-style: none; }
+.plan-step { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 0 0 14px; }
+.plan-step:last-child { padding-bottom: 0; }
+/* The line between nodes, green once the step above it is done. */
+.plan-step::before { content: ""; position: absolute; left: 10px; top: 24px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--line); }
+.plan-step:last-child::before { display: none; }
+.plan-step.is-done::before { background: var(--good-mark); }
+.plan-node { position: relative; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-weight: 600; background: var(--surface); color: var(--text-2); box-shadow: inset 0 0 0 2px var(--line-strong); }
+.plan-step.tone-ok .plan-node { box-shadow: inset 0 0 0 2px var(--good-mark); }
+.plan-step.tone-warn .plan-node { box-shadow: inset 0 0 0 2px var(--look); }
+.plan-step.tone-bad .plan-node { box-shadow: inset 0 0 0 2px var(--red); }
+.plan-step.tone-info .plan-node { box-shadow: inset 0 0 0 2px var(--know); }
+.plan-step.is-now .plan-node { box-shadow: inset 0 0 0 2px var(--text), 0 0 0 3px var(--hover); color: var(--text); }
+.plan-step.is-done .plan-node { background: var(--good-mark); color: var(--on-good); box-shadow: none; }
+.plan-step.is-bad .plan-node { background: var(--red); color: var(--on-red); box-shadow: none; }
+.plan-step.is-restart .plan-node { font-size: 13px; }
+.plan-step.is-undone .plan-node { color: var(--text-3); box-shadow: inset 0 0 0 2px var(--line); }
+.plan-body { display: grid; gap: 6px; min-width: 0; padding-top: 1px; }
+.plan-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.plan-line b { font-weight: 500; }
+.plan-step.is-next .plan-line b, .plan-step.is-undone .plan-line b { color: var(--text-2); font-weight: 400; }
+.plan-step.is-undone .plan-line b { text-decoration: line-through; }
+.plan-line .chip { font-size: 12px; }
+.plan-state { margin-left: auto; font: var(--t-label); color: var(--text-3); }
+.plan-state.is-next { color: var(--text); }
+.plan-step.is-done .plan-state { color: var(--ok); }
+.plan-step.is-bad .plan-state { color: var(--red-text); }
+.plan-rows { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--text-2); }
+.plan-rows li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.plan-rows li > span:first-child { color: var(--text-3); }
+.plan-rows s { color: var(--text-3); }
+.plan-rows b { font-weight: 500; color: var(--text); }
+.plan-check { display: grid; gap: 6px; padding: 8px 10px; border-radius: var(--r); background: var(--card-well); }
+.plan-check table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.plan-check :is(th, td) { padding: 3px 8px 3px 0; text-align: left; vertical-align: baseline; }
+.plan-check thead th { font: var(--t-label); color: var(--text-3); }
+.plan-check tbody th { font-weight: 500; }
+.plan-check td:nth-child(2) { color: var(--text-2); }
+.plan-check td:nth-child(3) { font-weight: 500; }
+.plan-check td:last-child { text-align: right; white-space: nowrap; }
+.plan-check .faint { margin: 0; font-size: 12px; }
+/* The next step's own card sits flat inside the plan's, under a hairline. */
+.plan-body .step-card { padding: 10px 0 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
+.plan-act { margin-top: 0; }
+.plan-together { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r); background: var(--hi-wash); }
+.plan-together .proposal-foot { border-top: 0; padding-top: 4px; }
+.plan-undo { margin-top: 0; }
+@media (max-width: 760px) {
+  .plan-mode { justify-self: stretch; }
+  .plan-mode button { flex: 1; min-height: 40px; }
+  .plan-state { margin-left: 0; }
+}
 /* ---------- Computer use: the mode beside Send, the cards in the answer, and Stop while Rig drives an app ---------- */
 .mode-pick { position: relative; flex: none; align-self: flex-end; }
 .mode-pick-btn { display: inline-flex; align-items: center; gap: 2px; height: var(--ctl); padding: 0 6px 0 9px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }

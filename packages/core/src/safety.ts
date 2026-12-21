@@ -9,6 +9,7 @@ import type { PC } from "./model";
 import { machineWord } from "./machineWord";
 import type { RecoveryFacts } from "./recovery";
 import type { UpdateList } from "./windowsUpdate";
+import type { FileHistoryFacts, SystemImage } from "./backups";
 
 /** One antivirus Windows Security Center knows about. `upToDate` is missing when Security Center didn't say. */
 export interface AntivirusProduct { name: string; enabled: boolean; upToDate?: boolean }
@@ -52,6 +53,10 @@ export interface BackupStatus {
   fileHistoryAt?: number;
   /** The folders OneDrive keeps a copy of ("Desktop", "Documents", "Pictures"). Empty: none. Missing: couldn't be read. */
   oneDrive?: string[];
+  /** File History's own state and drive, read as the person (backups.ts). Missing: couldn't be read, or an older helper. */
+  fileHistory?: FileHistoryFacts;
+  /** System images Windows Backup and Restore made, newest per drive. Empty: none found. Missing: not read. */
+  images?: SystemImage[];
 }
 
 /**
@@ -264,12 +269,14 @@ function firewall(f: FirewallStatus | undefined, w: string): Check {
 
 function backup(b: BackupStatus | undefined, now: number): Check {
   const action = "Ask about backup";
-  if (!b || (b.oneDrive == null && b.fileHistoryAt == null)) {
+  if (!b || (b.oneDrive == null && b.fileHistoryAt == null && b.fileHistory == null)) {
     return { state: "unknown", line: "Rig couldn't tell", why: "Rig looks for File History and OneDrive's folder backup, and couldn't read either.", action, ask: "What's the easiest way to back up my files on Windows?" };
   }
   const parts: string[] = [];
   if (b.oneDrive?.length) parts.push(`OneDrive keeps ${list(b.oneDrive)}`);
   if (b.fileHistoryAt != null) parts.push(`File History copied ${dayWords(b.fileHistoryAt, now)}`);
+  else if (b.fileHistory?.state === "on") parts.push("File History is on");
+  if (b.images?.length) parts.push("a system image");
   if (parts.length) {
     return { state: "ok", line: parts.join(", and "), why: "A copy of your files lives somewhere else, so a failed drive doesn't take them with it.", action, ask: "Is my backup enough if my drive fails?" };
   }

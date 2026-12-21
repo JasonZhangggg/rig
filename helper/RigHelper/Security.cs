@@ -302,8 +302,11 @@ public static class Security
             if (software == null) return null;
             var oneDrive = OneDrive(software);
             long? fileHistory = FileHistory(software);
-            if (oneDrive == null && fileHistory == null) return null;
-            return new { fileHistoryAt = fileHistory, oneDrive };
+            // File History's own state, as the person, and any system image on a drive (Backup.cs).
+            var fh = global::Rig.Helper.Backup.FileHistoryFacts(owner);
+            var images = global::Rig.Helper.Backup.Images();
+            if (oneDrive == null && fileHistory == null && fh == null) return null;
+            return new { fileHistoryAt = fileHistory, oneDrive, fileHistory = fh, images };
         }
         catch { return null; }
     }
