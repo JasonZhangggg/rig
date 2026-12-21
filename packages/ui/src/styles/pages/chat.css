@@ -428,8 +428,10 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 /* Watch for it and check back: a bar that runs to its day, when it happened, and a check's before → after. */
 .watch-card .watch-body { display: grid; gap: 10px; padding: 2px 0 8px; }
 .watch-card .watch-line { margin: 0; }
-.watch-bar { height: 6px; border-radius: var(--r-pill); background: var(--well); overflow: hidden; }
-.watch-bar span { display: block; height: 100%; border-radius: inherit; background: var(--good); }
+.watch-run { display: grid; gap: 4px; }
+.watch-bar { height: 6px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.watch-bar span { display: block; min-width: 6px; height: 100%; border-radius: inherit; background: var(--good); }
+.watch-ends { display: flex; justify-content: space-between; font-size: 12px; }
 .watch-hits { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-2); }
 .watch-hits li { display: flex; align-items: center; gap: 8px; }
 .watch-hits .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }

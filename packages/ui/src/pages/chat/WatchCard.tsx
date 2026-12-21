@@ -61,7 +61,12 @@ export function WatchCard({ m }: { m: ChatMessage }) {
           <p className="watch-line">{w.mode === "check"
             ? <>Rig counts {w.label} since {w.change ? <b>{w.change.title}</b> : "it began"}, against as many days before, and tells you on {day(w.endsAt)}.</>
             : <>Each time it happens until {day(w.endsAt)}, a notification brings you back here.</>}</p>
-          {w.state === "watching" && <div className="watch-bar" role="progressbar" aria-label="Time watched" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share(w, now) * 100)}><span style={{ width: `${share(w, now) * 100}%` }} /></div>}
+          {w.state === "watching" && (
+            <div className="watch-run">
+              <div className="watch-bar" role="progressbar" aria-label="Time watched" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share(w, now) * 100)}><span style={{ width: `${share(w, now) * 100}%` }} /></div>
+              <div className="watch-ends faint"><span>Began {day(w.createdAt)}</span><span>{w.mode === "check" ? "Result" : "Ends"} {day(w.endsAt)}</span></div>
+            </div>
+          )}
           {w.mode === "tell" && (w.hits.length
             ? <ul className="watch-hits" aria-label="When it happened">{w.hits.slice(0, 5).map((t) => <li key={t}><span className="dot warn" aria-hidden="true" />{when(t)}</li>)}</ul>
             : <p className="faint watch-none">Not seen yet.</p>)}

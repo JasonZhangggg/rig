@@ -11,7 +11,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
 
 const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
-const LOG = "12:00:01 Starting game\n12:00:04 Loading textures\n12:00:09 ERROR: Access violation in d3d12core.dll at 0x00007FF6A1B2\n12:00:09 Shutting down\n";
+const LOG = "12:00:01 Starting game\n12:00:04 Loading textures\n12:00:09 ERROR: Access violation in d3d12core.dll at 0x00007FF6A1B2\n12:00:09 Writing crash dump\n";
 
 class Keeps extends DemoClient {
   sent: ChatMessage[][] = [];
@@ -44,7 +44,7 @@ describe("show Ask a screenshot or a file", () => {
     pick([new File([LOG], "crash.log", { type: "" })]);
     const chips = await waitFor(() => composerChips());
     expect(chips.getByText("crash.log")).toBeTruthy();
-    expect(chips.getByText("Text · 140 bytes")).toBeTruthy();
+    expect(chips.getByText("Text · 145 bytes")).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Why does my game crash?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     // The question carries it, read once here, and the box is empty again.
