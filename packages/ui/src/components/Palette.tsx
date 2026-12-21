@@ -31,6 +31,7 @@ const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
   chat: [`Ask Rig anything about your ${word}`, "ask chat help question"],
   logs: ["Every sensor, live or back to the last month", "logs readings live now real time realtime sensors temperature history temps heat chart graph day week month usage load cpu gpu memory ram fans performance task manager hwmonitor recordings recorded background log closer look custom log yesterday"],
   events: ["In Logs: everything that happened, newest first", "events log feed tail alerts windows event log crash crashed crashes crashing errors blue screen bsod stop error driver shutdown restarted rebooted problems closer look freeze froze frozen freezing hang hung"],
+  running: ["In Logs: what each app is using right now, with End and Lower priority", "right now running apps processes task manager end task kill close app frozen froze not responding hung stuck slow cpu hog processor memory ram disk graphics network priority lower priority"],
   changes: ["What Rig or you changed, with undo", "changes undo fixes applied review"],
   tune: [`Make your ${word} faster or quieter, and see what each change gained`, "tune faster speed speed up slow quiet quieter noise noisy loud fan fans startup background apps widgets power plan boost performance optimize lighter memory"],
   settings: ["Appearance, units, notifications and your account", "settings preferences options"],

@@ -16,6 +16,7 @@ import { CopyButton } from "../components/Copy";
 import { useBoardLinks, type BoardLinks } from "./board/boardStage";
 import { Activity, Thinking } from "./chat/Activity";
 import { ProposalCard } from "./chat/ProposalCard";
+import { PlanCard } from "./chat/PlanCard";
 import { AskInClaude } from "./chat/AskInClaude";
 import { AiFix } from "./chat/AiFix";
 import { AiWith } from "../ai/AiNeeded";
@@ -253,6 +254,7 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
         {m.sources && <Sources sources={m.sources} />}
         {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit), m.links && makerLinks(m.links))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
         {m.proposal && <ProposalCard p={m.proposal} />}
+        {m.plan && <PlanCard m={m as ChatMessage & { plan: NonNullable<ChatMessage["plan"]> }} />}
         {m.recording && <RecordingCard request={m.recording} />}
         {m.test && <TestCard req={m.test} />}
         {m.probe && <ProbeNote m={m} />}

@@ -33,6 +33,7 @@ public static class BootDiskSelfTest
         Check("memory test at the next restart: only bcdedit /bootsequence {memdiag}, and undo removes it", NextRestart);
         Check("memory test now: the restart waits a minute, Cancel stops it and takes the test off", RestartNow);
         Check("memory test through the helper's approval with admin rights, with stand-ins", () => Approved());
+        Check("a plan's restart: only shutdown /r /t 60, and Cancel is shutdown /a", PlanRestart);
         Check("disk to GPT: what is refused, the check before, the conversion by number, the read back, no undo", Gpt);
         Check("a native op's MayChange lets only its own never-list item change", MayChange);
         int passed = checks.Count(c => c?["ok"]?.GetValue<bool>() == true);
@@ -127,6 +128,33 @@ public static class BootDiskSelfTest
         try { step.Apply(op); } catch (RigException e) { threw = e.Message; }
         if (threw != "A restart or shut down is already waiting on this PC, so Rig set nothing." || BootDisk.Sequence().Count != 0) yield return $"with a restart waiting it said {threw} and left {string.Join(",", BootDisk.Sequence())}";
         if (string.Join(" | ", ran) != "bcdedit.exe /bootsequence {memdiag} | shutdown.exe /r /t 60 | bcdedit.exe /bootsequence {memdiag} /remove") yield return $"with a restart waiting it ran {string.Join(" | ", ran)}";
+    }
+
+    static IEnumerable<string> PlanRestart()
+    {
+        var ran = StandIn();
+        var step = new RestartStep();
+        var found = step.Check(new JsonObject { ["name"] = RestartStep.OpName, ["extra"] = "dropped" });
+        if (found.Tier != 3 || found.Op.ToJsonString() != "{\"name\":\"restart\"}" || found.MayChange is { Count: > 0 }) yield return $"the check: tier {found.Tier}, op {found.Op.ToJsonString()}, may change {string.Join(",", found.MayChange ?? [])}";
+        if (step.Preview(found.Op) != "Restart: in 1 minute, with Cancel") yield return $"the preview reads {step.Preview(found.Op)}";
+        var back = step.Apply(found.Op);
+        if (string.Join(" | ", ran) != "shutdown.exe /r /t 60") yield return $"apply ran {string.Join(" | ", ran)}";
+        ran.Clear();
+        step.Undo(found.Op, back);
+        if (string.Join(" | ", ran) != "shutdown.exe /a") yield return $"Cancel ran {string.Join(" | ", ran)}";
+
+        // Nothing waiting any more (it already restarted) is fine for Cancel.
+        ran = StandIn(new() { ["shutdown.exe /a"] = 1116 });
+        string? threw = null;
+        try { step.Undo(found.Op, back); } catch (RigException e) { threw = e.Message; }
+        if (threw != null) yield return $"Cancel with nothing waiting said {threw}";
+
+        // A restart already waiting: nothing is set, in plain words.
+        ran = StandIn(new() { ["shutdown.exe /r"] = 1190 });
+        threw = null;
+        try { step.Apply(found.Op); } catch (RigException e) { threw = e.Message; }
+        if (threw != "A restart or shut down is already waiting on this PC, so Rig set nothing.") yield return $"with a restart waiting it said {threw}";
+        if (ran.Any(r => r.StartsWith("bcdedit", StringComparison.Ordinal))) yield return $"it touched the boot settings: {string.Join(" | ", ran)}";
     }
 
     static IEnumerable<string> Approved()

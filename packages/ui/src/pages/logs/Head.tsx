@@ -4,7 +4,7 @@ import { useActions, useUI } from "../../state";
 import { RecordMenu } from "./Recorder";
 
 /** The views of the Logs page, each its own address so a link opens the right one. The older "#history" opens Readings. */
-export const logViews: [Route, string][] = [["logs", "Readings"], ["events", "Events"], ["recorded", "Recordings"], ["games", "Games"]];
+export const logViews: [Route, string][] = [["logs", "Readings"], ["running", "Right now"], ["events", "Events"], ["recorded", "Recordings"], ["games", "Games"]];
 const viewOf = (r: Route): Route => (r === "history" ? "logs" : r);
 export const isLogView = (r: Route) => logViews.some(([v]) => v === viewOf(r));
 
