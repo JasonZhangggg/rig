@@ -179,7 +179,8 @@
 .gr-to { font-weight: 600; }
 .gr-row.is-ready .gr-to { color: var(--text-2); font-weight: 500; }
 .gr-note { flex-basis: 100%; font-size: 12px; }
-.gr-act { justify-self: end; }
+/* A fixed width, so the values line up down the list whether or not a row has a button. */
+.gr-act { justify-self: end; display: flex; justify-content: flex-end; min-width: 7em; }
 .gr-card { grid-column: 2 / -1; margin-top: 6px; }
 @media (max-width: 760px) {
   .gr-row { grid-template-columns: 10px minmax(0, 1fr) auto; }
