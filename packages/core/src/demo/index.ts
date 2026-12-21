@@ -43,6 +43,13 @@ import { Recorder } from "../recorder";
 import { checkRequest, cleanEvents, cleanProcesses, eventTitle, limitsOf, toInfo, toRequest, type RawEvent, type Recording, type RecordingInfo } from "../recordings";
 import { appLink, stretchWords } from "../appLink";
 import { cardChip, mainDrive } from "../limits";
+import { cleanAttachments, shortName, type Attachment } from "../attachments";
+import { adminReadSays, type AdminReadAsk } from "../adminRead";
+import { DEMO_FEATURES_READ, demoFeatures } from "./features";
+import { WatchKeeper, checkWatch, watchResult, type Watch } from "../watches";
+
+/** The demo watch that checked back after Atlas restarted by itself. */
+export const DEMO_RESTART_WATCH = "w-demo-restart";
 import { demoBackground } from "./background";
 import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRead, demoRecording } from "./logs";
@@ -1349,6 +1356,109 @@ export class DemoClient implements RigClient {
     }
   }
 
+  /**
+   * What the demo says about pictures and files on a question. A log is really read: its last line that reports an error
+   * is quoted. The demo can't look at pictures, so it says so instead of making something up.
+   */
+  private async attachedDemo(files: Attachment[], doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>, onEvent: (e: ChatEvent) => void) {
+    const texts = files.filter((f) => f.kind === "text"), pictures = files.filter((f) => f.kind === "image");
+    const parts: string[] = [];
+    for (const f of texts) {
+      await doing(`Reading ${shortName(f.name)}`);
+      const lines = f.data.split("\n").map((l) => l.trim()).filter(Boolean);
+      // The last line that names an error beats one that only mentions a crash, like "Writing crash dump".
+      const last = (re: RegExp) => [...lines].reverse().find((l) => re.test(l));
+      const bad = last(/\b(error|exception|fatal|access violation|0x[0-9a-f]{8})/i) ?? last(/\b(fail(ed|ure)?|crash(ed)?)\b/i);
+      parts.push(bad
+        ? `The last problem ${shortName(f.name)} reports is near its end:\n\n“${bad.slice(0, 200)}”\n\nThat's the line to search for, or to show the game's or app's support.`
+        : `${shortName(f.name)} has ${lines.length} lines and none of them reports an error. If the problem happened after it was written, start the game or app again, let it go wrong, and attach the log once more.`);
+    }
+    if (pictures.length) {
+      await doing(pictures.length === 1 ? `Looking at ${shortName(pictures[0].name)}` : `Looking at ${pictures.length} pictures`);
+      parts.push(`This is the demo, so Rig can't look at ${pictures.length === 1 ? "your picture" : "your pictures"}. In the Rig app your own Claude reads ${pictures.length === 1 ? "it" : "them"}: the error's words, a blue screen's stop code, what a settings page shows.`);
+    }
+    await say(parts.join("\n\n"));
+    onEvent({ type: "sources", sources: files.map((f) => ({ label: shortName(f.name), kind: "Attached" as const })) });
+  }
+
+  /** The demo's watch_for: tell each time the screen goes black (a graphics driver reset) or any crash, or check back in a week. */
+  private async watchDemo(id: string, q: string, chatId: string | undefined, doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>, onEvent: (e: ChatEvent) => void) {
+    const check = /check back|did (the|that|my) fix work/.test(q);
+    const what = /black|screen|driver|graphics/.test(q) ? "driverReset" : /blue ?screen/.test(q) ? "blueScreen" : "problems";
+    const changes = await this.changes(id);
+    const last = check ? changes.find((c) => c.status === "applied") : undefined;
+    const w = checkWatch({ what, mode: check ? "check" : "tell", days: 7, ...(last ? { change_id: last.id } : {}) }, { id: `w-${uid()}`, machineId: id, ...(chatId ? { chatId } : {}), now: Date.now(), changes });
+    if (typeof w === "string") { await say("Rig couldn't set that up."); return; }
+    await doing("Setting up a watch");
+    const error = await this.addWatch(id, w).then(() => undefined, (e: unknown) => (e instanceof Error ? e.message : String(e)));
+    onEvent({ type: "watch", watch: w, ...(error ? { error } : {}) });
+    const ends = new Date(w.endsAt).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    await say(check
+      ? `I'll check back on ${ends}: Rig counts ${w.label} since ${last ? `"${last.title}"` : "today"} against the week before, and a notification brings you back here with the result.`
+      : `I'll watch for ${w.label} until ${ends}. Each time it happens, a notification brings you back to this chat.`);
+  }
+
+  /** The demo's "Look with admin rights": Windows' features list, shown only once the person presses Look. */
+  private async adminReadDemo(laptop: boolean, doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
+    const script = DEMO_FEATURES_READ;
+    await doing("Checking which Windows features are on");
+    await say("Windows shows its list of features only to administrators, so Rig needs to look with admin rights. It only reads the list and changes nothing.\n\n");
+    const card: AdminReadAsk = { id: `ar-${uid()}`, script, says: adminReadSays(script), state: "waiting" };
+    onEvent({ type: "adminRead", ask: card });
+    await doing("Waiting for you to look with admin rights");
+    const yes = await new Promise<boolean>((resolve) => {
+      const stop = () => { this.adminAsks.delete(card.id); resolve(false); };
+      signal?.addEventListener("abort", stop, { once: true });
+      this.adminAsks.set(card.id, (y) => { signal?.removeEventListener("abort", stop); this.adminAsks.delete(card.id); resolve(y); });
+    });
+    if (signal?.aborted) return;
+    if (!yes) {
+      onEvent({ type: "adminRead", ask: { ...card, state: "declined" } });
+      await say("Without admin rights Rig can't see the list. You can see it yourself: press the Windows key, type \"Turn Windows features on or off\" and open it; a ticked box is on.");
+      return;
+    }
+    onEvent({ type: "adminRead", ask: { ...card, state: "looking" } });
+    await doing("Reading Windows' features with admin rights");
+    await sleep(600 * DemoClient.pace);
+    onEvent({ type: "adminRead", ask: { ...card, state: "done" } });
+    const list = demoFeatures(laptop);
+    await say(`Here's what's on:\n\n${list.map((f) => `- **${f.name}**: ${f.on ? "on" : "off"}. ${f.what}`).join("\n")}\n\n${list.find((f) => f.name.startsWith("Windows Subsystem"))?.on ? "WSL is ready to use." : "WSL isn't on yet. It needs Windows Subsystem for Linux and Virtual Machine Platform, then a restart."}`);
+  }
+
+  // ----- Watches -----
+  private watchKeepers = new Map<string, WatchKeeper>();
+  private keeper(id: string): WatchKeeper {
+    let k = this.watchKeepers.get(id);
+    if (!k) {
+      let kept: Watch[] = [];
+      let seeded = false;
+      k = new WatchKeeper({
+        get: async () => {
+          // Atlas checked back after it restarted by itself (a past chat): no sudden shutdown since.
+          if (!seeded && this.pcs[id]?.inv.machine.kind === "tower") {
+            seeded = true;
+            const now = Date.now();
+            const seed: Watch = { id: DEMO_RESTART_WATCH, machineId: id, chatId: "demo-past-restart", what: "shutdown", label: "sudden shutdowns", mode: "check", createdAt: now - 8 * 864e5, endsAt: now - 3_600_000, since: now - 8 * 864e5, hits: [], state: "watching" };
+            const events = await this.events(id);
+            kept = [{ ...seed, state: "done", result: watchResult(seed, events, () => [], now - 3_600_000) }];
+          }
+          return kept;
+        },
+        set: async (v) => { kept = v; }, now: () => Date.now(), notify: () => {},
+      });
+      this.watchKeepers.set(id, k);
+    }
+    return k;
+  }
+  async watches(id: string): Promise<Watch[]> { const k = this.keeper(id); return k.step(await this.events(id), () => []); }
+  async addWatch(id: string, w: Watch): Promise<Watch> { return this.keeper(id).add({ ...w, machineId: id }); }
+  async stopWatch(id: string, wid: string) { await this.keeper(id).stop(wid); }
+  async seenWatch(id: string, wid: string) { await this.keeper(id).seen(wid); }
+
+  /** The person's Look or Not now on a demo "Look with admin rights" card. */
+  answerAdminRead(askId: string, yes: boolean) { this.adminAsks.get(askId)?.(yes); }
+  private adminAsks = new Map<string, (yes: boolean) => void>();
+
   async chat(id: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
     const p = this.pcs[id];
     const q = history[history.length - 1]?.text.toLowerCase() ?? "";
@@ -1366,8 +1476,15 @@ export class DemoClient implements RigClient {
     const answer = demoAnswer(history[history.length - 1]?.text ?? "", this.view(id), p.inv);
     const optaneAsk = optaneOptionAsked(q);
     const optane = optaneAsk ? this.view(id).optane : undefined;
+    const attached = cleanAttachments(history[history.length - 1]?.attachments);
     const stutter = /stutter/.test(q) ? this.stutterPlan(id) : null;
-    if (stutter) {
+    if (attached.length) {
+      await this.attachedDemo(attached, doing, say, onEvent);
+    } else if (/tell me if|let me know if|check back|did (the|that|my) fix work|if it happens again|watch for/.test(q)) {
+      await this.watchDemo(id, q, history.find((m) => m.from === "you")?.id, doing, say, onEvent);
+    } else if (/windows features|optional features|which features|(wsl|hyper-v|windows sandbox|\.net 3\.5|virtual machine platform)\b.*\b(on|installed|turned on|enabled)\b/.test(q)) {
+      await this.adminReadDemo(p.inv.machine.kind === "laptop", doing, say, onEvent, signal);
+    } else if (stutter) {
       await doing("Reading Game Mode and the power plan");
       const off = !p.facts.gameMode;
       await say(`Stutter in games often comes from two settings on ${p.id.name ?? "this PC"}: ${off ? "Game Mode is off, so Windows doesn't put the game first, and " : ""}the power plan is ${p.facts.powerPlans.find((x) => x.active)?.name ?? "Balanced"}, which lets the processor slow down between frames. Here's a plan: ${off ? "turn Game Mode on, " : ""}switch to High performance, restart so it all takes hold, then Rig checks again.`);

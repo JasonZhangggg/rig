@@ -1,5 +1,5 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { cleanAskContext, makerLinks, makerUrl, type ChatMessage, type MakerLink } from "@rig/core";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { cleanAdminReads, cleanAskContext, cleanAttachments, makerLinks, makerUrl, type ChatMessage, type MakerLink } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
 import { TestCard } from "./chat/TestCard";
@@ -16,6 +16,9 @@ import { CopyButton } from "../components/Copy";
 import { useBoardLinks, type BoardLinks } from "./board/boardStage";
 import { Activity, Thinking } from "./chat/Activity";
 import { ProposalCard } from "./chat/ProposalCard";
+import { AttachmentChips } from "./chat/AttachmentChips";
+import { AdminReadCard } from "./chat/AdminReadCard";
+import { CheckBack, CheckBackCards, WatchCard } from "./chat/WatchCard";
 import { PlanCard } from "./chat/PlanCard";
 import { AskInClaude } from "./chat/AskInClaude";
 import { AiFix } from "./chat/AiFix";
@@ -34,7 +37,7 @@ export function Chat({ panel = false }: { panel?: boolean }) {
 function AskRig({ panel }: { panel: boolean }) {
   const { client, clearChat } = useActions();
   const pc = useStillPC();
-  const data = useData("answering", "chat");
+  const data = useData("answering", "chat", "chatId");
   const starters = useStarters();
   const box = useRef<HTMLTextAreaElement>(null);
   const empty = data.chat.length === 0;
@@ -49,6 +52,8 @@ function AskRig({ panel }: { panel: boolean }) {
   const blocked = !!store?.askBlock(state);
   const next = data.answering || blocked ? [] : notAsked(starters, data.chat);
   const chatId = data.chat.find((m) => m.from === "you")?.id;
+  const watchIds = data.chat.flatMap((m) => (m.watch ? [m.watch.id] : [])).join(" ");
+  const shownWatches = useMemo(() => new Set(watchIds.split(" ").filter(Boolean)), [watchIds]);
   const startOver = () => { if (chatId) client.computer?.forget(chatId); clearChat(); box.current?.focus(); };
   const [leaving, setLeaving, glide] = useHandOff(empty);
   // Beside a page, the page keeps its own title as the one top heading.
@@ -68,7 +73,7 @@ function AskRig({ panel }: { panel: boolean }) {
             <Title className="sr-only">Ask Rig about {pc.name}</Title>
             <Part className="sr-only">Conversation</Part>
             <div className="thread">
-              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} board={board} />)}
+              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} board={board} chatId={data.chatId ?? data.chat[0]?.id ?? null} shown={shownWatches} />)}
               <ComputerCards chat={chatId ?? ""} />
             </div>
           </>
@@ -218,18 +223,20 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean, area: RefObje
  * One message. While Rig writes, only the message being written is a new object, so the ones above it, change cards
  * and all, aren't drawn again for every word.
  */
-const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessage; last: boolean; fresh: boolean; board: BoardLinks | null }) {
+const Message = memo(function Message({ m, last, fresh, board, chatId, shown }: { m: ChatMessage; last: boolean; fresh: boolean; board: BoardLinks | null; chatId: string | null; shown: ReadonlySet<string> }) {
   const inUnit = useTempText();
   const isNew = fresh ? " is-new" : "";
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
   if (m.from === "you") {
     const about = cleanAskContext(m.context).filter((c) => c.label);
+    const files = cleanAttachments(m.attachments);
     return (
       <>
         <span className="sr-only">You asked:</span>
-        <div className={`msg you${isNew}`}>
+        <div className={`msg you${isNew}${files.length ? " has-files" : ""}`}>
           {about.length > 0 && <ul className="msg-about" aria-label="About">{about.map((c, i) => <li key={i} className="about-chip">{inUnit(c.label)}</li>)}</ul>}
-          <div className="bubble">{m.text}</div>
+          {files.length > 0 && <AttachmentChips files={files} label="You attached" />}
+          {m.text.trim() && <div className="bubble">{m.text}</div>}
         </div>
       </>
     );
@@ -253,7 +260,10 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
         {m.steps && m.shareReport && <ShareReportOffer />}
         {m.sources && <Sources sources={m.sources} />}
         {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit), m.links && makerLinks(m.links))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
+        {cleanAdminReads(m.adminReads).map((a) => <AdminReadCard key={a.id} a={a} live={!!m.pending} />)}
         {m.proposal && <ProposalCard p={m.proposal} />}
+        {m.proposal && !m.pending && <><CheckBackCards p={m.proposal} skip={shown} /><CheckBack p={m.proposal} chatId={chatId} /></>}
+        {m.watch && <WatchCard m={m} />}
         {m.plan && <PlanCard m={m as ChatMessage & { plan: NonNullable<ChatMessage["plan"]> }} />}
         {m.recording && <RecordingCard request={m.recording} />}
         {m.test && <TestCard req={m.test} />}

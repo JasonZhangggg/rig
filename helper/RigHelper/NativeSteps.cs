@@ -83,8 +83,10 @@ public abstract record HelperStep
     public static HelperStep? Sent(string method, JsonNode? p, out string? problem) =>
         From(method.StartsWith("command.", StringComparison.Ordinal) ? Wrapped(p?["cmd"]) : p?["step"], out problem);
 
-    /// The step in something the store holds, which before native ops held the command alone as `cmd`.
-    public static HelperStep? Stored(JsonObject o) => From(o["step"] ?? Wrapped(o["cmd"]), out _);
+    /// The step in something the store holds, which before native ops held the command alone as `cmd`. A read with admin
+    /// rights is stored the same way, and only ever comes back from the store: no request sends one as a step.
+    public static HelperStep? Stored(JsonObject o) =>
+        o["step"] is JsonObject s && Str(s["kind"]) == ReadStep.KindName ? (Str(s["script"]) is string script ? new ReadStep(script) : null) : From(o["step"] ?? Wrapped(o["cmd"]), out _);
 
     static JsonNode Wrapped(JsonNode? cmd) => new JsonObject { ["kind"] = "command", ["cmd"] = cmd?.DeepClone() };
 
@@ -119,6 +121,17 @@ public sealed record CommandStep(Command Cmd) : HelperStep
     public override JsonObject ToJson() => new() { ["kind"] = Kind, ["cmd"] = Cmd.ToJson() };
     /// A command's fingerprint is the one it had before native ops, so a Rig app from before them still approves it.
     public override string Hash() => Cmd.Hash();
+}
+
+/// A read that needs admin rights, held for Windows' prompt to approve (Commands.AdminReadPreview). It is never a change:
+/// Apply and Undo refuse it, and only read.admin.run takes its nonce. adminReadHash in packages/core/src/adminRead.ts
+/// gives the same fingerprint.
+public sealed record ReadStep(string Script) : HelperStep
+{
+    public const string KindName = "read";
+    public override string Kind => KindName;
+    public override JsonObject ToJson() => new() { ["kind"] = Kind, ["script"] = Script };
+    public override string Hash() => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("rig-read-1\n" + Script))).ToLowerInvariant();
 }
 
 /// A native op by name with its payload. `Op` is as it was sent until the op's own Check has rewritten it.

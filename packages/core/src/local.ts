@@ -31,6 +31,8 @@ import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
 import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
 import { CustomLog, customRecordings, type ProbeStatus } from "./probes";
 import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec } from "./reads";
+import { WatchKeeper, logTimes, type Watch } from "./watches";
+import { ADMIN_READ_WAIT_MS, ADMIN_READ_WORDS, adminReadHash, adminReadSays, type AdminReadAsk } from "./adminRead";
 import { isLook, lookText, screenLookReply, screenWords, type ScreenLook } from "./screen";
 import type { ScreenHelper } from "./computer";
 import { actReply, classifiedReply, helperAction, openReply, refusedClassified, refusedResult, shotReply, treeReply, windowNumber, windowsReply } from "./screenReplies";
@@ -177,6 +179,8 @@ export interface LocalOptions {
   now?: () => number;
   /** Shows a notification outside the app's window when a recording finishes. */
   notify?: (n: { title: string; body: string }) => void;
+  /** Shows a notification when something Rig watches for happens, or a check back is due (watches.ts). Defaults to notify. */
+  notifyWatch?: (n: { title: string; body: string }) => void;
   /** Rig's background recorder service, which keeps a log while the app is closed. Missing where there's none. */
   recorder?: RecorderLink | null;
   /** How often to read what the background recorder added. */
@@ -204,6 +208,8 @@ const EVENTS_EVERY_MS = 5 * 60_000;
 const APPS_EVERY_MS = 2 * 60_000;
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+/** How a read with admin rights reaches the person in Rig's own chat: the card that waits for Look, and its updates. */
+interface AdminTalk { ask(a: AdminReadAsk): Promise<boolean>; tell(a: AdminReadAsk): void }
 const dayKey = (t: number) => new Date(t).toDateString();
 
 export class LocalClient implements RigClient {
@@ -268,6 +274,11 @@ export class LocalClient implements RigClient {
   private bgRecs: Recording[] = [];
   /** What the custom logs wrote, and what the recorder says about them. Kept on this PC only too. */
   private custom = new CustomLog();
+  /** What Rig watches for on this PC, kept in the store and looked at with the events (watches.ts). */
+  private watcher = new WatchKeeper({
+    get: () => this.store.get("watches"), set: (v) => this.store.set("watches", v), now: () => this.o.now(),
+    notify: (n) => this.o.notifyWatch(n),
+  });
   private customCursor: RecorderCursor | null = null;
   private probeStatus: ProbeStatus[] | null = null;
   /** The helper's last folder scan, and when Rig last asked for it. */
@@ -323,7 +334,7 @@ export class LocalClient implements RigClient {
 
   constructor(private link: HelperLink, private store: LocalStore, private cloud: CloudClient | null, opts: LocalOptions = {}) {
     this.chatStore = kvChats(store);
-    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts };
+    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts, notifyWatch: opts.notifyWatch ?? opts.notify ?? (() => {}) };
     // Computer use needs the helper's step channel; without it the AI isn't offered app windows at all.
     if (link.step) this.computer = new ComputerGate({ helper: this.screen, store });
     else delete (this.aiData as Partial<AiData>).computer;
@@ -399,6 +410,9 @@ export class LocalClient implements RigClient {
       this.schedule();
       void this.afterRestart();
       void this.afterUpdate();
+      // Watches are looked at as often as Windows' events are read again.
+      void this.stepWatches();
+      this.timers.push(setInterval(() => void this.stepWatches(), EVENTS_EVERY_MS));
       if (this.cloud) {
         this.timers.push(setInterval(() => this.syncDue(), this.o.syncEveryMs));
         void this.sync();
@@ -1661,18 +1675,103 @@ export class LocalClient implements RigClient {
     // Custom log changes are made here, on the PC, in the order they came; the answer's events wait for them.
     let applying: Promise<void> = Promise.resolve();
     const send = (f: () => void | Promise<void>) => { applying = applying.then(f).catch(() => {}); };
+    // A read that needs admin rights waits for the person's Look on its card in this chat, then for Windows' prompt.
+    const ask = (a: AdminReadAsk) => {
+      onEvent({ type: "adminRead", ask: a });
+      return new Promise<boolean>((resolve) => {
+        const done = (yes: boolean) => { clearTimeout(timer); signal?.removeEventListener("abort", stop); this.adminAsks.delete(a.id); resolve(yes); };
+        const stop = () => done(false);
+        const timer = setTimeout(stop, ADMIN_READ_WAIT_MS);
+        signal?.addEventListener("abort", stop);
+        this.adminAsks.set(a.id, done);
+      });
+    };
+    const chatId = history.find((m) => m.from === "you")?.id;
     await askAi(this.o.ai ?? undefined, chatRequest(id, history, live ?? undefined), (e) => {
       if (e.type === "probe" && live) send(async () => onEvent({ ...e, error: await this.applyProbe(e) }));
+      else if (e.type === "watch" && live) send(async () => {
+        const w = { ...e.watch, machineId: this.id, ...(chatId ? { chatId } : {}) };
+        const error = await this.addWatch(this.id, w).then(() => undefined, (x: unknown) => (x instanceof Error ? x.message : String(x)));
+        onEvent({ ...e, watch: w, ...(error ? { error } : {}) });
+      });
       else send(() => onEvent(e));
-    }, signal, live?.reads ? (reads) => this.readForChat(reads) : undefined);
+    }, signal, live?.reads ? (reads) => this.readForChat(reads, { ask, tell: (a) => onEvent({ type: "adminRead", ask: a }) }) : undefined);
     await applying;
+  }
+
+  // ----- Watches -----
+
+  async watches(id: string): Promise<Watch[]> { return (await this.isLocal(id)) ? this.watcher.list() : []; }
+  async addWatch(id: string, w: Watch): Promise<Watch> {
+    if (!(await this.isLocal(id))) throw new Error("Rig watches from the Rig app on the PC itself.");
+    const kept = await this.watcher.add({ ...w, machineId: this.id });
+    void this.stepWatches();
+    return kept;
+  }
+  async stopWatch(id: string, wid: string) { if (await this.isLocal(id)) await this.watcher.stop(wid); }
+  async seenWatch(id: string, wid: string) { if (await this.isLocal(id)) await this.watcher.seen(wid); }
+
+  /** Looks at every watch against the events and custom logs Rig holds now. Never throws. */
+  private async stepWatches(): Promise<void> {
+    try {
+      if (!(await this.watcher.list()).some((w) => w.state === "watching")) return;
+      const events = await this.events(this.id);
+      await this.watcher.step(events, (log) => logTimes(this.custom, log));
+    } catch (e) {
+      this.o.log("warn", `watches: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  /** The person's Look or Not now on a "Look with admin rights" card. */
+  answerAdminRead(askId: string, yes: boolean) {
+    this.adminAsks.get(askId)?.(yes);
+  }
+  private adminAsks = new Map<string, (yes: boolean) => void>();
+
+  /**
+   * One read with admin rights: the person's Look on its card, the helper's nonce for exactly this read, Windows' prompt
+   * approving that nonce by the read's fingerprint, then the helper runs it once. Each step's outcome goes to the card.
+   */
+  private async adminReadForChat(id: string, script: string, admin: AdminTalk | undefined): Promise<PcReadResult> {
+    if (!admin) return { id, ok: false, error: ADMIN_READ_WORDS.ownChatOnly };
+    const step = this.link.step?.bind(this.link);
+    if (!step) return { id, ok: false, error: ADMIN_READ_WORDS.oldHelper };
+    const card: AdminReadAsk = { id: `ar-${uid()}`, script, says: adminReadSays(script), state: "waiting" };
+    const end = (state: AdminReadAsk["state"], error: string, words = error): PcReadResult => {
+      admin.tell({ ...card, state, ...(state === "failed" ? { error: words } : {}) });
+      return { id, ok: false, error };
+    };
+    if (!(await admin.ask(card))) return end("declined", ADMIN_READ_WORDS.declined);
+    if (!this.o.approveStep) return end("failed", ADMIN_READ_WORDS.noPrompt);
+    admin.tell({ ...card, state: "looking" });
+    try {
+      const held = await step("read.admin.preview", { script });
+      if ("verdict" in held) return end("failed", held.verdict.refused);
+      if (held.hash !== (await adminReadHash(script))) return end("failed", STEP_DIFFERS);
+      try {
+        await this.o.approveStep(held.nonce, held.hash);
+      } catch (e) {
+        const why = e instanceof Error ? e.message : String(e);
+        if (why.trim() === APPROVE_DECLINED) return end("declined", ADMIN_READ_WORDS.promptNo);
+        return end("failed", why);
+      }
+      const ran = await step("read.admin.run", { nonce: held.nonce });
+      if ("verdict" in ran) return end("failed", ran.verdict.refused);
+      if ("outcome" in ran) return ran.outcome === "declined" ? end("declined", ADMIN_READ_WORDS.promptNo) : end("failed", "The look waited too long. Ask again.");
+      admin.tell({ ...card, state: "done" });
+      return { id, ok: true, text: String(ran.printed ?? "").slice(0, READ_LIMITS.resultChars) };
+    } catch (e) {
+      const why = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+      return end("failed", /unknown method|not found/i.test(why) ? ADMIN_READ_WORDS.oldHelper : why);
+    }
   }
 
   /** What an ask about this PC sends with the conversation: its live view, and what the app here can show and do. */
   private async liveAsk() {
     if (!this.inv || !this.facts) return null;
     const probes = await this.customLogs();
-    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true, ...(this.link.step ? { plans: true } : {}), ...(this.link.test ? { tests: true, testResults: this.testRunner()!.view().results.slice(0, 6).map((r) => ({ at: r.at, line: resultLine(r) })) } : {}) };
+    const watches = await this.watcher.list().catch((): Watch[] => []);
+    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), watches, ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true, ...(this.link.step ? { plans: true } : {}), ...(this.link.test ? { tests: true, testResults: this.testRunner()!.view().results.slice(0, 6).map((r) => ({ at: r.at, line: resultLine(r) })) } : {}) };
   }
 
   /** What the person's AI reads while it answers: this PC from here, other PCs from the account. */
@@ -1711,7 +1810,7 @@ export class LocalClient implements RigClient {
   };
 
   /** Runs the chat's reads through the helper, checked again here first. Each answers with what it found or why it couldn't. */
-  private async readForChat(reads: PcRead[]): Promise<PcReadResult[]> {
+  private async readForChat(reads: PcRead[], admin?: AdminTalk): Promise<PcReadResult[]> {
     const out: PcReadResult[] = [];
     for (const r of reads.slice(0, READ_LIMITS.perRound)) {
       const id = typeof r?.id === "string" ? r.id.slice(0, 100) : "";
@@ -1720,6 +1819,7 @@ export class LocalClient implements RigClient {
       if (typeof spec === "string") { out.push({ id, ok: false, error: spec }); continue; }
       const command = this.link.step?.bind(this.link);
       if (spec.kind === "screen") { out.push(await this.lookForChat(id, spec)); continue; }
+      if ((spec.kind === "cmdlet" || spec.kind === "script") && spec.admin) { out.push(await this.adminReadForChat(id, spec.kind === "cmdlet" ? spec.command : spec.script, admin)); continue; }
       const script = spec.kind === "cmdlet" ? spec.command : spec.kind === "script" ? spec.script : null;
       if (!(script !== null && command) && !this.link.read) { out.push({ id, ok: false, error: `This ${this.word}'s Rig helper can't look at settings yet. Update Rig.` }); continue; }
       try {

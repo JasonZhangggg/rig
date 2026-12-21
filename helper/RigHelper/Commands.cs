@@ -368,6 +368,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "step.displays": return WorkerJson("displays");
             case "step.input": return WorkerJson("input");
             case "command.read": return ReadOnly(Str(p?["script"]) ?? "");
+            case "read.admin.preview": return AdminReadPreview(Str(p?["script"]) ?? "");
+            case "read.admin.run": return AdminReadRun(Str(p?["nonce"]) ?? "");
             case "firmware.after": return AfterRestart.Report(store);
             case "safeMode.state": return SafeModeStep.State();
             case "step.drift": return Drift(p?["ids"]);
@@ -535,16 +537,73 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
 
     static string Took(int ms) => ms > RunTimeoutMs && ms % 60_000 == 0 ? $"{ms / 60_000} minutes" : $"{ms / 1000} seconds";
 
-    /// command.read: a read on its own, which must check as a read, run as the person.
-    JsonObject ReadOnly(string script)
+    /// A read's verdict: it must check as a read with PowerShell's own parser.
+    Verdict ReadVerdict(string script)
     {
-        Verdict verdict;
         try
         {
             var parsed = CommandCheck.Precheck(script) == null ? Parse([script]) : [];
-            verdict = CommandCheck.CheckScript(script, "read", parsed.Count > 0 ? parsed[0] : null);
+            return CommandCheck.CheckScript(script, "read", parsed.Count > 0 ? parsed[0] : null);
         }
-        catch (Exception e) { verdict = Verdict.Refuse($"{CommandCheck.Words("unreadable")}: {e.Message.TrimEnd('.')}."); }
+        catch (Exception e) { return Verdict.Refuse($"{CommandCheck.Words("unreadable")}: {e.Message.TrimEnd('.')}."); }
+    }
+
+    public const string AdminReadNotNeeded = "This read doesn't need admin rights, so Rig reads it as you.";
+    public const string AdminReadWinget = "winget runs only as you, so Rig won't read it with admin rights. Read winget on its own.";
+    public const string AdminReadNoRights = "Rig's helper is running without admin rights, so it can't look with them. Restart Rig and choose Yes when Windows asks, then try again.";
+
+    /// read.admin.preview: a read Windows answers fully only with admin rights (adminRead.ts). It must check as a tier 0
+    /// read that uses a command whose row says admin. It is held under a nonce, like a change, for Windows' prompt to
+    /// approve by its fingerprint (--approve-step); nothing runs here.
+    JsonObject AdminReadPreview(string script)
+    {
+        var verdict = ReadVerdict(script);
+        if (!verdict.Allowed || verdict.Tier != 0) return new JsonObject { ["verdict"] = (verdict.Allowed ? Verdict.Refuse($"{CommandCheck.Words("not-read")}.", "notRead", verdict.Commands) : verdict).ToJson() };
+        if (CommandCheck.ReadNeedsAdmin(verdict).Count == 0) return new JsonObject { ["verdict"] = Verdict.Refuse(AdminReadNotNeeded, "refused", verdict.Commands).ToJson() };
+        // winget is never run with the helper's rights.
+        if (Winget.Uses(verdict.Commands)) return new JsonObject { ["verdict"] = Verdict.Refuse(AdminReadWinget, "refused", verdict.Commands).ToJson() };
+        if (!Native.IsAdmin()) return new JsonObject { ["verdict"] = Verdict.Refuse(AdminReadNoRights, "refused", verdict.Commands).ToJson() };
+        using var person = Person.Find(appPid);
+        var step = new ReadStep(script);
+        var pending = new Pending(CommandStore.NewId(), step.Hash(), step, verdict, person.Sid, DateTimeOffset.UtcNow.AddMinutes(NonceMinutes).ToUnixTimeMilliseconds(), 0);
+        store.Save(pending);
+        Issued[pending.Nonce] = pending.Hash;
+        return new JsonObject { ["nonce"] = pending.Nonce, ["hash"] = pending.Hash, ["expiresAt"] = DateTimeOffset.FromUnixTimeMilliseconds(pending.ExpiresAt).ToString("yyyy-MM-ddTHH:mm:ss.fffZ") };
+    }
+
+    /// read.admin.run: the read a nonce holds, once Windows' prompt approved it, checked again and run once with the
+    /// helper's rights. It changes nothing, so it keeps no record and no undo.
+    JsonObject AdminReadRun(string nonce)
+    {
+        var expired = new JsonObject { ["outcome"] = "expired" };
+        if (!Issued.TryGetValue(nonce, out string? issued) || store.Peek(nonce) is not Pending { Step: ReadStep } waiting) return expired;
+        using var person = Person.Find(appPid);
+        if (person.Sid != waiting.Person) return expired;
+        if (!Native.IsAdmin()) return Refused(AdminReadNoRights);
+        // Windows' prompt wasn't answered with Yes: nothing ran, and the card can ask again until the nonce runs out.
+        if (waiting.ApprovedAt == 0) return new JsonObject { ["outcome"] = "declined" };
+        if (store.Take(nonce) is not Pending { Step: ReadStep read } pending) return expired;
+        Issued.TryRemove(nonce, out _);
+        if (read.Hash() != pending.Hash || pending.Hash != issued) return Refused("The read Rig stored isn't the one you approved, so it didn't run. Ask again.");
+        var verdict = ReadVerdict(read.Script);
+        if (!verdict.Allowed || verdict.Tier != 0 || CommandCheck.ReadNeedsAdmin(verdict).Count == 0 || Winget.Uses(verdict.Commands))
+            return Refused("Rig's check of this read came out differently than when you approved it, so it didn't run. Ask again.");
+        string dir = Path.Combine(store.Root, "reads");
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, CommandStore.NewId() + ".ps1");
+        try
+        {
+            PowerShellHost.Write(file, read.Script, stopOnError: false);
+            var ran = PowerShellHost.RunHere(PowerShellHost.Args(file), ReadTimeoutMs, store.Empty(), store.Work);
+            return new JsonObject { ["printed"] = ran.TimedOut ? $"The read didn't finish in {ReadTimeoutMs / 1000} seconds, so Rig stopped it." : ran.Printed };
+        }
+        finally { try { File.Delete(file); } catch { } }
+    }
+
+    /// command.read: a read on its own, which must check as a read, run as the person.
+    JsonObject ReadOnly(string script)
+    {
+        var verdict = ReadVerdict(script);
         if (!verdict.Allowed || verdict.Tier != 0 || verdict.Admin) return new JsonObject { ["verdict"] = (verdict.Allowed ? Verdict.Refuse($"{CommandCheck.Words("not-read")}.", "notRead", verdict.Commands) : verdict).ToJson() };
         using var person = Person.Find(appPid);
         string? winget = WingetFor(person, verdict.Commands, out string? noWinget);
@@ -729,7 +788,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
     JsonObject Apply(string nonce)
     {
         var expired = new JsonObject { ["outcome"] = "expired" };
-        if (!Issued.TryGetValue(nonce, out string? issued) || store.Peek(nonce) is not Pending waiting) return expired;
+        // A read held for admin rights is never a change: only read.admin.run takes its nonce.
+        if (!Issued.TryGetValue(nonce, out string? issued) || store.Peek(nonce) is not Pending waiting || waiting.Step is ReadStep) return expired;
         using var person = Person.Find(appPid);
         if (person.Sid != waiting.Person) return expired;
         if (TestOnlyElevatedApp ?? person.Elevated) return Refused(AppElevated);

@@ -7,6 +7,7 @@ import type { BoardLayout, LayoutReading } from "./boardLayout";
 import type { Manual, ManualDiagram, ManualPage, ManualTarget } from "./manuals";
 import type { PCEvent, RecordingRequest } from "./recordings";
 import type { ProbeStatus } from "./probes";
+import type { Watch } from "./watches";
 import type { PcReadResult } from "./reads";
 import { fixSteps } from "./change";
 import type { Inventory, SystemFacts } from "./telemetry";
@@ -56,13 +57,15 @@ export interface ServerConfig { google: boolean; chat: boolean }
 /** Body of POST /api/chat. The desktop sends its live view; the web sends only the id. */
 export interface ChatRequest {
   machineId: string;
-  messages: Pick<ChatMessage, "from" | "text" | "seal" | "context">[];
+  messages: Pick<ChatMessage, "from" | "text" | "seal" | "context" | "attachments">[];
   view?: PC;
   facts?: SystemFacts;
   /** The person's time zone, like "Europe/Berlin", so Rig can say when to check back. */
   tz?: string;
   /** The desktop's custom logs, when its background recorder is on. Missing means the chat can't set them up from here. */
   probes?: ProbeStatus[];
+  /** What the desktop watches for on the PC. Missing means the chat can't set up a watch from here. */
+  watches?: Watch[];
   /** The desktop can run live reads through its helper (the `reads` event). */
   reads?: boolean;
   /** The desktop can show and run command steps on proposals. Apps before them read only `calls`. */
