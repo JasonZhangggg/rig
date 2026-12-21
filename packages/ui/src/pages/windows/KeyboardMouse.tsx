@@ -64,7 +64,9 @@ export function KeyboardMouse({ search }: { search: string }) {
             </ul>
             {r.hotkey && (
               <div className="km-switch">
-                <span>Switch with <b>{HOTKEY_WORDS[r.hotkey]}</b>{r.hotkey !== "none" && <span className="faint">, and Windows key + Space</span>}{r.hotkey === "none" && <span className="faint">, only Windows key + Space</span>}</span>
+                {r.hotkey !== "none"
+                  ? <span>Switch with <b>{HOTKEY_WORDS[r.hotkey]}</b><span className="faint">, and Windows key + Space</span></span>
+                  : <span>Switch with <b>Windows key + Space</b><span className="faint"> only. No other keys switch.</span></span>}
                 {r.hotkey !== "none"
                   ? <button type="button" className={slips ? "btn primary sm" : "btn sm"} onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "none" }), title: `Stop ${HOTKEY_WORDS[r.hotkey!]} switching the keyboard`, sub: "Windows key + Space still switches, so you can always change keyboards on purpose." })}>Stop {HOTKEY_WORDS[r.hotkey]} switching</button>
                   : <button type="button" className="btn sm" onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "altShift" }), title: "Let Left Alt + Shift switch keyboards", sub: "Windows' own way to switch keyboards from the keys." })}>Use Left Alt + Shift</button>}
@@ -92,7 +94,7 @@ export function KeyboardMouse({ search }: { search: string }) {
           <h3 className="km-h">Easier to see</h3>
           <div className="km-sliders">
             <Slider label="Text size" min={100} max={225} stepBy={5} now={r.textSize} words={(v) => `${v}%`}
-              preview={(v) => <span className="km-text" style={{ fontSize: `${(13 * v) / 100}px` }}>Text in apps looks like this</span>}
+              preview={(v) => <span className="km-text" style={{ fontSize: `${(13 * v) / 100}px` }}>Text looks like this</span>}
               onPick={(v) => setOpen({ step: step({ name: "input", set: "textSize", value: v }), title: `Text size ${v}%`, sub: "Text in Windows and apps. Apps that are open may need closing and opening again to show it." })} />
             <Slider label="Pointer size" min={1} max={15} now={r.cursorSize} words={(v) => `${v} of 15${v === 1 ? " (Windows' own)" : ""}`}
               preview={(v) => (

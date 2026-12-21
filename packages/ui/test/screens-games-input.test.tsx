@@ -157,8 +157,8 @@ describe("Keyboard and mouse on the Windows settings page", () => {
     expect(await dialog.findByText("Left Alt + Shift", {}, { timeout: 4000 })).toBeTruthy();
     await apply(dialog);
     fireEvent.click(await dialog.findByRole("button", { name: /Close/ }, { timeout: 4000 }));
-    expect(await km.findByText("Off", {}, { timeout: 4000 })).toBeTruthy();
-    expect(km.getByText(", only Windows key + Space")).toBeTruthy();
+    expect(await km.findByText(/only\. No other keys switch\./, {}, { timeout: 4000 })).toBeTruthy();
+    expect(km.getByRole("button", { name: "Use Left Alt + Shift" })).toBeTruthy();
     expect(km.queryByText(/A slip of/)).toBeNull();
   }, 20_000);
 
