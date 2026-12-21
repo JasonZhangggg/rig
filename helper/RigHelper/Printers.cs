@@ -178,9 +178,11 @@ public static class Printers
         return found;
     }
 
+    /// The state in a Preview line. Printing reads as Ready, so a job starting between the card and Apply doesn't count as
+    /// a change: the line is compared before anything runs.
     internal static string StateWords(ManagementBaseObject o) => StateOf(o["WorkOffline"] is true, (int)Num(o, "PrinterStatus"), (int)Num(o, "ExtendedPrinterStatus"), (uint)Num(o, "PrinterState")) switch
     {
-        "offline" => "Offline", "paused" => "Paused", "error" => "Has a problem", "printing" => "Printing", _ => "Ready",
+        "offline" => "Offline", "paused" => "Paused", "error" => "Has a problem", _ => "Ready",
     };
 
     /// The jobs waiting at one printer.

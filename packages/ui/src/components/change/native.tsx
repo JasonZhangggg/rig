@@ -681,7 +681,7 @@ const printer: NativePart<PrinterOp> = {
   title: (op) => (op.action === "default" ? "Changes the default printer" : "Prints a test page"),
   where: (op, read) => [
     { label: "Printer", value: op.printer },
-    ...(op.action === "testPage" && read?.includes(": ") ? [{ label: "Now", value: read.slice(read.lastIndexOf(": ") + 2), tone: /^(Ready|Printing)$/.test(read.slice(read.lastIndexOf(": ") + 2)) ? "ok" as const : "warn" as const }] : []),
+    ...(op.action === "testPage" && read?.includes(": ") ? [{ label: "Now", value: read.slice(read.lastIndexOf(": ") + 2), tone: /^Ready$/.test(read.slice(read.lastIndexOf(": ") + 2)) ? "ok" as const : "warn" as const }] : []),
   ],
   changes: (op, before, after) => (op.action === "testPage" ? [] : rowsOf(op, before, after)),
   still: (op) => (op.action === "testPage" ? "Nothing on this PC: it prints one page" : ""),
