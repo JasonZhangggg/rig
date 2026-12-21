@@ -722,6 +722,18 @@ export interface StepRpc {
    * way, ending with the one to read.
    */
   "screen.look": { params: { app: string; goal: string[] }; reply: ScreenLookReply };
+  /** Computer use (screenReplies.ts reads the answers): the windows a person could pick, by the helper's number for each. */
+  "screen.windows": { params: Record<string, never>; reply: unknown };
+  /** One window's picture, scaled to fit 1280x800, starting at its visible frame. */
+  "screen.shot": { params: { window: number }; reply: unknown };
+  /** One window's controls under a tree id that runs out. */
+  "screen.tree": { params: { window: number; depth?: number; find?: string }; reply: unknown };
+  /** Opens an app from rules/apps.json by its id or name. */
+  "screen.open": { params: { app: string }; reply: unknown };
+  /** What one action would land on, and a nonce for it: a control by runtime id or by tree id and node, or a mouse or keyboard action. */
+  "screen.classify": { params: { window: number; action: Record<string, unknown> }; reply: unknown };
+  /** Does the one action a nonce was issued for. */
+  "screen.act": { params: { nonce: string }; reply: unknown };
   /** What is due since this PC last restarted after a firmware change: the id of each change and what Windows reads now. Each is answered once. */
   "firmware.after": { params: Record<string, never>; reply: { found: { id: string; says: string }[] } };
   /** Which of these kept changes moved since Rig made them, by their undo ids. It only reads. Missing on helpers from before it. */

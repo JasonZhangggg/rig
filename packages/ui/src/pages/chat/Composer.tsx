@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useActions, useData, useStillPC } from "../../state";
 import { useAi } from "../../ai/store";
+import { ModePicker } from "./ModePicker";
 
 const MAX = 220;
 
@@ -84,6 +85,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
         placeholder={answering ? "Rig is answering. Type your next question, or press Stop." : `Ask about ${pc.name}`}
         aria-label="Message"
       />
+      <ModePicker />
       {answering ? (
         // While Rig answers, the same place stops it: what's written so far stays, and the box keeps the keyboard.
         <button className="chat-send" type="button" aria-label="Stop answering" title="Stop answering (Esc)"

@@ -30,6 +30,8 @@ import { MADE_NOW_NAME, nextPointAt, rollbackSteps } from "../restorePoints";
 import type { RestorePointFacts } from "../recovery";
 import { demoSleepLog } from "./battery";
 import { MemoryStore } from "../local";
+import { ComputerGate } from "../computerGate";
+import { DEMO_NIGHT_LIGHT, DEMO_SETTINGS_WINDOW, DemoScreen } from "./screen";
 import { kvChats, memoryKV, type ChatStore } from "../chats";
 import { demoPastChats } from "./chats";
 import { Recorder } from "../recorder";
@@ -243,6 +245,8 @@ export class DemoClient implements RigClient {
   private used = new Set<string>();
   /** Past Ask conversations, in memory. Atlas starts with a couple. Tests swap it, or take it away as on the website. */
   chatStore?: ChatStore = kvChats(memoryKV());
+  /** Computer use over pretend windows: asking about Night light shows a permission card. */
+  readonly computer = new ComputerGate({ helper: new DemoScreen(), store: new MemoryStore() });
 
   /** Setting up a new drive: what each preview read, by its nonce, for the apply. */
   private disks = new Map<string, DiskSetupOp>();
@@ -952,6 +956,21 @@ export class DemoClient implements RigClient {
   async removeManual(id: string, mid: string): Promise<void> { return this.shelf.remove(id, mid); }
   async manualFacts(id: string, mid: string): Promise<ManualFacts | null> { return this.shelf.facts(id, mid); }
 
+  /** Rig switches Night light in the demo's pretend Settings, through the same gate and cards as on a PC. */
+  private async driveDemo(history: ChatMessage[], doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>) {
+    const host = this.computer.host({ by: "chat", chat: history.find((m) => m.from === "you")?.id ?? "demo" });
+    try {
+      await doing("Looking at Settings");
+      const tree = await host.tree(DEMO_SETTINGS_WINDOW);
+      if ("done" in tree) { await say(tree.words); return; }
+      await doing("Switching \"Night light\" in Settings");
+      const r = await host.act(DEMO_SETTINGS_WINDOW, { via: "element", treeId: tree.treeId, node: DEMO_NIGHT_LIGHT, verb: "toggle" });
+      await say(r.done ? "Night light is switched in Settings. Your screen shows warmer colors in the evening, which is easier on your eyes." : r.words);
+    } finally {
+      host.done();
+    }
+  }
+
   async chat(id: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
     const p = this.pcs[id];
     const q = history[history.length - 1]?.text.toLowerCase() ?? "";
@@ -980,6 +999,8 @@ export class DemoClient implements RigClient {
       await doing("Writing out the steps");
       await say("Here's how to do it yourself in Windows Security. Rig doesn't change anything.");
       onEvent({ type: "steps", steps: refused.steps! });
+    } else if (/night light/.test(q)) {
+      await this.driveDemo(history, doing, say);
     } else if (blank && /\b(new|second|extra|another) (drive|ssd|nvme|hard drive)\b|set (up )?(my|the|a) (new )?(drive|ssd)|initiali[sz]e|(drive|ssd) (doesn't|does not|isn't|won't) show/.test(q)) {
       await doing("Reading your drives");
       await say(`Windows sees your ${driveName(blank)} as Disk ${blank.number}, but it isn't set up yet, so it has no letter and File Explorer doesn't show it. Rig can set it up from empty: one NTFS partition over the whole drive, named Data. Rig checked there's nothing on it, and checks again right before it runs.`);
@@ -1021,7 +1042,7 @@ export class DemoClient implements RigClient {
     } else if (card) {
       await say(card.says);
       await ready();
-      onEvent({ type: "proposal", proposal: demoProposal(card, uid()) });
+      onEvent({ type: "proposal", proposal: { ...demoProposal(card, uid()), by: "chat" } });
     } else if (/recording|what did (it|rig) find/.test(q)) {
       await p.recorder.load();
       const done = p.recorder.list().find((r) => r.state === "done" || r.state === "cancelled");
@@ -1078,13 +1099,13 @@ export class DemoClient implements RigClient {
       await say(`${on.length} apps start with Windows that you can open yourself when you need them. Turning them off makes startup faster and frees memory. You can still open each one normally.`);
       await ready();
       const steps = fixSteps(on.map((a) => ({ kind: "startup.app", name: a.name, enabled: false })));
-      onEvent({ type: "proposal", proposal: { id: uid(), title: stepsTitle(steps), steps, tier: 1, rows: await this.preview(id, steps), status: "waiting" } });
+      onEvent({ type: "proposal", proposal: { id: uid(), title: stepsTitle(steps), steps, tier: 1, rows: await this.preview(id, steps), status: "waiting", by: "chat" } });
     } else if (display && /screen|monitor|smooth|(?<![a-z])hz\b|refresh|fps|stutter/.test(q)) {
       await doing("Looking at your displays");
       await say(`Your ${display.name} can run at ${display.maxRefreshHz} Hz, but Windows has it at ${display.refreshHz} Hz. That's a common default after a new cable or driver. Switching makes games and scrolling look smoother and changes nothing else.`);
       await ready();
       const steps = fixSteps([{ kind: "display.refreshRate", display: display.name, hz: display.maxRefreshHz }]);
-      onEvent({ type: "proposal", proposal: { id: uid(), title: `Run ${display.name} at ${display.maxRefreshHz} Hz`, steps, tier: 1, rows: await this.preview(id, steps), status: "waiting" } });
+      onEvent({ type: "proposal", proposal: { id: uid(), title: `Run ${display.name} at ${display.maxRefreshHz} Hz`, steps, tier: 1, rows: await this.preview(id, steps), status: "waiting", by: "chat" } });
     } else if (/graphics card/.test(q) && /up from/.test(q)) {
       // Home's finding about a part running warmer than it used to.
       await doing("Reading your temperature history");
@@ -1124,3 +1145,4 @@ export class DemoClient implements RigClient {
     onEvent({ type: "done" });
   }
 }
+export { DemoScreen, DEMO_SETTINGS_WINDOW, DEMO_NIGHT_LIGHT } from "./screen";

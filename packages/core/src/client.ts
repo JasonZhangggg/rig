@@ -2,6 +2,8 @@
 // the demo each provide their own implementation, so the UI never knows where
 // the data comes from.
 
+import type { ComputerCaller } from "./computer";
+import type { ComputerControls } from "./computerGate";
 import type { BootDiskRead } from "./bootDisk";
 import type { DriveCareRead } from "./driveCare";
 import type { ChangeDrift } from "./drift";
@@ -53,10 +55,12 @@ export interface Proposal {
   tainted?: boolean;
   /** The looks its screen steps came from, as the helper answered them: the app, the path and the value, all in the app's own words. */
   looks?: ScreenLook[];
+  /** Who proposed it, set by Rig's own code: Rig's own chat, a Claude Code run in it, or an AI app over MCP. Only Rig's own chat's cards run on their own in Auto. */
+  by?: ComputerCaller["by"];
 }
 
 /** One command step after the person pressed Apply, and after Undo if they pressed that too. */
-export interface StepOutcome { apply: ApplyReply; undo?: UndoReply }
+export interface StepOutcome { apply: ApplyReply; undo?: UndoReply; /** Applied without a press, because the person picked Auto. */ auto?: true }
 
 /** The app's own restart into firmware setup, under steps in the chat or on the board's BIOS tab: Rig's read, then what happened when the person pressed it. */
 export interface RestartState { preview?: PreviewReply; outcome?: StepOutcome; /** ISO time the restart was set. */ at?: string }
@@ -185,6 +189,8 @@ export type Log = (level: "info" | "warn" | "error", message: string) => void;
 export interface RigClient {
   readonly kind: "desktop" | "web" | "demo";
   readonly caps: Capabilities;
+  /** Desktop and demo: computer use's mode, Always allows, cards and Stop. Missing where Rig can't drive apps. */
+  readonly computer?: ComputerControls;
 
   account(): Promise<Account | null>;
   /** Desktop: what the first read of this PC is waiting on, while it's still going. */

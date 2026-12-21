@@ -64,6 +64,15 @@ public static class ScreenRules
         public string App { get; set; } = ""; public string Image { get; set; } = ""; public string Family { get; set; } = ""; public string? Signer { get; set; }
         public bool Is { get; set; } public bool Trusted { get; set; }
     }
+    public sealed class NoTyping { public string Says { get; set; } = ""; public string[] Images { get; set; } = []; public string[] Classes { get; set; } = []; }
+    public sealed class ActRules
+    {
+        public int Seconds { get; set; }
+        public NoTyping NoTyping { get; set; } = new();
+        public int[] Scrolls { get; set; } = [];
+        public string[] LeaveKeys { get; set; } = [];
+        public string[] PopupClasses { get; set; } = [];
+    }
     sealed class Set
     {
         public int LookMinutes { get; set; }
@@ -74,10 +83,12 @@ public static class ScreenRules
         public SettingsApp Settings { get; set; } = new();
         public Refuse[] Refuse { get; set; } = [];
         public StartRule RefuseStarts { get; set; } = new();
+        public Refuse NoLook { get; set; } = new();
         public string[] ContentHosts { get; set; } = [];
         public CommitNames Commit { get; set; } = new();
         public string[] NeverNames { get; set; } = [];
         public Dictionary<string, string> Words { get; set; } = [];
+        public ActRules Act { get; set; } = new();
         public Example[] Examples { get; set; } = [];
         public ImageExample[] ImageExamples { get; set; } = [];
     }
@@ -130,6 +141,31 @@ public static class ScreenRules
     {
         Folders = known.Folders, Families = known.Families.Select(f => f.ToLowerInvariant()).ToArray(), Signers = known.Signers,
     };
+
+    public static ActRules Act => S.Act;
+
+    /// Why Rig won't even look at a program's window (rules `noLook`), or null. Everything there is refused for acting too.
+    public static string? LookRefused(string image) => S.NoLook.Images.Contains(Path.GetFileName(image.ToLowerInvariant())) ? S.NoLook.Says + "." : null;
+
+    /// The app a window's own program is, for screen.classify, which names a window and not an app: a listed app when the
+    /// program is one, else the program by its path. A program on the refused list throws what Rig says of it. A program
+    /// outside Program Files and Windows is still answered, and is never trusted (Is and Trusted say no to it).
+    public static ScreenApp ForWindow(string image, string? family, bool selfTest)
+    {
+        string path = image.ToLowerInvariant(), file = Path.GetFileName(path);
+        if (selfTest && path == Environment.ProcessPath!.ToLowerInvariant()) return Resolve(SelfTestApp, selfTest: true);
+        // Settings' own program is refused by name so that a look opens it only at a page on the list; a window that is
+        // that program, from its own folder and package, is the listed Settings app.
+        if (Of(S.Settings, new ScreenApp(S.Settings.Name, "", S.Settings.Image, Settings: true) { AppliesOnChange = S.Settings.AppliesOnChange }) is var settings && Is(settings, image, family)) return settings;
+        if (RefusedImage(file) is string refused) throw new RigException(refused);
+        foreach (var known in S.Apps)
+            if (Of(known, new ScreenApp(known.Name, "", known.Image)) is var listed && Is(listed, image, family)) return listed;
+        return new ScreenApp(Plain(Path.GetFileNameWithoutExtension(file)), "", path);
+    }
+
+    /// Whether typing and key presses are kept out of this program or this kind of window or control.
+    public static bool NoTypingIn(string image, params string[] classes) =>
+        S.Act.NoTyping.Images.Contains(Path.GetFileName(image.ToLowerInvariant())) || classes.Any(c => S.Act.NoTyping.Classes.Contains(c.ToLowerInvariant()));
 
     /// Whether a window's own program is the app Rig was asked for, by its full path and, for a listed app, the package it
     /// runs as (`family`, empty when it runs as none). A program on the refused list never is.
