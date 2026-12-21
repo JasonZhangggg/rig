@@ -37,7 +37,7 @@ describe("Settings", () => {
     const main = await screen.findByRole("main");
     // Settings is one page: its title, then every section under its own.
     expect(await within(main).findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    expect(within(main).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Appearance", "Units", "Notifications", "Account", "Your data", "About"]);
+    expect(within(main).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Appearance", "Units", "Notifications", "Permissions", "Account", "Your data", "About"]);
     await section("Account");
     expect(within(main).getByText("demo@rig.app")).toBeTruthy();
     expect(within(main).getByText(/demo account, so it can't be deleted/)).toBeTruthy();
@@ -101,7 +101,7 @@ describe("Settings", () => {
     // The app's own pages make way for Settings' sections, under small labels.
     expect(side.queryByRole("link", { name: /^Home/ })).toBeNull();
     const nav = within(side.getByRole("navigation", { name: "Settings sections" }));
-    expect(nav.getAllByRole("button").map((b) => b.textContent)).toEqual(["Appearance", "Units", "Notifications", "Account", "Your data", "About"]);
+    expect(nav.getAllByRole("button").map((b) => b.textContent)).toEqual(["Appearance", "Units", "Notifications", "Permissions", "Account", "Your data", "About"]);
     expect(nav.getByText("Preferences")).toBeTruthy();
     fireEvent.click(nav.getByRole("button", { name: "Notifications" }));
     await waitFor(() => expect(nav.getByRole("button", { name: "Notifications" }).getAttribute("aria-current")).toBe("location"));
@@ -391,7 +391,7 @@ describe("Settings", () => {
     await open("settings");
     await screen.findByRole("region", { name: "Appearance" });
     const nav = within(screen.getByRole("navigation", { name: "Settings sections" }));
-    expect(nav.getAllByRole("button").map((b) => b.textContent).slice(0, 4)).toEqual(["Appearance", "Units", "Notifications", "Account"]);
+    expect(nav.getAllByRole("button").map((b) => b.textContent).slice(0, 5)).toEqual(["Appearance", "Units", "Notifications", "Permissions", "Account"]);
     const about = await section("About");
     expect(within(about).getByText(/^Rig \d/)).toBeTruthy();
   });

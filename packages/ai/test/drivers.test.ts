@@ -20,7 +20,7 @@ const GPU = "PCI\\VEN_10DE&DEV_2783&SUBSYS_51741462&REV_A1\\4&2283F625&0&0019";
 describe("drivers from Ask", () => {
   it("tells Ask to switch or remove drivers with Rig's own steps, never a download or a forced delete", () => {
     expect(SYSTEM).toContain("{driverVersion} switches one device to another version of its driver that's already in Windows' driver store");
-    expect(SYSTEM).toContain("Never pnputil /delete-driver /force, and never a download.");
+    expect(SYSTEM).toContain("Never pnputil /delete-driver /force, and nothing downloaded here (a newer driver from the maker is a {download} step).");
     const propose = toolDefinitions.find((t) => t.name === "propose_change")!;
     expect(propose.description).toContain("{driverVersion}");
     expect(propose.description).toContain("{driverCleanup}, never pnputil /delete-driver");

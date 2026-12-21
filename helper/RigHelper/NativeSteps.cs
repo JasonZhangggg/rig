@@ -24,11 +24,14 @@
 // DiskSetup.cs; Windows' memory test at
 // the next restart and the system disk to GPT: BootDisk.cs; making a restore point
 // or turning System Protection on: RestorePoint.cs; a drive's error scan or
-// optimize: DriveCare.cs). It runs in
+// optimize: DriveCare.cs; starting an installer Rig downloaded: Installer.cs;
+// Safe Mode at the next start: SafeMode.cs). It runs in
 // the helper itself, only after Windows' own permission prompt approved it
 // like an admin command, and it is Rig's own code calling Windows: it loads no
 // driver or program of anyone else's and takes nothing from the op but keys
-// into Rig's own table.
+// into Rig's own table. The installer step alone starts a program of someone
+// else's: a maker's installer, as a program of its own, never loaded into the
+// helper, and only the copy of a file Rig downloaded that its record vouches for.
 //
 // A new op is one class that implements INativeStep and one line in
 // NativeSteps.All (and one member of NativeOp and one entry of nativeOps in
@@ -158,6 +161,10 @@ public interface INativeStep
     /// How long its worker may take to apply or undo it: the usual two minutes, longer for an op that copies a lot (a folder move).
     int TimeoutMs => NativeWorker.TimeoutMs;
 
+    /// How long its worker may take to preview or verify it: the usual two minutes, longer for an op that reads a slow
+    /// network (a download, which asks the maker's site each time).
+    int CheckTimeoutMs => NativeWorker.TimeoutMs;
+
     /// Runs in the helper, before the op is stored, again before it runs and again before it is undone. Changes nothing.
     /// Throws a RigException that says in plain words why the op is refused. The tier is this code's own judgment, never
     /// something the payload says. The touches are held to the never list like a command's. Checking what it returned
@@ -166,6 +173,23 @@ public interface INativeStep
 
     /// The check of a step that was applied, before its undo, with what its check held when it ran.
     NativeCheck Recheck(JsonObject op, JsonObject held) => Check(op);
+
+    /// The check before an op is stored and before it runs, with the helper's own store of applied changes, for an op that
+    /// rests on an earlier one: the installer step finds its download's record there.
+    NativeCheck CheckWith(JsonObject op, CommandStore store) => Check(op);
+
+    /// Never-list places (sentinels) that are this op's own change: its own read back checks them, so a change there is no
+    /// hit. Safe Mode's is the boot settings.
+    IReadOnlySet<string> Owns => NoSentinels;
+
+    /// Never-list places an installer this op starts may change: listed on the result, not put back (a rule's `expects`).
+    IReadOnlySet<string> Expects => NoSentinels;
+
+    /// Make a new restore point for this op, not one from the last day, and run nothing when System Protection is on but
+    /// Windows didn't make one.
+    bool FreshRestorePoint => false;
+
+    static readonly IReadOnlySet<string> NoSentinels = new HashSet<string>();
 
     // The four below run only in the worker, as the person, with the op exactly as Check returned it, plus `held`.
 
@@ -186,7 +210,7 @@ public interface INativeStep
 public static class NativeSteps
 {
     /// Every native op the helper makes.
-    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MoveFolderStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new RestartStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep()];
+    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MoveFolderStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new RestartStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep()];
 
     /// Known only inside --selftest. Nothing that comes over the pipe can ask for these. The protection ops' own copies
     /// there know the test rows, and stand in for the real ones.
@@ -316,6 +340,12 @@ public static class NativeWorker
         verb switch
         {
             "look" when step is ScreenStep screen => screen.Look(op, selfTest),
+            "classify" when step is ScreenStep => ScreenHand.Classify(op),
+            "act" when step is ScreenStep => ScreenHand.Act(op),
+            "windows" when step is ScreenStep => ScreenHand.Windows(op),
+            "shot" when step is ScreenStep => ScreenHand.Shot(op),
+            "tree" when step is ScreenStep => ScreenHand.Tree(op),
+            "open" when step is ScreenStep => ScreenHand.Open(op),
             "preview" => new JsonObject { ["now"] = step.Preview(op) },
             "apply" => new JsonObject { ["back"] = step.Apply(op) },
             "verify" => new JsonObject { ["problem"] = step.Verify(op), ["now"] = step.Preview(op) },

@@ -91,7 +91,7 @@ export function createDemoAi(opts: DemoAiOptions = {}): { host: AiHost; ai: RigA
       at(after + 2800, () => add({
         tool: "propose_change", text: `Proposed a change: ${card.title}`,
         // Rig can't see what else Claude read, so every change from a Claude app is treated as after outside text.
-        proposal: { ...demoProposal(card, `demo-mcp-${++n}`), tainted: true, previews: [demoPreview(card, true)] },
+        proposal: { ...demoProposal(card, `demo-mcp-${++n}`), tainted: true, by: "mcp", previews: [demoPreview(card, true)] },
       }));
       at(after + 3400, () => { timers = []; });
     };

@@ -10,6 +10,7 @@ import { CopyButton, CopyLine } from "../../components/Copy";
 import { dateText } from "../../dateText";
 import { useData, useStillPC } from "../../state";
 import { ProposalCard } from "./ProposalCard";
+import { ComputerCards, DrivingBar } from "./PermissionCard";
 import { TestCard } from "./TestCard";
 
 const examples = (name: string) => [
@@ -53,6 +54,9 @@ export function AskInClaude() {
           <CopyLine words text={held} what="your question" />
         </section>
       )}
+
+      <DrivingBar />
+      <ComputerCards />
 
       <section className="card ac-section" aria-labelledby="ac-feed">
         <div className="card-head"><h2 id="ac-feed">What Claude did</h2></div>

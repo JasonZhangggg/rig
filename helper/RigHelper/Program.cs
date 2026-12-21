@@ -92,6 +92,13 @@ public static class Program
             problems.AddRange(bootProblems);
             problems.AddRange(RestorePointStep.SelfChecks());
             problems.AddRange(DriveCareStep.SelfChecks());
+            problems.AddRange(DownloadStep.SelfChecks());
+            var (installerChecks, installerProblems) = InstallerSelfTest.Run();
+            all["installers"] = installerChecks;
+            problems.AddRange(installerProblems);
+            // The app asks this over the pipe as it starts, for its notice when Windows is still set to start in Safe Mode.
+            try { if (h.Handle("safeMode.state", null) is not JsonObject { } safe || safe["now"] == null) problems.Add("safeMode.state didn't answer over the pipe"); }
+            catch (Exception e) { problems.Add($"safeMode.state over the pipe: {e.Message}"); }
             problems.AddRange(NetworkCheck.SelfChecks(all));
             // Test my PC: a small drive test and a few seconds of load, before the checks that count on timing.
             var (testChecks, testProblems) = PcTest.SelfTest();
@@ -119,6 +126,8 @@ public static class Program
             // The general command runner last: it runs PowerShell many times, and the checks above count on timing.
             var (commandChecks, commandProblems) = CommandSelfTest.Run();
             all["commands"] = commandChecks;
+            // How long looking at a window takes (ScreenSelfTest.SeeBench), for the record; it fails nothing.
+            all["screen"] = new JsonObject { ["bench"] = ScreenSelfTest.Bench.DeepClone() };
             problems.AddRange(commandProblems);
             // Protections that come back on by themselves, through a service installed for the test.
             var (revertChecks, revertProblems) = RevertSelfTest.Run();
@@ -535,7 +544,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "recorder.record" => RecordAsk.Edit(p),
         "read" => Reads.Read(p?["read"] as JsonObject, owner, commands.Value.WorkerRead),
         "protection.reverts" => Protections.Reverts(),
-        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "firmware.after" or "step.drift" or "step.folders" => commands.Value.Handle(method, p),
+        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "screen.classify" or "screen.act" or "screen.windows" or "screen.shot" or "screen.tree" or "screen.open" or "firmware.after" or "step.drift" or "step.folders" or "safeMode.state" => commands.Value.Handle(method, p),
         _ => throw new RigException($"Rig's helper doesn't know \"{method}\"."),
     };
 }

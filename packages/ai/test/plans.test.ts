@@ -12,7 +12,7 @@ async function context(extra: Partial<ChatContext> = {}): Promise<ChatContext> {
   const { findings: _f, ...view } = buildPC(inventory, snap, facts);
   return { view, facts, inventory, live: true, commandSteps: true, recipeSteps: true, planSteps: true, ...extra } as ChatContext;
 }
-const session = (): ToolSession => ({ tainted: false, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), looks: [], question: "", round: 0, resumes: 0 });
+const session = (): ToolSession => ({ tainted: false, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(), looks: [], question: "", round: 0, resumes: 0 });
 
 const gameMode = { fix: { kind: "windows.gameMode", enabled: true } };
 const check = { check: { reads: [{ label: "Game Mode", read: { kind: "registry", key: "HKCU\\Software\\Microsoft\\GameBar", value: "AutoGameModeEnabled" } }] } };
@@ -45,11 +45,21 @@ describe("propose_plan", () => {
     expect(no([gameMode, { restart: true, fix: gameMode.fix }])).toMatch(/^Step 2 must be exactly one of/);
     expect(no([gameMode, { restart: "yes" }])).toMatch(/^Step 2: a restart step is \{restart: true\}/);
     expect(no([gameMode, { test: { kind: "disk", drive: "C:" } }])).toMatch(/^Step 2: a test goes alone/);
+    expect(no([{ safeMode: { on: true } }, { restart: true }])).toMatch(/^Step 1: Safe Mode goes on a card of its own/);
     expect(no([gameMode, { memoryTest: { when: "restartNow" } }])).toMatch(/nextRestart.*\{restart: true\}/);
     expect(no([gameMode, { recipe: { id: "repairSystemFiles", params: {} } }])).toMatch(/^Step 2: a repair recipe goes on a card of its own/);
     expect(no([gameMode, { command: { does: "x", read: "Get-Date", run: "Add-MpPreference -ExclusionPath 'D:\\Games'", touches: [] } }])).toMatch(/^Step 2 was refused/);
     expect(no([gameMode, { check: { reads: [{ label: "Log", read: { kind: "log", source: "crashes" } }] } }])).toMatch(/not a log/);
     expect(no([gameMode, { fix: { kind: "windows.gameMode" } }])).toMatch(/^Step 2: /);
+  });
+
+  it("holds a plan's download to an address read in this answer, as a card does", async () => {
+    const ctx = await context();
+    const file = "https://download.msi.com/dvr_exe/mb/intel_rst_w10.zip";
+    const download = { download: { url: file, name: "Intel RST driver" } };
+    expect(checkPlan({ title: "t", why: "", steps: [download, { restart: true }] }, ctx) as string).toMatch(/^Step 1: download: .*read on a maker's page/);
+    const p = checkPlan({ title: "t", why: "", steps: [download, { restart: true }] }, ctx, false, [], new Set([file])) as Plan;
+    expect(p.items[0]).toMatchObject({ kind: "change", step: { kind: "native", op: { name: "download", url: file } } });
   });
 
   it("is only for the Rig app on the PC, new enough to show plans", async () => {

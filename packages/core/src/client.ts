@@ -2,6 +2,8 @@
 // the demo each provide their own implementation, so the UI never knows where
 // the data comes from.
 
+import type { ComputerCaller } from "./computer";
+import type { ComputerControls } from "./computerGate";
 import type { BootDiskRead } from "./bootDisk";
 import type { DriveCareRead } from "./driveCare";
 import type { ChangeDrift } from "./drift";
@@ -14,6 +16,7 @@ import type { Identity } from "./view";
 import type { AskContext } from "./askContext";
 import type { DataExport } from "./export";
 import type { DiffRow, HistoryPoint, PC, Upgrade, Game } from "./model";
+import type { MakerLink } from "./download";
 import type { Shop } from "./shop";
 import type { GameRequirements } from "./canItRun";
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "./manuals";
@@ -54,10 +57,12 @@ export interface Proposal {
   tainted?: boolean;
   /** The looks its screen steps came from, as the helper answered them: the app, the path and the value, all in the app's own words. */
   looks?: ScreenLook[];
+  /** Who proposed it, set by Rig's own code: Rig's own chat, a Claude Code run in it, or an AI app over MCP. Only Rig's own chat's cards run on their own in Auto. */
+  by?: ComputerCaller["by"];
 }
 
 /** One command step after the person pressed Apply, and after Undo if they pressed that too. */
-export interface StepOutcome { apply: ApplyReply; undo?: UndoReply }
+export interface StepOutcome { apply: ApplyReply; undo?: UndoReply; /** Applied without a press, because the person picked Auto. */ auto?: true }
 
 /** The app's own restart into firmware setup, under steps in the chat or on the board's BIOS tab: Rig's read, then what happened when the person pressed it. */
 export interface RestartState { preview?: PreviewReply; outcome?: StepOutcome; /** ISO time the restart was set. */ at?: string }
@@ -73,6 +78,8 @@ export interface ChatMessage {
   context?: AskContext[];
   sources?: Source[];
   steps?: string[];
+  /** Pages and files on makers' own sites, shown as link buttons under the steps. */
+  links?: MakerLink[];
   /** The steps are done in firmware setup: the app offers a button that restarts into it. */
   firmwareSetup?: boolean;
   /** Which step, counted from 1, is done in firmware setup, when steps before it come first: the restart button sits at that step. */
@@ -151,8 +158,8 @@ export type ChatEvent =
    */
   | { type: "activity"; text: string; brief?: true }
   | { type: "sources"; sources: Source[] }
-  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. */
-  | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true }
+  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. */
+  | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[] }
   | { type: "proposal"; proposal: Proposal }
   /** Rig proposed a plan: several steps in a row, a restart and a check. Nothing runs until the person approves each step. Apps from before plans ignore it. */
   | { type: "plan"; plan: Plan }
@@ -188,6 +195,8 @@ export type Log = (level: "info" | "warn" | "error", message: string) => void;
 export interface RigClient {
   readonly kind: "desktop" | "web" | "demo";
   readonly caps: Capabilities;
+  /** Desktop and demo: computer use's mode, Always allows, cards and Stop. Missing where Rig can't drive apps. */
+  readonly computer?: ComputerControls;
 
   account(): Promise<Account | null>;
   /** Desktop: what the first read of this PC is waiting on, while it's still going. */
@@ -361,6 +370,11 @@ export interface RigClient {
   undoStep?(machineId: string, undoId: string, force?: boolean): Promise<UndoReply>;
   /** The protections that are off because of a change made here, after asking the helper which are back on. */
   reverts?(machineId: string): Promise<OpenRevert[]>;
+  /**
+   * Whether Windows is set to start in Safe Mode at the next restart (`next`, null when Rig can't tell) and whether this
+   * start is one (`now`). Null when the helper can't say. Only where changes can be made.
+   */
+  safeModeState?(machineId: string): Promise<{ next: boolean | null; now: boolean } | null>;
   /** Reads the person's own second choice to keep one of them off, for its own card; applyStep runs it. Only the Changes page's Keep it off button asks. */
   previewKeepOff?(machineId: string, changeId: string): Promise<PreviewReply>;
   /**
