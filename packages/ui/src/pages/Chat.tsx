@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { cleanAskContext, cleanAttachments, makerLinks, makerUrl, type ChatMessage, type MakerLink } from "@rig/core";
+import { cleanAdminReads, cleanAskContext, cleanAttachments, makerLinks, makerUrl, type ChatMessage, type MakerLink } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
 import { TestCard } from "./chat/TestCard";
@@ -16,6 +16,7 @@ import { useBoardLinks, type BoardLinks } from "./board/boardStage";
 import { Activity, Thinking } from "./chat/Activity";
 import { ProposalCard } from "./chat/ProposalCard";
 import { AttachmentChips } from "./chat/AttachmentChips";
+import { AdminReadCard } from "./chat/AdminReadCard";
 import { AskInClaude } from "./chat/AskInClaude";
 import { AiFix } from "./chat/AiFix";
 import { AiWith } from "../ai/AiNeeded";
@@ -253,6 +254,7 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
         {m.steps && m.systemRestore && <SystemRestoreOpen />}
         {m.sources && <Sources sources={m.sources} />}
         {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit), m.links && makerLinks(m.links))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
+        {cleanAdminReads(m.adminReads).map((a) => <AdminReadCard key={a.id} a={a} live={!!m.pending} />)}
         {m.proposal && <ProposalCard p={m.proposal} />}
         {m.recording && <RecordingCard request={m.recording} />}
         {m.test && <TestCard req={m.test} />}

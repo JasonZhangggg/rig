@@ -1094,6 +1094,11 @@ public static class CommandCheck
 
     public static Verdict CheckScript(string script, string use, JsonNode? parsed) => InspectScript(script, use, parsed).Verdict;
 
+    /// The commands of a read that Windows answers fully only with admin rights (their rows say admin), or none when the
+    /// script isn't a tier 0 read. readNeedsAdmin in packages/core/src/check.ts gives the same answer.
+    public static IReadOnlyList<FoundCommand> ReadNeedsAdmin(Verdict read) =>
+        !read.Allowed || read.Tier != 0 ? [] : read.Commands.Where(c => R.Commands.Any(e => e.Name == c.Name && e.Admin == true)).ToList();
+
     static string TouchPlace(Touch t) => t.Kind is "registry" or "file" or "service" ? PlaceOf(t.Text) : "";
     static string TouchKind(Touch t) => t.Kind == "service" ? "service" : "path";
 

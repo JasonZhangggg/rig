@@ -740,6 +740,13 @@ export interface StepRpc {
   "step.drift": { params: { ids: string[] }; reply: { found: { id: string; back: string[]; changed: string[] }[] } };
   /** A read on its own, for a live look: it must check as tier 0, and runs as the person. */
   "command.read": { params: { script: string }; reply: { verdict: Refused } | { printed: string } };
+  /**
+   * A read that needs admin rights, held under a nonce for Windows' prompt to approve by its fingerprint (adminRead.ts):
+   * it must check as tier 0 and use a command whose row says admin. Missing on helpers from before it.
+   */
+  "read.admin.preview": { params: { script: string }; reply: { verdict: Refused } | { nonce: string; hash: string; expiresAt: string } };
+  /** Runs the read a nonce holds, once, with admin rights, once Windows' prompt approved it. */
+  "read.admin.run": { params: { nonce: string }; reply: { printed: string } | { outcome: "declined" | "expired" } | { verdict: Refused } };
   /** Where the person's known folders are and how much each holds, read by the helper's worker as the person. It only reads. Missing on helpers from before folder moves. */
   "step.folders": { params: Record<string, never>; reply: unknown };
   /** The protections that are off for now and how the last ones ended. Missing on helpers from before them. */

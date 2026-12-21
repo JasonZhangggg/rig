@@ -416,3 +416,13 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
   .attach-x:hover, .chat-attach:not(:disabled):hover { background: var(--hover); color: var(--text); }
 }
 @media (max-width: 760px) { .chat-attach, .attach-x { width: 40px; height: 40px; } }
+
+/* Look with admin rights: a small green card, what it reads with a shield, Show what runs, Not now and Look. */
+.admin-read .ar-body { display: grid; gap: 8px; padding: 2px 0 8px; }
+.admin-read .ar-line { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.admin-read .ar-line svg { flex: none; margin-top: 2px; color: var(--ok); }
+.admin-read .ar-script summary { width: fit-content; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.admin-read .ar-script .script-text { margin-top: 6px; }
+.admin-read .ar-note { margin: 0; font-size: 12px; }
+.admin-read.is-done .ar-line svg { color: var(--ok); }
+.admin-read.is-declined, .admin-read.is-waiting:not(:has(.proposal-foot)) { opacity: .8; }

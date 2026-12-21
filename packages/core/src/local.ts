@@ -31,6 +31,7 @@ import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
 import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
 import { CustomLog, customRecordings, type ProbeStatus } from "./probes";
 import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec } from "./reads";
+import { ADMIN_READ_WAIT_MS, ADMIN_READ_WORDS, adminReadHash, adminReadSays, type AdminReadAsk } from "./adminRead";
 import { isLook, lookText, screenLookReply, screenWords, type ScreenLook } from "./screen";
 import type { ScreenHelper } from "./computer";
 import { actReply, classifiedReply, helperAction, openReply, refusedClassified, refusedResult, shotReply, treeReply, windowNumber, windowsReply } from "./screenReplies";
@@ -190,6 +191,8 @@ const EVENTS_EVERY_MS = 5 * 60_000;
 const APPS_EVERY_MS = 2 * 60_000;
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+/** How a read with admin rights reaches the person in Rig's own chat: the card that waits for Look, and its updates. */
+interface AdminTalk { ask(a: AdminReadAsk): Promise<boolean>; tell(a: AdminReadAsk): void }
 const dayKey = (t: number) => new Date(t).toDateString();
 
 export class LocalClient implements RigClient {
@@ -1525,11 +1528,66 @@ export class LocalClient implements RigClient {
     // Custom log changes are made here, on the PC, in the order they came; the answer's events wait for them.
     let applying: Promise<void> = Promise.resolve();
     const send = (f: () => void | Promise<void>) => { applying = applying.then(f).catch(() => {}); };
+    // A read that needs admin rights waits for the person's Look on its card in this chat, then for Windows' prompt.
+    const ask = (a: AdminReadAsk) => {
+      onEvent({ type: "adminRead", ask: a });
+      return new Promise<boolean>((resolve) => {
+        const done = (yes: boolean) => { clearTimeout(timer); signal?.removeEventListener("abort", stop); this.adminAsks.delete(a.id); resolve(yes); };
+        const stop = () => done(false);
+        const timer = setTimeout(stop, ADMIN_READ_WAIT_MS);
+        signal?.addEventListener("abort", stop);
+        this.adminAsks.set(a.id, done);
+      });
+    };
     await askAi(this.o.ai ?? undefined, chatRequest(id, history, live ?? undefined), (e) => {
       if (e.type === "probe" && live) send(async () => onEvent({ ...e, error: await this.applyProbe(e) }));
       else send(() => onEvent(e));
-    }, signal, live?.reads ? (reads) => this.readForChat(reads) : undefined);
+    }, signal, live?.reads ? (reads) => this.readForChat(reads, { ask, tell: (a) => onEvent({ type: "adminRead", ask: a }) }) : undefined);
     await applying;
+  }
+
+  /** The person's Look or Not now on a "Look with admin rights" card. */
+  answerAdminRead(askId: string, yes: boolean) {
+    this.adminAsks.get(askId)?.(yes);
+  }
+  private adminAsks = new Map<string, (yes: boolean) => void>();
+
+  /**
+   * One read with admin rights: the person's Look on its card, the helper's nonce for exactly this read, Windows' prompt
+   * approving that nonce by the read's fingerprint, then the helper runs it once. Each step's outcome goes to the card.
+   */
+  private async adminReadForChat(id: string, script: string, admin: AdminTalk | undefined): Promise<PcReadResult> {
+    if (!admin) return { id, ok: false, error: ADMIN_READ_WORDS.ownChatOnly };
+    const step = this.link.step?.bind(this.link);
+    if (!step) return { id, ok: false, error: ADMIN_READ_WORDS.oldHelper };
+    const card: AdminReadAsk = { id: `ar-${uid()}`, script, says: adminReadSays(script), state: "waiting" };
+    const end = (state: AdminReadAsk["state"], error: string, words = error): PcReadResult => {
+      admin.tell({ ...card, state, ...(state === "failed" ? { error: words } : {}) });
+      return { id, ok: false, error };
+    };
+    if (!(await admin.ask(card))) return end("declined", ADMIN_READ_WORDS.declined);
+    if (!this.o.approveStep) return end("failed", ADMIN_READ_WORDS.noPrompt);
+    admin.tell({ ...card, state: "looking" });
+    try {
+      const held = await step("read.admin.preview", { script });
+      if ("verdict" in held) return end("failed", held.verdict.refused);
+      if (held.hash !== (await adminReadHash(script))) return end("failed", STEP_DIFFERS);
+      try {
+        await this.o.approveStep(held.nonce, held.hash);
+      } catch (e) {
+        const why = e instanceof Error ? e.message : String(e);
+        if (why.trim() === APPROVE_DECLINED) return end("declined", ADMIN_READ_WORDS.promptNo);
+        return end("failed", why);
+      }
+      const ran = await step("read.admin.run", { nonce: held.nonce });
+      if ("verdict" in ran) return end("failed", ran.verdict.refused);
+      if ("outcome" in ran) return ran.outcome === "declined" ? end("declined", ADMIN_READ_WORDS.promptNo) : end("failed", "The look waited too long. Ask again.");
+      admin.tell({ ...card, state: "done" });
+      return { id, ok: true, text: String(ran.printed ?? "").slice(0, READ_LIMITS.resultChars) };
+    } catch (e) {
+      const why = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+      return end("failed", /unknown method|not found/i.test(why) ? ADMIN_READ_WORDS.oldHelper : why);
+    }
   }
 
   /** What an ask about this PC sends with the conversation: its live view, and what the app here can show and do. */
@@ -1575,7 +1633,7 @@ export class LocalClient implements RigClient {
   };
 
   /** Runs the chat's reads through the helper, checked again here first. Each answers with what it found or why it couldn't. */
-  private async readForChat(reads: PcRead[]): Promise<PcReadResult[]> {
+  private async readForChat(reads: PcRead[], admin?: AdminTalk): Promise<PcReadResult[]> {
     const out: PcReadResult[] = [];
     for (const r of reads.slice(0, READ_LIMITS.perRound)) {
       const id = typeof r?.id === "string" ? r.id.slice(0, 100) : "";
@@ -1584,6 +1642,7 @@ export class LocalClient implements RigClient {
       if (typeof spec === "string") { out.push({ id, ok: false, error: spec }); continue; }
       const command = this.link.step?.bind(this.link);
       if (spec.kind === "screen") { out.push(await this.lookForChat(id, spec)); continue; }
+      if ((spec.kind === "cmdlet" || spec.kind === "script") && spec.admin) { out.push(await this.adminReadForChat(id, spec.kind === "cmdlet" ? spec.command : spec.script, admin)); continue; }
       const script = spec.kind === "cmdlet" ? spec.command : spec.kind === "script" ? spec.script : null;
       if (!(script !== null && command) && !this.link.read) { out.push({ id, ok: false, error: `This ${this.word}'s Rig helper can't look at settings yet. Update Rig.` }); continue; }
       try {

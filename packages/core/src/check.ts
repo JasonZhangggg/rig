@@ -686,6 +686,17 @@ export function inspectScript(script: string, use: ScriptUse): { verdict: Verdic
 export const unpaired = (undoes: Undoes[], uses: Used[]) =>
   undoes.filter((u) => !uses.some((c) => c.name === u.name && u.verbs.includes(c.args[0]) && u.key.every((x, k) => c.args[k + 1] === x)));
 
+/**
+ * The commands in a read that Windows answers fully only with admin rights (their rows say admin, like
+ * Get-WindowsOptionalFeature or dism /online /get-features), or none when the script isn't a read. Reads run as the
+ * person without them, so Ask offers to look again with admin rights, behind Windows' own prompt (adminRead.ts).
+ */
+export function readNeedsAdmin(script: string): FoundCommand[] {
+  const v = checkScript(script, "read");
+  if (v.status !== "allowed" || v.tier !== 0) return [];
+  return v.commands.filter((c) => R.commands.find((e) => e.name === c.name)?.admin === true);
+}
+
 /** The verdict on one script. A read is tier 0 or refused; a change is tier 2 or 3 or refused. */
 export function checkScript(script: string, use: ScriptUse): Verdict {
   return inspectScript(script, use).verdict;

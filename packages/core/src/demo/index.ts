@@ -39,6 +39,8 @@ import { checkRequest, cleanEvents, cleanProcesses, eventTitle, limitsOf, toInfo
 import { appLink, stretchWords } from "../appLink";
 import { cardChip, mainDrive } from "../limits";
 import { cleanAttachments, shortName, type Attachment } from "../attachments";
+import { adminReadSays, type AdminReadAsk } from "../adminRead";
+import { DEMO_FEATURES_READ, demoFeatures } from "./features";
 import { demoBackground } from "./background";
 import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRead, demoRecording } from "./logs";
@@ -995,6 +997,37 @@ export class DemoClient implements RigClient {
     onEvent({ type: "sources", sources: files.map((f) => ({ label: shortName(f.name), kind: "Attached" as const })) });
   }
 
+  /** The demo's "Look with admin rights": Windows' features list, shown only once the person presses Look. */
+  private async adminReadDemo(laptop: boolean, doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
+    const script = DEMO_FEATURES_READ;
+    await doing("Checking which Windows features are on");
+    await say("Windows shows its list of features only to administrators, so Rig needs to look with admin rights. It only reads the list and changes nothing.\n\n");
+    const card: AdminReadAsk = { id: `ar-${uid()}`, script, says: adminReadSays(script), state: "waiting" };
+    onEvent({ type: "adminRead", ask: card });
+    await doing("Waiting for you to look with admin rights");
+    const yes = await new Promise<boolean>((resolve) => {
+      const stop = () => { this.adminAsks.delete(card.id); resolve(false); };
+      signal?.addEventListener("abort", stop, { once: true });
+      this.adminAsks.set(card.id, (y) => { signal?.removeEventListener("abort", stop); this.adminAsks.delete(card.id); resolve(y); });
+    });
+    if (signal?.aborted) return;
+    if (!yes) {
+      onEvent({ type: "adminRead", ask: { ...card, state: "declined" } });
+      await say("Without admin rights Rig can't see the list. You can see it yourself: press the Windows key, type \"Turn Windows features on or off\" and open it; a ticked box is on.");
+      return;
+    }
+    onEvent({ type: "adminRead", ask: { ...card, state: "looking" } });
+    await doing("Reading Windows' features with admin rights");
+    await sleep(600 * DemoClient.pace);
+    onEvent({ type: "adminRead", ask: { ...card, state: "done" } });
+    const list = demoFeatures(laptop);
+    await say(`Here's what's on:\n\n${list.map((f) => `- **${f.name}**: ${f.on ? "on" : "off"}. ${f.what}`).join("\n")}\n\n${list.find((f) => f.name.startsWith("Windows Subsystem"))?.on ? "WSL is ready to use." : "WSL isn't on yet. It needs Windows Subsystem for Linux and Virtual Machine Platform, then a restart."}`);
+  }
+
+  /** The person's Look or Not now on a demo "Look with admin rights" card. */
+  answerAdminRead(askId: string, yes: boolean) { this.adminAsks.get(askId)?.(yes); }
+  private adminAsks = new Map<string, (yes: boolean) => void>();
+
   async chat(id: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
     const p = this.pcs[id];
     const q = history[history.length - 1]?.text.toLowerCase() ?? "";
@@ -1015,6 +1048,8 @@ export class DemoClient implements RigClient {
     const attached = cleanAttachments(history[history.length - 1]?.attachments);
     if (attached.length) {
       await this.attachedDemo(attached, doing, say, onEvent);
+    } else if (/windows features|optional features|which features|(wsl|hyper-v|windows sandbox|\.net 3\.5|virtual machine platform)\b.*\b(on|installed|turned on|enabled)\b/.test(q)) {
+      await this.adminReadDemo(p.inv.machine.kind === "laptop", doing, say, onEvent, signal);
     } else if (optane && optaneAsk) {
       await doing("Reading your drives and storage controller");
       await say(demoOptaneSays(optane, optaneAsk));

@@ -26,6 +26,7 @@ import type { PCEvent, ProcessUse, Recording, RecordingInfo, RecordingRequest } 
 import type { ProbeSpec } from "./probes";
 import type { PcRead } from "./reads";
 import type { Attachment } from "./attachments";
+import type { AdminReadAsk } from "./adminRead";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
 import type { KnownFolderRead } from "./moveFolders";
@@ -97,6 +98,8 @@ export interface ChatMessage {
   test?: TestRequest;
   /** A custom log Rig set up or turned off with this answer, and whether that worked on the PC. */
   probe?: { op: "add" | "remove"; id: string; label?: string; error?: string };
+  /** Reads with admin rights this answer asked for, each waiting on the person's Look or done. */
+  adminReads?: AdminReadAsk[];
   /** A script Rig proposed. It runs only once the person approves it, here in Rig. */
   script?: { probe: ProbeSpec; status: "waiting" | "approved" | "declined"; error?: string };
   /** What Rig did while it answered, in order, like "Reading Intel's support page". The newest is going on while it's pending. */
@@ -175,6 +178,11 @@ export type ChatEvent =
    * with `resume` and the results. The stream ends after this event, without `done`.
    */
   | { type: "reads"; reads: PcRead[]; resume: string }
+  /**
+   * Desktop and demo: a read that needs admin rights waits on the person's press (adminRead.ts), and how it went after.
+   * The same id again updates the card. The app answers with answerAdminRead.
+   */
+  | { type: "adminRead"; ask: AdminReadAsk }
   /** Keep this on the answer (ChatMessage.seal) and send it back with the history. */
   | { type: "seal"; seal: string }
   | { type: "error"; message: string }
@@ -375,4 +383,6 @@ export interface RigClient {
   previewOpenSystemRestore?(machineId: string): Promise<PreviewReply>;
   /** Ask Rig. History is the conversation so far, newest last. */
   chat(machineId: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal): Promise<void>;
+  /** Desktop and demo: the person's Look (true) or Not now (false) on a "Look with admin rights" card. */
+  answerAdminRead?(askId: string, yes: boolean): void;
 }
