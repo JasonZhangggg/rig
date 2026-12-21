@@ -690,7 +690,7 @@ const WSL_DOES: Record<WslOp["action"], (op: WslOp) => string> = {
 
 const wsl: NativePart<WslOp> = {
   does: (op) => WSL_DOES[op.action](op),
-  title: (op) => WSL_DOES[op.action](op).replace(/ (in WSL|from Microsoft|now|with every file in it).*$/, "").replace(/\.$/, ""),
+  title: (op) => ({ install: `Installs ${op.distro}`, update: "Updates WSL", shutdown: "Shuts down WSL", setDefault: `Makes ${op.distro} the default Linux`, unregister: `Removes ${op.distro}` })[op.action],
   where: (op) => (op.distro ? [{ label: "Linux", value: op.distro }] : [{ label: "Part", value: "WSL" }]),
   changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
   more: (op) => op.action === "install" ? <p className="cc-note">Once it's in, open {op.distro} from Start once to pick your Linux user name.</p>

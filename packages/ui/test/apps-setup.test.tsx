@@ -105,11 +105,11 @@ describe("Apps and setup", () => {
     const list = within(await s.findByRole("list", { name: "Linux distributions" }, { timeout: 4000 }));
     expect(list.getByText("★ Default").closest("li")?.textContent).toContain("Ubuntu-24.04");
     fireEvent.click(list.getByRole("button", { name: "Make default" }));
-    const c = await card("Makes docker-desktop the Linux that opens when you type wsl");
+    const c = await card("Makes docker-desktop the default Linux");
     await apply(c);
     expect(await s.findByRole("button", { name: "Undo" }, { timeout: 6000 })).toBeTruthy();
     fireEvent.click(list.getByRole("button", { name: "Remove Ubuntu-24.04" }));
-    const red = await card(/Removes Ubuntu-24\.04/);
+    const red = await card("Removes Ubuntu-24.04");
     expect(await red.findByText("This deletes Ubuntu-24.04 and every file in it.", {}, { timeout: 4000 })).toBeTruthy();
     // Add offers Microsoft's list without what's already there, Ubuntu 24.04 first among the numbered ones.
     const pick = s.getByRole("combobox") as HTMLSelectElement;
