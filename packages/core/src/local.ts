@@ -40,6 +40,7 @@ import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import { cleanFolders, type KnownFolderRead } from "./moveFolders";
 import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
+import { cleanRunning, type RunningRead } from "./running";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
 import { checkTestRequest, resultLine, type HelperTestStart, type HelperTestState, type TestRequest, type TestView, type TestsOff } from "./pcTest";
 import { TestRunner } from "./testRun";
@@ -73,6 +74,8 @@ export interface HelperLink {
   events?(sinceMs: number): Promise<RawEvent[]>;
   /** The busiest apps right now, by processor and memory use. Read-only. */
   processes?(): Promise<ProcessUse[]>;
+  /** Every app running now, grouped the way Task Manager groups it, with its windows and whether it responds (Running.cs). Read-only; missing on older helpers. */
+  running?(): Promise<unknown>;
   /**
    * What fills each drive, from the helper's last folder scan; it starts another in the background when that's a day old,
    * or now when `fresh`. Answers at once. Read-only; missing on helpers before 0.1.8.
@@ -335,6 +338,7 @@ export class LocalClient implements RigClient {
     if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
     if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
     if (!link.step) (this as Partial<Record<"driveCare", unknown>>).driveCare = undefined;
+    if (!link.running || !link.step) (this as Partial<Record<"runningApps", unknown>>).runningApps = undefined;
   }
 
   /** The background log as a recording sees it: on and writing, asked through the helper, read back from what's read of the log. */
@@ -755,6 +759,12 @@ export class LocalClient implements RigClient {
   async processes(id: string): Promise<ProcessUse[] | null> {
     if (!(await this.isLocal(id)) || !this.link.processes) return null;
     return cleanProcesses(await this.link.processes(), SLOW_LOUD_APPS, this.chip);
+  }
+
+  /** Every app running now, from the helper. Only for this PC. */
+  async runningApps(id: string): Promise<RunningRead> {
+    if (!(await this.isLocal(id)) || !this.link.running) throw new Error("Open Rig on that PC to see what's running there.");
+    return cleanRunning(await this.link.running());
   }
 
   /** Windows' event log, plus what the background recorder caught: power events, and anything Windows has since dropped. */

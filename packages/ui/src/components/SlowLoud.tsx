@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fixSteps, slowOrLoud, type HistoryPoint, type ProcessUse, type SlowLoudAnswer, type SlowLoudStep } from "@rig/core";
+import { fixSteps, slowOrLoud, type HistoryPoint, type ProcessUse, type RunningApp, type SlowLoudAnswer, type SlowLoudStep } from "@rig/core";
 import { useApp, useTempText, useUI } from "../state";
 import { issueGo } from "../pages/shared";
 import { Row, Rows } from "./Rows";
@@ -20,7 +20,7 @@ export function SlowLoudSheet() {
 /** How long the answer may still follow new readings after the apps are read. */
 const SETTLE_MS = 2500;
 
-type Read = { processes: ProcessUse[] | null; failed: boolean; history: HistoryPoint[] };
+type Read = { processes: ProcessUse[] | null; failed: boolean; history: HistoryPoint[]; running: RunningApp[] | null };
 
 function OpenSlowLoud() {
   const ctx = useApp();
@@ -36,11 +36,13 @@ function OpenSlowLoud() {
     void Promise.all([
       client.processes(pc.id).then((processes) => ({ processes, failed: false }), () => ({ processes: null, failed: true })),
       client.history(pc.id, "24h").catch(() => []),
-    ]).then(([apps, history]) => { if (live) setRead({ ...apps, history }); });
+      // Every app and whether it responds, where Right now can show them: a frozen app is a cause, and a named app links to its row.
+      client.runningApps ? client.runningApps(pc.id).then((r) => r.apps, () => null) : Promise.resolve(null),
+    ]).then(([apps, history, running]) => { if (live) setRead({ ...apps, history, running }); });
     return () => { live = false; };
   }, [client, pc.id]);
   // The answer follows the readings for a moment after the apps come in, so it matches them, then holds still while it's read.
-  const fresh = useMemo(() => (read ? slowOrLoud({ pc, history: read.history, processes: read.failed ? undefined : read.processes }) : null), [read, pc]);
+  const fresh = useMemo(() => (read ? slowOrLoud({ pc, history: read.history, processes: read.failed ? undefined : read.processes, running: read.running }) : null), [read, pc]);
   const latest = useRef(fresh);
   latest.current = fresh;
   const [held, setHeld] = useState<SlowLoudAnswer | null>(null);
@@ -62,7 +64,7 @@ function OpenSlowLoud() {
     if (s.kind === "issue") issueGo(s.issue.ask ? { ...s.issue, ask: inUnit(s.issue.ask) } : s.issue, pc, ctx);
     else if (s.kind === "fix") void review(fixSteps(s.fix), { by: "you", why: s.why });
     else if (s.kind === "ask") ask(inUnit(s.ask));
-    else if (s.kind === "go") { if (s.part) set({ selected: s.part, tab: "live" }); go(s.route); }
+    else if (s.kind === "go") { if (s.part) set({ selected: s.part, tab: "live" }); if (s.app) set({ runningApp: s.app }); go(s.route); }
   };
 
   const note = read?.failed ? "Rig couldn't read the busiest apps just now, so this is from the readings alone." : answer?.appsNote;
@@ -104,6 +106,7 @@ function OpenSlowLoud() {
         )}
         <div className="sheet-foot">
           {answer?.calm && <button type="button" className="btn ghost" onClick={() => { close(); ask(`${pc.name} seems slow or loud, but Rig's readings look normal. What else could it be?`); }}>Ask Rig</button>}
+          {read?.running && <button type="button" className="btn ghost" onClick={() => { close(); go("running"); }}>See what's running</button>}
           <button type="button" className="btn ghost" onClick={close} autoFocus>Close</button>
         </div>
       </div>

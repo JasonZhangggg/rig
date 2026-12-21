@@ -8,6 +8,8 @@ import { suggestedOff } from "../startup";
 import { appliedHelperStep, canonicalNative, cardTier, checkStep, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RestorePoint, type RunResult, type Step, type UndoReply } from "../change";
 import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo, demoWindowsUpdateCard, rememberDemoCard, DEMO_DOWNLOAD_PAGE } from "./cards";
 import { demoDriverCard, demoDrivers } from "./drivers";
+import { demoAppLine, demoRunning } from "./running";
+import { APP_PROCESS_WORDS, appTitle, type RunningRead } from "../running";
 import type { DriversReply } from "../drivers";
 import type { UpdateList, UpdatesCheck, WindowsUpdateOp } from "../windowsUpdate";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range, type StepProgress } from "../client";
@@ -370,6 +372,19 @@ export class DemoClient implements RigClient {
     if (!act.game) { p.scene = { until: now + 15 * 60_000, act: { cpu: 0.55, gpu: 1, game: "Cyberpunk 2077" } }; this.emit(id); }
     const playing = p.scene && now < p.scene.until ? p.scene.act : act;
     return [...demoProcesses(p.inv, now, playing), { name: "MsMpEng.exe", cpu: 9.6, memMb: 380 }].sort((a, b) => b.cpu - a.cpu);
+  }
+
+  /** What runs on a demo PC now, for Right now: following the scene it's in, and the changes made here. */
+  private runningNow(p: DemoPC) {
+    const now = Date.now();
+    return demoRunning(p.inv, p.changes, now, p.scene && now < p.scene.until ? p.scene.act : undefined);
+  }
+
+  async runningApps(id: string): Promise<RunningRead> {
+    const p = this.pcs[id];
+    if (!p) throw new Error("Open Rig on that PC to see what's running there.");
+    await sleep(120 * DemoClient.pace);
+    return this.runningNow(p);
   }
 
   private emit(id: string) { this.listeners.get(id)?.forEach((cb) => cb(this.view(id))); }
@@ -849,6 +864,16 @@ export class DemoClient implements RigClient {
     if (op?.name === "windowsUpdate" && p) {
       await sleep(300 * DemoClient.pace);
       return demoPreview(demoWindowsUpdateCard(op, p.facts.security?.updates?.list), tainted);
+    }
+    // An app's card is made from what runs on the demo PC now: its state before, and what Apply leaves.
+    if (op?.name === "appProcess" && p) {
+      const read = this.runningNow(p);
+      const line = demoAppLine(read, op);
+      const exe = op.exe.toLowerCase();
+      const after = op.action === "end" ? `${exe}: not running` : op.action === "restartExplorer" ? line : `${exe}: priority ${op.action === "lower" ? "Below normal" : "Normal"}`;
+      const card = rememberDemoCard({ key: `appProcess:${op.action}:${exe}:${Date.now()}`, ask: "", asks: /(?!)/, says: "", title: APP_PROCESS_WORDS[op.action].title(appTitle(op.exe)), op, read: line, values: [], after });
+      await sleep(300 * DemoClient.pace);
+      return demoPreview(card, tainted);
     }
     // A driver op's card is made from what the demo PC reads now, so its Now and After match the picture.
     const made = p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op) : null;
