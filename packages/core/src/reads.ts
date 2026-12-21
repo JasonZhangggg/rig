@@ -32,6 +32,8 @@ export type PcReadSpec =
    * certificates, drive encryption on the system drive, and whether Windows can open firmware setup at a restart.
    */
   | { kind: "firmware" }
+  /** WSL (version, Linux distributions installed and offered), five Windows features (WSL, Virtual Machine Platform, Hyper-V, Windows Sandbox, .NET 3.5) and your PATH, read by Rig's own code (devSetup.ts). */
+  | { kind: "devSetup" }
   /** A log: any event log channel, the events about one kind of change, crash dumps, crash reports, Reliability Monitor, a named log file, a maker's logs or firmware update status (logReads.ts). */
   | LogRead;
 
@@ -144,7 +146,7 @@ function hiveKey(key: string): string | null {
 
 /** Checks a read the model asked for. Returns the read with only its own fields, or why it can't be done, in plain words. */
 export function checkRead(raw: unknown): PcReadSpec | string {
-  if (!raw || typeof raw !== "object") return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware or log.";
+  if (!raw || typeof raw !== "object") return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware, devSetup or log.";
   const r = raw as Record<string, unknown>;
   switch (r.kind) {
     case "registry": {
@@ -217,10 +219,12 @@ export function checkRead(raw: unknown): PcReadSpec | string {
     }
     case "firmware":
       return { kind: "firmware" };
+    case "devSetup":
+      return { kind: "devSetup" };
     case "log":
       return checkLogRead(r);
     default:
-      return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware or log.";
+      return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware, devSetup or log.";
   }
 }
 
@@ -234,6 +238,7 @@ export function readWhat(r: PcReadSpec): string {
     case "gpu": return `${r.vendor} graphics settings${r.app ? ` for ${r.app}` : ""}`;
     case "screen": return `${r.app}: ${r.goal.join(" › ")}`;
     case "firmware": return "firmware settings";
+    case "devSetup": return "WSL, Windows features and your PATH";
     case "log": return logWhat(r);
   }
 }

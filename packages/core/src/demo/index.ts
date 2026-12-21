@@ -55,6 +55,9 @@ import type { NetworkCheckReply } from "../network";
 import type { DevicesReply } from "../devices";
 import type { FirmwareState } from "../biosCard";
 import { demoDevices } from "./devices";
+import { demoAppUpdates, demoDevCard, demoDevSetup } from "./devSetup";
+import type { AppUpdatesReply } from "../appUpdates";
+import type { DevSetupReply } from "../devSetup";
 import { demoSeedResults, demoTestSource } from "./tests";
 import { TestRunner } from "../testRun";
 import { checkTestRequest, testableDrives, type TestRequest, type TestView, type TestsOff } from "../pcTest";
@@ -206,6 +209,9 @@ const demoGames: Game[] = [
   { id: "cp2077", name: "Cyberpunk 2077", res: "2560 × 1440", now: { avg: 78, low: 61 }, tuned: { avg: 96, low: 74 }, settings: [["DLSS", "Off", "Quality"], ["Ray tracing", "Ultra", "Medium"], ["Crowd density", "High", "Medium"]], measured: "Sample numbers in the demo" },
   { id: "cs2", name: "Counter-Strike 2", res: "2560 × 1440", now: { avg: 312, low: 168 }, tuned: { avg: 341, low: 205 }, settings: [["NVIDIA Reflex", "On", "On + Boost"], ["Shader detail", "High", "Low"]], measured: "Sample numbers in the demo" },
 ];
+
+/** The native ops of the Apps and setup tab, whose demo cards are made from what the demo PC reads now. */
+const DEV_OPS = new Set(["appUpdate", "wsl", "windowsFeature", "userPath", "folderAccess"]);
 
 /** A whole Rig backend in memory, for the website's demo and for development. */
 function see(seen: Record<string, [number, number]>, s: Sensor) {
@@ -491,6 +497,22 @@ export class DemoClient implements RigClient {
     if (!p) return { kind: "unsupported", reason: "elsewhere" };
     await sleep(300 * DemoClient.pace);
     return { kind: "done", read: demoDevices(p.inv, Date.now()) };
+  }
+
+  /** The demo PC's apps with updates, after a pause like winget asking its sources. */
+  async appUpdates(machineId: string): Promise<AppUpdatesReply> {
+    const p = this.pcs[machineId];
+    if (!p) return { kind: "unsupported", reason: "elsewhere" };
+    await sleep(900 * DemoClient.pace);
+    return { kind: "done", read: demoAppUpdates(p.inv, Date.now(), p.changes) };
+  }
+
+  /** The demo PC's WSL, Windows features and PATH, with the changes made here played over them. */
+  async devSetup(machineId: string): Promise<DevSetupReply> {
+    const p = this.pcs[machineId];
+    if (!p) return { kind: "unsupported", reason: "elsewhere" };
+    await sleep(300 * DemoClient.pace);
+    return { kind: "done", read: demoDevSetup(p.inv, Date.now(), p.changes) };
   }
 
   /** Each demo PC's drivers, with the driver changes made here played over them, after a short pause like the helper's read. */
@@ -795,6 +817,15 @@ export class DemoClient implements RigClient {
     }
     const native = step.kind === "native" ? canonicalNative(step.op) : null;
     const op = native && typeof native !== "string" ? native : null;
+    // Apps and setup: each card is made from what the demo PC reads now; one the helper would refuse at preview says why.
+    if (p && op && DEV_OPS.has(op.name)) {
+      await sleep(300 * DemoClient.pace);
+      const verdict = checkStep({ kind: "native", op }, { tainted });
+      if (verdict.status === "refused") return { outcome: "refused", verdict };
+      const made = demoDevCard(p.inv, p.changes, { kind: "native", op });
+      if (typeof made === "string" || !made) return { outcome: "refused", verdict: { status: "refused", why: "refused", refused: `Rig couldn't read what this would change, so there is nothing to approve. ${made ?? "The demo can't make this one."}`, commands: [], rulesVersion: verdict.rulesVersion } };
+      return demoPreview(rememberDemoCard(made), tainted);
+    }
     // A Windows Update card names the PC's own updates, so it's made for the op from the PC's list.
     if (op?.name === "windowsUpdate" && p) {
       await sleep(300 * DemoClient.pace);
@@ -828,6 +859,13 @@ export class DemoClient implements RigClient {
     if (!p || !card || this.used.has(nonce)) return { outcome: "expired" };
     this.used.add(nonce);
     await sleep(400 * DemoClient.pace);
+    // Updating apps goes one app at a time, which the card's progress shows.
+    if ("op" in card && card.op.name === "appUpdate") {
+      const ms = card.op.apps.length * 900 * DemoClient.pace;
+      p.copying = { total: card.op.apps.length, at: Date.now(), ms };
+      await sleep(ms);
+      p.copying = undefined;
+    }
     const step = demoStep(card);
     const tier = cardTier([step]);
     const now = Date.now();

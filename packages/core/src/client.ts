@@ -31,6 +31,8 @@ import type { KnownFolderRead } from "./moveFolders";
 import type { NetworkCheckReply } from "./network";
 import type { TestRequest, TestView, TestsOff } from "./pcTest";
 import type { DevicesReply } from "./devices";
+import type { AppUpdatesReply } from "./appUpdates";
+import type { DevSetupReply } from "./devSetup";
 import type { DriversReply } from "./drivers";
 import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
@@ -306,6 +308,10 @@ export interface RigClient {
   firmware?(machineId: string): Promise<FirmwareState | null>;
   /** The devices plugged into the PC, read when My PC's Devices tab opens. Only reads. Only the desktop app and the demo have it. */
   devices?(machineId: string): Promise<DevicesReply>;
+  /** The apps winget lists with a newer version, read by the helper's worker as the person, for My PC's Apps and setup tab. Only reads; winget asks its sources, so it can take half a minute. Only the desktop app and the demo have it. */
+  appUpdates?(machineId: string): Promise<AppUpdatesReply>;
+  /** WSL and its Linux distributions, five Windows features and both PATHs, for the Apps and setup tab. Only reads. Only the desktop app and the demo have it. */
+  devSetup?(machineId: string): Promise<DevSetupReply>;
   /**
    * Which driver each device with a maker's driver uses, when Windows set it up with each, and the older versions still in
    * Windows' driver store, for the Devices tab and the graphics card's page. Only reads. Only the desktop app and the demo have it.

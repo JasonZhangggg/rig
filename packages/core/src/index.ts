@@ -116,6 +116,8 @@ export * from "./network";
 export * from "./pcTest";
 export * from "./testRun";
 export * from "./devices";
+export * from "./appUpdates";
+export * from "./devSetup";
 export * from "./drivers";
 export * from "./slowLoud";
 export * from "./canItRun";

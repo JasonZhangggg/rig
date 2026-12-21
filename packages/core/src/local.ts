@@ -45,6 +45,8 @@ import { checkTestRequest, resultLine, type HelperTestStart, type HelperTestStat
 import { TestRunner } from "./testRun";
 import type { UpdatesCheck } from "./windowsUpdate";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
+import { cleanAppUpdates, type AppUpdatesReply } from "./appUpdates";
+import { cleanDevSetup, devSetupForModel, type DevSetupReply } from "./devSetup";
 import { cleanDrivers, type DriversReply } from "./drivers";
 import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
@@ -860,6 +862,35 @@ export class LocalClient implements RigClient {
     return { kind: "done", read };
   }
 
+  async appUpdates(id: string): Promise<AppUpdatesReply> {
+    if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
+    if (!this.link.step) return { kind: "unsupported", reason: "update" };
+    const began = performance.now();
+    let raw: unknown;
+    try { raw = await this.link.step("step.appUpdates", {}); }
+    catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      // A helper from before this read doesn't know the call.
+      if (/doesn't know/.test(m)) return { kind: "unsupported", reason: "update" };
+      return { kind: "failed", message: `Rig couldn't list app updates. ${m}` };
+    }
+    const reply = cleanAppUpdates(raw, this.o.now());
+    this.o.log("info", `apps: ${reply.kind === "done" ? `${reply.read.apps.length} updates` : reply.kind} in ${Math.round(performance.now() - began)} ms`);
+    return reply;
+  }
+
+  async devSetup(id: string): Promise<DevSetupReply> {
+    if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
+    if (!this.link.step) return { kind: "unsupported", reason: "update" };
+    let raw: unknown;
+    try { raw = await this.link.step("step.devSetup", {}); }
+    catch (e) {
+      if (/doesn't know/.test(e instanceof Error ? e.message : String(e))) return { kind: "unsupported", reason: "update" };
+      throw e;
+    }
+    return { kind: "done", read: cleanDevSetup(raw, this.o.now()) };
+  }
+
   async drivers(id: string): Promise<DriversReply> {
     if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
     if (!this.link.drivers) return { kind: "unsupported", reason: "update" };
@@ -1584,6 +1615,12 @@ export class LocalClient implements RigClient {
       if (typeof spec === "string") { out.push({ id, ok: false, error: spec }); continue; }
       const command = this.link.step?.bind(this.link);
       if (spec.kind === "screen") { out.push(await this.lookForChat(id, spec)); continue; }
+      if (spec.kind === "devSetup") {
+        if (!command) { out.push({ id, ok: false, error: `This ${this.word}'s Rig helper can't read WSL or Windows features yet. Update Rig.` }); continue; }
+        try { out.push({ id, ok: true, text: JSON.stringify(devSetupForModel(cleanDevSetup(await command("step.devSetup", {}), this.o.now()))).slice(0, READ_LIMITS.resultChars) }); }
+        catch (e) { out.push({ id, ok: false, error: (e instanceof Error ? e.message : String(e)).slice(0, 500) }); }
+        continue;
+      }
       const script = spec.kind === "cmdlet" ? spec.command : spec.kind === "script" ? spec.script : null;
       if (!(script !== null && command) && !this.link.read) { out.push({ id, ok: false, error: `This ${this.word}'s Rig helper can't look at settings yet. Update Rig.` }); continue; }
       try {
