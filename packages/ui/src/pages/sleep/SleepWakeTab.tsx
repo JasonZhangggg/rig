@@ -96,7 +96,8 @@ function nightStarts(now: number): number[] {
   return Array.from({ length: NIGHTS }, (_, i) => { const x = new Date(d); x.setDate(d.getDate() - i); return x.getTime(); });
 }
 
-const nightName = (start: number, i: number) => (i === 0 ? (Date.now() - start < SPAN_H * H && new Date().getHours() >= FROM_H ? "Tonight" : "Last night") : `${new Date(start).toLocaleDateString("en-US", { weekday: "short" })} night`);
+/** The newest night is "Tonight" while it's still going on (8 PM to 8 AM), then "Last night". */
+const nightName = (start: number, i: number) => (i === 0 ? (Date.now() - start < SPAN_H * H ? "Tonight" : "Last night") : `${new Date(start).toLocaleDateString("en-US", { weekday: "short" })} night`);
 
 /** The kinds that woke it this week, in a fixed order, for the legend. */
 const KIND_ORDER: WakeKind[] = ["network", "wifi", "timer", "device", "you", "other"];
@@ -105,7 +106,9 @@ const KIND_ORDER: WakeKind[] = ["network", "wifi", "timer", "device", "you", "ot
 function Nights({ wakes, missing }: { wakes: WakeEvent[]; missing: boolean }) {
   const starts = nightStarts(Date.now());
   if (missing) return <p className="faint sw-note">Windows' wake log couldn't be read, so the nights aren't shown.</p>;
-  const kinds = KIND_ORDER.filter((k) => wakes.some((w) => w.kind === k && w.t >= starts[NIGHTS - 1]));
+  // Only what shows as a dot: a wake after 8 AM is off the tracks, so its kind isn't in the legend either.
+  const shown = wakes.filter((w) => starts.some((s) => w.t >= s && w.t < s + SPAN_H * H));
+  const kinds = KIND_ORDER.filter((k) => shown.some((w) => w.kind === k));
   return (
     <div className="sw-nights">
       <div className="sw-axis" aria-hidden="true">

@@ -76,7 +76,7 @@ function AfterRestart({ at, says }: { at: string; says: string }) {
  */
 export function RecoveryRestart() {
   const r = useAppSelector((c) => c.data.recoveryRestart, Object.is);
-  return <RestartCard kind="recovery" r={r} id={RECOVERY_TAB} offer={() => RECOVERY_WORDS.when} button={RECOVERY_WORDS.button} />;
+  return <RestartCard kind="recovery" r={r} id={RECOVERY_TAB} offer={(name) => `Rig can restart ${name} into Windows' recovery options for you. ${RECOVERY_WORDS.when}`} button={RECOVERY_WORDS.button} />;
 }
 
 /** `step`: the card sits at the one step done in firmware setup, inside the list of steps. */

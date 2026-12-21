@@ -900,9 +900,11 @@ export class DemoClient implements RigClient {
 
   /** File History as the next safety read would find it, after a card here turned it on or its undo off. */
   private fileHistoryNow(id: string, fh: FileHistoryFacts) {
-    const sec = this.pcs[id]?.facts.security;
+    const p = this.pcs[id];
+    const sec = p?.facts.security;
     if (!sec) return;
-    sec.backup = { ...sec.backup, fileHistory: fh };
+    // A new object, not the old one changed: the app keeps an unchanged part of the view as it was, by identity.
+    p.facts.security = { ...sec, backup: { ...sec.backup, fileHistory: fh } };
     this.emit(id);
   }
 

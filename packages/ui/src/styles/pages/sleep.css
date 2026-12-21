@@ -71,7 +71,8 @@
 .bk-offer + .bk-offer, .bk-card + .bk-offer { border-top: 1px solid var(--hair); }
 .bk-offer-what { display: grid; gap: 2px; max-width: 52ch; font-size: 13px; }
 .bk-offer-what b { font-size: 14px; font-weight: 600; }
-.bk-drives { display: flex; flex-wrap: wrap; gap: 8px; }
+.bk-drives { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bk-to { font-size: 13px; }
 .bk-drive { display: inline-flex; align-items: baseline; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .bk-drive.is-on { border-color: var(--accent); background: var(--foam); }
 @media (hover: hover) and (pointer: fine) {
