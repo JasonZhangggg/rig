@@ -14,7 +14,9 @@
 // data from outside, like a script's output.
 //
 // The gpu read is made by the worker the same way, because it loads the
-// graphics driver's own code.
+// graphics driver's own code. Ending an app or changing its priority
+// (AppProcess.cs) is a worker op like any other, so it reaches only what
+// the person's own Task Manager could.
 //
 // The one exception is an op that Windows allows only with admin rights
 // (firmware settings, a restart into firmware setup: Firmware.cs; a protection
@@ -25,7 +27,9 @@
 // the next restart and the system disk to GPT: BootDisk.cs; making a restore point
 // or turning System Protection on: RestorePoint.cs; a drive's error scan or
 // optimize: DriveCare.cs; starting an installer Rig downloaded: Installer.cs;
-// Safe Mode at the next start: SafeMode.cs). It runs in
+// Safe Mode at the next start: SafeMode.cs; what may wake the PC and the restart into
+// recovery options: Power.cs; a network fix under the connection check: NetFix.cs; clearing a printer's stuck jobs or
+// removing a printer: Printers.cs; a Defender scan: Checkup.cs). It runs in
 // the helper itself, only after Windows' own permission prompt approved it
 // like an admin command, and it is Rig's own code calling Windows: it loads no
 // driver or program of anyone else's and takes nothing from the op but keys
@@ -223,7 +227,7 @@ public interface INativeStep
 public static class NativeSteps
 {
     /// Every native op the helper makes.
-    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MoveFolderStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep()];
+    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MoveFolderStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new RestartStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep(), new DefenderScanStep(), new DisplayStep(), new InputStep(), new DirectxStep(), new AudioDefaultStep(), new BluetoothForgetStep(), new PrinterStep(), new PrinterAdminStep(), new CleanupStep(), new RecycleStep(), new WakeStep(), new RestartToRecoveryStep(), new FileHistoryStep(), new OpenWindowsBackupStep(), new NetFixStep(), new AppProcessStep()];
 
     /// Known only inside --selftest. Nothing that comes over the pipe can ask for these. The protection ops' own copies
     /// there know the test rows, and stand in for the real ones.
@@ -325,6 +329,12 @@ public static class NativeWorker
                 "gpu" => new JsonObject { ["text"] = Gpu.Read(read) },
                 // Where the person's own folders are and how big: their own account's answer, so it's read as them.
                 "folders" => new JsonObject { ["text"] = KnownFolders.Read().ToJsonString() },
+                // The screens and the keyboard and mouse settings belong to the person's session (Screens.cs, InputSettings.cs).
+                "displays" => new JsonObject { ["text"] = Screens.Read().ToJsonString() },
+                "input" => new JsonObject { ["text"] = InputSettings.Read().ToJsonString() },
+                // A folder's biggest children and duplicates: what the person could open themselves, so they're read as them.
+                "space" => new JsonObject { ["text"] = Space.Folder(read["path"]?.ToString()).ToJsonString() },
+                "dupes" => new JsonObject { ["text"] = Space.Dupes().ToJsonString() },
                 _ => throw new RigException("Rig's worker was asked for something it doesn't do."),
             }
             : throw new RigException("Rig's worker was asked for something it doesn't do.");

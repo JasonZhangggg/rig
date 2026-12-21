@@ -22,7 +22,9 @@ describe("the Devices tab", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "4 things need a look" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Devices" }).getAttribute("aria-current")).toBe("page");
     const kinds = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-    expect(kinds).toEqual(["Monitors", "Mice", "Keyboards", "Audio", "Game controllers", "USB", "Bluetooth"]);
+    // Speakers and microphones show under Sound, with their defaults, instead of as a plain Audio list.
+    expect(kinds).toEqual(["Monitors", "Mice", "Keyboards", "Game controllers", "USB", "Bluetooth"]);
+    expect(screen.getByRole("heading", { level: 2, name: "Sound" })).toBeTruthy();
     const monitors = within(screen.getByRole("list", { name: "Monitors" }));
     expect(monitors.getByText("LG 27GP850")).toBeTruthy();
     expect(monitors.getByText("60 of 165 Hz, HDR off")).toBeTruthy();

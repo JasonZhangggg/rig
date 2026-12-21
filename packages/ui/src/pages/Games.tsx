@@ -10,6 +10,7 @@ import { LogsHead } from "./logs/Head";
 import { LoadFailed } from "./logs/LoadFailed";
 import { CAN_RUN_ASK } from "../components/CanItRun";
 import { Loading, useArrive } from "../components/Loading";
+import { GameReady } from "./games/GameReady";
 
 /** A game's name as its address has it: "Cyberpunk 2077" is "cyberpunk-2077". */
 export const gameSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "game";
@@ -94,6 +95,7 @@ export function Games() {
           {library != null && !library.games.length && seg}
         </div>
       )} />
+      <GameReady />
       {unseen && <p className="callout" role="status">{range === "30d" ? "Rig hasn't seen that game in the last 30 days." : "Rig didn't see that game this week. Month shows the last 30 days."}</p>}
       {read.failed ? <LoadFailed what="your games" onRetry={read.retry} /> : library == null ? <Loading rows={4} shape="game">Loading your games…</Loading> : library.games.length ? (
         <>

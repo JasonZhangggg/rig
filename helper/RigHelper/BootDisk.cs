@@ -24,6 +24,9 @@
 //                 It may change the BCD store, as the conversion writes new
 //                 boot files.
 //
+//   restart       a plan's Restart step: shutdown /r /t 60, Cancel is
+//                 shutdown /a. It changes nothing in the BCD store.
+//
 // Every program runs by its full path in System32 with fixed arguments; the op
 // gives only a disk number, which must be the system disk's.
 
@@ -282,6 +285,40 @@ sealed class MemoryTestStep : INativeStep
         if (back["was"]?.ToString() == "memdiag") return;
         var (removed, _) = BootDisk.Run("bcdedit.exe", "/bootsequence", "{memdiag}", "/remove");
         if (removed != 0) throw new RigException($"Windows didn't take the memory test off the next restart (code {removed}).");
+    }
+}
+
+/// A plain restart in a minute, for a plan's Restart step: System32's shutdown.exe /r /t 60, the same restart the memory
+/// test uses. It takes nothing from the op but its name. Cancel (its undo) is shutdown /a during that minute.
+sealed class RestartStep : INativeStep
+{
+    public const string OpName = "restart";
+    public string Name => OpName;
+    public bool Admin => true;
+
+    public NativeCheck Check(JsonObject op)
+    {
+        BootDisk.Admin();
+        return new NativeCheck(new JsonObject { ["name"] = OpName }, 3, ["Restarts this PC in one minute. Open apps close, so save your work first; Cancel stops it."], []);
+    }
+
+    public string Preview(JsonObject op) => "Restart: in 1 minute, with Cancel";
+
+    public JsonObject Apply(JsonObject op)
+    {
+        int code = BootDisk.Run("shutdown.exe", BootDisk.RestartArgs).Code;
+        if (code == 1190) throw new RigException("A restart or shut down is already waiting on this PC, so Rig set nothing.");
+        if (code != 0) throw new RigException($"Windows didn't set up the restart (code {code}), so Rig set nothing.");
+        return new JsonObject { ["restart"] = true };
+    }
+
+    public string? Verify(JsonObject op) => null;
+
+    public void Undo(JsonObject op, JsonObject back)
+    {
+        int code = BootDisk.Run("shutdown.exe", BootDisk.CancelArgs).Code;
+        // 1116: no restart is waiting, because it already happened or was stopped.
+        if (code != 0 && code != 1116) throw new RigException($"Windows didn't stop the restart (code {code}).");
     }
 }
 

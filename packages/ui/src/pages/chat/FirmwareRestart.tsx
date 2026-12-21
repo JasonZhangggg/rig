@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import { dateText } from "../../dateText";
-import { RESTART_WORDS, restartChecked, type ChatMessage, type RestartState } from "@rig/core";
+import { RECOVERY_WORDS, RESTART_WORDS, restartChecked, type ChatMessage, type RestartState } from "@rig/core";
 import { ChangeList, nativeParts } from "../../components/change";
-import { BIOS_TAB, useActions, useAppSelector, useStillPC } from "../../state";
+import { BIOS_TAB, RECOVERY_TAB, useActions, useAppSelector, useStillPC } from "../../state";
 
-const part = nativeParts.restartToFirmware;
-const op = { name: "restartToFirmware" } as const;
+/** What differs between the restart into firmware setup and the one into Windows' recovery options. */
+const KINDS = {
+  firmware: { part: nativeParts.restartToFirmware, op: { name: "restartToFirmware" } as const, into: "BIOS setup", next: "BIOS setup opens next.", tier: RESTART_WORDS.tier },
+  // Both parts take no field of the op but its name, so the recovery part is read through the firmware part's type.
+  recovery: { part: nativeParts.restartToRecovery as unknown as typeof nativeParts.restartToFirmware, op: { name: "restartToRecovery" } as unknown as { readonly name: "restartToFirmware" }, into: "recovery options", next: "Windows' recovery options open next.", tier: RECOVERY_WORDS.tier },
+} as const;
+type RestartKind = keyof typeof KINDS;
 const SECONDS = 60;
 /** Long after the minute ran out, the card says when the restart was set, not that it's happening, as in a chat opened again days later. */
 const OVER_MS = 10 * 60e3;
@@ -65,8 +70,18 @@ function AfterRestart({ at, says }: { at: string; says: string }) {
   );
 }
 
+/**
+ * The Safety tab's restart into Windows' recovery options: the same card, the restartToRecovery op. Kept in the app
+ * (`recoveryRestart`), so leaving the tab keeps its countdown and Cancel.
+ */
+export function RecoveryRestart() {
+  const r = useAppSelector((c) => c.data.recoveryRestart, Object.is);
+  return <RestartCard kind="recovery" r={r} id={RECOVERY_TAB} offer={(name) => `Rig can restart ${name} into Windows' recovery options for you. ${RECOVERY_WORDS.when}`} button={RECOVERY_WORDS.button} />;
+}
+
 /** `step`: the card sits at the one step done in firmware setup, inside the list of steps. */
-function RestartCard({ r, id, offer, button, main = false, step }: { r: RestartState; id: string; offer: (name: string) => string; button: string; main?: boolean; step?: number }) {
+function RestartCard({ r, id, offer, button, main = false, step, kind = "firmware" }: { r: RestartState; id: string; offer: (name: string) => string; button: string; main?: boolean; step?: number; kind?: RestartKind }) {
+  const { part, op, into, next, tier } = KINDS[kind];
   const { client, firmwareRestart, go } = useActions();
   const pc = useStillPC();
   const changes = useAppSelector((c) => c.data.changes, Object.is);
@@ -75,7 +90,7 @@ function RestartCard({ r, id, offer, button, main = false, step }: { r: RestartS
   const a = r.outcome?.apply;
   const set = a?.outcome === "applied" && r.outcome?.undo?.outcome !== "undone";
   // Once Rig has checked after the restart, or long after the minute, the card says what happened, not that it's happening.
-  const checked = set && a?.outcome === "applied" ? restartChecked(changes, a.undo.id) : null;
+  const checked = set && a?.outcome === "applied" && kind === "firmware" ? restartChecked(changes, a.undo.id) : null;
   const over = set && !!r.at && (!!checked || Date.now() - Date.parse(r.at) > OVER_MS);
   const left = useSecondsLeft(r.at, set && !over);
   if (!client.caps.applyChanges) return null;
@@ -115,7 +130,7 @@ function RestartCard({ r, id, offer, button, main = false, step }: { r: RestartS
       <div className="proposal restart-card">
         <div className="proposal-head"><h3>{part.title(op)}</h3><span className="state-word ok">{checked ? "Checked after the restart" : "Restart set"}</span></div>
         <div className="cc-facts">
-          <p className="cc-note" role="status">Rig set {pc.name} to restart into BIOS setup on {dateText(t, { month: "short", day: "numeric" })} at {dateText(t, { hour: "numeric", minute: "2-digit" })}.</p>
+          <p className="cc-note" role="status">Rig set {pc.name} to restart into {into} on {dateText(t, { month: "short", day: "numeric" })} at {dateText(t, { hour: "numeric", minute: "2-digit" })}.</p>
           {checked && <p className="cc-note">{checked.says}</p>}
         </div>
       </div>
@@ -130,7 +145,7 @@ function RestartCard({ r, id, offer, button, main = false, step }: { r: RestartS
           {undo?.outcome === "undone" ? (
             <p className="cc-note" role="status">Restart cancelled. {pc.name} starts Windows as usual next time.</p>
           ) : (
-            <p className="cc-refused" role="timer" aria-live="off">{left > 0 ? `Restarting in ${clock(left)}. Save your work now.` : "Restarting now."} BIOS setup opens next.</p>
+            <p className="cc-refused" role="timer" aria-live="off">{left > 0 ? `Restarting in ${clock(left)}. Save your work now.` : "Restarting now."} {next}</p>
           )}
           {undo && undo.outcome !== "undone" && <p className="cc-note cc-no" role="alert">Windows didn't stop the restart{undo.outcome === "failed" ? `: ${undo.error}` : "."}</p>}
         </div>
@@ -156,7 +171,7 @@ function RestartCard({ r, id, offer, button, main = false, step }: { r: RestartS
       <div className="cc-first" role="note"><b>{red.words?.head}</b></div>
       <ChangeList changes={part.changes(op, ready.read)} />
       <div className="cc-facts">
-        <p className="cc-note">{RESTART_WORDS.tier} Windows asks for permission first.</p>
+        <p className="cc-note">{tier} Windows asks for permission first.</p>
         {part.more?.(op, ready.read, pc.name)}
         {note && <p className="cc-note" role="status">{note}</p>}
       </div>

@@ -23,7 +23,7 @@
     "events": { "says": "one event log channel, any of Windows' or an app's, newest first: each event's facts, or its message too with text", "clean": true, "textTaints": true },
     "topic": { "says": "the events that show one kind of change happening or going wrong, from every channel that logs it", "clean": true, "textTaints": true },
     "channels": { "says": "the event log channels whose names hold a word, with how many events each has and whether it's on", "clean": false },
-    "crashes": { "says": "blue screen dumps (C:\\Windows\\Minidump and MEMORY.DMP) and live kernel reports (driver hangs and graphics resets Windows recovered from), with each one's stop code", "clean": true },
+    "crashes": { "says": "blue screen dumps (C:\\Windows\\Minidump and MEMORY.DMP) and live kernel reports (driver hangs and graphics resets Windows recovered from), with each one's stop code, and for a small dump the driver file it points at (likelyDriver)", "clean": true },
     "wer": { "says": "Windows Error Reporting's reports of apps that crashed or hung: the app, the faulting module and the exception", "clean": true },
     "reliability": { "says": "Reliability Monitor's records (installs, crashes, failed updates) and its stability index", "clean": true, "textTaints": true },
     "file": { "says": "a log file Rig knows by name", "clean": false },

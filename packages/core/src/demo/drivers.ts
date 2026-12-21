@@ -18,7 +18,8 @@ interface RawPackage { inf: string; original: string; version: string; date: str
 interface RawDevice { id: string; name: string; class: string; inf: string }
 interface RawPC { devices: RawDevice[]; packages: RawPackage[]; history: (now: number) => { device: string; at: number; version: string; inf: string }[] }
 
-const GPU = "PCI\\VEN_10DE&DEV_2783&SUBSYS_51741462&REV_A1\\4&2283F625&0&0019";
+export const DEMO_GPU_DEVICE = "PCI\\VEN_10DE&DEV_2783&SUBSYS_51741462&REV_A1\\4&2283F625&0&0019";
+const GPU = DEMO_GPU_DEVICE;
 const NIC = "PCI\\VEN_8086&DEV_125C&SUBSYS_7D751462&REV_04\\4&1A2B3C4D&0&00E4";
 const BT = "USB\\VID_8087&PID_0033\\5&3C4D5E6F&0&14";
 const AUDIO = "USB\\VID_0BDA&PID_4014&MI_00\\7&2B3C4D5E&0&0000";

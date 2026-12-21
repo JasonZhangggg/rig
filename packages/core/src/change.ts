@@ -14,10 +14,19 @@ import type { Change } from "./client";
 import { driverCleanupRule, driverVersionRule, type DriverCleanupOp, type DriverVersionOp } from "./drivers";
 import { diskSetupRule, type DiskSetupOp } from "./diskSetup";
 import { driveCareRule, type DriveCareOp } from "./driveCare";
+import { netFixRule, type NetFixOp } from "./netFix";
+import { appProcessRule, type AppProcessOp } from "./running";
 import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
 import { downloadRule, type DownloadOp } from "./download";
 import { installerRule, type RunInstallerOp } from "./installer";
 import { safeModeRule, type SafeModeOp } from "./safeMode";
+import { defenderScanRule, type DefenderScanOp, type CheckupRaw } from "./checkup";
+import type { CrashCausesRaw } from "./crashCauses";
+import { audioDefaultRule, type AudioDefaultOp } from "./sound";
+import { bluetoothForgetRule, type BluetoothForgetOp } from "./deviceActions";
+import { printerAdminRule, printerRule, type PrinterAdminOp, type PrinterOp } from "./printers";
+import { wakeRule, type SleepWakeRaw, type WakeOp } from "./sleepWake";
+import { fileHistoryRule, openWindowsBackupRule, restartToRecoveryRule, type FileHistoryOp, type OpenWindowsBackupOp, type RestartRecoveryOp } from "./backups";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
 import { windowsUpdateRule, type WindowsUpdateOp } from "./windowsUpdate";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
@@ -25,11 +34,16 @@ import type { DiffRow } from "./model";
 import { moveFolderRule, type MoveFolderOp } from "./moveFolders";
 import { canonicalConvertToGpt, GPT_WORDS, gptRows, type ConvertToGptOp } from "./bootDisk";
 import { canonicalMemoryTest, MEMORY_TEST_WORDS, memoryTestRows, type MemoryTestOp } from "./memoryTest";
+import { canonicalRestart, RESTART_PC_WORDS, restartRows, type RestartOp } from "./restart";
 import { protectionKeepRule, protectionRule, type ProtectionKeepOp, type ProtectionOp, type RevertNote, type RevertsReply } from "./protection";
 import rulesJson from "./rules/commands.json";
 import { lookTakes, screenWords, type ScreenLook, type ScreenLookReply } from "./screen";
 import { openSystemRestoreRule, restorePointRule, type OpenSystemRestoreOp, type RestorePointOp } from "./restorePoints";
 import { recipeCommand, type RecipeStep } from "./shorthand";
+import { displayRule, type DisplayOp } from "./screens";
+import { inputRule, type InputOp } from "./inputSettings";
+import { directxRule, type DirectxOp } from "./gameReady";
+import { cleanupRule, recycleRule, type CleanupOp, type RecycleOp } from "./clearSpace";
 
 /** 0 read, 1 reversible fix, 2 general or disruptive, 3 no undo or lowers a protection. Never is a refusal, not a tier. */
 export type Tier = 0 | 1 | 2 | 3;
@@ -57,7 +71,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp | DefenderScanOp | DisplayOp | InputOp | DirectxOp | AudioDefaultOp | BluetoothForgetOp | PrinterOp | PrinterAdminOp | CleanupOp | RecycleOp | WakeOp | FileHistoryOp | OpenWindowsBackupOp | RestartRecoveryOp | NetFixOp | RestartOp | AppProcessOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -184,6 +198,14 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
     title: (op) => MEMORY_TEST_WORDS.title[op.when],
     rows: memoryTestRows,
   },
+  restart: {
+    canonical: canonicalRestart,
+    tier: () => 3,
+    admin: true,
+    reasons: () => [RESTART_PC_WORDS.tier],
+    title: () => RESTART_PC_WORDS.title,
+    rows: restartRows,
+  },
   convertToGpt: {
     canonical: canonicalConvertToGpt,
     tier: () => 3,
@@ -209,9 +231,25 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   restorePoint: restorePointRule,
   openSystemRestore: openSystemRestoreRule,
   driveCare: driveCareRule,
+  netFix: netFixRule,
   download: downloadRule,
   runInstaller: installerRule,
   safeMode: safeModeRule,
+  defenderScan: defenderScanRule,
+  display: displayRule,
+  input: inputRule,
+  directx: directxRule,
+  audioDefault: audioDefaultRule,
+  bluetoothForget: bluetoothForgetRule,
+  printer: printerRule,
+  printerAdmin: printerAdminRule,
+  cleanup: cleanupRule,
+  recycle: recycleRule,
+  wake: wakeRule,
+  fileHistory: fileHistoryRule,
+  openWindowsBackup: openWindowsBackupRule,
+  restartToRecovery: restartToRecoveryRule,
+  appProcess: appProcessRule,
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */
@@ -612,6 +650,12 @@ export interface RunResult {
   stopped?: true;
   /** A protection turned off for a while: the ledger's id for it and when Rig's service turns it back on (ISO time). */
   revert?: { id: string; dueAt: string };
+  /**
+   * A screen change (`display`): it stays only if the person chooses Keep within `seconds`, else the card goes back, and
+   * the helper puts it back itself a little after that when the app never answers. `id` is the change's undo id, `at`
+   * when it was made (ms since 1970), so a card drawn again later doesn't count down again.
+   */
+  keep?: { id: string; seconds: number; at: number };
 }
 
 /** A run's touches as rows for the changes log: what, before, after. */
@@ -749,10 +793,29 @@ export interface StepRpc {
   "read.admin.run": { params: { nonce: string }; reply: { printed: string } | { outcome: "declined" | "expired" } | { verdict: Refused } };
   /** Where the person's known folders are and how much each holds, read by the helper's worker as the person. It only reads. Missing on helpers from before folder moves. */
   "step.folders": { params: Record<string, never>; reply: unknown };
+  /** One folder's biggest children, each sized, read by the worker as the person (cleanSpace reads it). It only reads. */
+  "step.space": { params: { path: string }; reply: unknown };
+  /** Files with the same contents in the person's own folders and on other drives, read by the worker as the person (cleanDupes). It only reads. */
+  "step.dupes": { params: Record<string, never>; reply: unknown };
   /** The protections that are off for now and how the last ones ended. Missing on helpers from before them. */
   "protection.reverts": { params: Record<string, never>; reply: RevertsReply };
   /** Whether Windows is set to start in Safe Mode at the next restart (null when Rig can't tell), and whether this start was one. Missing on helpers from before it. */
   "safeMode.state": { params: Record<string, never>; reply: { next: boolean | null; now: boolean } };
+  /** The Safety tab's security check-up: Defender's state and threat history, what starts by itself and who signed it, the hosts file, browser extensions' manifests and camera and microphone use, read by the helper with admin rights. Only reads. Missing on helpers from before it. */
+  "step.checkup": { params: Record<string, never>; reply: CheckupRaw };
+  /** Each small crash dump's likely driver, read from the dump itself (no debugger, no symbols), with that driver's file details and devices. Only reads. Missing on helpers from before it. */
+  "step.crashes": { params: Record<string, never>; reply: CrashCausesRaw };
+  /** Where each screen sits, its modes, scale and HDR, read by the helper's worker as the person (screens.ts cleans it). It only reads. */
+  "step.displays": { params: Record<string, never>; reply: unknown };
+  /** The keyboards, the keys that switch them, pointer speed, key repeat, pointer and text size, read by the worker as the person. It only reads. */
+  "step.input": { params: Record<string, never>; reply: unknown };
+  /**
+   * Keep a screen change, by its undo id: it no longer goes back by itself. `reverted` says the helper had already put it
+   * back, since the app didn't answer in time; the change's undo then answers what that put back. Go back is its undo.
+   */
+  "step.keep": { params: { id: string }; reply: { outcome: "kept" | "reverted" | "unknown" } };
+  /** Windows' own text from powercfg's sleep and wake reads, the last week's wake events and the plan's wake timer setting, read by the helper with admin rights. It only reads. Missing on helpers from before it. */
+  "step.power": { params: Record<string, never>; reply: SleepWakeRaw };
 }
 
 /** The part of the helper link that carries steps. */

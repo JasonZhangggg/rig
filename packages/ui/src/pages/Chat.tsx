@@ -6,6 +6,7 @@ import { TestCard } from "./chat/TestCard";
 import { ChatBar } from "./chat/ChatBar";
 import { FirmwareRestart } from "./chat/FirmwareRestart";
 import { SystemRestoreOpen } from "./chat/SystemRestoreOpen";
+import { ShareReportOffer } from "./chat/ShareReportOffer";
 import { ProbeNote, ScriptCard } from "./chat/ScriptCard";
 import { Composer } from "./chat/Composer";
 import { FollowUps, notAsked, StarterGrid, useStarters } from "./chat/starters";
@@ -18,6 +19,7 @@ import { ProposalCard } from "./chat/ProposalCard";
 import { AttachmentChips } from "./chat/AttachmentChips";
 import { AdminReadCard } from "./chat/AdminReadCard";
 import { CheckBack, CheckBackCards, WatchCard } from "./chat/WatchCard";
+import { PlanCard } from "./chat/PlanCard";
 import { AskInClaude } from "./chat/AskInClaude";
 import { AiFix } from "./chat/AiFix";
 import { AiWith } from "../ai/AiNeeded";
@@ -255,12 +257,14 @@ const Message = memo(function Message({ m, last, fresh, board, chatId, shown }: 
         {m.links && <StepLinks links={m.links} />}
         {m.steps && m.firmwareSetup && !at && <FirmwareRestart m={m} />}
         {m.steps && m.systemRestore && <SystemRestoreOpen />}
+        {m.steps && m.shareReport && <ShareReportOffer />}
         {m.sources && <Sources sources={m.sources} />}
         {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit), m.links && makerLinks(m.links))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
         {cleanAdminReads(m.adminReads).map((a) => <AdminReadCard key={a.id} a={a} live={!!m.pending} />)}
         {m.proposal && <ProposalCard p={m.proposal} />}
         {m.proposal && !m.pending && <><CheckBackCards p={m.proposal} skip={shown} /><CheckBack p={m.proposal} chatId={chatId} /></>}
         {m.watch && <WatchCard m={m} />}
+        {m.plan && <PlanCard m={m as ChatMessage & { plan: NonNullable<ChatMessage["plan"]> }} />}
         {m.recording && <RecordingCard request={m.recording} />}
         {m.test && <TestCard req={m.test} />}
         {m.probe && <ProbeNote m={m} />}
