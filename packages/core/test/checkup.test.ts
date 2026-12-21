@@ -44,7 +44,7 @@ describe("the check-up's verdict", () => {
       extensions: [{ browser: "Chrome", id: "x", name: "Deals", permissions: ["<all_urls>", "cookies"], store: false }],
     }, NOW);
     expect(v.verdict.tone).toBe("look");
-    expect(v.verdict.head).toBe("Nothing found");
+    expect(v.verdict.head).toBe("No threats, 2 things to look at");
     expect(v.verdict.line).toBe("2 things start by themselves that aren't signed or run from an odd place. 1 browser extension from outside the store can read every site.");
     expect(v.autoruns!.map((a) => [a.name, a.flag])).toEqual([["Gone", "Its program is gone"], ["Updater", "Not signed, and runs from a temporary or downloads folder"], ["OneDrive", null]]);
   });

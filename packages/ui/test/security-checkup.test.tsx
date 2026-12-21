@@ -29,7 +29,7 @@ const tile = (sec: ReturnType<typeof within>, label: string) => sec.getByRole("b
 describe("check for problems", () => {
   it("gives one verdict and six tiles, and opens what starts by itself first, since one there needs a look", async () => {
     const { sec } = await openCheckup();
-    expect(sec.getByText("Nothing found")).toBeTruthy();
+    expect(sec.getByText("No threats, 2 things to look at")).toBeTruthy();
     expect(sec.getByText("1 thing starts by itself that isn't signed or runs from an odd place. 1 browser extension from outside the store can read every site.")).toBeTruthy();
     const tiles = within(sec.getByRole("list", { name: "What Rig checked" })).getAllByRole("button");
     expect(tiles.map((t) => t.querySelector(".ck-tile-label")?.textContent)).toEqual(["Virus protection", "Found before", "Starts by itself", "Hosts file", "Browser extensions", "Camera and microphone"]);

@@ -357,7 +357,7 @@ export function checkupView(raw: CheckupRaw | null | undefined, now = Date.now()
   else if (state === "off") { tone = "bad"; head = "Defender's real-time protection is off"; }
   else if (badHosts.length) { tone = "bad"; head = "The hosts file sends a well-known site somewhere else"; looks.splice(looks.indexOf("The hosts file sends a well-known site somewhere else"), 1); }
   else if (state === "unknown" && !threats) { tone = looks.length ? "look" : "quiet"; head = looks.length ? looks.shift()! : "Rig couldn't read Defender"; }
-  else { tone = looks.length ? "look" : "ok"; head = "Nothing found"; }
+  else { tone = looks.length ? "look" : "ok"; head = looks.length ? `No threats, ${plural(looks.length, "thing")} to look at` : "Nothing found"; }
   const line = looks.length
     ? looks.join(". ")
     : tone === "ok" ? [state === "on" ? "Defender is on" : state === "passive" ? "Another antivirus is in charge" : "", recent.length ? `it dealt with ${plural(recent.length, "threat")} this month` : lastScan ? `last scan ${dayAgo(lastScan, now)}` : ""].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase())
