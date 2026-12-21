@@ -6,6 +6,7 @@ import { applyAppearance, reducedMotion } from "./appearance";
 import { fanSlotMounted, fanSlotUnmounted, stopFan } from "./fanOverlay";
 import { getStage } from "./components/Stage";
 import { ReviewSheet, Toast, UpdateNotice, homeOf, navItems, navLabel } from "./components/Shell";
+import { SafeModeNotice } from "./pages/safety/SafeModeNotice";
 import { CardAsk } from "./pages/gpu/CardPick";
 import { PartsAsk } from "./pages/PartsEditor";
 import { Sidebar } from "./components/Sidebar";
@@ -317,6 +318,7 @@ function Root() {
       <CanItRunSheet />
       <Palette />
       <UpdateNotice />
+      <SafeModeNotice />
       {/* Over the app on first open, until a way is picked or put off. */}
       <AiPicker />
       <CloseGuard />

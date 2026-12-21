@@ -129,9 +129,9 @@ impl<S: AsyncRead + AsyncWrite> Conn<S> {
 /// The helper connection, started on first use and restarted if it breaks.
 #[derive(Default)]
 pub struct Helper {
-    /// The connection, and whether the helper on it was started by the installer's task.
+    /// The connection, whether the helper on it was started by the installer's task, and its process id.
     #[cfg(windows)]
-    conn: Mutex<Option<(Conn<tokio::net::windows::named_pipe::NamedPipeServer>, bool)>>,
+    conn: Mutex<Option<(Conn<tokio::net::windows::named_pipe::NamedPipeServer>, bool, u32)>>,
     /// Set when a helper the task started stopped before it answered (it wouldn't serve this Rig.exe): from then on,
     /// until Rig closes, the helper starts through Windows' prompt, so Rig doesn't start the task over and over.
     #[cfg(windows)]
@@ -157,9 +157,9 @@ impl Helper {
             log::info!("helper: starting it");
             let use_task = !self.skip_task.load(std::sync::atomic::Ordering::Relaxed);
             match win::launch(use_task).await {
-                Ok((pipe, from_task)) => {
+                Ok((pipe, from_task, pid)) => {
                     log::info!("helper: connected in {} ms", t.elapsed().as_millis());
-                    *guard = Some((Conn::new(pipe), from_task));
+                    *guard = Some((Conn::new(pipe), from_task, pid));
                 }
                 Err(e) => {
                     log::error!("helper: couldn't start after {} ms: {e}", t.elapsed().as_millis());
@@ -168,7 +168,10 @@ impl Helper {
             }
         }
         let t = std::time::Instant::now();
-        let (conn, from_task) = guard.as_mut().unwrap();
+        let (conn, from_task, pid) = guard.as_mut().unwrap();
+        if brings_forward(method) {
+            win::let_forward(*pid);
+        }
         let result = conn.call(method, params).await;
         log_call(method, waited, t.elapsed(), &result);
         match result {
@@ -185,6 +188,13 @@ impl Helper {
             }
         }
     }
+}
+
+/// Whether a call may bring the window it acts in to the front. Windows lets only the program in front do that, or one it
+/// names: Rig is in front while the person presses Allow on a step's card, so it names the helper for that one step.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn brings_forward(method: &str) -> bool {
+    method == "screen.act"
 }
 
 /// One line per helper call. Calls run every few seconds, so only slow or failed ones reach the log file;
@@ -265,7 +275,7 @@ mod win {
     use windows_sys::Win32::UI::Shell::{
         FOLDERID_ProgramFiles, SHGetKnownFolderPath, ShellExecuteExW, KF_FLAG_DEFAULT, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, SW_HIDE};
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -338,6 +348,14 @@ mod win {
             let dir = String::from_utf16_lossy(std::slice::from_raw_parts(path, len));
             CoTaskMemFree(path as _);
             Some(format!(r"{dir}\Rig\Helper\RigHelper.exe"))
+        }
+    }
+
+    /// Lets the helper bring a window to the front once, until the person next types or clicks somewhere else. When Rig
+    /// isn't in front Windows ignores this, and the helper leaves the window where it is.
+    pub(crate) fn let_forward(pid: u32) {
+        unsafe {
+            AllowSetForegroundWindow(pid);
         }
     }
 
@@ -416,8 +434,8 @@ mod win {
         }
     }
 
-    /// Starts the helper and waits for it on a fresh pipe. Answers the pipe and whether the task started the helper.
-    pub async fn launch(use_task: bool) -> Result<(NamedPipeServer, bool), String> {
+    /// Starts the helper and waits for it on a fresh pipe. Answers the pipe, whether the task started the helper, and its process id.
+    pub async fn launch(use_task: bool) -> Result<(NamedPipeServer, bool, u32), String> {
         let token: String = (0..32).map(|_| format!("{:x}", rand::random::<u8>() & 0xf)).collect();
         let name = format!(r"\\.\pipe\rig-helper-{token}");
         let server = ServerOptions::new()
@@ -468,7 +486,7 @@ mod win {
             return Err("Something other than Rig's helper connected, so Rig closed the channel.".into());
         }
         // Late to connect, the task's helper may still be the one that did.
-        Ok((server, from_task || started != Some(client)))
+        Ok((server, from_task || started != Some(client), client))
     }
 }
 
@@ -535,6 +553,14 @@ mod tests {
         assert_eq!(limit("screen.look"), COMMAND_TIMEOUT);
         assert!(limit("step.apply") > Duration::from_secs(2 * 30 * 60));
         assert_eq!(limit("step.undo"), limit("command.apply"));
+    }
+
+    #[test]
+    fn only_an_act_brings_its_window_forward() {
+        assert!(brings_forward("screen.act"));
+        for m in ["screen.classify", "screen.shot", "screen.open", "step.apply", "snapshot"] {
+            assert!(!brings_forward(m), "{m}");
+        }
     }
 
     #[test]

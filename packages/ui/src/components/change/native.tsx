@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { APP_PROCESS_WORDS, appLine, appTitle, findApp, type AppProcessOp, type RunningApp } from "@rig/core";
 import { useActions, useAppSelector } from "../../state";
 import { Claim, Printed } from "./parts";
@@ -632,8 +632,79 @@ function AppWindows({ op }: { op: AppProcessOp }) {
   );
 }
 
+/** Where a download comes from and goes, by Rig's own rule for the address. The card never shows a place Claude named. */
+const placeOf = (op: DownloadOp) => downloadPlace(op) ?? { host: "", file: "", folder: undefined };
+
+const download: NativePart<DownloadOp> = {
+  does: (op) => `Downloads ${fileName(placeOf(op).file)} from ${placeOf(op).host}, checks it and keeps it. Rig doesn't run it.`,
+  title: (op) => `Downloads ${fileName(placeOf(op).file)} from ${placeOf(op).host}`,
+  where: (op) => {
+    const { host, file, folder } = placeOf(op);
+    return [
+      { label: "File", value: op.what, note: "Claude's words" },
+      { label: "From", value: host, full: op.url },
+      { label: "Kept as", value: fileName(file), full: file },
+      ...(folder ? [{ label: "Unpacked to", value: fileName(folder), full: folder }] : []),
+      { label: "Maker's checksum", value: op.sha256 ? "Listed on the maker's page" : "None listed", ...(op.sha256 ? { full: `SHA-256 ${op.sha256}` } : {}) },
+    ];
+  },
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place: fileName(place), before: was, after: to })),
+  more: (op) => (
+    <p className="cc-note">
+      Rig takes the file only from {placeOf(op).host}, over a secure connection. It keeps it only if {op.sha256 ? "its checksum is the one the maker's page lists and " : ""}it's signed by a maker Rig knows; otherwise Rig deletes it. Rig never runs a file it downloads.
+    </p>
+  ),
+  done: (op, result, _look, undone) => undone ? null : (
+    <p className="cc-note" role="status">Rig downloaded and checked {fileName(placeOf(op).file)}. {result.after.trim()} It's in {placeOf(op).file.slice(0, placeOf(op).file.lastIndexOf("\\"))}. Rig didn't run it.</p>
+  ),
+  back: () => "Undo deletes the file Rig kept and what it unpacked. A file that changed since stays.",
+  button: "Delete the download",
+};
+
+const runInstaller: NativePart<RunInstallerOp> = {
+  does: (op) => `Starts ${installerFile(op)}, which Rig downloaded, once it has checked it's still the same file and the same maker signed it. You click through the installer yourself.`,
+  title: (op) => `Runs the installer ${installerFile(op)}`,
+  where: (op) => [
+    { label: "Installs", value: op.what, note: "Claude's words" },
+    { label: "File", value: installerFile(op), full: op.place },
+  ],
+  // The helper's read is of the file, which the installer doesn't change: there's nothing to read back.
+  changes: (op, _before, after) => (after === undefined ? [{ place: installerFile(op), before: INSTALLER_WORDS.before, after: "Starts once you approve" }] : []),
+  more: (_op, read, pcName) => (
+    <>
+      <p className="cc-note">Rig makes a restore point first, then starts the installer with nothing added of its own, behind Windows' permission prompt. Its window opens for you to click through, and Rig waits for it to close, for up to {INSTALLERS.minutes} minutes.</p>
+      {read && <Printed label={`The file Rig checked (on ${pcName})`} text={read} />}
+    </>
+  ),
+  red: () => ({ kind: "none", words: { head: "This runs an installer, and Rig can't undo what it does.", chip: "Runs an installer", word: "install" }, undo: INSTALLER_WORDS.undo, noUndo: true }),
+  done: (op, result) => <p className="cc-note" role="status">Rig started {installerFile(op)}. {result.output.trim()}</p>,
+  button: "none",
+};
+
+const safeMode: NativePart<SafeModeOp> = {
+  does: (op) => (op.on ? SAFE_MODE_WORDS.tierOn : SAFE_MODE_WORDS.tierOff),
+  title: (op) => (op.on ? "Turns on Safe Mode at the next start" : "Turns off Safe Mode at the next start"),
+  where: () => [{ label: "Setting", value: "How Windows starts at the next restart" }],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op, read, _pcName, _look, word = "PC") => (
+    <>
+      {op.on && <p className="cc-note">{SAFE_MODE_WORDS.inSafeMode} Rig won't restart the {word}; you do.</p>}
+      {op.on && <p className="cc-note">{SAFE_MODE_WORDS.howOff}</p>}
+      {op.on && firmwareSealed(read) && <p className="cc-note cc-no" role="note">{sealedLine}</p>}
+    </>
+  ),
+  red: (op, word = "PC") => (op.on
+    ? { kind: "lowers", words: { head: `This makes your ${word} start in Safe Mode.`, chip: "Changes how Windows starts", word: "safe" }, undo: "Yes. Undo makes Windows start as usual again, from Rig while Windows runs as usual, or from System Configuration in Safe Mode.", noUndo: false }
+    : { kind: "lowers", words: { head: "This makes Windows start as usual again.", chip: "Changes how Windows starts", word: "usual" }, undo: "Yes. Undo sets Safe Mode for the next start again.", noUndo: false }),
+  confirm: (op, read) => (op.on && firmwareSealed(read) ? recoveryKey : null),
+  done: (op, _result, _look, undone) => (undone ? null : (
+    <p className="cc-note" role="status">{op.on ? `Windows starts in Safe Mode at the next restart. Rig didn't restart it. ${SAFE_MODE_WORDS.howOff}` : "Windows starts as usual at the next restart."}</p>
+  )),
+  back: (op) => (op.on ? "Undo makes Windows start as usual again." : "Undo sets Safe Mode for the next start again."),
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, appProcess };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, moveKnownFolder, windowsUpdate, driverVersion, driverCleanup, diskSetup, memoryTest, convertToGpt, restorePoint, openSystemRestore, driveCare, download, runInstaller, safeMode, appProcess };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

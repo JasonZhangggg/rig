@@ -254,6 +254,20 @@ function searchedThen(tool: string, input: unknown, answer: string): Lines {
   ];
 }
 
+/** The same, with a page Claude Code read with WebFetch in place of the search. */
+function fetchedThen(page: { url: string; text: string }, tool: string, input: unknown, answer: string): Lines {
+  return searchedThen(tool, input, answer).map((l) => {
+    const line = structuredClone(l) as { message?: { content?: Record<string, unknown>[] }; event?: { content_block?: Record<string, unknown>; delta?: { partial_json?: string } } };
+    for (const c of line.message?.content ?? []) {
+      if (c.type === "tool_use" && c.id === "toolu_s1") Object.assign(c, { name: "WebFetch", input: { url: page.url, prompt: "List the driver downloads." } });
+      if (c.type === "tool_result" && c.tool_use_id === "toolu_s1") c.content = page.text;
+    }
+    if (line.event?.content_block?.id === "toolu_s1") line.event.content_block.name = "WebFetch";
+    if (line.event?.delta?.partial_json?.includes("clean up old installers")) line.event.delta.partial_json = JSON.stringify({ url: page.url, prompt: "List the driver downloads." });
+    return line as Record<string, unknown>;
+  });
+}
+
 const result = (r: Record<string, unknown>) => [{ type: "result", subtype: "success", is_error: false, api_error_status: null, ...r }];
 
 async function claudeCodeAi(fake: ReturnType<typeof claudeCode>) {
@@ -289,6 +303,43 @@ describe("your own Claude Code", () => {
     expect(JSON.stringify(fake.answers)).toContain("This chat has read outside text");
     expect(of(events, "activity").map((e) => e.text)).toContain("Searching the web for “clean up old installers”");
     expect(of(events, "seal")).toEqual([{ type: "seal", seal: SEAL.tainted }]);
+  });
+
+  it("offers a download only for an address on a page Claude Code read in this answer", async () => {
+    const file = "https://download.msi.com/dvr_exe/mb/intel_rst_w10.zip";
+    const support = { url: "https://www.msi.com/Motherboard/Z370-A-PRO/support", text: `Intel Rapid Storage Technology Driver: ${file}` };
+    const card = { title: "Download the Intel RST driver", why: "You asked for it.", steps: [{ download: { url: file, name: "Intel RST driver for the Z370-A PRO" } }] };
+
+    const read = claudeCode(() => fetchedThen(support, "propose_change", card, "I put a card above to download it."));
+    const a = await claudeCodeAi(read);
+    expect(of(await collect(a.ai, a.live), "proposal")).toMatchObject([{ proposal: { tier: 2, steps: [{ kind: "native", op: { name: "download", url: file } }] } }]);
+
+    const links = { steps: ["Open MSI's page."], links: [{ label: "Z370-A PRO drivers", url: support.url }] };
+    const linked = claudeCode(() => fetchedThen(support, "show_steps", links, "The link is above."));
+    const l = await claudeCodeAi(linked);
+    expect(of(await collect(l.ai, l.live), "steps")).toEqual([{ type: "steps", ...links }]);
+
+    // A search alone, or a page that names another address, isn't reading the file's address.
+    const unread = claudeCode(() => searchedThen("propose_change", card, "Here is where to find it."));
+    const b = await claudeCodeAi(unread);
+    expect(of(await collect(b.ai, b.live), "proposal")).toEqual([]);
+    expect(JSON.stringify(unread.answers)).toContain("Rig can only use an address it read on a maker's page in this answer");
+
+    const other = claudeCode(() => fetchedThen({ ...support, text: "Driver: https://download.msi.com/dvr_exe/mb/other.zip" }, "propose_change", card, "No."));
+    const c = await claudeCodeAi(other);
+    expect(of(await collect(c.ai, c.live), "proposal")).toEqual([]);
+  });
+
+  it("offers an installer a download on the chat's cards keeps, marked after a web search, and only that", async () => {
+    const card = { title: "Install Intel RST", why: "You asked for it.", steps: [{ runInstaller: { place: "C:\\Rig\\Downloads\\download.msi.com\\intel_rst_w10\\SetupRST.exe", name: "Intel RST 17.11" } }] };
+    const kept = claudeCode(() => searchedThen("propose_change", card, "Review the card to start it."));
+    const a = await claudeCodeAi(kept);
+    expect(of(await collect(a.ai, { ...a.live, downloads: ["https://download.msi.com/dvr_exe/mb/intel_rst_w10.zip"] }), "proposal")).toMatchObject([{ proposal: { tier: 3, tainted: true, steps: [{ kind: "native", op: { name: "runInstaller" } }] } }]);
+
+    const none = claudeCode(() => searchedThen("propose_change", card, "Download it first."));
+    const b = await claudeCodeAi(none);
+    expect(of(await collect(b.ai, b.live), "proposal")).toEqual([]);
+    expect(JSON.stringify(none.answers)).toContain("Rig only starts an installer a {download} step in this chat keeps");
   });
 
   it("offers a change that can't be undone when nothing outside was read, and marks it on a later answer after one that was", async () => {

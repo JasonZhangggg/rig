@@ -32,6 +32,8 @@ interface DemoBase {
   drifts?: string[];
   /** Steps Rig offers when the change is refused. */
   steps?: string[];
+  /** What the result says it printed; for a native op, its own words on how it ended. */
+  output?: string;
 }
 
 export interface DemoCard extends DemoBase {
@@ -42,7 +44,7 @@ export interface DemoCard extends DemoBase {
 }
 /** A native op the demo can show, preview, apply and undo. */
 export interface DemoNativeCard extends DemoBase {
-  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | `driver:${string}` | `windowsUpdate:${number}` | `appProcess:${string}`;
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | "download" | "runInstaller" | "safeMode" | `driver:${string}` | `windowsUpdate:${number}` | `appProcess:${string}`;
   op: NativeOp;
   /** What the helper found in the app's window, for a screen step. */
   look?: ScreenLook;
@@ -216,6 +218,39 @@ export const demoClearTempCard: DemoNativeCard = {
   op: { name: "clearTemp" },
   read: `2.31 GB in 4,812 files from before ${yesterday()}`,
   values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
+};
+
+/** Downloading a maker's file: Ask gives the maker's page as a link and offers the download as a card. */
+export const DEMO_DOWNLOAD_PAGE = "https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/support";
+export const demoDownloadCard: DemoNativeCard = {
+  key: "download", ask: "Download the AMD chipset driver from MSI's page for my board", asks: /download .*driver|chipset driver/,
+  says: "MSI lists the AMD chipset driver for your MAG B650 TOMAHAWK WIFI on its support page. Rig can download it from MSI, check it and keep it for you. Rig won't run it: open the folder and run the installer yourself when you're ready.",
+  title: "Download the AMD chipset driver",
+  op: { name: "download", url: "https://download.msi.com/dvr_exe/mb/amd_chipset_am5.zip", sha256: "5d2c7a9e41b08f36c1e7a4d09b3f6e2a8c5d1f07e94b3a6082d7c1e5f9a04b63", what: "AMD chipset driver for the MAG B650 TOMAHAWK WIFI" },
+  read: "Not downloaded yet",
+  values: [[null, null], [null, null]], after: "61.8 MB. Checksum matches the maker's page. 23 signed files inside, by Advanced Micro Devices, Inc. and Microsoft Windows Hardware Compatibility Publisher. SHA-256 5d2c7a9e41b0.",
+  steps: ["Review the card below, and Rig downloads and checks the driver.", "Open the folder Rig kept it in and run the installer yourself."],
+};
+
+/** Starting the installer a download kept, red like any step Rig can't undo. */
+export const demoInstallerCard: DemoNativeCard = {
+  key: "runInstaller", ask: "Run the AMD chipset installer Rig downloaded", asks: /run the .*installer|install the .*driver rig downloaded/,
+  says: "Rig can start the AMD chipset installer it downloaded, once it has checked it's still the same file and AMD signed it. Its window opens for you to click through.",
+  title: "Run the AMD chipset installer",
+  op: { name: "runInstaller", place: "C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\\AMD_Chipset_Software.exe", what: "AMD chipset driver for the MAG B650 TOMAHAWK WIFI" },
+  read: "AMD_Chipset_Software.exe in C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\n52.4 MB. Signed by Advanced Micro Devices, Inc., as when Rig downloaded it. SHA-256 9a1c44e07b2d.",
+  values: [], after: "AMD_Chipset_Software.exe in C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\n52.4 MB. Signed by Advanced Micro Devices, Inc., as when Rig downloaded it. SHA-256 9a1c44e07b2d.",
+  output: "The installer finished without an error (exit code 0).",
+};
+
+/** Safe Mode at the next start, before a firmware step that needs it. */
+export const demoSafeModeCard: DemoNativeCard = {
+  key: "safeMode", ask: "Turn on Safe Mode for the next start", asks: /safe mode/,
+  says: "Rig can set Windows to start in Safe Mode at the next restart. Rig won't restart it: you do, once you're ready.",
+  title: "Turn on Safe Mode at the next start",
+  op: { name: "safeMode", on: true },
+  read: "Next restart: Windows as usual\nDrive encryption on drive C: on",
+  values: [], after: "Next restart: Safe Mode (minimal)\nDrive encryption on drive C: on",
 };
 
 /** A local time as the helper writes it in a pause line: "2026-12-27 14:00". */
@@ -441,7 +476,7 @@ export function rememberDemoCard(c: AnyDemoCard): AnyDemoCard {
   if (madeCards.length > 200) madeCards.shift();
   return c;
 }
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards(), ...updateCards.values(), ...madeCards];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, demoDownloadCard, demoInstallerCard, demoSafeModeCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards(), ...updateCards.values(), ...madeCards];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();
@@ -462,7 +497,7 @@ export function demoProposal(c: AnyDemoCard, id = `demo-${c.key}`): Proposal {
 }
 
 const result = (c: AnyDemoCard): RunResult => ({
-  before: c.read, after: c.after, output: "", alsoChanged: c.alsoChanged ?? [],
+  before: c.read, after: c.after, output: c.output ?? "", alsoChanged: c.alsoChanged ?? [],
   touches: touchesOf(c).map((touch, i) => ({ touch, before: c.values[i][0], after: c.values[i][1] })),
 });
 

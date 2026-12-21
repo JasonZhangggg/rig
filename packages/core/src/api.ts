@@ -75,6 +75,11 @@ export interface ChatRequest {
   testResults?: { at: number; line: string }[];
   /** Which conversation this is: the id of its first question. The server binds each answer's seal to it. */
   chatId?: string;
+  /**
+   * The addresses of the download steps on this chat's cards, from the app's own record of the chat: an installer step may
+   * start only a file one of them keeps (`fromDownload`).
+   */
+  downloads?: string[];
   /** Going on with an answer after its reads: the `resume` from the `reads` event, and what each read found. */
   resume?: string;
   results?: PcReadResult[];

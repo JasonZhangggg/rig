@@ -16,6 +16,9 @@ import { diskSetupRule, type DiskSetupOp } from "./diskSetup";
 import { driveCareRule, type DriveCareOp } from "./driveCare";
 import { appProcessRule, type AppProcessOp } from "./running";
 import { canonicalGpu, gpuTitle, GPU_SETTINGS, type GpuOp } from "./gpu";
+import { downloadRule, type DownloadOp } from "./download";
+import { installerRule, type RunInstallerOp } from "./installer";
+import { safeModeRule, type SafeModeOp } from "./safeMode";
 import { fileEditRule, type FileEditOp } from "./fileEdit";
 import { windowsUpdateRule, type WindowsUpdateOp } from "./windowsUpdate";
 import { canonicalFirmware, firmwareReasons, firmwareRefused, firmwareRows, firmwareTitle, RESTART_WORDS, type FirmwareOp, type RestartFirmwareOp } from "./firmware";
@@ -55,7 +58,7 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, the protection ops, and setting up an empty drive). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | AppProcessOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp | MoveFolderOp | WindowsUpdateOp | DriverVersionOp | DriverCleanupOp | DiskSetupOp | MemoryTestOp | ConvertToGptOp | RestorePointOp | OpenSystemRestoreOp | DriveCareOp | DownloadOp | RunInstallerOp | SafeModeOp | AppProcessOp;
 
 /**
  * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
@@ -207,6 +210,9 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   restorePoint: restorePointRule,
   openSystemRestore: openSystemRestoreRule,
   driveCare: driveCareRule,
+  download: downloadRule,
+  runInstaller: installerRule,
+  safeMode: safeModeRule,
   appProcess: appProcessRule,
 };
 
@@ -492,7 +498,7 @@ export function stepsTitle(steps: Step[]): string {
 
 /** Past-tense verbs Rig's own titles start with, and how a question asks for them. */
 const NOT_VERB = new Set(["Windows", "Settings", "Updates", "Drivers", "Apps", "Files", "Fans", "Games"]);
-const ASK_VERB: Record<string, string> = { Turned: "Turn", Changed: "Change", Capped: "Cap", Removed: "Remove", Kept: "Keep", Ran: "Run", Restarted: "Restart", Converted: "Convert", Set: "Set", Let: "Let", Cleared: "Clear", Installed: "Install", Updated: "Update", Stopped: "Stop", Started: "Start", Made: "Make", Opened: "Open" };
+const ASK_VERB: Record<string, string> = { Turned: "Turn", Changed: "Change", Capped: "Cap", Removed: "Remove", Kept: "Keep", Ran: "Run", Restarted: "Restart", Converted: "Convert", Set: "Set", Let: "Let", Cleared: "Clear", Installed: "Install", Updated: "Update", Downloaded: "Download", Stopped: "Stop", Started: "Start", Made: "Make", Opened: "Open" };
 
 /**
  * A change's title as the question before it's made: "Turned off 5 startup apps" asks "Turn off 5 startup apps". Titles
@@ -718,6 +724,18 @@ export interface StepRpc {
    * way, ending with the one to read.
    */
   "screen.look": { params: { app: string; goal: string[] }; reply: ScreenLookReply };
+  /** Computer use (screenReplies.ts reads the answers): the windows a person could pick, by the helper's number for each. */
+  "screen.windows": { params: Record<string, never>; reply: unknown };
+  /** One window's picture, scaled to fit 1280x800, starting at its visible frame. */
+  "screen.shot": { params: { window: number }; reply: unknown };
+  /** One window's controls under a tree id that runs out. */
+  "screen.tree": { params: { window: number; depth?: number; find?: string }; reply: unknown };
+  /** Opens an app from rules/apps.json by its id or name. */
+  "screen.open": { params: { app: string }; reply: unknown };
+  /** What one action would land on, and a nonce for it: a control by runtime id or by tree id and node, or a mouse or keyboard action. */
+  "screen.classify": { params: { window: number; action: Record<string, unknown> }; reply: unknown };
+  /** Does the one action a nonce was issued for. */
+  "screen.act": { params: { nonce: string }; reply: unknown };
   /** What is due since this PC last restarted after a firmware change: the id of each change and what Windows reads now. Each is answered once. */
   "firmware.after": { params: Record<string, never>; reply: { found: { id: string; says: string }[] } };
   /** Which of these kept changes moved since Rig made them, by their undo ids. It only reads. Missing on helpers from before it. */
@@ -728,6 +746,8 @@ export interface StepRpc {
   "step.folders": { params: Record<string, never>; reply: unknown };
   /** The protections that are off for now and how the last ones ended. Missing on helpers from before them. */
   "protection.reverts": { params: Record<string, never>; reply: RevertsReply };
+  /** Whether Windows is set to start in Safe Mode at the next restart (null when Rig can't tell), and whether this start was one. Missing on helpers from before it. */
+  "safeMode.state": { params: Record<string, never>; reply: { next: boolean | null; now: boolean } };
 }
 
 /** The part of the helper link that carries steps. */

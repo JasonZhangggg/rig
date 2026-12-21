@@ -4,6 +4,7 @@
 // first), and, when signed in, uploads the view so the website shows it and
 // reaches the other PCs on the account.
 
+import { ComputerGate } from "./computerGate";
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "./manuals";
 import { searchPages } from "./manualSearch";
 import { factsFromManual, type ManualFacts } from "./manualFacts";
@@ -12,7 +13,7 @@ import { SAVER_SETTINGS, type PowerNow } from "./battery";
 import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
 import { firmwareStateOf, type FirmwareState } from "./biosCard";
 import { openRevert, protectionRow, revertResult, type OpenRevert } from "./protection";
-import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, taintedReason, type UndoReply } from "./change";
+import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StepRpc, type StoredChange, taintedReason, type UndoReply } from "./change";
 import { checkScript, rulesVersion } from "./check";
 import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
@@ -30,7 +31,9 @@ import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
 import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
 import { CustomLog, customRecordings, type ProbeStatus } from "./probes";
 import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec } from "./reads";
-import { isLook, lookText, screenLookReply, type ScreenLook } from "./screen";
+import { isLook, lookText, screenLookReply, screenWords, type ScreenLook } from "./screen";
+import type { ScreenHelper } from "./computer";
+import { actReply, classifiedReply, helperAction, openReply, refusedClassified, refusedResult, shotReply, treeReply, windowNumber, windowsReply } from "./screenReplies";
 import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
 import { parseBootDisk, type BootDiskRead } from "./bootDisk";
@@ -111,6 +114,10 @@ export interface HelperLink {
    */
   progress?(): Promise<StepProgress | null>;
 }
+
+/** What the app says when the helper is from before computer use. */
+export const SCREEN_OLD_HELPER = "This PC's Rig helper can't look at app windows yet. Update Rig, then ask again.";
+const NOT_A_WINDOW = "That isn't a window Rig listed. Ask for the windows again.";
 
 /** What the Rig app's approval says when the person chose No at Windows' permission prompt. */
 export const APPROVE_DECLINED = "Windows didn't give permission, so the change isn't approved.";
@@ -265,12 +272,50 @@ export class LocalClient implements RigClient {
   /** The looks the helper answered for the chat, by id, so a screen step is checked here against the look it names. */
   private looks = new Map<string, ScreenLook>();
 
+  /** Computer use's calls to the helper, for the app's gate. */
+  readonly screen: ScreenHelper = {
+    windows: async () => windowsReply(await this.screenCall("screen.windows", {})),
+    open: async (app) => (typeof app === "string" && app.length <= 120 ? openReply(await this.screenCall("screen.open", { app })) : refusedResult(screenWords("open-unknown"))),
+    shot: async (window) => {
+      const n = windowNumber(window);
+      return n === null ? refusedResult(NOT_A_WINDOW) : shotReply(await this.screenCall("screen.shot", { window: n }), window);
+    },
+    tree: async (window, opts = {}) => {
+      const n = windowNumber(window);
+      if (n === null) return refusedResult(NOT_A_WINDOW);
+      return treeReply(await this.screenCall("screen.tree", { window: n, ...(opts.depth !== undefined ? { depth: opts.depth } : {}), ...(opts.find !== undefined ? { find: opts.find } : {}) }), window);
+    },
+    classify: async (window, action) => {
+      const n = windowNumber(window);
+      if (n === null) return refusedClassified(NOT_A_WINDOW, action);
+      const sent = helperAction(action);
+      if (typeof sent === "string") return refusedClassified(sent, action);
+      return classifiedReply(await this.screenCall("screen.classify", { window: n, action: sent }), action);
+    },
+    act: async (nonce) => (/^[0-9a-f]{32}$/.test(nonce) ? actReply(await this.screenCall("screen.act", { nonce })) : refusedResult(screenWords("act-nonce"))),
+  };
+
+  /** One computer-use call to the helper. An error from the helper's side is answered as its refusal, so the gate shows it. */
+  private async screenCall<K extends "screen.windows" | "screen.shot" | "screen.tree" | "screen.open" | "screen.classify" | "screen.act">(method: K, params: StepRpc[K]["params"]): Promise<unknown> {
+    if (!this.link.step) return { refused: SCREEN_OLD_HELPER };
+    try {
+      return await this.link.step(method, params);
+    } catch (e) {
+      return { refused: (e instanceof Error ? e.message : String(e)).replace(/[^\x20-\x7e]/g, " ").slice(0, 300) || SCREEN_OLD_HELPER };
+    }
+  }
+
   /** Past Ask conversations, in the app's own store on this PC. */
   readonly chatStore: ChatStore;
+  /** Computer use's gate, with its mode and Always allows in this PC's store. */
+  readonly computer?: ComputerGate;
 
   constructor(private link: HelperLink, private store: LocalStore, private cloud: CloudClient | null, opts: LocalOptions = {}) {
     this.chatStore = kvChats(store);
     this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, quietSyncEveryMs: 30 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts };
+    // Computer use needs the helper's step channel; without it the AI isn't offered app windows at all.
+    if (link.step) this.computer = new ComputerGate({ helper: this.screen, store });
+    else delete (this.aiData as Partial<AiData>).computer;
     this.recorder = new Recorder({
       pcId: () => this.id, source: link, store, now: () => this.o.now(), limits: () => limitsOf(this.view()), chip: () => this.chip,
       onChange: () => this.emitRecordings(),
@@ -1330,6 +1375,12 @@ export class LocalClient implements RigClient {
     return reply;
   }
 
+  async safeModeState(id: string): Promise<{ next: boolean | null; now: boolean } | null> {
+    await this.local(id);
+    if (!this.link.step) return null;
+    return this.stepLink()("safeMode.state", {}).catch(() => null);
+  }
+
   /**
    * The protections that are off because of a change made here. Asks the helper how its ledger stands first, and
    * files every change whose protection is back on as undone, with how that came about.
@@ -1519,6 +1570,8 @@ export class LocalClient implements RigClient {
     changes: (id) => this.changes(id),
     searchManuals: (id, q, o) => this.searchManuals(id, q, o),
     manualPage: (id, mid, n) => this.manualPage(id, mid, n),
+    computer: (who) => this.computer!.host(who),
+    forgetComputer: (chat) => this.computer?.forget(chat),
     here: async () => {
       await this.start().catch(() => {});
       const live = await this.liveAsk();

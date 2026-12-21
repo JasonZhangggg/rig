@@ -119,6 +119,8 @@
 @media (hover: hover) and (pointer: fine) { .source-link:hover { color: var(--text); text-decoration-color: currentColor; } }
 .steps { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 0 0 22px; line-height: 1.55; }
 .steps li::marker { color: var(--text-3); font-weight: 500; }
+.step-links { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+.step-links li { display: flex; align-items: baseline; gap: 6px; }
 .answer-list { display: flex; flex-direction: column; gap: 8px; margin: -4px 0 0; padding: 0 0 0 22px; }
 .answer-list li { padding-left: 2px; }
 .answer-list li::marker { color: var(--text-3); }
@@ -352,3 +354,40 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 
 /* A header or slot name on the PC's board ("F_PANEL") is a link-styled button in its sentence: it shows that spot on the board. */
 .linkish.board-name { font: inherit; font-weight: 500; }
+
+/* ---------- Computer use: the mode beside Send, the cards in the answer, and Stop while Rig drives an app ---------- */
+.mode-pick { position: relative; flex: none; align-self: flex-end; }
+.mode-pick-btn { display: inline-flex; align-items: center; gap: 2px; height: var(--ctl); padding: 0 6px 0 9px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+.mode-pick-btn svg { width: 14px; height: 14px; }
+.mode-pick-btn[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.mode-menu { right: 0; left: auto; transform-origin: bottom right; min-width: 260px; }
+.mode-menu > button { white-space: normal; }
+.mode-menu .sh-text { display: grid; gap: 1px; }
+.mode-menu .sh-text b { font-weight: 500; }
+.mode-menu .sh-text .muted { color: var(--text-3); font-size: 12px; }
+.mode-menu > button[aria-checked="true"] .sh-text b { text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .mode-pick-btn:hover { background: var(--hover); color: var(--text); }
+  .mode-menu > button:hover { background: var(--hover); }
+}
+@media (max-width: 760px) { .mode-pick-btn span { display: none; } }
+
+.perm-cards { display: grid; gap: 10px; margin-top: 10px; }
+.perm-card .muted { color: var(--text-3); }
+.perm-facts { display: grid; gap: 4px; margin: 2px 0 8px; }
+.perm-facts > div { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.perm-facts dt { min-width: 110px; color: var(--text-3); font: var(--t-label); line-height: 1.5; }
+/* The app's or the AI's own words, set apart from Rig's. */
+.perm-theirs { padding: 0 6px; border-radius: 4px; background: var(--hover); font-family: var(--mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
+.perm-crop { position: relative; max-width: 100%; margin: 4px 0 8px; border-radius: var(--r); background-color: var(--hover); background-repeat: no-repeat; box-shadow: 0 0 0 1px var(--line); }
+.perm-spot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--primary); border-radius: 50%; }
+.perm-why { margin-bottom: 2px; font-size: 13px; }
+.perm-who { margin: 0 0 2px; color: var(--text-3); font: var(--t-label); }
+.perm-maker { margin: 0 0 6px; font-size: 13px; }
+
+.drive-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 12px; border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: 13px; }
+
+.perm-grants, .perm-never { margin: 0; padding: 0; list-style: none; }
+.perm-grants > li + li, .perm-never > li + li { border-top: 1px solid var(--line); }
+.perm-mode { cursor: pointer; }
+.perm-mode input { width: 16px; height: 16px; accent-color: var(--primary); }
