@@ -198,9 +198,12 @@ function ClearSpace({ read, plan, drives, again, quiet }: { read: CleanupRead; p
         </div>
       )}
       {yourself.length > 0 && (
-        <ListSection title="Clear yourself" label="Clear yourself" first={TOP} className="fs-safe">
-          {yourself.map((c) => <CleanupRow key={c.id} c={c} />)}
-        </ListSection>
+        <>
+          <p className="fs-label cl-sub">Clear yourself: Windows is still using these</p>
+          <ListSection label="Clear yourself" first={TOP} className="fs-safe">
+            {yourself.map((c) => <CleanupRow key={c.id} c={c} />)}
+          </ListSection>
+        </>
       )}
       {look.length > 0 && <LookFirst look={look} gb={plan.lookGb} open={lookOpen} onToggle={() => setLookOpen(!lookOpen)} id={lookId} />}
     </>
