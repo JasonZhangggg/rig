@@ -36,6 +36,8 @@ export type PcReadSpec =
    * certificates, drive encryption on the system drive, and whether Windows can open firmware setup at a restart.
    */
   | { kind: "firmware" }
+  /** WSL (version, Linux distributions installed and offered), five Windows features (WSL, Virtual Machine Platform, Hyper-V, Windows Sandbox, .NET 3.5) and your PATH, read by Rig's own code (devSetup.ts). */
+  | { kind: "devSetup" }
   /** The screens: where each sits, its resolution and the ones it offers, refresh rate, scale, HDR and which is main (screens.ts). */
   | { kind: "screens" }
   /** The keyboards Windows switches between, the keys that switch them, pointer speed and precision, key repeat, pointer and text size (inputSettings.ts). */
@@ -152,7 +154,7 @@ function hiveKey(key: string): string | null {
 
 /** Checks a read the model asked for. Returns the read with only its own fields, or why it can't be done, in plain words. */
 export function checkRead(raw: unknown): PcReadSpec | string {
-  if (!raw || typeof raw !== "object") return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware or log.";
+  if (!raw || typeof raw !== "object") return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware, devSetup or log.";
   const r = raw as Record<string, unknown>;
   switch (r.kind) {
     case "registry": {
@@ -227,6 +229,8 @@ export function checkRead(raw: unknown): PcReadSpec | string {
     }
     case "firmware":
       return { kind: "firmware" };
+    case "devSetup":
+      return { kind: "devSetup" };
     case "screens":
       return { kind: "screens" };
     case "input":
@@ -234,7 +238,7 @@ export function checkRead(raw: unknown): PcReadSpec | string {
     case "log":
       return checkLogRead(r);
     default:
-      return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware, screens, input or log.";
+      return "A read needs a kind: registry, cim, cmdlet, script, gpu, firmware, screens, input, devSetup or log.";
   }
 }
 
@@ -248,6 +252,7 @@ export function readWhat(r: PcReadSpec): string {
     case "gpu": return `${r.vendor} graphics settings${r.app ? ` for ${r.app}` : ""}`;
     case "screen": return `${r.app}: ${r.goal.join(" › ")}`;
     case "firmware": return "firmware settings";
+    case "devSetup": return "WSL, Windows features and your PATH";
     case "screens": return "the screens";
     case "input": return "keyboard and mouse settings";
     case "log": return logWhat(r);

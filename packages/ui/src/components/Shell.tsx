@@ -19,6 +19,7 @@ export const navItems: [Route, string, string][] = [
   ["safety", "Safety", "M10 3 4.5 5v4.5c0 3.6 2.3 6.4 5.5 7.5 3.2-1.1 5.5-3.9 5.5-7.5V5zM7.5 10l2 2 3.5-4"],
   ["devices", "Devices", "M3 4h14v9H3zM7 17h6M10 13v4"],
   ["sleep", "Sleep and wake", "M14.5 12.5A6 6 0 0 1 7.5 5.5a6 6 0 1 0 7 7Z"],
+  ["apps", "Apps and setup", "M4 4h5v5H4zM11 4h5v5h-5zM4 11h5v5H4zM13.5 11v5M11 13.5h5"],
   ["test", "Test my PC", "M3 15a7 7 0 1 1 14 0M10 15l3.5-4.5M6 15h.01M14 15h.01"],
   ["games", "Games", "M4 8h12v6H4zM7 10v2M6 11h2M13 11h.01M15 11h.01"],
   ["logs", "Logs", "M5 3h7l3 3v11H5zM12 3v3h3M8 10h4M8 13h4"],
@@ -37,7 +38,7 @@ export const navIcon = (r: Route, word: string) => (r === "pc" && word === "lapt
 export const navLabel = (r: Route, word: string) => (r === "pc" ? `My ${word}` : r === "web" ? "Your PCs" : navItems.find(([id]) => id === r)?.[1] ?? r);
 
 /** The page a route lives on in the sidebar: upgrades, manuals, safety and devices are on My PC, games and events are views of Logs. */
-export const homeOf = (r: Route): Route => (r === "upgrades" || r === "manuals" || r === "safety" || r === "devices" || r === "sleep" || r === "test" ? "pc" : r === "history" || r === "games" || r === "events" || r === "recorded" || r === "running" ? "logs" : r);
+export const homeOf = (r: Route): Route => (r === "upgrades" || r === "manuals" || r === "safety" || r === "devices" || r === "sleep" || r === "apps" || r === "test" ? "pc" : r === "history" || r === "games" || r === "events" || r === "recorded" || r === "running" ? "logs" : r);
 
 /** Shows exactly what will change, before anything does. */
 export function ReviewSheet() {

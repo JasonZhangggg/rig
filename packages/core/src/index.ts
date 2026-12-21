@@ -133,6 +133,8 @@ export * from "./network";
 export * from "./pcTest";
 export * from "./testRun";
 export * from "./devices";
+export * from "./appUpdates";
+export * from "./devSetup";
 export * from "./deviceActions";
 export * from "./sound";
 export * from "./printers";

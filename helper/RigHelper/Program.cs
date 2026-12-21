@@ -83,6 +83,9 @@ public static class Program
             problems.AddRange(Security.SelfChecks());
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
+            problems.AddRange(AppUpdateStep.SelfChecks());
+            problems.AddRange(DevSetup.SelfChecks());
+            problems.AddRange(FolderAccessStep.SelfChecks());
             problems.AddRange(Space.SelfChecks());
             problems.AddRange(MoveFolderStep.SelfChecks());
             all["moveFolder"] = MoveFolderStep.WholeNote;
@@ -570,7 +573,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "recorder.record" => RecordAsk.Edit(p),
         "read" => Reads.Read(p?["read"] as JsonObject, owner, commands.Value.WorkerRead),
         "protection.reverts" => Protections.Reverts(),
-        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "read.admin.preview" or "read.admin.run" or "screen.look" or "screen.classify" or "screen.act" or "screen.windows" or "screen.shot" or "screen.tree" or "screen.open" or "firmware.after" or "step.drift" or "step.folders" or "step.checkup" or "step.crashes" or "step.displays" or "step.input" or "step.keep" or "step.space" or "step.dupes" or "step.power" or "safeMode.state" => commands.Value.Handle(method, p),
+        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "read.admin.preview" or "read.admin.run" or "screen.look" or "screen.classify" or "screen.act" or "screen.windows" or "screen.shot" or "screen.tree" or "screen.open" or "firmware.after" or "step.drift" or "step.folders" or "step.checkup" or "step.crashes" or "step.displays" or "step.input" or "step.keep" or "step.space" or "step.dupes" or "step.power" or "safeMode.state" or "step.appUpdates" or "step.devSetup" => commands.Value.Handle(method, p),
         _ => throw new RigException($"Rig's helper doesn't know \"{method}\"."),
     };
 }
