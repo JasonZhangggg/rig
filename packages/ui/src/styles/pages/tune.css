@@ -71,10 +71,10 @@
 .km-warn { margin: 0; padding-left: 10px; border-left: 2px solid var(--look); font-size: 13px; }
 .km-h { margin: 6px 0 0; font: var(--t-title); font-weight: 600; }
 .km-sliders { display: grid; }
-.km-row { display: grid; grid-template-columns: minmax(10em, 14em) minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; min-height: 44px; padding-block: 6px; }
+/* Every row lines up on the same columns: label, value, slider, preview, buttons. */
+.km-row { display: grid; grid-template-columns: 14em minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; min-height: 44px; padding-block: 6px; }
 .km-row + .km-row { border-top: 1px solid var(--hair); }
-.km-slide { grid-template-columns: minmax(10em, 14em) minmax(9em, 1fr) minmax(140px, 220px) auto; }
-.km-slide:has(.km-preview) { grid-template-columns: minmax(10em, 14em) minmax(9em, 1fr) minmax(140px, 220px) minmax(60px, auto) auto; }
+.km-slide { grid-template-columns: 14em minmax(8em, 1fr) 260px minmax(0, 190px) 9.5em; }
 .km-label { color: var(--text-2); font-size: 13px; font-weight: 500; }
 .km-val { min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
 .km-val b { font-weight: 600; }
@@ -87,6 +87,6 @@
 .km-cursor { display: block; fill: var(--surface); stroke: var(--text); stroke-width: 1.2; stroke-linejoin: round; }
 .km-go { display: flex; justify-content: flex-end; gap: 6px; min-width: 7.5em; }
 @media (max-width: 760px) {
-  .km-row, .km-slide, .km-slide:has(.km-preview) { grid-template-columns: minmax(0, 1fr) auto; }
+  .km-row, .km-slide { grid-template-columns: minmax(0, 1fr) auto; }
   .km-track, .km-preview { grid-column: 1 / -1; }
 }

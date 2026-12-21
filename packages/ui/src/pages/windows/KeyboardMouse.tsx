@@ -133,7 +133,7 @@ function Slider({ label, min, max, stepBy = 1, now, words, ends, preview, onPick
         <input type="range" className="km-range" min={min} max={max} step={stepBy} value={v} aria-label={label} aria-valuetext={words(v)} onChange={(e) => setV(Number(e.target.value))} />
         {ends && <span className="faint km-end">{ends[1]}</span>}
       </span>
-      {preview && <span className="km-preview">{preview(v)}</span>}
+      <span className="km-preview">{preview?.(v)}</span>
       <span className="km-go">{moved && <button type="button" className="btn primary sm" onClick={() => onPick(v)}>Review</button>}{moved && <button type="button" className="btn sm" onClick={() => setV(now)}>Reset</button>}</span>
     </div>
   );

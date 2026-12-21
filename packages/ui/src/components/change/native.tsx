@@ -664,6 +664,15 @@ const display: NativePart<DisplayOp> = {
   },
   where: (op) => [{ label: "Screen", value: op.screen }],
   changes: rowsOf,
+  // The result leads with the part that changed, short enough to read at a glance: the rate alone when the resolution stays.
+  readBack: (op, before, after) => {
+    const m = (l?: string) => /^(\d+)x(\d+)@(\d+)$/.exec(l?.trim() ?? "");
+    const b = m(before), a = m(after);
+    if (op.set !== "mode" || !b || !a) return null;
+    return b[1] === a[1] && b[2] === a[2]
+      ? { name: "Refresh rate", before: `${b[3]} Hz`, after: `${a[3]} Hz` }
+      : { name: "Resolution", before: `${b[1]} × ${b[2]}`, after: `${a[1]} × ${a[2]}` };
+  },
   more: () => <p className="cc-note">{`Once it changes, Rig asks whether to keep it. With no answer in ${KEEP_SECONDS} seconds it goes back by itself, so a screen that goes black comes back.`}</p>,
   undo: () => DISPLAY_WORDS.undo,
 };
@@ -682,7 +691,8 @@ const input: NativePart<InputOp> = {
       case "removeKeyboard": return "Removes a keyboard";
     }
   },
-  where: (op) => [{ label: "Setting", value: op.set === "removeKeyboard" ? `Keyboard ${op.keyboard}` : op.set === "hotkey" ? "Keys that switch keyboards" : op.set === "repeat" ? "Key repeat" : op.set === "cursorSize" ? "Pointer size" : op.set === "textSize" ? "Text size" : op.set === "precision" ? "Enhance pointer precision" : "Pointer speed" }],
+  // The list under it names the setting; only a keyboard's id needs saying.
+  where: (op) => (op.set === "removeKeyboard" ? [{ label: "Keyboard", value: op.keyboard }] : []),
   changes: rowsOf,
   more: (op) => (op.set === "removeKeyboard" ? <p className="cc-note">Your files and other keyboards stay as they are. Undo adds the same keyboard back.</p> : <p className="cc-note">It applies the moment you approve: no signing out.</p>),
 };
