@@ -391,3 +391,28 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .perm-grants > li + li, .perm-never > li + li { border-top: 1px solid var(--line); }
 .perm-mode { cursor: pointer; }
 .perm-mode input { width: 16px; height: 16px; accent-color: var(--primary); }
+
+/* Pictures and files on a question: chips with a thumbnail or a file mark, the name and what it is. In the message box
+   they sit on their own row over the words, each with a Remove; over a sent question they line up on the right. */
+.chat-composer.has-files { flex-wrap: wrap; }
+.composer-files { flex: 1 0 100%; display: grid; gap: 6px; padding: 2px 0 4px; }
+.attach-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.attach-chip { display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 280px); padding: 4px 6px 4px 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size: 12px; line-height: 1.35; }
+.attach-thumb { flex: none; width: 36px; height: 36px; border-radius: calc(var(--r-sm) - 2px); object-fit: cover; background: var(--well); }
+.attach-thumb.is-file { display: grid; place-items: center; color: var(--text-2); }
+.attach-text { display: grid; min-width: 0; }
+.attach-text b { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-text span { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-left: 2px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
+.attach-problem { margin: 0; color: var(--warn); font-size: 12px; }
+.attach-reading { margin: 0; font-size: 12px; }
+.chat-attach { flex: none; align-self: flex-end; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; margin-left: -6px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+.chat-attach svg { width: 18px; height: 18px; }
+.chat-attach:disabled { opacity: .35; cursor: default; }
+.chat-composer.is-over { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow-field); }
+.msg.you.has-files { flex-direction: column; align-items: flex-end; gap: 6px; }
+.msg.you .attach-chips { justify-content: flex-end; }
+@media (hover: hover) and (pointer: fine) {
+  .attach-x:hover, .chat-attach:not(:disabled):hover { background: var(--hover); color: var(--text); }
+}
+@media (max-width: 760px) { .chat-attach, .attach-x { width: 40px; height: 40px; } }

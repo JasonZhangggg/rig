@@ -2,7 +2,7 @@
 // (AiData). Nothing here is signed: the device runs the AI itself, so it reads the PC right away and keeps each answer's
 // taint as a plain mark on the answer.
 
-import { downloadPlace, makerUrl, type AiData, type Change, type ChatRequest, type ComputerCaller, type Manual, type ReadNow } from "@rig/core";
+import { cleanAttachments, downloadPlace, makerUrl, type AiData, type Change, type ChatRequest, type ComputerCaller, type Manual, type ReadNow } from "@rig/core";
 import type { ChatContext, Turn } from "./chat";
 import type { PageMatch } from "./manuals";
 
@@ -10,11 +10,13 @@ import type { PageMatch } from "./manuals";
 export const SEAL = { clean: "device:clean", tainted: "device:tainted" } as const;
 
 /**
- * Whether an earlier answer in the chat read outside text. Only this device's clean mark counts as clean: an answer with
- * none, the tainted mark, or an old server's seal counts as having read it, so a lost mark only makes the chat stricter.
+ * Whether the chat has read outside text before this answer: an earlier answer read some, or the person attached a
+ * picture or a file to a question (this one included), which someone else may have written. Only this device's clean
+ * mark counts as clean: an answer with none, the tainted mark, or an old server's seal counts as having read it, so a
+ * lost mark only makes the chat stricter.
  */
 export function historyTainted(messages: ChatRequest["messages"]): boolean {
-  return messages.some((m) => m.from === "rig" && !!m.text?.trim() && m.seal !== SEAL.clean);
+  return messages.some((m) => (m.from === "rig" && !!m.text?.trim() && m.seal !== SEAL.clean) || (m.from === "you" && cleanAttachments(m.attachments).length > 0));
 }
 
 /** The answer's context and turn, or why Rig can't answer about this PC, in plain words. */

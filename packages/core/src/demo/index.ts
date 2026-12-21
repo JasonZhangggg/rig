@@ -38,6 +38,7 @@ import { Recorder } from "../recorder";
 import { checkRequest, cleanEvents, cleanProcesses, eventTitle, limitsOf, toInfo, toRequest, type RawEvent, type Recording, type RecordingInfo } from "../recordings";
 import { appLink, stretchWords } from "../appLink";
 import { cardChip, mainDrive } from "../limits";
+import { cleanAttachments, shortName, type Attachment } from "../attachments";
 import { demoBackground } from "./background";
 import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRead, demoRecording } from "./logs";
@@ -971,6 +972,29 @@ export class DemoClient implements RigClient {
     }
   }
 
+  /**
+   * What the demo says about pictures and files on a question. A log is really read: its last line that reports an error
+   * is quoted. The demo can't look at pictures, so it says so instead of making something up.
+   */
+  private async attachedDemo(files: Attachment[], doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>, onEvent: (e: ChatEvent) => void) {
+    const texts = files.filter((f) => f.kind === "text"), pictures = files.filter((f) => f.kind === "image");
+    const parts: string[] = [];
+    for (const f of texts) {
+      await doing(`Reading ${shortName(f.name)}`);
+      const lines = f.data.split("\n").map((l) => l.trim()).filter(Boolean);
+      const bad = [...lines].reverse().find((l) => /\b(error|exception|fail(ed|ure)?|crash(ed)?|fatal|access violation|0x[0-9a-f]{8})\b/i.test(l));
+      parts.push(bad
+        ? `The last problem ${shortName(f.name)} reports is near its end:\n\n> ${bad.slice(0, 200)}\n\nThat's the line to search for, or to show the game's or app's support.`
+        : `${shortName(f.name)} has ${lines.length} lines and none of them reports an error. If the problem happened after it was written, start the game or app again, let it go wrong, and attach the log once more.`);
+    }
+    if (pictures.length) {
+      await doing(pictures.length === 1 ? `Looking at ${shortName(pictures[0].name)}` : `Looking at ${pictures.length} pictures`);
+      parts.push(`This is the demo, so Rig can't look at ${pictures.length === 1 ? "your picture" : "your pictures"}. In the Rig app your own Claude reads ${pictures.length === 1 ? "it" : "them"}: the error's words, a blue screen's stop code, what a settings page shows.`);
+    }
+    await say(parts.join("\n\n"));
+    onEvent({ type: "sources", sources: files.map((f) => ({ label: shortName(f.name), kind: "Attached" as const })) });
+  }
+
   async chat(id: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
     const p = this.pcs[id];
     const q = history[history.length - 1]?.text.toLowerCase() ?? "";
@@ -988,7 +1012,10 @@ export class DemoClient implements RigClient {
     const answer = demoAnswer(history[history.length - 1]?.text ?? "", this.view(id), p.inv);
     const optaneAsk = optaneOptionAsked(q);
     const optane = optaneAsk ? this.view(id).optane : undefined;
-    if (optane && optaneAsk) {
+    const attached = cleanAttachments(history[history.length - 1]?.attachments);
+    if (attached.length) {
+      await this.attachedDemo(attached, doing, say, onEvent);
+    } else if (optane && optaneAsk) {
       await doing("Reading your drives and storage controller");
       await say(demoOptaneSays(optane, optaneAsk));
       await doing("Writing out the steps");

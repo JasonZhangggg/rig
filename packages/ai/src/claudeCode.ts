@@ -3,10 +3,10 @@
 // own sign-in and keeps its own limits; Rig only reads what it writes.
 
 import {
-  AiUnavailable, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
+  AiUnavailable, cleanAttachments, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
   type ClaudeCodeRun, type Source,
 } from "@rig/core";
-import { SYSTEM, activityFor, answerSources, describePC, sawPage, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
+import { SYSTEM, activityFor, answerSources, describePC, messageText, sawPage, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
 import { SEAL, chatContext } from "./context";
 import { MANUAL_RULES, manualQuestion } from "./manuals";
 import { REQUIREMENTS_RULES, checkRequirements, requirementsSchema, type RequirementsReport } from "./requirements";
@@ -63,8 +63,8 @@ export function conversationPrompt(history: ChatRequest["messages"], timeZone?: 
   const messages = toMessages(history, timeZone);
   const question = messages.pop();
   if (!question) return null;
-  const earlier = messages.map((m) => `${m.role === "user" ? "The person" : "Rig"}: ${m.content as string}`).join("\n\n");
-  return earlier ? `The conversation so far:\n\n${earlier}\n\nThe person's new question:\n\n${question.content as string}` : (question.content as string);
+  const earlier = messages.map((m) => `${m.role === "user" ? "The person" : "Rig"}: ${messageText(m.content)}`).join("\n\n");
+  return earlier ? `The conversation so far:\n\n${earlier}\n\nThe person's new question:\n\n${messageText(question.content)}` : messageText(question.content);
 }
 
 /** Claude Code's last line: how the run ended. */
@@ -242,6 +242,9 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
         return;
       }
       const { ctx, turn } = made;
+      // The pictures on the newest question go with the prompt; earlier ones were looked at when they were asked.
+      const pictures = cleanAttachments([...req.messages].reverse().find((m) => m.from === "you")?.attachments)
+        .flatMap((a) => (a.kind === "image" ? [{ data: a.data, mediaType: a.type as "image/png" | "image/jpeg" }] : []));
       const s: ToolSession = {
         tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(turn.downloads ?? []), looks: [],
         question: [...req.messages].reverse().find((m) => m.from === "you")?.text ?? "", round: 0, resumes: 0,
@@ -255,7 +258,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       onEvent({ type: "activity", text: `Looking over the readings from ${ctx.view.name}`, brief: true });
       try {
         const { code, stderr } = await cc.run(
-          { prompt, system: `${CLAUDE_CODE}\n\n${describePC(ctx)}`, builtIn: WEB, rigTools: { session } }, (l) => stream.line(l), signal,
+          { prompt, system: `${CLAUDE_CODE}\n\n${describePC(ctx)}`, builtIn: WEB, rigTools: { session }, ...(pictures.length ? { images: pictures } : {}) }, (l) => stream.line(l), signal,
         );
         if (signal?.aborted) return;
         const r = stream.result;
@@ -271,7 +274,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       }
       if (problem) onEvent({ type: "error", message: problem });
       else {
-        onEvent({ type: "sources", sources: answerSources(ctx.view.name, [...s.sources.values(), ...stream.sources.values()]) });
+        onEvent({ type: "sources", sources: answerSources(ctx.view.name, [...s.sources.values(), ...stream.sources.values()], req.messages) });
       }
       onEvent({ type: "seal", seal: s.tainted ? SEAL.tainted : SEAL.clean });
       onEvent({ type: "done" });

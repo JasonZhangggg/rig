@@ -4,7 +4,7 @@ import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, sys
 import { aiStore, type AiLink } from "./ai/store";
 import { goBack, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState } from "@rig/core";
+import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "devices", "test", "web", "signin", "settings"];
 
@@ -251,7 +251,8 @@ export interface Ctx {
    * chat for it first, the way a finding does, so it isn't added to an unrelated one.
    * `about` is what the person was looking at, by Rig's own ids: it rides with the question and shows as chips over it.
    */
-  ask: (q: string, opts?: { fresh?: boolean; about?: AskContext[] }) => void;
+  /** `attachments`: pictures and files the person attached in the message box, read there once. */
+  ask: (q: string, opts?: { fresh?: boolean; about?: AskContext[]; attachments?: Attachment[] }) => void;
   /** Stops the answer Rig is writing. What it wrote so far stays, and the next question can go at once. */
   stopAnswer: () => void;
   /** Asks a failed answer's question again, in place of the question and the failed answer. Does nothing while Rig is answering. */
@@ -762,8 +763,9 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     });
 
     /** Sends a question, first taking `drop` (a failed question and its answer) out of the chat, or starting a fresh chat. */
-    const send = (q: string, drop: string[] = [], fresh = false, about?: AskContext[]) => {
-      if (!q.trim() || dataNow.current.answering) return;
+    const send = (q: string, drop: string[] = [], fresh = false, about?: AskContext[], attached?: Attachment[]) => {
+      const files = cleanAttachments(attached);
+      if ((!q.trim() && !files.length) || dataNow.current.answering) return;
       const held = heldAbout.current;
       heldAbout.current = null;
       const context = cleanAskContext(about ?? (held?.q === q.trim() ? held.about : undefined));
@@ -780,12 +782,14 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }
       // Rig's AI isn't set up, or runs in the person's Claude app: Ask shows how, with the question kept for them.
       if (ai?.askBlock()) {
+        // A question with pictures or files stays in the message box with them, for once Rig's AI is set up.
+        if (files.length) return;
         ai.hold(q.trim());
         if (context.length) heldAbout.current = { q: q.trim(), about: context };
         return;
       }
       ai?.dropHeld();
-      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), ...(context.length ? { context } : {}) };
+      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), ...(context.length ? { context } : {}), ...(files.length ? { attachments: files } : {}) };
       const reply: ChatMessage = { id: uid(), from: "rig", text: "", pending: true };
       const history = [...dataNow.current.chat.filter((m) => !m.error && !drop.includes(m.id)), mine];
       setData((d) => ({ ...d, chat: [...d.chat.filter((m) => !drop.includes(m.id)), mine, reply], answering: true }));
@@ -828,7 +832,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       go: (r) => { if (!(r === "settings" && location.hash.startsWith("#settings/"))) location.hash = r; },
       pickPC: (id) => set({ pcId: id, selected: null }),
 
-      ask: (q, opts) => send(q, [], opts?.fresh, opts?.about),
+      ask: (q, opts) => send(q, [], opts?.fresh, opts?.about, opts?.attachments),
 
       stopAnswer: () => {
         if (!dataNow.current.answering) return;
@@ -842,7 +846,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const at = chat.findIndex((m) => m.id === messageId);
         const question = chat.slice(0, at).reverse().find((m) => m.from === "you");
         if (at < 0 || !chat[at].error || !question) return;
-        send(question.text, [question.id, messageId], false, question.context);
+        send(question.text, [question.id, messageId], false, question.context, question.attachments);
       },
 
       clearChat: () => { if (!dataNow.current.answering) setData((d) => ({ ...d, chat: [], chatId: null })); },

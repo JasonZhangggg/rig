@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { cleanAskContext, makerLinks, makerUrl, type ChatMessage, type MakerLink } from "@rig/core";
+import { cleanAskContext, cleanAttachments, makerLinks, makerUrl, type ChatMessage, type MakerLink } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
 import { TestCard } from "./chat/TestCard";
@@ -15,6 +15,7 @@ import { CopyButton } from "../components/Copy";
 import { useBoardLinks, type BoardLinks } from "./board/boardStage";
 import { Activity, Thinking } from "./chat/Activity";
 import { ProposalCard } from "./chat/ProposalCard";
+import { AttachmentChips } from "./chat/AttachmentChips";
 import { AskInClaude } from "./chat/AskInClaude";
 import { AiFix } from "./chat/AiFix";
 import { AiWith } from "../ai/AiNeeded";
@@ -222,12 +223,14 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
   if (m.from === "you") {
     const about = cleanAskContext(m.context).filter((c) => c.label);
+    const files = cleanAttachments(m.attachments);
     return (
       <>
         <span className="sr-only">You asked:</span>
-        <div className={`msg you${isNew}`}>
+        <div className={`msg you${isNew}${files.length ? " has-files" : ""}`}>
           {about.length > 0 && <ul className="msg-about" aria-label="About">{about.map((c, i) => <li key={i} className="about-chip">{inUnit(c.label)}</li>)}</ul>}
-          <div className="bubble">{m.text}</div>
+          {files.length > 0 && <AttachmentChips files={files} label="You attached" />}
+          {m.text.trim() && <div className="bubble">{m.text}</div>}
         </div>
       </>
     );

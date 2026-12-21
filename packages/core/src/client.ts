@@ -25,6 +25,7 @@ import type { BoardLayoutReply, ReadLayoutRequest } from "./api";
 import type { PCEvent, ProcessUse, Recording, RecordingInfo, RecordingRequest } from "./recordings";
 import type { ProbeSpec } from "./probes";
 import type { PcRead } from "./reads";
+import type { Attachment } from "./attachments";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
 import type { KnownFolderRead } from "./moveFolders";
@@ -66,7 +67,8 @@ export interface StepOutcome { apply: ApplyReply; undo?: UndoReply; /** Applied 
 export interface RestartState { preview?: PreviewReply; outcome?: StepOutcome; /** ISO time the restart was set. */ at?: string }
 
 /** Where an answer came from. `url` is a web page, or a place in Rig that Rig linked itself (manualLink, appLink). */
-export interface Source { label: string; kind: "Manual" | "Maker" | "Your PC" | "Web"; url?: string }
+/** `Attached`: a picture or file the person attached to the question. */
+export interface Source { label: string; kind: "Manual" | "Maker" | "Your PC" | "Web" | "Attached"; url?: string }
 
 export interface ChatMessage {
   id: string;
@@ -74,6 +76,8 @@ export interface ChatMessage {
   text: string;
   /** What the person was looking at when they asked, shown as chips over the question. Only on theirs. */
   context?: AskContext[];
+  /** Pictures and files the person showed Rig with the question, read once as they were attached. Only on theirs. */
+  attachments?: Attachment[];
   sources?: Source[];
   steps?: string[];
   /** Pages and files on makers' own sites, shown as link buttons under the steps. */
