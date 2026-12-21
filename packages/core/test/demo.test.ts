@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { driverRows, eventTitle, fanTrend, insightContext, weekEvenings, weekTemps, type ChatEvent, type HistoryPoint, type PC, type Proposal, type WeekEvenings } from "../src";
+import { driverRows, eventTitle, fanTrend, insightContext, manualLink, weekEvenings, weekTemps, type HistoryPoint, type ChatEvent, type PC, type Proposal, type WeekEvenings } from "../src";
 import { DemoClient, fixtures } from "../src/demo";
 import { demoBattery } from "../src/demo/battery";
 
@@ -169,6 +169,33 @@ describe("the demo's approval cards", () => {
       expect((await demo.undoStep("demo-atlas", `undo-${c.key}`)).outcome).toBe("undone");
     }
   }, 20_000);
+
+  it("says where the board's manual puts Secure Boot, on the page the manual says it, and only claims the manual when it was read", async () => {
+    const demo = new DemoClient();
+    const answer = async (pc: string) => {
+      const events: ChatEvent[] = [];
+      await demo.chat(pc, [{ id: "q", from: "you", text: "How do I turn on Secure Boot?" }], (e) => events.push(e));
+      const steps = events.find((e) => e.type === "steps");
+      const sources = events.find((e) => e.type === "sources");
+      return { text: events.map((e) => (e.type === "text" ? e.text : "")).join(""), steps: steps?.type === "steps" ? steps.steps : [], sources: sources?.type === "sources" ? sources.sources : [] };
+    };
+    const atlas = await answer("demo-atlas");
+    expect(atlas.text).toBe("This PC's maker doesn't let Windows change Secure Boot, so it's done in BIOS setup. Your board's manual puts it under Settings, Security (page 2).");
+    expect(atlas.steps).toEqual(["Save your work.", "Restart into BIOS with the button below.", "Open Settings, then Security, then Secure Boot.", "Set Secure Boot to Enabled.", "Press F10 to save and restart."]);
+    // The manual's own page says the same place, and the answer links to it.
+    const [manual] = await demo.manuals("demo-atlas");
+    expect(atlas.sources).toEqual([{ kind: "Manual", label: `${manual.title}, p. 2`, url: manualLink(manual.id, 2) }]);
+    const page = await demo.manualPage("demo-atlas", manual.id, 2);
+    expect(page!.text.replace(/\s+/g, " ")).toContain("Secure Boot: in BIOS setup, open Settings, then Security, then Secure Boot.");
+    // Each setting the BIOS tab links to is on its own page of the sample manual, as in a real one.
+    const pageOf = async (q: string) => (await demo.searchManuals("demo-atlas", q, { manualId: manual.id, limit: 1 }))[0]?.page;
+    expect([await pageOf("EXPO"), await pageOf("Secure Boot"), await pageOf("fTPM"), await pageOf("SVM Mode"), await pageOf("Boot Mode Select")]).toEqual([7, 2, 2, 6, 3]);
+    // Pebble has no board manual read: the usual places, and no word about a manual's steps.
+    const pebble = await answer("demo-pebble");
+    expect(pebble.text).toBe("This PC's maker doesn't let Windows change Secure Boot, so it's done in BIOS setup. Rig hasn't read this board's manual, so these are the usual steps.");
+    expect(pebble.steps).toContain("Find Secure Boot, usually under Security or Boot.");
+    expect(pebble.sources).toEqual([]);
+  });
 
   it("won't take a rolled-back card's nonce twice", async () => {
     const { demoCards } = await import("../src/demo");

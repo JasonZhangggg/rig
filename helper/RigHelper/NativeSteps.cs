@@ -18,7 +18,11 @@
 //
 // The one exception is an op that Windows allows only with admin rights
 // (firmware settings, a restart into firmware setup: Firmware.cs; a protection
-// turned off for a while and kept off: Protection.cs; making a restore point
+// turned off for a while and kept off: Protection.cs; installing, hiding or
+// uninstalling a Windows update and pausing updates: WindowsUpdate.cs; a device's driver
+// switched, or old driver versions removed: Drivers.cs; a new empty drive set up:
+// DiskSetup.cs; Windows' memory test at
+// the next restart and the system disk to GPT: BootDisk.cs; making a restore point
 // or turning System Protection on: RestorePoint.cs; a drive's error scan or
 // optimize: DriveCare.cs; starting an installer Rig downloaded: Installer.cs;
 // Safe Mode at the next start: SafeMode.cs). It runs in
@@ -127,13 +131,23 @@ public sealed record NativeOpStep(string Name, JsonObject Op) : HelperStep
 /// beyond those places. `Held` is what the helper itself knows about the op and the app never sent: the worker gets it as
 /// the op's `held`, and it is kept with the record of an applied step. `Expect` is the line Preview must give for the change
 /// to be the one the person saw; when the state reads otherwise, nothing is approved or run.
-public sealed record NativeCheck(JsonObject Op, int Tier, IReadOnlyList<string> Reasons, IReadOnlyList<Touch> Touches, JsonObject? Held = null, string? Expect = null, string? Never = null);
+/// `MayChange` names the never-list places (Sentinels) the op's own code changes on purpose, as "sentinel" or
+/// "sentinel/item", which are then listed on the result and not rolled back: only Rig's own ops that change how Windows
+/// starts set it (the memory test's one-time boot, the disk conversion's boot files, BootDisk.cs).
+public sealed record NativeCheck(JsonObject Op, int Tier, IReadOnlyList<string> Reasons, IReadOnlyList<Touch> Touches, JsonObject? Held = null, string? Expect = null, string? Never = null, IReadOnlyList<string>? MayChange = null);
 
 /// An op whose change only shows after the next restart: what to check then, kept in the admin store (AfterRestart).
 public interface IAfterRestart
 {
     /// What AfterRestart keeps for this applied op, from the op and what its Apply returned.
     JsonObject Note(JsonObject op, JsonObject? back);
+}
+
+/// An op that may change never-list places as an installer does (an update's install adds services and tasks): those
+/// places are listed on the result, not put back, like the `expects` of an app install's command rule.
+public interface IExpectsChanges
+{
+    IReadOnlySet<string> Expects(JsonObject op);
 }
 
 public interface INativeStep
@@ -144,8 +158,12 @@ public interface INativeStep
     /// True for the few ops Windows allows only with admin rights: they run in the helper, after Windows' permission prompt.
     bool Admin => false;
 
-    /// How long the worker may take over one part of this op before the helper stops it.
+    /// How long its worker may take to apply or undo it: the usual two minutes, longer for an op that copies a lot (a folder move).
     int TimeoutMs => NativeWorker.TimeoutMs;
+
+    /// How long its worker may take to preview or verify it: the usual two minutes, longer for an op that reads a slow
+    /// network (a download, which asks the maker's site each time).
+    int CheckTimeoutMs => NativeWorker.TimeoutMs;
 
     /// Runs in the helper, before the op is stored, again before it runs and again before it is undone. Changes nothing.
     /// Throws a RigException that says in plain words why the op is refused. The tier is this code's own judgment, never
@@ -192,7 +210,7 @@ public interface INativeStep
 public static class NativeSteps
 {
     /// Every native op the helper makes.
-    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep()];
+    static readonly INativeStep[] All = [new ScreenStep(), new GpuStep(), new FileEditOp(), new FirmwareStep(), new RestartToFirmwareStep(), new ProtectionStep(), new ProtectionKeepStep(), new ClearTempStep(), new MoveFolderStep(), new WindowsUpdateStep(), new DriverVersionStep(), new DriverCleanupStep(), new DiskSetupStep(), new MemoryTestStep(), new ConvertToGptStep(), new RestorePointStep(), new OpenSystemRestoreStep(), new DriveCareStep(), new DownloadStep(), new RunInstallerStep(), new SafeModeStep()];
 
     /// Known only inside --selftest. Nothing that comes over the pipe can ask for these. The protection ops' own copies
     /// there know the test rows, and stand in for the real ones.
@@ -288,8 +306,14 @@ public static class NativeWorker
     }
 
     static JsonObject Read(JsonObject req) =>
-        req["read"] is JsonObject read && read["kind"]?.ToString() == "gpu"
-            ? new JsonObject { ["text"] = Gpu.Read(read) }
+        req["read"] is JsonObject read && read["kind"]?.ToString() is string kind
+            ? kind switch
+            {
+                "gpu" => new JsonObject { ["text"] = Gpu.Read(read) },
+                // Where the person's own folders are and how big: their own account's answer, so it's read as them.
+                "folders" => new JsonObject { ["text"] = KnownFolders.Read().ToJsonString() },
+                _ => throw new RigException("Rig's worker was asked for something it doesn't do."),
+            }
             : throw new RigException("Rig's worker was asked for something it doesn't do.");
 
     /// Does one part of an op that needs admin rights here, in the helper: Rig's own code calling Windows, nothing loaded.

@@ -2,6 +2,7 @@
 // Settings. Rig's own server never runs the AI: the answer, the manual and game lookups, and reading a board's layout all
 // run on the person's device, with their own Claude.
 
+import type { TestRequest } from "./pcTest";
 import type { ChatEvent, ChatMessage, Proposal } from "./client";
 import type { ChatRequest, ReadLayoutRequest } from "./api";
 import type { GameRequirements } from "./canItRun";
@@ -149,6 +150,8 @@ export interface McpActivity {
   proposal?: Proposal;
   /** Steps it showed. */
   steps?: string[];
+  /** A test it proposed. It runs only once the person presses Start here. */
+  test?: TestRequest;
   /** Why Rig refused the call, in plain words. */
   error?: string;
 }

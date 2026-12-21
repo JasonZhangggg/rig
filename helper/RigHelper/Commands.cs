@@ -368,6 +368,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "firmware.after": return AfterRestart.Report(store);
             case "safeMode.state": return SafeModeStep.State();
             case "step.drift": return Drift(p?["ids"]);
+            case "step.folders": return Folders();
             case "screen.look":
                 return ScreenStep.LookFor(p, TestOnlyNativeOps, op =>
                 {
@@ -409,7 +410,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
     /// A step's verdict, the step as Rig keeps it (null when refused), what its change writes to and the places it says it
     /// changes. A native op's check may rewrite the op, so what is stored, fingerprinted and run is `Step`, not what was sent.
     /// `Held` and `Expect` are a native op's own (NativeCheck).
-    public sealed record Checked(Verdict Verdict, HelperStep? Step, List<Write> Writes, IReadOnlyList<Touch> Touches, JsonObject? Held = null, string? Expect = null);
+    public sealed record Checked(Verdict Verdict, HelperStep? Step, List<Write> Writes, IReadOnlyList<Touch> Touches, JsonObject? Held = null, string? Expect = null, IReadOnlyList<string>? MayChange = null);
 
     /// `held`: what an applied native op's check held when it ran, for the check before its undo.
     public Checked Check(HelperStep? step, string? problem = null, JsonObject? held = null)
@@ -439,7 +440,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                     reasons.Add($"{lowers}.");
                 }
                 // A native op is made by the worker with the person's own rights, unless Windows allows it only with admin rights.
-                return new Checked(new Verdict(true, tier, op.Admin, "", "", [], reasons), new NativeOpStep(n.Name, found.Op), [], found.Touches, found.Held, found.Expect);
+                return new Checked(new Verdict(true, tier, op.Admin, "", "", [], reasons), new NativeOpStep(n.Name, found.Op), [], found.Touches, found.Held, found.Expect, found.MayChange);
             default:
                 return No(Verdict.Refuse(problem ?? "This change request is missing a part."));
         }
@@ -519,10 +520,25 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         return said.Ok ? said.Result["text"]?.ToString() ?? "" : throw new RigException(said.Error);
     }
 
-    NativeWorker.Answer Ask(Person person, string verb, NativeOpStep step, JsonObject? held, JsonObject? back = null) =>
-        NativeSteps.Find(step.Name, TestOnlyNativeOps) is not INativeStep op ? NativeWorker.Ask(person, store, verb, step, back, TestOnlyNativeOps, held: held)
-            : op.Admin ? NativeWorker.Here(op, verb, step.Op, held, back)
-            : NativeWorker.Ask(person, store, verb, step, back, TestOnlyNativeOps, op.TimeoutMs, held);
+    NativeWorker.Answer Ask(Person person, string verb, NativeOpStep step, JsonObject? held, JsonObject? back = null)
+    {
+        var op = NativeSteps.Find(step.Name, TestOnlyNativeOps);
+        if (op is { Admin: true }) return NativeWorker.Here(op, verb, step.Op, held, back);
+        // An op that copies a lot (a folder move) gets its own time to apply or undo, and one that reads a slow network
+        // (a download) its own time to preview or verify; every other part gets the usual.
+        int timeout = op == null ? NativeWorker.TimeoutMs
+            : Math.Max(NativeWorker.TimeoutMs, verb is "apply" or "undo" ? op.TimeoutMs : op.CheckTimeoutMs);
+        return NativeWorker.Ask(person, store, verb, step, back, TestOnlyNativeOps, timeout, held);
+    }
+
+    /// Where the person's known folders are and how big, read by a worker as the person (KnownFolders.Read).
+    JsonNode Folders()
+    {
+        using var person = Person.Find(appPid);
+        var said = NativeWorker.Read(person, store, new JsonObject { ["kind"] = "folders" }, TestOnlyNativeOps);
+        if (!said.Ok) throw new RigException(said.Error);
+        return JsonNode.Parse(said.Result["text"]?.ToString() ?? "{}") ?? new JsonObject();
+    }
 
     static string Moved(string now, string expect) =>
         $"What this changes has moved since Rig looked: it reads \"{now}\" now, not \"{expect}\". Nothing ran. Look again.";
@@ -715,7 +731,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
 
         var guardedAfter = watch.Read();
         var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
-        var hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
+        var hits = Sentinels.Differences(guarded, guardedAfter, watched, moving, check.MayChange);
         // What the card's own change is meant to move (the rules' `changes`, or a native op's own place, which its own read
         // back checks) stays. A command Rig doesn't know may add a service, a task or a startup entry, which is listed on
         // the result; what was already there it may not change.
@@ -724,7 +740,9 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         var added = hits.Where(h => !meantTo.Contains(h.Sentinel) && mayAdd.Contains(h.Sentinel) && !guarded[h.Sentinel].ContainsKey(h.Item) && MayStay(watch, guardedAfter, h)).ToList();
         hits = hits.Where(h => !meantTo.Contains(h.Sentinel)).Except(added).ToList();
         // What an installer is expected to add (the rules' `expects`, or a native op's own) is listed on the result, not put back; any other hit rolls it back.
-        var expects = TestOnlyExpects ?? (own?.Expects is { Count: > 0 } nativeExpects ? nativeExpects : RunRules.Expects(verdict.Commands, "run"));
+        var expects = TestOnlyExpects ?? (own?.Expects is { Count: > 0 } nativeExpects ? nativeExpects
+            : own is IExpectsChanges changing && step is NativeOpStep expecting ? changing.Expects(expecting.Op)
+            : RunRules.Expects(verdict.Commands, "run"));
         bool installs = TestOnlyExpects != null || RunRules.Installs(verdict.Commands);
         var expected = hits.Where(h => expects.Contains(h.Sentinel)).ToList();
         hits = hits.Except(expected).ToList();
@@ -776,7 +794,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                 else if (stopped) left.Add("what Rig set in the app: you pressed Stop, so Rig left its window alone. Check it there");
                 else if (Ask(person, "undo", undoing, check.Held, made.Back) is { Ok: false } stuck) left.Add($"Rig's own way back didn't finish ({stuck.Error.TrimEnd('.')})");
                 guardedAfter = watch.Read();
-                var after2 = Sentinels.Differences(guarded, guardedAfter, watched, moving).Where(h => !meantTo.Contains(h.Sentinel)).ToList();
+                var after2 = Sentinels.Differences(guarded, guardedAfter, watched, moving, check.MayChange).Where(h => !meantTo.Contains(h.Sentinel)).ToList();
                 // An installer can't be taken back: what it was expected to change stays, and is listed.
                 var waived = after2.Where(h => expects.Contains(h.Sentinel)).ToList();
                 left.AddRange(Sentinels.Hits(guarded, guardedAfter, waived).Select(h => $"{Sentinels.Words(h.Sentinel)}: {h.After}"));
@@ -794,7 +812,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                     if (!ran.Ok) left.Add($"the app may still be installed: its undo {(ran.TimedOut ? "didn't finish" : $"stopped with an error: {ran.Printed.Split('\n')[0].Trim()}")}");
                     guardedAfter = watch.Read();
                 }
-                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
+                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving, check.MayChange);
                 // With the app still changed, or with no way to tell (a read or the installer that didn't finish), what its installer
                 // was expected to change stays and is listed.
                 if (installs && (changed || unsure || made.TimedOut) && !undone)
@@ -811,9 +829,9 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             {
                 if (!Guards.ImportBcd(dir)) left.Add("the boot settings: Windows didn't take Rig's saved copy back");
                 guardedAfter = watch.Read();
-                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
+                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving, check.MayChange);
             }
-            if (hits.Count > 0) left.AddRange(GuardBack(watch, guarded, guardedAfter, hits, watched, moving, verdict.Admin));
+            if (hits.Count > 0) left.AddRange(GuardBack(watch, guarded, guardedAfter, hits, watched, moving, verdict.Admin, check.MayChange));
             left.AddRange(NotBack(states, touches, before));
             store.DropRecord(id);
             var rolled = new JsonObject
@@ -891,11 +909,11 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
     }
 
     /// Puts back the never-list places a script changed, and says which it couldn't.
-    static IEnumerable<string> GuardBack(Sentinels watch, Sentinels.Reading guarded, Sentinels.Reading after, List<(string, string)> hits, List<Touch> touches, IReadOnlySet<(string, string)> moving, bool admin)
+    static IEnumerable<string> GuardBack(Sentinels watch, Sentinels.Reading guarded, Sentinels.Reading after, List<(string, string)> hits, List<Touch> touches, IReadOnlySet<(string, string)> moving, bool admin, IReadOnlyCollection<string>? may = null)
     {
         watch.PutBack(guarded, after, hits, admin);
         var now = watch.Read();
-        return Sentinels.Hits(guarded, now, Sentinels.Differences(guarded, now, touches, moving)).Select(h => $"{Sentinels.Words(h.Sentinel)}: {h.After}");
+        return Sentinels.Hits(guarded, now, Sentinels.Differences(guarded, now, touches, moving, may)).Select(h => $"{Sentinels.Words(h.Sentinel)}: {h.After}");
     }
 
     /// The touches that aren't back to their snapshot, read again after a restore.
@@ -959,6 +977,11 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         if (step is NativeOpStep { Name: RestartToFirmwareStep.OpName })
         {
             try { Firmware.Shutdown("/a"); } catch (RigException) { }
+        }
+        // Likewise the restart into Windows' memory test: Cancel stops it first, and the op's own undo takes the test off.
+        if (step is NativeOpStep { Name: MemoryTestStep.OpName } test && test.Op["when"]?.ToString() == "restartNow")
+        {
+            try { BootDisk.Run("shutdown.exe", BootDisk.CancelArgs); } catch (RigException) { }
         }
 
         var states = new TouchStates(person, admin);
@@ -1048,13 +1071,13 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
             var (meantTo, mayAdd) = Moves(check?.Verdict.Commands ?? [], "undo", step);
             if (step is NativeOpStep ownStep && NativeSteps.Find(ownStep.Name, TestOnlyNativeOps) is INativeStep own) meantTo.UnionWith(own.Owns);
-            var all = Sentinels.Differences(guarded, guardedAfter, watched, moving)
+            var all = Sentinels.Differences(guarded, guardedAfter, watched, moving, check?.MayChange)
                 .Where(h => !meantTo.Contains(h.Sentinel) && !(mayAdd.Contains(h.Sentinel) && !guarded[h.Sentinel].ContainsKey(h.Item) && MayStay(watch, guardedAfter, h))).ToList();
             var hits = all.Where(h => !expects.Contains(h.Sentinel)).ToList();
             left.AddRange(Sentinels.Hits(guarded, guardedAfter, all.Except(hits).ToList()).Select(h => $"the uninstall also changed {Sentinels.Words(h.Sentinel)}: {h.After}"));
             if (hits.Count > 0)
             {
-                var notBack = GuardBack(watch, guarded, guardedAfter, hits, watched, moving, admin).ToList();
+                var notBack = GuardBack(watch, guarded, guardedAfter, hits, watched, moving, admin, check?.MayChange).ToList();
                 foreach (var h in Sentinels.Hits(guarded, guardedAfter, hits)) left.Add($"the undo changed a protected place ({Sentinels.Words(h.Sentinel)}), so Rig put it back");
                 failed.AddRange(notBack);
             }

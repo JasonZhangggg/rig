@@ -69,6 +69,10 @@ export interface ChatRequest {
   steps?: boolean;
   /** The desktop can show recipe steps. Apps before them get the command a recipe compiles to. */
   recipes?: boolean;
+  /** The desktop can run "Test my PC" tests from a card in the chat. */
+  tests?: boolean;
+  /** The PC's latest test results, newest first, in Rig's own words (pcTest.ts resultLine). */
+  testResults?: { at: number; line: string }[];
   /** Which conversation this is: the id of its first question. The server binds each answer's seal to it. */
   chatId?: string;
   /**

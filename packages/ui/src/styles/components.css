@@ -880,3 +880,12 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 :root[data-motion="reduce"] .ph { background: var(--surface-2); }
 /* The real rows that take a list's wait's place fade in, rather than swapping in one frame. */
 .arrive { animation: loading-in 200ms var(--ease-out); }
+
+/* Facts on a card or a panel as a short list with a coloured dot each: green fine, amber worth knowing, red the one
+   that matters most (the memory test's and the disk conversion's cards, BootMode, MemoryTest). */
+.gm-facts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; }
+.gm-facts li { position: relative; padding-left: 16px; line-height: 1.4; }
+.gm-facts li::before { content: ""; position: absolute; left: 2px; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
+.gm-facts li.is-ok::before { background: var(--good-mark); }
+.gm-facts li.is-warn::before { background: var(--look); }
+.gm-facts li.is-bad::before { background: var(--red); }

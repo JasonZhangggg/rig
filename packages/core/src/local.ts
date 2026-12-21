@@ -10,6 +10,7 @@ import { factsFromManual, type ManualFacts } from "./manualFacts";
 import { describeCall, needsRead, NOT_READ, nowFromUndo, powerSettings, validateCall, type ActionCall, type FixApplied, type FixNow } from "./actions";
 import { SAVER_SETTINGS, type PowerNow } from "./battery";
 import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
+import { firmwareStateOf, type FirmwareState } from "./biosCard";
 import { openRevert, protectionRow, revertResult, type OpenRevert } from "./protection";
 import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, taintedReason, type UndoReply } from "./change";
 import { checkScript, rulesVersion } from "./check";
@@ -20,7 +21,7 @@ import type { CloudClient } from "./cloud";
 import type { RigAi } from "./ai";
 import { askAi, chatRequest, lookUp, type AiData } from "./aiData";
 import { makeExport, type DataExport } from "./export";
-import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type Log, type Range, type RigClient } from "./client";
+import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type Log, type Range, type RigClient, type StepProgress } from "./client";
 import { HistoryWindow } from "./history";
 import { driftChanges, driftIds, driftNotice, type DriftFound } from "./drift";
 import { cardChip, mainDrive } from "./limits";
@@ -32,10 +33,16 @@ import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec
 import { isLook, lookText, screenLookReply, type ScreenLook } from "./screen";
 import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
+import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
+import { cleanFolders, type KnownFolderRead } from "./moveFolders";
 import { driveCareScript, parseDriveCare, type DriveCareRead } from "./driveCare";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
+import { checkTestRequest, resultLine, type HelperTestStart, type HelperTestState, type TestRequest, type TestView, type TestsOff } from "./pcTest";
+import { TestRunner } from "./testRun";
+import type { UpdatesCheck } from "./windowsUpdate";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
+import { cleanDrivers, type DriversReply } from "./drivers";
 import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
@@ -75,12 +82,31 @@ export interface HelperLink {
    * Read-only; missing on helpers before the check.
    */
   network?(start: boolean): Promise<NetworkCheckState>;
+  /**
+   * "Test my PC" (PcTest.cs): `start` begins a drive speed test or a load test on the helper's own threads and answers at
+   * once; `state` says how it's going and, at the end, what it measured; `stop` ends it early. It writes only its own
+   * temporary file, deleted when it's done. Missing on helpers before the tests.
+   */
+  test?(method: "start" | "state" | "stop", params?: HelperTestStart): Promise<HelperTestState>;
+  /**
+   * Windows Update's list (WindowsUpdate.cs): `start` begins a read on the helper's own thread, unless one is running,
+   * and answers at once; later calls say whether it's still running, and give the last one finished. Read-only; missing
+   * on helpers before it.
+   */
+  updates?(start: false | "local" | "online"): Promise<UpdatesCheck>;
   /** The devices plugged in, by kind, with problem codes, USB link speed, Bluetooth battery and HDR (Devices.cs). Read-only; missing on older helpers. */
   devices?(): Promise<unknown>;
+  /** Each device's driver, every maker's package in the driver store and when Windows set each device up (Drivers.cs). Read-only; missing on older helpers. */
+  drivers?(): Promise<unknown>;
   /** One read the chat asked for: a registry key, CIM instances, or a command or script that checks as a read. Returns what it found as text. Missing on helpers before live reads. */
   read?(req: PcReadSpec): Promise<string>;
   /** Command and native steps: check, preview, apply, undo and read (StepRpc). Missing on helpers before general commands. */
   step?: StepLink["step"];
+  /**
+   * How far a folder move has come while the helper runs it, from the small file its worker writes as it copies, read by
+   * the desktop app itself (the helper is busy with the move). Null when nothing is copying. Missing outside the desktop app.
+   */
+  progress?(): Promise<StepProgress | null>;
 }
 
 /** What the Rig app's approval says when the person chose No at Windows' permission prompt. */
@@ -229,6 +255,8 @@ export class LocalClient implements RigClient {
   private scanReading: Promise<void> | null = null;
   /** The devices Windows listed the last time My PC's Devices tab read them, for the cooler guess. */
   private deviceList: Device[] | undefined;
+  /** "Test my PC", made on first use. */
+  private tests: TestRunner | null = null;
   /** Steps the helper previewed, by nonce: the step as it was checked and the helper's verdict. */
   private previewed = new Map<string, { step: HelperStep; verdict: Allowed; expiresAt: string }>();
   /** The looks the helper answered for the chat, by id, so a screen step is checked here against the look it names. */
@@ -255,6 +283,11 @@ export class LocalClient implements RigClient {
     if (!cloud) (this as Partial<Record<"deleteAccount", unknown>>).deleteAccount = undefined;
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
+    if (!link.step) (this as Partial<Record<"knownFolders", unknown>>).knownFolders = undefined;
+    if (!link.progress) (this as Partial<Record<"stepProgress", unknown>>).stepProgress = undefined;
+    if (!link.test) for (const k of ["startTest", "stopTest"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
+    if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
+    if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
     if (!link.step) (this as Partial<Record<"driveCare", unknown>>).driveCare = undefined;
   }
 
@@ -722,6 +755,54 @@ export class LocalClient implements RigClient {
     return { kind: "done", reading: s.reading };
   }
 
+  /** The test runner, once the helper knows the tests. */
+  private testRunner(): TestRunner | null {
+    const test = this.link.test?.bind(this.link);
+    if (!test) return null;
+    return this.tests ??= new TestRunner({
+      start: (req) => test("start", req), state: () => test("state"), stop: () => test("stop"),
+      snapshot: () => this.snap, pc: () => this.view(), chip: () => this.chip,
+      ...(this.link.events ? { events: (since: number) => this.link.events!(since) } : {}),
+      // A recording beside a load test, so it's in Logs with the Windows events; skipped when one is running already.
+      record: async (minutes, reason) => {
+        if (this.recorder.active()) return undefined;
+        const req = checkRequest({ reason, minutes }, { id: uid(), by: "you", now: new Date(this.o.now()) });
+        return typeof req === "string" ? undefined : (await this.begin(req)).id;
+      },
+      stopRecording: (rid) => this.recorder.stop(rid),
+      now: () => this.o.now(),
+    }, this.store);
+  }
+
+  watchTests(id: string, cb: (v: TestView | TestsOff) => void) {
+    return this.follow(id, () => {
+      const r = this.testRunner();
+      if (!r) { cb("update"); return () => {}; }
+      return r.watch(cb);
+    }, () => { cb("elsewhere"); return () => {}; });
+  }
+
+  async startTest(id: string, req: TestRequest): Promise<void> {
+    if (!(await this.isLocal(id))) throw new Error("Tests run from the Rig app on that PC.");
+    const r = this.testRunner();
+    if (!r) throw new Error("Update Rig to run tests on this PC.");
+    const checked = checkTestRequest(req, this.view());
+    if (typeof checked === "string") throw new Error(checked);
+    this.o.log("info", `test: ${checked.kind === "disk" ? `drive ${checked.drive}:` : `load ${checked.target} for ${checked.minutes} min`}`);
+    await r.start(checked);
+  }
+
+  async stopTest(id: string): Promise<void> {
+    if (!(await this.isLocal(id))) return;
+    await this.tests?.stop();
+  }
+
+  /** What Windows reads of this PC's firmware, through the helper's firmware read. It only reads. Null for another PC, or a helper too old to read it. */
+  async firmware(id: string): Promise<FirmwareState | null> {
+    if (!(await this.isLocal(id)) || !this.link.read) return null;
+    return firmwareStateOf(await this.link.read({ kind: "firmware" }).catch(() => null));
+  }
+
   async devices(id: string): Promise<DevicesReply> {
     if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
     if (!this.link.devices) return { kind: "unsupported", reason: "update" };
@@ -731,6 +812,15 @@ export class LocalClient implements RigClient {
     // Kept for the cooler guess: a liquid cooler's USB controller among them draws a liquid cooler.
     this.deviceList = read.devices;
     this.emit();
+    return { kind: "done", read };
+  }
+
+  async drivers(id: string): Promise<DriversReply> {
+    if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
+    if (!this.link.drivers) return { kind: "unsupported", reason: "update" };
+    const began = performance.now();
+    const read = cleanDrivers(await this.link.drivers(), this.o.now());
+    this.o.log("info", `drivers: read ${read.devices.length} devices and ${read.packages.length} packages in ${Math.round(performance.now() - began)} ms`);
     return { kind: "done", read };
   }
 
@@ -745,6 +835,38 @@ export class LocalClient implements RigClient {
     const sizes = cleanSizes(await this.link.cleanupSizes!());
     // The whole history this PC keeps (90 days), so a game can be called unplayed only when the history reaches back that far.
     return { sizes, ...playedFrom(await this.store.history(0)) };
+  }
+
+  /** Where the person's known folders are and how big, read by the helper's worker as the person. */
+  async knownFolders(id: string): Promise<KnownFolderRead> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to see its folders.");
+    const read = cleanFolders(await this.stepLink()("step.folders", {}));
+    this.o.log("info", `drives: read ${read.folders.length} known folders`);
+    return read;
+  }
+
+  /** How far a folder move has come, read by the desktop app beside the helper, which is busy with the move. */
+  async stepProgress(id: string): Promise<StepProgress | null> {
+    if (!this.link.progress || !(await this.isLocal(id))) return null;
+    const p = await this.link.progress().catch(() => null);
+    return p && Number.isSafeInteger(p.done) && Number.isSafeInteger(p.total) && p.total > 0 && p.done >= 0 ? { done: Math.min(p.done, p.total), total: p.total } : null;
+  }
+
+  /** After a folder moved: the drives' free space and what fills them have changed, so both are read again. */
+  private async afterMove(step: HelperStep) {
+    if (step.kind !== "native" || step.op.name !== "moveKnownFolder") return;
+    this.inv = withDriveFacts(await this.link.inventory().catch(() => this.inv!));
+    this.invAt = this.o.now();
+    void this.readStorage(this.o.now(), true).then(() => this.emit());
+  }
+
+  /** Windows Update's list, from the helper's own read of it. A read it starts runs on the helper's thread; this answers at once. */
+  async windowsUpdates(id: string, start?: "local" | "online"): Promise<UpdatesCheck> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check its updates.");
+    const reply = await this.link.updates!(start ?? false);
+    if (start) this.o.log("info", `updates: ${start === "online" ? "checking with Microsoft" : "reading Windows Update's list"}`);
+    else if (!reply.running && reply.error) this.o.log("warn", `updates: ${reply.error}`);
+    return reply;
   }
 
   /** The drive rows' care read: Rig's own read-only script, checked here first, run by the helper as the person. */
@@ -903,6 +1025,15 @@ export class LocalClient implements RigClient {
       else if (was) out[id] = was;
     }
     this.power = out;
+  }
+
+  /** How Windows starts and the disk it starts from, from the helper's firmware read: it only reads. */
+  async bootDisk(id: string): Promise<BootDiskRead | null> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check how it starts.");
+    if (!this.link.read) return null;
+    const read = parseBootDisk(await this.link.read({ kind: "firmware" }));
+    this.o.log("info", `boot: ${read ? `${read.bootMode}, disk ${read.disk?.style ?? "not known"}${read.gptCheck ? `, GPT check ${read.gptCheck.ok ? "passed" : `code ${read.gptCheck.code}`}` : ""}, memory test ${read.memoryTest ?? "not known"}` : "no boot read from this helper"}`);
+    return read;
   }
 
   /**
@@ -1146,6 +1277,13 @@ export class LocalClient implements RigClient {
     } finally {
       await this.freshFacts().catch(() => {});
       if (held.step.kind === "native" && held.step.op.name === "firmware") await this.readCharge(true);
+      await this.afterMove(held.step).catch(() => {});
+      // A drive just set up shows on the storage map with its letter and free space, not as new any more.
+      if (held.step.kind === "native" && held.step.op.name === "diskSetup") {
+        this.inv = await this.link.inventory().then(withDriveFacts).catch(() => this.inv);
+        this.invAt = this.o.now();
+        await this.readStorage(this.o.now(), true).catch(() => {});
+      }
       this.emit();
     }
     this.o.log("info", `change: ${held.step.kind} ${reply.outcome}`);
@@ -1171,6 +1309,7 @@ export class LocalClient implements RigClient {
     } finally {
       await this.freshFacts().catch(() => {});
       if (c.applied.some((a) => a.step.kind === "native" && a.step.op.name === "firmware")) await this.readCharge(true);
+      for (const a of c.applied) if (a.step.kind === "native") await this.afterMove(a.step).catch(() => {});
       this.emit();
     }
     this.o.log("info", `change: undo ${reply.outcome}${force ? " (put back anyway)" : ""}`);
@@ -1352,7 +1491,7 @@ export class LocalClient implements RigClient {
   private async liveAsk() {
     if (!this.inv || !this.facts) return null;
     const probes = await this.customLogs();
-    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true };
+    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true, ...(this.link.test ? { tests: true, testResults: this.testRunner()!.view().results.slice(0, 6).map((r) => ({ at: r.at, line: resultLine(r) })) } : {}) };
   }
 
   /** What the person's AI reads while it answers: this PC from here, other PCs from the account. */

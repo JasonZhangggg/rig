@@ -1,0 +1,140 @@
+// Make room on C:, on the storage map: what can move off a nearly full drive, biggest first, each with its size, where
+// it goes and its button; a folder moved on Rig's own card with its progress, before and after, and Undo; a game's
+// launcher steps; a folder kept in OneDrive sent to OneDrive.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DemoClient } from "@rig/core/demo";
+
+vi.mock("../src/scene", () => ({
+  createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
+    new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
+}));
+vi.mock("../src/styles/index.css", () => ({}));
+
+const { RigApp } = await import("../src/App");
+
+async function openStorage(client = new DemoClient({ atlasFull: true })) {
+  location.hash = "pc";
+  render(<RigApp client={client} />);
+  await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  fireEvent.click(await screen.findByRole("button", { name: /Storage/ }));
+  return client;
+}
+
+const panel = async () => within(await screen.findByRole("region", { name: "Make room on C:" }, { timeout: 4000 }));
+/** Each row as a person reads it: name, size and where it goes. */
+const rowsOf = (p: ReturnType<typeof within>) =>
+  p.getAllByRole("listitem").map((li: HTMLElement) => [li.querySelector(".mr-name b")!.textContent, li.querySelector(".mr-gb")!.textContent, li.querySelector(".mr-to")!.textContent?.trim()].join(" · "));
+const rowOf = (p: ReturnType<typeof within>, name: string) => within(p.getAllByRole("listitem").find((li: HTMLElement) => li.querySelector(".mr-name b")!.textContent === name)!);
+
+let pace = 1;
+beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; pace = DemoClient.pace; DemoClient.pace = 0; });
+afterEach(() => { cleanup(); DemoClient.pace = pace; });
+
+describe("Make room on C:", () => {
+  it("lists what can move off Atlas's nearly full C:, biggest first, each with its size and the drive with room", async () => {
+    await openStorage();
+    const p = await panel();
+    expect(p.getByText((_, el) => el?.className === "fs-big" && el.textContent === "C: is 97% full: 58 GB free of 1.8 TB.")).toBeTruthy();
+    await waitFor(() => expect(rowsOf(p)[0]).toBe("Videos · 412 GB · to D:"));
+    expect(rowsOf(p)).toEqual([
+      "Videos · 412 GB · to D:", "Downloads · 318 GB · to D:", "Baldur's Gate 3 · 148 GB · to D:", "Projects · 140 GB · to D:", "Starfield · 125 GB · to D:",
+      "Pictures · 96 GB · to D:", "Counter-Strike 2 · 61 GB · to D:", "Fortnite · 52 GB · to D:", "Documents · 41 GB · ", "Music · 6.2 GB · to D:",
+    ]);
+    // Rig moves the person's folders itself; games and other folders get the steps.
+    expect(rowOf(p, "Downloads").getByRole("button", { name: "Move…" })).toBeTruthy();
+    expect(rowOf(p, "Baldur's Gate 3").getByRole("button", { name: "How to move" })).toBeTruthy();
+    expect(rowOf(p, "Baldur's Gate 3").getByText("Game in Steam")).toBeTruthy();
+    expect(rowOf(p, "Downloads").getByText("C:\\Users\\Alex\\Downloads")).toBeTruthy();
+    // The drive's own box points at the panel.
+    expect(screen.getByRole("button", { name: "Make room: move things to D:" })).toBeTruthy();
+  });
+
+  it("isn't there when the drive has room", async () => {
+    await openStorage(new DemoClient());
+    await screen.findByRole("list", { name: "Drives" });
+    expect(screen.queryByRole("region", { name: "Make room on C:" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Make room/ })).toBeNull();
+  });
+
+  it("moves Downloads to D: on Rig's card, showing both drives before and after, then puts it back with Undo", async () => {
+    DemoClient.pace = 0;
+    await openStorage();
+    const p = await panel();
+    await waitFor(() => expect(rowOf(p, "Downloads").getByRole("button", { name: "Move…" })).toBeTruthy());
+    fireEvent.click(rowOf(p, "Downloads").getByRole("button", { name: "Move…" }));
+    const row = rowOf(p, "Downloads");
+    const shift = within(row.getByRole("group", { name: "Before and after" }));
+    expect(shift.getByText("C:").parentElement!.textContent).toBe("C:58 GB free→then376 GB free");
+    expect(shift.getByText("D:").parentElement!.textContent).toBe("D:1.9 TB free→then1.6 TB free");
+    expect(await row.findByText("Moves Downloads to D:")).toBeTruthy();
+    // Where it is and where it goes, once: one row of the change list, not the same paths again as separate lines.
+    const changes = await row.findByRole("list", { name: "What changes" });
+    await waitFor(() => expect(within(changes).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Downloads folder:C:\\Users\\Alex\\Downloads→ changed to D:\\Users\\Alex\\Downloads"]));
+    expect(row.queryByText("Now in")).toBeNull();
+    fireEvent.click(await row.findByRole("button", { name: "Show what runs" }));
+    const go = row.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    await waitFor(() => expect(go.disabled).toBe(false));
+    fireEvent.click(go);
+    expect(await row.findByText("Downloads now lives on D:. Windows, File Explorer and your apps use the new place.")).toBeTruthy();
+    // The result leads with the drives, short enough to read at a glance, not two paths cut short.
+    expect(document.querySelector(".cc-readback-pair")!.textContent).toBe("DownloadsC:→ changed to D:");
+    // The drive got its room back, and the panel stays open with the result.
+    await waitFor(() => expect(p.getByText((_, el) => el?.className === "fs-big" && el.textContent === "C: is 80% full: 376 GB free of 1.8 TB.")).toBeTruthy());
+    fireEvent.click(row.getByRole("button", { name: "Undo" }));
+    expect(await row.findByText("Downloads is back on C:.")).toBeTruthy();
+    await waitFor(() => expect(p.getByText((_, el) => el?.className === "fs-big" && el.textContent === "C: is 97% full: 58 GB free of 1.8 TB.")).toBeTruthy());
+  }, 15_000);
+
+  it("shows how far the copy has come while it runs", async () => {
+    DemoClient.pace = 0.4;
+    await openStorage();
+    DemoClient.pace = 0;
+    const p = await panel();
+    await waitFor(() => expect(rowOf(p, "Videos").getByRole("button", { name: "Move…" })).toBeTruthy(), { timeout: 4000 });
+    fireEvent.click(rowOf(p, "Videos").getByRole("button", { name: "Move…" }));
+    const row = rowOf(p, "Videos");
+    fireEvent.click(await row.findByRole("button", { name: "Show what runs" }, { timeout: 4000 }));
+    const go = row.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    await waitFor(() => expect(go.disabled).toBe(false));
+    DemoClient.pace = 0.4;
+    fireEvent.click(go);
+    const bar = await row.findByRole("progressbar", { name: "Copying Videos to D:" });
+    await waitFor(() => expect(Number(bar.getAttribute("aria-valuenow"))).toBeGreaterThan(0), { timeout: 3000 });
+    expect(row.getByText(/^[\d.]+ GB of 412 GB$/)).toBeTruthy();
+    expect(await row.findByText(/^Videos now lives on D:/, {}, { timeout: 4000 })).toBeTruthy();
+    expect(row.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("sends a folder kept in OneDrive to OneDrive's own settings", async () => {
+    await openStorage();
+    const p = await panel();
+    await waitFor(() => expect(rowOf(p, "Documents").getByText("In OneDrive")).toBeTruthy());
+    fireEvent.click(rowOf(p, "Documents").getByRole("button", { name: "How to move" }));
+    expect(rowOf(p, "Documents").getByText(/open OneDrive from the taskbar, choose Settings, then Sync and backup, Manage backup/)).toBeTruthy();
+    expect(rowOf(p, "Documents").queryByText("Moves Documents to D:")).toBeNull();
+  });
+
+  it("gives a Steam game Steam's own Move, with the shortcut to its storage page, and never moves it itself", async () => {
+    await openStorage();
+    const p = await panel();
+    fireEvent.click(rowOf(p, "Baldur's Gate 3").getByRole("button", { name: "How to move" }));
+    const row = rowOf(p, "Baldur's Gate 3");
+    const steps = row.getByRole("list", { name: "Move Baldur's Gate 3 with Steam" });
+    expect(within(steps).getAllByRole("listitem").map((li) => li.textContent)[2]).toBe("Pick the drive Baldur's Gate 3 is on, tick Baldur's Gate 3, and choose Move.");
+    expect(row.getByText(/steam:\/\/open\/storage/)).toBeTruthy();
+    expect(row.queryByRole("button", { name: "Show what runs" })).toBeNull();
+    fireEvent.click(row.getByRole("button", { name: "Close" }));
+    expect(rowOf(p, "Baldur's Gate 3").queryByRole("list")).toBeNull();
+  });
+
+  it("gives Windows' own Location steps where Rig can't move folders from here", async () => {
+    const client = new DemoClient({ atlasFull: true });
+    (client as { knownFolders?: unknown }).knownFolders = undefined;
+    await openStorage(client);
+    const p = await panel();
+    fireEvent.click(rowOf(p, "Downloads").getByRole("button", { name: "How to move" }));
+    const steps = rowOf(p, "Downloads").getByRole("list", { name: "Move Downloads with Windows" });
+    expect(within(steps).getAllByRole("listitem")[1].textContent).toBe("Open the Location tab and choose Move.");
+  });
+});
