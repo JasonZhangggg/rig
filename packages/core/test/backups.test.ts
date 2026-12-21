@@ -74,3 +74,25 @@ describe("the backup and recovery ops", () => {
     expect(v.status).toBe("refused");
   });
 });
+
+describe("the demo's File History", () => {
+  it("hands the app a new safety object once File History is on, so a screen that keeps unchanged parts by identity draws it", async () => {
+    const { DemoClient } = await import("../src/demo");
+    const pace = DemoClient.pace;
+    DemoClient.pace = 0;
+    try {
+      const demo = new DemoClient();
+      const seen: SecurityFacts[] = [];
+      const stop = demo.watch("demo-atlas", (pc) => { if (pc.security) seen.push(pc.security); });
+      const was = seen[seen.length - 1];
+      const preview = await demo.previewStep("demo-atlas", { kind: "native", op: { name: "fileHistory", drive: "D" } });
+      if (preview.outcome !== "ready") throw new Error("not ready");
+      await demo.applyStep("demo-atlas", preview.nonce, { title: "x", by: "you" });
+      stop();
+      const now = seen[seen.length - 1];
+      expect(now).not.toBe(was);
+      expect(was.backup?.fileHistory?.state).toBe("none");
+      expect(now.backup?.fileHistory).toMatchObject({ state: "on", target: "D:\\", targetName: "Games" });
+    } finally { DemoClient.pace = pace; }
+  });
+});

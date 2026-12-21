@@ -41,10 +41,7 @@ export function Backups() {
   const choices = backupDrives(drives);
   return (
     <section className="bk" aria-labelledby="bk-h">
-      <div className="safety-top">
-        <h2 id="bk-h" className={VERDICT_CLASS[v.verdict]}>{v.head}</h2>
-        <span className="faint safety-age">Backups</span>
-      </div>
+      <h2 id="bk-h" className={VERDICT_CLASS[v.verdict]}>{v.head}</h2>
       <p className="bk-line">{v.line}</p>
       <ul className="bk-grid" aria-label="What's backed up">
         {v.rows.map((r) => (
@@ -69,6 +66,7 @@ export function Backups() {
             {!fhOn && fh?.state !== "policy" && (choices.length
               ? (
                 <span className="bk-drives" role="group" aria-label="Turn on File History to">
+                  <span className="faint bk-to" aria-hidden="true">Turn on, copying to</span>
                   {choices.map((d) => <DriveButton key={d.letter} d={d} on={open === "fileHistory" && drive === d.letter} onPick={() => { setDrive(d.letter); setOpen("fileHistory"); }} />)}
                 </span>
               )

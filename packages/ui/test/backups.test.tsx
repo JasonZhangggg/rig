@@ -72,7 +72,7 @@ describe("Backups and recovery", () => {
   it("restarts into recovery options on the red card, counts down a minute and cancels", async () => {
     const client = await openSafety();
     const restart = await screen.findByRole("button", { name: "Restart into recovery options" }, { timeout: 4000 });
-    expect(screen.getByText("For when Windows won't start right, or to roll back from outside Windows.")).toBeTruthy();
+    expect(screen.getByText("Rig can restart Atlas into Windows' recovery options for you. For when Windows won't start right, or to roll back from outside Windows.")).toBeTruthy();
     fireEvent.click(restart);
     const card = within((await screen.findByRole("heading", { level: 3, name: "Restarts into recovery options" }, { timeout: 4000 })).closest(".restart-card") as HTMLElement);
     expect(card.getByText("Restarts the PC")).toBeTruthy();
