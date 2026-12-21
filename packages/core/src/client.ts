@@ -87,6 +87,8 @@ export interface ChatMessage {
   firmwareStep?: number;
   /** The steps roll back with Windows' System Restore: the app offers a button that opens its window. */
   systemRestore?: boolean;
+  /** The steps share a report on a forum: the app offers its Share a report button under them. */
+  shareReport?: boolean;
   /** The app's own restart into firmware setup, offered under those steps: Rig's read, then what happened when the person pressed it. */
   restart?: RestartState;
   proposal?: Proposal;
@@ -159,8 +161,8 @@ export type ChatEvent =
    */
   | { type: "activity"; text: string; brief?: true }
   | { type: "sources"; sources: Source[] }
-  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. */
-  | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[] }
+  /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. `shareReport`: they post a report, so the app offers Share a report. */
+  | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[]; shareReport?: true }
   | { type: "proposal"; proposal: Proposal }
   /** Rig proposed a plan: several steps in a row, a restart and a check. Nothing runs until the person approves each step. Apps from before plans ignore it. */
   | { type: "plan"; plan: Plan }

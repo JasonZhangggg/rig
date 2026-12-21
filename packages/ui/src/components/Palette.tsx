@@ -242,6 +242,7 @@ function OpenPalette() {
     }
     // Read-only checks that run on the PC and answer in a dialog.
     items.push({ id: "check-network", kind: "check", title: netCheckQuestion(word), sub: `Checks ${pc.name}'s connection, your router and the internet`, keys: "internet slow wifi wi-fi wireless network connection lag ping latency router modem dns vpn ethernet cable signal", run: () => { close(); set({ netCheck: true }); } });
+    items.push({ id: "share-report", kind: "check", title: "Share a report", sub: `${pc.name}'s specs, health, crashes and drivers, to paste on a forum`, keys: "share report forum reddit post help specs export copy markdown text file send friend system info dxdiag speccy", run: () => { close(); set({ shareReport: true }); } });
     const startup = pc.settings?.startup;
     if (startup) {
       const on = startup.filter((a) => a.enabled).length;

@@ -92,6 +92,7 @@ public static class Program
             problems.AddRange(bootProblems);
             problems.AddRange(RestorePointStep.SelfChecks());
             problems.AddRange(DriveCareStep.SelfChecks());
+            problems.AddRange(NetFixStep.SelfChecks());
             problems.AddRange(Running.SelfChecks());
             problems.AddRange(AppProcessStep.SelfChecks());
             problems.AddRange(DownloadStep.SelfChecks());
