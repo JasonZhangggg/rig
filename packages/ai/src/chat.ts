@@ -32,7 +32,7 @@ import {
   updatesForModel, MAX_INSTALL, MAX_APP_UPDATES,
   cleanAskContext, type AskContext, incidents, incidentKinds, changeLogCheck, changeStepKind, checkTimelineQuery, incidentDetail, logSummary, timeline, TIMELINE_KINDS, TIMELINE_MAX, type TimelineEntry,
   DOWNLOADS, DOWNLOAD_WORDS, makerLinks, makerUrl, makerUrlsIn, MAX_LINKS, type MakerLink, fromDownload, INSTALLER_WORDS, INSTALLERS,
-  memoryTestFact,
+  memoryTestFact, chipDriverFact, chipDriverInUse, graphicsChips, type GraphicsChip,
   cleanAttachments, fileSize, modelText, shortName, type Attachment, readNeedsAdmin,
   WATCH_WHATS, WATCH_LIMITS, checkWatch, describeWatches, type Watch,
   newPlan, CHECK_READS, CHECK_LABEL, PLAN_MAX, type Plan, type PlanPart,
@@ -163,6 +163,12 @@ export interface Streamer {
   beta: { messages: { stream: Anthropic.Beta.Messages["stream"] } };
 }
 
+/**
+ * What decides whether a graphics driver is installed. Rig's own prompt and what an AI app is told over MCP both carry it.
+ * Someone who takes the driver straight from NVIDIA has no NVIDIA app, so nothing about an app may stand in for the driver.
+ */
+export const GRAPHICS_DRIVER_RULE = `Graphics drivers: graphicsDrivers in the PC block says, for each graphics chip, which driver Windows uses for it. That answers whether a graphics driver is installed, and which version. Only Windows' own word on the device can change it, for a driver put in a moment ago: Win32_VideoController or Win32_PnPSignedDriver (filter DeviceClass = DISPLAY), or pnputil /enum-devices /class Display /drivers. A driver from the maker's site needs no app: the NVIDIA app, GeForce Experience, NVIDIA Control Panel, AMD Software (Adrenalin) and Intel's assistant are optional, and one that isn't there says nothing about the driver. Neither does a driver missing from the installed apps (winget, Uninstall keys, Store apps), an empty, short or refused read, a missing registry key or log folder, or settings Rig can't read. Never say a graphics driver isn't installed because of any of those. A driver in windowsUpdate.waiting is an offer, not a sign that the device has none, and one in alreadyHaveSameOrNewer needs nothing.`;
+
 export const SYSTEM = `You are Rig, a friendly PC helper inside the Rig app. The person owns the PC described in the next block and is asking about it.
 
 How to answer:
@@ -184,6 +190,7 @@ Diagnosing:
 Looking at the PC:
 - read_pc looks at the PC itself: a registry key or value, a CIM class (with a property = value filter), or a PowerShell read (a Get- command or a short script that only looks). It changes nothing and needs no approval. Use it to see the current values before you plan a change, instead of guessing.
 - It works live only when the question comes from the Rig app on that PC (the PC block says liveReads). From the website, answer from the PC block and say that looking live needs the Rig app on that PC.
+- ${GRAPHICS_DRIVER_RULE}
 - For graphics driver settings (NVIDIA Control Panel's 3D settings), read with kind gpu, for one game by its program file name or for the whole PC. Rig reads AMD and Intel settings only where their drivers allow, and says when it can't.
 - For firmware (BIOS) settings, read with kind firmware: it says this PC's maker, whether Rig can change firmware settings from Windows here, each setting Rig offers with its value now, the security chip, Secure Boot, virtualization, boot mode (UEFI or legacy), memory speed now, the BIOS version, the 2023 Secure Boot certificates, and whether drive encryption is on.
 - CIM reads work only on the classes Rig lists: hardware, Windows, power, display, TPM, services, devices and drivers, network, firewall, storage (root\\Microsoft\\Windows\\Storage) and restore points (SystemRestore in root\\default). Name only the properties you need.
@@ -1254,6 +1261,22 @@ function optaneFacts(o: OptaneView, inv: Inventory | null) {
   };
 }
 
+/** Each graphics chip Windows lists with its driver: the parts as read, or what the view kept of them. */
+const chipsOf = (ctx: Pick<ChatContext, "view" | "inventory">): GraphicsChip[] => (ctx.inventory ? graphicsChips(ctx.inventory.gpus) : ctx.view.graphics ?? []);
+
+/** Reads whose answer someone could take for "the driver isn't there": anything about graphics, drivers or what's installed. */
+const ABOUT_DRIVERS = /nvidia|geforce|nvapi|nvlddmkm|nvcontainer|\bamd\b|radeon|adrenalin|amdkmdag|intel|igfx|graphics|display|video|\bgpu\b|driver|pnp|setupapi|uninstall|winget|appx|get-package|installed/i;
+
+/**
+ * What Windows says of the graphics drivers, put after such a read. An empty list, a missing key or an app that isn't there
+ * reads as "not installed" by itself, so the answer to that question goes right beside it.
+ */
+export function graphicsNote(read: PcReadSpec, chips: readonly GraphicsChip[]): string {
+  const known = chips.map(chipDriverInUse).filter((x): x is string => !!x);
+  if (!known.length || !ABOUT_DRIVERS.test(JSON.stringify(read))) return "";
+  return `\nWhatever this read shows or leaves out: ${known.join(" ")} A driver needs no app from its maker.`;
+}
+
 export function describePC(ctx: ChatContext): string {
   const { view, facts, inventory } = ctx;
   const at = (t: number | undefined) => (t == null ? undefined : localTime(new Date(t), ctx.timeZone));
@@ -1267,6 +1290,7 @@ export function describePC(ctx: ChatContext): string {
     return { logCheck: changeLogCheck(c, ctx.events, nowMs) };
   };
   const summary = ctx.events && logSummary(ctx.events, nowMs);
+  const chips = chipsOf(ctx);
   const data = {
     name: view.name, kind: view.kind, os: view.os, health: view.health, summary: view.summary, online: view.online, lastSync: view.lastSync,
     parts, issues: view.issues?.map(({ title, body, severity, evidence, confidence }) => ({ title, body, severity, evidence, confidence })),
@@ -1277,9 +1301,10 @@ export function describePC(ctx: ChatContext): string {
       startTimes: facts.boots?.length ? { from: "Windows' own start-up records, newest first, in seconds", starts: facts.boots.slice(0, 5).map((b) => ({ at: at(b.t), total: Math.round(b.ms / 1000), desktop: b.mainMs != null ? Math.round(b.mainMs / 1000) : undefined })) } : undefined,
     },
     hardware: inventory && {
-      machine: inventory.machine, cpu: cpuFacts(inventory.cpu), gpus: inventory.gpus, memory: memoryFacts(inventory.memory),
+      machine: inventory.machine, cpu: cpuFacts(inventory.cpu), gpus: inventory.gpus.map(({ driverVersion: _v, driverDate: _d, basicDriver: _b, ...g }) => g), memory: memoryFacts(inventory.memory),
       disks: inventory.disks, storageController: inventory.storage, displays: inventory.displays, battery: inventory.battery, board: inventory.board,
     },
+    graphicsDrivers: chips.length ? chips.map((c) => ({ chip: c.name, driver: chipDriverFact(c) })) : undefined,
     optane: view.optane && optaneFacts(view.optane, inventory),
     now: localTime(ctx.now ?? new Date(), ctx.timeZone),
     nowISO: isoAt(ctx.now ?? new Date(), ctx.timeZone),
@@ -1553,9 +1578,14 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 const unfence = (t: string) => t.replace(/<\/?pc-data/gi, (m) => m.replace("<", "&lt;"));
 
 /** A read's answer as the model sees it: fenced and labelled as data from the PC. */
-export function fenceRead(read: PcRead, r: PcReadResult | undefined, pcName: string): Anthropic.Beta.BetaToolResultBlockParam {
+export function fenceRead(read: PcRead, r: PcReadResult | undefined, pcName: string, chips: readonly GraphicsChip[] = []): Anthropic.Beta.BetaToolResultBlockParam {
+  const b = fenced(read, r, pcName), note = graphicsNote(read, chips);
+  return note && typeof b.content === "string" ? { ...b, content: b.content + note } : b;
+}
+
+function fenced(read: PcRead, r: PcReadResult | undefined, pcName: string): Anthropic.Beta.BetaToolResultBlockParam {
   const fence = (t: string) => {
-    const cut = t.length > READ_LIMITS.modelChars ? `${t.slice(0, READ_LIMITS.modelChars)}\n... (cut short)` : t;
+    const cut = t.length > READ_LIMITS.modelChars ? `${t.slice(0, READ_LIMITS.modelChars)}\n... (cut short: more came after this, so something not listed here may still be there)` : t;
     return unfence(cut);
   };
   const what = readWhat(read);
@@ -1753,21 +1783,21 @@ function readPc(spec: PcReadSpec | string, ctx: ChatContext, s: ToolSession): To
  * The PC's answers to reads, fenced for the model in the order asked. A look's text is the app's: unless the helper
  * found it clean, the session has read outside text from here on.
  */
-function takeReads(reads: PcRead[], got: PcReadResult[], s: ToolSession, pcName: string): Anthropic.Beta.BetaToolResultBlockParam[] {
+function takeReads(reads: PcRead[], got: PcReadResult[], s: ToolSession, ctx: ChatContext): Anthropic.Beta.BetaToolResultBlockParam[] {
   for (const r of reads) {
     const res = r.kind === "screen" ? got.find((x) => x.id === r.id) : undefined;
     if (!res?.ok) continue;
     if (!res.look?.clean) s.tainted = true;
     if (res.look && isLook(res.look)) s.looks = [...s.looks, res.look].slice(-8);
   }
-  return reads.map((r) => fenceRead(r, got.find((x) => x.id === r.id), pcName));
+  return reads.map((r) => fenceRead(r, got.find((x) => x.id === r.id), ctx.view.name, chipsOf(ctx)));
 }
 
 /** Runs a read a tool asked for on the PC now, through `ctx.readNow`, and gives its answer as the model sees it. */
 export async function runRead(spec: PcReadSpec, id: string, ctx: ChatContext, s: ToolSession): Promise<{ content: string; isError?: boolean }> {
   if (!ctx.readNow) return { content: `${ctx.readsOff ?? "Rig can't look at this PC live right now."} Answer from the PC block.`, isError: true };
   const read = { ...spec, id };
-  const [r] = takeReads([read], await askNow(ctx.readNow, [read]), s, ctx.view.name);
+  const [r] = takeReads([read], await askNow(ctx.readNow, [read]), s, ctx);
   return { content: r.content as string, ...(r.is_error ? { isError: true } : {}) };
 }
 
@@ -2037,7 +2067,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
     const order = Array.isArray(last?.content) ? last.content.flatMap((b) => (b.type === "tool_use" ? [b.id] : [])) : [];
     return results.sort((x, y) => order.indexOf(x.tool_use_id) - order.indexOf(y.tool_use_id));
   };
-  if (resume) messages.push({ role: "user", content: inOrder([...p.results, ...takeReads(p.reads, resume.results, s, ctx.view.name)]) });
+  if (resume) messages.push({ role: "user", content: inOrder([...p.results, ...takeReads(p.reads, resume.results, s, ctx)]) });
 
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: SYSTEM }, { type: "text", text: describePC(ctx) }];
   const now = ctx.now ?? new Date();
@@ -2155,7 +2185,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
       }
       if (reads.length && ctx.readNow) {
         // The Rig app on this PC reads right away, and the answer goes on in the same call.
-        results.push(...takeReads(reads, await askNow(ctx.readNow, reads), s, ctx.view.name));
+        results.push(...takeReads(reads, await askNow(ctx.readNow, reads), s, ctx));
         messages.push({ role: "user", content: inOrder(results) });
         if (stop) break;
         continue;
