@@ -195,21 +195,46 @@ export function cpuLimit(name: string, snap?: Snapshot | null): number {
 export function nvidiaMaxTemp(name: string): number | undefined {
   if (/laptop|mobile|max-q/i.test(name)) return undefined;
   const m = /RTX\s*(50|40|30)(\d0)\b(\s*Ti)?/i.exec(name);
-  if (!m) return undefined;
+  if (!m) return olderMaxTemp(name);
   const [series, tier, ti] = [m[1], m[2], !!m[3]];
   if (series === "50") return ({ "90": 90, "80": 88, "70": ti ? 88 : 85, "60": ti ? 87 : 89, "50": 87 } as Record<string, number>)[tier];
   if (series === "40") return 90;
   return tier === "90" && ti ? 92 : 93;
 }
 
+/** The same figure for RTX 20, GTX 16 and GTX 10 cards. The GTX 1650 is left out: NVIDIA gives it 90 to 94°C, "varies by model". */
+const OLDER_MAX: Record<string, number> = {
+  "2080 ti": 89, "2080 super": 89, "2080": 88, "2070 super": 88, "2070": 89, "2060 super": 89, "2060": 88,
+  "1660 ti": 95, "1660 super": 93, "1660": 95, "1650 super": 90,
+  "1080 ti": 91, "1080": 94, "1070 ti": 94, "1070": 94, "1060": 94, "1050 ti": 97, "1050": 97, "1030": 97,
+};
+function olderMaxTemp(name: string): number | undefined {
+  const m = /\b(?:RTX|GTX|GT)\s*(20[678]0|16[56]0|10[3-8]0)\b(?:\s*(Ti|SUPER)\b)?/i.exec(name);
+  return m ? OLDER_MAX[[m[1], m[2]?.toLowerCase()].filter(Boolean).join(" ")] : undefined;
+}
+
+/** The maker's published figure for this chip in this machine. A GTX or RTX 20 chip in a laptop can carry its desktop card's exact name, so a laptop's never counts. */
+const publishedMax = (vendor: string, name: string, kind?: PCKind) => (vendor === "nvidia" && kind !== "laptop" ? nvidiaMaxTemp(name) : undefined);
+
 /**
  * The graphics core's limit, in °C. NVIDIA's own published figure for the chip where Rig has it (nvidiaMaxTemp);
  * otherwise a cautious figure for the maker's cards: AMD's edge reading and Intel Arc cards run to about 100 and 95°C,
  * and NVIDIA's other cards to somewhere from 88°C up. gpuLimitKnown says which it is.
  */
-export function gpuLimit(vendor: string, name = ""): number {
-  return (vendor === "nvidia" ? nvidiaMaxTemp(name) : undefined) ?? (vendor === "amd" ? 100 : vendor === "intel" ? 95 : 88);
+export function gpuLimit(vendor: string, name = "", kind?: PCKind): number {
+  return publishedMax(vendor, name, kind) ?? (vendor === "amd" ? 100 : vendor === "intel" ? 95 : 88);
 }
+
+// ----- Near its limit -----
+
+/** A part within this many °C of its limit is near it: that's what "near its limit", "running hot", "ran hot" and every amber temperature mean, on every page. */
+export const HOT_MARGIN = 6;
+
+/**
+ * The temperature a part counts as hot from, in °C. A limit that's only usual for parts like it (`guess`), or none at
+ * all, never makes a part hot by itself: plenty of healthy cards run past the figure Rig guesses.
+ */
+export const hotFrom = (limit: number | undefined, guess?: boolean): number => (limit == null || guess ? Infinity : limit - HOT_MARGIN);
 
 /** A part's limit inside a sentence: "its 88°C limit", or "the 88°C where cards like it usually slow down" when the figure is only usual for parts like it. */
 export function limitText(limit: number, part: "cpu" | "gpu", guess?: boolean): string {
@@ -217,8 +242,8 @@ export function limitText(limit: number, part: "cpu" | "gpu", guess?: boolean): 
 }
 
 /** True when gpuLimit is the chip maker's published figure for this chip, not a cautious figure for its maker's cards. */
-export function gpuLimitKnown(vendor: string, name = ""): boolean {
-  return vendor === "nvidia" && nvidiaMaxTemp(name) !== undefined;
+export function gpuLimitKnown(vendor: string, name = "", kind?: PCKind): boolean {
+  return publishedMax(vendor, name, kind) !== undefined;
 }
 
 /** The hot spot's limit: AMD and Intel cards slow down at 110°C, NVIDIA's at about 105°C. */

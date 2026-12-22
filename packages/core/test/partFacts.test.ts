@@ -33,7 +33,7 @@ describe("the graphics card's temperature limit", () => {
   });
 
   it("is said as only usual for cards like it where NVIDIA's figure for the chip isn't known", () => {
-    const gpu = buildPC(desktop([{ ...rtx3070, name: "NVIDIA GeForce RTX 2070" }]), null, null).parts!.gpu!;
+    const gpu = buildPC(desktop([{ ...rtx3070, name: "NVIDIA GeForce GTX 970" }]), null, null).parts!.gpu!;
     expect(gpu.limitGuess).toBe(true);
     expect(spec(gpu, "Slows down at")).toBeUndefined();
     expect(spec(gpu, "Usual limit")).toBe(`About ${gpu.limit}°C`);

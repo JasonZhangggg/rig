@@ -2,7 +2,7 @@
 // played, and how warm the graphics card (or the processor) ran while it did.
 // Pure, like the home charts, so the desktop, the website and the demo agree.
 
-import { HOT_MARGIN, highest, median, ranHot, tempSubject, values, windowRuns, type InsightContext, type TempSubject } from "./insights";
+import { highest, hotAt, median, ranHot, tempSubject, values, windowRuns, type InsightContext, type TempSubject } from "./insights";
 import { asPlayed } from "./history";
 import { HISTORY_WINDOW_MS, type HistoryPoint } from "./model";
 
@@ -62,6 +62,8 @@ export interface GameLibrary {
   subject: TempSubject;
   /** The subject's safe limit, °C. */
   limit: number;
+  /** The limit is only usual for parts like it, not its own, so no game ran near it. */
+  limitGuess?: boolean;
   /** Most played first. */
   games: GameStats[];
   /** Hours of every game together. */
@@ -74,7 +76,7 @@ const playedAt = (p: HistoryPoint) => p.game ?? null;
 export function gameLibrary(points: readonly HistoryPoint[], ctx: InsightContext): GameLibrary {
   const past = points.filter((p) => p.t <= ctx.now).map(asPlayed);
   const subject = tempSubject(past, ctx.kind);
-  const limit = ctx.limits[subject];
+  const limit = ctx.limits[subject], guess = ctx.limits[`${subject}Guess`];
   const read = (p: HistoryPoint) => p[subject];
   const names = [...new Set(past.map(playedAt).filter((g): g is string => !!g))];
 
@@ -100,12 +102,12 @@ export function gameLibrary(points: readonly HistoryPoint[], ctx: InsightContext
     };
   });
 
-  for (const g of games) g.notes = notesFor(g, games, read, limit);
+  for (const g of games) g.notes = notesFor(g, games, read, limit, (p) => hotAt(p, subject, ctx));
   games.sort((a, b) => b.hours - a.hours || b.lastPlayed - a.lastPlayed);
-  return { subject, limit, games, hours: games.reduce((n, g) => n + g.hours, 0) };
+  return { subject, limit, ...(guess ? { limitGuess: true } : {}), games, hours: games.reduce((n, g) => n + g.hours, 0) };
 }
 
-function notesFor(g: GameStats, all: GameStats[], read: (p: HistoryPoint) => number | null, limit: number): GameNote[] {
+function notesFor(g: GameStats, all: GameStats[], read: (p: HistoryPoint) => number | null, limit: number, hot: (p: HistoryPoint) => boolean): GameNote[] {
   const notes: GameNote[] = [];
   const mine = values(g.sessions.flatMap((s) => s.points), read);
   const others = values(all.filter((o) => o !== g).flatMap((o) => o.sessions.flatMap((s) => s.points)), read);
@@ -113,7 +115,7 @@ function notesFor(g: GameStats, all: GameStats[], read: (p: HistoryPoint) => num
     const diff = median(mine)! - median(others)!;
     if (Math.abs(diff) >= COMPARE_MIN_DIFF) notes.push({ kind: diff > 0 ? "hotter" : "cooler", by: Math.abs(diff) });
   }
-  if (g.peak != null && g.peakAt != null && g.peak >= limit - HOT_MARGIN) notes.push({ kind: "near-limit", at: g.peakAt, peak: g.peak, under: limit - g.peak });
+  if (g.peak != null && g.peakAt != null && g.sessions.some((s) => s.points.some(hot))) notes.push({ kind: "near-limit", at: g.peakAt, peak: g.peak, under: limit - g.peak });
   const typicals = g.sessions.map((s) => s.typical).filter((v): v is number => v != null);
   if (typicals.length >= WARMING_MIN_SESSIONS) {
     const half = Math.floor(typicals.length / 2);

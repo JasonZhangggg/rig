@@ -3,6 +3,8 @@
 import type { PciLink, Reading } from "./model";
 import type { GpuPlug, PlugKind } from "./gpuPorts";
 import { keyReadings } from "./sensors";
+import { HOT_SPOT_MARGIN, VRAM_SLOWS, VRAM_WARM } from "./diagnose";
+import { hotFrom, hotSpotLimit } from "./limits";
 
 export interface CardTemp {
   key: "core" | "hotspot" | "memory";
@@ -12,6 +14,8 @@ export interface CardTemp {
   temp: number;
   /** °C where it's as hot as it should get. */
   limit: number;
+  /** °C it counts as hot from: where Rig's own checks warn. Infinity when the limit is only a guess. */
+  hot: number;
 }
 
 export interface CardLive {
@@ -30,23 +34,27 @@ export const SLOT_WATTS = 75;
 
 const temps: { key: CardTemp["key"]; reading: string; short: string; limit: number }[] = [
   { key: "core", reading: "Core", short: "Core", limit: 90 },
-  // A card throttles its hottest point around 110°, and its memory a little below.
   { key: "hotspot", reading: "Hot spot", short: "Hot spot", limit: 110 },
-  { key: "memory", reading: "Video memory", short: "Memory", limit: 105 },
+  { key: "memory", reading: "Video memory", short: "Memory", limit: VRAM_SLOWS },
 ];
 
 const genName = (g?: number) => (g ? `PCIe ${g}.0 ` : "");
 
 /**
- * The card's live view now. coreLimit is the card's own limit when known. plugs: the card's power plugs, for its
+ * The card's live view now. coreLimit is the card's limit, coreGuess when that's only usual for cards like it. maker: who made the chip, for its hot spot's limit. plugs: the card's power plugs, for its
  * limit. link: what Windows says about the link, from newer helpers.
  */
-export function cardLive(readings: readonly Reading[], o: { coreLimit?: number; plugs?: GpuPlug[]; link?: PciLink } = {}): CardLive {
+export function cardLive(readings: readonly Reading[], o: { coreLimit?: number; coreGuess?: boolean; maker?: string; plugs?: GpuPlug[]; link?: PciLink } = {}): CardLive {
   const read = keyReadings("gpu", readings);
+  const lineOf = (s: (typeof temps)[number]) => {
+    if (s.key === "memory") return { limit: s.limit, hot: VRAM_WARM };
+    if (s.key === "hotspot") { const limit = o.maker ? hotSpotLimit(o.maker.toLowerCase()) : s.limit; return { limit, hot: limit - HOT_SPOT_MARGIN }; }
+    return { limit: o.coreLimit ?? s.limit, hot: hotFrom(o.coreLimit, o.coreGuess) };
+  };
   const t = temps.flatMap((s): CardTemp[] => {
     const r = read.find((k) => k.label === s.reading);
     if (!r) return [];
-    return [{ key: s.key, label: s.reading === "Core" ? "Core" : s.reading, short: s.short, temp: Math.round(r.value), limit: s.key === "core" && o.coreLimit ? o.coreLimit : s.limit }];
+    return [{ key: s.key, label: s.reading === "Core" ? "Core" : s.reading, short: s.short, temp: Math.round(r.value), ...lineOf(s) }];
   });
   const fans = readings.filter((r) => r.part === "gpu" && r.type === "fan" && r.value != null).map((r) => Math.round(r.value!));
   const w = read.find((k) => k.label === "Power");

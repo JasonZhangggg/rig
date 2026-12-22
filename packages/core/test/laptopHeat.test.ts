@@ -99,17 +99,12 @@ describe("a gaming laptop at its limit", () => {
     expect(warm.body).toMatch(/Check that the vents are clear and the fan spins\.$/);
   });
 
-  it("gives the graphics a laptop's advice at their limit", () => {
-    const f = heat(gamingLaptop(), reading({ cpu: 80, load: 50, gpu: 89, gpuLoad: 99 })).find((x) => x.id === "gpu-hot")!;
-    expect(f.body).toBe("It's at 89°C and will lower its speed to cool off, which is called throttling. Dust in the fans or blocked vents is the usual cause. Keep it on a hard, flat surface.");
-  });
-
-  it("says a guessed card limit is only usual for cards like it", () => {
+  it("raises nothing from a graphics limit Rig only guessed, on a laptop or a desktop", () => {
+    expect(heat(gamingLaptop(), reading({ cpu: 80, load: 50, gpu: 89, gpuLoad: 99 }))).toEqual([]);
     const desk = structuredClone(fixtures.atlas.inv);
     Object.assign(desk.gpus.find((g) => !g.integrated)!, { vendor: "amd", name: "AMD Radeon RX 7800 XT" });
-    expect(heat(desk, reading({ cpu: 60, load: 50, gpu: 100, gpuLoad: 99 })).find((x) => x.id === "gpu-hot")!.title).toBe("Graphics card is at the 100°C where cards like it usually slow down");
-    expect(heat(desk, reading({ cpu: 60, load: 50, gpu: 96, gpuLoad: 99 })).find((x) => x.id === "gpu-warm")!.body).toMatch(/^4° under where cards like it usually slow down\./);
-    // The maker's own figure is still the card's limit.
+    expect(heat(desk, reading({ cpu: 60, load: 50, gpu: 100, gpuLoad: 99 }))).toEqual([]);
+    // The maker's own figure is the card's limit.
     expect(heat(structuredClone(fixtures.atlas.inv), reading({ cpu: 60, load: 50, gpu: 91, gpuLoad: 99 })).find((x) => x.id === "gpu-hot")!.title).toMatch(/^Graphics card is at its \d+°C limit$/);
   });
 
@@ -137,11 +132,6 @@ describe("the too-hot alert on a laptop", () => {
     const [a] = run(gamingLaptop(), reading({ cpu: 100, load: 95, ghz: 1.6, topGhz: 5.6 }));
     expect(a).toMatchObject({ id: "too-hot:cpu", title: "Processor is staying at its 100°C limit" });
     expect(a.detail).toBe("It's at 100°C, so it slows itself down to cool off, which is called throttling. It's down to 1.6 GHz, from 5.6 GHz. Keep the vents clear and use it on a hard, flat surface.");
-  });
-
-  it("points the graphics at the vents, not a case's filters", () => {
-    const a = run(gamingLaptop(), reading({ cpu: 80, load: 50, gpu: 90, gpuLoad: 99 })).find((x) => x.id === "too-hot:gpu")!;
-    expect(a.detail).toBe("It's at 90°C, so it slows itself down to cool off, which is called throttling. Dust in the fans or blocked vents is the usual cause.");
   });
 });
 
@@ -180,7 +170,7 @@ describe("why a laptop is slow or loud", () => {
 
   it("points the graphics at the vents", () => {
     const a = ask(reading({ cpu: 80, load: 50, gpu: 89, gpuLoad: 99 }));
-    expect(a.causes.find((c) => c.id === "gpu-limit")!.why).toBe("At its limit it gives up some speed to stay safe, which is called throttling, and its fans run flat out. Dust in the fans or blocked vents is the usual cause.");
+    expect(a.causes.find((c) => c.id === "gpu-limit")!.why).toBe("Around here cards like it usually give up some speed to stay safe, which is called throttling, and its fans run flat out. Dust in the fans or blocked vents is the usual cause.");
     expect(words(a)).not.toMatch(DESKTOP_ONLY);
   });
 });
@@ -192,7 +182,7 @@ describe("other laptop advice", () => {
     s.sensors.push(sensor("gpu", "temperature", "GPU Memory Junction", 104), { ...sensor("storage", "temperature", "Temperature", 80), hwName: inv.disks[0].model });
     const all = fs(inv, s);
     expect(all.find((f) => f.id === "gpu-vram-hot")!.body).toBe("Its memory chips slow down at about 110°C. Clear vents and a hard, flat surface under the laptop help.");
-    expect(all.find((f) => f.id === `disk-hot-${inv.disks[0].model}`)!.body).toBe("It slows itself down when it gets this hot. Keep the vents clear and use the laptop on a hard, flat surface.");
+    expect(all.find((f) => f.id === `disk-hot-${inv.disks[0].model}`)!.body).toBe("That's at the 80°C where it slows itself down. Keep the vents clear and use the laptop on a hard, flat surface.");
     expect(all.map((f) => f.body).join("\n")).not.toMatch(DESKTOP_ONLY);
   });
 

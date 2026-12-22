@@ -92,7 +92,8 @@ describe("what a recording caught", () => {
     const rec = recOf(run(30, () => ({ gpu: 84 })), [reset(T0 + 20 * MIN)]);
     const guess = { ...limits, gpuGuess: true };
     const caught = caughtProblem(rec, summarise(rec, guess), { limits: guess })!;
-    expect(caught.summary).toMatch(/within 6° of the 88°C where cards like it usually slow down/);
+    expect(caught.headline).toBe("Rig can't tell if heat set it off");
+    expect(caught.summary).toMatch(/at 84°C when the graphics driver reset, close to the 88°C where cards like it usually slow down\./);
     expect(caught.summary).not.toMatch(/its 88°C limit/);
   });
 

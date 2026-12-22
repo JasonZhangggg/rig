@@ -5,9 +5,10 @@
 // and the Windows events. Only what the readings show; a cause is "most likely".
 
 import { USUAL } from "./alerts";
+import { HOT_MARGIN, hotFrom } from "./limits";
 import type { HistoryPoint, PC } from "./model";
 import { machineWord } from "./machineWord";
-import { PINNED_PERCENT, RECORD_HOT_MARGIN, eventTitle, limitPhrase, type EventKind, type Limits, type PCEvent, type Recording, type RecordingSample, type RecordingSummary } from "./recordings";
+import { PINNED_PERCENT, eventTitle, limitPhrase, type EventKind, type Limits, type PCEvent, type Recording, type RecordingSample, type RecordingSummary } from "./recordings";
 
 const MIN = 60_000;
 const DAY = 864e5;
@@ -154,7 +155,7 @@ export function caughtProblem(rec: Pick<Recording, "samples" | "events" | "inter
   const measure = usualAt ? "usual" : "limit";
   const rangeOf = (s: RecordingSample) => usual.find((u) => u.game === s.game);
   // Above the usual range means the smoothed reading rounds to more than its top.
-  const over = measure === "usual" ? (s: RecordingSample, v: number) => { const u = rangeOf(s); return !!u && Math.round(v) > u.hi; } : (_s: RecordingSample, v: number) => limit != null && Math.round(v) >= limit - RECORD_HOT_MARGIN;
+  const over = measure === "usual" ? (s: RecordingSample, v: number) => { const u = rangeOf(s); return !!u && Math.round(v) > u.hi; } : (_s: RecordingSample, v: number) => Math.round(v) >= hotFrom(limit, opts.limits?.[`${part}Guess`]);
   const smooth = smoothed(samples, part);
   const above = aboveStretches(samples, part, smooth, over, rec.intervalMs);
   const during = above.find((a) => event.t >= a.from - rec.intervalMs && event.t <= a.to + rec.intervalMs * 2) ?? null;
@@ -173,17 +174,19 @@ export function caughtProblem(rec: Pick<Recording, "samples" | "events" | "inter
   const what = kind.what(event, machineWord(opts.kind));
   const checks = checksOf(rec, samples, sum, { part, game, limits: opts.limits ?? {}, event, word: machineWord(opts.kind) });
   const cause = during ? "heat" : "unclear";
+  // Close to a limit that's only usual for cards like it: it may have been the heat, and Rig can't tell.
+  const unsure = measure === "limit" && !!opts.limits?.[`${part}Guess`] && at != null && at >= hotFrom(limit);
   const name = partName[part];
   const summary = cause === "heat"
     ? (measure === "usual"
       ? `The ${name} had been above your normal for ${game} ${event.t - during!.from >= MIN ? `for ${mins(event.t - during!.from)}` : "for under a minute"} and was at ${at}°C when ${what}.`
-      : `The ${name} had been within ${RECORD_HOT_MARGIN}° of ${limitPhrase(opts.limits ?? {}, part)} ${event.t - during!.from >= MIN ? `for ${mins(event.t - during!.from)}` : "for under a minute"} and was at ${at}°C when ${what}.`)
+      : `The ${name} had been within ${HOT_MARGIN}° of ${limitPhrase(opts.limits ?? {}, part)} ${event.t - during!.from >= MIN ? `for ${mins(event.t - during!.from)}` : "for under a minute"} and was at ${at}°C when ${what}.`)
     + (checks.every((c) => c.ok) ? "" : ` ${checks.filter((c) => !c.ok).map((c) => c.title).join(". ")}.`)
     : [
-      at != null ? `The ${name} was at ${at}°C${!usualAt ? "" : at > usualAt.hi ? `, above your normal of ${usualAt.lo} to ${usualAt.hi}°C for ${game},` : at < usualAt.lo ? `, below your normal of ${usualAt.lo} to ${usualAt.hi}°C for ${game},` : `, inside your normal for ${game},`} when ${what}.` : `Rig has no ${name} reading from just before ${what}.`,
+      at != null ? `The ${name} was at ${at}°C${!usualAt ? "" : at > usualAt.hi ? `, above your normal of ${usualAt.lo} to ${usualAt.hi}°C for ${game},` : at < usualAt.lo ? `, below your normal of ${usualAt.lo} to ${usualAt.hi}°C for ${game},` : `, inside your normal for ${game},`} when ${what}${unsure ? `, close to ${limitPhrase(opts.limits!, part)}` : ""}.` : `Rig has no ${name} reading from just before ${what}.`,
       checks.every((c) => c.ok) ? "Nothing else Rig watched was out of the ordinary either." : `${checks.filter((c) => !c.ok).map((c) => c.title).join(". ")}.`,
     ].join(" ");
-  const headline = cause === "heat" ? "Heat most likely set it off" : checks.every((c) => c.ok) ? "Nothing in the readings explains it" : "Heat doesn't explain it";
+  const headline = cause === "heat" ? "Heat most likely set it off" : unsure ? "Rig can't tell if heat set it off" : checks.every((c) => c.ok) ? "Nothing in the readings explains it" : "Heat doesn't explain it";
   const earlier = (opts.events ?? []).filter((e) => e.kind === event.kind && eventTitle(e) === eventTitle(event) && e.t < start).sort((a, b) => b.t - a.t);
   return { event, part, game, at, usual, usualAt, measure, above, during, stall, cause, title: kind.title, moment: kind.moment, what, headline, summary, checks, earlier };
 }
@@ -195,7 +198,7 @@ function checksOf(rec: Pick<Recording, "events" | "intervalMs">, samples: readon
   if (o.part === "gpu" && cpu) {
     const limit = o.limits.cpu;
     const pinned = sum.moments.find((m) => m.kind === "pinned" && /processor/i.test(m.title));
-    if (limit != null && cpu.max >= limit - RECORD_HOT_MARGIN) out.push({ id: "cpu", ok: false, title: "The processor ran hot too", detail: `Up to ${cpu.max}°C, against ${limitPhrase(o.limits, "cpu")}` });
+    if (cpu.max >= hotFrom(limit, o.limits.cpuGuess)) out.push({ id: "cpu", ok: false, title: "The processor ran hot too", detail: `Up to ${cpu.max}°C, against ${limitPhrase(o.limits, "cpu")}` });
     else if (pinned) out.push({ id: "cpu", ok: false, title: pinned.title, detail: pinned.detail });
     else out.push({ id: "cpu", ok: true, title: "Not the processor", detail: limit != null ? `${cpu.max}°C at most, ${limit - cpu.max}° under its limit` : `${cpu.max}°C at most` });
   }

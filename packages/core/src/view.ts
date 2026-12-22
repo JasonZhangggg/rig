@@ -159,7 +159,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     const gt = gpuTemp(snap, chip);
     const asleep = laptop && chip != null && !gt && gpuAsleep(snap, chip);
     // NVIDIA's published limit for this chip where Rig has it; otherwise a cautious figure for its maker's cards, said as one.
-    const gLim = gpuLimit(dgpu.vendor, dgpu.name), gKnown = gpuLimitKnown(dgpu.vendor, dgpu.name);
+    const gLim = gpuLimit(dgpu.vendor, dgpu.name, inv.machine.kind), gKnown = gpuLimitKnown(dgpu.vendor, dgpu.name, inv.machine.kind);
     // The processor's own graphics, which Windows lists only while it's turned on, said beside the card it isn't.
     const builtIn = !dgpu.integrated ? inv.gpus.find((g) => g.integrated && !/microsoft basic/i.test(g.name)) : undefined;
     parts.gpu = {

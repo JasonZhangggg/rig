@@ -3,6 +3,7 @@
 // against its own limit, so the 3D board can warm the right heatsink and the Slots tab can say where.
 import type { Reading } from "./model";
 import type { BoardItem, BoardShape } from "./build";
+import { hotFrom } from "./limits";
 import { keyReadings } from "./sensors";
 
 export interface HeatSpot {
@@ -17,6 +18,8 @@ export interface HeatSpot {
   temp: number;
   /** °C where it's as hot as it should get: heat is read against this. */
   limit: number;
+  /** °C it counts as hot from (hotFrom), Infinity for a socket whose processor runs there as built. */
+  hot: number;
 }
 
 /** Each spot's sensor (by keyReadings' label) and the items on the board it sits under. */
@@ -30,13 +33,15 @@ const spots: { key: HeatSpot["key"]; reading: string; short: string; limit: numb
 /**
  * The board's warm spots now, in the board's order: socket, power, chipset. A spot the board has no sensor for is left
  * out. cpuLimit is the processor's own limit when known: the socket sensor reads close to the processor.
+ * cpuHot is where that processor counts as hot from now.
  */
-export function boardHeat(board: BoardShape, readings: readonly Reading[], cpuLimit?: number): HeatSpot[] {
+export function boardHeat(board: BoardShape, readings: readonly Reading[], cpuLimit?: number, cpuHot = hotFrom(cpuLimit)): HeatSpot[] {
   const read = keyReadings("motherboard", readings);
   return spots.flatMap((s): HeatSpot[] => {
     const r = read.find((k) => k.label === s.reading);
     if (!r) return [];
-    const limit = s.key === "socket" && cpuLimit ? cpuLimit : s.limit;
-    return [{ key: s.key, label: s.reading, short: s.short, items: board.items.filter(s.on).map((i) => i.id), temp: Math.round(r.value), limit }];
+    const own = s.key === "socket" && cpuLimit != null;
+    const limit = own ? cpuLimit : s.limit;
+    return [{ key: s.key, label: s.reading, short: s.short, items: board.items.filter(s.on).map((i) => i.id), temp: Math.round(r.value), limit, hot: own ? cpuHot : hotFrom(limit) }];
   });
 }
