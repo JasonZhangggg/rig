@@ -171,6 +171,7 @@
 .gr-row + .gr-row { border-top: 1px solid var(--hair); }
 .gr-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--look); }
 .gr-row.is-ready .gr-dot { background: var(--good-mark); }
+.gr-row.is-maybe .gr-dot { border: 1.5px solid var(--text-3); background: transparent; }
 .gr-name { display: grid; gap: 1px; min-width: 0; }
 .gr-name b { font-size: 14px; font-weight: 500; }
 .gr-name .faint { font-size: 12px; }

@@ -272,7 +272,7 @@ function LiveLine({ now, warm, temp }: { now: DriveNow; warm: boolean; temp: Ret
   if (now.temp != null) parts.push(warm ? <b key="t" className="num">{temp(now.temp)}</b> : temp(now.temp));
   if (now.link) {
     const s = now.link.slow;
-    if (!s) parts.push(now.link.top ? `${now.link.text}, as fast as this board goes` : now.link.text);
+    if (!s) parts.push(now.link.top ? `${now.link.text}, this board's fastest` : now.link.text);
     else {
       const [before, after] = now.link.text.split(s.now);
       parts.push(<span key="k">{before}<b>{s.now}</b> of {s.best}{after}</span>);

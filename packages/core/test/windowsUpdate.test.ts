@@ -81,7 +81,7 @@ describe("the list's words", () => {
   it("leads with how many wait and how many need a restart, or says it's up to date or paused", () => {
     expect(updatesHead(undefined, now)).toEqual({ text: "Not checked yet", tone: "quiet" });
     expect(updatesHead(list({}), now)).toEqual({ text: "Up to date", tone: "ok" });
-    expect(updatesHead(list({ waiting: [waiting({ kind: "security", restart: true }), waiting({ id: NET })] }), now)).toEqual({ text: "2 updates waiting, 1 needs a restart", tone: "look" });
+    expect(updatesHead(list({ waiting: [waiting({ kind: "security", restart: true }), waiting({ id: NET })] }), now)).toEqual({ text: "2 updates waiting, 1 needs a restart", tone: "quiet" });
     expect(updatesHead(list({ waiting: [waiting({ kind: "driver" })] }), now)).toEqual({ text: "1 update waiting", tone: "quiet" });
     expect(updatesHead(list({ waiting: [waiting({ restart: true }), waiting({ id: NET, restart: true })] }), now).text).toBe("2 updates waiting, 2 need a restart");
     expect(updatesHead(list({ waiting: [waiting({})], pausedUntil: now + 7 * D }), now)).toEqual({ text: "Paused until Dec 27: 1 update waiting", tone: "look" });

@@ -34,7 +34,7 @@ describe("on a PC with an idle Optane module", () => {
     expect(drives[0]).toBe("Seagate FireCuda 520 1 TB");
     expect(document.body.textContent).not.toMatch(/MEMPEK/);
     // Its board has no slot faster than PCIe 3.0, so the drive isn't called slow in one.
-    expect(await screen.findByText(/PCIe 3\.0 x4, as fast as this board goes/)).toBeTruthy();
+    expect(await screen.findByText(/PCIe 3\.0 x4, this board's fastest/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/slower than it could/);
   });
 });
