@@ -3,7 +3,8 @@
 
 import type { ManualKind, ManualTarget } from "./manuals";
 import { manualKinds } from "./manuals";
-import type { StillPC } from "./model";
+import type { Part, StillPC } from "./model";
+import { askAboutDriver, chipDriverLine, usesBasicDriver } from "./graphicsDriver";
 import { addedKinds, editKind } from "./partKinds";
 
 /** A detected part to find a manual for. */
@@ -118,6 +119,10 @@ export const chipDriverPages: Record<string, string> = {
   Intel: "https://www.intel.com/content/www/us/en/support/detect.html",
 };
 
+/** Whose graphics driver a part uses, for that maker's page: the driver says it, or the card's name or maker does. */
+export const chipMakerOf = (p: Pick<Part, "name" | "maker" | "driver" | "detected">): string | undefined =>
+  Object.keys(chipDriverPages).find((k) => p.driver?.installed.startsWith(k) || p.name.includes(k) || (p.detected?.maker ?? p.maker) === k);
+
 /**
  * Makers' support sites, where the drivers, BIOS and manual for a laptop or motherboard are found by typing the model
  * in. Only landing pages, on the domains the server already trusts for each maker's manuals: a page deep inside a
@@ -143,6 +148,10 @@ export interface DriverRow {
   what: string;
   /** The version installed, like "Intel 32.0.101.6078" or "UX3405MA.308". */
   installed?: string;
+  /** The maker's date for it, or that the maker's driver isn't in, as the part's page says it. */
+  note?: string;
+  /** Windows runs the chip with its own basic driver: the maker's isn't in. */
+  basic?: true;
   /** A newer version Rig knows is out. */
   latest?: string;
   /** What to ask Rig, and the button's words. */
@@ -192,7 +201,7 @@ export function driverRows(pc: StillPC): DriverRow[] {
     const d = p.driver;
     if (!d) return [];
     const isBios = d.installed.startsWith("BIOS");
-    const chip = Object.keys(chipDriverPages).find((k) => d.installed.startsWith(k) || p.name.includes(k));
+    const chip = chipMakerOf(p);
     // A desktop board's BIOS comes from the board maker's support site. A laptop's row for its maker's site comes first.
     const boardMaker = isBios && !laptop ? makerName(p.maker) : "";
     const support = boardMaker ? laptopSupportPages[boardMaker] : undefined;
@@ -200,20 +209,23 @@ export function driverRows(pc: StillPC): DriverRow[] {
       id, name: p.name,
       what: isBios ? "BIOS" : laptop && id === "gpu" ? "Graphics driver" : `${p.type} driver`,
       installed: isBios ? d.installed.replace(/^BIOS\s*/, "") : d.installed,
+      note: d.note, ...(d.basic ? { basic: true } : {}),
       latest: d.latest,
-      ask: { label: "Ask if there's a newer one", question: `Is there a newer ${isBios ? "BIOS" : "driver"} for my ${p.name}? I have ${d.installed}.` },
+      ask: isBios ? { label: "Ask if there's a newer one", question: `Is there a newer BIOS for my ${p.name}? I have ${d.installed}.` } : askAboutDriver(d, p.name, chip),
       link: support ? { label: `${boardMaker} support`, href: support } : chip ? { label: `${chip} downloads`, href: chipDriverPages[chip] } : undefined,
     }];
   });
   // The processor's own graphics, where Windows has it turned on beside the card (or on a laptop, beside nothing): no
   // part shows it, but its driver matters as much.
   const shown = parts.gpu?.name;
-  const chips = (pc.graphics ?? []).filter((g) => g.name !== shown && !/microsoft basic/i.test(g.name)).map((g): DriverRow => {
-    const installed = g.driver ? `${g.maker ?? "Driver"} ${g.driver}` : undefined;
+  // One Windows runs with its own basic driver is listed only when its maker is known: anything else is Windows' own stand-in.
+  const chips = (pc.graphics ?? []).map((g) => (usesBasicDriver({ name: g.name, basicDriver: g.basic }) ? { ...g, basic: true as const } : g)).filter((g) => g.name !== shown && (!g.basic || !!g.maker)).map((g): DriverRow => {
+    const line = chipDriverLine(g);
     const href = g.maker ? chipDriverPages[g.maker] : undefined;
     return {
-      id: `graphics:${g.name}`, name: g.name.replace(/\((tm|r)\)|[®™]/gi, "").replace(/\s+/g, " ").trim(), what: "Graphics driver", installed,
-      ask: { label: "Ask if there's a newer one", question: `Is there a newer driver for my ${g.name}?${installed ? ` I have ${installed}.` : ""}` },
+      id: `graphics:${g.name}`, name: g.name.replace(/\((tm|r)\)|[®™]/gi, "").replace(/\s+/g, " ").trim(), what: "Graphics driver", installed: line?.installed,
+      ...(line ? { note: line.note, ...(line.basic ? { basic: true } : {}) } : {}),
+      ask: line ? askAboutDriver(line, g.name, g.maker) : { label: "Ask if there's a newer one", question: `Is there a newer driver for my ${g.name}?` },
       link: href ? { label: `${g.maker} downloads`, href } : undefined,
     };
   });

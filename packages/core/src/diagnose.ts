@@ -16,6 +16,7 @@ import { machineWord } from "./machineWord";
 import { diskKey, driveName } from "./driveName";
 import { solderedMemory } from "./shop";
 import type { Inventory, Snapshot, SystemFacts } from "./telemetry";
+import { usesBasicDriver } from "./graphicsDriver";
 import { cardChip, cpuLimit, driveTemp, gpuHotSpot, gpuLimit, gpuLoad, gpuMemTemp, gpuTemp, hotSpotLimit } from "./limits";
 
 export interface Finding extends Issue { category: string; weight: number }
@@ -284,7 +285,8 @@ function firmware({ inv }: HealthInput, now: number, add: Add) {
     });
   }
   const gpu = inv.gpus.find((g) => !g.integrated);
-  const drv = parseDate(gpu?.driverDate);
+  // Windows' own basic driver carries a date from 2006, which says nothing about the maker's.
+  const drv = gpu && !usesBasicDriver(gpu) ? parseDate(gpu.driverDate) : null;
   if (gpu && drv != null && now - drv > 365 * DAY) {
     add({
       id: "gpu-driver-old", category: "Drivers and updates", weight: 4, severity: "info", part: "gpu", confidence: "sure",

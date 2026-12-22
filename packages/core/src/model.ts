@@ -15,7 +15,11 @@ export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "windows" 
 /** One row of a before and after table: [setting, now, after]. */
 export type DiffRow = [string, string, string];
 
-export interface Driver { installed: string; latest?: string; note: string; url?: string }
+export interface Driver {
+  installed: string; latest?: string; note: string; url?: string;
+  /** Windows runs the card with its own basic driver, because the maker's isn't in (graphicsDriver.ts). */
+  basic?: true;
+}
 
 export interface Part {
   name: string;
@@ -254,6 +258,10 @@ export interface GraphicsChip {
   maker?: string;
   /** The driver version Windows reports, like "32.0.101.6078". */
   driver?: string;
+  /** The date the maker gave that driver, "Oct 22, 2026". Not the day it was installed. */
+  driverDate?: string;
+  /** Windows runs it with its own basic driver: the maker's isn't in, so there is no `driver`. */
+  basic?: true;
   /** Built into the processor. */
   integrated: boolean;
 }

@@ -38,7 +38,7 @@ describe("Share a report", () => {
     expect(text).toContain("### Crashes and errors (last 30 days)");
     expect(text).toContain("| Dec");
     expect(text).toContain("### Drivers");
-    expect(text).toContain("NVIDIA GeForce RTX 4070 SUPER | NVIDIA | 32.0.15.6590");
+    expect(text).toContain("NVIDIA GeForce RTX 4070 SUPER | NVIDIA | 565.90");
     expect(text).toContain("Turned off NVIDIA Broadcast at startup");
     expect(text).not.toContain("Atlas");
     const include = within(within(dialog).getByRole("group", { name: "Include" }));

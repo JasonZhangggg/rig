@@ -145,4 +145,52 @@ describe("the graphics card's page", () => {
     expect(g.getByRole("button", { name: "Roll back to 560.94…" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ask if there's a newer one" })).toBeTruthy();
   }, 20_000);
+
+  /** The card's Specs tab, from what `inventory` and the Drivers read say. */
+  async function openSpecs(pc: string, client: DemoClient) {
+    localStorage.setItem("rig.pc", pc);
+    location.hash = "pc/gpu";
+    render(<RigApp client={client} />);
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    fireEvent.click(await screen.findByRole("tab", { name: "Specs" }, { timeout: 4000 }));
+  }
+
+  it("shows the laptop's NVIDIA driver, not its built-in Radeon's", async () => {
+    await openSpecs("demo-comet", new DemoClient());
+    const g = within(await screen.findByRole("region", { name: "NVIDIA GeForce RTX 4060 Laptop GPU driver" }, { timeout: 4000 }));
+    expect(g.getByText("581.42", { selector: ".drv-num" })).toBeTruthy();
+    expect(g.getByText("Oct 2, 2026 · NVIDIA")).toBeTruthy();
+    // A day a month ago is said once.
+    expect(g.getByText(/^In use since [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: /Radeon.* driver/ })).toBeNull();
+  }, 20_000);
+
+  it("keeps to the one-line version when the Drivers read has another chip and not the card", async () => {
+    const client = new DemoClient();
+    const real = client.drivers!.bind(client);
+    client.drivers = async (id) => { const r = await real(id); return r.kind === "done" ? { ...r, read: { ...r.read, devices: r.read.devices.filter((d) => !/NVIDIA/.test(d.name)) } } : r; };
+    await openSpecs("demo-comet", client);
+    const line = within(await screen.findByRole("region", { name: "Driver" }, { timeout: 4000 }));
+    expect(line.getByText("NVIDIA 581.42")).toBeTruthy();
+    // The maker's date, never called the day it was installed.
+    expect(line.getByText("Dated")).toBeTruthy();
+    expect(line.getByText("Oct 2, 2026")).toBeTruthy();
+    expect(screen.queryByText("Installed")).toBeNull();
+    expect(screen.queryByText(/32\.0\.21025/)).toBeNull();
+  }, 20_000);
+
+  it("says NVIDIA's driver isn't in when Windows runs the card with its own, with where to get it", async () => {
+    const client = new DemoClient();
+    const real = client.machines.bind(client);
+    client.machines = async () => (await real()).map((p) => (p.id === "demo-atlas" ? { ...p, parts: { ...p.parts, gpu: { ...p.parts!.gpu, driver: { installed: "Windows' basic driver", note: "NVIDIA's driver isn't in yet.", basic: true as const } } } } : p));
+    client.watch = () => () => {};
+    const drivers = client.drivers!.bind(client);
+    client.drivers = async (id) => { const r = await drivers(id); return r.kind === "done" ? { ...r, read: { ...r.read, devices: r.read.devices.filter((d) => d.class !== "Display") } } : r; };
+    await openSpecs("demo-atlas", client);
+    const line = within(await screen.findByRole("region", { name: "Driver" }, { timeout: 4000 }));
+    expect(line.getByText("Windows' basic driver")).toBeTruthy();
+    expect(line.getByText("NVIDIA's driver isn't in yet.")).toBeTruthy();
+    expect(line.getByRole("button", { name: "Ask how to install it" })).toBeTruthy();
+    expect(line.getByRole("link", { name: /NVIDIA downloads/ }).getAttribute("href")).toBe("https://www.nvidia.com/en-us/drivers/");
+  }, 20_000);
 });

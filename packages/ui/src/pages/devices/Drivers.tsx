@@ -10,7 +10,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  bytesWords, changedBeforeCrashes, classWords, compareVersions, crashLinkWords, dateWords, DRIVER_WORDS, driverTimeline, installedAt, oldVersions, packageWords, rollbackTarget, unswitchableWhy, versionWords, whenWords,
+  bytesWords, changedBeforeCrashes, classWords, compareVersions, crashLinkWords, dateWords, displayDriverOf, DRIVER_WORDS, driverTimeline, installedAt, oldVersions, packageWords, rollbackTarget, sinceWords, unswitchableWhy, versionWords, whenWords,
   type CrashLink, type DeviceDriver, type DriverPackage, type DriversRead, type DriversReply, type HelperStep, type PCEvent, type PreviewReply, type StepOutcome,
 } from "@rig/core";
 import { StepCard } from "../../components/change";
@@ -25,11 +25,13 @@ export type DriversLoad =
   | { state: "unsupported"; reason: Extract<DriversReply, { kind: "unsupported" }>["reason"] }
   | { state: "failed"; message: string };
 
-/** The drivers read and the events it's checked against, read when shown and again after any change. */
+/** The drivers read and the events it's checked against, read when shown and again after any change, made here or by a new graphics driver. */
 export function useDrivers(): { load: DriversLoad; again: () => void } {
   const { client } = useActions();
   const pcId = useAppSelector((c) => c.pc.id, Object.is);
   const { changes } = useData("changes");
+  // A graphics driver put in while the page is open changes what the PC says of its chips.
+  const graphics = useAppSelector((c) => (c.pc.graphics ?? []).map((g) => g.driver ?? "").join(), Object.is);
   const [load, setLoad] = useState<DriversLoad>({ state: "reading" });
   const [tries, setTries] = useState(0);
   useEffect(() => {
@@ -40,7 +42,7 @@ export function useDrivers(): { load: DriversLoad; again: () => void } {
       (e) => { if (live) setLoad({ state: "failed", message: e instanceof Error ? e.message : "Try again in a moment." }); },
     );
     return () => { live = false; };
-  }, [client, pcId, changes, tries]);
+  }, [client, pcId, changes, graphics, tries]);
   return { load, again: () => setTries((n) => n + 1) };
 }
 
@@ -157,7 +159,7 @@ export function DriverPicture({ d, link, dumps, can, onDone, bare }: { d: Device
       <div className="drv-now">
         {!bare && <p className="drv-name"><span className="drv-kind">{classWords(d.class)}</span><b>{d.name}</b></p>}
         <p className="drv-ver"><span className="drv-num">{versionWords(d.current)}</span><span className="faint">{[dateWords(d.current.date), d.current.provider].filter(Boolean).join(" · ")}</span></p>
-        <p className="drv-since faint">{since != null ? `In use since ${new Date(since).toLocaleDateString("en-US", { month: "short", day: "numeric" })} (${whenWords(since, now)})` : "Windows' logs don't say when it went in."}</p>
+        <p className="drv-since faint">{since != null ? `In use since ${sinceWords(since, now)}` : "Windows' logs don't say when it went in."}</p>
       </div>
       {(words || dumps) && (
         <div className="drv-alert" role="note">
@@ -190,7 +192,7 @@ export function DriverPicture({ d, link, dumps, can, onDone, bare }: { d: Device
           </button>
         )}
         {why && marks.length > 1 && <p className="faint drv-line">{why}</p>}
-        {!target && <p className="faint drv-line">No older version in Windows' driver store, so there's nothing to roll back to.</p>}
+        {!target && <p className="faint drv-line">{d.unread ? "Rig couldn't read this driver's files, so it can't show older versions. Device Manager can." : "No older version in Windows' driver store, so there's nothing to roll back to."}</p>}
         {target && !can && <p className="faint drv-line">Rolling back works from the Rig app on the PC itself.</p>}
       </div>
       {open && can && (
@@ -314,14 +316,14 @@ function DriverCard({ step, title, why, undoLine, onClose, onDone }: { step: Hel
 
 /**
  * The graphics card's driver on its page, in place of the one-line version: the picture once the read has it, the line
- * (`fallback`) until then and anywhere the read can't be made. `after` is what goes under the picture: asking for a newer one.
+ * (`fallback`) until then, anywhere the read can't be made, and when it doesn't list the card. `name` is what Windows
+ * calls the card, whatever the person renamed it to, so another chip's driver never stands in for it. `after` is what goes under the picture: asking for a newer one.
  */
-export function GpuDriver({ partName, fallback, after }: { partName: string; fallback: ReactNode; after?: ReactNode }) {
+export function GpuDriver({ name, fallback, after }: { name: string; fallback: ReactNode; after?: ReactNode }) {
   const { load, again } = useDrivers();
   const can = useCanChange();
   if (load.state !== "read") return <>{fallback}</>;
-  const shown = load.read.devices.filter((d) => d.class.toLowerCase() === "display");
-  const d = shown.find((x) => x.name.toLowerCase() === partName.toLowerCase()) ?? shown.find((x) => partName.toLowerCase().includes(x.name.toLowerCase()) || x.name.toLowerCase().includes(partName.toLowerCase())) ?? shown[0];
+  const d = displayDriverOf(load.read, name);
   if (!d) return <>{fallback}</>;
   return (
     <div className="drv-part">

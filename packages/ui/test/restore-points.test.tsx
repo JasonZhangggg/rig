@@ -42,7 +42,7 @@ describe("Restore points", () => {
     expect(s.getByRole("meter", { name: "Space for restore points" }).getAttribute("aria-valuenow")).toBe("5");
     const rows = await items();
     expect(rows.map((r) => r.querySelector(".rp-src")?.textContent)).toEqual(["Windows Update", "Driver install", "Windows checkpoint", "Rig"]);
-    expect(rows.map((r) => r.querySelector(".rp-name")?.textContent)).toEqual(["Windows Modules Installer", "Installed NVIDIA Graphics Driver 566.36", "Scheduled Checkpoint", "Rig: before a change"]);
+    expect(rows.map((r) => r.querySelector(".rp-name")?.textContent)).toEqual(["Windows Modules Installer", "Installed Realtek USB Audio 6.3.9600.2355", "Scheduled Checkpoint", "Rig: before a change"]);
     // Within a week a point is named by its weekday and time, then by its date.
     expect(rows[0].querySelector(".rp-when")?.textContent).toMatch(/^[A-Z][a-z]{2} \d{2}:\d{2}$/);
     expect(rows[3].querySelector(".rp-when")?.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})? \d{2}:\d{2}$/);
@@ -128,7 +128,7 @@ describe("Restore points", () => {
     expect(panel.getByText("1 change Rig made after it is taken back too.")).toBeTruthy();
     const steps = within(panel.getByRole("list", { name: "How to roll back" })).getAllByRole("listitem").map((l) => l.textContent);
     expect(steps[0]).toBe("Save your work and close your apps.");
-    expect(steps[3]).toContain("\"Installed NVIDIA Graphics Driver 566.36\"");
+    expect(steps[3]).toContain("\"Installed Realtek USB Audio 6.3.9600.2355\"");
     // Nothing is opened until the person presses the button and approves Rig's card.
     const before = (await client.changes("demo-atlas")).length;
     fireEvent.click(panel.getByRole("button", { name: "Open System Restore" }));

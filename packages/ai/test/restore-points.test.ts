@@ -30,7 +30,7 @@ describe("Restore points from Ask", () => {
     const data = JSON.parse(block.split("\n")[1]) as { restorePoints: { systemProtection: string; count: number; newest: { seq: number; madeBy: string }[]; canMakeNow: boolean; space: { usedGB: number; maxGB: number } } };
     expect(data.restorePoints).toMatchObject({ systemProtection: "on", count: 4, canMakeNow: true, space: { usedGB: 4.6, maxGB: 93.2 } });
     expect(data.restorePoints.newest.map((p) => [p.seq, p.madeBy])).toEqual([[44, "update"], [43, "driver"], [42, "windows"], [41, "rig"]]);
-    expect(block).not.toContain("NVIDIA Graphics Driver 566.36");
+    expect(block).not.toContain("Realtek USB Audio");
     expect(block).not.toContain("Windows Modules Installer");
     const comet = JSON.parse(describePC(await context("comet")).split("\n")[1]) as { restorePoints: { systemProtection: string; canMakeNow: boolean } };
     expect(comet.restorePoints).toMatchObject({ systemProtection: "off", canMakeNow: false });

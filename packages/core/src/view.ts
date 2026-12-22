@@ -7,6 +7,7 @@ import { diskSpaceGb, spaceText } from "./space";
 import type { FanReading, HistoryPoint, Issue, Part, PC, Reading, Stat, StorageSlice } from "./model";
 import { cpuLimit, cpuTemp, findings, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
 import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
+import { chipDriverLine, chipMaker, graphicsChips, usesBasicDriver } from "./graphicsDriver";
 import { cardChip, chipSensorName, gpuAsleep, gpuLimitKnown, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
 import { driveName } from "./driveName";
@@ -44,7 +45,6 @@ export type DayMax = Record<string, number>;
 
 export const defaultAccent = "#EA5A72";
 
-const chipMaker: Record<Inventory["gpus"][number]["vendor"], string | undefined> = { nvidia: "NVIDIA", amd: "AMD", intel: "Intel", other: undefined };
 
 const round = (v: number | null | undefined) => (v == null ? undefined : Math.round(v));
 const gb = (mb: number) => Math.round(mb / 1024);
@@ -161,7 +161,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     // NVIDIA's published limit for this chip where Rig has it; otherwise a cautious figure for its maker's cards, said as one.
     const gLim = gpuLimit(dgpu.vendor, dgpu.name), gKnown = gpuLimitKnown(dgpu.vendor, dgpu.name);
     // The processor's own graphics, which Windows lists only while it's turned on, said beside the card it isn't.
-    const builtIn = !dgpu.integrated ? inv.gpus.find((g) => g.integrated && !/microsoft basic/i.test(g.name)) : undefined;
+    const builtIn = !dgpu.integrated ? inv.gpus.find((g) => g.integrated && !usesBasicDriver(g)) : undefined;
     parts.gpu = {
       name: dgpu.name, type: graphicsWord(inv.machine.kind), modelSource: "generic",
       // Windows names the chip, not the exact card; the card's own maker isn't known yet.
@@ -172,7 +172,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), gKnown ? ["Slows down at", `${gLim}°C`] as [string, string] : ["Usual limit", `About ${gLim}°C`] as [string, string],
         ...(builtIn ? [["Built-in graphics", builtIn.name.replace(/\((TM|R)\)|[®™]/gi, "").replace(/\s+/g, " ").trim()] as [string, string]] : [])],
       manual: [],
-      driver: dgpu.driverVersion ? { installed: `${dgpu.vendor === "nvidia" ? "NVIDIA" : dgpu.vendor === "amd" ? "AMD" : "Driver"} ${dgpu.driverVersion}`, note: dgpu.driverDate ? `Installed ${dgpu.driverDate}.` : "" } : undefined,
+      driver: chipDriverLine(graphicsChips([dgpu])[0]),
     };
   }
 
@@ -355,7 +355,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       ...(inv.board.biosVersion ? { bios: { version: inv.board.biosVersion, ...(inv.board.biosDate ? { date: inv.board.biosDate } : {}) } } : {}),
     },
     gpuSubsys: dgpu && !dgpu.integrated && dgpu.subsysVendor ? { vendor: dgpu.subsysVendor, id: dgpu.subsysId } : undefined,
-    graphics: inv.gpus.map((g) => ({ name: g.name, maker: chipMaker[g.vendor], driver: g.driverVersion, integrated: g.integrated })),
+    graphics: graphicsChips(inv.gpus),
     displays: inv.displays.map((d) => ({
       name: d.name, width: d.width, height: d.height, refreshHz: d.refreshHz, maxRefreshHz: d.maxRefreshHz, connection: d.connection,
       onCard: d.gpu && dgpu && !dgpu.integrated ? d.gpu === dgpu.name : undefined,

@@ -41,7 +41,7 @@ function tower(): Record<string, DemoNode> {
           d("Downloads", [
             f("Win11_24H2_English_x64.iso", 5.8, 210), f("Win11_24H2_English_x64 (1).iso", 5.8, 208), f("wedding-highlights.mp4", 4.2, 590),
             f("DaVinci_Resolve_19.1_Windows.zip", 3.4, 120), f("ubuntu-24.04.1-desktop-amd64.iso", 5.9, 160), f("Steam-backup-BG3.zip", 31.2, 330),
-            f("Photos-2023-export.zip", 2.4, 400), f("NVIDIA-driver-566.36.exe", 0.7, 25), d("Old installers", [f("Adobe_Premiere_2023.zip", 8.9, 520), f("Office_2019.img", 4.1, 900)], 44),
+            f("Photos-2023-export.zip", 2.4, 400), f("NVIDIA-driver-565.90.exe", 0.7, 25), d("Old installers", [f("Adobe_Premiere_2023.zip", 8.9, 520), f("Office_2019.img", 4.1, 900)], 44),
           ], 380),
           d("Pictures", [d("2023", [f("Photos-2023-export.zip", 2.4, 401), lump("Phone", 21, 3200, 380)], 0), d("2024", [lump("Phone", 24, 3900, 30)], 0), lump("Screenshots", 2.1, 1400, 2)]),
           d("Documents", [lump("Projects", 12, 2400, 5), f("taxes-2024.pdf", 0.01, 260), lump("Zoom", 6.8, 30, 90), lump("My Games", 1.2, 140, 4)], 210),

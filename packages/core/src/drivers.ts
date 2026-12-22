@@ -56,6 +56,8 @@ export interface DeviceDriver {
   history: DriverChange[];
   /** How many devices use the same package: Rig switches a driver only for a package one device uses. */
   shared: number;
+  /** Rig couldn't read the package itself, so the version is what Windows says of the device, and older ones aren't known. */
+  unread?: true;
 }
 
 export interface DriversRead {
@@ -97,6 +99,13 @@ function cleanPackage(x: unknown): DriverPackage | null {
   return { inf, original, version, date: DATE.test(date) ? date : "", provider: text(o.provider, 60) || "Unknown maker", class: text(o.class, 40) || "Other", ...(bytes != null ? { bytes } : {}), inUse: o.inUse === true };
 }
 
+/** The driver as Windows says it of the device itself, for one whose package Rig couldn't read: it's in use all the same. */
+function asWindowsSays(o: Record<string, unknown>): DriverPackage | undefined {
+  const inf = infOf(o.inf), version = text(o.version, 30), date = text(o.date, 10);
+  if (!inf || !VERSION.test(version)) return undefined;
+  return { inf, original: "", version, date: DATE.test(date) ? date : "", provider: text(o.provider, 60) || "Unknown maker", class: text(o.class, 40) || "Other", inUse: true };
+}
+
 /** At most this many devices: a PC lists dozens of chipset parts that share one package. */
 const MAX_DEVICES = 80;
 
@@ -121,7 +130,7 @@ export function cleanDrivers(raw: unknown, now: number): DriversRead {
   for (const o of raws) { const inf = infOf(o.inf); if (inf) users.set(inf, (users.get(inf) ?? 0) + 1); }
   const devices: DeviceDriver[] = [];
   for (const o of raws) {
-    const device = text(o.id, 400), name = text(o.name), current = byInf.get(infOf(o.inf));
+    const device = text(o.id, 400), name = text(o.name), read = byInf.get(infOf(o.inf)), current = read ?? asWindowsSays(o);
     if (!device || !name || !current || devices.length >= MAX_DEVICES) continue;
     const others = packages.filter((p) => p !== current && sameDriver(p, current)).sort(newestFirst);
     // Windows logs a set-up each time a device starts with a new driver, and again for the same one after some updates: one per change.
@@ -129,7 +138,7 @@ export function cleanDrivers(raw: unknown, now: number): DriversRead {
     const changes = seen.filter((c, i) => c.version !== seen[i + 1]?.version);
     // A package a device uses is in use, whatever the helper's own list of them said.
     current.inUse = true;
-    devices.push({ device, name, class: text(o.class, 40) || current.class, current, others, history: changes, shared: users.get(current.inf) ?? 1 });
+    devices.push({ device, name, class: text(o.class, 40) || current.class, current, others, history: changes, shared: users.get(current.inf) ?? 1, ...(read ? {} : { unread: true }) });
   }
   return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices, packages };
 }
@@ -180,6 +189,19 @@ export function whenWords(at: number, now: number): string {
   const d = new Date(at);
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: "numeric" } : {}) });
 }
+
+/** When it went in and how long ago, for "In use since": "Dec 20 (2 days ago)", or only the day once that's how whenWords says it. */
+export function sinceWords(at: number, now: number): string {
+  const when = whenWords(at, now);
+  return /ago$|^(today|yesterday)$/.test(when) ? `${new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} (${when})` : when;
+}
+
+/** A device's name to compare by: (R) and (TM) come and go between the places Windows and its makers write a name. */
+const plainName = (s: string) => s.toLowerCase().replace(/\((r|tm|c)\)|[®™©]/g, " ").replace(/[^a-z0-9]+/g, " ").replace(/\b(r|tm)\b/g, " ").replace(/\s+/g, " ").trim();
+
+/** The driver of the graphics chip Windows calls `name`, or null: another chip's driver is never shown in its place. */
+export const displayDriverOf = (read: DriversRead, name: string): DeviceDriver | null =>
+  read.devices.find((d) => d.class.toLowerCase() === "display" && plainName(d.name) === plainName(name)) ?? null;
 
 /** The kind of device a Windows class is, in a word, for a device's line. */
 const CLASS_WORDS: Record<string, string> = {

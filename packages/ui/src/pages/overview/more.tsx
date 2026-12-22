@@ -1,7 +1,7 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity, spaceText } from "@rig/core";
+import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, noteWords, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity, spaceText } from "@rig/core";
 import { useActions, useApp, useData, useHistory, useMachineWord, useTemp } from "../../state";
 import { useEvents } from "../Logs";
 import { ago, hours } from "../games/words";
@@ -454,7 +454,7 @@ export function DriversWidget(props: WidgetProps) {
     return {
       key: id,
       title: d.installed,
-      meta: [shortType(p.type), on(opts, "dates") && d.note ? d.note.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase()) : null].filter(Boolean).join(", "),
+      meta: [shortType(p.type), on(opts, "dates") || d.basic ? noteWords(d.note) : null].filter(Boolean).join(", "),
       more: newer ? `${d.latest} is out` : undefined,
       value: newer ? "Newer one out" : undefined,
       sev: newer ? "warn" : undefined,

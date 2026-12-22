@@ -85,7 +85,7 @@ describe("Manuals", () => {
     const gpu = within(drivers.getByText("NVIDIA GeForce RTX 4070 SUPER").closest("li, article, [role=listitem], .row") as HTMLElement);
     // The maker's page says it opens in the browser; the row says when the driver went in and that Rig hasn't checked it.
     expect(gpu.getByRole("link", { name: "NVIDIA downloads (opens in your browser)" })).toBeTruthy();
-    expect(gpu.getByText("Graphics card driver NVIDIA 565.90, installed Oct 22, 2026. Rig hasn't checked for a newer one")).toBeTruthy();
+    expect(gpu.getByText("Graphics card driver NVIDIA 565.90, dated Oct 22, 2026. Rig hasn't checked for a newer one")).toBeTruthy();
     fireEvent.click(gpu.getByRole("button", { name: "Ask if there's a newer one" }));
     expect(await screen.findByText(/Is there a newer driver for my NVIDIA GeForce RTX 4070 SUPER\? I have NVIDIA 565\.90\./)).toBeTruthy();
     // In a chat of its own, not added to the end of whatever chat was open (the demo's one about a black screen).
