@@ -4,9 +4,9 @@ import { ChartNote } from "../../chart";
 import { useScrub } from "../../components/Tip";
 import { Row, Rows } from "../../components/Rows";
 import { Facts } from "../../components/Lede";
-import { useActions, useData, useHistoryRead, useStillPC, useTemp, useTempText } from "../../state";
+import { ReadFailed, readValue, useHistoryRead } from "../../reads";
+import { useActions, useData, useStillPC, useTemp, useTempText } from "../../state";
 import { useEventsRead } from "../Logs";
-import { LoadFailed } from "./LoadFailed";
 import { useWidth } from "./Lanes";
 import { clock, dayName } from "./words";
 import { dateText } from "../../dateText";
@@ -29,7 +29,7 @@ export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void)
   const pc = useStillPC();
   const read = useHistoryRead("30d");
   const eventRead = useEventsRead();
-  const history = read.points, events = eventRead.events;
+  const history = read.points, events = readValue(eventRead);
   const { changes, recordings } = useData("changes", "recordings");
   const temp = useTemp();
   const text = useTempText();
@@ -40,7 +40,8 @@ export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void)
     : null, [history, events, changes, recordings, pc.kind, cpu, gpu, cpuName, cpuGuess, gpuGuess]);
 
   // A read that failed isn't a quiet week: it says so and offers to try again.
-  if (read.failed || eventRead.failed) return <LoadFailed what="the week" onRetry={() => { if (read.failed) read.retry(); if (eventRead.failed) eventRead.retry(); }} />;
+  const bad = [read.read, eventRead].filter((r) => r.state === "failed");
+  if (bad.length) return <ReadFailed read={{ ...bad[0], checking: bad.some((r) => r.checking), again: () => bad.forEach((r) => r.again()) }} what="the week" chart />;
   if (!story) return <ChartNote busy>Loading the week…</ChartNote>;
   const { figures: f, headline } = story;
   const deg = (v: number | null) => temp(v, { mark: "degree" });
@@ -49,6 +50,7 @@ export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void)
   const sinceWords = story.since == null ? null : `${dayName(story.since).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())} at ${clock(story.since)}`;
   return (
     <section className="ws" aria-labelledby="ws-h">
+      <ReadFailed read={[read.read, eventRead].find((r) => r.state === "read" && r.failed) ?? read.read} what="the week" />
       <div className="ws-top">
         <div className="ws-say">
           <h2 id="ws-h" className="ws-headline">{headline.lead}{headline.rest && <> <span className="ws-rest">{text(headline.rest)}</span></>}</h2>

@@ -151,7 +151,7 @@ describe("Logs", () => {
     } finally { window.matchMedia = was; }
   });
 
-  it("says the event log couldn't load, not that nothing happened, and tries again", async () => {
+  it("says the event log couldn't be read, not that nothing happened, and tries again", async () => {
     const client = new DemoClient();
     const real = client.events.bind(client);
     let fail = true;
@@ -161,7 +161,7 @@ describe("Logs", () => {
     await open("events");
     const log = await screen.findByRole("region", { name: "Log" });
     const alert = await within(log).findByRole("alert");
-    expect(alert.textContent).toMatch(/Rig couldn't load the event log just now/);
+    expect(alert.textContent).toMatch(/Rig couldn't read the event log\. Offline\./);
     expect(within(log).queryByText(/^Nothing logged/)).toBeNull();
     fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
@@ -169,7 +169,7 @@ describe("Logs", () => {
     expect(within(log).queryByRole("alert")).toBeNull();
   });
 
-  it("says the week couldn't load, not that nothing was logged, and tries again", async () => {
+  it("says the week couldn't be read, not that nothing was logged, and tries again", async () => {
     const client = new DemoClient();
     const real = client.history.bind(client);
     let fail = true;
@@ -179,15 +179,15 @@ describe("Logs", () => {
     await open("logs");
     const readings = await screen.findByRole("region", { name: "Readings" });
     const alert = await within(readings).findByRole("alert");
-    expect(alert.textContent).toMatch(/Rig couldn't load the week just now/);
+    expect(alert.textContent).toMatch(/Rig couldn't read the week\. Offline\./);
     expect(within(readings).queryByText(/^Nothing logged/)).toBeNull();
     fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     await within(readings).findByLabelText("This week against the week before");
-    // Every sensor over the week reads the same history, and says so too when it fails.
+    // The month is the same history, already read: when reading it again fails it stays, and says how old it is.
     fail = true;
     fireEvent.click(within(readings).getByRole("button", { name: "Month" }));
-    expect((await within(readings).findByRole("alert")).textContent).toMatch(/Rig couldn't load the readings just now/);
+    expect(await within(readings).findByText(/^Rig couldn't read what was recorded again just now, so this is from .* ago\.$/)).toBeTruthy();
   });
 
   it("shows each event as a row with its time and kind, opens what Windows wrote under Details, and asks about it", async () => {

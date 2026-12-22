@@ -1,6 +1,6 @@
 import type { FanReading, FanTrend } from "@rig/core";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
-import { CardHead, EmptyNote, clockSpan, dayOf, longWeekday, useBox, useLeads, weekday } from "./parts";
+import { CardHead, EmptyNote, clockSpan, dayOf, longWeekday, useBox, useLeads, weekday, WeekWait, type UnreadWeek } from "./parts";
 
 export type FansStyle = "dots" | "bars" | "rings";
 
@@ -244,7 +244,7 @@ function Rings({ fans }: { fans: readonly FanReading[] }) {
 }
 
 /** Live speeds of the busiest and quietest fans, over the recent trend. `trend` is null while history loads. */
-export function FansCard({ fans, trend: full, style = "dots", days = 4, live = true, top = true, off = [], compact = false, word = "PC" }: { fans: readonly FanReading[] | undefined; trend: FanTrend | null; word?: string } & FansOptions) {
+export function FansCard({ unread, fans, trend: full, style = "dots", days = 4, live = true, top = true, off = [], compact = false, word = "PC" }: { fans: readonly FanReading[] | undefined; trend: FanTrend | null; unread?: UnreadWeek; word?: string } & FansOptions) {
   const shown = (fans ?? []).filter((f) => !off.includes(f.label));
   const stats = headlines(shown);
   const trend = full && recent(full, days * 4);
@@ -254,10 +254,10 @@ export function FansCard({ fans, trend: full, style = "dots", days = 4, live = t
   const note = rings ? "Each fan's speed now" : trend?.scale != null && !compact ? `Fastest fan every six hours, ${covered(trend)}` : undefined;
   const empty = <EmptyNote ghost={!!fans?.length}>{fans?.length ? "Rig is still learning how fast the fans run. Their week shows up here soon." : `This ${word} doesn't report fan speeds, so there's nothing to show here.`}</EmptyNote>;
   return (
-    <section className={`f-pane bl-fans${compact ? " compact" : ""}`} aria-busy={loading || undefined}>
+    <section className={`f-pane bl-fans${compact ? " compact" : ""}`} aria-busy={(loading && !unread) || undefined}>
       <CardHead title="Fans" note={note} />
       {live && !compact && !rings && stats.length > 0 && <div className="pl-stats">{stats.map((s) => <Stat key={s.fan.label} {...s} />)}</div>}
-      {loading && <div className="pl-wait" aria-hidden="true" />}
+      {loading && <WeekWait unread={unread} />}
       {rings
         ? (shown.length ? <Rings fans={shown} /> : empty)
         : !compact && trend && (trend.scale != null

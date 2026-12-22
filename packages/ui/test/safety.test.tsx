@@ -48,8 +48,8 @@ describe("safe and up to date", () => {
     expect(within(rows[0]).getByText("Fine:")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Details:/ })).toBeNull();
     expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(0);
-    // Under My PC's line about the whole PC (here, a hot graphics card), the all-clear covers every row on the tab, recovery too.
-    expect(screen.getByRole("heading", { level: 2, name: "Nothing on this tab needs a look" })).toBeTruthy();
+    // The rows are all fine, but Check for problems under them found two things, and the title counts those too.
+    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" }, { timeout: 4000 })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Nothing needs a look" })).toBeNull();
     // Nothing to look at: one quiet Ask for all of them, not one per row.
     expect(screen.getAllByRole("button", { name: /^Ask/ })).toHaveLength(1);

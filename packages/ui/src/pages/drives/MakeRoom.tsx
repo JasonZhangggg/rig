@@ -11,29 +11,11 @@ import {
 } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { numbered } from "../../components/Lede";
+import { ReadFailed, readValue, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 
 export const MAKE_ROOM_ID = "make-room";
-
-type FolderLoad = { state: "reading" } | { state: "read"; read: KnownFolderRead } | { state: "none" };
-
-/** Where the person's folders are, read once when the panel shows and again after a move. Null where it can't be read. */
-function useFolders(on: boolean): { load: FolderLoad; again: () => void } {
-  const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const [load, setLoad] = useState<FolderLoad>({ state: on && client.knownFolders ? "reading" : "none" });
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    if (!on || !client.knownFolders) return;
-    let live = true;
-    client.knownFolders(pcId)
-      .then((read) => live && setLoad({ state: "read", read }))
-      .catch(() => live && setLoad({ state: "none" }));
-    return () => { live = false; };
-  }, [on, client, pcId, tries]);
-  return { load, again: () => setTries((n) => n + 1) };
-}
 
 /**
  * One panel for each nearly full drive that has somewhere to move things. It stays while a card in it is open, even
@@ -44,10 +26,11 @@ export function MakeRoom() {
   const { client } = useActions();
   const here = useHere();
   const canMove = here && !!client.knownFolders && !!client.previewStep && !!client.applyStep && client.caps.applyChanges;
-  const folders = useFolders(canMove);
+  // Where the person's folders are. Where it can't be read, the plan has the games and apps alone.
+  const folders = useRead<KnownFolderRead>("knownFolders", canMove && ((id) => client.knownFolders!(id)));
   const [busy, setBusy] = useState<string | null>(null);
   if (!drives?.length) return null;
-  const read = folders.load.state === "read" ? folders.load.read : null;
+  const read = readValue(folders);
   const plans: RoomPlan[] = [];
   for (const d of drives) {
     const letter = d.volumes[0]?.match(/^([A-Z]):/i)?.[1].toUpperCase();
@@ -57,8 +40,9 @@ export function MakeRoom() {
   if (!plans.length) return null;
   return (
     <>
+      <ReadFailed read={folders} what="where your folders are" />
       {plans.map((plan) => (
-        <RoomPanel key={plan.letter} plan={plan} canMove={canMove} reading={folders.load.state === "reading"}
+        <RoomPanel key={plan.letter} plan={plan} canMove={canMove} reading={folders.state === "reading"}
           onBusy={(on) => setBusy(on ? plan.letter : null)} onMoved={folders.again} />
       ))}
     </>

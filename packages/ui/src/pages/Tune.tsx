@@ -8,6 +8,7 @@ import { RecipeCard, SetCards } from "../components/change";
 import { Row, Rows } from "../components/Rows";
 import { RollingNumber } from "../components/RollingNumber";
 import { netCheckQuestion } from "../components/NetCheck";
+import { ReadFailed, useChangesRead } from "../reads";
 import { useActions, useAppSelector, useMachineWord } from "../state";
 import { BeforeAfter, canUndoOrRedo, useMeasures } from "./Changes";
 import { useHere } from "./logs/Recorder";
@@ -51,10 +52,13 @@ export function Tune() {
 
 function Kept({ kept, gb }: { kept: KeptTune[]; gb?: number }) {
   const word = useMachineWord();
+  const read = useChangesRead();
   return (
     <section className="card tn-card" aria-labelledby="tn-kept-h">
       <div className="card-head"><h2 id="tn-kept-h">Kept and what it gained {kept.length > 0 && <span className="faint num">{kept.length}</span>}</h2></div>
       {kept.length ? <Rows>{kept.map((k) => <KeptRow key={k.change.id} k={k} gb={gb} />)}</Rows>
+        : read.state === "reading" ? <p className="muted tn-empty">Reading what you've changed…</p>
+        : read.state === "failed" ? <div className="tn-empty"><ReadFailed read={read} what="the changes" /></div>
         : <p className="muted tn-empty">Nothing kept yet. Once you make a change below, Rig compares the week before it with the time since and shows here what it gained for your {word}.</p>}
     </section>
   );

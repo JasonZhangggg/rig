@@ -57,6 +57,8 @@
 /* Keyboard and mouse, and Easier to see, on the Windows settings page (windows/KeyboardMouse.tsx): the keyboards as chips,
    the keys that switch them, then a slider per setting with now → picked and a preview. */
 .km { display: grid; gap: 12px; }
+/* About as tall as it is once read, so the settings under it stay put. */
+.km.is-reading { min-height: 480px; align-content: start; }
 .km-now { margin-left: 8px; vertical-align: 2px; font-size: 12px; font-weight: 500; }
 .km-line { margin: 0; font-size: 13px; }
 .km-block { display: grid; gap: 8px; }

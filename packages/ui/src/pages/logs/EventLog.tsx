@@ -5,12 +5,12 @@ import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC, useUI } from "../../state";
 import { useEventsRead, useOpenLog } from "../Logs";
 import { useKept } from "../../nav";
-import { Counters, EventRow, MINOR, type EventPick } from "./Events";
+import { Counters, CountersWait, EventRow, MINOR, type EventPick } from "./Events";
 import { LogsHead } from "./Head";
 import { Loading } from "../../components/Loading";
-import { LoadFailed } from "./LoadFailed";
+import { ReadFailed, readValue } from "../../reads";
 import { blueScreen, highlights, serious } from "./summary";
-import { causeMeta, CrashCause, CrashSummary, useCrashCauses } from "./CrashCause";
+import { causeMeta, CrashCause, CrashSummary, useCrashRead } from "./CrashCause";
 import { clock, dayName } from "./words";
 import { askAbout } from "../../askAbout";
 
@@ -52,6 +52,8 @@ function caughtBy(events: PCEvent[], recordings: RecordingInfo[]): { by: Map<PCE
   return { by, used };
 }
 
+const NONE: PCEvent[] = [];
+
 /** Everything that went wrong on the PC in the last 30 days, newest first, with new entries added as they're written. */
 export function EventLog() {
   const opened = useOpenLog();
@@ -62,8 +64,10 @@ export function EventLog() {
   const alerts = useAppSelector((c) => c.pc.alerts ?? []);
   const read = useEventsRead(EVENTS_EVERY_MS);
   // Each blue screen's likely driver, from the crash dumps Windows kept.
-  const causes = useCrashCauses();
-  const events = read.events;
+  const crashes = useCrashRead();
+  const causes = readValue(crashes);
+  // A log that couldn't be read still lists what Rig keeps itself.
+  const events = read.state === "failed" ? NONE : readValue(read);
   const [pick, setPick] = useState<EventPick>(null);
   // How far the log was opened with "Show older", kept for Back from a recording or another page.
   const [days, setDays] = useKept("events.days", PAGE_DAYS);
@@ -131,8 +135,11 @@ export function EventLog() {
   return (
     <div className="page lg-page lv-page">
       <LogsHead />
+      {events == null && <CountersWait />}
       {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
       {causes && windows.some(blueScreen) && <CrashSummary view={causes} />}
+      {/* More than one blue screen most likely has something to say, so its line keeps its place while the dumps are read. */}
+      {crashes.state === "reading" && windows.filter(blueScreen).length > 1 && <p className="cz is-reading faint" role="status">Reading the crash dumps Windows kept…</p>}
       <section className="lv-feed" aria-labelledby="lv-feed-h">
         <div className="lg-ev-head">
           <h2 id="lv-feed-h" className="lg-h">Log</h2>
@@ -144,10 +151,10 @@ export function EventLog() {
         {events == null ? <Loading rows={5} shape="event">Reading the logs…</Loading>
           : <>
             {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
-            {read.failed && <LoadFailed what="the event log" onRetry={read.retry} />}
+            <ReadFailed read={read} what="the event log" chart={read.state === "failed"} />
             {/* A new filter fades its list in, so the swap reads as one list changing, not the page jumping. */}
             <div key={pick ?? ""} className="lv-list">
-              {list.length === 0 ? !read.failed && (
+              {list.length === 0 ? read.state !== "failed" && (
                 // A quiet month is good news, so it reads as one: a tick, then the words.
                 <p className="lv-none"><span className="lv-none-mark"><Icon d="M5 10.5 8.5 14 15 6.5" /></span>{`Nothing logged on ${pc.name} in the last 30 days.`}</p>
               )

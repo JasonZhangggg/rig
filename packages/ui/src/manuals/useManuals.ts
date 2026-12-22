@@ -4,8 +4,9 @@
 // panels on My PC, Ctrl K and the viewer share it and a read keeps going while the
 // person moves around the app.
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { AiUnavailable, findDiagrams, MANUAL_MAX_BYTES, type Manual, type ManualTarget, type RigClient } from "@rig/core";
+import { reason, type Read } from "../reads";
 import { useActions, useStillPC } from "../state";
 import { dropCopy, getCopy, hasCopy, putCopy } from "./cache";
 import { readPdf } from "./pdf";
@@ -21,9 +22,11 @@ export type Job =
   | { step: "error"; message: string; ai?: true };
 
 export interface ManualsState {
-  /** Null until the list has loaded. */
+  /** Null until the list has loaded, and when it couldn't be read (`loadError`). */
   manuals: Manual[] | null;
   loadError: string | null;
+  /** The list is being read. */
+  loading: boolean;
   /** What's happening for each part, by ManualTarget.part. */
   jobs: Record<string, Job>;
   /** Parts the person named that have no manual yet. */
@@ -36,7 +39,7 @@ const noAi: Job = { step: "error", message: "Rig's AI isn't set up to look manua
 const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
 export class ManualStore {
-  private state: ManualsState = { manuals: null, loadError: null, jobs: {}, extras: [], onDevice: [] };
+  private state: ManualsState = { manuals: null, loadError: null, loading: false, jobs: {}, extras: [], onDevice: [] };
   private listeners = new Set<() => void>();
   private loading: Promise<void> | null = null;
 
@@ -64,12 +67,14 @@ export class ManualStore {
 
   /** Loads the list again. Safe to call often: calls made while one is loading share it. */
   load(): Promise<void> {
-    this.loading ??= this.client.manuals(this.pcId).then(async (manuals) => {
+    if (this.loading) return this.loading;
+    this.patch({ loading: true });
+    this.loading = this.client.manuals(this.pcId).then(async (manuals) => {
       const added = manuals.filter((m) => m.source === "added");
       const here = (await Promise.all(added.map(async (m) => ((await hasCopy(m.id)) ? m.id : null)))).filter((x): x is string => !!x);
       this.patch((s) => ({ manuals, loadError: null, onDevice: [...new Set([...s.onDevice, ...here])] }));
-    }, (e) => this.patch({ loadError: message(e, "Rig couldn't load the manuals just now. Check your internet connection, then open Manuals again."), manuals: this.state.manuals ?? [] }))
-      .finally(() => { this.loading = null; });
+    }).catch((e) => this.patch({ loadError: reason(e) }))
+      .finally(() => { this.loading = null; this.patch({ loading: false }); });
     return this.loading;
   }
 
@@ -176,7 +181,7 @@ export function manualStore(client: RigClient, pcId: string): ManualStore {
 }
 
 /** The on-screen PC's manuals and what's happening to them. Loads the list when first used on a screen. */
-export function useManuals(): ManualsState & { store: ManualStore } {
+export function useManuals(): ManualsState & { store: ManualStore; /** The list as any other read of the PC, for saying it couldn't be read. */ read: Read<Manual[]> } {
   const { client } = useActions();
   const pc = useStillPC();
   const store = manualStore(client, pc.id);
@@ -184,5 +189,11 @@ export function useManuals(): ManualsState & { store: ManualStore } {
   store.aiReady = () => !block;
   const state = useSyncExternalStore(store.subscribe, store.get, store.get);
   useEffect(() => { void store.load(); }, [store]);
-  return { ...state, store };
+  const { manuals, loadError, loading } = state;
+  const read = useMemo((): Read<Manual[]> => {
+    const how = { checking: loading, again: () => void store.load() };
+    if (manuals) return { state: "read", value: manuals, at: Date.now(), ...(loadError ? { failed: loadError } : {}), ...how };
+    return loadError ? { state: "failed", message: loadError, ...how } : { state: "reading", ...how, checking: true };
+  }, [store, manuals, loadError, loading]);
+  return { ...state, store, read };
 }

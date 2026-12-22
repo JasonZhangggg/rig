@@ -5,10 +5,9 @@ import { ClearCard } from "./ClearCard";
 import { ListSection, Row, RowFigure, Rows } from "../../components/Rows";
 import { numbered } from "../../components/Lede";
 import { StepCard } from "../../components/change";
+import { ReadFailed, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { FREE_SPACE_ID } from "../shared";
-
-type Load = { state: "reading" } | { state: "read"; read: CleanupRead } | { state: "failed"; why: string };
 
 /** Where most of the safe ones are cleared, so the person can tick them together. */
 /** How many safe rows show before "Show all". */
@@ -25,32 +24,16 @@ export function FreeSpace() {
   const { client, ask, toast, refreshChanges } = useActions();
   const pc = useAppSelector((c) => ({ id: c.pc.id, name: c.pc.name }));
   const drives = useAppSelector((c) => c.pc.drives, Object.is);
-  const [load, setLoad] = useState<Load>({ state: "reading" });
-  const [tries, setTries] = useState(0);
+  const from = useRead<CleanupRead>("cleanupSizes", client.cleanupSizes && ((id) => client.cleanupSizes!(id)));
   const [lookOpen, setLookOpen] = useState(false);
   const [sense, setSense] = useState(false);
   const lookId = useId();
   const here = useHere();
   const canClear = here && !!client.previewStep && !!client.applyStep && client.caps.applyChanges;
-  // After a card ran: the sizes again, without the reading state, so the open cards stay where they are.
-  const quietRead = () => {
-    if (!client.cleanupSizes) return;
-    client.cleanupSizes(pc.id).then((read) => setLoad({ state: "read", read })).catch(() => {});
-  };
-
-  useEffect(() => {
-    if (!client.cleanupSizes) return;
-    let live = true;
-    setLoad({ state: "reading" });
-    client.cleanupSizes(pc.id)
-      .then((read) => live && setLoad({ state: "read", read }))
-      .catch((e: unknown) => live && setLoad({ state: "failed", why: e instanceof Error ? e.message : "" }));
-    return () => { live = false; };
-  }, [client, pc.id, tries]);
 
   // "Free up space" names the card in every state. It's the heading until there's a total to say; then the total is.
   const head = <h2 id="fs-h" className="fs-label">Free up space</h2>;
-  if (!client.cleanupSizes) {
+  if (from.state === "off") {
     return (
       <FsCard>
         <div className="fs-top"><div className="fs-head">{head}</div></div>
@@ -61,29 +44,24 @@ export function FreeSpace() {
       </FsCard>
     );
   }
-  if (load.state !== "read") {
+  if (from.state !== "read") {
     return (
-      <FsCard busy={load.state === "reading"}>
+      <FsCard busy={from.checking} extra={from.state === "reading" ? " is-reading" : ""}>
         <div className="fs-top"><div className="fs-head">{head}</div></div>
-        {load.state === "reading"
-          ? <p className="faint fs-note" aria-live="polite">Checking what's safe to clear…</p>
-          : (
-            <p className="fs-note">
-              <span className="faint">{`Rig couldn't read what's safe to clear. ${load.why}`.trim()}</span>
-              <button className="f-link" type="button" onClick={() => setTries((n) => n + 1)}>Try again</button>
-            </p>
-          )}
+        {from.state === "reading" && <p className="faint fs-note" aria-live="polite">Checking what's safe to clear…</p>}
+        <ReadFailed read={from} what="what's safe to clear" />
       </FsCard>
     );
   }
 
-  const plan = freeUpSpace(load.read, drives ?? [], Date.now());
-  if (canClear) return <FsCard extra=" cl"><ClearSpace read={load.read} plan={plan} drives={drives ?? []} again={() => setTries((n) => n + 1)} quiet={quietRead} /></FsCard>;
+  const plan = freeUpSpace(from.value, drives ?? [], Date.now());
+  if (canClear) return <FsCard extra=" cl"><ReadFailed read={from} what="what's safe to clear" /><ClearSpace read={from.value} plan={plan} drives={drives ?? []} again={from.again} /></FsCard>;
   const words = freeSpaceWords(plan);
   const safe = plan.items.filter((i) => i.safety === "safe");
   const look = plan.items.filter((i) => i.safety === "look");
   return (
     <FsCard>
+      <ReadFailed read={from} what="what's safe to clear" />
       <div className="fs-top">
         <div className="fs-head"><p id="fs-h" className="fs-label">Free up space</p><h2 className="fs-big">{numbered(words.headline)}</h2></div>
         {plan.storageSense && !sense && <button className="btn primary" type="button" onClick={() => setSense(true)}>Turn on Storage Sense…</button>}
@@ -132,7 +110,7 @@ type Opened = { amber: HelperStep | null; red: { id: CleanTile["id"]; step: Help
  * they're cleared, and one press that opens Rig's cards: Windows' caches on one amber card, the previous Windows and the
  * Recycle Bin each on a red card of their own. What's left is steps, and the bigger things to look at first.
  */
-function ClearSpace({ read, plan, drives, again, quiet }: { read: CleanupRead; plan: ReturnType<typeof freeUpSpace>; drives: DriveMap[]; again: () => void; quiet: () => void }) {
+function ClearSpace({ read, plan, drives, again }: { read: CleanupRead; plan: ReturnType<typeof freeUpSpace>; drives: DriveMap[]; again: () => void }) {
   const { refreshChanges, toast } = useActions();
   const pc = useAppSelector((c) => ({ id: c.pc.id, name: c.pc.name }));
   const sys = drives.find((d) => d.system);
@@ -185,13 +163,13 @@ function ClearSpace({ read, plan, drives, again, quiet }: { read: CleanupRead; p
           {opened.amber && (
             <ClearCard step={opened.amber} why="You chose to clear these from the storage map's Free up space."
               steps={["Open Settings, then go to System > Storage > Temporary files.", "Tick the ones you want, then choose Remove files."]}
-              onDone={quiet} onClose={() => setOpened((o) => (o ? { ...o, amber: null } : o))} />
+              onDone={again} onClose={() => setOpened((o) => (o ? { ...o, amber: null } : o))} />
           )}
           {opened.red.map((r) => (
             <div key={r.id} className="cl-own">
               <p className="cl-own-head"><span className="chip bad">On its own card</span> {opened.titles[r.id]} can't come back, so Rig asks about it by itself.</p>
               <ClearCard step={r.step} why="You chose to clear this from the storage map's Free up space." steps={ownSteps(plan, r.id)}
-                onDone={quiet} onClose={() => setOpened((o) => (o ? { ...o, red: o.red.filter((x) => x.id !== r.id) } : o))} />
+                onDone={again} onClose={() => setOpened((o) => (o ? { ...o, red: o.red.filter((x) => x.id !== r.id) } : o))} />
             </div>
           ))}
           <button className="f-link cl-done" type="button" onClick={() => { setOpened(null); again(); }}>Done</button>

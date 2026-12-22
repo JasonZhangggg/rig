@@ -93,6 +93,13 @@
 .callout { padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font-size: 13px; }
 .callout.warn { background: var(--warn-bg); color: var(--text); }
 
+/* A read that failed (reads.tsx): why, and Try again beside it. The button's width holds both its words. */
+.read-failed-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.read-failed-body p { margin: 0; max-width: 64ch; font-size: 13px; }
+.read-failed .btn { min-width: 7.5rem; justify-content: flex-start; }
+.read-failed { margin: 6px 0; }
+.f-link[aria-disabled="true"] { opacity: .6; cursor: default; text-decoration: none; }
+
 /* A row of counts that filter the list under them, like "2 Driver resets". Used on Logs and Changes. */
 .counts { display: flex; flex-wrap: wrap; gap: 14px; }
 .count { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 1px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }

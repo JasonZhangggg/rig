@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { EveningDay, PlayFrom, WeekEvenings } from "@rig/core";
-import { CardHead, EmptyNote, clockSpan, hours, useBox, useGrowOnce, weekday } from "./parts";
+import { CardHead, EmptyNote, clockSpan, hours, useBox, useGrowOnce, weekday, WeekWait, type UnreadWeek } from "./parts";
 import { Key, WarmMark, hourLabel, hoursPlayed, ranFor, spoken, useWeek, weekGames } from "./sittings";
 import { Dials } from "./WeekDials";
 
@@ -216,7 +216,7 @@ function words(opens: PlayFrom, count: number, name: string, recorded: boolean) 
 }
 
 /** When the week was played. `week` is null while history loads; `recorded` says whether the PC has any history this week. */
-export function WeekCard({ week, recorded, name, days: count = 7, background = true, total = true, compact = false, style = "calendar" }: { week: WeekEvenings | null; recorded: boolean; name: string } & EveningsOptions) {
+export function WeekCard({ unread, week, recorded, name, days: count = 7, background = true, total = true, compact = false, style = "calendar" }: { week: WeekEvenings | null; recorded: boolean; unread?: UnreadWeek; name: string } & EveningsOptions) {
   const grow = useGrowOnce("home-evenings");
   const opens = week?.opens ?? 18;
   const days = (week?.days ?? []).slice(-Math.max(1, count)).map((d) => ({ ...d, sessions: d.sessions.filter((s) => s.kind !== "background" || (background && s.hours >= SLIVER)) }));
@@ -225,9 +225,9 @@ export function WeekCard({ week, recorded, name, days: count = 7, background = t
   const said = words(opens, count, name, recorded);
   const Chart = style === "clock" ? Dials : Calendar;
   return (
-    <section className={`f-pane bl-week${compact ? " compact" : ""}`} aria-busy={!week || undefined}>
+    <section className={`f-pane bl-week${compact ? " compact" : ""}`} aria-busy={(!week && !unread) || undefined}>
       <CardHead title={said.title} note={said.note} figure={(total || compact) && any ? { value: `${hours(sum)} h`, label: "Played" } : undefined} />
-      {!week && <div className="pl-wait" aria-hidden="true" />}
+      {!week && <WeekWait unread={unread} />}
       {week && (any ? (
         compact ? <Games days={days} /> : <Chart days={days} opens={opens} grow={grow} />
       ) : <EmptyNote>{said.empty}</EmptyNote>)}

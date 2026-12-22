@@ -10,6 +10,8 @@ import { RollingNumber } from "../components/RollingNumber";
 import { useActions, useAppSelector, useLatest, useMachineWord, useUI } from "../state";
 import { Counts, type Filter } from "./changes/Counts";
 import { NoChanges } from "./changes/Empty";
+import { Loading } from "../components/Loading";
+import { ReadFailed, useChangesRead } from "../reads";
 import { bySeverity, issueGo } from "./shared";
 import { dateText } from "../dateText";
 import { whileShown } from "../whileShown";
@@ -51,6 +53,7 @@ export function Changes() {
   const data = { changes }, pc = { issues, name };
   const [filter, setFilter] = useState<Filter>("all");
   const any = data.changes.length > 0;
+  const read = useChangesRead();
   const list = data.changes.filter((c) => filter === "all" || c.status === filter);
   // A fix you undid shows once, as Redo on its change, not again here.
   const undone = new Set(data.changes.filter((c) => c.status === "undone").map((c) => stepsKey(c.applied.map((a) => a.step))));
@@ -82,7 +85,8 @@ export function Changes() {
       <div className="ch-main">
         <OffForNow />
         {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} opened={opened} />}
-        {!any && <NoChanges quiet={fixes.length > 0} />}
+        {!any && (read.state === "read" ? <NoChanges quiet={fixes.length > 0} /> : read.state === "reading" ? <Loading>Reading the changes…</Loading>
+          : <section aria-label="Recent changes"><ReadFailed read={read} what="the changes" /></section>)}
         {any && (
           <section ref={logRef} className="card ch-log" aria-labelledby="ch-log-h">
             <div className="card-head">

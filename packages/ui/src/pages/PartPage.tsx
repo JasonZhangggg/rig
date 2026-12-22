@@ -24,7 +24,7 @@ import { BoardUsage, Fold } from "./board/BoardUsage";
 import { BoardCables } from "./board/BoardCables";
 import { BiosSpot } from "./board/BiosSpot";
 import { BootMode } from "./board/BootMode";
-import { BiosSettings } from "./board/BiosCard";
+import { AfterBios, BiosSettings } from "./board/BiosCard";
 import { boardStage, useBoardShape } from "./board/boardStage";
 import { GpuView } from "./gpu/GpuView";
 import { GpuPorts } from "./gpu/GpuPorts";
@@ -44,6 +44,7 @@ import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
 import { askAbout } from "../askAbout";
 import { GpuDriver } from "./devices/Drivers";
+import { ReadFailed } from "../reads";
 
 /**
  * What a part's page leads with: one sentence carrying its readings. Every part says them in the sentence, with no
@@ -444,10 +445,14 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "manual": return <PartManual id={id} about={part.name} />;
     case "drives": return <><Split stage="part" label="Drives"><DriveList /><ManualFacts part="storage" /></Split><MakeRoom /><FreeSpace /><Biggest /></>;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} part={part} /> : null;
-    case "bios": case "drivers": return <>{tab === "bios" && id === "motherboard" ? <><BiosSettings id={id} part={part} /><BootMode /><BiosSpot /></> : <Driver id={id} part={part} />}{tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>}</>;
+    case "bios": case "drivers": {
+      const under = tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>;
+      if (tab === "bios" && id === "motherboard") return <><BiosSettings id={id} part={part} /><AfterBios><BootMode /><BiosSpot />{under}</AfterBios></>;
+      return <><Driver id={id} part={part} />{under}</>;
+    }
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
-      if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;
+      if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} ups={ups} /></Split>;
       // The page itself is "Fans", so its side says what's in it.
       if (id === "fans") return <Split stage="part" label="Each fan"><FansBody part={part} ideas={ideas} /></Split>;
       if (id === "cpu") return <Split stage="part" label="Cores and specs"><div className="bu"><CpuNow part={part} /><PartTable label="Specs" rows={specRows(part, id, inUnit)} />{part.soldered && <p className="bu-note">Soldered to the board, so it can't be upgraded.</p>}</div></Split>;
@@ -578,7 +583,7 @@ function Driver({ id, part, actionsOnly }: { id: string; part: Part; actionsOnly
 }
 
 /** Memory: which slots hold a stick, its specs, then the upgrade worth making. */
-function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["list"]> }) {
+function MemoryBody({ part, ideas, ups }: { part: Part; ideas: NonNullable<PCUpgrades["list"]>; ups: PCUpgrades }) {
   const { pc } = useApp();
   const board = useBoardShape();
   const inUnit = useTempText();
@@ -604,7 +609,7 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
       <PartTable label="Memory" rows={[slots, ...specRows(part, "ram", inUnit, ["In use", "Slots used"])]} />
       <MemoryTest />
       {!part.soldered && <ManualFacts part="memory" />}
-      <SideUpgrade ideas={ideas} cat="memory" none={part.soldered ? "Nothing to add: it's built in." : "Nothing worth adding for what you run now."} />
+      <SideUpgrade ideas={ideas} cat="memory" none={part.soldered ? "Nothing to add: it's built in." : ups.read.state === "reading" ? "Looking for an upgrade worth making…" : ups.read.state === "failed" ? <ReadFailed read={ups.read} what="upgrade ideas" /> : "Nothing worth adding for what you run now."} />
     </div>
   );
 }
@@ -616,12 +621,12 @@ function ManualFacts({ part }: { part: Parameters<typeof manualLines>[0] }) {
 }
 
 /** Under a part's table: the one upgrade worth making, opened by a quiet label. */
-function SideUpgrade({ ideas, cat, none }: { ideas: NonNullable<PCUpgrades["list"]>; cat: string; none?: string }) {
+function SideUpgrade({ ideas, cat, none }: { ideas: NonNullable<PCUpgrades["list"]>; cat: string; none?: ReactNode }) {
   if (!ideas.length && !none) return null;
   return (
     <section className="part-side-sec" aria-labelledby={`${cat}-up-h`}>
       <h2 id={`${cat}-up-h`} className="part-side-h">Upgrade</h2>
-      {ideas.length ? <UpgradeIdea u={ideas[0]} cat={cat} /> : <p className="muted">{none}</p>}
+      {ideas.length ? <UpgradeIdea u={ideas[0]} cat={cat} /> : typeof none === "string" ? <p className="muted">{none}</p> : none}
     </section>
   );
 }

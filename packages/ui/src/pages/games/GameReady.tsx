@@ -4,13 +4,13 @@
 // sheet, a recipe or the DirectX op on Rig's card under its row. Once Rig has changed a row, the row offers Undo, from
 // the same change in Changes. Only in the Rig app on the PC itself: the website can't read these.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { readyRows, readyVerdict, type Change, type GameReadyRead, type HelperStep, type ReadyRow, type RecipeStep, type Step } from "@rig/core";
 import { RecipeCard } from "../../components/change";
+import { ReviewButton } from "../../components/ReviewButton";
+import { ReadFailed, useRead } from "../../reads";
 import { useActions, useData, useStillPC } from "../../state";
 import { useHere } from "../logs/Recorder";
-
-type Load = { state: "reading" } | { state: "read"; read: GameReadyRead } | { state: "failed" };
 
 /** Two steps make the same kind of change: the same kind of fix, recipe or op. A recipe can be stored as the command it compiles to. */
 function sameStep(a: Step, b: Step): boolean {
@@ -25,39 +25,45 @@ function madeBy(row: ReadyRow, changes: Change[]): Change | undefined {
   return row.ready ? changes.find((c) => c.status === "applied" && c.applied.some((a) => sameStep(a.step as Step, row.want))) : undefined;
 }
 
+/** Nothing read yet: what the rows are named and why they matter is known all the same. */
+const NOT_READ: GameReadyRead = { hags: null, dx: null, capture: null, history: null, policy: null, build: null };
+
 export function GameReady() {
-  const { client, review, toggleChange } = useActions();
+  const { client, toggleChange } = useActions();
   const pc = useStillPC();
   const here = useHere();
   const { changes } = useData("changes");
-  const [load, setLoad] = useState<Load>({ state: "reading" });
   const [open, setOpen] = useState<string | null>(null);
-  const [tries, setTries] = useState(0);
-  const can = here && !!client.gameReady;
-  useEffect(() => {
-    if (!can) return;
-    let live = true;
-    client.gameReady!(pc.id).then((read) => live && setLoad({ state: "read", read })).catch(() => live && setLoad({ state: "failed" }));
-    return () => { live = false; };
-  }, [can, client, pc.id, tries, changes]);
-  if (!can) return null;
-  if (load.state !== "read") {
+  const from = useRead<GameReadyRead>("gameReady", here && client.gameReady && ((id) => client.gameReady!(id)));
+  const rowsOf = (read: GameReadyRead) => readyRows({ read, gameMode: pc.settings?.gameMode, plans: pc.settings?.powerPlans, displays: pc.displays ?? [], kind: pc.kind });
+  if (from.state === "off") return null;
+  if (from.state !== "read") {
     return (
-      <section className="card gr" aria-labelledby="gr-h" aria-busy={load.state === "reading"}>
-        <h2 id="gr-h" className="gr-title">{load.state === "reading" ? "Checking the settings games care about…" : "Rig couldn't read the settings games care about"}</h2>
-        {load.state === "failed" && <button type="button" className="btn sm" onClick={() => { setLoad({ state: "reading" }); setTries((n) => n + 1); }}>Try again</button>}
+      <section className={from.state === "reading" ? "card gr is-reading" : "card gr"} aria-labelledby="gr-h" aria-busy={from.checking}>
+        <h2 id="gr-h" className="gr-title">{from.state === "reading" ? "Checking the settings games care about…" : "Rig couldn't read the settings games care about"}</h2>
+        <ReadFailed read={from} what="them" said />
+        {from.state === "reading" && <p className="muted gr-sub">Each change shows what it is now first, and Undo puts it back.</p>}
+        {/* The first time, the rows' names hold their room, so the games under them don't move when the values come. */}
+        {from.state === "reading" && (
+          <ul className="gr-list">
+            {rowsOf(NOT_READ).map((r) => (
+              <li key={r.id} className="gr-row">
+                <span className="gr-dot is-quiet" aria-hidden="true" />
+                <div className="gr-name"><b>{r.name}</b><span className="faint">{r.why}</span></div>
+                <div className="gr-vals"><span className="gr-now" aria-hidden="true">…</span></div>
+                <div className="gr-act" />
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     );
   }
-  const rows = readyRows({ read: load.read, gameMode: pc.settings?.gameMode, plans: pc.settings?.powerPlans, displays: pc.displays ?? [], kind: pc.kind });
+  const rows = rowsOf(from.value);
   const v = readyVerdict(rows);
   const counted = rows.filter((r) => !r.maybe);
   const todo = counted.filter((r) => !r.ready);
-  const change = (r: ReadyRow) => {
-    if (!r.step) return;
-    if (r.step.kind === "fix") void review([r.step], { by: "you", why: `You chose ${r.name} from Ready for games on the Games page.` });
-    else setOpen(open === r.id ? null : r.id);
-  };
+  const why = (r: ReadyRow) => `You chose ${r.name} from Ready for games on the Games page.`;
   return (
     <section className="card gr" aria-labelledby="gr-h">
       <div className="gr-head">
@@ -69,6 +75,7 @@ export function GameReady() {
           {counted.map((r) => <li key={r.id} className={r.ready ? "is-ready" : "is-look"} title={`${r.name}: ${r.ready ? "ready" : "worth a change"}`} />)}
         </ol>
       </div>
+      <ReadFailed read={from} what="the settings games care about" />
       <ul className="gr-list">
         {rows.map((r) => {
           const made = madeBy(r, changes);
@@ -91,13 +98,14 @@ export function GameReady() {
                 ) : <b className="gr-to">{r.now}</b>}
               </div>
               <div className="gr-act">
-                {r.step && <button type="button" className="btn sm" aria-expanded={r.step.kind === "fix" ? undefined : open === r.id} onClick={() => change(r)}>{open === r.id ? "Close" : "Change"}</button>}
+                {r.step && (r.step.kind === "fix" ? <ReviewButton steps={[r.step]} why={why(r)}>Change</ReviewButton>
+                  : <button type="button" className="btn sm" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "Close" : "Change"}</button>)}
                 {!r.step && made && <button type="button" className="btn sm" onClick={() => void toggleChange(made.id)}>Undo</button>}
               </div>
               {open === r.id && r.step && r.step.kind !== "fix" && (
                 <div className="gr-card">
-                  <RecipeCard step={r.step as HelperStep | RecipeStep} title={`${r.name}: ${r.suggest}`} why={`You chose ${r.name} from Ready for games on the Games page.`}
-                    onClose={() => setOpen(null)} onChanged={() => setTries((n) => n + 1)} />
+                  <RecipeCard step={r.step as HelperStep | RecipeStep} title={`${r.name}: ${r.suggest}`} why={why(r)}
+                    onClose={() => setOpen(null)} onChanged={from.again} />
                 </div>
               )}
             </li>

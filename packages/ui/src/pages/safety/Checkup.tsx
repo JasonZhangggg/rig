@@ -14,62 +14,54 @@ import {
   type Autorun, type CheckupTile, type CheckupView, type DeviceUse, type Extension, type HelperStep, type PreviewReply, type ScanKind, type StepOutcome, type Threat, type Tone,
 } from "@rig/core";
 import { StepCard } from "../../components/change";
+import { ReadFailed, readValue, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 
-type Load = { state: "reading" } | { state: "read"; view: CheckupView; at: number } | { state: "failed"; message: string };
 type TileId = CheckupTile["id"];
+
+const CHECKS = ["Virus protection", "Found before", "Starts by itself", "Hosts file", "Browser extensions", "Camera and microphone"];
 
 /** Each tone's class, written out in full so the stylesheet check sees each one. */
 const toneClass: Record<Tone, string> = { ok: "ck-tone is-ok", look: "ck-tone is-look", bad: "ck-tone is-bad", quiet: "ck-tone is-quiet" };
 const toneWord: Record<Tone, string> = { ok: "Fine:", look: "Worth a look:", bad: "A problem:", quiet: "Not read:" };
 
-/** The check-up read: when shown, and again whenever `again` is called. */
-function useCheckup(): { load: Load; again: () => void } {
+/** The check-up, for its section and for the tab's title. Off where it can't be read. */
+export function useCheckup() {
   const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const [load, setLoad] = useState<Load>({ state: "reading" });
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    let live = true;
-    if (!client.securityCheckup) return;
-    client.securityCheckup(pcId).then(
-      (view) => { if (live) setLoad({ state: "read", view, at: Date.now() }); },
-      (e) => { if (live) setLoad({ state: "failed", message: e instanceof Error ? e.message : "Try again in a moment." }); },
-    );
-    return () => { live = false; };
-  }, [client, pcId, tries]);
-  return { load, again: () => setTries((n) => n + 1) };
+  const here = useHere();
+  return useRead<CheckupView>("securityCheckup", here && client.securityCheckup && ((id) => client.securityCheckup!(id)));
 }
 
 export function Checkup() {
-  const { client } = useActions();
-  const here = useHere();
-  const { load, again } = useCheckup();
-  const [open, setOpen] = useState<TileId | null>(null);
-  const picked = useRef(false);
-  // The first tile that needs a look opens by itself, once.
-  useEffect(() => {
-    if (picked.current || load.state !== "read") return;
-    picked.current = true;
-    const first = load.view.tiles.find((t) => t.tone === "bad") ?? load.view.tiles.find((t) => t.tone === "look");
-    if (first) setOpen(first.id);
-  }, [load]);
-  if (!here || !client.securityCheckup) return null;
+  const read = useCheckup();
+  const v = readValue(read);
+  // The first tile that needs a look opens by itself, once; from the first draw, so the page is its full height at once.
+  const first = useRef<TileId | null>();
+  if (v && first.current === undefined) first.current = (v.tiles.find((t) => t.tone === "bad") ?? v.tiles.find((t) => t.tone === "look"))?.id ?? null;
+  const [picked, setOpen] = useState<TileId | null>();
+  const open = picked === undefined ? first.current ?? null : picked;
+  if (read.state === "off") return null;
   const head = <h2 id="ck-h" className="mt-h">Check for problems</h2>;
-  if (load.state !== "read") {
+  if (!v) {
     return (
-      <section className="ck" aria-labelledby="ck-h">
+      <section className="ck" aria-labelledby="ck-h" aria-busy={read.checking}>
         {head}
-        <p className="faint ck-line" aria-live="polite">{load.state === "reading" ? "Checking Defender, what starts by itself, the hosts file and your browsers…" : `Rig couldn't check. ${load.message}`}</p>
-        {load.state === "failed" && <button type="button" className="btn sm" onClick={again}>Try again</button>}
+        {read.state === "reading" && <p className="faint ck-line" aria-live="polite">Checking Defender, what starts by itself, the hosts file and your browsers…</p>}
+        {/* What it checks is known before the answers are, so the tiles hold their place. */}
+        {read.state === "reading" && (
+          <ul className="ck-tiles" aria-hidden="true">
+            {CHECKS.map((label) => <li key={label}><span className="ck-tile"><span className="ck-tone is-quiet" /><span className="ck-tile-label">{label}</span><span className="ck-tile-value">…</span></span></li>)}
+          </ul>
+        )}
+        <ReadFailed read={read} what="these" />
       </section>
     );
   }
-  const v = load.view;
   return (
     <section className="ck" aria-labelledby="ck-h">
       {head}
+      <ReadFailed read={read} what="these" />
       <p className={`ck-verdict is-${v.verdict.tone}`}>{v.verdict.head}</p>
       {v.verdict.line && <p className="ck-line">{v.verdict.line}</p>}
       <ul className="ck-tiles" aria-label="What Rig checked">
@@ -85,7 +77,7 @@ export function Checkup() {
       </ul>
       {open && (
         <div id="ck-panel" className="ck-panel" role="region" aria-label={v.tiles.find((t) => t.id === open)?.label}>
-          {open === "defender" && <DefenderPanel v={v} onScanned={again} />}
+          {open === "defender" && <DefenderPanel v={v} onScanned={read.again} />}
           {open === "threats" && <ThreatsPanel threats={v.threats} />}
           {open === "autoruns" && <AutorunsPanel list={v.autoruns} />}
           {open === "hosts" && <HostsPanel v={v} />}

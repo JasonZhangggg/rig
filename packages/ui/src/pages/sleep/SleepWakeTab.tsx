@@ -5,18 +5,19 @@
 // the PC, an app's requests to stay awake ignored, and wake timers turned off for the power plan (a catalog fix, in the
 // review sheet). A laptop's battery page keeps its own list of what each sleep cost.
 
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useState } from "react";
 import {
   AWAKE_LABEL, deviceWhy, fixSteps, onItsOwn, sleepHeadline, TIMER_SETTING_LABEL, topNightWaker, WAKE_KIND_LABEL, wakeTimersOff, WAKE_WORDS,
   type AwakeReason, type SleepWakeView, type WakeDevice, type WakeEvent, type WakeKind, type WakeTimerItem,
 } from "@rig/core";
 import { Row, Rows } from "../../components/Rows";
 import { InlineStep } from "../../components/InlineStep";
-import { useActions, useAppSelector, useData, useMachineWord } from "../../state";
+import { OpenButton, OpenCard, useHeld } from "../../components/InPlace";
+import { ReviewButton } from "../../components/ReviewButton";
+import { CheckAgain, ReadFailed, useRead } from "../../reads";
+import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { ago } from "../games/words";
-
-type Shown = { kind: "reading" } | { kind: "done"; view: SleepWakeView; at: number } | { kind: "failed"; message: string };
 
 /** The title's look by its tone, written out in full so the stylesheet check sees each class. */
 const VERDICT_CLASS = { ok: "mt-h sw-verdict is-ok", look: "mt-h sw-verdict is-look", unknown: "mt-h sw-verdict is-unknown" } as const;
@@ -31,19 +32,9 @@ export const SleepWakeTab = memo(function SleepWakeTab() {
   const pc = useAppSelector((c) => ({ id: c.pc.id, name: c.pc.name, kind: c.pc.kind }));
   const word = useMachineWord();
   const here = useHere();
-  // A change made here, or anywhere, can change what wakes it.
-  const { changes } = useData("changes");
-  const [shown, setShown] = useState<Shown>({ kind: "reading" });
-  const can = here && !!client.sleepWake;
-  const read = useCallback(() => {
-    if (!client.sleepWake) return;
-    client.sleepWake(pc.id)
-      .then((view) => setShown({ kind: "done", view, at: Date.now() }))
-      .catch((e: unknown) => setShown({ kind: "failed", message: e instanceof Error ? e.message : "Windows didn't answer." }));
-  }, [client, pc.id]);
-  useEffect(() => { if (can) read(); }, [can, read, changes.length]);
+  const read = useRead<SleepWakeView>("sleepWake", here && client.sleepWake && ((id) => client.sleepWake!(id)));
 
-  if (!can) {
+  if (read.state === "off") {
     return (
       <div className="mt sw">
         <section aria-labelledby="sw-h">
@@ -53,19 +44,18 @@ export const SleepWakeTab = memo(function SleepWakeTab() {
       </div>
     );
   }
-  if (shown.kind === "reading") return <div className="mt sw"><section aria-labelledby="sw-h"><h2 id="sw-h" className="mt-h">Sleep and wake</h2><p className="muted" role="status">Reading what keeps it awake and what woke it…</p></section></div>;
-  if (shown.kind === "failed") {
+  if (read.state === "reading") return <div className="mt sw"><section aria-labelledby="sw-h"><h2 id="sw-h" className="mt-h">Sleep and wake</h2><p className="muted" role="status">Reading what keeps it awake and what woke it…</p></section></div>;
+  if (read.state === "failed") {
     return (
       <div className="mt sw">
         <section aria-labelledby="sw-h">
           <h2 id="sw-h" className="mt-h">Rig couldn't read sleep and wake</h2>
-          <p className="muted">{shown.message}</p>
-          <button type="button" className="btn sm" onClick={() => { setShown({ kind: "reading" }); read(); }}>Try again</button>
+          <ReadFailed read={read} what="sleep and wake" said />
         </section>
       </div>
     );
   }
-  const v = shown.view;
+  const v = read.value;
   const head = sleepHeadline(v, word);
   const top = topNightWaker(v);
   return (
@@ -73,14 +63,15 @@ export const SleepWakeTab = memo(function SleepWakeTab() {
       <section aria-labelledby="sw-h">
         <div className="safety-top">
           <h2 id="sw-h" className={VERDICT_CLASS[head.tone]}>{head.head}</h2>
-          <span className="faint sw-age">Read {ago(shown.at, Date.now())} <button type="button" className="f-link" onClick={read}>Read again</button></span>
+          <span className="faint sw-age">Read {ago(read.at, Date.now())} <CheckAgain read={read} /></span>
         </div>
+        <ReadFailed read={read} what="these" />
         <p className="sw-line">{head.line}</p>
         <Nights wakes={v.wakes} missing={v.missing.includes("wakes")} />
       </section>
-      <Awake reasons={v.awake} ignored={v.ignored} missing={v.missing.includes("requests")} word={word} onDone={read} />
+      <Awake reasons={v.awake} ignored={v.ignored} missing={v.missing.includes("requests")} word={word} onDone={read.again} />
       <Timers timers={v.timers} setting={v.timerSetting} laptop={pc.kind === "laptop"} missing={v.missing.includes("timers")} word={word} />
-      <Devices devices={v.devices} top={top?.name} missing={v.missing.includes("devices")} word={word} onDone={read} />
+      <Devices devices={v.devices} top={top?.name} missing={v.missing.includes("devices")} word={word} onDone={read.again} />
     </div>
   );
 });
@@ -147,8 +138,9 @@ function Nights({ wakes, missing }: { wakes: WakeEvent[]; missing: boolean }) {
 const BY_LABEL: Record<AwakeReason["by"], string> = { app: "App", driver: "Driver", service: "Windows service", other: "Windows" };
 
 /** What stops it sleeping now. An app's own requests can be ignored, on Rig's card; a driver or service says what to do. */
-function Awake({ reasons, ignored, missing, word, onDone }: { reasons: AwakeReason[]; ignored: string[]; missing: boolean; word: string; onDone: () => void }) {
+function Awake({ reasons: now, ignored, missing, word, onDone }: { reasons: AwakeReason[]; ignored: string[]; missing: boolean; word: string; onDone: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
+  const reasons = useHeld(now, (r) => r.exe ?? r.name, open);
   return (
     <section aria-labelledby="sw-awake-h">
       <h2 id="sw-awake-h" className="mt-h sw-h">Stopping sleep now</h2>
@@ -162,20 +154,19 @@ function Awake({ reasons, ignored, missing, word, onDone }: { reasons: AwakeReas
                   <Row key={`${r.by}:${r.name}:${i}`} name={r.name} title={r.name} mark={r.what === "screen" && r.by !== "app" ? "dot" : "look"} markLabel={`${what}:`}
                     tag={<span className="chip info no-dot">{BY_LABEL[r.by]}</span>}
                     meta={<span className="safety-meta"><span>{what}{r.why ? `: ${r.why}` : ""}</span><span className="safety-why">{awakeNext(r, word)}</span></span>}
-                    action={r.exe && open !== r.exe ? <button type="button" className="btn sm" onClick={() => setOpen(r.exe!)}>Stop it keeping the {word} awake…</button> : null} />
+                    action={r.exe ? <OpenButton id="sw-awake-card" open={open === r.exe} onToggle={() => setOpen(open === r.exe ? null : r.exe!)}>Stop it keeping the {word} awake…</OpenButton> : null}
+                    card={r.exe && open === r.exe && reasons.findIndex((x) => x.exe === r.exe) === i && (
+                      <OpenCard id="sw-awake-card">
+                        <InlineStep key={open} step={{ kind: "native", op: { name: "wake", app: open, allow: false } }} title={WAKE_WORDS.appDone(open, false)}
+                          why={`You chose to stop ${open} keeping the ${word} awake, from the Sleep and wake tab.`}
+                          own="To do it yourself: open Start, type cmd, right-click Command Prompt and choose Run as administrator, then type powercfg /requestsoverride PROCESS followed by the app's file name and SYSTEM DISPLAY AWAYMODE."
+                          onClose={() => setOpen(null)} onDone={onDone} />
+                      </OpenCard>
+                    )} />
                 );
               })}
             </Rows>
           )}
-      {/* Under the list, so the card stays once the app leaves it. */}
-      {open && (
-        <div className="sw-card">
-          <InlineStep key={open} step={{ kind: "native", op: { name: "wake", app: open, allow: false } }} title={WAKE_WORDS.appDone(open, false)}
-            why={`You chose to stop ${open} keeping the ${word} awake, from the Sleep and wake tab.`}
-            own="To do it yourself: open Start, type cmd, right-click Command Prompt and choose Run as administrator, then type powercfg /requestsoverride PROCESS followed by the app's file name and SYSTEM DISPLAY AWAYMODE."
-            onClose={() => setOpen(null)} onDone={onDone} />
-        </div>
-      )}
       {ignored.length > 0 && <p className="faint sw-note">Windows ignores {ignored.join(", ")} when {ignored.length === 1 ? "it asks" : "they ask"} to keep the {word} awake. Undo that from Changes.</p>}
     </section>
   );
@@ -191,10 +182,7 @@ function awakeNext(r: AwakeReason, word: string): string {
 
 /** Wake timers: what will wake it and when, the plan's setting, and turning them off (a catalog fix, in the review sheet). */
 function Timers({ timers, setting, laptop, missing, word }: { timers: WakeTimerItem[]; setting?: { ac: keyof typeof TIMER_SETTING_LABEL; dc: keyof typeof TIMER_SETTING_LABEL }; laptop: boolean; missing: boolean; word: string }) {
-  const { review } = useActions();
-  const [reading, setReading] = useState(false);
   const on = setting && (setting.ac !== "off" || (laptop && setting.dc !== "off"));
-  const off = () => { setReading(true); void review(fixSteps([wakeTimersOff()]), { by: "you", why: `You chose to turn off wake timers, from the Sleep and wake tab.` }).finally(() => setReading(false)); };
   return (
     <section aria-labelledby="sw-timers-h">
       <div className="sw-head">
@@ -214,7 +202,7 @@ function Timers({ timers, setting, laptop, missing, word }: { timers: WakeTimerI
           )}
       {on && (
         <div className="sw-acts">
-          <button type="button" className={timers.length ? "btn primary sm" : "btn sm"} disabled={reading} onClick={off}>{reading ? "Reading the setting…" : "Turn off wake timers…"}</button>
+          <ReviewButton steps={fixSteps([wakeTimersOff()])} why="You chose to turn off wake timers, from the Sleep and wake tab." className={timers.length ? "btn primary sm" : "btn sm"}>Turn off wake timers…</ReviewButton>
           <span className="faint">For this power plan. Windows Update can still restart it to finish an update, inside your active hours' limits.</span>
         </div>
       )}
@@ -234,7 +222,7 @@ const DEVICE_ICON: Record<WakeDevice["kind"], string> = {
 function Devices({ devices, top, missing, word, onDone }: { devices: WakeDevice[]; top?: string; missing: boolean; word: string; onDone: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const order: WakeDevice["kind"][] = ["network", "wifi", "mouse", "keyboard", "other"];
-  const list = [...devices].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  const list = useHeld([...devices].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)), (d) => d.name, open);
   // The one that woke it most at night, by Windows' own name for it: wakeName drops (R) and the like, so compare loosely.
   const fold = (s: string) => s.toLowerCase().replace(/\((r|tm|c)\)/g, "").replace(/[^a-z0-9]/g, "");
   const isTop = (d: WakeDevice) => !!top && fold(d.name).startsWith(fold(top).slice(0, 12));
@@ -253,20 +241,19 @@ function Devices({ devices, top, missing, word, onDone }: { devices: WakeDevice[
                     {isTop(d) && <span className="chip warn">Woke it most at night</span>}
                     <span className="faint">{deviceWhy(d, word)}</span>
                   </span>
-                  {open !== d.name && <button type="button" className={isTop(d) ? "btn primary sm" : "btn sm"} onClick={() => setOpen(d.name)}>Stop it waking the {word}…</button>}
+                  <OpenButton id="sw-dev-card" className={isTop(d) && open !== d.name ? "btn primary sm" : "btn sm"} open={open === d.name} onToggle={() => setOpen(open === d.name ? null : d.name)}>Stop it waking the {word}…</OpenButton>
+                  {open === d.name && (
+                    <OpenCard id="sw-dev-card" className="sw-card">
+                      <InlineStep step={{ kind: "native", op: { name: "wake", device: open, allow: false } }} title={WAKE_WORDS.deviceDone(open, false)}
+                        why={`You chose to stop ${open} waking the ${word}, from the Sleep and wake tab.`}
+                        own="To do it yourself: open Device Manager, double-click the device, open Power Management and untick Allow this device to wake the computer."
+                        onClose={() => setOpen(null)} onDone={onDone} />
+                    </OpenCard>
+                  )}
                 </li>
               ))}
             </ul>
           )}
-      {/* Under the list, so the card stays once the device leaves it. */}
-      {open && (
-        <div className="sw-card">
-          <InlineStep key={open} step={{ kind: "native", op: { name: "wake", device: open, allow: false } }} title={WAKE_WORDS.deviceDone(open, false)}
-            why={`You chose to stop ${open} waking the ${word}, from the Sleep and wake tab.`}
-            own="To do it yourself: open Device Manager, double-click the device, open Power Management and untick Allow this device to wake the computer."
-            onClose={() => setOpen(null)} onDone={onDone} />
-        </div>
-      )}
     </section>
   );
 }

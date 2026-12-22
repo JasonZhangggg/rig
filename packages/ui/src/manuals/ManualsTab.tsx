@@ -14,6 +14,7 @@ import { Row, Rows } from "../components/Rows";
 import { OpensOutside } from "./ManualOutline";
 import { askAbout } from "../askAbout";
 import { Loading, useArrive } from "../components/Loading";
+import { ReadFailed } from "../reads";
 
 const addable: ManualKind[] = ["monitor", "cooler", "case", "psu", "memory", "storage", "other"];
 /** A laptop has no case, cooler or power supply to add; a dock, mouse or charger goes under Other. */
@@ -51,9 +52,9 @@ export const ManualsTab = memo(function ManualsTab() {
               : <p className="muted">{none}</p>}
           </div>
         )}
-        {state.manuals == null ? <Loading rows={3} shape="manual">Loading manuals…</Loading> : (
+        <ReadFailed read={state.read} what="the manuals" />
+        {state.manuals == null ? !state.loadError && <Loading rows={3} shape="manual">Loading manuals…</Loading> : (
           <>
-            {state.loadError && <p className="callout warn mt-error">{state.loadError}</p>}
             <ul className={`mt-list${arrive ? ` ${arrive}` : ""}`}>
               {rows.map((r) => <ManualCard key={r.target.part} row={r} store={state.store} />)}
               <li className="mn-row mt-add">

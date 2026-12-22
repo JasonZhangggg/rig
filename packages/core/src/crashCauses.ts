@@ -7,7 +7,7 @@
 //
 // For that driver the helper adds what its file says about itself (maker, version, description), who signed it, and the
 // devices that use it, so the Logs page's blue screens can say "Likely cause: nvlddmkm.sys, NVIDIA's graphics driver"
-// and link to that device on the Drivers tab, where Roll back already is. Only reads, and only files on this PC.
+// and link to that device on the Devices tab's Drivers, where Roll back already is. Only reads, and only files on this PC.
 
 import { stopCodes, type StopGroup } from "./diagnose";
 import type { PCEvent } from "./recordings";

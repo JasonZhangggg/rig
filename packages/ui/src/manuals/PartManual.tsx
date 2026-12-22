@@ -6,6 +6,7 @@ import { ManualCard } from "./ManualCard";
 import { AskManual, ManualSections, OpenManualIcon } from "./ManualOutline";
 import { openManual } from "./viewerState";
 import { useManuals } from "./useManuals";
+import { ReadFailed } from "../reads";
 import { helpsWith, manualRows } from "./words";
 import { askAbout } from "../askAbout";
 import { Loading } from "../components/Loading";
@@ -23,6 +24,7 @@ export function PartManual({ id, about }: { id: string; about: string }) {
   const pc = useStillPC();
   const state = useManuals();
   const [adding, setAdding] = useState(false);
+  if (state.manuals == null && state.loadError) return <section aria-label="Manual"><ReadFailed read={state.read} what="the manuals" /></section>;
   if (state.manuals == null) return <Loading>Loading manuals…</Loading>;
   // A laptop's parts are built in and covered by the laptop's own manual, all but a drive that can be swapped.
   const laptop = pc.kind === "laptop";

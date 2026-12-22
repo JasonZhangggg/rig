@@ -4,8 +4,9 @@
 // per setting: why it matters, its page in the board's manual once that has been read, and Show me how where it's off.
 // Rig only reads these: the steps come from the chat, and Restart into BIOS opens setup. The tab's one main action is
 // Show me how on the first setting that's off, or Restart into BIOS when nothing is.
-import { useEffect, useState } from "react";
-import { biosRows, type BiosRow, type BiosRowKey, type FirmwareState, type Part, type RigClient } from "@rig/core";
+import { useEffect, useState, type ReactNode } from "react";
+import { biosRows, type BiosRow, type BiosRowKey, type BootDiskRead, type FirmwareState, type Part, type RigClient } from "@rig/core";
+import { ReadFailed, readValue, useHoldBack, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useStillPC } from "../../state";
 import { askAbout } from "../../askAbout";
 import { useManuals } from "../../manuals/useManuals";
@@ -42,21 +43,6 @@ function useManualPages(client: RigClient, pcId: string, rows: BiosRow[]): { man
   return m ? { manualId: m.id, pages } : null;
 }
 
-/** What Windows reads of the firmware: undefined while reading; null when it can't be read here (the website, or a helper too old for it). */
-function useFirmware(): FirmwareState | null | undefined {
-  const { client } = useActions();
-  const pc = useStillPC();
-  const [fw, setFw] = useState<FirmwareState | null | undefined>(client.firmware ? undefined : null);
-  useEffect(() => {
-    if (!client.firmware) return;
-    let live = true;
-    setFw(undefined);
-    client.firmware(pc.id).then((f) => { if (live) setFw(f); }, () => { if (live) setFw(null); });
-    return () => { live = false; };
-  }, [client, pc.id]);
-  return fw;
-}
-
 /** The dot: green for on, terracotta for off, grey for not known or still reading. */
 const DOT: Record<BiosRow["state"], string> = { on: "ok", off: "warn", unknown: "quiet" };
 
@@ -70,9 +56,21 @@ function chipOf(r: BiosRow): string | null {
   return r.key === "memory" ? "Slower than rated" : r.value;
 }
 
+/** What sits under the BIOS card waits for its read and the system disk's the first time, so it isn't pushed down as they come. */
+export function AfterBios({ children }: { children: ReactNode }) {
+  const { client } = useActions();
+  const read = useRead<FirmwareState | null>("firmware", client.firmware && ((id) => client.firmware!(id)));
+  const disk = useRead<BootDiskRead | null>("bootDisk", client.bootDisk && ((id) => client.bootDisk!(id)));
+  return useHoldBack(read, disk) ? null : <>{children}</>;
+}
+
 /** The BIOS tab's card and the restart into BIOS setup under it. */
 export function BiosSettings({ id, part }: { id: string; part: Part }) {
-  const fw = useFirmware();
+  const { client } = useActions();
+  const read = useRead<FirmwareState | null>("firmware", client.firmware && ((id) => client.firmware!(id)));
+  const hold = useHoldBack(read);
+  // What the rows are worked out from: undefined while it isn't known yet, null when there's nothing to know.
+  const fw = read.state === "reading" ? undefined : readValue(read);
   const board = useAppSelector((c) => c.pc.board, Object.is);
   const cpu = useAppSelector((c) => c.pc.parts?.cpu?.name);
   const rows = biosRows(board, fw, cpu);
@@ -80,13 +78,14 @@ export function BiosSettings({ id, part }: { id: string; part: Part }) {
   const first = rows.find((r) => r.ask)?.key;
   return (
     <>
-      <BiosCard id={id} part={part} fw={fw} rows={rows} main={first} />
-      <BiosRestart main={fw !== undefined && !first} />
+      <BiosCard id={id} part={part} read={read} fw={fw} rows={rows} main={first} />
+      {/* A press meant for it must not land on what the card grows over, so it waits for the card. */}
+      {!hold && <BiosRestart main={fw !== undefined && !first} />}
     </>
   );
 }
 
-function BiosCard({ id, part, fw, rows, main }: { id: string; part: Part; fw: FirmwareState | null | undefined; rows: BiosRow[]; main?: BiosRowKey }) {
+function BiosCard({ id, part, read, fw, rows, main }: { id: string; part: Part; read: Read<FirmwareState | null>; fw: FirmwareState | null | undefined; rows: BiosRow[]; main?: BiosRowKey }) {
   const { client, ask } = useActions();
   const pc = useStillPC();
   const manual = useManualPages(client, pc.id, rows);
@@ -141,7 +140,8 @@ function BiosCard({ id, part, fw, rows, main }: { id: string; part: Part; fw: Fi
         </ul>
       )}
       {fw === undefined && <p className="faint bios-note" role="status">Reading Secure Boot, the security chip and virtualization…</p>}
-      {fw === null && <p className="faint bios-note">Rig reads Secure Boot, the security chip and virtualization in the Rig app on {pc.name}.</p>}
+      <ReadFailed read={read} what="Secure Boot, the security chip and virtualization" className="bios-note" />
+      {(read.state === "off" || (read.state === "read" && !fw)) && <p className="faint bios-note">Rig reads Secure Boot, the security chip and virtualization in the Rig app on {pc.name}.</p>}
       {fw && <p className="faint bios-note">Rig only reads these. It never changes BIOS settings or installs BIOS updates by itself.</p>}
     </section>
   );

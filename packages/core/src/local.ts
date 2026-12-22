@@ -1031,10 +1031,13 @@ export class LocalClient implements RigClient {
     await this.tests?.stop();
   }
 
-  /** What Windows reads of this PC's firmware, through the helper's firmware read. It only reads. Null for another PC, or a helper too old to read it. */
+  /** What Windows reads of this PC's firmware, through the helper's firmware read. It only reads. Null for another PC, or a helper too old to read it; a read that failed throws, so it isn't taken for one that can't be made. */
   async firmware(id: string): Promise<FirmwareState | null> {
     if (!(await this.isLocal(id)) || !this.link.read) return null;
-    return firmwareStateOf(await this.link.read({ kind: "firmware" }).catch(() => null));
+    return firmwareStateOf(await this.link.read({ kind: "firmware" }).catch((e: unknown) => {
+      if (/doesn't know/.test(e instanceof Error ? e.message : String(e))) return null;
+      throw e;
+    }));
   }
 
   /** A plan's Check step: reads that only look, each checked again here, through the helper as the person. */

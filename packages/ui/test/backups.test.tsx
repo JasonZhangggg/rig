@@ -42,8 +42,8 @@ describe("Backups and recovery", () => {
     expect(cs.map((c) => c.getAttribute("data-state"))).toEqual(["no", "no", "no", "no", "part"]);
     expect(within(cellOf(cs, "Documents")).getByText(": Not backed up.")).toBeTruthy();
     expect(within(cellOf(cs, "Windows, apps and settings")).getByText(/^Restore point, .+\. It can't bring back a failed drive\.$/)).toBeTruthy();
-    // The tab's own verdict above is unchanged: no backup is a fact, not an alarm.
-    expect(screen.getByRole("heading", { level: 2, name: "Nothing on this tab needs a look" })).toBeTruthy();
+    // The tab's own title counts what Check for problems found, not this: no backup is a fact, not an alarm.
+    await waitFor(() => expect(document.getElementById("safety-h")!.textContent).toBe(`${document.querySelectorAll('.ck-tile[data-tone="look"]').length} things need a look`));
   }, 20_000);
 
   it("turns on File History to the second drive on Rig's card, and the verdict says it is on but not yet a backup", async () => {

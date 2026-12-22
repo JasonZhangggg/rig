@@ -36,6 +36,8 @@ export interface RowProps {
   action?: ReactNode;
   /** What Details opens in place. */
   details?: ReactNode;
+  /** A card open for this row, under it. */
+  card?: ReactNode;
   /** Names the row in its Details button, "Details: <name>". */
   name: string;
   /** A row that shows its item somewhere else on the page, like on a chart: pressing it picks it. */
@@ -46,7 +48,7 @@ export interface RowProps {
   cited?: boolean;
 }
 
-export function Row({ time, at, mark, markLabel, title, tag, meta, figure, action, details, name, pick, fresh: freshProp, cited }: RowProps) {
+export function Row({ time, at, mark, markLabel, title, tag, meta, figure, action, details, card, name, pick, fresh: freshProp, cited }: RowProps) {
   const [open, setOpen] = useState(!!cited && details != null);
   const fresh = useContext(FreshCtx) || freshProp || cited;
   const id = useId();
@@ -75,6 +77,7 @@ export function Row({ time, at, mark, markLabel, title, tag, meta, figure, actio
         </div>
       )}
       {details != null && <div id={id} className="row-more" hidden={!open}>{details}</div>}
+      {card && <div className="row-card">{card}</div>}
     </li>
   );
 }

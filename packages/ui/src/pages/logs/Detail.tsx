@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, mainDriveSensor, recorded, summarise, type HistoryPoint, type PC, type PCEvent, type Recording, type RecordingInfo, type RecordingSummary, HOT_MARGIN, runsHot, type Limits } from "@rig/core";
+import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, mainDriveSensor, recorded, summarise, type HistoryPoint, type PC, type Recording, type RecordingInfo, type RecordingSummary, HOT_MARGIN, runsHot, type Limits } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
-import { useActions, useAppSelector, useData, useHistory, useMachineWord, useStillPC, useTemp, useTempText, useUI } from "../../state";
+import { useActions, useAppSelector, useData, useMachineWord, useStillPC, useTemp, useTempText, useUI } from "../../state";
+import { useHistory } from "../../reads";
+import { useEvents } from "../Logs";
 import { CaughtChart, CaughtChecks, CaughtLead, CaughtTodo } from "./Caught";
 import { backTo, CustomLogDetail } from "./CustomLog";
 import { Rows } from "../../components/Rows";
@@ -46,12 +48,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   const active = isActive(info);
   // The game's usual temperatures and the times Windows logged the same thing before, for a recording that caught a problem.
   const history = useHistory("30d");
-  const [events, setEvents] = useState<PCEvent[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    client.events(pc.id).then((e) => live && setEvents(e)).catch(() => live && setEvents([]));
-    return () => { live = false; };
-  }, [client, pc.id]);
+  const events = useEvents();
   const caught = useMemo(() => (rec && sum && !active && !info.background ? caughtProblem(rec, sum, { limits, history: history ?? undefined, events: events ?? undefined, kind: pc.kind }) : null),
     [rec, sum, active, info.background, history, events, limits.cpu, limits.gpu, limits.gpuGuess, pc.kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const temps: HistoryPoint[] = (rec?.samples ?? []).map((s) => ({ t: s.t, cpu: s.cpu ?? null, gpu: s.gpu ?? null, busy: false }));

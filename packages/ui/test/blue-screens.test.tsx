@@ -18,7 +18,7 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => { cleanup(); DemoClient.pace = pace; });
 
 describe("blue screens and their likely driver", () => {
-  it("names the driver on each blue screen, says what it is, and links to Roll back on the Drivers tab", async () => {
+  it("names the driver on each blue screen, says what it is, and links to Roll back on the Devices tab", async () => {
     location.hash = "events";
     render(<RigApp client={new DemoClient()} />);
     // Above the log: both dumps point at the same driver.
@@ -34,7 +34,7 @@ describe("blue screens and their likely driver", () => {
     expect(cause.getByText("NVIDIA, version 32.0.15.6590")).toBeTruthy();
     expect(cause.getByText("In 2 of 2 crash dumps")).toBeTruthy();
     expect(cause.getByText("From the crash dump Windows kept: the crash happened inside this driver.")).toBeTruthy();
-    fireEvent.click(cause.getByRole("button", { name: "See it on the Drivers tab" }));
+    fireEvent.click(cause.getByRole("button", { name: "See it on the Devices tab" }));
     await waitFor(() => expect(location.hash).toBe("#devices"));
     const gpu = within(await screen.findByRole("region", { name: "NVIDIA GeForce RTX 4070 SUPER driver" }, { timeout: 4000 }));
     expect(await gpu.findByText("Both blue screen crash dumps point at nvlddmkm.sys, this driver", {}, { timeout: 4000 })).toBeTruthy();
