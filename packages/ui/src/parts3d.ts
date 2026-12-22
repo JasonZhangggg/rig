@@ -1226,7 +1226,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     if (lip) {
       const t = -T + 0.002, b = -T + Math.min(0.05, wallH * 0.16);
       P.add(trimMat, faceUV(edgeSlab([[0.02, t], [spineEnd + 0.14, t], [spineEnd + 0.14 - (b - t) * 0.8, b], [0.02, b]], Hc - 0.03, 0.03, 0.006)));
-      P.add(trimMat, faceUV(edgeSlab([[L - 0.42 + (b - t) * 0.8, b], [L - 0.42, t], [L - 0.012, t], [L - 0.012, b]], Hc - 0.03, 0.03, 0.006)));
+      P.add(trimMat, faceUV(edgeSlab([[L - 0.42 + (b - t) * 0.8, b], [L - 0.42, t], [L - 0.011, t], [L - 0.011, b]], Hc - 0.03, 0.03, 0.006)));
     }
     P.add(shroudMat, setUV(edgeSlab([[0.05, lo], [L - 0.1, lo], [L - 0.16, -T + T * 0.34], [0.09, -T + T * 0.34]], 0.012, 0.03, 0.008), () => [0.002, 0.002]));
     P.add(shroudMat, setUV(endSlab(yz(cutRect(lo, d.flow ? -bp - 0.02 : -T + wallH, 0.05, Hc - 0.05, 0.02)), L - 0.032, 0.02, 0.006), () => [0.002, 0.002]));
@@ -1630,7 +1630,7 @@ function pumpBlock(kit: Kit, c: CoolerShape) {
   face.position.z = 0.459;
   g.add(face);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.259, 0.007, 6, 64), kit.M(kit.accent, { emissive: kit.accent, ei: 1.4, rough: 0.3 }));
-  ring.position.z = 0.46;
+  ring.position.z = 0.4605;
   g.add(ring);
   // Fittings on their block, pointing up toward the radiator
   g.add(cbox(0.36, 0.12, 0.16, 0.02, body, 0, 0.29, 0.3));
@@ -1734,7 +1734,8 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   const coreLen = len - 0.4;
   const rep: [number, number] = [Math.round(coreLen / RAD_PITCH), Math.round(wid / RAD_PITCH)];
   const core = withNormals(kit.M("#ffffff", { map: repeated(radColor(), rep), rough: 0.55, metal: 0.4 }), repeated(radNormal(), rep), 0.8);
-  g.add(span(-coreLen / 2, coreLen / 2, 0.004, top - 0.004, -wid / 2, wid / 2, core, 0));
+  // Its ends run on into the tanks, past where the rails stop.
+  g.add(span(-coreLen / 2 - 0.01, coreLen / 2 + 0.01, 0.004, top - 0.004, -wid / 2, wid / 2, core, 0));
   // Side rails, in painted steel a shade lighter than the tanks and satin, so their edges catch the light: a wall down
   // each long side pressed with a channel along its middle, and a flange over the core, top and bottom, drilled for the
   // fan screws.

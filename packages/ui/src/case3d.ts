@@ -39,6 +39,21 @@ function walnut() {
   });
 }
 
+/**
+ * A box as span() draws it, but square along its bottom. The camera never goes under the floor, and all it saw of a rounded
+ * bottom edge was a dark line thinner than a pixel, which showed as a row of dots round the case's foot.
+ */
+function standing(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, mat: THREE.Material, r: number) {
+  const m = span(x0, x1, y0, y1, z0, z1, mat, r), p = m.geometry.attributes.position, n = m.geometry.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [n.getX(i), n.getY(i), n.getZ(i)], flat = Math.hypot(x, z);
+    if (y > -0.01 || flat < 0.01) continue;
+    p.setXYZ(i, p.getX(i) + r * (x / flat - x), -(y1 - y0) / 2, p.getZ(i) + r * (z / flat - z));
+    n.setXYZ(i, x / flat, 0, z / flat);
+  }
+  return m;
+}
+
 /** A perforated sheet facing +z (front panels, top vents). */
 function sheet(kit: Kit, w: number, h: number, color: string, holes: { key: string; per: number; size?: number; hex?: boolean }, o: { metal?: number; rough?: number } = {}) {
   const alpha = perforated(holes.key, [Math.max(1, Math.round(w * holes.per)), Math.max(1, Math.round(h * holes.per))], holes.size ?? 0.32, holes.hex ?? true);
@@ -72,15 +87,17 @@ function meshFront(kit: Kit, w: number, h: number, color: string, holes: Paramet
 function glassPanel(kit: Kit, h: number, d: number, color: string, op: number, border = 0, borderColor = "#101113") {
   const g = new THREE.Group();
   const T = 0.012;
-  const pane = new THREE.Mesh(new THREE.BoxGeometry(T, h, d), kit.M(color, { op, glass: true }));
+  // The pane stops where its cut edges start, so neither lies over the other.
+  const cut = 0.003;
+  const pane = new THREE.Mesh(new THREE.BoxGeometry(T, h - 2 * cut, d - 2 * cut), kit.M(color, { op, glass: true }));
   g.add(pane);
   const edge = kit.M("#8fa39b", { op: 0.55, rough: 0.2 });
-  for (const sy of [-1, 1]) g.add(span(-T / 2, T / 2, sy * h / 2 - 0.0015, sy * h / 2 + 0.0015, -d / 2, d / 2, edge, 0));
-  for (const sz of [-1, 1]) g.add(span(-T / 2, T / 2, -h / 2, h / 2, sz * d / 2 - 0.0015, sz * d / 2 + 0.0015, edge, 0));
+  for (const sy of [-1, 1]) g.add(span(-T / 2, T / 2, sy * (h / 2 - cut), sy * h / 2, -d / 2, d / 2, edge, 0));
+  for (const sz of [-1, 1]) g.add(span(-T / 2, T / 2, -h / 2 + cut, h / 2 - cut, sz * (d / 2 - cut), sz * d / 2, edge, 0));
   if (border > 0) {
     // Printed on the inner face, inset a hair from the cut edge.
     const b = kit.M(borderColor, { rough: 0.35 });
-    const x0 = T / 2 - 0.0005, x1 = T / 2 + 0.0015, e = 0.002;
+    const x0 = T / 2 - 0.0005, x1 = T / 2 + 0.0015, e = 0.004;
     g.add(span(x0, x1, h / 2 - border, h / 2 - e, -d / 2 + e, d / 2 - e, b, 0));
     g.add(span(x0, x1, -h / 2 + e, -h / 2 + border, -d / 2 + e, d / 2 - e, b, 0));
     g.add(span(x0, x1, -h / 2 + border, h / 2 - border, -d / 2 + e, -d / 2 + border, b, 0));
@@ -94,15 +111,15 @@ const RUBBER = "#141416", HOLE = "#040405", PORT_STEEL = "#9a9ca0";
 /** The grey a dark case's inside is drawn toward. */
 const INNER_LIFT = new THREE.Color("#7c7e83");
 
-/** A rubber grommet over a cable hole in a panel facing along x or up (`n`), centred on (x, y, z), w x h across. */
-function grommet(kit: Kit, n: "x" | "-x" | "y", x: number, y: number, z: number, w: number, h: number) {
+/** A rubber grommet over a cable hole in a panel facing the glass or up (`n`), centred on (x, y, z), w x h across. */
+function grommet(kit: Kit, n: "-x" | "y", x: number, y: number, z: number, w: number, h: number) {
   const g = new THREE.Group();
   const rubber = kit.M(RUBBER, { rough: 0.85 });
   const hole = kit.M(HOLE, { rough: 1 });
   // The lip stands 4 mm proud with a soft round edge; the slit in its middle shows the dark behind the panel.
   g.add(rbox(0.008, h, w, rubber, 0, 0, 0, 0.0035));
   g.add(rbox(0.009, h * 0.62, w - (h - h * 0.62), hole, -0.0006, 0, 0, 0.002));
-  if (n === "y") g.rotation.z = Math.PI / 2;
+  if (n === "y") g.rotation.z = -Math.PI / 2;
   g.position.set(x, y, z);
   return g;
 }
@@ -178,12 +195,14 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   const yTop = H - (dual ? 0.72 : 0.26);
   const zBack = -D / 2 + 0.12;
 
-  // Steel: the right side, floor and back
-  shell.add(span(W / 2 - t, W / 2, t, H - t, -D / 2, D / 2, body, edgeR));
-  shell.add(span(-W / 2, W / 2, 0.05, 0.05 + t, -D / 2, D / 2, inner, 0.004));
-  shell.add(span(-W / 2, W / 2, 0.05, H - t, -D / 2, -D / 2 + t, inner, 0.004));
+  // Steel: the right side, floor and back. The floor and back are a lighter paint than the panels that close round them,
+  // so they stop a hair inside those panels' outer faces: two colours in one plane flicker as the view turns.
+  const lap = 0.004;
+  shell.add(standing(W / 2 - t, W / 2, 0.05, H - t, -D / 2, D / 2, body, edgeR));
+  shell.add(span(-W / 2 + lap, W / 2 - lap, 0.05 + lap, 0.05 + t, -D / 2 + lap, D / 2 - lap, inner, 0.004));
+  shell.add(span(-W / 2 + lap, W / 2 - lap, 0.05 + lap, H - t, -D / 2 + lap, -D / 2 + t, inner, 0.004));
   // Motherboard tray, with rubber grommets for the cables by the board's front edge
-  shell.add(span(surf + 0.07, surf + 0.09, 0.05, H - t, -D / 2, D / 2 - 0.06, inner, 0.004));
+  shell.add(span(surf + 0.07, surf + 0.09, 0.05 + t, H - t, -D / 2 + t, D / 2 - 0.06, inner, 0.004));
   if (look === "h5-flow") {
     // The H5's wide cable cover beside the board, with the NZXT mark at its foot
     const z0 = zBack + 2.57, z1 = zBack + 3.1;
@@ -209,7 +228,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   if (!dual) {
     shroud = 0.95;
     const shroudMat = look === "h5-flow" ? body : inner;
-    const sh = span(-W / 2 + 0.03, W / 2 - t, 0.05, shroud, -D / 2 + t, D / 2 - 0.08, shroudMat, 0.018);
+    const sh = span(-W / 2 + 0.03, W / 2 - t, 0.05, shroud, -D / 2 + t, D / 2 - 0.085, shroudMat, 0.018);
     shell.add(sh);
     // The cutout with a grommet where cables come up to the card and the board's front edge.
     shell.add(grommet(kit, "y", surf - 0.17, shroud + 0.002, D / 2 - 1.15, 0.5, 0.22));
@@ -218,7 +237,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
       vent.rotation.x = -Math.PI / 2;
       vent.position.set(-0.1, shroud + 0.002, D / 2 - 0.5);
       shell.add(vent);
-      shell.add(span(-0.65, 0.45, shroud - 0.001, shroud, D / 2 - 0.75, D / 2 - 0.25, kit.M("#111113", { rough: 0.9 }), 0));
+      shell.add(span(-0.65, 0.45, shroud - 0.001, shroud + 0.001, D / 2 - 0.75, D / 2 - 0.25, kit.M("#111113", { rough: 0.9 }), 0));
     }
     if (look === "h5-flow") {
       // The shroud's glass side is perforated along its length
@@ -289,7 +308,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   if (look !== "o11-evo") {
     top.add(topIo(kit, -W / 2 + 0.3, H + 0.001, D / 2 - 0.2, look, light));
   } else {
-    top.add(span(W / 2 - 0.15, W / 2 - 0.01, H - 0.4, H - 0.05, D / 2 - 0.06, D / 2, kit.M("#202124", { metal: 0.6, rough: 0.35 }), 0.01));
+    top.add(span(W / 2 - 0.153, W / 2 - 0.01, H - 0.4, H - 0.05, D / 2 - 0.06, D / 2 + 0.003, kit.M("#202124", { metal: 0.6, rough: 0.35 }), 0.01));
   }
 
   // Front
@@ -299,18 +318,18 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
     const back = meshFront(kit, W - 2 * side + 0.02, y1 - y0 + 0.02, "#111113", { key: "north-mesh", per: 40, size: 0.3 });
     back.position.set(0, (y0 + y1) / 2, D / 2 - 0.02);
     front.add(back);
-    front.add(span(-W / 2, W / 2, 0.05, y0, D / 2 - 0.04, D / 2, body, 0.006));
+    front.add(standing(-W / 2, W / 2, 0.05, y0, D / 2 - 0.04, D / 2, body, 0.006));
     front.add(span(-W / 2, W / 2, y1, H, D / 2 - 0.04, D / 2, body, 0.006));
-    for (const sx of [-1, 1]) front.add(span(sx * W / 2 - sx * side, sx * W / 2, 0.05, H, D / 2 - 0.04, D / 2, body, 0.01));
+    for (const sx of [-1, 1]) front.add(standing(sx * W / 2 - sx * side, sx * W / 2, 0.05, H, D / 2 - 0.04, D / 2, body, 0.01));
     const wood = kit.M("#ffffff", { map: walnut(), rough: 0.55 });
     for (const x of xs) front.add(rbox(bar, y1 - y0, 0.05, wood, x, (y0 + y1) / 2, D / 2 - 0.005, 0.01));
   } else if (look === "o11-evo") {
     // Glass front, with a brushed pillar in the corner by the board
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(W - 0.16, H - 0.2, 0.012), kit.M(col.glass, { op: col.glassOpacity, glass: true }));
-    pane.position.set(-0.07, H / 2, D / 2 - 0.006);
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(W - 0.16, H - 0.22, 0.012), kit.M(col.glass, { op: col.glassOpacity, glass: true }));
+    pane.position.set(-0.07, H / 2 + 0.01, D / 2 - 0.006);
     front.add(pane);
-    front.add(span(-W / 2, W / 2, 0.05, 0.12, D / 2 - 0.05, D / 2, body, 0.006));
-    front.add(span(W / 2 - 0.15, W / 2, 0.05, H, D / 2 - 0.05, D / 2, body, 0.006));
+    front.add(standing(-W / 2, W / 2, 0.05, 0.12, D / 2 - 0.05, D / 2, body, 0.006));
+    front.add(standing(W / 2 - 0.15, W / 2, 0.05, H, D / 2 - 0.05, D / 2, body, 0.006));
     // The light strip down the pillar's inner edge
     front.add(span(W / 2 - 0.165, W / 2 - 0.145, 0.14, H - 0.1, D / 2 - 0.02, D / 2 + 0.002, kit.M(kit.accent, { emissive: kit.accent, ei: 1.3 }), 0.004));
     const name = decal(kit, "LIAN LI", 0.05, { color: "#bfc2c6", weight: 700, spacing: 0.3 });
@@ -321,7 +340,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
     const mesh = meshFront(kit, W - 0.08, H - 0.1, bodyColor, { key: `front-${look}`, per: look === "h5-flow" ? 30 : 16, size: look === "h5-flow" ? 0.28 : 0.32 });
     mesh.position.set(0, H / 2 + 0.01, D / 2 + 0.005);
     front.add(mesh);
-    for (const [x0, x1, y0, y1] of [[-W / 2, W / 2, 0.05, 0.1], [-W / 2, W / 2, H - 0.05, H], [-W / 2, -W / 2 + 0.05, 0.05, H], [W / 2 - 0.05, W / 2, 0.05, H]]) front.add(span(x0, x1, y0, y1, D / 2 - 0.03, D / 2 + 0.01, body, 0.006));
+    for (const [x0, x1, y0, y1] of [[-W / 2, W / 2, 0.05, 0.1], [-W / 2, W / 2, H - 0.05, H], [-W / 2, -W / 2 + 0.05, 0.05, H], [W / 2 - 0.05, W / 2, 0.05, H]]) front.add(standing(x0, x1, y0, y1, D / 2 - 0.03, D / 2 + 0.01, body, 0.006));
     if (look === "h5-flow") {
       const name = decal(kit, "NZXT", 0.06, { color: "#9a9b9d", weight: 800, spacing: 0.2 });
       name.position.set(0, 0.2, D / 2 + 0.012);
@@ -331,32 +350,32 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
     }
   }
 
-  // Glass side
+  // Glass side: each pane sits between its steel rails, never over them.
   if (look === "o11-evo") {
-    const pane = glassPanel(kit, H - 0.2, D - 0.06, col.glass, col.glassOpacity);
-    pane.position.set(-W / 2 + 0.006, H / 2, -0.03);
+    const pane = glassPanel(kit, H - 0.22, D - 0.06, col.glass, col.glassOpacity);
+    pane.position.set(-W / 2 + 0.006, H / 2 + 0.01, -0.03);
     glass.add(pane);
-    glass.add(span(-W / 2, -W / 2 + 0.05, 0.05, 0.12, -D / 2, D / 2, body, 0.006));
+    glass.add(standing(-W / 2, -W / 2 + 0.05, 0.05, 0.12, -D / 2, D / 2, body, 0.006));
     glass.add(span(-W / 2, -W / 2 + 0.05, H - 0.1, H, -D / 2, D / 2, body, 0.006));
   } else if (look === "north") {
     // Glass over the back 77%, solid steel over the front
     const split = northGlassSplit(D), z0 = -D / 2 + 0.06;
-    const pane = glassPanel(kit, H - 0.12, split - z0, "#3a3d42", 0.13, 0.08, bodyColor);
-    pane.position.set(-W / 2 + 0.006, H / 2 + 0.02, (z0 + split) / 2);
+    const pane = glassPanel(kit, H - 0.14, split - z0, "#3a3d42", 0.13, 0.08, bodyColor);
+    pane.position.set(-W / 2 + 0.006, H / 2 + 0.03, (z0 + split) / 2);
     glass.add(pane);
-    glass.add(span(-W / 2, -W / 2 + 0.012, 0.05, H, split, D / 2 - 0.04, body, 0.004));
-    glass.add(span(-W / 2, -W / 2 + t, 0.05, 0.1, -D / 2, split, body, 0.004));
+    glass.add(standing(-W / 2, -W / 2 + 0.012, 0.05, H, split, D / 2 - 0.035, body, 0.004));
+    glass.add(standing(-W / 2, -W / 2 + t, 0.05, 0.1, -D / 2, split, body, 0.004));
     glass.add(span(-W / 2, -W / 2 + t, H - 0.04, H, -D / 2, split, body, 0.004));
-    glass.add(span(-W / 2, -W / 2 + t, 0.05, H, -D / 2, -D / 2 + 0.05, body, 0.004));
+    glass.add(standing(-W / 2, -W / 2 + t, 0.05, H, -D / 2, -D / 2 + 0.05, body, 0.004));
   } else {
     // A narrow black print round the glass's edge hides the steel frame behind it, as on most glass side panels.
-    const pane = glassPanel(kit, H - 0.12, D - 0.12, col.glass, col.glassOpacity, 0.035);
-    pane.position.set(-W / 2 + 0.006, H / 2 + 0.02, 0);
+    const pane = glassPanel(kit, H - 0.14, D - 0.12, col.glass, col.glassOpacity, 0.035);
+    pane.position.set(-W / 2 + 0.006, H / 2 + 0.03, 0);
     glass.add(pane);
     // The steel edge round the glass
-    glass.add(span(-W / 2, -W / 2 + t, 0.05, 0.1, -D / 2, D / 2, body, 0.004));
+    glass.add(standing(-W / 2, -W / 2 + t, 0.05, 0.1, -D / 2, D / 2, body, 0.004));
     glass.add(span(-W / 2, -W / 2 + t, H - 0.04, H, -D / 2, D / 2, body, 0.004));
-    glass.add(span(-W / 2, -W / 2 + t, 0.05, H, -D / 2, -D / 2 + 0.05, body, 0.004));
+    glass.add(standing(-W / 2, -W / 2 + t, 0.05, H, -D / 2, -D / 2 + 0.05, body, 0.004));
   }
 
   const fan: FanLook = look === "h5-flow" ? { ...plainFan("#ebebe9", "#f2f2f0"), blades: 7 }
