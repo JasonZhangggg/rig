@@ -16,6 +16,10 @@ import { openRevert, protectionRow, revertResult, type OpenRevert } from "./prot
 import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StepRpc, type StoredChange, taintedReason, type UndoReply } from "./change";
 import { checkScript, rulesVersion } from "./check";
 import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
+import { emptySteady, stepSteady, type Steady } from "./steady";
+import { believable } from "./sensors";
+import { boardTemp, coolestPart, unplugged } from "./boardTemp";
+import { coolerDevice } from "./coolerGuess";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
 import { ApiError, SYNC_SEND_ALL, type BoardLayoutReply, type MachineSync, type ReadLayoutRequest, type SyncReply } from "./api";
 import type { CloudClient } from "./cloud";
@@ -25,7 +29,7 @@ import { makeExport, type DataExport } from "./export";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type Log, type Range, type RigClient, type StepProgress } from "./client";
 import { HistoryWindow } from "./history";
 import { driftChanges, driftIds, driftNotice, type DriftFound } from "./drift";
-import { cardChip, mainDrive } from "./limits";
+import { cardChip, cpuTemp, gpuTemp, mainDrive, mainDriveTemp } from "./limits";
 import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type PC } from "./model";
 import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
 import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
@@ -206,6 +210,10 @@ type SyncPart = (typeof syncParts)[number];
 const UNSYNCED_MAX = 720;
 const BACKGROUND_PAGES = 30;
 const EVENTS_EVERY_MS = 5 * 60_000;
+/** With no reading for this long, what's shown is called paused, not live. Reading while hidden is every 10 seconds. */
+const PAUSED_MS = 15_000;
+/** The parts are read again when Rig's window comes to the front and they're older than this, or this long after a read that failed. */
+const PARTS_FRESH_MS = 60_000;
 /** On battery, the busiest apps are read for the history this often. */
 const APPS_EVERY_MS = 2 * 60_000;
 
@@ -221,12 +229,25 @@ export class LocalClient implements RigClient {
   private inv: Inventory | null = null;
   private facts: SystemFacts | null = null;
   private factsAt = 0;
+  /** When the parts are next due counts from invAt; partsAt is when they were last really read. */
   private invAt = 0;
+  private partsAt = -Infinity;
+  private started!: () => void;
+  private readonly firstStart = new Promise<void>((ok) => { this.started = ok; });
   private alertState: AlertState = emptyAlertState();
   private alerts: Alert[] = [];
   /** History the alerts compare against, oldest first. */
   private recent: HistoryPoint[] = [];
   private snap: Snapshot | null = null;
+  /** When the last reading came in, by this app's clock, and whether the screens were told that readings stopped. */
+  private snapAt = 0;
+  private saidPaused = false;
+  /** When the last tick ran, to notice the clock being set back. */
+  private tickedAt = -Infinity;
+  /** The findings about live readings, held from one reading to the next. */
+  private steady: Steady = emptySteady();
+  /** Board inputs judged to have nothing on them: they stay out until their value moves. */
+  private emptyInputs = new Set<string>();
   private identity: Identity & { at?: string } = {};
   private dayMax: DayMax = {};
   private day = "";
@@ -267,6 +288,8 @@ export class LocalClient implements RigClient {
   /** Recordings the account hasn't got the latest version of yet. */
   private unsent = new Set<string>();
   private eventLog: { at: number; list: PCEvent[] } | null = null;
+  /** When reading Windows' event log last failed. */
+  private eventsFailedAt = -Infinity;
   private eventRead: Promise<void> | null = null;
   /** What the background recorder logged, read a little at a time. Kept on this PC only: sync never sends it. */
   private bg = new BackgroundLog();
@@ -287,8 +310,8 @@ export class LocalClient implements RigClient {
   private scan: StorageScan | null = null;
   private scanAskedAt = -Infinity;
   private scanReading: Promise<void> | null = null;
-  /** The devices Windows listed the last time My PC's Devices tab read them, for the cooler guess. */
-  private deviceList: Device[] | undefined;
+  /** A liquid cooler's own controller among the devices, from the last time the Devices tab read them: kept in the store, so the cooler drawn is the same after Rig is opened again. */
+  private deviceList: Pick<Device, "name" | "id">[] | undefined;
   /** "Test my PC", made on first use. */
   private tests: TestRunner | null = null;
   /** Steps the helper previewed, by nonce: the step as it was checked and the helper's verdict. */
@@ -394,7 +417,7 @@ export class LocalClient implements RigClient {
       this.o.log("info", "start: reading this PC");
       this.identity = await this.stage("opening Rig's saved data", async () => await this.store.get<Identity>("identity") ?? {});
       this.inv = withDriveFacts(await this.stage("reading this PC's parts", () => this.link.inventory()));
-      this.invAt = this.o.now();
+      this.partsAt = this.invAt = this.o.now();
       // Settings aren't needed to show the PC, so a slow read doesn't hold it up: the next tick tries again.
       this.facts = await this.stage(`reading this ${this.word}'s settings`, () => this.link.facts()).catch(() => null);
       if (this.facts) { this.factsAt = this.o.now(); await this.readPower(); await this.readCharge(); }
@@ -402,6 +425,7 @@ export class LocalClient implements RigClient {
         this.alertState = await this.store.get<AlertState>("alerts") ?? emptyAlertState();
         this.recent = await this.store.history(this.o.now() - USUAL.baselineFrom * 864e5);
         this.syncedTo = await this.store.get<number>("syncedTo") ?? await this.fromUnsynced();
+        this.deviceList = await this.store.get<{ name: string; id?: string }[]>("coolerDevices") as typeof this.deviceList ?? undefined;
         this.unsent = new Set(await this.store.get<string[]>("recordingsUnsent") ?? []);
         await this.recorder.load();
       });
@@ -409,6 +433,7 @@ export class LocalClient implements RigClient {
       this.step = null;
       this.o.log("info", `start: done in ${Math.round(performance.now() - began)} ms${this.lastError ? `, but sensors failed: ${this.lastError}` : ""}`);
       this.running = true;
+      this.started();
       this.schedule();
       void this.afterRestart();
       void this.afterUpdate();
@@ -424,6 +449,9 @@ export class LocalClient implements RigClient {
     ready.catch(() => { if (this.ready === ready) this.ready = null; });
     return ready;
   }
+
+  /** Settles once a start has worked, the first or a later try, so what runs beside Rig (alert notifications) begins then. */
+  whenReady(): Promise<void> { return this.firstStart; }
 
   stop() {
     this.timers.forEach(clearInterval);
@@ -443,7 +471,72 @@ export class LocalClient implements RigClient {
     if (quiet === this.quiet) return;
     this.quiet = quiet;
     this.schedule();
-    if (!quiet) { this.emit(); void this.tick(); if (this.running) this.syncDue(); }
+    // Readings from before the window was hidden aren't shown as paused for the moment the next one takes.
+    if (!quiet) { if (!this.pausedNow()) this.emit(); this.partsIfOld(); void this.tick(); if (this.running) this.syncDue(); }
+  }
+
+  /** Rig's window came to the front: something may have changed outside it, so parts read over a minute ago are read again now. */
+  async cameToFront(): Promise<void> {
+    if (this.running && this.partsIfOld()) await this.tick();
+  }
+
+  /** The next tick reads the parts again. */
+  private partsDue() { this.invAt = -Infinity; }
+  /** The same, only when they were read over a minute ago. */
+  private partsIfOld(): boolean {
+    const old = this.o.now() - this.partsAt > PARTS_FRESH_MS;
+    if (old) this.partsDue();
+    return old;
+  }
+
+  /** Reads this PC's parts: free space, drives, screens, drivers. A read that fails keeps the last one and is tried again in a minute. */
+  private async readParts(): Promise<void> {
+    const now = this.o.now();
+    try {
+      this.inv = withDriveFacts(await this.link.inventory());
+      this.partsAt = this.invAt = now;
+    } catch (e) {
+      this.invAt = now - this.o.inventoryEveryMs + PARTS_FRESH_MS;
+      this.o.log("warn", `parts: couldn't read them, trying again in a minute: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  /** No reading has come in for a while, so what's held isn't now. */
+  private pausedNow() { return !!this.snap && this.o.now() - this.snapAt > PAUSED_MS; }
+
+  /** The clock was set back (a flat board battery, or another system on this PC): everything timed from the old clock is due now. */
+  private clockBack(now: number) {
+    this.o.log("info", "clock: set back, reading everything again");
+    this.factsAt = this.invAt = this.appsAt = this.scanAskedAt = this.bgAt = this.eventsFailedAt = this.syncedAt = -Infinity;
+    this.chargeAt = 0;
+    if (this.eventLog) this.eventLog.at = -Infinity;
+    this.window = null;
+    this.syncedTo = Math.min(this.syncedTo, now);
+  }
+
+  /** A reading as every screen gets it: only temperatures that can be true, and no board input that has nothing on it. */
+  private believed(raw: Snapshot): Snapshot {
+    const s = believable(raw);
+    const coolest = coolestPart(s.sensors);
+    for (const x of s.sensors) {
+      if (x.hw !== "board" || x.type !== "temperature" || x.value == null) continue;
+      if (unplugged(x, coolest)) this.emptyInputs.add(x.id);
+      // Which part is coolest moves from one reading to the next, so only the input itself moving brings it back.
+      else if (x.min !== x.max) this.emptyInputs.delete(x.id);
+    }
+    return this.emptyInputs.size ? { ...s, sensors: s.sensors.map((x) => (this.emptyInputs.has(x.id) ? { ...x, value: null } : x)) } : s;
+  }
+
+  /** Today's highs from what was logged before Rig was closed, by the sensor that stands for each part. */
+  private seedDayMax() {
+    const s = this.snap, today = this.recent.filter((p) => dayKey(p.t) === this.day);
+    if (!s || !today.length) return;
+    const seed = (id: string | undefined, key: "cpu" | "gpu" | "drive" | "board") => {
+      const top = Math.max(0, ...today.map((p) => p[key] ?? 0));
+      if (id && top > 0 && top < 127) this.dayMax[id] = Math.max(this.dayMax[id] ?? 0, top);
+    };
+    seed(cpuTemp(s)?.id, "cpu"); seed(gpuTemp(s, this.chip)?.id, "gpu");
+    seed(mainDriveTemp(s, this.drive?.model, this.drive?.number)?.id, "drive"); seed(boardTemp(s)?.id, "board");
   }
 
   /**
@@ -482,17 +575,25 @@ export class LocalClient implements RigClient {
 
   /** One sensor read: updates the live view, today's highs and the history window. */
   async tick() {
-    if (this.busy) return;
+    if (this.busy) {
+      // One call to the helper can hold up the readings for minutes: the screens hear once that they're not live.
+      if (this.pausedNow() && !this.saidPaused) { this.saidPaused = true; this.emit(); }
+      return;
+    }
     this.busy = true;
     try {
       const now = this.o.now();
+      if (now < this.tickedAt - 1000) this.clockBack(now);
+      this.tickedAt = now;
       // Settings and parts only feed the screens too: while hidden they wait, and the first read after showing catches up.
       if (!this.quiet && now - this.factsAt > this.o.factsEveryMs) { this.facts = await this.link.facts().catch(() => this.facts); this.factsAt = now; await this.readPower(); await this.readCharge(); }
-      if (!this.quiet && now - this.invAt > this.o.inventoryEveryMs) { this.inv = withDriveFacts(await this.link.inventory()); this.invAt = now; }
-      this.snap = await this.link.snapshot();
+      if (!this.quiet && now - this.invAt > this.o.inventoryEveryMs) await this.readParts();
+      this.snap = this.believed(await this.link.snapshot());
+      this.snapAt = this.o.now();
+      this.saidPaused = false;
       if (this.lastError) this.o.log("info", "sensors: reading again");
       this.lastError = null;
-      if (dayKey(now) !== this.day) { this.day = dayKey(now); this.dayMax = {}; }
+      if (dayKey(now) !== this.day) { const opened = !this.day; this.day = dayKey(now); this.dayMax = {}; if (opened) this.seedDayMax(); }
       for (const s of this.snap.sensors) if (s.type === "temperature" && s.value != null) this.dayMax[s.id] = Math.max(this.dayMax[s.id] ?? 0, s.value);
       await this.record(now);
       await this.watchAlerts(now);
@@ -502,8 +603,8 @@ export class LocalClient implements RigClient {
       if (!this.quiet || this.recorder.active()?.kept === "log") void this.readBackground();
       if (!this.quiet) {
         // The crash checks read Windows' event log; it's cached, so this reads it at most every few minutes.
-        if (this.link.events) void this.windowsEvents().catch(() => {});
-        void this.readStorage(now);
+        if (this.link.events && now - this.eventsFailedAt > EVENTS_EVERY_MS) void this.windowsEvents().catch(() => {});
+        void this.readStorage(now).catch(() => {});
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -545,14 +646,18 @@ export class LocalClient implements RigClient {
     const ids = (xs: Alert[]) => xs.map((a) => `${a.id}@${a.since}`).sort().join();
     const changed = ids(alerts) !== ids(this.alerts);
     this.alerts = alerts;
+    this.steady = stepSteady(this.steady, { inv: this.inv, snap: this.snap, facts: this.facts, history: this.recent, now }, now);
     if (changed) await this.store.set("alerts", state);
   }
 
   /** The live view of this PC. */
   view(): PC {
     if (!this.inv) throw new Error("Rig hasn't read this PC yet.");
-    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { events: this.eventLog?.list, history: this.recent, now: this.o.now(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList });
-    const pc = withAlerts({ ...built, id: this.id }, this.alerts);
+    const paused = this.pausedNow();
+    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { events: this.eventLog?.list, history: this.recent, now: this.o.now(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList, steady: this.steady, paused });
+    // An alert about heat or a fan is about now, so it isn't said from readings that stopped; a full or worn drive still is.
+    const pc = withAlerts({ ...built, id: this.id }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
+    if (paused) pc.summary = `${pc.lastSync}. The temperatures and speeds here are from then.`;
     if (this.lastError && !this.snap) pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
     return pc;
   }
@@ -606,8 +711,9 @@ export class LocalClient implements RigClient {
     const history = this.unsynced();
     // Parts the account already has as they are now are left out; `all` sends every part.
     const upload = (all: boolean): MachineSync => {
+      const view = this.view();
       const out: MachineSync = {
-        at: new Date(this.o.now()).toISOString(), view: this.view(), history,
+        at: view.pausedSince ?? new Date(this.o.now()).toISOString(), view, history,
         identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks, edits: this.identity.edits }, identityAt: this.identity.at,
       };
       for (const k of syncParts) if (all || !this.partsOk || this.sentParts.get(k) !== json[k]) Object.assign(out, { [k]: parts[k] });
@@ -774,10 +880,13 @@ export class LocalClient implements RigClient {
           // cleanEvents drops as repeats): formatting a month of Windows' events every five minutes is slow.
           const oldest = now - EVENTS_DAYS * 864e5;
           const held = this.eventLog?.list.filter((e) => e.t >= oldest) ?? [];
-          const since = held.length ? Math.max(oldest, held[0].t - 60_000) : oldest;
+          // An event from a time that hasn't come yet was logged before the clock was set back, so it can't say what's new.
+          const newest = held.find((e) => e.t <= now);
+          const since = newest ? Math.max(oldest, newest.t - 60_000) : oldest;
           const raw = await this.link.events?.(since) ?? [];
           this.eventLog = { at: now, list: cleanEvents([...raw, ...held]) };
-        } finally { this.eventRead = null; }
+          this.eventsFailedAt = -Infinity;
+        } catch (e) { this.eventsFailedAt = now; throw e; } finally { this.eventRead = null; }
       })();
       await this.eventRead;
     }
@@ -820,7 +929,13 @@ export class LocalClient implements RigClient {
         this.scan = s;
         if (was?.running && !s.running) this.o.log("info", `storage: folders measured${s.at ? ` at ${new Date(s.at).toISOString()}` : ""}`);
       })
-      .catch((e) => this.o.log("warn", `storage: ${e instanceof Error ? e.message : String(e)}`))
+      .catch((e) => {
+        this.o.log("warn", `storage: ${e instanceof Error ? e.message : String(e)}`);
+        // Nothing says the scan is still going, so the screens stop saying so. It's asked about again in a minute.
+        this.scanAskedAt = this.o.now() - SCAN_ASK_MS + 60_000;
+        if (this.scan?.running) this.scan = { ...this.scan, running: false };
+        throw e;
+      })
       .finally(() => { this.scanReading = null; });
   }
 
@@ -911,7 +1026,8 @@ export class LocalClient implements RigClient {
     const read = cleanDevices(await this.link.devices(), this.o.now());
     this.o.log("info", `devices: read ${read.devices.length} in ${Math.round(performance.now() - began)} ms`);
     // Kept for the cooler guess: a liquid cooler's USB controller among them draws a liquid cooler.
-    this.deviceList = read.devices;
+    this.deviceList = read.devices.filter(coolerDevice).map(({ name, id }) => ({ name, id }));
+    await this.store.set("coolerDevices", this.deviceList).catch(() => {});
     this.emit();
     return { kind: "done", read };
   }
@@ -963,8 +1079,9 @@ export class LocalClient implements RigClient {
 
   async measureDrives(id: string) {
     if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to measure its drives.");
-    await this.readStorage(this.o.now(), true);
-    this.emit();
+    try { await this.readStorage(this.o.now(), true); }
+    catch (e) { throw new Error(`Rig couldn't measure the drives. ${e instanceof Error ? e.message : String(e)}`); }
+    finally { this.emit(); }
   }
 
   async cleanupSizes(id: string): Promise<CleanupRead> {
@@ -1006,18 +1123,19 @@ export class LocalClient implements RigClient {
     return p && Number.isSafeInteger(p.done) && Number.isSafeInteger(p.total) && p.total > 0 && p.done >= 0 ? { done: Math.min(p.done, p.total), total: p.total } : null;
   }
 
-  /** After a folder moved: the drives' free space and what fills them have changed, so both are read again. */
-  private async afterMove(step: HelperStep) {
-    // A screen's resolution, refresh rate or place changed: the inventory's screens are read again.
-    if (step.kind === "native" && step.op.name === "display") {
-      this.inv = withDriveFacts(await this.link.inventory().catch(() => this.inv!));
-      this.invAt = this.o.now();
-      return;
-    }
-    if (step.kind !== "native" || step.op.name !== "moveKnownFolder") return;
-    this.inv = withDriveFacts(await this.link.inventory().catch(() => this.inv!));
-    this.invAt = this.o.now();
-    void this.readStorage(this.o.now(), true).then(() => this.emit());
+  /**
+   * After a step was applied or undone. Any of them can change free space, a driver or a drive, so the parts are read
+   * again: at once after a change to a screen, a folder's place or a new drive, whose pages wait for it, and with the
+   * next reading after anything else.
+   */
+  private async afterStep(step: HelperStep) {
+    const op = step.kind === "native" ? step.op.name : null;
+    if (op !== "display" && op !== "moveKnownFolder" && op !== "diskSetup") { this.partsDue(); return; }
+    await this.readParts();
+    if (op === "display") return;
+    const measured = this.readStorage(this.o.now(), true).catch(() => {});
+    if (op === "diskSetup") await measured;
+    else void measured.then(() => this.emit());
   }
 
   /** Windows Update's list, from the helper's own read of it. A read it starts runs on the helper's thread; this answers at once. */
@@ -1311,7 +1429,7 @@ export class LocalClient implements RigClient {
     } finally {
       await this.freshFacts().catch(() => {});
       await this.readPower();
-      this.inv = await this.link.inventory().catch(() => this.inv);
+      await this.readParts();
       this.emit();
     }
   }
@@ -1503,13 +1621,7 @@ export class LocalClient implements RigClient {
     } finally {
       await this.freshFacts().catch(() => {});
       if (held.step.kind === "native" && held.step.op.name === "firmware") await this.readCharge(true);
-      await this.afterMove(held.step).catch(() => {});
-      // A drive just set up shows on the storage map with its letter and free space, not as new any more.
-      if (held.step.kind === "native" && held.step.op.name === "diskSetup") {
-        this.inv = await this.link.inventory().then(withDriveFacts).catch(() => this.inv);
-        this.invAt = this.o.now();
-        await this.readStorage(this.o.now(), true).catch(() => {});
-      }
+      await this.afterStep(held.step);
       this.emit();
     }
     this.o.log("info", `change: ${held.step.kind} ${reply.outcome}`);
@@ -1535,7 +1647,7 @@ export class LocalClient implements RigClient {
     } finally {
       await this.freshFacts().catch(() => {});
       if (c.applied.some((a) => a.step.kind === "native" && a.step.op.name === "firmware")) await this.readCharge(true);
-      for (const a of c.applied) if (a.step.kind === "native") await this.afterMove(a.step).catch(() => {});
+      for (const a of c.applied) if (a.step.kind !== "fix") await this.afterStep(a.step);
       this.emit();
     }
     this.o.log("info", `change: undo ${reply.outcome}${force ? " (put back anyway)" : ""}`);

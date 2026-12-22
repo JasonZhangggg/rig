@@ -56,6 +56,10 @@ const coolantTemp = (v: number) => v >= 10 && v <= 70;
 /** Below this a fan input's reading is noise, not something turning. */
 const TURNING_RPM = 100;
 
+/** Whether a device says what cooler is fitted: a liquid cooler's own controller. The only devices Rig remembers for the drawing. */
+export const coolerDevice = (d: { name: string; id?: string }) =>
+  coolerFromName(d.name.trim())?.kind === "aio" || pumpControllers.test(d.name) || liquidVendors.has(vendorOf(d.id) ?? "");
+
 const vendorOf = (id = "") => /VID[_&](?:02)?([0-9A-F]{4})(?![0-9A-F])/i.exec(id)?.[1]?.toUpperCase();
 
 /**

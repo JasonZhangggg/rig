@@ -74,6 +74,7 @@ export * from "./games";
 export * from "./usualRange";
 export * from "./heatSooner";
 export * from "./alerts";
+export * from "./steady";
 export * from "./view";
 export * from "./upgrades";
 export * from "./shop";

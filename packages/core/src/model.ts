@@ -202,6 +202,8 @@ export interface PC {
   health: number;
   /** ISO time of the last reading or sync. */
   seenAt?: string;
+  /** Set while the readings have stopped coming in: when the last one was taken (ISO). What's shown is from then, not now. */
+  pausedSince?: string;
   lastSync: string;
   online: boolean;
   summary: string;
@@ -292,7 +294,7 @@ export interface BoardFacts {
 }
 
 /** What a PC reads moment to moment: these change with nearly every reading. */
-export type LivePCKey = "health" | "seenAt" | "lastSync" | "online" | "stats" | "breakdown" | "fans" | "alerts" | "readings" | "drives" | "battery";
+export type LivePCKey = "health" | "seenAt" | "pausedSince" | "lastSync" | "online" | "stats" | "breakdown" | "fans" | "alerts" | "readings" | "drives" | "battery";
 export type LivePartKey = "temp" | "tempMax" | "load" | "clock" | "fan" | "warn";
 /** A row of a part's specs that is a live reading (memory in use, power drawn, a fan's speed), not a fact about the part. */
 export const liveSpec = ([label, value]: [string, string]) => label === "In use" || label === "Drawing now" || / rpm$/.test(value);

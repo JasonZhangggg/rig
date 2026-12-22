@@ -5,7 +5,7 @@
 import { transferRate } from "./diagnose";
 import { diskSpaceGb, spaceText } from "./space";
 import type { FanReading, HistoryPoint, Issue, Part, PC, Reading, Stat, StorageSlice } from "./model";
-import { cpuLimit, cpuTemp, findings, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
+import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
 import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
 import { cardChip, chipSensorName, gpuAsleep, gpuLimitKnown, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
@@ -24,6 +24,8 @@ import { cpuFanOf, dutyOf, fanSeen } from "./fanRole";
 import { bootSummary, cleanBoots } from "./boot";
 import { graphicsWord, machineWord } from "./machineWord";
 import { makerName } from "./manualParts";
+import { isLive, steadied, type Steady } from "./steady";
+import { pausedLabel } from "./seen";
 import { boardTemp as boardTempOf, coolestPart, unplugged } from "./boardTemp";
 
 const mediaText: Record<Disk["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
@@ -104,6 +106,10 @@ export type Evidence = Pick<HealthInput, "events" | "history" | "now" | "sleep">
   charge?: ChargeRead | null;
   /** The devices Windows lists, from the last time Rig read them (devices.ts), for a liquid cooler's USB controller. */
   devices?: readonly { name: string; id?: string }[];
+  /** What's held between readings, so a finding near its line doesn't come and go (steady.ts). Missing: judged on this reading alone. */
+  steady?: Steady;
+  /** The readings have stopped coming in, so `snap` is from some time ago: nothing about heat now is said from it. */
+  paused?: boolean;
 };
 
 /** A board or laptop by its maker as people write it: "ASUS GA403UV", not "ASUSTeK COMPUTER INC. GA403UV". */
@@ -129,8 +135,10 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   inv = withDriveFacts(inv);
   const laptop = inv.machine.kind === "laptop";
   const parts: Record<string, Part> = {};
-  const { scan, power, charge, devices, ...evidence } = more;
-  const fs = findings({ inv, snap, facts, ...evidence });
+  const { scan, power, charge, devices, steady, paused, ...evidence } = more;
+  const all = steadied({ inv, snap, facts, ...evidence }, steady);
+  const fs = paused ? all.filter((f) => !isLive(f.id)) : all;
+  const pausedSince = paused && snap ? new Date(snap.at).toISOString() : undefined;
   const cpuLim = cpuLimit(inv.cpu.name, snap);
   const warnPart = new Set(fs.filter((f) => f.severity === "warn" || f.severity === "bad").map((f) => f.part).filter(Boolean));
 
@@ -313,8 +321,10 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   });
 
   const { health, breakdown } = score(laptop, fs, more.events != null);
+  const pausedWords = pausedLabel({ online: true, pausedSince }, evidence.now);
+  for (const b of breakdown) if (pausedWords && b.label === "Temperatures" && b.sev === "ok") b.note = pausedWords.replace("Readings paused", "Not read");
   const battery = batteryView(inv, snap, facts, { history: evidence.history, power, now: evidence.now, sleep: evidence.sleep, charge });
-  const issues: Issue[] = fs.length ? fs : [{ id: "all-good", severity: "ok", title: "Nothing needs a look", body: allGoodBody(snap, inv, facts), action: "Ask Rig anything", go: "chat" }];
+  const issues: Issue[] = fs.length ? fs : [{ id: "all-good", severity: "ok", title: "Nothing needs a look", body: allGoodBody(paused ? null : snap, inv, facts), action: "Ask Rig anything", go: "chat" }];
 
   const optane = optaneOf(inv, (d) => driveName(d));
   // The maker the short way, as on its own site: "ASUS", not "ASUSTeK COMPUTER INC.".
@@ -329,7 +339,8 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     os: `${inv.machine.os.name} ${inv.machine.os.version}`.trim(),
     health, breakdown,
     seenAt: snap ? new Date(snap.at).toISOString() : undefined,
-    lastSync: `Live on this ${machineWord(inv.machine.kind)}`,
+    ...(pausedSince ? { pausedSince } : {}),
+    lastSync: pausedWords ?? `Live on this ${machineWord(inv.machine.kind)}`,
     online: true,
     summary: summaryLine(health, fs),
     stats, issues, fans,

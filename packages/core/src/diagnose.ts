@@ -16,7 +16,7 @@ import { machineWord } from "./machineWord";
 import { diskKey, driveName } from "./driveName";
 import { solderedMemory } from "./shop";
 import type { Inventory, Snapshot, SystemFacts } from "./telemetry";
-import { cardChip, cpuLimit, driveTemp, gpuHotSpot, gpuLimit, gpuLoad, gpuMemTemp, gpuTemp, hotSpotLimit } from "./limits";
+import { cardChip, cpuLimit, driveTemp, gpuHotSpot, gpuLimit, gpuLoad, gpuMemTemp, gpuTemp, hotSpotLimit, reached } from "./limits";
 
 export interface Finding extends Issue { category: string; weight: number }
 
@@ -32,6 +32,10 @@ export interface HealthInput {
   now?: number;
   /** A laptop's sleeps and wakes from the background recorder, for how much battery each sleep used (sleeps.ts). */
   sleep?: SleepLog;
+  /** Ids of findings about live readings that are showing or about to (steady.ts), which end at a lower line than they start. */
+  holding?: ReadonlySet<string>;
+  /** The busiest the processor has been in the last half minute, in percent, when readings are followed over time. */
+  loadLately?: number;
 }
 
 export const STABILITY = "Crashes and errors";
@@ -62,7 +66,7 @@ export const HOTSPOT_GAP = 30;
 /** GDDR6X slows itself down at 110°C; at 100°C it's worth a look. */
 export const VRAM_WARM = 100;
 
-function graphics({ inv, snap }: HealthInput, add: Add) {
+function graphics({ inv, snap, holding }: HealthInput, add: Add) {
   const gpu = inv.gpus.find((g) => !g.integrated);
   if (!gpu || !snap) return;
   const chip = cardChip(inv);
@@ -70,7 +74,7 @@ function graphics({ inv, snap }: HealthInput, add: Add) {
   const load = gpuLoad(snap, chip)?.value;
   const hotLim = hotSpotLimit(gpu.vendor);
   const laptop = inv.machine.kind === "laptop";
-  if (hot != null && hot >= hotLim - 3) {
+  if (hot != null && reached(hot, hotLim - 3, holding?.has("gpu-hotspot-hot"))) {
     add({
       id: "gpu-hotspot-hot", category: "Temperatures", weight: 25, severity: "bad", part: "gpu", confidence: "sure",
       title: `Graphics card's hot spot is at ${round(hot)}°C`,
@@ -80,7 +84,7 @@ function graphics({ inv, snap }: HealthInput, add: Add) {
       evidence: [`Hot spot ${round(hot)}°C, limit about ${hotLim}°C`, ...(core != null ? [`Core ${round(core)}°C`] : [])],
       action: "Ask what to do", go: "chat", ask: `My graphics card's hot spot is at ${round(hot)}°C. What should I do?`,
     });
-  } else if (hot != null && core != null && load != null && load >= 70 && hot - core >= HOTSPOT_GAP) {
+  } else if (hot != null && core != null && load != null && load >= 70 && reached(hot - core, HOTSPOT_GAP, holding?.has("gpu-hotspot-gap"))) {
     add({
       id: "gpu-hotspot-gap", category: "Temperatures", weight: 12, severity: "warn", part: "gpu", confidence: "likely",
       title: `Graphics card's hot spot runs ${round(hot - core)}° above its core`,
@@ -89,7 +93,7 @@ function graphics({ inv, snap }: HealthInput, add: Add) {
       action: "Ask about it", go: "chat", ask: `My graphics card's hot spot is ${round(hot - core)}° hotter than its core under load. Is the paste bad?`,
     });
   }
-  if (mem != null && mem >= VRAM_WARM) {
+  if (mem != null && reached(mem, VRAM_WARM, holding?.has("gpu-vram-hot"))) {
     add({
       id: "gpu-vram-hot", category: "Temperatures", weight: 12, severity: mem >= 108 ? "bad" : "warn", part: "gpu", confidence: "sure",
       title: `Graphics card memory is at ${round(mem)}°C`,
@@ -113,7 +117,7 @@ export const DRIVE_SLOWS = { nvme: 80, ssd: 70, hdd: 60, unknown: 70 } as const;
 /** Where Rig starts to warn about a drive's heat: five degrees before it slows itself down. */
 export const DRIVE_WARM = { nvme: DRIVE_SLOWS.nvme - 5, ssd: DRIVE_SLOWS.ssd - 5, hdd: DRIVE_SLOWS.hdd - 5, unknown: DRIVE_SLOWS.unknown - 5 } as const;
 
-function drives({ inv, snap }: HealthInput, add: Add) {
+function drives({ inv, snap, holding }: HealthInput, add: Add) {
   const laptop = inv.machine.kind === "laptop";
   for (const d of inv.disks) {
     const name = d.model, key = diskKey(inv.disks, d);
@@ -143,7 +147,7 @@ function drives({ inv, snap }: HealthInput, add: Add) {
     }
     const temp = driveTemp(snap, name, d.number)?.value;
     const warm = DRIVE_WARM[d.media];
-    if (temp != null && temp >= warm) {
+    if (temp != null && reached(temp, warm, holding?.has(`disk-hot-${key}`))) {
       add({
         id: `disk-hot-${key}`, category: "Temperatures", weight: 10, severity: temp >= warm + 10 ? "bad" : "warn", part: "ssd", confidence: "sure",
         title: `${shown} is at ${round(temp)}°C`,
