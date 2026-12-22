@@ -24,7 +24,6 @@ jobs:
         run: |
           rm -rf shots && mkdir -p shots && export OUT=$PWD/shots
           node /tmp/pw/shots.mjs "http://localhost:4173" site light
-          for f in home pc logs ask changes; do convert shots/$f.png -strip -interlace JPEG -quality 84 shots/$f.jpg && rm shots/$f.png; done
           ls -la shots && sha256sum shots/*
       - name: Save the shots on the branch
         if: always()
