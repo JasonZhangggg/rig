@@ -16,6 +16,10 @@ export function quietWhenHidden(client: LocalClient) {
   document.addEventListener("visibilitychange", () => void check());
   // Windows reports minimising and restoring as a resize.
   void win.onResized(() => void check());
-  void win.onFocusChanged(() => void check());
+  void win.onFocusChanged(({ payload: focused }) => {
+    void check();
+    // Something may have changed outside Rig: a driver installed, a drive unplugged, files deleted.
+    if (focused) void client.cameToFront();
+  });
   void check();
 }
