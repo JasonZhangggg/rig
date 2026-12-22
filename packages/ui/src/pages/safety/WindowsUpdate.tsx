@@ -12,7 +12,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  agoWords, canUninstall, dayWords, KIND_LABEL, pausedUntil, preselected, restartWhen, updateShortTitle, sizeWords, troubleAfter, troubleMarks, updateName, updatesHead,
+  agoWords, alreadyHave, alreadyPast, canUninstall, dayWords, KIND_LABEL, pausedUntil, preselected, restartWhen, updateShortTitle, sizeWords, troubleAfter, troubleMarks, updateName, updatesHead, waitingNow,
   windowsUpdateTitle, type PastUpdate, type PCEvent, type PreviewReply, type StepOutcome, type UpdateList, type UpdatesCheck, type WaitingUpdate, type WindowsUpdateOp,
 } from "@rig/core";
 import { StepCard } from "../../components/change";
@@ -91,7 +91,9 @@ export function WindowsUpdate() {
   if (!list && !running && !(here && canRead)) return null;
   const head = updatesHead(list, now);
   const paused = pausedUntil(list, now);
-  const waiting = list?.waiting ?? [];
+  const waiting = list ? waitingNow(list) : [];
+  // Drivers the PC has already, or has newer: Windows keeps offering them, so they show, but nothing waits.
+  const past = list ? alreadyPast(list) : [];
   const installable = waiting.filter((u) => !u.settingsOnly);
   const chosen = picked ?? new Set(waiting.filter(preselected).map((u) => u.id));
   const ticked = installable.filter((u) => chosen.has(u.id));
@@ -127,7 +129,7 @@ export function WindowsUpdate() {
       {list && (
         <>
           <h3 className="safety-sub wu-sub">Waiting <span className="wu-count">{waiting.length}</span></h3>
-          {waiting.length === 0 ? <p className="faint wu-line">Nothing waiting. Windows has every update it offers this {word}.</p> : (
+          {waiting.length === 0 ? <p className="faint wu-line">{past.length > 0 ? `Nothing this ${word} needs is waiting.` : `Nothing waiting. Windows has every update it offers this ${word}.`}</p> : (
             <ul className="wu-list" aria-label="Waiting updates">
               {shown.map((u) => (
                 <WaitingRow key={u.id} u={u} can={can} checked={chosen.has(u.id)} onTick={() => toggle(u.id)}
@@ -136,6 +138,14 @@ export function WindowsUpdate() {
             </ul>
           )}
           {waiting.length > FIRST && <button type="button" className="f-link wu-more" onClick={() => setAllWaiting(!allWaiting)}>{allWaiting ? "Show fewer" : `Show all ${waiting.length}`}</button>}
+          {past.length > 0 && (
+            <ul className="wu-list" aria-label={`Offered, and already on this ${word}`}>
+              {past.map((u) => (
+                <WaitingRow key={u.id} u={u} can={can} past
+                  hiding={open?.key === `hide:${u.id}`} onHide={() => openCard(`hide:${u.id}`, { name: "windowsUpdate", action: "hide", ids: [u.id] })} card={card(`hide:${u.id}`)} />
+              ))}
+            </ul>
+          )}
           {can && (waiting.length > 0 || !paused) && (
             <div className="wu-acts">
               {installable.length > 0 && (
@@ -180,20 +190,21 @@ export function WindowsUpdate() {
   );
 }
 
-/** One update on the waiting or hidden list: a tick box, its tag, a short title, then size and restart in grey. */
-function WaitingRow({ u, can, checked, onTick, hidden, hiding, onHide, card }: { u: WaitingUpdate; can: boolean; checked?: boolean; onTick?: () => void; hidden?: boolean; hiding: boolean; onHide: () => void; card: ReactNode }) {
+/** One update on the waiting or hidden list: a tick box, its tag, a short title, then size and restart in grey. `past`: the PC has it already, or a newer one. */
+function WaitingRow({ u, can, checked, onTick, hidden, past, hiding, onHide, card }: { u: WaitingUpdate; can: boolean; checked?: boolean; onTick?: () => void; hidden?: boolean; past?: boolean; hiding: boolean; onHide: () => void; card: ReactNode }) {
   const label = updateName(u);
   return (
     <li className="wu-item" data-kind={u.kind}>
-      {!hidden && can && !u.settingsOnly ? <input type="checkbox" className="wu-tick" checked={!!checked} onChange={onTick} aria-label={`Install ${label}`} /> : <span className="wu-tick-gap" aria-hidden="true" />}
+      {!hidden && !past && can && !u.settingsOnly ? <input type="checkbox" className="wu-tick" checked={!!checked} onChange={onTick} aria-label={`Install ${label}`} /> : <span className="wu-tick-gap" aria-hidden="true" />}
       <div className="wu-main">
         <span className="wu-title" title={u.title}>{updateShortTitle(u.title)}</span>
         <span className="wu-meta">
           <span className="wu-tag" data-kind={u.kind}>{KIND_LABEL[u.kind]}</span>
           {u.kb && <span>KB{u.kb}</span>}
-          {sizeWords(u.bytes) && <span>{sizeWords(u.bytes)}</span>}
-          {u.restart && <span className="wu-needs"><Icon d={RESTART} />Restart</span>}
-          {u.settingsOnly && <span className="wu-own">Install from Settings</span>}
+          {past && <span>{alreadyHave(u) === "same" ? "You have this one" : "You have a newer one"}</span>}
+          {!past && sizeWords(u.bytes) && <span>{sizeWords(u.bytes)}</span>}
+          {!past && u.restart && <span className="wu-needs"><Icon d={RESTART} />Restart</span>}
+          {!past && u.settingsOnly && <span className="wu-own">Install from Settings</span>}
         </span>
       </div>
       {can && <button type="button" className="btn sm wu-hide" aria-expanded={hiding} aria-label={hiding ? `Close ${hidden ? "show again" : "hide"} ${label}` : `${hidden ? "Show again" : "Hide"} ${label}`} onClick={onHide}>{hiding ? "Close" : hidden ? "Show again" : "Hide"}</button>}

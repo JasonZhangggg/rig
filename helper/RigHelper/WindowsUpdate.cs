@@ -31,8 +31,13 @@ using Microsoft.Win32;
 
 namespace Rig.Helper;
 
+/// The driver a device uses now, as Windows says it.
+public record DriverNow(string Provider, string Version, string Date);
+/// What an offered driver is for, its maker and date, and the driver its device uses now: DriverOffer in windowsUpdate.ts.
+/// Windows Update offers one that isn't installed even when the device already has a newer one from its maker.
+public record DriverOffer(string Class, string Provider, string Date, DriverNow? Now);
 /// One update Windows Update offers: WaitingUpdate in windowsUpdate.ts.
-public record WaitingUpdate(string Id, string? Kb, string Title, string Kind, long? Bytes, bool Restart, bool? Downloaded, bool? SettingsOnly);
+public record WaitingUpdate(string Id, string? Kb, string Title, string Kind, long? Bytes, bool Restart, bool? Downloaded, bool? SettingsOnly, DriverOffer? Driver = null);
 /// One install from Windows Update's history: PastUpdate in windowsUpdate.ts.
 public record PastUpdate(string? Kb, string Title, string Kind, long At, bool Ok, string? Removed = null);
 public record ActiveHours(int Start, int End);
@@ -123,7 +128,8 @@ static class Wua
         return s.Length <= max ? s : s[..(max - 1)].TrimEnd() + "…";
     }
 
-    public static WaitingUpdate Waiting(object u)
+    /// `devices`: every device with its driver now, read once for a whole list; without it an offered driver isn't compared.
+    public static WaitingUpdate Waiting(object u, Lazy<List<Drivers.InUseNow>>? devices = null)
     {
         string id = Text(Get(u, "Identity")!, "UpdateID").ToLowerInvariant();
         int type = Get(u, "Type") is object t ? Convert.ToInt32(t, CultureInfo.InvariantCulture) : 1;
@@ -143,8 +149,23 @@ static class Wua
         }
         catch (Exception e) when (e is TargetInvocationException or COMException) { }
         bool settingsOnly = kind == "feature" || input || !Bool(u, "EulaAccepted");
-        return new WaitingUpdate(id, Kb(u), Clip(Text(u, "Title")), kind, bytes is > 0 ? bytes : null, restart, Bool(u, "IsDownloaded") ? true : null, settingsOnly ? true : null);
+        return new WaitingUpdate(id, Kb(u), Clip(Text(u, "Title")), kind, bytes is > 0 ? bytes : null, restart, Bool(u, "IsDownloaded") ? true : null, settingsOnly ? true : null,
+            kind == "driver" && devices != null ? Offer(u, devices) : null);
     }
+
+    static DriverOffer? Offer(object u, Lazy<List<Drivers.InUseNow>> devices)
+    {
+        string date = "";
+        try { if (Get(u, "DriverVerDate") is DateTime d) date = d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); }
+        catch (Exception e) when (e is TargetInvocationException or COMException or MissingMethodException) { }
+        var now = Oldest(devices.Value, Text(u, "DriverHardwareID"));
+        return new DriverOffer(Drivers.Clean(Text(u, "DriverClass"), 40), Drivers.Clean(Text(u, "DriverProvider"), 60), date, now == null ? null : new DriverNow(now.Provider, now.Version, now.Date));
+    }
+
+    /// The device this hardware id is for. With several, the one with the oldest driver, so one that still needs the offer counts.
+    public static Drivers.Device? Oldest(IEnumerable<Drivers.InUseNow> devices, string hardwareId) =>
+        hardwareId.Length == 0 ? null : devices.Where(x => x.Ids.Contains(hardwareId, StringComparer.OrdinalIgnoreCase)).Select(x => x.Device)
+            .OrderBy(d => d.Version, Comparer<string>.Create(Drivers.Compare)).FirstOrDefault();
 
     /// The updates with these ids, hidden or not, from what Windows already knows (no trip to Microsoft).
     public static Dictionary<string, object> Find(object session, IEnumerable<string> ids)
@@ -237,10 +258,11 @@ public static class WindowsUpdates
         Wua.Set(searcher, "Online", online);
         var result = Wua.Call(searcher, "Search", "IsInstalled=0 and IsHidden=0 or IsInstalled=0 and IsHidden=1")!;
         var waiting = new List<WaitingUpdate>();
+        var devices = new Lazy<List<Drivers.InUseNow>>(Drivers.Using);
         var hidden = new List<WaitingUpdate>();
         foreach (var u in Wua.Items(Wua.Get(result, "Updates")))
         {
-            var w = Wua.Waiting(u);
+            var w = Wua.Waiting(u, devices);
             if (Wua.Bool(u, "IsHidden")) { if (hidden.Count < MaxHidden) hidden.Add(w); }
             else if (waiting.Count < MaxWaiting) waiting.Add(w);
         }
@@ -728,6 +750,9 @@ sealed class WindowsUpdateStep : INativeStep, IExpectsChanges
             if (Wua.Kind("Security Updates", 1, false, "") != "security" || Wua.Kind("Drivers", 2, true, "") != "driver" || Wua.Kind("Upgrades", 1, false, "") != "feature"
                 || Wua.Kind("Updates", 1, true, "") != "optional" || Wua.Kind("Definition Updates", 1, false, "") != "definition" || Wua.Kind("Update Rollups", 1, false, "") != "quality") problems.Add("windowsUpdate's kinds are wrong");
             if (Wua.KbIn("2026-11 Cumulative Update for Windows 11 (KB5046617)") != "5046617" || Wua.KbIn("Realtek - MEDIA - 6.0.9739.1") != null) problems.Add("windowsUpdate reads KB numbers from titles wrong");
+            Drivers.InUseNow Card(string id, string version) => new(new Drivers.Device(id, "A card", "Display", "oem1.inf", version, "2026-10-22", "NVIDIA"), [@"PCI\VEN_10DE&DEV_2783&SUBSYS_51741462", @"PCI\VEN_10DE&DEV_2783"]);
+            var cards = new[] { Card("one", "32.0.15.6590"), Card("two", "32.0.15.6094") };
+            if (Wua.Oldest(cards, @"pci\ven_10de&dev_2783")?.Id != "two" || Wua.Oldest(cards, @"PCI\VEN_10DE&DEV_9999") != null || Wua.Oldest(cards, "") != null) problems.Add("windowsUpdate finds the wrong device for an offered driver");
             if (Wua.Clip("a;b\nc") != "a b c") problems.Add("windowsUpdate's titles keep line breaks or semicolons");
 
             string pause = PauseLine();

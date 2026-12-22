@@ -187,4 +187,26 @@ describe("Windows Update on the Safety tab", () => {
     expect(s.queryByRole("button", { name: /^Uninstall/ })).toBeNull();
     expect(s.getByText("Installing, pausing and uninstalling work from the Rig app on Atlas.")).toBeTruthy();
   }, 20_000);
+
+  it("doesn't count a graphics driver older than the one the person installed, and says they have a newer one", async () => {
+    const client = new DemoClient();
+    const real = client.machines.bind(client);
+    client.machines = async () => (await real()).map((p) => {
+      const u = p.security?.updates;
+      if (p.id !== "demo-atlas" || !u?.list) return p;
+      const older = { id: "11111111-2222-4333-8444-555555555555", title: "NVIDIA - Display - 32.0.15.6094", kind: "driver" as const, restart: true, driver: { class: "Display", provider: "NVIDIA", date: "2026-08-27", now: { provider: "NVIDIA", version: "32.0.15.6590", date: "2026-10-22" } } };
+      return { ...p, security: { ...p.security!, updates: { ...u, list: { ...u.list, waiting: [...u.list.waiting, older] } } } };
+    });
+    client.watch = () => () => {};
+    await openSafety("demo-atlas", client);
+    const s = await section();
+    expect(s.getByText("3 updates waiting, 1 needs a restart")).toBeTruthy();
+    expect(await waitingRows()).toHaveLength(3);
+    const past = within(s.getByRole("list", { name: "Offered, and already on this PC" }));
+    expect(past.getByText("NVIDIA - Display - 32.0.15.6094")).toBeTruthy();
+    expect(past.getByText("You have a newer one")).toBeTruthy();
+    expect(past.queryByRole("checkbox")).toBeNull();
+    // It can still be hidden, so Windows stops offering it.
+    expect(past.getByRole("button", { name: "Hide NVIDIA - Display - 32.0.15.6094" })).toBeTruthy();
+  }, 20_000);
 });
