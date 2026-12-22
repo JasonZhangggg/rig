@@ -130,6 +130,7 @@ const top = () => p.evaluate(() => { scrollTo(0, 0); document.getElementById("ma
     // My PC shows the first thing to look at on a card over the model; Done on each clears it, as on the old picture.
     const picked = p.getByRole("group", { name: "Picked from Things to look at" });
     for (let i = 0; i < 8 && await picked.count(); i++) { await picked.getByRole("button", { name: /^Mark done:/ }).click(); await wait(900); }
+    await p.getByText(/^Marked done:/).first().waitFor({ state: "hidden", timeout: 20000 }).catch(() => {});
     await top(); await wait(2000);
     await shot("pc");
   });
