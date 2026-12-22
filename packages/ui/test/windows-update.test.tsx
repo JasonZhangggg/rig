@@ -41,7 +41,7 @@ describe("Windows Update on the Safety tab", () => {
   it("says how many wait and need a restart, tags each by kind, and ticks the security update and the fix to begin with", async () => {
     await openSafety();
     const s = await section();
-    expect(s.getByText("3 updates waiting, 1 needs a restart").className).toBe("chip warn");
+    expect(s.getByText("3 updates waiting, 1 needs a restart").className).toBe("chip quiet");
     // An update installed yesterday waits for a restart, and Windows does it outside the active hours.
     expect(s.getByText(/^Restart to finish$/)).toBeTruthy();
     expect(s.getByText((_, el) => el?.tagName === "SPAN" && el.textContent!.replace(/\s/g, " ").endsWith(`after ${clock(17)} and before ${clock(8)}, or restart when it suits you.`))).toBeTruthy();

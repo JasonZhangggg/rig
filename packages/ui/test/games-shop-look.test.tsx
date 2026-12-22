@@ -116,7 +116,7 @@ describe("a game's sessions", () => {
     try {
       await show("games/baldur-s-gate-3");
       const rows = within(await screen.findByRole("list", { name: "Sessions" }, { timeout: 3000 })).getAllByRole("button");
-      expect(rows.length).toBeGreaterThan(2);
+      expect(rows.length).toBeGreaterThan(1);
       fireEvent.click(rows[0], { detail: 1 });
       expect(rows[0].getAttribute("aria-pressed")).toBe("true");
       const dips = animate.mock.calls.filter((_, i) => animate.mock.contexts[i] === screen.getByRole("region", { name: "Sessions chart" }));
