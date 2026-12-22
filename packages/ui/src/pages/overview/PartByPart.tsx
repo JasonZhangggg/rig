@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { batteryWord, graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView } from "@rig/core";
+import { batteryWord, graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView, pausedLabel } from "@rig/core";
 import { useApp, useTemp } from "../../state";
 import { useTip, type TipContent } from "../../components/Tip";
 import { shortType } from "../shared";
@@ -86,7 +86,7 @@ function weekOf(r: PartRow, learning: boolean, said: (r: PartRow, v: number) => 
 const steady = (r: PartRow) => r.usual != null && r.now != null && r.usual.lo === r.usual.hi && Math.round(r.usual.hi) === Math.round(r.now);
 
 /** The sentence over the list: how the PC is now, then what the week held. */
-function headline(view: PartsView, name: string, online: boolean, laptop: boolean) {
+function headline(view: PartsView, name: string, online: boolean, laptop: boolean, paused: string | null) {
   const label = (r: PartRow) => PLAIN[r.id]?.label.toLowerCase() ?? r.id;
   const slowing = view.rows.filter((r) => r.state === "slowing"), hot = view.rows.filter((r) => r.state === "hot" || r.state === "slowing");
   const above = view.rows.filter((r) => r.state === "above");
@@ -95,12 +95,13 @@ function headline(view: PartsView, name: string, online: boolean, laptop: boolea
   const doing = view.busyNow == null ? null : view.busyNow ? "working hard" : "resting";
   let title: string;
   if (!online) title = `${name} is offline, so these are its last readings`;
+  else if (paused) title = `${paused}, so these are ${name}'s last ones`;
   else if (hot.length) title = `Right now the ${and(hot.map(label))} ${hot.length > 1 ? "are" : "is"} ${slowing.length === hot.length ? "slowing down to stay safe" : "running hot"}`;
   // Only a processor runs at its limit by design, so there's one at most.
   else if (design.length && !above.length) title = `Right now ${name} is ${doing ?? "on"}, and the ${label(design[0])} is at its limit, as built`;
   else if (above.length) title = `Right now ${name} is ${doing ?? "on"}, and the ${and(above.map(label))} ${above.length > 1 ? "are" : "is"} above usual`;
   else title = doing ? `Right now ${name} is ${doing}, and every part is calm` : `Right now every part of ${name} is calm`;
-  const now = !online ? "" : view.busyNow === false ? "Nothing heavy is running." : view.busyNow ? "A game or something heavy is running." : "";
+  const now = !online || paused ? "" : view.busyNow === false ? "Nothing heavy is running." : view.busyNow ? "A game or something heavy is running." : "";
   let week: { text: string; look?: boolean };
   if (!view.usualWhen) week = { text: `Rig learns each part's usual from a few days of using ${laptop ? "the laptop" : name}.` };
   else if (ranHot.length === 1) {
@@ -168,7 +169,8 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
   const view = partByPart(pc, points ?? []);
   const loading = points == null;
   const laptop = pc.kind === "laptop";
-  const head = headline(view, pc.name, pc.online, laptop);
+  const paused = pausedLabel(pc);
+  const head = headline(view, pc.name, pc.online, laptop, paused);
   // Parts with nothing to read (and not just asleep) don't take a row each: they close the list in one quiet line.
   const blind = (r: PartRow) => r.state === "unread" && !pc.parts?.[r.id]?.asleep;
   const rows = view.rows.filter((r) => !blind(r));
@@ -182,7 +184,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
     <section className="f-pbp" aria-labelledby="f-pbp-title">
       <div className="pbp-head">
         <div className="pbp-top">
-          <div className="f-kicker">{pc.name}, part by part{pc.online && !loading && <span className="pbp-live"><i aria-hidden="true" />Live</span>}</div>
+          <div className="f-kicker">{pc.name}, part by part{pc.online && !paused && !loading && <span className="pbp-live"><i aria-hidden="true" />Live</span>}</div>
           <button type="button" className="f-link" onClick={() => ask(`What's normal for each part of ${pc.name}, and how close does it get to its limits?`)}>What's normal?<Go /></button>
         </div>
         <div className="pbp-says">

@@ -267,11 +267,14 @@ describe("LocalClient", () => {
     const before = reads;
     advance(2000); await client.tick();
     expect(reads).toBe(before);
-    // A read that fails while Windows is still busy is tried again with the next reading.
+    // A read that fails while Windows is still busy is tried again a minute later, not with every reading.
     mark = "after"; fail = true;
     advance(2000); await client.tick();
-    fail = false;
+    const tried = reads;
     advance(2000); await client.tick();
+    expect(reads).toBe(tried);
+    fail = false;
+    advance(60_000); await client.tick();
     expect(await driver()).toBe("NVIDIA 566.36");
     client.stop();
   });

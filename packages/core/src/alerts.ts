@@ -52,7 +52,7 @@ export interface AlertRule {
 const round = Math.round;
 
 /** At or above `on`, or above `off` while already holding: a problem starts at one line and ends below a lower one. */
-const over = (v: number, on: number, off: number, holding: boolean) => v >= (holding ? off : on);
+export const over = (v: number, on: number, off: number, holding: boolean) => v >= (holding ? off : on);
 
 interface Watched { key: "cpu" | "gpu"; name: string; limit: number; temp: Sensor | undefined; guess?: boolean }
 
@@ -295,17 +295,19 @@ export const alertRules: readonly AlertRule[] = [tooHot, fanStopped, hotterThanU
 
 // ----- Tracking -----
 
-export interface AlertTrack {
+export interface Track<T> {
   /** When a rule last reported this problem. */
   last: number;
   /** Set while the problem waits out its rule's hold: when this stretch of it began. */
   pending?: number;
-  /** Set while the alert shows. */
-  alert?: Alert;
+  /** Set while the problem shows. */
+  alert?: T & { since: string };
   /** When it last stopped showing, and the start time it had, so the same problem back within the cooldown carries on as the same alert. */
   ended?: number;
   endedSince?: string;
 }
+
+export type AlertTrack = Track<Omit<Alert, "since">>;
 
 /** What trackAlerts remembers between readings. Plain JSON, so it can be kept on disk. */
 export interface AlertState { tracks: Record<string, AlertTrack> }
@@ -325,7 +327,7 @@ export const alertTiming: AlertTiming = { clearMs: 2 * MIN, cooldownMs: 30 * MIN
 export type RuleFinding = AlertFinding & Pick<AlertRule, "kind" | "holdMs">;
 
 /** Ids that are showing or waiting out their hold. */
-export function holdingIds(state: AlertState): Set<string> {
+export function holdingIds(state: { tracks: Record<string, Track<unknown>> }): Set<string> {
   return new Set(Object.entries(state.tracks).filter(([, t]) => t.alert || t.pending != null).map(([id]) => id));
 }
 
@@ -341,34 +343,49 @@ export function sortAlerts(alerts: readonly Alert[]): Alert[] {
   return [...alerts].sort((a, b) => severityRank[a.severity] - severityRank[b.severity] || b.since.localeCompare(a.since));
 }
 
-/** Moves the alerts on by one reading's findings. */
-export function trackAlerts(state: AlertState, found: readonly RuleFinding[], now: number, timing: AlertTiming = alertTiming): { state: AlertState; alerts: Alert[] } {
-  const tracks: Record<string, AlertTrack> = {};
-  const reported = new Set(found.map((f) => f.id));
+/** A time this side of now: one kept from before the clock was set back would otherwise hold a problem on until the clock catches up. */
+const past = (t: number | undefined, now: number) => (t == null ? undefined : Math.min(t, now));
 
-  for (const [id, t] of Object.entries(state.tracks)) {
+/**
+ * The one way a problem starts and stops showing, for the alerts and for the findings about heat (steady.ts): it shows
+ * once it has lasted its hold, stays through a brief recovery, and is the same problem when it's back soon after.
+ */
+export function track<T extends { id: string }>(before: Record<string, Track<T>>, found: readonly (T & { holdMs: number; since?: number })[], now: number, timing: AlertTiming): Record<string, Track<T>> {
+  const tracks: Record<string, Track<T>> = {};
+  const reported = new Set(found.map((f) => f.id));
+  const held = Object.fromEntries(Object.entries(before).map(([id, t]) => [id, {
+    ...t, last: past(t.last, now)!, ...(t.pending != null ? { pending: past(t.pending, now) } : {}), ...(t.ended != null ? { ended: past(t.ended, now) } : {}),
+  } as Track<T>]));
+
+  for (const [id, t] of Object.entries(held)) {
     if (reported.has(id)) continue;
     if (t.alert && now - t.last < timing.clearMs) tracks[id] = t;
     else if (t.alert) tracks[id] = { last: t.last, ended: t.last, endedSince: t.alert.since };
     else if (t.ended != null && now - t.ended < timing.cooldownMs) tracks[id] = { last: t.last, ended: t.ended, endedSince: t.endedSince };
   }
 
-  for (const { since, holdMs, kind, ...f } of found) {
-    let old: AlertTrack | undefined = state.tracks[f.id];
-    // Not seen for a while (the app was closed, or the helper stopped answering): it ended when it was last seen.
-    if (old?.alert && now - old.last >= timing.clearMs) old = { last: old.last, ended: old.last, endedSince: old.alert.since };
-    if (old?.alert) { tracks[f.id] = { last: now, alert: { ...f, kind, since: old.alert.since } }; continue; }
+  for (const { since, holdMs, ...rest } of found) {
+    const f = rest as unknown as T;
+    let old: Track<T> | undefined = held[f.id];
+    // Not seen for a while (the app was closed, the PC slept, or the helper stopped answering): it ended when it was
+    // last seen, and one that was still waiting starts its wait again.
+    if (old && now - old.last >= timing.clearMs) old = old.alert ? { last: old.last, ended: old.last, endedSince: old.alert.since } : { ...old, pending: undefined };
+    if (old?.alert) { tracks[f.id] = { last: now, alert: { ...f, since: old.alert.since } }; continue; }
     const pending = old?.pending ?? now;
     const resumed = old?.ended != null && now - old.ended < timing.cooldownMs ? old.endedSince : undefined;
     if (now - pending >= holdMs) {
-      tracks[f.id] = { last: now, alert: { ...f, kind, since: resumed ?? new Date(since ?? pending).toISOString() } };
+      tracks[f.id] = { last: now, alert: { ...f, since: resumed ?? new Date(since ?? pending).toISOString() } };
     } else {
       tracks[f.id] = { last: now, pending, ...(resumed ? { ended: old!.ended, endedSince: resumed } : {}) };
     }
   }
+  return tracks;
+}
 
-  const next = { tracks };
-  return { state: next, alerts: sortAlerts(Object.values(tracks).flatMap((t) => (t.alert ? [t.alert] : []))) };
+/** Moves the alerts on by one reading's findings. */
+export function trackAlerts(state: AlertState, found: readonly RuleFinding[], now: number, timing: AlertTiming = alertTiming): { state: AlertState; alerts: Alert[] } {
+  const tracks = track<Omit<Alert, "since">>(state.tracks, found, now, timing);
+  return { state: { tracks }, alerts: sortAlerts(Object.values(tracks).flatMap((t) => (t.alert ? [t.alert] : []))) };
 }
 
 /** One reading: runs the rules against what's held from before, then tracks the result. */

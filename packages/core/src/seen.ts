@@ -7,11 +7,22 @@ const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
 
+/** The time by the person's clock, with the day once it isn't today. */
+const clock = (t: number, now: number) => new Date(t).toLocaleString(undefined, {
+  ...(new Date(t).toDateString() === new Date(now).toDateString() ? {} : { weekday: "short" }), hour: "numeric", minute: "2-digit",
+});
+
+/** "Readings paused since 2:02 PM" while a PC that's on has stopped sending readings, or null while they're live (or the PC is off). */
+export function pausedLabel(pc: Pick<PC, "online" | "pausedSince">, now = Date.now()): string | null {
+  const t = pc.online && pc.pausedSince ? Date.parse(pc.pausedSince) : NaN;
+  return Number.isNaN(t) ? null : `Readings paused since ${clock(t, now)}`;
+}
+
 /** "Online", "Last seen 3 hours ago", or the PC's own words when it sent words instead of a time. */
-export function seenLabel(pc: Pick<PC, "online" | "lastSync">, now = Date.now()): string {
+export function seenLabel(pc: Pick<PC, "online" | "lastSync" | "pausedSince">, now = Date.now()): string {
   const t = /^\d{4}-\d\d-\d\dT/.test(pc.lastSync) ? Date.parse(pc.lastSync) : NaN;
   if (Number.isNaN(t)) return pc.lastSync;
-  if (pc.online) return "Online";
+  if (pc.online) return pausedLabel(pc, now) ?? "Online";
   const d = Math.max(0, now - t);
   if (d < MIN) return "Last seen just now";
   if (d < HOUR) return `Last seen ${ago(Math.floor(d / MIN), "minute")}`;

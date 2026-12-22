@@ -5,6 +5,7 @@
 
 import { isOptaneModule } from "./optane";
 import type { Inventory, PCKind, Sensor, Snapshot } from "./telemetry";
+import { isSetting } from "./sensors";
 
 /**
  * The first sensor of this hardware and type whose name matches a pattern, trying the patterns in order. With `chip`,
@@ -94,7 +95,7 @@ export function mainDrive<D extends Inventory["disks"][number]>(inv: { disks: re
  */
 export function driveTemp(s: Snapshot | null | undefined, model: string, number?: number): Sensor | undefined {
   const key = model.trim().toLowerCase();
-  let mine = (s?.sensors ?? []).filter((x) => x.hw === "storage" && x.type === "temperature" && x.value != null && x.hwName.trim().toLowerCase() === key);
+  let mine = (s?.sensors ?? []).filter((x) => x.hw === "storage" && x.type === "temperature" && x.value != null && !isSetting(x) && x.hwName.trim().toLowerCase() === key);
   // Two drives of the same model share a name, so each takes the sensors under its own disk number ("/nvme/1/temperature/0"), never the other's.
   const numbers = new Set(mine.map(diskNumber).filter((n) => n != null));
   if (numbers.size > 1) mine = number == null ? [] : mine.filter((x) => diskNumber(x) === number);
@@ -116,7 +117,7 @@ export function mainDriveTemp(s: Snapshot | null | undefined, model: string | un
   const own = model ? driveTemp(s, model, number) : undefined;
   if (own) return own;
   const first = s?.sensors.find((x) => {
-    if (x.hw !== "storage" || x.type !== "temperature" || x.value == null) return false;
+    if (x.hw !== "storage" || x.type !== "temperature" || x.value == null || isSetting(x)) return false;
     const on = diskNumber(x);
     return number == null || on == null || on === number;
   });
@@ -292,3 +293,11 @@ export function throttlingHard(s: Snapshot | null | undefined): { now: number; t
   const sp = cpuSpeed(s);
   return sp && sp.now < sp.top * THROTTLE_SHARE ? sp : null;
 }
+
+/**
+ * How far under the line that started it a finding about a live reading has to fall before it ends (°C, or percent of
+ * memory), so one that sits near its line doesn't come and go. `holding` in HealthInput says which are showing.
+ */
+export const EASE = 3;
+/** At or over `on`, or over EASE under it for a finding that's already showing. */
+export const reached = (v: number, on: number, holding: boolean | undefined) => v >= (holding ? on - EASE : on);
