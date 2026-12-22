@@ -51,7 +51,8 @@ export function GameReady() {
   }
   const rows = readyRows({ read: load.read, gameMode: pc.settings?.gameMode, plans: pc.settings?.powerPlans, displays: pc.displays ?? [], kind: pc.kind });
   const v = readyVerdict(rows);
-  const todo = rows.filter((r) => !r.ready);
+  const counted = rows.filter((r) => !r.maybe);
+  const todo = counted.filter((r) => !r.ready);
   const change = (r: ReadyRow) => {
     if (!r.step) return;
     if (r.step.kind === "fix") void review([r.step], { by: "you", why: `You chose ${r.name} from Ready for games on the Games page.` });
@@ -65,21 +66,21 @@ export function GameReady() {
           <p className="muted gr-sub">{todo.length ? `${todo.length === 1 ? "One setting" : `${todo.length} settings`} could make games smoother. Each change shows what it is now first, and Undo puts it back.` : "Every setting Rig checks for games is set the way it suggests."}</p>
         </div>
         <ol className="gr-pips" aria-label={`${v.ready} of ${v.total} ready`}>
-          {rows.map((r) => <li key={r.id} className={r.ready ? "is-ready" : "is-look"} title={`${r.name}: ${r.ready ? "ready" : "worth a change"}`} />)}
+          {counted.map((r) => <li key={r.id} className={r.ready ? "is-ready" : "is-look"} title={`${r.name}: ${r.ready ? "ready" : "worth a change"}`} />)}
         </ol>
       </div>
       <ul className="gr-list">
         {rows.map((r) => {
           const made = madeBy(r, changes);
           return (
-            <li key={r.id} className={`gr-row ${r.ready ? "is-ready" : "is-look"}`}>
+            <li key={r.id} className={`gr-row ${r.ready ? "is-ready" : r.maybe ? "is-maybe" : "is-look"}`}>
               <span className="gr-dot" aria-hidden="true" />
               <div className="gr-name">
                 <b>{r.name}</b>
                 <span className="faint">{r.why}</span>
               </div>
               <div className="gr-vals">
-                <span className="sr-only">{r.ready ? "Ready: " : "Worth a change: "}</span>
+                <span className="sr-only">{r.ready ? "Ready: " : r.maybe ? "If your screen has it: " : "Worth a change: "}</span>
                 {r.suggest ? (
                   <>
                     <span className="gr-now">{r.now}</span>

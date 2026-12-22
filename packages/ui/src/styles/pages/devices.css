@@ -10,6 +10,7 @@
 .devices .rows > .row { padding-left: 20px; }
 .devices .rows > .row::before { content: ""; position: absolute; top: 20px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--good-mark); }
 .devices .rows > .row.mark-look::before { background: var(--look); }
+.devices .rows > .row.mark-hollow::before { border: 1.5px solid var(--text-3); background: transparent; }
 .devices-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .devices-foot p { margin: 0; font-size: 13px; }
 .devices-foot .btn { margin-left: calc(-1 * var(--hang)); }

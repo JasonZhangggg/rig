@@ -152,7 +152,10 @@ export const updateName = (u: { kb?: string; title: string }) => (u.kb ? `KB${u.
 /** Whether Rig preselects it: security updates and fixes yes; drivers, optional ones and feature updates are a choice. */
 export const preselected = (u: WaitingUpdate) => !u.settingsOnly && (u.kind === "security" || u.kind === "quality" || u.kind === "definition");
 
-/** The status line: "2 updates waiting, 1 needs a restart", "Up to date", "Paused until Dec 27". */
+/**
+ * The status line: "2 updates waiting, 1 needs a restart", "Up to date", "Paused until Dec 27". Only a pause needs a look:
+ * a waiting update is one Windows installs by itself, so the Windows updates row over it (safety.ts) says it's fine too.
+ */
 export function updatesHead(list: UpdateList | undefined, now = Date.now()): { text: string; tone: "ok" | "look" | "quiet" } {
   if (!list) return { text: "Not checked yet", tone: "quiet" };
   const offers = waitingNow(list);
@@ -161,7 +164,7 @@ export function updatesHead(list: UpdateList | undefined, now = Date.now()): { t
   const paused = pausedUntil(list, now);
   const waiting = n === 0 ? "Up to date" : `${n} update${n === 1 ? "" : "s"} waiting${restart ? `, ${restart} need${restart === 1 ? "s" : ""} a restart` : ""}`;
   if (paused) return { text: `Paused until ${dayWords(paused, now)}${n ? `: ${waiting}` : ""}`, tone: "look" };
-  return { text: waiting, tone: n === 0 ? "ok" : offers.some((u) => u.kind === "security") ? "look" : "quiet" };
+  return { text: waiting, tone: n === 0 ? "ok" : "quiet" };
 }
 
 /** Until when updates are paused, or null when they aren't (a pause that ended reads as none). */
@@ -183,7 +186,8 @@ export function agoWords(at: number, now = Date.now()): string {
   return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? `${days} days ago` : dayWords(at, now);
 }
 
-const clock = (h: number) => `${String(((h % 24) + 24) % 24).padStart(2, "0")}:00`;
+/** An hour of the day on the viewer's own clock: "5:00 PM", or "17:00" where that's how clocks read. */
+const clock = (h: number) => new Date(2000, 0, 1, ((h % 24) + 24) % 24).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** When Windows restarts for an update by itself: "Windows restarts for it outside your active hours (after 17:00)". */
 export function restartWhen(list: UpdateList | undefined): string {

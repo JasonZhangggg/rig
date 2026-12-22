@@ -68,6 +68,13 @@ export interface TimeLeft {
 }
 
 /** Minutes to fill from a level at a rate. Batteries slow down near full, so the last fifth is counted at half the rate. */
+/** How much of its first charge a full battery holds, in percent. A new one often holds a little over its rated size, which is still 100%. */
+export const batteryHolds = (b: { designWh?: number; fullWh?: number } | undefined): number | undefined =>
+  b?.designWh && b.fullWh ? Math.min(100, Math.round((b.fullWh / b.designWh) * 100)) : undefined;
+
+/** What the battery is doing, in a word or two. */
+export const batteryWord: Record<NonNullable<BatteryNow["state"]>, string> = { discharging: "On battery", charging: "Charging", plugged: "Plugged in" };
+
 function minutesToFull(level: number, fullWh: number, watts: number): number {
   const wh = (pct: number) => (pct / 100) * fullWh;
   const fast = level < 80 ? wh(80 - level) / watts : 0;

@@ -45,8 +45,11 @@ export function drivesLine(all: DriveMap[]) {
   const fresh = drives.filter((d) => d.blank).length;
   const set = drives.filter((d) => !d.blank);
   const free = set.reduce((n, d) => n + freeOf(d), 0), total = set.reduce((n, d) => n + totalOf(d), 0);
-  const sick = drives.filter((d) => d.health.sev !== "ok");
-  const health = sick.length ? `${sick.length === 1 ? sick[0].model : `${sick.length} drives`} ${sick.length === 1 ? "needs" : "need"} a look`
+  const sick = drives.filter((d) => d.health.sev === "warn" || d.health.sev === "bad");
+  // A drive that gives no health reading (many USB ones) isn't sick, and isn't called healthy either.
+  const unread = drives.filter((d) => d.health.sev === "info").length, well = drives.length - unread;
+  const health = !sick.length && unread ? (well ? `${well === 1 ? "1 drive" : `${well} drives`} healthy, ${unread} with no health reading` : "no health reading")
+    : sick.length ? `${sick.length === 1 ? sick[0].model : `${sick.length} drives`} ${sick.length === 1 ? "needs" : "need"} a look`
     : drives.length === 1 ? "healthy" : drives.length === 2 ? "both drives healthy" : `all ${drives.length} drives healthy`;
   return `${spaceText(free)} free of ${spaceText(total)}, ${health}${fresh ? `, ${fresh === 1 ? "a new drive" : `${fresh} new drives`} to set up` : ""}`;
 }
@@ -269,7 +272,7 @@ function LiveLine({ now, warm, temp }: { now: DriveNow; warm: boolean; temp: Ret
   if (now.temp != null) parts.push(warm ? <b key="t" className="num">{temp(now.temp)}</b> : temp(now.temp));
   if (now.link) {
     const s = now.link.slow;
-    if (!s) parts.push(now.link.text);
+    if (!s) parts.push(now.link.top ? `${now.link.text}, this board's fastest` : now.link.text);
     else {
       const [before, after] = now.link.text.split(s.now);
       parts.push(<span key="k">{before}<b>{s.now}</b> of {s.best}{after}</span>);

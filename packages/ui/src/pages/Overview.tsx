@@ -180,7 +180,7 @@ export function Overview() {
       case "safety": return <SafetyWidget {...props} />;
       case "week": return (
         <DayByDay
-          temps={week?.temps ?? null} evenings={week?.evenings ?? null} name={pc.name} kind={pc.kind} days={Number(o.days)} compact={compact}
+          temps={week?.temps ?? null} week={week?.days ?? null} name={pc.name} kind={pc.kind} days={Number(o.days)} compact={compact}
           games={o.games !== false} figure={o.figure !== false} summary={o.summary !== false}
         />
       );

@@ -143,6 +143,8 @@ public static class Security
             // The times themselves: the ages above are whole days since, so yesterday afternoon reads as 0, "today".
             signatureUpdatedAt = CimTime(Text(o, "AntivirusSignatureLastUpdated")),
             quickScanAt = CimTime(Text(o, "QuickScanEndTime")),
+            // The Safety tab says when it last scanned, quick or full, whichever was later, as Check for problems does.
+            fullScanAt = CimTime(Text(o, "FullScanEndTime")),
             mode = mode.Length > 0 ? mode : null,
         };
     }

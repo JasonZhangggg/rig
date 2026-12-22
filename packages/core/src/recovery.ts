@@ -6,6 +6,8 @@
 import type { DriveMap, PC } from "./model";
 import type { SafetyRow, SecurityFacts } from "./safety";
 import { machineWord } from "./machineWord";
+import { backupView } from "./backups";
+import { spaceText } from "./space";
 
 /** How an encrypted drive unlocks: Win32_EncryptableVolume's key protector types. `recovery-key` is the 48-digit recovery password. */
 export type KeyProtector = "tpm" | "tpm-pin" | "tpm-startup-key" | "tpm-pin-startup-key" | "recovery-key" | "startup-key" | "password" | "certificate" | "account" | "other";
@@ -179,20 +181,14 @@ function deadDrive(s: SecurityFacts | undefined, drives: DriveMap[] | undefined,
     return { state: "ok", line: "No files on the drives", why: "Windows, apps and games can be put back.", action, ask: `If a drive in my ${w} died, what would I lose?` };
   }
   const [first, ...rest] = sizes;
-  const line = `${first.gb.toLocaleString("en-US")} GB ${files ? "of your files" : "used"} on ${first.drive}${rest.length ? ` and ${list(rest.map((d) => `${d.gb.toLocaleString("en-US")} GB on ${d.drive}`))}` : ""}`;
-  const b = s?.backup;
-  const kept: string[] = [];
-  if (b?.oneDrive?.length) kept.push(`OneDrive keeps ${list(b.oneDrive)}, so those come back too.`);
-  if (b?.fileHistoryAt != null) kept.push(`File History copied your files ${agoWords(calendarDays(b.fileHistoryAt, now))}, so you'd lose only what changed since.`);
+  const line = `${spaceText(first.gb)} ${files ? "of your files" : "used"} on ${first.drive}${rest.length ? ` and ${list(rest.map((d) => `${spaceText(d.gb)} on ${d.drive}`))}` : ""}`;
   const ask = `If a drive in my ${w} died, what would I lose? It has ${line}.`;
-  if (!kept.length) {
-    if (!b || (b.oneDrive == null && b.fileHistoryAt == null)) {
-      return { state: "unknown", line, why: "Windows, apps and games can be put back. Rig couldn't read your backup, so it can't say whether your files would be.", action, ask };
-    }
-    return { state: "none", line, why: "Windows, apps and games can be put back, but nothing Rig saw keeps a copy of your files, so they'd be gone.", action, ask };
-  }
-  const other = b?.oneDrive?.length && b.fileHistoryAt == null ? " Other files would be gone." : "";
-  return { state: "ok", line, why: `Windows, apps and games can be put back. ${kept.join(" ")}${other}`, action, ask };
+  // Whether the files come back is the backup card's own judgement (backupView), so the two never disagree.
+  const v = backupView(s, now), oneDrive = s?.backup?.oneDrive ?? [];
+  const back = "Windows, apps and games can be put back.";
+  if (v.verdict === "unknown") return { state: "unknown", line, why: `${back} ${v.head.replace(/are backed up$/, "would be")}. ${v.line}`, action, ask };
+  if (v.verdict === "backedUp") return { state: "ok", line, why: `${back} File History copied your files ${agoWords(calendarDays(s!.backup!.fileHistoryAt!, now))}, so you'd lose only what changed since.`, action, ask };
+  return { state: v.verdict === "partly" ? "part" : "none", line, why: `${back} ${oneDrive.length ? `OneDrive keeps ${list(oneDrive)}. ` : ""}${v.line}`, action, ask };
 }
 
 const TITLES: Record<RecoveryId, string> = { restore: "Restore points", encryption: "Drive encryption", drive: "If a drive died" };

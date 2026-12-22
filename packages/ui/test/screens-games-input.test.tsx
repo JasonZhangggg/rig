@@ -37,9 +37,11 @@ const rowNamed = (list: HTMLElement, name: string) => within([...list.querySelec
 describe("Ready for games", () => {
   it("shows one verdict with a pip per check, each check's value now → what Rig suggests, and its Change", async () => {
     await open("games");
-    const section = await screen.findByRole("region", { name: "Ready for games: 2 of 7" }, { timeout: 4000 });
-    const pips = within(section).getByRole("list", { name: "2 of 7 ready" });
-    expect([...pips.children].map((li) => li.className)).toEqual(["is-ready", "is-look", "is-look", "is-look", "is-look", "is-ready", "is-look"]);
+    const section = await screen.findByRole("region", { name: "Ready for games: 2 of 6" }, { timeout: 4000 });
+    const pips = within(section).getByRole("list", { name: "2 of 6 ready" });
+    expect([...pips.children].map((li) => li.className)).toEqual(["is-ready", "is-look", "is-look", "is-look", "is-ready", "is-look"]);
+    // Rig can't tell whether the screen has G-SYNC or FreeSync, so its row is offered but not counted as missing.
+    expect(rowNamed(section.querySelector(".gr-list") as HTMLElement, "Variable refresh rate").getByText(/^If your screen has it:/)).toBeTruthy();
     const list = section.querySelector(".gr-list") as HTMLElement;
     const vals = (name: string) => rowNamed(list, name).getByText((_t, el) => !!el?.classList.contains("gr-vals")).textContent;
     expect(vals("Game Mode")).toBe("Ready: On");
@@ -51,7 +53,7 @@ describe("Ready for games", () => {
 
   it("turns on Variable refresh rate on Rig's card under its row, then the row is ready and offers Undo", async () => {
     const client = await open("games");
-    const section = await screen.findByRole("region", { name: "Ready for games: 2 of 7" }, { timeout: 4000 });
+    const section = await screen.findByRole("region", { name: "Ready for games: 2 of 6" }, { timeout: 4000 });
     const list = section.querySelector(".gr-list") as HTMLElement;
     fireEvent.click(rowNamed(list, "Variable refresh rate").getByRole("button", { name: "Change" }));
     const card = within(await screen.findByRole("region", { name: /Variable refresh rate/ }, { timeout: 4000 }));
@@ -61,7 +63,7 @@ describe("Ready for games", () => {
     const row = rowNamed(after.querySelector(".gr-list") as HTMLElement, "Variable refresh rate");
     expect(row.getByText("On")).toBeTruthy();
     fireEvent.click(row.getByRole("button", { name: "Undo" }));
-    expect(await screen.findByRole("region", { name: "Ready for games: 2 of 7" }, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Ready for games: 2 of 6" }, { timeout: 4000 })).toBeTruthy();
     const changes = await client.changes("demo-atlas");
     expect(changes[0]).toMatchObject({ status: "undone", title: "Variable refresh rate: On" });
   }, 20_000);

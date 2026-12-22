@@ -9,6 +9,9 @@ const at = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(y, 
 const now = at(2026, 12, 20, 15, 30);
 const G = 1024 ** 3;
 
+/** A time of day as this clock writes it, in the zone and language the tests run in. */
+const clock = (h: number, m: number) => new Date(2026, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
 describe("restore points", () => {
   it("says what made each one: Rig, Windows Update, a driver, an app, or Windows on its own", () => {
     expect(pointSource({ name: "Rig: before a change", type: 12 })).toBe("rig");
@@ -24,23 +27,23 @@ describe("restore points", () => {
   });
 
   it("names a moment the way a timeline reads it", () => {
-    expect(pointWhen(at(2026, 12, 20, 9, 5), now)).toBe("Today 09:05");
-    expect(pointWhen(at(2026, 12, 19, 14, 2), now)).toBe("Yesterday 14:02");
-    expect(pointWhen(at(2026, 12, 21, 14, 2), now)).toBe("Tomorrow 14:02");
-    expect(pointWhen(at(2026, 12, 17, 8, 0), now)).toBe("Thu 08:00");
-    expect(pointWhen(at(2026, 12, 3, 8, 0), now)).toBe("Dec 3 08:00");
-    expect(pointWhen(at(2025, 11, 3, 8, 0), now)).toBe("Nov 3, 2025 08:00");
+    expect(pointWhen(at(2026, 12, 20, 9, 5), now)).toBe(`Today ${clock(9, 5)}`);
+    expect(pointWhen(at(2026, 12, 19, 14, 2), now)).toBe(`Yesterday ${clock(14, 2)}`);
+    expect(pointWhen(at(2026, 12, 21, 14, 2), now)).toBe(`Tomorrow ${clock(14, 2)}`);
+    expect(pointWhen(at(2026, 12, 17, 8, 0), now)).toBe(`Thu ${clock(8, 0)}`);
+    expect(pointWhen(at(2026, 12, 3, 8, 0), now)).toBe(`Dec 3 ${clock(8, 0)}`);
+    expect(pointWhen(at(2025, 11, 3, 8, 0), now)).toBe(`Nov 3, 2025 ${clock(8, 0)}`);
   });
 
   it("says when Windows will make the next one instead of offering a button that does nothing", () => {
     const r: RestorePointFacts = { newestAt: at(2026, 12, 20, 14, 2) };
     expect(nextPointAt(r, now)).toBe(at(2026, 12, 21, 14, 2));
-    expect(waitLine(r, now)).toBe("Windows made one today 14:02 and makes at most one a day, so a new one can be made from tomorrow 14:02. The one it has is there to go back to.");
+    expect(waitLine(r, now)).toBe(`Windows made one today ${clock(14, 2)} and makes at most one a day, so a new one can be made from tomorrow ${clock(14, 2)}. The one it has is there to go back to.`);
     expect(nextPointAt({ newestAt: at(2026, 12, 19, 14, 0) }, now)).toBeNull();
     expect(waitLine({ newestAt: at(2026, 12, 19, 14, 0) }, now)).toBeNull();
     // SystemRestorePointCreationFrequency: 0 means no wait, other values in minutes.
     expect(nextPointAt({ ...r, everyMinutes: 0 }, now)).toBeNull();
-    expect(waitLine({ newestAt: at(2026, 12, 20, 15, 0), everyMinutes: 120 }, now)).toMatch(/makes at most one every 2 hours, so a new one can be made from today 17:00\./);
+    expect(waitLine({ newestAt: at(2026, 12, 20, 15, 0), everyMinutes: 120 }, now)).toContain(`makes at most one every 2 hours, so a new one can be made from today ${clock(17, 0)}.`);
     expect(nextPointAt({}, now)).toBeNull();
   });
 
@@ -65,7 +68,7 @@ describe("restore points", () => {
     expect(nativeRows(op)).toEqual([["Newest restore point", "As it is now", "A new one, now"]]);
     const d = new Date(), p = (n: number) => String(n).padStart(2, "0");
     const today = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} 09:05`;
-    expect(nativeRows(op, "C: no restore points yet", `C: newest restore point #1 made ${today}`)).toEqual([["Newest restore point", "None yet", "Today 09:05"]]);
+    expect(nativeRows(op, "C: no restore points yet", `C: newest restore point #1 made ${today}`)).toEqual([["Newest restore point", "None yet", `Today ${clock(9, 5)}`]]);
     expect(nativeRows({ name: "restorePoint", action: "turnOn" }, "C: System Protection off", "C: System Protection on")).toEqual([["System Protection", "Off", "On"]]);
   });
 
@@ -82,7 +85,7 @@ describe("restore points", () => {
     expect(rollbackFacts("PC", 2).map((f) => f.what)).toContain("2 changes Rig made after it are taken back too.");
     expect(rollbackFacts("laptop", 0).map((f) => f.what)).not.toContain(expect.stringMatching(/changes Rig made/));
     const steps = rollbackSteps({ at: at(2026, 12, 19, 14, 2), name: "Installed Microsoft Teams" }, now);
-    expect(steps[3]).toBe("Pick the one from yesterday 14:02, \"Installed Microsoft Teams\". Scan for affected programs shows what will be removed.");
+    expect(steps[3]).toBe(`Pick the one from yesterday ${clock(14, 2)}, "Installed Microsoft Teams". Scan for affected programs shows what will be removed.`);
     expect(rollbackSteps({ at: now, name: "" }, now, false)[1]).toBe("Open Start, type rstrui and press Enter, then choose Yes when Windows asks.");
   });
 

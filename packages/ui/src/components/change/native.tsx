@@ -1044,7 +1044,7 @@ const fileHistory: NativePart<FileHistoryOp> = {
   title: (op) => FILE_HISTORY_WORDS.title(op.drive),
   where: (op, read) => {
     const drive = read?.split("\n").find((l) => /^[A-Z]:\\/.test(l));
-    return [{ label: "Copies to", value: drive ? drive.replace(/: Windows can copy to it,?/, ",") : `${op.drive}:` }];
+    return [{ label: "Copies to", value: drive ? drive.replace(/: Windows can copy to it,?/, ",").replace(/([\d,]+) GB free/, (_, gb: string) => `${spaceText(Number(gb.replace(/,/g, "")))} free`) : `${op.drive}:` }];
   },
   changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
   more: (op, read, _pcName, _look, word = "PC") => {

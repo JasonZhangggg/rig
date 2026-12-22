@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { EveningDay, PlayFrom, WeekEvenings } from "@rig/core";
 import { CardHead, EmptyNote, clockSpan, hours, useBox, useGrowOnce, weekday } from "./parts";
-import { Key, WarmMark, hourLabel, ranFor, spoken, useWeek, weekGames } from "./sittings";
+import { Key, WarmMark, hourLabel, hoursPlayed, ranFor, spoken, useWeek, weekGames } from "./sittings";
 import { Dials } from "./WeekDials";
 
 /** How the week draws: a calendar of blocks, or a clock dial a day. Dashboards saved in an older style load as the calendar (layout.ts). */
@@ -220,7 +220,7 @@ export function WeekCard({ week, recorded, name, days: count = 7, background = t
   const opens = week?.opens ?? 18;
   const days = (week?.days ?? []).slice(-Math.max(1, count)).map((d) => ({ ...d, sessions: d.sessions.filter((s) => s.kind !== "background" || (background && s.hours >= SLIVER)) }));
   const any = days.some((d) => d.sessions.length);
-  const sum = days.flatMap((d) => d.sessions).filter((s) => s.kind !== "background").reduce((n, s) => n + s.hours, 0);
+  const sum = hoursPlayed(days);
   const said = words(opens, count, name, recorded);
   const Chart = style === "clock" ? Dials : Calendar;
   return (

@@ -10,7 +10,7 @@
 // and a difference between two as a bare "5°", so tempsInText (alertInUnit)
 // can show it in °F with differences scaled but not offset.
 
-import { spaceText } from "./space";
+import { fullMeans, isRecoveryVolume, spaceText } from "./space";
 import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, limitByDesign, summaryLine } from "./health";
 import { cardChip, chipSensorName, gpuLimitKnown, limitText, throttlingHard } from "./limits";
@@ -158,15 +158,15 @@ const driveFull: AlertRule = {
   description: "Less than a tenth of it is free.",
   holdMs: 0,
   check: ({ inv, holding }) => inv.volumes.flatMap((v): AlertFinding[] => {
-    if (v.sizeGb <= 0) return [];
+    if (v.sizeGb <= 0 || isRecoveryVolume(v)) return [];
     const id = `drive-full:${v.letter}`;
     const free = v.freeGb / v.sizeGb;
     if (free >= (holding.has(id) ? DRIVE_CLEAR : DRIVE_FULL)) return [];
     return [{
       id, part: "ssd", severity: free < DRIVE_CRITICAL ? "bad" : "warn",
       title: `Drive ${v.letter} is nearly full`,
-      detail: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. Windows slows down and updates can fail when a drive is this full.`,
-      ask: `Drive ${v.letter} only has ${round(v.freeGb)} GB free. What can I safely remove?`,
+      detail: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. ${fullMeans(v.letter)}`,
+      ask: `Drive ${v.letter} only has ${spaceText(v.freeGb)} free. What can I safely remove?`,
       covers: [`vol-${v.letter}`],
       figure: { value: round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: round(v.sizeGb) } },
     }];

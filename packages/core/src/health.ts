@@ -5,6 +5,8 @@ import { HISTORY_WINDOW_MS, type HealthPart, type Issue, type Severity } from ".
 import { diagnose, STABILITY, WEAR_CRITICAL, WEAR_LOW, type Finding, type HealthInput } from "./diagnose";
 import { boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuLimitKnown, gpuTemp, limitText, mobileChip, throttlingHard } from "./limits";
 import { safetyFindings } from "./safety";
+import { batteryHolds } from "./battery";
+import { fullMeans, isRecoveryVolume, spaceText } from "./space";
 import { machineWord } from "./machineWord";
 import { findSensor, ramSensor, type Inventory, type PCKind } from "./telemetry";
 import { suggestedOff } from "./startup";
@@ -16,7 +18,6 @@ import { clearlyHeavy, perHourText, sleepCause, sleepsOf, sleepWhenSaid } from "
 export type { Finding, HealthInput } from "./diagnose";
 export { cpuLimit, cpuTemp, gpuLimit, gpuTemp } from "./limits";
 
-const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 
 /** Processor load at or under this, in percent, counts as at rest; at or over BUSY_LOAD as working hard. */
 export const REST_LOAD = 30;
@@ -119,10 +120,11 @@ export function findings(input: HealthInput): Finding[] {
 
   // Storage: each opens the storage map's Free up space list.
   for (const v of inv.volumes) {
+    if (isRecoveryVolume(v)) continue;
     // Unrounded, so 9.6% free is "nearly full" here as in the alert.
     const free = v.sizeGb > 0 ? (v.freeGb / v.sizeGb) * 100 : 100;
-    if (free < 10) add({ id: `vol-${v.letter}`, category: "Storage", weight: 25, severity: "warn", title: `Drive ${v.letter} is nearly full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${Math.round(v.freeGb)} GB free of ${Math.round(v.sizeGb)} GB. Windows slows down and updates can fail below 10% free.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `Drive ${v.letter} only has ${Math.round(v.freeGb)} GB free. What can I safely remove?` });
-    else if (free < 15) add({ id: `vol-${v.letter}`, category: "Storage", weight: 8, severity: "info", title: `Drive ${v.letter} is getting full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${Math.round(v.freeGb)} GB free of ${Math.round(v.sizeGb)} GB.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `How can I free up space on drive ${v.letter}?` });
+    if (free < 10) add({ id: `vol-${v.letter}`, category: "Storage", weight: 25, severity: "warn", title: `Drive ${v.letter} is nearly full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. ${fullMeans(v.letter)}`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `Drive ${v.letter} only has ${spaceText(v.freeGb)} free. What can I safely remove?` });
+    else if (free < 15) add({ id: `vol-${v.letter}`, category: "Storage", weight: 8, severity: "info", title: `Drive ${v.letter} is getting full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `How can I free up space on drive ${v.letter}?` });
   }
   // Life left as the drive reports it. 80% left still means years of use, so only the last fifth counts.
   for (const d of inv.disks) {
@@ -162,8 +164,8 @@ export function findings(input: HealthInput): Finding[] {
 
   // Battery wear
   const b = inv.battery;
-  if (b?.designWh && b.fullWh) {
-    const wear = Math.min(100, pct(b.fullWh, b.designWh));
+  const wear = batteryHolds(b);
+  if (b && wear != null) {
     // The replacement is on the battery's own Upgrade tab: the Upgrades page lists parts to buy, and a laptop's are only storage.
     if (wear < BATTERY_REPLACE) add({ id: "battery", category: "Battery", weight: 30, severity: "warn", confidence: "sure", evidence: [`Holds ${b.fullWh} Wh of its original ${b.designWh} Wh${b.cycles ? ` after ${b.cycles} charge cycles` : ""}`], title: `Battery holds ${wear}% of its original charge`, figure: { value: wear, unit: "%", at: "of its first charge" }, body: "Most people replace it around this point. Rig can find the right part for your model.", action: "See replacement", part: "battery", go: "pc", tab: "upgrade" });
   }

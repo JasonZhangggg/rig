@@ -506,9 +506,11 @@ describe("My PC", () => {
     const { partsSummary } = await import("../src/pages/PCPage");
     expect(partsSummary([], "Desk PC", true)).toBe("Rig hasn't read Desk PC's parts yet. They show up here once the Rig app on Desk PC sends its first reading.");
     const hot = { type: "Graphics card", name: "RTX", warn: true, temp: 90, specs: [], manual: [], modelSource: "generic" as const };
-    // In Rig's calm words, as everywhere else: it needs a look, not "has a warning".
-    expect(partsSummary([hot], "Desk PC", true)).toBe("Graphics card needs a look. Open it to see why.");
-    expect(partsSummary([hot, { ...hot, type: "Battery" }], "Desk PC", true)).toBe("2 parts need a look: graphics card, battery.");
+    // What needs a look is counted and named as Home counts it, whatever is found on the parts.
+    expect(partsSummary([hot], "Desk PC", true, "c", ["Drive C: is nearly full", "Graphics card runs hotter than it used to"])).toBe("2 things need a look. Drive C: is nearly full.");
+    expect(partsSummary([{ ...hot, warn: false }], "Desk PC", true, "c", ["Drive C: is nearly full"])).toBe("Drive C: is nearly full.");
+    // A part still hot with its finding marked done isn't called fine.
+    expect(partsSummary([hot], "Desk PC", true)).toBe("Graphics card is running warm at 90°C.");
     expect(partsSummary([{ ...hot, limit: 88 }], "Desk PC", true)).toBe("Graphics card is at 90°C, 2° over its 88°C limit.");
     // A card whose maker publishes no limit gets the usual figure for cards like it, said as that.
     expect(partsSummary([{ ...hot, limit: 88, limitGuess: true }], "Desk PC", true)).toBe("Graphics card is at 90°C, 2° over the 88°C where cards like it usually slow down.");

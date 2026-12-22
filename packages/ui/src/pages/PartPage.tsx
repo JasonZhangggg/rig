@@ -371,9 +371,9 @@ function statusLine(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"],
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Each fan's speed, from the part's rows ("Fan 1", "773 rpm"). */
+/** Each fan's speed, from the part's rows ("Fan 1", "773 rpm"), the graphics card's ("Graphics 1") included, as the list under it has them. */
 function fanFigures(part: Part) {
-  return part.specs.filter(([k, v]) => /rpm/.test(v) && /fan/i.test(k)).map(([k, v]) => ({ name: k, rpm: Number(v.replace(/[^\d]/g, "")) || 0, text: v }));
+  return part.specs.filter(([, v]) => /rpm/.test(v)).map(([k, v]) => ({ name: k, rpm: Number(v.replace(/[^\d]/g, "")) || 0, text: v }));
 }
 
 const lowerFirst = (t: string) => (/^(Yesterday|Today|Earlier|Last)\b/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
@@ -576,8 +576,10 @@ function Driver({ id, part, actionsOnly }: { id: string; part: Part; actionsOnly
 
 /** Memory: which slots hold a stick, its specs, then the upgrade worth making. */
 function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["list"]> }) {
+  const { pc } = useApp();
   const board = useBoardShape();
   const inUnit = useTempText();
+  const sticks = spec(part, "Slots used");
   const mem = useUsage(board).find((g) => g.key === "memory");
   const used = mem?.slots.filter((s) => s.state === "used").length ?? 0;
   const slots: TableRow = mem && !part.soldered
@@ -590,7 +592,8 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
           {mem.note && <p className="bu-note">{mem.note}</p>}
         </>
       ) }
-    : { key: "slots", name: "Slots", under: <p className="bu-note">{part.soldered ? "Soldered to the board, so it can't be upgraded." : "Rig shows which slots hold a stick once the Rig app sends the board's details."}</p> };
+    : { key: "slots", name: "Slots", under: <p className="bu-note">{part.soldered ? "Soldered to the board, so it can't be upgraded." : part.builtIn ? "Most likely built into the board. Its manual says for sure."
+      : pc.kind === "laptop" ? (sticks ? `${sticks} slots hold a stick.` : "Rig couldn't read how many slots it has.") : "Rig shows which slots hold a stick once the Rig app sends the board's details."}</p> };
   return (
     <div className="bu">
       {/* How much is in use leads the page as its sentence and bar, and the slots filled sit under the name and in the

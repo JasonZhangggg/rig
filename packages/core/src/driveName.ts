@@ -1,5 +1,6 @@
 // What a drive is called on screen: its maker and product name, read from the model string the drive gives Windows.
 import type { Disk } from "./telemetry";
+import { isOptaneModule, isOptanePair, optaneModuleName, optanePairName } from "./optane";
 
 const kindName: Record<Disk["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
 
@@ -209,6 +210,9 @@ export function diskKey(disks: readonly Pick<Disk, "model" | "number">[], d: Pic
 
 export function driveName(d: Pick<Disk, "model" | "media" | "pciVendor"> & { sizeGb?: number }, o: { size?: boolean } = {}): string {
   const m = d.model.trim();
+  // An Optane module, or the pair it makes with a drive, by the name on its box, with the size that says.
+  if (isOptaneModule(m)) return o.size === false ? optaneModuleName(m).replace(/ \d+ GB$/, "") : optaneModuleName(m);
+  if (isOptanePair(m)) return optanePairName(m);
   const sized = (name: string, gb?: number) => (o.size !== false && gb && gb > 0 ? `${name} ${driveSize(gb)}` : name);
   const digits = (m.match(/\d/g) ?? []).length;
   const raw = !m || /^0x/i.test(m) || (!/\s/.test(m) && m.length >= 20 && digits >= m.length / 3);

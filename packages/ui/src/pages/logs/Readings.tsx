@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, partByPart, recorded, type Range as HistoryRange, type Recorded, type RecordedPoint, type Recording, type RecordingInfo } from "@rig/core";
+import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, mainDriveSensor, partByPart, recorded, type Range as HistoryRange, type Recorded, type RecordedPoint, type Recording, type RecordingInfo } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useData, useHistory, useHistoryRead, useStillPC, useUI } from "../../state";
@@ -170,7 +170,7 @@ function ReadingsView() {
     if (logged) {
       if (!recs) return { r: null, from, to, title, source: "", empty: "Loading the recording…", loading: true };
       if (dayRead.failed) return { r: null, from, to, title, source: "", failed: dayRead.retry };
-      const all = recs.length ? recorded(recs.length === 1 ? recs[0] : joinRecordings(recs), pc.parts?.gpu?.chip, pc.kind) : null;
+      const all = recs.length ? recorded(recs.length === 1 ? recs[0] : joinRecordings(recs), pc.parts?.gpu?.chip, pc.kind, mainDriveSensor(full)) : null;
       const inRange = all ? all.points.filter((p) => p.t >= from && p.t <= to) : [];
       const r = all && { ...all, points: thin(inRange, from, to - from) };
       const first = r?.points[0]?.t ?? from, last = r?.points.at(-1)?.t ?? to;

@@ -6,7 +6,7 @@
 // shows wherever the safety facts do; the buttons only in the Rig app on the PC itself.
 
 import { useState } from "react";
-import { agoText, backupDrives, backupView, driveOf, FILE_HISTORY_WORDS, OPEN_BACKUP_WORDS, type BackupDrive, type CoverState, type DriveMap, type SecurityFacts } from "@rig/core";
+import { agoText, backupDrives, backupView, driveOf, FILE_HISTORY_WORDS, OPEN_BACKUP_WORDS, spaceText, type BackupDrive, type CoverState, type DriveMap, type SecurityFacts } from "@rig/core";
 import { InlineStep } from "../../components/InlineStep";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
@@ -111,7 +111,7 @@ export function Backups() {
 
 /** One drive File History could copy to: its letter and name, free space, and whether it lives inside the PC. */
 function DriveButton({ d, on, onPick }: { d: BackupDrive; on: boolean; onPick: () => void }) {
-  const free = d.freeGb != null ? `${Math.round(d.freeGb).toLocaleString("en-US")} GB free` : `${Math.round(d.sizeGb).toLocaleString("en-US")} GB`;
+  const free = d.freeGb != null ? `${spaceText(d.freeGb)} free` : spaceText(d.sizeGb);
   return (
     <button type="button" className={on ? "bk-drive is-on" : "bk-drive"} aria-pressed={on} onClick={onPick} aria-label={`Turn on File History to ${d.letter}: ${d.label}, ${free}`}>
       <b>{d.letter}:</b> <span>{d.label}</span> <span className="faint">{free}{d.external ? " · external" : " · inside this PC"}</span>

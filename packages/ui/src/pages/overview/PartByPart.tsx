@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView } from "@rig/core";
+import { batteryWord, graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView } from "@rig/core";
 import { useApp, useTemp } from "../../state";
 import { useTip, type TipContent } from "../../components/Tip";
 import { shortType } from "../shared";
@@ -23,7 +23,6 @@ const PLAIN: Record<string, { label: string }> = {
 };
 
 /** What a battery is doing, in a word or two. */
-export const batteryWord: Record<NonNullable<BatteryView["state"]>, string> = { discharging: "On battery", charging: "Charging", plugged: "Plugged in" };
 
 /** A model without the chip maker's brand words, which the kind of part already says: "RTX 4070 SUPER", "Ryzen 7 7800X3D". */
 const shortModel = (name: string) => name.replace(/\((R|TM)\)/gi, "").replace(/^(NVIDIA|AMD|Intel)\s+/i, "").replace(/^GeForce\s+/i, "").replace(/\s+/g, " ").trim();

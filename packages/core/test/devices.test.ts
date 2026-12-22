@@ -75,7 +75,8 @@ describe("device findings", () => {
   it("puts problems first, then speed, then the rest", () => {
     const fs = deviceFindings([screen(), { kind: "bluetooth", name: "Mouse", id: "b", batteryPercent: 5 }, { kind: "mouse", name: "Pad", id: "m", problem: 10 }]);
     expect(fs.map((f) => f.what)).toEqual(["problem", "refresh", "battery", "hdr"]);
-    expect(devicesSummary(fs)).toBe("4 things need a look");
+    // The refresh rate and HDR are worth knowing, not wrong.
+    expect(devicesSummary(fs)).toBe("2 things need a look");
     expect(devicesSummary([])).toBe("Nothing needs a look");
   });
 });

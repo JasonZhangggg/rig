@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
-import { HOT_MARGIN, cpuLimitByDesign, type BatteryView, type PCKind, type PartsView, type Recorded, type SensorType } from "@rig/core";
+import { batteryWord, HOT_MARGIN, cpuLimitByDesign, type BatteryView, type PCKind, type PartsView, type Recorded, type SensorType } from "@rig/core";
 import { useTip, type TipContent } from "../../components/Tip";
 import { useTemp } from "../../state";
-import { ASLEEP, bandAt, batteryWord } from "../overview/PartByPart";
+import { ASLEEP, bandAt } from "../overview/PartByPart";
 import { value } from "./Lanes";
 import { momentText } from "./words";
 

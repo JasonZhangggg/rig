@@ -2,9 +2,9 @@
 // played, and how warm the graphics card (or the processor) ran while it did.
 // Pure, like the home charts, so the desktop, the website and the demo agree.
 
-import { HOT_MARGIN, highest, median, ranHot, tempSubject, values, windowRuns, type InsightContext, type TempSubject } from "./insights";
+import { gameRuns, HOT_MARGIN, highest, median, ranHot, tempSubject, values, type InsightContext, type TempSubject } from "./insights";
 import { asPlayed } from "./history";
-import { HISTORY_WINDOW_MS, type HistoryPoint } from "./model";
+import type { HistoryPoint } from "./model";
 
 const HOUR = 36e5;
 
@@ -68,20 +68,16 @@ export interface GameLibrary {
   hours: number;
 }
 
-const playedAt = (p: HistoryPoint) => p.game ?? null;
-
 /** Every game in the points, most played first. Pass the points of the range to describe; points after ctx.now are left out. */
 export function gameLibrary(points: readonly HistoryPoint[], ctx: InsightContext): GameLibrary {
   const past = points.filter((p) => p.t <= ctx.now).map(asPlayed);
   const subject = tempSubject(past, ctx.kind);
   const limit = ctx.limits[subject];
   const read = (p: HistoryPoint) => p[subject];
-  const names = [...new Set(past.map(playedAt).filter((g): g is string => !!g))];
+  const runs = gameRuns(past, ctx.now);
 
-  const games = names.map((name): GameStats => {
-    const sessions = windowRuns(past, (p) => p.game === name).map((run): GameSession => {
-      const from = run[0].t;
-      const to = Math.min(run[run.length - 1].t + HISTORY_WINDOW_MS, ctx.now);
+  const games = [...new Set(runs.map((r) => r.name))].map((name): GameStats => {
+    const sessions = runs.filter((r) => r.name === name).map(({ from, to, points: run }): GameSession => {
       return { from, to, hours: (to - from) / HOUR, typical: median(values(run, read)), peak: highest(values(run, read)), hot: ranHot(run, ctx), points: run };
     });
     const mine = sessions.flatMap((s) => s.points);

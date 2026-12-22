@@ -284,6 +284,11 @@ export class DemoClient implements RigClient {
   private disks = new Map<string, DiskSetupOp>();
   /** When Scan now last ran on each demo PC. */
   private scans = new Map<string, DemoScans>();
+  /** Defender's scan times in the demo PC's settings, the ones its Check for problems reads. */
+  private scanned(facts: SystemFacts, inv: Inventory, scans: DemoScans) {
+    const { quickScanAt, fullScanAt } = demoCheckup(inv, scans, Date.now()).defender ?? {};
+    if (facts.security?.defender) facts.security = { ...facts.security, defender: { ...facts.security.defender, quickScanAt, fullScanAt } };
+  }
 
   /**
    * `newDrive` fits Atlas with a second NVMe SSD that isn't set up yet (the website's ?demo&newdrive). `optane` adds Forge,
@@ -312,7 +317,9 @@ export class DemoClient implements RigClient {
         source: { events: async (since) => demoEvents(inv.machine.kind, Date.now(), since), processes: async () => demoProcesses(inv, Date.now()) },
         onChange: () => { const p = this.pcs[inv.machine.id]; if (p) recListeners.forEach((cb) => cb(this.recordingList(p))); },
       });
-      return { inv: structuredClone(inv), facts: freshSecurity(structuredClone(facts), Date.now()), id, dust, dayMax: {}, changes: [], alerts: emptyAlertState(), recorder, recListeners, scan: demoScan(inv, Date.now() - 3 * 36e5, false, full), moves: [], bootAt: Date.now() - 5 * 36e5, ...(full ? { full } : {}) };
+      const fresh = freshSecurity(structuredClone(facts), Date.now());
+      this.scanned(fresh, inv, {});
+      return { inv: structuredClone(inv), facts: fresh, id, dust, dayMax: {}, changes: [], alerts: emptyAlertState(), recorder, recListeners, scan: demoScan(inv, Date.now() - 3 * 36e5, false, full), moves: [], bootAt: Date.now() - 5 * 36e5, ...(full ? { full } : {}) };
     };
     this.pcs = {
       // Atlas's owner already told Rig which graphics card it is, since Windows' ids don't name it, and which cooler: a
@@ -1238,7 +1245,11 @@ export class DemoClient implements RigClient {
     demoRestoreApplied(p.facts, card.key, now);
     if (card.key === "restorePoint:make") reply.result = { ...reply.result, before, after: newestLine(points()) };
     if (step.kind === "native" && step.op.name === "windowsUpdate") this.updateApplied(p, step.op, reply.undo.id);
-    if (step.kind === "native" && step.op.name === "defenderScan") this.scans.set(id, { ...this.scans.get(id), [step.op.scan]: now });
+    if (step.kind === "native" && step.op.name === "defenderScan") {
+      const scans = { ...this.scans.get(id), [step.op.scan]: now };
+      this.scans.set(id, scans);
+      this.scanned(p.facts, p.inv, scans);
+    }
     const fhOp = step.kind === "native" && step.op.name === "fileHistory" ? step.op : null;
     if (fhOp) this.fileHistoryNow(id, { state: "on", target: `${fhOp.drive}:\\`, targetName: p.inv.volumes.find((v) => v.letter === `${fhOp.drive}:`)?.label });
     // The restart happens once its minute is up, unless Cancel stops it.

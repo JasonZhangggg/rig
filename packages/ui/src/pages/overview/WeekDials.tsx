@@ -104,7 +104,7 @@ export function Dials({ days, opens, grow }: { days: EveningDay[]; opens: PlayFr
       <ul className="evd-dials" aria-label={label} {...marks.groupProps}>
         {evenings.map((e, i) => {
           const hot = e.sittings.some((x) => x.hot && x.tone !== "background");
-          const played = e.sittings.some((x) => x.tone !== "background");
+          const played = e.played > 0;
           return (
             <li key={e.day} className={`evd-dial${e.today ? " today" : ""}${e.sittings.length ? "" : " none"}${i ? "" : " named"}`} style={{ "--i": i } as CSSProperties}>
               <span className="evd-face">

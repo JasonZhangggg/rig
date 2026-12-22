@@ -279,6 +279,9 @@ function uses(list: PrivacyRaw[], what: "camera" | "microphone", now: number): D
 
 // ----- The verdict -----
 
+/** When Defender last scanned, quick or full, whichever was later. */
+export const lastScanAt = (d: { quickScanAt?: number; fullScanAt?: number }): number | undefined => Math.max(d.quickScanAt ?? 0, d.fullScanAt ?? 0) || undefined;
+
 /** "today", "yesterday", "3 days ago", "on Nov 2". */
 export function dayAgo(t: number, now: number): string {
   const mid = (x: number) => { const d = new Date(x); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -302,7 +305,7 @@ export function checkupView(raw: CheckupRaw | null | undefined, now = Date.now()
   const extensions = Array.isArray(r.extensions) ? r.extensions.map(extensionOf).filter((x): x is Extension => !!x).sort((a, b) => Number(!!b.flag) - Number(!!a.flag) || a.browser.localeCompare(b.browser) || a.name.localeCompare(b.name)) : null;
   const privacy = Array.isArray(r.privacy) ? { camera: uses(r.privacy, "camera", now), microphone: uses(r.privacy, "microphone", now) } : null;
 
-  const lastScan = Math.max(quickScanAt ?? 0, fullScanAt ?? 0) || undefined;
+  const lastScan = lastScanAt({ quickScanAt, fullScanAt });
   const openThreats = threats?.filter((t) => t.tone === "bad") ?? [];
   const recent = threats?.filter((t) => t.at != null && now - t.at <= 30 * DAY) ?? [];
   const oddStarts = autoruns?.filter((a) => a.flag && !a.microsoft) ?? [];

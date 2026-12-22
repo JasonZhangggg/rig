@@ -28,6 +28,8 @@ export interface DriveLink {
   text: string;
   /** What it runs below: the generation ("PCIe 3.0 of 4.0") or the lanes ("x2 of x4"). */
   slow?: { now: string; best: string; why: string };
+  /** The drive could go faster, but no slot on this board could: nothing to do about it. */
+  top?: true;
 }
 
 /** Where drives slow themselves down or wear faster: the same table the alerts and Part by part use. */
@@ -44,15 +46,27 @@ export function shortDriveName(d: Pick<DriveMap, "model" | "soldGb" | "media">) 
   return d.soldGb ? `${rest} ${driveSize(d.soldGb)}` : rest;
 }
 
+/** Boards whose chipset and the processors made for it run PCIe 3.0 at most, by the chipset in their name: Intel's 100 to 300 series, AMD's 300 and 400 series and A520. */
+const GEN3_BOARD = /(?:^|[^A-Z0-9])(?:[HB]110|[HBQZ]1[57]0|[HBQZ]2[57]0|B365|[HBQZ]3[1679]0|[ABX]3[257]0|[BX]4[57]0|A520|X[23]99)(?![0-9])/i;
+
+/** The fastest PCI Express generation any M.2 slot on the board runs, when Rig knows: from its slots' own record, else its chipset. */
+export function boardDriveGen(board: Pick<BoardShape, "model" | "items"> | undefined): number | undefined {
+  const gens = (board?.items ?? []).filter((i) => i.kind === "m2").map((i) => i.spec?.gen);
+  if (gens.length && gens.every((g) => g != null)) return Math.max(...(gens as number[]));
+  return board && GEN3_BOARD.test(board.model) ? 3 : undefined;
+}
+
 const pcie = (gen: number) => `PCIe ${gen}.0`;
 
 /**
  * The link in words, and what it runs below when it does: a lower generation, fewer lanes, or both. slotGen is the
  * fastest generation the slot it's in runs, when the board says: a drive faster than its slot is already at its best.
+ * boardGen is the fastest any of the board's slots runs, so a drive with nowhere faster to go isn't called slow.
  */
-export function driveLink(link: PciLink, name: string, slotGen?: number): DriveLink {
+export function driveLink(link: PciLink, name: string, slotGen?: number, boardGen?: number): DriveLink {
   const text = [link.gen ? pcie(link.gen) : "PCIe", `x${link.lanes}`].join(" ");
-  const bestGen = link.maxGen && slotGen ? Math.min(link.maxGen, slotGen) : link.maxGen;
+  const holds = slotGen ?? boardGen;
+  const bestGen = link.maxGen && holds ? Math.min(link.maxGen, holds) : link.maxGen;
   const gen = !!(link.gen && bestGen && link.gen < bestGen);
   const lanes = link.lanes < link.maxLanes;
   const slower = "so it reads and loads slower than it could";
@@ -68,7 +82,7 @@ export function driveLink(link: PciLink, name: string, slotGen?: number): DriveL
     return { text, slow: { now: `x${link.lanes}`, best: `x${link.maxLanes}`,
       why: `${name} runs on ${link.lanes} ${link.lanes === 1 ? "lane" : "lanes"} of its ${link.maxLanes}, ${slower}. Boards often share lanes between slots.` } };
   }
-  return { text };
+  return { text, ...(link.gen && link.maxGen && boardGen && link.gen < link.maxGen && link.gen >= boardGen ? { top: true as const } : {}) };
 }
 
 /**
@@ -80,6 +94,7 @@ export function drivesNow(drives: readonly DriveMap[], board?: BoardShape): Driv
   const known = board && board.source !== "generic" && board.source !== "estimated" ? board : undefined;
   const inside = drives.map((d, index) => ({ d, index })).filter(({ d }) => !d.external && d.model !== "Other drives");
   const places = known ? placeDrives(inside.map(({ d, index }) => ({ ...d, index })), known) : [];
+  const fastest = boardDriveGen(known ?? (board && { model: board.model, items: [] }));
   const m2 = known?.items.filter((i) => i.kind === "m2").length ?? 0;
   const same = (d: DriveMap) => inside.filter((x) => x.d.model === d.model).length > 1;
   const rows = inside.map(({ d, index }) => {
@@ -93,7 +108,7 @@ export function drivesNow(drives: readonly DriveMap[], board?: BoardShape): Driv
       ...(slot && m2 > 1 ? { slotGuessed: true } : {}),
       ...(d.temp != null && !same(d) ? { temp: d.temp } : {}),
       ...(d.lifeLeft != null ? { lifeLeft: d.lifeLeft } : {}),
-      ...(d.link ? { link: driveLink(d.link, short, slot?.spec?.gen) } : {}),
+      ...(d.link ? { link: driveLink(d.link, short, slot?.spec?.gen, fastest) } : {}),
     } as DriveNow;
   });
   // Two lines that read the same say where each sits, so a check under them says which drive it means.
@@ -101,6 +116,6 @@ export function drivesNow(drives: readonly DriveMap[], board?: BoardShape): Driv
     const twin = rows.filter((x) => x.short === r.short).length > 1;
     if (!twin) return r;
     const short = `${r.short} ${r.slot && r.slot !== "Drive bay" ? `in ${r.slot}` : `(drive ${i + 1})`}`;
-    return { ...r, short, ...(r.link ? { link: driveLink(drives[r.index].link!, short, (known?.items.find((x) => x.name === r.slot))?.spec?.gen) } : {}) };
+    return { ...r, short, ...(r.link ? { link: driveLink(drives[r.index].link!, short, (known?.items.find((x) => x.name === r.slot))?.spec?.gen, fastest) } : {}) };
   });
 }
