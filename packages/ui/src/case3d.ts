@@ -49,6 +49,23 @@ function sheet(kit: Kit, w: number, h: number, color: string, holes: { key: stri
 }
 
 /**
+ * A mesh front facing +z, its dust filter behind it as real ones have: what's right behind it, the fans, shows faintly
+ * and the rest of the inside doesn't. The filter is painted before the mesh (scene.ts facePanels keeps their order).
+ */
+function meshFront(kit: Kit, w: number, h: number, color: string, holes: Parameters<typeof sheet>[4], o: Parameters<typeof sheet>[5] = {}) {
+  const g = new THREE.Group();
+  // The case's own colour with little light on it, so its holes read darker than the steel round them in any theme:
+  // metal takes hardly any of the lamps' light, and a small envI hardly any of the room's.
+  const filter = new THREE.Mesh(new THREE.PlaneGeometry(w, h), kit.M(color, { op: 0.8, side: THREE.DoubleSide, metal: 0.9, rough: 1, envI: 0.3 }));
+  filter.position.z = -0.012;
+  filter.castShadow = false;
+  const mesh = sheet(kit, w, h, color, holes, o);
+  mesh.renderOrder = 1;
+  g.add(filter, mesh);
+  return g;
+}
+
+/**
  * Glass that keeps its reflections, framed by `border` (the printed black edge on many side panels, on the inside of the
  * pane). Its cut edges show as a thin green-grey line, as tempered glass does, so the pane has a thickness.
  */
@@ -279,7 +296,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   if (look === "north") {
     // Walnut slats over a black mesh, in a black steel frame
     const { side, bar, y0, y1, xs } = northSlats(W, H);
-    const back = sheet(kit, W - 2 * side + 0.02, y1 - y0 + 0.02, "#111113", { key: "north-mesh", per: 40, size: 0.3 });
+    const back = meshFront(kit, W - 2 * side + 0.02, y1 - y0 + 0.02, "#111113", { key: "north-mesh", per: 40, size: 0.3 });
     back.position.set(0, (y0 + y1) / 2, D / 2 - 0.02);
     front.add(back);
     front.add(span(-W / 2, W / 2, 0.05, y0, D / 2 - 0.04, D / 2, body, 0.006));
@@ -300,8 +317,9 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
     name.position.set(-0.07, 0.085, D / 2 + 0.001);
     front.add(name);
   } else {
-    const mesh = sheet(kit, W - 0.1, H - 0.1, bodyColor, { key: `front-${look}`, per: look === "h5-flow" ? 30 : 16, size: look === "h5-flow" ? 0.28 : 0.32 });
-    mesh.position.set(0, H / 2, D / 2 + 0.005);
+    // Its edges reach into the frame, so no slit opens between them.
+    const mesh = meshFront(kit, W - 0.08, H - 0.1, bodyColor, { key: `front-${look}`, per: look === "h5-flow" ? 30 : 16, size: look === "h5-flow" ? 0.28 : 0.32 });
+    mesh.position.set(0, H / 2 + 0.01, D / 2 + 0.005);
     front.add(mesh);
     for (const [x0, x1, y0, y1] of [[-W / 2, W / 2, 0.05, 0.1], [-W / 2, W / 2, H - 0.05, H], [-W / 2, -W / 2 + 0.05, 0.05, H], [W / 2 - 0.05, W / 2, 0.05, H]]) front.add(span(x0, x1, y0, y1, D / 2 - 0.03, D / 2 + 0.01, body, 0.006));
     if (look === "h5-flow") {
