@@ -424,11 +424,11 @@ function usePartLede(id: string, part: Part): PartLedeData {
     // Past or close to the limit is said in words, not only by the number's color.
     const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} where ${part.limitGuess ? "cards like it usually slow down" : "it slows itself down"}` : "";
     // The limit is the bar's to mark, and the sentence says it once the part runs near it.
-    return { say: <>{now} now{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</> };
+    return { say: <>{now} {pausedLabel(pc) ? "at the last reading" : "now"}{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</> };
   }
   // A part with no week of history: the reading against its limit, where it has one, and its hottest today.
   return {
-    say: <>{now} now{loadBit}{runs}{part.limit ? `, ${limitWords(part.temp, part.limit, unit, part.limitGuess)}` : ""}.{part.tempMax !== undefined && part.tempMax > part.temp && <> Its hottest today was <N>{temp(part.tempMax)}</N>.</>}</>,
+    say: <>{now} {pausedLabel(pc) ? "at the last reading" : "now"}{loadBit}{runs}{part.limit ? `, ${limitWords(part.temp, part.limit, unit, part.limitGuess)}` : ""}.{part.tempMax !== undefined && part.tempMax > part.temp && <> Its hottest today was <N>{temp(part.tempMax)}</N>.</>}</>,
   };
 }
 
