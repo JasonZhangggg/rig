@@ -111,7 +111,7 @@ export function demoEvents(kind: Inventory["machine"]["kind"], now: number, sinc
     { t: at(9, 7, 55), log: "System", source: "Microsoft-Windows-Kernel-Power", id: 41, level: "critical", message: "The system has rebooted without cleanly shutting down first. This error could be caused if the system stopped responding, crashed, or lost power unexpectedly." },
     { t: at(12, 18, 3), log: "System", source: "Service Control Manager", id: 7031, level: "error", message: "The Steam Client Service service terminated unexpectedly. It has done this 1 time(s)." },
     { t: at(15, 21, 47), log: "System", source: "Microsoft-Windows-WHEA-Logger", id: 19, level: "warning", message: "A corrected hardware error has occurred. Reported by component: Processor Core. Error Source: Corrected Machine Check." },
-    { t: at(21, 13, 20), log: "System", source: "disk", id: 153, level: "warning", message: "The IO operation at logical block address 0x1a2b3c for Disk 1 (PDO name: \\Device\\00000041) was retried." },
+    { t: at(29, 13, 20), log: "System", source: "disk", id: 153, level: "warning", message: "The IO operation at logical block address 0x1a2b3c for Disk 1 (PDO name: \\Device\\00000041) was retried." },
   ];
   return list.filter((e) => e.t >= sinceMs && e.t <= now).sort((a, b) => b.t - a.t);
 }
