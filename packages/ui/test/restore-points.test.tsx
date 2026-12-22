@@ -44,8 +44,8 @@ describe("Restore points", () => {
     expect(rows.map((r) => r.querySelector(".rp-src")?.textContent)).toEqual(["Windows Update", "Driver install", "Windows checkpoint", "Rig"]);
     expect(rows.map((r) => r.querySelector(".rp-name")?.textContent)).toEqual(["Windows Modules Installer", "Installed NVIDIA Graphics Driver 566.36", "Scheduled Checkpoint", "Rig: before a change"]);
     // Within a week a point is named by its weekday and time, then by its date.
-    expect(rows[0].querySelector(".rp-when")?.textContent).toMatch(/^[A-Z][a-z]{2} \d{2}:\d{2}$/);
-    expect(rows[3].querySelector(".rp-when")?.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})? \d{2}:\d{2}$/);
+    expect(rows[0].querySelector(".rp-when")?.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}:\d{2}\s[AP]M$/);
+    expect(rows[3].querySelector(".rp-when")?.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})? \d{1,2}:\d{2}\s[AP]M$/);
     // Each was made at its own time of day, as on a real PC.
     const clocks = rows.map((r) => r.querySelector(".rp-when")?.textContent?.slice(-5));
     expect(new Set(clocks).size).toBe(4);
@@ -76,14 +76,14 @@ describe("Restore points", () => {
     // Reading first changed nothing.
     expect(await client.changes("demo-atlas")).toHaveLength(before);
     await apply(card);
-    expect(await s.findByText(/^Windows made a restore point: Today \d{2}:\d{2}\. It's at the top of the list/, {}, { timeout: 4000 })).toBeTruthy();
-    await waitFor(async () => expect((await items())[0].querySelector(".rp-when")?.textContent).toMatch(/^Today \d{2}:\d{2}$/));
+    expect(await s.findByText(/^Windows made a restore point: Today \d{1,2}:\d{2}\s[AP]M\. It's at the top of the list/, {}, { timeout: 4000 })).toBeTruthy();
+    await waitFor(async () => expect((await items())[0].querySelector(".rp-when")?.textContent).toMatch(/^Today \d{1,2}:\d{2}\s[AP]M$/));
     const top = (await items())[0];
     expect(top.querySelector(".rp-src")?.textContent).toBe("Rig");
     expect(top.querySelector(".rp-name")?.textContent).toBe("Rig: made from the Safety tab");
     // Windows makes at most one a day, so Rig says when instead of offering a button that would do nothing.
     expect(s.queryByRole("button", { name: "Make one now" })).toBeNull();
-    expect(s.getByText(/^Windows made one today \d{2}:\d{2} and makes at most one a day, so a new one can be made from tomorrow \d{2}:\d{2}\./)).toBeTruthy();
+    expect(s.getByText(/^Windows made one today \d{1,2}:\d{2}\s[AP]M and makes at most one a day, so a new one can be made from tomorrow \d{1,2}:\d{2}\s[AP]M\./)).toBeTruthy();
     const made = await client.changes("demo-atlas");
     expect(made).toHaveLength(before + 1);
     expect(made[0]).toMatchObject({ title: "Made a restore point", by: "you", status: "applied" });

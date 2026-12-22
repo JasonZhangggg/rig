@@ -39,7 +39,9 @@ describe("Ready for games", () => {
     await open("games");
     const section = await screen.findByRole("region", { name: "Ready for games: 2 of 6" }, { timeout: 4000 });
     const pips = within(section).getByRole("list", { name: "2 of 6 ready" });
-    expect([...pips.children].map((li) => li.className)).toEqual(["is-ready", "is-look", "is-look", "is-look", "is-look", "is-ready", "is-look"]);
+    expect([...pips.children].map((li) => li.className)).toEqual(["is-ready", "is-look", "is-look", "is-look", "is-ready", "is-look"]);
+    // Rig can't tell whether the screen has G-SYNC or FreeSync, so its row is offered but not counted as missing.
+    expect(rowNamed(section.querySelector(".gr-list") as HTMLElement, "Variable refresh rate").getByText(/^If your screen has it:/)).toBeTruthy();
     const list = section.querySelector(".gr-list") as HTMLElement;
     const vals = (name: string) => rowNamed(list, name).getByText((_t, el) => !!el?.classList.contains("gr-vals")).textContent;
     expect(vals("Game Mode")).toBe("Ready: On");
@@ -57,7 +59,7 @@ describe("Ready for games", () => {
     const card = within(await screen.findByRole("region", { name: /Variable refresh rate/ }, { timeout: 4000 }));
     expect(await card.findByText("Not set (Windows decides)", {}, { timeout: 4000 })).toBeTruthy();
     await apply(card);
-    const after = await screen.findByRole("region", { name: "Ready for games: 3 of 6" }, { timeout: 4000 });
+    const after = await screen.findByRole("region", { name: "Ready for games: 3 of 7" }, { timeout: 4000 });
     const row = rowNamed(after.querySelector(".gr-list") as HTMLElement, "Variable refresh rate");
     expect(row.getByText("On")).toBeTruthy();
     fireEvent.click(row.getByRole("button", { name: "Undo" }));

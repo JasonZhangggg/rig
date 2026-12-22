@@ -34,6 +34,9 @@ let pace = 1;
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; pace = DemoClient.pace; DemoClient.pace = 0; });
 afterEach(() => { cleanup(); DemoClient.pace = pace; });
 
+/** An hour as this clock writes it. */
+const clock = (h: number) => new Date(2026, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }).replace(/\s/g, " ");
+
 describe("Windows Update on the Safety tab", () => {
   it("says how many wait and need a restart, tags each by kind, and ticks the security update and the fix to begin with", async () => {
     await openSafety();
@@ -41,7 +44,7 @@ describe("Windows Update on the Safety tab", () => {
     expect(s.getByText("3 updates waiting, 1 needs a restart").className).toBe("chip warn");
     // An update installed yesterday waits for a restart, and Windows does it outside the active hours.
     expect(s.getByText(/^Restart to finish$/)).toBeTruthy();
-    expect(s.getByText(/after 17:00 and before 08:00, or restart when it suits you\.$/)).toBeTruthy();
+    expect(s.getByText((_, el) => el?.tagName === "SPAN" && el.textContent!.replace(/\s/g, " ").endsWith(`after ${clock(17)} and before ${clock(8)}, or restart when it suits you.`))).toBeTruthy();
     const rows = await waitingRows();
     expect(rows.map((r) => r.querySelector(".wu-title")?.textContent)).toEqual(["2026-12 Cumulative Update", "2026-12 Cumulative Update for .NET Framework 3.5 and 4.8.1", "Realtek Semiconductor Corp. - MEDIA - 6.0.9739.1"]);
     expect(rows.map((r) => r.querySelector(".wu-tag")?.textContent)).toEqual(["Security", "Fix", "Driver"]);
