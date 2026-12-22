@@ -1,7 +1,7 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity, spaceText } from "@rig/core";
+import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, playWeek, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity, spaceText } from "@rig/core";
 import { useActions, useApp, useData, useHistory, useMachineWord, useTemp } from "../../state";
 import { useEvents } from "../Logs";
 import { ago, hours } from "../games/words";
@@ -353,7 +353,11 @@ export function GamesWidget(props: WidgetProps) {
   const points = useHistory(range);
   const { kind } = pc;
   const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name;
-  const lib = useMemo(() => (points ? gameLibrary(points, insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu } } })) : null), [points, kind, cpu, gpu, cpuName]);
+  const lib = useMemo(() => {
+    if (!points) return null;
+    const ctx = insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu } } });
+    return gameLibrary(range === "7d" ? playWeek(points, ctx) : points, ctx);
+  }, [points, range, kind, cpu, gpu, cpuName]);
   const rates = useFrameRates(on(opts, "fps"));
   const when = range === "7d" ? "this week" : "this month";
   const open = () => go("games");

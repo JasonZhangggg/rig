@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixedOffset, insightContext, fanTrend, weekEvenings, weekTemps, type HistoryPoint, type InsightContext, type UtcOffset } from "../src";
+import { fixedOffset, gameLibrary, insightContext, fanTrend, playWeek, sumPlay, weekEvenings, weekStory, weekTemps, type HistoryPoint, type InsightContext, type UtcOffset } from "../src";
 
 // New York in November: five hours behind UTC.
 const ny = fixedOffset(-300);
@@ -133,7 +133,28 @@ describe("weekEvenings", () => {
     ];
     const e = weekEvenings(pts, ctx());
     expect(e.days[5].sessions.map((s) => [s.start, s.hours, s.game, s.kind])).toEqual([[1, 2, "Slay the Spire 2", "played"], [4, 0.5, "Slay the Spire 2", "played"]]);
-    expect(e.hours).toBe(2.5);
+    // The bars are as long as the sittings; the hours played leave the half-hour break out, as the Games page does.
+    expect(e.hours).toBeCloseTo(2, 10);
+    expect(e.days[5].sessions[0].play).toEqual([{ name: "Slay the Spire 2", hours: 1.5 }]);
+  });
+
+  it("gives one figure for hours played this week to Home, the Games page and Logs", () => {
+    const pts = [
+      ...week,
+      // Before the week began at 6 AM on Wednesday: last week's, on every page.
+      ...windows("2026-11-10T21:00", "2026-11-10T23:00", game("Balatro", 50)), ...windows("2026-11-11T01:00", "2026-11-11T03:00", game("Balatro", 50)),
+      // An afternoon, a break, two games back to back, and heavy work with no game that ran hot.
+      ...windows("2026-11-15T14:00", "2026-11-15T15:00", game("Balatro", 50)), ...windows("2026-11-15T15:30", "2026-11-15T16:30", game("Balatro", 50)),
+      ...windows("2026-11-15T16:30", "2026-11-15T17:10", game("Counter-Strike 2", 72)), ...windows("2026-11-14T10:00", "2026-11-14T11:00", { busy: true, cpu: 95, gpu: 40 }),
+    ].sort((a, b) => a.t - b.t).filter((p, i, all) => all[i + 1]?.t !== p.t);
+    const c = ctx();
+    const games = gameLibrary(playWeek(pts, c), c), days = weekEvenings(pts, c, 6);
+    expect(games.hours).toBeCloseTo(3 + 2 + 4.5 + 1.5 + 2 + 2 / 3, 10);
+    expect(days.hours).toBeCloseTo(games.hours, 10);
+    expect(weekStory({ points: pts }, c).figures.played.now).toBeCloseTo(games.hours, 10);
+    // Game by game too.
+    const byGame = sumPlay(days.days.flatMap((d) => d.sessions).flatMap((s) => s.play));
+    for (const g of games.games) expect(byGame.find((x) => x.name === g.name)!.hours).toBeCloseTo(g.hours, 10);
   });
 
   it("doesn't call a session hot for a processor built to run at its limit, working as built", () => {

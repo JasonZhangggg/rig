@@ -48,6 +48,8 @@ export interface Part {
   /** Its temperature, as shown, is hot enough to need a look. Never set for anything else found on the part. */
   warn?: boolean;
   soldered?: boolean;
+  /** Memory most likely soldered to the board, though the modules don't say so (solderedMemory). */
+  builtIn?: true;
   specs: [string, string][];
   manual: [string, string][];
   driver?: Driver;
@@ -203,6 +205,8 @@ export interface PC {
   nickname: string;
   os: string;
   health: number;
+  /** The game in front at the last reading, by history's own rule (gameInFront). Missing: none. */
+  game?: string;
   /** ISO time of the last reading or sync. */
   seenAt?: string;
   lastSync: string;
@@ -295,7 +299,7 @@ export interface BoardFacts {
 }
 
 /** What a PC reads moment to moment: these change with nearly every reading. */
-export type LivePCKey = "health" | "seenAt" | "lastSync" | "online" | "stats" | "breakdown" | "fans" | "alerts" | "readings" | "drives" | "battery";
+export type LivePCKey = "health" | "game" | "seenAt" | "lastSync" | "online" | "stats" | "breakdown" | "fans" | "alerts" | "readings" | "drives" | "battery";
 export type LivePartKey = "temp" | "tempMax" | "load" | "clock" | "fan" | "warn";
 /** A row of a part's specs that is a live reading (memory in use, power drawn, a fan's speed), not a fact about the part. */
 export const liveSpec = ([label, value]: [string, string]) => label === "In use" || label === "Drawing now" || / rpm$/.test(value);

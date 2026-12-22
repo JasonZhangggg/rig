@@ -10,6 +10,7 @@ import { findSensor } from "./telemetry";
 import { cpuTemp, gpuSensor, gpuTemp, mobileChip } from "./limits";
 import { DRIVE_SLOWS } from "./diagnose";
 import { shortDriveName } from "./drivesNow";
+import { graphicsWord } from "./machineWord";
 
 // ----- What can be asked for -----
 
@@ -240,19 +241,20 @@ export function helperStart(req: TestRequest): HelperTestStart {
 }
 
 const TARGET_WORDS: Record<LoadTarget, string> = { cpu: "processor", gpu: "graphics card", both: "processor and graphics card" };
-export const targetWords = (t: LoadTarget) => TARGET_WORDS[t];
+/** The part or parts a load test works. A laptop's graphics are chips on its board, not a card. */
+export const targetWords = (t: LoadTarget, kind?: PC["kind"]) => TARGET_WORDS[t].replace("graphics card", graphicsWord(kind).toLowerCase());
 
 /** A test's name on a card or a row: "Speed test of C: (990 PRO 2 TB)", "Load test: processor, 3 minutes". */
-export function testTitle(req: TestRequest, pc: Pick<PC, "drives">): string {
+export function testTitle(req: TestRequest, pc: Pick<PC, "drives"> & { kind?: PC["kind"] }): string {
   if (req.kind === "disk") {
     const d = driveOfLetter(pc, req.drive);
     return `Speed test of ${req.drive}:${d ? ` (${shortDriveName(d)})` : ""}`;
   }
-  return `Load test: ${TARGET_WORDS[req.target]}, ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}`;
+  return `Load test: ${targetWords(req.target, pc.kind)}, ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}`;
 }
 
 /** What a test does to the PC, said before it starts: the lines the card shows beside its Start button. */
-export function testCost(req: TestRequest): { changes: string; uses: string; stop: string } {
+export function testCost(req: TestRequest, kind?: PC["kind"]): { changes: string; uses: string; stop: string } {
   if (req.kind === "disk") {
     return {
       changes: "Changes nothing: Rig writes a 1 GB file, reads it back and deletes it.",
@@ -262,7 +264,7 @@ export function testCost(req: TestRequest): { changes: string; uses: string; sto
   }
   return {
     changes: "Changes nothing: no setting or file.",
-    uses: `Works your ${TARGET_WORDS[req.target]} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm; save your work first.`,
+    uses: `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm; save your work first.`,
     stop: "Stop it any time. Rig also stops it by itself if a part gets hotter than it's made for.",
   };
 }

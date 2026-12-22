@@ -13,7 +13,7 @@ import { diskKey, driveName } from "./driveName";
 import { optaneOf } from "./optane";
 import { withDriveFacts } from "./smart";
 import { memoryMaker, partNumberOf } from "./memoryMaker";
-import { batteryView, type PowerNow } from "./battery";
+import { batteryHolds, batteryView, batteryWord, type PowerNow } from "./battery";
 import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
 import { solderedMemory } from "./shop";
@@ -24,6 +24,7 @@ import { cpuFanOf, dutyOf, fanSeen } from "./fanRole";
 import { bootSummary, cleanBoots } from "./boot";
 import { graphicsWord, machineWord } from "./machineWord";
 import { makerName } from "./manualParts";
+import { gameInFront } from "./history";
 import { boardTemp as boardTempOf, coolestPart, unplugged } from "./boardTemp";
 
 const mediaText: Record<Disk["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
@@ -158,11 +159,13 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   };
 
   // Graphics
-  const dgpu = graphicsCard(inv), chip = cardChip(inv);
+  const dgpu = graphicsCard(inv), chip = cardChip(inv), game = gameInFront(snap, chip);
   if (dgpu) {
     // Its own readings only: on a laptop with two graphics chips, the built-in one's are not the card's.
     const gt = gpuTemp(snap, chip);
     const asleep = laptop && chip != null && !gt && gpuAsleep(snap, chip);
+    // The fastest of its fans, the figure its Ports tab, Fans and Home give.
+    const cardFan = maxOf(snap, (s) => s.hw === "gpu" && s.type === "fan" && (chip == null || s.hwName === chipSensorName(snap?.sensors, chip)));
     // NVIDIA's published limit for this chip where Rig has it; otherwise a cautious figure for its maker's cards, said as one.
     const gLim = gpuLimit(dgpu.vendor, dgpu.name), gKnown = gpuLimitKnown(dgpu.vendor, dgpu.name);
     // The processor's own graphics, which Windows lists only while it's turned on, said beside the card it isn't.
@@ -173,7 +176,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       maker: chipMaker[dgpu.vendor], model: dgpu.name.replace(/\s*\((TM|R)\)/gi, "").replace(/^(NVIDIA|AMD|Intel)\s+/i, ""),
       temp: round(gt?.value), tempMax: gt ? round(Math.max(dayMax[gt.id] ?? 0, gt.value ?? 0)) : undefined, limit: gLim, ...(gKnown ? {} : { limitGuess: true }),
       load: round(gpuLoad(snap, chip)?.value), clock: ghz(gpuSensor(snap, "clock", /core/i, chip)?.value),
-      fan: round(gpuSensor(snap, "fan", undefined, chip)?.value), warn: runsHot("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}),
+      fan: round(cardFan), warn: runsHot("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}),
       specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), gKnown ? ["Slows down at", `${gLim}°C`] as [string, string] : ["Usual limit", `About ${gLim}°C`] as [string, string],
         ...(builtIn ? [["Built-in graphics", builtIn.name.replace(/\((TM|R)\)|[®™]/gi, "").replace(/\s+/g, " ").trim()] as [string, string]] : [])],
       manual: [],
@@ -214,7 +217,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${memoryMaker(m.modules[0]) ? ` ${memoryMaker(m.modules[0])}` : ""}`
       : `${gb(m.totalMb)} GB`,
     type: "Memory", modelSource: "generic", temp: round(memTemp?.value), load: round(memLoad?.value),
-    ...(onBoard === "reported" ? { soldered: true } : {}),
+    ...(onBoard === "reported" ? { soldered: true } : onBoard ? { builtIn: true as const } : {}),
     specs: [
       ["Total", `${gb(m.totalMb)} GB`],
       ...(speed ? [["Speed", `${speed} MT/s`] as [string, string]] : []),
@@ -277,7 +280,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     parts.chassis = { name: madeBy(inv.machine.manufacturer, inv.machine.model), type: "Laptop", modelSource: "generic", maker: inv.machine.manufacturer || undefined, model: inv.machine.model || undefined, specs: [["Maker", makerName(inv.machine.manufacturer) || inv.machine.manufacturer], ["Model", inv.machine.model]], manual: [] };
     const b = inv.battery;
     if (b) {
-      const wear = b.designWh && b.fullWh ? Math.round((b.fullWh / b.designWh) * 100) : undefined;
+      const wear = batteryHolds(b);
       parts.battery = {
         name: b.designWh ? `${Math.round(b.designWh)} Wh battery` : "Battery", type: "Battery", modelSource: "generic",
         specs: [...(wear != null ? [["Capacity now", `${b.fullWh!.toFixed(1)} Wh of ${Math.round(b.designWh! * 10) / 10} Wh (${wear}%)`] as [string, string]] : []), ...(b.cycles != null ? [["Cycles", String(b.cycles)] as [string, string]] : [])],
@@ -293,8 +296,10 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   // Tiles
   const stats: Stat[] = [];
   if (parts.cpu.temp != null) stats.push({ label: "CPU", value: parts.cpu.temp, unit: "°C", note: parts.cpu.load != null ? `${parts.cpu.load}% busy` : "", warn: parts.cpu.warn });
-  if (laptop && inv.battery?.designWh && inv.battery.fullWh) stats.push({ label: "Battery", value: Math.round((inv.battery.fullWh / inv.battery.designWh) * 100), unit: "%", note: "of original capacity" });
-  else if (parts.gpu?.temp != null) stats.push({ label: "GPU", value: parts.gpu.temp, unit: "°C", note: snap?.game ? `in ${snap.game}` : parts.gpu.load != null ? `${parts.gpu.load}% busy` : "", warn: parts.gpu.warn });
+  // The charge now, beside the other live readings. How worn it is has its place on the battery's own page.
+  const battery = batteryView(inv, snap, facts, { history: evidence.history, power, now: evidence.now, sleep: evidence.sleep, charge });
+  if (laptop && battery?.level != null) stats.push({ label: "Battery", value: Math.round(battery.level), unit: "%", note: battery.state ? batteryWord[battery.state] : "charged" });
+  else if (parts.gpu?.temp != null) stats.push({ label: "GPU", value: parts.gpu.temp, unit: "°C", note: game ? `in ${game}` : parts.gpu.load != null ? `${parts.gpu.load}% busy` : "", warn: parts.gpu.warn });
   const totalGb = inv.volumes.reduce((n, v) => n + v.sizeGb, 0);
   const freeGb = inv.volumes.reduce((n, v) => n + v.freeGb, 0);
   if (totalGb > 0) stats.push({ label: "Storage", value: Math.round(((totalGb - freeGb) / totalGb) * 100), unit: "%", note: `${spaceText(totalGb - freeGb)} of ${spaceText(totalGb)} used` });
@@ -318,7 +323,6 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   });
 
   const { health, breakdown } = score(laptop, fs, more.events != null);
-  const battery = batteryView(inv, snap, facts, { history: evidence.history, power, now: evidence.now, sleep: evidence.sleep, charge });
   const issues: Issue[] = fs.length ? fs : [{ id: "all-good", severity: "ok", title: "Nothing needs a look", body: allGoodBody(snap, inv, facts), action: "Ask Rig anything", go: "chat" }];
 
   const optane = optaneOf(inv, (d) => driveName(d));
@@ -333,6 +337,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     nickname: !laptop ? "Desktop" : maker ? `${maker} laptop` : "Laptop",
     os: `${inv.machine.os.name} ${inv.machine.os.version}`.trim(),
     health, breakdown,
+    ...(game ? { game } : {}),
     seenAt: snap ? new Date(snap.at).toISOString() : undefined,
     lastSync: `Live on this ${machineWord(inv.machine.kind)}`,
     online: true,

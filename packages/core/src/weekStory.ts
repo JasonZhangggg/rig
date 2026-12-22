@@ -8,7 +8,8 @@
 import type { Change } from "./client";
 import { describeChange } from "./changes";
 import { gameLibrary } from "./games";
-import { HOT_MARGIN, highest, median, tempSubject, values, type InsightContext, type TempSubject, type UtcOffset } from "./insights";
+import { asPlayed } from "./history";
+import { gameRuns, HOT_MARGIN, highest, median, playWeek, playWeekFrom, tempSubject, values, type InsightContext, type TempSubject, type UtcOffset } from "./insights";
 import { HISTORY_WINDOW_MS, type HistoryPoint } from "./model";
 import { limitText } from "./limits";
 import { machineWord } from "./machineWord";
@@ -143,12 +144,15 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
   // Figures.
   const restNow = rest(week), restBefore = rest(lastWeek);
   const games = gameLibrary(week, ctx);
-  const gamesBefore = lastWeek.length ? gameLibrary(lastWeek, { ...ctx, now: from - 1 }) : null;
+  // Hours played are counted from 6 AM, as Home and the Games page count the week's.
+  const playFrom = playWeekFrom(ctx), playBefore = playFrom - 7 * DAY;
+  const played = (pts: readonly HistoryPoint[], now: number) => gameRuns(pts.map(asPlayed), now).reduce((n, r) => n + (r.to - r.from) / HOUR, 0);
+  const playedBefore = lastWeek.length ? played(past.filter((p) => p.t >= playBefore && p.t < playFrom), playFrom) : null;
   const hottest = highest(values(week, read)), hottestBefore = highest(values(lastWeek, read));
   const risen = restNow != null && restBefore != null && restNow - restBefore >= RESTING_RISE;
   const figures = {
     resting: { now: restNow, before: restBefore, look: risen },
-    played: { now: week.length ? games.hours : null, before: gamesBefore ? gamesBefore.hours : null, look: false },
+    played: { now: week.length ? played(playWeek(past, ctx), to) : null, before: playedBefore, look: false },
     hottest: { now: hottest, before: hottestBefore, look: hottest != null && hottest >= hotLine },
   };
 

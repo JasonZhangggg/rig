@@ -182,9 +182,15 @@ export function deviceFindings(devices: readonly Device[]): DeviceFinding[] {
   return out.sort((a, b) => ORDER.indexOf(a.what) - ORDER.indexOf(b.what));
 }
 
-/** The tab's title: how many findings, in Safety's words. */
+/**
+ * What could be better but isn't wrong: a screen under its best rate, as Home's finding for it has it, or HDR left off,
+ * which is a matter of taste. Listed, never counted as needing a look.
+ */
+export const worthKnowing = (f: Pick<DeviceFinding, "what">) => f.what === "refresh" || f.what === "hdr";
+
+/** The tab's title: how many findings need a look, in Safety's words. */
 export function devicesSummary(findings: readonly DeviceFinding[]): string {
-  const n = findings.length;
+  const n = findings.filter((f) => !worthKnowing(f)).length;
   return n === 0 ? "Nothing needs a look" : n === 1 ? "One thing needs a look" : `${n} things need a look`;
 }
 

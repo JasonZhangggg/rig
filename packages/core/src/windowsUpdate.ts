@@ -140,7 +140,8 @@ export function agoWords(at: number, now = Date.now()): string {
   return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? `${days} days ago` : dayWords(at, now);
 }
 
-const clock = (h: number) => `${String(((h % 24) + 24) % 24).padStart(2, "0")}:00`;
+/** An hour of the day on the viewer's own clock: "5:00 PM", or "17:00" where that's how clocks read. */
+const clock = (h: number) => new Date(2000, 0, 1, ((h % 24) + 24) % 24).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** When Windows restarts for an update by itself: "Windows restarts for it outside your active hours (after 17:00)". */
 export function restartWhen(list: UpdateList | undefined): string {

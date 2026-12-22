@@ -44,6 +44,10 @@ export const GAME_GPU_LOAD = 10;
 /** Whether a window named as a game is one: not one of Windows' own screens, and the card worked while it was in front (when Rig could read the card). */
 const played = (game: string | null | undefined, gpu: number | null | undefined) => !!gameOf({ game }) && (gpu == null || gpu >= GAME_GPU_LOAD);
 
+/** The game being played in this reading: a real game in front, with the card at work on it (when Rig could read the card). */
+export const gameInFront = (s: Snapshot | null | undefined, chip?: string): string | null =>
+  s && played(s.game, gpuLoad(s, chip)?.value) ? gameOf(s) : null;
+
 /**
  * A history window as play. One recorded with a Windows screen, or a full-screen window that left the graphics card
  * idle, as its game names no game and counts as busy only when the processor or graphics card averaged above 70%.

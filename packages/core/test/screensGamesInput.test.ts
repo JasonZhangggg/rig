@@ -126,7 +126,7 @@ describe("Ready for games", () => {
     expect(rows.find((r) => r.id === "hags")!.step).toEqual({ kind: "recipe", id: "hags", params: { state: "on" } });
     expect(rows.find((r) => r.id === "vrr")!.step).toEqual({ kind: "native", op: { name: "directx", setting: "vrr", on: true } });
     expect(rows.find((r) => r.id === "refresh")!.step).toEqual({ kind: "fix", call: { kind: "display.refreshRate", display: "LG 27GP850", hz: 165 } });
-    expect(readyVerdict(rows)).toMatchObject({ ready: 2, total: 7, headline: "Ready for games: 2 of 7", tone: "look" });
+    expect(readyVerdict(rows)).toMatchObject({ ready: 2, total: 6, headline: "Ready for games: 2 of 6", tone: "look" });
     // Power saver is the one plan that isn't ready; on Windows 10 windowed games isn't a setting.
     const saver = readyRows({ read: { hags: 2, dx: "SwapEffectUpgradeEnable=1;VRROptimizeEnable=1;", capture: 0, history: null, policy: null, build: 19045 }, gameMode: true, plans: [{ guid: "s", name: "Power saver", active: true }, { guid: "b", name: "Balanced", active: false }], displays: [], kind: "laptop" });
     expect(saver.map((r) => r.id)).toEqual(["gameMode", "hags", "vrr", "captures", "powerPlan"]);

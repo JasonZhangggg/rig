@@ -2,6 +2,8 @@
 // shop feed, and a made-up price is worse than none.
 
 import { transferRate } from "./diagnose";
+import { spaceText } from "./space";
+import { batteryHolds } from "./battery";
 import type { Upgrade } from "./model";
 import { builtInWords, hardwareFacts, solderedMemory } from "./shop";
 import type { Inventory } from "./telemetry";
@@ -54,8 +56,8 @@ export function suggestUpgrades(inv: Inventory): Upgrade[] {
 
   // Battery
   const b = inv.battery;
-  if (b?.designWh && b.fullWh) {
-    const wear = Math.min(100, Math.round((b.fullWh / b.designWh) * 100));
+  const wear = batteryHolds(b);
+  if (wear != null) {
     out.push(wear < BATTERY_REPLACE
       ? { part: "Battery", fit: "fits", title: "Replace the battery", detail: `It holds ${wear}% of its original charge.`, gain: "Back to full battery life", price: "" }
       : { part: "Battery", fit: "later", title: "Battery replacement", detail: `Most people replace it below ${BATTERY_REPLACE}%.`, gain: "", price: "" });

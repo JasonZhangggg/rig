@@ -72,7 +72,7 @@ export interface PartsView {
    * usualRange counts it, "busy" when work was), or every window when there were too few of those. Null without history.
    */
   usualWhen: "playing" | "busy" | "any" | null;
-  /** Something heavy runs now: a processor or graphics card above 70%, as the history's busy flag counts it. Null when the loads aren't known. */
+  /** Something heavy runs now, as the history's busy flag counts it (isBusy): a game in front, or a processor or graphics card above 70%. Null when none of it is known. */
   busyNow: boolean | null;
 }
 
@@ -161,6 +161,6 @@ export function partByPart(pc: PC, points: readonly HistoryPoint[], now = Date.n
   return {
     rows,
     usualWhen: !week.length ? null : !enough ? "any" : playing.filter((p) => p.game).length * 2 > playing.length ? "playing" : "busy",
-    busyNow: loads.length ? loads.some((v) => v > 70) : null,
+    busyNow: pc.game ? true : loads.length ? loads.some((v) => v > 70) : null,
   };
 }

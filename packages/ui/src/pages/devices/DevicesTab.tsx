@@ -8,7 +8,7 @@
 // Rig's usual card in place; a problem that a restart or a fresh setup usually clears gets that as its finding's main button.
 
 import { memo, useEffect, useRef, useState } from "react";
-import { bluetoothAddress, DEVICE_ACTION_WORDS, deviceActionCommand, deviceActions, deviceFindings, deviceGroups, deviceLine, devicesSummary, findingAction, findingLabel, fixSteps, FORGET_WORDS, isTurnedOff, problemWhy, type Device, type DeviceAction, type DeviceFinding, type DevicesRead, type DevicesReply, type HelperStep } from "@rig/core";
+import { bluetoothAddress, DEVICE_ACTION_WORDS, deviceActionCommand, deviceActions, deviceFindings, deviceGroups, deviceLine, devicesSummary, findingAction, findingLabel, fixSteps, FORGET_WORDS, isTurnedOff, problemWhy, worthKnowing, type Device, type DeviceAction, type DeviceFinding, type DevicesRead, type DevicesReply, type HelperStep } from "@rig/core";
 import { InlineStep } from "../../components/InlineStep";
 import { MoreMenu } from "../../components/MoreMenu";
 import { useHere } from "../logs/Recorder";
@@ -85,7 +85,8 @@ export const DevicesTab = memo(function DevicesTab() {
 
   const devices = shown.read.devices;
   const found = deviceFindings(devices);
-  const flagged = new Set(found.map((f) => f.device));
+  const look = found.filter((f) => !worthKnowing(f)), know = found.filter(worthKnowing);
+  const flagged = new Set(look.map((f) => f.device));
   const fix = (f: DeviceFinding) => void review(fixSteps(f.fix!), { by: "you", why: f.title });
   const act = (where: string, a: DeviceAction, d: Device) => {
     const cmd = deviceActionCommand(a, d.id, d.name);
@@ -110,11 +111,11 @@ export const DevicesTab = memo(function DevicesTab() {
   return (
     <div className="mt devices">
       <section aria-labelledby="devices-h">
-        <h2 id="devices-h" className={`mt-h devices-verdict${found.length ? " is-look" : " is-fine"}`}>{devicesSummary(found)}</h2>
-        {found.length > 0 && (
-          <Rows label="Needs a look">
-            {found.map((f) => (
-              <Row key={f.id} name={f.title} title={f.title} mark="look" markLabel="Needs a look:" meta={f.next} details={<p>{f.steps}</p>}
+        <h2 id="devices-h" className={`mt-h devices-verdict${look.length ? " is-look" : " is-fine"}`}>{devicesSummary(found)}</h2>
+        {([["Needs a look", look, "look"], ["Worth knowing", know, "hollow"]] as const).map(([label, list, mark]) => list.length > 0 && (
+          <Rows key={label} label={label}>
+            {list.map((f) => (
+              <Row key={f.id} name={f.title} title={f.title} mark={mark} markLabel={`${label}:`} meta={f.next} details={<p>{f.steps}</p>}
                 action={<>
                   {f.fix && <button type="button" className="btn primary sm" onClick={() => fix(f)}>{f.fixLabel}</button>}
                   {can && f.what === "problem" && (() => {
@@ -125,7 +126,7 @@ export const DevicesTab = memo(function DevicesTab() {
                 </>} />
             ))}
           </Rows>
-        )}
+        ))}
         {card("found")}
       </section>
       <ScreensSection />

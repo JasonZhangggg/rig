@@ -126,6 +126,8 @@ export interface ReadyRow {
   want: Step;
   /** When it takes effect, when it isn't at once. */
   when?: string;
+  /** It only does something on some screens, and Rig can't tell whether this one is such a screen, so it isn't counted as missing. */
+  maybe?: true;
   /** A short note beside the suggestion. */
   note?: string;
 }
@@ -179,7 +181,7 @@ export function readyRows(i: ReadyInput): ReadyRow[] {
   rows.push({
     id: "vrr", name: "Variable refresh rate", why: "A G-SYNC or FreeSync screen keeps older games smooth too.",
     now: v === null ? "Not set" : ON_OFF(v), ready: v === true, want: directxStep("vrr"),
-    ...(v === true ? {} : { suggest: "On", step: directxStep("vrr"), when: "the next time a game starts", note: "Only does something on a screen with G-SYNC or FreeSync." }),
+    ...(v === true ? {} : { suggest: "On", step: directxStep("vrr"), when: "the next time a game starts", maybe: true, note: "Only does something on a screen with G-SYNC or FreeSync." }),
   });
 
   // Game Bar's recording costs frames only when it records all the time (Record what happened).
@@ -214,7 +216,8 @@ export function readyRows(i: ReadyInput): ReadyRow[] {
 }
 
 /** The verdict at the top: how many of the checks are ready, and what to say. */
-export function readyVerdict(rows: ReadyRow[]): { ready: number; total: number; headline: string; tone: "ok" | "look" } {
+export function readyVerdict(all: ReadyRow[]): { ready: number; total: number; headline: string; tone: "ok" | "look" } {
+  const rows = all.filter((r) => !r.maybe);
   const ready = rows.filter((r) => r.ready).length;
   const total = rows.length;
   return { ready, total, headline: ready === total ? `Ready for games: all ${total} set` : `Ready for games: ${ready} of ${total}`, tone: ready === total ? "ok" : "look" };
@@ -222,5 +225,5 @@ export function readyVerdict(rows: ReadyRow[]): { ready: number; total: number; 
 
 /** The checklist in one line, for the PC block Ask reads. */
 export function readyForModel(rows: ReadyRow[]): string {
-  return rows.map((r) => `${r.name}: ${r.now}${r.ready ? "" : ` (Rig suggests ${r.suggest ?? "a change"})`}`).join("; ");
+  return rows.map((r) => `${r.name}: ${r.now}${r.ready ? "" : ` (Rig suggests ${r.suggest ?? "a change"}${r.maybe ? ", only for a screen with G-SYNC or FreeSync" : ""})`}`).join("; ");
 }

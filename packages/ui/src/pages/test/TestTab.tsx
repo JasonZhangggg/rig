@@ -5,7 +5,7 @@
 
 import { memo, useState } from "react";
 import {
-  TEST_MINUTES, mbps, resultLine, resultLook, secondsText, targetWords, testCost, testableDrives, testTitle,
+  graphicsWord, TEST_MINUTES, mbps, resultLine, resultLook, secondsText, targetWords, testCost, testableDrives, testTitle,
   type DiskSpeeds, type DiskTestResult, type DriveMap, type LoadTarget, type LoadTestResult, type Look, type PartVerdict, type RunningTest, type TestRequest, type TestResult,
 } from "@rig/core";
 import { useActions, useAppSelector, useTemp, useTempText } from "../../state";
@@ -94,9 +94,10 @@ export function partsOf(target: LoadTarget, pc: { cpu?: unknown; gpu?: unknown }
 }
 
 function OlderRow({ r, drives }: { r: TestResult; drives?: DriveMap[] }) {
+  const { kind } = useCard();
   const inUnit = useTempText();
   const look = resultLook(r);
-  const title = r.kind === "disk" ? testTitle({ kind: "disk", drive: r.drive }, { drives }) : testTitle({ kind: "load", target: r.target, minutes: r.minutes }, { drives });
+  const title = r.kind === "disk" ? testTitle({ kind: "disk", drive: r.drive }, { drives }) : testTitle({ kind: "load", target: r.target, minutes: r.minutes }, { drives, kind });
   return <Row name={title} title={title} mark={look === "warn" || look === "bad" ? "look" : "dot"} markLabel={look === "good" ? "Fine:" : "Needs a look:"} meta={`${ago(r.at)}. ${inUnit(resultLine(r))}`} />;
 }
 
@@ -194,12 +195,19 @@ export function DiskSteps({ run }: { run: RunningTest }) {
 
 // ----- Load -----
 
+/** What the graphics are called here, and the kind of PC the words are for. */
+function useCard() {
+  const kind = useAppSelector((c) => c.pc.kind);
+  return { kind, card: graphicsWord(kind) };
+}
+
 function LoadSetup({ hasGpu, busy, onStart }: { hasGpu: boolean; busy: boolean; onStart: (req: TestRequest) => void }) {
+  const { kind, card } = useCard();
   const [target, setTarget] = useState<LoadTarget>(hasGpu ? "both" : "cpu");
   const [minutes, setMinutes] = useState(3);
   const req: TestRequest = { kind: "load", target, minutes };
-  const cost = testCost(req);
-  const targets: [LoadTarget, string][] = hasGpu ? [["cpu", "Processor"], ["gpu", "Graphics card"], ["both", "Both"]] : [["cpu", "Processor"]];
+  const cost = testCost(req, kind);
+  const targets: [LoadTarget, string][] = hasGpu ? [["cpu", "Processor"], ["gpu", card], ["both", "Both"]] : [["cpu", "Processor"]];
   return (
     <div className="pt-setup">
       <div className="pt-pick">
@@ -222,10 +230,11 @@ function LoadSetup({ hasGpu, busy, onStart }: { hasGpu: boolean; busy: boolean; 
 
 /** What a test does before it starts, in the shape of a change card's glance: what it does, how risky, what it costs. */
 export function TestGlance({ req }: { req: TestRequest }) {
-  const cost = testCost(req);
+  const { kind } = useCard();
+  const cost = testCost(req, kind);
   return (
     <dl className="cc-glance pt-glance">
-      <div><dt>What it does</dt><dd>{req.kind === "disk" ? "Measures how fast the drive reads and writes." : `Works the ${targetWords(req.target)} flat out and watches temperature, clock and fans.`}</dd></div>
+      <div><dt>What it does</dt><dd>{req.kind === "disk" ? "Measures how fast the drive reads and writes." : `Works the ${targetWords(req.target, kind)} flat out and watches temperature, clock and fans.`}</dd></div>
       <div><dt>How risky</dt><dd><span className="chip ok">Low</span> {cost.changes}</dd></div>
       <div><dt>What it uses</dt><dd>{cost.uses}</dd></div>
     </dl>
@@ -234,10 +243,11 @@ export function TestGlance({ req }: { req: TestRequest }) {
 
 export function LoadRunning({ run, parts, limits, onStop, compact }: { run: RunningTest; parts: ("cpu" | "gpu")[]; limits: { cpu?: number; gpu?: number }; onStop: () => void; compact?: boolean }) {
   const temp = useTemp();
+  const { card } = useCard();
   const total = run.total ?? 60;
   const last = run.samples[run.samples.length - 1];
   const tiles: { part: "cpu" | "gpu"; name: string; t?: number | null; clock?: number | null; limit?: number }[] = parts.map((p) => ({
-    part: p, name: p === "cpu" ? "Processor" : "Graphics card", t: p === "cpu" ? last?.cpuTemp : last?.gpuTemp, clock: p === "cpu" ? last?.cpuClock : last?.gpuClock, limit: limits[p],
+    part: p, name: p === "cpu" ? "Processor" : card, t: p === "cpu" ? last?.cpuTemp : last?.gpuTemp, clock: p === "cpu" ? last?.cpuClock : last?.gpuClock, limit: limits[p],
   }));
   return (
     <div className="pt-live" aria-live="off">
@@ -267,32 +277,34 @@ const clockOf = (part: "cpu" | "gpu", mhz: number) => (part === "cpu" ? `${(mhz 
 /** A finished load test: each part's verdict as a card, then the chart of the whole test. */
 export function LoadResult({ r, compact }: { r: LoadTestResult; compact?: boolean }) {
   const { openRecording } = useActions();
+  const { kind, card } = useCard();
   const parts = r.parts.map((p) => p.part);
   const limits = Object.fromEntries(r.parts.filter((p) => p.limit).map((p) => [p.part, p.limit])) as { cpu?: number; gpu?: number };
-  const marks = r.parts.filter((p) => p.throttle).map((p) => ({ part: p.part, s: p.throttle!.s, label: `${p.part === "cpu" ? "Processor" : "Graphics card"} slowed, ${secondsText(p.throttle!.s)}` }));
+  const marks = r.parts.filter((p) => p.throttle).map((p) => ({ part: p.part, s: p.throttle!.s, label: `${p.part === "cpu" ? "Processor" : card} slowed, ${secondsText(p.throttle!.s)}` }));
   return (
     <div className="pt-result">
       <p className="pt-result-when faint">
-        {testTitle({ kind: "load", target: r.target, minutes: r.minutes }, {})}, {ago(r.at)}
+        {testTitle({ kind: "load", target: r.target, minutes: r.minutes }, { kind })}, {ago(r.at)}
         {r.stopped === "you" ? `. You stopped it after ${secondsText(r.ranFor)}.` : r.stopped === "heat" ? `. Rig stopped it after ${secondsText(r.ranFor)}.` : r.stopped === "error" ? `. It stopped after ${secondsText(r.ranFor)}${r.error ? `: ${r.error}` : "."}` : "."}
         {r.recordingId && !compact && <> <button type="button" className="f-link" onClick={() => openRecording(r.recordingId!)}>See it in Logs</button></>}
       </p>
       <div className="pt-parts">{r.parts.map((p) => <PartCard key={p.part} v={p} compact={compact} />)}</div>
-      {!compact && r.samples.length > 1 && <TestChart samples={r.samples} total={Math.max(r.ranFor, 10)} parts={parts} limits={limits} marks={marks} label={chartLabel(r)} />}
+      {!compact && r.samples.length > 1 && <TestChart samples={r.samples} total={Math.max(r.ranFor, 10)} parts={parts} limits={limits} marks={marks} label={chartLabel(r, card)} />}
     </div>
   );
 }
 
-function chartLabel(r: LoadTestResult): string {
-  return r.parts.map((p) => `${p.part === "cpu" ? "Processor" : "Graphics card"}: ${p.headline}.`).join(" ");
+function chartLabel(r: LoadTestResult, card: string): string {
+  return r.parts.map((p) => `${p.part === "cpu" ? "Processor" : card}: ${p.headline}.`).join(" ");
 }
 
 function PartCard({ v, compact }: { v: PartVerdict; compact?: boolean }) {
   const { ask } = useActions();
+  const { card } = useCard();
   const inUnit = useTempText();
   return (
-    <section className={`pt-part ${LOOK_CLASS[v.look]}`} aria-label={`${v.part === "cpu" ? "Processor" : "Graphics card"}: ${inUnit(v.headline)}`}>
-      <p className="pt-part-name"><span className={`chip ${LOOK_CHIP[v.look]}`}>{v.part === "cpu" ? "Processor" : "Graphics card"}</span> <span className="faint">{v.name}</span></p>
+    <section className={`pt-part ${LOOK_CLASS[v.look]}`} aria-label={`${v.part === "cpu" ? "Processor" : card}: ${inUnit(v.headline)}`}>
+      <p className="pt-part-name"><span className={`chip ${LOOK_CHIP[v.look]}`}>{v.part === "cpu" ? "Processor" : card}</span> <span className="faint">{v.name}</span></p>
       <h4 className="pt-part-head">{inUnit(v.headline)}</h4>
       <p className="pt-part-sub">{inUnit(v.sub)}</p>
       {v.facts.length > 0 && (

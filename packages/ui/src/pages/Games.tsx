@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { gameLibrary, insightContext, type Game, type HistoryPoint, type StillPC } from "@rig/core";
+import { gameLibrary, insightContext, playWeek, type Game, type HistoryPoint, type Range, type StillPC } from "@rig/core";
 import { useActions, useHistoryRead, useStillPC, useUI } from "../state";
 import { goBack, replaceHash } from "../nav";
 import { Detail } from "./games/Detail";
@@ -19,11 +19,16 @@ type GameRange = "7d" | "30d";
 const rangeWords: Record<GameRange, string> = { "7d": "this week", "30d": "this month" };
 
 /** The games in the history, in the viewer's local time. Null while history loads. */
-function useLibrary(pc: StillPC, points: HistoryPoint[] | null) {
+function useLibrary(pc: StillPC, points: HistoryPoint[] | null, range: Range | null) {
   // The PC object is replaced on every live reading, so the memo keys on the fields the library reads.
   const { kind } = pc;
   const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name;
-  return useMemo(() => (points ? gameLibrary(points, insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu } } })) : null), [points, kind, cpu, gpu, cpuName]);
+  return useMemo(() => {
+    if (!points) return null;
+    const ctx = insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu } } });
+    // The week is the one Home and Logs count: seven days, each from 6 AM.
+    return gameLibrary(range === "7d" ? playWeek(points, ctx) : points, ctx);
+  }, [points, range, kind, cpu, gpu, cpuName]);
 }
 
 /** Frame rates and settings Rig has measured, looked up by game name. */
@@ -50,7 +55,7 @@ export function Games() {
   const [sort, setSort] = useState<GameSort>("played");
   const read = useHistoryRead(range);
   const points = read.points;
-  const library = useLibrary(pc, points);
+  const library = useLibrary(pc, points, read.range);
   const tuning = useTuning();
   // Until a new range arrives the last one stays on screen, under its own name, so the heading never names numbers
   // that aren't the ones shown.
