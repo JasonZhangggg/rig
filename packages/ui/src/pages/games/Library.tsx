@@ -80,7 +80,7 @@ export function Library({ library, when, range, sort, onSort, tuned, onOpen, cla
                 <span className="faint">{sessionCount(g.sessions.length)}, last played {ago(g.lastPlayed)}{tuned(g.name) && <>, <span className="gm-tuned">settings to try</span></>}</span>
               </span>
               <span className="gm-hours" {...hover}>
-                <span className={`bar${g.hours === top ? " top" : ""}`}><i style={{ "--w": `${(g.hours / top) * 100}%` } as CSSProperties} /></span>
+                <span className={`bar${g === library.games[0] ? " top" : ""}`}><i style={{ "--w": `${(g.hours / top) * 100}%` } as CSSProperties} /></span>
                 <span className="num">{hours(g.hours)}</span>
               </span>
               <span className="gm-temp">
