@@ -137,6 +137,9 @@ interface Framing { target: THREE.Vector3; cam: THREE.Vector3; camExploded: THRE
  */
 export const IO_CLEARANCE = 0.48;
 
+/** The lowest drive's underside in the bay under the shroud: just over the case's floor, its rounded edges included. */
+const BAY_FLOOR = 0.092;
+
 /** Where the rear exhaust fan's centre sits across the case: beside the rear I/O, but inside the glass. */
 export function rearFanX(surf: number, caseW: number, fan: number) {
   const half = (fan + 0.05) / 2;
@@ -180,7 +183,8 @@ export function radiatorMount(c: Pick<CaseShape, "w" | "h" | "d" | "layout">, co
   // The glass, from the board's face; the radiator's fans hang under it, 0.25 deep.
   const glassZ = cs.surf + W / 2 - 0.05;
   const topY = H - 0.06 - th - cs.yTop;
-  if (c.layout === "dual-chamber") return { where: "top", at: [Math.min(D - 0.27 - len / 2, Math.max(len / 2 - 0.05, boardW / 2 + 0.6)), topY, glassZ * 0.48], turn: 0 };
+  // Its hoses bend round behind its rear end, so it stands that far off the back.
+  if (c.layout === "dual-chamber") return { where: "top", at: [Math.min(D - 0.27 - len / 2, Math.max(len / 2 + 0.12, boardW / 2 + 0.6)), topY, glassZ * 0.48], turn: 0 };
   // Front: standing on end with its fans facing in and its hoses at the top, with room over it for them to bend.
   const frontTop = H - 0.3;
   const frontRoom = frontTop - (cs.shroud + 0.05);
@@ -631,17 +635,17 @@ export function createScene(
       const dims = (d: DrivePlace) => (d.at.kind === "bay" && d.at.size === "3.5" ? { w: 1.02, h: 0.26, d: 1.47 } : { w: 0.7, h: 0.07, d: 1.0 });
       // The drives stack up under the shroud, or side by side across the narrow chamber behind the tray, standing on
       // their long edge; a full bay squeezes them a little rather than poke through the case.
-      const space = dual ? W / 2 - 0.06 - (cs.surf + 0.12) : cs.shroud - 0.12;
+      const space = dual ? W / 2 - 0.06 - (cs.surf + 0.12) : cs.shroud - 0.04 - BAY_FLOOR;
       const fit = Math.min(1, space / bays.reduce((n, d) => n + dims(d).h + 0.05, 0));
       let at = 0;
       for (const d of bays) {
         const s = dims(d), h = s.h * fit;
         const drive = d.at.kind === "bay" && d.at.size === "3.5" ? roundBox(s.w, h, s.d, 0.015, M(th.heatsink, { metal: 0.6, rough: 0.4 })) : makeSataDrive(kit, s.w, h, s.d);
         if (dual) { drive.rotation.z = Math.PI / 2; drive.position.set(at + h / 2, s.w / 2 + 0.08, 0); }
-        else drive.position.set(0, 0.08 + at + h / 2, 0);
+        else drive.position.set(0, BAY_FLOOR + at + h / 2, 0);
         bay.add(drive);
         drawnDrive(pc, d.drive, drive);
-        if (d.main) { ssdAnchor = bay; ssdLabel = dual ? [at + h / 2, s.w + 0.1, 0] : [0, 0.08 + at + h, 0]; }
+        if (d.main) { ssdAnchor = bay; ssdLabel = dual ? [at + h / 2, s.w + 0.1, 0] : [0, BAY_FLOOR + at + h, 0]; }
         at += h + 0.05 * fit;
       }
       if (dual) bay.position.set(cs.surf + 0.12, 0, D / 2 - 0.95);
@@ -690,7 +694,7 @@ export function createScene(
       stick.position.copy(mid(slot)).setZ(0.04);
       ram.add(stick);
     }
-    add(ram, "ram", [-1.4, 1.6, 0.9]);
+    add(ram, "ram", [-1.4, 1.4, 0.9]);
 
     // Graphics card in the first long slot, its bracket at the back of the case
     let gpu: THREE.Group | null = null, gpuAnchor: Vec3 = [0, 0, 0];
