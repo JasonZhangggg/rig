@@ -13,7 +13,7 @@
 import { fullMeans, isRecoveryVolume, spaceText } from "./space";
 import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, limitByDesign, summaryLine } from "./health";
-import { cardChip, chipSensorName, gpuLimitKnown, limitText, throttlingHard } from "./limits";
+import { cardChip, chipSensorName, gpuLimitKnown, limitText, reached, throttlingHard } from "./limits";
 import { diskKey, driveName } from "./driveName";
 import { tempsInText, type TempUnit } from "./units";
 import { HISTORY_WINDOW_MS, type Alert, type AlertKind, type HistoryPoint, type PC, type Severity } from "./model";
@@ -51,9 +51,6 @@ export interface AlertRule {
 
 const round = Math.round;
 
-/** At or above `on`, or above `off` while already holding: a problem starts at one line and ends below a lower one. */
-export const over = (v: number, on: number, off: number, holding: boolean) => v >= (holding ? off : on);
-
 interface Watched { key: "cpu" | "gpu"; name: string; limit: number; temp: Sensor | undefined; guess?: boolean }
 
 /** The parts with a known safe limit: the processor, and the graphics card when it isn't built into the processor. */
@@ -64,9 +61,6 @@ function watched(inv: Inventory, snap: Snapshot | null): Watched[] {
   return out;
 }
 
-/** °C under the safe limit a part has to cool to before a too-hot alert ends. */
-export const LIMIT_MARGIN = 3;
-
 const tooHot: AlertRule = {
   kind: "too-hot",
   label: "A part stays at its safe limit",
@@ -76,7 +70,7 @@ const tooHot: AlertRule = {
     const id = `too-hot:${p.key}`;
     const t = p.temp?.value;
     // A guessed limit isn't this card's, so reaching it is no alert.
-    if (t == null || p.guess || !over(t, p.limit, p.limit - LIMIT_MARGIN, holding.has(id))) return [];
+    if (t == null || p.guess || !reached(t, p.limit, holding.has(id))) return [];
     // A processor built to run at its limit under load (every laptop's) is only worth an alert once it loses real speed there.
     const slow = p.key === "cpu" ? throttlingHard(snap) : null;
     if (p.key === "cpu" && !slow && limitByDesign(inv, findSensor(snap, "cpu", "load", /total/i)?.value)) return [];
@@ -128,7 +122,7 @@ const fanStopped: AlertRule = {
       const stopped = fans[p.key].find((s) => s.value === 0 && (s.max ?? 0) > 0);
       // Capped at FAN_HOT_MAX: a chip with a high limit (Intel's laptop chips run to 110°C) still needs its fan well before then.
       const hot = Math.min(FAN_HOT_MAX, Math.max(FAN_HOT_MIN, p.limit - FAN_HOT_MARGIN));
-      if (t == null || !stopped || !over(t, hot, hot - LIMIT_MARGIN, holding.has(id))) return [];
+      if (t == null || !stopped || !reached(t, hot, holding.has(id))) return [];
       // Boards name most headers by number, and which number the cooler is on varies by board, so only a header named for the CPU is called the processor's.
       const fan = p.key === "gpu" ? "Graphics card fan" : laptop ? "A laptop fan" : /cpu/i.test(stopped.name) || stopped.hw === "cooler" ? "Processor fan" : `A fan on the motherboard (${stopped.name})`;
       const what = p.key === "gpu" ? "card" : "processor";
