@@ -110,7 +110,8 @@ describe("the list's words", () => {
   });
 
   it("says when Windows restarts for an update by itself, by its active hours", () => {
-    expect(restartWhen(list({ activeHours: { start: 8, end: 17 } }))).toBe("Windows restarts for it by itself outside your active hours, after 17:00 and before 08:00, or restart when it suits you.");
+    const clock = (h: number) => new Date(2026, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    expect(restartWhen(list({ activeHours: { start: 8, end: 17 } }))).toBe(`Windows restarts for it by itself outside your active hours, after ${clock(17)} and before ${clock(8)}, or restart when it suits you.`);
     expect(restartWhen(undefined)).toMatch(/outside your active hours, or restart when it suits you\.$/);
   });
 
