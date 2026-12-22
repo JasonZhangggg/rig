@@ -14,7 +14,9 @@ const SIZE = video ? { width: 1280, height: 800 } : { width: 1440, height: 900 }
 /** A fresh context and page on one demo PC, in the run's colour scheme. */
 async function open(pc, query = "?demo") {
   if (ctx) await ctx.close();
-  ctx = await b.newContext({ viewport: SIZE, deviceScaleFactor: 1, colorScheme: scheme, ...(video ? { recordVideo: { dir: `${out}/.video`, size: SIZE } } : {}) });
+  ctx = await b.newContext({ viewport: SIZE, deviceScaleFactor: 1, colorScheme: scheme, locale: "en-US", timezoneId: "America/New_York", ...(video ? { recordVideo: { dir: `${out}/.video`, size: SIZE } } : {}) });
+  // An afternoon on the PC's clock, so the greeting and the times read like a day of use. Time still runs.
+  await ctx.clock.install({ time: new Date("2026-12-21T15:10:00-05:00") });
   await ctx.addInitScript(([theme, pc]) => { try { localStorage.setItem("rig.appearance.v1", JSON.stringify({ theme })); localStorage.setItem("rig.pc", pc); } catch {} }, [scheme, pc]);
   p = await ctx.newPage();
   t0 = Date.now();
@@ -118,45 +120,47 @@ const top = () => p.evaluate(() => { scrollTo(0, 0); document.getElementById("ma
     await top(); await wait(1500);
     await shot("home");
   });
+}
+{
+  const { go } = await open("demo-atlas");
   await step("pc", async () => {
-    await hash("pc", 9000);
+    await go("#pc", 12000);
     await top(); await wait(1000);
     await shot("pc");
   });
   await step("logs", async () => {
     await hash("logs", 6000);
     await top(); await wait(800);
-    await shot("logs-5min");
-    await p.getByRole("button", { name: "Day", exact: true }).first().click({ timeout: 5000 }).catch(async () => p.getByRole("tab", { name: "Day", exact: true }).first().click({ timeout: 5000 }));
-    await wait(3000);
-    await shot("logs-day");
+    await shot("logs");
   });
-  await step("events", async () => {
-    await hash("events", 6000);
-    await p.getByText(/crash dumps point at/).first().waitFor({ timeout: 15000 });
-    await top(); await wait(800);
-    await shot("events");
-    await p.getByRole("group", { name: "Show only" }).getByRole("button", { name: /Blue screens/ }).click();
-    await wait(1500);
-    await shot("events-blue");
-  });
+}
+async function newChat() {
+  await p.getByRole("button", { name: "New chat" }).click({ timeout: 10000 });
+  await wait(1500);
 }
 {
   const { go } = await open("demo-atlas");
   await step("ask-admin", async () => {
     await go("#chat", 8000);
+    await newChat();
     await send("Which Windows features are on?");
     const card = region("Look with admin rights");
-    await card.getByRole("button", { name: "Look" }).click({ timeout: 20000 });
+    await card.getByRole("button", { name: "Look" }).waitFor({ timeout: 20000 });
+    await wait(2500);
+    await card.getByRole("button", { name: "Look" }).click();
     await p.getByText(/WSL (isn't on yet|is ready to use)/).first().waitFor({ timeout: 20000 });
-    await wait(1500);
+    await wait(2500);
     await shot("ask-admin");
+    await card.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await wait(800);
+    await shot("ask-admin-card");
   });
 }
 {
   const { go } = await open("demo-atlas");
   await step("ask-watch", async () => {
     await go("#chat", 8000);
+    await newChat();
     await send("Tell me if my screen goes black again");
     await p.getByText(/I'll watch for/).first().waitFor({ timeout: 20000 });
     await wait(2500);
@@ -165,29 +169,15 @@ const top = () => p.evaluate(() => { scrollTo(0, 0); document.getElementById("ma
 }
 {
   const { go } = await open("demo-atlas");
-  await step("ask-loud", async () => {
-    await go("#chat", 8000);
-    await send("Why is Atlas loud?");
-    await p.getByText(/cleaning them takes about five minutes/).first().waitFor({ timeout: 20000 });
-    await wait(2500);
-    await shot("ask-loud");
-  });
-}
-{
-  const { go } = await open("demo-atlas");
   await step("changes", async () => {
-    await go("#changes", 8000);
-    await top(); await wait(800);
-    await shot("changes-seed");
-  });
-  await step("changes-new", async () => {
-    await hash("sleep", 6000);
+    await go("#sleep", 9000);
     const dev = region("Devices that can wake it");
     await dev.getByRole("button", { name: "Stop it waking the PC…" }).first().click({ timeout: 15000 });
     const card = region("Stop Intel(R) Ethernet Controller I225-V waking the PC");
     await card.getByText("Can wake the PC:").waitFor({ timeout: 15000 });
     await approve(card);
     await dev.getByRole("list", { name: "Devices that can wake it" }).getByText("Intel(R) Ethernet Controller I225-V").waitFor({ state: "detached", timeout: 15000 });
+    await wait(1500);
     await hash("safety", 6000);
     const bk = p.locator("section.bk");
     await bk.getByRole("button", { name: /^Turn on File History to D:/ }).click({ timeout: 15000 });
@@ -197,7 +187,7 @@ const top = () => p.evaluate(() => { scrollTo(0, 0); document.getElementById("ma
     await p.getByRole("heading", { level: 2, name: "Your files are backed up" }).waitFor({ timeout: 15000 });
     await hash("changes", 4000);
     await top(); await wait(800);
-    await shot("changes-new");
+    await shot("changes");
   });
 }
 await finish();
