@@ -46,6 +46,10 @@ function safetyTitle(rows: readonly (SafetyRow | RecoveryRow)[], checkup: Read<C
   if (!allFine(rows)) return { text: safetySummary(rows), tone: "" };
   if (checkup === "reading") return { text: "Nothing needs a look so far", tone: "" };
   if (checkup === "failed") return { text: "Nothing needs a look in what Rig could read", tone: "" };
+  // A backup is the person's choice, so none isn't counted, but the card below says their files have no copy: no all-clear over that.
+  const backup = rows.find((r) => r.id === "backup")?.state;
+  if (backup === "none") return { text: "Nothing needs a look, but Rig sees no backup of your files", tone: "" };
+  if (backup === "part") return { text: "Nothing needs a look, but only some of your files are backed up", tone: "" };
   return { text: "Nothing on this tab needs a look", tone: " is-fine" };
 }
 

@@ -219,6 +219,18 @@ describe("while a page reads, and after a read failed", () => {
     expect(title().textContent).toBe(`${found()} things need a look`);
     expect(title().className).toContain("is-look");
   }, 20_000);
+
+  // A backup is the person's choice and isn't counted, so the title said "Nothing on this tab needs a look", in green, over "Your files are not backed up".
+  it("doesn't call the Safety tab all clear over files with no backup", async () => {
+    await open("safety", (c) => {
+      const read = c.securityCheckup.bind(c);
+      Object.assign(c, { securityCheckup: async (id: string) => { const v = await read(id); return { ...v, tiles: v.tiles.map((t) => ({ ...t, tone: "ok" as const })) }; } });
+    });
+    await waitFor(() => expect(main()).toContain("Your files are not backed up"));
+    const title = document.getElementById("safety-h")!;
+    await waitFor(() => expect(title.textContent).toBe("Nothing needs a look, but Rig sees no backup of your files"));
+    expect(title.className).not.toContain("is-fine");
+  }, 20_000);
 });
 
 describe("the first time a page opens", () => {
