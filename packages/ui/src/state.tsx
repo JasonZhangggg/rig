@@ -402,6 +402,8 @@ export function keepUnchanged<T>(prev: unknown, next: T): T {
     return (out.length === prev.length && out.every((x, i) => x === prev[i]) ? prev : out) as T;
   }
   if (Array.isArray(prev)) return next;
+  // A Map or a Set keeps what's in it out of reach of its keys, so two of them would always look the same.
+  if (Object.getPrototypeOf(next) !== Object.prototype) return next;
   const p = prev as Record<string, unknown>, n = next as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   let same = Object.keys(p).length === Object.keys(n).length;
