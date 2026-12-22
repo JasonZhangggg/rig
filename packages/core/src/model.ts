@@ -30,6 +30,8 @@ export interface Part {
   temp?: number;
   /** Highest temperature seen today. */
   tempMax?: number;
+  /** Recorded history from before this moment (epoch ms) is another part's: the PC's drive changed then. See ownHistory. */
+  recordedFrom?: number;
   /** The maker's safe limit, when known. */
   limit?: number;
   /** The limit is a cautious figure for parts like this one, not the maker's figure for this part. */
@@ -375,7 +377,7 @@ export interface HistoryPoint {
   gpuLoad?: number | null;
   /** Memory in use, averaged over the window, in percent. */
   mem?: number | null;
-  /** The warmest drive, in °C. */
+  /** The temperature of the PC's drive (mainDrive), in °C. Points from before Part.recordedFrom are another drive's. */
   drive?: number | null;
   /** The motherboard, in °C. */
   board?: number | null;

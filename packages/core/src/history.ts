@@ -53,6 +53,14 @@ export function asPlayed(p: HistoryPoint): HistoryPoint {
 }
 
 /**
+ * The history with only what belongs to the PC's parts as they are: the drive's temperature is left out of points
+ * recorded when another drive was the PC's drive, so its usual and its week are never another drive's.
+ */
+export function ownHistory(points: HistoryPoint[], driveFrom: number | undefined): HistoryPoint[] {
+  return driveFrom && points.some((p) => p.t < driveFrom && p.drive != null) ? points.map((p) => (p.t < driveFrom ? { ...p, drive: null } : p)) : points;
+}
+
+/**
  * The readings of one history window: the highest temperatures and fan speed, whether it was busy, and the games seen.
  * `chip` is the graphics card's name (cardChip), so a laptop's built-in graphics never stand in for its dedicated chip.
  * The drive's is its own temperature (mainDriveTemp), the figure its page shows, not the hottest of its sensors.

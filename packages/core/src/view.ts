@@ -104,6 +104,8 @@ export type Evidence = Pick<HealthInput, "events" | "history" | "now" | "sleep">
   charge?: ChargeRead | null;
   /** The devices Windows lists, from the last time Rig read them (devices.ts), for a liquid cooler's USB controller. */
   devices?: readonly { name: string; id?: string }[];
+  /** When the recorded drive temperature began to be the shown drive's, in epoch ms (LocalClient.followDrive). */
+  driveFrom?: number;
 };
 
 /** A board or laptop by its maker as people write it: "ASUS GA403UV", not "ASUSTeK COMPUTER INC. GA403UV". */
@@ -129,7 +131,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   inv = withDriveFacts(inv);
   const laptop = inv.machine.kind === "laptop";
   const parts: Record<string, Part> = {};
-  const { scan, power, charge, devices, ...evidence } = more;
+  const { scan, power, charge, devices, driveFrom, ...evidence } = more;
   const fs = findings({ inv, snap, facts, ...evidence });
   const cpuLim = cpuLimit(inv.cpu.name, snap);
   const warnPart = new Set(fs.filter((f) => f.severity === "warn" || f.severity === "bad").map((f) => f.part).filter(Boolean));
@@ -229,7 +231,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     const others = inv.disks.filter((d) => d !== disk);
     parts.ssd = {
       name: driveName(disk), type: "Storage", modelSource: "generic", temp: round(st?.value), tempMax: st ? round(Math.max(dayMax[st.id] ?? 0, st.value ?? 0)) : undefined,
-      warn: warnPart.has("ssd"),
+      warn: warnPart.has("ssd"), ...(driveFrom ? { recordedFrom: driveFrom } : {}),
       specs: [
         ["Size", spaceText(diskSpaceGb(disk.sizeGb))],
         ["Type", mediaText[disk.media]],

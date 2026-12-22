@@ -3,6 +3,7 @@
 // limit that's too low warns about a healthy PC, and the wrong sensor (an
 // offset Tctl, a hot spot) reads 10 to 20 degrees off.
 
+import { isOptaneModule } from "./optane";
 import type { Inventory, PCKind, Sensor, Snapshot } from "./telemetry";
 
 /**
@@ -71,9 +72,20 @@ export function cardChip(inv: Pick<Inventory, "gpus" | "machine">): string | und
   return inv.gpus.length > 1 ? graphicsCard(inv)?.name : undefined;
 }
 
-/** The drive Rig shows as the PC's drive, on Home, its own page and in Logs: its first NVMe drive, or its first drive. */
-export function mainDrive<D extends Inventory["disks"][number]>(inv: { disks: readonly D[] }): D | undefined {
-  return inv.disks.find((d) => d.media === "nvme") ?? inv.disks[0];
+/** The drive Windows runs from, when Windows says which drive C: is on. */
+export function windowsDrive<D extends Inventory["disks"][number]>(inv: { disks: readonly D[]; volumes: Inventory["volumes"] }): D | undefined {
+  const on = inv.volumes.find((v) => /^c/i.test(v.letter))?.disk;
+  return on == null ? undefined : inv.disks.find((d) => d.number === on);
+}
+
+/**
+ * The drive Rig shows as the PC's drive, on Home, its own page and in Logs: the one Windows runs from. Where Windows
+ * doesn't say which that is, the first NVMe drive inside the PC, else the first drive. An Optane Memory module is a
+ * cache Windows lists as an NVMe drive, so it's never picked while there's another drive.
+ */
+export function mainDrive<D extends Inventory["disks"][number]>(inv: { disks: readonly D[]; volumes: Inventory["volumes"] }): D | undefined {
+  const drives = inv.disks.filter((d) => !isOptaneModule(d.model));
+  return windowsDrive(inv) ?? drives.find((d) => d.media === "nvme" && !d.external) ?? drives[0] ?? inv.disks[0];
 }
 
 /**
@@ -97,12 +109,17 @@ function diskNumber(x: Pick<Sensor, "id">): number | undefined {
 
 /**
  * The one temperature Rig gives the PC's drive, everywhere it gives one: Home, the drive's own page, Logs and the
- * recorded history. `model` is mainDrive's; when its sensors go by another name, the first drive that reports one.
+ * recorded history. `model` is mainDrive's. When its sensors go by another name, the ones under its disk number are its
+ * own; with no number to tell by, the first drive that reports one. Never a reading known to be another drive's.
  */
 export function mainDriveTemp(s: Snapshot | null | undefined, model: string | undefined, number?: number): Sensor | undefined {
   const own = model ? driveTemp(s, model, number) : undefined;
   if (own) return own;
-  const first = s?.sensors.find((x) => x.hw === "storage" && x.type === "temperature" && x.value != null);
+  const first = s?.sensors.find((x) => {
+    if (x.hw !== "storage" || x.type !== "temperature" || x.value == null) return false;
+    const on = diskNumber(x);
+    return number == null || on == null || on === number;
+  });
   return first && driveTemp(s, first.hwName, diskNumber(first));
 }
 

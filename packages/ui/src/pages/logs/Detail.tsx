@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, recorded, summarise, type HistoryPoint, type PC, type PCEvent, type Recording, type RecordingInfo, type RecordingSummary } from "@rig/core";
+import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, mainDriveSensor, recorded, summarise, type HistoryPoint, type PC, type PCEvent, type Recording, type RecordingInfo, type RecordingSummary } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
-import { useActions, useData, useHistory, useMachineWord, useStillPC, useTemp, useTempText, useUI } from "../../state";
+import { useActions, useAppSelector, useData, useHistory, useMachineWord, useStillPC, useTemp, useTempText, useUI } from "../../state";
 import { CaughtChart, CaughtChecks, CaughtLead, CaughtTodo } from "./Caught";
 import { backTo, CustomLogDetail } from "./CustomLog";
 import { Rows } from "../../components/Rows";
@@ -66,7 +66,8 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   const [allOpen, setAllOpen] = useState(false);
   const stop = () => { setStopping(true); void stopRecording(info.id).finally(() => setStopping(false)); };
   const chip = pc.parts?.gpu?.chip;
-  const all = useMemo(() => (rec?.sensors?.length ? recorded(rec, chip, pc.kind) : null), [rec, chip, pc.kind]);
+  const drive = useAppSelector((c) => mainDriveSensor(c.pc));
+  const all = useMemo(() => (rec?.sensors?.length ? recorded(rec, chip, pc.kind, drive) : null), [rec, chip, pc.kind, drive]);
   const start = info.startedAt, end = info.finishedAt ?? info.endsAt ?? info.startedAt;
   const kind = info.id.startsWith("bg-a-") ? "Closer look" : info.background ? "Background log" : info.by === "rig" ? "Recording Rig started" : "Recording you started";
   // Under way, the page is named for what it's doing; what it's for goes under, when Rig wrote it.

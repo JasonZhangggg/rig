@@ -25,7 +25,7 @@ import { makeExport, type DataExport } from "./export";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type Log, type Range, type RigClient, type StepProgress } from "./client";
 import { HistoryWindow } from "./history";
 import { driftChanges, driftIds, driftNotice, type DriftFound } from "./drift";
-import { cardChip, mainDrive } from "./limits";
+import { cardChip, mainDrive, windowsDrive } from "./limits";
 import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type PC } from "./model";
 import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
 import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
@@ -380,6 +380,7 @@ export class LocalClient implements RigClient {
 
   /** The graphics card's name, so every graphics reading and each app's graphics share is the card's own. */
   private get chip() { return this.inv ? cardChip(this.inv) : undefined; }
+  private driveKept: { model: string; from: number } | null = null;
   /** The shown drive's model, so history follows the drive its page shows (mainDrive). */
   private get drive() { return this.inv ? mainDrive(this.inv) : undefined; }
 
@@ -518,7 +519,22 @@ export class LocalClient implements RigClient {
     this.schedule();
   }
 
+  /**
+   * Which drive the recorded drive temperature is of, and from when: it follows the drive Windows runs from, so once that
+   * changes, older points are another drive's. Older Rig kept no note and followed the first NVMe drive, which on
+   * some PCs is an Optane module or a games drive.
+   */
+  private async followDrive(now: number) {
+    const model = this.inv && windowsDrive(this.inv)?.model;
+    if (!model || this.driveKept?.model === model) return;
+    const kept = this.driveKept ?? await this.store.get<{ model: string; from: number }>("historyDrive");
+    const before = kept?.model ?? (this.inv!.disks.find((d) => d.media === "nvme") ?? this.inv!.disks[0]).model;
+    this.driveKept = { model, from: before === model ? kept?.from ?? 0 : now };
+    await this.store.set("historyDrive", this.driveKept);
+  }
+
   private async record(now: number) {
+    if (!this.window) await this.followDrive(now);
     const w = this.window ??= new HistoryWindow(now, this.chip, this.drive?.model, this.drive?.number);
     if (this.snap) w.add(this.snap);
     // On battery, what kept the processor busy, so the battery page can say what drained it. One read every couple of minutes.
@@ -551,7 +567,7 @@ export class LocalClient implements RigClient {
   /** The live view of this PC. */
   view(): PC {
     if (!this.inv) throw new Error("Rig hasn't read this PC yet.");
-    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { events: this.eventLog?.list, history: this.recent, now: this.o.now(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList });
+    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { events: this.eventLog?.list, history: this.recent, now: this.o.now(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList, driveFrom: this.driveKept?.from });
     const pc = withAlerts({ ...built, id: this.id }, this.alerts);
     if (this.lastError && !this.snap) pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
     return pc;

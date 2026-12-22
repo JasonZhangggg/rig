@@ -5,7 +5,7 @@ import { aiStore, type AiLink } from "./ai/store";
 import { goBack, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
 import { APP_OPENED, planActions, type PlanAct } from "./planActions";
-import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
+import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, ownHistory, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "running", "manuals", "safety", "devices", "sleep", "apps", "test", "web", "signin", "settings"];
 
@@ -461,7 +461,9 @@ export function useHistoryRead(range: Range): HistoryRead {
   // Trying again shows "Loading" until the read is back.
   const retry = useCallback(() => { setGot(null); setAttempt((n) => n + 1); }, []);
   const mine = got?.pc === pcId ? got : null;
-  return { points: mine?.points ?? null, range: mine?.range ?? null, failed: !!mine?.failed, retry };
+  const driveFrom = useAppSelector((c) => c.pc.parts?.ssd?.recordedFrom);
+  const points = useMemo(() => mine && ownHistory(mine.points, driveFrom), [mine, driveFrom]);
+  return { points, range: mine?.range ?? null, failed: !!mine?.failed, retry };
 }
 
 /**
