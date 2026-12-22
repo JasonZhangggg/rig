@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit } from "@rig/core";
+import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit, pausedLabel } from "@rig/core";
 import { StageSlot, getStage, hoverPart, useStageHover, useWheelScrollsPage } from "../components/Stage";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
 import { replaceHash } from "../nav";
@@ -70,7 +70,8 @@ export function PCPage() {
   const { issues, open } = useHomeIssues();
   const inUnit = useTempText();
   // How the PC is doing, on every tab, in the same words as Home, so the tabs stay put when you switch between them.
-  const sub = partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit, open.map((i) => inUnit(i.title)));
+  const paused = pausedLabel(pc);
+  const sub = `${paused ? `${paused}. ` : ""}${partsSummary(list.map(([, v]) => v), pc.name, pc.online && !paused, unit, open.map((i) => inUnit(i.title)))}`;
   const openIssue = useOpenIssue();
   const markDone = useMarkDone();
   // Leaving a part (Escape, All parts) takes away what had the keyboard, so it goes back to that part's row.

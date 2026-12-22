@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { coveredIssues, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat, spaceText } from "@rig/core";
+import { coveredIssues, pausedLabel, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat, spaceText } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm, useTween } from "../../components/common";
@@ -513,7 +513,7 @@ export function LiveWidget({ style, opts, box }: WidgetProps) {
   };
   return (
     <section className="f-live" data-style={style}>
-      <div className="pl-head"><div><h2>Right now</h2><span className="f-faint">{pc.online ? "Live from " + pc.name : "Last readings from " + pc.name}</span></div></div>
+      <div className="pl-head"><div><h2>{pausedLabel(pc) ? "Last readings" : "Right now"}</h2><span className="f-faint">{pausedLabel(pc) ?? (pc.online ? "Live from " + pc.name : "Last readings from " + pc.name)}</span></div></div>
       {stats.length ? (
         <ul className="f-live-list" ref={list}>
           {stats.map((s) => {

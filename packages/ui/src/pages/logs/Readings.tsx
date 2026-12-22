@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, partByPart, recorded, type Range as HistoryRange, type Recorded, type RecordedPoint, type Recording, type RecordingInfo } from "@rig/core";
+import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, partByPart, recorded, type Range as HistoryRange, type Recorded, type RecordedPoint, type Recording, type RecordingInfo, pausedLabel } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useData, useHistory, useHistoryRead, useStillPC, useUI } from "../../state";
@@ -151,7 +151,7 @@ function ReadingsView() {
     // The moment an answer pointed at, named beside the stretch since its marker is only a line on the chart.
     const marked = cited?.at != null ? `Marked at ${clock(cited.at)}` : "";
     if (isLive(span)) {
-      const live = data.live;
+      const live = data.live, paused = pausedLabel(full);
       const allLive = live.length > 1 ? liveRecorded(full.readings ?? [], live, pc.kind) : null;
       const r = allLive && { ...allLive, points: thin(allLive.points, from, to - from) };
       const whole = allLive && { ...allLive, points: allLive.points.filter((p) => p.t >= from) };
@@ -162,7 +162,7 @@ function ReadingsView() {
       // Until then the chart starts where the readings do, so they fill it instead of sitting at its right edge.
       return {
         r: r && r.sensors.length ? r : null, whole, from: since ? Math.min(since, to - 20_000) : from, to, title, live: full.online,
-        source: !full.online ? (last ? `Since ${clock(last.t)}` : "") : every ? `Live, a reading every ${every} s` : "Live, waiting for the next reading",
+        source: !full.online ? (last ? `Since ${clock(last.t)}` : "") : paused ? paused : every ? `Live, a reading every ${every} s` : "Live, waiting for the next reading",
         note: since ? `Readings start at ${clock(since)}, when Rig opened. For earlier ones, pick Day.` : undefined,
         empty: !full.online ? `${pc.name} is offline, so there's nothing live to show. Pick Day or longer for what it logged.` : "Readings draw here as they come in.",
       };
@@ -192,7 +192,7 @@ function ReadingsView() {
       note: span !== "month" ? `Turn on the background log in Settings on this ${machineWord(pc.kind)} to keep every sensor every 30 seconds, even while Rig is closed.` : undefined,
       empty: span === "night" ? `Nothing logged on ${pc.name} last night.` : span === "stretch" ? `Nothing logged on ${pc.name} in this stretch.` : `Nothing logged on ${pc.name} in the last ${span === "month" ? "30 days" : span === "week" ? "7 days" : "24 hours"}.`,
     };
-  }, [span, data.live, full.readings, full.online, recs, history, read.range, read.failed, dayRead.failed, from, to, dayInfo, pc.name, pc.kind, logged]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [span, data.live, full.readings, full.online, full.pausedSince, recs, history, read.range, read.failed, dayRead.failed, from, to, dayInfo, pc.name, pc.kind, logged]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (opened) return opened;
   const pickSpan = (k: Span) => { setSpan(k); setPick(0); };

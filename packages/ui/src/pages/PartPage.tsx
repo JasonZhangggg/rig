@@ -4,7 +4,7 @@
 // name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
 // ports, the drives each drive, the rest their specs.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { HOT_MARGIN, chipDriverPages, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText } from "@rig/core";
+import { HOT_MARGIN, chipDriverPages, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel } from "@rig/core";
 import { StageSlot, getStage, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
@@ -338,6 +338,9 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
       </div>
     );
   }
+  // Its readings are in the lines around this one, so it says when they're from while none come in.
+  const paused = part.temp !== undefined || part.load !== undefined || part.fan !== undefined ? pausedLabel(pc) : null;
+  if (paused) return <p className="part-status">{paused}</p>;
   const line = statusLine(id, part, pc, read?.room ? roomText(read.room, unit) : null, part.temp !== undefined ? temp(part.temp) : undefined);
   return line ? <p className={`part-status${read && read.room.degrees < 0 ? " is-look" : ""}`}>{line}</p> : null;
 }
