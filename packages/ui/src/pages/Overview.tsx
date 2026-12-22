@@ -4,6 +4,7 @@ import { reducedMotion } from "../appearance";
 import { getStage } from "../components/Stage";
 import { useHistoryRead } from "../reads";
 import { useApp, useAppearance, useMachineWord } from "../state";
+import { lastOnly } from "../heatWords";
 import { FansCard, type FansStyle } from "./overview/FansCard";
 import { Grid, type Mode } from "./overview/Grid";
 import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, showsSmall, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
@@ -198,7 +199,7 @@ export function Overview() {
       case "fans": return (
         <FansCard unread={unread}
           fans={pc.fans} trend={week?.fans ?? null} style={w.style as FansStyle} days={Number(o.span)} compact={compact}
-          live={o.live !== false} top={o.legend !== false} off={Array.isArray(o.off) ? o.off : []} word={word}
+          live={o.live !== false} last={lastOnly(pc)} top={o.legend !== false} off={Array.isArray(o.off) ? o.off : []} word={word}
         />
       );
       case "evenings": return (
@@ -209,7 +210,7 @@ export function Overview() {
         />
       );
     }
-  }, [editing, views, week, points, unread, pc.name, pc.fans, asksShown]);
+  }, [editing, views, week, points, unread, pc.name, pc.fans, pc.pausedSince, pc.online, asksShown]);
 
   // While a widget is held over the grid it shows where it would land, and the others make room, before anything is saved.
   const view = useMemo(() => {

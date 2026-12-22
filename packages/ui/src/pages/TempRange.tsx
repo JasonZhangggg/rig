@@ -3,6 +3,7 @@ import { formatTemp, headroom, runsHot, standing, tempZones, usualRange, type Pa
 import { useActions, useAppSelector, useTempUnit } from "../state";
 import { useHistory } from "../reads";
 import { dateText } from "../dateText";
+import { lastOnly } from "../heatWords";
 import { useMarks, useTip, type TipContent } from "../components/Tip";
 
 /** The parts whose history Rig keeps, so a ribbon can show where they usually sit. */
@@ -79,7 +80,9 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
   const kind = useAppSelector((c) => c.pc.kind);
   // A processor at its limit under load, as it's built to run, isn't hot, as Home and Logs say.
   const isHot = (c: number, load?: number | null) => runsHot(c, limit, { guess: part.limitGuess, ...(id === "cpu" ? { cpu: part.name, kind, load } : {}) });
-  const hot = isHot(temp, part.load);
+  // Once readings stop, the mark stays where the last one was and says so.
+  const last = useAppSelector((c) => lastOnly(c.pc), Object.is);
+  const hot = !last && isHot(temp, part.load);
   const peak = range?.peak;
   const keyed = !!range && !!(range.busy || range.resting || peak);
   const words = rangeWords(s, temp, limit, range, unit, part.limitGuess);
@@ -111,11 +114,11 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
     { cls: "trange-past", style: { left: at(limit), width: width(limit, hi) }, tip: { rows: [{ name: "Limit", value: t(limit) }], note: part.limitGuess ? "Cards like it usually slow down near here." : "It slows itself down from here." } },
     ...(peak ? [{ cls: `trange-peak${isHot(peak.temp, peak.load) ? " is-hot" : ""}`, style: { left: at(peak.temp) },
       tip: { rows: [{ name: "Hottest this week", value: t(peak.temp) }], ...(peak.at ? { title: cap(dayWord(peak.at)) } : {}) } }] : []),
-    { cls: "trange-mark", style: { "--x": nowX } as CSSProperties, tip: { rows: [{ name: "Now", value: t(temp) }] } },
+    { cls: "trange-mark", style: { "--x": nowX } as CSSProperties, tip: { rows: [{ name: last ? "At the last reading" : "Now", value: t(temp) }] } },
   ];
   const marked = useMarks({ n: marks.length, tip: (k) => marks[k].tip });
   const label = [
-    `Now ${t(temp)}.`,
+    `${last ? "At the last reading" : "Now"} ${t(temp)}.`,
     range?.busy && `Usually ${t(range.busy.low)} to ${t(range.busy.high)} ${range.gaming ? "in games" : "when busy"}.`,
     range?.resting && `Usually ${t(range.resting.low)} to ${t(range.resting.high)} at rest.`,
     slowsAt(t(limit), part.limitGuess),
@@ -127,7 +130,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
       {!keyed && words.sub && <p className="trange-sub">{words.sub}</p>}
 
       <div className="trange-ribbon" role="img" aria-label={label} {...marked.groupProps}>
-        <div className="trange-pin" style={{ transform: `translateX(${nowLeft})` }} aria-hidden="true"><span>Now</span></div>
+        <div className="trange-pin" style={{ transform: `translateX(${nowLeft})` }} aria-hidden="true"><span>{last ? "Last reading" : "Now"}</span></div>
         <div className="trange-track" aria-hidden="true">
           {marks.map((m, k) => <i key={m.cls} className={m.cls} style={m.style} {...marked.mark(k)} />)}
         </div>

@@ -9,6 +9,8 @@ export interface FansOptions {
   /** Days of history to chart, four six-hour slices a day. */
   days?: number;
   live?: boolean;
+  /** No reading is coming in, so the speeds are from the last one. */
+  last?: boolean;
   /** Writes the top speed of these days over the column that reached it. */
   top?: boolean;
   /** Fans left out, by label. */
@@ -50,11 +52,11 @@ export function recent(trend: FanTrend, slices: number): FanTrend {
   return { scale, columns: columns.map((c) => ({ ...c, level: c.rpm == null || !scale ? null : c.rpm / scale })) };
 }
 
-function Stat({ fan, dir, tone }: Headline) {
+function Stat({ fan, dir, tone, last }: Headline & { last?: boolean }) {
   return (
     <div className={`pl-stat ${tone}`}>
       <b>{whole.format(Math.round(fan.rpm))}<small> rpm</small></b>
-      <span>{fan.label}{dir && ", fastest now"}</span>
+      <span>{fan.label}{dir && (last ? ", fastest at the last reading" : ", fastest now")}</span>
     </div>
   );
 }
@@ -193,7 +195,7 @@ function SliceBars({ trend }: { trend: FanTrend }) {
  * A small card's dial: the fan working hardest against its scale, on an arc that opens at the bottom, with the
  * speed in the middle. The arc turns to the needs-a-look color once the fan is working hard.
  */
-function Dial({ fan, tone }: Headline) {
+function Dial({ fan, tone, last }: Headline & { last?: boolean }) {
   const r = 52, sweep = 270, c = 2 * Math.PI * r, arc = (c * sweep) / 360;
   const share = Math.min(1, Math.max(0, load(fan)));
   const end = ((135 + sweep * share) * Math.PI) / 180;
@@ -208,7 +210,7 @@ function Dial({ fan, tone }: Headline) {
         <b>{whole.format(Math.round(fan.rpm))}</b>
         <small>rpm</small>
       </div>
-      <span className="pl-dial-says">{fan.label}, fastest now<span className="sr-only">, {ofSeen(fan)}</span></span>
+      <span className="pl-dial-says">{fan.label}, fastest {last ? "at the last reading" : "now"}<span className="sr-only">, {ofSeen(fan)}</span></span>
     </div>
   );
 }
@@ -244,19 +246,19 @@ function Rings({ fans }: { fans: readonly FanReading[] }) {
 }
 
 /** Live speeds of the busiest and quietest fans, over the recent trend. `trend` is null while history loads. */
-export function FansCard({ unread, fans, trend: full, style = "dots", days = 4, live = true, top = true, off = [], compact = false, word = "PC" }: { fans: readonly FanReading[] | undefined; trend: FanTrend | null; unread?: UnreadWeek; word?: string } & FansOptions) {
+export function FansCard({ unread, fans, trend: full, style = "dots", days = 4, live = true, last, top = true, off = [], compact = false, word = "PC" }: { fans: readonly FanReading[] | undefined; trend: FanTrend | null; unread?: UnreadWeek; word?: string } & FansOptions) {
   const shown = (fans ?? []).filter((f) => !off.includes(f.label));
   const stats = headlines(shown);
   const trend = full && recent(full, days * 4);
   const rings = style === "rings" && !compact;
   // While history loads the chart's room is kept, so the page doesn't grow under the reader when it arrives.
   const loading = !full && !rings && !compact;
-  const note = rings ? "Each fan's speed now" : trend?.scale != null && !compact ? `Fastest fan every six hours, ${covered(trend)}` : undefined;
+  const note = rings ? (last ? "Each fan's speed at the last reading" : "Each fan's speed now") : trend?.scale != null && !compact ? `Fastest fan every six hours, ${covered(trend)}` : undefined;
   const empty = <EmptyNote ghost={!!fans?.length}>{fans?.length ? "Rig is still learning how fast the fans run. Their week shows up here soon." : `This ${word} doesn't report fan speeds, so there's nothing to show here.`}</EmptyNote>;
   return (
     <section className={`f-pane bl-fans${compact ? " compact" : ""}`} aria-busy={(loading && !unread) || undefined}>
       <CardHead title="Fans" note={note} />
-      {live && !compact && !rings && stats.length > 0 && <div className="pl-stats">{stats.map((s) => <Stat key={s.fan.label} {...s} />)}</div>}
+      {live && !compact && !rings && stats.length > 0 && <div className="pl-stats">{stats.map((s) => <Stat key={s.fan.label} {...s} last={last} />)}</div>}
       {loading && <WeekWait unread={unread} />}
       {rings
         ? (shown.length ? <Rings fans={shown} /> : empty)
@@ -267,7 +269,7 @@ export function FansCard({ unread, fans, trend: full, style = "dots", days = 4, 
             <Days trend={trend} />
           </>
           : empty)}
-      {compact && (stats.length ? <Dial {...stats[0]} /> : empty)}
+      {compact && (stats.length ? <Dial {...stats[0]} last={last} /> : empty)}
     </section>
   );
 }

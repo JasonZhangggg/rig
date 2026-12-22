@@ -13,6 +13,7 @@ import { PartManual } from "../manuals/PartManual";
 import { OpensOutside } from "../manuals/ManualOutline";
 import { FromManual, useManualFacts } from "../manuals/manualFacts";
 import { useApp, useAppSelector, useTemp, useTempText, useTempUnit } from "../state";
+import { lastOnly } from "../heatWords";
 import { CLEAN_EVERY, daysSince, issueAction, partOfShopCat, shopCatOf } from "./shared";
 import { PartUpgrade, partOf, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { PsuWatts } from "./upgrades/Shop";
@@ -80,6 +81,7 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
   const unit = useTempUnit();
   const read = useTempRange(rangePart(id), part.temp, part.limit, part.limitGuess);
   const width = useWidth<HTMLDivElement>();
+  const last = useAppSelector((c) => lastOnly(c.pc), Object.is);
   if (part.temp === undefined || !part.limit) return null;
   const range = read?.range ?? null, peak = range?.peak;
   // From a little under the coolest thing on it to a little past the limit, as the Heat tab's ribbon runs.
@@ -104,8 +106,8 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
     <div ref={width.ref} className={`part-hl${off ? " is-off" : ""}`} aria-hidden={off || undefined}>
       <div className="part-hl-in">
         <HeatLine
-          now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
-          text={`${t(part.temp)} now, on a line up to ${part.limitGuess ? `about ${t(part.limit)}, where cards like it usually slow down` : `its ${t(part.limit)} limit`}.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
+          now={part.temp} nowName={last ? "At the last reading" : "Now"} limit={part.limit} guess={part.limitGuess} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
+          text={`${t(part.temp)} ${last ? "at the last reading" : "now"}, on a line up to ${part.limitGuess ? `about ${t(part.limit)}, where cards like it usually slow down` : `its ${t(part.limit)} limit`}.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
         />
         <div className="part-hl-ends" aria-hidden="true">
           {marks.map((m) => (

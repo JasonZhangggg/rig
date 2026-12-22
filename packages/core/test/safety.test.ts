@@ -179,6 +179,14 @@ describe("updates, said once", () => {
     expect(updates({ lastInstalledAt: now - 50 * DAY, list: l })).toMatchObject({ chip: "50 days", line: "Last update 50 days ago, paused until Dec 9, 2 updates waiting" });
   });
 
+  it("doesn't count a driver older than the one in use as waiting, as the list under the row doesn't", () => {
+    const old = { id: "z", title: "NVIDIA - Display - 32.0.15.6094", kind: "driver" as const, restart: false, driver: { provider: "NVIDIA", now: { version: "32.0.15.6636", provider: "NVIDIA" } } };
+    const l = list({ waiting: [old] });
+    expect(updatesHead(l, now).text).toBe("Up to date");
+    expect(updates({ lastInstalledAt: now - 4 * DAY, list: l }).line).toBe("Last update 4 days ago");
+    expect(updates({ lastInstalledAt: now - 4 * DAY, list: list({ waiting: [old, ...waiting] }) }).line).toBe("Last update 4 days ago, 2 updates waiting");
+  });
+
   it("calls Windows up to date only when nothing waits, and names a waiting security update", () => {
     const both = updates({ restartPending: true, restartSince: now - DAY, list: list() });
     expect(both.line).toBe("Last update 4 days ago, restart to finish it, 2 updates waiting");

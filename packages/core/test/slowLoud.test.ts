@@ -138,6 +138,11 @@ describe("why is my PC slow or loud", () => {
     expect(a.checked.some((l) => l.startsWith("Apps:"))).toBe(false);
   });
 
+  it("says its readings paused, once they stop on a PC that's on", () => {
+    const a = slowOrLoud({ pc: { ...pcOf("atlas", GAME), pausedSince: new Date(AT - 20 * 60_000).toISOString() }, processes: [], now: AT });
+    expect(a.asOf).toMatch(/^Readings paused since .+, so this is from then\.$/);
+  });
+
   it("never gives more than three causes", () => {
     const pc = pcOf("atlas", GAME, (s) => { setSensor(s, "memory", "load", /^memory$/i, 96); setSensor(s, "storage", "load", /total activity/i, 95); setSensor(s, "cpu", "load", /^cpu total$/i, 92); }, (f) => { for (const p of f.powerPlans) p.active = p.name === "Power saver"; });
     expect(slowOrLoud({ pc, processes: apps("atlas", GAME), now: AT }).causes).toHaveLength(3);
