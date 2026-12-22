@@ -19,7 +19,7 @@ export interface Inventory {
     os: { name: string; version: string; build: string };
   };
   cpu: { name: string; cores: number; threads: number; maxClockMhz?: number };
-  gpus: { name: string; vendor: "nvidia" | "amd" | "intel" | "other"; /** PCI subsystem vendor and id ("1da2", "e445"): the card's maker and its exact model. Missing from older helpers. */ subsysVendor?: string; subsysId?: string; vramMb?: number; driverVersion?: string; driverDate?: string; integrated: boolean; /** Its PCI Express link. Missing from older helpers and where Windows doesn't say. */ link?: PciLink }[];
+  gpus: { name: string; vendor: "nvidia" | "amd" | "intel" | "other"; /** PCI subsystem vendor and id ("1da2", "e445"): the card's maker and its exact model. Missing from older helpers. */ subsysVendor?: string; subsysId?: string; vramMb?: number; driverVersion?: string; /** The date the maker gave the driver, not the day it was installed. */ driverDate?: string; /** Windows runs it with its own basic driver, because the maker's isn't in. The version and date are left out then. Missing from older helpers. */ basicDriver?: boolean; integrated: boolean; /** Its PCI Express link. Missing from older helpers and where Windows doesn't say. */ link?: PciLink }[];
   board: { manufacturer: string; product: string; biosVersion: string; biosDate?: string };
   memory: {
     totalMb: number; slotsTotal?: number;
@@ -163,6 +163,8 @@ export interface Snapshot {
   elevated: boolean;
   /** PawnIO, the driver processor temperatures and board fans are read through. Missing from helpers before 0.1.2. */
   driver?: { installed: boolean; version?: string | null };
+  /** Changes when a graphics driver does, at most half a minute after. Only ever compared with the one before. Missing from older helpers. */
+  graphics?: string;
 }
 
 /** Settings Rig can read and change, read from the PC on request. */

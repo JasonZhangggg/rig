@@ -4,13 +4,54 @@
 // without them.
 
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
 using LibreHardwareMonitor.Hardware;
+using Microsoft.Win32;
 
 namespace Rig.Helper;
 
 public record SensorDto(string Id, string Hw, string HwName, string Type, string Name, double? Value, double? Min, double? Max);
 public record DriverDto(bool Installed, string? Version);
-public record SnapshotDto(long At, List<SensorDto> Sensors, string? Game, bool Elevated, DriverDto Driver);
+/// Graphics changes when Windows' graphics drivers do, so the app reads the PC's parts again right then.
+public record SnapshotDto(long At, List<SensorDto> Sensors, string? Game, bool Elevated, DriverDto Driver, string? Graphics = null);
+
+/// Says once when Windows' graphics drivers changed. An install writes its keys over some seconds, so a change counts only
+/// when two looks in a row find the same.
+public sealed class GraphicsWatch(Func<string?> read)
+{
+    string? seen;
+    /// The drivers as last settled, or null before the first look that worked.
+    public string? Known { get; private set; }
+
+    public bool Changed()
+    {
+        string? now = read();
+        if (now == null) return false;
+        bool settled = Known != null && now != Known && now == seen;
+        if (Known == null || settled) Known = now;
+        seen = now;
+        return settled;
+    }
+
+    /// Every graphics chip's driver as Windows keeps it in the registry, put in one short text. A few small registry reads.
+    public static string? Drivers()
+    {
+        try
+        {
+            using var display = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
+            if (display == null) return null;
+            var all = new StringBuilder();
+            foreach (string n in display.GetSubKeyNames().Where(x => x.Length == 4 && x.All(char.IsAsciiDigit)))
+            {
+                using var k = display.OpenSubKey(n);
+                foreach (string v in new[] { "MatchingDeviceId", "InfPath", "DriverVersion", "DriverDate" }) all.Append(k?.GetValue(v)).Append('|');
+            }
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(all.ToString())))[..16].ToLowerInvariant();
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
+    }
+}
 
 public sealed class Sensors : IDisposable
 {
@@ -31,12 +72,51 @@ public sealed class Sensors : IDisposable
             IsControllerEnabled = true, IsStorageEnabled = storage, IsBatteryEnabled = true, IsPsuEnabled = true,
         };
         pc.Open();
+        graphics.Changed();
+        graphicsAt = Environment.TickCount64;
+    }
+
+    // ----- A graphics driver put in while Rig is open -----
+    //
+    // LibreHardwareMonitor looks for graphics cards once, as it opens. Turning its graphics group off and on makes it look
+    // again: its NvidiaGroup starts NVAPI and NVML afresh each time, so a first driver's readings appear without a restart.
+    // An update is different: this program keeps the old nvapi64.dll loaded until it ends, which may not work with the new
+    // driver. When a card that had a temperature still has none after a few tries, only a fresh helper can read it.
+
+    const long GraphicsLookMs = 15_000;
+    const int GraphicsTries = 3;
+    readonly GraphicsWatch graphics = new(GraphicsWatch.Drivers);
+    long graphicsAt;
+    int triesLeft;
+    // cardRead: the last reading had a card's temperature. everRead: any did since the driver last changed, as a card can go
+    // quiet while its driver is replaced.
+    bool cardRead, everRead, hadCard, driverChanged;
+
+    /// A card that could be read before its driver changed can't be now, and only starting this program again would help.
+    public bool NeedsFreshStart { get; private set; }
+
+    void FollowGraphics()
+    {
+        long now = Environment.TickCount64;
+        if (now - graphicsAt < GraphicsLookMs) return;
+        graphicsAt = now;
+        if (graphics.Changed()) { driverChanged = true; hadCard = everRead; everRead = false; triesLeft = GraphicsTries; }
+        else if (triesLeft == 0) return;
+        else if (cardRead) { triesLeft = 0; return; }
+        else if (--triesLeft == 0) { NeedsFreshStart = hadCard; return; }
+        try { pc.IsGpuEnabled = false; pc.IsGpuEnabled = true; }
+        catch (Exception) { /* the driver is still starting: the next look tries again */ }
     }
 
     public IEnumerable<IHardware> Hardware { get { lock (gate) return pc.Hardware.ToList(); } }
 
-    public SnapshotDto Snapshot() =>
-        new(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Readings(), Foreground.Game(), Elevated, CachedDriver());
+    public SnapshotDto Snapshot()
+    {
+        var readings = Readings();
+        // Windows Update's list says which offered drivers are newer than the one in use, so it's read again too.
+        if (driverChanged) { driverChanged = false; WindowsUpdates.Again(); }
+        return new(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), readings, Foreground.Game(), Elevated, CachedDriver(), graphics.Known);
+    }
 
     // Whether this process runs as admin can't change while it runs; the driver only changes when PawnIO is set up,
     // so it's looked at once a minute rather than with every reading.
@@ -56,8 +136,11 @@ public sealed class Sensors : IDisposable
         var list = new List<SensorDto>();
         lock (gate)
         {
+            FollowGraphics();
             foreach (var h in pc.Hardware)
                 if (h.HardwareType != HardwareType.Storage || keepDrive == null || keepDrive(h)) Read(h, null, list);
+            cardRead = list.Any(s => s.Hw == "gpu" && s.Type == "temperature" && s.Value > 0);
+            if (cardRead) { everRead = true; NeedsFreshStart = false; }
         }
         return list;
     }

@@ -227,6 +227,8 @@ export class LocalClient implements RigClient {
   /** History the alerts compare against, oldest first. */
   private recent: HistoryPoint[] = [];
   private snap: Snapshot | null = null;
+  /** The helper's mark for the graphics drivers the parts were last read with (Snapshot.graphics). */
+  private graphics?: string;
   private identity: Identity & { at?: string } = {};
   private dayMax: DayMax = {};
   private day = "";
@@ -490,6 +492,7 @@ export class LocalClient implements RigClient {
       if (!this.quiet && now - this.factsAt > this.o.factsEveryMs) { this.facts = await this.link.facts().catch(() => this.facts); this.factsAt = now; await this.readPower(); await this.readCharge(); }
       if (!this.quiet && now - this.invAt > this.o.inventoryEveryMs) { this.inv = withDriveFacts(await this.link.inventory()); this.invAt = now; }
       this.snap = await this.link.snapshot();
+      await this.followGraphics();
       if (this.lastError) this.o.log("info", "sensors: reading again");
       this.lastError = null;
       if (dayKey(now) !== this.day) { this.day = dayKey(now); this.dayMax = {}; }
@@ -516,6 +519,20 @@ export class LocalClient implements RigClient {
     }
     this.emit();
     this.schedule();
+  }
+
+  /** A graphics driver put in or updated while Rig is open: the parts are read again right then, not at their next turn. */
+  private async followGraphics() {
+    const now = this.snap?.graphics, was = this.graphics;
+    if (!now || now === was) return;
+    if (!was) { this.graphics = now; return; }
+    const inv = await this.link.inventory().catch(() => null);
+    if (!inv) return; // Tried again with the next reading.
+    this.graphics = now;
+    this.inv = withDriveFacts(inv);
+    this.invAt = this.o.now();
+    this.factsAt = 0; // Windows Update's list compares its drivers with the one in use now.
+    this.o.log("info", "sensors: a graphics driver changed, so the parts were read again");
   }
 
   private async record(now: number) {

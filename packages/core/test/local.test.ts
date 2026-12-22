@@ -251,6 +251,31 @@ describe("LocalClient", () => {
     client.stop();
   });
 
+  it("shows a graphics driver installed while Rig is open right away, not at the next read of the parts", async () => {
+    // Before: Windows' basic driver. Then NVIDIA's goes in, and the helper's mark for the graphics drivers changes.
+    let mark = "before", reads = 0;
+    const gpu = () => (mark === "before" ? { name: "Microsoft Basic Display Adapter", vendor: "nvidia" as const, basicDriver: true, integrated: false } : { name: "NVIDIA GeForce GTX 1080", vendor: "nvidia" as const, driverVersion: "566.36", driverDate: "Dec 3, 2026", integrated: false });
+    let fail = false;
+    const { client, sim, advance } = setup({
+      snapshot: async () => ({ ...(await sim.snapshot()), graphics: mark }),
+      inventory: async () => { reads++; if (fail) throw new Error("busy"); return { ...fixtures.atlas.inv, gpus: [gpu()] }; },
+    });
+    await client.start();
+    const driver = async () => (await client.machines())[0].parts!.gpu.driver!.installed;
+    advance(2000); await client.tick();
+    expect(await driver()).toBe("Windows' basic driver");
+    const before = reads;
+    advance(2000); await client.tick();
+    expect(reads).toBe(before);
+    // A read that fails while Windows is still busy is tried again with the next reading.
+    mark = "after"; fail = true;
+    advance(2000); await client.tick();
+    fail = false;
+    advance(2000); await client.tick();
+    expect(await driver()).toBe("NVIDIA 566.36");
+    client.stop();
+  });
+
   it("uploads to the account, and says what to do when no AI is chosen to chat with", async () => {
     const synced: MachineSync[] = [];
     const cloud = { signedIn: async () => true, sync: async (_id: string, p: MachineSync) => { synced.push(p); }, machines: async () => [], account: async () => null } as unknown as CloudClient;
