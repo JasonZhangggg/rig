@@ -21,7 +21,7 @@ export async function pcWith(gpus: Gpu[], over: Partial<ChatContext> = {}, facts
 }
 
 type Reply = { ok: true; text: string } | { ok: false; error: string };
-/** Reads that come back empty, short or as an error on a PC with only the driver. */
+/** Reads that come back empty, short or as an error on a PC with only the driver. The gpu ones are the words of a helper from before 0.3.13. */
 export const EMPTY: Record<"nvidia" | "amd" | "intel", [read: PcReadSpec, says: Reply][]> = {
   nvidia: [
     [{ kind: "registry", key: "HKLM\\SOFTWARE\\NVIDIA Corporation\\Global\\GFExperience" }, { ok: false, error: "That registry key isn't there." }],
