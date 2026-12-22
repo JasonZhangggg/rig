@@ -244,6 +244,8 @@ function ReadingsView() {
             {shown.source && <span className="faint" aria-live="off">{shown.source}</span>}
           </span>
         </div>}
+        {/* An older answer is still on screen when a later read fails, and says how old it is. */}
+        {!story && !logged && !isLive(span) && read.read.state === "read" && <ReadFailed read={read.read} what="what was recorded" />}
         {story ? <WeekStory openDay={openDay} /> : shown.failed ? <ReadFailed read={shown.failed} what="what was recorded" chart /> : !shown.r ? <ChartNote busy={shown.loading}>{shown.empty ?? "Nothing to show."}</ChartNote>
           : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${fansWhen}?`, { fresh: true, about: [askAbout.range(shown.from, shown.to, shown.title, at?.part)] })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} stretch={`${span}|${dayInfo?.id ?? ""}|${span === "stretch" ? from : ""}`} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
         {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}

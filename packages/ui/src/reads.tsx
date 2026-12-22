@@ -147,6 +147,24 @@ export function useRead<T>(key: string, read: Look<T> | null | undefined | false
 /** The answer a page can show now, or null when there is none: say why from the read itself. */
 export const readValue = <T,>(r: Read<T>): T | null => (r.state === "read" ? r.value : null);
 
+/** How long what's under a part waits for its first read. A slower one shows the rest, and pushes it down once. */
+const HOLD_BACK_MS = 5000;
+
+/**
+ * True while what sits under a part should wait for it: the first time only, so nothing on screen is pushed down by an
+ * answer that lands late, and not for ever, so one slow read doesn't keep a page empty.
+ */
+export function useHoldBack(...reads: Pick<Read<unknown>, "state">[]): boolean {
+  const waiting = reads.some((r) => r.state === "reading");
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => setLate(true), HOLD_BACK_MS);
+    return () => clearTimeout(t);
+  }, [waiting]);
+  return waiting && !late;
+}
+
 /**
  * Says that a read failed, and offers to try again. The button stays where it is while Rig tries, says so, and keeps
  * the keyboard; once the answer takes its place, the keyboard goes to the section's heading. With an older answer still

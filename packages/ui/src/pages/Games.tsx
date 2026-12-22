@@ -91,6 +91,7 @@ export function Games() {
       )} />
       <GameReady />
       {unseen && <p className="callout" role="status">{range === "30d" ? "Rig hasn't seen that game in the last 30 days." : "Rig didn't see that game this week. Month shows the last 30 days."}</p>}
+      {!failed && <ReadFailed read={read.read} what="your games" />}
       {failed ? <ReadFailed read={read.read} what="your games" chart /> : library == null ? <Loading rows={4} shape="game">Loading your games…</Loading> : library.games.length ? (
         <>
           <Library className={arrive} library={library} when={when} range={seg} sort={sort} onSort={setSort} tuned={(name) => !!tuning(name)} onOpen={show}>

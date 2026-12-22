@@ -221,6 +221,19 @@ describe("while a page reads, and after a read failed", () => {
   }, 20_000);
 });
 
+describe("the first time a page opens", () => {
+  it("holds back what's under a part still being read, so it isn't pushed down, but not for more than a few seconds", async () => {
+    const client = await open("safety", (c) => c.held.add("securityCheckup"));
+    await heading("Check for problems");
+    expect(screen.queryByRole("heading", { name: "Windows Update" })).toBeNull();
+    await screen.findByRole("heading", { name: "Windows Update" }, { timeout: 7000 });
+    // Its tiles keep their place meanwhile, named, with nothing said of them yet.
+    expect([...document.querySelectorAll(".ck-tile-value")].map((t) => t.textContent)).toEqual(Array(6).fill("…"));
+    await act(async () => { client.letGo(); });
+    await waitFor(() => expect(document.querySelector(".ck-verdict")).toBeTruthy());
+  }, 20_000);
+});
+
 describe("a card opened in place", () => {
   it("sits under its device's row, turns the button into Close, and Escape closes it with the keyboard back on the button", async () => {
     await open("devices");

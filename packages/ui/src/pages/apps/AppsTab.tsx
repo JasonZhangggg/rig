@@ -22,7 +22,7 @@ import {
   type AppUpdate, type AppUpdatesRead, type AppUpdatesReply, type Command, type DevSetupRead, type DevSetupReply, type FeatureId, type FeatureState, type HelperStep, type NativeOp, type PreviewReply, type StepOutcome, type StepProgress,
 } from "@rig/core";
 import { StepCard } from "../../components/change";
-import { CheckAgain, ReadFailed, readValue, useRead, type Read } from "../../reads";
+import { CheckAgain, ReadFailed, readValue, useHoldBack, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 
@@ -48,7 +48,7 @@ export const AppsTab = memo(function AppsTab() {
   const pc = useAppSelector((c) => ({ id: c.pc.id, name: c.pc.name }), (a, b) => a.id === b.id && a.name === b.name);
   const word = useMachineWord();
   const apps = useApps();
-  const dev = useDev();
+  const dev = useDev(), hold = useHoldBack(dev);
   const here = useHere();
   const { client } = useActions();
   const can = here && !!client.previewStep && !!client.applyStep && !!client.undoStep;
@@ -82,7 +82,7 @@ export const AppsTab = memo(function AppsTab() {
           </>
         )}
       {/* It waits for the parts above it the first time, so it isn't pushed down as they come. */}
-      {dev.state !== "reading" && <FolderAccess can={can} />}
+      {!hold && <FolderAccess can={can} />}
     </div>
   );
 });

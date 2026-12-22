@@ -50,6 +50,7 @@ export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void)
   const sinceWords = story.since == null ? null : `${dayName(story.since).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())} at ${clock(story.since)}`;
   return (
     <section className="ws" aria-labelledby="ws-h">
+      <ReadFailed read={[read.read, eventRead].find((r) => r.state === "read" && r.failed) ?? read.read} what="the week" />
       <div className="ws-top">
         <div className="ws-say">
           <h2 id="ws-h" className="ws-headline">{headline.lead}{headline.rest && <> <span className="ws-rest">{text(headline.rest)}</span></>}</h2>

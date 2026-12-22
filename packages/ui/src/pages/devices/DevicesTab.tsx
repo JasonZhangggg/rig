@@ -13,7 +13,7 @@ import { InlineStep } from "../../components/InlineStep";
 import { OpenButton, OpenCard, useHeld } from "../../components/InPlace";
 import { MoreMenu } from "../../components/MoreMenu";
 import { ReviewButton } from "../../components/ReviewButton";
-import { ReadFailed, readValue, useRead } from "../../reads";
+import { ReadFailed, readValue, useHoldBack, useRead } from "../../reads";
 import { useCrashRead } from "../logs/CrashCause";
 import { useHere } from "../logs/Recorder";
 import { SoundSection } from "./Sound";
@@ -48,6 +48,8 @@ export const DevicesTab = memo(function DevicesTab() {
   const drivers = useDrivers();
   // The crash dumps join the drivers they point at, so they're read with the rest rather than once Drivers shows.
   useCrashRead();
+  // The first time, each part waits for the one above it, so nothing on screen is pushed down by a read that lands late.
+  const screensIn = !useHoldBack(screens), driversIn = !useHoldBack(screens, drivers.from);
   const [open, setOpen] = useState<Open | null>(null);
   const here = useHere();
   const can = here && !!client.previewStep && !!client.applyStep;
@@ -103,8 +105,6 @@ export const DevicesTab = memo(function DevicesTab() {
       </>
     );
   };
-  // The first time, each part waits for the one above it, so nothing on screen is pushed down by a read that lands late.
-  const screensIn = screens.state !== "reading", driversIn = screensIn && drivers.load.state !== "reading";
   return (
     <div className="mt devices">
       <section aria-labelledby="devices-h">

@@ -6,7 +6,7 @@
 // Show me how on the first setting that's off, or Restart into BIOS when nothing is.
 import { useEffect, useState, type ReactNode } from "react";
 import { biosRows, type BiosRow, type BiosRowKey, type BootDiskRead, type FirmwareState, type Part, type RigClient } from "@rig/core";
-import { ReadFailed, readValue, useRead, type Read } from "../../reads";
+import { ReadFailed, readValue, useHoldBack, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useStillPC } from "../../state";
 import { askAbout } from "../../askAbout";
 import { useManuals } from "../../manuals/useManuals";
@@ -61,13 +61,14 @@ export function AfterBios({ children }: { children: ReactNode }) {
   const { client } = useActions();
   const read = useRead<FirmwareState | null>("firmware", client.firmware && ((id) => client.firmware!(id)));
   const disk = useRead<BootDiskRead | null>("bootDisk", client.bootDisk && ((id) => client.bootDisk!(id)));
-  return read.state === "reading" || disk.state === "reading" ? null : <>{children}</>;
+  return useHoldBack(read, disk) ? null : <>{children}</>;
 }
 
 /** The BIOS tab's card and the restart into BIOS setup under it. */
 export function BiosSettings({ id, part }: { id: string; part: Part }) {
   const { client } = useActions();
   const read = useRead<FirmwareState | null>("firmware", client.firmware && ((id) => client.firmware!(id)));
+  const hold = useHoldBack(read);
   // What the rows are worked out from: undefined while it isn't known yet, null when there's nothing to know.
   const fw = read.state === "reading" ? undefined : readValue(read);
   const board = useAppSelector((c) => c.pc.board, Object.is);
@@ -79,7 +80,7 @@ export function BiosSettings({ id, part }: { id: string; part: Part }) {
     <>
       <BiosCard id={id} part={part} read={read} fw={fw} rows={rows} main={first} />
       {/* A press meant for it must not land on what the card grows over, so it waits for the card. */}
-      {fw !== undefined && <BiosRestart main={!first} />}
+      {!hold && <BiosRestart main={fw !== undefined && !first} />}
     </>
   );
 }

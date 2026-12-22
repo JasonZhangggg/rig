@@ -184,10 +184,10 @@ describe("Logs", () => {
     fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     await within(readings).findByLabelText("This week against the week before");
-    // Every sensor over the week reads the same history, and says so too when it fails.
+    // The month is the same history, already read: when reading it again fails it stays, and says how old it is.
     fail = true;
     fireEvent.click(within(readings).getByRole("button", { name: "Month" }));
-    expect((await within(readings).findByRole("alert")).textContent).toMatch(/Rig couldn't read what was recorded\. Offline\./);
+    expect(await within(readings).findByText(/^Rig couldn't read what was recorded again just now, so this is from .* ago\.$/)).toBeTruthy();
   });
 
   it("shows each event as a row with its time and kind, opens what Windows wrote under Details, and asks about it", async () => {

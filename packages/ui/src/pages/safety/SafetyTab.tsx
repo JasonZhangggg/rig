@@ -11,7 +11,7 @@
 import { memo } from "react";
 import { recoveryRows, safetyRows, safetySummary, type CheckupView, type RecoveryRow, type SafetyRow, type SafetyState } from "@rig/core";
 import { Row, Rows, type Mark } from "../../components/Rows";
-import { readValue, type Read } from "../../reads";
+import { readValue, useHoldBack, type Read } from "../../reads";
 import { useActions, useAppSelector, useStillPC } from "../../state";
 import { ago } from "../games/words";
 import { Icon } from "../../components/common";
@@ -72,7 +72,8 @@ export const SafetyTab = memo(function SafetyTab() {
   const recovery = useAppSelector((c) => recoveryRows(c.pc.security, c.pc.drives, Date.now(), c.pc.kind), sameRows);
   const all = [...rows, ...recovery];
   const look = all.filter((r) => r.state === "look");
-  const checkup = useCheckup();
+  // What it finds to look at opens under its tiles, so the parts below wait for it the first time.
+  const checkup = useCheckup(), hold = useHoldBack(checkup);
   const more = checkupLooks(readValue(checkup), rows);
   // One thing to look at: ask about it, as the tab's next step. Otherwise one quiet question about all of them.
   const one = look.length === 1 && !more ? look[0] : null;
@@ -99,10 +100,12 @@ export const SafetyTab = memo(function SafetyTab() {
         </div>
       </section>
       <Checkup />
-      <Backups />
-      <WindowsUpdate />
-      <RestorePoints />
-      <Repairs />
+      {!hold && <>
+        <Backups />
+        <WindowsUpdate />
+        <RestorePoints />
+        <Repairs />
+      </>}
     </div>
   );
 });
