@@ -3,7 +3,7 @@
 
 import { HISTORY_WINDOW_MS, type HealthPart, type Issue, type Severity } from "./model";
 import { diagnose, STABILITY, WEAR_CRITICAL, WEAR_LOW, type Finding, type HealthInput } from "./diagnose";
-import { boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuLimitKnown, gpuTemp, limitText, mobileChip, reached, throttlingHard } from "./limits";
+import { boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuLimitKnown, gpuTemp, limitText, mobileChip, reached, throttlingHard, hotFrom } from "./limits";
 import { safetyFindings } from "./safety";
 import { batteryHolds } from "./battery";
 import { fullMeans, isRecoveryVolume, spaceText } from "./space";
@@ -39,6 +39,14 @@ export function limitByDesign(inv: Inventory, load: number | null | undefined): 
 export function cpuLimitByDesign(cpu: string, kind: PCKind | undefined, load: number | null | undefined): boolean {
   if (load == null || !boostsToLimit(cpu, kind)) return false;
   return kind === "laptop" || mobileChip(cpu) ? load > REST_LOAD : load >= BUSY_LOAD;
+}
+
+/**
+ * A part is running hot: near its limit (hotFrom), and not a processor working hard that's built to run there. With
+ * `cpu`, the processor's name, a `load` that's normal for its limit is as built (cpuLimitByDesign).
+ */
+export function runsHot(temp: number | null | undefined, limit: number | undefined, o: { guess?: boolean; cpu?: string; kind?: PCKind; load?: number | null } = {}): boolean {
+  return temp != null && temp >= hotFrom(limit, o.guess) && !(o.cpu && cpuLimitByDesign(o.cpu, o.kind, o.load));
 }
 
 const ghz = (mhz: number) => `${(mhz / 1000).toFixed(1)} GHz`;
@@ -105,9 +113,9 @@ export function findings(input: HealthInput): Finding[] {
       // A laptop at its limit under load, still at speed, is working as built: nothing to look at.
       else if (byDesign && !laptop) add({ id: "cpu-hot", category: "Temperatures", weight: 10, severity: "warn", part: "cpu", confidence: "sure", evidence: seen, title: `Processor reached its ${lim}°C limit under heavy load`, body: "This processor is built to run up to its limit when working flat out, and gives up a little speed to stay there. That's safe. A stronger cooler would keep more of the speed.", action: "Ask about it", go: "chat", ask: `My processor hits ${t}°C under heavy load. Is that normal for it?` });
       else if (!byDesign) add({ id: "cpu-hot", category: "Temperatures", weight: 40, severity: "bad", part: "cpu", confidence: "sure", evidence: seen, title: `Processor is at its ${lim}°C limit`, body: `It's at ${t}°C and will slow itself down to cool off, which is called throttling. ${airCheck}`, action: "Ask what to do", go: "chat", ask: `My processor is at ${t}°C. What should I do?` });
-    } else if (reached(ct.value, lim - 8, warm) && !byDesign) {
+    } else if (reached(ct.value, hotFrom(lim), warm) && !byDesign) {
       add({ id: "cpu-warm", category: "Temperatures", weight: 15, severity: "warn", part: "cpu", confidence: "sure", evidence: seen,
-        title: `Processor runs warm at ${t}°C`, figure: { value: t, unit: "°C", at: "now", than: { label: "limit", value: lim } },
+        title: `Processor is near its limit at ${t}°C`, figure: { value: t, unit: "°C", at: "now", than: { label: "limit", value: lim } },
         body: lately != null && lately <= REST_LOAD ? `That's ${Math.round(lim - ct.value)}° under its ${lim}°C limit with only ${l}% load, which is warm for a processor at rest. ${laptop ? "Check that the vents are clear and the fan spins." : "Check the cooler and the vents."}` : `That's ${Math.round(lim - ct.value)}° under its ${lim}°C limit. Fine for short bursts, but worth a look if it stays there.`,
         action: "Ask about it", go: "chat", ask: `My processor runs at ${t}°C. Is that okay?`,
         fix: laptop && facts && facts.maxProcessorState.ac === 100 ? [{ kind: "power.maxProcessorState", ac: 99, dc: 99 }] : undefined });
@@ -115,12 +123,13 @@ export function findings(input: HealthInput): Finding[] {
   }
   const gpu = inv.gpus.find((g) => !g.integrated);
   const gt = gpuTemp(snap, cardChip(inv));
-  if (gpu && gt?.value != null) {
-    const lim = gpuLimit(gpu.vendor, gpu.name), guess = !gpuLimitKnown(gpu.vendor, gpu.name);
+  // A figure Rig guessed for the card says nothing about this one, so only the maker's own limit raises a finding (its hot spot and memory have theirs).
+  if (gpu && gt?.value != null && gpuLimitKnown(gpu.vendor, gpu.name, inv.machine.kind)) {
+    const lim = gpuLimit(gpu.vendor, gpu.name, inv.machine.kind);
     const evidence = [`${gt.name} ${Math.round(gt.value)}°C, limit ${lim}°C`];
     const hot = input.holding?.has("gpu-hot"), warm = hot || input.holding?.has("gpu-warm");
-    if (reached(gt.value, lim, hot)) add({ id: "gpu-hot", category: "Temperatures", weight: 35, severity: "bad", confidence: "sure", evidence, title: `Graphics card is at ${limitText(lim, "gpu", guess)}`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `It's at ${Math.round(gt.value)}°C and will lower its speed to cool off, which is called throttling. ${laptop ? "Dust in the fans or blocked vents is the usual cause. Keep it on a hard, flat surface." : "Dust on the intake filters is the usual cause."}`, action: "Ask what to do", part: "gpu", go: "chat", ask: `My graphics card is at ${Math.round(gt.value)}°C. What should I do?` });
-    else if (reached(gt.value, lim - 6, warm)) add({ id: "gpu-warm", category: "Temperatures", weight: 12, severity: "warn", confidence: "sure", evidence, title: `Graphics card runs warm at ${Math.round(gt.value)}°C`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `${Math.round(lim - gt.value)}° under ${guess ? "where cards like it usually slow down" : "its limit"}. If it's warmer than it used to be at the same settings, dust is the usual cause.`, action: "Ask about it", part: "gpu", go: "chat", ask: `My graphics card runs at ${Math.round(gt.value)}°C while gaming. Is that okay?` });
+    if (reached(gt.value, lim, hot)) add({ id: "gpu-hot", category: "Temperatures", weight: 35, severity: "bad", confidence: "sure", evidence, title: `Graphics card is at ${limitText(lim, "gpu")}`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `It's at ${Math.round(gt.value)}°C and will lower its speed to cool off, which is called throttling. ${laptop ? "Dust in the fans or blocked vents is the usual cause. Keep it on a hard, flat surface." : "Dust on the intake filters is the usual cause."}`, action: "Ask what to do", part: "gpu", go: "chat", ask: `My graphics card is at ${Math.round(gt.value)}°C. What should I do?` });
+    else if (reached(gt.value, hotFrom(lim), warm)) add({ id: "gpu-warm", category: "Temperatures", weight: 12, severity: "warn", confidence: "sure", evidence, title: `Graphics card is near its limit at ${Math.round(gt.value)}°C`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `${Math.round(lim - gt.value)}° under its limit. If it's warmer than it used to be at the same settings, dust is the usual cause.`, action: "Ask about it", part: "gpu", go: "chat", ask: `My graphics card runs at ${Math.round(gt.value)}°C while gaming. Is that okay?` });
   }
 
   // Storage: each opens the storage map's Free up space list.

@@ -7,7 +7,7 @@ import { openManual } from "../../manuals/viewerState";
 import { useActions, useApp, useData, useStillPC, useTemp } from "../../state";
 import { askAboutSlot, boardStage, useBoardFocused, useBoardPointed, useBoardShape } from "./boardStage";
 import { describe, useBoardChecks, useBoardHeat, useUsage } from "./BoardView";
-import { heatLevel } from "../../heat";
+import { heatWords } from "../../heatWords";
 import { useTip, type TipContent } from "../../components/Tip";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
@@ -306,23 +306,18 @@ function SlotCard({ item, use, brief = false }: { item: BoardItem; use: SlotUse;
   );
 }
 
-/** How near its limit a spot runs, in a few words: calm unless it's worth a look. */
-function warmWords(level: number) {
-  return level >= 0.75 ? "Near its limit" : level > 0 ? "Warm, within its limit" : "Well within its limit";
-}
-
 /**
  * The board's warm spots as one row of cells: the socket, the power delivery and the chipset with their temperatures
- * now. Pointing at a cell lights its heatsink on the board, where a warm one glows. The count stays quiet until one runs warm.
+ * now. Pointing at a cell lights its heatsink on the board, where a warm one glows. The count stays quiet until one runs near its limit.
  */
 function Heat({ heat, pointed }: { heat: HeatSpot[]; pointed: string | null }) {
   const t = useTip();
   const temp = useTemp();
   const ids = heat.flatMap((h) => h.items);
-  const levels = heat.map((h) => heatLevel(h.temp, h.limit));
-  const warm = heat.filter((_, i) => levels[i] >= 0.5);
+  const words = heat.map(heatWords);
+  const warm = heat.filter((_, i) => words[i].look);
   const count = warm.length
-    ? <span className="bu-count is-warm">{warm.map((h) => h.short).join(", ")} running warm</span>
+    ? <span className="bu-count is-warm">{warm.map((h) => h.short).join(", ")} near {warm.length > 1 ? "their limits" : "its limit"}</span>
     : <span className="bu-count faint">Normal</span>;
   return (
     <Fold id="bu-heat" title="Heat" count={count} lit={pointed != null && ids.includes(pointed)}
@@ -330,11 +325,11 @@ function Heat({ heat, pointed }: { heat: HeatSpot[]; pointed: string | null }) {
       cells={
         <div className="bu-cells">
           {heat.map((h, i) => {
-            const tip = t.on({ title: h.label, note: warmWords(levels[i]) });
+            const tip = t.on({ title: h.label, note: words[i].text });
             const show = h.items.length > 0;
             return (
-              <button key={h.key} type="button" className={`bu-cell is-heat${levels[i] >= 0.5 ? " is-warm" : ""}${show && h.items.includes(pointed ?? "") ? " is-lit" : ""}`}
-                aria-label={`${h.label}: ${temp(h.temp)}, ${warmWords(levels[i]).toLowerCase()}.${show ? " Show on the board" : ""}`}
+              <button key={h.key} type="button" className={`bu-cell is-heat${words[i].look ? " is-warm" : ""}${show && h.items.includes(pointed ?? "") ? " is-lit" : ""}`}
+                aria-label={`${h.label}: ${temp(h.temp)}, ${words[i].text.toLowerCase()}.${show ? " Show on the board" : ""}`}
                 onPointerEnter={(e) => { boardStage.hover(h.items); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
                 onPointerDown={tip.onPointerDown}
                 onFocus={(e) => { boardStage.hover(h.items); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}

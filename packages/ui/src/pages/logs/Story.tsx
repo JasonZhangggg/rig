@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
-import { graphicsWord, insightContext, type PC, weekStory, type StoryMark, type WeekStory as Story } from "@rig/core";
+import { graphicsWord, hotFrom, insightContext, type PC, weekStory, type StoryMark, type WeekStory as Story } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { useScrub } from "../../components/Tip";
 import { Row, Rows } from "../../components/Rows";
@@ -112,6 +112,8 @@ function placeFlags(marks: StoryMark[], x: (t: number) => number, value: (t: num
 function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; kind: PC["kind"]; openDay?: (day: number) => (() => void) | null }) {
   const [ref, w] = useWidth<HTMLDivElement>(900);
   const narrow = w < 560;
+  // With only a guess for the limit there's no "close to it" to mark, so the line sits at the guess and says what it is.
+  const lineAt = story.limitGuess ? story.limit : story.hotLine;
   const rowH = 18;
   const pad = { l: 34, r: 6 };
   const t0 = story.days[0], t1 = story.days[6] + DAY;
@@ -124,7 +126,7 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
 
   const vals = [...story.points.map((p) => p.v), ...story.resting].filter((v): v is number => v != null);
   const lo = Math.max(0, Math.floor((Math.min(...vals) - 4) / 10) * 10);
-  const hi = Math.ceil((Math.max(...vals, story.hotLine) + 4) / 10) * 10;
+  const hi = Math.ceil((Math.max(...vals, lineAt) + 4) / 10) * 10;
   const y = (v: number) => top + ph - ((v - lo) / (hi - lo)) * ph;
   const base = top + ph;
 
@@ -171,7 +173,7 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
   // Three gridlines at most, at round steps far enough apart, and none on top of the line close to the limit.
   const gridAt = (step: number) => {
     const out: number[] = [];
-    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) if (Math.abs(v - story.hotLine) >= 6) out.push(v);
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) if (Math.abs(v - lineAt) >= 6) out.push(v);
     return out;
   };
   const grid = [20, 25, 40, 50, 100].map(gridAt).find((g) => g.length <= 3) ?? [];
@@ -179,14 +181,14 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
   // fall a few pixels either side of a hot reading) and no flag runs through them. Where the whole words fit nowhere, as
   // on a phone, the short ones go where they fit.
   const { limitWords, limitAt } = (() => {
-    const ly = y(story.hotLine), right = w - pad.r - 4;
+    const ly = y(lineAt), right = w - pad.r - 4;
     const blocks = (l: number, r: number) =>
       story.points.some((p) => p.v != null && y(p.v) < ly - 2 && x(p.t + WINDOW) >= l - 8 && x(p.t) <= r + 8) || flags.some((f) => f.x >= l && f.x <= r);
-    for (const words of ["Close to its limit", "Near limit"]) {
+    for (const words of story.limitGuess ? ["Usual limit for cards like it", "Usual limit"] : ["Close to its limit", "Near limit"]) {
       const lw = words.length * 6.5;
       for (let e = right; e - lw >= pad.l; e -= 4) if (!blocks(e - lw - 4, e + 2)) return { limitWords: words, limitAt: e };
     }
-    return { limitWords: "Close to its limit", limitAt: right };
+    return { limitWords: story.limitGuess ? "Usual limit" : "Close to its limit", limitAt: right };
   })();
   // On a phone a day is its first two letters, as "Sa" and "Su", where one letter left two S and two T side by side.
   const dayLabel = (d: number, i: number) => {
@@ -194,7 +196,7 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
     const day = new Date(d), name = dateText(day, { weekday: "short" });
     return narrow ? name.slice(0, 2) : `${name} ${day.getDate()}`;
   };
-  const hotDeg = temp(story.hotLine, { mark: "degree" });
+  const hotDeg = temp(lineAt, { mark: "degree" });
 
   const perDay = useMemo(() => story.days.map((d) => {
     let top: number | null = null, gameWindows = 0;
@@ -224,7 +226,7 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
           ...(games > 0 ? [{ name: "Played", value: played(games) }] : []),
         ],
         note: [
-          top < story.hotLine ? null : under > 0 ? `${temp(under, { delta: true, mark: "degree" })} under its limit` : under === 0 ? "At its limit" : `${temp(-under, { delta: true, mark: "degree" })} over its limit`,
+          top < hotFrom(story.limit, story.limitGuess) ? null : under > 0 ? `${temp(under, { delta: true, mark: "degree" })} under its limit` : under === 0 ? "At its limit" : `${temp(-under, { delta: true, mark: "degree" })} over its limit`,
           ...happened,
         ].filter(Boolean).join(". ") || undefined,
       };
@@ -262,17 +264,17 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
           <defs>
             {/* The plot draws itself in from the left once, and the part of the line past the line close to the limit is the heat orange. */}
             <clipPath id={`${clip}-in`}><rect className="ws-reveal" x={pad.l} y={0} width={w - pad.l - pad.r} height={h} /></clipPath>
-            <clipPath id={`${clip}-hot`}><rect x={0} y={0} width={w} height={y(story.hotLine)} /></clipPath>
+            <clipPath id={`${clip}-hot`}><rect x={0} y={0} width={w} height={y(lineAt)} /></clipPath>
           </defs>
           <g clipPath={`url(#${clip}-in)`}>
             {play.map((p, i) => <rect key={i} x={p.a} y={top} width={p.b - p.a} height={ph} className="ws-play" />)}
             {play.map((p, i) => <rect key={i} x={p.a} y={base - 4} width={p.b - p.a} height={4} rx={1.5} className="ws-play-foot" />)}
             <path d={line} className="ws-line" />
-            <path d={line} className="ws-line ws-line-hot" clipPath={`url(#${clip}-hot)`} />
+            {!story.limitGuess && <path d={line} className="ws-line ws-line-hot" clipPath={`url(#${clip}-hot)`} />}
           </g>
-          <line x1={pad.l} x2={w - pad.r} y1={y(story.hotLine)} y2={y(story.hotLine)} className="chart-limit" />
-          <text x={pad.l - 6} y={y(story.hotLine) + 4} className="chart-tick ws-hottick" textAnchor="end">{hotDeg}</text>
-          <text x={limitAt} y={y(story.hotLine) - 6} className="chart-tick chart-limit-label" textAnchor="end">{limitWords}</text>
+          <line x1={pad.l} x2={w - pad.r} y1={y(lineAt)} y2={y(lineAt)} className="chart-limit" />
+          <text x={pad.l - 6} y={y(lineAt) + 4} className="chart-tick ws-hottick" textAnchor="end">{hotDeg}</text>
+          <text x={limitAt} y={y(lineAt) - 6} className="chart-tick chart-limit-label" textAnchor="end">{limitWords}</text>
           {restLabels.map((i) => (
             <text key={i} x={x(story.days[i]) + 4} y={y(story.resting[i]!) - 7} className="ws-rest-label">Resting at {temp(story.resting[i], { mark: "degree" })}</text>
           ))}

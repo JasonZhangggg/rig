@@ -81,8 +81,8 @@ describe("when readings stop", () => {
 
 describe("a temperature near a line", () => {
   it("doesn't make the finding and the score come and go", async () => {
-    let v = 91; const rnd = dice(7);
-    const r = rig({ read: () => { v += (91.5 - v) * 0.05 + (rnd() - 0.5) * 1.6; return { cpu: Math.round(v), load: 55 }; } });
+    let v = 93; const rnd = dice(7);
+    const r = rig({ read: () => { v += (93.5 - v) * 0.05 + (rnd() - 0.5) * 1.6; return { cpu: Math.round(v), load: 55 }; } });
     await r.client.start(); const warm: boolean[] = [], score: number[] = [];
     await r.run(HOUR, 2000, (pc) => { warm.push(ids(pc).includes("cpu-warm")); score.push(pc.health); });
     expect(warm).toContain(true);
@@ -92,10 +92,10 @@ describe("a temperature near a line", () => {
   });
 
   it("goes from warm to at its limit and back without a gap, and leaves soon after it cools", async () => {
-    let cpu = 93; const r = rig({ read: () => ({ cpu, load: 55 }) }); await r.client.start();
+    let cpu = 95; const r = rig({ read: () => ({ cpu, load: 55 }) }); await r.client.start();
     await r.run(MIN); expect(ids(r.client.view())).toContain("cpu-warm");
     const heat: string[] = []; const see = (pc: PC) => heat.push(ids(pc).filter((x) => /^cpu-/.test(x)).join());
-    cpu = 100; await r.run(MIN, 2000, see); cpu = 93; await r.run(MIN, 2000, see);
+    cpu = 100; await r.run(MIN, 2000, see); cpu = 95; await r.run(MIN, 2000, see);
     expect(heat.every((x) => x === "cpu-warm" || x === "cpu-hot")).toBe(true);
     expect(changes(heat)).toBe(2);
     cpu = 50; await r.run(MIN); expect(ids(r.client.view()).filter((x) => /^cpu-/.test(x))).toEqual([]);

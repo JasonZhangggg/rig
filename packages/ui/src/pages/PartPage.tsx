@@ -4,7 +4,7 @@
 // name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
 // ports, the drives each drive, the rest their specs.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { HOT_MARGIN, askAboutDriver, chipDriverPages, chipMakerOf, datedOn, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel } from "@rig/core";
+import { askAboutDriver, chipDriverPages, chipMakerOf, datedOn, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot } from "@rig/core";
 import { StageSlot, getStage, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
@@ -77,7 +77,7 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
  */
 function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean }) {
   const unit = useTempUnit();
-  const read = useTempRange(rangePart(id), part.temp, part.limit);
+  const read = useTempRange(rangePart(id), part.temp, part.limit, part.limitGuess);
   const width = useWidth<HTMLDivElement>();
   if (part.temp === undefined || !part.limit) return null;
   const range = read?.range ?? null, peak = range?.peak;
@@ -94,7 +94,7 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
   // The marks' names, each centred under its mark, the first ones first where two would touch.
   const marks = markNames(width.px, [
     { at: 0, text: t(lo), align: "start" },
-    { at, text: `${t(part.limit)} limit`, align: "end" },
+    { at, text: part.limitGuess ? `about ${t(part.limit)}` : `${t(part.limit)} limit`, align: "end" },
     ...(peak ? [{ at: pct(peak.temp), text: "week's hottest" }] : []),
     ...(range?.busy ? [{ at: (pct(range.busy.low) + pct(range.busy.high)) / 2, text: range.gaming ? "in games" : "when busy" }] : []),
     ...(range?.resting ? [{ at: (pct(range.resting.low) + pct(range.resting.high)) / 2, text: "at rest" }] : []),
@@ -104,7 +104,7 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
       <div className="part-hl-in">
         <HeatLine
           now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
-          text={`${t(part.temp)} now, on a line up to its ${t(part.limit)} limit.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
+          text={`${t(part.temp)} now, on a line up to ${part.limitGuess ? `about ${t(part.limit)}, where cards like it usually slow down` : `its ${t(part.limit)} limit`}.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
         />
         <div className="part-hl-ends" aria-hidden="true">
           {marks.map((m) => (
@@ -174,7 +174,7 @@ const loadWords = (load: number) => (load < 15 ? "Mostly resting" : load < 50 ? 
 
 /** "8° under its 88°C limit", in the viewer's unit (said as a guess when `guess`); the gap is a difference, so it's scaled but not offset. */
 export function limitWords(temp: number | undefined, limit: number | undefined, unit: TempUnit = "c", guess?: boolean) {
-  if (temp == null || !limit) return "running warm";
+  if (temp == null || !limit) return "near its limit";
   const d = Math.round(limit - temp);
   const gap = formatTemp(Math.abs(limit - temp), unit, { delta: true, mark: "degree" });
   const lim = formatTemp(limit, unit);
@@ -318,7 +318,7 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
   const temp = useTemp();
   const unit = useTempUnit();
   const inUnit = useTempText();
-  const read = useTempRange(rangePart(id), part.temp, part.limit);
+  const read = useTempRange(rangePart(id), part.temp, part.limit, part.limitGuess);
   const issue = issues.find((i) => i.part === id && i.severity !== "ok" && !saysHere(i));
   if (issue) {
     const look = issue.severity === "warn" || issue.severity === "bad";
@@ -341,7 +341,7 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
   // Its readings are in the lines around this one, so it says when they're from while none come in.
   const paused = part.temp !== undefined || part.load !== undefined || part.fan !== undefined ? pausedLabel(pc) : null;
   if (paused) return <p className="part-status">{paused}</p>;
-  const line = statusLine(id, part, pc, read?.room ? roomText(read.room, unit) : null, part.temp !== undefined ? temp(part.temp) : undefined);
+  const line = statusLine(id, part, pc, read?.room ? roomText(read.room, unit, part.limitGuess) : null, part.temp !== undefined ? temp(part.temp) : undefined);
   return line ? <p className={`part-status${read && read.room.degrees < 0 ? " is-look" : ""}`}>{line}</p> : null;
 }
 
@@ -386,7 +386,7 @@ function usePartLede(id: string, part: Part): PartLedeData {
   const { pc } = useApp();
   const temp = useTemp();
   const unit = useTempUnit();
-  const read = useTempRange(rangePart(id), part.temp, part.limit);
+  const read = useTempRange(rangePart(id), part.temp, part.limit, part.limitGuess);
   const none: PartLedeData = { say: null };
   if (id === "battery" && pc.battery) return batteryLede(pc.battery);
   // A board's temperature says little on its own: it sits under the name with the BIOS, so the Slots view comes up sooner.
@@ -420,9 +420,9 @@ function usePartLede(id: string, part: Part): PartLedeData {
   if (id === "cpu" || id === "gpu") {
     const peak = read?.range?.peak;
     const at = peak && (read!.room.from === "week" && read!.room.at ? whenText(read!.room.at, read!.room.game ?? undefined) : peak.at ? whenText(peak.at) : undefined);
-    const hot = !!peak && !!part.limit && peak.temp >= part.limit - HOT_MARGIN;
+    const hot = !!peak && runsHot(peak.temp, part.limit, { guess: part.limitGuess, ...(id === "cpu" ? { cpu: part.name, kind: pc.kind, load: peak.load } : {}) });
     // Past or close to the limit is said in words, not only by the number's color.
-    const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} where ${part.limitGuess ? "cards like it usually slow down" : "it slows itself down"}` : "";
+    const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} where it slows itself down` : "";
     // The limit is the bar's to mark, and the sentence says it once the part runs near it.
     return { say: <>{now} {pausedLabel(pc) ? "at the last reading" : "now"}{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</> };
   }

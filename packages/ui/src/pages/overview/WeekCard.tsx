@@ -191,7 +191,8 @@ function Games({ days }: { days: EveningDay[] }) {
   );
 }
 
-const sixPm = hourLabel(18);
+/** Worked out when asked: at load, sittings.tsx can still be waiting on this file. */
+const sixPm = () => hourLabel(18);
 
 /** What the card says over the chart, and when nothing ran. Evenings count from 6 PM; the whole day from 6 AM. */
 function words(opens: PlayFrom, count: number, name: string, recorded: boolean) {
@@ -199,9 +200,9 @@ function words(opens: PlayFrom, count: number, name: string, recorded: boolean) 
   if (opens === 18) {
     return {
       title: week ? "Evenings this week" : "Evenings",
-      note: week ? `After ${sixPm}` : `After ${sixPm}, last ${count} days`,
+      note: week ? `After ${sixPm()}` : `After ${sixPm()}, last ${count} days`,
       empty: recorded
-        ? `Nothing ran on ${name} after ${sixPm} ${week ? "this week" : "these days"}.`
+        ? `Nothing ran on ${name} after ${sixPm()} ${week ? "this week" : "these days"}.`
         : `Rig is still learning this week. Evenings you play or leave ${name} working show up here.`,
     };
   }

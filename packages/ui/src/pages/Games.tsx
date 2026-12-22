@@ -22,13 +22,13 @@ const rangeWords: Record<GameRange, string> = { "7d": "this week", "30d": "this 
 function useLibrary(pc: StillPC, points: HistoryPoint[] | null, range: Range | null) {
   // The PC object is replaced on every live reading, so the memo keys on the fields the library reads.
   const { kind } = pc;
-  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name;
+  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name, gpuGuess = pc.parts?.gpu?.limitGuess;
   return useMemo(() => {
     if (!points) return null;
-    const ctx = insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu } } });
+    const ctx = insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu, limitGuess: gpuGuess } } });
     // The week is the one Home and Logs count: seven days, each from 6 AM.
     return gameLibrary(range === "7d" ? playWeek(points, ctx) : points, ctx);
-  }, [points, range, kind, cpu, gpu, cpuName]);
+  }, [points, range, kind, cpu, gpu, cpuName, gpuGuess]);
 }
 
 /** Frame rates and settings Rig has measured, looked up by game name. */

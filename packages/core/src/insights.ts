@@ -5,7 +5,7 @@
 // Days are the viewer's local days. The caller passes the clock and the time
 // zone, so the same history reads the same way in tests and in any zone.
 
-import { BUSY_LOAD, cpuLimit, cpuLimitByDesign, gpuLimit } from "./health";
+import { BUSY_LOAD, cpuLimit, gpuLimit, runsHot } from "./health";
 import { asPlayed, mostCommon } from "./history";
 import { HISTORY_WINDOW_MS, type HistoryPoint, type PC } from "./model";
 import type { PCKind } from "./telemetry";
@@ -27,9 +27,6 @@ export interface InsightContext {
   /** The processor's name. A chip built to run at its limit under load (cpuLimitByDesign) didn't run hot when it did. */
   cpu?: string;
 }
-
-/** A session ran hot when a part came within this many °C of its safe limit. */
-export const HOT_MARGIN = 6;
 
 /** What the context needs from a PC: its kind and its parts' safe limits. A PC fits as it is. */
 export type InsightSubject = Pick<PC, "kind"> & { parts?: { cpu?: { limit?: number; limitGuess?: boolean; name?: string }; gpu?: { limit?: number; limitGuess?: boolean } } };
@@ -98,6 +95,8 @@ export interface DayTemps {
   typical: number | null;
   /** The subject's highest reading of the day. */
   peak: number | null;
+  /** The subject ran hot that day (hotAt), as an evening does. */
+  hot: boolean;
 }
 
 export interface WeekTemps {
@@ -126,6 +125,7 @@ export function weekTemps(points: readonly HistoryPoint[], ctx: InsightContext):
       idle: median(values(pts.filter((p) => !p.busy), read)),
       typical: median(values(pts.filter((p) => p.busy), read)),
       peak: highest(values(pts, read)),
+      hot: pts.some((p) => hotAt(p, subject, ctx)),
     };
   });
   return { subject, days: out, peak: highest(out.map((d) => d.peak).filter((v): v is number => v != null)) };
@@ -225,8 +225,15 @@ export function windowRuns(points: readonly HistoryPoint[], keep: (p: HistoryPoi
  * to run at its limit, working hard at the time, is running as built, as Part by part says, so it doesn't count.
  */
 export const ranHot = (points: readonly HistoryPoint[], ctx: Pick<InsightContext, "limits" | "kind" | "cpu">) =>
-  points.some((p) => (p.gpu ?? -Infinity) >= ctx.limits.gpu - HOT_MARGIN
-    || ((p.cpu ?? -Infinity) >= ctx.limits.cpu - HOT_MARGIN && !(ctx.cpu && cpuLimitByDesign(ctx.cpu, ctx.kind, p.cpuLoad ?? (p.busy ? BUSY_LOAD : null)))));
+  points.some((p) => hotAt(p, "gpu", ctx) || hotAt(p, "cpu", ctx));
+
+/** How hard the processor worked in a window: its load, or BUSY_LOAD for a busy window recorded without one. */
+export const cpuLoadThen = (p: HistoryPoint) => p.cpuLoad ?? (p.busy ? BUSY_LOAD : null);
+
+/** ranHot for one part in one window. */
+export const hotAt = (p: HistoryPoint, part: TempSubject, ctx: Pick<InsightContext, "limits" | "kind" | "cpu">) =>
+  part === "gpu" ? runsHot(p.gpu, ctx.limits.gpu, { guess: ctx.limits.gpuGuess })
+    : runsHot(p.cpu, ctx.limits.cpu, { guess: ctx.limits.cpuGuess, cpu: ctx.cpu, kind: ctx.kind, load: cpuLoadThen(p) });
 
 function sessionKind(points: readonly HistoryPoint[], game: string | null, ctx: InsightContext): SessionKind {
   return ranHot(points, ctx) ? "hot" : game ? "played" : "background";

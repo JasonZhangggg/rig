@@ -175,7 +175,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     // The fastest of its fans, the figure its Ports tab, Fans and Home give.
     const cardFan = maxOf(snap, (s) => s.hw === "gpu" && s.type === "fan" && (chip == null || s.hwName === chipSensorName(snap?.sensors, chip)));
     // NVIDIA's published limit for this chip where Rig has it; otherwise a cautious figure for its maker's cards, said as one.
-    const gLim = gpuLimit(dgpu.vendor, dgpu.name), gKnown = gpuLimitKnown(dgpu.vendor, dgpu.name);
+    const gLim = gpuLimit(dgpu.vendor, dgpu.name, inv.machine.kind), gKnown = gpuLimitKnown(dgpu.vendor, dgpu.name, inv.machine.kind);
     // The processor's own graphics, which Windows lists only while it's turned on, said beside the card it isn't.
     const builtIn = !dgpu.integrated ? inv.gpus.find((g) => g.integrated && !usesBasicDriver(g)) : undefined;
     parts.gpu = {

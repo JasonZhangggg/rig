@@ -5,6 +5,7 @@ import { pinGroups } from "../../boardPins";
 import { LATE_MS, sceneIn } from "../../components/sceneIn";
 import { statusOf } from "../../appearance";
 import { heatLevel } from "../../heat";
+import { cpuHotFrom } from "../../heatWords";
 import { tableOf } from "../../themes";
 import { useApp, useAppearance, useTemp } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
@@ -25,8 +26,8 @@ export function useUsage(board: BoardShape) {
 /** Where the board runs warm now, from its own sensors: socket, power delivery, chipset. */
 export function useBoardHeat(board: BoardShape) {
   const { pc } = useApp();
-  const cpuLimit = pc.parts?.cpu?.limit;
-  return useMemo(() => boardHeat(board, pc.readings ?? [], cpuLimit), [board, pc.readings, cpuLimit]);
+  const cpuLimit = pc.parts?.cpu?.limit, cpuHot = cpuHotFrom(pc);
+  return useMemo(() => boardHeat(board, pc.readings ?? [], cpuLimit, cpuHot), [board, pc.readings, cpuLimit, cpuHot]);
 }
 
 /** Whether the board's parts run at full speed: memory at its kit's speed and on both channels, the graphics card on all its lanes. */

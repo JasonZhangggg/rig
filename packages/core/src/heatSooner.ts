@@ -3,7 +3,8 @@
 // first session and the latest. Pure, so the desktop, the website and the demo agree.
 
 import type { GameSession } from "./games";
-import { HOT_MARGIN, median, type TempSubject } from "./insights";
+import { median, type TempSubject } from "./insights";
+import { HOT_MARGIN } from "./limits";
 import { HISTORY_WINDOW_MS, type HistoryPoint } from "./model";
 
 const MIN = 60_000;
@@ -20,13 +21,13 @@ export const SAME_LOAD_DIFF = 10;
 export type HeatLevel = "cool" | "normal" | "warm" | "hot";
 
 /** The lowest reading, in °C, of each level above "cool". */
-export interface HeatBands { normal: number; warm: number; hot: number }
+export interface HeatBands { normal: number; warm: number; /** Null when the limit is only a guess, so nothing counts as hot. */ hot: number | null }
 
-export const heatBands = (limit: number): HeatBands => ({ normal: limit - 26, warm: limit - 12, hot: limit - HOT_MARGIN });
+export const heatBands = (limit: number, guess?: boolean): HeatBands => ({ normal: limit - 26, warm: limit - 2 * HOT_MARGIN, hot: guess ? null : limit - HOT_MARGIN });
 
 export function heatLevel(v: number | null | undefined, b: HeatBands): HeatLevel | null {
   if (v == null) return null;
-  return v >= b.hot ? "hot" : v >= b.warm ? "warm" : v >= b.normal ? "normal" : "cool";
+  return b.hot != null && v >= b.hot ? "hot" : v >= b.warm ? "warm" : v >= b.normal ? "normal" : "cool";
 }
 
 /** Ten minutes of a session. `peak` is null when Rig has no reading for that window. */
@@ -76,8 +77,8 @@ export function minutesUntilHot(points: readonly HistoryPoint[], read: (p: Histo
   return first ? Math.round((first.t - start) / HISTORY_WINDOW_MS) * SQUARE_MIN : null;
 }
 
-export function sessionHeat(s: Pick<GameSession, "from" | "to" | "points">, subject: TempSubject, limit: number): SessionHeat {
-  const bands = heatBands(limit);
+export function sessionHeat(s: Pick<GameSession, "from" | "to" | "points">, subject: TempSubject, limit: number, guess?: boolean): SessionHeat {
+  const bands = heatBands(limit, guess);
   const read = (p: HistoryPoint) => p[subject];
   const byWindow = new Map(s.points.map((p) => [Math.round((p.t - s.from) / HISTORY_WINDOW_MS), p]));
   const count = s.points.length ? Math.round((s.points[s.points.length - 1].t - s.from) / HISTORY_WINDOW_MS) + 1 : 0;
@@ -92,7 +93,7 @@ export function sessionHeat(s: Pick<GameSession, "from" | "to" | "points">, subj
     from: s.from,
     to: s.to,
     minutes: Math.round((s.to - s.from) / MIN),
-    hotAfter: minutesUntilHot(s.points, read, bands.hot),
+    hotAfter: bands.hot == null ? null : minutesUntilHot(s.points, read, bands.hot),
     peak: peaks.length ? Math.max(...peaks) : null,
     squares,
     load: loads.length ? loads.reduce((a, b) => a + b, 0) / loads.length : null,
@@ -103,9 +104,9 @@ export function sessionHeat(s: Pick<GameSession, "from" | "to" | "points">, subj
 const onset = (s: SessionHeat) => s.hotAfter ?? s.minutes;
 
 /** Every session's squares and how soon each got hot, with what changed from the first session to the latest. */
-export function heatTrend(sessions: readonly GameSession[], subject: TempSubject, limit: number): HeatTrend {
-  const heat = sessions.map((s) => sessionHeat(s, subject, limit));
-  const bands = heatBands(limit);
+export function heatTrend(sessions: readonly GameSession[], subject: TempSubject, limit: number, guess?: boolean): HeatTrend {
+  const heat = sessions.map((s) => sessionHeat(s, subject, limit, guess));
+  const bands = heatBands(limit, guess);
   const then = heat[0], now = heat[heat.length - 1];
   const sameLoad = then && now && then !== now && then.load != null && now.load != null ? Math.abs(now.load - then.load) < SAME_LOAD_DIFF : null;
   return { bands, sessions: heat, story: storyOf(heat), sameLoad };

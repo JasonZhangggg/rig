@@ -3,9 +3,10 @@
 // page draws this as one ribbon from cool to the limit. Pure functions, so the
 // desktop, the website and the demo agree.
 
-import { HOT_MARGIN } from "./insights";
+import { HOT_MARGIN } from "./limits";
 import { asPlayed } from "./history";
-import type { HistoryPoint } from "./model";
+import { cpuLoadThen } from "./insights";
+import type { HistoryPoint, ReadingUnit } from "./model";
 
 /** The parts with a temperature limit whose history Rig keeps. */
 export type RangePart = "cpu" | "gpu";
@@ -28,7 +29,7 @@ export interface UsualRange {
   /** While nothing heavy ran. Null without an hour of it. */
   resting: Band | null;
   /** The hottest window, when it was and the game in it. Null without readings. */
-  peak: { temp: number; at: number; game: string | null } | null;
+  peak: { temp: number; at: number; game: string | null; /** The processor's load then, for whether it ran there as built. */ load?: number | null } | null;
 }
 
 const DAY = 864e5;
@@ -63,7 +64,7 @@ export function usualRange(points: readonly HistoryPoint[], part: RangePart, now
   const span = points.filter((p) => p.t > now - days * DAY && p.t <= now && p[part] != null).map(asPlayed);
   const busy = span.filter((p) => p.busy);
   let peak: UsualRange["peak"] = null;
-  for (const p of span) if (!peak || p[part]! > peak.temp) peak = { temp: Math.round(p[part]!), at: p.t, game: p.game ?? null };
+  for (const p of span) if (!peak || p[part]! > peak.temp) peak = { temp: Math.round(p[part]!), at: p.t, game: p.game ?? null, ...(part === "cpu" ? { load: cpuLoadThen(p) } : {}) };
   return {
     part,
     busy: usualBand(busy.map((p) => p[part]!)),
@@ -142,12 +143,20 @@ export function headroom(now: number | undefined, limit: number, range: UsualRan
  */
 export type Standing = "over" | "near" | "busy" | "above" | "resting" | "below" | "between" | "unknown";
 
-/** Readings this close to a band's edge still count as inside it: a degree or two is noise. */
+/** Readings this close to a band's edge still count as inside it: a degree or two, or a tenth of a fan's speed, is noise. */
 const SLACK = 2;
+const FAN_SLACK = 0.1;
+const slackOf = (unit: ReadingUnit, edge: number) => (unit === "rpm" ? edge * FAN_SLACK : SLACK);
 
-export function standing(temp: number, limit: number, range: UsualRange | null): Standing {
+/** A reading against its usual band, for every page that says "as usual" or "above usual". */
+export function againstUsual(v: number, usual: { lo: number; hi: number }, unit: ReadingUnit): "above" | "usual" | "below" {
+  return v > usual.hi + slackOf(unit, usual.hi) ? "above" : v < usual.lo - slackOf(unit, usual.lo) ? "below" : "usual";
+}
+
+/** `guess`: the limit is only usual for parts like it, so being near it says nothing about this one and its usual range decides. */
+export function standing(temp: number, limit: number, range: UsualRange | null, guess?: boolean): Standing {
   const z = zoneOf(temp, limit);
-  if (z === "over" || z === "near") return z;
+  if (!guess && (z === "over" || z === "near")) return z;
   const b = range?.busy, r = range?.resting;
   if (b && temp > b.high + SLACK) return "above";
   if (b && temp >= b.low - SLACK) return "busy";

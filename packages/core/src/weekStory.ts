@@ -9,7 +9,8 @@ import type { Change } from "./client";
 import { describeChange } from "./changes";
 import { gameLibrary } from "./games";
 import { asPlayed } from "./history";
-import { gameRuns, HOT_MARGIN, highest, median, playWeek, playWeekFrom, tempSubject, values, type InsightContext, type TempSubject, type UtcOffset } from "./insights";
+import { gameRuns, highest, median, playWeek, playWeekFrom, tempSubject, values, type InsightContext, type TempSubject, type UtcOffset, hotAt } from "./insights";
+import { HOT_MARGIN } from "./limits";
 import { HISTORY_WINDOW_MS, type HistoryPoint } from "./model";
 import { limitText } from "./limits";
 import { machineWord } from "./machineWord";
@@ -69,6 +70,8 @@ export interface WeekStory {
   subject: TempSubject;
   /** The subject's safe limit and the line above which it's close to it, °C. */
   limit: number;
+  /** The limit is only usual for parts like it, so nothing counts as close to it. */
+  limitGuess?: boolean;
   hotLine: number;
   /** Local midnight that starts the week (six days before today), and now. */
   from: number;
@@ -153,7 +156,7 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
   const figures = {
     resting: { now: restNow, before: restBefore, look: risen },
     played: { now: week.length ? played(playWeek(past, ctx), to) : null, before: playedBefore, look: false },
-    hottest: { now: hottest, before: hottestBefore, look: hottest != null && hottest >= hotLine },
+    hottest: { now: hottest, before: hottestBefore, look: week.some((p) => hotAt(p, subject, ctx)) },
   };
 
   // Marks: hot sessions, then what Windows logged, then the changes Rig made.
@@ -256,7 +259,7 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
     : { lead: since ? "Not quite normal so far:" : "Not quite a normal week:", rest: `${clauses.slice(0, 2).join(", ")}, and ${clauses.length - 2} more below` };
 
   return {
-    subject, limit, hotLine, from, to, days, headline, figures, marks, ...(since ? { since } : {}),
+    subject, limit, ...(ctx.limits[`${subject}Guess`] ? { limitGuess: true } : {}), hotLine, from, to, days, headline, figures, marks, ...(since ? { since } : {}),
     resting: days.map((d, i) => rest(week.filter((p) => p.t >= d && p.t < (days[i + 1] ?? to + 1)))),
     points: week.map((p) => ({ t: p.t, v: read(p), game: p.game ?? null })),
   };

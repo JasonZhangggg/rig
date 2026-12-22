@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { formatTemp, HOT_MARGIN, type GameLibrary, type GameStats, type TempUnit } from "@rig/core";
+import { formatTemp, type GameLibrary, type GameStats, type TempUnit } from "@rig/core";
 import { useTempUnit } from "../../state";
 import { Icon } from "../../components/common";
 import { useTip } from "../../components/Tip";
@@ -9,14 +9,15 @@ import { ago, hours, temp } from "./words";
 
 export const sessionCount = (n: number) => (n === 1 ? "1 session" : `${n} sessions`);
 
-/** Peak against the safe limit, in a few words. */
-export const headroomWords = (h: number, unit: TempUnit = "c") => {
+/** Peak against the safe limit, in a few words; `guess`: against where cards like it usually slow down. */
+export const headroomWords = (h: number, unit: TempUnit = "c", guess?: boolean) => {
   const d = formatTemp(Math.abs(h), unit, { delta: true, mark: "degree" });
-  return h > 0 ? `${d} under the limit` : h === 0 ? "at the limit" : `${d} over the limit`;
+  const limit = guess ? "the usual limit for cards like it" : "the limit";
+  return h > 0 ? `${d} under ${limit}` : h === 0 ? `at ${limit}` : `${d} over ${limit}`;
 };
 
 export function LimitChip({ game }: { game: GameStats }) {
-  if (game.headroom == null || game.headroom > HOT_MARGIN) return null;
+  if (game.headroom == null || !game.notes.some((n) => n.kind === "near-limit")) return null;
   return <span className="chip warn">{game.headroom < 0 ? "Over the limit" : "Near the limit"}</span>;
 }
 
@@ -84,7 +85,7 @@ export function Library({ library, when, range, sort, onSort, tuned, onOpen, cla
               </span>
               <span className="gm-temp">
                 <span><b className="num">{temp(g.typical, unit)}</b> typical</span>
-                <span className="faint">Peak {temp(g.peak, unit)}{g.headroom != null && `, ${headroomWords(g.headroom, unit)}`}</span>
+                <span className="faint">Peak {temp(g.peak, unit)}{g.headroom != null && `, ${headroomWords(g.headroom, unit, library.limitGuess)}`}</span>
               </span>
               <span className="gm-go"><Icon d="m8 4 6 6-6 6" /></span>
             </button>

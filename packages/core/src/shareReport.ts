@@ -217,7 +217,7 @@ export function shareReport(input: ReportInput, include: readonly ReportSection[
   if (on("health")) {
     const temps = Object.entries(pc.parts ?? {}).filter(([, p]) => p.temp != null || p.load != null).map(([, p]) => [
       p.type.replace(/ and cooler$/, ""), p.temp != null ? `${Math.round(p.temp)}°C` : "—", p.tempMax != null ? `${Math.round(p.tempMax)}°C` : "—",
-      p.limit != null ? `${p.limit}°C` : "—", p.load != null ? `${Math.round(p.load)}%` : "—",
+      p.limit != null ? `${p.limitGuess ? "about " : ""}${p.limit}°C` : "—", p.load != null ? `${Math.round(p.load)}%` : "—",
     ]);
     const drives = (pc.drives ?? []).map((d) => [
       s(d.model), d.health.text, d.lifeLeft != null ? `${d.lifeLeft}%` : "—", d.temp != null ? `${Math.round(d.temp)}°C` : "—",

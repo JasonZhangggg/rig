@@ -504,11 +504,12 @@ export function LiveWidget({ style, opts, box }: WidgetProps) {
   const t = useTip();
   const meterTip = (s: Stat): TipContent => {
     const limit = s.unit === "°C" ? limits[s.label as "CPU" | "GPU"] : undefined;
+    const guess = s.label === "GPU" && pc.parts?.gpu?.limitGuess;
     if (limit == null) return { title: s.label, rows: [{ name: "Now", value: value(s) }], note: s.note || undefined };
     return {
       title: s.label,
-      rows: [{ name: "Now", value: value(s) }, { name: "Slows down at", value: temp(limit, { mark: "degree" }) }],
-      note: s.value >= limit ? "At its limit" : s.note || undefined,
+      rows: [{ name: "Now", value: value(s) }, { name: "Slows down at", value: `${guess ? "about " : ""}${temp(limit, { mark: "degree" })}` }],
+      note: s.value >= limit && !guess ? "At its limit" : s.note || undefined,
     };
   };
   return (

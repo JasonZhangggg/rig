@@ -252,7 +252,7 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
       id: "gpu-limit", score: 78, noisy: true,
       title: `Graphics card is at ${limitText(gpuLim, "gpu", gpu?.limitGuess)}`,
       evidence: `${r(gpuT)}°C${gpuLoad != null ? ` at ${pctOf(gpuLoad)} busy` : ""}`,
-      why: `At its limit it gives up some speed to stay safe, which is called throttling, and its fans run flat out. ${laptop ? "Dust in the fans or blocked vents is the usual cause." : "Dust on the card and the case's filters is the usual cause."}`,
+      why: `${gpu?.limitGuess ? "Around here cards like it usually give" : "At its limit it gives"} up some speed to stay safe, which is called throttling, and its fans run flat out. ${laptop ? "Dust in the fans or blocked vents is the usual cause." : "Dust on the card and the case's filters is the usual cause."}`,
       step: found ? issueStep(found) : { kind: "ask", label: "Ask what to do", ask: `My graphics card is at ${r(gpuT)}°C. What should I do?` },
     });
   }

@@ -7,7 +7,7 @@ import { TempsCard } from "../src/pages/overview/TempsCard";
 const DAY = 86_400_000;
 const weekOf = (peaks: number[]): WeekTemps => ({
   subject: "gpu",
-  days: peaks.map((peak, i): DayTemps => ({ day: Date.UTC(2026, 11, 3) + i * DAY, idle: 46, typical: 69, peak })),
+  days: peaks.map((peak, i): DayTemps => ({ day: Date.UTC(2026, 11, 3) + i * DAY, idle: 46, typical: 69, peak, hot: false })),
   peak: Math.max(...peaks),
 });
 const drops = (container: HTMLElement) =>

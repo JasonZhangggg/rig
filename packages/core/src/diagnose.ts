@@ -17,7 +17,7 @@ import { diskKey, driveName } from "./driveName";
 import { solderedMemory } from "./shop";
 import type { Inventory, Snapshot, SystemFacts } from "./telemetry";
 import { usesBasicDriver } from "./graphicsDriver";
-import { cardChip, cpuLimit, driveTemp, gpuHotSpot, gpuLimit, gpuLoad, gpuMemTemp, gpuTemp, hotSpotLimit, reached } from "./limits";
+import { cardChip, cpuLimit, driveTemp, gpuHotSpot, gpuLimit, gpuLoad, gpuMemTemp, gpuTemp, hotSpotLimit, reached, gpuLimitKnown, HOT_MARGIN, hotFrom } from "./limits";
 
 export interface Finding extends Issue { category: string; weight: number }
 
@@ -65,7 +65,10 @@ export function parseDate(s: string | null | undefined): number | null {
 /** A hot spot this much over the core, under load, means the cooler isn't pressing evenly or the paste has dried out. */
 export const HOTSPOT_GAP = 30;
 /** GDDR6X slows itself down at 110°C; at 100°C it's worth a look. */
+export const VRAM_SLOWS = 110;
 export const VRAM_WARM = 100;
+/** A hot spot runs well above the core by design, so it's hot only this close to its limit. */
+export const HOT_SPOT_MARGIN = 3;
 
 function graphics({ inv, snap, holding }: HealthInput, add: Add) {
   const gpu = inv.gpus.find((g) => !g.integrated);
@@ -75,7 +78,7 @@ function graphics({ inv, snap, holding }: HealthInput, add: Add) {
   const load = gpuLoad(snap, chip)?.value;
   const hotLim = hotSpotLimit(gpu.vendor);
   const laptop = inv.machine.kind === "laptop";
-  if (hot != null && reached(hot, hotLim - 3, holding?.has("gpu-hotspot-hot"))) {
+  if (hot != null && reached(hot, hotLim - HOT_SPOT_MARGIN, holding?.has("gpu-hotspot-hot"))) {
     add({
       id: "gpu-hotspot-hot", category: "Temperatures", weight: 25, severity: "bad", part: "gpu", confidence: "sure",
       title: `Graphics card's hot spot is at ${round(hot)}°C`,
@@ -115,8 +118,8 @@ export const WEAR_CRITICAL = 10;
 
 /** Where each kind of drive slows itself down (NVMe and SATA SSDs) or wears faster (hard drives), in °C. */
 export const DRIVE_SLOWS = { nvme: 80, ssd: 70, hdd: 60, unknown: 70 } as const;
-/** Where Rig starts to warn about a drive's heat: five degrees before it slows itself down. */
-export const DRIVE_WARM = { nvme: DRIVE_SLOWS.nvme - 5, ssd: DRIVE_SLOWS.ssd - 5, hdd: DRIVE_SLOWS.hdd - 5, unknown: DRIVE_SLOWS.unknown - 5 } as const;
+/** Where Rig starts to warn about a drive's heat: HOT_MARGIN before it slows itself down, as for every part. */
+export const DRIVE_WARM = { nvme: DRIVE_SLOWS.nvme - HOT_MARGIN, ssd: DRIVE_SLOWS.ssd - HOT_MARGIN, hdd: DRIVE_SLOWS.hdd - HOT_MARGIN, unknown: DRIVE_SLOWS.unknown - HOT_MARGIN } as const;
 
 function drives({ inv, snap, holding }: HealthInput, add: Add) {
   const laptop = inv.machine.kind === "laptop";
@@ -147,15 +150,16 @@ function drives({ inv, snap, holding }: HealthInput, add: Add) {
       });
     }
     const temp = driveTemp(snap, name, d.number)?.value;
-    const warm = DRIVE_WARM[d.media];
-    if (temp != null && reached(temp, warm, holding?.has(`disk-hot-${key}`))) {
+    const slows = DRIVE_SLOWS[d.media];
+    if (temp != null && reached(temp, DRIVE_WARM[d.media], holding?.has(`disk-hot-${key}`))) {
+      // Under, at or over the one figure every page gives for this kind of drive.
+      const under = slows - round(temp), hdd = d.media === "hdd";
+      const against = `${under > 0 ? `${under}° under` : under === 0 ? "at" : `${-under}° over`} the ${slows}°C where ${hdd ? "hard drives wear faster" : "it slows itself down"}`;
       add({
-        id: `disk-hot-${key}`, category: "Temperatures", weight: 10, severity: temp >= warm + 10 ? "bad" : "warn", part: "ssd", confidence: "sure",
+        id: `disk-hot-${key}`, category: "Temperatures", weight: 10, severity: temp >= slows + 5 ? "bad" : "warn", part: "ssd", confidence: "sure",
         title: `${shown} is at ${round(temp)}°C`,
-        body: laptop
-          ? `${d.media === "hdd" ? `Hard drives wear faster above about ${DRIVE_WARM.hdd}°C.` : "It slows itself down when it gets this hot."} Keep the vents clear and use the laptop on a hard, flat surface.`
-          : d.media === "hdd" ? `Hard drives wear faster above about ${DRIVE_WARM.hdd}°C. A case fan blowing across it fixes most of this.` : "It slows itself down when it gets this hot. A heatsink or the board's drive cover, and some airflow over it, usually fixes it.",
-        evidence: [`Drive ${round(temp)}°C, ${{ nvme: "NVMe drives", ssd: "SATA SSDs", hdd: "hard drives", unknown: "drives" }[d.media]} start to slow or wear faster around ${warm}°C`],
+        body: `That's ${against}. ${laptop ? "Keep the vents clear and use the laptop on a hard, flat surface." : hdd ? "A case fan blowing across it fixes most of this." : "A heatsink or the board's drive cover, and some airflow over it, usually fixes it."}`,
+        evidence: [`Drive ${round(temp)}°C, ${{ nvme: "NVMe drives", ssd: "SATA SSDs", hdd: "hard drives", unknown: "drives" }[d.media]} ${hdd ? "wear faster past" : "slow down at"} ${slows}°C`],
         action: "Ask about it", go: "chat", ask: `My drive ${shown} is at ${round(temp)}°C. Is that too hot?`,
       });
     }
@@ -389,12 +393,14 @@ function incidents<T extends { t: number }>(list: readonly T[], gapMs: number): 
 }
 
 /** What the PC was doing in the half hour before a moment, from its history. */
-function before(history: readonly HistoryPoint[], t: number, lim: { cpu: number; gpu: number }) {
+function before(history: readonly HistoryPoint[], t: number, from: { cpu: number; gpu: number; unsure: number }) {
   const pts = history.filter((p) => p.t <= t && t - p.t <= 30 * MIN);
   if (!pts.length) return null;
-  const hot = pts.find((p) => (p.cpu ?? -Infinity) >= lim.cpu - 6 || (p.gpu ?? -Infinity) >= lim.gpu - 6);
+  const hot = pts.find((p) => (p.cpu ?? -Infinity) >= from.cpu || (p.gpu ?? -Infinity) >= from.gpu);
   return {
-    hot: hot ? ((hot.gpu ?? -Infinity) >= lim.gpu - 6 ? "graphics card" as const : "processor" as const) : null,
+    hot: hot ? ((hot.gpu ?? -Infinity) >= from.gpu ? "graphics card" as const : "processor" as const) : null,
+    // Warm for a card whose own limit Rig doesn't know: neither hot nor normal.
+    unsure: !hot && pts.some((p) => (p.gpu ?? -Infinity) >= from.unsure),
     busy: pts.some((p) => p.busy || (p.gpuLoad ?? 0) >= 60),
     game: pts.map((p) => p.game).find((g) => !!g) ?? null,
   };
@@ -516,7 +522,8 @@ function stability(input: HealthInput, now: number, add: Add) {
   if (!events) return;
   const recent = (days: number) => events.filter((e) => e.t <= now && now - e.t < days * DAY);
   const gpu = inv.gpus.find((g) => !g.integrated);
-  const lim = { cpu: cpuLimit(inv.cpu.name, snap), gpu: gpu ? gpuLimit(gpu.vendor, gpu.name) : Infinity };
+  const gpuLim = gpu && gpuLimit(gpu.vendor, gpu.name, inv.machine.kind), gpuGuess = !!gpu && !gpuLimitKnown(gpu.vendor, gpu.name, inv.machine.kind);
+  const from = { cpu: hotFrom(cpuLimit(inv.cpu.name, snap)), gpu: hotFrom(gpuLim, gpuGuess), unsure: gpuGuess ? hotFrom(gpuLim) : Infinity };
   const fortnight = recent(14);
   const lastMemoryTest = events.filter((e) => memoryTest(e) != null).sort((a, b) => b.t - a.t)[0] ?? null;
 
@@ -569,17 +576,17 @@ function stability(input: HealthInput, now: number, add: Add) {
     .filter((run) => !crashes.some((c) => Math.abs(c[0].t - run[0].t) <= 15 * MIN));
   if (offs.length) {
     const word = machineWord(inv.machine.kind);
-    const seen = offs.map((run) => before(history, run[0].t, lim));
+    const seen = offs.map((run) => before(history, run[0].t, from));
     const known = seen.filter((s): s is NonNullable<typeof s> => !!s);
     const hot = known.filter((s) => s.hot);
-    const loaded = known.filter((s) => s.busy && !s.hot);
+    const loaded = known.filter((s) => s.busy && !s.hot && !s.unsure);
     if (hot.length) {
       const part = hot.filter((s) => s.hot === "graphics card").length >= hot.length / 2 ? "graphics card" : "processor";
       add({
         id: "shutdowns-hot", category: STABILITY, weight: 35, severity: "bad", part: part === "graphics card" ? "gpu" : "cpu", confidence: "likely",
         title: `The ${word} shut off suddenly while running hot`,
         body: `${hot.length === offs.length ? "Each time" : `${hot.length} of ${offs.length} times`}, the ${part} was near its limit just before. That's what a ${word} does to protect itself from heat. Clean the dust out and check that every fan spins.`,
-        evidence: [`${offs.length} sudden shutdown${offs.length === 1 ? "" : "s"} in 14 days`, `${hot.length} came within half an hour of the ${part} reaching ${part === "graphics card" ? lim.gpu - 6 : lim.cpu - 6}°C or more`],
+        evidence: [`${offs.length} sudden shutdown${offs.length === 1 ? "" : "s"} in 14 days`, `${hot.length} came within half an hour of the ${part} reaching ${part === "graphics card" ? from.gpu : from.cpu}°C or more`],
         action: "Ask what to do", go: "chat", ask: `My ${word} shut off suddenly while it was running hot. What should I do?`,
       });
     } else if (offs.length >= 2 && loaded.length >= 2 && loaded.length === known.length) {
@@ -600,7 +607,7 @@ function stability(input: HealthInput, now: number, add: Add) {
         body: inv.machine.kind === "laptop"
           ? "Holding the power button, a battery that ran flat and a failing charger all look like this. If you didn't do it, Rig can record what happens next time."
           : "Power cuts, holding the power button and a failing power supply all look like this. If you didn't do it, Rig can record what happens next time.",
-        evidence: [`${offs.length} sudden shutdowns in 14 days`, known.length ? "Temperatures were normal before each one Rig has history for" : "Rig has no readings from just before them"],
+        evidence: [`${offs.length} sudden shutdowns in 14 days`, known.some((s) => s.unsure) ? "The graphics card was warm before one of them, and Rig doesn't know its exact limit" : known.length ? "Temperatures were normal before each one Rig has history for" : "Rig has no readings from just before them"],
         action: "Ask about it", go: "chat", ask: `My ${word} turned off without shutting down ${times(offs.length)}. Why?`,
       });
     }
@@ -611,7 +618,8 @@ function stability(input: HealthInput, now: number, add: Add) {
   if (resets.length >= 3) {
     const seen = resets.map((r) => {
       const pts = history.filter((p) => Math.abs(p.t - r[0].t) <= 15 * MIN);
-      return pts.length ? pts.some((p) => (p.gpu ?? -Infinity) >= lim.gpu - 6) : null;
+      const over = (at: number) => pts.some((p) => (p.gpu ?? -Infinity) >= at);
+      return !pts.length || over(from.unsure) ? null : over(from.gpu);
     });
     const hot = seen.filter((v) => v === true).length, cool = seen.filter((v) => v === false).length;
     const first = incidents(events.filter((e) => e.kind === "driver"), 2 * MIN)[0]?.[0].t;

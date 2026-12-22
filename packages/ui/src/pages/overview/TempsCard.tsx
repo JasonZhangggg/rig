@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { HOT_MARGIN, graphicsWord, tempMark, type PC, type DayTemps, type TempSubject, type WeekTemps } from "@rig/core";
+import { graphicsWord, tempMark, type PC, type DayTemps, type TempSubject, type WeekTemps } from "@rig/core";
 import { useTemp, useTempUnit } from "../../state";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
@@ -39,17 +39,14 @@ const dropOf = (top: number, v: number) => Math.min(1, Math.max(0, top - v - LEV
 
 const hasReadings = (d: DayTemps, series: Series[]) => series.some((s) => d[s] != null);
 const leadOf = (series: Series[]): Series => (series.includes("peak") ? "peak" : series.includes("typical") ? "typical" : "idle");
-/** A day that came within HOT_MARGIN of the part's limit ran hot, as an evening does. With no limit known, none did. */
-const ranHot = (d: DayTemps, limit: number | undefined) => limit != null && d.peak != null && d.peak >= limit - HOT_MARGIN;
-
-function describe(days: DayTemps[], l: Record<Series, string>, series: Series[], temp: ReturnType<typeof useTemp>, limit: number | undefined) {
+function describe(days: DayTemps[], l: Record<Series, string>, series: Series[], temp: ReturnType<typeof useTemp>) {
   return days.map((d) => {
     const figures = series.filter((s) => d[s] != null).map((s) => `${l[s]} ${temp(d[s])}`);
-    return `${longWeekday(d.day)}: ${figures.length ? figures.join(", ") : "no readings"}${ranHot(d, limit) ? ", ran hot" : ""}`;
+    return `${longWeekday(d.day)}: ${figures.length ? figures.join(", ") : "no readings"}${d.hot ? ", ran hot" : ""}`;
   }).join(". ");
 }
 
-interface ChartProps { days: DayTemps[]; subject: TempSubject; names: Record<Series, string>; series: Series[]; peak: number | null; grow: boolean; keyed: boolean; limit?: number }
+interface ChartProps { days: DayTemps[]; subject: TempSubject; names: Record<Series, string>; series: Series[]; peak: number | null; grow: boolean; keyed: boolean; limit?: number; /** The limit is only usual for cards like it. */ guess?: boolean }
 
 const keyColor: Record<Series, string> = { idle: "var(--s-c)", typical: "var(--s-mark-a)", peak: "var(--s-b)" };
 
@@ -57,7 +54,7 @@ const keyColor: Record<Series, string> = { idle: "var(--s-c)", typical: "var(--s
  * The days as one Tab stop: the arrow keys step through them, each day's card gives the day and each figure shown, idle
  * to peak, and Enter or a click opens Logs on that day for the part. `side` "beside" suits rows, one above another.
  */
-function useDayMarks({ days, subject, series, peak, limit }: Pick<ChartProps, "days" | "subject" | "series" | "peak" | "limit">, side?: "beside") {
+function useDayMarks({ days, subject, series, peak }: Pick<ChartProps, "days" | "subject" | "series" | "peak">, side?: "beside") {
   const temp = useTemp();
   const lead = useLeads();
   const last = days.length - 1;
@@ -65,7 +62,7 @@ function useDayMarks({ days, subject, series, peak, limit }: Pick<ChartProps, "d
     const d = days[i];
     const rows = series.filter((s) => d[s] != null).map((s) => ({ name: columns[subject][s], value: temp(d[s], { mark: "degree" }), color: keyColor[s] }));
     const hottest = d.peak != null && d.peak === peak && series.includes("peak");
-    return { title: i === last ? "Today" : longWeekday(d.day), rows, note: !rows.length ? "No readings this day" : ranHot(d, limit) ? "Ran hot" : hottest ? `The hottest of the ${days.length} days` : undefined };
+    return { title: i === last ? "Today" : longWeekday(d.day), rows, note: !rows.length ? "No readings this day" : d.hot ? "Ran hot" : hottest ? `The hottest of the ${days.length} days` : undefined };
   };
   return useMarks({ n: days.length, tip, side, onPick: (i) => lead.logs(subject, days[i].day) });
 }
@@ -74,9 +71,9 @@ function useDayMarks({ days, subject, series, peak, limit }: Pick<ChartProps, "d
  * One column per day: a thin track holding peak, typical and idle as capsules, the cooler days lower. Missing figures
  * leave a gap. Only the lead figure is written, over its capsule; the others are in the day's card.
  */
-function CapsuleChart({ days, subject, names, series, peak, grow, keyed, limit }: ChartProps) {
+function CapsuleChart({ days, subject, names, series, peak, grow, keyed }: ChartProps) {
   const temp = useTemp();
-  const m = useDayMarks({ days, subject, series, peak, limit });
+  const m = useDayMarks({ days, subject, series, peak });
   const bare = (v: number) => temp(v, { mark: "none" });
   const lead = leadOf(series);
   const tops = days.map((d) => d[lead]).filter((v): v is number => v != null);
@@ -87,7 +84,7 @@ function CapsuleChart({ days, subject, names, series, peak, grow, keyed, limit }
   const first = keyed ? days.find((d) => order.every((s) => d[s] != null)) : undefined;
   const most = Math.max(0, ...days.map((d) => dropOf(top, d[lead] ?? top)));
   return (
-    <div className={`pl-caps${grow ? " grow" : ""}${first ? " keyed" : ""}`} role="img" aria-label={describe(days, names, series, temp, limit)} style={{ "--n": days.length, "--rows": order.length, "--most": most.toFixed(3) } as CSSProperties} {...m.groupProps}>
+    <div className={`pl-caps${grow ? " grow" : ""}${first ? " keyed" : ""}`} role="img" aria-label={describe(days, names, series, temp)} style={{ "--n": days.length, "--rows": order.length, "--most": most.toFixed(3) } as CSSProperties} {...m.groupProps}>
       {first && (
         <div className="pl-cap-col pl-cap-key" aria-hidden="true" style={{ "--lift": dropOf(top, first[lead] ?? top).toFixed(3) } as CSSProperties}>
           <i className="pl-cap-lift" />
@@ -96,7 +93,7 @@ function CapsuleChart({ days, subject, names, series, peak, grow, keyed, limit }
         </div>
       )}
       {days.map((d, i) => {
-        const hot = ranHot(d, limit);
+        const hot = d.hot;
         const caps = order.flatMap((s) => (d[s] != null ? [<span key={s} className={`pl-cap ${marks[s]}${s === lead && hot ? " hot" : ""}`} />] : []));
         const lift = dropOf(top, d[lead] ?? top);
         return (
@@ -117,9 +114,9 @@ function CapsuleChart({ days, subject, names, series, peak, grow, keyed, limit }
  * One row per day, the way a weather app lists a forecast: the day's coolest figure, a track with the day's range on a
  * scale all the days share, and its hottest figure. A dot on the range marks the middle figure when all three show.
  */
-function RangeRows({ days, subject, names, series, peak, grow, limit }: ChartProps) {
+function RangeRows({ days, subject, names, series, peak, grow, limit, guess }: ChartProps) {
   const temp = useTemp();
-  const m = useDayMarks({ days, subject, series, peak, limit }, "beside");
+  const m = useDayMarks({ days, subject, series, peak }, "beside");
   const deg = (v: number) => temp(v, { mark: "degree" });
   const all = days.flatMap((d) => series.map((s) => d[s])).filter((v): v is number => v != null);
   // The scale reaches the part's limit, so each row shows how far its hottest stayed from it.
@@ -128,12 +125,12 @@ function RangeRows({ days, subject, names, series, peak, grow, limit }: ChartPro
   const last = days.length - 1;
   const middle = series.length === 3 ? series[1] : null;
   return (
-    <div className={`pl-fc${grow ? " grow" : ""}`} role="img" aria-label={describe(days, names, series, temp, limit)} {...m.groupProps}>
+    <div className={`pl-fc${grow ? " grow" : ""}`} role="img" aria-label={describe(days, names, series, temp)} {...m.groupProps}>
       {days.map((d, i) => {
         const shown = series.map((s) => d[s]).filter((v): v is number => v != null);
         const from = Math.min(...shown), to = Math.max(...shown);
         const mid = middle ? d[middle] : null;
-        const hot = series.includes("peak") && ranHot(d, limit);
+        const hot = series.includes("peak") && d.hot;
         return (
           <div key={d.day} className={`pl-fc-row${i === last ? " today" : ""}${hot ? " hot" : ""}`} style={{ "--i": i } as CSSProperties} {...m.mark(i)}>
             <span className="pl-fc-day">{i === last ? "Today" : weekday(d.day)}</span>
@@ -142,7 +139,7 @@ function RangeRows({ days, subject, names, series, peak, grow, limit }: ChartPro
               {shown.length > 0 && <i className="pl-fc-range" style={{ left: `${at(from)}%`, width: `${at(to) - at(from)}%` }} />}
               {mid != null && shown.length === 3 && <i className="pl-fc-dot" style={{ left: `${at(mid)}%` }} />}
               {/* A tick at the limit on every row, named once over the first. */}
-              {limit != null && <i className="pl-fc-limit" style={{ left: `${at(limit)}%` }}>{i === 0 && <span>Limit {deg(limit)}</span>}</i>}
+              {limit != null && <i className="pl-fc-limit" style={{ left: `${at(limit)}%` }}>{i === 0 && <span>Limit {guess && "about "}{deg(limit)}</span>}</i>}
             </span>
             <span className="pl-fc-hi">{shown.length ? deg(to) : "–"}{hot && <Warm />}</span>
           </div>
@@ -154,17 +151,17 @@ function RangeRows({ days, subject, names, series, peak, grow, limit }: ChartPro
 }
 
 /** Each day's lead figure large over a bar; the day's other figures are in its card. */
-function BigNumbers({ days, subject, names, series, peak, grow, limit }: ChartProps) {
+function BigNumbers({ days, subject, names, series, peak, grow }: ChartProps) {
   const temp = useTemp();
-  const m = useDayMarks({ days, subject, series, peak, limit });
+  const m = useDayMarks({ days, subject, series, peak });
   const lead = leadOf(series);
   const last = days.length - 1;
   const vals = days.map((d) => d[lead]).filter((v): v is number => v != null);
   const lo = Math.min(...vals) - 10, hi = Math.max(...vals);
   return (
-    <div className={`pl-big${grow ? " grow" : ""}`} role="img" aria-label={describe(days, names, series, temp, limit)} style={{ "--n": days.length } as CSSProperties} {...m.groupProps}>
+    <div className={`pl-big${grow ? " grow" : ""}`} role="img" aria-label={describe(days, names, series, temp)} style={{ "--n": days.length } as CSSProperties} {...m.groupProps}>
       {days.map((d, i) => {
-        const hot = lead === "peak" && ranHot(d, limit);
+        const hot = lead === "peak" && d.hot;
         return (
           <div key={d.day} className={`pl-big-day${i === last ? " today" : ""}${hot ? " hot" : ""}`} style={{ "--i": i } as CSSProperties} {...m.mark(i)}>
             <small>{weekday(d.day)}</small>
@@ -179,14 +176,14 @@ function BigNumbers({ days, subject, names, series, peak, grow, limit }: ChartPr
 }
 
 /** A strip of the days' lead figures for a small tile, the hottest day marked. */
-function PeakStrip({ days, subject, names, series, peak, limit }: ChartProps) {
+function PeakStrip({ days, subject, names, series, peak }: ChartProps) {
   const temp = useTemp();
-  const m = useDayMarks({ days, subject, series, peak, limit });
+  const m = useDayMarks({ days, subject, series, peak });
   const lead = leadOf(series);
   const vals = days.map((d) => d[lead]).filter((v): v is number => v != null);
   const lo = Math.min(...vals) - 8, hi = Math.max(...vals);
   return (
-    <div className="pl-strip" role="img" aria-label={describe(days, names, [lead], temp, limit)} {...m.groupProps}>
+    <div className="pl-strip" role="img" aria-label={describe(days, names, [lead], temp)} {...m.groupProps}>
       {days.map((d, i) => (
         <span key={d.day} className={[d[lead] != null && d[lead] === peak && "top", i === days.length - 1 && "today"].filter(Boolean).join(" ") || undefined} {...m.mark(i)}>
           <b>{d[lead] == null ? "" : temp(d[lead], { mark: "none" })}</b>
@@ -202,7 +199,7 @@ function PeakStrip({ days, subject, names, series, peak, limit }: ChartProps) {
 const charts: Record<TempsStyle, (p: ChartProps) => JSX.Element> = { caps: CapsuleChart, rows: RangeRows, big: BigNumbers };
 
 /** The week's temperatures per day. `temps` is null while history loads. */
-export function TempsCard({ temps, name, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, narrow = false, kind, limits }: { temps: WeekTemps | null; name: string; kind?: PC["kind"]; limits?: Partial<Record<TempSubject, number>> } & TempsOptions) {
+export function TempsCard({ temps, name, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, narrow = false, kind, limits, limitGuess }: { temps: WeekTemps | null; name: string; kind?: PC["kind"]; limits?: Partial<Record<TempSubject, number>>; /** The graphics card's limit is only usual for cards like it. */ limitGuess?: boolean } & TempsOptions) {
   const grow = useGrowOnce(`home-temps-${style}`);
   const temp = useTemp();
   const unit = useTempUnit();
@@ -218,17 +215,17 @@ export function TempsCard({ temps, name, style = "caps", days: count = 7, show, 
   // A narrow tile has no room to name the rows beside the pills, so it names them under the days instead.
   const under = keyed && narrow && !compact && style === "caps";
   const part = subject === "gpu" ? graphicsWord(kind) : "Processor";
-  // Every figure is the one part's, and its limit is the yardstick for the red one.
-  const limit = limits?.[subject];
+  // Every figure is the one part's, and its limit is the yardstick for the ones that ran hot.
+  const limit = limits?.[subject], guess = subject === "gpu" && limitGuess;
   const note = compact ? `${columns[subject][leadOf(series)]} each day, ${tempMark(unit)}`
-    : `${part}, ${count === 7 ? "each day" : `last ${count} days`}, ${tempMark(unit)}${limit ? `, limit ${temp(limit, { mark: "degree" })}` : ""}`;
+    : `${part}, ${count === 7 ? "each day" : `last ${count} days`}, ${tempMark(unit)}${limit ? `, limit ${guess ? "about " : ""}${temp(limit, { mark: "degree" })}` : ""}`;
   return (
     <section className={`f-pane bl-temps${compact ? " compact" : ""}`} aria-busy={!temps || undefined}>
       <CardHead title={count === 7 ? "Temperatures this week" : "Temperatures, day by day"} note={note} figure={figure && any && peak != null ? { value: temp(peak, { mark: "degree" }), label: "Hottest", tone: "look" } : undefined} />
       {!temps && <div className="pl-wait" aria-hidden="true" />}
       {temps && (any ? (
         <>
-          <Chart days={days} subject={subject} names={names} series={series} peak={peak} grow={grow} keyed={keyed && !under} limit={limit} />
+          <Chart days={days} subject={subject} names={names} series={series} peak={peak} grow={grow} keyed={keyed && !under} limit={limit} guess={guess} />
           {under && <p className="pl-key pl-key-caps" aria-hidden="true">{[...series].reverse().map((s) => <span key={s}><i className={marks[s]} />{columns[subject][s]}</span>)}</p>}
         </>
       ) : (

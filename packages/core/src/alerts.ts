@@ -60,7 +60,7 @@ interface Watched { key: "cpu" | "gpu"; name: string; limit: number; temp: Senso
 function watched(inv: Inventory, snap: Snapshot | null): Watched[] {
   const out: Watched[] = [{ key: "cpu", name: "Processor", limit: cpuLimit(inv.cpu.name, snap), temp: cpuTemp(snap) }];
   const gpu = inv.gpus.find((g) => !g.integrated);
-  if (gpu) out.push({ key: "gpu", name: "Graphics card", limit: gpuLimit(gpu.vendor, gpu.name), temp: gpuTemp(snap, cardChip(inv)), guess: !gpuLimitKnown(gpu.vendor, gpu.name) });
+  if (gpu) out.push({ key: "gpu", name: "Graphics card", limit: gpuLimit(gpu.vendor, gpu.name, inv.machine.kind), temp: gpuTemp(snap, cardChip(inv)), guess: !gpuLimitKnown(gpu.vendor, gpu.name, inv.machine.kind) });
   return out;
 }
 
@@ -75,18 +75,19 @@ const tooHot: AlertRule = {
   check: ({ inv, snap, holding }) => watched(inv, snap).flatMap((p): AlertFinding[] => {
     const id = `too-hot:${p.key}`;
     const t = p.temp?.value;
-    if (t == null || !over(t, p.limit, p.limit - LIMIT_MARGIN, holding.has(id))) return [];
+    // A guessed limit isn't this card's, so reaching it is no alert.
+    if (t == null || p.guess || !over(t, p.limit, p.limit - LIMIT_MARGIN, holding.has(id))) return [];
     // A processor built to run at its limit under load (every laptop's) is only worth an alert once it loses real speed there.
     const slow = p.key === "cpu" ? throttlingHard(snap) : null;
     if (p.key === "cpu" && !slow && limitByDesign(inv, findSensor(snap, "cpu", "load", /total/i)?.value)) return [];
     const laptop = inv.machine.kind === "laptop";
     const cause = p.key === "gpu"
-      ? laptop ? "Dust in the fans or blocked vents is the usual cause." : "Dust on the intake filters is the usual cause."
+      ? "Dust on the intake filters is the usual cause."
       : laptop ? "Keep the vents clear and use it on a hard, flat surface." : "Check that the cooler's fan spins and the vents aren't blocked.";
     const speed = slow ? ` It's down to ${(slow.now / 1000).toFixed(1)} GHz, from ${(slow.top / 1000).toFixed(1)} GHz.` : "";
     return [{
       id, part: p.key, severity: "bad",
-      title: `${p.name} is staying at ${limitText(p.limit, p.key, p.guess)}`,
+      title: `${p.name} is staying at ${limitText(p.limit, p.key)}`,
       detail: `It's at ${round(t)}°C, so it slows itself down to cool off, which is called throttling.${speed} ${cause}`,
       ask: `My ${p.name.toLowerCase()} has been at ${round(t)}°C for a while. What should I do?`,
       covers: [`${p.key}-hot`, `${p.key}-warm`],

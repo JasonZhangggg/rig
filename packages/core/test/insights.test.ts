@@ -36,13 +36,13 @@ describe("weekTemps", () => {
     const w = weekTemps(week, ctx());
     expect(w.subject).toBe("gpu");
     expect(w.days).toEqual([
-      { day: days[0], idle: 36, typical: 85, peak: 85 },
-      { day: days[1], idle: 36, typical: 72, peak: 72 },
-      { day: days[2], idle: null, typical: null, peak: null },
-      { day: days[3], idle: 36, typical: 76, peak: 76 },
-      { day: days[4], idle: 36, typical: 76, peak: 76 },
-      { day: days[5], idle: 36, typical: 55, peak: 55 },
-      { day: days[6], idle: 36, typical: 74, peak: 74 },
+      { day: days[0], idle: 36, typical: 85, peak: 85, hot: true },
+      { day: days[1], idle: 36, typical: 72, peak: 72, hot: false },
+      { day: days[2], idle: null, typical: null, peak: null, hot: false },
+      { day: days[3], idle: 36, typical: 76, peak: 76, hot: false },
+      { day: days[4], idle: 36, typical: 76, peak: 76, hot: false },
+      { day: days[5], idle: 36, typical: 55, peak: 55, hot: false },
+      { day: days[6], idle: 36, typical: 74, peak: 74, hot: false },
     ]);
     expect(w.peak).toBe(85);
   });
@@ -60,7 +60,7 @@ describe("weekTemps", () => {
   it("shows only today for a PC Rig met an hour ago", () => {
     const w = weekTemps(windows("2026-11-17T19:30", "2026-11-17T20:30", { cpu: 50, gpu: 41 }), ctx());
     expect(w.days.slice(0, 6).every((d) => d.idle === null && d.typical === null && d.peak === null)).toBe(true);
-    expect(w.days[6]).toEqual({ day: days[6], idle: 41, typical: null, peak: 41 });
+    expect(w.days[6]).toEqual({ day: days[6], idle: 41, typical: null, peak: 41, hot: false });
   });
 
   it("describes the processor on a laptop without a graphics card reading", () => {

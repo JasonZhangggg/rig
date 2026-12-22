@@ -3,7 +3,7 @@ import { cardLive, fixSteps, outputKindName, type CardLive, type CardUse, type G
 import { gpuStage, useCard, useGpuPointed } from "./gpuStage";
 import { CardModel, layoutName } from "./CardPick";
 import { useActions, useApp, useMachineWord, useTemp } from "../../state";
-import { heatLevel } from "../../heat";
+import { heatWords } from "../../heatWords";
 import { useTip } from "../../components/Tip";
 import { Fold, revealRow } from "../board/BoardUsage";
 
@@ -205,31 +205,30 @@ function PowerOptions({ o, fold }: { o: ReturnType<typeof gpuPowerOptions>; fold
 /** The card as it runs now: temperatures, fans, power and its link, from the PC's readings. The fans spin to match on the card. */
 function useCardLive(plugs: Ports["power"] | undefined): CardLive {
   const { pc } = useApp();
-  const limit = pc.parts?.gpu?.limit;
-  const live = useMemo(() => cardLive(pc.readings ?? [], { coreLimit: limit, plugs, link: pc.board?.gpuLink }), [pc.readings, limit, plugs, pc.board?.gpuLink]);
+  const limit = pc.parts?.gpu?.limit, guess = pc.parts?.gpu?.limitGuess;
+  const maker = pc.graphics?.find((g) => !g.integrated)?.maker;
+  const live = useMemo(() => cardLive(pc.readings ?? [], { coreLimit: limit, coreGuess: guess, maker, plugs, link: pc.board?.gpuLink }), [pc.readings, limit, guess, maker, plugs, pc.board?.gpuLink]);
   const fanKey = live.fans.join(",");
   useEffect(() => { gpuStage.fans(fanKey ? fanKey.split(",").map(Number) : []); }, [fanKey]);
   useEffect(() => () => { gpuStage.fans([]); }, []);
   return live;
 }
 
-/** How near its limit a temperature runs, in a few words: calm unless it's worth a look. */
-const warmWords = (level: number) => (level >= 0.75 ? "Near its limit" : level > 0 ? "Warm, within its limit" : "Well within its limit");
 const rpm = (n: number) => n.toLocaleString("en-US");
 
 /**
  * The card's live row, first in the tab: its three temperatures, its fans and what it draws, one cell each, quiet
- * until something runs warm. Under it, a sentence each on power against what the plugs can give, and the slot's speed.
+ * until something runs near its limit. Under it, a sentence each on power against what the plugs can give, and the slot's speed.
  */
 function Live({ live, fold }: { live: CardLive; fold: FoldState }) {
   const t = useTip();
   const temp = useTemp();
   const { temps, fans, power, link } = live;
   if (!temps.length && !fans.length && !power && !link) return null;
-  const levels = temps.map((x) => heatLevel(x.temp, x.limit));
-  const warm = temps.filter((_, i) => levels[i] >= 0.5);
+  const words = temps.map(heatWords);
+  const warm = temps.filter((_, i) => words[i].look);
   const count = warm.length
-    ? <span className="bu-count is-warm">{warm.map((x) => x.short).join(", ")} running warm</span>
+    ? <span className="bu-count is-warm">{warm.map((x) => x.short).join(", ")} near {warm.length > 1 ? "their limits" : "its limit"}</span>
     : <span className="bu-count faint">Normal</span>;
   const turning = fans.filter((f) => f > 0);
   const share = power?.limit ? power.watts / power.limit : undefined;
@@ -238,10 +237,10 @@ function Live({ live, fold }: { live: CardLive; fold: FoldState }) {
       cells={
         <div className="bu-cells">
           {temps.map((x, i) => {
-            const tip = t.on({ title: x.label, note: warmWords(levels[i]) });
+            const tip = t.on({ title: x.label, note: words[i].text });
             return (
-              <span key={x.key} tabIndex={0} className={`bu-cell is-heat is-static${levels[i] >= 0.5 ? " is-warm" : ""}`}
-                aria-label={`${x.label}: ${temp(x.temp)}, ${warmWords(levels[i]).toLowerCase()}`}
+              <span key={x.key} tabIndex={0} className={`bu-cell is-heat is-static${words[i].look ? " is-warm" : ""}`}
+                aria-label={`${x.label}: ${temp(x.temp)}, ${words[i].text.toLowerCase()}`}
                 onPointerEnter={tip.onPointerEnter} onPointerLeave={tip.onPointerLeave} onPointerDown={tip.onPointerDown} onFocus={tip.onFocus} onBlur={tip.onBlur}>
                 {x.short} <span className="num">{temp(x.temp, { mark: "degree" })}</span>
               </span>
