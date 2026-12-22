@@ -581,8 +581,9 @@ export function createScene(
       panel(cs.glass, [[-1, 0, 0], W / 2]),
     ];
     // The case's corners and the board's face hold back some light (LOOK.ao*): parts get darker toward their feet.
-    caseAo.min.set(-W / 2, dual ? 0.075 : cs.shroud, -D / 2 + 0.02);
-    caseAo.max.set(cs.surf, H - 0.02, D / 2 - 0.04);
+    // The box starts between the panels' faces, never along one (AO_REACH).
+    caseAo.min.set(-W / 2 + 0.027, dual ? 0.075 : cs.shroud, -D / 2 + 0.02);
+    caseAo.max.set(cs.surf, H - 0.02, D / 2 - 0.035);
     // A dark case's walls give back little of the light that gets in, so its parts are lit more from inside, and its
     // corners hold back less, or a black case's board, card and cooler sink into its walls.
     const caseBody = (b.case.look ?? "generic") === "generic" ? th.caseColor : b.case.color;

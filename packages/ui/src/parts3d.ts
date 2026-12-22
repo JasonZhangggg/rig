@@ -53,10 +53,16 @@ export const LOOK = {
    * view while it draws. A real case
    * is darker in its corners and close to the board than at the glass, and a part darker at its foot than at its top:
    * this stands in for that occlusion, from where a point is, at the cost of a few sums per pixel. The board's face is
-   * at aoMax.x.
+   * at aoMax.x. aoMin and aoMax are the faces of the walls seen from inside; AO_REACH is how far past them it goes.
    */
   aoMin: { value: new THREE.Vector3() }, aoMax: { value: new THREE.Vector3() }, aoStrength: { value: 0 },
 };
+/**
+ * How far into a wall the case's shading reaches, so the wall's inner face is always in it and its outer face never is:
+ * half the 2 mm steel. At the steel's own thickness the outside of the top and back lay right on its edge, where rounding
+ * put one pixel in the shade and the next out of it.
+ */
+export const AO_REACH = 0.01;
 /**
  * Draws `m` with LOOK: near-black parts are lifted off black so the light has something to catch, and a dark part's
  * rounded edges and silhouette catch the edge light where they turn nearly edge-on to the camera (not a face seen at a
@@ -72,7 +78,7 @@ export function lookShader(m: THREE.Material) {
       if (aoStrength > 0.0) {
         vec3 wp = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
         vec3 lo = wp - aoMin, hi = aoMax - wp;
-        if (min(min(lo.x, lo.y), min(lo.z, min(hi.x, min(hi.y, hi.z)))) > -0.02) {
+        if (min(min(lo.x, lo.y), min(lo.z, min(hi.x, min(hi.y, hi.z)))) > -${AO_REACH}) {
           // A wall hides the room from what faces it and half of it from what stands across it, but nothing from a
           // face lying on it: so the floor darkens toward the corners, not all over, and a part toward its foot.
           vec3 wn = (vec4(normal, 0.0) * viewMatrix).xyz;
