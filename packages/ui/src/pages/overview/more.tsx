@@ -352,8 +352,8 @@ export function GamesWidget(props: WidgetProps) {
   const range = opts.range === "30d" ? "30d" : "7d";
   const points = useHistory(range);
   const { kind } = pc;
-  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name;
-  const lib = useMemo(() => (points ? gameLibrary(points, insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu } } })) : null), [points, kind, cpu, gpu, cpuName]);
+  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name, gpuGuess = pc.parts?.gpu?.limitGuess;
+  const lib = useMemo(() => (points ? gameLibrary(points, insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu, limitGuess: gpuGuess } } })) : null), [points, kind, cpu, gpu, cpuName, gpuGuess]);
   const rates = useFrameRates(on(opts, "fps"));
   const when = range === "7d" ? "this week" : "this month";
   const open = () => go("games");

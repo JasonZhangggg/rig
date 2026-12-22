@@ -22,8 +22,8 @@ const rangeWords: Record<GameRange, string> = { "7d": "this week", "30d": "this 
 function useLibrary(pc: StillPC, points: HistoryPoint[] | null) {
   // The PC object is replaced on every live reading, so the memo keys on the fields the library reads.
   const { kind } = pc;
-  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name;
-  return useMemo(() => (points ? gameLibrary(points, insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu } } })) : null), [points, kind, cpu, gpu, cpuName]);
+  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name, gpuGuess = pc.parts?.gpu?.limitGuess;
+  return useMemo(() => (points ? gameLibrary(points, insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu, limitGuess: gpuGuess } } })) : null), [points, kind, cpu, gpu, cpuName, gpuGuess]);
 }
 
 /** Frame rates and settings Rig has measured, looked up by game name. */

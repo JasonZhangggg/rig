@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties } from "react";
-import { HOT_MARGIN, formatTemp, headroom, standing, tempZones, usualRange, type Part, type RangePart, type Standing, type TempUnit, type UsualRange, type ZoneId } from "@rig/core";
-import { useActions, useHistory, useTempUnit } from "../state";
+import { formatTemp, headroom, runsHot, standing, tempZones, usualRange, type Part, type RangePart, type Standing, type TempUnit, type UsualRange, type ZoneId } from "@rig/core";
+import { useActions, useAppSelector, useHistory, useTempUnit } from "../state";
 import { dateText } from "../dateText";
 import { useMarks, useTip, type TipContent } from "../components/Tip";
 
@@ -40,23 +40,23 @@ export function rangeWords(s: Standing, temp: number, limit: number, r: UsualRan
     case "between": return { title: games ? "Between resting and gaming" : "Between resting and busy", sub: both };
     default: {
       const z = tempZones(limit).find((x) => temp < x.to)?.id ?? "near";
-      return { title: zoneWords[z], sub: "Rig shows where it usually sits once it has a few hours of readings." };
+      return { title: guess && z === "near" ? zoneWords.warm : zoneWords[z], sub: "Rig shows where it usually sits once it has a few hours of readings." };
     }
   }
 }
 
 /** Where a part usually sits this week, read once from the week's history: its usual ranges, its standing now, its room. */
-export function useTempRange(id: RangePart | null, temp: number | undefined, limit: number | undefined) {
+export function useTempRange(id: RangePart | null, temp: number | undefined, limit: number | undefined, guess?: boolean) {
   const history = useHistory("7d");
   const range = useMemo(() => (id && history?.length ? usualRange(history, id) : null), [history, id]);
   if (!id || temp == null || !limit) return null;
-  return { range, standing: standing(temp, limit, range), room: headroom(temp, limit, range)! };
+  return { range, standing: standing(temp, limit, range, guess), room: headroom(temp, limit, range)! };
 }
 
 /** "22° to spare at its hottest", "2° over its limit now": the part's room before it slows itself down, in a few words. */
-export function roomText(room: { degrees: number; from: string }, unit: TempUnit) {
+export function roomText(room: { degrees: number; from: string }, unit: TempUnit, guess?: boolean) {
   const deg = formatTemp(Math.abs(room.degrees), unit, { delta: true, mark: "degree" });
-  return `${deg} ${room.degrees < 0 ? "over its limit" : "to spare"}${room.from === "week" ? " at its hottest" : " now"}`;
+  return `${deg} ${room.degrees < 0 ? (guess ? "over the usual limit" : "over its limit") : "to spare"}${room.from === "week" ? " at its hottest" : " now"}`;
 }
 
 /** When this week's hottest moment was, as "Wednesday in Cyberpunk 2077". */
@@ -72,15 +72,18 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
   const tip = useTip();
   const { set, go } = useActions();
   const { temp, limit } = part;
-  const { range, standing: s, room } = useTempRange(id, temp, limit)!;
+  const { range, standing: s, room } = useTempRange(id, temp, limit, part.limitGuess)!;
   const t = (c: number) => formatTemp(c, unit);
   const deg = (c: number) => formatTemp(Math.abs(c), unit, { delta: true, mark: "degree" });
-  const hot = s === "over" || s === "near";
+  const kind = useAppSelector((c) => c.pc.kind);
+  // A processor at its limit under load, as it's built to run, isn't hot, as Home and Logs say.
+  const isHot = (c: number, load?: number | null) => runsHot(c, limit, { guess: part.limitGuess, ...(id === "cpu" ? { cpu: part.name, kind, load } : {}) });
+  const hot = isHot(temp, part.load);
   const peak = range?.peak;
   const keyed = !!range && !!(range.busy || range.resting || peak);
   const words = rangeWords(s, temp, limit, range, unit, part.limitGuess);
   // A highest at or past the limit says so in words, as Logs does, not by its red alone.
-  const pastBy = (c: number) => (Math.round(c - limit) > 0 ? `, ${deg(Math.round(c - limit))} past its limit` : Math.round(c - limit) === 0 ? ", at its limit" : "");
+  const pastBy = (c: number) => (part.limitGuess ? "" : Math.round(c - limit) > 0 ? `, ${deg(Math.round(c - limit))} past its limit` : Math.round(c - limit) === 0 ? ", at its limit" : "");
 
   // The ribbon runs from a little under the coolest thing on it to a little past the limit, so the zone past it shows.
   const coolest = Math.min(35, range?.resting?.low ?? 99, temp);
@@ -105,7 +108,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
     ...(range?.busy ? [{ cls: "trange-band busy", style: { left: at(range.busy.low), width: width(range.busy.low, Math.max(range.busy.high, range.busy.low + 1)) },
       tip: { rows: [{ name: range.gaming ? "Usual in games" : "Usual when busy", value: span(range.busy.low, range.busy.high) }] } }] : []),
     { cls: "trange-past", style: { left: at(limit), width: width(limit, hi) }, tip: { rows: [{ name: "Limit", value: t(limit) }], note: part.limitGuess ? "Cards like it usually slow down near here." : "It slows itself down from here." } },
-    ...(peak ? [{ cls: `trange-peak${peak.temp >= limit - HOT_MARGIN ? " is-hot" : ""}`, style: { left: at(peak.temp) },
+    ...(peak ? [{ cls: `trange-peak${isHot(peak.temp, peak.load) ? " is-hot" : ""}`, style: { left: at(peak.temp) },
       tip: { rows: [{ name: "Hottest this week", value: t(peak.temp) }], ...(peak.at ? { title: cap(dayWord(peak.at)) } : {}) } }] : []),
     { cls: "trange-mark", style: { "--x": nowX } as CSSProperties, tip: { rows: [{ name: "Now", value: t(temp) }] } },
   ];
@@ -142,7 +145,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
 
       {range && keyed && (
         <dl className="trange-key">
-          {peak && <div><dt><i className={`peak${peak.temp >= limit - HOT_MARGIN ? " is-hot" : ""}`} />Hottest this week</dt><dd>{t(peak.temp)}{peak.at ? `, ${dayWord(peak.at)}` : ""}{pastBy(peak.temp)}</dd></div>}
+          {peak && <div><dt><i className={`peak${isHot(peak.temp, peak.load) ? " is-hot" : ""}`} />Hottest this week</dt><dd>{t(peak.temp)}{peak.at ? `, ${dayWord(peak.at)}` : ""}{pastBy(peak.temp)}</dd></div>}
           {range.busy && <div><dt><i className="busy" />{range.gaming ? "Usual in games" : "Usual when busy"}</dt><dd>{formatTemp(range.busy.low, unit, { mark: "none" })} to {t(range.busy.high)}{room.typical != null && room.typical > 0 ? `, ${deg(room.typical)} to spare` : ""}</dd></div>}
           {range.resting && <div><dt><i className="rest" />Usual at rest</dt><dd>{formatTemp(range.resting.low, unit, { mark: "none" })} to {t(range.resting.high)}</dd></div>}
         </dl>

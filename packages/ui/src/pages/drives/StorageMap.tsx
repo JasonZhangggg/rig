@@ -3,7 +3,7 @@ import { bytesGb, drivesNow, moveOne, roomFor, roomPlan, roomWords, type DriveMa
 import { MAKE_ROOM_ID } from "./MakeRoom";
 import { Row, RowFigure, Rows } from "../../components/Rows";
 import { getStage } from "../../components/Stage";
-import { heatLevel } from "../../heat";
+import { heatWords } from "../../heatWords";
 import { useBoardShape } from "../board/boardStage";
 import { useActions, useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { useHere } from "../logs/Recorder";
@@ -146,9 +146,9 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
   // How it connects and where it sits, then its letters and its size when the name doesn't say it.
   const where = d.external ? `USB ${d.media === "hdd" ? "hard drive" : d.media === "unknown" ? "drive" : "SSD"}` : now?.slot === "Drive bay" ? `${kindName[d.media]}, in the drive bay`
     : now?.slot && !/slot/i.test(now.slot) ? `${kindName[d.media]}, slot ${now.slot}` : kindName[d.media];
-  const warm = now?.temp != null && heatLevel(now.temp, now.limit) >= 0.5;
+  const warm = now?.temp != null && heatWords({ temp: now.temp, limit: now.limit }).look;
   const checks = [
-    ...(warm ? [`It's at ${temp(now!.temp)}. ${d.media === "hdd" ? `Hard drives wear faster past ${temp(now!.limit)}` : `It slows itself down near ${temp(now!.limit)}`}, so more air over it helps.`] : []),
+    ...(warm ? [`It's at ${temp(now!.temp)}. ${d.media === "hdd" ? `Hard drives wear faster past ${temp(now!.limit)}` : `It slows itself down at ${temp(now!.limit)}`}, so more air over it helps.`] : []),
     ...(now?.link?.slow ? [now.link.slow.why] : []),
   ];
   return (

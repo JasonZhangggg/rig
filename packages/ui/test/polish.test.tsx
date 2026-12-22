@@ -175,7 +175,7 @@ describe("Part limits", () => {
     expect(limitWords(80, 88)).toBe("8° under its 88°C limit");
     expect(limitWords(91, 88)).toBe("3° over its 88°C limit");
     expect(limitWords(88, 88)).toBe("right at its 88°C limit");
-    expect(limitWords(80, undefined)).toBe("running warm");
+    expect(limitWords(80, undefined)).toBe("near its limit");
   });
 
   it("converts the gap as a difference in °F, not as a temperature", () => {

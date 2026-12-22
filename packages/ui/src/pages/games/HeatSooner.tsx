@@ -32,11 +32,13 @@ const minutesLong = (m: number) => {
 const inAt = (m: number) => (m === 0 ? `in its first ${SQUARE_MIN} minutes` : `about ${minutesLong(m)} in`);
 
 /** The game's heat in one line, for the head of its page: whether it got hot, and when, or whether that's changing. */
-export function heatHeadline(game: string, trend: HeatTrend, subject: TempSubject, hot: string): { text: string; hot: boolean } {
+export function heatHeadline(game: string, trend: HeatTrend, subject: TempSubject, hot: string | null, said: (v: number) => string): { text: string; hot: boolean } {
   const part = partName(subject);
   const { story } = trend;
   // "Cool" only for a game that never got warm; one that ran warm says how far it stayed from hot.
   const peak = Math.max(-Infinity, ...trend.sessions.map((s) => s.peak ?? -Infinity));
+  // With only a guess for the limit, how hot it got is all there is to say.
+  if (hot == null) return { text: peak < trend.bands.warm ? `The ${part} stayed cool` : `The ${part} got to ${said(peak)}`, hot: false };
   if (story.kind === "cool") return { text: peak < trend.bands.warm ? `The ${part} stayed cool` : `The ${part} stayed under ${hot}`, hot: false };
   if (story.kind === "same") return { text: `The ${part} gets hot ${inAt(story.hotAfter)}`, hot: false };
   if (story.kind === "latest") return { text: story.now.hotAfter == null ? `Last time the ${part} stayed under ${hot}` : `Last time the ${part} got hot ${inAt(story.now.hotAfter)}`, hot: false };
@@ -82,7 +84,7 @@ export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props
  * One session's row: a button that puts the session on the chart, and its squares. Tab reaches the row; the arrow keys
  * then step through its squares, each with a card of its ten minutes and its hottest, while the others step back.
  */
-function SessionRow({ s, hot, limit, latest, shown, onPick }: { s: SessionHeat; hot: number; limit: number; latest: boolean; shown: boolean; onPick: (keyed: boolean) => void }) {
+function SessionRow({ s, hot, limit, latest, shown, onPick }: { s: SessionHeat; hot: number | null; limit: number; latest: boolean; shown: boolean; onPick: (keyed: boolean) => void }) {
   const unit = useTempUnit();
   /** A square's ten minutes: the times, its hottest, how far into the session, and how near the limit when it was hot. */
   const squareTip = (i: number): TipContent => {
@@ -107,12 +109,12 @@ function SessionRow({ s, hot, limit, latest, shown, onPick }: { s: SessionHeat; 
         onClick={(e) => { if (firstTap.current) firstTap.current = false; else onPick(e.detail === 0); }}>
         <span className="gm-heat-when">
           <b>{day(s.from)}</b>
-          <span>{s.hotAfter == null ? "Never hot" : s.hotAfter === 0 ? `Hot within ${SQUARE_MIN} min` : `Hot after ${minutes(s.hotAfter)}`}</span>
+          <span>{hot == null ? minutes(s.minutes) : s.hotAfter == null ? "Never hot" : s.hotAfter === 0 ? `Hot within ${SQUARE_MIN} min` : `Hot after ${minutes(s.hotAfter)}`}</span>
         </span>
         <span className="gm-heat-sq" aria-hidden="true">
           {s.squares.map((q, i) => <i key={q.at} className={q.level ? square[q.level] : "hq hq-none"} {...m.mark(i)} />)}
         </span>
-        <span className={`gm-heat-peak num${s.peak != null && s.peak >= hot ? " hot" : ""}`}><span className="sr-only">peak </span>{temp(s.peak, unit)}</span>
+        <span className={`gm-heat-peak num${s.peak != null && hot != null && s.peak >= hot ? " hot" : ""}`}><span className="sr-only">peak </span>{temp(s.peak, unit)}</span>
         <span className="sr-only">, {timeRange(s.from, s.to)}{latest ? ", the latest" : ""}</span>
       </button>
       {m.node}
@@ -125,10 +127,10 @@ function Legend({ bands }: { bands: HeatBands }) {
   const words: Record<HeatLevel, string> = {
     cool: `Under ${temp(bands.normal, unit)}`,
     normal: `${temp(bands.normal, unit)} to ${temp(bands.warm - 1, unit)}`,
-    warm: `${temp(bands.warm, unit)} to ${temp(bands.hot - 1, unit)}`,
-    hot: `Hot, ${temp(bands.hot, unit)} and up`,
+    warm: bands.hot == null ? `${temp(bands.warm, unit)} and up` : `${temp(bands.warm, unit)} to ${temp(bands.hot - 1, unit)}`,
+    hot: bands.hot == null ? "" : `Hot, ${temp(bands.hot, unit)} and up`,
   };
-  return <div className="legend gm-heat-legend">{levels.map((l) => <span key={l}><i className={square[l]} />{words[l]}</span>)}</div>;
+  return <div className="legend gm-heat-legend">{levels.filter((l) => words[l]).map((l) => <span key={l}><i className={square[l]} />{words[l]}</span>)}</div>;
 }
 
 /** What changed, in a sentence, then what to do when the readings back it. */

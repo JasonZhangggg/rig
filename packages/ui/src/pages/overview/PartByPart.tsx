@@ -49,6 +49,12 @@ function useFormat() {
   return { said, parts, range };
 }
 
+/** What a usual band covers, in words, from the view's usualWhen. A battery's is always the whole week's. */
+export const usualName = (when: PartsView["usualWhen"], id?: string) => (when === "any" || id === "battery" ? "Its usual this week" : when === "busy" ? "Its usual when busy" : "Its usual while you play");
+
+/** A limit's name and figure for a track's card: a hard drive wears past its own, and one Rig only guessed is "about". */
+export const limitRow = (r: Pick<PartRow, "limitKind" | "limitGuess">, value: string) => ({ name: r.limitKind === "wears" ? "Wears faster past" : "Slows down at", value: r.limitGuess ? `about ${value}` : value });
+
 /** A laptop's graphics chip switched off to save power: no reading now, but nothing wrong. */
 export const ASLEEP = "Asleep to save power";
 
@@ -99,7 +105,7 @@ function headline(view: PartsView, name: string, online: boolean, laptop: boolea
   else if (hot.length) title = `Right now the ${and(hot.map(label))} ${hot.length > 1 ? "are" : "is"} ${slowing.length === hot.length ? "slowing down to stay safe" : "running hot"}`;
   // Only a processor runs at its limit by design, so there's one at most.
   else if (design.length && !above.length) title = `Right now ${name} is ${doing ?? "on"}, and the ${label(design[0])} is at its limit, as built`;
-  else if (above.length) title = `Right now ${name} is ${doing ?? "on"}, and the ${and(above.map(label))} ${above.length > 1 ? "are" : "is"} above usual`;
+  else if (above.length) title = `Right now ${name} is ${doing ?? "on"}, and the ${and(above.map(label))} ${above.length > 1 || above[0].id === "fans" ? "are" : "is"} above usual`;
   else title = doing ? `Right now ${name} is ${doing}, and every part is calm` : `Right now every part of ${name} is calm`;
   const now = !online ? "" : view.busyNow === false ? "Nothing heavy is running." : view.busyNow ? "A game or something heavy is running." : "";
   let week: { text: string; look?: boolean };
@@ -135,7 +141,7 @@ function trackTip(r: PartRow, label: string, { said, range }: ReturnType<typeof 
     ...(r.now != null ? [{ name: "Now", value: said(r, r.now) }] : []),
     ...(r.usual ? [{ name: "Usual", value: range(r, r.usual.lo, r.usual.hi) }] : []),
     ...(mark ? [{ name: mark.name, value: said(r, mark.value), color: r.id === "battery" ? undefined : r.ranHot ? "var(--hot-text)" : "var(--s-mark-a)" }] : []),
-    ...(r.limit != null && r.limit < r.scale.max ? [{ name: "Slows down at", value: said(r, r.limit) }] : []),
+    ...(r.limit != null && r.limit < r.scale.max ? [limitRow(r, said(r, r.limit))] : []),
   ];
   if (!rows.length) return null;
   return { title: label, rows, note: mark ? `${dayWord(mark.at)}${mark.game ? `, in ${mark.game}` : ""}` : undefined };
@@ -178,7 +184,6 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
   const [list, fits] = useFit<HTMLUListElement>(rows.length, { on: box.cols > 1, reserve: 36, watch: `${names}${loading}` });
   const rest = rows.length - fits;
   const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
-  const usualWord = view.usualWhen === "any" ? "Its usual this week" : view.usualWhen === "busy" ? "Its usual when busy" : "Its usual while you play";
   return (
     <section className="f-pbp" aria-labelledby="f-pbp-title">
       <div className="pbp-head">
@@ -218,7 +223,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
                 </span>
                 {/* The first row names its dot and band, once, so the list needs no key at its foot. */}
                 {i === 0 && r.now != null && (
-                  <span className="pbp-label" aria-hidden="true"><span><i className="k-now" />Now</span>{r.usual && view.usualWhen && <span><i className="k-band" />{usualWord}</span>}</span>
+                  <span className="pbp-label" aria-hidden="true"><span><i className="k-now" />Now</span>{r.usual && view.usualWhen && <span><i className="k-band" />{usualName(view.usualWhen, r.id)}</span>}</span>
                 )}
                 <span className="pbp-state">
                   <b className={state.look ? "look" : undefined}>{state.text}</b>

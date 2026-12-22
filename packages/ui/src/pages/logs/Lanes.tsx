@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type MutableRefObject, type PointerEvent, type ReactNode, type RefObject, type SVGProps } from "react";
-import { findReadings, machineWord, sensorGroups, type PartsView, type Recorded, type RecordedPoint, type SensorType } from "@rig/core";
+import { findReadings, machineWord, sensorGroups, type PartsView, type Recorded, type RecordedPoint, type SensorType, type Limits } from "@rig/core";
 import { useScrub, useTip, type TipContent } from "../../components/Tip";
 import { useTemp } from "../../state";
 import { clock, clockSec, momentText } from "./words";
@@ -30,7 +30,7 @@ export interface LaneSeries { i: number; cls: string; name: string }
 /** A custom log can chart things no sensor reads: memory in MB, or a plain count. */
 export type LaneType = SensorType | "mb" | "plain";
 /** A lane draws its key lines; `more` are the rest of its sensors, drawn only when you ask to see them all. */
-export interface Lane { title: string; type: LaneType; series: LaneSeries[]; more?: LaneSeries[]; limit?: number; h?: number }
+export interface Lane { title: string; type: LaneType; series: LaneSeries[]; more?: LaneSeries[]; limit?: number; /** The limit is only usual for parts like it. */ limitGuess?: boolean; h?: number }
 /** A stretch to shade: a closer look, or a game. */
 export interface Band { from: number; to: number; kind: "look" | "game" }
 /** A moment to number on the chart, matching a list beside it. */
@@ -569,7 +569,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             {/* Named at its right end, as the game and recording charts name theirs; under the line when it's at the top.
                 Drawn last, edged in the card's colour, so no line, band or crosshair runs through its words. */}
             {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && (
-              <text x={w - pad.r - 4} y={y(lane.limit) < 16 ? y(lane.limit) + 13 : y(lane.limit) - 5} className="chart-tick chart-limit-label ln-limit-label" textAnchor="end">{value(temp, lane.type, lane.limit)} limit</text>
+              <text x={w - pad.r - 4} y={y(lane.limit) < 16 ? y(lane.limit) + 13 : y(lane.limit) - 5} className="chart-tick chart-limit-label ln-limit-label" textAnchor="end">{lane.limitGuess ? `Usual limit, about ${value(temp, lane.type, lane.limit)}` : `${value(temp, lane.type, lane.limit)} limit`}</text>
             )}
             {li === 0 && shown.filter((m) => m.n != null).map((m) => (
               <g key={`n${m.t}`} className={`ln-flag${m.look ? " look" : ""}`}>
@@ -769,7 +769,11 @@ const cycle = ["c-ink", "c-brass", "c-grey"];
 const colour = (j: number) => (j < cycle.length ? cycle[j] : "c-faint");
 
 /** The lanes for the whole PC: each part's main temperature and usage, power and fans. */
-function wholeLanes(r: Recorded, limits: { cpu?: number; gpu?: number }, h?: number): Lane[] {
+/** The dashed line a part's temperatures get, and whether it's only a guess. */
+const limitOf = (id: string, limits: Limits): { limit?: number; limitGuess?: boolean } =>
+  id === "gpu" ? { limit: limits.gpu, limitGuess: limits.gpuGuess } : id === "cpu" ? { limit: limits.cpu, limitGuess: limits.cpuGuess } : {};
+
+function wholeLanes(r: Recorded, limits: Limits, h?: number): Lane[] {
   const part = (id: string) => r.parts.find((p) => p.id === id);
   const pick = (type: SensorType, test: (name: string, part: string) => boolean) =>
     r.parts.flatMap((p) => {
@@ -782,7 +786,7 @@ function wholeLanes(r: Recorded, limits: { cpu?: number; gpu?: number }, h?: num
   const fans = r.sensors.map((s, i) => [s, i] as const).filter(([s]) => s.type === "fan").map(([s, i]) => ({ i, name: s.name }));
   const line = (s: { i: number; name: string }, j: number) => ({ ...s, cls: colour(j) });
   const lanes: Lane[] = [];
-  if (temps.length) lanes.push({ title: "Temperatures", type: "temperature", h, series: temps.map(line), limit: temps[0] && r.sensors[temps[0].i].part === "gpu" ? limits.gpu : limits.cpu });
+  if (temps.length) lanes.push({ title: "Temperatures", type: "temperature", h, series: temps.map(line), ...limitOf(r.sensors[temps[0].i].part === "gpu" ? "gpu" : "cpu", limits) });
   if (loads.length) lanes.push({ title: "Usage", type: "load", series: loads.map(line) });
   if (power.length) lanes.push({ title: "Power", type: "power", series: power.map(line) });
   if (fans.length) lanes.push({ title: "Fans", type: "fan", series: fans.map((s, j) => ({ ...s, cls: colour(j) })) });
@@ -790,11 +794,10 @@ function wholeLanes(r: Recorded, limits: { cpu?: number; gpu?: number }, h?: num
 }
 
 /** The lanes for one part: one per kind of sensor it has, every sensor of that kind in it. */
-export function lanesFor(r: Recorded, pick: string, limits: { cpu?: number; gpu?: number }, h?: number): Lane[] {
+export function lanesFor(r: Recorded, pick: string, limits: Limits, h?: number): Lane[] {
   if (pick === "all") return wholeLanes(r, limits, h);
   const p = r.parts.find((x) => x.id === pick);
   if (!p) return [];
-  const limit = pick === "gpu" ? limits.gpu : pick === "cpu" ? limits.cpu : undefined;
   return sensorGroups.flatMap(([type, title]): Lane[] => {
     const idx = p.sensors.filter((i) => r.sensors[i].type === type);
     if (!idx.length) return [];
@@ -803,7 +806,7 @@ export function lanesFor(r: Recorded, pick: string, limits: { cpu?: number; gpu?
     const key = idx.length <= KEY + 1 ? idx.sort((a, b) => (a === p.lead ? -1 : b === p.lead ? 1 : 0)) : (keyed.length ? keyed : idx).slice(0, KEY);
     const more = idx.filter((i) => !key.includes(i));
     return [{
-      title, type, limit: type === "temperature" ? limit : undefined,
+      title, type, ...(type === "temperature" ? limitOf(pick, limits) : {}),
       series: key.map((i, j) => ({ i, name: shortName(r.sensors[i].name, p.id), cls: colour(j) })),
       more: more.map((i) => ({ i, name: shortName(r.sensors[i].name, p.id), cls: "c-faint" })),
     }];
@@ -811,12 +814,11 @@ export function lanesFor(r: Recorded, pick: string, limits: { cpu?: number; gpu?
 }
 
 /** Some sensors, a lane for each part and kind they're in, every one drawn: the ones a search found, or the ones picked. */
-function foundLanes(r: Recorded, found: ReadonlySet<number>, limits: { cpu?: number; gpu?: number }): Lane[] {
+function foundLanes(r: Recorded, found: ReadonlySet<number>, limits: Limits): Lane[] {
   return r.parts.flatMap((p) => sensorGroups.flatMap(([type, title]): Lane[] => {
     const idx = p.sensors.filter((i) => found.has(i) && r.sensors[i].type === type);
     if (!idx.length) return [];
-    const limit = type !== "temperature" ? undefined : p.id === "gpu" ? limits.gpu : p.id === "cpu" ? limits.cpu : undefined;
-    return [{ title: p.name.toLowerCase() === title.toLowerCase() ? p.name : `${p.name}, ${title.toLowerCase()}`, type, limit, series: idx.map((i, j) => ({ i, name: shortName(r.sensors[i].name, p.id), cls: colour(j) })) }];
+    return [{ title: p.name.toLowerCase() === title.toLowerCase() ? p.name : `${p.name}, ${title.toLowerCase()}`, type, ...(type === "temperature" ? limitOf(p.id, limits) : {}), series: idx.map((i, j) => ({ i, name: shortName(r.sensors[i].name, p.id), cls: colour(j) })) }];
   }));
 }
 
@@ -917,12 +919,12 @@ function SensorFind({ r, query, onQuery, chosen, onChosen, nowOf }: {
 }
 
 /** One lane per part for a kind of reading, like every part's temperatures, each part's key lines drawn. */
-function kindLanes(r: Recorded, kind: SensorType, limits: { cpu?: number; gpu?: number }): Lane[] {
+function kindLanes(r: Recorded, kind: SensorType, limits: Limits): Lane[] {
   return r.parts.flatMap((p) => lanesFor(r, p.id, limits).filter((l) => l.type === kind).map((l) => ({ ...l, title: p.name })));
 }
 
 /** The kinds of reading that two or more parts chart, in a hardware monitor's order, with how many parts chart each. */
-function sharedKinds(r: Recorded, limits: { cpu?: number; gpu?: number }) {
+function sharedKinds(r: Recorded, limits: Limits) {
   const parts = new Map<SensorType, number>();
   for (const p of r.parts) for (const t of new Set(lanesFor(r, p.id, limits).map((l) => l.type))) parts.set(t as SensorType, (parts.get(t as SensorType) ?? 0) + 1);
   return sensorGroups.filter(([type]) => (parts.get(type) ?? 0) >= 2).map(([type, title]) => ({ type, title, parts: parts.get(type)! }));
@@ -1038,7 +1040,7 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   /** Asks Rig why the fans ran as they did over this stretch. */
   onAskFans?: () => void;
   r: Recorded; /** Every reading, not thinned, so the lowest and highest are exact. */ whole?: Recorded | null;
-  from: number; to: number; limits: { cpu?: number; gpu?: number; cpuGuess?: boolean; gpuGuess?: boolean }; bands?: Band[]; marks?: ChartMark[]; compact?: boolean; live?: boolean;
+  from: number; to: number; limits: Limits; bands?: Band[]; marks?: ChartMark[]; compact?: boolean; live?: boolean;
   /** Live, how far back the chart reaches. */
   liveSpan?: number;
   /** Each part's usual from the last week, for the part rows. */

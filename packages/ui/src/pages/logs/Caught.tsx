@@ -1,7 +1,7 @@
 // A recording that caught a problem: what happened and its most likely cause first, then the temperature it followed
 // against the game's usual range, what the recording rules out, and what to do. The figures come from caughtProblem.
 import { useMemo, useState } from "react";
-import { graphicsWord, RECORD_HOT_MARGIN, smoothed, toUnit, type Caught, type RecordingInfo, type PC, type RecordingSample } from "@rig/core";
+import { graphicsWord, hotFrom, smoothed, toUnit, type Caught, type RecordingInfo, type PC, type RecordingSample } from "@rig/core";
 import { Row, Rows } from "../../components/Rows";
 import { useScrub } from "../../components/Tip";
 import { useActions, useData, useStillPC, useTemp, useTempText, useTempUnit } from "../../state";
@@ -31,7 +31,7 @@ export function CaughtLead({ caught }: { caught: Caught }) {
 }
 
 /** The part's temperature over the recording, with the game's usual range shaded, the stretch above it in rust and the moment marked. */
-export function CaughtChart({ samples, caught, limit, minutes, kind }: { samples: RecordingSample[]; caught: Caught; limit?: number; minutes: number; kind?: PC["kind"] }) {
+export function CaughtChart({ samples, caught, limit, guess, minutes, kind }: { samples: RecordingSample[]; caught: Caught; limit?: number; /** The limit is only usual for cards like it. */ guess?: boolean; minutes: number; kind?: PC["kind"] }) {
   const [ref, w] = useWidth<HTMLDivElement>(860);
   const unit = useTempUnit();
   const temp = useTemp();
@@ -50,15 +50,16 @@ export function CaughtChart({ samples, caught, limit, minutes, kind }: { samples
         </div>
       </div>
       <div ref={ref}>
-        <ChartSvg samples={samples} caught={caught} limit={limit} w={w} compact={compact} unit={unit} name={name} />
+        <ChartSvg samples={samples} caught={caught} limit={limit} guess={guess} w={w} compact={compact} unit={unit} name={name} />
       </div>
     </section>
   );
 }
 
-function ChartSvg({ samples: all, caught, limit, w, compact, unit, name }: { samples: RecordingSample[]; caught: Caught; limit?: number; w: number; compact: boolean; unit: ReturnType<typeof useTempUnit>; name: string }) {
+function ChartSvg({ samples: all, caught, limit, guess, w, compact, unit, name }: { samples: RecordingSample[]; caught: Caught; limit?: number; guess?: boolean; w: number; compact: boolean; unit: ReturnType<typeof useTempUnit>; name: string }) {
   const temp = useTemp();
   const part = caught.part;
+  const from = hotFrom(limit, guess);
   const g = useMemo(() => {
     // The line draws each reading averaged over a minute, the same way the stretches above were found, so it reads calmly.
     const sorted = all.filter((s) => s[part] != null).sort((a, b) => a.t - b.t);
@@ -93,7 +94,7 @@ function ChartSvg({ samples: all, caught, limit, w, compact, unit, name }: { sam
     const gap = Math.max(5000, Math.min(...samples.slice(1).map((s, i) => s.t - samples[i].t))) * 3;
     for (const s of samples) { line += `${!prev || s.t - prev.t > gap ? "M" : "L"}${x(s.t).toFixed(1)},${y(s[part]!).toFixed(1)}`; prev = s; }
     // Each stretch above: the area between the line and the top of the usual range (or the line near the limit).
-    const floorOf = (s: RecordingSample) => caught.measure === "usual" ? caught.usual.find((u) => u.game === s.game)?.hi ?? null : limit != null ? limit - RECORD_HOT_MARGIN : null;
+    const floorOf = (s: RecordingSample) => caught.measure === "usual" ? caught.usual.find((u) => u.game === s.game)?.hi ?? null : Number.isFinite(from) ? from : null;
     const areas = caught.above.map((a) => {
       const inside = samples.filter((s) => s.t >= a.from && s.t <= a.to && floorOf(s) != null);
       if (inside.length < 2) return "";
@@ -103,12 +104,12 @@ function ChartSvg({ samples: all, caught, limit, w, compact, unit, name }: { sam
     });
     const bands = lanes.flatMap((l) => { const u = caught.usual.find((r) => r.game === l.game); return u ? [{ from: l.from, to: l.to, u }] : []; });
     return { samples, lanes, showLane, laneH, pad, h, ih, t0, t1, x, y, yv, grid, ticks, line, areas, bands };
-  }, [all, part, caught, limit, w, compact, unit]);
+  }, [all, part, caught, limit, from, w, compact, unit]);
   const deg = (c: number) => temp(c, { delta: true, mark: "degree" });
   /** One short line when the moment ran close to the limit, or above the game's usual range. */
   const noteAt = (s: RecordingSample) => {
     const v = s[part]!;
-    if (limit != null && v >= limit - RECORD_HOT_MARGIN) {
+    if (limit != null && v >= from) {
       const under = Math.round(limit - v);
       return under > 0 ? `${deg(under)} under its limit` : under === 0 ? "At its limit" : `${deg(-under)} over its limit`;
     }
@@ -163,7 +164,7 @@ function ChartSvg({ samples: all, caught, limit, w, compact, unit, name }: { sam
         {limit != null && (
           <>
             <line x1={pad.l} x2={w - pad.r} y1={y(limit)} y2={y(limit)} className="chart-limit" />
-            {!compact && <text x={pad.l + 6} y={y(limit) - 6} className="chart-tick chart-limit-label">{temp(limit)} safe limit</text>}
+            {!compact && <text x={pad.l + 6} y={y(limit) - 6} className="chart-tick chart-limit-label">{guess ? `Usual limit, about ${temp(limit)}` : `${temp(limit)} safe limit`}</text>}
           </>
         )}
         {areas.map((d, i) => d && <path key={i} d={d} className="cg-above" />)}

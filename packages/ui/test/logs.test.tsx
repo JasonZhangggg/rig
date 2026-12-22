@@ -1022,15 +1022,17 @@ describe("Logs", () => {
     screen.getByRole("region", { name: "Parts" });
   });
 
-  it("says a graphics card's guessed limit is only where cards like it usually slow down", () => {
+  it("doesn't say a card came close to a limit Rig only guessed, and names the guess as one", () => {
     const t0 = Date.now() - 3 * 864e5;
     const sensors = [{ id: "gpu-c", hw: "gpu" as const, hwName: "", type: "temperature" as const, name: "GPU Core", part: "gpu" }];
     const points = Array.from({ length: 432 }, (_, k) => ({ t: t0 + k * 600_000, v: [k === 200 ? 87 : 60 + (k % 5)] }));
     const r = { sensors, points, full: true, parts: [{ id: "gpu", name: "Graphics card", sensors: [0], lead: 0 }] };
     render(<AllSensors r={r} from={t0} to={t0 + 3 * 864e5} limits={{ gpu: 88, gpuGuess: true }} />);
     const row = within(screen.getByRole("region", { name: "Parts" })).getAllByRole("button")[0];
-    within(row).getByText(/^Highest 87°C at [A-Z][a-z]{2} \d+:\d+ [AP]M, 1° under where cards like it usually slow down$/);
-    within(row).getByText("Came close to where cards like it slow down");
+    within(row).getByText(/^Highest 87°C at [A-Z][a-z]{2} \d+:\d+ [AP]M$/);
+    within(row).getByText("Calm");
+    expect(row.textContent).toContain("slows down at about 88°C");
+    expect(document.querySelector(".chart-limit-label")!.textContent).toBe("Usual limit, about 88°C");
   });
 
   it("says in words how near its limit a part's highest came, and names the limit on the chart", () => {
@@ -1078,7 +1080,7 @@ describe("Logs", () => {
     expect(rows.map((b) => b.querySelector("b")?.textContent)).toEqual(["Processor", "Graphics card"]);
     within(rows[0]).getByText(/^Highest 81°C at \d+:\d+:\d+ [AP]M$/);
     // A part that's fine says so, quietly, with no week to compare it with.
-    within(rows[0]).getByText("Fine");
+    within(rows[0]).getByText("Calm");
     // The track's figures are in its card, not in a key and a sentence on every row. Tab reaches them.
     expect(within(parts).queryByText("Past its limit")).toBeNull();
     expect(rows[0].querySelector(".pbp-week")!.textContent).toBe("");
