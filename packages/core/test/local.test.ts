@@ -40,6 +40,16 @@ describe("LocalClient", () => {
     expect(pc.parts?.cpu.temp).toBeGreaterThan(20);
   });
 
+  it("tells a firmware read that failed from one this helper can't make", async () => {
+    const id = fixtures.atlas.inv.machine.id;
+    const failed = setup({ read: async () => { throw new Error("The helper didn't answer in time."); } }).client;
+    await expect(failed.firmware(id)).rejects.toThrow("The helper didn't answer in time.");
+    failed.stop();
+    const old = setup({ read: async () => { throw new Error("Rig's helper doesn't know that kind of read."); } }).client;
+    expect(await old.firmware(id)).toBeNull();
+    old.stop();
+  });
+
   it("reads Windows' event log into the PC's findings", async () => {
     const at = new Date("2026-11-17T20:00:00").getTime();
     const off = (daysAgo: number) => ({ t: at - daysAgo * 864e5, log: "System" as const, source: "Microsoft-Windows-Kernel-Power", id: 41, level: "critical" as const, message: "The system has rebooted without cleanly shutting down first." });
