@@ -251,7 +251,8 @@ export function createScene(
   // The case's darker corners (LOOK.ao*) belong to this view's PC alone, so they're set only while it draws: another
   // view (a close-up of the card or the board) drawn with the same materials isn't darkened by this case.
   const caseAo = { min: new THREE.Vector3(), max: new THREE.Vector3(), strength: 0 };
-  scene.onBeforeRender = () => {
+  scene.onBeforeRender = (_r, _s, cam) => {
+    facePanels(cam.position);
     LOOK.aoMin.value.copy(caseAo.min); LOOK.aoMax.value.copy(caseAo.max); LOOK.aoStrength.value = caseAo.strength;
   };
   scene.onAfterRender = () => { LOOK.aoStrength.value = 0; };
@@ -293,7 +294,8 @@ export function createScene(
   );
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.003;
-  blob.renderOrder = -1;
+  // Under everything see-through, the case's far panels (facePanels) too.
+  blob.renderOrder = -20;
   scene.add(blob);
   const contact = blob.clone();
   contact.material = (blob.material as THREE.MeshBasicMaterial).clone();
@@ -334,6 +336,26 @@ export function createScene(
 
   let root = new THREE.Group();
   scene.add(root);
+
+  /** The case's panels round what's inside it: which ways each faces out, and how far out it stands with the PC shut. */
+  let panels: { obj: THREE.Object3D; faces: { out: THREE.Vector3; at: number }[]; side: number }[] = [];
+  /**
+   * Has see-through things painted from the back to the front. three.js goes by how far each one's middle is, and a wide
+   * panel's middle can be further off than a fan's just inside it: the fan's blur was then painted over the case's mesh.
+   * A panel the camera is outside of is painted after everything in the case, its own layers from the inside out; one
+   * seen from the inside, through the glass, is painted first and its layers the other way round.
+   */
+  function facePanels(eye: THREE.Vector3) {
+    for (const p of panels) {
+      const side = p.faces.some((f) => eye.dot(f.out) > f.at + p.obj.position.dot(f.out)) ? 1 : -1;
+      if (side === p.side) continue;
+      p.side = side;
+      p.obj.traverse((o) => {
+        o.userData.layer ??= o.renderOrder;
+        o.renderOrder = side * (10 + o.userData.layer);
+      });
+    }
+  }
 
   const state = {
     pc: null as PC | null,
@@ -551,6 +573,13 @@ export function createScene(
     add(cs.top, "case", [0, 1.2, 0]);
     add(cs.front, "case", [0, 0, 1.8], { noPick: true });
     add(cs.glass, "case", [-2.6, 0, 0], { noPick: true, fade: true });
+    const panel = (obj: THREE.Object3D, ...faces: [Vec3, number][]) => ({ obj, faces: faces.map(([out, at]) => ({ out: new THREE.Vector3(...out), at })), side: 0 });
+    panels = [
+      panel(cs.shell, [[1, 0, 0], W / 2], [[0, 0, -1], D / 2]),
+      panel(cs.top, [[0, 1, 0], H]),
+      panel(cs.front, [[0, 0, 1], D / 2]),
+      panel(cs.glass, [[-1, 0, 0], W / 2]),
+    ];
     // The case's corners and the board's face hold back some light (LOOK.ao*): parts get darker toward their feet.
     caseAo.min.set(-W / 2, dual ? 0.075 : cs.shroud, -D / 2 + 0.02);
     caseAo.max.set(cs.surf, H - 0.02, D / 2 - 0.04);
@@ -891,6 +920,7 @@ export function createScene(
     freeTree(root);
     root = new THREE.Group();
     scene.add(root);
+    panels = [];
     state.entries = []; state.rotors = []; state.pickables = []; state.labels = {}; state.pulses = []; state.drives = new Map();
     refreshLabels();
     const picked = theme();
