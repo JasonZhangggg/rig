@@ -142,6 +142,8 @@ export interface Data {
   pcs: PC[];
   pc: PC | null;
   changes: Change[];
+  /** Whether `changes` has been read, so an empty list isn't taken for a PC nothing was changed on. */
+  changesRead: "reading" | "read" | "failed";
   chat: ChatMessage[];
   /** The PC the chat on screen is about, which a new PC's first draw can be ahead of. */
   chatFor: string | null;
@@ -431,48 +433,6 @@ export function useTempText() {
   return useCallback((text: string) => tempsInText(text, unit), [unit]);
 }
 
-/** A history read: the points, the range they're for, and whether the read failed, with a way to try again. */
-export interface HistoryRead {
-  /** Null while the PC's first range loads; empty when there is none or it couldn't be read. */
-  points: HistoryPoint[] | null;
-  /** The range the points are for, which lags the one asked for until the new one arrives. */
-  range: Range | null;
-  /** The last read failed, so an empty list means "couldn't read", not "nothing recorded". */
-  failed: boolean;
-  retry: () => void;
-}
-
-/**
- * The on-screen PC's recorded history over a range, and whether it could be read. Moving to another range keeps the
- * last one on screen until the new one arrives, so nothing blinks out; `range` says which one is showing.
- */
-export function useHistoryRead(range: Range): HistoryRead {
-  const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id);
-  const [got, setGot] = useState<{ pc: string; range: Range; points: HistoryPoint[]; failed: boolean } | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let live = true;
-    client.history(pcId, range)
-      .then((p) => live && setGot({ pc: pcId, range, points: p, failed: false }))
-      .catch(() => live && setGot({ pc: pcId, range, points: [], failed: true }));
-    return () => { live = false; };
-  }, [client, pcId, range, attempt]);
-  // Trying again shows "Loading" until the read is back.
-  const retry = useCallback(() => { setGot(null); setAttempt((n) => n + 1); }, []);
-  const mine = got?.pc === pcId ? got : null;
-  return { points: mine?.points ?? null, range: mine?.range ?? null, failed: !!mine?.failed, retry };
-}
-
-/**
- * The on-screen PC's recorded history over a range. Null while the PC's first range loads, empty when there is none or it
- * couldn't be read (useHistoryRead tells the two apart). Moving to another range keeps the last one on screen until the
- * new one arrives, so nothing blinks out.
- */
-export function useHistory(range: Range): HistoryPoint[] | null {
-  return useHistoryRead(range).points;
-}
-
 /** What shows before a PC is on screen: still reading, no PCs, or the list couldn't be read (with a way to try again). */
 export type Pending = "loading" | "empty" | "error";
 
@@ -489,7 +449,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     review: null, toast: null, palette: false, slowLoud: false, runningApp: null, netCheck: false, shareReport: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, driverAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, asked: 0, recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
-  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {}, recoveryRestart: {} });
+  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], changesRead: "reading", chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {}, recoveryRestart: {} });
   const [loaded, setLoaded] = useState(false);
   /** Why the first read failed or stalled, or null while it hasn't. */
   const [failed, setFailed] = useState<string | null>(null);
@@ -535,7 +495,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     storage.set("rig.pc", ui.pcId);
     const id = ui.pcId;
     firstRead.current = null;
-    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
+    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], changesRead: "reading", chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
     setUI((u) => ({ ...u, recordingId: null }));
     const stop = client.watch(id, (next) => setData((d) => {
       const pc = keepUnchanged(d.pc?.id === next.id ? d.pc : null, next);
@@ -546,7 +506,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const stopRecordings = client.watchRecordings(id, (recordings) => setData((d) => ({ ...d, recordings })));
     let live = true;
     chatStore.list(id).then((chats) => { if (live) setData((d) => ({ ...d, chats })); }).catch(() => {});
-    client.changes(id).then((changes) => { if (!live) return; firstRead.current = { list: changes, known: new Set(changes.map((c) => c.id)) }; setData((d) => ({ ...d, changes })); }).catch(() => {});
+    client.changes(id).then((changes) => { if (!live) return; firstRead.current = { list: changes, known: new Set(changes.map((c) => c.id)) }; setData((d) => ({ ...d, changes, changesRead: "read" })); }).catch(() => { if (live) setData((d) => ({ ...d, changesRead: "failed" })); });
     return () => { live = false; stop(); stopRecordings(); };
   }, [client, chatStore, ui.pcId]);
 
@@ -1133,7 +1093,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
 
       refreshChanges: async () => {
         const changes = await client.changes(pcId).catch(() => null);
-        if (changes) setData((d) => ({ ...d, changes }));
+        if (changes) setData((d) => ({ ...d, changes, changesRead: "read" }));
       },
 
       openReverts: async () => {

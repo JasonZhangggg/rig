@@ -15,7 +15,8 @@ import {
 } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Row, Rows } from "../../components/Rows";
-import { useActions, useAppSelector, useData, useMachineWord, useUI } from "../../state";
+import { ReadFailed, readValue, useRead, type Read } from "../../reads";
+import { useActions, useAppSelector, useMachineWord, useUI } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { useCrashCauses } from "../logs/CrashCause";
 
@@ -24,24 +25,23 @@ export type DriversLoad =
   | { state: "read"; read: DriversRead; events: PCEvent[] }
   | { state: "unsupported"; reason: Extract<DriversReply, { kind: "unsupported" }>["reason"] }
   | { state: "failed"; message: string };
+type DriversAnswer = { reply: DriversReply; events: PCEvent[] };
 
-/** The drivers read and the events it's checked against, read when shown and again after any change. */
-export function useDrivers(): { load: DriversLoad; again: () => void } {
+/** The drivers read and the events it's checked against. `from` is the read itself, for saying it failed. */
+export function useDrivers(): { load: DriversLoad; again: () => void; from: Read<DriversAnswer> } {
   const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const { changes } = useData("changes");
-  const [load, setLoad] = useState<DriversLoad>({ state: "reading" });
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    let live = true;
-    if (!client.drivers) { setLoad({ state: "unsupported", reason: "elsewhere" }); return; }
-    Promise.all([client.drivers(pcId), client.events(pcId).catch(() => [] as PCEvent[])]).then(
-      ([r, events]) => { if (live) setLoad(r.kind === "done" ? { state: "read", read: r.read, events } : { state: "unsupported", reason: r.reason }); },
-      (e) => { if (live) setLoad({ state: "failed", message: e instanceof Error ? e.message : "Try again in a moment." }); },
-    );
-    return () => { live = false; };
-  }, [client, pcId, changes, tries]);
-  return { load, again: () => setTries((n) => n + 1) };
+  // A graphics driver put in outside Rig shows on the card first, then the list of drivers is out of date.
+  const graphics = useAppSelector((c) => c.pc.parts?.gpu?.driver?.installed, Object.is);
+  const from = useRead<DriversAnswer>("drivers", client.drivers && (async (id) => {
+    const [reply, events] = await Promise.all([client.drivers!(id), client.events(id).catch(() => [] as PCEvent[])]);
+    return { reply, events };
+  }), { also: graphics });
+  const got = readValue(from);
+  const load: DriversLoad = got?.reply.kind === "done" ? { state: "read", read: got.reply.read, events: got.events }
+    : got ? { state: "unsupported", reason: got.reply.reason }
+      : from.state === "failed" ? { state: "failed", message: from.message }
+        : from.state === "off" ? { state: "unsupported", reason: "elsewhere" } : { state: "reading" };
+  return { load, again: from.again, from };
 }
 
 /** Whether driver changes can be made from here: the Rig app on the PC itself. */
@@ -56,12 +56,11 @@ const sw = (d: DeviceDriver, p: DriverPackage): HelperStep => ({ kind: "native",
 const ORDER = ["display", "net", "media", "bluetooth"];
 const rank = (d: DeviceDriver) => (ORDER.includes(d.class.toLowerCase()) ? ORDER.indexOf(d.class.toLowerCase()) : ORDER.length) - (d.others.length ? 10 : 0);
 
-/** The Drivers section of the Devices tab. */
 /** How many blue screen dumps point at a device's driver (crashCauses.ts), with the driver's file. */
 interface DumpLink { count: number; of: number; file: string }
 
-export function DriversSection() {
-  const { load, again } = useDrivers();
+/** The Drivers section of the Devices tab. */
+export function DriversSection({ drivers: { load, again, from } }: { drivers: ReturnType<typeof useDrivers> }) {
   const causes = useCrashCauses();
   const ui = useUI();
   const { set } = useActions();
@@ -86,10 +85,8 @@ export function DriversSection() {
     return (
       <section className="drv-sec" aria-labelledby="drv-h">
         {head}
-        <p className="faint drv-line" aria-live="polite">
-          {load.state === "reading" ? "Reading which driver each device uses…" : load.state === "failed" ? `Rig couldn't read the drivers. ${load.message}` : `Update Rig on ${name} to see its drivers. Settings, Updates has the newest version.`}
-        </p>
-        {load.state === "failed" && <button type="button" className="btn sm" onClick={again}>Try again</button>}
+        {load.state !== "failed" && <p className="faint drv-line" aria-live="polite">{load.state === "reading" ? "Reading which driver each device uses…" : `Update Rig on ${name} to see its drivers. Settings, Updates has the newest version.`}</p>}
+        <ReadFailed read={from} what="the drivers" />
       </section>
     );
   }
@@ -113,6 +110,7 @@ export function DriversSection() {
         {head}
         {old.length > 0 && <span className="chip quiet">{old.length === 1 ? "1 older version" : `${old.length} older versions`} in the store, {bytesWords(oldBytes)}</span>}
       </div>
+      <ReadFailed read={from} what="the drivers" />
       {flagged.map((d) => (
         <div key={d.device} className={links.get(d.device) || dumps.has(d.device) ? "drv-look" : "drv-look is-done"} data-device={d.device.toUpperCase()} tabIndex={-1}>
           <DriverPicture d={d} link={links.get(d.device)} dumps={dumps.get(d.device)} can={can} onDone={again} />
@@ -317,9 +315,9 @@ function DriverCard({ step, title, why, undoLine, onClose, onDone }: { step: Hel
  * (`fallback`) until then and anywhere the read can't be made. `after` is what goes under the picture: asking for a newer one.
  */
 export function GpuDriver({ partName, fallback, after }: { partName: string; fallback: ReactNode; after?: ReactNode }) {
-  const { load, again } = useDrivers();
+  const { load, again, from } = useDrivers();
   const can = useCanChange();
-  if (load.state !== "read") return <>{fallback}</>;
+  if (load.state !== "read") return <>{fallback}<ReadFailed read={from} what="when this driver went in and its older versions" /></>;
   const shown = load.read.devices.filter((d) => d.class.toLowerCase() === "display");
   const d = shown.find((x) => x.name.toLowerCase() === partName.toLowerCase()) ?? shown.find((x) => partName.toLowerCase().includes(x.name.toLowerCase()) || x.name.toLowerCase().includes(partName.toLowerCase())) ?? shown[0];
   if (!d) return <>{fallback}</>;

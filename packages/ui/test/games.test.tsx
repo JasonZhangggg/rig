@@ -279,14 +279,14 @@ describe("Games", () => {
     expect(screen.getByRole("button", { name: "Show the month" })).toBeTruthy();
   });
 
-  it("says the games couldn't load, not that there are none, and tries again", async () => {
+  it("says the games couldn't be read, not that there are none, and tries again", async () => {
     const client = new DemoClient();
     const real = client.history.bind(client);
     let fail = true;
     client.history = async (...args) => { if (fail) throw new Error("offline"); return real(...args); };
     await openGames(client);
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/Rig couldn't load your games just now/);
+    expect(alert.textContent).toMatch(/Rig couldn't read your games\. Offline\./);
     expect(screen.queryByText("No games recorded yet")).toBeNull();
     fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));

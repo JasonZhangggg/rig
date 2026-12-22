@@ -8,9 +8,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { APP_PROCESS_WORDS, appStep, appTitle, groupRunning, helperStep, leftAloneWhy, memText, rateText, RUNNING_EVERY_MS, RUNNING_SORTS, runningKind, shareText, shareTone, type AppProcessAction, type HelperStep, type PreviewReply, type RunningApp, type RunningRead, type RunningSort, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
+import { ReadFailed, readValue, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord, useStillPC, useUI } from "../../state";
 import { useKept } from "../../nav";
-import { whileShown } from "../../whileShown";
 import { Loading } from "../../components/Loading";
 import { LogsHead } from "./Head";
 import { useHere } from "./Recorder";
@@ -22,23 +22,8 @@ const DRIVE_FULL_KBPS = 100 * 1024;
 
 type Card = { key: string; action: AppProcessAction } | null;
 
-/** The live read: now, then every two seconds while the view is on screen. `again` reads at once, after a change. */
-function useRunning(can: boolean) {
-  const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const [read, setRead] = useState<RunningRead | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!can || !client.runningApps) return;
-    let live = true;
-    const look = () => client.runningApps!(pcId).then((r) => { if (live) { setRead(r); setFailed(false); } }, () => { if (live) setFailed(true); });
-    void look();
-    const stop = whileShown(() => void look(), RUNNING_EVERY_MS);
-    return () => { live = false; stop(); };
-  }, [can, client, pcId, n]);
-  return { read, failed, again: () => setN((x) => x + 1) };
-}
+/** An answer older than this isn't what the apps use now: it shows until the first fresh one, but it isn't called live. */
+const LIVE_MS = 3 * RUNNING_EVERY_MS;
 
 export function RightNow() {
   const { client, set } = useActions();
@@ -46,7 +31,8 @@ export function RightNow() {
   const ui = useUI();
   const here = useHere();
   const can = here && !!client.runningApps;
-  const { read, failed, again } = useRunning(can);
+  const from = useRead<RunningRead>("runningApps", can && ((id) => client.runningApps!(id)), { onChange: false, everyMs: RUNNING_EVERY_MS });
+  const read = readValue(from), again = from.again;
   const [sort, setSort] = useKept<RunningSort>("running.sort", "cpu");
   const [open, setOpen] = useState<string | null>(ui.runningApp);
   const [card, setCard] = useState<Card>(null);
@@ -96,13 +82,14 @@ export function RightNow() {
   return (
     <div className="page lg-page rn-page">
       <LogsHead />
-      {read ? <Totals read={read} /> : null}
+      {(read || from.state === "reading") && <Totals totals={read?.totals ?? NO_TOTALS} waiting={!read} />}
       <section className="rn-list-box" aria-labelledby="rn-apps-h">
         <div className="lg-ev-head">
           <h2 id="rn-apps-h" className="lg-h">Apps{grouped ? ` (${grouped.apps.length})` : ""}</h2>
-          {failed && read ? <span className="lv-badge">Rig couldn't read it just now. Trying again…</span> : <span className="lv-badge on">Live, every 2 seconds</span>}
+          {from.state === "read" && (from.failed ? <span className="lv-badge">Rig couldn't read it just now. Trying again…</span>
+            : Date.now() - from.at < LIVE_MS ? <span className="lv-badge on">Live, every 2 seconds</span> : <span className="lv-badge">Reading…</span>)}
         </div>
-        {!read ? (failed ? <p className="muted">Rig couldn't read what's running just now. It tries again in a moment.</p> : <Loading rows={5} shape="event">Reading what's running…</Loading>) : (
+        {!read ? (from.state === "failed" ? <ReadFailed read={from} what="what's running" /> : <Loading rows={5} shape="event">Reading what's running…</Loading>) : (
           <>
             <div className="rn-cols" role="group" aria-label="Sort by">
               <span className="rn-col-app">App</span>
@@ -128,9 +115,10 @@ export function RightNow() {
   );
 }
 
+const NO_TOTALS: RunningRead["totals"] = { cpu: 0, memUsedMb: 0, memTotalMb: 1, diskKBps: 0, gpu: 0, netDownKBps: 0, netUpKBps: 0 };
+
 /** The whole PC at a glance, from the same read as the rows. */
-function Totals({ read }: { read: RunningRead }) {
-  const t = read.totals;
+function Totals({ totals: t, waiting }: { totals: RunningRead["totals"]; /** Not read yet: only the room is there, so the list under it doesn't move. */ waiting: boolean }) {
   const mem = t.memTotalMb > 0 ? (t.memUsedMb / t.memTotalMb) * 100 : null;
   const tiles: { name: string; fig: string; sub?: string; pct?: number }[] = [
     { name: "Processor", fig: shareText(t.cpu), pct: t.cpu },
@@ -140,7 +128,7 @@ function Totals({ read }: { read: RunningRead }) {
     ...(t.netDownKBps != null ? [{ name: "Network", fig: `↓ ${rateText(t.netDownKBps)}`, sub: `↑ ${rateText(t.netUpKBps ?? 0)}` }] : []),
   ];
   return (
-    <ul className="rn-totals" aria-label="The whole PC right now">
+    <ul className={waiting ? "rn-totals is-waiting" : "rn-totals"} aria-label="The whole PC right now" aria-hidden={waiting || undefined}>
       {tiles.map((x) => (
         <li key={x.name} className="rn-tile">
           <span className="rn-tile-name">{x.name}</span>

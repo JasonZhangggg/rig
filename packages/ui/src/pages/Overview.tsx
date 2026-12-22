@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { fanTrend, insightContext, weekEvenings, weekTemps, type HistoryPoint, type PC } from "@rig/core";
 import { reducedMotion } from "../appearance";
 import { getStage } from "../components/Stage";
-import { useApp, useAppearance, useHistory, useMachineWord } from "../state";
+import { useHistoryRead } from "../reads";
+import { useApp, useAppearance, useMachineWord } from "../state";
 import { FansCard, type FansStyle } from "./overview/FansCard";
 import { Grid, type Mode } from "./overview/Grid";
 import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, showsSmall, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
@@ -105,7 +106,9 @@ export function Overview() {
   // What's picked on the 3D PC, shared by its pins, its card, its ruler and the Things to look at list.
   const [pick, setPick] = useState<HomePick>({ issue: null, part: null, lit: false });
   const picked = useMemo(() => ({ pick, setPick }), [pick]);
-  const points = useHistory("7d");
+  const { points, read } = useHistoryRead("7d");
+  // The week couldn't be read, which isn't a PC Rig is still learning: the cards that show it say so.
+  const unread = read.state === "failed" ? read : undefined;
   const week = useWeekInsights(pc, points);
   const board = useDashboard(dashboardKey(data.account?.id ?? pc.id));
   const { dash } = board;
@@ -161,7 +164,7 @@ export function Overview() {
     const o = w.opts;
     switch (w.kind as Kind) {
       case "model": return <ModelWidget {...props} views={views} />;
-      case "pc": return <PCWidget {...props} points={points} />;
+      case "pc": return <PCWidget {...props} points={points} unread={!!unread} />;
       case "health": return <HealthWidget {...props} />;
       case "todo": return <TodoWidget {...props} asks={!asksShown} />;
       case "asks": return <AsksWidget {...props} />;
@@ -179,13 +182,13 @@ export function Overview() {
       case "manuals": return <ManualsWidget {...props} />;
       case "safety": return <SafetyWidget {...props} />;
       case "week": return (
-        <DayByDay
+        <DayByDay unread={unread}
           temps={week?.temps ?? null} evenings={week?.evenings ?? null} name={pc.name} kind={pc.kind} days={Number(o.days)} compact={compact}
           games={o.games !== false} figure={o.figure !== false} summary={o.summary !== false}
         />
       );
       case "temps": return (
-        <TempsCard
+        <TempsCard unread={unread}
           temps={week?.temps ?? null} name={pc.name} kind={pc.kind} style={w.style as TempsStyle} days={Number(o.days)} compact={compact}
           limits={{ cpu: pc.parts?.cpu?.limit, gpu: pc.parts?.gpu?.limit }}
           show={{ idle: o.idle !== false, typical: o.typical !== false, peak: o.peak !== false }} figure={o.figure !== false} names={o.legend !== false}
@@ -193,20 +196,20 @@ export function Overview() {
         />
       );
       case "fans": return (
-        <FansCard
+        <FansCard unread={unread}
           fans={pc.fans} trend={week?.fans ?? null} style={w.style as FansStyle} days={Number(o.span)} compact={compact}
           live={o.live !== false} top={o.legend !== false} off={Array.isArray(o.off) ? o.off : []} word={word}
         />
       );
       case "evenings": return (
-        <WeekCard
+        <WeekCard unread={unread}
           week={(o.hours === "evening" ? week?.evenings : week?.days) ?? null} recorded={week?.recorded ?? false} name={pc.name}
           style={w.style as PlayStyle} days={Number(o.days)} compact={compact}
           background={o.background !== false} total={o.total !== false}
         />
       );
     }
-  }, [editing, views, week, points, pc.name, pc.fans, asksShown]);
+  }, [editing, views, week, points, unread, pc.name, pc.fans, asksShown]);
 
   // While a widget is held over the grid it shows where it would land, and the others make room, before anything is saved.
   const view = useMemo(() => {

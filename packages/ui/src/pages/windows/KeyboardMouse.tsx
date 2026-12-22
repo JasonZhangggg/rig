@@ -8,10 +8,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { HOTKEY_WORDS, keyboardWords, POINTER_DEFAULT, removeProblem, repeatDelayWords, type HelperStep, type InputOp, type InputRead } from "@rig/core";
 import { RecipeCard } from "../../components/change";
 import { ChangeDialog } from "../../components/ChangeDialog";
-import { useActions, useAppSelector, useData } from "../../state";
+import { ReadFailed, readValue, useRead } from "../../reads";
+import { useActions } from "../../state";
 import { useHere } from "../logs/Recorder";
 
-type Load = { state: "reading" } | { state: "read"; read: InputRead } | { state: "failed" };
 type Open = { step: HelperStep; title: string; sub: string } | null;
 
 const WHY = "You chose this on the Windows settings page.";
@@ -23,11 +23,8 @@ export const keyboardMouseShown = (search: string) => search.trim().toLowerCase(
 
 export function KeyboardMouse({ search }: { search: string }) {
   const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
   const here = useHere();
-  const { changes } = useData("changes");
-  const [load, setLoad] = useState<Load>({ state: "reading" });
-  const [tries, setTries] = useState(0);
+  const from = useRead<InputRead>("inputSettings", here && !!client.previewStep && !!client.applyStep && client.inputSettings && ((id) => client.inputSettings!(id)));
   const [open, setOpen] = useState<Open>(null);
   // Sliders with a value picked and not yet reviewed, the last one moved first: only that one's Review is the primary.
   const [waiting, setWaiting] = useState<string[]>([]);
@@ -37,24 +34,17 @@ export function KeyboardMouse({ search }: { search: string }) {
     return on ? [label, ...rest] : rest.length === w.length ? w : rest;
   });
   const slide = (label: string) => ({ label, primary: waiting[0] === label, onMoved: moved(label) });
-  const can = here && !!client.inputSettings && !!client.previewStep && !!client.applyStep;
-  useEffect(() => {
-    if (!can) return;
-    let live = true;
-    client.inputSettings!(pcId).then((read) => live && setLoad({ state: "read", read })).catch(() => live && setLoad({ state: "failed" }));
-    return () => { live = false; };
-  }, [can, client, pcId, tries, changes]);
-  if (!can || !keyboardMouseShown(search)) return null;
-  const r = load.state === "read" ? load.read : null;
+  if (from.state === "off" || !keyboardMouseShown(search)) return null;
+  const r = readValue(from);
   const many = (r?.keyboards.length ?? 0) > 1;
   const slips = many && r?.hotkey && r.hotkey !== "none";
   // One main action on the card: a slider waiting for Review outranks the switch keys' button.
   const switchPrimary = slips && !waiting.length;
   return (
-    <section className="card tn-card km" aria-labelledby="ws-km">
+    <section className={from.state === "reading" ? "card tn-card km is-reading" : "card tn-card km"} aria-labelledby="ws-km" aria-busy={from.checking}>
       <div className="card-head"><h2 id="ws-km">Keyboard and mouse <span className="chip ok km-now">Applies at once</span></h2></div>
-      {load.state === "reading" && <p className="faint km-line" aria-live="polite">Reading your keyboards and pointer…</p>}
-      {load.state === "failed" && <p className="callout warn">Rig couldn't read these. <button type="button" className="f-link" onClick={() => { setLoad({ state: "reading" }); setTries((n) => n + 1); }}>Try again</button></p>}
+      {from.state === "reading" && <p className="faint km-line" aria-live="polite">Reading your keyboards and pointer…</p>}
+      <ReadFailed read={from} what="these" className="callout warn" />
       {r && (
         <>
           <div className="km-block">
@@ -118,7 +108,7 @@ export function KeyboardMouse({ search }: { search: string }) {
       )}
       {open && (
         <ChangeDialog key={JSON.stringify(open.step)} label="Keyboard and mouse" title={open.title} sub={open.sub} onClose={() => setOpen(null)}>
-          <RecipeCard step={open.step} title={open.title} why={WHY} tidy onClose={() => setOpen(null)} onChanged={() => setTries((n) => n + 1)} />
+          <RecipeCard step={open.step} title={open.title} why={WHY} tidy onClose={() => setOpen(null)} onChanged={from.again} />
         </ChangeDialog>
       )}
     </section>

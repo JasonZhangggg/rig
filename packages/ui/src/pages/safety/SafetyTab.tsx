@@ -9,8 +9,9 @@
 // (RestorePoints.tsx), then Windows' own repair tools for when something is broken (Repairs.tsx).
 
 import { memo } from "react";
-import { recoveryRows, safetyRows, safetySummary, type RecoveryRow, type SafetyRow, type SafetyState } from "@rig/core";
+import { recoveryRows, safetyRows, safetySummary, type CheckupView, type RecoveryRow, type SafetyRow, type SafetyState } from "@rig/core";
 import { Row, Rows, type Mark } from "../../components/Rows";
+import { readValue, type Read } from "../../reads";
 import { useActions, useAppSelector, useStillPC } from "../../state";
 import { ago } from "../games/words";
 import { Icon } from "../../components/common";
@@ -19,7 +20,7 @@ import { askAbout } from "../../askAbout";
 import { Repairs } from "./Repairs";
 import { WindowsUpdate } from "./WindowsUpdate";
 import { RestorePoints } from "./RestorePoints";
-import { Checkup } from "./Checkup";
+import { Checkup, useCheckup } from "./Checkup";
 import { Backups } from "./Backups";
 
 /** Each row's state for a screen reader, said before its title: the chip and grey line say the same on screen. */
@@ -31,12 +32,21 @@ export function safetyHead(readAt: number | undefined, summary: string, now = Da
   return readAt == null ? "Not read yet" : `${summary}, checked ${ago(readAt, now)}`;
 }
 
+/** What Check for problems found to look at that the rows above it don't say already: Defender is a row there too. */
+const checkupLooks = (view: CheckupView | null, rows: readonly SafetyRow[]) =>
+  (view?.tiles ?? []).filter((t) => (t.tone === "look" || t.tone === "bad") && !(t.id === "defender" && rows.some((r) => r.id === "antivirus" && r.state === "look"))).length;
+
 /**
- * The tab's title. My PC's line above it says how the whole PC is doing, so an all-clear here says it covers the tab;
- * otherwise it's the same count as Home's Safety tile.
+ * The tab's title and its dot, counting the rows and Check for problems under them. My PC's line above it says how the
+ * whole PC is doing, so an all-clear here says it covers the tab, and only once everything on it has been read.
  */
-function safetyTitle(rows: readonly (SafetyRow | RecoveryRow)[]) {
-  return allFine(rows) ? "Nothing on this tab needs a look" : safetySummary(rows);
+function safetyTitle(rows: readonly (SafetyRow | RecoveryRow)[], checkup: Read<CheckupView>["state"], more: number): { text: string; tone: string } {
+  const look = rows.filter((r) => r.state === "look").length + more;
+  if (look) return { text: look === 1 ? "One thing needs a look" : `${look} things need a look`, tone: " is-look" };
+  if (!allFine(rows)) return { text: safetySummary(rows), tone: "" };
+  if (checkup === "reading") return { text: "Nothing needs a look so far", tone: "" };
+  if (checkup === "failed") return { text: "Nothing needs a look in what Rig could read", tone: "" };
+  return { text: "Nothing on this tab needs a look", tone: " is-fine" };
 }
 
 /** Rows drawn again only when what they say changes: the drives under them change with every reading. */
@@ -62,15 +72,16 @@ export const SafetyTab = memo(function SafetyTab() {
   const recovery = useAppSelector((c) => recoveryRows(c.pc.security, c.pc.drives, Date.now(), c.pc.kind), sameRows);
   const all = [...rows, ...recovery];
   const look = all.filter((r) => r.state === "look");
+  const checkup = useCheckup();
+  const more = checkupLooks(readValue(checkup), rows);
   // One thing to look at: ask about it, as the tab's next step. Otherwise one quiet question about all of them.
-  const one = look.length === 1 ? look[0] : null;
-  // The title's dot: green when every row is fine, red when one needs a look, none while something isn't read.
-  const tone = sec?.readAt == null ? "" : allFine(all) ? " is-fine" : look.length ? " is-look" : "";
+  const one = look.length === 1 && !more ? look[0] : null;
+  const title = sec?.readAt == null ? { text: "Not read yet", tone: "" } : safetyTitle(all, checkup.state, more);
   return (
     <div className="mt safety">
       <section aria-labelledby="safety-h">
         <div className="safety-top">
-          <h2 id="safety-h" className={`mt-h safety-verdict${tone}`}>{sec?.readAt == null ? "Not read yet" : safetyTitle(all)}</h2>
+          <h2 id="safety-h" className={`mt-h safety-verdict${title.tone}`}>{title.text}</h2>
           {sec?.readAt != null && <span className="faint safety-age">Checked {ago(sec.readAt, now)}</span>}
         </div>
         <Rows label="Safe and up to date">

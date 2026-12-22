@@ -19,50 +19,29 @@ import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   APP_UPDATE_WORDS, appUpdateOp, appsHead, canUpdate, devHead, FEATURES, FEATURE_IDS, FEATURE_STATE_WORDS, featureRestarts, inPath, jumpOf, MAX_APP_UPDATES, missingPath, plainFolder,
   folderRefusal, RESTART_COMMAND, stepsTitle, whyNotUpdate,
-  type AppUpdate, type AppUpdatesRead, type AppUpdatesReply, type Command, type DevSetupRead, type FeatureId, type FeatureState, type HelperStep, type NativeOp, type PreviewReply, type StepOutcome, type StepProgress,
+  type AppUpdate, type AppUpdatesRead, type AppUpdatesReply, type Command, type DevSetupRead, type DevSetupReply, type FeatureId, type FeatureState, type HelperStep, type NativeOp, type PreviewReply, type StepOutcome, type StepProgress,
 } from "@rig/core";
 import { StepCard } from "../../components/change";
-import { useActions, useAppSelector, useData, useMachineWord } from "../../state";
+import { CheckAgain, ReadFailed, readValue, useRead, type Read } from "../../reads";
+import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
-
-type Read<T> = { kind: "reading" } | { kind: "done"; read: T } | { kind: "unsupported"; reason: "elsewhere" | "update" } | { kind: "failed"; message: string };
 
 const POLL_MS = 700;
 
-/** The apps with updates, read when the tab opens and again on Check again or after a change. */
-function useApps() {
+/** The apps with updates. winget takes a while, so only this tab's own updates read them again, not every change. */
+function useApps(): Read<AppUpdatesReply> {
   const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const [shown, setShown] = useState<Read<AppUpdatesRead>>({ kind: "reading" });
-  // Checking again keeps the list it has on screen, and the card with how each app came out, until the new one comes.
-  const [checking, setChecking] = useState(true);
-  const runs = useRef(0);
-  const read = () => {
-    const n = ++runs.current;
-    setChecking(true);
-    setShown((s) => (s.kind === "done" ? s : { kind: "reading" }));
-    const go: Promise<AppUpdatesReply> = client.appUpdates ? client.appUpdates(pcId) : Promise.resolve({ kind: "unsupported", reason: "elsewhere" });
-    const end = () => { if (n === runs.current) setChecking(false); };
-    go.then((r) => { if (n === runs.current) setShown(r); end(); }, (e) => { if (n === runs.current) setShown({ kind: "failed", message: e instanceof Error ? e.message : "Try again in a moment." }); end(); });
-  };
-  useEffect(() => { read(); return () => { runs.current++; }; }, [pcId]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { shown, read, checking };
+  return useRead<AppUpdatesReply>("appUpdates", client.appUpdates && (async (id) => {
+    const r = await client.appUpdates!(id);
+    if (r.kind === "failed") throw new Error(r.message);
+    return r;
+  }), { onChange: false });
 }
 
 /** WSL, the features and the PATH, read again whenever a change is made or undone. */
-function useDev() {
+function useDev(): Read<DevSetupReply> {
   const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const { changes } = useData("changes");
-  const [shown, setShown] = useState<Read<DevSetupRead>>({ kind: "reading" });
-  const runs = useRef(0);
-  const read = () => {
-    const n = ++runs.current;
-    const go = client.devSetup ? client.devSetup(pcId) : Promise.resolve({ kind: "unsupported" as const, reason: "elsewhere" as const });
-    go.then((r) => { if (n === runs.current) setShown(r); }, (e) => { if (n === runs.current) setShown({ kind: "failed", message: e instanceof Error ? e.message : "Try again in a moment." }); });
-  };
-  useEffect(() => { read(); return () => { runs.current++; }; }, [pcId, changes]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { shown, read };
+  return useRead<DevSetupReply>("devSetup", client.devSetup && ((id) => client.devSetup!(id)));
 }
 
 export const AppsTab = memo(function AppsTab() {
@@ -73,7 +52,8 @@ export const AppsTab = memo(function AppsTab() {
   const here = useHere();
   const { client } = useActions();
   const can = here && !!client.previewStep && !!client.applyStep && !!client.undoStep;
-  const elsewhere = (apps.shown.kind === "unsupported" && apps.shown.reason === "elsewhere") || (dev.shown.kind === "unsupported" && dev.shown.reason === "elsewhere");
+  const appReply = readValue(apps), devReply = readValue(dev);
+  const elsewhere = apps.state === "off" || dev.state === "off" || [appReply, devReply].some((r) => r?.kind === "unsupported" && r.reason === "elsewhere");
   if (elsewhere) {
     return (
       <div className="mt apps">
@@ -84,46 +64,55 @@ export const AppsTab = memo(function AppsTab() {
       </div>
     );
   }
-  const appRead = apps.shown.kind === "done" ? apps.shown.read : null;
-  const devRead = dev.shown.kind === "done" ? dev.shown.read : null;
+  const appRead = appReply?.kind === "done" ? appReply.read : null;
+  const devRead = devReply?.kind === "done" ? devReply.read : null;
   return (
     <div className="mt apps">
-      <Verdict apps={appRead} appsReading={apps.shown.kind === "reading"} dev={devRead} />
-      <AppUpdates shown={apps.shown} checking={apps.checking} reread={apps.read} can={can} />
-      {dev.shown.kind === "unsupported" && dev.shown.reason === "update"
+      <Verdict apps={appRead} appsState={apps.state} dev={devRead} devState={dev.state} />
+      <AppUpdates from={apps} read={appRead} can={can} />
+      {devReply?.kind === "unsupported"
         ? <section><h2 className="mt-h">Update Rig to see WSL, Windows features and your PATH</h2><p className="muted">This version of Rig's helper can't read them yet. Settings, Updates has the newest version.</p></section>
-        : dev.shown.kind === "failed" ? <section><h2 className="mt-h">Rig couldn't read WSL, features and your PATH</h2><p className="muted">{dev.shown.message}</p><button type="button" className="btn sm" onClick={dev.read}>Try again</button></section>
+        : dev.state === "failed" ? <section aria-labelledby="ap-features-h"><h2 id="ap-features-h" className="mt-h">Rig couldn't read WSL, features and your PATH</h2><ReadFailed read={dev} what="them" said /></section>
         : (
           <>
+            <ReadFailed read={dev} what="WSL, Windows features and your PATH" />
             <Features read={devRead} can={can} />
             <Wsl read={devRead} can={can} />
             <PathPart read={devRead} can={can} />
           </>
         )}
-      <FolderAccess can={can} />
+      {/* It waits for the parts above it the first time, so it isn't pushed down as they come. */}
+      {dev.state !== "reading" && <FolderAccess can={can} />}
     </div>
   );
 });
 
 // ----- Verdict and tiles -----
 
-function Verdict({ apps, appsReading, dev }: { apps: AppUpdatesRead | null; appsReading: boolean; dev: DevSetupRead | null }) {
+/** What a tile says in place of its figure: still on its way, or not to be had. */
+const NO_FIGURE = { reading: { figure: "…", note: "reading" }, failed: { figure: "–", note: "couldn't be read" }, read: { figure: "–", note: "not read" }, off: { figure: "–", note: "not read" } } as const;
+type State = Read<unknown>["state"];
+
+function Verdict({ apps, appsState, dev, devState }: { apps: AppUpdatesRead | null; appsState: State; dev: DevSetupRead | null; devState: State }) {
   const head = appsHead(apps);
   const updatable = apps?.apps.filter(canUpdate).length ?? 0;
   const on = dev?.features?.filter((f) => f.state === "on" || f.state === "onAfterRestart").length ?? 0;
   const restart = dev?.features?.some((f) => featureRestarts(f.state)) ?? false;
   const missing = missingPath(dev?.path).length;
   const linux = dev?.wsl?.distros.length ?? 0;
-  const tone = (apps && updatable > 0) || restart || missing ? "is-look" : "is-fine";
+  // Green only once both are read: "couldn't be read" isn't fine.
+  const tone = (apps && updatable > 0) || restart || missing ? " is-look" : apps && dev ? " is-fine" : "";
+  const none = NO_FIGURE[appsState], noDev = NO_FIGURE[devState];
+  const quiet = "quiet" as const;
   return (
     <section className="ap-verdict" aria-labelledby="ap-h">
-      <h2 id="ap-h" className={`mt-h ap-verdict-h ${tone}`}>{appsReading ? "Checking your apps for updates…" : head.text}</h2>
-      <p className="muted ap-verdict-sub">{dev ? devHead(dev) : "Reading WSL, Windows features and your PATH…"}</p>
+      <h2 id="ap-h" className={`mt-h ap-verdict-h${tone}`}>{appsState === "reading" ? "Checking your apps for updates…" : appsState === "failed" ? "Rig couldn't check your apps for updates" : head.text}</h2>
+      <p className="muted ap-verdict-sub">{dev ? devHead(dev) : devState === "reading" ? "Reading WSL, Windows features and your PATH…" : "WSL, Windows features and your PATH aren't read."}</p>
       <ul className="ap-tiles" aria-label="At a glance">
-        <Tile label="App updates" figure={apps ? String(updatable) : "…"} note={apps ? (updatable ? "ready to update" : "all up to date") : "checking"} tone={apps ? (updatable ? "look" : "ok") : "quiet"} href="#ap-updates" />
-        <Tile label="Linux (WSL)" figure={dev?.wsl ? (dev.wsl.installed ? String(linux) : "Off") : "…"} note={dev?.wsl ? (dev.wsl.installed ? `${linux === 1 ? "Linux" : "Linux distributions"}${dev.wsl.version ? ` · WSL ${dev.wsl.version.split(".").slice(0, 2).join(".")}` : ""}` : "not installed") : "reading"} tone={dev?.wsl?.installed ? "ok" : "quiet"} href="#ap-wsl" />
-        <Tile label="Windows features" figure={dev?.features ? `${on}/${FEATURE_IDS.length}` : "…"} note={restart ? "restart to finish" : "turned on"} tone={restart ? "look" : "quiet"} href="#ap-features" />
-        <Tile label="Your PATH" figure={dev?.path ? String(dev.path.user.length) : "…"} note={missing ? `${missing} not there` : dev?.path?.user.length === 1 ? "folder, there" : "folders, all there"} tone={missing ? "look" : dev?.path ? "ok" : "quiet"} href="#ap-path" />
+        <Tile label="App updates" {...(apps ? { figure: String(updatable), note: updatable ? "ready to update" : "all up to date", tone: updatable ? "look" : "ok" } : { ...none, tone: quiet })} href="#ap-updates" />
+        <Tile label="Linux (WSL)" {...(dev?.wsl ? { figure: dev.wsl.installed ? String(linux) : "Off", note: dev.wsl.installed ? `${linux === 1 ? "Linux" : "Linux distributions"}${dev.wsl.version ? ` · WSL ${dev.wsl.version.split(".").slice(0, 2).join(".")}` : ""}` : "not installed", tone: dev.wsl.installed ? "ok" : quiet } : { ...noDev, tone: quiet })} href="#ap-wsl" />
+        <Tile label="Windows features" {...(dev?.features ? { figure: `${on}/${FEATURE_IDS.length}`, note: restart ? "restart to finish" : "turned on", tone: restart ? "look" : quiet } : { ...noDev, tone: quiet })} href="#ap-features" />
+        <Tile label="Your PATH" {...(dev?.path ? { figure: String(dev.path.user.length), note: missing ? `${missing} not there` : dev.path.user.length === 1 ? "folder, there" : "folders, all there", tone: missing ? "look" : "ok" } : { ...noDev, tone: quiet })} href="#ap-path" />
       </ul>
     </section>
   );
@@ -213,11 +202,10 @@ function useOpen() {
 
 // ----- App updates -----
 
-function AppUpdates({ shown, checking, reread, can }: { shown: Read<AppUpdatesRead>; checking: boolean; reread: () => void; can: boolean }) {
+function AppUpdates({ from, read, can }: { from: Read<AppUpdatesReply>; read: AppUpdatesRead | null; can: boolean }) {
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [all, setAll] = useState(false);
   const { open, toggle, close } = useOpen();
-  const read = shown.kind === "done" ? shown.read : null;
   const apps = read?.apps ?? [];
   const ready = apps.filter(canUpdate);
   // The names on the progress list stay those of the list the card was made from.
@@ -233,12 +221,18 @@ function AppUpdates({ shown, checking, reread, can }: { shown: Read<AppUpdatesRe
       <div className="ap-sec-top">
         <h2 id="ap-updates-h" className="mt-h">App updates</h2>
         {read && <span className={apps.length ? "chip warn" : "chip ok"}>{apps.length ? `${apps.length} with updates` : "Up to date"}</span>}
-        {shown.kind !== "reading" && shown.kind !== "unsupported" && (checking ? <span className="faint ap-again" role="status">Checking…</span> : <button type="button" className="f-link ap-again" onClick={() => { setPicked(null); close(); reread(); }}>Check again</button>)}
+        {read && <CheckAgain read={from} className="f-link ap-again" onPress={() => { setPicked(null); close(); }} />}
       </div>
       <p className="muted ap-sec-sub">From winget, Windows' App Installer. Each update runs the app's own installer.</p>
-      {shown.kind === "reading" && <p className="ap-reading" role="status"><span className="row-wait" /> Asking winget which apps have newer versions…</p>}
-      {shown.kind === "failed" && <p className="ap-line ap-error" role="status">{shown.message}</p>}
-      {shown.kind === "unsupported" && <p className="muted">Update Rig to see app updates here. Settings, Updates has the newest version.</p>}
+      {from.state === "reading" && (
+        <>
+          <p className="ap-reading" role="status">Asking winget which apps have newer versions…</p>
+          {/* Room for the list, so what's under it doesn't move once winget has answered. */}
+          <div className="ap-room" aria-hidden="true" />
+        </>
+      )}
+      <ReadFailed read={from} what="the app updates" said />
+      {from.state === "read" && from.value.kind === "unsupported" && <p className="muted">Update Rig to see app updates here. Settings, Updates has the newest version.</p>}
       {read && apps.length === 0 && <p className="ap-line">{APP_UPDATE_WORDS.none}</p>}
       {apps.length > 0 && (
         <>
@@ -259,7 +253,7 @@ function AppUpdates({ shown, checking, reread, can }: { shown: Read<AppUpdatesRe
         </>
       )}
       {open && can && (
-        <OpCard step={open.step} why={WHY} onClose={close} onDone={() => { setPicked(null); reread(); }}
+        <OpCard step={open.step} why={WHY} onClose={close} onDone={() => { setPicked(null); from.again(); }}
           working={(since, p) => <Updating op={(open.step as { op: ReturnType<typeof appUpdateOp> }).op} apps={names.current} since={since} progress={p} />} />
       )}
       {!can && apps.length > 0 && <p className="faint ap-note">Updating works from the Rig app on this PC.</p>}
@@ -332,7 +326,7 @@ function Features({ read, can }: { read: DevSetupRead | null; can: boolean }) {
         {feats && <span className="chip quiet">{feats.filter((f) => f.state === "on").length} of {FEATURE_IDS.length} on</span>}
       </div>
       <p className="muted ap-sec-sub">The same switches as Turn Windows features on or off.</p>
-      {!read && <p className="ap-reading" role="status"><span className="row-wait" /> Reading Windows features…</p>}
+      {!read && <p className="ap-reading" role="status">Reading Windows features…</p>}
       {read && !feats && <p className="muted">Rig needs its admin rights to read Windows features. Restart Rig and choose Yes when Windows asks.</p>}
       {restart.length > 0 && (
         <div className="ap-restart" role="status">

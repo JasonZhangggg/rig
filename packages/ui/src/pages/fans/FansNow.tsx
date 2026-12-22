@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { coolerLine, fanCurve, fansNow, ignoresDuty, type FanCurve } from "@rig/core";
-import { useApp, useHistory, useTemp } from "../../state";
+import { useHistory } from "../../reads";
+import { useApp, useTemp } from "../../state";
 import { useBoardShape } from "../board/boardStage";
 
 const rpm = (n: number) => `${n.toLocaleString("en-US")} rpm`;

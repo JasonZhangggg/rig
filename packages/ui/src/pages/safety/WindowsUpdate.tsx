@@ -45,6 +45,7 @@ function useUpdateList() {
   useEffect(() => () => { alive.current = false; }, []);
   const read = async (start?: "local" | "online") => {
     if (!client.windowsUpdates) return;
+    setCheck((c) => ({ ...c, running: true }));
     try {
       let s = await client.windowsUpdates(pcId, start);
       if (!alive.current) return;
@@ -108,8 +109,8 @@ export function WindowsUpdate() {
         {list && <span className={head.tone === "ok" ? "chip ok" : head.tone === "look" ? "chip warn" : "chip quiet"}>{head.text}</span>}
       </div>
       <p className="wu-checked faint">
-        {running ? "Checking…" : list ? `Checked ${ago(list.checkedAt, now)}${list.online ? " with Microsoft" : ""}` : "Not checked yet"}
-        {here && canRead && !running && <> · <button type="button" className="f-link" onClick={() => void read("online")}>Check now</button></>}
+        {running && !(here && canRead) ? "Checking…" : list ? `Checked ${ago(list.checkedAt, now)}${list.online ? " with Microsoft" : ""}` : "Not checked yet"}
+        {here && canRead && <> · <button type="button" className="f-link" aria-disabled={running || undefined} onClick={() => { if (!running) void read("online"); }}>{running ? "Checking…" : error ? "Try again" : list ? "Check again" : "Check now"}</button></>}
       </p>
       {error && !running && <p className="wu-line wu-error" role="status">{error}</p>}
       {restart.pending && (

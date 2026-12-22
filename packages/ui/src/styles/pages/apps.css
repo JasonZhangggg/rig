@@ -29,10 +29,9 @@
 .ap-again { margin-left: auto; }
 .ap-sec-sub { margin: -4px 0 0; font-size: 13px; }
 .ap-line { margin: 0; font-size: 13px; }
-.ap-error { color: var(--warn); }
 .ap-note { margin: 0; font-size: 12px; }
-.ap-reading { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 13px; color: var(--text-2); }
-.ap-reading .row-wait { width: 120px; }
+.ap-reading { margin: 0; font-size: 13px; color: var(--text-2); }
+.ap-room { height: 440px; border-radius: var(--r); background: repeating-linear-gradient(var(--hair) 0 1px, transparent 1px 55px); }
 .ap-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .ap-acts .btn.primary, .ap-acts .btn:last-child { margin-left: auto; }
 .ap-card { margin-top: 4px; }

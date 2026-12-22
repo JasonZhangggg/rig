@@ -3,26 +3,20 @@
 // showed up across the dumps, and a link to that device on the Devices tab's Drivers, where Roll back is. Above the log,
 // one line names the driver when several dumps point at the same one. Read only in the Rig app on the PC itself.
 
-import { useEffect, useState } from "react";
 import { BY_WORDS, causeFacts, causeLine, type CrashCause as Cause, type CrashCausesView } from "@rig/core";
-import { useActions, useAppSelector } from "../../state";
+import { readValue, useRead, type Read } from "../../reads";
+import { useActions } from "../../state";
 import { useHere } from "./Recorder";
 
-/** The crash dumps' likely drivers, read once when the page opens; null until read, or where they can't be read. */
-export function useCrashCauses(): CrashCausesView | null {
+/** The crash dumps' likely drivers. */
+export function useCrashRead(): Read<CrashCausesView> {
   const { client } = useActions();
   const here = useHere();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const [view, setView] = useState<CrashCausesView | null>(null);
-  useEffect(() => {
-    let live = true;
-    setView(null);
-    if (!here || !client.crashCauses) return;
-    client.crashCauses(pcId).then((v) => { if (live) setView(v); }, () => {});
-    return () => { live = false; };
-  }, [client, pcId, here]);
-  return view;
+  return useRead<CrashCausesView>("crashCauses", here && client.crashCauses && ((id) => client.crashCauses!(id)), { onChange: false });
 }
+
+/** What the crash dumps say, or null until they're read and where they can't be. */
+export const useCrashCauses = (): CrashCausesView | null => readValue(useCrashRead());
 
 /** Opens the Devices tab with this device's driver first. */
 function useOpenDriver() {
@@ -44,7 +38,7 @@ export function CrashCause({ cause, of }: { cause: Cause; of: number }) {
       <p className="faint cz-head">From the crash dump Windows kept: {BY_WORDS[cause.by]}.</p>
       {cause.devices.length > 0 && !cause.windows && (
         <div className="cz-acts">
-          <button type="button" className="btn sm" onClick={() => openDriver(cause.devices[0])}>See it on the Drivers tab</button>
+          <button type="button" className="btn sm" onClick={() => openDriver(cause.devices[0])}>See it on the Devices tab</button>
           <span className="faint">Roll back is there.</span>
         </div>
       )}
@@ -63,7 +57,7 @@ export function CrashSummary({ view }: { view: CrashCausesView }) {
       <p className="cz-head"><span>Blue screens</span><b>{all ? (top.of === 2 ? "Both" : `All ${top.of}`) : `${top.count} of ${top.of}`} crash dumps point at {top.file}, {top.what}</b></p>
       {top.devices.length > 0 && (
         <div className="cz-acts">
-          <button type="button" className="btn primary sm" onClick={() => openDriver(top.devices[0])}>See it on the Drivers tab</button>
+          <button type="button" className="btn primary sm" onClick={() => openDriver(top.devices[0])}>See it on the Devices tab</button>
           <span className="faint">If it changed lately, Roll back there.</span>
         </div>
       )}

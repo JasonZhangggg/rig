@@ -6,13 +6,13 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { bytesText, dupeWaste, parentPath, pathCrumbs, RECYCLE_MAX, type DupeGroup, type DupeRead, type HelperStep, type SpaceEntry, type SpaceFolder } from "@rig/core";
+import { ReadFailed, readValue, useRead } from "../../reads";
 import { useActions, useAppSelector } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { ClearCard } from "./ClearCard";
 
 export const BIGGEST_ID = "biggest-on-drive";
 
-type Load<T> = { state: "idle" } | { state: "reading" } | { state: "read"; read: T } | { state: "failed"; why: string };
 
 /** "2 years ago", "3 months ago", "today". */
 export function agoWords(ms: number | undefined, now = Date.now()): string | null {
@@ -74,27 +74,17 @@ const folderOf = (p: string) => p.slice(0, Math.max(3, p.lastIndexOf("\\")));
 export function Biggest() {
   const { client } = useActions();
   const here = useHere();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
   const drives = useAppSelector((c) => c.pc.drives, Object.is);
   const letters = [...new Set((drives ?? []).filter((d) => !d.external && !d.blank).flatMap((d) => d.volumes.map((v) => v.match(/^([A-Z]):/i)?.[1]?.toUpperCase()).filter((l): l is string => !!l)))].sort();
   const system = drives?.find((d) => d.system)?.volumes[0]?.match(/^([A-Z]):/i)?.[1]?.toUpperCase() ?? letters[0] ?? "C";
   const [path, setPath] = useState(`${system}:\\`);
-  const [load, setLoad] = useState<Load<SpaceFolder>>({ state: "idle" });
-  const [tries, setTries] = useState(0);
   const [picked, setPicked] = useState<Map<string, number>>(new Map());
   const [card, setCard] = useState<HelperStep | null>(null);
   const can = here && !!client.spaceFolder;
   const canSend = can && !!client.previewStep && !!client.applyStep && client.caps.applyChanges;
 
-  useEffect(() => {
-    if (!can) return;
-    let live = true;
-    setLoad({ state: "reading" });
-    client.spaceFolder!(pcId, path)
-      .then((read) => live && setLoad({ state: "read", read }))
-      .catch((e: unknown) => live && setLoad({ state: "failed", why: e instanceof Error ? e.message : "" }));
-    return () => { live = false; };
-  }, [can, client, pcId, path, tries]);
+  // Each folder's sizes are kept, so going back up shows them at once.
+  const from = useRead<SpaceFolder>(`space:${path}`, can && ((id) => client.spaceFolder!(id, path)), { onChange: false });
 
   if (!can || !letters.length) return null;
   const go = (to: string) => { setPath(to); setCard(null); };
@@ -103,7 +93,7 @@ export function Biggest() {
     if (n.has(e.path)) n.delete(e.path); else if (n.size < RECYCLE_MAX) n.set(e.path, e.bytes);
     return n;
   });
-  const read = load.state === "read" ? load.read : null;
+  const read = readValue(from);
   const pickedBytes = [...picked.values()].reduce((n, b) => n + b, 0);
   return (
     <section className="card fs bg-card" id={BIGGEST_ID} aria-labelledby="bg-h">
@@ -123,13 +113,9 @@ export function Biggest() {
           <li key={to}>{i === all.length - 1 ? <span aria-current="location">{name}</span> : <button type="button" onClick={() => go(to)}>{name}</button>}</li>
         ))}
       </ol>
-      {load.state === "reading" && <p className="faint fs-tip" aria-live="polite">Sizing what's in {fileName(path) || path}… big folders take up to half a minute.</p>}
-      {load.state === "failed" && (
-        <p className="fs-note"><span className="faint">{`Rig couldn't look in this folder. ${load.why}`.trim()}</span>
-          <button className="f-link" type="button" onClick={() => setTries((n) => n + 1)}>Try again</button>
-          {parentPath(path) && <button className="f-link" type="button" onClick={() => go(parentPath(path)!)}>Back up</button>}
-        </p>
-      )}
+      {from.state === "reading" && <p className="faint fs-tip" aria-live="polite">Sizing what's in {fileName(path) || path}… big folders take up to half a minute.</p>}
+      <ReadFailed read={from} what="this folder" />
+      {from.state === "failed" && parentPath(path) && <p className="fs-note"><button className="f-link" type="button" onClick={() => go(parentPath(path)!)}>Back up</button></p>}
       {read && <FolderMap read={read} picked={picked} onOpen={go} onFlip={flip} />}
       {read && (
         <ul className="bg-list" aria-label={`What's in ${pathCrumbs(read.path).pop()![0]}`}>
@@ -151,7 +137,7 @@ export function Biggest() {
       {card && (
         <ClearCard step={card} why="You picked these on the storage map's Biggest on this drive."
           steps={["Open File Explorer and go to each one.", "Select it and press Delete. It goes to the Recycle Bin."]}
-          onDone={() => { setPicked(new Map()); setTries((n) => n + 1); }} onClose={() => setCard(null)} />
+          onDone={() => { setPicked(new Map()); from.again(); }} onClose={() => setCard(null)} />
       )}
       {canSend && client.duplicates && <Duplicates />}
     </section>
@@ -226,20 +212,15 @@ function EntryRow({ e, most, on, canSend, full, onOpen, onFlip }: { e: SpaceEntr
 /** The same file in two or three places: the newest copy kept, the others ticked (never one Rig only sampled). */
 function Duplicates() {
   const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const [load, setLoad] = useState<Load<DupeRead>>({ state: "idle" });
+  // Comparing takes up to half a minute, so it's looked for only once asked.
+  const [asked, setAsked] = useState(false);
+  const from = useRead<DupeRead>("duplicates", asked && ((id) => client.duplicates!(id)), { onChange: false });
+  const read = readValue(from);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [card, setCard] = useState<HelperStep | null>(null);
-  const find = () => {
-    setLoad({ state: "reading" });
-    client.duplicates!(pcId)
-      .then((read) => {
-        setLoad({ state: "read", read });
-        setPicked(new Set(read.groups.filter((g) => !g.sampled).flatMap((g) => g.files.slice(1).map((f) => f.path)).slice(0, RECYCLE_MAX)));
-      })
-      .catch((e: unknown) => setLoad({ state: "failed", why: e instanceof Error ? e.message : "" }));
-  };
-  const read = load.state === "read" ? load.read : null;
+  useEffect(() => {
+    if (read) setPicked(new Set(read.groups.filter((g) => !g.sampled).flatMap((g) => g.files.slice(1).map((f) => f.path)).slice(0, RECYCLE_MAX)));
+  }, [read]);
   const sizeOf = (p: string) => read?.groups.find((g) => g.files.some((f) => f.path === p))?.bytes ?? 0;
   const pickedBytes = [...picked].reduce((n, p) => n + sizeOf(p), 0);
   const flip = (p: string) => setPicked((s) => { const n = new Set(s); if (n.has(p)) n.delete(p); else if (n.size < RECYCLE_MAX) n.add(p); return n; });
@@ -249,12 +230,12 @@ function Duplicates() {
         <h3 id="dp-h">Duplicates</h3>
         {read && read.groups.length > 0 && <span className="faint">{`${read.groups.length} ${read.groups.length === 1 ? "set" : "sets"}, ${bytesText(dupeWaste(read.groups))} in extra copies`}</span>}
       </div>
-      {load.state === "idle" && (
+      {from.state === "off" && (
         <p className="fs-note"><span className="faint">The same file in two places, like a video in Downloads and in Videos, takes its space twice.</span>
-          <button className="btn sm" type="button" onClick={find}>Find duplicates</button></p>
+          <button className="btn sm" type="button" onClick={() => setAsked(true)}>Find duplicates</button></p>
       )}
-      {load.state === "reading" && <p className="faint fs-tip" aria-live="polite">Comparing your files… this takes up to half a minute.</p>}
-      {load.state === "failed" && <p className="fs-note"><span className="faint">{`Rig couldn't look for duplicates. ${load.why}`.trim()}</span><button className="f-link" type="button" onClick={find}>Try again</button></p>}
+      {from.state === "reading" && <p className="faint fs-tip" aria-live="polite">Comparing your files… this takes up to half a minute.</p>}
+      <ReadFailed read={from} what="your files to compare them" />
       {read && read.groups.length === 0 && <p className="muted fs-tip">{`No duplicates of 20 MB or more in ${read.looked.join(" and ") || "your folders"}.`}</p>}
       {read && read.groups.length > 0 && (
         <>
@@ -273,7 +254,7 @@ function Duplicates() {
           {card && (
             <ClearCard step={card} why="You picked these extra copies in the storage map's Duplicates."
               steps={["Open File Explorer and go to each copy.", "Select it and press Delete. It goes to the Recycle Bin."]}
-              onDone={(apply) => { if (apply.outcome === "applied") find(); }} onClose={() => setCard(null)} />
+              onDone={(apply) => { if (apply.outcome === "applied") from.again(); }} onClose={() => setCard(null)} />
           )}
         </>
       )}

@@ -8,31 +8,19 @@ import { useEffect, useRef, useState } from "react";
 import { DRIVE_CARE_WORDS, driveLetters, helperStep, optimizeAction, optimizedChip, optimizedLine, optimizeWhy, TRIM_ON, type DriveCareOp, type DriveCareRead, type DriveMap, type HelperStep, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Icon } from "../../components/common";
+import { ReadFailed, readValue, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
-
-export type CareLoad = { state: "reading" } | { state: "read"; read: DriveCareRead } | { state: "failed" };
 
 /**
  * The care read for every drive row, read once when the list shows and again after a change from a row. Null where
  * drives can't be checked from here, so the rows leave the area out.
  */
-export function useDriveCare(): { load: CareLoad; again: () => void } | null {
+export function useDriveCare(): Read<DriveCareRead> | null {
   const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
   const here = useHere();
-  const [load, setLoad] = useState<CareLoad>({ state: "reading" });
-  const [tries, setTries] = useState(0);
-  const can = here && !!client.driveCare && !!client.previewStep && !!client.applyStep;
-  useEffect(() => {
-    if (!can) return;
-    let live = true;
-    client.driveCare!(pcId)
-      .then((read) => live && setLoad({ state: "read", read }))
-      .catch(() => live && setLoad({ state: "failed" }));
-    return () => { live = false; };
-  }, [can, client, pcId, tries]);
-  return can ? { load, again: () => setTries((n) => n + 1) } : null;
+  const read = useRead<DriveCareRead>("driveCare", here && !!client.previewStep && !!client.applyStep && client.driveCare && ((id) => client.driveCare!(id)));
+  return read.state === "off" ? null : read;
 }
 
 type Open = { letter: string; step: HelperStep | RecipeStep } | null;
@@ -49,7 +37,7 @@ export function DriveCare({ d, care }: { d: DriveMap; care: NonNullable<ReturnTy
   const letters = driveLetters(d);
   const [open, setOpen] = useState<Open>(null);
   if (!letters.length) return null;
-  const read = care.load.state === "read" ? care.load.read : null;
+  const read = readValue(care);
   const ssd = optimizeAction(d.media) === "retrim";
   const trimOff = ssd && read?.trim === "off";
   const many = letters.length > 1;
@@ -69,7 +57,8 @@ export function DriveCare({ d, care }: { d: DriveMap; care: NonNullable<ReturnTy
   return (
     <section className="dc" aria-label={`Check and tidy ${d.model}`}>
       <p className="sm-move-label">Check and tidy</p>
-      {care.load.state === "reading" && <p className="faint dc-line" aria-live="polite">Checking how Windows looks after it…</p>}
+      {care.state === "reading" && <p className="faint dc-line" aria-live="polite">Checking how Windows looks after it…</p>}
+      <ReadFailed read={care} what="how Windows looks after it" />
       {chips.length > 0 && (
         <div className="dc-chips" role="group" aria-label={`How Windows looks after ${d.model}`}>
           {chips.map((c) => <span key={c.key} className={chipClass[c.tone]} title={c.why}><span aria-hidden="true">{c.text}</span><span className="sr-only">{c.why}</span></span>)}

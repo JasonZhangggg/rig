@@ -3,7 +3,7 @@ import { HOT_MARGIN, graphicsWord, tempMark, type PC, type DayTemps, type TempSu
 import { useTemp, useTempUnit } from "../../state";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
-import { CardHead, EmptyNote, longWeekday, useGrowOnce, useLeads, weekday, type LegendMark } from "./parts";
+import { CardHead, EmptyNote, longWeekday, useGrowOnce, useLeads, weekday, WeekWait, type LegendMark, type UnreadWeek } from "./parts";
 
 export type TempsStyle = "caps" | "rows" | "big";
 type Series = "idle" | "typical" | "peak";
@@ -202,7 +202,7 @@ function PeakStrip({ days, subject, names, series, peak, limit }: ChartProps) {
 const charts: Record<TempsStyle, (p: ChartProps) => JSX.Element> = { caps: CapsuleChart, rows: RangeRows, big: BigNumbers };
 
 /** The week's temperatures per day. `temps` is null while history loads. */
-export function TempsCard({ temps, name, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, narrow = false, kind, limits }: { temps: WeekTemps | null; name: string; kind?: PC["kind"]; limits?: Partial<Record<TempSubject, number>> } & TempsOptions) {
+export function TempsCard({ unread, temps, name, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, narrow = false, kind, limits }: { temps: WeekTemps | null; unread?: UnreadWeek; name: string; kind?: PC["kind"]; limits?: Partial<Record<TempSubject, number>> } & TempsOptions) {
   const grow = useGrowOnce(`home-temps-${style}`);
   const temp = useTemp();
   const unit = useTempUnit();
@@ -223,9 +223,9 @@ export function TempsCard({ temps, name, style = "caps", days: count = 7, show, 
   const note = compact ? `${columns[subject][leadOf(series)]} each day, ${tempMark(unit)}`
     : `${part}, ${count === 7 ? "each day" : `last ${count} days`}, ${tempMark(unit)}${limit ? `, limit ${temp(limit, { mark: "degree" })}` : ""}`;
   return (
-    <section className={`f-pane bl-temps${compact ? " compact" : ""}`} aria-busy={!temps || undefined}>
+    <section className={`f-pane bl-temps${compact ? " compact" : ""}`} aria-busy={(!temps && !unread) || undefined}>
       <CardHead title={count === 7 ? "Temperatures this week" : "Temperatures, day by day"} note={note} figure={figure && any && peak != null ? { value: temp(peak, { mark: "degree" }), label: "Hottest", tone: "look" } : undefined} />
-      {!temps && <div className="pl-wait" aria-hidden="true" />}
+      {!temps && <WeekWait unread={unread} />}
       {temps && (any ? (
         <>
           <Chart days={days} subject={subject} names={names} series={series} peak={peak} grow={grow} keyed={keyed && !under} limit={limit} />

@@ -3,7 +3,7 @@ import { graphicsWord, type DayTemps, type EveningDay, type PC, type WeekEvening
 import { useTemp } from "../../state";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
-import { CardHead, EmptyNote, hours, longWeekday, useGrowOnce, useLeads, weekday } from "./parts";
+import { CardHead, EmptyNote, hours, longWeekday, useGrowOnce, useLeads, weekday, WeekWait, type UnreadWeek } from "./parts";
 
 export interface DayByDayOptions {
   /** Days to show, the newest last. */
@@ -58,7 +58,7 @@ function join(temps: WeekTemps, evenings: WeekEvenings | null, count: number): D
  * color for an evening that ran hot, the calm data color for the rest, grey for a background task. `temps` is null
  * while history loads.
  */
-export function DayByDay({ temps, evenings, name, kind, days: count = 7, games = true, figure = true, summary = true, compact = false }: { temps: WeekTemps | null; evenings: WeekEvenings | null; name: string; kind?: PC["kind"] } & DayByDayOptions) {
+export function DayByDay({ unread, temps, evenings, name, kind, days: count = 7, games = true, figure = true, summary = true, compact = false }: { temps: WeekTemps | null; evenings: WeekEvenings | null; unread?: UnreadWeek; name: string; kind?: PC["kind"] } & DayByDayOptions) {
   const grow = useGrowOnce("home-daybyday");
   const temp = useTemp();
   const lead = useLeads();
@@ -93,13 +93,13 @@ export function DayByDay({ temps, evenings, name, kind, days: count = 7, games =
   // Each day is a row, so its card sits beside the pointer rather than over the day above. A day opens Logs on that day.
   const m = useMarks({ n: days.length, tip: (i) => tip(days[i], i), side: "beside", onPick: (i) => lead.logs(temps?.subject ?? "gpu", days[i].day) });
   return (
-    <section className={`f-pane bl-days${compact ? " compact" : ""}`} aria-busy={!temps || undefined}>
+    <section className={`f-pane bl-days${compact ? " compact" : ""}`} aria-busy={(!temps && !unread) || undefined}>
       <CardHead
         title="This week, day by day"
         note={games && !compact ? `What ran each evening, and the hottest the ${part} got that day` : `The hottest the ${part} got each day`}
         figure={figure && top ? { value: temp(top.hi, { mark: "degree" }), label: `Hottest, ${days.indexOf(top) === last ? "today" : longWeekday(top.day)}`, tone: top.hot ? "look" : undefined } : undefined}
       />
-      {!temps && <div className="pl-wait" aria-hidden="true" />}
+      {!temps && <WeekWait unread={unread} />}
       {temps && (read.length ? (
         <>
           <ol className={`dd${grow ? " grow" : ""}`} aria-label="Each day" {...m.groupProps}>

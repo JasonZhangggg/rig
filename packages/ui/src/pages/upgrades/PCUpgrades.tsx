@@ -1,10 +1,11 @@
 // Upgrade ideas on My PC: Rig's pick for the Upgrades tab, and an Upgrade tab
 // on each part that has an idea.
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { StillPC, Upgrade } from "@rig/core";
 import { ManualRef } from "../../manuals/ManualRef";
 import { useTip } from "../../components/Tip";
+import { readValue, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useStillPC } from "../../state";
 import { bestPick, ideaText, roomPart, type Pick } from "./pick";
 import { roomIn, type Room } from "./room";
@@ -22,26 +23,21 @@ const fitWords: Record<Upgrade["fit"], string> = { fits: "Fits as it is", check:
 const partKeys: Record<string, string[]> = { Memory: ["ram"], Storage: ["ssd"], Cooling: ["fans"], Battery: ["battery"], Processor: ["cpu"], "Graphics card": ["gpu"] };
 export const partOf = (u: Upgrade, pc: { parts?: StillPC["parts"] }) => partKeys[u.part]?.find((k) => pc.parts?.[k]) ?? null;
 
-export interface PCUpgrades { list: Upgrade[] | null; failed: boolean; pick: Pick | null; room: Room[] }
+/** `list` is null until the ideas are read, and when they couldn't be: `read` says which. */
+export interface PCUpgrades { list: Upgrade[] | null; read: Read<Upgrade[]>; pick: Pick | null; room: Room[] }
 
 /** The upgrade ideas for the PC on screen and Rig's pick among them. */
 export function useUpgrades(): PCUpgrades {
   const { client } = useActions();
   const pc = useStillPC();
-  const [got, setGot] = useState<{ id: string; list: Upgrade[]; failed: boolean } | null>(null);
-  useEffect(() => {
-    let live = true;
-    client.upgrades(pc.id).then((list) => live && setGot({ id: pc.id, list, failed: false })).catch(() => live && setGot({ id: pc.id, list: [], failed: true }));
-    return () => { live = false; };
-  }, [client, pc.id]);
-  const list = got?.id === pc.id ? got.list : null;
+  const read = useRead<Upgrade[]>("upgrades", (id) => client.upgrades(id), { onChange: false });
+  const list = readValue(read);
   const alerts = useAppSelector((c) => c.pc.alerts);
-  const failed = !!(got?.id === pc.id && got.failed);
   // The same object until the ideas or the PC's parts change, so the Upgrades tab isn't drawn again on every reading.
   return useMemo(() => {
     const room = roomIn(pc);
-    return { list, failed, pick: list ? bestPick(list, { ...pc, alerts }, room) : null, room };
-  }, [list, failed, pc, alerts]);
+    return { list, read, pick: list ? bestPick(list, { ...pc, alerts }, room) : null, room };
+  }, [list, read, pc, alerts]);
 }
 
 function AskBuy({ u, primary }: { u: Upgrade; primary?: boolean }) {

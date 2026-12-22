@@ -5,6 +5,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent } from "react";
 import { categoryState, drawWith, fixSteps, fitOf, gainOf, isTheirs, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, supplyWatts, withManual, withNamedParts, type Fit, type HardwareFacts, type NamedPart, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
+import { ReadFailed, readValue, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useStillPC, useUI } from "../../state";
 import { partIcon, partOfShopCat } from "../shared";
 import { partOf, type PCUpgrades } from "./PCUpgrades";
@@ -116,27 +117,10 @@ function railKeys(e: KeyEvent<HTMLElement>) {
   next.click();
 }
 
-type Got = { id: string; shop: Shop | null; failed: boolean };
-/** The last parts list read for each PC, so coming back to the tab shows it at once while a fresh one loads. */
-const lastShop = new WeakMap<object, Map<string, Got>>();
-
-function useShop() {
+/** The parts that fit. What it holds comes from the PC's own parts, which no change of Rig's touches. */
+function useShop(): Read<Shop | null> {
   const { client } = useActions();
-  const pc = useStillPC();
-  const [got, setGot] = useState<Got | null>(() => lastShop.get(client)?.get(pc.id) ?? null);
-  useEffect(() => {
-    let live = true;
-    const keep = (g: Got) => {
-      if (!g.failed) { const m = lastShop.get(client) ?? new Map<string, Got>(); m.set(g.id, g); lastShop.set(client, m); }
-      // A failed refresh keeps the list already on screen.
-      if (live) setGot((old) => (g.failed && old?.id === g.id && old.shop ? old : g));
-    };
-    const kept = lastShop.get(client)?.get(pc.id);
-    if (kept) setGot(kept);
-    client.shop(pc.id).then((shop) => keep({ id: pc.id, shop, failed: false }), () => keep({ id: pc.id, shop: null, failed: true }));
-    return () => { live = false; };
-  }, [client, pc.id]);
-  return got?.id === pc.id ? got : null;
+  return useRead<Shop | null>("shop", (id) => client.shop(id), { onChange: false });
 }
 
 /** My PC's upgrade ideas come in from the page, which keeps them while you move between its tabs. */
@@ -147,19 +131,20 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   const ui = useUI();
   const pc = useStillPC();
   const fans = useBoardFans();
-  const got = useShop();
+  const read = useShop(), shop = readValue(read);
   const manual = useManualFacts();
   // The cooler and power supply named in Your parts count as what the PC has.
-  const facts = useMemo(() => got?.shop && withNamedParts(withManual(got.shop.facts, manual), pc, got.shop.items), [got, manual, pc]);
+  const facts = useMemo(() => shop && withNamedParts(withManual(shop.facts, manual), pc, shop.items), [shop, manual, pc]);
   const store = usePrefs(pc.id);
   const { prefs } = store;
   const [q, setQ] = useState("");
   // A kind picked with the pointer fades its parts in; the first kind shown, or one picked with the keys, is just there.
   const [still, setStill] = useState(true);
   // Wait for Rig's pick too, so the kind of part it starts on doesn't change under the person once it arrives.
-  if (!got || (!ups.list && !ups.failed)) return <ShopWait name={pc.name} />;
-  if (!got.shop || !facts) return <p className="muted">{got.failed ? "Couldn't load parts just now. Check your internet connection, then open Upgrades again." : `Rig hasn't read ${pc.name}'s parts yet. Parts that fit show up once it has.`}</p>;
-  const { items, demo, retailFrom } = got.shop;
+  if (read.state === "reading" || ups.read.state === "reading") return <ShopWait name={pc.name} />;
+  if (read.state === "failed") return <ReadFailed read={read} what="the parts" />;
+  if (!shop || !facts) return <p className="muted">{`Rig hasn't read ${pc.name}'s parts yet. Parts that fit show up once it has.`}</p>;
+  const { items, demo, retailFrom } = shop;
   const states = shopCategories.map((c) => categoryState(c.key, facts, prefs.psuW, fans));
   const open = states.filter((s) => s.open);
   // A laptop's cooler, fans and charger aren't upgrades, so only the parts people expect to swap are named.
@@ -175,6 +160,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   const pick = (k: string, keyed = false) => { setStill(keyed); set({ shopCat: k }); };
   return (
     <div className="shop">
+      <ReadFailed read={read} what="the parts" />
       <Lead facts={facts} showing={!!pickCat && cat === pickCat} pickText={ups.pick} said={said}
         onShow={pickCat ? () => {
           pick(pickCat);
@@ -496,9 +482,9 @@ function PsuAsk({ facts, named = facts?.psu, store }: { facts?: HardwareFacts; n
 export function PsuWatts() {
   const pc = useStillPC();
   const store = usePrefs(pc.id);
-  const got = useShop();
+  const shop = readValue(useShop());
   // The model named in Your parts, matched against the same catalog as on Upgrades, so both say the same wattage.
-  const named = got?.shop ? withNamedParts(got.shop.facts, pc, got.shop.items).psu : undefined;
+  const named = shop ? withNamedParts(shop.facts, pc, shop.items).psu : undefined;
   return <PsuAsk key={named?.watts ?? 0} named={named} store={store} />;
 }
 

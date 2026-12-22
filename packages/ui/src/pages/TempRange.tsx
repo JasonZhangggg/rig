@@ -1,6 +1,7 @@
 import { useMemo, type CSSProperties } from "react";
 import { HOT_MARGIN, formatTemp, headroom, standing, tempZones, usualRange, type Part, type RangePart, type Standing, type TempUnit, type UsualRange, type ZoneId } from "@rig/core";
-import { useActions, useHistory, useTempUnit } from "../state";
+import { useHistory } from "../reads";
+import { useActions, useTempUnit } from "../state";
 import { dateText } from "../dateText";
 import { useMarks, useTip, type TipContent } from "../components/Tip";
 

@@ -84,8 +84,8 @@ export const checkupQuestion = (name: string) => `Give ${name} a checkup. Is any
 
 export interface HeroViews { heat: boolean; exploded: boolean; toggleHeat: () => void; toggleExploded: () => void }
 
-export function PCWidget({ opts, box, points }: WidgetProps & { points: HistoryPoint[] | null }) {
-  return <PartByPart points={points} names={on(opts, "specs")} box={box} />;
+export function PCWidget({ opts, box, points, unread }: WidgetProps & { points: HistoryPoint[] | null; unread: boolean }) {
+  return <PartByPart points={points} unread={unread} names={on(opts, "specs")} box={box} />;
 }
 
 /** A live temperature that eases to each new reading. */

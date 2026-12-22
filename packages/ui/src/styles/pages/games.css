@@ -159,6 +159,10 @@
 /* Ready for games: one verdict with a pip per check, then a row per check: a dot, what it does for games, its value now
    → what Rig suggests, and its own Change (games/GameReady.tsx). */
 .gr { display: grid; gap: 12px; margin-bottom: 16px; }
+/* As tall as it usually is once read, with a note under a few of its values. */
+.gr.is-reading { min-height: 522px; align-content: start; gap: 3px; }
+.gr.is-reading .gr-list { margin-top: 9px; }
+@media (max-width: 1100px) { .gr.is-reading { min-height: 700px; } }
 .gr-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 24px; }
 .gr-verdict { display: grid; gap: 3px; min-width: 0; max-width: 64ch; }
 .gr-title { margin: 0; font: var(--t-title); font-size: 16px; font-weight: 600; }
@@ -170,6 +174,7 @@
 .gr-row { display: grid; grid-template-columns: 10px minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; min-height: 48px; padding: 8px; }
 .gr-row + .gr-row { border-top: 1px solid var(--hair); }
 .gr-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--look); }
+.gr-dot.is-quiet { background: var(--line-strong); }
 .gr-row.is-ready .gr-dot { background: var(--good-mark); }
 .gr-name { display: grid; gap: 1px; min-width: 0; }
 .gr-name b { font-size: 14px; font-weight: 500; }

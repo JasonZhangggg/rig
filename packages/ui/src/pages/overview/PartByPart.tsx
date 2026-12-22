@@ -162,7 +162,8 @@ function Now({ r, parts }: { r: PartRow; parts: (r: PartRow, v: number) => [stri
 }
 
 /** Home's PC widget as a calm list: one row per part, with its reading now against its own usual and its limit. */
-export function PartByPart({ points, names, box }: { points: HistoryPoint[] | null; names: boolean; box: TileBox }) {
+/** `points` is null while the week is read, and when it couldn't be (`unread`). */
+export function PartByPart({ points, unread: noWeek, names, box }: { points: HistoryPoint[] | null; unread?: boolean; names: boolean; box: TileBox }) {
   const { pc, set, go, ask } = useApp();
   const fmt = useFormat();
   const t = useTip();
@@ -188,7 +189,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
         </div>
         <div className="pbp-says">
           <h2 id="f-pbp-title">{head.title}</h2><span aria-hidden="true">. </span>
-          <p>{head.now && <>{head.now} </>}{!loading && <span className={head.week.look ? "look" : undefined}>{head.week.text}</span>}</p>
+          <p>{head.now && <>{head.now} </>}{noWeek ? <span>Rig couldn't read its week just now.</span> : !loading && <span className={head.week.look ? "look" : undefined}>{head.week.text}</span>}</p>
         </div>
       </div>
       <ul className="pbp-list" ref={list} aria-label="Parts">
