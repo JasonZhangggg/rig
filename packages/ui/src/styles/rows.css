@@ -26,6 +26,7 @@
 @media (hover: hover) and (pointer: fine) { .row-acts .btn:not(.primary, :disabled):hover { background: var(--surface-2); } }
 .row-more { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 10px; }
 .row.has-time .row-more { padding-left: 92px; }
+.row-card { grid-column: 1 / -1; padding-top: 10px; }
 .row-more[hidden] { display: none; }
 /* Details opens to its height and closes back where the browser can size to auto, and at once where it can't. The
    closed rows leave the page and the accessibility tree at once (hidden); only the picture eases shut. */
