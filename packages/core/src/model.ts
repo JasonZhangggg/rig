@@ -45,6 +45,7 @@ export interface Part {
   asleep?: boolean;
   /** The graphics card on a PC with more than one graphics chip: its name, to match its readings by (cardChip). */
   chip?: string;
+  /** Its temperature, as shown, is hot enough to need a look. Never set for anything else found on the part. */
   warn?: boolean;
   soldered?: boolean;
   specs: [string, string][];

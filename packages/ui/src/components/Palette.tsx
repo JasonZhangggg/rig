@@ -16,6 +16,7 @@ import { netCheckQuestion } from "./NetCheck";
 import { dateText } from "../dateText";
 import { gameSlug } from "../pages/Games";
 import { hours } from "../pages/games/words";
+import { useHomeIssues } from "../pages/overview/widgets";
 import { useScrollFade } from "./scrollFade";
 
 /** What a page is about, so a search in a person's own words finds it. */
@@ -174,6 +175,7 @@ function OpenPalette() {
   const ctx = useApp();
   const { ui, pc, data, set, go, ask, client, openRecording, openChat, chatWords } = ctx;
   const temp = useTemp();
+  const { open: looks } = useHomeIssues();
   const [extra, setExtra] = useState<{ games: Game[]; played: GameStats[]; upgrades: Upgrade[]; events: PCEvent[]; chats: ChatWords[] }>({ games: [], played: [], upgrades: [], events: [], chats: [] });
   useEffect(() => {
     if (!ui.palette) return;
@@ -255,8 +257,8 @@ function OpenPalette() {
     for (const [id, p] of Object.entries(pc.parts ?? {})) {
       items.push({
         id: `p-${id}`, kind: "parts", title: p.name, ...partNames(id, p.type), sub: [p.type, p.temp !== undefined ? `${temp(p.temp)} now` : p.sub].filter(Boolean).join(", "),
-        // A warned part may be hot, worn or draining: the word says only that it needs a look, as its page says why.
-        badge: p.warn ? { text: "Needs a look", tone: "warn" } : undefined,
+        // Said when Home lists something on it as needing a look, whatever that is, as its page says why.
+        badge: looks.some((i) => i.part === id) ? { text: "Needs a look", tone: "warn" } : undefined,
         ask: { q: `How is ${pc.name}'s ${p.type.toLowerCase()} doing?`, about: askAbout.part(id, p) },
         run: () => open("pc", { selected: id, tab: "live" }),
       });

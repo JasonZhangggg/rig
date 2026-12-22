@@ -9,7 +9,7 @@ import { cpuLimit, cpuTemp, findings, gpuLimit, gpuTemp, score, summaryLine, typ
 import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
 import { cardChip, chipSensorName, gpuAsleep, gpuLimitKnown, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
-import { driveName } from "./driveName";
+import { diskKey, driveName } from "./driveName";
 import { optaneOf } from "./optane";
 import { withDriveFacts } from "./smart";
 import { memoryMaker, partNumberOf } from "./memoryMaker";
@@ -134,7 +134,10 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const { scan, power, charge, devices, driveFrom, ...evidence } = more;
   const fs = findings({ inv, snap, facts, ...evidence });
   const cpuLim = cpuLimit(inv.cpu.name, snap);
-  const warnPart = new Set(fs.filter((f) => f.severity === "warn" || f.severity === "bad").map((f) => f.part).filter(Boolean));
+  // A part's `warn` is about the temperature shown beside it. Anything else found on it (a full drive, a crashing driver) says so itself.
+  const shownDrive = mainDrive(inv);
+  const aboutItsHeat: Record<string, readonly string[]> = { cpu: ["cpu-hot", "cpu-warm"], gpu: ["gpu-hot", "gpu-warm"], ssd: shownDrive ? [`disk-hot-${diskKey(inv.disks, shownDrive)}`] : [] };
+  const runsHot = (part: string) => fs.some((f) => (f.severity === "warn" || f.severity === "bad") && aboutItsHeat[part].includes(f.id));
 
   // Processor
   const ct = cpuTemp(snap);
@@ -148,7 +151,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     name: inv.cpu.name, type: laptop ? "Processor" : "Processor and cooler", modelSource: "generic",
     temp: round(ct?.value), tempMax: ct ? round(Math.max(dayMax[ct.id] ?? 0, ct.value ?? 0)) : undefined, limit: cpuLim,
     load: round(cpuLoad?.value), clock: ghz(cpuClock), ...(inv.cpu.maxClockMhz ? { baseMhz: inv.cpu.maxClockMhz } : {}), fan: laptop ? undefined : round(cpuFan?.value),
-    warn: warnPart.has("cpu"),
+    warn: runsHot("cpu"),
     specs: [["Cores", `${inv.cpu.cores} cores, ${inv.cpu.threads} threads`], // Windows' MaxClockSpeed is the rated (base) clock, not the boost the chip reaches under load.
       ...(inv.cpu.maxClockMhz ? [["Base speed", ghz(inv.cpu.maxClockMhz)!] as [string, string]] : []), ["Slows down at", `${cpuLim}°C`]],
     manual: [],
@@ -170,7 +173,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       maker: chipMaker[dgpu.vendor], model: dgpu.name.replace(/\s*\((TM|R)\)/gi, "").replace(/^(NVIDIA|AMD|Intel)\s+/i, ""),
       temp: round(gt?.value), tempMax: gt ? round(Math.max(dayMax[gt.id] ?? 0, gt.value ?? 0)) : undefined, limit: gLim, ...(gKnown ? {} : { limitGuess: true }),
       load: round(gpuLoad(snap, chip)?.value), clock: ghz(gpuSensor(snap, "clock", /core/i, chip)?.value),
-      fan: round(gpuSensor(snap, "fan", undefined, chip)?.value), warn: warnPart.has("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}),
+      fan: round(gpuSensor(snap, "fan", undefined, chip)?.value), warn: runsHot("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}),
       specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), gKnown ? ["Slows down at", `${gLim}°C`] as [string, string] : ["Usual limit", `About ${gLim}°C`] as [string, string],
         ...(builtIn ? [["Built-in graphics", builtIn.name.replace(/\((TM|R)\)|[®™]/gi, "").replace(/\s+/g, " ").trim()] as [string, string]] : [])],
       manual: [],
@@ -223,7 +226,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   };
 
   // Storage: the system drive
-  const disk = mainDrive(inv);
+  const disk = shownDrive;
   // The drive shown, not whichever drive reported first, and its own temperature: the figure Home, Logs and history give it.
   const st = mainDriveTemp(snap, disk?.model, disk?.number);
   if (disk) {
@@ -231,7 +234,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     const others = inv.disks.filter((d) => d !== disk);
     parts.ssd = {
       name: driveName(disk), type: "Storage", modelSource: "generic", temp: round(st?.value), tempMax: st ? round(Math.max(dayMax[st.id] ?? 0, st.value ?? 0)) : undefined,
-      warn: warnPart.has("ssd"), ...(driveFrom ? { recordedFrom: driveFrom } : {}),
+      warn: runsHot("ssd"), ...(driveFrom ? { recordedFrom: driveFrom } : {}),
       specs: [
         ["Size", spaceText(diskSpaceGb(disk.sizeGb))],
         ["Type", mediaText[disk.media]],
@@ -276,7 +279,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     if (b) {
       const wear = b.designWh && b.fullWh ? Math.round((b.fullWh / b.designWh) * 100) : undefined;
       parts.battery = {
-        name: b.designWh ? `${Math.round(b.designWh)} Wh battery` : "Battery", type: "Battery", modelSource: "generic", warn: warnPart.has("battery"),
+        name: b.designWh ? `${Math.round(b.designWh)} Wh battery` : "Battery", type: "Battery", modelSource: "generic",
         specs: [...(wear != null ? [["Capacity now", `${b.fullWh!.toFixed(1)} Wh of ${Math.round(b.designWh! * 10) / 10} Wh (${wear}%)`] as [string, string]] : []), ...(b.cycles != null ? [["Cycles", String(b.cycles)] as [string, string]] : [])],
         manual: [],
       };
