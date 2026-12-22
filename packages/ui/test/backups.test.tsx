@@ -46,21 +46,21 @@ describe("Backups and recovery", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Nothing on this tab needs a look" })).toBeTruthy();
   }, 20_000);
 
-  it("turns on File History to the second drive on Rig's card, and the verdict turns to backed up", async () => {
+  it("turns on File History to the second drive on Rig's card, and the verdict says it is on but not yet a backup", async () => {
     const client = await openSafety();
-    const pick = await screen.findByRole("button", { name: "Turn on File History to D: Games, 1,914 GB free" }, { timeout: 4000 });
+    const pick = await screen.findByRole("button", { name: "Turn on File History to D: Games, 1.9 TB free" }, { timeout: 4000 });
     expect(pick.textContent).toContain("inside this PC");
     fireEvent.click(pick);
     expect(pick.getAttribute("aria-pressed")).toBe("true");
     const card = within(await screen.findByRole("region", { name: "Turn on File History to D:" }, { timeout: 4000 }));
     await waitFor(() => expect(card.getByText("File History:")).toBeTruthy());
     expect(card.getByText("Never set up")).toBeTruthy();
-    expect(card.getByText("D:\\ (Games), 1,914 GB free")).toBeTruthy();
+    expect(card.getByText("D:\\ (Games), 1.9 TB free")).toBeTruthy();
     expect(card.getByText(/it keeps your files safe when the drive Windows is on fails, but not from theft, a fire or a power surge/)).toBeTruthy();
     await apply(card);
-    expect(await screen.findByRole("heading", { level: 2, name: "Your files are backed up" }, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "File History is on, with no copy seen yet" }, { timeout: 4000 })).toBeTruthy();
     const cs = await cells();
-    expect(within(cellOf(cs, "Documents")).getByText("File History to D:")).toBeTruthy();
+    expect(within(cellOf(cs, "Documents")).getByText("File History to D:, no copy seen yet")).toBeTruthy();
     expect(screen.getByText("On · copying to D: · first copy within the hour")).toBeTruthy();
     expect((await client.changes("demo-atlas"))[0]).toMatchObject({ title: "Turned on File History to D:", tier: 1 });
     // Undo turns it off again, and says the copies stay.

@@ -166,7 +166,7 @@ const driveFull: AlertRule = {
       id, part: "ssd", severity: free < DRIVE_CRITICAL ? "bad" : "warn",
       title: `Drive ${v.letter} is nearly full`,
       detail: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. Windows slows down and updates can fail when a drive is this full.`,
-      ask: `Drive ${v.letter} only has ${round(v.freeGb)} GB free. What can I safely remove?`,
+      ask: `Drive ${v.letter} only has ${spaceText(v.freeGb)} free. What can I safely remove?`,
       covers: [`vol-${v.letter}`],
       figure: { value: round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: round(v.sizeGb) } },
     }];

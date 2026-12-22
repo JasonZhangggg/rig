@@ -1,7 +1,7 @@
 // Backups and recovery: the Safety tab's verdict and grid from the safety facts, the drives File History could use, and
 // the three ops' rules (File History, Windows Backup, the restart into recovery options).
 import { describe, expect, it } from "vitest";
-import { backupDrives, backupView, checkStep, fileHistoryLine, nativeRows, stepsTitle, type DriveMap, type SecurityFacts, type Step } from "../src";
+import { agoText, backupDrives, backupView, checkStep, fileHistoryLine, nativeRows, recoveryRows, safetyRows, stepsTitle, type DriveMap, type SecurityFacts, type Step } from "../src";
 
 const now = new Date(2026, 11, 21, 12).getTime();
 const day = 864e5;
@@ -48,6 +48,82 @@ describe("is anything backing this PC up", () => {
       { letter: "E", label: "Backup Plus", freeGb: 3000, sizeGb: 100, external: true },
       { letter: "D", label: "Games", freeGb: 1914, sizeGb: 3726, external: false },
     ]);
+  });
+});
+
+describe("what would be lost, exactly", () => {
+  const drives = [{ model: "x", media: "ssd", sizeGb: 465, volumes: ["C:"], system: true, fills: [{ kind: "files", label: "Your files", gb: 120 }], health: { sev: "ok", text: "" }, unknown: [], usedGb: 300 }] as DriveMap[];
+  /** The card, the row above it and the "If a drive died" row, which have to say the same. */
+  const said = (b: SecurityFacts["backup"]) => {
+    const s = sec(b), v = backupView(s, now);
+    const row = safetyRows(s, now).find((r) => r.id === "backup")!, dead = recoveryRows(s, drives, now).find((r) => r.id === "drive")!;
+    return { v, row, dead, states: [v.verdict, row.state, dead.state], yours: v.rows.slice(0, 4).map((r) => r.state) };
+  };
+  const E = "E:\\", old = now - 200 * day, oldDay = agoText(old, now);
+
+  it("File History off: an old copy isn't a backup", () => {
+    const x = said({ oneDrive: [], fileHistoryAt: old, fileHistory: { state: "off" }, images: [] });
+    expect(x.states).toEqual(["not", "none", "none"]);
+    expect(x.yours).toEqual(["no", "no", "no", "no"]);
+    expect(x.v.line).toBe(`File History is off, last copy ${oldDay}. Anything you changed or added since would be gone if this drive failed.`);
+    expect(x.row.line).toBe(`File History is off, last copy ${oldDay}`);
+    expect(x.row.why).toMatch(/^Anything you changed or added since would be gone/);
+    // Off yesterday is off too, however fresh its last copy.
+    expect(said({ oneDrive: [], fileHistoryAt: now - day, fileHistory: { state: "off" } }).states).toEqual(["not", "none", "none"]);
+  });
+
+  it("File History behind: says since when, and doesn't promise your files are safe", () => {
+    const x = said({ oneDrive: [], fileHistoryAt: now - 20 * day, fileHistory: { state: "on", target: E }, images: [] });
+    expect(x.states).toEqual(["partly", "part", "part"]);
+    expect(x.v.head).toBe("Your backup is out of date");
+    expect(x.v.line).toBe("File History last copied 20 days ago: plug in its drive so it catches up. Anything you changed or added since would be gone if this drive failed.");
+    expect(x.row).toMatchObject({ line: "File History last copied 20 days ago", why: x.v.line });
+    expect(x.dead.why).toContain(x.v.line);
+    // OneDrive still keeps its folder whole while File History is behind.
+    const both = said({ oneDrive: ["Documents"], fileHistoryAt: now - 20 * day, fileHistory: { state: "on", target: E } });
+    expect(both.v.rows.slice(0, 4).map((r) => [r.state, r.by])).toEqual([["yes", "OneDrive"], ["part", "File History to E:, 20 days ago"], ["part", "File History to E:, 20 days ago"], ["part", "File History to E:, 20 days ago"]]);
+    expect(both.v.line).toMatch(/would be gone if this drive failed, except what OneDrive keeps\.$/);
+  });
+
+  it("one folder on OneDrive: names everything that has no copy, in all three places", () => {
+    const x = said({ oneDrive: ["Documents"], fileHistory: { state: "none" }, images: [] });
+    expect(x.states).toEqual(["partly", "part", "part"]);
+    expect(x.yours).toEqual(["yes", "no", "no", "no"]);
+    expect(x.row).toMatchObject({ line: "OneDrive keeps Documents", why: "Desktop, Pictures, your other folders and Windows itself have no copy anywhere else." });
+    expect(x.dead.why).toBe("Windows, apps and games can be put back. OneDrive keeps Documents. Desktop, Pictures, your other folders and Windows itself have no copy anywhere else.");
+  });
+
+  it("all three folders on OneDrive still leaves the rest", () => {
+    const x = said({ oneDrive: ["Desktop", "Documents", "Pictures"], fileHistory: { state: "none" }, images: [] });
+    expect(x.states).toEqual(["partly", "part", "part"]);
+    expect(x.v.line).toBe("Your other folders and Windows itself have no copy anywhere else.");
+  });
+
+  it("File History just turned on isn't called a backup until Rig sees a copy", () => {
+    const x = said({ oneDrive: [], fileHistory: { state: "on", target: E }, images: [] });
+    expect(x.states).toEqual(["partly", "part", "part"]);
+    expect(x.v.head).toBe("File History is on, with no copy seen yet");
+    expect(x.v.line).toMatch(/don't count on it until it has/);
+  });
+
+  it("a system image alone holds your files as they were, no newer", () => {
+    const x = said({ oneDrive: [], fileHistory: { state: "none" }, images: [{ drive: "E:", at: now - 40 * day }] });
+    expect(x.states).toEqual(["partly", "part", "part"]);
+    expect(x.v.head).toBe("Only a system image has your files");
+    expect(x.v.line).toBe(`The system image is from ${agoText(now - 40 * day, now)}. Anything you changed or added since would be gone if this drive failed.`);
+  });
+
+  it("OneDrive not read: says it can't tell, not that your files are unprotected", () => {
+    const x = said({ fileHistory: { state: "none" }, images: [] });
+    expect(x.states).toEqual(["unknown", "unknown", "unknown"]);
+    expect(x.v.line).toBe("It couldn't read which folders OneDrive keeps, and saw no File History or system image.");
+  });
+
+  it("File History copying is the one that says a failed drive doesn't take your files", () => {
+    const x = said({ oneDrive: [], fileHistoryAt: now - day, fileHistory: { state: "on", target: E }, images: [] });
+    expect(x.states).toEqual(["backedUp", "ok", "ok"]);
+    expect(x.row.why).toBe(x.v.line);
+    expect(x.dead.why).toBe("Windows, apps and games can be put back. File History copied your files yesterday, so you'd lose only what changed since.");
   });
 });
 

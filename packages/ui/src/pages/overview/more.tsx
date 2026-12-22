@@ -484,7 +484,9 @@ export function SafetyWidget(props: WidgetProps) {
   // The four rows, and any recovery row that needs a look, so the count is the Safety tab's.
   const four = safetyRows(pc.security, now, pc.kind);
   const recovery = recoveryRows(pc.security, pc.drives, now, pc.kind);
-  const rows = [...four, ...recovery.filter((r) => r.state === "look")];
+  // What needs a look comes first, so it's never the row that doesn't fit.
+  const look = [...four, ...recovery].filter((r) => r.state === "look");
+  const rows = [...look, ...four.filter((r) => r.state !== "look")];
   const summary = safetySummary([...four, ...recovery]);
   const lines: Line[] = rows.map((r) => ({
     key: r.id, title: r.title, meta: r.line,

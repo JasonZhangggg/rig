@@ -42,7 +42,7 @@ describe("safe and up to date", () => {
     location.hash = "safety";
     render(<RigApp client={new DemoClient()} />);
     const rows = await rowsOf();
-    expect(within(rows[0]).getByText("Last update yesterday, restart to finish it")).toBeTruthy();
+    expect(within(rows[0]).getByText("Last update yesterday, restart to finish it, 3 updates waiting")).toBeTruthy();
     // Whether the restart matters is said on the row, not behind Details: a row with nothing to do has no Details.
     expect(within(rows[0]).getByText(/Restart when it suits you\./)).toBeTruthy();
     expect(within(rows[0]).getByText("Fine:")).toBeTruthy();
@@ -94,13 +94,15 @@ describe("safe and up to date", () => {
     const [restore] = within(await screen.findByRole("list", { name: "Backups and recovery" })).getAllByRole("listitem");
     expect(within(restore).getByText("Off")).toBeTruthy();
     expect(within(restore).getByText("System Protection is off for C:")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
+    // Its updates are paused too, and the row says so as the Windows Update list lower down does.
+    expect(screen.getByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
+    expect(within((await rowsOf())[0]).getByText(/^Paused until .+, 2 updates waiting$/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Details: Restore points" }));
     expect(screen.getByText(/select drive C:, choose Configure, then Turn on system protection\./)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Ask about restore points" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask Rig about these" }));
     const side = await screen.findByRole("complementary", { name: "Ask" });
     expect(location.hash).toBe("#safety");
-    expect((await within(side).findAllByText(/System Protection is off for C: on my laptop/)).length).toBeGreaterThan(0);
+    expect((await within(side).findAllByText(/^Is Comet safe and up to date\?/)).length).toBeGreaterThan(0);
   });
 
   it("shows the Home widget when it's added, and opens the Safety tab from a row", async () => {
@@ -122,13 +124,15 @@ describe("safe and up to date", () => {
     render(<RigApp client={new DemoClient()} />);
     const head = await screen.findByRole("heading", { name: "Safe and up to date" });
     const widget = head.closest("section")!;
-    expect(within(widget).getByText(/^One thing needs a look/)).toBeTruthy();
+    expect(within(widget).getByText(/^2 things need a look/)).toBeTruthy();
+    // They lead the list, so the row that needs a look is never the one left out for room.
+    expect(within(widget).getAllByRole("button").slice(0, 2).map((b) => b.getAttribute("data-sev"))).toEqual(["warn", "warn"]);
     const restore = await within(widget).findByRole("button", { name: /^Restore points/ });
     expect(restore.textContent).toContain("System Protection is off for C:");
     expect(restore.getAttribute("data-sev")).toBe("warn");
     fireEvent.click(restore);
     await waitFor(() => expect(location.hash).toBe("#safety"));
-    expect(await screen.findByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
   });
 
   it("isn't on a new Home, and the problem still shows in Things to look at", async () => {

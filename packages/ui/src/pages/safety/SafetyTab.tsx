@@ -23,8 +23,8 @@ import { Checkup } from "./Checkup";
 import { Backups } from "./Backups";
 
 /** Each row's state for a screen reader, said before its title: the chip and grey line say the same on screen. */
-const markLabel: Record<SafetyState, string> = { ok: "Fine:", look: "Needs a look:", none: "Nothing set up:", unknown: "Not read:" };
-const markOf: Record<SafetyState, Mark> = { ok: "dot", look: "look", none: "hollow", unknown: "hollow" };
+const markLabel: Record<SafetyState, string> = { ok: "Fine:", look: "Needs a look:", part: "Partly:", none: "Nothing set up:", unknown: "Not read:" };
+const markOf: Record<SafetyState, Mark> = { ok: "dot", look: "look", part: "hollow", none: "hollow", unknown: "hollow" };
 
 /** "Nothing needs a look, checked 5 minutes ago". On the website the age is how old the PC's last upload is. */
 export function safetyHead(readAt: number | undefined, summary: string, now = Date.now()) {

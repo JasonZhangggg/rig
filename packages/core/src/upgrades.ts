@@ -34,7 +34,7 @@ export function suggestUpgrades(inv: Inventory): Upgrade[] {
   const total = inv.volumes.reduce((n, v) => n + v.sizeGb, 0);
   const free = inv.volumes.reduce((n, v) => n + v.freeGb, 0);
   if (total > 0) {
-    const gain = free / total < 0.25 ? `Only ${Math.round(free)} GB free now` : "More room for games and files";
+    const gain = free / total < 0.25 ? `Only ${spaceText(free)} free now` : "More room for games and files";
     // Another NVMe drive fits only where Rig knows of a free M.2 slot, the same count Upgrades and the board use.
     const f = hardwareFacts(inv);
     const freeM2 = f.board.m2Slots != null ? f.board.m2Slots - f.storage.nvme : undefined;
