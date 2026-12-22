@@ -9,14 +9,16 @@ const out = process.env.OUT ?? "shots";
 const video = mode === "video";
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 let ctx, p, t0 = 0, cut = 0;
+// A time zone where it's mid-afternoon now, so the greeting and the times read like a day of use. (A fake clock would
+// stop the 3D view's frames.) Etc/GMT-N is N hours ahead of UTC.
+const ahead = ((15 - new Date().getUTCHours() + 36) % 24) - 12;
+const AFTERNOON = ahead === 0 ? "Etc/GMT" : `Etc/GMT${ahead > 0 ? "-" : "+"}${Math.abs(ahead)}`;
 const SIZE = video ? { width: 1280, height: 800 } : { width: 1440, height: 900 };
 
 /** A fresh context and page on one demo PC, in the run's colour scheme. */
 async function open(pc, query = "?demo") {
   if (ctx) await ctx.close();
-  ctx = await b.newContext({ viewport: SIZE, deviceScaleFactor: 1, colorScheme: scheme, locale: "en-US", timezoneId: "America/New_York", ...(video ? { recordVideo: { dir: `${out}/.video`, size: SIZE } } : {}) });
-  // An afternoon on the PC's clock, so the greeting and the times read like a day of use. Time still runs.
-  await ctx.clock.install({ time: new Date("2026-12-21T15:10:00-05:00") });
+  ctx = await b.newContext({ viewport: SIZE, deviceScaleFactor: 1, colorScheme: scheme, locale: "en-US", timezoneId: AFTERNOON, ...(video ? { recordVideo: { dir: `${out}/.video`, size: SIZE } } : {}) });
   await ctx.addInitScript(([theme, pc]) => { try { localStorage.setItem("rig.appearance.v1", JSON.stringify({ theme })); localStorage.setItem("rig.pc", pc); } catch {} }, [scheme, pc]);
   p = await ctx.newPage();
   t0 = Date.now();
@@ -31,7 +33,7 @@ async function open(pc, query = "?demo") {
   } };
 }
 const page = () => p;
-const shot = async (name, opts = {}) => { await p.screenshot({ path: `${out}/${prefix}-${name}.png`, animations: "disabled", ...opts }); console.log("shot", prefix, name); };
+const shot = async (name, opts = {}) => { await p.screenshot({ path: `${out}/${name}.png`, animations: "disabled", ...opts }); console.log("shot", prefix, name); };
 /** The element with a margin round it. A tall one gets a taller window for the shot, so an inner scroller (the Ask
  *  panel) shows all of it too; the window goes back after. */
 async function crop(name, loc, m = 16, minHeight = 0) {
@@ -140,7 +142,7 @@ async function newChat() {
 }
 {
   const { go } = await open("demo-atlas");
-  await step("ask-admin", async () => {
+  await step("ask", async () => {
     await go("#chat", 8000);
     await newChat();
     await send("Which Windows features are on?");
@@ -150,21 +152,7 @@ async function newChat() {
     await card.getByRole("button", { name: "Look" }).click();
     await p.getByText(/WSL (isn't on yet|is ready to use)/).first().waitFor({ timeout: 20000 });
     await wait(2500);
-    await shot("ask-admin");
-    await card.evaluate((e) => e.scrollIntoView({ block: "start" }));
-    await wait(800);
-    await shot("ask-admin-card");
-  });
-}
-{
-  const { go } = await open("demo-atlas");
-  await step("ask-watch", async () => {
-    await go("#chat", 8000);
-    await newChat();
-    await send("Tell me if my screen goes black again");
-    await p.getByText(/I'll watch for/).first().waitFor({ timeout: 20000 });
-    await wait(2500);
-    await shot("ask-watch");
+    await shot("ask");
   });
 }
 {
