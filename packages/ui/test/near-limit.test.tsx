@@ -51,6 +51,22 @@ describe("the graphics card's close-up", { timeout: 20000 }, () => {
     expect(near.group.getByText("Core near its limit")).toBeTruthy();
   });
 
+  it("says the readings paused, and nothing about how near it is now, once they stop", async () => {
+    // "Now, Core near its limit" stayed up in amber from readings that had stopped twenty minutes before.
+    const { core, group } = await now((pc) => ({ ...cardAt(88)(pc), pausedSince: new Date(Date.now() - 20 * 60_000).toISOString() }));
+    expect(core.classList.contains("is-warm")).toBe(false);
+    expect(group.getByText("Last reading")).toBeTruthy();
+    expect(group.getByText(/^Readings paused since /)).toBeTruthy();
+    expect(group.queryByText(/near its limit/)).toBeNull();
+    expect(group.getByText(/^It was drawing /)).toBeTruthy();
+  });
+
+  it("stays amber a little under the line while Things to look at still says so", async () => {
+    const issue = { id: "gpu-warm", severity: "warn" as const, title: "Graphics card is near its limit at 84°C", body: "", action: "Ask about it", go: "chat" as const, part: "gpu" };
+    const { core } = await now((pc) => ({ ...cardAt(82)(pc), issues: [issue] }));
+    expect(core.getAttribute("aria-label")).toBe("Core: 82°C, near its limit");
+  });
+
   it("never turns amber against a limit Rig only guessed", async () => {
     const { core, group } = await now(cardAt(89, { limit: 88, limitGuess: true }));
     expect(core.getAttribute("aria-label")).toBe("Core: 89°C, warm");

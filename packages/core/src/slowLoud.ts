@@ -8,6 +8,7 @@ import type { HistoryPoint, Issue, PC, Route } from "./model";
 import type { ProcessUse } from "./recordings";
 import { findApp, type RunningApp } from "./running";
 import { graphicsWord, machineWord } from "./machineWord";
+import { pausedLabel } from "./seen";
 import { ignoresDuty } from "./fanRole";
 import { fanCurve } from "./fansNow";
 import { limitText } from "./limits";
@@ -158,6 +159,7 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
   const parts = pc.parts ?? {};
   const cpu = parts.cpu, gpu = parts.gpu, ram = parts.ram;
   const laptop = pc.kind === "laptop";
+  const paused = pausedLabel(pc, now);
   const word = machineWord(pc.kind);
   const issues = pc.issues ?? [];
   const issue = (...ids: string[]) => issues.find((i) => ids.includes(i.id));
@@ -472,6 +474,6 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
   return {
     headline, calm: !top, loud, causes: causes.map(({ score: _s, noisy: _n, ...c }) => c), checked,
     appsNote: processes === null ? `The list of apps needs the Rig app open on ${pc.name}.` : undefined,
-    asOf: pc.online ? undefined : `From ${pc.name}'s last readings.`,
+    asOf: !pc.online ? `From ${pc.name}'s last readings.` : paused ? `${paused}, so this is from then.` : undefined,
   };
 }

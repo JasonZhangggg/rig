@@ -1,7 +1,7 @@
 import { useMemo, type CSSProperties } from "react";
 import { cpuLive, type Part } from "@rig/core";
 import { useApp, useTemp } from "../../state";
-import { cpuHotFrom } from "../../heatWords";
+import { cpuHotFrom, lastOnly } from "../../heatWords";
 import { useTip } from "../../components/Tip";
 import { Fold } from "../board/BoardUsage";
 
@@ -24,9 +24,9 @@ export function CpuNow({ part }: { part: Part }) {
   const busiest = Math.max(...live.cores.map((c) => c.load ?? 0));
   const count = warm.length
     ? <span className="bu-count is-warm">{warm.length === 1 ? `${warm[0].label} near its limit` : `${warm.length} cores near their limit`}</span>
-    : <span className="num bu-count">Busiest {busiest}%</span>;
+    : <span className="num bu-count">Busiest {busiest}%{lastOnly(pc) && " at the last reading"}</span>;
   return (
-    <ul className="bu-groups" aria-label="Processor now">
+    <ul className="bu-groups" aria-label={lastOnly(pc) ? "Processor at the last reading" : "Processor now"}>
       <Fold id="cpu-now" title="Cores" count={count} cells={
         <div className="bu-cells cpu-cores">
           {live.cores.map((c) => {

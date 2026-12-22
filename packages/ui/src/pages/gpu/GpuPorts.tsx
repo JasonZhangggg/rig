@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { cardLive, fixSteps, outputKindName, type CardLive, type CardUse, type GpuPorts as Ports, type OutputState, type ScreenOn, type gpuPowerOptions } from "@rig/core";
+import { cardLive, fixSteps, outputKindName, type CardLive, type CardUse, type GpuPorts as Ports, type OutputState, type ScreenOn, type gpuPowerOptions, pausedLabel } from "@rig/core";
 import { gpuStage, useCard, useGpuPointed } from "./gpuStage";
 import { CardModel, layoutName } from "./CardPick";
 import { useActions, useApp, useMachineWord, useTemp } from "../../state";
-import { heatWords } from "../../heatWords";
+import { heatWords, hotNow, lastOnly } from "../../heatWords";
 import { useTip } from "../../components/Tip";
 import { Fold, revealRow } from "../board/BoardUsage";
 
@@ -202,6 +202,9 @@ function PowerOptions({ o, fold }: { o: ReturnType<typeof gpuPowerOptions>; fold
   );
 }
 
+/** The findings about each of the card's temperatures (health.ts, diagnose.ts). */
+const FINDINGS = { core: ["gpu-warm", "gpu-hot"], hotspot: ["gpu-hotspot-hot"], memory: ["gpu-vram-hot"] };
+
 /** The card as it runs now: temperatures, fans, power and its link, from the PC's readings. The fans spin to match on the card. */
 function useCardLive(plugs: Ports["power"] | undefined): CardLive {
   const { pc } = useApp();
@@ -223,17 +226,19 @@ const rpm = (n: number) => n.toLocaleString("en-US");
 function Live({ live, fold }: { live: CardLive; fold: FoldState }) {
   const t = useTip();
   const temp = useTemp();
-  const { temps, fans, power, link } = live;
+  const { pc } = useApp();
+  const { fans, power, link } = live, last = lastOnly(pc);
+  const temps = live.temps.map((x) => ({ ...x, hot: hotNow(pc, x.hot, ...FINDINGS[x.key]) }));
   if (!temps.length && !fans.length && !power && !link) return null;
   const words = temps.map(heatWords);
   const warm = temps.filter((_, i) => words[i].look);
   const count = warm.length
     ? <span className="bu-count is-warm">{warm.map((x) => x.short).join(", ")} near {warm.length > 1 ? "their limits" : "its limit"}</span>
-    : <span className="bu-count faint">Normal</span>;
+    : <span className="bu-count faint">{last ? pausedLabel(pc) : "Normal"}</span>;
   const turning = fans.filter((f) => f > 0);
   const share = power?.limit ? power.watts / power.limit : undefined;
   return (
-    <Fold id="gp-live" title="Now" count={count} open={fold.isOpen("live")} onToggle={() => fold.toggle("live")}
+    <Fold id="gp-live" title={last ? "Last reading" : "Now"} count={count} open={fold.isOpen("live")} onToggle={() => fold.toggle("live")}
       cells={
         <div className="bu-cells">
           {temps.map((x, i) => {
@@ -267,7 +272,7 @@ function Live({ live, fold }: { live: CardLive; fold: FoldState }) {
           <span style={{ width: `${Math.min(100, Math.round(share! * 100))}%` }} className={share! >= 0.9 ? "is-warm" : ""} />
         </div>
       )}
-      {power && <p className="bu-note">{power.limit ? `Drawing ${power.watts} W. Its power plugs and the slot can give ${power.limit} W together.` : `Drawing ${power.watts} W.`}</p>}
+      {power && <p className="bu-note">{power.limit ? `${last ? "It was drawing" : "Drawing"} ${power.watts} W. Its power plugs and the slot can give ${power.limit} W together.` : `${last ? "It was drawing" : "Drawing"} ${power.watts} W.`}</p>}
       {fans.length > 0 && !turning.length && <p className="bu-note">The fans are stopped. Most cards keep them off until the card warms up.</p>}
       {link && <p className={`bu-note${link.slow ? " is-warm" : ""}`}><b>Slot speed {link.words}.</b> {link.says}</p>}
     </Fold>

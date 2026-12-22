@@ -4,10 +4,10 @@ import { reducedMotion } from "../../appearance";
 import { Close } from "../../components/common";
 import { useManuals } from "../../manuals/useManuals";
 import { openManual } from "../../manuals/viewerState";
-import { useActions, useApp, useData, useStillPC, useTemp } from "../../state";
+import { useActions, useApp, useData, useStillPC, useTemp, useAppSelector } from "../../state";
 import { askAboutSlot, boardStage, useBoardFocused, useBoardPointed, useBoardShape } from "./boardStage";
 import { describe, useBoardChecks, useBoardHeat, useUsage } from "./BoardView";
-import { heatWords } from "../../heatWords";
+import { heatWords, lastOnly } from "../../heatWords";
 import { useTip, type TipContent } from "../../components/Tip";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
@@ -314,11 +314,11 @@ function Heat({ heat, pointed }: { heat: HeatSpot[]; pointed: string | null }) {
   const t = useTip();
   const temp = useTemp();
   const ids = heat.flatMap((h) => h.items);
-  const words = heat.map(heatWords);
+  const words = heat.map(heatWords), last = useAppSelector((c) => lastOnly(c.pc), Object.is);
   const warm = heat.filter((_, i) => words[i].look);
   const count = warm.length
     ? <span className="bu-count is-warm">{warm.map((h) => h.short).join(", ")} near {warm.length > 1 ? "their limits" : "its limit"}</span>
-    : <span className="bu-count faint">Normal</span>;
+    : <span className="bu-count faint">{last ? "At the last reading" : "Normal"}</span>;
   return (
     <Fold id="bu-heat" title="Heat" count={count} lit={pointed != null && ids.includes(pointed)}
       onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
