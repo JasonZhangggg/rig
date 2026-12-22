@@ -27,7 +27,7 @@ public static class Boots
 
     static long Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-    /// The last read, newest first, or null before the first one finishes or when Windows won't let Rig read the log.
+    /// The last read, newest first, with a fresh one started when it's old, or null before the first one finishes or when Windows won't let Rig read the log.
     public static List<BootTime>? Read()
     {
         Task t;
@@ -35,6 +35,8 @@ public static class Boots
         {
             if (last != null && Now() - lastAt < KeepMs) return last;
             running ??= Task.Run(Refresh);
+            // Only the first read is waited for: the temperatures come over the same pipe.
+            if (last != null) return last;
             t = running;
         }
         try { t.Wait(2_000); } catch { }

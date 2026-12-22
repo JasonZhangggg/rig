@@ -176,6 +176,9 @@ public static class WindowsUpdates
     static bool running;
     static UpdateList? last;
     static string? error;
+    static long triedAt;
+    /// A quiet read that failed is tried again after this long.
+    const long RetryMs = 60 * 60_000;
 
     /// Starts a read when asked and none is running, then says whether one is running and gives the last one finished.
     public static JsonObject Read(bool start, bool online)
@@ -195,7 +198,7 @@ public static class WindowsUpdates
     {
         lock (gate)
         {
-            if (!running && (last == null || DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - last.CheckedAt > age.TotalMilliseconds) && error == null) Begin(false);
+            if (!running && (last == null || DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - last.CheckedAt > age.TotalMilliseconds) && (error == null || DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - triedAt > RetryMs)) Begin(false);
             return last;
         }
     }
@@ -206,6 +209,7 @@ public static class WindowsUpdates
     static void Begin(bool online)
     {
         running = true;
+        triedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         new Thread(() => Run(online)) { IsBackground = true, Name = "Rig Windows Update read" }.Start();
     }
 
