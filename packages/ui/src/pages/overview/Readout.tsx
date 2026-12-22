@@ -14,7 +14,7 @@ export function useVerdict() {
   const known = scored(pc);
   const bad = open.filter((i) => i.severity === "bad");
   const more = open.length - 1;
-  // With no readings coming in, how it's doing now isn't known, so that leads unless a problem that doesn't need them does.
+  // With no readings coming in, how it's doing now isn't known, so that leads; after a problem that doesn't need them, it closes.
   const paused = pausedLabel(pc);
   const lead = !pc.online ? `${pc.name} is offline`
     : bad.length ? `${pc.name} needs a look`
@@ -24,7 +24,7 @@ export function useVerdict() {
     : `${pc.name} is running well`;
   const rest = !pc.online ? seenLabel(pc)
     // The worst one by name, since that's what the person came to find out; the list says the rest.
-    : bad.length ? `${inUnit(open[0].title)}${more ? `. ${more === 1 ? "One more thing needs" : `${more} more things need`} a look` : ""}`
+    : bad.length ? `${inUnit(open[0].title)}${more ? `. ${more === 1 ? "One more thing needs" : `${more} more things need`} a look` : ""}${paused ? `. ${paused}` : ""}`
     : open.length === 0 ? (paused ? "Nothing else needs a look" : "Nothing needs a look")
     : open.length === 1 ? "One thing needs a look"
     : `${open.length} things need a look`;

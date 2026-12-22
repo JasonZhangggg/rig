@@ -33,6 +33,16 @@ describe("Readings that stopped", () => {
     expect(words()).not.toContain("Right now");
   });
 
+  it("Home says it beside a problem that doesn't need the readings", async () => {
+    class Failing extends DemoClient {
+      override watch(id: string, cb: (pc: PC) => void) {
+        return super.watch(id, (pc) => cb({ ...stop(pc), issues: [{ id: "disk-status-x", severity: "bad", title: "Windows says a drive is failing", body: "", action: "See upgrades", go: "upgrades" }] }));
+      }
+    }
+    render(<RigApp client={new Failing()} />);
+    await waitFor(() => expect(document.querySelector(".f-verdict")!.textContent).toBe(`Atlas needs a look. Windows says a drive is failing. ${said}.`));
+  });
+
   it("My PC and a part's page say it too", async () => {
     location.hash = "#pc";
     render(<RigApp client={new Paused()} />);
