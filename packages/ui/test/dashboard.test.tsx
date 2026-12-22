@@ -47,6 +47,19 @@ describe("customizing Home", () => {
     }
   });
 
+  // The PC is on screen before the account is, so every start drew the layout Home comes with, then the person's own.
+  it("starts with the person's own Home, while Rig still reads which account is signed in", async () => {
+    await customize();
+    fireEvent.click(screen.getByRole("button", { name: "Hide Fans" }));
+    await waitFor(() => expect(stored().widgets.find((w: { kind: string }) => w.kind === "fans").hidden).toBe(true));
+    cleanup();
+    class Slow extends DemoClient { override account() { return new Promise<never>(() => {}); } }
+    render(<RigApp client={new Slow()} />);
+    await screen.findByText(/Things to look at/i);
+    expect(document.querySelector('[data-kind="temps"]')).not.toBeNull();
+    expect(document.querySelector('[data-kind="fans"]')).toBeNull();
+  });
+
   it("moves a widget with the arrow keys and resizes it with shift, saying what changed", async () => {
     await customize();
     expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 8 of 9");

@@ -12,7 +12,7 @@ import { DashOptions, ResetConfirm, WidgetOptions, type Place } from "./overview
 import { DayByDay } from "./overview/DayByDay";
 import { Popover } from "./overview/Popover";
 import { TempsCard, type TempsStyle } from "./overview/TempsCard";
-import { dashboardKey, useDashboard } from "./overview/useDashboard";
+import { dashboardKey, useDashboard, useDashboardOwner } from "./overview/useDashboard";
 import { WeekCard, type PlayStyle } from "./overview/WeekCard";
 import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, LogsWidget, ManualsWidget, SafetyWidget, TrendWidget, UpgradeWidget } from "./overview/more";
 import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, type TileBox } from "./overview/widgets";
@@ -110,7 +110,7 @@ export function Overview() {
   // The week couldn't be read, which isn't a PC Rig is still learning: the cards that show it say so.
   const unread = read.state === "failed" ? read : undefined;
   const week = useWeekInsights(pc, points);
-  const board = useDashboard(dashboardKey(data.account?.id ?? pc.id));
+  const board = useDashboard(dashboardKey(useDashboardOwner(data.account?.id, pc.id, data.pcs.length > 0)));
   const { dash } = board;
   const [editing, setEditing] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
