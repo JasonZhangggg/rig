@@ -585,7 +585,9 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
           // Bare header pins on a black base; fan headers have a wall on one side
           const cols = p.cols, rows = p.rows;
           const bw = cols * PITCH + 0.004, bh = rows * PITCH + 0.004;
-          g.add(span(-bw / 2, bw / 2, -bh / 2, bh / 2, 0, 0.025, black(), 0.003));
+          // Inside a fan header's white shell the base stops short of its sides.
+          const inset = it.kind === "fan" ? 0.002 : 0;
+          g.add(span(-bw / 2 + inset, bw / 2 - inset, -bh / 2 + inset, bh / 2 - inset, 0, 0.025, black(), 0.003));
           if (it.kind === "fan") {
             const wall = M("#f1f1ee", { rough: 0.55 });
             if (rows === 1) { g.add(span(-bw / 2, bw / 2, bh / 2, bh / 2 + 0.008, 0, 0.075, wall, 0.002)); g.add(span(-bw / 2, bw / 2, -bh / 2 - 0.004, bh / 2, 0, 0.026, wall, 0.002)); }
