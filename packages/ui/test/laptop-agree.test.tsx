@@ -47,12 +47,11 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       await open(pc);
       const home = degrees((await homeRow(/^Main drive$/)).querySelector(".pbp-now b")!.textContent);
       await openPart(/^Storage/);
-      // With a map of the drives, Windows' drive is first and its temperature is in its Details; without one, it's a figure.
+      // With a map of the drives, Windows' drive is first and its temperature is on its line; without one, it's a figure.
       const drives = screen.queryByRole("list", { name: "Drives" });
       let now: string | null | undefined;
       if (drives) {
-        fireEvent.click(within(drives).getAllByRole("button", { name: "What's on it" })[0]);
-        now = [...drives.querySelectorAll(".sm-health div")].find((d) => d.querySelector("dt")?.textContent === "Temperature")?.querySelector("dd")?.textContent;
+        now = drives.querySelector(".st-quiet")!.textContent!.match(/\d+°/)![0];
       } else {
         now = [...document.querySelectorAll(".live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")?.querySelector(".big")?.textContent;
       }

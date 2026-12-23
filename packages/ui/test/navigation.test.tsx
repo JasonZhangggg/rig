@@ -47,7 +47,7 @@ describe("navigation", () => {
     expect(settings.getAttribute("href")).toBe("#settings");
     fireEvent.click(settings);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Appearance" })).toBeTruthy();
     expect(screen.queryByRole("menu")).toBeNull();
     // On Settings, the account is marked as where you are, in the sidebar and in its menu.
     const account = screen.getByRole("button", { name: /^You .*account menu$/ });
@@ -68,7 +68,7 @@ describe("navigation", () => {
       fireEvent.click(menu.getByRole("menuitem", { name: /^Settings/ }));
       await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
       expect(location.hash).toBe("#settings");
-      expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+      expect(await screen.findByRole("heading", { level: 1, name: "Appearance" })).toBeTruthy();
       expect(screen.queryByRole("dialog", { name: "Main" })).toBeNull();
       // The page took the open menu's place in history, so Back goes to the page before, not the menu.
       expect(history.length).toBe(before + 1);
@@ -119,7 +119,7 @@ describe("navigation", () => {
     // Rig's own log file, asked for in plain words, leads to where its folder opens.
     fireEvent.change(search, { target: { value: "open logs folder" } });
     fireEvent.click(palette.getByRole("button", { name: /^About In Settings/ }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "About" })).toBeTruthy();
   });
 
   it("opens a part's own page when it's picked in Home's 3D view", async () => {

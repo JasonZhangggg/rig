@@ -32,6 +32,10 @@ describe("power.setting", () => {
   it("shows plugged in and battery, in minutes, names or percent", () => {
     expect(describeCall(pow("SUB_VIDEO", "VIDEOIDLE", 0, 300), null, [], { kind: "power.setting", ac: 600, dc: 5400 })).toEqual(["Turn off the screen after (plugged in / battery)", "10 minutes / 1 hour 30 minutes", "Never / 5 minutes"]);
     expect(describeCall(pow(...usb, 0, 0), null)).toEqual(["USB selective suspend (plugged in / battery)", NOT_READ, "Off / same"]);
+    // On a PC with no battery there's one value to say, unless the battery's is all that changes.
+    expect(describeCall(pow("SUB_VIDEO", "VIDEOIDLE", 0, 300), null, [], { kind: "power.setting", ac: 600, dc: 5400 }, true)).toEqual(["Turn off the screen after", "10 minutes", "Never"]);
+    expect(describeCall(pow(...usb, 0, 0), null, [], undefined, true)).toEqual(["USB selective suspend", NOT_READ, "Off"]);
+    expect(describeCall(pow("SUB_VIDEO", "VIDEOIDLE", 600, 300), null, [], { kind: "power.setting", ac: 600, dc: 5400 }, true)[0]).toBe("Turn off the screen after (plugged in / battery)");
     // The facts already hold the processor cap.
     expect(describeCall(pow("SUB_PROCESSOR", "PROCTHROTTLEMAX", 99, 99), fixtures.atlas.facts)).toEqual(["Maximum processor state (plugged in / battery)", "100% / same", "99% / same"]);
   });
@@ -60,11 +64,11 @@ describe("LocalClient with power.setting", () => {
   it("reads the setting for the preview, changes it, and undo puts the old values back", async () => {
     const { client, sim, applied, read } = recording();
     await client.start();
-    expect(await client.preview(client.id, fix(sleep))).toEqual([["Sleep after (plugged in / battery)", "30 minutes / 15 minutes", "Never / 15 minutes"]]);
+    expect(await client.preview(client.id, fix(sleep))).toEqual([["Sleep after", "30 minutes", "Never"]]);
     expect(read).toEqual([sleep]);
 
     const change = await client.apply(client.id, fix(sleep), { by: "rig" });
-    expect(change).toMatchObject({ tier: 1, result: "", diff: [["Sleep after (plugged in / battery)", "30 minutes / 15 minutes", "Never / 15 minutes"]] });
+    expect(change).toMatchObject({ tier: 1, result: "", diff: [["Sleep after", "30 minutes", "Never"]] });
     expect(applied).toEqual([sleep]);
     expect(await sim.readFix(sleep)).toEqual({ kind: "power.setting", ac: 0, dc: 900 });
 
@@ -84,8 +88,8 @@ describe("LocalClient with power.setting", () => {
     expect((await client.preview(client.id, steps)).map((r) => r[1])).toEqual([NOT_READ, NOT_READ]);
     const change = await client.apply(client.id, steps, { by: "rig" });
     expect(change.diff).toEqual([
-      ["Sleep after (plugged in / battery)", "30 minutes / 15 minutes", "Never / 15 minutes"],
-      ["Turn off the screen after (plugged in / battery)", "10 minutes / 5 minutes", "15 minutes / 10 minutes"],
+      ["Sleep after", "30 minutes", "Never"],
+      ["Turn off the screen after", "10 minutes", "15 minutes"],
     ]);
     await client.undo(client.id, change.id);
     expect(applied.slice(2).map((c) => c.kind === "power.setting" && [c.ac, c.dc])).toEqual([[600, 300], [1800, 900]]);

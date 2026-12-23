@@ -1,5 +1,4 @@
-// A new drive on the storage map: Windows sees it but it isn't set up, so its box says so with an empty dashed bar and
-// one button. The dialog takes the letter, name and file system first, then shows Rig's red card for exactly those, and
+// A new drive on Storage: Windows sees it but it isn't set up, so its line says so and has one button. The dialog takes the letter, name and file system first, then shows Rig's red card for exactly those, and
 // once it ran the drive shows like any other, with its letter and free space.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +11,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { linesOf } = await import("./storage-sheet");
 
 async function openStorage(client = new DemoClient({ newDrive: true })) {
   location.hash = "pc";
@@ -38,18 +38,13 @@ describe("Setting up a new drive", () => {
     const row = within(box);
     // Its model with its size, then how it connects and where it sits, like every drive.
     expect(row.getByRole("heading", { name: "Samsung 990 EVO Plus 1 TB" })).toBeTruthy();
-    expect(box.querySelector(".sm-cap")!.textContent).toBe("M.2 NVMe SSD, slot M2_2");
-    expect(within(group).getByText("New drive, not set up yet")).toBeTruthy();
-    expect(within(group).getByRole("img", { name: "932 GB, not set up" })).toBeTruthy();
-    expect(within(group).getByText(/has no drive letter, so File Explorer doesn't show it/)).toBeTruthy();
+    expect(within(group).getByText("Not set up yet")).toBeTruthy();
+    expect(within(group).getByText("M.2 NVMe SSD, slot M2_2 · 932 GB. It has no drive letter yet, so File Explorer doesn't show it.")).toBeTruthy();
     const go = within(group).getByRole("button", { name: "Set up this drive…" });
     expect(go.className).toBe("btn primary sm");
-    // No space bar, no room in games and no What's on it: there's nothing on it yet.
-    expect(row.queryByRole("button", { name: "What's on it" })).toBeNull();
-    expect(box.querySelector(".sm-bar")).toBeNull();
-    const facts = within(box.querySelector<HTMLElement>(".sm-facts")!);
-    expect(facts.getByText("Size").nextElementSibling!.textContent).toBe("932 GB");
-    expect(facts.getByText("Drive letter").nextElementSibling!.textContent).toBe("None yet");
+    // Nothing on it yet, so there's no bar and no sheet to open.
+    expect(row.getAllByRole("button")).toHaveLength(1);
+    expect(box.querySelector(".st-bar")).toBeNull();
     // The page's line counts only drives that are set up, and names the new one.
     expect(await screen.findByText(/, a new drive to set up$/)).toBeTruthy();
   }, 20_000);
@@ -123,9 +118,8 @@ describe("Setting up a new drive", () => {
     // Closed, the map shows it as a drive like the others: its letter and free space, and nothing new left.
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("group", { name: /new drive, not set up yet/ })).toBeNull());
-    const box = screen.getByRole("heading", { name: /990 EVO Plus/ }).closest("li")!;
-    expect(box.querySelector(".sm-cap")!.textContent).toMatch(/E: Games/);
-    expect(box.querySelector(".sm-room")!.textContent).toBe("931 GB free");
+    const line = (await linesOf("Drives")).find((b) => /990 EVO Plus/.test(b.textContent!))!;
+    expect(line.textContent).toMatch(/^E: Samsung 990 EVO Plus 1 TB.*Games · M\.2 NVMe SSD.*931 GB free/);
     expect(screen.queryByText(/a new drive to set up/)).toBeNull();
   }, 20_000);
 

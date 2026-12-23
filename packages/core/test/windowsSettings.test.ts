@@ -1,6 +1,6 @@
 // The Windows settings page's reads: every setting read at once by short read-only scripts, and each row's value now.
 import { describe, expect, it } from "vitest";
-import { RECIPES, STORE_APPS, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead, readShown, settingStateWords, settingNowWords, recipeChangeWords, recipeValueWords, type TouchChange } from "../src";
+import { RECIPES, STORE_APPS, settingApplies, type SettingsPC, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead, readShown, settingStateWords, settingNowWords, recipeChangeWords, recipeValueWords, type TouchChange } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const r = (id: string) => recipeOf(id)!;
@@ -84,6 +84,27 @@ describe("the page's rows", () => {
     expect(row({ kind: "tower" }, "hibernation").misfit).toBeNull();
     expect(row({ kind: "tower" }, "hibernation").caution).toMatch(/^Turns off fast startup/);
     expect(row({ kind: "tower" }, "fileExtensions").caution).toBeUndefined();
+  });
+  // Every PC listed laptop-only settings, Recall and policies its Windows ignores, each with a Change button.
+  it("leave out what can't do anything on this PC, unless it's set and could be put back", () => {
+    const rows = (pc: SettingsPC, from = read("hibernation", [null])) => settingGroups(from, pc).flatMap((g) => g.rows).filter(settingApplies).map((x) => x.recipe.id);
+    const old: SettingsPC = { kind: "tower", memoryGb: 16, os: "Windows 11 Pro", cpu: "Intel Core i7-9700" };
+    for (const id of ["batteryPercent", "s3Sleep", "svchostGrouping", "consumerFeatures", "lockScreen", "recall"]) expect(rows(old), id).not.toContain(id);
+    expect(rows(old)).toContain("hibernation");
+    expect(rows({ ...old, os: "Windows 11 Enterprise" })).toContain("lockScreen");
+    // A processor Rig doesn't know may be a Copilot+ one.
+    expect(rows({ ...old, cpu: "Snapdragon X Elite" })).toContain("recall");
+    expect(rows(old, read("lockScreen", ["1"]))).toContain("lockScreen");
+    // A search still finds it, with why.
+    expect(settingGroups(null, old, "battery percentage")[0].rows[0].misfit).toBe("Only for laptops");
+    // Nor does a set count it as still to change.
+    expect(setRows(null, old).find((x) => x.set.id === "usual")!.todo.map((x) => x.id)).not.toContain("consumerFeatures");
+  });
+  // TRIM's and Hibernation's lines read "read DisableDeleteNotification first, and offer on only when it's off".
+  it("never show the person what's written for the chat", () => {
+    for (const x of SETTING_RECIPES) expect(x.when, x.id).not.toMatch(/\bread \S+ (first|before)|\boffer (it|on|off)\b|before saying|before proposing/i);
+    expect(r("trim").modelNote).toMatch(/read DisableDeleteNotification first/);
+    expect(r("hibernation").modelNote).toMatch(/size before saying how much it frees/);
   });
   it("keep the ones whose words hold everything searched for", () => {
     const ids = settingGroups(null, { kind: "tower" }, "edge").flatMap((g) => g.rows.map((x) => x.recipe.id));
@@ -200,11 +221,19 @@ describe("what the page and its dialog say", () => {
     expect(readShown("").text).toBe("");
   });
 
-  it("puts each row's state in a word or two: the value, Windows default, or set outside Rig, never 'now'", () => {
+  it("puts each row's state in a word or two: the value, what Windows comes with, who decides, or set outside Rig, never 'now'", () => {
     const words = (id: string, values: (string | null)[]) => settingStateWords(r(id), settingNow(r(id), values), "laptop");
-    expect(words("fileExtensions", [null])).toBe("Windows default");
+    // It said only "Windows default" on 63 rows, which didn't say whether a setting was on or off.
+    expect(words("fileExtensions", [null])).toBe("Hidden");
+    expect(words("transparency", [null])).toBe("On");
+    expect(words("classicContextMenu", [null])).toBe("Short menu");
+    expect(words("ipv6Preference", [null])).toBe("On");
+    expect(words("menuDelay", [null])).toBe("400 ms");
+    // Only where Rig can't know: a default that differs between PCs, or a browser's own switch.
+    expect(words("copilot", [null])).toBe("Windows decides");
+    expect(words("edgeStartupBoost", [null])).toBe("Edge decides");
     expect(words("fileExtensions", ["0"])).toBe("Shown");
-    expect(words("hibernation", windowsRead(r("hibernation")))).toBe("Windows default");
+    expect(words("hibernation", windowsRead(r("hibernation")))).toBe("On");
     const sys = r("sysMain");
     expect(settingStateWords(sys, settingNow(sys, [null]), "laptop")).toBe("Not on this laptop");
     expect(settingStateWords(sys, { kind: "other" })).toBe("Set outside Rig");
@@ -224,7 +253,7 @@ describe("what the page and its dialog say", () => {
     const rows = (printed: string) => settingGroups(parseSettingsRead(printed), { kind: "tower" }).flatMap((g) => g.rows).find((x) => x.recipe.id === "feedbackPrompts")!;
     expect(settingStateWords(r("feedbackPrompts"), rows(`o${at}=0`).now)).toBe("Off, set in Windows");
     expect(settingStateWords(r("feedbackPrompts"), rows(`o${at}=1`).now)).toBe("On, set in Windows");
-    expect(settingStateWords(r("feedbackPrompts"), rows("").now)).toBe("Windows' own setting");
+    expect(settingStateWords(r("feedbackPrompts"), rows("").now)).toBe("Windows decides");
     // Rig's policy wins over the person's own switch, as it does in Windows.
     const place = SETTING_RECIPES.slice(0, at).reduce((n, x) => n + windowsRead(x).length, 0);
     expect(rows(`${place}=1\no${at}=1`).now).toEqual({ kind: "value", value: "off" });
@@ -247,13 +276,14 @@ describe("what the page and its dialog say", () => {
     expect(now("copilot", [null])).toBe("Not set, so Windows' own setting applies");
     expect(now("edgeStartupBoost", [null])).toBe("Not set, so Edge's own setting applies");
     expect(now("braveExtras", windowsRead(r("braveExtras")))).toBe("Not set, so Brave's own setting applies");
-    expect(now("menuDelay", [null])).toBe("Not set, so Windows uses its own default");
-    expect(now("classicContextMenu", [null])).toBe("As Windows comes");
+    expect(now("menuDelay", [null])).toBe("400 ms (Windows default)");
+    expect(now("storageSense", [null])).toBe("Not set, so Windows uses its own default");
+    expect(now("classicContextMenu", [null])).toBe("Short menu (Windows default)");
     expect(now("updateDelay", windowsRead(r("updateDelay")))).toBe("Windows default");
     // Every setting says its value, or why Rig can't: "Windows default" alone only where the value is called Default.
     for (const rec of SETTING_RECIPES) {
       const said = settingNowWords(rec, { kind: "windows" });
-      const value = rec.windows === undefined ? undefined : recipeValueWords(rec, rec.windows);
+      const value = rec.comes ?? (rec.windows === undefined ? undefined : recipeValueWords(rec, rec.windows));
       expect(said, rec.id).toBe(value === undefined ? said : value === "Default" ? "Windows default" : `${value} (Windows default)`);
       if (value !== "Default") expect(said, rec.id).not.toBe("Windows default");
     }
@@ -273,6 +303,6 @@ describe("what the page and its dialog say", () => {
     // A policy's place lives under Software\Policies, read back the same way.
     const pol = "HKCU\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot";
     expect(recipeChangeWords({ kind: "recipe", id: "copilot", params: { state: "off" } }, [{ touch: { kind: "registry", key: pol, value: "TurnOffWindowsCopilot" }, before: null, after: "1" }]))
-      .toEqual({ name: "Windows Copilot", before: "Windows' own setting", after: "Off" });
+      .toEqual({ name: "Windows Copilot", before: "Windows decides", after: "Off" });
   });
 });

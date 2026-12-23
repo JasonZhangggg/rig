@@ -135,7 +135,7 @@ export type SettingNow =
   | { kind: "windows" }
   /** None of its places are set, and this is what the person chose in Windows' own Settings. */
   | { kind: "own"; value: string }
-  /** Set, but not to any of the recipe's values: by another app, an organisation, or by hand. `is` is what it's set to, in a word, when that can be said. */
+  /** Set, but not to any of the recipe's values: by another app, an organization, or by hand. `is` is what it's set to, in a word, when that can be said. */
   | { kind: "other"; is?: string }
   /** Its service isn't on this PC. */
   | { kind: "absent" };
@@ -179,6 +179,27 @@ export function settingNow(r: Recipe, read: (string | null)[] | undefined, own?:
 /** What a setting is now by a read of them all. */
 const nowIn = (r: Recipe, read: SettingsRead | null) => settingNow(r, read?.get(r.id), read?.get(`own:${r.id}`)?.[0]);
 
+/** The PC a setting is judged for. `os` is Windows as it names itself ("Windows 11 Pro"), `cpu` the processor's name. */
+export interface SettingsPC { kind: "tower" | "laptop"; memoryGb?: number; os?: string; cpu?: string }
+
+/** Policies only Windows Enterprise and Education follow, by the recipe that sets them. */
+const ENTERPRISE_ONLY = new Set(["consumerFeatures", "lockScreen"]);
+/** Processors from before Copilot+ PCs, which Recall needs. One Rig doesn't know counts as able to have it. */
+const BEFORE_COPILOT = /\bi[3579]-\d|\bRyzen(?:\(TM\))? (?:Threadripper |[3579] )(?:PRO )?\d{4}|\bXeon\b|\bPentium\b|\bCeleron\b/i;
+
+/** Why a setting's change does nothing on this PC, or isn't meant for it, in a few words, or null. */
+export function settingMisfit(step: RecipeStep, pc: SettingsPC): string | null {
+  const no = recipeMisfit(step, pc);
+  if (no) return no;
+  const leaves = Object.values(step.params)[0] !== RECIPES.find((r) => r.id === step.id)?.windows;
+  if (leaves && ENTERPRISE_ONLY.has(step.id) && pc.os && !/enterprise|education|ltsc/i.test(pc.os)) return "Only Windows Enterprise and Education follow it";
+  if (step.id === "recall" && pc.cpu && BEFORE_COPILOT.test(pc.cpu)) return "Only Copilot+ PCs have it";
+  return null;
+}
+
+/** Whether a row belongs in its group's list: not one that can't do anything here, unless it's set and could be put back. A search still finds it. */
+export const settingApplies = (row: SettingRow) => row.now.kind !== "absent" && (row.misfit === null || row.now.kind === "value" || row.now.kind === "other");
+
 /** One row of the page: the setting, what it is now, and whether it suits this PC. */
 export interface SettingRow {
   recipe: Recipe;
@@ -196,7 +217,7 @@ export const GROUP_TITLES: Record<Exclude<RecipeGroup, "repair">, string> = {
 };
 
 /** The page's groups in order, each with its rows, kept to the ones whose title or sentences hold every word searched for. */
-export function settingGroups(read: SettingsRead | null, pc: { kind: "tower" | "laptop"; memoryGb?: number }, search = ""): { group: Exclude<RecipeGroup, "repair">; title: string; rows: SettingRow[] }[] {
+export function settingGroups(read: SettingsRead | null, pc: SettingsPC, search = ""): { group: Exclude<RecipeGroup, "repair">; title: string; rows: SettingRow[] }[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const text = (r: Recipe) => [r.title, r.when, ...(typeof r.does === "string" ? [r.does] : Object.values(r.does))].join(" ").toLowerCase();
   return (Object.keys(GROUP_TITLES) as Exclude<RecipeGroup, "repair">[]).map((group) => ({
@@ -204,7 +225,7 @@ export function settingGroups(read: SettingsRead | null, pc: { kind: "tower" | "
     rows: SETTING_RECIPES.filter((r) => r.group === group && words.every((w) => text(r).includes(w) || GROUP_TITLES[group].toLowerCase().includes(w))).map((recipe) => {
       const first = Object.entries(recipe.params)[0];
       const change: RecipeStep = { kind: "recipe", id: recipe.id, params: first ? { [first[0]]: "values" in first[1] ? first[1].values.find((v) => v !== recipe.windows) ?? first[1].values[0] : first[1].max } : {} };
-      return { recipe, now: nowIn(recipe, read), misfit: recipeMisfit(change, pc), caution: recipeCaution(change) };
+      return { recipe, now: nowIn(recipe, read), misfit: settingMisfit(change, pc), caution: recipeCaution(change) };
     }),
   })).filter((g) => g.rows.length > 0);
 }
@@ -260,14 +281,14 @@ function holds(step: RecipeStep, read: SettingsRead): boolean {
   return now.kind === "value" || now.kind === "own" ? now.value === want : now.kind === "windows" && r.windows !== undefined && r.windows === want;
 }
 
-export function setRows(read: SettingsRead | null, pc: { kind: "tower" | "laptop"; memoryGb?: number }): SetRow[] {
+export function setRows(read: SettingsRead | null, pc: SettingsPC): SetRow[] {
   return RECIPE_SETS.map((set) => setRow(set, read, pc));
 }
 
 /** One set's row for this PC, Rig's own or one made from another PC's settings. */
-export function setRow(set: RecipeSet, read: SettingsRead | null, pc: { kind: "tower" | "laptop"; memoryGb?: number }): SetRow {
+export function setRow(set: RecipeSet, read: SettingsRead | null, pc: SettingsPC): SetRow {
   const steps: RecipeStep[] = set.steps.map((s) => ({ kind: "recipe", id: s.id, params: { ...s.params } }));
-  const fit = steps.filter((s) => !recipeMisfit(s, pc));
+  const fit = steps.filter((s) => !settingMisfit(s, pc));
   const todo = read ? fit.filter((s) => !holds(s, read)) : fit;
   return { set, todo, made: fit.length - todo.length, unfit: set.steps.length - fit.length };
 }
@@ -349,19 +370,32 @@ export function recipeValueWords(r: Recipe, value: string | number): string {
   return r.labels?.[value] ?? STATE_WORDS[value] ?? capFirst(value);
 }
 
+/** What Windows comes with, in a word, where Rig knows it: On, Hidden, Short menu. */
+function comesWord(r: Recipe): string | undefined {
+  if (r.comes) return r.comes;
+  const word = r.windows === undefined ? undefined : recipeValueWords(r, r.windows);
+  return word === "Default" ? undefined : word;
+}
+
+/** Whether a setting isn't as Windows comes, as far as Rig can tell. */
+export function settingChanged(r: Recipe, now: SettingNow): boolean {
+  if (now.kind === "other") return true;
+  // A switch in Windows' own Settings comes on.
+  if (now.kind === "own") return now.value !== r.own?.set;
+  if (now.kind !== "value") return false;
+  const fresh = settingNow(r, windowsRead(r));
+  return now.value !== (fresh.kind === "value" ? fresh.value : r.windows);
+}
+
 /**
  * What a setting is now, in words for a sentence: the value's word, and, where nothing is set, the value Windows comes
  * with when Rig knows it ("Hidden (Windows default)"), or else whose own setting applies.
  */
 export function settingNowWords(r: Recipe, now: SettingNow, word = "PC"): string {
   if (now.kind !== "windows") return settingStateWords(r, now, word);
-  if (r.windows !== undefined) {
-    const value = recipeValueWords(r, r.windows);
-    return value === "Default" ? "Windows default" : `${value} (Windows default)`;
-  }
-  // A change Windows comes without, like the full right-click menu: not made.
-  const [param] = Object.values(r.params);
-  if (param && "values" in param && param.values.length === 1) return "As Windows comes";
+  const comes = comesWord(r);
+  if (comes) return `${comes} (Windows default)`;
+  if (r.windows !== undefined) return "Windows default";
   const owner = policyOwner(r);
   return owner ? `Not set, so ${owner} own setting applies` : "Not set, so Windows uses its own default";
 }
@@ -388,15 +422,16 @@ export function recipeChangeWords(step: RecipeStep, touches: TouchChange[]): { n
 }
 
 /**
- * What a setting is, as its row says it in one column: the value's word (On, Off, Show), Windows default when nothing
- * is set, or what it is and that it was set outside Rig. No "now" under it: a row only ever says what it is now.
+ * What a setting is, as its row says it in one column: the value's word (On, Off, Shown), the one Windows comes with
+ * when nothing is set, "Windows decides" where Rig can't say, or what it is and that it was set outside Rig. No "now" under it: a row only ever says what it is now.
  */
 export function settingStateWords(r: Recipe, now: SettingNow, word = "PC"): string {
   switch (now.kind) {
     case "unread": return "Not read";
-    case "value": return recipeValueWords(r, now.value);
-    // A policy that isn't set leaves it to the person's own setting, which can be anything: not a default.
-    case "windows": { const owner = r.windows === undefined ? policyOwner(r) : undefined; return owner ? `${owner} own setting` : "Windows default"; }
+    case "value": return (now.value === r.windows ? comesWord(r) : undefined) ?? recipeValueWords(r, now.value);
+    // Where Rig knows what Windows comes with, that's what it is now. A policy that isn't set, or a default that differs
+    // between versions of Windows, is Windows' (or the browser's) to say.
+    case "windows": return comesWord(r) ?? `${(policyOwner(r) ?? "Windows'").replace(/'s?$/, "")} decides`;
     case "own": return `${recipeValueWords(r, now.value)}, set in Windows`;
     case "other": return now.is ? `${now.is}, set outside Rig` : "Set outside Rig";
     case "absent": return `Not on this ${word}`;

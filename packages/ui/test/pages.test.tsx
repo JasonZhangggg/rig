@@ -25,40 +25,52 @@ async function show(route: string, client = new DemoClient()) {
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
 afterEach(() => cleanup());
 
+/** Opens a change's or a waiting fix's row, which is itself the button, and returns its sheet. */
+const openRow = (title: string | RegExp) => {
+  const b = screen.getByText(title, { selector: ".lr-row b" }).closest("button")!;
+  fireEvent.click(b);
+  return within(screen.getByRole("dialog"));
+};
+
 describe("Changes", () => {
-  it("lists the fixes waiting for review above the timeline with its counts", async () => {
+  it("lists what waits for the person above the changes, and each row opens what's behind it", async () => {
     await show("changes");
-    const waiting = await screen.findByRole("region", { name: /^Waiting for review/ });
-    expect(within(waiting).getByText(/runs at 60 Hz but can do 165 Hz/)).toBeTruthy();
-    const more = within(waiting).getAllByRole("button", { name: /^Details:/ })[0];
-    const body = document.getElementById(more.getAttribute("aria-controls")!)!;
-    expect(body.hidden).toBe(true);
-    fireEvent.click(more);
-    expect(body.hidden).toBe(false);
-    await within(body).findByText("60 Hz");
+    const waiting = await screen.findByRole("region", { name: "1 change waiting for you" });
+    const fix = openRow(/runs at 60 Hz but can do 165 Hz/);
+    await fix.findByText("60 Hz");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     // One change needs no filter.
     expect(screen.queryByRole("group", { name: "Show only" })).toBeNull();
 
-    const day = screen.getByRole("region", { name: dayLabel(new Date(Date.now() - 5 * 864e5).toISOString()) });
-    expect(within(day).getByText("Turned off NVIDIA Broadcast at startup")).toBeTruthy();
-    const details = within(day).getByRole("button", { name: "Details: Turned off NVIDIA Broadcast at startup" });
-    const change = document.getElementById(details.getAttribute("aria-controls")!)!;
-    expect(change.hidden).toBe(true);
-    fireEvent.click(details);
-    expect(change.hidden).toBe(false);
-    expect(within(change).getByText("Starts with Windows")).toBeTruthy();
+    const row = screen.getByText("Turned off NVIDIA Broadcast at startup").closest("li")!;
+    expect(within(row).getByText(new RegExp(`^${dayLabel(new Date(Date.now() - 5 * 864e5).toISOString())}, .* By Rig, after you said yes\\.$`))).toBeTruthy();
+    const change = openRow("Turned off NVIDIA Broadcast at startup");
+    expect(change.getByText("Starts with Windows")).toBeTruthy();
     // Turning a startup app off is meant to lighten the PC, so Rig compares the week before with the time since.
-    const measured = await within(change).findByRole("group", { name: "Before and after" });
+    const measured = await change.findByRole("group", { name: "Before and after" });
     expect(within(measured).getByText(/^(Since this change, |Rig sees no clear difference since this change\.)/)).toBeTruthy();
     expect(within(measured).getByText("Memory in use when quiet")).toBeTruthy();
     expect(within(measured).getAllByText(/^\d+% → \d+%$/).length).toBeGreaterThan(0);
     // Rig also reads Windows' logs for trouble after the change, and keeps reading for a week.
-    const logs = await within(change).findByRole("group", { name: "Windows' logs" });
+    const logs = await change.findByRole("group", { name: "Windows' logs" });
     expect(within(logs).getByText("No trouble in Windows' logs so far; Rig keeps checking for a week.")).toBeTruthy();
+    expect(change.getByRole("button", { name: "Undo: Turned off NVIDIA Broadcast at startup" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     fireEvent.click(within(waiting).getAllByRole("button", { name: /^Review:/ })[0]);
     expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  // What a waiting change changes came a moment later and pushed the list under it down 15 px.
+  it("keeps the line under a waiting change while what it changes is still being read", async () => {
+    const client = new DemoClient();
+    client.preview = () => new Promise(() => {});
+    await show("changes", client);
+    const waiting = await screen.findByRole("region", { name: "1 change waiting for you" });
+    expect(waiting.querySelector(".lr-cut")!.textContent).toBe("\u00a0");
   });
 
   it("says when a Windows update put a change back, and makes it again only from a new card", async () => {
@@ -78,18 +90,18 @@ describe("Changes", () => {
     } as Change);
     await show("changes", client);
     const row = (await screen.findByText(card.title)).closest("li")!;
-    expect(within(row).getByText(/^By you\. After a Windows update, this is back to how it was before your change\. Open it to make it again\.$/)).toBeTruthy();
-    fireEvent.click(within(row).getByRole("button", { name: `Details: ${card.title}` }));
-    fireEvent.click(within(row).getByRole("button", { name: "Make it again…" }));
+    expect(within(row).getByText(/ By you\. After a Windows update, this is back to how it was before your change\. Open it to make it again\.$/)).toBeTruthy();
+    const sheet = openRow(card.title);
+    fireEvent.click(sheet.getByRole("button", { name: "Make it again…" }));
     // Nothing runs until Rig reads the settings now and the person applies.
-    fireEvent.click(await within(row).findByRole("button", { name: "Read current settings" }));
-    fireEvent.click(await within(row).findByRole("button", { name: "Show what runs" }));
-    const apply = within(row).getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    fireEvent.click(await sheet.findByRole("button", { name: "Read current settings" }));
+    fireEvent.click(await sheet.findByRole("button", { name: "Show what runs" }));
+    const apply = sheet.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
     fireEvent.click(apply);
     // The row says so, and the card stays to show what happened.
-    expect(await within(row).findByText("By you. You made it again after the update.")).toBeTruthy();
-    expect(within(row).getByRole("region", { name: "Changes a registry value" })).toBeTruthy();
+    expect(await within(row).findByText(/ By you\. You made it again after the update\.$/)).toBeTruthy();
+    expect(sheet.getByRole("region", { name: "Changes a registry value" })).toBeTruthy();
   });
 
   it("says when Windows logged trouble after a change, with what it found", async () => {
@@ -109,17 +121,18 @@ describe("Changes", () => {
     ]);
     await show("changes", client);
     const row = (await screen.findByText("Set the Spooler service to never start")).closest("li")!;
-    fireEvent.click(within(row).getByRole("button", { name: "Details: Set the Spooler service to never start" }));
-    const logs = await within(row).findByRole("group", { name: "Windows' logs" });
+    // The row itself says so: it was only behind Details.
+    expect(await within(row).findByText(/Windows logged trouble after it\.$/)).toBeTruthy();
+    const logs = await openRow("Set the Spooler service to never start").findByRole("group", { name: "Windows' logs" });
     expect(within(logs).getByText("Windows logged trouble after this change. Undo puts it back.")).toBeTruthy();
     expect(within(logs).getByText("The Spooler service failed twice since this change.")).toBeTruthy();
   });
 
   // A setting worth knowing about was marked as a problem on Changes, and as worth knowing on Home.
   it("marks a waiting change as a problem only when what's behind it needs a look", async () => {
-    const red = (title: RegExp) => within(screen.getByRole("region", { name: /^Waiting for review/ })).getByText(title).closest("li")!.classList.contains("mark-look");
+    const red = (title: RegExp) => within(within(screen.getByRole("region", { name: /waiting for you$/ })).getByText(title).closest("li")!).queryByRole("img", { name: "Needs a look:" }) !== null;
     await show("changes");
-    await screen.findByRole("region", { name: /^Waiting for review/ });
+    await screen.findByRole("region", { name: /waiting for you$/ });
     expect(red(/runs at 60 Hz/)).toBe(false);
     cleanup();
 
@@ -127,17 +140,17 @@ describe("Changes", () => {
     const watch = client.watch.bind(client);
     client.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, issues: (pc.issues ?? []).map((i) => (i.fix?.length ? { ...i, severity: "warn" as const } : i)) }));
     await show("changes", client);
-    await screen.findByRole("region", { name: /^Waiting for review/ });
+    await screen.findByRole("region", { name: /waiting for you$/ });
     expect(red(/runs at 60 Hz/)).toBe(true);
   });
 
-  it("starts with the timeline when nothing waits for review", async () => {
+  it("starts with the changes when nothing waits", async () => {
     const client = new DemoClient();
     const watch = client.watch.bind(client);
     client.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, issues: (pc.issues ?? []).filter((i) => !i.fix?.length) }));
     await show("changes", client);
     await screen.findByRole("heading", { name: "Recent changes" });
-    expect(screen.queryByRole("region", { name: /^Waiting for review/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /waiting for you$/ })).toBeNull();
   });
 
   it("filters the list from the counts", async () => {
@@ -150,8 +163,7 @@ describe("Changes", () => {
       return [...list, ...Array.from({ length: 5 }, (_, i) => ({ ...first, id: `older${i}`, title: `Older change ${i + 1}`, at: new Date(new Date(first.at).getTime() - (i + 1) * 864e5).toISOString() }))];
     };
     await show("changes", client);
-    const day = await screen.findByRole("region", { name: dayLabel(new Date(Date.now() - 5 * 864e5).toISOString()) });
-    fireEvent.click(within(day).getByRole("button", { name: /^Undo: / }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo: Turned off NVIDIA Broadcast at startup" }));
     expect(await screen.findByRole("button", { name: /^Redo: / })).toBeTruthy();
     const counts = screen.getByRole("group", { name: "Show only" });
     expect(within(counts).getByRole("button", { name: /Undone/ }).textContent).toBe("1Undone");
@@ -180,7 +192,7 @@ describe("Changes", () => {
     const client = new DemoClient();
     client.changes = async () => [];
     await show("changes", client);
-    await screen.findByRole("region", { name: /^Waiting for review/ });
+    await screen.findByRole("region", { name: /waiting for you$/ });
     const empty = screen.getByRole("region", { name: "Every change, with an Undo" });
     expect(within(empty).getByText(/Once you say yes to a fix above/)).toBeTruthy();
     expect(within(empty).queryByRole("button")).toBeNull();
@@ -476,8 +488,8 @@ describe("My PC", () => {
     await show("pc");
     const list = await screen.findByRole("list", { name: "Parts" });
     expect(screen.getByRole("heading", { level: 1, name: "Atlas" })).toBeTruthy();
-    // The same verdict as Home: the graphics card finding, not "Nothing is running hot".
-    expect(document.querySelector(".pc-head .sub")!.textContent).toBe("Graphics card runs hotter than it used to.");
+    // The same verdict as Home: what needs a look, not "Nothing is running hot".
+    expect(document.querySelector(".pc-line")!.textContent).toMatch(/^2 things need a look\. Windows crashed/);
     expect(within(list).getAllByRole("button")).toHaveLength(8);
     fireEvent.click(within(list).getByRole("button", { name: /NVIDIA GeForce RTX 4070 SUPER/ }));
     expect(await screen.findByRole("heading", { name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();

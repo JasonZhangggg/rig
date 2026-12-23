@@ -2,9 +2,10 @@
 // Pure functions, so they run the same on the desktop, the server and in tests.
 
 import { HISTORY_WINDOW_MS, STABILITY, type HealthPart, type Issue, type Severity } from "./model";
-import { diagnose, WEAR_CRITICAL, WEAR_LOW, type Finding, type HealthInput } from "./diagnose";
-import { boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuLimitKnown, gpuTemp, limitText, mobileChip, reached, throttlingHard, hotFrom, tooHotFrom } from "./limits";
+import { diagnose, driveTrouble, WEAR_CRITICAL, WEAR_LOW, type Finding, type HealthInput } from "./diagnose";
+import { windowsDrive, boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuLimitKnown, gpuTemp, limitText, mobileChip, reached, throttlingHard, hotFrom, tooHotFrom } from "./limits";
 import { safetyFindings } from "./safety";
+import { backupView } from "./backups";
 import { batteryHolds } from "./battery";
 import { fullMeans, isRecoveryVolume, spaceText } from "./space";
 import { machineWord } from "./machineWord";
@@ -70,6 +71,10 @@ export function memoryFull({ snap, history, now: at, holding }: HealthInput): { 
   return { now: Math.round(now), windows: recent.map((p) => Math.round(p.mem!)) };
 }
 
+/** Memory over this, in percent, in a quarter of the week's windows, with at least MEM_OFTEN_WINDOWS of them (half a day), is often full. */
+export const MEM_OFTEN = 85;
+export const MEM_OFTEN_WINDOWS = 72;
+
 /** A card past what any card like it should reach, when its own limit isn't known. The finding and the alert say it alike. */
 export const hotterThanAny = (temp: number) => `Graphics card is at ${Math.round(temp)}°C, hotter than cards like it should run`;
 /** What usually makes a graphics card that hot. */
@@ -83,9 +88,9 @@ export function findings(input: HealthInput): Finding[] {
 
   // Permission for sensors
   if (snap && !snap.elevated) {
-    add({ id: "needs-admin", category: "Temperatures", weight: 0, severity: "info", title: "Rig can't read every temperature yet", body: "Windows only shares processor and board temperatures with apps that have admin permission. Restart Rig and choose Yes when Windows asks.", action: "How this works", go: "chat", ask: "Why does Rig need admin permission to read temperatures?" });
+    add({ id: "needs-admin", category: "Temperatures", weight: 0, severity: "info", part: "cpu", title: "Rig can't read every temperature yet", body: "Windows only shares processor and board temperatures with apps that have admin permission. Restart Rig and choose Yes when Windows asks.", action: "How this works", go: "chat", ask: "Why does Rig need admin permission to read temperatures?" });
   } else if (snap?.driver && !snap.driver.installed) {
-    add({ id: "needs-driver", category: "Temperatures", weight: 0, severity: "info", title: "Rig can't read processor temperatures yet", body: `They come through PawnIO, a small signed driver that installs with Rig, and it isn't on this ${word}. Run Rig's installer again and choose Yes when Windows asks.`, action: "How this works", go: "chat", ask: "What is PawnIO and why does Rig need it for processor temperatures?" });
+    add({ id: "needs-driver", category: "Temperatures", weight: 0, severity: "info", part: "cpu", title: "Rig can't read processor temperatures yet", body: `They come through PawnIO, a small signed driver that installs with Rig, and it isn't on this ${word}. Run Rig's installer again and choose Yes when Windows asks.`, action: "How this works", go: "chat", ask: "What is PawnIO and why does Rig need it for processor temperatures?" });
   }
 
   // Processor temperature, read against how hard it's working: at its limit under load is how laptops and some desktop chips are built; at its limit at rest is a cooling fault.
@@ -139,13 +144,15 @@ export function findings(input: HealthInput): Finding[] {
     else if (reached(gt.value, hotFrom(lim), warm)) add({ id: "gpu-warm", category: "Temperatures", weight: 12, severity: "warn", confidence: "sure", evidence, title: `Graphics card is near its limit at ${Math.round(gt.value)}°C`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `${Math.round(lim - gt.value)}° under its limit. If it's warmer than it used to be at the same settings, dust is the usual cause.`, action: "Ask about it", part: "gpu", go: "chat", ask: `My graphics card runs at ${Math.round(gt.value)}°C while gaming. Is that okay?` });
   }
 
-  // Storage: each opens the storage map's Free up space list.
+  // Storage: each opens Storage at the way to make room there.
   for (const v of inv.volumes) {
     if (isRecoveryVolume(v)) continue;
+    // What Rig clears is on Windows' own drive, so another one that's full opens at what fills it.
+    const see = v.letter.toUpperCase() === "C:" ? { action: "See what to clear" } : { action: "See what fills it", detail: `big:${v.letter.charAt(0).toUpperCase()}` };
     // Unrounded, so 9.6% free is "nearly full" here as in the alert.
     const free = v.sizeGb > 0 ? (v.freeGb / v.sizeGb) * 100 : 100;
-    if (free < 10) add({ id: `vol-${v.letter}`, category: "Storage", weight: 25, severity: "warn", title: `Drive ${v.letter} is nearly full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. ${fullMeans(v.letter)}`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `Drive ${v.letter} only has ${spaceText(v.freeGb)} free. What can I safely remove?` });
-    else if (free < 15) add({ id: `vol-${v.letter}`, category: "Storage", weight: 8, severity: "info", title: `Drive ${v.letter} is getting full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `How can I free up space on drive ${v.letter}?` });
+    if (free < 10) add({ id: `vol-${v.letter}`, category: "Storage", weight: 25, severity: "warn", title: `Drive ${v.letter} is nearly full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. ${fullMeans(v.letter)}`, ...see, part: "ssd", go: "pc", tab: "drives", ask: `Drive ${v.letter} only has ${spaceText(v.freeGb)} free. What can I safely remove?` });
+    else if (free < 15) add({ id: `vol-${v.letter}`, category: "Storage", weight: 8, severity: "info", title: `Drive ${v.letter} is getting full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}.`, ...see, part: "ssd", go: "pc", tab: "drives", ask: `How can I free up space on drive ${v.letter}?` });
   }
   // Life left as the drive reports it. 80% left still means years of use, so only the last fifth counts.
   for (const d of inv.disks) {
@@ -161,6 +168,28 @@ export function findings(input: HealthInput): Finding[] {
     body: "When memory runs out, Windows moves things to the drive and apps slow down. Closing apps or browser tabs you aren't using frees it.",
     action: "Ask what's using it", part: "ram", go: "chat", ask: "My memory has been almost full for a while. What's using it?",
   });
+
+  // Windows on a drive with a moving arm: the one thing that slows a whole PC most, and nothing else on this list says so.
+  const sys = windowsDrive(inv);
+  if (sys?.media === "hdd" && !sys.external) {
+    const used = inv.volumes.filter((v) => v.disk === sys.number).reduce((n, v) => n + v.sizeGb - v.freeGb, 0);
+    const ssd = inv.disks.find((d) => d !== sys && !d.external && (d.media === "nvme" || d.media === "ssd") && d.sizeGb >= Math.max(200, used));
+    add({
+      id: "windows-on-hdd", category: "Startup and speed", weight: 12, severity: "info", part: "ssd", confidence: "sure", title: "Windows runs from a hard drive",
+      body: `Moving it to an SSD makes the biggest difference you can feel: starting up, opening apps and updates all wait on this drive.${ssd ? ` There's an SSD inside already, ${driveName(ssd)}, with room for it.` : ""}`,
+      evidence: [`C: is on ${driveName(sys)}, a hard drive`], action: "See what to do", go: "upgrades",
+    });
+  }
+
+  // Little memory that fills up day after day. One busy evening isn't it.
+  if (!full && inv.memory.totalMb > 0 && inv.memory.totalMb <= 8.5 * 1024) {
+    const t = input.now ?? snap?.at ?? Date.now(), week = (input.history ?? []).filter((p) => p.mem != null && p.t <= t && t - p.t < 7 * 864e5);
+    const high = week.filter((p) => p.mem! >= MEM_OFTEN);
+    if (week.length >= MEM_OFTEN_WINDOWS && high.length >= week.length / 4) add({
+      id: "mem-small", category: "Startup and speed", weight: 6, severity: "info", part: "ram", confidence: "sure", title: `${Math.round(inv.memory.totalMb / 1024)} GB of memory is often full`,
+      body: "Windows then moves things to the drive, and everything slows down. 16 GB is enough for most people.", evidence: [`Over ${MEM_OFTEN}% in use for ${Math.round((high.length / week.length) * 100)}% of the last week`], action: "See what to do", go: "upgrades",
+    });
+  }
 
   // Startup apps
   // Eight or more, or a few Rig knows open fine when started by hand.
@@ -213,9 +242,18 @@ export function findings(input: HealthInput): Finding[] {
   // Updates, virus protection and the firewall, only for real problems in what the helper read.
   for (const f of safetyFindings(facts?.security, input.now ?? snap?.at ?? Date.now(), inv.machine.kind)) add(f);
 
+  // No second copy of the person's files at all. Said once here, as Safety says it in red, and never as something wrong with the PC.
+  if (backupView(facts?.security, input.now ?? snap?.at ?? Date.now()).verdict === "not") add({
+    id: "no-backup", category: "Drivers and updates", weight: 0, severity: "info", part: "windows", confidence: "sure", title: "Your files aren't backed up",
+    body: `If the drive failed or the ${word} was stolen, they'd be gone. Another backup app may still be keeping a copy.`, action: "See what to do", go: "safety",
+  });
+
   diagnose(input, (f) => add(f));
   return out;
 }
+
+/** What's worth an alert among the findings that aren't about heat: a failing drive, and virus protection or a firewall that's off. */
+export const troubleNow = (input: HealthInput): Finding[] => [...driveTrouble(input), ...safetyFindings(input.facts?.security, input.now ?? input.snap?.at ?? Date.now(), input.inv.machine.kind)];
 
 const categoriesFor = (laptop: boolean, stability: boolean) => [
   ...(laptop ? ["Temperatures", "Battery", "Storage", "Startup and speed", "Drivers and updates"] : ["Temperatures", "Storage", "Startup and speed", "Drivers and updates"]),
@@ -247,5 +285,7 @@ export function score(laptop: boolean, fs: Finding[], stability = fs.some((f) =>
 export function summaryLine(health: number, fs: readonly Pick<Issue, "severity">[]): string {
   const look = fs.filter((f) => f.severity === "warn" || f.severity === "bad").length;
   if (look === 0) return health >= 90 ? "Running well. Nothing needs a look." : "Running fine.";
-  return `${health >= 75 ? "Running well." : "Could be better."} ${look === 1 ? "One thing needs a look." : `${look} things need a look.`}`;
+  // A problem, like a PC that keeps turning off, is never "running well", however the rest of it scores.
+  const bad = fs.some((f) => f.severity === "bad");
+  return `${bad ? "" : health >= 75 ? "Running well. " : "Could be better. "}${look === 1 ? "One thing needs a look." : `${look} things need a look.`}`;
 }

@@ -5,6 +5,8 @@
 import type { PC } from "./model";
 import type { PCEvent, RawEvent } from "./recordings";
 import { cleanEvents } from "./recordings";
+import { isBlueScreen, oneEach, writtenAt } from "./oneEach";
+import type { CutTest } from "./stops";
 import type { Snapshot } from "./telemetry";
 import {
   TESTS_KEPT, cleanResults, diskVerdict, driveOfLetter, helperStart, loadParts, loadSample, partVerdict, tooHot,
@@ -36,6 +38,13 @@ export interface TestSource {
 }
 
 const KEY = "pc-tests";
+/** The load test that's running, kept so one the PC turns off in isn't forgotten: gone again once it ends by itself. */
+const NOW_KEY = "pc-test-now";
+/** How often a running load test is written down, in test seconds: what's lost when the PC turns off. */
+const NOTE_EVERY_S = 3;
+/** Windows writes about a stop as it starts again. A test with no stop written this long after Rig opened just ended with the app. */
+const STOP_WAIT_MS = 10 * 60_000;
+interface Noted { req: TestRequest; at: number; s: number; samples: LoadSample[] }
 const MAX_LOAD_SAMPLES = 900;
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -51,11 +60,59 @@ export class TestRunner {
   private recordingId: string | undefined;
   private maxDriveTemp: number | undefined;
   private lastSnap = 0;
+  private notedAt = 0;
+  private left: Noted | null = null;
+  private openedAt = 0;
 
   constructor(private src: TestSource, private store: { get<T>(key: string): Promise<T | null>; set(key: string, value: unknown): Promise<void> }) {}
 
   private load() {
-    return this.loaded ??= this.store.get<unknown>(KEY).then((r) => { this.results = cleanResults(r); }, () => {});
+    return this.loaded ??= this.store.get<unknown>(KEY).then(async (r) => {
+      this.results = cleanResults(r);
+      const left = await this.store.get<Noted>(NOW_KEY);
+      this.openedAt = this.src.now();
+      if (left && typeof left.at === "number" && typeof left.s === "number" && left.req?.kind === "load" && Array.isArray(left.samples)) this.left = left;
+    }).catch(() => {});
+  }
+
+  /** Writes the running load test down, so a PC that turns off in it can say so when it's back. */
+  private async note(force = false) {
+    const run = this.running;
+    if (!run || run.req.kind !== "load" || (!force && run.s - this.notedAt < NOTE_EVERY_S)) return;
+    this.notedAt = run.s;
+    await this.store.set(NOW_KEY, { req: run.req, at: run.startedAt, s: run.s, samples: run.samples } satisfies Noted).catch(() => {});
+  }
+
+  private async forget() { this.left = null; await this.store.set(NOW_KEY, null).catch(() => {}); }
+
+  /**
+   * After Rig opens, with the events Windows wrote as it started: a load test that was still running when the PC turned
+   * off or crashed becomes a result that says so. One that only ended because Rig was closed is let go.
+   */
+  async settle(events: readonly PCEvent[]): Promise<void> {
+    await this.load();
+    const was = this.left;
+    if (!was || this.running) return;
+    const stop = oneEach(events).filter((e) => (e.kind === "shutdown" || isBlueScreen(e)) && writtenAt(e) >= was.at).sort((a, b) => writtenAt(a) - writtenAt(b))[0];
+    if (!stop) { if (this.src.now() - this.openedAt > STOP_WAIT_MS) await this.forget(); return; }
+    this.left = null;
+    const temps = was.samples.flatMap((x) => [x.cpuTemp, x.gpuTemp]).filter((t): t is number => typeof t === "number");
+    const req = was.req as Extract<TestRequest, { kind: "load" }>;
+    const result: LoadTestResult = {
+      kind: "load", id: uid(), at: was.at, target: req.target, minutes: req.minutes, ranFor: Math.round(was.s), stopped: "off",
+      off: { at: writtenAt(stop), ...(isBlueScreen(stop) ? { crash: true as const } : {}), ...(temps.length ? { hottest: Math.round(Math.max(...temps)) } : {}) },
+      samples: was.samples, parts: [], events: [stop],
+    };
+    this.results = cleanResults([result, ...this.results]).slice(0, TESTS_KEPT);
+    this.emit();
+    await this.store.set(KEY, this.results).catch(() => {});
+    await this.forget();
+  }
+
+  /** The last load test the PC turned off in, for the finding about that shutdown. */
+  cut(): CutTest | null {
+    const r = this.results.find((x): x is LoadTestResult => x.kind === "load" && x.stopped === "off");
+    return r?.off ? { at: r.off.at, target: r.target, ranFor: r.ranFor, ...(r.off.hottest != null ? { hottest: r.off.hottest } : {}) } : null;
   }
 
   view(): TestView {
@@ -91,6 +148,10 @@ export class TestRunner {
     const freePct = req.kind === "disk" ? this.freePct(req.drive) : undefined;
     this.running = { req, startedAt, s: 0, ...(req.kind === "load" ? { total: req.minutes * 60 } : {}), progress: 0, samples: [] };
     this.emit();
+    this.left = null;
+    this.notedAt = 0;
+    // Before the load goes on, so a PC that turns off in the first second is still known to have been tested.
+    await this.note(true);
     let st: HelperTestState;
     try {
       st = await this.src.start(helperStart(req));
@@ -118,6 +179,7 @@ export class TestRunner {
     this.running = undefined;
     this.error = error;
     this.emit();
+    void this.forget();
   }
 
   private freePct(letter: string): number | undefined {
@@ -172,6 +234,7 @@ export class TestRunner {
       this.running = { ...this.running, s: req.kind === "load" ? Math.min(s, req.minutes * 60) : s };
       this.take(st);
       this.sample(s);
+      void this.note();
       if (req.kind === "load" && !this.stopAsked) {
         const hot = tooHot(this.running.samples, this.limits());
         if (hot) { this.stopAsked = "heat"; void this.src.stop().catch(() => {}); }
@@ -183,6 +246,7 @@ export class TestRunner {
     const run = this.running;
     const result = run.req.kind === "disk" ? this.diskResult(run, st, freePct) : await this.loadResult(run, st);
     this.running = undefined;
+    await this.forget();
     if (!result) { this.error = st.error ?? (this.stopAsked === "you" ? undefined : "The test stopped before it measured anything."); this.emit(); return; }
     this.results = cleanResults([result, ...this.results]).slice(0, TESTS_KEPT);
     this.emit();

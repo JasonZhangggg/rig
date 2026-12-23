@@ -99,8 +99,11 @@ describe("the permission card in an answer", () => {
     void client.computer.host({ by: "chat", chat: "another chat" }).shot(DEMO_SETTINGS_WINDOW);
     void client.computer.host({ by: "mcp", chat: "mcp:desk", app: "Claude Desktop" }).shot(DEMO_SETTINGS_WINDOW);
     await waitFor(() => expect(client.computer.state().prompts).toHaveLength(3));
-    const cards = await screen.findAllByRole("region", { name: "Let Rig look at Settings?" });
+    const cards = await within(document.querySelector<HTMLElement>(".thread")!).findAllByRole("region", { name: "Let Rig look at Settings?" });
     expect(cards.map((c) => c.querySelector(".perm-who")?.textContent ?? null)).toEqual([null, "Claude Desktop asks"]);
+    // The other chat's answer waits on its card too, so that one comes up in the corner instead.
+    const corner = screen.getByRole("complementary", { name: "Rig is waiting for you" });
+    expect(within(corner).getAllByRole("region", { name: "Let Rig look at Settings?" })).toHaveLength(1);
   });
 
   it("Stop shows while Rig drives an app and ends it", async () => {
@@ -177,8 +180,9 @@ describe("Settings > Permissions", () => {
     const section = await settingsSection("Permissions");
     fireEvent.click(within(section).getByRole("radio", { name: /Plan only/ }));
     await waitFor(() => expect(client.computer.state().mode).toBe("plan"));
-    const never = within(section).getByRole("list", { name: "Apps Rig never touches" });
-    expect(never.textContent).toMatch(/password managers/);
+    fireEvent.click(within(section).getByRole("button", { name: /^Apps Rig never touches/ }));
+    const never = screen.getByRole("dialog", { name: "Apps Rig never touches" });
+    expect(never.textContent).toMatch(/Password managers/);
     expect(never.textContent).toMatch(/keepass\.exe/);
   });
 });

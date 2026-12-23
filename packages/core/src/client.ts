@@ -48,6 +48,7 @@ import type { SoundFlow, SoundTestReply } from "./sound";
 import type { DriversReply } from "./drivers";
 import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
+import type { StopReason } from "./oneEach";
 import type { Plan } from "./plan";
 import type { PcReadResult } from "./reads";
 
@@ -127,7 +128,12 @@ export interface ChatMessage {
   /** How long Rig worked on this answer, in milliseconds, from the question going out to the end. Older answers have none. */
   worked?: number;
   pending?: boolean;
-  error?: boolean;
+  /** Why Rig couldn't answer, or couldn't finish, in plain words. What it wrote before that stays in `text`. */
+  error?: string;
+  /** The person stopped this answer. */
+  stopped?: boolean;
+  /** When it was said, in ms. Chats from before Rig kept it have none. */
+  at?: number;
   /**
    * The server's signed note on this answer: whether it, or an answer before it, read outside text.
    * Sent back with the history. An answer of Rig's without a valid one counts as having read outside text.
@@ -179,7 +185,8 @@ export type ChatEvent =
    * One thing Rig is doing now, in plain words, like "Looking at your drivers". `brief`: only worth showing while Rig works.
    * Apps from before this ignore it.
    */
-  | { type: "activity"; text: string; brief?: true }
+  /** `was`: how the step that said so went, in its place ("Switching “Night light”…" becomes "Switched “Night light”…, Off to On"). */
+  | { type: "activity"; text: string; brief?: true; was?: string }
   | { type: "sources"; sources: Source[] }
   /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. `shareReport`: they post a report, so the app offers Share a report. */
   | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[]; shareReport?: true }
@@ -315,6 +322,8 @@ export interface RigClient {
    * none is copying. Read beside the running step, not through the helper, which is busy with it. Missing on the website.
    */
   stepProgress?(machineId: string): Promise<StepProgress | null>;
+  /** Desktop and demo: stops a download that's running, which then keeps nothing. A folder move goes on. Missing on the website. */
+  cancelStep?(machineId: string): Promise<void>;
   /**
    * Desktop and demo: Windows Update's list of waiting, hidden and recent updates, read by the helper on its own thread.
    * `start` begins a read ("local": what Windows found at its own last check; "online": asks Microsoft, as Check now does)
@@ -373,6 +382,8 @@ export interface RigClient {
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
    */
   checkNetwork?(machineId: string): Promise<NetworkCheckReply>;
+  /** Desktop and demo: what the person says a sudden shutdown was, by when Windows wrote about it (writtenAt), so it's no longer counted; null takes it back. Kept on the PC. */
+  explainStop?(machineId: string, at: number, why: StopReason | null): Promise<void>;
   /**
    * "Test my PC": the test running on the PC and the results kept there, newest first. Calls back now and as a test goes;
    * returns a stop function. Calls back with why tests can't run from here instead: on another PC, or a helper too old.

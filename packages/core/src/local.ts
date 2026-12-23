@@ -21,6 +21,9 @@ import { believable } from "./sensors";
 import { boardTemp, coolestPart, unplugged } from "./boardTemp";
 import { coolerDevice } from "./coolerGuess";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
+import { troubleNow, type HealthInput } from "./health";
+import { powerLimitOf } from "./limits";
+import { cleanExplained, explainStop, withExplained, type StopReason, type StopsExplained } from "./oneEach";
 import { ApiError, SYNC_SEND_ALL, type BoardLayoutReply, type MachineSync, type ReadLayoutRequest, type SyncReply } from "./api";
 import type { CloudClient } from "./cloud";
 import type { RigAi } from "./ai";
@@ -30,7 +33,7 @@ import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage,
 import { HistoryWindow, ownHistory } from "./history";
 import { driftChanges, driftIds, driftNotice, type DriftFound } from "./drift";
 import { cardChip, mainDrive, windowsDrive, cpuTemp, gpuTemp, mainDriveTemp } from "./limits";
-import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type PC } from "./model";
+import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type Issue, type PC } from "./model";
 import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
 import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
 import { CustomLog, customRecordings, type ProbeStatus } from "./probes";
@@ -69,7 +72,7 @@ import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
 import { shopFor } from "./shop";
-import { withDriveFacts } from "./smart";
+import { spotHistory, withDriveFacts, type SpotLog } from "./smart";
 import { buildPC, type DayMax, type Identity } from "./view";
 import { SLOW_LOUD_APPS } from "./slowLoud";
 import { kvChats, type ChatStore } from "./chats";
@@ -134,6 +137,8 @@ export interface HelperLink {
    * the desktop app itself (the helper is busy with the move). Null when nothing is copying. Missing outside the desktop app.
    */
   progress?(): Promise<StepProgress | null>;
+  /** Stops the download the helper is busy with, the same way: a small file its worker looks for. Missing outside the desktop app. */
+  cancel?(): Promise<void>;
 }
 
 /** What the app says when the helper is from before computer use. */
@@ -296,6 +301,10 @@ export class LocalClient implements RigClient {
   private recListeners = new Set<(list: RecordingInfo[]) => void>();
   /** Recordings the account hasn't got the latest version of yet. */
   private unsent = new Set<string>();
+  /** What the person said each sudden shutdown was, so it isn't counted. */
+  private explained: StopsExplained = {};
+  /** The graphics card's power limit as it was last seen, and the last time it changed. */
+  private cardLimit: { watts: number; changed?: { at: number; from: number } } | null = null;
   private eventLog: { at: number; list: PCEvent[] } | null = null;
   /** When reading Windows' event log last failed. */
   private eventsFailedAt = -Infinity;
@@ -393,6 +402,7 @@ export class LocalClient implements RigClient {
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
     if (!link.step) for (const k of ["knownFolders", "spaceFolder", "duplicates"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.progress) (this as Partial<Record<"stepProgress", unknown>>).stepProgress = undefined;
+    if (!link.cancel) (this as Partial<Record<"cancelStep", unknown>>).cancelStep = undefined;
     if (!link.test) for (const k of ["startTest", "stopTest"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
     if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
@@ -430,13 +440,16 @@ export class LocalClient implements RigClient {
       const began = performance.now();
       this.o.log("info", "start: reading this PC");
       this.identity = await this.stage("opening Rig's saved data", async () => await this.store.get<Identity>("identity") ?? {});
-      this.inv = withDriveFacts(await this.stage("reading this PC's parts", () => this.link.inventory()));
+      this.inv = await this.withSpots(withDriveFacts(await this.stage("reading this PC's parts", () => this.link.inventory())));
       this.partsAt = this.invAt = this.o.now();
       // Settings aren't needed to show the PC, so a slow read doesn't hold it up: the next tick tries again.
       this.facts = await this.stage(`reading this ${this.word}'s settings`, () => this.link.facts()).catch(() => null);
       if (this.facts) { this.factsAt = this.o.now(); await this.readPower(); await this.readCharge(); }
       await this.stage("opening Rig's saved history", async () => {
         this.alertState = await this.store.get<AlertState>("alerts") ?? emptyAlertState();
+        this.explained = cleanExplained(await this.store.get("stopsExplained"));
+        this.cardLimit = await this.store.get<typeof this.cardLimit>("cardPowerLimit") ?? null;
+        await this.followLimit();
         this.recent = await this.store.history(this.o.now() - USUAL.baselineFrom * 864e5);
         this.fromLog = (await this.store.get<HistoryPoint[]>("historyFromLog")) ?? [];
         this.syncedTo = await this.store.get<number>("syncedTo") ?? await this.fromUnsynced();
@@ -508,8 +521,9 @@ export class LocalClient implements RigClient {
   private async readParts(): Promise<boolean> {
     const now = this.o.now();
     try {
-      this.inv = withDriveFacts(await this.link.inventory());
+      this.inv = await this.withSpots(withDriveFacts(await this.link.inventory()));
       this.partsAt = this.invAt = now;
+      await this.followLimit();
       return true;
     } catch (e) {
       this.partsFailedAt = now;
@@ -517,6 +531,39 @@ export class LocalClient implements RigClient {
       this.o.log("warn", `parts: couldn't read them, trying again in a minute: ${e instanceof Error ? e.message : String(e)}`);
       return false;
     }
+  }
+
+  /** Hard drives' bad spots with how many are new, against one count a day kept on this PC. Without the store, the counts alone. */
+  private async withSpots(inv: Inventory): Promise<Inventory> {
+    if (!inv.disks.some((d) => d.badSpots)) return inv;
+    try {
+      const { inv: out, log, changed } = spotHistory(inv, await this.store.get<SpotLog>("driveSpots") ?? {}, this.o.now());
+      if (changed) await this.store.set("driveSpots", log);
+      return out;
+    } catch { return inv; }
+  }
+
+  /** Notes when the graphics card's power limit moves, so "it stays on since you set it back" can be said. */
+  private async followLimit() {
+    const now = powerLimitOf(this.inv?.gpus.find((g) => !g.integrated)?.limits), was = this.cardLimit;
+    if (!now || now.watts === was?.watts) return;
+    this.cardLimit = { watts: now.watts, ...(was ? { changed: { at: this.o.now(), from: was.watts } } : {}) };
+    await this.store.set("cardPowerLimit", this.cardLimit).catch(() => {});
+  }
+
+  /** What the checks read beside the parts and this moment's readings: the same for Home's findings and the alerts. */
+  private evidence(): Pick<HealthInput, "events" | "history" | "now" | "cutTest" | "limitChange"> {
+    return { events: this.known(), history: this.past(), now: this.o.now(), cutTest: this.tests?.cut() ?? null, limitChange: this.cardLimit?.changed ?? null };
+  }
+
+  /** What the person says a sudden shutdown was: it's left out of the count, on every page, until they take it back. */
+  async explainStop(id: string, at: number, why: StopReason | null): Promise<void> {
+    if (!(await this.isLocal(id))) return;
+    this.explained = explainStop(this.explained, at, why, this.o.now());
+    this.allMade = null;
+    await this.store.set("stopsExplained", this.explained);
+    await this.watchAlerts(this.o.now());
+    this.emit();
   }
 
   /** No reading has come in for a while, so what's held isn't now. */
@@ -691,7 +738,7 @@ export class LocalClient implements RigClient {
   private async watchAlerts(now: number) {
     if (!this.inv) return;
     this.steady = stepSteady(this.steady, { inv: this.inv, snap: this.snap, facts: this.facts, history: this.recent, now }, now);
-    const { state, alerts } = stepAlerts(this.alertState, { inv: this.inv, snap: this.snap, history: this.recent, now, loadLately: loadLately(this.steady) });
+    const { state, alerts } = stepAlerts(this.alertState, { inv: this.inv, snap: this.snap, history: this.recent, now, loadLately: loadLately(this.steady), events: this.known(), trouble: troubleNow({ inv: this.inv, snap: this.snap, facts: this.facts, ...this.evidence() }) });
     this.alertState = state;
     const ids = (xs: Alert[]) => xs.map((a) => `${a.id}@${a.since}`).sort().join();
     const changed = ids(alerts) !== ids(this.alerts);
@@ -703,11 +750,14 @@ export class LocalClient implements RigClient {
   view(): PC {
     if (!this.inv) throw new Error("Rig hasn't read this PC yet.");
     const paused = this.pausedNow();
-    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { events: this.known(), history: this.past(), now: this.o.now(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList, driveFrom: this.driveKept?.from, steady: this.steady, paused });
+    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { ...this.evidence(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList, driveFrom: this.driveKept?.from, steady: this.steady, paused });
     // An alert about heat or a fan is about now, so it isn't said from readings that stopped; a full or worn drive still is.
     const pc = withAlerts({ ...built, id: this.id }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
     if (paused) pc.summary = `${pc.lastSync}. The temperatures and speeds here are from then.`;
-    if (this.lastError && !this.snap) pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
+    if (this.lastError && !this.snap) {
+      pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
+      pc.issues = [sensorsOff(this.lastError), ...(pc.issues ?? [])];
+    }
     return pc;
   }
 
@@ -935,6 +985,8 @@ export class LocalClient implements RigClient {
           const raw = await this.link.events?.(since) ?? [];
           this.eventLog = { at: now, list: cleanEvents([...raw, ...held], EVENTS_KEPT) };
           this.eventsFailedAt = -Infinity;
+          // A load test the PC turned off in: Windows has now said that it did.
+          if (this.link.test) void this.testRunner()?.settle(this.known() ?? []).then(() => this.emit());
         } catch (e) {
           // Said once until it works again: without this read Home can't know about a crash or a sudden shutdown.
           if (this.eventsFailedAt === -Infinity) this.o.log("warn", `events: couldn't read Windows' event log. ${e instanceof Error ? e.message : String(e)}`);
@@ -977,7 +1029,7 @@ export class LocalClient implements RigClient {
     const made = this.allMade;
     if (made && made.windows === windows && made.log === log && made.n === log.length) return made.list;
     const { problems, info } = this.bg.cleanEvents();
-    const list = oneEach(cleanEvents([...(windows ?? []), ...problems, ...info], EVENTS_KEPT));
+    const list = withExplained(oneEach(cleanEvents([...(windows ?? []), ...problems, ...info], EVENTS_KEPT)), this.explained);
     this.allMade = { windows, log, n: log.length, list };
     return list;
   }
@@ -1215,6 +1267,10 @@ export class LocalClient implements RigClient {
     return p && Number.isSafeInteger(p.done) && Number.isSafeInteger(p.total) && p.total > 0 && p.done >= 0 ? { done: Math.min(p.done, p.total), total: p.total } : null;
   }
 
+  async cancelStep(id: string): Promise<void> {
+    if (this.link.cancel && (await this.isLocal(id))) await this.link.cancel();
+  }
+
   /**
    * After a step was applied or undone. Any of them can change free space, a driver or a drive, so the parts are read
    * again: at once after a change to a screen, a folder's place or a new drive, whose pages wait for it, and with the
@@ -1257,7 +1313,7 @@ export class LocalClient implements RigClient {
     const raw = await this.stepLink()("step.checkup", {});
     const view = checkupView(raw && typeof raw === "object" ? raw : {}, this.o.now());
     const n = (x: unknown[] | null) => (x ? String(x.length) : "not read");
-    this.o.log("info", `checkup: ${view.verdict.head}; defender ${view.defender.state}, ${n(view.threats)} threats, ${n(view.autoruns)} start by themselves, hosts ${view.hosts.state}, ${n(view.extensions)} extensions`);
+    this.o.log("info", `checkup: defender ${view.defender.state}, ${n(view.threats)} threats, ${n(view.autoruns)} start by themselves, hosts ${view.hosts.state}, ${n(view.extensions)} extensions`);
     return view;
   }
 
@@ -1499,7 +1555,7 @@ export class LocalClient implements RigClient {
     const facts = await this.freshFacts();
     const rows: DiffRow[] = [];
     // The facts don't hold most power settings, so the helper reads those now.
-    for (const c of calls) rows.push(describeCall(c, facts, this.inv!.displays, needsRead(c) && this.link.readFix ? await this.link.readFix(c) : undefined));
+    for (const c of calls) rows.push(describeCall(c, facts, this.inv!.displays, needsRead(c) && this.link.readFix ? await this.link.readFix(c) : undefined, this.inv!.machine.kind !== "laptop"));
     return rows;
   }
 
@@ -1532,7 +1588,7 @@ export class LocalClient implements RigClient {
     const tier = cardTier(steps);
     if (tier === "refused") throw new Error("Rig won't make this change.");
     const fixed = fixes(steps);
-    const applied = (await this.run(fixed.map((step, i) => ({ step, call: step.call, rows: [rows[i]] })))).map((a) => withBefore(a, this.facts, this.inv?.displays ?? []));
+    const applied = (await this.run(fixed.map((step, i) => ({ step, call: step.call, rows: [rows[i]] })))).map((a) => (this.inv ? withBefore(a, this.facts, this.inv) : a));
     const change: Change = {
       id: uid(), machineId: this.id, at: new Date(this.o.now()).toISOString(), title: meta.title ?? stepsTitle(steps),
       by: meta.by, status: "applied", why: meta.why ?? "", result: unverified(applied), diff: applied.flatMap((a) => a.rows), tier, applied, from: meta.from,
@@ -2096,12 +2152,19 @@ export class LocalClient implements RigClient {
   }
 }
 
+/** On Home while Rig has read the parts but not one sensor, so missing temperatures say why and what to do. */
+const sensorsOff = (error: string): Issue => ({
+  id: "sensors-off", severity: "warn", part: "cpu", title: "Rig can't read the temperatures or fans",
+  body: `They come from Rig's helper, which works beside Rig, and it isn't answering. Everything else here still works. It said: ${error}`,
+  action: "See what to do", go: "chat", ask: "Rig can't read my temperatures or fan speeds. What should I try?",
+});
+
 type AppliedFix = Extract<AppliedStep, { undo: FixUndo }>;
 
 /** A power setting's row, when the preview couldn't read the value before: the helper read it just before the change, and the undo holds it. */
-function withBefore(a: AppliedFix, facts: SystemFacts | null, displays: { name: string; refreshHz: number }[]): AppliedFix {
+function withBefore(a: AppliedFix, facts: SystemFacts | null, inv: Inventory): AppliedFix {
   const now = a.rows[0]?.[1] === NOT_READ ? nowFromUndo(a.undo.call) : undefined;
-  return now ? { ...a, rows: [describeCall(a.step.call, facts, displays, now)] } : a;
+  return now ? { ...a, rows: [describeCall(a.step.call, facts, inv.displays, now, inv.machine.kind !== "laptop")] } : a;
 }
 
 /** What to tell the person when a fix didn't hold when Rig read it back. */

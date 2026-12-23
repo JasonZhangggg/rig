@@ -1,34 +1,83 @@
-/* Storage: each drive in its own box, its name over it, then Free up space. Inside a box: the drive's room as a
-   sentence over its bar, wide, and its used, free and life as a quiet list in a narrow column at the right.
-   One bar per drive: the biggest share in the chart's blue, the rest in graphite steps, free left empty; amber only
-   once a drive is past 90% full. The box of the drive lit in the 3D view takes the highlight's color at its edge. */
-.sm-drives { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.sm-drive { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); align-items: start; gap: 12px 40px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); transition: border-color .15s var(--ease-out), box-shadow .15s var(--ease-out); }
-.sm-drive.is-lit { border-color: var(--hi); box-shadow: inset 0 0 0 1px var(--hi); }
-@media (prefers-reduced-motion: reduce) { .sm-drive { transition: none; } }
-/* Its temperature and link under the name, and anything worth a look about them. */
-.sm-live { margin: 3px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.4; }
-.sm-live.is-slow b { font-weight: 500; color: var(--hot-text); }
-.sm-checks { margin: 0; }
-.sm-guess { margin: 10px 0 0; }
-.sm-main { display: grid; gap: 12px; min-width: 0; }
-.sm-facts { margin-top: -9px; border-top: 0; }
-.sm-facts .fact:last-child { border-bottom: 0; }
-@container page (max-width: 589px) { .sm-drive { grid-template-columns: minmax(0, 1fr); } }
+/* Storage: the PC in 3D beside its drives, a line each, then the ways to make room, a line each. A whole line is the button
+   that opens its sheet. The page is about a window tall and nothing on it sticks, so it scrolls as one. */
+.st-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; }
+.st-split > .st-stage { min-height: 256px; height: auto; }
+.fp-main .stage-card.st-stage { background: var(--surface); box-shadow: var(--shadow-card); }
+/* With one drive to list, a smaller picture is enough. */
+.st-split:has(.st-drive:only-child) > .st-stage { min-height: 200px; }
+/* The view fills what the list gives it: it never makes the row taller. */
+.st-stage .stage-slot { position: absolute; inset: 0; }
+.fp-main .card.st-card { margin: 0; padding: 0; overflow: hidden; }
+.st-drives { display: flex; flex-direction: column; height: 100%; margin: 0; padding: 0; list-style: none; }
+.st-drive { display: flex; flex-direction: column; flex: 1 0 auto; }
+.st-drive.is-quiet { flex-grow: 0; }
+:is(.st-drive, .st-ways > li, .st-opts > li) + :is(.st-drive, li) { box-shadow: inset 0 1px 0 var(--line); }
+.st-ways, .st-opts { padding: 0; list-style: none; }
 
-.sm-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.sm-title h3 { margin: 0; font: var(--t-title); overflow-wrap: anywhere; }
-.sm-cap { margin: 2px 0 0; color: var(--text-3); font-size: 13px; line-height: 1.4; }
-/* The drive's health: a dot and a word in its status color, no badge. */
-.sm-health-word { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-top: 1px; color: var(--text-2); font-size: 13px; font-weight: 500; }
-.sm-health-word::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
-.sm-health-word:not([class~="is-ok"]) { color: var(--look-text); }
-.sm-health-word:not([class~="is-ok"])::before { background: var(--look); }
+.st-line { position: relative; display: grid; align-content: center; gap: 4px; width: 100%; flex: 1; min-height: 60px; padding: 10px 40px 10px 20px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background-color 120ms ease; }
+.st-line.is-way { min-height: 58px; padding-block: 8px; }
+.st-line:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r); }
+@media (hover: hover) and (pointer: fine) { .st-line:hover { background: var(--hover); } .st-line:hover .st-chev { color: var(--text-2); } }
+.st-line:active { background: var(--sel); }
+@media (prefers-reduced-motion: reduce) { .st-line { transition: none; } }
+.st-chev { position: absolute; top: 50%; right: 14px; width: 18px; height: 18px; translate: 0 -50%; color: var(--data-faint); }
+.st-top, .st-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; min-width: 0; }
+.st-name { min-width: 0; margin: 0; font: var(--t-title); overflow-wrap: anywhere; }
+.st-name b { font-weight: 600; }
+.st-kind { margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; }
+.st-kind.is-look { color: var(--look-text); }
+.st-foot { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.st-foot b { font-weight: 600; color: var(--text); }
+.st-foot b.is-look { color: var(--look-text); }
+.st-quiet { flex: none; color: var(--text-3); }
+.st-why { font-size: 13px; }
+/* How it's doing: words alone while it's fine, a dot and a colour when it needs a look. */
+.st-state { flex: none; color: var(--text-3); font-size: 13px; }
+.st-state:is(.is-look, .is-bad) { font-weight: 500; color: var(--look-text); }
+.st-state:is(.is-look, .is-bad)::before { content: ""; display: inline-block; margin-right: 6px; translate: 0 -1px; width: 7px; height: 7px; border-radius: 50%; background: var(--look); }
+.st-state.is-bad { color: var(--red-text); }
+.st-state.is-bad::before { background: var(--red); }
+.st-bar { display: block; height: 8px; margin: 4px 0 3px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--data) 9%, transparent); overflow: hidden; }
+.st-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--hi); }
+.st-bar.is-full i { background: var(--look); }
+.st-fig { flex: none; font-weight: 500; }
 
-/* The headline: the free space in the person's own games. */
-.sm-room { margin: 2px 0 0; }
-.sm-room .n { font-size: 1.25em; line-height: 1; }
+.st-room { display: grid; gap: 10px; margin-top: 4px; }
+.st-room-h { margin: 0; font: var(--t-section); }
 
+@container page (max-width: 620px) {
+  .st-split { grid-template-columns: minmax(0, 1fr); }
+  .st-split > .st-stage { min-height: 0; height: 180px; }
+}
+@media (max-width: 760px) { .st-line { min-height: 64px; padding-left: 16px; } }
+
+/* A sheet's body: sections, each under a small heading, ruled apart by space alone. */
+.st-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; }
+.st-body > [role="tabpanel"][hidden] { display: none; }
+.st-h { margin: 0 0 4px; font: var(--t-section); font-size: 15px; }
+.st-figs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.st-figs > .st-h { margin: 0; }
+.st-big { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.st-big b, .st-big .n { color: var(--text); font-weight: 600; }
+.st-big b:first-child { font: var(--t-figure); }
+.st-big b.is-gain { color: var(--good-text); }
+.st-big b.is-look { color: var(--look-text); }
+.st-space { display: grid; gap: 12px; }
+.st-facts.facts { border-top: 0; }
+.st-facts .fact:last-child { border-bottom: 0; }
+.st-facts .fact .n { font-size: 14px; font-weight: 500; }
+.st-end { margin: 0 0 0 calc(-1 * var(--hang)); }
+.st-trouble { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r); background: var(--look-bg); font-size: 14px; line-height: 1.45; }
+.st-trouble p { margin: 0; }
+.st-trouble .f-link { margin-left: 4px; }
+.fp-main .st-opts, .st-opts { margin: 0; }
+.st-opts .st-line { padding-inline: 12px 40px; margin-inline: -12px; width: calc(100% + 24px); border-radius: var(--r); }
+.st-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.st-ask p { display: grid; gap: 2px; margin: 0; font-size: 14px; }
+.st-ask p b { font-weight: 500; }
+.st-ask p span { color: var(--text-3); font-size: 13px; }
+
+/* What fills a drive, in its sheet: the biggest share in the chart's blue, the rest in graphite steps, free left empty. */
 .sm-bar { display: flex; gap: 2px; height: 14px; overflow: hidden; border-radius: var(--r-pill); }
 .sm-bar i { position: relative; flex-basis: 0; min-width: 3px; }
 .sm-step.s0 { background: var(--hi); }
@@ -36,7 +85,6 @@
 .sm-step.s2 { background: color-mix(in srgb, var(--data) 50%, var(--surface)); }
 .sm-step.s3 { background: color-mix(in srgb, var(--data) 34%, var(--surface)); }
 .sm-step.s4 { background: color-mix(in srgb, var(--data) 22%, var(--surface)); }
-.sm-bar.is-full .sm-step { background: var(--look); }
 .sm-free { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .sm-bar i:first-child { border-radius: var(--r-pill) 0 0 var(--r-pill); }
 .sm-bar i:last-child { border-radius: 0 var(--r-pill) var(--r-pill) 0; }
@@ -50,19 +98,8 @@
 .sm-bar { overflow: visible; }
 
 
-/* The bar's two biggest shares, named under it with their shade. */
-.sm-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; color: var(--text-2); font-size: 12px; }
-.sm-key > span { display: inline-flex; align-items: center; gap: 6px; }
-.sm-key i { width: 10px; height: 10px; border-radius: 3px; }
-.sm-key.is-full .sm-step { background: var(--look); }
-.sm-more-btn { justify-self: start; min-height: 32px; }
-.sm-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
-.sm-test-link { display: inline-flex; align-items: center; min-height: 32px; }
-/* "on C:" under a row's figure stays whole on a phone. */
-.fs .row-fig { min-width: max-content; }
-.fs-lead:focus { outline: none; }
-.sm-more { display: grid; gap: 14px; padding: 4px 0 6px; border-top: 1px solid var(--line); padding-top: 14px; }
-.sm-more[hidden] { display: none; }
+.sm-detail { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; text-wrap: pretty; }
+.sm-detail.faint { color: var(--text-3); font-size: 13px; }
 .sm-fills { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .sm-fills li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: baseline; column-gap: 9px; padding: 4px 0; font-size: 14px; }
 .sm-fills li > i { width: 10px; height: 10px; border-radius: 3px; translate: 0 1px; }
@@ -70,38 +107,24 @@
 .sm-fill-gb { color: var(--text-2); font-weight: 500; }
 .sm-fill-top { grid-column: 2 / -1; color: var(--text-3); font-size: 12px; line-height: 1.35; }
 
-.sm-health { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 10px 16px; margin: 0; }
-.sm-health div { display: grid; gap: 1px; }
-.sm-health dt { color: var(--text-3); font: var(--t-label); }
-.sm-health dd { margin: 0; font-size: 14px; font-weight: 500; }
-
-/* One thing to move to a roomier drive, as a row. */
-.sm-move { display: grid; gap: 0; }
-.sm-move-label { margin: 0; color: var(--text-3); font: var(--t-label); }
-.sm-move .row { padding: 6px 0 8px; }
-.sm-move .row-title { font-weight: 500; }
 .sm-unknown { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.4; }
 .sm-when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 13px; line-height: 1.4; }
 .sm-when .f-link { min-height: 32px; }
-/* Check and tidy: how Windows looks after the drive as a row of status chips (amber when one needs a look), then a scan
-   and an optimize, each opening its card here. */
-.dc { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* Check and tidy: how Windows looks after the drive, then a scan and an optimize, each opening its card under it. */
+.dc { display: grid; gap: 8px; }
+.dc .st-h { margin: 0; }
 .dc-line { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-2); }
-.dc-chips { display: flex; flex-wrap: wrap; gap: 2px 16px; }
-/* A chip that needs a look is amber in its words too, as the fine ones are sage. */
-.dc-chips .chip.warn { color: var(--look-text); }
 .dc-look { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .dc-look .dc-line { flex: 1 1 16rem; color: var(--look-text); }
 .dc-letter { display: grid; gap: 6px; }
-/* Text buttons with their icon, the first one's icon in line with the chips above it. */
-.dc-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -11px; }
+.dc-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-left: calc(-1 * var(--hang)); }
 .dc-acts .btn svg { width: 16px; height: 16px; flex: none; }
 .dc-acts .btn[aria-expanded="true"] { background: var(--sel); }
 /* The card takes the row's whole width: no box of its own inside the drive's, a hairline above it. Its three columns
    (what changes, how risky, can it be undone) stack as label and value, as the tidy card's do, since the drive column
    is narrow on every screen. */
 .dc-card { display: grid; gap: 8px; margin-top: 4px; }
-.dc-card > .step-card, .dc > .step-card { padding: 12px 0 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
+.dc-card .step-card { padding: 12px 0 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
 .dc-card .cc-glance { grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 8px 0 10px; }
 .dc-card .cc-glance > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 2px 14px; align-items: baseline; }
 .dc-card .cc-glance dt { margin: 0; }
@@ -111,14 +134,7 @@
 .dc-own { display: grid; gap: 6px; font-size: 13px; }
 
 
-/* Free up space: the total and the one change Rig can make, then the top three things to clear and the rest on request. */
-.fp-main .fs { display: grid; gap: 6px; padding: 18px 20px 14px; scroll-margin-top: calc(var(--stick) + 16px); }
-.fs-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-bottom: 4px; }
-.fs-head { display: grid; gap: 4px; }
-.fp-main .fs .fs-label { margin: 0; color: var(--text-3); font: var(--t-cap); }
-/* Over the card's own h2 style: the total is a heading set as a sentence. */
-.card.fs .fs-big { margin: 0; color: var(--text-2); font: var(--t-lede-sm); letter-spacing: -.01em; text-wrap: inherit; }
-.fs-big .n { color: var(--text); font-weight: var(--w-n); font-size: 1.25em; font-variant-numeric: tabular-nums; }
+/* Clear leftovers. */
 .fs-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 2px 0 0; font-size: 13px; }
 .fs-tip { margin: 2px 0 6px; font-size: 13px; line-height: 1.4; }
 .fs-steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.45; }
@@ -130,52 +146,34 @@
 .fs-card > p { margin: 0; font-size: 14px; }
 .fs-on { font-weight: 500; }
 
-/* Make room on C:: the full drive's bar (what stays, what could move striped, what's free), then one row per thing that
-   could move: its name and where it is, its size as a bar against the biggest, the drive it goes to, and its button.
-   An open row shows both drives before and after, how far a copy has come, and the card or the steps. */
-.sm-room-btn { justify-self: start; }
-.mr .fs-top { align-items: flex-start; }
-.mr-can { display: grid; justify-items: end; gap: 0; margin: 0; text-align: right; font-size: 13px; }
-.mr-can-n { font: var(--t-figure); font-variant-numeric: tabular-nums; color: var(--good-text); }
-.mr-full { display: grid; gap: 6px; margin: 4px 0 8px; }
+/* Moving things: one row per thing that could move: its name and where it is, its size, and its button, with a pick of
+   drives under it where there's more than one. An open row shows both drives before and after, how far a copy has come,
+   and the card or the steps. */
 .mr-meter { display: flex; gap: 2px; height: 8px; overflow: hidden; border-radius: var(--r-pill); background: transparent; }
-.mr-meter.is-tall { height: 14px; }
 .mr-meter i { flex-basis: 0; min-width: 2px; }
 .mr-meter i:first-child { border-radius: var(--r-pill) 0 0 var(--r-pill); }
 .mr-meter i:last-child { border-radius: 0 var(--r-pill) var(--r-pill) 0; }
 .mr-meter i:only-child { border-radius: var(--r-pill); }
 .mr-stay { background: color-mix(in srgb, var(--data) 45%, var(--surface)); }
-/* What leaves a drive: striped in the amber of a full drive. What lands: the chart's blue. */
+/* What leaves a drive: striped. What lands: the chart's blue. */
 .mr-leaving { background: repeating-linear-gradient(135deg, var(--look) 0 4px, color-mix(in srgb, var(--look) 55%, var(--surface)) 4px 8px); }
 .mr-arriving { background: var(--hi); }
 .mr-free { box-shadow: inset 0 0 0 1px var(--line-strong); }
-.mr-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; color: var(--text-2); font-size: 12px; }
-.mr-key > span { display: inline-flex; align-items: center; gap: 6px; }
-.mr-key i { width: 10px; height: 10px; border-radius: 3px; }
-
-.mr-rows { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.mr-row { border-bottom: 1px solid var(--line); }
-.mr-row:last-child { border-bottom: 0; }
-.mr-line { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(120px, 1fr) minmax(96px, auto) minmax(108px, auto); align-items: center; gap: 6px 16px; padding: 10px 0; }
+.mr-rows { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.mr-row + .mr-row { border-top: 1px solid var(--line); }
+.mr-line { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(104px, auto); align-items: center; gap: 4px 8px; min-height: 58px; padding: 9px 0; font-size: 14px; }
 .mr-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
 .mr-name b { font-weight: 500; }
 .mr-chip { font-size: 12px; }
-.mr-meta { flex-basis: 100%; color: var(--text-3); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
-.mr-size { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-.mr-size .mr-meter { display: block; background: color-mix(in srgb, var(--data) 8%, transparent); }
-.mr-size .mr-meter i { display: block; height: 100%; border-radius: var(--r-pill); }
-.mr-gb { min-width: 4.5em; text-align: right; font-weight: 500; }
-.mr-to { color: var(--text-2); font-size: 13px; white-space: nowrap; }
-.mr-pick { display: inline-flex; align-items: center; gap: 6px; }
+.mr-meta { flex-basis: 100%; color: var(--text-3); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.mr-gb { font-weight: 500; }
+.mr-pick { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; }
 .mr-pick select { min-height: 30px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--surface); color: var(--text); font: inherit; }
 .mr-act { justify-self: end; }
+/* A plain button hangs its padding past the column, so its words line up with the edge. */
+.mr-act .btn:not([aria-expanded="true"]) { margin-right: calc(-1 * var(--hang)); }
+.st-shown { min-width: 0; scroll-margin: 12px; }
 .mr-open { display: grid; gap: 12px; padding: 2px 0 14px; }
-@container page (max-width: 600px) {
-  .mr-line { grid-template-columns: minmax(0, 1fr) auto; }
-  .mr-size { grid-column: 1 / -1; grid-row: 2; }
-  .mr-to { grid-row: 3; }
-  .mr-act { grid-row: 3; }
-}
 
 /* Both drives before and after, side by side. */
 .mr-shift { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px 24px; padding: 10px 12px; border-radius: var(--r); background: color-mix(in srgb, var(--data) 5%, transparent); }
@@ -197,16 +195,10 @@
 .mr-steps-head { font-weight: 500; }
 .mr-steps .f-link { justify-self: start; }
 
-/* A new drive that isn't set up: an amber dot and its state as the headline, then a dashed empty bar where its space
-   would be, one line on what that means, and the one way forward. The dashes say "nothing here yet", not "full". */
-.ds-new { display: grid; gap: 10px; }
-.ds-head { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--text); font: var(--t-lede-sm); letter-spacing: -.01em; }
-.ds-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--look); box-shadow: 0 0 0 3px var(--look-bg); }
-.ds-bar { display: flex; align-items: center; justify-content: center; height: 22px; border: 1.5px dashed var(--line-strong); border-radius: var(--r-pill);
-  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--line) 55%, transparent) 6px 7px); }
-.ds-bar span { padding: 0 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--text-2); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.ds-line { margin: 0; max-width: 60ch; color: var(--text-2); font-size: 13px; line-height: 1.45; }
-.ds-acts { display: flex; gap: 8px; }
+/* A new drive that isn't set up: its line, with the one way forward under it. */
+.ds-new { display: grid; gap: 4px; padding: 14px 20px 16px; font-size: 14px; }
+.ds-new > .btn { justify-self: start; margin-top: 8px; }
+.ds-line { margin: 0; max-width: 60ch; font-size: 13px; line-height: 1.45; }
 
 /* The dialog's choices: letter and name side by side, the two file systems as tiles, and the drive as File Explorer
    will show it, so the result is seen before the card. */
@@ -218,7 +210,7 @@
 .ds-fs legend { margin-bottom: 6px; padding: 0; }
 .ds-fs-opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; }
 .ds-fs-opt.is-on { border-color: var(--hi); box-shadow: inset 0 0 0 1px var(--hi); }
-.ds-fs-opt input { margin: 2px 0 0; accent-color: var(--hi); }
+.ds-fs-opt input { margin: 2px 0 0; accent-color: var(--accent); }
 .ds-fs-text { display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
 .ds-fs-text b { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
 .ds-fs-text .chip { font-weight: 400; }
@@ -240,151 +232,58 @@
 .ds-check-list svg { flex: none; margin-top: 2px; color: var(--good-text); }
 .ds-again { margin: 4px 0 0; font-size: 12px; }
 
-/* An Intel Optane Memory module, in a drive's box: its state as a dot and a word, a line from the module to the drive it
-   speeds up (solid while it does, dashed when it isn't paired), what that means here, and its options as tiles. Beside
-   it, or under it in a narrow column, what acceleration needs against what Rig read. The box is its own container, so
-   it holds up when Ask opens beside the map and the column narrows: the state drops under the title, the diagram
-   stands on end, and no word breaks. */
-.sm-optane { container: optane / inline-size; }
-.sm-optane .sm-title { flex-wrap: wrap; row-gap: 4px; }
-.sm-optane .sm-title > div { flex: 1 1 15em; min-width: 0; }
-.sm-optane .sm-title h3 { overflow-wrap: break-word; text-wrap: balance; }
-.op-cap { white-space: nowrap; }
-.op-state { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-top: 1px; color: var(--text-2); font-size: 13px; font-weight: 500; white-space: nowrap; }
-.op-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
-.op-state.is-on { color: var(--good-text); }
-.op-state.is-on::before { background: var(--good); }
-.op-state.is-unknown { color: var(--look-text); }
-.op-state.is-unknown::before { background: var(--look); }
-.op-what { margin: -4px 0 0; color: var(--text-2); font-size: 14px; line-height: 1.4; }
-.op-pair { display: grid; grid-template-columns: auto minmax(max-content, 1fr) auto; align-items: center; gap: 8px; }
-.op-node { display: grid; gap: 1px; min-width: 0; padding: 7px 11px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface-2); font-size: 13px; line-height: 1.3; }
-.op-node b { font-weight: 500; overflow-wrap: break-word; }
-.op-node > span { color: var(--text-3); font-size: 12px; white-space: nowrap; }
-.op-node.is-cache { border-color: var(--hi); }
-.op-node.is-empty { background: transparent; border-style: dashed; color: var(--text-3); }
-.op-node.is-empty b { font-weight: 400; white-space: nowrap; }
-/* The line between them, its word above it. */
-.op-wire { position: relative; display: grid; justify-items: center; height: 28px; }
-.op-wire::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid var(--hi); }
-.op-wire.is-off::before { border-top: 2px dashed var(--line-strong); }
-.op-wire.is-unknown::before { border-top: 2px dotted var(--look); }
-.op-wire > span { position: relative; padding: 0 6px; background: var(--surface); color: var(--text-3); font: var(--t-label); line-height: 28px; white-space: nowrap; }
-.op-wire.is-on > span { color: var(--text-2); }
-.op-verdict { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; text-wrap: pretty; }
-.op-verdict b { display: block; margin-bottom: 1px; color: var(--text-3); font: var(--t-label); }
-.op-verdict.is-ok b { color: var(--good-text); }
-.op-verdict.is-warn b { color: var(--look-text); }
-.op-label { margin: 0; color: var(--text-3); font: var(--t-label); }
-/* The options: a small set of tiles side by side, each its name, a chip on the one that fits best, and what it gets. */
-.op-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; }
-.op-options > p { grid-column: 1 / -1; }
-.op-option {
-  display: grid; align-content: start; gap: 3px; min-width: 0; padding: 10px 12px 11px; border: 1px solid var(--line-strong); border-radius: var(--r);
-  background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) { .op-option:hover { border-color: var(--text-3); background: var(--hover); } }
-.op-option:active { transform: scale(.98); background: var(--sel); }
-.op-option:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
-.op-option-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-.op-option-head b { font-size: 14px; font-weight: 600; line-height: 1.35; }
-.op-option-head .chip { height: auto; color: var(--good-text); }
-.op-option-hint { color: var(--text-2); font-size: 13px; line-height: 1.4; text-wrap: pretty; }
-@media (prefers-reduced-motion: reduce) { .op-option { transition: none; } }
-.op-note { margin: 0; font-size: 12px; line-height: 1.4; }
-.op-side { display: grid; gap: 6px; min-width: 0; }
-.op-needs .fact:last-child { border-bottom: 0; }
-
-/* A narrow box: one column, and the diagram on end, the module above the drive with the line and its word between. */
-@container optane (max-width: 560px) {
-  .sm-optane > .sm-main, .sm-optane > .op-side { grid-column: 1 / -1; }
-}
-@container optane (max-width: 340px) {
-  .op-pair { grid-template-columns: minmax(0, max-content); justify-items: start; gap: 0; }
-  .op-node { justify-self: stretch; }
-  .op-wire { justify-items: start; width: 100%; height: 34px; padding-left: 30px; }
-  .op-wire::before { left: 20px; right: auto; top: 0; bottom: 0; border-top: 0; border-left: 2px solid var(--hi); }
-  .op-wire.is-off::before { border-top: 0; border-left: 2px dashed var(--line-strong); }
-  .op-wire.is-unknown::before { border-top: 0; border-left: 2px dotted var(--look); }
-  .op-wire > span { padding: 0; background: none; line-height: 34px; }
-}
-
-/* Free up space, on this PC: the verdict, Windows' drive now and once the ticked places are cleared, then a tile per
-   place with its tick, its size as a bar against the biggest, what it is, and whether it can come back. Amber: Windows
-   makes it again. Red: it can't come back, and gets a card of its own. */
-.cl-detail { margin: 0; font-size: 13px; }
-.cl-meter { display: grid; gap: 6px; margin: 4px 0 10px; }
-.cl-freed { background: var(--good-mark); }
-.cl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.cl-tile label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; height: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); cursor: pointer; }
-.cl-tile.is-on label { border-color: var(--line-strong); background: var(--card-well); }
+/* What Rig can clear: a tick, what it is, its size, and in red what's lost where it can't come back. */
+.cl-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.cl-tile + .cl-tile { border-top: 1px solid var(--line); }
+.cl-tile label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; padding: 11px 0; font-size: 14px; cursor: pointer; }
 .cl-tile input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
-.cl-tile input:disabled + .cl-tile-main { opacity: .75; }
-.cl-tile-main { display: grid; gap: 5px; min-width: 0; }
-.cl-tile-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.cl-tile-top b { font-weight: 500; }
+.cl-tile-main { display: grid; gap: 2px; min-width: 0; }
+.cl-tile-main b { font-weight: 500; }
 .cl-tile-gb { font-weight: 500; white-space: nowrap; }
-.cl-tile-gb.faint { font-weight: 400; font-size: 12px; }
-.cl-bar { display: block; height: 6px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--data) 8%, transparent); overflow: hidden; }
+.cl-tile-gb.faint { font-weight: 400; font-size: 13px; }
+.cl-tile-what { color: var(--text-3); font-size: 13px; line-height: 1.4; }
+.cl-undo { color: var(--red-text); font-size: 13px; line-height: 1.4; }
+.cl-bar { display: block; height: 4px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--data) 8%, transparent); overflow: hidden; }
 .cl-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: color-mix(in srgb, var(--data) 55%, var(--surface)); }
-.cl-tile.is-red .cl-bar i { background: color-mix(in srgb, var(--red) 70%, var(--surface)); }
-.cl-tile-what { color: var(--text-2); font-size: 12px; line-height: 1.4; }
-.cl-undo { display: inline-flex; align-items: baseline; gap: 6px; font-size: 12px; line-height: 1.35; }
-.cl-undo::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-1px); }
-.cl-undo.amber { color: var(--look-text); }
-.cl-undo.amber::before { background: var(--look); }
-.cl-undo.red { color: var(--red-text); }
-.cl-undo.red::before { background: var(--red); }
 .cl-go { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0 4px; font-size: 13px; }
-.cl-cards { display: grid; gap: 14px; margin-top: 10px; }
+.cl-cards { display: grid; gap: 14px; }
+.cl-back { justify-self: start; }
 .cl-cards .step-card { margin: 0; }
 .cl-own { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .cl-own-head { margin: 0; font-size: 13px; color: var(--text-2); }
-.cl-sub { margin: 14px 0 0; color: var(--text-3); font: var(--t-cap); }
 
-/* Biggest on this drive: the drive's chips and the way back up, a map of what fills the folder (each block sized to what
-   it holds, the biggest darkest), then the list with a tick on what can go to the Recycle Bin. */
-.bg-card { display: grid; gap: 8px; padding: 18px 20px 14px; }
+/* Find big files: the drives and the way back up, then what fills the folder, each with its share under it and a tick on
+   what can go to the Recycle Bin. */
+.st-tabs { margin: 0; }
+.bg { display: grid; gap: 8px; }
 .bg-drives { display: flex; flex-wrap: wrap; gap: 6px; }
-.bg-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
-.bg-crumbs li { display: inline-flex; align-items: center; gap: 4px; }
+.bg-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.bg-crumbs li { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; }
 .bg-crumbs li + li::before { content: "›"; color: var(--text-3); }
 .bg-crumbs button { min-height: 28px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
 .bg-crumbs [aria-current] { font-weight: 500; color: var(--text); }
-.bg-map { position: relative; height: 220px; border-radius: var(--r); overflow: hidden; background: color-mix(in srgb, var(--data) 5%, transparent); }
-.bg-block { position: absolute; display: grid; align-content: start; gap: 1px; padding: 6px 7px; overflow: hidden; border: 1px solid var(--surface); border-radius: 6px; color: var(--on-fill); font: inherit; text-align: left; cursor: default; }
-.bg-block.is-folder { cursor: pointer; }
-.bg-block b { overflow: hidden; font-size: 12px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
-.bg-block span { font-size: 11px; opacity: .9; }
-.bg-block.t0 { background: color-mix(in srgb, var(--text) 72%, var(--surface)); color: var(--surface); }
-.bg-block.t1 { background: color-mix(in srgb, var(--text) 56%, var(--surface)); color: var(--surface); }
-.bg-block.t2 { background: color-mix(in srgb, var(--text) 32%, var(--surface)); color: var(--text); }
-.bg-block.t3 { background: color-mix(in srgb, var(--text) 14%, var(--surface)); color: var(--text); }
-.bg-block.is-kept { background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--surface) 14%, transparent) 6px 12px); }
-.bg-block.is-picked { outline: 2px solid var(--accent); outline-offset: -2px; }
-@media (hover: hover) and (pointer: fine) { .bg-block.is-folder:hover { filter: brightness(1.15); } }
-.bg-list { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.bg-row { display: grid; grid-template-columns: 22px minmax(0, 1.6fr) minmax(90px, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.bg-row:last-child { border-bottom: 0; }
+.bg-crumbs [aria-current] span { font-weight: 400; }
+.bg-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.bg-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 9px 0; }
+.bg-list.has-ticks .bg-row { grid-template-columns: 22px minmax(0, 1fr) auto; }
+.bg-list.has-ticks .bg-row > .bg-name:first-child, .bg-list.has-ticks .bg-row > .bg-meta:first-child { grid-column: 2; }
+.bg-row + .bg-row { border-top: 1px solid var(--line); }
+.bg-row > .cl-bar { grid-column: 1 / -1; }
+.bg-list.has-ticks .bg-row > .cl-bar { grid-column: 2 / -1; }
 .bg-row input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-.bg-name { display: grid; min-width: 0; }
+.bg-name { display: grid; min-width: 0; font-size: 14px; }
 .bg-name button, .bg-name > b { overflow: hidden; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
 .bg-name button { color: var(--accent); cursor: pointer; }
 .bg-meta { color: var(--text-3); font-size: 12px; line-height: 1.35; }
-.bg-meta.kept { display: inline-flex; gap: 5px; align-items: baseline; }
-.bg-size { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.bg-size .cl-bar i { background: color-mix(in srgb, var(--data) 55%, var(--surface)); }
-.bg-gb { min-width: 4.5em; text-align: right; font-weight: 500; }
+.bg-gb { text-align: right; font-size: 14px; font-weight: 500; }
 .bg-go { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 6px 0 2px; font-size: 13px; }
-@container page (max-width: 600px) { .bg-row { grid-template-columns: 22px minmax(0, 1fr) auto; } .bg-size .cl-bar { display: none; } }
 
 /* Duplicates: each set as the file's name, its size and how many copies, then each copy's folder with Keep on the newest. */
-.dp { display: grid; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.dp { display: grid; gap: 8px; }
 .dp-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.dp-head h3 { margin: 0; font: var(--t-title); }
-.dp-sets { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.dp-set { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); }
+.dp-sets { display: grid; margin: 0; padding: 0; list-style: none; }
+.dp-set { display: grid; gap: 4px; padding: 12px 0; }
+.dp-set + .dp-set { border-top: 1px solid var(--line); }
 .dp-set-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: 13px; }
 .dp-set-top b { font-weight: 500; }
 .dp-copies { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }

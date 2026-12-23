@@ -109,23 +109,30 @@ const jobsWords = (n: number) => (n === 1 ? "1 job" : `${n} jobs`);
 /** Whether a printer needs a look: offline, paused, with a problem, or with stuck jobs. Built-in file printers only for stuck jobs. */
 export const printerNeedsLook = (p: Printer) => p.stuck > 0 || (!p.builtIn && (p.state === "offline" || p.state === "paused" || p.state === "error" || (!!p.problem && p.problem !== "lowPaper" && p.problem !== "lowToner")));
 
-/** The section's verdict: the worst printer first, as one line. */
-export function printersVerdict(read: PrintersRead): { head: string; tone: "ok" | "look" } {
-  if (read.spooler === "stopped") return { head: "Windows' print service is stopped, so nothing prints", tone: "look" };
-  const real = read.list.filter((p) => !p.builtIn);
-  const bad = read.list.filter(printerNeedsLook).sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || b.stuck - a.stuck);
-  if (bad.length) {
-    const p = bad[0];
-    const what = p.builtIn ? "" : p.state === "offline" ? "is offline" : p.state === "paused" ? "is paused" : p.problem ? `says: ${PROBLEM_WORDS[p.problem].toLowerCase()}` : p.state === "error" ? "has a problem" : "";
-    const are = p.stuck === 1 ? "is" : "are";
-    const stuck = !p.stuck ? "" : what ? `${jobsWords(p.stuck)} ${are} stuck.` : `${jobsWords(p.stuck)} ${are} stuck at ${p.name}.`;
-    return { head: [what ? `${p.name} ${what}.` : "", stuck].filter(Boolean).join(" ") || `${p.name} needs a look.`, tone: "look" };
-  }
-  if (!real.length) return { head: read.list.length ? "No printers, only Windows' own ones that print to a file" : "No printers", tone: "ok" };
-  return { head: real.length === 1 ? `${real[0].name} is ready` : `${real.length} printers, all ready`, tone: "ok" };
+/** A printer that needs a look, as a row in the tab's list: what's wrong, and the first thing to do about it. */
+export function printerFinding(p: Printer): { title: string; next: string; ask: string } {
+  const what = p.builtIn ? "" : p.state === "offline" ? "is offline" : p.state === "paused" ? "is paused" : p.problem ? `says: ${PROBLEM_WORDS[p.problem].toLowerCase()}` : p.state === "error" ? "has a problem" : "";
+  const stuck = p.stuck ? `${jobsWords(p.stuck)} stuck` : "";
+  const title = what ? `${p.name} ${what}${stuck && ` with ${stuck}`}` : `${stuck || "Something is wrong"} at ${p.name}`;
+  const on = p.port === "network" ? "Check it's on and on the same network as this PC" : "Check it's on and its cable is in at both ends";
+  const next = p.builtIn ? "Clear them, then print again."
+    : p.state === "offline" ? `${on}${stuck ? ". If the jobs stay stuck, clear them." : "."}`
+      : p.state === "paused" ? "Nothing prints until its queue is started again."
+        : p.problem || p.state === "error" ? "Its own screen or lights say what it needs. Jobs print once it's ready."
+          : "Clear them, then print again.";
+  return { title, next, ask: `My printer ${title.replace(p.name, `"${p.name}"`)}. How do I fix it?` };
 }
 
-/** The short facts on a printer's tile, in order. */
+/** A printer's state in a word or two, for the end of its line. */
+export function printerState(p: Printer): string {
+  if (p.builtIn) return p.stuck ? `${jobsWords(p.stuck)} stuck` : "To a file";
+  if (p.state !== "ready" && p.state !== "printing") return STATE_WORDS[p.state];
+  if (p.problem) return PROBLEM_WORDS[p.problem];
+  if (p.stuck) return `${jobsWords(p.stuck)} stuck`;
+  return p.isDefault && p.state === "ready" ? "Default" : STATE_WORDS[p.state];
+}
+
+/** What a printer says of itself, in order. */
 export function printerFacts(p: Printer): { text: string; tone: "ok" | "look" | "quiet" }[] {
   const out: { text: string; tone: "ok" | "look" | "quiet" }[] = [];
   out.push({ text: STATE_WORDS[p.state], tone: p.state === "ready" || p.state === "printing" ? "ok" : p.builtIn ? "quiet" : "look" });
@@ -144,7 +151,7 @@ export function printerSteps(p: Printer): string[] | null {
       : ["Check the printer is on and the USB cable is in at both ends.", "Try another USB port on the PC, then look here again."];
   }
   if (p.state === "paused") return ["Open Settings, Bluetooth & devices, Printers & scanners, pick the printer, Open print queue, then Printer, and untick Pause printing."];
-  if (p.problem === "jammed" || p.problem === "doorOpen" || p.problem === "noPaper" || p.problem === "noToner") return ["Fix it on the printer itself: its screen or lights say what it needs. Jobs print once it's ready."];
+  if (p.problem === "jammed" || p.problem === "doorOpen" || p.problem === "noPaper" || p.problem === "noToner" || p.problem === "service" || p.problem === "binFull" || p.state === "error") return ["Fix it on the printer itself: its screen or lights say what it needs. Jobs print once it's ready."];
   return null;
 }
 

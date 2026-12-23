@@ -16,6 +16,12 @@ import type { Snapshot, StorageScan } from "./telemetry";
 export const PLAYING_GPU = 30;
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Whether a program is a game, by its name: "Cyberpunk2077.exe" is Cyberpunk 2077. */
+export function isGameExe(exe: string, name: string): boolean {
+  const a = stem(exe), b = squash(name);
+  return a.length >= 3 && (a === b || (a.length >= 5 && b.length >= 5 && (b.startsWith(a) || a.startsWith(b))));
+}
+
 /** "Marathon-Win64-Shipping.exe" and "HaloInfinite.exe" as the game's name is squashed. */
 const stem = (exe: string) => squash(exe.replace(/\.exe$/i, "").replace(/[-_ ]?(win(64|32|gdk)|x64|x86|64|dx1[12]|vulkan|shipping|retail|be|eac)(?=$|[-_ ])/gi, ""));
 

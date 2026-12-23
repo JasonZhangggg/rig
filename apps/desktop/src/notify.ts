@@ -1,7 +1,7 @@
 // Windows notifications for new alerts and finished recordings on this PC. They are sent only while
 // Rig's window isn't in front; when it is, the screens already show them.
 
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { alertInUnit, alertsToNotify, shownAlerts, type LocalClient, type NotifyLog } from "@rig/core";
 import { alertKindsOff, recordingNoticeOn, storedTempUnit } from "@rig/ui";
@@ -55,5 +55,17 @@ export function notifyWatch(n: { title: string; body: string }) {
   void (async () => {
     if (await focused()) return;
     if (await allowed()) sendNotification(n);
+  })().catch(() => {});
+}
+
+/**
+ * Rig needs the person, or a long answer is ready, while its window isn't in front (the app it works in may cover it).
+ * Something that waits on them also flashes the taskbar button until they come back.
+ */
+export function tell(n: { title: string; body: string; waits?: boolean }) {
+  void (async () => {
+    if (await focused()) return;
+    if (n.waits) void getCurrentWindow().requestUserAttention(UserAttentionType.Critical).catch(() => {});
+    if (await allowed()) sendNotification({ title: n.title, body: n.body });
   })().catch(() => {});
 }

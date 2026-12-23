@@ -15,6 +15,7 @@
 // the Logs page shows, and Roll back is offered there.
 
 import type { NativeRule } from "./change";
+import type { CrashCausesView } from "./crashCauses";
 import { incidents, type IncidentKind } from "./incidents";
 import type { PCEvent } from "./recordings";
 
@@ -257,6 +258,12 @@ const plainName = (s: string) => s.toLowerCase().replace(/\((r|tm|c)\)|[®™©]
 export const displayDriverOf = (read: DriversRead, name: string): DeviceDriver | null =>
   read.devices.find((d) => d.class.toLowerCase() === "display" && plainName(d.name) === plainName(name)) ?? null;
 
+/** The sound driver behind a speaker or microphone, which Windows names after it: "Speakers (Realtek USB Audio)". */
+export const soundDriverOf = (read: DriversRead, endpoint: string): DeviceDriver | null => {
+  const hardware = plainName(/\((.+)\)\s*$/.exec(endpoint)?.[1] ?? "");
+  return (hardware && read.devices.find((d) => d.class.toLowerCase() === "media" && plainName(d.name) === hardware)) || null;
+};
+
 /** The kind of device a Windows class is, in a word, for a device's line. */
 const CLASS_WORDS: Record<string, string> = {
   display: "Graphics", net: "Network", media: "Sound", bluetooth: "Bluetooth", camera: "Camera", image: "Camera", system: "Chipset",
@@ -362,11 +369,44 @@ export function changedBeforeCrashes(d: DeviceDriver, events: readonly PCEvent[]
   return { at, crashes: after.length, first: after[0].start, kinds: [...new Set(after.map((i) => i.kind))], event: { t: e.t, source: e.source, id: e.id } };
 }
 
+const began = (link: CrashLink) => {
+  const gap = link.first - link.at;
+  return {
+    within: gap < 3_600_000 ? "minutes" : gap < DAY ? "hours" : gap < 2 * DAY ? "a day" : `${Math.round(gap / DAY)} days`,
+    what: link.kinds.length === 1 && link.kinds[0] === "driverReset" ? (link.crashes === 1 ? "A graphics driver reset" : "Graphics driver resets") : link.crashes === 1 ? "A crash" : "Crashes",
+  };
+};
+
+/** "Crashes began a day after graphics driver 565.90 went in": the link as one line. */
+export function crashesBegan(d: DeviceDriver, link: CrashLink): string {
+  const { within, what } = began(link);
+  return `${what.replace(" driver reset", " reset")} began ${within} after ${classWords(d.class).toLowerCase()} driver ${versionWords(d.current)} went in`;
+}
+
+/** How many blue screen dumps point at a device's driver (crashCauses.ts), with the driver's file. */
+export interface DumpLink { count: number; of: number; file: string }
+
+/** The dumps that point at the driver a device uses now: after a roll back, older dumps no longer speak of this one. */
+export function driverDumps(d: DeviceDriver, causes: CrashCausesView | null | undefined): DumpLink | null {
+  const hits = causes?.dumps.filter((x) => x.cause && !x.cause.windows && x.cause.devices.some((id) => id.toUpperCase() === d.device.toUpperCase()) && (!x.cause.version || x.cause.version === d.current.version)) ?? [];
+  return hits.length ? { count: hits.length, of: causes!.dumps.length, file: hits[0].cause!.file } : null;
+}
+
+/** "Both blue screen dumps point at nvlddmkm.sys": the dumps that name this driver, in a few words. */
+export function dumpsWords(x: DumpLink): string {
+  const which = x.count === x.of ? (x.of === 1 ? "The last blue screen's crash dump points" : x.of === 2 ? "Both blue screen crash dumps point" : `All ${x.of} blue screen crash dumps point`) : `${x.count} of ${x.of} blue screen crash dumps point`;
+  return `${which} at ${x.file}, this driver`;
+}
+
+/** A graphics maker's driver over a year old by the maker's own date, as Home's finding has it. Windows' own basic one, dated 2006, says nothing of the maker's. */
+export function oldGraphicsDriver(d: DeviceDriver, now: number): boolean {
+  const at = Date.parse(d.current.date);
+  return d.class.toLowerCase() === "display" && Number.isFinite(at) && new Date(at).getUTCFullYear() > 2006 && now - at > 365 * DAY;
+}
+
 /** "Graphics resets started 2 days after 565.90 went in on Dec 9": the link in a sentence. */
 export function crashLinkWords(d: DeviceDriver, link: CrashLink, now: number): { title: string; line: string } {
-  const gap = link.first - link.at;
-  const within = gap < 3_600_000 ? "minutes" : gap < DAY ? "hours" : gap < 2 * DAY ? "a day" : `${Math.round(gap / DAY)} days`;
-  const what = link.kinds.length === 1 && link.kinds[0] === "driverReset" ? (link.crashes === 1 ? "A graphics driver reset" : "Graphics driver resets") : link.crashes === 1 ? "A crash" : "Crashes";
+  const { within, what } = began(link);
   const count = link.crashes === 1 ? "" : ` ${link.crashes} since.`;
   return {
     title: `Driver changed ${whenWords(link.at, now)}, then new ${link.kinds.includes("blueScreen") ? "crashes" : "graphics resets"}`,

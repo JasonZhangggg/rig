@@ -1,13 +1,17 @@
 // The devices plugged into a PC, as the helper reads them when My PC's Devices tab opens (helper/RigHelper/Devices.cs),
 // grouped by kind, and what Rig finds about them in plain words: a Device Manager problem code's meaning and fix, a
 // fast drive on a slow USB port, a screen below its best refresh rate or with HDR off, a low Bluetooth battery.
+// Printers (printers.ts) and drivers (drivers.ts) join the same list, so the tab's title counts all of it.
 // The refresh rate has a fix in Rig's catalog; a device can be restarted or reinstalled and a Bluetooth device forgotten
-// (deviceActions.ts); speakers, microphones (sound.ts) and printers (printers.ts) have their own sections. The rest gives
-// steps and a question for Ask.
+// (deviceActions.ts). The rest gives steps and a question for Ask.
 
 import type { ActionCall } from "./actions";
-import { cleanPrinters, printerNeedsLook, type PrintersRead } from "./printers";
-import { cleanSound, type Sound } from "./sound";
+import type { CrashCausesView } from "./crashCauses";
+import { findingAction } from "./deviceActions";
+import { changedBeforeCrashes, classWords, crashesBegan, driverDumps, dumpsWords, oldGraphicsDriver, rollbackTarget, versionWords, type DriversRead } from "./drivers";
+import { cleanPrinters, printerFinding, printerNeedsLook, type PrintersRead } from "./printers";
+import type { PCEvent } from "./recordings";
+import { cleanSound, isMicrophoneId, type Sound } from "./sound";
 
 export type DeviceKind = "monitor" | "mouse" | "keyboard" | "audio" | "camera" | "controller" | "usb" | "bluetooth" | "other";
 
@@ -44,13 +48,13 @@ export type DevicesReply =
 
 export interface DeviceFinding {
   id: string;
-  /** The device's id, to mark its row. */
+  /** The device's id, to mark its row and open it: a printer's is its name. */
   device: string;
-  what: "problem" | "refresh" | "slowPort" | "battery" | "hdr";
+  what: "problem" | "printer" | "crashes" | "refresh" | "slowPort" | "battery" | "oldDriver";
   title: string;
   /** What to do, in a sentence. */
   next: string;
-  /** The longer how, for Details. */
+  /** The longer how, for what the row opens. Empty when what it opens says it all itself. */
   steps: string;
   /** The question for Ask, naming the device. */
   ask: string;
@@ -58,10 +62,7 @@ export interface DeviceFinding {
   fix?: ActionCall[];
 }
 
-const KINDS: [DeviceKind, string][] = [
-  ["monitor", "Monitors"], ["mouse", "Mice"], ["keyboard", "Keyboards"], ["audio", "Audio"], ["camera", "Cameras"], ["controller", "Game controllers"],
-  ["usb", "USB"], ["bluetooth", "Bluetooth"], ["other", "Other devices"],
-];
+const KINDS: readonly DeviceKind[] = ["monitor", "mouse", "keyboard", "audio", "camera", "controller", "usb", "bluetooth", "other"];
 
 /** Code 45: Windows remembers the device but it isn't plugged in now. That's not a problem. */
 const UNPLUGGED = 45;
@@ -121,25 +122,40 @@ export function problemWords(code: number): { short: string; why: string; fix: s
     : { short: `has a problem (code ${code})`, why: "Windows reports a problem with this device that Rig has no words for yet.", fix: `${RESTART} If it stays, unplug it and plug it back in, then ${DRIVER.toLowerCase()}`, known: false };
 }
 
+/** Whether a person can unplug it: a part on the board or in a slot can't be tried in another port. */
+const unplugs = (id: string) => /^(usb|hid|bth|scsi|sd|hidbth)/i.test(id);
+/** What to do about a problem, for this device. */
+const fixFor = (id: string, p: { fix: string }) => (unplugs(id) ? p.fix : p.fix.replace(REPLUG, RESTART));
+
 export const isTurnedOff = (d: Device) => d.problem === TURNED_OFF;
 const hasProblem = (d: Device) => !!d.problem && d.problem !== UNPLUGGED && d.problem !== TURNED_OFF;
 const slowPort = (d: Device) => d.usb?.best === 3 && d.usb.now === 2;
 const belowBest = (d: Device) => d.refreshHz != null && d.maxRefreshHz != null && d.maxRefreshHz > d.refreshHz && d.maxRefreshHz >= SMOOTH_HZ;
 const lowBattery = (d: Device) => d.batteryPercent != null && d.batteryPercent <= LOW_BATTERY;
 
-const ORDER: DeviceFinding["what"][] = ["problem", "refresh", "slowPort", "battery", "hdr"];
+const ORDER: DeviceFinding["what"][] = ["problem", "printer", "crashes", "slowPort", "battery", "refresh", "oldDriver"];
 
-/** Everything worth a look, problems first. */
-export function deviceFindings(devices: readonly Device[]): DeviceFinding[] {
+/** What else the tab reads that can need a look. */
+export interface DeviceContext {
+  printers?: PrintersRead;
+  drivers?: DriversRead;
+  /** What Windows logged and the crash dumps it kept, to tell whether a driver's crashes began after it changed. */
+  events?: readonly PCEvent[];
+  crashes?: CrashCausesView | null;
+  now?: number;
+}
+
+/** Everything worth a look, problems first: the devices, the printers, and the drivers behind new crashes. */
+export function deviceFindings(devices: readonly Device[], { printers, drivers, events = [], crashes, now = Date.now() }: DeviceContext = {}): DeviceFinding[] {
   const out: DeviceFinding[] = [];
   for (const d of devices) {
     const add = (what: DeviceFinding["what"], f: Omit<DeviceFinding, "id" | "device" | "what">) => out.push({ id: `${what}:${d.id}`, device: d.id, what, ...f });
     if (hasProblem(d)) {
-      const p = problemWords(d.problem!);
+      const p = problemWords(d.problem!), fixes = findingAction(d);
       add("problem", {
         title: `${d.name} ${p.short}`,
-        next: p.fix,
-        steps: `${p.why} Windows reports it as problem code ${d.problem} in Device Manager.`,
+        next: fixes === "restart" ? `Restarting it often clears this. If not, ${unplugs(d.id) ? "unplug it and try another port" : "restart the PC"}.` : fixes === "reinstall" ? "Setting it up again usually fixes this. If not, install the maker's newest driver." : fixFor(d.id, p),
+        steps: `${p.why} ${fixFor(d.id, p)} Windows reports it as problem code ${d.problem} in Device Manager.`,
         ask: `My ${d.name} shows problem code ${d.problem} in Device Manager${p.known ? ` (it ${p.short})` : ""}. How do I fix it?`,
       });
     }
@@ -168,41 +184,58 @@ export function deviceFindings(devices: readonly Device[]): DeviceFinding[] {
         ask: `My ${d.name} battery is at ${d.batteryPercent}%. How long will it last, and how do I make it last longer?`,
       });
     }
-    if (d.hdr === "off") {
-      add("hdr", {
-        title: `HDR is off on ${d.name}`,
-        next: "Turn it on if you play or watch HDR. Leave it off if the desktop looks washed out with it.",
-        steps: `Open Settings, System, Display, pick ${d.name}, and turn on Use HDR. Windows key, Alt and B turns it on and off too.`,
-        ask: `HDR is off on my ${d.name}. Should I turn it on, and what settings make it look right?`,
+  }
+  if (printers?.spooler === "stopped") {
+    out.push({
+      id: "printer:service", device: "", what: "printer", title: "Windows' print service is stopped, so nothing prints",
+      next: "Restart the PC: the service starts with it.", steps: "", ask: "Windows' print service (Spooler) is stopped, so nothing prints. How do I start it, and why did it stop?",
+    });
+  } else {
+    for (const p of printers?.list.filter(printerNeedsLook) ?? []) out.push({ id: `printer:${p.name}`, device: p.name, what: "printer", steps: "", ...printerFinding(p) });
+  }
+  for (const d of drivers?.devices ?? []) {
+    const kind = classWords(d.class).toLowerCase(), version = versionWords(d.current), back = rollbackTarget(d);
+    if (d.problem && d.problem !== UNPLUGGED && d.problem !== TURNED_OFF && !devices.some((x) => x.id.toUpperCase() === d.device.toUpperCase())) {
+      const p = problemWords(d.problem);
+      out.push({ id: `driver-problem:${d.device}`, device: d.device, what: "problem", title: `${tidyName(d.name)} ${p.short}`, next: fixFor(d.device, p), steps: `${p.why} ${fixFor(d.device, p)} Windows reports it as problem code ${d.problem} in Device Manager.`, ask: `My ${d.name} shows problem code ${d.problem} in Device Manager. How do I fix it?` });
+    }
+    const link = changedBeforeCrashes(d, events, now), dumps = driverDumps(d, crashes);
+    if (link || dumps) {
+      out.push({
+        id: `crashes:${d.device}`, device: d.device, what: "crashes",
+        title: link ? crashesBegan(d, link) : dumpsWords(dumps!).replace(/, this driver$/, `, your ${kind} driver`),
+        next: [link && dumps ? `${dumps.count === dumps.of ? dumps.of === 1 ? "The crash dump points" : dumps.of === 2 ? "Both crash dumps point" : "Every crash dump points" : `${dumps.count} of ${dumps.of} crash dumps point`} at it too.` : "", back ? `Going back to ${versionWords(back)} is a quick way to check.` : "Installing the maker's newest one is a good next step."].filter(Boolean).join(" "),
+        steps: "", ask: `Crashes began after my ${kind} driver changed to ${version}. What should I do?`,
       });
+    } else if (oldGraphicsDriver(d, now)) {
+      out.push({ id: `old-driver:${d.device}`, device: d.device, what: "oldDriver", title: "Graphics driver is over a year old", next: "Newer ones fix crashes and run new games better.", steps: "", ask: "How do I update my graphics driver safely?" });
     }
   }
   return out.sort((a, b) => ORDER.indexOf(a.what) - ORDER.indexOf(b.what));
 }
 
 /**
- * What could be better but isn't wrong: a screen under its best rate, as Home's finding for it has it, or HDR left off,
- * which is a matter of taste. Listed, never counted as needing a look.
+ * What could be better but isn't wrong: a screen under its best rate or an old graphics driver, as Home's findings for
+ * them have it. Listed apart, never counted as needing a look. HDR left off is a matter of taste, so only its screen says it.
  */
-export const worthKnowing = (f: Pick<DeviceFinding, "what">) => f.what === "refresh" || f.what === "hdr";
+export const worthKnowing = (f: Pick<DeviceFinding, "what">) => f.what === "refresh" || f.what === "oldDriver";
 
-/** How many things on the tab need a look: its findings, and the printers its Printers part flags (all of them, once the print service stopped). */
-export function devicesToLook(findings: readonly DeviceFinding[], printers?: PrintersRead): number {
-  const flagged = !printers ? 0 : printers.spooler === "stopped" ? 1 : printers.list.filter(printerNeedsLook).length;
-  return findings.filter((f) => !worthKnowing(f)).length + flagged;
-}
-
-/** The tab's title, in Safety's words. */
-export function devicesSummary(findings: readonly DeviceFinding[], printers?: PrintersRead): string {
-  const n = devicesToLook(findings, printers);
+/** The tab's title, in Safety's words: how many of the rows under it need a look. */
+export function devicesSummary(findings: readonly DeviceFinding[]): string {
+  const n = findings.filter((f) => !worthKnowing(f)).length;
   return n === 0 ? "Nothing needs a look" : n === 1 ? "One thing needs a look" : `${n} things need a look`;
 }
 
-export interface DeviceGroup { kind: DeviceKind; label: string; devices: Device[] }
+/** A device's name without the marks Windows writes in it: "Intel(R) Wireless Bluetooth(R)" as "Intel Wireless Bluetooth". */
+export const tidyName = (name: string) => name.replace(/\((r|tm|c)\)|[®™©]/gi, "").replace(/\s+/g, " ").trim();
 
-/** The devices by kind, in a fixed order, with no empty kinds. */
-export function deviceGroups(devices: readonly Device[]): DeviceGroup[] {
-  return KINDS.map(([kind, label]) => ({ kind, label, devices: devices.filter((d) => d.kind === kind) })).filter((g) => g.devices.length > 0);
+/** A device's state in a word or two, for the end of its line. Nothing for one that just works. */
+export function deviceState(d: Device): string {
+  if (isTurnedOff(d)) return "Turned off";
+  if (hasProblem(d)) return "Not working";
+  if (d.kind === "monitor" && d.refreshHz != null) return belowBest(d) ? `${d.refreshHz} of ${d.maxRefreshHz} Hz` : `${d.refreshHz} Hz`;
+  if (d.batteryPercent != null) return `Battery ${d.batteryPercent}%`;
+  return d.usb ? (slowPort(d) ? "Slow USB port" : `USB ${d.usb.now}`) : "";
 }
 
 /** One grey line under a device's name. */
@@ -222,7 +255,7 @@ export function deviceLine(d: Device): string {
   return parts.length ? parts.join(", ") : "Working";
 }
 
-const isKind = (k: unknown): k is DeviceKind => KINDS.some(([kind]) => kind === k);
+const isKind = (k: unknown): k is DeviceKind => (KINDS as readonly unknown[]).includes(k);
 const text = (v: unknown, max = 120) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const whole = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : undefined);
 const gen = (v: unknown) => (v === 2 || v === 3 ? v : undefined);
@@ -256,8 +289,6 @@ export function withMaker(name: string, maker?: string): string {
   return !m || name.toLowerCase().includes(m.toLowerCase()) ? name : `${m} ${name}`;
 }
 
-/** A capture endpoint's id: SWD\MMDEVAPI\{0.0.1.00000000}.{...}. Render endpoints are {0.0.0.…}. */
-const isMicrophone = (id: string) => /\\MMDEVAPI\\\{0\.0\.1\./i.test(id);
 /** The container Windows gives every built-in part: it groups nothing. */
 const PC_ITSELF = /^\{?0{8}-0{4}-0{4}-f{4}-f{12}\}?$/i;
 
@@ -272,6 +303,8 @@ export function cleanDevices(raw: unknown, now: number): DevicesRead {
     const id = text(o.id, 400);
     let name = text(o.name);
     if (!isKind(o.kind) || !name || !id) continue;
+    // What Windows calls a mouse or keyboard whose own name it doesn't know says nothing to a person.
+    name = name.replace(/^HID-compliant mouse$/i, "Mouse").replace(/^HID Keyboard Device$/i, "Keyboard");
     if (MAKER_KINDS.has(o.kind)) name = withMaker(name, deviceMaker(id, text(o.maker, 60) || undefined));
     const d: Device = { kind: o.kind, name, id };
     const container = text(o.container, 40);
@@ -292,7 +325,7 @@ export function cleanDevices(raw: unknown, now: number): DevicesRead {
   // Windows names a webcam's microphone after a part inside it ("Capture Input terminal (AC Interface)").
   for (const d of devices) {
     const c = containers.get(d);
-    if (d.kind !== "audio" || !c || !isMicrophone(d.id)) continue;
+    if (d.kind !== "audio" || !c || !isMicrophoneId(d.id)) continue;
     const cam = devices.find((x) => x.kind === "camera" && containers.get(x) === c);
     if (cam) d.name = `${cam.name} microphone`;
   }

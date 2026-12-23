@@ -1,138 +1,218 @@
-// "Safe and up to date": the Safety tab of My PC and its Home widget, from the demo PCs' readings. Atlas has an update
-// waiting since yesterday for a restart; Pebble's virus definitions are 9 days old. Everything else reads as fine, with what was read.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// The Safety tab of My PC and its Home widget, from the demo PCs' readings: a short list of what to do, a tile for
+// everything Rig checks, and a sheet for each. Atlas has an update waiting since yesterday for a restart, no backup, an
+// unsigned program and an extension from outside the store; Pebble's virus definitions are 9 days old.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import { checkStep, type ApplyReply, type HelperStep, type PreviewReply } from "@rig/core";
+
+import { openSheet, tile, titleOf, todoRows } from "./safety-sheet";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { openDetail } = await import("../src/components/DetailSheet");
 const { KIND_ORDER } = await import("../src/pages/overview/layout");
 
 const KEY = "rig.dashboard.v1:demo";
-const rowsOf = async () => within(await screen.findByRole("list", { name: "Safe and up to date" })).getAllByRole("listitem");
 
 describe("safe and up to date", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
-  it("shows the four rows on My PC's Safety tab, with a chip only on the one that needs a look", async () => {
-    localStorage.setItem("rig.pc", "demo-pebble");
+  const show = (pc: string, client = new DemoClient()) => {
+    localStorage.setItem("rig.pc", pc);
     location.hash = "safety";
-    render(<RigApp client={new DemoClient()} />);
-    const rows = await rowsOf();
-    expect(rows.map((r) => r.querySelector(".row-title > span")?.textContent)).toEqual(["Windows updates", "Virus protection", "Firewall", "Backup"]);
-    expect(within(rows[0]).getByText("Last update 12 days ago")).toBeTruthy();
-    expect(within(rows[1]).getByText("9 days old")).toBeTruthy();
-    expect(within(rows[1]).getByText("Microsoft Defender, on, updated 9 days ago")).toBeTruthy();
-    expect(within(rows[2]).getByText("On for every network")).toBeTruthy();
-    expect(within(rows[3]).getByText("File History copied 2 days ago, and a system image")).toBeTruthy();
-    expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(1);
-    // The verdict is the tab's title, and the one row that needs a look is its one filled button, at the foot.
-    expect(screen.getByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
+    return render(<RigApp client={client} />);
+  };
+  const title = () => document.getElementById("safety-h")!.textContent;
+
+  it("says what to do first, each with one button, then a tile for everything it checks", async () => {
+    show("demo-atlas");
+    await screen.findByRole("heading", { level: 2, name: "4 things to do" }, { timeout: 4000 });
+    const rows = await todoRows();
+    expect(rows.map(titleOf)).toEqual(["Restart to finish an update", "Your files aren't backed up", "UpdaterSvc starts by itself", "Coupon Finder Pro can read every site you open"]);
+    expect(rows.map((r) => within(r).getAllByRole("button").length)).toEqual([1, 1, 1, 1]);
+    expect(within(rows[0]).getByText(/^3 more are waiting, 1 for security\. Windows restarts by itself after /)).toBeTruthy();
+    // One filled button on the page: the first thing to do.
+    expect(document.querySelectorAll(".safety .btn.primary")).toHaveLength(1);
+    expect(within(rows[0]).getByRole("button").className).toContain("primary");
+    const tiles = within(screen.getByRole("list", { name: "Everything Rig checks" })).getAllByRole("button");
+    expect(tiles.map((t) => [t.querySelector("b")!.textContent, t.querySelector("span")!.textContent, t.hasAttribute("data-look")])).toEqual([
+      ["Windows updates", "Restart waiting", true], ["Virus protection", expect.stringMatching(/^On, scanned \d days ago$/), false], ["Firewall", "On", false], ["Backup", "Nothing set up", true],
+      ["Restore points", expect.stringMatching(/^4, newest [A-Z]/), false], ["Drive encryption", "On for C:", false], ["Starts by itself", "8 programs, 1 to look at", true], ["Browser extensions", "4, 1 to look at", true],
+      ["Threats found", "2, all dealt with", false], ["Camera and microphone", "Discord, today", false], ["Website redirects", "2 sites blocked", false], ["Repair Windows", "For when something breaks", false],
+    ]);
     expect(screen.getByText("Checked 5 minutes ago")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: /^Ask/ })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Ask about virus protection" }).className).toContain("primary");
-    expect(screen.getByRole("link", { name: "Safety" }).getAttribute("aria-current")).toBe("page");
-  });
+    // My PC's own line stays on Parts, so two headlines never disagree.
+    expect(document.querySelector(".pc-line")).toBeNull();
+  }, 20_000);
 
-  it("says a fresh restart is waiting without calling it a problem", async () => {
-    location.hash = "safety";
-    render(<RigApp client={new DemoClient()} />);
-    const rows = await rowsOf();
-    expect(within(rows[0]).getByText("Last update yesterday, restart to finish it, 3 updates waiting")).toBeTruthy();
-    // Whether the restart matters is said on the row, not behind Details: a row with nothing to do has no Details.
-    expect(within(rows[0]).getByText(/Restart when it suits you\./)).toBeTruthy();
-    expect(within(rows[0]).getByText("Fine:")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Details:/ })).toBeNull();
-    expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(0);
-    // The rows are all fine, but Check for problems under them found two things, and the title counts those too.
-    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" }, { timeout: 4000 })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Nothing needs a look" })).toBeNull();
-    // Nothing to look at: one quiet Ask for all of them, not one per row.
-    expect(screen.getAllByRole("button", { name: /^Ask/ })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Ask Rig about these" }).className).not.toContain("primary");
-  });
-
-  it("says why and what to do in Details, and asks the chat about the one that needs a look", async () => {
-    localStorage.setItem("rig.pc", "demo-pebble");
-    location.hash = "safety";
-    render(<RigApp client={new DemoClient()} />);
-    await rowsOf();
-    fireEvent.click(screen.getByRole("button", { name: "Details: Virus protection" }));
-    expect(screen.getByText(/under Protection updates choose Check for updates/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Ask about virus protection" }));
+  it("opens a row's detail in a sheet over the page, and gives the keyboard back when it closes", async () => {
+    show("demo-pebble");
+    await screen.findByRole("heading", { level: 2, name: "One thing to do" }, { timeout: 4000 });
+    const see = screen.getByRole("button", { name: "See how: Virus protection is out of date" });
+    see.focus();
+    fireEvent.click(see);
+    const sheet = within(await screen.findByRole("dialog", { name: "Virus protection" }));
+    expect(sheet.getByText("Microsoft Defender, on, updated 9 days ago")).toBeTruthy();
+    expect(sheet.getByText(/under Protection updates choose Check for updates/)).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(see);
+    // Asking closes the sheet, since the answer comes beside the page.
+    fireEvent.click(see);
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Virus protection" })).getByRole("button", { name: "Ask Rig about this" }));
     await screen.findByRole("complementary", { name: "Ask" });
+    expect(screen.queryByRole("dialog", { name: "Virus protection" })).toBeNull();
     expect(location.hash).toBe("#safety");
+  }, 20_000);
+
+  it("says what the drives hold, how they're encrypted and what the firewall does, in their own sheets", async () => {
+    show("demo-atlas");
+    expect((await openSheet("Backup")).getByText(/You have 512 GB of your files on C: and 64 GB on D:\.$/)).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    const key = await openSheet("Drive encryption");
+    expect(key.getByText("On for C:. The recovery key is saved to your Microsoft account.")).toBeTruthy();
+    expect(key.getByText(/sign in at account\.microsoft\.com/)).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    const wall = await openSheet("Firewall");
+    expect(wall.getByText("On for every network")).toBeTruthy();
+    expect(wall.queryByText("What to do")).toBeNull();
+  }, 20_000);
+
+  it("stops asking for a backup once the person says another app keeps one, and asks again when told to", async () => {
+    show("demo-atlas");
+    await screen.findByRole("heading", { level: 2, name: "4 things to do" }, { timeout: 4000 });
+    const sheet = await openSheet("Backup");
+    fireEvent.click(sheet.getByRole("button", { name: "I back up another way" }));
+    expect(title()).toBe("3 things to do");
+    expect((await tile("Backup")).textContent).toContain("Kept another way");
+    fireEvent.click(sheet.getByRole("button", { name: "Ask me again" }));
+    expect(title()).toBe("4 things to do");
+  }, 20_000);
+
+  it("leaves the backup off Home too once the person says another app keeps one", async () => {
+    show("demo-atlas");
+    const onHome = async () => {
+      await act(async () => { location.hash = "overview"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+      await screen.findByText(/Things to look at/i, {}, { timeout: 4000 });
+      act(() => openDetail("finding", "all"));
+      const all = await screen.findByRole("dialog");
+      const said = !!within(all).queryByText("Your files aren't backed up");
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      return said;
+    };
+    await tile("Backup");
+    expect(await onHome()).toBe(true);
+    await act(async () => { location.hash = "safety"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    fireEvent.click((await openSheet("Backup")).getByRole("button", { name: "I back up another way" }));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(await onHome()).toBe(false);
+  }, 20_000);
+
+  it("opens the page, not an empty sheet, for a link to a detail it doesn't have", async () => {
+    show("demo-atlas");
+    await tile("Backup");
+    act(() => openDetail("safety", "constructor"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    act(() => openDetail("safety", "backup"));
+    expect(await screen.findByRole("dialog", { name: "Backup" })).toBeTruthy();
+  }, 20_000);
+
+  it("keeps what a slow check-up found in the row that said it was checking, until it's asked for", async () => {
+    const client = new DemoClient(), read = client.securityCheckup.bind(client);
+    let answer = () => {};
+    const held = new Promise<void>((r) => { answer = r; });
+    client.securityCheckup = async (id) => { await held; return read(id); };
+    show("demo-atlas", client);
+    expect((await todoRows()).map((r) => titleOf(r) ?? r.textContent)).toEqual(["Restart to finish an update", "Your files aren't backed up", expect.stringMatching(/^Checking what starts by itself/)]);
+    expect(title()).toBe("2 things to do so far");
+    // Its tiles come after a few seconds, with what isn't known yet said so.
+    await waitFor(() => expect(document.querySelector("[data-wait]")).toBeNull(), { timeout: 7000 });
+    expect((await tile("Starts by itself")).textContent).toContain("Checking…");
+    await act(async () => { answer(); });
+    await waitFor(() => expect(title()).toBe("4 things to do"));
+    const rows = await todoRows();
+    expect(rows).toHaveLength(3);
+    expect(titleOf(rows[2])).toBe("2 more things to do");
+    fireEvent.click(within(rows[2]).getByRole("button", { name: "Show them" }));
+    expect((await todoRows()).map(titleOf)).toEqual(["Restart to finish an update", "Your files aren't backed up", "UpdaterSvc starts by itself", "Coupon Finder Pro can read every site you open"]);
+  }, 20_000);
+
+  it("lets a long scan's sheet be closed, says it's running, and keeps its result", async () => {
+    const client = new DemoClient(), apply = client.applyStep.bind(client);
+    let finish = () => {};
+    const held = new Promise<void>((r) => { finish = r; });
+    client.applyStep = async (...a) => { await held; return apply(...a); };
+    show("demo-atlas", client);
+    const sheet = await openSheet("Virus protection");
+    fireEvent.click(sheet.getByRole("button", { name: "Quick scan…" }));
+    const what = await sheet.findByRole("button", { name: "Show what runs" }, { timeout: 4000 }).catch(() => null);
+    if (what) fireEvent.click(what);
+    const go = await sheet.findByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    await waitFor(() => expect(go.disabled).toBe(false));
+    fireEvent.click(go);
+    expect(await sheet.findByText(/You can close this and keep working/)).toBeTruthy();
+    // The button that was pressed is gone, so the keyboard is on the page: Escape still closes the sheet.
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const row = () => screen.getByRole("button", { name: "See: Quick scan" }).closest("div")!;
+    expect(row().textContent).toContain("Quick scanRunning.");
+    await act(async () => { finish(); });
+    await waitFor(() => expect(row().textContent).toContain("Finished"), { timeout: 4000 });
+    fireEvent.click(screen.getByRole("button", { name: "See: Quick scan" }));
+    expect(await screen.findByText("Defender's quick scan found nothing")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "See: Quick scan" })).toBeNull());
+  }, 20_000);
+
+  it("opens the sheet a link asked for", async () => {
+    show("demo-atlas");
+    act(() => openDetail("safety", "encryption"));
+    expect(await screen.findByRole("dialog", { name: "Drive encryption" })).toBeTruthy();
   });
 
-  it("adds restore points, drive encryption and what a dead drive would cost under the four rows, on each demo PC", async () => {
-    // The demo's newest restore points were made 2 days 15:23 ago on Atlas and 1 day 19:34 ago on Pebble.
-    const day = (days: number, h: number, m: number) => new Date(Date.now() - days * 864e5 - h * 36e5 - m * 60_000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    const recoveryOf = async () => within(await screen.findByRole("list", { name: "Backups and recovery" })).getAllByRole("listitem");
-    const seen = (rows: HTMLElement[]) => rows.map((r) => [r.querySelector(".row-title > span")?.textContent, (r.querySelector(".safety-meta > span:first-child") ?? r.querySelector(".row-meta"))?.textContent]);
-    for (const [pc, expected] of [
-      ["demo-atlas", [["Restore points", `Newest ${day(2, 15, 23)}. System Protection on for C:`], ["Drive encryption", "On for C:. The recovery key is saved to your Microsoft account."], ["If a drive died", "512 GB of your files on C: and 64 GB on D:"]]],
-      ["demo-pebble", [["Restore points", `Newest ${day(1, 19, 34)}. System Protection on for C:`], ["Drive encryption", "On for C:. The recovery key is saved to your Microsoft account."], ["If a drive died", "208 GB of your files on C:"]]],
-    ] as const) {
-      localStorage.setItem("rig.pc", pc);
-      location.hash = "safety";
-      render(<RigApp client={new DemoClient()} />);
-      expect((await rowsOf()).map((r) => r.querySelector(".row-title > span")?.textContent)).toEqual(["Windows updates", "Virus protection", "Firewall", "Backup"]);
-      expect(seen(await recoveryOf())).toEqual(expected);
-      expect(screen.getByRole("heading", { level: 3, name: "If something goes wrong" })).toBeTruthy();
-      cleanup();
-    }
-  });
-
-  it("says what to do when System Protection is off, and asks the chat about it", async () => {
-    localStorage.setItem("rig.pc", "demo-comet");
-    location.hash = "safety";
-    render(<RigApp client={new DemoClient()} />);
-    const [restore] = within(await screen.findByRole("list", { name: "Backups and recovery" })).getAllByRole("listitem");
-    expect(within(restore).getByText("Off")).toBeTruthy();
-    expect(within(restore).getByText("System Protection is off for C:")).toBeTruthy();
-    // Its updates are paused too, and the row says so as the Windows Update list lower down does.
-    expect(screen.getByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
-    expect(within((await rowsOf())[0]).getByText(/^Paused until .+, 2 updates waiting$/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Details: Restore points" }));
-    expect(screen.getByText(/select drive C:, choose Configure, then Turn on system protection\./)).toBeTruthy();
+  it("says what to do when System Protection is off, and asks the chat about it all", async () => {
+    show("demo-comet");
+    await screen.findByRole("button", { name: "Turn them on: Restore points are off" }, { timeout: 4000 });
+    expect(screen.getByRole("button", { name: /^See updates: Updates are paused until / })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Ask Rig about these" }));
     const side = await screen.findByRole("complementary", { name: "Ask" });
     expect(location.hash).toBe("#safety");
     expect((await within(side).findAllByText(/^Is Comet safe and up to date\?/)).length).toBeGreaterThan(0);
-  });
+  }, 20_000);
 
   it("shows the Home widget when it's added, and opens the Safety tab from a row", async () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     localStorage.setItem(KEY, JSON.stringify({ v: 1, widgets: ["safety", ...KIND_ORDER.filter((k) => k !== "safety")].map((kind) => ({ id: kind, kind, hidden: kind !== "safety", size: "m" })) }));
     render(<RigApp client={new DemoClient()} />);
     expect(await screen.findByRole("heading", { name: "Safe and up to date" })).toBeTruthy();
-    const row = await screen.findByRole("button", { name: /^Virus protection/ });
-    expect(row.textContent).toContain("Microsoft Defender, on, updated 9 days ago");
+    const row = await screen.findByRole("button", { name: /^Virus protection is out of date/ });
+    expect(row.textContent).toContain("Its list of known viruses is 9 days old, so it can miss new ones.");
     expect(row.getAttribute("data-sev")).toBe("warn");
     expect(screen.getByRole("button", { name: /^Firewall/ }).getAttribute("data-sev")).toBeNull();
     fireEvent.click(row);
     await waitFor(() => expect(location.hash).toBe("#safety"));
+    expect(await screen.findByRole("dialog", { name: "Virus protection" })).toBeTruthy();
   });
 
-  it("counts the same rows on the Home widget as on the tab, recovery included", async () => {
+  it("counts the same on the Home widget as on the tab, recovery included", async () => {
     localStorage.setItem("rig.pc", "demo-comet");
     localStorage.setItem(KEY, JSON.stringify({ v: 1, widgets: ["safety", ...KIND_ORDER.filter((k) => k !== "safety")].map((kind) => ({ id: kind, kind, hidden: kind !== "safety", size: "l" })) }));
     render(<RigApp client={new DemoClient()} />);
     const head = await screen.findByRole("heading", { name: "Safe and up to date" });
     const widget = head.closest("section")!;
-    expect(within(widget).getByText(/^2 things need a look/)).toBeTruthy();
-    // They lead the list, so the row that needs a look is never the one left out for room.
+    await waitFor(() => expect(widget.textContent).toMatch(/\d things to do, checked/), { timeout: 4000 });
+    const said = /(\d+) things to do/.exec(widget.textContent!)![0];
+    // They lead the list, so what to do is never what's left out for room.
     expect(within(widget).getAllByRole("button").slice(0, 2).map((b) => b.getAttribute("data-sev"))).toEqual(["warn", "warn"]);
-    const restore = await within(widget).findByRole("button", { name: /^Restore points/ });
-    expect(restore.textContent).toContain("System Protection is off for C:");
-    expect(restore.getAttribute("data-sev")).toBe("warn");
-    fireEvent.click(restore);
+    fireEvent.click(await within(widget).findByRole("button", { name: /^Restore points are off/ }));
     await waitFor(() => expect(location.hash).toBe("#safety"));
-    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Restore points" })).toBeTruthy();
+    expect(title()).toBe(said);
   });
 
   it("isn't on a new Home, and the problem still shows in Things to look at", async () => {
@@ -154,12 +234,13 @@ describe("safe and up to date", () => {
     const applyStep = vi.fn(async (): Promise<ApplyReply> => ({ outcome: "expired" }));
     Object.assign(client, { previewStep, applyStep });
     render(<RigApp client={client} />);
-    const section = (await screen.findByRole("heading", { level: 2, name: "Fix a Windows problem" })).closest("section")!;
-    expect(within(section).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
-      "See what it does: Reset Windows Update", "See what it does: Reset network settings", "See what it does: Repair Windows' file store", "See what it does: Repair system files",
+    await openSheet("Repair Windows");
+    const section = screen.getByRole("dialog", { name: "Repair Windows" });
+    expect(within(section).getAllByRole("listitem").map((li) => within(li).getByRole("button").getAttribute("aria-label"))).toEqual([
+      "Reset Windows Update", "Reset network settings", "Repair Windows' file store", "Repair system files",
     ]);
     expect(within(section).getByText(/none of them can be undone/)).toBeTruthy();
-    fireEvent.click(within(section).getByRole("button", { name: "See what it does: Reset Windows Update" }));
+    fireEvent.click(within(section).getByRole("button", { name: "Reset Windows Update" }));
     // Nothing is read or run until the person asks: the card reads first, as the chat's card does.
     expect(previewStep).not.toHaveBeenCalled();
     fireEvent.click(await within(section).findByRole("button", { name: "Read current settings" }));

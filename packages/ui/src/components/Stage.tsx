@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import type { PC, TempUnit } from "@rig/core";
 import type { PCScene, SceneTheme } from "../scene";
 import type { LabelPoint } from "../sceneLabels";
@@ -159,26 +159,59 @@ export function StageSlot({ id, interactive = true, zoom = true, spin = false }:
 /** Whether the 3D view has its list beside it: the stylesheet says so (pc.css, --beside), as it knows the page's width. */
 export const isBeside = (el: Element) => getComputedStyle(el).getPropertyValue("--beside").trim() === "1";
 
+/** How far the pointer moves, held down, before it's a drag and not a click. */
+const DRAG_PX = 5;
+/** How long after a drag the wheel still zooms: turning the model and zooming in on it is one go. */
+const AFTER_DRAG_MS = 1000;
+
 /**
  * The wheel over a 3D view scrolls the page, as it does everywhere else, until the person is clearly working the model:
- * after a click or drag in it (until the pointer leaves it), or with Ctrl held, which is also how a trackpad pinch
- * arrives. Stopped on its way down to the canvas, so the view's own zoom never sees it and the page scrolls.
+ * while they drag it and for a second after, or with Ctrl held, which is also how a trackpad pinch arrives. A click is how
+ * a part is picked, so it isn't working the model. Stopped on its way down to the canvas, so the view's own zoom never
+ * sees it and the page scrolls. The buttons on the view zoom too (`zoomView`).
  */
 export function useWheelScrollsPage(ref: RefObject<HTMLElement | null>, page?: string) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let working = false;
-    const down = () => { working = true; };
-    const leave = () => { working = false; };
-    const wheel = (e: WheelEvent) => { if (!working && !e.ctrlKey && !e.metaKey) e.stopPropagation(); };
+    let from: { x: number; y: number } | null = null, dragging = false, until = 0;
+    const down = (e: PointerEvent) => { from = { x: e.clientX, y: e.clientY }; dragging = false; until = 0; };
+    const move = (e: PointerEvent) => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_PX) dragging = true; };
+    const up = () => { if (dragging) until = performance.now() + AFTER_DRAG_MS; from = null; dragging = false; };
+    const wheel = (e: WheelEvent) => { if (!dragging && performance.now() > until && !e.ctrlKey && !e.metaKey) e.stopPropagation(); };
     el.addEventListener("pointerdown", down);
-    el.addEventListener("pointerleave", leave);
+    // A drag can end outside the view, or outside the window.
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
     el.addEventListener("wheel", wheel, { capture: true });
     return () => {
       el.removeEventListener("pointerdown", down);
-      el.removeEventListener("pointerleave", leave);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       el.removeEventListener("wheel", wheel, { capture: true });
     };
   }, [ref, page]);
+}
+
+/** Zooms the 3D view inside `el` one step in or out, as Ctrl and the wheel over it does. */
+export function zoomView(el: HTMLElement | null, way: "in" | "out") {
+  el?.querySelector("canvas")?.dispatchEvent(new WheelEvent("wheel", { deltaY: way === "in" ? -60 : 60, ctrlKey: true, cancelable: true }));
+}
+
+/** The buttons over a 3D view: closer, further, and back to how it opened, after any of the page's own. `el` is the card the view is in. */
+export function StageTools({ el, onReset, children }: { el: RefObject<HTMLElement | null>; onReset: () => void; children?: ReactNode }) {
+  return (
+    <div className="stage-tools" role="toolbar" aria-label="View">
+      {children}
+      <button className="btn ghost sm st-zoom" type="button" aria-label="Zoom out" onClick={() => zoomView(el.current, "out")}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+      </button>
+      <button className="btn ghost sm st-zoom" type="button" aria-label="Zoom in" onClick={() => zoomView(el.current, "in")}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M10 5v10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+      </button>
+      <button className="btn ghost sm" type="button" onClick={onReset}>Reset view</button>
+    </div>
+  );
 }

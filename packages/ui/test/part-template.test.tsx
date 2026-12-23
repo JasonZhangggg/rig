@@ -14,7 +14,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { useWheelScrollsPage } = await import("../src/components/Stage");
+const { StageTools, useWheelScrollsPage } = await import("../src/components/Stage");
 
 async function openPart(name: RegExp, client = new DemoClient()) {
   location.hash = "pc";
@@ -46,49 +46,80 @@ describe("The wheel over a 3D view", () => {
     // Ctrl (and a trackpad pinch, which arrives as Ctrl) zooms.
     wheel({ ctrlKey: true });
     expect(zoom).toHaveBeenCalledTimes(1);
-    // After a click or drag in it, the wheel zooms until the pointer leaves it.
-    fireEvent.pointerDown(canvas);
+    // A click is how a part is picked, so the wheel after it still scrolls the page.
+    const point = (type: string, x: number) => fireEvent(canvas, new MouseEvent(type, { bubbles: true, clientX: x, clientY: 100 }));
+    point("pointerdown", 100); point("pointermove", 102); point("pointerup", 102);
+    expect(wheel().defaultPrevented).toBe(false);
+    expect(zoom).toHaveBeenCalledTimes(1);
+    // While it's dragged, and for a second after, the wheel zooms; then the page has it back, wherever the pointer is.
+    const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+    point("pointerdown", 100); point("pointermove", 160);
     wheel();
     expect(zoom).toHaveBeenCalledTimes(2);
-    fireEvent.pointerLeave(screen.getByRole("region", { name: "3D view" }));
+    point("pointerup", 160);
+    now.mockReturnValue(10_900);
+    wheel();
+    expect(zoom).toHaveBeenCalledTimes(3);
+    now.mockReturnValue(11_001);
     expect(wheel().defaultPrevented).toBe(false);
-    expect(zoom).toHaveBeenCalledTimes(2);
+    expect(zoom).toHaveBeenCalledTimes(3);
+    now.mockRestore();
+  });
+
+  it("has buttons to come closer and go further back, which zoom as Ctrl and the wheel do", () => {
+    const zoom = vi.fn();
+    function Card() {
+      const ref = useRef<HTMLElement>(null);
+      useWheelScrollsPage(ref);
+      return <section ref={ref}><canvas ref={(c) => { c?.addEventListener("wheel", (e) => zoom(e.deltaY < 0 ? "in" : "out")); }} /><StageTools el={ref} onReset={() => zoom("reset")} /></section>;
+    }
+    render(<Card />);
+    for (const name of ["Zoom in", "Zoom out", "Reset view"]) fireEvent.click(screen.getByRole("button", { name }));
+    expect(zoom.mock.calls.flat()).toEqual(["in", "out", "reset"]);
+  });
+});
+
+describe("The 3D view beside a list", () => {
+  // Opening a row halfway down the page took the view from 529 px to 420, and it stayed that small back at the top.
+  it("keeps its height when something beside it opens while the page is scrolled", async () => {
+    const styles = window.getComputedStyle;
+    const beside = vi.spyOn(window, "getComputedStyle").mockImplementation((el, p) => {
+      const s = styles.call(window, el, p);
+      return new Proxy(s, { get: (t, k) => (k === "getPropertyValue" ? (n: string) => (n === "--beside" ? "1" : t.getPropertyValue(n)) : Reflect.get(t, k, t)) });
+    });
+    const told: ResizeObserverCallback[] = [];
+    vi.stubGlobal("ResizeObserver", class { constructor(f: ResizeObserverCallback) { told.push(f); } observe() {} unobserve() {} disconnect() {} });
+    // The split scrolls away with the page; the view sticks 28 px from the top.
+    let y = 0;
+    const box = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = this.classList.contains("part-stage") ? Math.max(28, 243 - y) : 243 - y;
+      return { top, left: 0, width: 900, height: 500, right: 900, bottom: top + 500, x: 0, y: top, toJSON: () => ({}) };
+    });
+    try {
+      await openPart(/^Motherboard/);
+      const view = screen.getByRole("region", { name: "3D view" });
+      const before = view.style.height;
+      expect(parseInt(before)).toBeGreaterThan(420);
+      y = 380;
+      Object.defineProperty(window, "scrollY", { configurable: true, value: y });
+      act(() => told.forEach((f) => f([], {} as ResizeObserver)));
+      expect(view.style.height).toBe(before);
+    } finally { beside.mockRestore(); box.mockRestore(); vi.unstubAllGlobals(); Object.defineProperty(window, "scrollY", { configurable: true, value: 0 }); }
   });
 });
 
 describe("Storage", () => {
-  it("lists the drives beside them in 3D, and what's safe to clear as one total, its tiles and what's left to do yourself", async () => {
+  it("shows the drives beside them in 3D, then the ways to make room, with nothing that sticks as the page scrolls", async () => {
     await openPart(/Storage/);
-    expect(screen.getByRole("region", { name: "3D view" }).closest(".part-split")!.querySelector(".part-side [aria-label='Drives']")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "3D view" }).parentElement!.contains(await screen.findByRole("list", { name: "Drives" }))).toBe(true);
     expect(screen.getByText("2.6 TB free of 5.5 TB, both drives healthy")).toBeTruthy();
-    const drives = within(screen.getByRole("list", { name: "Drives" }));
-    expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung 990 PRO 2 TB", "Seagate BarraCuda 4 TB"]);
-    // The drive's temperature isn't a figure on the page: it waits in the drive's Details.
-    expect(screen.queryByText(/39°C/)).toBeNull();
-    const section = within(await screen.findByRole("region", { name: "Free up space" }));
-    // The total is a sentence with its figure set as a number.
-    expect(await section.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "Rig can free about 33 GB")).toBeTruthy();
-    expect(within(section.getByRole("list", { name: "What Rig can clear" })).getAllByRole("listitem")).toHaveLength(6);
-    expect(within(section.getByRole("list", { name: "Clear yourself" })).getAllByRole("listitem")).toHaveLength(2);
-    // What to look at first stays folded, as one line with its total.
-    const more = section.getByRole("button", { name: "3 bigger things to check yourself, 321 GB" });
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(more);
-    expect(section.getByRole("list", { name: "Look first" })).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Ways to make room" })).getAllByRole("button").map((b) => b.querySelector(".st-name")!.textContent)).toEqual(["Clear leftovers", "Move things to D:", "Find big files"]);
+    expect(document.querySelector(".part-split")).toBeNull();
   });
 
   it("keeps the manual and upgrade as tabs, and drops the Specs tab whose rows the drives already show", async () => {
     await openPart(/Storage/);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Drives", "Manual", "Upgrade"]);
-  });
-
-  it("names the two biggest shades of each drive's bar under it, with the rest behind What's on it", async () => {
-    await openPart(/Storage/);
-    const drive = within(screen.getAllByRole("listitem").find((li) => li.classList.contains("sm-drive"))!);
-    const key = document.querySelector(".sm-key")!;
-    expect(key.textContent).toMatch(/GB/);
-    expect(key.querySelectorAll(".sm-step")).toHaveLength(2);
-    expect(drive.getByRole("button", { name: "What's on it" }).getAttribute("aria-expanded")).toBe("false");
   });
 });
 
@@ -241,8 +272,8 @@ describe("My PC's parts list", () => {
     expect(within(screen.getByRole("button", { name: /^Motherboard/ })).queryByText("Needs a look")).toBeNull();
     // A phone has no pin or card on the 3D view, so the first finding and its button sit over the list.
     const lead = document.querySelector<HTMLElement>(".parts-lead")!;
-    expect(lead.textContent).toMatch(/^Graphics card runs hotter than it used to/);
-    expect(within(lead).getByRole("button", { name: "Ask about it" })).toBeTruthy();
+    expect(lead.textContent).toMatch(/^Windows crashed/);
+    expect(within(lead).getByRole("button", { name: "See what to do" })).toBeTruthy();
   });
 
   it("puts the tabs before Customize for the keyboard", async () => {
@@ -326,6 +357,7 @@ describe("A part's page", () => {
 
   it("moves the keyboard into the Storage Sense card when it opens", async () => {
     await openPart(/Storage/);
+    fireEvent.click((await screen.findByText("Clear leftovers")).closest("button")!);
     const open = await screen.findByRole("button", { name: "Turn on Storage Sense…" }, { timeout: 10000 });
     fireEvent.click(open);
     await waitFor(() => expect(document.activeElement?.classList.contains("fs-lead")).toBe(true));

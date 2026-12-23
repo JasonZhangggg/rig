@@ -1,37 +1,119 @@
 /* ---------- Devices tab ----------
-   The verdict as the tab's title with what needs a look under it, then each kind of device as its own short list, read
-   like the Safety tab: a dot beside each name, green when fine, terracotta when it needs a look. */
-.devices { gap: 28px; }
-.devices .devices-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; }
-.devices-verdict::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-3px); }
-.devices-verdict.is-fine::before { background: var(--good); }
-.devices-verdict.is-look::before { background: var(--look); }
-.devices-kind { margin: 0 0 4px; font: var(--t-label); text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); }
-.devices .rows > .row { padding-left: 20px; }
-.devices .rows > .row::before { content: ""; position: absolute; top: 20px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--good-mark); }
-.devices .rows > .row.mark-look::before { background: var(--look); }
-.devices .rows > .row.mark-hollow::before { border: 1.5px solid var(--text-3); background: transparent; }
-.devices-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.devices-foot p { margin: 0; font-size: 13px; }
-.devices-foot .btn { margin-left: calc(-1 * var(--hang)); }
-.devices-foot svg { width: 16px; height: 16px; }
+   What needs a look in one card, then a small card for each kind of device, three across, and the drivers under them.
+   Each line is a button that opens its side sheet. A dot only on what needs a look; the state is words at the end. */
+.devices { gap: 20px; }
+.dv-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; min-height: 24px; margin-bottom: 10px; }
+.dv-top:last-child { margin-bottom: 0; }
+.dv-top .mt-h { margin: 0; }
+.dv-card { min-width: 0; padding: 14px 8px 8px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.dv-card h3 { margin: 0 0 4px; padding-inline: 10px; color: var(--text-3); font: var(--t-cap); }
+.dv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.dv-card.is-wide { grid-column: 1 / -1; }
+.dv-lines, .dv-found { list-style: none; margin: 0; padding: 0; }
+.dv-line, .dv-find { display: flex; align-items: center; width: 100%; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; text-align: left; }
+.dv-line { gap: 8px; min-height: 36px; font-size: 13px; }
+button:is(.dv-line, .dv-find) { cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { button:is(.dv-line, .dv-find):hover { background: var(--hover); } }
+/* A hairline between lines, from the words on, that steps back under the pointer. */
+.dv-lines li + li, .dv-found li + li, .dv-old { position: relative; }
+:is(.dv-lines, .dv-found) li + li::before { content: ""; position: absolute; top: 0; right: 10px; left: 10px; height: 1px; background: var(--hair); }
+.dv-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.dv-state { flex: none; max-width: 60%; overflow: hidden; color: var(--text-3); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.dv-more { flex: none; width: 14px; height: 14px; margin-right: -4px; fill: none; stroke: var(--text-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.dv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); }
+.dv-dot.is-bad { background: var(--red); }
+.dv-all .dv-name, .dv-old .dv-name { color: var(--text-2); font-weight: 400; }
+.dv-none { margin: 0; padding: 6px 10px; color: var(--text-3); font-size: 13px; }
+.dv-card .read-failed { padding-inline: 10px; }
+.dv-card .read-failed .btn { margin-left: calc(-1 * var(--hang)); }
+/* What to do on a page, as one card with no name over it (Devices, Sleep and wake, Events): the same rows as Safety's
+   and list.css's, with their hairlines out to the card's edges. */
+.dv-card.todo-card { padding: 0; overflow: hidden; }
+.dv-card.todo-card .dv-find { min-height: 60px; padding: 10px 14px 10px 20px; border-radius: 0; }
+.dv-card.todo-card .dv-find:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.dv-card.todo-card .dv-found li + li::before { right: 0; left: 0; }
+.dv-card.todo-card .dv-found li > .btn { margin-right: 16px; }
+.dv-card.todo-card .dv-found li > .btn:not(.primary) { margin-right: calc(16px - var(--hang, 11px)); }
+.dv-card.todo-card .dv-cap { padding: 12px 20px 0; }
+.dv-card.todo-card .or-card { padding: 4px 20px 16px; }
+.dv-found li { display: flex; align-items: center; gap: 8px; }
+.dv-found li > .btn { flex: none; margin-right: 8px; }
+.dv-find { flex: 1; min-width: 0; gap: 12px; min-height: 56px; padding-block: 6px; }
+.dv-find-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13px; color: var(--text-2); text-wrap: pretty; }
+.dv-find-text b { color: var(--text); font: var(--t-title); font-weight: 600; }
+.dv-cap { margin: 0; padding: 12px 10px 0; border-top: 1px solid var(--hair); color: var(--text-3); font: var(--t-cap); }
+/* Drivers go in two columns, so their list is half as tall. */
+.is-wide > .dv-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+.is-wide > .dv-lines li:nth-child(2)::before { content: none; }
+.is-wide > .dv-lines li:only-child { grid-column: 1 / -1; }
+.dv-old::before { content: ""; position: absolute; top: 0; right: 10px; left: 10px; height: 1px; background: var(--hair); }
+.dv-foot .btn { margin-left: calc(-1 * var(--hang)); }
+.dv-foot svg, .detail-foot .btn svg { width: 16px; height: 16px; }
+.dv-card > i { display: flex; }
+.dv-card .ph-line { --w: 62%; }
+/* The same card on the other pages (components/OpenRows.tsx): a name, its rows, and what's open under one. */
+.or-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding-right: 10px; font-size: 13px; }
+.or-head .btn:not(.primary) { margin-right: calc(-1 * var(--hang, 11px)); }
+.rows-card .dv-found li { flex-wrap: wrap; }
+.rows-card .dv-found li > .dv-find { flex: 1 1 0; }
+/* Names line up whether or not a row leads with a dot, and a button's words end where the arrows do. */
+.rows-card .dv-found:has(.dv-dot) .dv-find:not(:has(.dv-dot))::before { content: ""; flex: none; width: 8px; }
+.rows-card .dv-found li > .btn:not(.primary) { margin-right: calc(10px - var(--hang, 11px)); }
+.or-card { flex: 1 0 100%; min-width: 0; padding: 4px 10px 14px; }
+@container page (max-width: 760px) { .dv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container page (max-width: 520px) {
+  .dv-grid { grid-template-columns: minmax(0, 1fr); }
+  .is-wide > .dv-lines { grid-template-columns: minmax(0, 1fr); }
+  .is-wide > .dv-lines li:nth-child(2)::before { content: ""; }
+  .dv-found li:has(> .btn) { flex-wrap: wrap; row-gap: 0; padding-bottom: 10px; }
+  .dv-found li:has(> .btn) .dv-find { flex-basis: 100%; }
+  .dv-found li > .btn { margin-left: 30px; }
+  .dv-found li > .btn:not(.primary) { margin-left: calc(30px - var(--hang)); }
+  /* With no dot over it, a button starts under the words. */
+  .rows-card .dv-found:not(:has(.dv-dot)) li > .btn { margin-left: 10px; }
+  .rows-card .dv-found:not(:has(.dv-dot)) li > .btn:not(.primary) { margin-left: calc(10px - var(--hang, 11px)); }
+  .rows-card .dv-found li:has(> .btn) > .dv-find { flex-basis: 100%; }
+  /* A value goes under its words, which keep the card's width. */
+  .rows-card div.dv-find:has(.dv-state) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .rows-card .dv-found:has(.dv-dot) div.dv-find:has(.dv-state) { grid-template-columns: 8px minmax(0, 1fr); column-gap: 12px; }
+  .rows-card .dv-found:has(.dv-dot) div.dv-find .dv-state { grid-column: 2; }
+  .rows-card div.dv-find .dv-state { max-width: none; white-space: normal; }
+  .dv-cap + .dv-found li > .btn:not(.primary) { margin-left: calc(10px - var(--hang)); }
+  .dv-card.todo-card .dv-find { padding-left: 16px; }
+  .dv-card.todo-card .dv-found:not(:has(.dv-dot)) li > .btn { margin-left: 16px; }
+  .dv-card.todo-card .dv-found:not(:has(.dv-dot)) li > .btn:not(.primary) { margin-left: calc(16px - var(--hang, 11px)); }
+  .dv-card.todo-card .dv-found:has(.dv-dot) li > .btn { margin-left: 36px; }
+  .dv-card.todo-card .dv-found:has(.dv-dot) li > .btn:not(.primary) { margin-left: calc(36px - var(--hang, 11px)); }
+}
+
+/* A side sheet's parts: what's wrong, what to try, and the things to do, each with its card under it. */
+.dv-sheet { display: grid; gap: 20px; }
+.dv-sheet > *, .dv-about { min-width: 0; }
+.dv-sheet p { margin: 0; }
+.dv-sheet .muted { font-size: 13px; }
+.dv-sheet h3 { margin: 0 0 8px; font: var(--t-title); }
+.dv-about { display: grid; gap: 6px; }
+.dv-sheet .dv-lines { margin-inline: -10px; }
+.dv-sheet > .rows > .row:first-child { padding-top: 4px; }
+/* The sheet has room for a row's button at its end, narrow as it is. */
+@container page (min-width: 380px) {
+  .dv-sheet .row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .dv-sheet .row-acts { margin-left: 16px; }
+  .dv-sheet .row-acts:has(> .btn:not(.primary):last-child) { margin-right: calc(-1 * var(--hang)); }
+}
+.dv-act { display: grid; gap: 6px; }
+.dv-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.45; }
+.dv-steps li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
 
 /* Drivers: the version each device's driver is at, in a big figure with its date and maker, and every version Windows
    still has in its driver store on one short line, oldest on the left: the one in use a filled accent dot, older ones
-   a ring, a newer one a dashed ring. A driver that went in just before new crashes sits in an amber box first, with
-   Roll back as its main button. Remove old versions opens a panel with a meter of the space picked, a tick per
+   a ring, a newer one a dashed ring. A driver that went in just before new crashes says so in an amber note, with
+   Roll back as its main button. Remove old versions shows a panel with a meter of the space picked, a tick per
    version and whether Rig keeps a copy for undo. The same picture shows on the graphics card's page. */
-.drv-sec { display: grid; gap: 10px; }
-.drv-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .drv-line { margin: 0; font-size: 13px; }
-.drv-look { padding: 12px 14px; border-radius: 12px; background: var(--look-bg); }
-/* Once rolled back it stays where it was, on a green wash, so its card and Undo don't move away. */
-.drv-look.is-done { background: var(--good-bg); }
 .drv { display: grid; gap: 10px; min-width: 0; }
 .drv-now { display: grid; gap: 2px; }
 .drv-now p { margin: 0; }
-.drv-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.drv-kind { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: var(--r-pill); background: var(--sel); color: var(--text-2); font-size: 12px; font-weight: 500; }
 .drv-ver { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .drv-num { font-size: 22px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .drv-since { font-size: 13px; }
@@ -58,9 +140,7 @@
 .drv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .drv-acts > .btn:not(.primary):first-child { margin-left: calc(-1 * var(--hang)); }
 .drv-card { display: grid; gap: 6px; }
-.drv-clean-open { justify-self: start; }
-.drv-clean { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
-.drv-clean:focus { outline: none; }
+.drv-clean { display: grid; gap: 14px; }
 .drv-bar { height: 10px; max-width: 420px; overflow: hidden; border-radius: var(--r-pill); background: var(--data-soft); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .drv-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--good); }
 .drv-pick { display: grid; gap: 2px; list-style: none; margin: 0; padding: 0; }
@@ -73,13 +153,11 @@
 .drv-keep { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
 .drv-keep input { margin-top: 2px; }
 .drv-own { display: grid; gap: 6px; }
-.drv-part { display: grid; gap: 12px; padding-top: 8px; }
+.drv-part { display: grid; gap: 12px; padding-top: 8px; scroll-margin-top: 24px; }
 .cc-drivers { font-size: 13px; }
 
 /* Screens: the screens drawn to scale where Windows has them, then the picked one's settings as rows of label, now and
    a choice (devices/Screens.tsx). */
-.scr { display: grid; gap: 10px; margin-block: 8px 20px; }
-.scr-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .scr-map { width: 100%; max-width: 560px; height: auto; display: block; }
 .scr-box { cursor: pointer; outline: none; }
 .scr-box rect { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 1.5; transition: fill 120ms ease, stroke 120ms ease; }
@@ -89,12 +167,9 @@
 .scr-box-mode { fill: var(--text-3); font: 500 11px/1 var(--font); font-variant-numeric: tabular-nums; }
 .scr-box-main { fill: var(--accent); font: 600 10px/1 var(--font); letter-spacing: .04em; text-transform: uppercase; }
 @media (hover: hover) and (pointer: fine) { .scr-box:hover rect { stroke: var(--text-3); } }
-.scr-hint { margin: -4px 0 0; font-size: 12px; }
-.scr-panel { display: grid; gap: 6px; max-width: 760px; padding: 12px 14px; border-radius: var(--r); background: var(--card-well); }
-.scr-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font: var(--t-title); font-size: 15px; font-weight: 600; }
-.scr-note { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--look-bg); font-size: 13px; }
+.scr-panel { display: grid; gap: 10px; }
 .scr-rows { display: grid; margin: 0; }
-.scr-row { display: grid; grid-template-columns: 9em minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; min-height: 40px; padding-block: 4px; }
+.scr-row { display: grid; grid-template-columns: 7em minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; min-height: 40px; padding-block: 4px; }
 .scr-row + .scr-row { border-top: 1px solid var(--hair); }
 .scr-row dt { color: var(--text-3); font: var(--t-label); }
 .scr-row dd { margin: 0; min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -102,61 +177,20 @@
 .scr-act { justify-self: end; display: flex; align-items: center; gap: 8px; }
 .scr-act .seg { margin-inline: 0; }
 .scr-pick { max-width: 16em; height: var(--ctl-sm); padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
-.scr-card { max-width: 760px; }
-@container page (max-width: 600px) {
+@container page (max-width: 379px) {
   .scr-row { grid-template-columns: minmax(0, 1fr) auto; }
   .scr-row dt { grid-column: 1 / -1; }
 }
 
-/* A step opened in place from a finding, a device's row, a sound tile or a printer tile: Rig's usual card, under what
-   it's for. "Show me how instead" swaps it for the steps. */
-.devices-card, .snd-card, .prn-card { display: grid; gap: 6px; max-width: 720px; }
-.devices .inline-own { display: grid; gap: 6px; }
-
-/* Sound: Output and Input side by side, each device a tile with its icon, its name, a green dot on the default, its test
-   and Make default. The default tile has a green edge. The microphone meter is a row of 20 cells that light green as the
-   microphone hears you, with the loudest so far in a paler green. */
-.snd, .prn { display: grid; gap: 12px; }
-.snd-top, .prn-top { display: grid; gap: 2px; }
-.snd-line, .prn-line, .snd-none { margin: 0; font-size: 13px; }
-.snd-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px 24px; align-items: start; }
-.snd-col { display: grid; gap: 6px; min-width: 0; }
-.snd-list, .prn-list, .prn-steps { list-style: none; margin: 0; padding: 0; }
-.snd-list { display: grid; gap: 8px; }
-.snd-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 10px 12px; border-radius: var(--r); background: var(--card-well); }
-.snd-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface); color: var(--text-2); }
-.snd-icon svg, .prn-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.snd-tile.is-default .snd-icon { color: var(--good-text); }
-.snd-text { display: grid; gap: 2px; min-width: 0; }
-.snd-text b { font-weight: 500; overflow-wrap: anywhere; }
-.snd-tags { display: flex; flex-wrap: wrap; gap: 0 12px; }
-.snd-acts, .prn-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.snd-acts { padding-left: 44px; }
-.snd-meter-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-left: 44px; }
+/* A speaker's or microphone's test. The meter is a row of 20 cells that light green as the microphone hears you, with the
+   loudest so far in a paler green. */
+.snd-test { display: grid; gap: 14px; }
+.snd-test h3 { margin-bottom: -4px; }
+.snd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 32px; }
+.snd-ask { display: flex; align-items: center; gap: 8px; }
+.snd-ask > [role="status"] { font-weight: 500; }
 .snd-meter { display: inline-flex; gap: 3px; }
-.snd-meter i { width: 8px; height: 14px; border-radius: 2px; background: var(--data-soft); transition: background-color 60ms linear; }
+.snd-meter i { width: 6px; height: 14px; border-radius: 2px; background: var(--data-soft); transition: background-color 60ms linear; }
 .snd-meter i.peak { background: color-mix(in srgb, var(--good) 35%, transparent); }
 .snd-meter i.on { background: var(--good); }
-.snd-say { font-size: 13px; }
-.snd-said { grid-column: 1 / -1; position: relative; padding-left: 60px; font-size: 13px; }
-.snd-said::before { content: ""; position: absolute; top: 6px; left: 44px; width: 7px; height: 7px; border-radius: 50%; background: var(--good-mark); }
-.snd-said.is-look::before { background: var(--look); }
 @media (prefers-reduced-motion: reduce) { .snd-meter i { transition: none; } }
-
-/* Printers: one tile each, the default marked, its state and queue as status dots, the steps to try for one that's
-   offline, and its buttons. A printer that needs a look has an amber wash; Windows' own file printers sit last and
-   quieter. */
-.prn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 10px; }
-.prn-tile { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 14px 16px; border-radius: 12px; background: var(--card-well); }
-.prn-tile.is-look { background: var(--look-bg); }
-.prn-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.prn-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--surface); color: var(--text-2); }
-.prn-tile.is-look .prn-icon { color: var(--look-text); }
-.prn-name { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
-.prn-tile.is-quiet .prn-name { color: var(--text-2); font-weight: 400; }
-.prn-default { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: var(--r-pill); background: var(--sel); color: var(--text-2); font-size: 12px; font-weight: 500; }
-.prn-default::before { content: "\2605"; color: var(--text); font-size: 11px; }
-.prn-facts { display: flex; flex-wrap: wrap; gap: 0 14px; }
-.prn-steps { display: grid; gap: 4px; counter-reset: prn; font-size: 13px; }
-.prn-steps li { position: relative; padding-left: 22px; counter-increment: prn; }
-.prn-steps li::before { content: counter(prn); position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); color: var(--text-2); font-size: 11px; font-weight: 600; }

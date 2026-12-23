@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import { withMeasured } from "./measured-games";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -38,7 +39,7 @@ describe("Games", () => {
   });
 
   it("lists the week's games most played first and opens one", async () => {
-    await openGames();
+    await openGames(withMeasured());
     const list = await screen.findByRole("list", { name: "Games" });
     const rows = within(list).getAllByRole("button");
     expect(rows.length).toBeGreaterThanOrEqual(2);
@@ -55,7 +56,7 @@ describe("Games", () => {
     expect(screen.getByText("What Rig noticed")).toBeTruthy();
     expect(screen.getByText(/hotter than your other games/)).toBeTruthy();
     expect(screen.getByRole("list", { name: "Sessions" })).toBeTruthy();
-    expect(screen.getByText("Sample numbers in the demo", { exact: false })).toBeTruthy();
+    expect(screen.getByText("Measured on this PC", { exact: false })).toBeTruthy();
 
     const page = location.hash;
     expect(page).toMatch(/^#games\/./);
@@ -199,7 +200,7 @@ describe("Games", () => {
   });
 
   it("marks a cool game with no limit chip, and its settings to try", async () => {
-    const client = new DemoClient();
+    const client = withMeasured();
     const start = Date.now() - 2 * 864e5;
     client.history = async () => Array.from({ length: 12 }, (_, i) => ({ t: start + i * 5 * 6e4, cpu: 55, gpu: 60, busy: true, game: "Cyberpunk 2077" }));
     await openGames(client);
@@ -248,7 +249,7 @@ describe("Games", () => {
   });
 
   it("shows each game's hours card on Tab, and what tuning changes on the frame rate bars", async () => {
-    await openGames();
+    await openGames(withMeasured());
     const list = await screen.findByRole("list", { name: "Games" });
     const row = within(list).getAllByRole("button").find((r) => r.textContent!.includes("Cyberpunk 2077"))!;
     fireEvent.focus(row);

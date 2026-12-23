@@ -40,7 +40,7 @@ export const ATTACH_LIMITS = {
 } as const;
 
 /** Endings Rig reads as text: logs, settings and crash reports. Anything else that isn't a picture is refused. */
-export const TEXT_ENDINGS = [".txt", ".log", ".ini", ".cfg", ".conf", ".json", ".xml", ".csv", ".md", ".yaml", ".yml", ".toml", ".reg", ".dmp.txt", ".nfo", ".inf", ".err", ".out"] as const;
+export const TEXT_ENDINGS = [".txt", ".log", ".ini", ".cfg", ".conf", ".json", ".xml", ".csv", ".md", ".yaml", ".yml", ".toml", ".reg", ".dmp.txt", ".nfo", ".inf", ".err", ".out", ".wer", ".bat", ".cmd", ".ps1", ".vdf"] as const;
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"] as const;
 
 /** What the app's file dialog offers, as an `accept` list. */
@@ -55,10 +55,20 @@ export function attachKind(name: string, type: string): AttachmentKind | null {
   return null;
 }
 
+/** Files Rig needn't be handed: crash dumps and event logs, which it reads on the PC itself. */
+export const readsItself = (name: string) => /\.(?:e?dmp|mdmp|hdmp|evtx?)$/i.test(name);
+
+/** Why Rig can't take files that are neither pictures nor text, named together. */
+export function neitherWords(names: string[]): string {
+  const short = names.map((n) => shortName(n));
+  const list = short.length > 1 ? `${short.slice(0, -1).join(", ")} and ${short[short.length - 1]}` : short[0];
+  return `Rig can read pictures and text files, like logs and settings files. ${list} ${short.length > 1 ? "are" : "is"} neither.`;
+}
+
 /** Why Rig can't take a file, in plain words, or null when it can. */
 export function attachProblem(name: string, type: string, size: number): string | null {
   const kind = attachKind(name, type);
-  if (!kind) return `Rig can read pictures and text files such as logs and settings files. ${shortName(name)} is neither.`;
+  if (!kind) return neitherWords([name]);
   if (kind === "image" && size > ATTACH_LIMITS.imageBytes) return `${shortName(name)} is too big for Rig to look at (${fileSize(size)}). Pictures up to ${fileSize(ATTACH_LIMITS.imageBytes)} work.`;
   if (kind === "text" && size > ATTACH_LIMITS.textBytes) return `${shortName(name)} is too big for Rig to read (${fileSize(size)}). Text files up to ${fileSize(ATTACH_LIMITS.textBytes)} work; Rig keeps the end of them.`;
   return null;
@@ -73,9 +83,20 @@ export function keepText(text: string): { text: string; cut: boolean } {
 }
 
 export function fileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024) return `${bytes} ${bytes === 1 ? "byte" : "bytes"}`;
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0).replace(/\.0$/, "")} MB`;
+}
+
+/** A paste this long goes on the question as a file, which keeps its end; in the box, only its start would reach the AI. */
+export const PASTE_CHARS = 3000;
+/** Its name on the chip. */
+export const PASTED = "Pasted text.txt";
+
+/** Pasted text as an attachment. */
+export function pastedText(text: string): Attachment {
+  const kept = keepText(text);
+  return { name: PASTED, kind: "text", type: "text/plain", size: Math.min(new Blob([text]).size, ATTACH_LIMITS.imageBytes), data: kept.text, ...(kept.cut ? { cut: true as const } : {}) };
 }
 
 /** A file's name as a chip shows it: the folders and odd characters dropped, long names shortened in the middle. */

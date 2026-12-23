@@ -79,7 +79,7 @@ describe("how a part held up under load", () => {
     const samples = run(180, (s) => ({ cpuTemp: Math.min(89, 46 + s * 1.1), cpuClock: s < 40 ? 5050 : Math.max(4400, 5050 - (s - 40) * 20), cpuLoad: 100, cpuPower: 85, fan: 1800, fanPct: 100 }));
     const v = partVerdict(samples, cpu());
     expect(v.look).toBe("warn");
-    expect(v.headline).toBe("Throttled at 89°C after 38 s");
+    expect(v.headline).toBe("Slowed down at 89°C after 38 s");
     expect(v.sub).toBe("Its clock fell from 5.05 GHz to 4.40 GHz to keep it under its limit, so it's slower than it should be.");
     expect(v.throttle).toEqual({ s: 38, temp: 89 });
     expect(v.facts.map((f) => [f.label, f.value, f.sub])).toEqual([["Hottest", "89°C", "limit 89°C"], ["Clock", "4.40 GHz", "from 5.05 GHz"], ["Power", "85 W", "while loaded"], ["Load", "100%", "average"], ["Fans", "1,800 rpm", "full speed"]]);
@@ -105,10 +105,19 @@ describe("how a part held up under load", () => {
     expect(v.next).toEqual(["Plug in the charger.", "Pick the best performance power mode in Windows' settings."]);
   });
 
+  it("a desktop processor that settles over its base speed after a burst is fine, and one under it was held back", () => {
+    const samples = (end: number) => run(180, (s) => ({ cpuTemp: s < 30 ? 80 : 68, cpuClock: s < 28 ? 4500 : end, cpuLoad: 100 }));
+    const v = partVerdict(samples(3900), { ...cpu({ limit: 100 }), baseMhz: 3000 });
+    expect(v).toMatchObject({ look: "good", headline: "Settled at 3.90 GHz, over its base speed", next: [] });
+    expect(v.sub).toBe("It starts at 4.50 GHz in a burst, then holds to its power limit, as it's built to. Its base speed is 3.00 GHz. 80°C at most.");
+    expect(v.facts.every((f) => f.look !== "warn")).toBe(true);
+    expect(partVerdict(samples(2600), { ...cpu({ limit: 100 }), baseMhz: 3000 })).toMatchObject({ look: "warn", headline: "Slowed to 2.60 GHz while still cool" });
+  });
+
   it("a graphics card that keeps its clock well under its limit held up", () => {
     const samples = run(180, (s) => ({ gpuTemp: Math.min(72, 41 + s), gpuClock: 2640, gpuLoad: 99, gpuPower: 218 }));
     const v = partVerdict(samples, { part: "gpu", name: "NVIDIA GeForce RTX 4070 SUPER", limit: 90, laptop: false, events: [] });
-    expect(v).toMatchObject({ look: "good", headline: "Held its clock: 2,640 MHz", sub: "72°C at most, well under its 90°C limit over 3 min." });
+    expect(v).toMatchObject({ look: "good", headline: "Ran at full speed: 2,640 MHz", sub: "72°C at most, well under its 90°C limit over 3 min." });
   });
 
   it("a driver reset during the test, a part Rig stopped for heat, and a part that never got loaded", () => {
@@ -142,7 +151,7 @@ describe("what can be asked for", () => {
   it("the helper is asked for a 1 GB file or seconds of load, and the card says what it costs", () => {
     expect(helperStart({ kind: "disk", drive: "D" })).toEqual({ kind: "disk", drive: "D", mb: 1024 });
     expect(helperStart({ kind: "load", target: "gpu", minutes: 2 })).toEqual({ kind: "load", cpu: false, gpu: true, seconds: 120 });
-    expect(testCost({ kind: "load", target: "both", minutes: 3 }).uses).toBe("Works your processor and graphics card flat out for 3 minutes. Fans get loud and it gets warm; save your work first.");
+    expect(testCost({ kind: "load", target: "both", minutes: 3 }).uses).toBe("Works your processor and graphics card flat out for 3 minutes. Fans get loud and it gets warm. Save your work first: a weak power supply can turn it off.");
     expect(testCost({ kind: "disk", drive: "C" }).changes).toMatch(/writes a 1 GB file, reads it back and deletes it/);
   });
 });
@@ -214,8 +223,8 @@ describe("the demo's tests", () => {
     expect(disk?.kind === "disk" && disk.verdict.headline).toBe("Running at about half the speed it should");
     const load = results.find((r) => r.kind === "load");
     expect(load?.kind === "load" && load.parts.map((p) => [p.part, p.look, p.headline])).toEqual([
-      ["cpu", "warn", "Throttled at 89°C after 40 s"],
-      ["gpu", "good", "Held its clock: 2,640 MHz"],
+      ["cpu", "warn", "Slowed down at 89°C after 40 s"],
+      ["gpu", "good", "Ran at full speed: 2,640 MHz"],
     ]);
   });
 

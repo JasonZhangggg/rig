@@ -1,6 +1,7 @@
+import { pageZoom } from "../appearance";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit, pausedLabel } from "@rig/core";
-import { StageSlot, getStage, hoverPart, isBeside, useStageHover, useWheelScrollsPage } from "../components/Stage";
+import { StageSlot, StageTools, getStage, hoverPart, isBeside, useStageHover, useWheelScrollsPage } from "../components/Stage";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
 import { replaceHash } from "../nav";
 import { ManualsTab } from "../manuals/ManualsTab";
@@ -70,7 +71,8 @@ export function PCPage() {
   const shared = useMemo(() => ({ pick, setPick }), [pick]);
   const { issues, open } = useHomeIssues();
   const inUnit = useTempText();
-  // How the PC is doing, on every tab, in the same words as Home, so the tabs stay put when you switch between them.
+  // How the PC is doing, in the same words as Home. On Parts alone: every other tab has a title of its own, which counts
+  // what's on it. That readings stopped is said on each. It sits under the tabs, so they stay put between one and another.
   const paused = pausedLabel(pc);
   const sub = `${paused ? `${paused}. ` : ""}${partsSummary(list.map(([, v]) => v), pc.name, pc.online && !paused, unit, open.map((i) => inUnit(i.title)), hotAtLast(pc))}`;
   const openIssue = useOpenIssue();
@@ -90,7 +92,7 @@ export function PCPage() {
     <LitPart />
     <div className="page pc-page">
       <div className="page-head pc-head has-tabs">
-        <div><PcTitle /><p className="sub">{sub}</p></div>
+        <div><PcTitle /></div>
         {/* The tabs come before Customize for the keyboard, as they're read; the CSS puts Customize at the tab row's right end. */}
         <nav className="lg-views pc-views" aria-label={`My ${machineWord(pc.kind)}`}>
           {pcViews.map(([r, label]) => <a key={r} href={`#${r}`} aria-current={view === r ? "page" : undefined}>{label}</a>)}
@@ -104,15 +106,15 @@ export function PCPage() {
         )}
         {partsOpen && <PartsEditor onClose={() => { setPartsOpen(false); customizeBtn.current?.focus(); }} />}
       </div>
-      {view === "upgrades" ? <UpgradesTab ups={ups} said={sub} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : view === "devices" ? <DevicesTab /> : view === "sleep" ? <SleepWakeTab /> : view === "apps" ? <AppsTab /> : view === "test" ? <TestTab /> : (
+      {(view === "pc" || paused) && <p className="pc-line">{view === "pc" ? sub : `${paused}.`}</p>}
+      {view === "upgrades" ? <UpgradesTab ups={ups} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : view === "devices" ? <DevicesTab /> : view === "sleep" ? <SleepWakeTab /> : view === "apps" ? <AppsTab /> : view === "test" ? <TestTab /> : (
       <div className="pc-view" ref={viewRef}>
         <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />
           <StageMarks issues={issues} heat={false} onOpen={openIssue} onDone={markDone} />
-          <div className="stage-tools" role="toolbar" aria-label="View">
+          <StageTools el={stageRef} onReset={() => getStage().scene.resetView()}>
             <button className="btn ghost sm" type="button" aria-pressed={ui.exploded} onClick={() => set({ exploded: !ui.exploded })}><ExplodeIcon />Exploded view</button>
-            <button className="btn ghost sm" type="button" onClick={() => getStage().scene.resetView()}>Reset view</button>
-          </div>
+          </StageTools>
         </section>
         <div className="pc-side"><PartsList /></div>
       </div>
@@ -145,15 +147,14 @@ function useFitStage(view: RefObject<HTMLDivElement | null>, page: string) {
       const padBelow = (e: Element | null | undefined) => (e ? parseFloat(getComputedStyle(e).paddingBottom) || 0 : 0);
       const below = padBelow(main) + padBelow(shell);
       const top = el.getBoundingClientRect().top + window.scrollY;
-      const h = Math.round(Math.min(STAGE_MAX, Math.max(STAGE_MIN, window.innerHeight - top - below)));
+      const h = Math.round(Math.min(STAGE_MAX, Math.max(STAGE_MIN, (window.innerHeight - top) / pageZoom() - below)));
       el.style.setProperty("--fit-h", `${h}px`);
     };
     fit();
     // The title above can change height (a long name wraps) and the page its width (the sidebar folds, Ask opens beside
     // it), so watch the title and the view as well as the window.
     const ro = new ResizeObserver(fit);
-    const head = el.parentElement?.querySelector(".page-head");
-    if (head) ro.observe(head);
+    el.parentElement?.querySelectorAll(".page-head, .pc-line").forEach((above) => ro.observe(above));
     ro.observe(el);
     window.addEventListener("resize", fit);
     return () => { ro.disconnect(); window.removeEventListener("resize", fit); };

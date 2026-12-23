@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixedOffset, gameLibrary, type HistoryPoint, type InsightContext } from "../src";
+import { cleanEvents, cleanGain, fixedOffset, gameCrashes, gameLibrary, type HistoryPoint, type InsightContext } from "../src";
 
 // New York in November: five hours behind UTC.
 /** A local wall-clock time in New York as milliseconds since epoch. */
@@ -110,5 +110,34 @@ describe("gameLibrary", () => {
 
   it("is empty without history", () => {
     expect(gameLibrary([], ctx())).toEqual({ subject: "cpu", limit: 95, games: [], hours: 0 });
+  });
+});
+
+describe("a game that closed by itself", () => {
+  const closed = (t: number, app: string, module: string) => ({ t, log: "Application" as const, source: "Application Error", id: 1000, level: "error" as const, message: `Faulting application name: ${app}, version: 1.0.0.0, time stamp: 0x0 Faulting module name: ${module}, version: 1.0.0.0, time stamp: 0x0 Exception code: 0xc0000005` });
+  const events = cleanEvents([
+    closed(at("2026-11-16T20:00"), "Cyberpunk2077.exe", "nvwgf2umx.dll"),
+    closed(at("2026-11-15T20:00"), "Cyberpunk2077.exe", "Cyberpunk2077.exe"),
+    closed(at("2026-10-01T20:00"), "Cyberpunk2077.exe", "nvwgf2umx.dll"),
+    closed(at("2026-11-14T20:00"), "notepad.exe", "ntdll.dll"),
+  ]);
+  it("counts its own crashes in the time asked for, and those in the graphics driver", () => {
+    expect(gameCrashes(events, "Cyberpunk 2077", at("2026-11-01T00:00"))).toMatchObject({ n: 2, graphics: 1, last: { t: at("2026-11-16T20:00") } });
+  });
+  it("says nothing for a game that never closed by itself", () => {
+    expect(gameCrashes(events, "Hades II", at("2026-11-01T00:00"))).toBeNull();
+  });
+});
+
+describe("what cleaning the dust out gained", () => {
+  const cleaned = at("2026-11-14T12:00"), now = at("2026-11-17T12:00");
+  const before = windows("2026-11-13T19:00", "2026-11-13T21:00", game("Hades II", 80)), after = windows("2026-11-16T19:00", "2026-11-16T21:00", game("Hades II", 72));
+  it("compares the same game before and since", () => {
+    expect(cleanGain([...before, ...after], cleaned, now, { kind: "tower" })).toEqual({ game: "Hades II", part: "gpu", before: 80, after: 72 });
+  });
+  it("waits until the same game was played for an hour on both sides", () => {
+    expect(cleanGain(before, cleaned, now, { kind: "tower" })).toBeNull();
+    expect(cleanGain([...before, ...windows("2026-11-16T19:00", "2026-11-16T21:00", game("Balatro", 50))], cleaned, now, { kind: "tower" })).toBeNull();
+    expect(cleanGain([...before, ...windows("2026-11-16T19:00", "2026-11-16T19:30", game("Hades II", 72))], cleaned, now, { kind: "tower" })).toBeNull();
   });
 });

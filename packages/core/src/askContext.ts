@@ -1,6 +1,8 @@
 // What the person was looking at when they asked, carried into Ask as Rig's own ids and times, never text others wrote.
 // `label` is what the chip over the question says. It stays on screen: the model gets only the other fields.
 
+import { LINK_PAGES, type LinkPage } from "./appLink";
+
 interface Chip { label: string }
 
 export type AskContext =
@@ -13,7 +15,9 @@ export type AskContext =
   | Chip & { kind: "game"; id: string }
   /** The upgrade Rig suggests for a part, or one of the shop's parts for it (`item`). */
   | Chip & { kind: "upgrade"; part: string; item?: string }
-  | Chip & { kind: "finding"; id: string; part?: string };
+  | Chip & { kind: "finding"; id: string; part?: string }
+  /** The page of Rig's that was open; `sub` is what was open on it, by Rig's own id. */
+  | Chip & { kind: "page"; page: LinkPage; sub?: string };
 
 export type AskContextKind = AskContext["kind"];
 
@@ -75,6 +79,10 @@ function cleanOne(r: Record<string, unknown>): AskContext | null {
     case "upgrade": {
       const part = id(r.part), item = id(r.item);
       return part ? { kind: "upgrade", label: l, part, ...(item ? { item } : {}) } : null;
+    }
+    case "page": {
+      const page = LINK_PAGES.find((p) => p === r.page), sub = id(r.sub);
+      return page ? { kind: "page", label: l, page, ...(sub ? { sub } : {}) } : null;
     }
     case "recording": case "change": case "game": {
       const oid = id(r.id);

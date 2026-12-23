@@ -55,12 +55,12 @@ describe("Greeting", () => {
   it("opens a new Home on how the PC is doing, what to look at, each temperature once on the 3D PC, storage, and the week", async () => {
     render(<RigApp client={new DemoClient()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
-    expect(h1.closest("header")!.textContent).toMatch(/Atlas is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
+    expect(h1.closest("header")!.textContent).toMatch(/Atlas (is running well|needs a look\. Windows crashed [^.]+)\. (Nothing needs a look|One (more )?thing needs a look|\d+ (more )?things need a look)\./);
     // The week's card is named for the hours it counts once its history arrives, so wait for that before reading the row.
     await screen.findByRole("heading", { level: 2, name: "When you played" });
     const tiles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    // Health and what needs a look first, beside the PC in 3D; then what's now, then history, each chart saying so.
-    expect(tiles).toEqual(["Health", "Storage", "Things to look at", "Temperatures this week", "Fans", "When you played"]);
+    // What needs a look first, beside the PC in 3D; then what's now, then history, each chart saying so.
+    expect(tiles).toEqual(["Things to look at", "Health", "Storage", "Fans", "Temperatures this week", "When you played"]);
     // Health is one compact card: the score in its ring, with the title and the way to the readings beside it, and no sentence.
     const health = screen.getByRole("img", { name: /^Health \d+ of 100$/ }).closest("section")!;
     expect(within(health as HTMLElement).getByRole("link", { name: "See readings" }).getAttribute("href")).toBe("#logs");
@@ -79,12 +79,9 @@ describe("Greeting", () => {
     const [daysList, key] = week.getAllByRole("list");
     expect(within(daysList).getAllByRole("listitem")).toHaveLength(7);
     expect(key).toBe(week.getByRole("list", { name: "Games" }));
-    // Questions to ask sit under Things to look at, and one press asks.
-    const asks = within(screen.getByRole("group", { name: "Ask Rig" }));
-    expect(asks.getAllByRole("button")).toHaveLength(3);
-    fireEvent.click(asks.getByRole("button", { name: "What should I upgrade first?" }));
-    const side = within(await screen.findByRole("complementary", { name: "Ask" }));
-    expect(side.getAllByText("What should I upgrade first?").length).toBeGreaterThan(0);
+    // Questions to ask wait in Customize, so the list has the room; Ask is on the bar.
+    expect(screen.queryByRole("group", { name: "Ask Rig" })).toBeNull();
+    expect(within(screen.getByRole("group", { name: "Home" })).getByRole("button", { name: "Ask" })).toBeTruthy();
   });
 });
 
@@ -145,7 +142,7 @@ describe("Escape and focus", () => {
     const palette = within(await screen.findByRole("dialog", { name: "Search" }));
     fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "cyber" } });
     const game = await palette.findByRole("button", { name: /^Cyberpunk 2077/ });
-    expect(game.textContent).toMatch(/\d+ fps/);
+    expect(game.textContent).toMatch(/\d+ h this month/);
     expect(game.textContent).not.toMatch(/FPS/);
     fireEvent.click(game);
     expect(location.hash).toBe("#games/cyberpunk-2077");

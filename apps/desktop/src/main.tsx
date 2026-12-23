@@ -4,8 +4,8 @@ import { createRigAi } from "@rig/ai";
 import { CloudClient, LocalClient, MemoryStore, type AiData, type HelperLink } from "@rig/core";
 import { SimulatedLink, createDemoAi, fixtures } from "@rig/core/demo";
 import { applyStoredAppearance, RigApp, Splash } from "@rig/ui";
-import { approveStep, inTauri, openLogs, tauriAi, tauriAutostart, tauriLink, tauriMakerSite, tauriRecorder, tauriStore, tauriToken } from "./tauri";
-import { notifyAlerts, notifyRecording, notifyWatch } from "./notify";
+import { approveStep, inTauri, openDownload, openLogs, tauriAi, tauriAutostart, tauriLink, tauriMakerSite, tauriRecorder, tauriStopKey, tauriStore, tauriToken } from "./tauri";
+import { notifyAlerts, notifyRecording, notifyWatch, tell } from "./notify";
 import { quietWhenHidden } from "./quiet";
 import { tauriUpdates, watchForUpdates } from "./update";
 import { log, logUncaught } from "./log";
@@ -47,7 +47,7 @@ function start() {
     // The background recorder only exists with the Windows helper, not with the pretend PC.
     const recorder = inTauri && link === tauriLink ? tauriRecorder : null;
     const client = new LocalClient(link, inTauri ? tauriStore : new MemoryStore(), cloud, inTauri ? { notify: notifyRecording, notifyWatch, recorder, log, ai: ai.ai, ...(link === tauriLink ? { approveStep } : {}) } : { log, ai: ai.ai });
-    root.render(<RigApp client={client} host={inTauri ? { autostart: tauriAutostart, server: api, openLogs, updates: tauriUpdates, thisPC: () => client.id, closing: closeGuard(), ai, makerSite: tauriMakerSite, ...(recorder ? { recorder } : {}) } : { ai }} />);
+    root.render(<RigApp client={client} host={inTauri ? { autostart: tauriAutostart, server: api, openLogs, openDownload, updates: tauriUpdates, thisPC: () => client.id, closing: closeGuard(), ai, makerSite: tauriMakerSite, tell, stopKey: tauriStopKey, ...(recorder ? { recorder } : {}) } : { ai }} />);
     // Alerts notify from the first start that works: one that failed is tried again from the screen.
     if (inTauri) { quietWhenHidden(client); void client.whenReady().then(() => notifyAlerts(client)); client.start().catch(() => {}); }
   }).catch((e: unknown) => {

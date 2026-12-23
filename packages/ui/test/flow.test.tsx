@@ -25,7 +25,7 @@ describe("Home's next step", () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText("Things to look at");
     const rows = list().getAllByRole("button").filter((b) => b.classList.contains("f-todo-row"));
-    expect(rows[0].querySelector(".f-todo-act")!.textContent).toBe("Ask about it");
+    expect(rows[0].querySelector(".f-todo-act")!.textContent).toBe("See what to do");
     expect(head().getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "Slow or loud? Check now"]);
     expect(screen.queryByRole("group", { name: "Picked from Things to look at" })).toBeNull();
   });
@@ -57,7 +57,7 @@ describe("One verdict", () => {
     const top = list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && /warn|bad/.test(b.className))!;
     const title = top.querySelector("b")!.textContent!;
     location.hash = "pc";
-    const sub = await waitFor(() => { const p = document.querySelector(".pc-head .sub"); expect(p).toBeTruthy(); return p!; });
+    const sub = await waitFor(() => { const p = document.querySelector(".pc-line"); expect(p).toBeTruthy(); return p!; });
     expect(sub.textContent).not.toMatch(/Nothing is running hot/);
     expect(sub.textContent).toContain(title);
   });
@@ -111,16 +111,18 @@ describe("Changes", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz" }));
     fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
-    const entry = undo.closest("li, .row") as HTMLElement;
-    const head = [...entry.querySelectorAll("th")].map((t) => t.textContent);
+    fireEvent.click(undo.closest("li")!.querySelector(".lr-row")!);
+    const head = [...screen.getByRole("dialog").querySelectorAll("th")].map((t) => t.textContent);
     expect(head).toEqual(["Setting", "Before", "changes to", "Now"]);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // The waiting row is gone while it's applied.
     expect(screen.queryByRole("button", { name: /^Review: LG 27GP850/ })).toBeNull();
 
     fireEvent.click(undo);
     expect(await screen.findByRole("button", { name: "Redo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Review: LG 27GP850/ })).toBeNull();
-    expect(screen.queryByRole("region", { name: /^Waiting for review/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /waiting for you$/ })).toBeNull();
   });
 });
 
@@ -259,6 +261,7 @@ describe("A finding's question", () => {
     location.hash = "overview";
     await screen.findByText("Things to look at");
     fireEvent.click(list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     const mine = await waitFor(() => {
       const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);
@@ -282,8 +285,8 @@ describe("Asking about an event in Logs", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Stop answering" })).toBeNull(), { timeout: 5000 });
 
     location.hash = "events";
-    const ask = (await screen.findAllByRole("button", { name: /^Ask about this event: / }))[0];
-    fireEvent.click(ask);
+    fireEvent.click((await screen.findAllByText("Discord.exe crashed"))[0].closest("button")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Rig about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     const mine = await waitFor(() => {
       const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);

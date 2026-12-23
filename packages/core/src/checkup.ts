@@ -1,5 +1,5 @@
 // Security check-up, on the Safety tab: "Do I have a virus?", "pop-ups keep appearing", "my browser opens weird sites".
-// One verdict at the top, then six tiles, each opening its own list:
+// Six parts, each in its own sheet; safetyTab.ts says which need a look:
 //   Virus protection   Microsoft Defender's state, when it last scanned, and Scan now (the native op `defenderScan`)
 //   Found before       what Defender found, when, and what it did about it (quarantined, removed, allowed, couldn't)
 //   Starts by itself   services, scheduled tasks, Run entries and the Startup folders that aren't Windows' own, with who
@@ -127,11 +127,7 @@ export interface Extension { browser: string; id: string; name: string; version?
 
 export interface DeviceUse { app: string; lastUsedAt?: number; inUse: boolean }
 
-export interface CheckupTile { id: "defender" | "threats" | "autoruns" | "hosts" | "extensions" | "privacy"; label: string; value: string; tone: Tone }
-
 export interface CheckupView {
-  verdict: { tone: Tone; head: string; line: string };
-  tiles: CheckupTile[];
   defender: { state: "on" | "off" | "passive" | "unknown"; quickScanAt?: number; fullScanAt?: number };
   threats: Threat[] | null;
   autoruns: Autorun[] | null;
@@ -142,7 +138,6 @@ export interface CheckupView {
 
 const text = (v: unknown, max = 120) => (typeof v === "string" ? v.replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const time = (v: unknown, now: number) => (typeof v === "number" && Number.isFinite(v) && v > 946684800000 && v <= now + 864e5 ? v : undefined);
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const DAY = 864e5;
 
 // ----- Threats -----
@@ -195,10 +190,10 @@ export function autorunOf(a: AutorunRaw): Autorun | null {
   return { kind: a.kind, name, ...(path ? { path } : {}), ...(signer ? { signer } : {}), microsoft, flag, ...(a.gone ? { gone: true as const } : {}), ...(a.scope ? { scope: a.scope } : {}) };
 }
 
-/** Turning off a scheduled task whose program is gone, which undo turns back on. Null where Rig can't: not a task, or one it leaves alone. */
-export function goneTaskStep(a: Autorun): HelperStep | null {
+/** Turning off a scheduled task Rig flagged, which undo turns back on. Null where Rig can't: not flagged, not a task, or one it leaves alone. */
+export function flaggedTaskStep(a: Autorun): HelperStep | null {
   // The helper cuts a very long name, and a cut one could be another task's.
-  if (!a.gone || a.kind !== "task" || a.name.length >= 120) return null;
+  if (!a.flag || a.kind !== "task" || a.name.length >= 120) return null;
   const cmd = taskCommand({ path: `\\${a.name}`, enabled: false });
   return typeof cmd === "string" ? null : { kind: "command", cmd };
 }
@@ -242,7 +237,7 @@ export const HOSTS_STEPS: readonly string[] = [
   "Open Start, type Notepad, right-click it and choose Run as administrator.",
   "In Notepad choose File, Open, and open C:\\Windows\\System32\\drivers\\etc\\hosts (set the file type to All files).",
   "Delete every line that doesn't start with #, then save.",
-  "If Defender or another app put a line back, run a full scan from this card.",
+  "If Defender or another app put a line back, run a full scan under Virus protection.",
 ];
 
 // ----- Browser extensions -----
@@ -277,10 +272,10 @@ export function extensionOf(x: ExtensionRaw): Extension | null {
 
 // ----- Camera and microphone -----
 
-/** "Microsoft.WindowsCamera_8wekyb3d8bbwe" is Windows Camera; "C:#Program Files#Zoom#bin#Zoom.exe" is Zoom.exe. */
+/** "Microsoft.WindowsCamera_8wekyb3d8bbwe" is Windows Camera; "C:#Program Files#Zoom#bin#Zoom.exe" is Zoom. */
 export function privacyAppName(app: string, packaged: boolean): string {
   const a = text(app, 300);
-  if (!packaged) return a.split(/[#\\/]/).pop() || a;
+  if (!packaged) return (a.split(/[#\\/]/).pop() || a).replace(/\.exe$/i, "");
   const name = a.replace(/_[a-z0-9]{13}$/i, "").split(".").pop() ?? a;
   return name.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
@@ -298,7 +293,7 @@ function uses(list: PrivacyRaw[], what: "camera" | "microphone", now: number): D
   return [...out.values()].sort((a, b) => Number(b.inUse) - Number(a.inUse) || (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0)).slice(0, 30);
 }
 
-// ----- The verdict -----
+// ----- The whole read -----
 
 /** When Defender last scanned, quick or full, whichever was later. */
 export const lastScanAt = (d: { quickScanAt?: number; fullScanAt?: number }): number | undefined => Math.max(d.quickScanAt ?? 0, d.fullScanAt ?? 0) || undefined;
@@ -326,75 +321,8 @@ export function checkupView(raw: CheckupRaw | null | undefined, now = Date.now()
   const extensions = Array.isArray(r.extensions) ? r.extensions.map(extensionOf).filter((x): x is Extension => !!x).sort((a, b) => Number(!!b.flag) - Number(!!a.flag) || a.browser.localeCompare(b.browser) || a.name.localeCompare(b.name)) : null;
   const privacy = Array.isArray(r.privacy) ? { camera: uses(r.privacy, "camera", now), microphone: uses(r.privacy, "microphone", now) } : null;
 
-  const lastScan = lastScanAt({ quickScanAt, fullScanAt });
-  const openThreats = threats?.filter((t) => t.tone === "bad") ?? [];
-  const recent = threats?.filter((t) => t.at != null && now - t.at <= 30 * DAY) ?? [];
-  const oddStarts = autoruns?.filter((a) => a.flag && !a.microsoft) ?? [];
-  const goneStarts = oddStarts.filter((a) => a.gone), unsure = oddStarts.filter((a) => !a.gone);
-  const badHosts = hostLines.filter((h) => h.tone === "bad"), lookHosts = hostLines.filter((h) => h.tone === "look");
-  const oddExtensions = extensions?.filter((x) => x.flag) ?? [];
-  const live = privacy ? [...privacy.camera, ...privacy.microphone].filter((u) => u.inUse) : [];
-
-  const tiles: CheckupTile[] = [
-    {
-      id: "defender", label: "Virus protection",
-      value: state === "on" ? (lastScan ? `On · scanned ${dayAgo(lastScan, now)}` : "On · never scanned") : state === "off" ? "Real-time protection off" : state === "passive" ? "Another antivirus is in charge" : "Not read",
-      tone: state === "on" ? (lastScan && now - lastScan <= 14 * DAY ? "ok" : "look") : state === "off" ? "bad" : "quiet",
-    },
-    {
-      id: "threats", label: "Found before",
-      value: !threats ? "Not read" : openThreats.length ? `${plural(openThreats.length, "threat")} not dealt with` : threats.length ? `${plural(threats.length, "threat")}, all dealt with` : "Nothing",
-      tone: !threats ? "quiet" : openThreats.length ? "bad" : threats.some((t) => t.tone === "look") ? "look" : "ok",
-    },
-    {
-      id: "autoruns", label: "Starts by itself",
-      value: !autoruns ? "Not read" : `${plural(autoruns.filter((a) => !a.microsoft).length, "app")}${oddStarts.length ? ` · ${oddStarts.length} to look at` : ""}`,
-      tone: !autoruns ? "quiet" : oddStarts.length ? "look" : "ok",
-    },
-    {
-      id: "hosts", label: "Hosts file",
-      value: hosts.state === "unread" ? "Not read" : hosts.state === "default" ? "Windows' own" : plural(hostLines.length, "extra line"),
-      tone: hosts.state === "unread" ? "quiet" : badHosts.length ? "bad" : lookHosts.length ? "look" : "ok",
-    },
-    {
-      id: "extensions", label: "Browser extensions",
-      value: !extensions ? "Not read" : `${extensions.length}${oddExtensions.length ? ` · ${oddExtensions.length} to look at` : ""}`,
-      tone: !extensions ? "quiet" : oddExtensions.length ? "look" : "ok",
-    },
-    {
-      id: "privacy", label: "Camera and microphone",
-      value: !privacy ? "Not read" : live.length ? `In use now by ${live[0].app}` : (() => {
-        const last = [...privacy.camera, ...privacy.microphone].filter((u) => u.lastUsedAt).sort((a, b) => b.lastUsedAt! - a.lastUsedAt!)[0];
-        return last ? `${last.app}, ${dayAgo(last.lastUsedAt!, now)}` : "No app used them";
-      })(),
-      tone: !privacy ? "quiet" : live.length ? "look" : "ok",
-    },
-  ];
-
-  // The verdict: Defender's own word first, then what Rig found to look at.
-  // What starts by itself is one thing to look at, whatever was found there: the same way its tile counts it.
-  const starts = [
-    unsure.length ? `${plural(unsure.length, "thing")} ${unsure.length === 1 ? "starts" : "start"} by ${unsure.length === 1 ? "itself" : "themselves"} that ${unsure.length === 1 ? "isn't" : "aren't"} signed or ${unsure.length === 1 ? "runs" : "run"} from an odd place` : "",
-    goneStarts.length ? `${plural(goneStarts.length, "thing")} set to start ${goneStarts.length === 1 ? "has" : "have"} no program left on the PC, so ${goneStarts.length === 1 ? "it does" : "they do"} nothing` : "",
-  ].filter(Boolean).join(". ");
-  const looks = [
-    starts,
-    badHosts.length ? "The hosts file sends a well-known site somewhere else" : lookHosts.length || hostLines.some((h) => h.kind === "sends") ? `The hosts file has ${plural(hostLines.length, "extra line")}` : "",
-    oddExtensions.length ? `${plural(oddExtensions.length, "browser extension")} from outside the store can read every site` : "",
-  ].filter(Boolean);
-  let tone: Tone, head: string;
-  if (openThreats.length) { tone = "bad"; head = `Defender found ${openThreats.length === 1 ? "a threat" : `${openThreats.length} threats`} it hasn't dealt with`; }
-  else if (state === "off") { tone = "bad"; head = "Defender's real-time protection is off"; }
-  else if (badHosts.length) { tone = "bad"; head = "The hosts file sends a well-known site somewhere else"; looks.splice(looks.indexOf("The hosts file sends a well-known site somewhere else"), 1); }
-  else if (state === "unknown" && !threats) { tone = looks.length ? "look" : "quiet"; head = looks.length ? looks.shift()! : "Rig couldn't read Defender"; }
-  else { tone = looks.length ? "look" : "ok"; head = looks.length ? `No threats, ${plural(looks.length, "thing")} to look at` : "Nothing found"; }
-  const line = looks.length
-    ? looks.join(". ")
-    : tone === "ok" ? [state === "on" ? "Defender is on" : state === "passive" ? "Another antivirus is in charge" : "", recent.length ? `it dealt with ${plural(recent.length, "threat")} this month` : lastScan ? `last scan ${dayAgo(lastScan, now)}` : ""].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase())
-    : openThreats.length ? "Scan now, then see Found before for what it is and where." : state === "off" ? "Turn it back on in Windows Security, Virus & threat protection." : "";
   return {
-    verdict: { tone, head: head.replace(/^./, (c) => c.toUpperCase()), line: line && !/\.$/.test(line) ? `${line}.` : line },
-    tiles, defender: { state, ...(quickScanAt ? { quickScanAt } : {}), ...(fullScanAt ? { fullScanAt } : {}) },
+    defender: { state, ...(quickScanAt ? { quickScanAt } : {}), ...(fullScanAt ? { fullScanAt } : {}) },
     threats, autoruns, hosts, extensions, privacy,
   };
 }

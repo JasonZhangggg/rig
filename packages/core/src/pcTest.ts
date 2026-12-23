@@ -3,6 +3,7 @@
 // and the graphics chip busy for a few minutes. While a load test runs, the app reads the sensors as it always does and
 // keeps what matters here (temperature, clock, power, load, fans). Nothing on the PC changes: the drive test's file is
 // deleted when it's done, and the load stops when the time is up or the person stops it.
+import { lasted } from "./stops";
 import type { DriveMap, PC } from "./model";
 import type { PCEvent } from "./recordings";
 import type { Snapshot } from "./telemetry";
@@ -150,8 +151,10 @@ export interface LoadTestResult {
   minutes: number;
   /** Seconds it ran for. */
   ranFor: number;
-  /** Why it ended early: the person stopped it, a part got too hot, or the helper couldn't go on. */
-  stopped?: "you" | "heat" | "error";
+  /** Why it ended early: the person stopped it, a part got too hot, the helper couldn't go on, or the PC turned off or crashed. */
+  stopped?: "you" | "heat" | "error" | "off";
+  /** The PC turned off or crashed during it: when Windows wrote about that, and the hottest any part had been. */
+  off?: { at: number; crash?: true; hottest?: number };
   error?: string;
   /** The graphics chip the helper loaded. */
   gpu?: string;
@@ -264,7 +267,7 @@ export function testCost(req: TestRequest, kind?: PC["kind"]): { changes: string
   }
   return {
     changes: "Changes nothing: no setting or file.",
-    uses: `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm; save your work first.`,
+    uses: `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm. Save your work first: a weak ${kind === "laptop" ? "charger or battery" : "power supply"} can turn it off.`,
     stop: "Stop it any time. Rig also stops it by itself if a part gets hotter than it's made for.",
   };
 }
@@ -364,7 +367,7 @@ export function diskVerdict(d: Pick<DriveMap, "media" | "link" | "model" | "sold
   const slow = linkSlow || causes.some((c) => c.id === "sata2") || tooSlow;
   if (slow && !causes.length) {
     causes.push(d.media === "hdd"
-      ? { id: "hdd", text: "That's slower than hard drives usually read.", next: "Check its health on the storage map; a drive that's wearing out slows down first." }
+      ? { id: "hdd", text: "That's slower than hard drives usually read.", next: "Check its health on Storage; a drive that's wearing out slows down first." }
       : { id: "unknown", text: "Windows' readings show no reason for it.", next: `Compare with the read speed the maker gives for ${name}: some drives of this kind are rated lower.` });
   }
   const headline = !slow
@@ -435,6 +438,8 @@ export interface PartInput {
   limit?: number;
   /** The limit is only usual for parts like it: it counts against the part only together with a clock that fell. */
   limitGuess?: boolean;
+  /** A processor's base speed, MHz: the one its maker promises under any load. */
+  baseMhz?: number;
   laptop: boolean;
   /** Events during the test, to blame on this part. */
   events: PCEvent[];
@@ -515,8 +520,14 @@ export function partVerdict(samples: readonly LoadSample[], p: PartInput): PartV
         next: coolingSteps(p.part, true, false), ask: `My laptop's ${word} reached ${p.limit}°C after ${t} in Rig's load test and slowed down. Is that normal?` };
     }
     const hot = Math.round(peak ?? (hit![k.temp] as number));
-    return { ...out, look: "warn", headline: `Throttled at ${hot}°C after ${t}`, sub: `Its clock fell from ${clockText(start!, p.part)} to ${clockText(end!, p.part)} to keep it under its limit, so it's slower than it should be.`,
+    return { ...out, look: "warn", headline: `Slowed down at ${hot}°C after ${t}`, sub: `Its clock fell from ${clockText(start!, p.part)} to ${clockText(end!, p.part)} to keep it under its limit, so it's slower than it should be.`,
       next: coolingSteps(p.part, false, false, (dutyPeak != null && dutyPeak < 80) || (fanPeak != null && fanPeak < 900)), ask: `My ${word} throttled at ${hot}°C after ${t} in Rig's load test. How do I fix it?` };
+  }
+  // A desktop processor runs past its base speed in short bursts, then settles as its power limit is built to: Intel's
+  // stock chips do after half a minute. Only one that ends under its base speed was held back.
+  if (slowed && !p.laptop && p.baseMhz && end! >= p.baseMhz) {
+    return { ...out, facts: facts.map((f) => (f.label === "Clock" ? { ...f, look: "good" as const } : f)), look: "good", headline: `Settled at ${clockText(end!, p.part)}, over its base speed`,
+      sub: `It starts at ${clockText(start!, p.part)} in a burst, then holds to its power limit, as it's built to. Its base speed is ${clockText(p.baseMhz, p.part)}. ${Math.round(peak ?? 0)}°C at most.`, next: [] };
   }
   if (slowed) {
     return { ...out, look: "warn", headline: `Slowed to ${clockText(end!, p.part)} while still cool`, sub: `From ${clockText(start!, p.part)}, at ${Math.round(peak ?? 0)}°C: its power limit held it back, not heat.`,
@@ -526,9 +537,9 @@ export function partVerdict(samples: readonly LoadSample[], p: PartInput): PartV
       ask: `My ${word} slowed to ${clockText(end!, p.part)} in Rig's load test while it stayed cool. Why?` };
   }
   if (atLimit) {
-    return { ...out, look: "warn", headline: `Held its clock, but at ${its}`, sub: "It has no room to spare: dust or a warm room would slow it down.", next: coolingSteps(p.part, p.laptop, false) };
+    return { ...out, look: "warn", headline: `Ran at full speed, but at ${its}`, sub: "It has no room to spare: dust or a warm room would slow it down.", next: coolingSteps(p.part, p.laptop, false) };
   }
-  return { ...out, look: "good", headline: clock ? `Held its clock: ${clockText(clock.end, p.part)}` : "Held up well", sub: `${peak != null ? `${Math.round(peak)}°C at most${p.limit && !p.limitGuess ? `, well under ${its}` : ""}` : "No heat or errors"}${dur ? ` over ${secondsText(dur)}` : ""}.`, next: [] };
+  return { ...out, look: "good", headline: clock ? `Ran at full speed: ${clockText(clock.end, p.part)}` : "Held up well", sub: `${peak != null ? `${Math.round(peak)}°C at most${p.limit && !p.limitGuess ? `, well under ${its}` : ""}` : "No heat or errors"}${dur ? ` over ${secondsText(dur)}` : ""}.`, next: [] };
 }
 
 function coolingSteps(part: "cpu" | "gpu", laptop: boolean, hot: boolean, fansSlow?: boolean): string[] {
@@ -543,11 +554,11 @@ function coolingSteps(part: "cpu" | "gpu", laptop: boolean, hot: boolean, fansSl
 }
 
 /** The parts a load test loads, with what the verdict needs from the PC. */
-export function loadParts(pc: Pick<PC, "parts" | "kind">, target: LoadTarget): { part: "cpu" | "gpu"; name: string; limit?: number; limitGuess?: boolean; laptop: boolean }[] {
-  const out: { part: "cpu" | "gpu"; name: string; limit?: number; limitGuess?: boolean; laptop: boolean }[] = [];
+export function loadParts(pc: Pick<PC, "parts" | "kind">, target: LoadTarget): { part: "cpu" | "gpu"; name: string; limit?: number; limitGuess?: boolean; baseMhz?: number; laptop: boolean }[] {
+  const out: ReturnType<typeof loadParts> = [];
   const cpu = pc.parts?.cpu, gpu = pc.parts?.gpu;
   const laptop = pc.kind === "laptop";
-  if (target !== "gpu" && cpu) out.push({ part: "cpu", name: cpu.name, ...(cpu.limit ? { limit: cpu.limit } : {}), laptop: laptop || mobileChip(cpu.name) });
+  if (target !== "gpu" && cpu) out.push({ part: "cpu", name: cpu.name, ...(cpu.limit ? { limit: cpu.limit } : {}), ...(cpu.baseMhz ? { baseMhz: cpu.baseMhz } : {}), laptop: laptop || mobileChip(cpu.name) });
   if (target !== "cpu" && gpu) out.push({ part: "gpu", name: gpu.name, ...(gpu.limit ? { limit: gpu.limit } : {}), ...(gpu.limitGuess ? { limitGuess: true } : {}), laptop });
   return out;
 }
@@ -569,13 +580,18 @@ export function tooHot(samples: readonly LoadSample[], limits: { cpu?: number; g
 /** A test's verdict in one word for a list: the worst of its parts. */
 export function resultLook(r: TestResult): Look {
   if (r.kind === "disk") return r.verdict.look;
+  if (r.stopped === "off") return "bad";
   const order: Look[] = ["bad", "warn", "good", "info"];
   return order.find((l) => r.parts.some((p) => p.look === l)) ?? "info";
 }
 
+/** What happened in a load test the PC didn't come through: "The PC turned off 2 min 10 s in". */
+export const offHeadline = (r: Pick<LoadTestResult, "off" | "ranFor">) => `${r.off?.crash ? "Windows crashed" : "The PC turned off"} ${lasted(r.ranFor)} in`;
+
 /** One line on a result, for a list or the chat: "990 PRO 2 TB reads at 3,420 MB/s, about half the speed it should". */
 export function resultLine(r: TestResult): string {
   if (r.kind === "disk") return `${r.drive}: (${r.short}) reads at ${mbps(r.speeds.seqRead)}: ${r.verdict.headline.toLowerCase()}.`;
+  if (r.stopped === "off") return `${offHeadline(r)}.${r.off?.hottest != null ? ` ${r.off.hottest}°C at most until then.` : ""}`;
   const parts = r.parts.map((p) => `${p.part === "cpu" ? "Processor" : "Graphics card"}: ${p.headline.charAt(0).toLowerCase()}${p.headline.slice(1)}`);
   return `${parts.join(". ") || "No readings"}.${r.stopped === "you" ? ` Stopped after ${secondsText(r.ranFor)}.` : ""}`;
 }

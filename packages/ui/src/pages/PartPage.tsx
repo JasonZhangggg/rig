@@ -2,13 +2,13 @@
 // sentence that carries its readings with a quiet list of facts beside it, then the tabs and what the picked tab holds.
 // Every part opens as the graphics card's ports do: the part itself, big in 3D and kept in view, beside its table, a
 // name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
-// ports, the drives each drive, the rest their specs.
+// ports, the rest their specs. Storage has a page of its own (drives/Storage.tsx).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { askAboutDriver, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
-import { StageSlot, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
+import { cleanGain, askAboutDriver, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
+import { StageSlot, StageTools, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
-import { reducedMotion } from "../appearance";
+import { pageZoom, reducedMotion } from "../appearance";
 import { PartManual } from "../manuals/PartManual";
 import { FromManual, useManualFacts } from "../manuals/manualFacts";
 import { useApp, useAppSelector, useTemp, useTempText, useTempUnit } from "../state";
@@ -23,7 +23,6 @@ import { BoardView, useUsage } from "./board/BoardView";
 import { BoardUsage, Fold } from "./board/BoardUsage";
 import { BoardCables } from "./board/BoardCables";
 import { BiosSpot } from "./board/BiosSpot";
-import { BootMode } from "./board/BootMode";
 import { AfterBios, BiosSettings } from "./board/BiosCard";
 import { boardStage, useBoardShape } from "./board/boardStage";
 import { GpuView } from "./gpu/GpuView";
@@ -33,18 +32,16 @@ import { MemorySticks } from "./memory/MemorySticks";
 import { MemoryTest } from "./memory/MemoryTest";
 import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
-import { DriveList, drivesLine } from "./drives/StorageMap";
+import { drivesLine } from "./drives/StorageMap";
+import { Storage } from "./drives/Storage";
 import { FansNow } from "./fans/FansNow";
 import { CoolerAsk } from "./fans/CoolerAsk";
-import { FreeSpace } from "./drives/FreeSpace";
-import { Biggest } from "./drives/Biggest";
-import { MakeRoom } from "./drives/MakeRoom";
 import { BatteryHealth, BatteryLife, ChargeBar, batteryLede, capacityOf } from "./battery/Battery";
 import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
 import { askAbout } from "../askAbout";
 import { GpuDriver } from "./devices/Drivers";
-import { ReadFailed } from "../reads";
+import { useHistory, ReadFailed } from "../reads";
 import { keepTab, keptTab } from "../nav";
 import { Loading } from "../components/Loading";
 
@@ -446,11 +443,11 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "cables": return <Split stage="board" label="Power cables"><BoardCables /></Split>;
     case "heat": return part.temp !== undefined && part.limit && rangePart(id) ? <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} /> : null;
     case "manual": return <PartManual id={id} about={part.name} />;
-    case "drives": return <><Split stage="part" label="Drives"><DriveList /><ManualFacts part="storage" /></Split><MakeRoom /><FreeSpace /><Biggest /></>;
+    case "drives": return <Storage facts={<ManualFacts part="storage" />} />;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} part={part} /> : null;
     case "bios": case "drivers": {
       const under = tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>;
-      if (tab === "bios" && id === "motherboard") return <><BiosSettings id={id} part={part} /><AfterBios><BootMode /><BiosSpot />{under}</AfterBios></>;
+      if (tab === "bios" && id === "motherboard") return <><BiosSettings id={id} part={part} /><AfterBios><BiosSpot />{under}</AfterBios></>;
       return <><Driver id={id} part={part} />{under}</>;
     }
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
@@ -488,8 +485,9 @@ function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; la
     if (!el || !split || typeof ResizeObserver === "undefined") return;
     const fit = () => {
       if (!isBeside(split)) { el.style.removeProperty("height"); return; }
-      const top = el.getBoundingClientRect().top + window.scrollY;
-      el.style.height = `${Math.round(Math.min(760, Math.max(420, window.innerHeight - top - 28)))}px`;
+      // From the split, which scrolls away with the page: the view itself sticks, so its own top would be the scroll's.
+      const top = split.getBoundingClientRect().top + window.scrollY;
+      el.style.height = `${Math.round(Math.min(760, Math.max(420, (window.innerHeight - top) / pageZoom() - 28)))}px`;
     };
     fit();
     // The page changes width without the window doing so (Ask opens beside it, the sidebar folds).
@@ -508,9 +506,7 @@ function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; la
           if (d && e.button === 0 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) store.pick();
         }}>
         {stage === "board" ? <BoardView intro={intro} /> : stage === "gpu" ? <GpuView intro={intro} /> : <StageSlot id="part-stage" />}
-        <div className="stage-tools" role="toolbar" aria-label="View">
-          <button className="btn ghost sm" type="button" onClick={() => store.reset()}>Reset view</button>
-        </div>
+        <StageTools el={ref} onReset={() => store.reset()} />
       </section>
       <section className="card part-side" aria-labelledby={label ? "part-side-h" : undefined}>
         {label && <h2 id="part-side-h" className="part-side-h">{label}</h2>}
@@ -662,11 +658,11 @@ function FansBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["
 
 /** The way to quieter fans: Slow or loud? finds what's making them spin up. */
 function TooLoud() {
-  const { pc, set } = useApp();
+  const { set } = useApp();
   return (
     <section className="part-side-sec" aria-labelledby="loud-h">
       <h2 id="loud-h" className="part-side-h">Too loud?</h2>
-      <p className="muted">Rig finds what's making {pc.name}'s fans spin up and what to do about it.</p>
+      <p className="muted">Rig finds what's making the fans spin up and what to do about it.</p>
       <button type="button" className="btn sm" onClick={() => set({ slowLoud: true })}>Find out why</button>
     </section>
   );
@@ -676,6 +672,13 @@ function TooLoud() {
 function DustClean() {
   const { pc, client, toast } = useApp();
   const days = daysSince(pc.cleanedAt);
+  // What it gained: the same game before and after, once it has been played enough since.
+  const inUnit = useTempText();
+  const at = pc.cleanedAt ? Date.parse(pc.cleanedAt) : null, since = at == null ? null : Date.now() - at;
+  const points = useHistory("30d");
+  const g = at != null && points ? cleanGain(points, at, Date.now(), pc) : null;
+  const what = g && (g.part === "gpu" ? "graphics card" : "processor"), less = g ? g.before - g.after : 0;
+  const gain = g && (less >= 2 ? `In ${g.game} the ${what} ran at ${g.before}°C before and runs at ${g.after}°C since.` : `In ${g.game} the ${what} runs about as warm as before, ${g.after}°C, so dust wasn't what kept it warm.`);
   // The date before "I cleaned it today", so Undo can put it back. Null: nothing to undo in this visit.
   const [before, setBefore] = useState<{ at: string | undefined } | null>(null);
   const save = (cleanedAt: string | undefined) => client.rename(pc.id, { cleanedAt }).catch(() => toast("Couldn't save that. Try again."));
@@ -684,6 +687,7 @@ function DustClean() {
   return (
     <div className="dust">
       <p>{days == null ? "Tell Rig when you clean the dust out and it will remind you when it's due." : days === 0 ? `Cleaned today. Rig will remind you in ${CLEAN_EVERY} days.` : `Last cleaned ${days} ${days === 1 ? "day" : "days"} ago. Rig suggests every ${CLEAN_EVERY} days.`}</p>
+      {since != null && since < 30 * 864e5 && points && <p className="dust-gain">{gain ? inUnit(gain) : `Play a game you played before for an hour, and Rig says what it gained.`}</p>}
       {days !== 0 && <button type="button" className="btn sm dust-done" onClick={cleaned}>I cleaned it today</button>}
       {days === 0 && before && <button type="button" className="f-link dust-done" onClick={undo}>Undo</button>}
     </div>

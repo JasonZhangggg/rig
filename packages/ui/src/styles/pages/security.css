@@ -1,96 +1,203 @@
-/* ---------- Check for problems (Safety tab) ---------- */
-.ck-verdict { margin: 0 0 4px; font: var(--t-title); font-size: 20px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; }
-.ck-verdict::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-3px); background: var(--text-3); }
-.ck-verdict.is-ok::before { background: var(--good); }
-.ck-verdict.is-look::before { background: var(--look); }
-.ck-verdict.is-bad::before { background: var(--red); }
-.ck-line { margin: 0 0 12px; max-width: 64ch; color: var(--text-2); font-size: 14px; }
-.faint.ck-line { color: var(--text-3); font-size: 13px; }
-.ck-note { margin: 12px 0 0; font-size: 13px; }
-
-/* Six tiles: a dot, what it is, and its state in a few words. A tile opens its list under them. */
-.ck-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px; list-style: none; margin: 0 0 12px; padding: 0; }
-.ck-tile { display: grid; grid-template-columns: 10px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; gap: 2px 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--card-well); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.ck-tile[data-tone="look"] { background: var(--look-bg); }
-.ck-tile[data-tone="bad"] { background: var(--red-bg); }
-span.ck-tile { cursor: default; }
-.ck-tile[aria-pressed="true"] { outline: 1.5px solid var(--text-3); outline-offset: -1.5px; }
-.ck-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.ck-tile .ck-tone { grid-row: 1; }
-.ck-tile-label { color: var(--text-3); font-size: 12px; font-weight: 500; }
-.ck-tile-value { grid-column: 2; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+/* ---------- Safety tab ----------
+   What to do as one white card of rows, problems first, each with its button at the end; then everything Rig checks as
+   one more card of tiles. A dot only on what needs a look. */
+.safety-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.safety-age { font-size: 13px; }
+/* Sleep and wake's rows: what was found, then what it means under it. */
+.safety { gap: 28px; }
+.safety .mt-h { margin-bottom: 12px; }
+:is(.safety-do, .safety-tiles, .safety-running) { list-style: none; margin: 0; padding: 0; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.safety-do > li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 60px; box-sizing: border-box; padding: 10px 16px 10px 20px; }
+.safety-do > li + li { border-top: 1px solid var(--hair); }
+.safety-do-what { display: grid; gap: 1px; min-width: 0; }
+.safety-do-what b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.safety-do-what span { max-width: 80ch; color: var(--text-2); font-size: 13px; }
+[data-bad] > .safety-do-what b { color: var(--red-text); }
+/* The whole row is its button's: the words can be pressed as well. */
+.safety-do .btn { flex: none; }
+/* A plain button's words end where the filled one's edge does. */
+.safety-do .btn:not(.primary), .safety-running .btn { margin-right: -11px; }
+.safety-do .btn::after { content: ""; position: absolute; inset: 0; }
+.safety-checking { margin: 0; color: var(--text-3); font-size: 14px; }
+.safety-running { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 12px 16px 12px 20px; }
+.safety-running > span { display: grid; gap: 2px; font-size: 14px; }
+.safety > section > .restart-card { margin-bottom: 12px; }
+.safety-all[data-wait] { min-height: 280px; }
+/* Hairlines drawn by each tile on its right and foot, cut off at the card's edge, so any number of columns works. */
+.safety-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.safety-tiles > li { box-shadow: 1px 0 0 var(--hair), 0 1px 0 var(--hair); }
+.safety-tiles button { display: grid; align-content: center; gap: 2px; width: 100%; height: 100%; min-height: 68px; padding: 10px 12px 10px 20px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.safety-tiles b { font-size: 14px; font-weight: 600; }
+.safety-tiles span { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+.safety-tiles button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 12px; }
+.safety-tiles button:active { background: var(--sel); }
 @media (hover: hover) and (pointer: fine) {
-  button.ck-tile:hover { background: color-mix(in srgb, var(--text) 4%, var(--card-well)); }
+  .safety-tiles button:hover, .safety-do > li:has(.btn:hover) { background: var(--hover); }
+  .safety-do .btn:not(.primary):hover { background: none; }
+}
+.safety-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
+.safety-foot p { margin: 0; font-size: 13px; }
+.safety-ask { margin-left: calc(-1 * var(--hang)); }
+.safety-ask svg { width: 16px; height: 16px; }
+.detail-foot .safety-ask { margin: 0 auto 0 -11px; }
+@container page (max-width: 860px) { .safety-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container page (max-width: 620px) { .safety-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .safety-tiles button { padding-left: 16px; } }
+@container page (max-width: 480px) {
+  .safety-do > li { flex-direction: column; align-items: flex-start; padding-inline: 16px; }
+  .safety-do .btn:not(.primary) { margin-left: -11px; }
 }
 
-.ck-tone { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
-.ck-tone.is-ok { background: var(--good-mark); }
-.ck-tone.is-look { background: var(--look); }
-.ck-tone.is-bad { background: var(--red); }
-.ck-tone.is-quiet { border: 1.5px solid var(--text-3); background: transparent; box-sizing: border-box; }
+/* What the sheets share: a sentence, a list of rows with hairlines between, pairs of a name and its value. */
+.safety-sub { margin: 24px 0 4px; color: var(--text); font-size: 14px; font-weight: 600; }
+.sf-dot { display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--look); }
+.sf-dot.is-bad { background: var(--red); }
+.sf-say { margin: 0 0 12px; max-width: 64ch; font-size: 14px; }
+.sf-note { margin: 10px 0 0; font-size: 13px; }
+.sf-list { display: grid; list-style: none; margin: 0; padding: 0; }
+.sf-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 10px 0; }
+.sf-row + .sf-row, .bk-list > li + li, .sf-pairs > li + li, .sf-facts > div + div { border-top: 1px solid var(--hair); }
+.sf-row > .sf-what { flex: 1; }
+.sf-row.is-tall > .sf-what { flex-basis: 100%; }
+.sf-what { display: grid; gap: 2px; min-width: 0; font-size: 14px; }
+.sf-what > :not(b) { font-size: 13px; }
+.sf-what b { font-weight: 600; overflow-wrap: anywhere; }
+.sf-path { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.sf-card, .bk-card { flex: 1 1 100%; min-width: 0; }
+.sf-acts + .sf-card { margin-top: 8px; }
+.safety-do .read-failed { margin: 0; }
+.sf-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.sf-row > .sf-acts { margin-left: -11px; }
+/* A row's plain button ends where its hairline does. */
+:is(.sf-row > .btn, .wu-item > .btn, .wu-past > .btn, .rp-item > .btn):not(.primary) { margin-right: -11px; }
+.sf-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 13px; }
+.sf-facts { margin: 0 0 16px; }
+.sf-facts > div, .sf-pairs > li, .bk-list > li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; font-size: 14px; }
+.sf-facts dd { margin: 0; color: var(--text-2); text-align: right; }
+.sf-pairs { list-style: none; margin: 0; padding: 0; }
+.sf-pairs b { font-weight: 500; overflow-wrap: anywhere; }
+.sf-pairs span { color: var(--text-2); white-space: nowrap; }
 
-.ck-panel { padding: 12px 16px 14px; border-radius: 12px; background: var(--card-well); }
-.ck-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); gap: 8px 16px; margin: 0 0 12px; }
-.ck-facts div { display: grid; gap: 2px; }
-.ck-facts dt { color: var(--text-3); font-size: 12px; }
-.ck-facts dd { margin: 0; font-size: 15px; font-weight: 600; }
-.ck-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; }
-.ck-card { margin-top: 4px; }
-.ck-list { display: grid; list-style: none; margin: 0; padding: 0; }
-.ck-item { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; padding: 9px 0; }
-.ck-item + .ck-item { border-top: 1px solid var(--hair); }
-.ck-item > .ck-tone { margin-top: 6px; }
-.ck-item > .chip, .ck-item > .btn { align-self: center; }
-.ck-item > .ck-card { grid-column: 1 / -1; }
-@container page (max-width: 528px) {
-  /* A long verdict goes under what it's about, in full. */
-  .ck-item { grid-template-columns: 10px minmax(0, 1fr); }
-  .ck-item > .chip, .ck-item > .btn { grid-column: 2; justify-self: start; white-space: normal; }
-}
-.ck-main { display: grid; gap: 2px; min-width: 0; }
-.ck-main b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.ck-sub { color: var(--text-2); font-size: 13px; }
-.ck-path { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
-.ck-host { font-family: var(--mono); font-weight: 500; }
-.ck-cans { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-.ck-can { padding: 1px 7px; border-radius: var(--r-pill); background: var(--data-soft); color: var(--text-2); font-size: 11px; }
-.ck-more { margin-top: 6px; }
-.ck-none { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; }
-.ck-h3 { margin: 4px 0 2px; color: var(--text); font-size: 13px; font-weight: 600; }
-.ck-browser + .ck-browser { margin-top: 10px; }
-.ck-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px 24px; }
-.ck-steps { margin-top: 10px; font-size: 13px; }
-.ck-steps summary { cursor: pointer; font-weight: 500; }
-.ck-steps .ck-line { margin: 8px 0 4px; }
+/* Backup */
+.bk-list { list-style: none; margin: 0; padding: 0; }
+.bk-list > li > span:first-child { flex: 1 1 50%; }
+.bk-by { flex: 1 1 50%; color: var(--text-2); text-align: right; }
+.bk-list > li[data-state="yes"] > .bk-by { color: var(--good-text); }
+.bk-offer { display: grid; justify-items: start; gap: 2px; padding: 10px 0; font-size: 13px; }
+.bk-offer + .bk-offer, .bk-card + .bk-offer { border-top: 1px solid var(--hair); }
+.bk-offer > b { font-size: 14px; font-weight: 600; }
+.bk-offer > .btn { margin: 4px 0 0 -11px; }
+.bk-drives { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.bk-drive { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-height: 34px; padding: 7px 14px; border: 0; border-radius: var(--r-btn); background: var(--sel); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.bk-drive b { font-weight: 600; }
+.bk-drive.is-on { background: var(--foam); }
+@media (hover: hover) and (pointer: fine) { .bk-drive:not(.is-on):hover { background: color-mix(in srgb, var(--text) 11%, transparent); } }
+.detail-body .restart-offer { justify-content: flex-start; margin: 0; padding: 0; border: 0; }
+.detail-body .restart-offer .faint { flex: 1 0 100%; font-size: 13px; }
+.detail-body .restart-offer .btn { flex: none; margin-left: -11px; }
+.bk-note { margin: 8px 0 0; font-size: 13px; }
+
+/* Windows updates: when they were checked, a restart or a pause as a line with its drawing, then Waiting, Skipped and
+   Recent updates. Recent leads with a strip of the last 30 days, a tick for each update and a red dot for each crash,
+   with an amber band over the week after an update that came right before trouble; that update's row says so too. */
+.wu-checked { margin: 2px 0 10px; font-size: 13px; }
+.wu-say { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 14px; }
+.wu-say > span { flex: 1; min-width: 0; }
+.wu-say svg { width: 18px; height: 18px; flex: none; color: var(--look-text); }
+.wu-line { margin: 0; font-size: 13px; }
+.wu-error { color: var(--look-text); }
+.wu-list, .wu-recent { display: grid; list-style: none; margin: 0; padding: 0; }
+.wu-item, .wu-past { position: relative; display: grid; align-items: start; gap: 2px 12px; padding-block: 8px; min-width: 0; }
+.wu-item { grid-template-columns: 20px minmax(0, 1fr) auto; }
+.wu-past { grid-template-columns: minmax(0, 1fr) auto; }
+:is(.wu-item, .wu-past) + :is(.wu-item, .wu-past) { border-top: 1px solid var(--hair); }
+.wu-tick, .wu-tick-gap { width: 16px; height: 16px; margin: 3px 0 0; }
+.wu-tick { accent-color: var(--accent); cursor: pointer; }
+.wu-main { display: grid; justify-items: start; gap: 3px; min-width: 0; }
+.wu-title { font-weight: 500; overflow-wrap: anywhere; }
+.wu-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.wu-hide { align-self: start; }
+.wu-hide[aria-expanded="true"] { background: var(--sel); }
+.wu-more { margin-top: 4px; font-size: 13px; }
+.wu-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 10px 0 4px; }
+.wu-pause { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; }
+.wu-pause .seg { margin-inline: 0; }
+.wu-card, .wu-why { grid-column: 1 / -1; }
+.wu-card { margin: 8px 0 4px; }
+.wu-hidden { margin-top: 8px; font-size: 13px; }
+.wu-hidden .wu-list { margin-top: 4px; }
+.wu-when { color: var(--text-2); }
+.wu-past[data-ok="false"] .wu-title { color: var(--text-3); }
+.wu-trouble { display: grid; gap: 2px; list-style: none; margin: 2px 0 0; padding: 0; color: var(--look-text); font-size: 13px; }
+.wu-why { margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
+.wu-facts { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.wu-fact { position: relative; padding-left: 16px; }
+.wu-fact::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--h-gray); }
+.wu-fact.is-warn::before { background: var(--look); }
+.wu-strip { margin: 6px 0 4px; }
+.wu-track { position: relative; height: 28px; border-radius: 8px; background: var(--data-wash); }
+.wu-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line-strong); }
+.wu-week { position: absolute; top: 6px; bottom: 6px; width: 1px; background: var(--hair); }
+.wu-band { position: absolute; top: 0; bottom: 0; background: var(--look-bg); }
+.wu-tickmark { position: absolute; z-index: 2; top: 6px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--data); }
+.wu-tickmark[data-kind="security"] { background: var(--text); }
+.wu-tickmark[data-kind="definition"] { height: 8px; top: 10px; background: var(--data-quiet); }
+.wu-tickmark[data-ok="false"] { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--data-quiet); }
+.wu-tickmark[data-trouble] { top: 2px; width: 6px; height: 24px; margin-left: -3px; background: var(--look); box-shadow: 0 0 0 2px var(--surface); }
+.wu-crash { position: absolute; z-index: 1; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--surface); }
+.wu-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 12px; }
+.wu-key { display: inline-flex; align-items: center; gap: 4px 6px; }
+.wu-key-update, .wu-key-crash { display: inline-block; flex: none; }
+.wu-key-update { width: 3px; height: 11px; border-radius: 2px; background: var(--text); }
+.wu-key-crash { width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--red); }
+.wu-working { display: grid; gap: 8px; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
+.wu-working-bar { position: relative; height: 6px; overflow: hidden; border-radius: var(--r-pill); background: var(--data-soft); }
+.wu-working-bar i { position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; border-radius: var(--r-pill); background: var(--data); animation: wu-move 1.6s ease-in-out infinite; }
+@keyframes wu-move { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .wu-working-bar i { left: 0; width: 100%; opacity: .5; animation: none; } }
+:root[data-motion="reduce"] .wu-working-bar i { left: 0; width: 100%; opacity: .5; animation: none; }
+.wu-going { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.wu-note { margin: 12px 0 0; font-size: 13px; }
+.wu-done { display: grid; gap: 6px; margin: 0 0 14px; }
+.wu-done-ok, .wu-done-no { position: relative; padding-left: 14px; font-size: 13px; }
+.wu-done-ok::before, .wu-done-no::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--good-mark); }
+.wu-done-no::before { background: var(--red); }
+
+/* Restore points: the space they use against their limit, then each one, newest first. Roll back opens its steps under it. */
+.rp-line { margin: 0; font-size: 13px; }
+.rp-space { display: grid; gap: 6px; max-width: 420px; margin-bottom: 8px; }
+.rp-bar { height: 10px; overflow: hidden; border-radius: var(--r-pill); background: var(--data-soft); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.rp-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--data); }
+.rp-bar.is-full i { background: var(--look); }
+.rp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 0 12px; }
+.rp-card { margin-bottom: 12px; }
+.rp-list { display: grid; list-style: none; margin: 0; padding: 0; }
+.rp-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 2px 14px; padding-block: 10px; min-width: 0; }
+.rp-item + .rp-item { border-top: 1px solid var(--hair); }
+.rp-when { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-main { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.rp-src { font-size: 13px; }
+.rp-back { align-self: start; }
+.rp-back[aria-expanded="true"] { background: var(--sel); }
+.rp-name { color: var(--text-3); font-size: 13px; overflow-wrap: anywhere; }
+.rp-links { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
+.rp-panel-in { grid-column: 1 / -1; min-width: 0; }
+.rp-panel { display: grid; gap: 10px; margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
+.rp-panel:focus { outline: none; }
+.rp-facts { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.rp-fact { position: relative; padding-left: 16px; }
+.rp-fact::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--h-gray); }
+.rp-fact.is-warn::before { background: var(--look); }
+.rp-fact.is-ok::before { background: var(--good-mark); }
+.rp-fact.is-info::before { background: var(--accent); }
+.rp-panel .btn { justify-self: start; }
+.rp-more { margin-top: 4px; font-size: 13px; }
+.rp-note { margin: 8px 0 0; font-size: 13px; }
 
 /* ---------- Likely cause of a blue screen (Logs) ---------- */
-.cz { display: grid; gap: 4px; margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--look-bg); }
-.cz.is-reading, .cz.is-windows { background: var(--card-well); }
-.cz.is-reading { min-height: 69px; box-sizing: border-box; }
-.cz-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font-size: 13px; }
-.cz-head span:first-child { color: var(--text-3); font-size: 12px; font-weight: 500; }
-.cz-head b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.cz-facts { display: flex; flex-wrap: wrap; gap: 2px 12px; list-style: none; margin: 0; padding: 0; color: var(--text-2); font-size: 12px; }
-.cz-facts li + li::before { content: "·"; margin-right: 12px; color: var(--text-3); }
-.cz-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.cz-meta { color: var(--text); }
-.cz-meta b { font-weight: 600; }
+.cz { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: 13px; }
+.cz > p { color: var(--text-2); }
+.cz > p:first-child { display: grid; gap: 2px; }
+.cz b { color: var(--text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.cz .f-link { justify-self: start; margin-top: 4px; }
 /* The driver a dump points at, on the Drivers tab. */
 .drv-dumps { margin: 0 0 6px; font-size: 13px; color: var(--text); }
-.lv-page > .cz { margin: 0 0 14px; max-width: 760px; }
-/* Sudden shutdowns, above the log: what Windows wrote and what to check, in order. */
-.lv-page > .st { gap: 6px; padding: 14px 16px; }
-.st-says { margin: 0; max-width: 70ch; font-size: 14px; }
-.st-what { margin: 10px 0 2px; font-size: 13px; font-weight: 600; }
-.st-steps { display: grid; margin: 0; padding: 0 0 6px; list-style: none; counter-reset: st; }
-.st-steps li { counter-increment: st; }
-.st-steps li + li { border-top: 1px solid var(--hair); }
-.st-step { display: grid; grid-template-columns: 22px minmax(0, 1fr) 16px; align-items: center; width: 100%; min-height: 36px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
-.st-step::before { content: counter(st); color: var(--text-3); font-variant-numeric: tabular-nums; font-weight: 400; }
-.st-step::after { content: ""; width: 7px; height: 7px; margin: -4px 0 0 4px; border: solid var(--text-3); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
-.st-step[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
-.st-steps .fold p { margin: 0 0 6px 22px; max-width: 66ch; font-size: 13px; }
-.st-steps .fold .btn { margin: 0 0 10px 10px; }
-.cz-off { margin: 0 0 14px; font-size: 13px; }
-.drv-look[tabindex="-1"]:focus { outline: none; }
-.drv-look[tabindex="-1"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 12px; }

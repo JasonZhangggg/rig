@@ -107,7 +107,7 @@ describe("can it run a game", () => {
     await openFromGames();
     const scrim = screen.getByRole("dialog", { name: /./ }).parentElement!;
     expect(computed(scrim, "place-items")).toBe("start center");
-    expect(computed(scrim, "padding-top")).toBe("clamp(20px, 11vh, 120px)");
+    expect(computed(scrim, "padding-top")).toBe("clamp(20px, calc(11vh / var(--z)), 120px)");
   });
 
   it("runs a thin bar under the head while it reads, still and faint with less motion, then brings the rows in", async () => {

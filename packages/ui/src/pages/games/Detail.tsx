@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { heatTrend, limitName, type Game, type GameLibrary, type GameNote, type GameSession, type GameStats, type TempSubject } from "@rig/core";
+import { gameCrashes, heatTrend, limitName, type Game, type GameLibrary, type GameNote, type GameSession, type GameStats, type TempSubject } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
 import { Lede, LedeBlock, N, numbered } from "../../components/Lede";
@@ -9,6 +9,11 @@ import { reducedMotion } from "../../appearance";
 import { HeatSooner, heatHeadline, minutes } from "./HeatSooner";
 import { headroomWords, sessionCount } from "./Library";
 import { Tuning } from "./Tuning";
+import { useEvents } from "../Logs";
+import { openDetail } from "../../components/DetailSheet";
+import { OpenRow, OpenRows } from "../../components/OpenRows";
+import { eventHelpId } from "../../components/FindingDetail";
+import { FINDING } from "../shared";
 import { ago, cap, clock, day, hours, longDay, noteText, partName, temp, timeRange } from "./words";
 
 interface Props {
@@ -24,8 +29,11 @@ interface Props {
 
 /** One game over the range: its temperatures and each session on a chart. */
 export function Detail({ game, library, tuning, when, range, onBack }: Props) {
-  const { ask } = useActions();
+  const { ask, set, go } = useActions();
   const pc = useStillPC();
+  const events = useEvents();
+  const crashed = useMemo(() => (events ? gameCrashes(events, game.name, Date.now() - (when === "this week" ? 7 : 30) * 864e5) : null), [events, game.name, when]);
+  const help = crashed && eventHelpId(crashed.last, pc.issues ?? []);
   const unit = useTempUnit();
   const part = partName(library.subject);
   const { sessions } = game;
@@ -72,6 +80,16 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
           <button type="button" className={`btn gm-ask${tuning?.settings.length ? "" : " primary"}`} onClick={() => ask(question)}><Icon d="M4 5h12v8H9l-4 3v-3H4z" />Ask about this game</button>
         </div>
       </div>
+
+      {crashed && (
+        <div className="dv-card rows-card gm-crashed">
+          <OpenRows label="Crashes">
+            <OpenRow look title={`Crashed ${crashed.n === 1 ? "once" : crashed.n === 2 ? "twice" : `${crashed.n} times`} ${when}${crashed.graphics ? `, ${crashed.graphics === crashed.n ? (crashed.n === 1 ? "in the graphics driver" : "each time in the graphics driver") : `${crashed.graphics} in the graphics driver`}` : ""}`} line="See it in Events"
+              onOpen={() => { set({ eventAt: { t: crashed.last.t, source: crashed.last.source, id: crashed.last.id } }); go("events"); }}
+              action={help && <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => openDetail(FINDING, help)}>See what to do</button>} />
+          </OpenRows>
+        </div>
+      )}
 
       {/* The lede: how hot the game ran, in a sentence; when it peaked, how soon it got hot and the limit beside it. */}
       <LedeBlock className="gm-lede" factsLabel="Key figures" facts={[

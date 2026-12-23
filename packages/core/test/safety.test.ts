@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildPC, checkupView, findings, safetyFindings, safetyRows, safetySummary, updatesHead, type SecurityFacts, type SystemFacts } from "../src";
+import { buildPC, checkupView, findings, safetyFindings, safetyRows, safetySummary, safetyView, updatesHead, type CheckupState, type SecurityFacts, type SystemFacts } from "../src";
 import { DemoClient, fixtures, freshSecurity } from "../src/demo";
 
 const DAY = 864e5;
@@ -196,19 +196,64 @@ describe("updates, said once", () => {
   });
 });
 
+const virus = (s: SecurityFacts, v: CheckupState) => safetyView(s, undefined, v, { now }).tiles.find((t) => t.topic === "antivirus")!.value;
+
 describe("Defender's last scan", () => {
   it("is the later of its quick and full scans, on both halves of the tab", () => {
     const times = { quickScanAt: now - 9 * DAY, fullScanAt: now - 2 * DAY };
     expect(row({ ...fine(), defender: { ...fine().defender, ...times } }, "antivirus").why).toBe("Defender checks files as you open them, and last scanned the PC 2 days ago.");
-    expect(checkupView({ defender: { realTime: true, mode: "Normal", ...times } }, now).tiles[0].value).toBe("On · scanned 2 days ago");
+    const facts = { ...fine(), defender: { ...fine().defender, ...times } };
+    expect(virus(facts, checkupView({ defender: { realTime: true, mode: "Normal", ...times } }, now))).toBe("On, scanned 2 days ago");
+    // The website has no check-up, and says the same from the PC's facts.
+    expect(virus(facts, "off")).toBe("On, scanned 2 days ago");
   });
 
   it("reads the same in both places on the demo PCs it can check", async () => {
     const demo = new DemoClient();
     for (const pc of (await demo.machines()).filter((p) => p.id === "demo-atlas" || p.id === "demo-comet")) {
       const why = safetyRows(pc.security, Date.now(), pc.kind).find((r) => r.id === "antivirus")!;
-      const tile = (await demo.securityCheckup(pc.id))!.tiles[0].value.replace(/^On · scanned /, "");
-      if (why.state === "ok") expect(why.why).toContain(`last scanned the ${pc.kind === "laptop" ? "laptop" : "PC"} ${tile}.`);
+      const v = await demo.securityCheckup(pc.id);
+      const said = safetyView(pc.security, pc.drives, v).tiles.find((t) => t.topic === "antivirus")!.value.replace(/^On, scanned /, "");
+      if (why.state === "ok") expect(why.why).toContain(`last scanned the ${pc.kind === "laptop" ? "laptop" : "PC"} ${said}.`);
     }
+  });
+});
+
+describe("the Safety tab's list of what to do", () => {
+  const nothing: CheckupState = checkupView({ defender: { realTime: true, mode: "Normal", quickScanAt: now - DAY }, threats: [], autoruns: [], hosts: "", extensions: [], privacy: [] }, now);
+  const recovery = { restorePoints: { count: 3, newestAt: now - DAY, drives: [{ drive: "C:", on: true }] }, encryption: [] };
+  const backup = { fileHistoryAt: now - DAY, oneDrive: [], fileHistory: { state: "on" as const, target: "E:\\" } };
+  const safe = (over: Partial<SecurityFacts> = {}): SecurityFacts => ({ ...fine(), backup, recovery, ...over });
+  const view = (s: SecurityFacts | undefined, v: CheckupState = nothing, more = {}) => safetyView(s, undefined, v, { now, ...more });
+
+  it("counts what's on the list and nothing else, with one row and one marked tile for each", () => {
+    const v = view(safe({ backup: { oneDrive: [] }, updates: { lastInstalledAt: now - DAY, restartPending: true, restartSince: now - DAY }, firewall: { domain: true, private: true, public: false } }));
+    expect(v.title).toBe("3 things to do");
+    // The firewall is a problem now, so it leads.
+    expect(v.todos.map((t) => [t.topic, t.title])).toEqual([["firewall", "The firewall is off on public networks"], ["updates", "Restart to finish an update"], ["backup", "Your files aren't backed up"]]);
+    expect(v.tiles.filter((t) => t.look).map((t) => t.topic)).toEqual(["updates", "firewall", "backup"]);
+  });
+
+  it("only says nothing needs doing once everything was read", () => {
+    expect(view(safe()).title).toBe("Nothing needs doing");
+    expect(view(safe(), "reading").title).toBe("Nothing needs doing so far");
+    expect(view(safe(), "failed").title).toBe("Nothing needs doing in what Rig could read");
+    expect(view(safe({ firewall: undefined })).title).toBe("Nothing needs doing in what Rig could read");
+    expect(view(undefined, "reading").title).toBe("Not read yet");
+    expect(view(safe({ backup: { oneDrive: ["Documents", "Desktop", "Pictures"] } })).title).toBe("Nothing needs doing, but only some of your files are backed up");
+  });
+
+  it("asks for a backup until the person says another app keeps one, and says when File History stopped", () => {
+    const none = safe({ backup: { oneDrive: [] } });
+    expect(view(none).todos.map((t) => t.action)).toEqual(["Set up a backup"]);
+    expect(view(none, nothing, { backedUpElsewhere: true })).toMatchObject({ title: "Nothing needs doing", todos: [] });
+    const stale = view(safe({ backup: { ...backup, fileHistoryAt: now - 40 * DAY } }));
+    expect(stale.todos).toMatchObject([{ topic: "backup", title: "Your backup is out of date", line: "File History last copied 40 days ago. Plug in its drive so it catches up." }]);
+  });
+
+  it("leaves out what the website can't read, rather than calling it not read", () => {
+    const v = view(safe(), "off");
+    expect(v.tiles.map((t) => t.topic)).toEqual(["updates", "antivirus", "firewall", "backup", "restore", "encryption"]);
+    expect(v.title).toBe("Nothing needs doing");
   });
 });

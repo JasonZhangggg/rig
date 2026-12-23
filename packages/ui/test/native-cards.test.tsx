@@ -45,7 +45,7 @@ describe("a settings file card", () => {
     expect(glance("How risky")).toMatch(/^Low\.Rig changes only the text of the values listed and saves a copy of the file first/);
     expect(glance("Can it be undone")).toBe("Yes. Rig keeps how it was, and Undo puts it back.");
     expect(screen.getByRole("region", { name: "The lines that change (on Atlas)" }).textContent).toContain("+ bUseVSync=False");
-    expect(screen.getByText("Claude says").parentElement!.textContent).toContain("Turns off vsync and caps Palworld");
+    expect(screen.getByText(/Turns off vsync and caps Palworld/).textContent).toMatch(/\(the AI's words\)$/);
     expect(screen.queryByLabelText("Change script")).toBeNull();
   });
 
@@ -107,12 +107,14 @@ describe("a download card", () => {
 
   it("says the size, the checksum result and who signed it once it ran, and offers to delete it", () => {
     const on = show(demoProposal(card("download")), { outcomes: [{ apply: demoApply(card("download")) }] });
-    const said = screen.getByRole("status").textContent!;
-    expect(said).toContain("Rig downloaded and checked amd_chipset_am5.zip.");
+    expect(screen.getByText("Downloaded", { selector: ".chip" })).toBeTruthy();
+    expect(screen.getByText("61.8 MB, signed by Advanced Micro Devices, Inc. and Microsoft Windows Hardware Compatibility Publisher")).toBeTruthy();
+    const said = document.querySelector(".cc-tech-body")!.textContent!;
     expect(said).toContain("61.8 MB. Checksum matches the maker's page. 23 signed files inside, by Advanced Micro Devices, Inc.");
-    expect(said).toContain("It's in C:\\Rig\\Downloads\\download.msi.com. Rig didn't run it.");
+    expect(said).toContain("C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5.zip");
+    expect(said).toContain("Rig hasn't run it.");
     // A sentence shows the checksum's start; the full one is in the card's details.
-    expect(said).toContain("SHA-256 5d2c7a9e41b0. It's in");
+    expect(said).toContain("SHA-256 5d2c7a9e41b0.");
     expect(said).not.toContain((demoDownloadCard.op as { sha256: string }).sha256);
     fireEvent.click(button("Delete the download")!);
     expect(on.onCommandStep).toHaveBeenCalledWith(0, "undo");

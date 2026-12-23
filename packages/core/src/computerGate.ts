@@ -27,14 +27,18 @@ export interface SettingsKV {
  */
 export interface PromptFrom { chatId: string; by: ComputerCaller["by"]; from?: string }
 
-/** A card waiting for the person: may Rig look at an app (and open it first), or may it take one step. */
+/**
+ * A card waiting for the person: may Rig look at an app (and open it first), may it take one step, or, after the person
+ * took the mouse while Rig was clicking, may it go on.
+ */
 export type Prompt =
+  | (PromptFrom & { id: string; kind: "resume"; app: string })
   | (PromptFrom & { id: string; kind: "look"; app: string; opens?: boolean })
   | (PromptFrom & { id: string; kind: "act"; ask: PermissionAsk });
 
 type NewPrompt = Prompt extends infer P ? (P extends Prompt ? Omit<P, "id"> : never) : never;
 
-/** Look cards take allow or deny; step cards once, always or deny. */
+/** Look cards and the one to go on take allow or deny; step cards once, always or deny. */
 export type PromptAnswer = "allow" | "once" | "always" | "deny";
 const ANSWERS: readonly string[] = ["allow", "once", "always", "deny"] satisfies PromptAnswer[];
 
@@ -44,7 +48,14 @@ export interface ComputerState {
   prompts: Prompt[];
   /** The app Rig is driving now, while an answer acts in it. */
   driving: string | null;
+  /** The app a look card is up for: Rig isn't using it yet. */
+  wants: string | null;
+  /** The apps the person said no to in an answer, so they can change their mind; `now` once they have. */
+  denied: DeniedLook[];
 }
+
+/** An app the person didn't let Rig look at, in one chat. */
+export interface DeniedLook { chatId: string; app: string; now?: true }
 
 /** What the screens need: the mode picker, the cards, Settings > Permissions and Stop. */
 export interface ComputerControls {
@@ -55,6 +66,8 @@ export interface ComputerControls {
   revoke(scope: Scope): Promise<void>;
   answer(id: string, answer: PromptAnswer): void;
   stop(): void;
+  /** The person changed their mind about an app they said no to: the same card comes up again, and only its Allow lets Rig look. For one they've allowed since, only takes its line away. */
+  askAgain(chatId: string, app: string): void;
   /** Forgets which apps the person let Rig look at in a chat. */
   forget(chatId: string): void;
   /**
@@ -137,7 +150,24 @@ export function readPermissions(raw: unknown, now: Date): PermissionSettings {
 const PEER_LOOK_MS = 30 * 60_000;
 
 /** One answer's work in a chat. Stop ends it; the next answer gets a new one. */
-interface Run { who: ComputerCaller; stopped: boolean; drove: boolean; windows: Map<string, ScreenWindow>; lookDenied: Set<string> }
+interface Run {
+  who: ComputerCaller;
+  stopped: boolean;
+  drove: boolean;
+  windows: Map<string, ScreenWindow>;
+  lookDenied: Set<string>;
+  /** The person moved the mouse during the last step, and hasn't said to go on since. */
+  mouse?: boolean;
+}
+
+const OTHER_WAY = { on: "Off", off: "On", mixed: undefined } as const;
+const WAY = { on: "On", off: "Off", mixed: undefined } as const;
+/** Which way a step moves a switch, from the state the helper read for it. */
+function changeOf(action: ScreenAction, c: Classified): { from: string; to: string } | undefined {
+  const s = action.via === "element" && action.verb === "toggle" ? c.target?.state : undefined;
+  const from = s && WAY[s], to = s && OTHER_WAY[s];
+  return from && to ? { from, to } : undefined;
+}
 
 type Ctx = { tainted: boolean; now: Date };
 
@@ -153,7 +183,7 @@ const ANSWER: Record<PromptAnswer | "stop", ActResult | "go" | "keep"> = {
 interface Waiting { prompt: Prompt; settle: (a: PromptAnswer | "stop") => void }
 
 export class ComputerGate implements ComputerControls {
-  private s: ComputerState = { mode: "ask", grants: [], prompts: [], driving: null };
+  private s: ComputerState = { mode: "ask", grants: [], prompts: [], driving: null, wants: null, denied: [] };
   private listeners = new Set<() => void>();
   private waiting = new Map<string, Waiting>();
   private runs = new Set<Run>();
@@ -165,6 +195,8 @@ export class ComputerGate implements ComputerControls {
   private shots = new Map<string, ScreenShot>();
   /** Look cards up now, by chat and app, so two looks at once share one. */
   private asking = new Map<string, Promise<boolean>>();
+  /** What a denied look was of, by chat and app name, for asking again. */
+  private saidNo = new Map<string, { run: Run; key: string; opens?: boolean }>();
   private n = 0;
   private now: () => Date;
   private helper: ScreenHelper;
@@ -202,10 +234,29 @@ export class ComputerGate implements ComputerControls {
     for (const w of [...this.waiting.values()]) w.settle("stop");
   }
 
+  askAgain(chatId: string, app: string): void {
+    const no = this.saidNo.get(`${chatId}\n${app}`);
+    const line = this.s.denied.find((d) => d.chatId === chatId && d.app === app);
+    if (!no || !line) return;
+    this.undeny(chatId, app);
+    if (line.now) return;
+    no.run.lookDenied.delete(no.key);
+    // The card itself, not this press, lets Rig look. The run may have ended: the yes then holds for the chat's next answer.
+    void this.allowedToLook(no.run, no.key, app, no.opens).then((ok) => { if (ok) this.set({ denied: [...this.s.denied, { chatId, app, now: true }] }); });
+  }
+
+  /** Takes a "you said no" line away: for one app, or a whole chat's. */
+  private undeny(chatId: string, app?: string): void {
+    const rest = this.s.denied.filter((d) => d.chatId !== chatId || (app !== undefined && d.app !== app));
+    if (rest.length !== this.s.denied.length) this.set({ denied: rest });
+  }
+
   /** Forgets what the person let Rig look at in a chat, when the chat is cleared. */
   forget(chatId: string): void {
     this.looks.delete(chatId);
     this.sawOutside.delete(chatId);
+    this.undeny(chatId);
+    for (const k of [...this.saidNo.keys()]) if (k.startsWith(`${chatId}\n`)) this.saidNo.delete(k);
     for (const k of [...this.shots.keys()]) if (k.startsWith(`${chatId}\n`)) this.shots.delete(k);
   }
 
@@ -244,11 +295,13 @@ export class ComputerGate implements ComputerControls {
     return new Promise((resolve) => {
       const settle = (a: PromptAnswer | "stop") => {
         if (!this.waiting.delete(prompt.id)) return;
-        this.set({ prompts: this.s.prompts.filter((x) => x.id !== prompt.id) });
+        const prompts = this.s.prompts.filter((x) => x.id !== prompt.id);
+        this.set({ prompts, wants: wantsOf(prompts) });
         resolve(a);
       };
       this.waiting.set(prompt.id, { prompt, settle });
-      this.set({ prompts: [...this.s.prompts, prompt] });
+      const prompts = [...this.s.prompts, prompt];
+      this.set({ prompts, wants: wantsOf(prompts) });
     });
   }
 
@@ -258,6 +311,8 @@ export class ComputerGate implements ComputerControls {
   host(who: ComputerCaller): ComputerHost {
     const run: Run = { who, stopped: false, drove: false, windows: new Map(), lookDenied: new Set() };
     this.runs.add(run);
+    // A new answer asks for itself, so what the person said no to in the last one is over.
+    this.undeny(who.chat);
     return {
       mode: () => this.s.mode,
       windows: () => this.windows(run),
@@ -301,7 +356,16 @@ export class ComputerGate implements ComputerControls {
     if (going) return going;
     const asked = this.prompt({ ...this.from(run), kind: "look", app, ...(opens ? { opens } : {}) }).then((a) => {
       if (this.asking.get(id) === asked) this.asking.delete(id);
-      if (a !== "allow") { run.lookDenied.add(key); return false; }
+      if (a !== "allow") {
+        run.lookDenied.add(key);
+        // Stop ends everything; a no to one app can be taken back. An AI app over MCP asks again by itself in its next call.
+        if (a !== "stop" && run.who.by !== "mcp") {
+          this.saidNo.set(`${chat}\n${app}`, { run, key, ...(opens ? { opens } : {}) });
+          this.undeny(chat, app);
+          this.set({ denied: [...this.s.denied, { chatId: chat, app }] });
+        }
+        return false;
+      }
       if (!this.looks.has(chat)) this.looks.set(chat, new Map());
       this.looks.get(chat)!.set(key, run.who.by === "mcp" ? this.now().getTime() + PEER_LOOK_MS : Infinity);
       return true;
@@ -316,9 +380,10 @@ export class ComputerGate implements ComputerControls {
     if (!w) return { done: false, why: "refused", words: WORDS.gone };
     if (w.refused) return { done: false, why: "refused", words: w.refused };
     const name = w.known ?? appName(w.image);
+    if (!(await this.allowedToLook(run, lookKey(w), name))) return { done: false, why: run.stopped ? "stopped" : "denied", words: run.stopped ? WORDS.stopped : WORDS.lookDenied(name) };
+    if (run.stopped) return { done: false, why: "stopped", words: WORDS.stopped };
     run.drove = true;
     this.set({ driving: name });
-    if (!(await this.allowedToLook(run, lookKey(w), name))) return { done: false, why: run.stopped ? "stopped" : "denied", words: run.stopped ? WORDS.stopped : WORDS.lookDenied(name) };
     const r = await get();
     if ("done" in r) return r;
     this.sawOutside.add(run.who.chat);
@@ -355,22 +420,40 @@ export class ComputerGate implements ComputerControls {
     this.set({ driving: app });
 
     // Read now, not when the answer started: the person may have changed the mode or revoked a grant since.
-    const stored = await this.settings();
-    const peer = run.who.by !== "chat";
-    const mode: Mode = peer && stored.mode !== "plan" ? "ask" : stored.mode;
-    const grants = peer ? [] : stored.grants;
-    const ctx = { tainted: this.sawOutside.has(run.who.chat) || !!run.who.tainted?.(), now: this.now() };
     const subject: Subject = { kind: "screen", action: c };
-    const outcome = decide(subject, mode, grants, ctx);
+    const now = async () => {
+      const stored = await this.settings();
+      const peer = run.who.by !== "chat";
+      const mode: Mode = peer && stored.mode !== "plan" ? "ask" : stored.mode;
+      const grants = peer ? [] : stored.grants;
+      const ctx = { tainted: this.sawOutside.has(run.who.chat) || !!run.who.tainted?.(), now: this.now() };
+      return { mode, grants, ctx, outcome: decide(subject, mode, grants, ctx) };
+    };
+    let d = await now();
+    // Someone who took the mouse mid-step may want it back: a step that would run by itself asks once whether to go on,
+    // and one that asks anyway says it on its card. It only ever adds an ask, and what may run is decided again after it.
+    const mouse = !!run.mouse;
+    run.mouse = false;
+    if (mouse && "run" in d.outcome) {
+      if ((await this.prompt({ ...this.from(run), kind: "resume", app })) !== "allow") {
+        run.stopped = true;
+        return { done: false, why: "stopped", words: WORDS.stopped };
+      }
+      d = await now();
+    }
 
-    const step = await this.judge(run, outcome, subject, { mode, grants, ctx, app, action, c, window });
+    const step = await this.judge(run, d.outcome, subject, { mode: d.mode, grants: d.grants, ctx: d.ctx, app, action, c, window, mouse });
     if (step !== "go") return step;
     if (run.stopped) return { done: false, why: "stopped", words: WORDS.stopped };
-    return this.helper.act(c.nonce);
+    const done = await this.helper.act(c.nonce);
+    if (!done.done) return done;
+    if (done.mouse) run.mouse = true;
+    const change = changeOf(action, c);
+    return change ? { ...done, change } : done;
   }
 
   /** The gate's table: what each outcome of `decide` leads to. "go" sends the nonce to the helper. */
-  private async judge(run: Run, o: Outcome, subject: Subject, x: { mode: Mode; grants: Grant[]; ctx: Ctx; app: string; action: ScreenAction; c: Classified; window: string }): Promise<ActResult | "go"> {
+  private async judge(run: Run, o: Outcome, subject: Subject, x: { mode: Mode; grants: Grant[]; ctx: Ctx; app: string; action: ScreenAction; c: Classified; window: string; mouse: boolean }): Promise<ActResult | "go"> {
     if ("refuse" in o) {
       // Plan only refuses everything; a step that's refused in any mode says so as a refusal.
       const plan = x.mode === "plan" && !("refuse" in decide(subject, "ask", x.grants, x.ctx));
@@ -384,6 +467,8 @@ export class ComputerGate implements ComputerControls {
     const ask: PermissionAsk = {
       classified: x.c, app: x.app, doing: doingWords(x.action, x.c, x.app), why: o.why, canAlways: o.canAlways,
       ...(textOf(x.action) !== undefined ? { text: textOf(x.action) } : {}),
+      ...(changeOf(x.action, x.c) ? { change: changeOf(x.action, x.c) } : {}),
+      ...(x.mouse ? { mouse: true as const } : {}),
       ...(shot && x.action.via === "pointer" ? { crop: { png: shot.png, width: shot.width, height: shot.height, at: atIn(shot, x.action) } } : {}),
     };
     const next = ANSWER[await this.prompt({ ...this.from(run), kind: "act", ask })] ?? ANSWER.deny;
@@ -409,6 +494,12 @@ export class ComputerGate implements ComputerControls {
     const now = await this.settings();
     await this.save({ ...now, grants: [...now.grants.filter((g) => !sameScope(g.scope, grant.scope)), grant] });
   }
+}
+
+/** The app the newest look card asks about. */
+function wantsOf(prompts: Prompt[]): string | null {
+  const look = prompts.filter((p) => p.kind === "look").pop();
+  return look && look.kind === "look" ? look.app : null;
 }
 
 /** A pointer step's spot, in the last picture's pixels. */

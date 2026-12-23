@@ -86,6 +86,9 @@ export function demoBlueScreenTimes(now: number): [latest: number, earlier: numb
   return [latest - 2 * DAY - 52 * MIN, earlier - DAY + 2 * 3_600_000 + 7 * MIN];
 }
 
+/** When Atlas got 565.90: two days and a few hours before the first of its graphics driver resets. */
+export const demoGpuChangedAt = (now: number) => demoResets(now)[1] - 2 * DAY - 3 * 3_600_000;
+
 /** The name Windows gives a small dump written at `t`: "121926-10921-01.dmp" (month, day, two-digit year, then a number). */
 export function demoDumpFile(t: number, n: number): string {
   const d = new Date(t), p = (x: number) => String(x).padStart(2, "0");
@@ -105,6 +108,7 @@ export function demoEvents(kind: Inventory["machine"]["kind"], now: number, sinc
   const list: RawEvent[] = [
     bugcheck(bsod, "0x0000003b", "0x00000000c0000005, 0xfffff8065a7c1d2b, 0xffffd60c4e8f6920, 0x0000000000000000", 10921),
     bugcheck(bsodEarlier, "0x000000d1", "0x0000000000000010, 0x0000000000000002, 0x0000000000000000, 0xfffff8065a6e3f10", 11234),
+    { t: demoGpuChangedAt(now), log: "System", source: "Microsoft-Windows-UserPnp", id: 20001, level: "info", message: "Driver Management concluded the process to install driver nv_dispi.inf_amd64_5b2c9a1f0d3e7c48\\nv_dispi.inf for Device Instance ID PCI\\VEN_10DE&DEV_2783&SUBSYS_51361462&REV_A1 with the following status: 0x0." },
     { t: reset, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
     { t: earlier, log: "System", source: "Display", id: 4101, level: "warning", message: "Display driver nvlddmkm stopped responding and has successfully recovered." },
     { t: at(2, 23, 12), log: "Application", source: "Application Error", id: 1000, level: "error", message: "Faulting application name: Discord.exe, version: 1.0.9171.0, faulting module name: discord_voice.node, exception code: 0xc0000005, faulting module path: C:\\Users\\Alex\\AppData\\Local\\Discord\\app-1.0.9171\\modules\\discord_voice\\discord_voice.node" },
@@ -114,6 +118,15 @@ export function demoEvents(kind: Inventory["machine"]["kind"], now: number, sinc
     { t: at(29, 13, 20), log: "System", source: "disk", id: 153, level: "warning", message: "The IO operation at logical block address 0x1a2b3c for Disk 1 (PDO name: \\Device\\00000041) was retried." },
   ];
   return list.filter((e) => e.t >= sinceMs && e.t <= now).sort((a, b) => b.t - a.t);
+}
+
+/** Five times Atlas turned off by itself in the last week, two of them on the way to sleep, as Windows writes each at the next start (?demo&stops). */
+export function demoStops(now: number): RawEvent[] {
+  const at = (daysAgo: number, h: number, m: number) => { const d = new Date(now - daysAgo * DAY); d.setHours(h, m, 12, 0); return d.getTime(); };
+  return ([[2, 14, 36, 0], [3, 9, 15, 4], [4, 13, 30, 0], [5, 8, 2, 4], [7, 11, 10, 0]] as const).flatMap(([d, h, m, sleeping]): RawEvent[] => [
+    { t: at(d, h, m), log: "System", source: "Microsoft-Windows-Kernel-Power", id: 41, level: "critical", message: "The system has rebooted without cleanly shutting down first.", facts: { sleeping: String(sleeping), powerButton: "0" } },
+    { t: at(d, h, m) + 14_000, log: "System", source: "EventLog", id: 6008, level: "error", message: "The previous system shutdown was unexpected." },
+  ]).filter((e) => e.t <= now);
 }
 
 export const DEMO_RECORDING_ID = "demo-reset";

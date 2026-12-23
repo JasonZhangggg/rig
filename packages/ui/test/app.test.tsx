@@ -27,7 +27,7 @@ describe("Rig app on demo data", () => {
     await screen.findByText(/Things to look at/i);
     const pages: [string, RegExp][] = [
       ["pc", /Exploded view/i],
-      ["chat", /Nothing changes without your yes/i],
+      ["chat", /^New chat$/],
       ["changes", /Changes/i],
       ["upgrades", /Upgrades|upgrade/i],
       ["games", /Games|game/i],
@@ -38,7 +38,7 @@ describe("Rig app on demo data", () => {
       await open(route);
       expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
     }
-  });
+  }, 20_000);
 
   it("says when reading the PC stalls, and carries on after Try again", async () => {
     const client = new DemoClient();
@@ -100,7 +100,7 @@ describe("Rig app on demo data", () => {
     const apply = vi.spyOn(client, "apply");
     render(<RigApp client={client} />);
     await open("changes");
-    const waiting = await screen.findByRole("region", { name: /^Waiting for review/ });
+    const waiting = await screen.findByRole("region", { name: /waiting for you$/ });
     fireEvent.click(within(waiting).getAllByRole("button", { name: /^Review:/ })[0]);
 
     const sheet = await screen.findByRole("dialog");

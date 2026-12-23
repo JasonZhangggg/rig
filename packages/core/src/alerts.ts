@@ -16,6 +16,10 @@ import { cpuLimit, cpuTemp, GPU_HEAT_CAUSE, gpuLimit, gpuTemp, hotterThanAny, li
 import { cardChip, chipSensorName, gpuLimitKnown, limitText, reached, throttlingHard, tooHotFrom } from "./limits";
 import { diskKey, driveName } from "./driveName";
 import { tempsInText, type TempUnit } from "./units";
+import { machineWord } from "./machineWord";
+import { everyStop, explainedAs, isBlueScreen, stopDuring, suddenStops, writtenAt } from "./oneEach";
+import type { Finding } from "./diagnose";
+import type { PCEvent } from "./recordings";
 import { HISTORY_WINDOW_MS, type Alert, type AlertKind, type HistoryPoint, type PC, type Severity } from "./model";
 import { findSensor, type Inventory, type Sensor, type Snapshot } from "./telemetry";
 import { cpuFanOf } from "./fanRole";
@@ -32,6 +36,10 @@ export interface AlertInput {
   now: number;
   /** Ids of alerts that are showing or waiting out their hold, so a rule keeps them on until the reading has clearly recovered. */
   holding: ReadonlySet<string>;
+  /** Windows' events, each thing once (oneEach). Missing until they were read. */
+  events?: readonly PCEvent[];
+  /** What the checks found about failing drives and protection that's off (health.ts troubleNow). */
+  trouble?: readonly Finding[];
   /** The processor's load over the last half minute (steady.ts), in percent, so one busy moment doesn't make a resting PC look hard at work. */
   loadLately?: number;
 }
@@ -47,6 +55,8 @@ export interface AlertRule {
   /** How long a problem has to last before it becomes an alert, so one spike isn't one. */
   holdMs: number;
   check(input: AlertInput): AlertFinding[];
+  /** Whether a showing alert is over for good, not only missing from this reading, so it goes at once. */
+  over?(id: string, input: AlertInput): boolean;
 }
 
 // ----- Rules -----
@@ -288,8 +298,62 @@ function compareUsual(p: Watched, id: string, need: number, history: readonly Hi
   }];
 }
 
+/** A crash or a sudden shutdown is said for this long after the PC is back, so it's there when the person sits down. */
+export const STOPPED_FOR_MS = DAY;
+/** The same stop read from another of Rig's logs can be written a few minutes off. */
+const SAME_STOP_MS = 10 * MIN;
+const isStop = (id: string, what: "off" | "crash", at: number) => id.startsWith(`stopped:${what}:`) && Math.abs(Number(id.split(":")[2]) - at) <= SAME_STOP_MS;
+/** How far back stops are looked through, in days: one from just inside the day can have been written a while after it. */
+const STOPPED_LOOK = (STOPPED_FOR_MS / DAY) * 2;
+export const STOPPED_COVERS = { off: ["shutdowns", "shutdowns-hot", "shutdowns-load", "shutdowns-test"], crash: ["crashes"] } as const;
+
+const stopped: AlertRule = {
+  kind: "stopped",
+  label: "It crashed or turned off by itself",
+  description: "Said once, when Rig is back.",
+  holdMs: 0,
+  // The latest one only: Home's finding counts them all. Not one Windows says the power button ended: it didn't turn off by itself.
+  check: ({ inv, events, history, now, holding }) => {
+    const list = events ?? [];
+    const last = [...suddenStops(list, now, STOPPED_LOOK).filter((e) => stopDuring(e) !== "button"), ...list.filter((e) => isBlueScreen(e) && e.t <= now)].filter((e) => writtenAt(e) <= now && now - writtenAt(e) < STOPPED_FOR_MS).sort((a, b) => writtenAt(b) - writtenAt(a))[0];
+    if (!last) return [];
+    const what = isBlueScreen(last) ? "crash" : "off", at = writtenAt(last), word = machineWord(inv.machine.kind);
+    const held = [...holding].find((id) => isStop(id, what, at));
+    const before = history.filter((p) => p.t <= last.t && last.t - p.t <= 30 * MIN).flatMap((p) => [p.cpu, p.gpu]).filter((t): t is number => t != null);
+    const heat = before.length ? ` In the half hour before, nothing was over ${Math.max(...before)}°C.` : "";
+    return [{
+      id: held ?? `stopped:${what}:${at}`, part: "windows", severity: "warn", since: last.t, covers: [...STOPPED_COVERS[what]],
+      title: what === "crash" ? "Windows crashed" : `The ${word} turned off by itself`,
+      detail: what === "crash" ? `It stopped with a blue screen and started again.${heat}` : `It lost power, or froze until it was switched off.${heat} If you did it or the power went out, you can say so.`,
+      ask: what === "crash" ? "Windows crashed with a blue screen. What caused it?" : `My ${word} turned off without shutting down. What could cause that?`,
+    }];
+  },
+  // The person said what it was.
+  over: (id, { events, now }) => everyStop(events ?? [], now, STOPPED_LOOK).some((e) => !!explainedAs(e) && isStop(id, "off", writtenAt(e))),
+};
+
+/** A finding the checks already made, as an alert that covers it. */
+const fromFinding = (id: string, f: Finding): AlertFinding => ({ id: `${id}:${f.id}`, part: f.part ?? "windows", severity: "bad", title: f.title, detail: f.body, covers: [f.id], ...(f.ask ? { ask: f.ask } : {}), ...(f.figure ? { figure: f.figure } : {}) });
+const isProtection = (f: Finding) => f.id === "antivirus-off" || f.id === "firewall-off";
+
+const driveFailing: AlertRule = {
+  kind: "drive-failing",
+  label: "A drive may be failing",
+  description: "Windows or the drive itself says so.",
+  holdMs: 0,
+  check: ({ trouble }) => (trouble ?? []).filter((f) => f.part === "ssd").map((f) => fromFinding("drive-failing", f)),
+};
+
+const protection: AlertRule = {
+  kind: "protection",
+  label: "Virus protection or the firewall is off",
+  description: "For a quarter of an hour, so an update of its own isn't one.",
+  holdMs: 15 * MIN,
+  check: ({ trouble }) => (trouble ?? []).filter(isProtection).map((f) => fromFinding("protection", f)),
+};
+
 /** Every alert Rig raises, in the order Settings lists them. */
-export const alertRules: readonly AlertRule[] = [tooHot, fanStopped, hotterThanUsual, driveFull, driveWearing];
+export const alertRules: readonly AlertRule[] = [stopped, tooHot, fanStopped, hotterThanUsual, driveFull, driveFailing, driveWearing, protection];
 
 // ----- Tracking -----
 
@@ -391,7 +455,9 @@ export function trackAlerts(state: AlertState, found: readonly RuleFinding[], no
 
 /** One reading: runs the rules against what's held from before, then tracks the result. */
 export function stepAlerts(state: AlertState, input: Omit<AlertInput, "holding">, rules: readonly AlertRule[] = alertRules, timing: AlertTiming = alertTiming) {
-  return trackAlerts(state, runRules({ ...input, holding: holdingIds(state) }, rules), input.now, timing);
+  const now = { ...input, holding: holdingIds(state) }, ends = rules.filter((r) => r.over);
+  const left = Object.fromEntries(Object.entries(state.tracks).filter(([id]) => !ends.some((r) => r.over!(id, now))));
+  return trackAlerts({ tracks: left }, runRules({ ...now, holding: holdingIds({ tracks: left }) }, rules), input.now, timing);
 }
 
 // ----- Showing and notifying -----

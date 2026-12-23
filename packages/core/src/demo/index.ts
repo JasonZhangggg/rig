@@ -1,5 +1,7 @@
+import { DOWNLOAD_WORDS } from "../download";
 import { manualLink, type Manual, type ManualDiagram, type ManualHit, type ManualPage, type ManualTarget } from "../manuals";
-import { oneEach } from "../oneEach";
+import { explainStop, oneEach, withExplained, type StopReason, type StopsExplained } from "../oneEach";
+import { troubleNow } from "../health";
 import type { ManualFacts } from "../manualFacts";
 import { describeCall, type ActionCall } from "../actions";
 import { newPlan, type Plan, type PlanPart } from "../plan";
@@ -41,7 +43,7 @@ import { DEMO_NIGHT_LIGHT, DEMO_SETTINGS_WINDOW, DemoScreen } from "./screen";
 import { kvChats, memoryKV, type ChatStore } from "../chats";
 import { demoPastChats } from "./chats";
 import { Recorder } from "../recorder";
-import { checkRequest, cleanEvents, cleanProcesses, eventTitle, limitsOf, toInfo, toRequest, type RawEvent, type Recording, type RecordingInfo } from "../recordings";
+import { checkRequest, cleanEvents, cleanProcesses, eventTitle, limitsOf, toInfo, toRequest, type PCEvent, type RawEvent, type Recording, type RecordingInfo } from "../recordings";
 import { appLink, stretchWords } from "../appLink";
 import { cardChip, mainDrive } from "../limits";
 import { cleanAttachments, shortName, type Attachment } from "../attachments";
@@ -53,7 +55,7 @@ import { WatchKeeper, checkWatch, watchResult, type Watch } from "../watches";
 export const DEMO_RESTART_WATCH = "w-demo-restart";
 import { demoBackground } from "./background";
 import { isBackground } from "../background";
-import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRead, demoRecording } from "./logs";
+import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoStops, demoProcesses, demoRead, demoRecording } from "./logs";
 import { DEMO_FULL_FREE_GB, DEMO_PROFILE as DEMO_PROFILE_PATH, demoCleanup, demoKnownFolders, demoScan, type DemoMoved } from "./storage";
 import { canonicalMove, folderBlock, KEEP_FREE_GB, KNOWN_FOLDERS, type KnownFolder, type KnownFolderRead, type MoveFolderOp } from "../moveFolders";
 import { DEMO_NEW_DRIVE, demoDiskApply, demoDiskPreview } from "./newDrive";
@@ -66,7 +68,7 @@ import type { BootDiskRead } from "../bootDisk";
 import type { DriveCareRead } from "../driveCare";
 import { checkupView, type CheckupView } from "../checkup";
 import { crashCausesView, type CrashCausesView } from "../crashCauses";
-import { demoCheckup, demoCrashes, demoScanCard, type DemoScans } from "./security";
+import { demoCheckup, demoCrashes, demoScanCard, demoTaskCard, type DemoScans } from "./security";
 import { sleepWakeView, type SleepWakeView } from "../sleepWake";
 import type { FileHistoryFacts } from "../backups";
 import { demoSleepWake } from "./power";
@@ -218,7 +220,7 @@ function demoRestoreApplied(facts: SystemFacts, key: string, now: number) {
   }
 }
 
-interface DemoPC { /** The restore point the helper last made or named before a change (its restore.json). */ lastPoint?: RestorePoint; /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number }; /** Screens, keyboard and mouse settings and the Ready for games values (screensInput.ts), made when first read. */ sgi?: DemoSgi; /** What's on its drives, folder by folder, once the drill-down first opens. */ space?: Record<string, DemoNode>; /** Old versions of updates were cleared once already. */ updatesTidied?: boolean; /** Gigabytes left in each safe-to-clear place the demo cleared, by kind. */ cleanLeft?: Partial<Record<SpotKind, number>>; /** The Recycle Bin's gigabytes on each drive, once it changed, with what was sent there by undo id. */ bin?: { gb: Record<string, number>; held: Map<string, { taken: { node: DemoNode; parent: string; at: number }[]; drive: string; gb: number }[]> }; /** When Windows last started, and when it starts again after a restart a plan set (cleared by Cancel). */ bootAt: number; bootDue?: number }
+interface DemoPC { /** The restore point the helper last made or named before a change (its restore.json). */ lastPoint?: RestorePoint; /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number; /** Atlas's C: nearly full, as the web demo shows it. */ full?: boolean; /** Known folders moved in the demo and not undone, each with its undo id. */ moves: (DemoMoved & { id: KnownFolder; undoId: string })[]; /** A folder move copying now: its bytes and when it started, for the progress bar. */ copying?: { total: number; at: number; ms: number }; /** Screens, keyboard and mouse settings and the Ready for games values (screensInput.ts), made when first read. */ sgi?: DemoSgi; /** What's on its drives, folder by folder, once the drill-down first opens. */ space?: Record<string, DemoNode>; /** Old versions of updates were cleared once already. */ updatesTidied?: boolean; /** Gigabytes left in each safe-to-clear place the demo cleared, by kind. */ cleanLeft?: Partial<Record<SpotKind, number>>; /** The Recycle Bin's gigabytes on each drive, once it changed, with what was sent there by undo id. */ bin?: { gb: Record<string, number>; held: Map<string, { taken: { node: DemoNode; parent: string; at: number }[]; drive: string; gb: number }[]> }; /** Its Windows events as last worked out, for the findings. */ log?: { at: number; key: string; list: PCEvent[] }; /** Five sudden shutdowns in its log (?demo&stops), and what the person said each was. */ stops?: boolean; explained?: StopsExplained; /** When Windows last started, and when it starts again after a restart a plan set (cleared by Cancel). */ bootAt: number; bootDue?: number }
 
 /**
  * A busy moment the slow-or-loud check sets going, so it has something to find. `unplugged`: the laptop came off the
@@ -231,11 +233,6 @@ const COMET_SCENE: Activity = { cpu: 0.45, gpu: 0.9, game: "Baldur's Gate 3", ch
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const uid = () => Math.random().toString(36).slice(2, 10);
-
-const demoGames: Game[] = [
-  { id: "cp2077", name: "Cyberpunk 2077", res: "2560 × 1440", now: { avg: 78, low: 61 }, tuned: { avg: 96, low: 74 }, settings: [["DLSS", "Off", "Quality"], ["Ray tracing", "Ultra", "Medium"], ["Crowd density", "High", "Medium"]], measured: "Sample numbers in the demo" },
-  { id: "cs2", name: "Counter-Strike 2", res: "2560 × 1440", now: { avg: 312, low: 168 }, tuned: { avg: 341, low: 205 }, settings: [["NVIDIA Reflex", "On", "On + Boost"], ["Shader detail", "High", "Low"]], measured: "Sample numbers in the demo" },
-];
 
 /** The native ops of the Apps and setup tab, whose demo cards are made from what the demo PC reads now. */
 const DEV_OPS = new Set(["appUpdate", "wsl", "windowsFeature", "userPath", "folderAccess"]);
@@ -285,7 +282,7 @@ export class DemoClient implements RigClient {
   private disks = new Map<string, DiskSetupOp>();
   /** When Scan now last ran on each demo PC. */
   private scans = new Map<string, DemoScans>();
-  /** Defender's scan times in the demo PC's settings, the ones its Check for problems reads. */
+  /** Defender's scan times in the demo PC's settings, the ones its check-up reads. */
   private scanned(facts: SystemFacts, inv: Inventory, scans: DemoScans) {
     const { quickScanAt, fullScanAt } = demoCheckup(inv, scans, Date.now()).defender ?? {};
     if (facts.security?.defender) facts.security = { ...facts.security, defender: { ...facts.security.defender, quickScanAt, fullScanAt } };
@@ -297,12 +294,13 @@ export class DemoClient implements RigClient {
    * Atlas's C: is nearly full (58 GB free), with big Videos and Downloads folders and games on it and room on its hard
    * drive, as the website's demo shows it for the storage map's Make room panel. Tests leave it out. `netTrouble: "dns"`:
    * Atlas's website lookups fail until a network fix switches its DNS (the connection check's chain shows it red). `stutter`:
-   * Atlas's Game Mode is off, so asking why games stutter gets a plan (the website's ?demo&stutter).
+   * Atlas's Game Mode is off, so asking why games stutter gets a plan (the website's ?demo&stutter). `stops`: Atlas turned off by itself five times in the last week, with its graphics card's
+   * power limit raised (the website's ?demo&stops).
    */
   /** Something the demo's connection gets wrong until it's fixed (the website's ?demo&net=dns). */
   private netTrouble?: DemoNetState["trouble"];
 
-  constructor(opts: { newDrive?: boolean; optane?: boolean; atlasFull?: boolean; netTrouble?: "dns"; stutter?: boolean } = {}) {
+  constructor(opts: { newDrive?: boolean; optane?: boolean; atlasFull?: boolean; netTrouble?: "dns"; stutter?: boolean; stops?: boolean } = {}) {
     this.netTrouble = opts.netTrouble;
     const mk = (inv: Inventory, facts: SystemFacts, id: Identity, dust: number): DemoPC => {
       const full = !!opts.atlasFull && inv.machine.kind === "tower";
@@ -331,6 +329,11 @@ export class DemoClient implements RigClient {
       ...(opts.optane ? { "demo-forge": mk(fixtures.forge.inv, fixtures.forge.facts, { name: "Forge", accent: "#C8A13A" }, 2) } : {}),
     };
     if (opts.newDrive) this.pcs["demo-atlas"].inv.disks.push(structuredClone(DEMO_NEW_DRIVE));
+    if (opts.stops) {
+      const p = this.pcs["demo-atlas"];
+      p.stops = true;
+      p.inv.gpus = p.inv.gpus.map((g) => (g.integrated ? g : { ...g, limits: { maxC: null, slowdownC: null, powerW: 242, defaultPowerW: 220 } }));
+    }
     if (opts.stutter) this.pcs["demo-atlas"].facts.gameMode = false;
     for (const c of demoPastChats("demo-atlas", "Atlas", Date.now())) void this.chatStore?.save(c);
     const board = this.pcs["demo-atlas"].inv.board;
@@ -371,11 +374,12 @@ export class DemoClient implements RigClient {
     // The alerts read a month of history only for its games ("hotter than usual" compares a game with itself), so the
     // demo works out just the windows with a game in them: about one in eight, and the first open doesn't wait on the rest.
     if (!p.recent || now - p.recent.at > HISTORY_WINDOW_MS) p.recent = { at: now, points: this.points(p, now - USUAL.baselineFrom * 864e5, now, (from) => sampled(from).some((at) => activityAt(weekFor(p.inv), at).game)) };
-    const { state, alerts } = stepAlerts(p.alerts, { inv: p.inv, snap, history: p.recent.points, now });
+    const log = this.log(p, now), seen = { events: log, history: p.recent.points, now };
+    const { state, alerts } = stepAlerts(p.alerts, { inv: p.inv, snap, history: p.recent.points, now, events: log, trouble: troubleNow({ inv: p.inv, snap, facts: p.facts, ...seen }) });
     p.alerts = state;
     // A laptop's last week of sleeps, as its background recorder would have logged them.
     const sleep = demoSleepLog(p.inv, now);
-    const { findings: _f, ...pc } = buildPC(p.inv, snap, p.facts, p.id, p.dayMax, { scan: p.scan, sleep });
+    const { findings: _f, ...pc } = buildPC(p.inv, snap, p.facts, p.id, p.dayMax, { ...seen, scan: p.scan, sleep });
     // The battery page reads today's history (at least the last day, for how long it sits on the charger, and the hour
     // before midnight, for a stretch that started late last night) and the power settings, which the rest of the demo view goes without. Only laptops have one, and only today's windows are worked out.
     if (p.inv.machine.kind === "laptop" && (!p.today || now - p.today.at > HISTORY_WINDOW_MS)) {
@@ -650,7 +654,10 @@ export class DemoClient implements RigClient {
     const p = this.pcs[machineId];
     if (!p) throw new Error("Open Rig on that PC to check it for problems.");
     await sleep(350 * DemoClient.pace);
-    return checkupView(demoCheckup(p.inv, this.scans.get(machineId) ?? {}, Date.now()));
+    // What was turned off here doesn't start by itself any more: a task on its card, a startup app on Rig's review.
+    const off = new Set(p.changes.filter((c) => c.status === "applied").flatMap((c) => c.applied.flatMap((a) => (a.step.kind === "command" ? a.step.cmd.touches.flatMap((t) => (t.kind === "task" ? [t.name.replace(/^\\/, "")] : [])) : a.step.kind === "fix" && a.step.call.kind === "startup.app" && !a.step.call.enabled ? [a.step.call.name] : []))));
+    const raw = demoCheckup(p.inv, this.scans.get(machineId) ?? {}, Date.now());
+    return checkupView({ ...raw, autoruns: raw.autoruns?.filter((a) => a.kind === "service" || !off.has(a.name)) });
   }
 
   /** Each blue screen's likely driver on a demo PC: Atlas's two point at NVIDIA's driver. */
@@ -893,16 +900,31 @@ export class DemoClient implements RigClient {
     if (!r) throw new Error(`The demo has requirements for ${demoRequirements.map((x) => x.game).join(", ").replace(/, ([^,]*)$/, " and $1")}. Try one of those.`);
     return r;
   }
-  /** Atlas's sample frame rates, measured at its screen's size. Other demo PCs have none. */
-  async games(id: string) { return this.pcs[id].inv.machine.kind === "tower" ? demoGames : []; }
+  /** Frame rates Rig measured per game. Nothing measures them yet on a real PC, so the demo has none either. */
+  async games(_id: string): Promise<Game[]> { return []; }
 
   async events(id: string) {
     const p = this.pcs[id];
-    if (!p) return [];
+    return p ? this.log(p, Date.now()) : [];
+  }
+
+  async explainStop(id: string, at: number, why: StopReason | null) {
+    const p = this.pcs[id];
+    if (!p) return;
+    p.explained = explainStop(p.explained ?? {}, at, why, Date.now());
+    this.emit(id);
+  }
+
+  /** A demo PC's Windows events, each thing once: the one list its Logs, findings and alerts read, as on a real PC. Kept for a minute. */
+  private log(p: DemoPC, now: number): PCEvent[] {
+    const key = `${p.changes.length}|${p.changes.filter((c) => c.status === "applied").length}|${JSON.stringify(p.explained ?? {})}`;
+    if (p.log && p.log.key === key && now >= p.log.at && now - p.log.at < 60_000) return p.log.list;
     // A memory test the demo restarted for reads as done, with no errors, right after: the real one logs it after the restart.
     const tests = p.changes.filter((c) => c.status === "applied" && c.applied.some((a) => a.step.kind === "native" && a.step.op.name === "memoryTest" && a.step.op.when === "restartNow"))
       .map((c): RawEvent => ({ t: Date.parse(c.at) + 1000, log: "System", source: "Microsoft-Windows-MemoryDiagnostics-Results", id: 1201, level: "info", message: "The Windows Memory Diagnostic tested the computer's memory and detected no errors." }));
-    return oneEach(cleanEvents([...tests, ...demoEvents(p.inv.machine.kind, Date.now())]));
+    const list = withExplained(oneEach(cleanEvents([...tests, ...demoEvents(p.inv.machine.kind, now), ...(p.stops ? demoStops(now) : [])])), p.explained ?? {});
+    p.log = { at: now, key, list };
+    return list;
   }
 
   /**
@@ -980,7 +1002,7 @@ export class DemoClient implements RigClient {
 
   async preview(id: string, steps: Step[]): Promise<DiffRow[]> {
     const p = this.pcs[id];
-    return fixesOnly(steps).map((s) => describeCall(s.call, p.facts, p.inv.displays, demoNow(p.inv, p.facts, s.call)));
+    return fixesOnly(steps).map((s) => describeCall(s.call, p.facts, p.inv.displays, demoNow(p.inv, p.facts, s.call), p.inv.machine.kind !== "laptop"));
   }
 
   async apply(id: string, steps: Step[], meta: ApplyMeta): Promise<Change> {
@@ -1010,6 +1032,9 @@ export class DemoClient implements RigClient {
     const share = c.ms > 0 ? Math.min(1, (Date.now() - c.at) / c.ms) : 1;
     return { done: Math.round(c.total * share), total: c.total };
   }
+
+  private cancelled = false;
+  async cancelStep(): Promise<void> { this.cancelled = true; }
 
   /** Where a known folder is in the demo, and where a move would take it: the helper's read for the card. */
   private moveRead(p: DemoPC, op: MoveFolderOp): { line: string; folder: ReturnType<typeof demoKnownFolders>[number]; target: string } {
@@ -1102,7 +1127,7 @@ export class DemoClient implements RigClient {
     const p = this.pcs[id];
     const hp = p?.facts.powerPlans.find((x) => /high performance/i.test(x.name) && !x.active);
     if (!p || (p.facts.gameMode && !hp)) return null;
-    const fix = (call: ActionCall): PlanPart => ({ step: { kind: "fix", call }, rows: [describeCall(call, p.facts, p.inv.displays)] });
+    const fix = (call: ActionCall): PlanPart => ({ step: { kind: "fix", call }, rows: [describeCall(call, p.facts, p.inv.displays, undefined, p.inv.machine.kind !== "laptop")] });
     const parts: PlanPart[] = [
       ...(p.facts.gameMode ? [] : [fix({ kind: "windows.gameMode", enabled: true })]),
       ...(hp ? [fix({ kind: "power.plan", guid: hp.guid })] : []),
@@ -1194,11 +1219,11 @@ export class DemoClient implements RigClient {
       return demoPreview(card, tainted);
     }
     // A driver op's card is made from what the demo PC reads now, so its Now and After match the picture.
-    const made = p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op)
+    const made = (p && demoTaskCard(step, demoCheckup(p.inv, {}, Date.now()))) ?? (p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op)
       // The Devices tab's steps are made from what the demo PC reads now, so Now and After match the picture.
       : p && (step.kind === "command" || op?.name === "audioDefault" || op?.name === "bluetoothForget" || op?.name === "printer" || op?.name === "printerAdmin") ? demoDeviceCard(demoDevices(p.inv, Date.now(), p.changes), step)
       : p && op?.name === "defenderScan" ? demoScanCard(op, demoCheckup(p.inv, this.scans.get(id) ?? {}, Date.now()), Date.now())
-      : null;
+      : null);
     const card = made ? rememberDemoCard(made) : demoCardByStep(step);
     if (!p || !card) throw new Error("The demo can only read its own example changes.");
     await sleep(300 * DemoClient.pace);
@@ -1241,6 +1266,15 @@ export class DemoClient implements RigClient {
     }
     const step = demoStep(card);
     const tier = cardTier([step]);
+    // The download comes in over a few seconds, and Cancel stops it.
+    if (card.key === "download") {
+      const ms = 5000 * DemoClient.pace;
+      this.cancelled = false;
+      p.copying = { total: 64_800_000, at: Date.now(), ms };
+      for (let left = ms; left > 0 && !this.cancelled; left -= 100) await sleep(Math.min(100, left));
+      p.copying = undefined;
+      if (this.cancelled) return { outcome: "rolledBack", result: { before: DOWNLOAD_WORDS.before, after: DOWNLOAD_WORDS.before, touches: [], output: "", alsoChanged: [] }, sentinels: [], error: DOWNLOAD_WORDS.cancelled };
+    }
     const now = Date.now();
     const points = () => p.facts.security?.recovery?.restorePoints;
     const before = newestLine(points());
@@ -1396,7 +1430,7 @@ export class DemoClient implements RigClient {
   async manualFacts(id: string, mid: string): Promise<ManualFacts | null> { return this.shelf.facts(id, mid); }
 
   /** Rig switches Night light in the demo's pretend Settings, through the same gate and cards as on a PC. */
-  private async driveDemo(history: ChatMessage[], doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>) {
+  private async driveDemo(history: ChatMessage[], doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>, onEvent: (e: ChatEvent) => void) {
     const host = this.computer.host({ by: "chat", chat: history.find((m) => m.from === "you")?.id ?? "demo" });
     try {
       await doing("Looking at Settings");
@@ -1404,6 +1438,7 @@ export class DemoClient implements RigClient {
       if ("done" in tree) { await say(tree.words); return; }
       await doing("Switching \"Night light\" in Settings");
       const r = await host.act(DEMO_SETTINGS_WINDOW, { via: "element", treeId: tree.treeId, node: DEMO_NIGHT_LIGHT, verb: "toggle" });
+      if (r.done && r.change) onEvent({ type: "activity", was: "Switching \"Night light\" in Settings", text: `Switched "Night light" in Settings, ${r.change.from} to ${r.change.to}` });
       await say(r.done ? "Night light is switched in Settings. Your screen shows warmer colors in the evening, which is easier on your eyes." : r.words);
     } finally {
       host.done();
@@ -1556,7 +1591,7 @@ export class DemoClient implements RigClient {
       await say("Here's how to do it yourself in Windows Security. Rig doesn't change anything.");
       onEvent({ type: "steps", steps: refused.steps! });
     } else if (/night light/.test(q)) {
-      await this.driveDemo(history, doing, say);
+      await this.driveDemo(history, doing, say, onEvent);
     } else if (blank && /\b(new|second|extra|another) (drive|ssd|nvme|hard drive)\b|set (up )?(my|the|a) (new )?(drive|ssd)|initiali[sz]e|(drive|ssd) (doesn't|does not|isn't|won't) show/.test(q)) {
       await doing("Reading your drives");
       await say(`Windows sees your ${driveName(blank)} as Disk ${blank.number}, but it isn't set up yet, so it has no letter and File Explorer doesn't show it. Rig can set it up from empty: one NTFS partition over the whole drive, named Data. Rig checked there's nothing on it, and checks again right before it runs.`);
@@ -1633,7 +1668,7 @@ export class DemoClient implements RigClient {
       await this.shelf.answer(id, p.id.name ?? "your PC", q, say, onEvent);
       // Where the case's cables go, the board view shows it too.
       if (/front panel|f_panel/.test(q) && this.view(id).board && p.inv.machine.kind !== "laptop") onEvent({ type: "sources", sources: [{ label: "Your board, Cables", kind: "Your PC", url: appLink({ kind: "part", part: "motherboard", tab: "cables" }) }] });
-    } else if (/crash|black|freez|restart|blue ?screen|reboot|shut ?down|flicker/.test(q)) {
+    } else if (/crash|black|freez|restart|blue ?screen|reboot|shut(s|ting)? ?down|turn(s|ed|ing)? (itself )?off (by|on|during|random)|(keeps?|kept) turning off|flicker/.test(q)) {
       await p.recorder.load();
       if (p.recorder.active()) {
         await say("I'm already recording. Check back when it finishes and I'll go through what it caught.");

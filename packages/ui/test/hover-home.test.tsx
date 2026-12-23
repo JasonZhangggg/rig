@@ -74,11 +74,11 @@ describe("hover cards on Home", () => {
     render(<RigApp client={new DemoClient()} />);
     const ring = await screen.findByRole("img", { name: /^Health \d+ of 100$/ });
     fireEvent.focus(ring);
-    await waitFor(() => expect(card()).toMatch(/^Lowest scores?Startup and speed\d+/));
+    await waitFor(() => expect(card()).toMatch(/^Lowest scoresCrashes and errors\d+Startup and speed\d+/));
     fireEvent.blur(ring);
     expect(card()).toBeNull();
     cleanup();
-    expect(await hover([{ kind: "health", style: "number" }], ".f-hnum")).toMatch(/^Lowest scores?Startup and speed\d+/);
+    expect(await hover([{ kind: "health", style: "number" }], ".f-hnum")).toMatch(/^Lowest scoresCrashes and errors\d+Startup and speed\d+/);
   });
 
   it("says what an area of health takes off the score, not the score printed beside it", async () => {

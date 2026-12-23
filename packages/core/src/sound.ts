@@ -48,6 +48,9 @@ export const endpointFlow = (id: string): SoundFlow | null => {
 /** The device Windows lists for an endpoint, whose instance id Device Manager and pnputil take. */
 export const endpointDevice = (id: string) => `SWD\\MMDEVAPI\\${id}`;
 
+/** Whether a device's instance id is a microphone's: a speaker's holds {0.0.0.…} in its place. */
+export const isMicrophoneId = (id: string) => /\\MMDEVAPI\\\{0\.0\.1\./i.test(id);
+
 export const SOUND_WORDS = {
   render: { thing: "speaker", things: "Output", title: (n: string) => `Use ${n} for sound`, done: (n: string) => `Made ${n} the default speaker`, place: "Default speaker" },
   capture: { thing: "microphone", things: "Input", title: (n: string) => `Use ${n} as your microphone`, done: (n: string) => `Made ${n} the default microphone`, place: "Default microphone" },

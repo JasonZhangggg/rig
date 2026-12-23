@@ -2,13 +2,14 @@
    The whole PC as a row of tiles, then the apps the way Task Manager groups them: a row each, the icon and name, then a
    figure with a thin bar under it for the processor, memory, the drive and graphics, the sorted one in ink. A frozen app
    carries a red "Not responding" chip and a red edge. A row opens to its windows and what Rig can do about it. */
-.rn-page { gap: 22px; }
+.rn-page { --lg-gap: 22px; }
 .rn-away { margin: 0; max-width: 62ch; }
 
-.rn-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.rn-tile { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); }
+.rn-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); margin: 0; padding: 0; container-type: inline-size; overflow: hidden; list-style: none; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.rn-tile { display: grid; gap: 4px; align-content: start; padding: 14px 14px 14px 18px; box-shadow: 1px 0 0 var(--hair), 0 1px 0 var(--hair); }
+.rn-tile:last-child { box-shadow: none; }
 .rn-tile-name { color: var(--text-3); font: var(--t-label); }
-.rn-tile-fig { font: var(--t-figure); font-variant-numeric: tabular-nums; }
+.rn-tile-fig { font: var(--t-figure); font-size: clamp(19px, 2.8cqi, 28px); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rn-tile-sub { color: var(--text-2); font-size: 12px; }
 .rn-tile .rn-meter { height: 6px; }
 
@@ -18,8 +19,10 @@
 .rn-meter i.is-bad { background: var(--red); }
 @media (prefers-reduced-motion: reduce) { .rn-meter i { transition: none; } }
 
-.rn-list-box { display: grid; gap: 8px; }
-.rn-bg-h { margin: 18px 0 0; }
+.rn-list-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 8px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.rn-list-box > :is(.lg-ev-head, .rn-bg-h, .rn-foot, .lv-more) { padding-inline: 12px; }
+.rn-list-box .lg-ev-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.rn-bg-h { margin: 14px 0 4px; }
 .rn-cols, .rn-main { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 92px); align-items: center; gap: 14px; }
 .rn-cols { padding: 0 12px; color: var(--text-3); font: var(--t-label); }
 .rn-col { position: relative; height: var(--ctl-sm); padding: 0; border: 0; background: transparent; color: var(--text-3); font: var(--t-label); text-align: left; cursor: pointer; }
@@ -27,12 +30,12 @@
 .rn-col[aria-pressed="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 2px; border-radius: 1px; background: var(--text); }
 @media (hover: hover) and (pointer: fine) { .rn-col:hover { color: var(--text); } }
 
-.rn-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.rn-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .rn-row { border-radius: var(--r); box-shadow: inset 0 0 0 1px transparent; }
-.rn-row.is-open { box-shadow: inset 0 0 0 1px var(--line); background: var(--surface); }
+.rn-row.is-open { background: var(--sel); }
 .rn-row.is-hung { background: var(--red-bg); }
 .rn-row.is-gone .rn-main { opacity: .62; }
-.rn-main { width: 100%; min-height: 48px; padding: 6px 12px; border: 0; border-radius: var(--r); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rn-main { width: 100%; min-height: 40px; padding: 4px 12px; border: 0; border-radius: var(--r); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .rn-main:hover { background: var(--hover); } }
 .rn-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .rn-icon { flex: none; width: 24px; height: 24px; border-radius: var(--r-sm); object-fit: contain; }
@@ -48,6 +51,8 @@
 .rn-pri { color: var(--text-2); }
 .rn-count { font-size: 12px; }
 .rn-cell { display: grid; gap: 4px; color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* The bars are the sorted column's: four in every row were sixty on a page. */
+.rn-cell:not(.is-on) .rn-meter { display: none; }
 .rn-cell.is-on { color: var(--text); font-weight: 600; }
 .rn-cell.is-on .rn-meter i:not(.is-warn, .is-bad) { background: var(--data); }
 
@@ -64,7 +69,7 @@
 .rn-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .rn-why { margin: 0; font-size: 13px; }
 .rn-own { display: grid; gap: 6px; }
-.rn-foot { margin: 10px 0 0; font-size: 12px; }
+.rn-foot { margin: 8px 0 0; font-size: 12px; }
 
 /* The card's list of an app's open windows. */
 .cc-app { display: grid; gap: 6px; }

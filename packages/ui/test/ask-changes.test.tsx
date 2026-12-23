@@ -96,14 +96,6 @@ describe("A fix card in Ask", { timeout: 20000 }, () => {
     expect(await sheet()).toBeTruthy();
   });
 
-  it("gives the keyboard to the message box after a follow-up is asked", async () => {
-    await startupCard();
-    const next = within(screen.getByLabelText("Ask next")).getAllByRole("button")[0];
-    next.focus();
-    fireEvent.click(next);
-    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Message" }));
-  });
-
   it("shows a tall answer from its question, not scrolled past what the change does", async () => {
     const root = document.documentElement;
     let top = 0;
@@ -177,19 +169,19 @@ describe("Ask, read aloud", { timeout: 20000 }, () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await go("chat");
-    expect(await screen.findByText(/Rig can be wrong, so check what it says\. Nothing changes without your yes, and each card says whether it can be undone\./)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "New chat" }));
+    expect(await screen.findByText(/Rig can be wrong, so check what it says\. Nothing changes without your yes\./)).toBeTruthy();
   });
 });
 
 describe("Ask while Rig's AI isn't set up", { timeout: 20000 }, () => {
-  it("keeps what the person typed when a starter is pressed, and offers no follow-ups that would replace it", async () => {
+  it("keeps what the person typed when a starter is pressed", async () => {
     const client = new DemoClient();
     render(<RigApp client={client} host={{ ai: createDemoAi({ checkMs: 10, connectMs: 60, signInMs: 40 }) }} />);
     fireEvent.click(within(await screen.findByRole("dialog", { name: "How should Rig's AI run?" })).getByRole("button", { name: "Choose later" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await go("chat");
     await screen.findByRole("region", { name: "Pick how Rig's AI runs, and Rig can answer" });
-    expect(screen.queryByLabelText("Ask next")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     const box = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
@@ -222,13 +214,16 @@ describe("Stopping an answer", { timeout: 20000 }, () => {
     // While Rig writes, each word is its own span (it fades in), so the paragraph is matched whole.
     const said = (text: string) => (_: string, el: Element | null) => !!el?.matches(".msg.claude .body > p") && el.textContent === text;
     await screen.findByText(said("Let me look at your startup apps."));
-    expect(box.placeholder).toBe("Rig is answering. Type your next question, or press Stop.");
+    expect(box.placeholder).toBe("Next question");
     fireEvent.click(screen.getByRole("button", { name: "Stop answering" }));
     expect(await screen.findByRole("button", { name: "Send" })).toBeTruthy();
     expect(document.activeElement).toBe(box);
     await act(async () => go());
     expect(screen.getByText("Let me look at your startup apps.")).toBeTruthy();
     expect(screen.queryByText(/This should never show/)).toBeNull();
+    // It says it was stopped, apart from Rig's own words, and offers another try.
+    expect(screen.getByText("You stopped this answer.")).toBeTruthy();
+    expect(screen.getByText("Try again", { selector: "button" })).toBeTruthy();
     fireEvent.change(box, { target: { value: "And my fans?" } });
     fireEvent.keyDown(box, { key: "Enter" });
     expect(await screen.findByText("And my fans?", { selector: ".bubble" })).toBeTruthy();
@@ -262,16 +257,26 @@ describe("Changes after an undo", { timeout: 20000 }, () => {
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz" }));
     fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
-    const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
+    await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
     const entry = () => screen.getByRole("button", { name: /^(Undo|Redo): Set LG 27GP850/ }).closest("li") as HTMLElement;
-    expect(within(entry()).getByText("By you.")).toBeTruthy();
-    const cells = () => [...entry().querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => `${td.className}:${td.textContent}`));
-    const applied = cells();
+    expect(within(entry()).getByText(/By you\.$/)).toBeTruthy();
+    // The values are in the change's own sheet, a press on its row.
+    const values = async () => {
+      fireEvent.click(within(entry()).getByRole("button", { name: /^Set LG 27GP850 to 165 Hz/ }));
+      const sheet = await screen.findByRole("dialog");
+      const heads = [...sheet.querySelectorAll("th")].map((t) => t.textContent);
+      const cells = [...sheet.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => `${td.className}:${td.textContent}`));
+      fireEvent.keyDown(document, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      return { heads, cells };
+    };
+    const applied = (await values()).cells;
     expect(applied[0]).toEqual([expect.any(String), "before:60 Hz", "arrow:→", "after:165 Hz"]);
 
-    fireEvent.click(undo);
+    fireEvent.click(screen.getByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }));
     await screen.findByRole("button", { name: "Redo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
-    expect([...entry().querySelectorAll("th")].map((t) => t.textContent)).toEqual(["Setting", "Rig had set", "changes to", "Now"]);
-    expect(cells()[0]).toEqual([applied[0][0], "before:165 Hz", "arrow:→", "after:60 Hz"]);
+    const undone = await values();
+    expect(undone.heads).toEqual(["Setting", "Rig had set", "changes to", "Now"]);
+    expect(undone.cells[0]).toEqual([applied[0][0], "before:165 Hz", "arrow:→", "after:60 Hz"]);
   });
 });

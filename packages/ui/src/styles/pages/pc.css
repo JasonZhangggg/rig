@@ -1,7 +1,7 @@
 @import "../scene-labels.css";
 
 /* My PC: the 3D PC and the list of its parts, with clear air between them. A picked part takes the page. */
-.pc-view { --stage-h: clamp(420px, calc(100dvh - 248px), 900px); display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
+.pc-view { --stage-h: clamp(420px, calc(100dvh / var(--z) - 248px), 900px); display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
 /* The 3D view is a picture, not a section: one flat tint, no gradient. */
 /* --stage-foot keeps the parts list and labels clear of the view buttons along the bottom. */
 .stage-card { --stage-foot: 60px; position: relative; isolation: isolate; min-height: 420px; height: var(--stage-h); overflow: hidden; border-radius: calc(var(--r) + 6px);
@@ -122,13 +122,15 @@
 
 @container page (max-width: 789px) {
   .pc-view { grid-template-columns: 1fr; }
-  .pc-view { --stage-h: clamp(360px, 60dvh, 620px); gap: 28px; }
+  .pc-view { --stage-h: clamp(360px, calc(60dvh / var(--z)), 620px); gap: 28px; }
 }
 
 /* ---------- My PC tabs ---------- */
 /* My PC's head: its name with how it's doing under it, Customize at the right, then the tabs on the head's line. */
 /* The tabs end before Customize's place on every tab, so it never prints over them and they stay put as it comes and
    goes; the head draws the line, right across. */
+/* How the PC is doing, under the tabs. */
+.pc-line { margin: 0; color: var(--text-2); font-size: 15px; }
 .pc-head { box-shadow: inset 0 -1px 0 var(--line); }
 .pc-head.page-head.has-tabs > .pc-views { order: 1; flex: 1 1 100%; margin: 2px 100px 0 0; padding: 0; }
 /* Customize sits at the right end of the tab row, centred on its 40px, as Record does on Logs. It is taken out of the
@@ -216,7 +218,7 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
   .stage-card .f-marks, .stage-card .f-issue { display: none; }
   .parts-lead { display: flex; }
   /* Over the page's words, Customize is solid so it reads as its own panel. */
-  .pc-customize > .customize { width: min(300px, calc(100vw - 32px)); background: var(--glass-solid); }
+  .pc-customize > .customize { width: min(300px, calc(100vw / var(--z) - 32px)); background: var(--glass-solid); }
 }
 
 /* ---------- A part's page (PartPage.tsx) ----------
@@ -306,7 +308,7 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 /* The board's slots and the card's ports: the 3D view on seven of twelve columns, kept in view while the list beside
    it scrolls past. On a phone the view sits above the list, shorter. */
 .part-split { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; gap: 32px; }
-.part-split > .part-stage { grid-column: span 7; position: sticky; top: calc(var(--stick) + 16px); height: clamp(420px, calc(100dvh - var(--stick) - 48px), 760px); min-height: 0; }
+.part-split > .part-stage { grid-column: span 7; position: sticky; top: calc(var(--stick) + 16px); height: clamp(420px, calc(100dvh / var(--z) - var(--stick) - 48px), 760px); min-height: 0; }
 .part-split > .part-side { grid-column: span 5; min-width: 0; }
 .fp-main .stage-card.part-stage { background: var(--surface); box-shadow: var(--shadow-card); }
 
@@ -335,16 +337,13 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-side-sec { display: grid; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .part-side-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
 /* The table's card opens with its label as Home's cards do. */
+/* A button under a sentence starts where the sentence does. */
+.part-side-sec > .btn, .dust-done, .gm-memtest .btn { justify-self: start; align-self: start; }
+:is(.part-side-sec, .gm-memtest .detail-actions, .dust) > .btn:not(.primary):first-child, .part-side-sec > .btn:not(.primary), .dust > .btn.dust-done { margin-left: calc(-1 * var(--hang, 11px)); }
 .part-side > .part-side-h { display: flex; align-items: center; min-height: 44px; padding: 8px 0 4px; }
 .fp-main .card.part-side { padding-bottom: 16px; }
 .mem-cells { margin: 0; padding: 0; list-style: none; }
 .mem-cells .bu-cell { cursor: default; text-align: center; }
-/* A drive beside the 3D view is one column: its readings go under its bar. */
-/* Beside the 3D view a drive's box is one column, its used, free and life one row of three across the box's foot. */
-.part-side .sm-drive { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.part-side .sm-facts { grid-template-columns: repeat(auto-fit, minmax(min(72px, 100%), 1fr)); gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--line); }
-.part-side .sm-facts .fact { grid-template-columns: minmax(0, 1fr); padding: 0; border: 0; }
-.part-side .sm-facts .fact dd { align-items: flex-start; text-align: left; }
 .part-side .part-empty { justify-items: start; margin: 4px 0 0; text-align: left; }
 .dust { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .dust p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
@@ -372,13 +371,13 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
   /* Stacked, the twelve columns' gaps alone would be wider than a small phone. */
   .part-split { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .part-split > .part-stage, .part-split > .part-side { grid-column: auto; }
-  .part-split > .part-stage { position: relative; top: auto; height: clamp(320px, 56dvh, 520px); }
+  .part-split > .part-stage { position: relative; top: auto; height: clamp(320px, calc(56dvh / var(--z)), 520px); }
 }
 @media (max-width: 760px) {
   /* A part alone in 3D is a picture: short, so its figures start on the first screen. The board's slots and the card's
      ports are what the page is about, so they keep the room. */
-  .part-split > .part-stage { height: clamp(200px, 32dvh, 280px); }
-  .part-page:is([data-part="motherboard"], [data-part="gpu"]) .part-split > .part-stage { height: clamp(320px, 56dvh, 520px); }
+  .part-split > .part-stage { height: clamp(200px, calc(32dvh / var(--z)), 280px); }
+  .part-page:is([data-part="motherboard"], [data-part="gpu"]) .part-split > .part-stage { height: clamp(320px, calc(56dvh / var(--z)), 520px); }
   /* Picking a slot in the list brings the board back up under the bar (showOnBoard). */
   .part-split > .part-stage { scroll-margin-top: calc(var(--stick) + 4px); }
   .part-head { grid-template-columns: minmax(0, 1fr); }
@@ -407,44 +406,22 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .space-bar i::before { content: ""; position: absolute; inset: -6px -1.5px; }
 @media (hover: hover) and (pointer: fine) { .space-bar:hover i:not(:hover) { opacity: .45; } }
 
-/* The BIOS tab's controls on the board: a line on its age when it's old, then one row each, name over a sentence,
-   with its button at the row's end. Rules between rows, as in the specs card. */
-.bios-spot { display: grid; gap: 12px; max-width: 880px; margin-top: 24px; }
+/* The BIOS tab: its cards one under another, as wide as every tab's. */
+.bios-card .or-head h2 { margin: 0 0 4px; padding-inline: 10px; color: var(--text-3); font: var(--t-cap); }
+.bios-card .dv-find { min-height: 44px; }
+.bios-page { font-size: 13px; white-space: nowrap; }
+.bios-note { margin: 0; padding: 8px 10px; font-size: 13px; }
+.bios-restart { display: grid; gap: 8px; }
+.bios-restart > .restart-offer { margin: 0; padding: 10px 18px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); font-size: 13px; }
+.bios-restart > .restart-offer .btn:not(.primary) { margin-right: calc(-1 * var(--hang, 11px)); }
+@container page (max-width: 520px) {
+  .bios-restart > .restart-offer { flex-wrap: wrap; justify-content: flex-start; }
+  .bios-restart > .restart-offer .faint { flex: 1 0 100%; }
+  .bios-restart > .restart-offer .btn { flex: none; }
+  .bios-restart > .restart-offer .btn:not(.primary) { margin-inline: calc(-1 * var(--hang, 11px)) 0; }
+}
+.bios-spot { display: grid; gap: 12px; }
 .bios-age { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
-.bios-spots { display: grid; margin: 0; padding: 0; list-style: none; }
-.bios-spots li { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
-.bios-spots li:first-child { border-top: 0; padding-top: 4px; }
-.bios-spots li > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.bios-spots b { font-weight: 500; }
-.bios-spots b .faint { font-weight: 400; }
-.bios-spots li span:not(.faint) { font-size: 13px; line-height: 1.45; color: var(--text-2); }
-.bios-spots .btn { flex: none; }
-/* The BIOS tab's card (BiosCard.tsx): the version and its Ask on the heading's line, then a strip of tiles, Home's
-   figure-and-label stat with a status dot, one per setting, so the whole picture reads at a glance. Under the strip, one
-   short row per setting: its name (a chip only when it's off), why it matters with its manual page, and Show me how. */
-.bios-card { display: grid; gap: 4px; max-width: 880px; padding: 16px 20px; }
-.bios-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.bios-card .part-card-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
-.bios-ver { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.bios-ver .faint { font-weight: 400; }
-.bios-tiles { margin: 0; padding: 12px 0 16px; list-style: none; gap: 14px 36px; border-bottom: 1px solid var(--line); }
-.bios-tile b { font-variant-numeric: tabular-nums; }
-.bios-tile[data-state="off"] b { color: var(--warn); }
-.bios-tile[data-state="reading"] b { color: var(--text-3); }
-.bios-tile > .chip { color: var(--text-2); font: 500 12px/1.3 var(--font); }
-.bios-rows { display: grid; margin: 0; padding: 0; list-style: none; }
-.bios-rows li { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
-.bios-rows li:first-child { border-top: 0; }
-.bios-rows li > div:first-child { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.bios-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
-.bios-rows b { font-weight: 500; }
-.bios-why { font-size: 13px; line-height: 1.45; color: var(--text-2); }
-.bios-page { margin-left: 4px; font-size: 13px; white-space: nowrap; }
-.bios-acts { display: flex; flex: none; align-items: center; gap: 12px; }
-.bios-note { margin: 4px 0 0; font-size: 13px; }
-@container page (max-width: 528px) { .bios-rows li { flex-direction: column; align-items: flex-start; gap: 8px; } }
-.bios-restart { display: grid; gap: 8px; max-width: 880px; margin-top: 16px; }
-@container page (max-width: 528px) { .bios-spots li { flex-direction: column; align-items: flex-start; gap: 8px; } }
 
 /* Your parts (PartsEditor.tsx): one tight row per part, its kind in a narrow column, its name in a field, and its few
    links on the right, so the whole PC fits without scrolling on a laptop's screen. */
@@ -472,7 +449,8 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 /* The BIOS tab's boot mode and the memory page's memory test (BootMode.tsx, MemoryTest.tsx): a heading with its status
    chips, one plain line, then what to do. The boot mode's three steps run as a track: done green, now in ink with a
    ring, a problem red, the rest grey. */
-:is(.gm-boot, .gm-memtest) { display: grid; gap: 10px; max-width: 880px; margin-top: 24px; }
+.gm-boot { display: grid; gap: 14px; }
+.gm-memtest { display: grid; gap: 10px; max-width: 880px; margin-top: 24px; }
 .gm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .gm-head .bu-h { flex: none; }
 .gm-track { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 4px 0 2px; padding: 0; list-style: none; counter-reset: gm-step; }
@@ -495,8 +473,9 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .gm-check b { color: var(--text); font-weight: 500; }
 .gm-alert { margin: 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--look-bg); font-size: 13px; line-height: 1.45; }
 .gm-alert b { font-weight: 500; }
-.gm-after { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.gm-after { display: grid; gap: 6px; }
+.gm-boot .gm-after { padding-top: 14px; border-top: 1px solid var(--line); }
 .gm-sub { margin: 0; font-size: 14px; font-weight: 500; }
 .gm-steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
 .gm-when { margin-bottom: 12px; }
-@container page (max-width: 600px) { .gm-track { grid-template-columns: 1fr; gap: 10px; } .gm-track li::after { display: none; } }
+@container page (max-width: 600px) { .gm-track { grid-template-columns: 1fr; gap: 12px; } .gm-track li { padding: 0 0 0 28px; } .gm-track li::after { display: none; } }

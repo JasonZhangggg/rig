@@ -18,9 +18,9 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
   vi.stubGlobal("innerHeight", 880);
-  // The 3D view starts 154px down the window, under the part's name, figures and tabs.
+  // The 3D view and the list beside it start 154px down the page, under the part's name, figures and tabs.
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    const top = this.classList.contains("part-stage") ? 154 : 0;
+    const top = this.matches(".part-stage, .part-split") ? 154 : 0;
     return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON() {} } as DOMRect;
   });
 });

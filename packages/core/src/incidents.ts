@@ -3,7 +3,7 @@
 // one problem as several events (a blue screen leaves its report, Kernel-Power 41
 // and EventLog 6008 at the next boot), so they read as one problem here.
 
-import { isBlueScreen, isUnclean } from "./oneEach";
+import { explainedAs, isBlueScreen, isUnclean } from "./oneEach";
 import { type EventKind, type EventLevel, type PCEvent } from "./recordings";
 
 export type IncidentKind = "blueScreen" | "shutdown" | "hardware" | "driverReset" | "disk" | "appCrash";
@@ -13,7 +13,7 @@ const serious = (e: PCEvent) => e.level === "error" || e.level === "critical";
 /** The events that start an incident, highest rank first. An incident takes the highest-ranked kind among its events. */
 export const incidentKinds: { kind: IncidentKind; is: (e: PCEvent) => boolean }[] = [
   { kind: "blueScreen", is: (e) => isBlueScreen(e) },
-  { kind: "shutdown", is: (e) => e.kind === "shutdown" },
+  { kind: "shutdown", is: (e) => e.kind === "shutdown" && !explainedAs(e) },
   { kind: "hardware", is: (e) => e.kind === "hardware" && serious(e) },
   { kind: "driverReset", is: (e) => e.kind === "driver" },
   { kind: "disk", is: (e) => e.kind === "disk" && serious(e) },

@@ -53,7 +53,7 @@ export const MATTE = { env: 0.7, minRough: 0.4, metal: 0.8, metalEnv: 0.85, meta
  */
 export const LOOK = {
   // The light theme's values (themes.ts) until a PC view sets its theme's.
-  edgeColor: { value: new THREE.Color("#ffffff") }, edgeStrength: { value: 0.3 }, blackLevel: { value: 0.018 },
+  edgeColor: { value: new THREE.Color("#ffffff") }, edgeStrength: { value: 0.3 }, blackLevel: { value: 0.036 },
   /**
    * The inside of the case, in world units, and how much its corners hold back the room's light (0 none), set by the PC
    * view while it draws. A real case
@@ -393,6 +393,8 @@ function pipes(paths: THREE.Vector3[][], r: number, mat: THREE.Material, roundEn
 }
 
 // ---------- fans ----------
+/** Frosted plastic over a light that's off. */
+const BAND = "#5d6066";
 export interface FanLook {
   blades: number; blade: string; bladeOp?: number;
   /** Square frame color; missing for a frameless graphics card fan that sits in its shroud. */
@@ -628,7 +630,7 @@ function fanFrameGeometry(fw: number, fh: number, R: number, thick: number, size
  * so its faces have something to catch the light with; satin, not matte. Its color comes from its shape (vertexColors).
  */
 function frameMaterial(kit: Kit, color: string) {
-  const c = new THREE.Color(color), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, floor = 0.032;
+  const c = new THREE.Color(color), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, floor = 0.04;
   if (lum < 1e-4) c.setRGB(floor, floor, floor);
   else if (lum < floor) c.multiplyScalar(floor / lum);
   const m = kit.M(c, { rough: 0.22 });
@@ -684,8 +686,9 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
     back.castShadow = true; back.receiveShadow = true;
     g.add(back);
     if (look.rgb) {
-      // A frosted light ring set into the frame's lip: a soft glow, not a bright line drawn round the fan.
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(R + size * 0.012, size * 0.006, 6, 64), kit.M(look.rgb, { emissive: look.rgb, ei: 0.35, rough: 0.8 }));
+      // The frosted band a light ring is behind, unlit: Rig doesn't know whether it's on. Lit, it was a white line drawn
+      // round every fan.
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(R + size * 0.012, size * 0.01, 6, 64), kit.M(BAND, { rough: 0.8 }));
       ring.position.z = thick / 2 - 0.002;
       g.add(ring);
     }
@@ -816,30 +819,34 @@ const gpuDesigns: Record<string, GpuDesign> = {
     edge: "TUF GAMING", edgeColor: "#e4e6ea", edgeLit: 0.5, backText: "TUF GAMING", flow: true,
   },
   strix: {
-    shroud: ["#1d1e22", false, 0.6], trim: ["#9a9ea5", true, 0.5], rim: ["#4a4d53", false, 0.5], back: ["#232428", false, 0.6], bracket: ["#26272b", false, 0.5],
+    shroud: ["#2b2c31", false, 0.6], trim: ["#9a9ea5", true, 0.5], rim: ["#4a4d53", false, 0.5], back: ["#232428", false, 0.6], bracket: ["#26272b", false, 0.5],
     fins: "#959ba2", depth: 0.3, wall: 0.6, rimW: 0.032,
     fan: { blades: 11, blade: "#121315", ring: true, hub: "#121315", sticker: { text: "ROG", bg: "#121315", color: "#e04a4a" }, sweep: -0.55, fill: 0.86 },
     edge: "ROG STRIX", edgeColor: "#f2f2f2", edgeLight: "rgb", backText: "REPUBLIC OF GAMERS", flow: true,
   },
   ventus: {
-    shroud: ["#222326", false, 0.68], trim: ["#7d8187", false, 0.5], rim: ["#2b2c30", false, 0.6], back: ["#2a2b2f", false, 0.6], bracket: ["#b9bcc0", true, 0.5],
+    shroud: ["#33353a", false, 0.68], trim: ["#7d8187", false, 0.5], rim: ["#2b2c30", false, 0.6], back: ["#2a2b2f", false, 0.6], bracket: ["#b9bcc0", true, 0.5],
     fins: "#959ba2", depth: 0.33, wall: 0.48, rimW: 0.022,
     fan: { blades: 9, blade: "#18191b", pairs: true, hub: "#18191b", sticker: { text: "MSI", bg: "#18191b", color: "#d0d2d6" }, sweep: -0.6, fill: 0.78 },
     edge: "VENTUS", edgeColor: "#a4a7ac", backText: "MSI", flow: false,
   },
   fe: {
-    shroud: ["#141517", false, 0.6], trim: ["#8d9299", true, 0.45], rim: ["#8d9299", true, 0.45], back: ["#8d9299", true, 0.45], bracket: ["#9a9ea4", true, 0.5],
+    shroud: ["#1f2023", false, 0.6], trim: ["#8d9299", true, 0.45], rim: ["#8d9299", true, 0.45], back: ["#8d9299", true, 0.45], bracket: ["#9a9ea4", true, 0.5],
     fins: "#232528", depth: 0.08, wall: 0.2, rimW: 0.026,
     fan: { blades: 7, blade: "#131416", ring: true, hub: "#131416", sweep: -0.7, fill: 0.9 },
     edge: "GEFORCE RTX", edgeColor: "#f4f6f8", edgeLit: 1.4, backText: "", flow: true,
   },
   generic: {
-    shroud: ["#232427", false, 0.62], trim: ["#62656b", false, 0.5], rim: ["#38393e", false, 0.6], back: ["#3a3b3f", false, 0.6], bracket: ["#b9bcc0", true, 0.5],
+    shroud: ["#3a3c41", false, 0.62], trim: ["#62656b", false, 0.5], rim: ["#38393e", false, 0.6], back: ["#3a3b3f", false, 0.6], bracket: ["#b9bcc0", true, 0.5],
     fins: "#959ba2", depth: 0.32, wall: 0.45, rimW: 0.018,
     fan: { blades: 9, blade: "#1b1c1e", hub: "#1b1c1e", sweep: -0.55, fill: 0.8 },
     flow: false,
   },
 };
+
+/** How many slots a card's bracket fills, and where the bracket's foot and top are, in the card's frame. */
+export const gpuSlots = (s: Pick<GpuShape, "thick">) => Math.max(2, Math.ceil(mm(s.thick) / 0.2032));
+export const gpuBracket = (s: Pick<GpuShape, "thick">) => ({ y0: 0.04 - gpuSlots(s) * 0.2032, y1: 0.04 });
 
 /** Each output's opening in the bracket, mm (long side along the bracket); the card close-up draws its ports in them. */
 const outputOpening: Record<string, { w: number; h: number }> = { hdmi: { w: 14, h: 4.5 }, dp: { w: 16, h: 4.8 }, "usb-c": { w: 8.4, h: 2.6 }, dvi: { w: 37, h: 9 } };
@@ -1358,8 +1365,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   }
 
   // ---------- slot bracket at the back of the case ----------
-  const slotsH = Math.max(2, Math.ceil(T / 0.2032)) * 0.2032;
-  const yb0 = -slotsH + 0.04, yb1 = 0.04;
+  const { y0: yb0, y1: yb1 } = gpuBracket(s);
   const bracket = yz([[yb1, -0.05], [yb1, 1.2], [yb0 + 0.02, 1.2], [yb0, 1.18], [yb0, 0.02], [yb0 + 0.03, 0], [-0.12, 0], [-0.12, -0.05]]);
   const portMat = kit.M("#0f1011", { rough: 0.7 });
   const outs = s.ports?.outputs ?? [];
@@ -1574,7 +1580,7 @@ function fittingGeo(x: number, y0: number, y1: number, z: number, r: number) {
 /** A pump cap's face: smooth dark plastic with a soft sheen across it and a fine printed ring. No words: Rig rarely knows whose pump it is. */
 const capFace = () => canvasTex("pump-face", 256, 256, (g) => {
   const grad = g.createLinearGradient(40, 20, 216, 236);
-  grad.addColorStop(0, "#2b2d31"); grad.addColorStop(0.55, "#1a1b1e"); grad.addColorStop(1, "#141518");
+  grad.addColorStop(0, "#45484e"); grad.addColorStop(0.55, "#313338"); grad.addColorStop(1, "#26282c");
   g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
   g.strokeStyle = "rgba(200,204,210,0.16)"; g.lineWidth = 2; g.beginPath(); g.arc(128, 128, 96, 0, Math.PI * 2); g.stroke();
 });
@@ -1615,13 +1621,13 @@ function lf3Pump(kit: Kit) {
 
 /**
  * A liquid cooler's pump block, in the board frame on the socket: a round cap in black plastic with softly rounded
- * edges and a plain dark face, a thin ring of the PC's light let into the edge of the face, the black bracket's arms and
+ * edges and a plain dark face, a thin frosted band let into the edge of the face, the black bracket's arms and
  * steel thumb screws round its foot, the edge of its copper plate under it, and two hose fittings on a block on the side
  * toward the top of the case.
  */
 function pumpBlock(kit: Kit, c: CoolerShape) {
   const g = new THREE.Group();
-  const body = kit.M(c.color, { rough: 0.55 });
+  const body = kit.M(new THREE.Color(c.color).lerp(new THREE.Color("#9da1a8"), 0.09), { rough: 0.45 });
   g.add(cbox(0.5, 0.5, 0.04, 0.006, kit.M("#b06f45", { metal: true, rough: 0.5 }), 0, 0, 0.03));
   // Bracket arms across the corners, each held by a thumb screw
   const bracket = kit.M("#232427", { rough: 0.6 });
@@ -1640,11 +1646,11 @@ function pumpBlock(kit: Kit, c: CoolerShape) {
   // The cap, one moulding: a flared foot, the straight side, and a rounded edge that rolls over onto the face's rim
   const r = 0.3, e = 0.05, z1 = 0.46;
   const roll: [number, number][] = [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => { const a = (k * Math.PI) / 2; return [r - e + e * Math.cos(a), z1 - e + e * Math.sin(a)]; });
-  g.add(turn([[0, 0.05], [0.325, 0.05], [0.325, 0.125], [0.31, 0.15], [r, 0.165], ...roll, [0.242, z1], [0.238, z1 - 0.006], [0, z1 - 0.006]], 56, body));
+  g.add(turn([[0, 0.05], [0.312, 0.05], [0.312, 0.13], [r, 0.16], ...roll, [0.242, z1], [0.238, z1 - 0.006], [0, z1 - 0.006]], 56, body));
   const face = new THREE.Mesh(new THREE.CircleGeometry(0.232, 48), kit.M("#ffffff", { map: capFace(), rough: 0.35 }));
   face.position.z = z1 - 0.004;
   g.add(face);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.236, 0.005, 6, 64), kit.M(kit.accent, { emissive: kit.accent, ei: 0.5, rough: 0.8 }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.236, 0.007, 6, 64), kit.M(BAND, { rough: 0.8 }));
   ring.position.z = z1 - 0.004;
   g.add(ring);
   // Fittings on their block, pointing up toward the radiator
@@ -1755,7 +1761,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   // each long side pressed with a channel along its middle, and a flange over the core, top and bottom, drilled for the
   // fan screws.
   const base = new THREE.Color(c.color);
-  const rail = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.03), { rough: 0.55 });
+  const rail = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.11), { rough: 0.55 });
   const channel = kit.M(base.clone().multiplyScalar(0.7), { rough: 0.55 });
   const fl = 0.115, ft = 0.012, ch0 = top * 0.34, ch1 = top * 0.66;
   for (const s of [-1, 1]) {
@@ -1792,7 +1798,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   // End tanks: moulded blocks, wider and taller than the core, with broad chamfers all round that catch the light, and a
   // dark seam where each one's cap meets it
   const tw = wid + 0.04, seam = kit.M("#0b0c0d", { rough: 0.8 });
-  const tank = kit.M(base.clone(), { rough: 0.6 });
+  const tank = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.045), { rough: 0.6 });
   for (const s of [-1, 1]) {
     const xo = s * len / 2;
     g.add(cbox(0.065, th, tw, 0.02, tank, xo - s * 0.0325, th / 2, 0));

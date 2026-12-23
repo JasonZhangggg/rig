@@ -6,6 +6,7 @@
 @import "./lede.css";
 @import "./shell.css";
 @import "./rows.css";
+@import "./list.css";
 @import "./pages/home.css";
 @import "./pages/home-hero.css";
 @import "./pages/pc.css";
@@ -15,6 +16,9 @@
 @import "./pages/drives.css";
 @import "./pages/chat.css";
 @import "./askPanel.css";
+@import "./waiting.css";
+@import "./detail.css";
+@import "./finding.css";
 @import "./pages/lists.css";
 @import "./pages/tune.css";
 @import "./pages/history.css";

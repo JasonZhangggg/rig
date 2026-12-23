@@ -10,7 +10,7 @@ describe("attachments", () => {
     expect(attachProblem("crash.log", "", 2000)).toBeNull();
     expect(attachProblem("Screenshot.png", "image/png", 300_000)).toBeNull();
     expect(attachProblem("settings.ini", "", 100)).toBeNull();
-    expect(attachProblem("setup.exe", "application/x-msdownload", 1000)).toBe("Rig can read pictures and text files such as logs and settings files. setup.exe is neither.");
+    expect(attachProblem("setup.exe", "application/x-msdownload", 1000)).toBe("Rig can read pictures and text files, like logs and settings files. setup.exe is neither.");
     expect(attachProblem("huge.log", "text/plain", ATTACH_LIMITS.textBytes + 1)).toMatch(/^huge\.log is too big for Rig to read \(4 MB\)/);
   });
 

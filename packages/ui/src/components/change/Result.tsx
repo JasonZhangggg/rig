@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { checkStep, recipeChangeWords, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type RecipeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
+import { checkStep, DOWNLOAD_WORDS, recipeChangeWords, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type RecipeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
 import { ChangeList, nativeOf } from "./native";
 import { KeepBar, keepAsking } from "./Keep";
 import { useState } from "react";
@@ -19,6 +19,17 @@ export function AlsoChanged({ items }: { items: string[] }) {
   );
 }
 
+/** Everything Rig read about a command that ran: before and after, each place it touched, and what the script printed. */
+function AppliedRead({ reply, pcName }: { reply: Applied; pcName: string }) {
+  return (
+    <>
+      <ReadCompare before={reply.result.before} after={reply.result.after} pcName={pcName} />
+      <Fact label="What changed" note="read by Rig before and after"><TouchList label="What changed" rows={reply.result.touches} /></Fact>
+      {reply.result.output.trim() && <Printed label="The change script printed" text={reply.result.output} />}
+    </>
+  );
+}
+
 function AppliedResult({ reply, pcName, tidy, undone }: { reply: Applied; pcName: string; tidy?: boolean; undone?: ReactNode }) {
   const read = (
     <>
@@ -33,11 +44,11 @@ function AppliedResult({ reply, pcName, tidy, undone }: { reply: Applied; pcName
   return <>{read}<AlsoChanged items={reply.result.alsoChanged} />{printed}</>;
 }
 
-/** Technical details on a tidy card: closed until the person opens it. */
-export function TechFold({ open, children }: { open?: boolean; children: ReactNode }) {
+/** Technical details on a tidy card, or Details on one in the chat: closed until the person opens it. */
+export function TechFold({ open, label = "Technical details", children }: { open?: boolean; label?: string; children: ReactNode }) {
   return (
     <details className="cc-tech" open={open}>
-      <summary>Technical details</summary>
+      <summary>{label}</summary>
       <div className="cc-tech-body">{children}</div>
     </details>
   );
@@ -58,6 +69,8 @@ function NativeApplied({ step, reply, looks, undone }: { step: NativeStep; reply
 }
 
 function RolledBackResult({ reply, native, word }: { reply: RolledBack; native: boolean; word: string }) {
+  // The person's own Cancel isn't something that went wrong, and there was nothing to put back.
+  if (reply.error?.includes(DOWNLOAD_WORDS.cancelled)) return <div className="cc-first" role="status"><b>{DOWNLOAD_WORDS.cancelled}</b><p>Ask Rig again when you want it.</p></div>;
   const touches = reply.result.touches;
   const saved = touches.filter((t) => snapshotted(t.touch));
   const left = reply.left ?? [];
@@ -94,6 +107,9 @@ function Undone({ undo, readLabel, tidy, folded }: { undo: UndoReply; readLabel:
   );
 }
 
+/** The longest value shown at figure size. */
+const FIGURE_CHARS = 14;
+
 /**
  * The result first, once a change is applied: what Rig read back, before and after, for the first value that changed,
  * with a tick. The full list is further down the card. Nothing shows once it's undone, or if nothing read differently.
@@ -116,6 +132,8 @@ export function ReadBack({ step, recipe, outcome, looks }: { step: HelperStep; r
   const changed = pairs.filter((x) => x.before !== x.after);
   if (!changed.length) return null;
   const [first] = changed;
+  // A number or a word reads as a figure; anything longer is words, and is never cut short.
+  const words = first.before.length > FIGURE_CHARS || first.after.length > FIGURE_CHARS;
   return (
     <div className="cc-readback">
       <p className="cc-readback-head">
@@ -124,7 +142,7 @@ export function ReadBack({ step, recipe, outcome, looks }: { step: HelperStep; r
       </p>
       <p className="cc-readback-pair">
         <span className="cc-readback-name">{clip(first.name, 48)}</span>
-        <span className="cc-readback-values"><span className="cc-before">{clip(first.before, 16)}</span><span className="cc-arrow" aria-hidden="true">→</span><span className="sr-only"> changed to </span><b>{clip(first.after, 16)}</b></span>
+        <span className={`cc-readback-values${words ? " is-words" : ""}`}><span className="cc-before">{clip(first.before, 80)}</span><span className="cc-arrow" aria-hidden="true">→</span><span className="sr-only"> changed to </span><b>{clip(first.after, 80)}</b></span>
       </p>
     </div>
   );
@@ -144,12 +162,14 @@ export interface ResultViewProps {
   busy?: boolean;
   /** On a tidy card: what Rig read waits under Technical details. */
   tidy?: boolean;
+  /** On a card in the chat: what else goes under its Details, with everything Rig read. */
+  brief?: ReactNode;
   /** `force` puts it back even though something else changed those places since. */
   onUndo: (force?: boolean) => void;
 }
 
 /** What happened after Apply: before and after, what else changed, a rollback, and Undo with what it can reach. */
-export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply, looks, busy, tidy, onUndo }: ResultViewProps) {
+export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply, looks, busy, tidy, brief, onUndo }: ResultViewProps) {
   const a = outcome.apply;
   const [asking, setAsking] = useState(() => a.outcome === "applied" && keepAsking(a.result.keep));
   if (a.outcome === "expired") return <p className="cc-note">This card was too old to run, so nothing changed on {pcName}. Ask again and Rig will read the settings fresh.</p>;
@@ -169,7 +189,19 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
   const waiting = asking && !outcome.undo && canApply;
   return (
     <>
-      {tidy && step.kind === "command" ? (
+      {brief ? (
+        // In the chat: what else changed and what an undo did, then one Details for the rest.
+        <>
+          {step.kind === "native" && native?.part.done?.(native.op, a.result, native.look, outcome.undo?.outcome === "undone")}
+          <AlsoChanged items={a.result.alsoChanged} />
+          {outcome.undo && <Undone undo={outcome.undo} folded readLabel={readLabel} />}
+          <TechFold label="Details">
+            {brief}
+            {step.kind === "command" ? <AppliedRead reply={a} pcName={pcName} /> : native && !a.result.stopped && changes(native, a).length > 0 && <Fact label="What changed" note="read by Rig before and after"><ChangeList label="What changed" changes={changes(native, a)} /></Fact>}
+            {outcome.undo?.outcome === "undone" && <Printed label={readLabel} text={outcome.undo.printed} />}
+          </TechFold>
+        </>
+      ) : tidy && step.kind === "command" ? (
         // On a tidy card the undo's line comes first, then one Technical details for everything Rig read.
         <>
           {outcome.undo && <Undone undo={outcome.undo} tidy folded readLabel={readLabel} />}

@@ -203,6 +203,12 @@ export function restartWhen(list: UpdateList | undefined): string {
   return a ? `Windows restarts for it by itself outside your active hours, after ${clock(a.end)} and before ${clock(a.start)}, or restart when it suits you.` : "Windows restarts for it by itself outside your active hours, or restart when it suits you.";
 }
 
+/** The same in a few words, for the Safety tab's list of what to do. */
+export function restartSoon(list: UpdateList | undefined): string {
+  const a = list?.activeHours;
+  return a ? `Windows restarts by itself after ${clock(a.end)}.` : "Windows restarts by itself when you're away.";
+}
+
 // ----- An update that came right before trouble -----
 
 /** How long an installed update is offered for uninstalling: Windows itself keeps a quality update removable about that long. */
@@ -247,6 +253,33 @@ export function updateShortTitle(title: string): string {
     .replace(/,?\s+for\s+x64$/i, "")
     .trim();
   return t || title;
+}
+
+const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** Windows' device classes, as people say them. */
+const DEVICE_WORDS: Record<string, string> = { media: "sound", display: "graphics", net: "network", bluetooth: "Bluetooth", hdc: "storage", scsiadapter: "storage", printer: "printer", monitor: "screen", camera: "camera", image: "camera", mouse: "mouse", keyboard: "keyboard", firmware: "firmware", usb: "USB" };
+
+/**
+ * An update as people would say it: "December security update" for "2026-12 Cumulative Update for Windows 11…", "Realtek
+ * sound driver" for "Realtek Semiconductor Corp. - MEDIA - 6.0.9739.1". One Rig doesn't know keeps its short title.
+ */
+export function updatePlainTitle(u: { title: string; kind: UpdateKind }): string {
+  const t = u.title;
+  if (/malicious software removal/i.test(t)) return "Malware removal tool";
+  if (/security intelligence update/i.test(t)) return "Defender's virus list";
+  const m = /^(\d{4})-(\d{2})\s+(.*)$/.exec(t), month = m && MONTH[Number(m[2]) - 1];
+  if (month) {
+    if (/\.NET/i.test(t)) return `${month} .NET update`;
+    if (/preview/i.test(t)) return `${month} preview update`;
+    if (/^(security |cumulative |dynamic )*update\b/i.test(m![3])) return u.kind === "security" ? `${month} security update` : `${month} update`;
+  }
+  const d = /^(.+?) - ([A-Za-z]+) - \d[\d.]*$/.exec(t.trim());
+  if (d) {
+    const maker = d[1].replace(/,?\s+(semiconductor|corp(oration)?|inc|ltd|co|electronics|technologies|computer)\b.*$/i, "").trim();
+    const what = DEVICE_WORDS[d[2].toLowerCase()];
+    return what === "firmware" ? `${maker} firmware` : `${maker} ${what ? `${what} ` : ""}driver`;
+  }
+  return updateShortTitle(t);
 }
 
 // ----- The op -----

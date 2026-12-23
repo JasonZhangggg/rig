@@ -3,6 +3,7 @@
 
 import type { Change, ChatEvent, ChatMessage } from "./client";
 import type { ChatRequest } from "./api";
+import { answerNote } from "./chatNotes";
 import { AiUnavailable, type ReadNow, type RigAi } from "./ai";
 import { cleanAskContext } from "./askContext";
 import { cleanAttachments } from "./attachments";
@@ -46,12 +47,19 @@ export interface AiHere {
   settle(e: ChatEvent): Promise<ChatEvent>;
 }
 
+/** What a stopped answer with nothing written says on screen. */
+export const STOPPED_TEXT = "You stopped this answer.";
+
 /** What an ask sends Rig's AI: the conversation, and from the Rig app on the PC its live view (`live`). */
 export function chatRequest(machineId: string, history: ChatMessage[], live?: Omit<ChatRequest, "machineId" | "messages">): ChatRequest {
-  const messages = history.map(({ from, text, seal, context, attachments }) => {
+  const messages = history.map((m) => {
+    const { from, seal, context, attachments, at } = m;
+    // Older chats keep a stopped answer with nothing written as these words, which Rig's AI never said.
+    const text = from === "rig" && m.text === STOPPED_TEXT ? "" : m.text;
+    const note = answerNote(text === m.text ? m : { ...m, stopped: true });
     const about = from === "you" ? cleanAskContext(context) : [];
     const files = from === "you" ? cleanAttachments(attachments) : [];
-    return { from, text, ...(seal ? { seal } : {}), ...(about.length ? { context: about } : {}), ...(files.length ? { attachments: files } : {}) };
+    return { from, text, ...(seal ? { seal } : {}), ...(about.length ? { context: about } : {}), ...(files.length ? { attachments: files } : {}), ...(typeof at === "number" && Number.isFinite(at) ? { at } : {}), ...(note ? { note } : {}) };
   });
   const chatId = history.find((m) => m.from === "you")?.id;
   const downloads = [...new Set(history.flatMap((m) => (m.from === "rig" ? m.proposal?.steps ?? [] : [])).flatMap((s) => (s.kind === "native" && s.op.name === "download" ? [s.op.url] : [])))];

@@ -1,0 +1,46 @@
+/* The side sheet (components/DetailSheet.tsx): the one way a page shows more about something. */
+.detail-scrim { z-index: 48; padding: 0; place-items: stretch end; } /* Under a review sheet or a dialog opened from it (50). */
+.detail { display: flex; flex-direction: column; width: min(520px, calc(100vw / var(--z) - 64px)); height: calc(100dvh / var(--z)); background: var(--surface); box-shadow: var(--shadow-dialog); }
+/* A press on its words lands here, so the keyboard stays in the sheet. */
+.detail:focus { outline: 0; }
+.detail-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 16px 12px 24px; }
+.detail-title { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.detail-title h2 { margin: 0; font: var(--t-title); font-size: 20px; outline: 0; overflow-wrap: anywhere; }
+.detail-line { color: var(--text-2); font-size: 14px; }
+.detail-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 24px 24px; container: page / inline-size; }
+.detail-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 0 24px; padding: 12px 0 max(16px, env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+/* The page keeps its scrollbar's strip while a layer is open (base.css). The sheet ends at it and the strip takes the
+   sheet's own colour, so it reaches the window's edge with its words and Close at their full distance from it. */
+.detail-scrim { width: auto; }
+@media (min-width: 761px) {
+  :root[data-locked]:has(.detail-scrim:not([data-closing])):not(:has(.scrim:not(.detail-scrim, [data-closing]))) { background: var(--surface); }
+}
+/* A note that comes up while it's open sits over the dimmed page beside it, not over its title or its buttons. A dialog in
+   front of it puts the note back at the top (components.css), clear of that dialog. */
+@media (min-width: 761px) {
+  body:has(.detail-scrim:not([data-closing])):not(:has(.scrim:not(.detail-scrim, [data-closing]))) .toast {
+    --beside: calc(100vw / var(--z) - min(520px, calc(100vw / var(--z)) - 64px));
+    top: auto; bottom: max(24px, env(safe-area-inset-bottom, 0px)); left: calc(var(--beside) / 2); max-width: min(560px, var(--beside) - 32px);
+  }
+}
+/* A change's card in it: a tinted card on the sheet's white, not white on white. */
+.detail-body .proposal { background: var(--surface-2); }
+@keyframes detail-in { from { transform: translateX(32px); opacity: 0; } }
+@keyframes detail-out { to { transform: translateX(32px); opacity: 0; } }
+@keyframes detail-up { from { transform: translateY(40px); opacity: 0; } }
+@keyframes detail-down { to { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .detail-scrim:not([data-closing]) > .detail { animation: detail-in 220ms var(--ease-drawer); }
+  :root:not([data-motion="reduce"]) .detail-scrim[data-closing] > .detail { animation: detail-out 150ms var(--ease-out) forwards; }
+}
+@media (max-width: 760px) {
+  .detail-scrim { place-items: end stretch; }
+  .detail { width: 100%; height: auto; max-height: calc(82dvh / var(--z)); border-radius: 16px 16px 0 0; }
+  .detail-head { padding: 16px 12px 8px 16px; }
+  .detail-body { padding-inline: 16px; }
+  .detail-foot { margin-inline: 16px; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .detail-scrim:not([data-closing]) > .detail { animation-name: detail-up; }
+  :root:not([data-motion="reduce"]) .detail-scrim[data-closing] > .detail { animation-name: detail-down; }
+}

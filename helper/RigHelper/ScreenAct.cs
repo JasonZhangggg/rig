@@ -394,7 +394,17 @@ public static class ScreenAct
         return new Judged(cls, a.Via, clean, refused, asks);
     }
 
-    static JsonObject? TargetJson(JsonObject? t) => t == null ? null : new JsonObject
+    static JsonObject? TargetJson(JsonObject? t)
+    {
+        if (t == null) return null;
+        var o = TargetFacts(t);
+        // Which way a switch is now, for the card. It's part of what the nonce is of (Describe's `state`), so a switch that
+        // moves before the person answers is checked again like anything else that changed.
+        if (Can(t, "toggle") && t["state"]?.ToString() is string s && s.StartsWith('t')) o["state"] = s.StartsWith("t1", StringComparison.Ordinal) ? "on" : s.StartsWith("t0", StringComparison.Ordinal) ? "off" : "mixed";
+        return o;
+    }
+
+    static JsonObject TargetFacts(JsonObject t) => new()
     {
         ["type"] = TypeNames.GetValueOrDefault(Type(t), "Unknown"), ["kind"] = Kinds.GetValueOrDefault(Type(t), "control"), ["name"] = ScreenRules.Plain(t["name"]?.ToString()),
         ["automationId"] = ScreenRules.Plain(t["id"]?.ToString()),

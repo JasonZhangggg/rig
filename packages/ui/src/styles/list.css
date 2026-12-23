@@ -1,0 +1,42 @@
+/* ---------- A page's rows (components/PageList.tsx) ----------
+   A headline, then one white card with a hairline between rows. The whole row is the button; its state stands at its
+   end, before the chevron. Tiles are Safety's (pages/security.css). */
+.lr-sec { min-width: 0; }
+.lr-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; min-height: 28px; margin-bottom: 8px; }
+.lr-top .mt-h { margin: 0; }
+.lr-line { margin: -4px 0 12px; max-width: 72ch; color: var(--text-2); font-size: 14px; }
+.lr-rows { list-style: none; margin: 0; padding: 0; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.lr-rows > li { display: flex; align-items: center; }
+.lr-rows > li + li { border-top: 1px solid var(--hair); }
+.lr-row { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 60px; box-sizing: border-box; padding: 10px 14px 10px 20px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+div.lr-row { padding-right: 20px; }
+button.lr-row { cursor: pointer; }
+button.lr-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 12px; }
+button.lr-row:active { background: var(--sel); }
+@media (hover: hover) and (pointer: fine) { button.lr-row:hover { background: var(--hover); } }
+.lr-what { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.lr-what b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.lr-what > span { color: var(--text-2); font-size: 13px; }
+.lr-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lr-end { flex: none; max-width: 45%; font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.lr-end.is-quiet { color: var(--text-3); }
+.lr-chev { flex: none; width: 18px; height: 18px; color: var(--text-3); }
+.lr-act { flex: none; padding-right: 14px; }
+.lr-act .btn:not(.primary) { border-color: transparent; background: transparent; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { .lr-act .btn:not(.primary, :disabled):hover { background: var(--sel); } }
+.lr-what b > .chip { margin-left: 8px; vertical-align: 1px; font-weight: 500; }
+.lr-rows > li.row-new { animation: row-new 2.4s var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .lr-rows > li.row-new { animation: none; } }
+/* A row that isn't a button: a read under way, or one that failed. */
+.lr-rows > li.lr-say { min-height: 60px; box-sizing: border-box; padding: 10px 20px; color: var(--text-3); font-size: 14px; }
+.lr-say .read-failed { margin: 0; }
+/* Back to the page this was opened from. */
+.lr-back { justify-self: start; display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin: 0 0 -4px -4px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.lr-back svg { width: 16px; height: 16px; }
+@container page (max-width: 480px) {
+  .lr-row { padding-left: 16px; }
+  .lr-cut { white-space: normal; }
+}
+
+/* Four tiles go two by two where three would fit, so none is left alone on a line. */
+@container page (max-width: 860px) { .safety-tiles.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

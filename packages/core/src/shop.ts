@@ -566,7 +566,10 @@ export function shopFor(inv: Inventory, retail?: { from: string; hits: Map<strin
 }
 
 /** The price to show and add up: the real one when there is one, else the lowest demo price. */
-export const priceOf = (i: ShopItem) => i.retail?.price ?? i.offers[0].price;
+export const priceOf = (i: ShopItem): number | null => i.retail?.price ?? i.offers[0]?.price ?? null;
+
+/** The shop with its made-up prices taken out, for a real PC: a part has a price only where a real shop gave one. */
+export const realPrices = (s: Shop): Shop => ({ ...s, demo: false, items: s.items.map((i) => (i.retail ? i : { ...i, offers: [], history: [] })) });
 
 /** The photo to show: the item's own, else its listing's. */
 export const photoOf = (i: ShopItem) => i.image ?? i.retail?.image;

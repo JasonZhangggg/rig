@@ -1,6 +1,7 @@
 // "Is it my PC or my internet?": opened from Ctrl K or the Ask page, it runs the demo's check and answers in plain words.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { kvChats, memoryKV } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({
@@ -72,11 +73,17 @@ describe("Is it my PC or my internet?", () => {
   });
 
   it("starts from the Ask page's questions too, without asking the chat", async () => {
-    render(<RigApp client={new DemoClient()} />);
+    // The everyday questions show until there are chats to go back to.
+    const c = new DemoClient();
+    c.chatStore = kvChats(memoryKV());
+    c.conversation = () => [];
+    // What Rig found comes first, two at most, so this PC has one thing found and room for the everyday ones.
+    const watch = c.watch.bind(c);
+    c.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, issues: pc.issues?.filter((i) => i.id !== "crashes") }));
+    render(<RigApp client={c} />);
     await screen.findByText(/Things to look at/i);
     await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("button", { name: "New chat" }));
-    const starters = within(screen.getByRole("list", { name: "Questions to start with" }));
+    const starters = within(await screen.findByRole("list", { name: "Questions to start with" }));
     fireEvent.click(starters.getByRole("button", { name: /^Is it my PC or my internet\?/ }));
     const dialog = screen.getByRole("dialog");
     expect(await within(dialog).findByRole("heading", { name: /^Your PC's connection is fine/ })).toBeTruthy();
@@ -107,7 +114,7 @@ describe("Is it my PC or my internet?", () => {
     const links = within(chain).getAllByRole("listitem");
     expect(links.map((li) => li.querySelector(".nc-label")?.textContent)).toEqual(["Adapter", "Cable", "Router", "DNS", "Internet", "Link speed"]);
     expect(links.map((li) => li.getAttribute("data-tone"))).toEqual(["ok", "ok", "ok", "ok", "ok", "ok"]);
-    expect(links[0].getAttribute("aria-label")).toBe("Adapter: Ethernet, Realtek Gaming 2.5GbE, fine");
+    expect(links[0].getAttribute("aria-label")).toBe("Adapter: Ethernet, Intel I225-V, fine");
     expect(links[3].querySelector(".nc-sub")?.textContent).toBe("Your router");
     // Nothing fails, so no fixes lead; Rig's network fixes wait under a link.
     expect(within(dialog).queryByRole("list", { name: "Fixes to try" })).toBeNull();

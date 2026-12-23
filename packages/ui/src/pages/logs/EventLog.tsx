@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { dumpForEvent, eventTitle, logTitle, type Alert, type AskContext, type PCEvent, type RecordingInfo } from "@rig/core";
-import { Close, Icon } from "../../components/common";
-import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
+import { dumpForEvent, explainedAs, eventTitle, logTitle, type Alert, type PCEvent, type RecordingInfo } from "@rig/core";
+import { Icon } from "../../components/common";
+import { FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC, useTempText, useUI } from "../../state";
 import { useEventsRead, useOpenLog } from "../Logs";
 import { useKept } from "../../nav";
-import { Counters, CountersWait, EventRow, MINOR, type EventPick } from "./Events";
+import { BY_RIG, Counters, EventRow, EventSheet, MINOR, type EventPick } from "./Events";
 import { LogsHead } from "./Head";
 import { Loading } from "../../components/Loading";
-import { ReadFailed, readValue } from "../../reads";
+import { ReadFailed, readValue, useHoldBack } from "../../reads";
+import { useDetail } from "../../components/DetailSheet";
+import { OpenRows } from "../../components/OpenRows";
 import { blueScreen, highlights, serious } from "./summary";
-import { causeMeta, CrashCause, CrashSummary, useCrashRead } from "./CrashCause";
-import { StopsSummary } from "./Stops";
+import { causeMeta, CrashCause, CrashRow, useCrashRead } from "./CrashCause";
+import { StopsRow, useStopsSummary } from "./Stops";
+import { alertRows } from "../shared";
+import { useOpenIssue } from "../overview/widgets";
 import { clock, dayName } from "./words";
-import { askAbout } from "../../askAbout";
 
 const DAY = 864e5;
 /** How far back the log reaches: as far as Windows keeps its events here. */
@@ -58,10 +61,10 @@ const NONE: PCEvent[] = [];
 /** Everything that went wrong on the PC in the last 30 days, newest first, with new entries added as they're written. */
 export function EventLog() {
   const opened = useOpenLog();
-  const { openRecording, ask, set } = useActions();
+  const { openRecording, set } = useActions();
   const pc = useStillPC();
   const online = useAppSelector((c) => c.pc.online);
-  const data = useData("recordings", "answering");
+  const data = useData("recordings");
   const alerts = useAppSelector((c) => c.pc.alerts ?? []);
   const read = useEventsRead(EVENTS_EVERY_MS);
   // Each blue screen's likely driver, from the crash dumps Windows kept.
@@ -74,22 +77,25 @@ export function EventLog() {
   const [days, setDays] = useKept("events.days", PAGE_DAYS);
   // What was there when the log first loaded; anything after it is new, and says so for a moment.
   const known = useRef<Set<string> | null>(null);
-  // The event a source in Ask pointed at, taken once: its day shows however far the log is open, and its row comes into view.
+  // The event a source in Ask pointed at, taken once: its day shows however far the log is open, its row comes into view and its sheet opens.
   const ui = useUI();
   const [cited] = useState(() => (ui.eventAt ? eventKey(ui.eventAt) : null));
-  useEffect(() => { if (cited) set({ eventAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [detail, setDetail] = useDetail("events");
+  useEffect(() => { if (cited) { set({ eventAt: null }); setDetail(cited); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const since = Date.now() - DAYS * DAY;
   const windows = useMemo(() => (events ?? []).filter((e) => e.t >= since), [events]); // eslint-disable-line react-hooks/exhaustive-deps
   const entries = useMemo(() => {
-    const open = (r: RecordingInfo) => <button type="button" className="btn sm" onClick={() => openRecording(r.id)}>Open</button>;
+    const open = (r: RecordingInfo) => () => openRecording(r.id);
     const { by, used } = caughtBy(windows, data.recordings);
     const out: Entry[] = [];
     for (const e of windows) out.push({ key: eventKey(e), t: e.t, problem: serious(e), title: eventTitle(e), row: null, event: e, look: by.get(e) });
     for (const a of alerts) {
+      // A crash or a sudden shutdown is in the log already, as Windows wrote it.
+      if (a.kind === "stopped") continue;
       const t = Date.parse(a.since);
       if (t < since) continue;
-      out.push({ key: `a${a.id}`, t, problem: true, title: a.title, row: <AlertRow a={a} onAsk={ask} busy={data.answering} /> });
+      out.push({ key: `a${a.id}`, t, problem: true, title: a.title, row: <AlertRow a={a} /> });
     }
     for (const r of data.recordings) {
       if (used.has(r.id)) continue;
@@ -97,27 +103,30 @@ export function EventLog() {
         // A closer look at something Windows didn't log keeps a row of its own.
         const t = Date.parse(r.createdAt);
         if (t < since) continue;
-        out.push({ key: r.id, t, problem: true, title: logTitle(r), row: <Row name={logTitle(r)} title={logTitle(r)} time={clock(t)} at={new Date(t).toISOString()} mark="look"
-          meta={`Closer look, ${clock(r.startedAt)} to ${clock(r.finishedAt ?? r.endsAt ?? r.startedAt)}.`} action={open(r)} /> });
+        out.push({ key: r.id, t, problem: true, title: logTitle(r), row: <Row name={logTitle(r)} title={logTitle(r)} time={clock(t)} at={new Date(t).toISOString()}
+          meta={`Closer look, ${clock(r.startedAt)} to ${clock(r.finishedAt ?? r.endsAt ?? r.startedAt)}.`} onOpen={open(r)} /> });
       } else if (r.custom) {
         // What a custom log noted; its rows of readings are on its own page, under Recordings.
-        for (const n of r.custom.notes) if (n.t >= since) out.push({ key: `${r.id}n${n.t}`, t: n.t, problem: false, title: n.text, row: <Row name={n.text} title={n.text} time={clock(n.t)} at={new Date(n.t).toISOString()} mark="dot" meta={`Custom log: ${r.custom!.spec.label}.`} action={open(r)} /> });
+        for (const n of r.custom.notes) if (n.t >= since) out.push({ key: `${r.id}n${n.t}`, t: n.t, problem: false, title: n.text, row: <Row name={n.text} title={n.text} time={clock(n.t)} at={new Date(n.t).toISOString()} meta={`Custom log: ${r.custom!.spec.label}.`} onOpen={open(r)} /> });
       }
     }
     return out.sort((a, b) => b.t - a.t);
-  }, [windows, alerts, data.recordings, data.answering]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [windows, alerts, data.recordings]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => highlights(windows, pc.name), [windows, pc.name]);
   // How often each thing was logged in the stretch, for the rows of one that keeps happening.
   const repeats = useMemo(() => {
     const n = new Map<string, number>();
-    for (const e of windows) n.set(eventTitle(e), (n.get(eventTitle(e)) ?? 0) + 1);
+    for (const e of windows) if (!explainedAs(e)) n.set(eventTitle(e), (n.get(eventTitle(e)) ?? 0) + 1);
     return n;
   }, [windows]);
   const crashOf = (e: PCEvent) => {
     const d = blueScreen(e) ? dumpForEvent(e, causes) : undefined;
     return d?.cause ? { meta: causeMeta(d.cause), node: <CrashCause cause={d.cause} of={causes!.dumps.length} /> } : undefined;
   };
-  const timesOf = (e: PCEvent) => { const n = repeats.get(eventTitle(e)) ?? 1; return n > 1 ? `${n} times in ${DAYS} days` : undefined; };
+  const stops = useStopsSummary();
+  // The first time, the log waits for the crash dumps too, so what they say doesn't push it down.
+  const hold = useHoldBack(read, crashes);
+  const timesOf = (e: PCEvent) => { const n = explainedAs(e) ? 1 : repeats.get(eventTitle(e)) ?? 1; return n > 1 ? `${n} times in ${DAYS} days` : undefined; };
 
   if (events != null && !known.current) known.current = new Set(entries.map((e) => e.key));
   if (opened) return opened;
@@ -126,54 +135,67 @@ export function EventLog() {
   // A count narrows the log to one thing Windows logged, or the minor entries; pressing it again shows everything.
   const group = groups.find((g) => g.key === pick);
   const inGroup = group ? new Set(group.events) : null;
-  const list = group ? entries.filter((e) => e.event && inGroup!.has(e.event)) : pick === MINOR ? entries.filter((e) => e.event && !e.problem) : entries;
-  const pickLabel = group ? group.short : pick === MINOR ? "Minor" : null;
+  const list = group ? entries.filter((e) => e.event && inGroup!.has(e.event)) : pick === BY_RIG ? entries.filter((e) => !e.event && e.problem) : pick === MINOR ? entries.filter((e) => e.event && !e.problem) : entries;
   const byDays = byDay(list);
   const citedDay = cited ? byDays.findIndex((g) => g.list.some((en) => en.key === cited)) : -1;
   const shown = byDays.slice(0, Math.max(days, citedDay + 1));
   const older = byDays.slice(shown.length).reduce((n, g) => n + g.list.length, 0);
 
+  const problems = entries.filter((e) => e.problem).length, blue = windows.some(blueScreen), top = blue ? causes?.top : undefined;
+  const sheet = detail ? entries.find((e) => e.key === detail) : undefined;
+  if (events == null || hold) {
+    return (
+      <div className="page lg-page lv-page">
+        <LogsHead />
+        <section className="lv-feed" aria-label="Log" aria-busy="true">
+          <h2 className="mt-h">Log</h2>
+          <div className="lv-card"><Loading rows={5} shape="event">Reading the logs…</Loading></div>
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="page lg-page lv-page">
       <LogsHead />
-      {events == null && <CountersWait />}
-      {windows.length > 0 && <StopsSummary events={windows} />}
-      {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
-      {causes && windows.some(blueScreen) && <CrashSummary view={causes} />}
-      {/* More than one blue screen most likely has something to say, so its line keeps its place while the dumps are read. */}
-      {crashes.state === "reading" && windows.filter(blueScreen).length > 1 && <Loading className="cz is-reading">Reading the crash dumps Windows kept…</Loading>}
-      <section className="lv-feed" aria-labelledby="lv-feed-h">
-        <div className="lg-ev-head">
-          <h2 id="lv-feed-h" className="lg-h">Log</h2>
-          {pickLabel && <button type="button" className="chip no-dot lg-chip" aria-label={`Remove filter: ${pickLabel}`} onClick={() => { setPick(null); setDays(PAGE_DAYS); }}>{pickLabel}<span aria-hidden="true"><Close size={14} /></span></button>}
-          {/* What keeps the list current, beside the list it's about. */}
+      <section className="lv-feed" aria-label="Log">
+        <div className="lv-top">
+          <h2 className="mt-h">{read.state === "failed" ? "Log" : problems ? `${problems} ${problems === 1 ? "problem" : "problems"} in the last ${DAYS} days` : `Nothing went wrong in the last ${DAYS} days`}</h2>
+          {/* What keeps the list current, beside what it says. */}
           {online ? read.state === "read" && !read.failed && <span className="lv-badge on">Live</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
         </div>
-        {/* Everything arrives at once, so rows never push each other down as the log is read. */}
-        {events == null ? <Loading rows={5} shape="event">Reading the logs…</Loading>
-          : <>
-            {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
-            <ReadFailed read={read} what="the event log" chart={read.state === "failed"} />
-            {/* A new filter fades its list in, so the swap reads as one list changing, not the page jumping. */}
-            <div key={pick ?? ""} className="lv-list">
-              {list.length === 0 ? read.state !== "failed" && (
-                // A quiet month is good news, so it reads as one: a tick, then the words.
-                <p className="lv-none"><span className="lv-none-mark"><Icon d="M5 10.5 8.5 14 15 6.5" /></span>{`Nothing logged on ${pc.name} in the last 30 days.`}</p>
-              )
-                : shown.map((g) => (
-                  <section key={g.day} className="ev-group" aria-label={g.day}>
-                    <DayLabel day={g.day} count={g.list.length} one="entry" many="entries" />
-                    <Rows timeline>
-                      {g.list.map((en) => en.event
-                        ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} crash={crashOf(en.event)} fresh={fresh(en.key)} cited={en.key === cited} caught={en.look && <CaughtLink look={en.look} title={eventTitle(en.event)} onOpen={openRecording} />} />
-                        : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
-                    </Rows>
-                  </section>
-                ))}
-            </div>
-          </>}
-        {older > 0 && <button type="button" className="f-link lv-more" onClick={() => setDays(days + PAGE_DAYS)}>Show older ({older})</button>}
+        {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
+        <ReadFailed read={read} what="the event log" chart={read.state === "failed"} />
+        {(stops || top) && (
+          <div className="dv-card rows-card todo-card lv-look">
+            <OpenRows label="What stands out">
+              {stops && <StopsRow stops={stops} main />}
+              {top && <CrashRow top={top} main={!stops} />}
+            </OpenRows>
+          </div>
+        )}
+        {windows.length > 0 && <Counters groups={groups} events={windows} rig={entries.filter((e) => !e.event && e.problem).length} pick={pick} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
+        {blue && causes?.dumpsOff && !top && <p className="faint lv-off">Windows keeps no crash dump at a blue screen, so Rig can't tell which driver caused one.</p>}
+        {list.length === 0 ? read.state !== "failed" && (
+          // A quiet month is good news, so it reads as one: a tick, then the words.
+          <p className="lv-none"><span className="lv-none-mark"><Icon d="M5 10.5 8.5 14 15 6.5" /></span>{`Nothing logged on ${pc.name} in the last ${DAYS} days.`}</p>
+        ) : (
+          // A new filter fades its list in, so the swap reads as one list changing, not the page jumping.
+          <div key={pick ?? ""} className="lv-card lv-list">
+            {shown.map((g) => (
+              <section key={g.day} className="ev-group" aria-label={g.day}>
+                <p className="rows-day">{g.day}{g.list.length > 1 && <span>{g.list.length} entries</span>}</p>
+                <Rows>
+                  {g.list.map((en) => en.event
+                    ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} cause={crashOf(en.event)?.meta} fresh={fresh(en.key)} cited={en.key === cited} onOpen={() => setDetail(en.key)} />
+                    : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
+                </Rows>
+              </section>
+            ))}
+            {older > 0 && <button type="button" className="f-link lv-more" onClick={() => setDays(days + PAGE_DAYS)}>Show older ({older})</button>}
+          </div>
+        )}
       </section>
+      {sheet?.event && <EventSheet key={sheet.key} e={sheet.event} crash={crashOf(sheet.event)?.node} look={sheet.look} onClose={() => setDetail(null)} />}
     </div>
   );
 }
@@ -185,24 +207,21 @@ function byDay(list: Entry[]) {
   return out;
 }
 
-/** The link from an event to what caught it, named for what it opens: a closer look Rig took, or a recording. */
-function CaughtLink({ look, title, onOpen }: { look: RecordingInfo; title: string; onOpen: (id: string) => void }) {
-  const word = look.id.startsWith("bg-a-") ? "Closer look" : "Recording";
-  return <button type="button" className="btn ghost sm" aria-label={`${word}: ${title}`} onClick={() => onOpen(look.id)}>{word}</button>;
-}
-
 /** Marks a row that came in while the page was open, so the eye finds it. */
 function FreshRow({ fresh, children }: { fresh: boolean; children: ReactNode }) {
   return <FreshCtx.Provider value={fresh}>{children}</FreshCtx.Provider>;
 }
 
 /** A problem Rig is watching that's still going on, like a part running hot. */
-function AlertRow({ a, onAsk, busy }: { a: Alert; onAsk: (q: string, opts: { about: AskContext[] }) => void; busy: boolean }) {
+function AlertRow({ a }: { a: Alert }) {
   const t = Date.parse(a.since);
   const inUnit = useTempText();
+  const openIssue = useOpenIssue();
+  const issues = useAppSelector((c) => c.pc.issues);
+  const [row] = alertRows([a], issues);
   return (
     <Row name={inUnit(a.title)} title={inUnit(a.title)} time={clock(t)} at={a.since} mark="look" markLabel="Still going"
       meta={`Still going. ${inUnit(a.detail)}`}
-      action={a.ask ? <button type="button" className="btn sm" disabled={busy} aria-label={`Ask about this: ${a.title}`} onClick={() => onAsk(a.ask!, { about: [askAbout.finding(a)] })}>Ask</button> : undefined} />
+      onOpen={() => openIssue(row)} />
   );
 }

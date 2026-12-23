@@ -183,8 +183,8 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
   it("shows each screen's size and refresh rate, and runs one at its fastest rate once the change is approved", async () => {
     await openCard();
     const dp = group("DisplayPort (3)");
-    // The group's count warms so a slow screen shows with the group folded.
-    expect(within(dp).getByText("1 of 3 in use").classList.contains("is-warm")).toBe(true);
+    // Nothing's wrong with the output, so its count stays plain.
+    expect(within(dp).getByText("1 of 3 in use").classList.contains("is-warm")).toBe(false);
     expect(screenLine(dp, "LG 27GP850")).toBe("2560 × 1440 at 60 Hz. It can run at 165 Hz, which looks smoother in games and when scrolling.");
     // A screen already at its best has no button, and its output carries no mark.
     const hdmi = group("HDMI");

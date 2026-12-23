@@ -1,4 +1,4 @@
-// Drivers on the Devices tab and the graphics card's page, from the demo PCs. Atlas's RTX 4070 SUPER got 565.90 two
+// Drivers in the Devices tab's sheets and on the graphics card's page, from the demo PCs. Atlas's RTX 4070 SUPER got 565.90 two
 // days before the first of its two graphics resets, and 560.94 and 556.12 are still in the driver store; its network
 // and Bluetooth drivers each have one older version there too.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -20,8 +20,21 @@ afterEach(() => { cleanup(); DemoClient.pace = pace; });
 async function openDevices(client = new DemoClient()) {
   location.hash = "devices";
   render(<RigApp client={client} />);
-  await screen.findByRole("heading", { level: 2, name: "Drivers" }, { timeout: 4000 });
+  await screen.findByRole("heading", { level: 3, name: "Drivers" }, { timeout: 4000 });
   return client;
+}
+const drivers = () => within(screen.getByRole("region", { name: "Drivers" }));
+/** The graphics card's page at its driver, from the Devices tab's line for it. */
+async function openCard(client = new DemoClient()) {
+  await openDevices(client);
+  fireEvent.click(await screen.findByRole("button", { name: "See the driver" }, { timeout: 4000 }));
+  await waitFor(() => expect(location.hash).toBe("#pc/gpu"));
+  return client;
+}
+/** The sheet for the old versions Windows keeps. */
+async function openOld() {
+  fireEvent.click(drivers().getByText("Older versions Windows keeps"));
+  return within(await screen.findByRole("region", { name: "Remove old versions" }));
 }
 
 const gpu = async () => within(await screen.findByRole("region", { name: "NVIDIA GeForce RTX 4070 SUPER driver" }, { timeout: 4000 }));
@@ -40,10 +53,24 @@ async function apply(where: ReturnType<typeof within>) {
 }
 
 describe("drivers on the Devices tab", () => {
-  it("leads with the graphics driver that changed before new resets, with its version now, its line of versions and Roll back", async () => {
+  it("lists each device's driver in a line, and opens its versions and Roll back beside it", async () => {
     await openDevices();
+    expect(drivers().getAllByRole("listitem").map((li) => li.textContent)).toEqual(["NVIDIA GeForce RTX 4070 SUPER565.90", "Intel Ethernet Controller I225-V2.1.4.3", "Intel Wireless Bluetooth23.60.5.1", "Realtek USB Audio6.3.9600.2355"]);
+    expect(drivers().getByText("4 versions, 2.8 GB")).toBeTruthy();
+    fireEvent.click(drivers().getByText("Intel Ethernet Controller I225-V"));
+    const sheet = within(await screen.findByRole("dialog", { name: "Intel Ethernet Controller I225-V" }));
+    expect(line(sheet)).toEqual(["1.1.4.43 Older, kept by Windows", "2.1.4.3 In use"]);
+    expect(sheet.getByRole("button", { name: "Roll back to 1.1.4.43…" })).toBeTruthy();
+    expect(sheet.getByText("Rig only uses drivers Windows already has. It never downloads one.")).toBeTruthy();
+  }, 20_000);
+
+  it("says crashes began after the graphics driver changed, and opens the card's page at it, with Roll back", async () => {
+    const seen = vi.fn();
+    Element.prototype.scrollIntoView = seen;
+    await openCard();
     const g = await gpu();
-    // In the amber box first, before the list of the rest.
+    // Brought into view: it can sit below the window's edge.
+    await waitFor(() => expect(seen.mock.contexts.some((el) => (el as HTMLElement).className === "drv-part")).toBe(true));
     expect(g.getByText(/^Driver changed .*, then new crashes$/)).toBeTruthy();
     expect(g.getByText("Crashes started a day after 565.90 went in. 4 since. Going back to the version before is a quick test.")).toBeTruthy();
     // Both blue screens' dumps point at this driver too.
@@ -51,18 +78,11 @@ describe("drivers on the Devices tab", () => {
     expect(g.getByText("565.90", { selector: ".drv-num" })).toBeTruthy();
     expect(g.getByText(/^Released by NVIDIA on Oct 22, 2026\. Installed on this PC on /)).toBeTruthy();
     expect(line(g)).toEqual(["556.12 Older, kept by Windows", "560.94 Older, kept by Windows", "565.90 In use"]);
-    const back = g.getByRole("button", { name: "Roll back to 560.94…" });
-    expect(back.className).toBe("btn primary sm");
-    // The rest are rows, each with its kind and version, and how many older versions the store has.
-    const rows = within(screen.getByRole("list", { name: "Drivers" }));
-    expect(rows.getByText("Intel(R) Ethernet Controller I226-V")).toBeTruthy();
-    expect(rows.getAllByText("1 older")).toHaveLength(2);
-    expect(screen.getByText("4 older versions kept by Windows, 2.8 GB")).toBeTruthy();
-    expect(screen.getByText("Rig only uses drivers Windows already has. It never downloads one.")).toBeTruthy();
+    expect(g.getByRole("button", { name: "Roll back to 560.94…" }).className).toBe("btn primary sm");
   }, 20_000);
 
   it("rolls back on Rig's card with the version now and after, and Undo goes forward again", async () => {
-    const client = await openDevices();
+    const client = await openCard();
     const g = await gpu();
     fireEvent.click(g.getByRole("button", { name: "Roll back to 560.94…" }));
     const card = within(await g.findByRole("region", { name: "Switches a driver to another version" }, { timeout: 4000 }));
@@ -91,8 +111,7 @@ describe("drivers on the Devices tab", () => {
 
   it("removes old versions no device uses, keeping the roll back one and a copy for undo unless told not to", async () => {
     const client = await openDevices();
-    fireEvent.click(screen.getByRole("button", { name: "Remove old versions…" }));
-    const panel = within(screen.getByRole("region", { name: "Remove old versions" }));
+    const panel = await openOld();
     const boxes = panel.getAllByRole("checkbox") as HTMLInputElement[];
     const items = within(panel.getByRole("list", { name: "Old versions" })).getAllByRole("listitem");
     // Newest first per driver: the version a roll back goes to stays unticked and says why.
@@ -104,27 +123,30 @@ describe("drivers on the Devices tab", () => {
     expect(panel.getByRole("meter", { name: "Old versions picked to remove" }).getAttribute("aria-valuetext")).toBe("1.4 GB of 2.8 GB");
     const keep = boxes[boxes.length - 1];
     expect(keep.checked).toBe(true);
+    // With none picked there's nothing to remove, and no "Remove 0 old versions".
+    fireEvent.click(within(items[1]).getByRole("checkbox"));
+    expect((panel.getByRole("button", { name: "Remove old versions…" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(panel.queryByText(/^Frees/)).toBeNull();
+    fireEvent.click(within(items[1]).getByRole("checkbox"));
     fireEvent.click(panel.getByRole("button", { name: "Remove 1 old version…" }));
     const card = within(await panel.findByRole("region", { name: "Removes an old driver version" }, { timeout: 4000 }));
     await card.findByText("1 in the store, 1.4 GB", {}, { timeout: 4000 });
     expect(card.getByText("Check first")).toBeTruthy();
     expect(card.getByText(/keeps a copy of each in its own folder first, so Undo can add them back/)).toBeTruthy();
     await apply(card);
-    await waitFor(() => expect(screen.getByText("3 older versions kept by Windows, 1.4 GB")).toBeTruthy(), { timeout: 4000 });
+    await waitFor(() => expect(screen.getByText("3 versions, 1.4 GB")).toBeTruthy(), { timeout: 4000 });
     // The card stays on what it removed after the read refreshes, with its result and Undo, not a card for nothing.
     const result = within(screen.getByRole("region", { name: "Removes an old driver version" }));
     expect(result.getByText("Applied")).toBeTruthy();
     expect(result.getByRole("button", { name: /^Undo/ })).toBeTruthy();
     expect(screen.queryByText("Rig won't make this change")).toBeNull();
-    expect(line(await gpu())).toEqual(["560.94 Older, kept by Windows", "565.90 In use"]);
     const done = (await client.changes("demo-atlas"))[0];
     expect(done.title).toBe("Removed an old driver version");
   }, 20_000);
 
   it("without a copy, the removal is Rig's strongest card: it says it can't be undone and asks for the word", async () => {
     await openDevices();
-    fireEvent.click(screen.getByRole("button", { name: "Remove old versions…" }));
-    const panel = within(screen.getByRole("region", { name: "Remove old versions" }));
+    const panel = await openOld();
     fireEvent.click(panel.getByRole("checkbox", { name: /Keep a copy so this can be undone/ }));
     fireEvent.click(panel.getByRole("button", { name: "Remove 1 old version…" }));
     const card = within(await panel.findByRole("region", { name: "Removes an old driver version" }, { timeout: 4000 }));

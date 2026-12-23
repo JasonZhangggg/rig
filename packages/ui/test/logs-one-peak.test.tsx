@@ -60,6 +60,21 @@ describe("The week's hottest", () => {
     expect({ rowUnder, lookUnder }).toEqual({ rowUnder: under, lookUnder: under });
   });
 
+  it("counts the same seven days in the story and in every sensor, early on the day after the hottest one left the week", { timeout: 30000 }, async () => {
+    // A Wednesday morning: the demo's hot evening was the Wednesday before, under seven times 24 hours ago but not in this week.
+    vi.setSystemTime(new Date(2026, 11, 23, 7));
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("logs");
+    const readings = await screen.findByRole("region", { name: "Readings" });
+    const story = await within(readings).findByRole("region", { name: /^A normal week/ });
+    const hottest = degrees(within(story).getByLabelText("This week against the week before").textContent!, /Hottest(\d+)°/);
+    fireEvent.click(within(readings).getByRole("switch", { name: "All sensors" }));
+    const parts = await within(readings).findByRole("region", { name: "Parts" });
+    const row = within(parts).getAllByRole("button").find((b) => /^Graphics card/.test(b.textContent!))!;
+    expect(degrees(row.textContent!, /Highest (\d+)°C/)).toBe(hottest);
+  });
+
   it("draws the week's chart up to the highest its table says", () => {
     const t0 = Date.now() - 7 * 864e5;
     const sensors = [{ id: "g", hw: "gpu" as const, hwName: "", type: "temperature" as const, name: "GPU Core", part: "gpu" }];

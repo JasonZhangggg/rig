@@ -1,8 +1,8 @@
-// Screens, on My PC's Devices tab: the screens drawn to scale where Windows has them, the main one marked, and for the
-// one picked its resolution, refresh rate, scale, HDR, whether it's the main screen and where it sits, each as now and
-// a choice. Picking another value opens Rig's card for the `display` op (packages/core/src/screens.ts) under the rows:
-// it reads first, runs once approved, and then asks "Keep these settings? Going back in 15 s", so a screen that goes
-// black comes back by itself. Only in the Rig app on the PC itself: the website can't read or change screens.
+// A screen's side sheet on My PC's Devices tab: the screens drawn to scale where Windows has them, when there are
+// several, and this one's resolution, refresh rate, scale, HDR, whether it's the main screen and where it sits, each as
+// now and a choice. Picking another value opens Rig's card for the `display` op (packages/core/src/screens.ts) under the
+// rows: it reads first, runs once approved, and then asks "Keep these settings? Going back in 15 s", so a screen that
+// goes black comes back by itself. Only in the Rig app on the PC itself: the website can't read or change screens.
 
 import { useState } from "react";
 import {
@@ -10,11 +10,10 @@ import {
   type DisplayOp, type HelperStep, type ScreenInfo, type ScreensRead, type Side,
 } from "@rig/core";
 import { RecipeCard } from "../../components/change";
-import { ReadFailed, readValue, useRead, type Read } from "../../reads";
+import { useRead, type Read } from "../../reads";
 import { useActions } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { OpenButton, OpenCard } from "../../components/InPlace";
-import { Loading } from "../../components/Loading";
 
 const op = (o: Omit<DisplayOp, "name"> & { set: DisplayOp["set"] }): HelperStep => ({ kind: "native", op: { name: "display", ...o } as DisplayOp });
 
@@ -25,37 +24,20 @@ export function useScreens(): Read<ScreensRead> {
   return useRead<ScreensRead>("screens", here && !!client.previewStep && !!client.applyStep && client.screens && ((id) => client.screens!(id)));
 }
 
-export function ScreensSection({ read }: { read: Read<ScreensRead> }) {
-  const [pick, setPick] = useState<string | null>(null);
+/** A screen's line in its card: "60 of 165 Hz" when it could be smoother. */
+export const screenState = (s: ScreenInfo) => { const fast = fastestHere(s); return fast > s.hz && fast >= 75 ? `${s.hz} of ${fast} Hz` : `${s.hz} Hz`; };
+
+export function ScreenBody({ s, screens, onPick, onChanged }: { s: ScreenInfo; screens: ScreenInfo[]; /** Shows another screen in this one's place. */ onPick: (name: string) => void; onChanged: () => void }) {
   const [open, setOpen] = useState<{ step: HelperStep; title: string } | null>(null);
-  if (read.state === "off") return null;
-  const screens = readValue(read)?.screens;
-  if (!screens?.length) {
-    return (
-      <section className="scr" aria-labelledby="scr-h" aria-busy={read.checking}>
-        <h2 id="scr-h" className="mt-h">Screens</h2>
-        {read.state !== "failed" && (screens ? <p className="muted">Windows doesn't show a screen right now.</p> : <Loading>Reading where your screens sit and what they can do…</Loading>)}
-        <ReadFailed read={read} what="the screens" />
-      </section>
-    );
-  }
-  const main = screens.find((s) => s.primary) ?? screens[0];
-  const s = screens.find((d) => d.name === pick) ?? main;
+  const main = screens.find((d) => d.primary) ?? screens[0];
   const choose = (step: HelperStep, title: string) => setOpen({ step, title });
   const setting = open?.step.kind === "native" && open.step.op.name === "display" ? open.step.op.set : null;
   const many = screens.length > 1;
   return (
-    <section className="scr" aria-labelledby="scr-h">
-      <div className="scr-top">
-        <h2 id="scr-h" className="mt-h">Screens</h2>
-        <span className="chip info no-dot">{many ? `${screens.length} screens · main: ${main.name}` : main.name}</span>
-      </div>
-      <ReadFailed read={read} what="the screens" />
-      <Map screens={screens} picked={s.name} onPick={(n) => { setPick(n); setOpen(null); }} />
-      {many && <p className="faint scr-hint">Drawn to scale, where Windows has them. Pick a screen to change it.</p>}
+    <div className="dv-sheet">
+      {many && <Map screens={screens} picked={s.name} onPick={onPick} />}
       <div className="scr-panel" role="group" aria-label={`${s.name} settings`}>
-        <p className="scr-name">{s.name}{s.primary && <span className="chip info no-dot">Main</span>}{s.internal && <span className="chip quiet no-dot">Built in</span>}</p>
-        {screenNotes(s).map((n) => <p key={n.what} className="scr-note">{n.text}</p>)}
+        {screenNotes(s).map((n) => <p key={n.what} className="muted">{n.text}{n.what === "refresh" && " Your cable has to carry it: DisplayPort, or HDMI 2.0 or newer."}</p>)}
         <dl className="scr-rows">
           <Resolution s={s} onChoose={choose} />
           <Rate s={s} onChoose={choose} />
@@ -74,14 +56,15 @@ export function ScreensSection({ read }: { read: Read<ScreensRead> }) {
           )}
           {many && <Place s={s} screens={screens} onChoose={choose} />}
         </dl>
+        {s.hdr === "off" && <p className="muted">Turn HDR on if you play or watch HDR. Leave it off if the desktop looks washed out with it.</p>}
       </div>
       {open && (
         <OpenCard id="scr-card" className="scr-card">
           <RecipeCard key={JSON.stringify(open.step)} step={open.step} title={open.title} why="You chose it on the Devices tab's Screens."
-            onClose={() => setOpen(null)} onChanged={read.again} />
+            onClose={() => setOpen(null)} onChanged={onChanged} />
         </OpenCard>
       )}
-    </section>
+    </div>
   );
 }
 

@@ -1,6 +1,5 @@
-// The board's BIOS tab, under the BIOS card: the system disk's layout (MBR or GPT) as a three-step track to Secure Boot
-// and Windows 11. The BIOS card's Boot mode tile already says UEFI or legacy, so this card doesn't, and it shows nothing
-// once the PC starts the modern way from a GPT disk. When Windows starts the older way from an MBR disk, Rig converts
+// The board's BIOS tab, in the sheet the Boot mode row opens: the system disk's layout (MBR or GPT) as a three-step track
+// to Secure Boot and Windows 11. The row only opens it while there's something to do (`switchesBoot`). When Windows starts the older way from an MBR disk, Rig converts
 // the disk to GPT on its red card, and gives the BIOS steps for the rest with the board manual's page.
 import { useEffect, useState } from "react";
 import { bootDiskLine, bootState, UEFI_MANUAL_WORDS, UEFI_STEPS, type BootDiskRead, type BootState, type HelperStep } from "@rig/core";
@@ -8,6 +7,7 @@ import { RecipeCard } from "../../components/change";
 import { PageLink } from "../../manuals/manualFacts";
 import { readValue, useRead } from "../../reads";
 import { useActions, useApp, useMachineWord } from "../../state";
+import { DetailSheet } from "../../components/DetailSheet";
 import { ChangeDialog } from "../../components/ChangeDialog";
 
 /** The board manual's page for the boot mode setting, by the setting's own words, likeliest first. */
@@ -37,7 +37,10 @@ const TRACK: Record<Exclude<BootState, "unknown" | "ready">, [Mark, Mark, Mark]>
   switch: ["is-done", "is-now", "is-next"],
 };
 
-export function BootMode() {
+/** Whether getting to UEFI takes steps from here: converting the disk, or the BIOS once that's done. */
+export const switchesBoot = (read: BootDiskRead | null | undefined) => { const s = bootState(read ?? null); return s !== "unknown" && s !== "ready"; };
+
+export function BootMode({ onClose }: { onClose: () => void }) {
   const { client, ask } = useActions();
   const { pc } = useApp();
   const word = useMachineWord();
@@ -53,12 +56,23 @@ export function BootMode() {
   const sealed = read.encryption === "on" || read.encryption === "not known";
   const canApply = client.caps.applyChanges && !!client.previewStep;
   const [m1, m2, m3] = TRACK[state];
+  const steps = (
+    <>
+      <ol className="gm-steps">{UEFI_STEPS.map((s) => <li key={s}>{s}</li>)}</ol>
+      <p className="bu-note">
+        {page ? <>Your board's manual shows it: <PageLink manualId={page.manualId} page={page.page} />. </> : null}
+        {legacy && "Windows started the older way, so it can't open the BIOS for you: press the key as the PC starts."}
+      </p>
+      {state === "switch" && (
+        <div className="detail-actions">
+          <button type="button" className="btn primary sm" onClick={() => ask(`I converted my system disk to GPT. Give me the exact steps on my board to switch the BIOS to UEFI (CSM off) and then turn on Secure Boot.`, { fresh: true })}>Show me how on my board</button>
+        </div>
+      )}
+    </>
+  );
   return (
-    <section className="gm-boot" aria-labelledby="gm-boot-h">
-      <div className="gm-head">
-        <h3 id="gm-boot-h" className="bu-h">System disk</h3>
-        <span className="chip info no-dot">{disk.style.toUpperCase()} disk</span>
-      </div>
+    <DetailSheet title="Switch to UEFI" line={`System disk: ${disk.style.toUpperCase()}`} onClose={onClose}>
+      <div className="gm-boot">
       <p className="bu-note">{bootDiskLine(state, word)}</p>
       <ol className="gm-track" aria-label="Steps to Secure Boot and Windows 11">
         <li className={m1}><b>Disk to GPT</b><span>{state === "convert" || state === "blocked" ? `Disk ${disk.number}${disk.name ? `, ${disk.name}` : ""}: MBR` : "GPT"}</span><span className="faint">Rig, with Windows' converter</span></li>
@@ -87,26 +101,13 @@ export function BootMode() {
           </div>
         </>
       )}
-      {(state === "convert" || state === "switch") && (
-        <div className="gm-after">
-          <h4 className="gm-sub">{state === "switch" ? "Next: switch the BIOS to UEFI" : "Right after converting: switch the BIOS to UEFI"}</h4>
-          <ol className="gm-steps">{UEFI_STEPS.map((s) => <li key={s}>{s}</li>)}</ol>
-          <p className="bu-note">
-            {page ? <>Your board's manual shows it: <PageLink manualId={page.manualId} page={page.page} />. </> : null}
-            {legacy && "Windows started the older way, so it can't open the BIOS for you: press the key as the PC starts."}
-          </p>
-          {state === "switch" && (
-            <div className="detail-actions">
-              <button type="button" className="btn primary sm" onClick={() => ask(`I converted my system disk to GPT. Give me the exact steps on my board to switch the BIOS to UEFI (CSM off) and then turn on Secure Boot.`, { fresh: true })}>Show me how on my board</button>
-            </div>
-          )}
-        </div>
-      )}
+      {(state === "convert" || state === "switch") && <div className="gm-after"><h3 className="gm-sub">{state === "switch" ? "Next: switch the BIOS to UEFI" : "Right after converting: switch the BIOS to UEFI"}</h3>{steps}</div>}
       {open && (
         <ChangeDialog label="Boot mode" title="Convert the system disk to GPT" sub="Step 1 of 3 toward Secure Boot and Windows 11. Steps 2 and 3 are yours, in the BIOS." onClose={() => setOpen(false)}>
           <RecipeCard step={step} title="Converted the system disk to GPT" why="You chose Convert to GPT on the motherboard's BIOS tab." place={`On ${pc.name}, disk ${disk.number}`} onClose={() => setOpen(false)} onChanged={from.again} />
         </ChangeDialog>
       )}
-    </section>
+      </div>
+    </DetailSheet>
   );
 }

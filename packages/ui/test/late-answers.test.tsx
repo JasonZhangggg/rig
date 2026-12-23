@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import { pausedLabel, type DupeRead, type PC, type RigClient } from "@rig/core";
+import { openSheet } from "./storage-sheet";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -99,7 +100,7 @@ describe("a read that never answers", () => {
     await open("events", (c) => c.slow.set("events", 70_000));
     for (let i = 0; i < 6; i++) await later(30_000);
     expect(main()).not.toContain("Reading the logs…");
-    expect(screen.getAllByRole("button", { name: /^Ask about this event/ }).length).toBeGreaterThan(0);
+    expect(document.querySelectorAll(".ev-group li button").length).toBeGreaterThan(0);
   }, 40_000);
 });
 
@@ -123,7 +124,7 @@ describe("a change Rig just made", () => {
 
   it("isn't hidden by a read that began before it, and before the list of changes was there", async () => {
     const client = await open("sleep", (c) => { c.held.add("sleepWake"); c.slow.set("changes", 300); });
-    await screen.findByText("Reading what keeps it awake and what woke it…");
+    await screen.findByText("Rig is asking Windows what woke it and what keeps it awake.");
     await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
     let reads = 0;
     const real = client.sleepWake!.bind(client);
@@ -142,9 +143,15 @@ describe("a change Rig just made", () => {
 describe("Duplicates", () => {
   const box = () => within(screen.getByRole("group", { name: "Duplicates" }));
   const ticks = () => (box().getAllByRole("checkbox") as HTMLInputElement[]);
+  /** Storage keeps them in the Find big files sheet, on a tab of their own. */
+  const find = async () => {
+    const files = await openSheet(/big files/, "Ways to make room");
+    fireEvent.click(files.getByRole("tab", { name: "Duplicates" }));
+    fireEvent.click(await files.findByRole("button", { name: "Find duplicates" }, { timeout: 4000 }));
+  };
   it("never ticks a copy again that the person unticked, and says while it compares again", async () => {
     const client = await open("pc/ssd");
-    fireEvent.click(await screen.findByRole("button", { name: "Find duplicates" }));
+    await find();
     await screen.findByText(/in extra copies/);
     await go("settings");
     await go("pc/ssd");
@@ -156,7 +163,7 @@ describe("Duplicates", () => {
       // One more set since, so the answer isn't the one on screen.
       return { ...r, groups: [...r.groups, { ...r.groups[0], files: r.groups[0].files.map((f) => ({ ...f, path: f.path.replace(/\\([^\\]+)$/, "\\New\\$1") })) }] };
     };
-    fireEvent.click(await screen.findByRole("button", { name: "Find duplicates" }));
+    await find();
     expect(await box().findByText(/^Comparing your files again… this list is from /)).toBeTruthy();
     const no = ticks().find((t) => t.checked)!, name = no.getAttribute("aria-label")!;
     const before = ticks().length;
@@ -172,14 +179,14 @@ describe("Duplicates", () => {
     await go("settings");
     client.duplicates = real;
     await go("pc/ssd");
-    fireEvent.click(await screen.findByRole("button", { name: "Find duplicates" }));
+    await find();
     await screen.findByText(/in extra copies/);
     expect(ticks().filter((t) => t.checked).map((t) => t.getAttribute("aria-label"))).not.toContain(name);
   }, 30_000);
 
   it("puts the open card away when a tick changes, so it never sends a copy that's unticked", async () => {
     await open("pc/ssd");
-    fireEvent.click(await screen.findByRole("button", { name: "Find duplicates" }));
+    await find();
     fireEvent.click(await screen.findByRole("button", { name: /copies to the Recycle Bin/ }));
     await box().findByRole("button", { name: "Close" });
     fireEvent.click(ticks().find((t) => t.checked)!);
@@ -212,19 +219,18 @@ describe("nothing old is called live or fine", () => {
     expect(screen.queryByText("Live")).toBeNull();
   }, 30_000);
 
-  it("Safety doesn't stay green over a check that just failed", async () => {
+  it("Safety doesn't say all is done over a check that just failed", async () => {
     const client = await open("safety", (c) => {
       const real = c.securityCheckup!.bind(c);
-      c.securityCheckup = async (id) => { const v = await real(id); return { ...v, tiles: v.tiles.map((t) => ({ ...t, tone: "ok" as const })) }; };
-      c.as = (pc) => ({ ...pc, security: { ...pc.security!, backup: { oneDrive: ["Documents", "Pictures", "Desktop"], fileHistoryAt: Date.now() - 36e5, fileHistory: { state: "on", drive: "D:" } } } } as PC);
+      c.securityCheckup = async (id) => { const v = await real(id); return { ...v, autoruns: [], extensions: [] }; };
+      c.as = (pc) => ({ ...pc, security: { ...pc.security!, updates: { lastInstalledAt: Date.now() - 864e5, restartPending: false }, backup: { oneDrive: ["Documents", "Pictures", "Desktop"], fileHistoryAt: Date.now() - 36e5, fileHistory: { state: "on", drive: "D:" } } } } as PC);
     });
-    const title = await screen.findByRole("heading", { name: "Nothing on this tab needs a look" });
-    expect(title.className).toContain("is-fine");
+    await screen.findByRole("heading", { name: "Nothing needs doing" });
     await go("settings");
     client.failing.add("securityCheckup");
     await go("safety");
-    const now = await screen.findByRole("heading", { name: "Nothing needs a look in what Rig could read" });
-    expect(now.className).not.toContain("is-fine");
+    expect(await screen.findByRole("heading", { name: "Nothing needs doing in what Rig could read" })).toBeTruthy();
+    expect(screen.getByText(/^Rig couldn't read what starts by itself, your browsers and Defender's history again just now/)).toBeTruthy();
   }, 30_000);
 
   it("Home says once that its week is from before, when it couldn't be read again", async () => {
@@ -276,11 +282,11 @@ describe("readings that stopped", () => {
   }, 30_000);
 
   it("Settings and Ctrl K don't call them now", async () => {
-    await open("settings", (c) => { c.as = hot(false); });
+    await open("settings/units", (c) => { c.as = hot(false); });
     await waitFor(() => expect(main()).toMatch(/graphics card was at 93°C at the last reading/));
     expect(main()).not.toMatch(/°C right now/);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    fireEvent.change(await screen.findByPlaceholderText(/^Search parts/), { target: { value: "graphics card" } });
+    fireEvent.change(await screen.findByPlaceholderText(/^Search, or say/), { target: { value: "graphics card" } });
     expect(await screen.findByText("Graphics card, 93°C at the last reading")).toBeTruthy();
   }, 30_000);
 

@@ -6,33 +6,25 @@
 .pg-note { max-width: 72ch; font-size: 13px; }
 
 /* ---------- Changes ----------
-   What waits for review first, then what was done, then how a change goes in one line at the foot. */
+   What waits for the person first, then what was done, newest first. */
 .ch-main { min-width: 0; display: flex; flex-direction: column; gap: 26px; }
 .ch-is-empty .ch-main { flex: 1; }
-.ch-all { margin: 6px 16px 4px; }
-.ch-log { padding-bottom: 10px; }
-.ch-log .card-head { flex-wrap: wrap; padding-bottom: 4px; }
-/* A card's count sits beside its name, as a list's does: the word space and this make 6px. */
-.ch-next .card-head h2 > .num { margin-left: 2px; }
-.ch-next .rows { padding-bottom: 10px; }
-.ch-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 14px; }
+.ch-all { margin: 12px 20px 0; }
+.ch-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 0 0; }
 .ch-keep p { flex-basis: 100%; margin: 0; }
-/* The before and after under Details, in a frame, as wide as the title: the buttons' column stays clear. */
-:is(.ch-log, .ch-next) .row-more { grid-column: 1; align-items: stretch; }
-:is(.ch-log, .ch-next) .row-more .diff-wrap { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+/* A change's sheet: why, then what came of it and the before and after, in a frame. */
+.ch-say { margin: 0 0 12px; font-size: 14px; }
+.ch-page .lr-act { display: flex; gap: 6px; }
+.detail-body .diff-wrap { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
 /* A change not made yet has replaced nothing, so its Now column isn't struck. (DiffTable, also in the review sheet.) */
 .diff.pending .before { text-decoration: none; }
-/* On a phone a row's buttons are a full finger tall, with room between Details and Undo. */
-@media (max-width: 760px) {
-  .ch-page .row-acts { gap: 12px; }
-  .ch-page .row-acts .btn.sm { min-height: 44px; }
-}
-
+/* On a phone a row's buttons are a full finger tall. */
+@media (max-width: 760px) { .ch-page .lr-act .btn.sm { min-height: 44px; } }
 
 /* Empty: what will show up here, a picture of one, then the way to the first fix.
    Alone on the page it sits in the middle of the space under the title; under waiting fixes it follows them. */
-.page.ch-is-empty { min-height: calc(100dvh - 50px); margin-bottom: -60px; }
-.ch-is-empty .ch-empty { flex: 1; justify-content: center; padding: 0 0 12vh; }
+.page.ch-is-empty { min-height: calc(100dvh / var(--z) - 50px); margin-bottom: -60px; }
+.ch-is-empty .ch-empty { flex: 1; justify-content: center; padding: 0 0 calc(12vh / var(--z)); }
 .ch-empty { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 36px 0 8px; text-align: center; }
 .ch-empty-text { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 54ch; }
 .ch-empty-text h2 { font: var(--t-title); font-size: 22px; letter-spacing: -.01em; }

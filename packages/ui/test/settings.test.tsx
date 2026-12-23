@@ -35,9 +35,9 @@ describe("Settings", () => {
     fireEvent.click(within(side).getByRole("menuitem", { name: "Settings" }));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const main = await screen.findByRole("main");
-    // Settings is one page: its title, then every section under its own.
-    expect(await within(main).findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    expect(within(main).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Appearance", "Units", "Notifications", "Permissions", "Account", "Your data", "About"]);
+    // It opens on the first section, and only that one.
+    expect(await within(main).findByRole("heading", { level: 1, name: "Appearance" })).toBeTruthy();
+    expect(within(main).getAllByRole("region").map((x) => x.id)).toEqual(["settings-appearance"]);
     await section("Account");
     expect(within(main).getByText("demo@rig.app")).toBeTruthy();
     expect(within(main).getByText(/demo account, so it can't be deleted/)).toBeTruthy();
@@ -63,33 +63,26 @@ describe("Settings", () => {
     expect(screen.queryByText("Who's signed in.")).toBeNull();
   });
 
-  it("shows every section on one page, and the sidebar jumps straight to the one picked with the keyboard on its title", async () => {
-    const jumps: [string, ScrollIntoViewOptions | boolean | undefined][] = [];
-    Element.prototype.scrollIntoView = function (this: Element, o?: ScrollIntoViewOptions | boolean) { jumps.push([this.id, o]); };
+  // Every section sat on one page four screens long, though the sidebar listed them.
+  it("shows one section at a time, picked in the sidebar, with the keyboard on its name", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("settings");
     await screen.findByRole("region", { name: "Appearance" });
-    expect(screen.getByRole("region", { name: "Notifications" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "About" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Notifications" })).toBeNull();
     const notes = await section("Notifications");
-    expect(jumps).toHaveLength(1);
-    expect(jumps[0][0]).toBe(notes.id);
-    // Picked without a click (Enter or Space give no click count): a jump, not a glide.
-    expect(jumps[0][1]).toEqual({ block: "start" });
-    expect(document.activeElement).toBe(within(notes).getByRole("heading", { level: 2, name: "Notifications" }));
+    expect(location.hash).toBe("#settings/notifications");
+    expect(screen.queryByRole("region", { name: "Appearance" })).toBeNull();
+    expect(document.activeElement).toBe(within(notes).getByRole("heading", { level: 1, name: "Notifications" }));
     expect(screen.getByRole("navigation", { name: "Settings sections" }).querySelector('[aria-current="location"]')?.textContent).toBe("Notifications");
   });
 
-  it("opens at the section in its address", async () => {
-    const jumps: string[] = [];
-    Element.prototype.scrollIntoView = function (this: Element) { jumps.push(this.id); };
+  it("opens on the section in its address", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("settings/data");
-    const data = await screen.findByRole("region", { name: "Your data" });
-    await waitFor(() => expect(jumps).toEqual([data.id]));
-    expect(screen.getByRole("region", { name: "Appearance" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Your data" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Appearance" })).toBeNull();
   });
 
   it("swaps the sidebar for its sections while open, marks the one picked, and goes back to the page before", async () => {
@@ -124,8 +117,7 @@ describe("Settings", () => {
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     await waitFor(() => expect(location.hash).toBe("#settings"));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Appearance" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Appearance" })).toBeTruthy();
   });
 
   it("is found by Ctrl K search", async () => {
@@ -134,7 +126,7 @@ describe("Settings", () => {
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "fahrenheit" } });
     fireEvent.click(await screen.findByRole("button", { name: /^Units/ }));
-    await waitFor(() => expect(location.hash).toBe("#settings"));
+    await waitFor(() => expect(location.hash).toBe("#settings/units"));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(await screen.findByRole("group", { name: "Temperatures" })).toBeTruthy();
   });
@@ -169,9 +161,9 @@ describe("Settings", () => {
     render(<RigApp client={Object.assign(new DemoClient(), { kind: "desktop" as const })} />);
     await screen.findByText(/Things to look at/i);
     await open("settings");
-    const notes = await screen.findByRole("region", { name: "Notifications" });
+    const notes = await section("Notifications");
     const line = within(notes).getByText("Shown on Home, and as Windows notifications while Rig is in the background.");
-    expect(line.closest(".set-top")).toBe(within(notes).getByRole("heading", { level: 2, name: "Notifications" }).parentElement);
+    expect(line.previousElementSibling).toBe(within(notes).getByRole("heading", { level: 1, name: "Notifications" }));
   });
 
   // The live reading in the Units line ticks (79°C, 77°C, 76°C) and rewrapped the words around it at narrow widths.
@@ -191,10 +183,10 @@ describe("Settings", () => {
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "alerts" } });
     fireEvent.click(await screen.findByRole("button", { name: /^Notifications/ }));
-    await waitFor(() => expect(location.hash).toBe("#settings"));
+    await waitFor(() => expect(location.hash).toBe("#settings/notifications"));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const section = within(await screen.findByRole("region", { name: "Notifications" }));
-    expect(section.getAllByRole("switch")).toHaveLength(6);
+    expect(section.getAllByRole("switch")).toHaveLength(9);
     // The line over the switches says what they are and where they show, in a sentence.
     expect(section.getByText("Shown on Home, and sent by the Rig app on each PC as Windows notifications.")).toBeTruthy();
     // What sets each one off is a short line on screen under its name, not a tooltip that touch can't reach.
@@ -235,19 +227,33 @@ describe("Settings", () => {
     expect(out.machines[0].events.length).toBeGreaterThan(0);
   }, 15000);
 
-  it("shows every section on one page on a phone too, with no list to open first", async () => {
+  // The list of sections is behind the menu on a phone, so the page has its own way to the others.
+  it("goes to any section from a picker over it on a phone", async () => {
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 760px"), media: q, addEventListener() {}, removeEventListener() {} }));
     try {
       render(<RigApp client={new DemoClient()} />);
       await screen.findByText(/Things to look at/i);
       await open("settings");
-      const main = await screen.findByRole("main");
-      expect(await within(main).findByRole("region", { name: "Appearance" })).toBeTruthy();
-      expect(within(main).getByRole("region", { name: "Units" })).toBeTruthy();
-      expect(within(main).queryByRole("link", { name: "All settings" })).toBeNull();
+      const pick = await screen.findByRole("combobox", { name: "Section" }) as HTMLSelectElement;
+      expect([...pick.options].map((o) => o.text)).toEqual(["Appearance", "Units", "Notifications", "Permissions", "Account", "Your data", "About"]);
+      fireEvent.change(pick, { target: { value: "units" } });
+      expect(await screen.findByRole("region", { name: "Units" })).toBeTruthy();
+      expect(pick.value).toBe("units");
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  // Seven blocks of program names took almost a screen of Permissions.
+  it("names the kinds of apps Rig never touches in one row, and every program in its sheet", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await open("settings");
+    const perm = within(await section("Permissions"));
+    expect(perm.queryByText(/chrome\.exe/)).toBeNull();
+    fireEvent.click(perm.getByRole("button", { name: /^Apps Rig never touches.*password managers/ }));
+    const all = within(screen.getByRole("dialog", { name: "Apps Rig never touches" }));
+    expect(all.getByText(/chrome\.exe, msedge\.exe/)).toBeTruthy();
+    expect(all.getByText("Password managers")).toBeTruthy();
   });
 
   it("says On or Off beside each switch and makes each choice a full target, the picked one bold", async () => {
@@ -274,11 +280,7 @@ describe("Settings", () => {
     fireEvent.click(del);
     const box = screen.getByRole("group", { name: "Delete your account?" });
     expect(within(box).getByText(/All 4 PCs on it, with their recorded history/)).toBeTruthy();
-    // The copy is a link that jumps to its section.
-    const jumps: string[] = [];
-    Element.prototype.scrollIntoView = function (this: Element) { jumps.push(this.id); };
-    fireEvent.click(within(box).getByRole("link", { name: "Download my data" }));
-    expect(jumps).toEqual([screen.getByRole("region", { name: "Your data" }).id]);
+    expect(within(box).getByRole("link", { name: "Download my data" }).getAttribute("href")).toBe("#settings/data");
     const go = within(box).getByRole("button", { name: "Delete my account" }) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
     const input = within(box).getByLabelText("Type DELETE to confirm");
@@ -380,7 +382,7 @@ describe("Settings", () => {
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "version" } });
     fireEvent.click(await screen.findByRole("button", { name: /^About/ }));
-    await waitFor(() => expect(location.hash).toBe("#settings"));
+    await waitFor(() => expect(location.hash).toBe("#settings/about"));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const about = await screen.findByRole("region", { name: "About" });
     expect(within(about).getByText(/^Rig \d/)).toBeTruthy();

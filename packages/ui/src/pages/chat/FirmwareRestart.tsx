@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { dateText } from "../../dateText";
 import { RECOVERY_WORDS, RESTART_WORDS, restartChecked, type ChatMessage, type RestartState } from "@rig/core";
 import { ChangeList, nativeParts } from "../../components/change";
+import { openDetail } from "../../components/DetailSheet";
 import { BIOS_TAB, RECOVERY_TAB, useActions, useAppSelector, useStillPC } from "../../state";
 
 /** What differs between the restart into firmware setup and the one into Windows' recovery options. */
@@ -79,6 +80,13 @@ export function RecoveryRestart() {
   return <RestartCard kind="recovery" r={r} id={RECOVERY_TAB} offer={(name) => `Rig can restart ${name} into Windows' recovery options for you. ${RECOVERY_WORDS.when}`} button={`${RECOVERY_WORDS.button}…`} />;
 }
 
+/** A restart into recovery options that's set, or was cancelled, a moment ago: the Safety tab keeps its countdown in sight. */
+export function useRestartSet(): "set" | "cancelled" | null {
+  const r = useAppSelector((c) => c.data.recoveryRestart, Object.is);
+  if (r.outcome?.apply.outcome !== "applied" || !r.at || Date.now() - Date.parse(r.at) > OVER_MS) return null;
+  return r.outcome.undo?.outcome === "undone" ? "cancelled" : "set";
+}
+
 /** `step`: the card sits at the one step done in firmware setup, inside the list of steps. */
 function RestartCard({ r, id, offer, button, main = false, step, kind = "firmware" }: { r: RestartState; id: string; offer: (name: string) => string; button: string; main?: boolean; step?: number; kind?: RestartKind }) {
   const { part, op, into, next, tier } = KINDS[kind];
@@ -113,7 +121,7 @@ function RestartCard({ r, id, offer, button, main = false, step, kind = "firmwar
         {aboutEncryption(why) && (
           <div className="proposal-foot">
             <span className="faint">Rig never reads the key itself.</span>
-            <button className="btn sm" type="button" onClick={() => go("safety")}>Check your recovery key</button>
+            <button className="btn sm" type="button" onClick={() => { openDetail("safety", "encryption"); go("safety"); }}>Check your recovery key</button>
             <button className="f-link" type="button" disabled={busy} onClick={() => act("read")}>Check again</button>
           </div>
         )}

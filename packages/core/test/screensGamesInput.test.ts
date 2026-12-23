@@ -117,8 +117,8 @@ describe("Ready for games", () => {
     expect(rows.map((r) => [r.name, r.now, r.suggest ?? null, r.ready])).toEqual([
       ["Game Mode", "On", null, true],
       ["Hardware-accelerated GPU scheduling", "Off", "On", false],
-      ["Optimizations for windowed games", "Not set", "On", false],
-      ["Variable refresh rate", "Not set", "On", false],
+      ["Optimizations for windowed games", "Off or not chosen", "On", false],
+      ["Variable refresh rate", "Off or not chosen", "On", false],
       ["Game Bar captures", "Recording all the time", "Only when you ask", false],
       ["Power plan", "Balanced", null, true],
       ["Refresh rate", "60 Hz", "165 Hz", false],
@@ -131,6 +131,25 @@ describe("Ready for games", () => {
     const saver = readyRows({ read: { hags: 2, dx: "SwapEffectUpgradeEnable=1;VRROptimizeEnable=1;", capture: 0, history: null, policy: null, build: 19045 }, gameMode: true, plans: [{ guid: "s", name: "Power saver", active: true }, { guid: "b", name: "Balanced", active: false }], displays: [], kind: "laptop" });
     expect(saver.map((r) => r.id)).toEqual(["gameMode", "hags", "vrr", "captures", "powerPlan"]);
     expect(saver.find((r) => r.id === "powerPlan")).toMatchObject({ ready: false, suggest: "Balanced" });
+  });
+
+  it("starts with what some games won't start without: Secure Boot and the security chip, and where to turn them on", () => {
+    const rows = (secureBoot: "on" | "off" | "legacy" | "unknown", tpm: "on" | "off" | "none" | "unknown", kind: "tower" | "laptop" = "tower") => readyRows({
+      read: { hags: null, dx: null, capture: 0, history: null, policy: null, build: 26100 }, gameMode: true, displays: [], plans: undefined, kind,
+      firmware: { secureBoot, tpm },
+    });
+    const off = rows("off", "none");
+    expect(off.slice(0, 2)).toMatchObject([
+      { id: "secureBoot", now: "Off", suggest: "On", ready: false, open: { go: "pc", part: "motherboard", tab: "bios" } },
+      { id: "tpm", now: "Off, or not there", suggest: "On", ready: false },
+    ]);
+    // Rig changes neither: each is only a way to the BIOS card, never a step to run.
+    expect(off.slice(0, 2).every((r) => !r.step)).toBe(true);
+    expect(rows("on", "on").slice(0, 2)).toMatchObject([{ id: "secureBoot", now: "On", ready: true }, { id: "tpm", ready: true }]);
+    expect(rows("legacy", "on")[0].note).toContain("older BIOS mode");
+    expect(rows("unknown", "unknown")[0].id).toBe("gameMode");
+    // A laptop has no motherboard page to open.
+    expect(rows("off", "off", "laptop")[0].open).toBeUndefined();
   });
 
   // An RTX 3070 on a current driver has it on with no HwSchMode in the registry: Rig said "Not set" and suggested turning it on.

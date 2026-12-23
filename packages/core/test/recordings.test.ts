@@ -282,7 +282,7 @@ describe("demo logs", () => {
     const s = summarise(r, { cpu: 89, gpu: 88 });
     expect(s.moments.map((m) => m.kind)).toEqual(["heat", "event", "drop"]);
     const kinds = new Set((await demo.events("demo-atlas")).map((e: PCEvent) => e.kind));
-    expect([...kinds].sort()).toEqual(["crash", "disk", "driver", "hardware", "other", "shutdown"]);
+    expect([...kinds].sort()).toEqual(["change", "crash", "disk", "driver", "hardware", "other", "shutdown"]);
     expect(await demo.events("demo-pebble")).toEqual([]);
     expect(demo.conversation("demo-atlas")[1].recording!.id).toBe(mine[0].id);
   });

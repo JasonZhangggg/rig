@@ -12,6 +12,7 @@ import { CardAsk } from "./pages/gpu/CardPick";
 import { PartsAsk } from "./pages/PartsEditor";
 import { Sidebar } from "./components/Sidebar";
 import { AskPanel } from "./components/AskPanel";
+import { useNoStrayDrops, Waiting } from "./components/Waiting";
 import { Palette } from "./components/Palette";
 import { SlowLoudSheet } from "./components/SlowLoud";
 import { CanItRunSheet } from "./components/CanItRun";
@@ -22,6 +23,7 @@ import type { SceneTheme } from "./scene";
 import { Overview } from "./pages/Overview";
 import { PCPage } from "./pages/PCPage";
 import { NetCheck } from "./components/NetCheck";
+import { FindingSheet } from "./components/FindingDetail";
 import { ShareReport } from "./components/ShareReport";
 import { CloseGuard } from "./components/CloseGuard";
 import { Chat } from "./pages/Chat";
@@ -201,6 +203,8 @@ function SceneFeed() {
   useLayoutEffect(() => {
     getStage().onSelect = (id) => {
       if (!id && /^#pc\/./.test(location.hash)) { goBack("pc"); return; }
+      // Away from My PC only the page lets go of a part (below), never over one a link has just picked on its way there.
+      if (!id && ui.route !== "pc") return;
       set((u) => (u.selected === id ? {} : { selected: id, tab: "live" }));
       if (id && ui.route !== "pc") go("pc");
     };
@@ -228,7 +232,11 @@ function SceneFeed() {
   // a step back that Back would return to. My PC opens the parts list in its place.
   useEffect(() => {
     if (ui.route === "pc" && ui.selected && pc.parts?.[ui.selected]) scene.select(ui.selected);
-    else if (ui.route !== "pc") scene.select(null);
+    else if (ui.route !== "pc") {
+      const had = ui.selected;
+      scene.select(null);
+      if (had) set((u) => (u.selected === had ? { selected: null } : {}));
+    }
   }, [ui.route, pc.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
@@ -264,6 +272,7 @@ function Root() {
   const ui = useUI();
   const word = useMachineWord();
   useEscapeFolds();
+  useNoStrayDrops();
 
   // A new page gets its own tab title, and focus moves to it so a screen reader hears the change.
   const firstRoute = useRef(true);
@@ -316,6 +325,7 @@ function Root() {
       <PartsAsk />
       <ManualViewer />
       <NetCheck />
+      <FindingSheet />
       <ShareReport />
       <SlowLoudSheet />
       <CanItRunSheet />
@@ -323,6 +333,7 @@ function Root() {
       <UpdateNotice />
       <SafeModeNotice />
       <WatchOpener />
+      <Waiting />
       {/* Over the app on first open, until a way is picked or put off. */}
       <AiPicker />
       <CloseGuard />

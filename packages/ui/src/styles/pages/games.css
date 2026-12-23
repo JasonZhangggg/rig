@@ -156,40 +156,8 @@
 .bars-pair:focus { outline: none; }
 .bars-pair:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 
-/* Ready for games: one verdict with a pip per check, then a row per check: a dot, what it does for games, its value now
-   → what Rig suggests, and its own Change (games/GameReady.tsx). */
-.gr { display: grid; gap: 12px; margin-bottom: 16px; }
-/* As tall as it usually is once read, with a note under a few of its values. */
-.gr.is-reading { min-height: 522px; align-content: start; gap: 3px; }
-.gr.is-reading .gr-list { margin-top: 9px; }
-@container page (max-width: 789px) { .gr.is-reading { min-height: 700px; } }
-.gr-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 24px; }
-.gr-verdict { display: grid; gap: 3px; min-width: 0; max-width: 64ch; }
-.gr-title { margin: 0; font: var(--t-title); font-size: 16px; font-weight: 600; }
-.gr-sub { margin: 0; font-size: 13px; }
-.gr-pips { display: flex; gap: 4px; list-style: none; margin: 6px 0 0; padding: 0; }
-.gr-pips li { width: 22px; height: 8px; border-radius: var(--r-pill); background: var(--look); }
-.gr-pips li.is-ready { background: var(--good-mark); }
-.gr-list { list-style: none; margin: 0 -8px; padding: 0; }
-.gr-row { display: grid; grid-template-columns: 10px minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; min-height: 48px; padding: 8px; }
-.gr-row + .gr-row { border-top: 1px solid var(--hair); }
-.gr-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--look); }
-.gr-dot.is-quiet { background: var(--line-strong); }
-.gr-row.is-ready .gr-dot { background: var(--good-mark); }
-.gr-row.is-maybe .gr-dot { border: 1.5px solid var(--text-3); background: transparent; }
-.gr-name { display: grid; gap: 1px; min-width: 0; }
-.gr-name b { font-size: 14px; font-weight: 500; }
-.gr-name .faint { font-size: 12px; }
-.gr-vals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
-.gr-now, .gr-arrow { color: var(--text-3); }
-.gr-to { font-weight: 600; }
-.gr-row.is-ready .gr-to { color: var(--text-2); font-weight: 500; }
-.gr-note { flex-basis: 100%; font-size: 12px; }
-/* A fixed width, so the values line up down the list whether or not a row has a button. */
-.gr-act { justify-self: end; display: flex; justify-content: flex-end; min-width: 7em; }
-.gr-card { grid-column: 2 / -1; margin-top: 6px; }
-@container page (max-width: 600px) {
-  .gr-row { grid-template-columns: 10px minmax(0, 1fr) auto; }
-  .gr-vals { grid-column: 2; grid-row: 2; }
-  .gr-act { grid-row: 1 / span 2; grid-column: 3; }
-}
+/* Ready for games (games/GameReady.tsx): the value now → what Rig suggests, at the end of its row. */
+.rows-card .dv-state b { color: var(--text); font-weight: 500; }
+.gr-when { margin: 0 0 6px; color: var(--text-2); font-size: 13px; }
+/* In the sheet the rows start at its own margin. */
+.gr-rest { margin-inline: -10px; }

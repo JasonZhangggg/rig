@@ -94,7 +94,9 @@ describe("demo alerts", () => {
     expect(pc.alerts![0].detail).toMatch(/^In .+ it's been at \d+°C lately, up from its usual \d+°C\./);
     expect(new Date(pc.alerts![0].since).getTime()).toBeLessThan(Date.now() - 864e5);
     expect(pc.health).toBeGreaterThanOrEqual(75);
-    expect(pc.summary).toBe("Running well. One thing needs a look.");
+    // Beside its two blue screens, which Home says too.
+    expect(pc.issues!.map((i) => i.id)).toContain("crashes");
+    expect(pc.summary).toBe("2 things need a look.");
     // The temperatures it quotes are the ones the month of history on the PC page shows.
     const month = await new DemoClient().history("demo-atlas", "30d");
     const game = /^In (.+?) it's/.exec(pc.alerts![0].detail)![1], day = 864e5;

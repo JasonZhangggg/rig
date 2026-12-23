@@ -17,7 +17,7 @@ import { useHere } from "./Recorder";
 import { OpenButton, OpenCard } from "../../components/InPlace";
 
 /** How many background rows show before "Show all". */
-const BACKGROUND_ROWS = 8;
+const BACKGROUND_ROWS = 5;
 /** A drive bar is full at this rate: a busy SSD's everyday reading and writing, in KB/s. */
 const DRIVE_FULL_KBPS = 100 * 1024;
 
@@ -138,12 +138,15 @@ export function RightNow() {
 
 const NO_TOTALS: RunningRead["totals"] = { cpu: 0, memUsedMb: 0, memTotalMb: 1, diskKBps: 0, gpu: 0, netDownKBps: 0, netUpKBps: 0 };
 
+/** Windows fills memory on purpose, so half or two thirds in use is every day: amber only once it's running short. */
+const memoryTone = (pct: number) => (pct >= 92 ? "bad" : pct >= 80 ? "warn" : "ok");
+
 /** The whole PC at a glance, from the same read as the rows. */
 function Totals({ totals: t, waiting }: { totals: RunningRead["totals"]; /** Not read yet: only the room is there, so the list under it doesn't move. */ waiting: boolean }) {
   const mem = t.memTotalMb > 0 ? (t.memUsedMb / t.memTotalMb) * 100 : null;
-  const tiles: { name: string; fig: string; sub?: string; pct?: number }[] = [
+  const tiles: { name: string; fig: string; sub?: string; pct?: number; tone?: string }[] = [
     { name: "Processor", fig: shareText(t.cpu), pct: t.cpu },
-    { name: "Memory", fig: mem == null ? memText(t.memUsedMb) : shareText(mem), sub: t.memTotalMb ? `${memText(t.memUsedMb)} of ${memText(t.memTotalMb)}` : undefined, ...(mem != null ? { pct: mem } : {}) },
+    { name: "Memory", fig: mem == null ? memText(t.memUsedMb) : shareText(mem), sub: t.memTotalMb ? `${memText(t.memUsedMb)} of ${memText(t.memTotalMb)}` : undefined, ...(mem != null ? { pct: mem, tone: memoryTone(mem) } : {}) },
     { name: "Drive", fig: rateText(t.diskKBps), sub: "read and written" },
     ...(t.gpu != null ? [{ name: "Graphics", fig: shareText(t.gpu), pct: t.gpu }] : []),
     ...(t.netDownKBps != null ? [{ name: "Network", fig: `↓ ${rateText(t.netDownKBps)}`, sub: `↑ ${rateText(t.netUpKBps ?? 0)}` }] : []),
@@ -154,7 +157,7 @@ function Totals({ totals: t, waiting }: { totals: RunningRead["totals"]; /** Not
         <li key={x.name} className="rn-tile">
           <span className="rn-tile-name">{x.name}</span>
           <b className="rn-tile-fig">{x.fig}</b>
-          {x.pct != null && <span className="rn-meter" aria-hidden="true"><i className={`is-${shareTone(x.pct)}`} style={{ width: `${Math.min(100, x.pct)}%` }} /></span>}
+          {x.pct != null && <span className="rn-meter" aria-hidden="true"><i className={`is-${x.tone ?? shareTone(x.pct)}`} style={{ width: `${Math.min(100, x.pct)}%` }} /></span>}
           {x.sub && <span className="rn-tile-sub">{x.sub}</span>}
         </li>
       ))}

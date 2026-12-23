@@ -1,115 +1,156 @@
-// The Safety tab of My PC: the verdict as its title, then Windows updates, virus protection, the firewall and backup,
-// one row each, as the helper last read them (packages/core/src/safety.ts), and under them restore points, drive
-// encryption and what a dead drive would cost (recovery.ts). A row needing a look gets a chip; Details says why and what
-// to do in Windows. Under the section, Check for problems (Checkup.tsx): Defender and Scan now, what it found before,
-// what starts by itself, the hosts file, browser extensions, camera and microphone. A row with nothing to do says its one sentence of why under its line, with no Details to open. Rig
-// only reads these, so the section's one action, at its foot, asks the chat. Under it, whether anything backs the PC up,
-// with File History, Windows Backup and the restart into recovery options (Backups.tsx), then Windows Update's own list, with
-// installing, pausing, hiding and uninstalling (WindowsUpdate.tsx), then the restore points themselves
-// (RestorePoints.tsx), then Windows' own repair tools for when something is broken (Repairs.tsx).
+// The Safety tab of My PC: "am I safe, and what do I do?". Its title counts the short list under it, each with the one
+// button that opens what to do, and under that is a tile for everything Rig checks (packages/core/src/safetyTab.ts).
+// A tile or a list row opens that topic's sheet, where its detail and Rig's cards are: Windows updates
+// (WindowsUpdate.tsx), Backup (Backups.tsx), restore points (RestorePoints.tsx), the check-up's parts (Checkup.tsx) and
+// Windows' own repair tools (Repairs.tsx). A link from anywhere opens one with openDetail("safety", topic).
 
-import { memo } from "react";
-import { recoveryRows, safetyRows, safetySummary, type CheckupView, type RecoveryRow, type SafetyRow, type SafetyState } from "@rig/core";
-import { Row, Rows, type Mark } from "../../components/Rows";
-import { readValue, useHoldBack, type Read } from "../../reads";
-import { useActions, useAppSelector, useStillPC } from "../../state";
-import { ago } from "../games/words";
-import { Icon } from "../../components/common";
-import { askPath } from "../chat/starters";
+import { memo, useRef, useState, type ReactNode } from "react";
+import { backupView, pausedUntil, recoveryRows, safetyRows, SAFETY_LABEL, updatesHead, type RecoveryRow, type SafetyRow, type SafetyTopic, type SafetyView } from "@rig/core";
 import { askAbout } from "../../askAbout";
-import { Repairs } from "./Repairs";
-import { WindowsUpdate } from "./WindowsUpdate";
-import { RestorePoints } from "./RestorePoints";
-import { Checkup, useCheckup } from "./Checkup";
+import { Icon } from "../../components/common";
+import { DetailSheet, useDetail } from "../../components/DetailSheet";
+import { Loading } from "../../components/Loading";
+import { ReadFailed, readValue, useHoldBack } from "../../reads";
+import { useActions, useAppSelector, useStillPC } from "../../state";
+import { RecoveryRestart, useRestartSet } from "../chat/FirmwareRestart";
+import { askPath } from "../chat/starters";
+import { ago } from "../games/words";
+import { useHere } from "../logs/Recorder";
 import { Backups } from "./Backups";
-
-/** Each row's state for a screen reader, said before its title: the chip and grey line say the same on screen. */
-const markLabel: Record<SafetyState, string> = { ok: "Fine:", look: "Needs a look:", part: "Partly:", none: "Nothing set up:", unknown: "Not read:" };
-const markOf: Record<SafetyState, Mark> = { ok: "dot", look: "look", part: "hollow", none: "hollow", unknown: "hollow" };
-
-/** "Nothing needs a look, checked 5 minutes ago". On the website the age is how old the PC's last upload is. */
-export function safetyHead(readAt: number | undefined, summary: string, now = Date.now()) {
-  return readAt == null ? "Not read yet" : `${summary}, checked ${ago(readAt, now)}`;
-}
-
-/** What Check for problems found to look at that the rows above it don't say already: Defender is a row there too. */
-const checkupLooks = (view: CheckupView | null, rows: readonly SafetyRow[]) =>
-  (view?.tiles ?? []).filter((t) => (t.tone === "look" || t.tone === "bad") && !(t.id === "defender" && rows.some((r) => r.id === "antivirus" && r.state === "look"))).length;
-
-/**
- * The tab's title and its dot, counting the rows and Check for problems under them. My PC's line above it says how the
- * whole PC is doing, so an all-clear here says it covers the tab, and only once everything on it has been read.
- */
-function safetyTitle(rows: readonly (SafetyRow | RecoveryRow)[], checkup: Read<CheckupView>["state"], more: number): { text: string; tone: string } {
-  const look = rows.filter((r) => r.state === "look").length + more;
-  if (look) return { text: look === 1 ? "One thing needs a look" : `${look} things need a look`, tone: " is-look" };
-  if (!allFine(rows)) return { text: safetySummary(rows), tone: "" };
-  if (checkup === "reading") return { text: "Nothing needs a look so far", tone: "" };
-  if (checkup === "failed") return { text: "Nothing needs a look in what Rig could read", tone: "" };
-  // A backup is the person's choice, so none isn't counted, but the card below says their files have no copy: no all-clear over that.
-  const backup = rows.find((r) => r.id === "backup")?.state;
-  if (backup === "none") return { text: "Nothing needs a look, but Rig sees no backup of your files", tone: "" };
-  if (backup === "part") return { text: "Nothing needs a look, but only some of your files are backed up", tone: "" };
-  return { text: "Nothing on this tab needs a look", tone: " is-fine" };
-}
-
-/** Rows drawn again only when what they say changes: the drives under them change with every reading. */
-const sameRows = (a: RecoveryRow[], b: RecoveryRow[]) => JSON.stringify(a) === JSON.stringify(b);
-
-const allFine = (rows: readonly (SafetyRow | RecoveryRow)[]) => rows.length > 0 && rows.every((r) => r.state !== "look" && r.state !== "unknown");
-
-function SafetyRowItem({ r }: { r: SafetyRow | RecoveryRow }) {
-  return (
-    <Row name={r.title} title={r.title} mark={markOf[r.state]} markLabel={markLabel[r.state]}
-      meta={r.steps ? r.line : <span className="safety-meta"><span>{r.line}</span><span className="safety-why">{r.why}</span></span>}
-      tag={r.chip ? <span className="chip warn">{r.chip}</span> : null}
-      details={r.steps ? <><p>{r.why}</p><p>{r.steps}</p></> : undefined} />
-  );
-}
+import { AutorunsPanel, DefenderPanel, ExtensionsPanel, HostsPanel, PrivacyPanel, ThreatsPanel } from "./Checkup";
+import { Repairs } from "./Repairs";
+import { RestorePoints } from "./RestorePoints";
+import { AwayJob, useAwayJobs } from "./run";
+import { useSafety } from "./useSafety";
+import { WindowsUpdate } from "./WindowsUpdate";
 
 export const SafetyTab = memo(function SafetyTab() {
   const pc = useStillPC();
-  const { ask } = useActions();
-  const sec = pc.security;
-  const now = Date.now();
-  const rows = safetyRows(sec, now, pc.kind);
-  const recovery = useAppSelector((c) => recoveryRows(c.pc.security, c.pc.drives, Date.now(), c.pc.kind), sameRows);
-  const all = [...rows, ...recovery];
-  const look = all.filter((r) => r.state === "look");
-  // What it finds to look at opens under its tiles, so the parts below wait for it the first time.
-  const checkup = useCheckup(), hold = useHoldBack(checkup);
-  const more = checkupLooks(readValue(checkup), rows);
-  // One thing to look at: ask about it, as the tab's next step. Otherwise one quiet question about all of them.
-  const one = look.length === 1 && !more ? look[0] : null;
-  const title = sec?.readAt == null ? { text: "Not read yet", tone: "" } : safetyTitle(all, checkup.state === "read" && checkup.failed ? "failed" : checkup.state, more);
+  const { ask, client } = useActions();
+  const here = useHere();
+  const { view, checkup } = useSafety();
+  const [open, setOpen] = useDetail("safety");
+  const jobs = useAwayJobs();
+  // Its countdown stays in sight with its sheet closed, and says it was cancelled where it was cancelled from.
+  const restart = useRestartSet(), counting = useRef(false);
+  if (open !== "repair") counting.current = restart === "set" || (restart === "cancelled" && counting.current);
+  // The check-up's finds go on the list over the tiles, so the tiles wait for it the first time, with their room kept.
+  const hold = useHoldBack(checkup);
+  const reading = checkup.state === "reading" && pc.security?.readAt != null, failed = checkup.state === "failed" || (checkup.state === "read" && !!checkup.failed);
+  // A check-up slower than that finds the tiles already there. What it found takes the one row that said it was checking,
+  // folded into it unless it's a single thing, so nothing under it moves until the person asks to see them.
+  const slow = useRef<{ pc: string; topics: Set<string> } | null>(null);
+  if (reading && !hold) slow.current = { pc: pc.id, topics: new Set(view.todos.map((t) => t.topic)) };
+  const [unfolded, setUnfolded] = useState(false);
+  const known = slow.current?.pc === pc.id ? slow.current.topics : null, found = known && !reading ? view.todos.filter((t) => !known.has(t.topic)) : [];
+  const folded = !!known && !unfolded && found.length !== 1;
+  const listed = !known || unfolded ? view.todos : [...view.todos.filter((t) => known.has(t.topic)), ...(folded ? [] : found)];
+  const tiles = here && client.previewStep && client.applyStep ? [...view.tiles, { topic: "repair" as const, label: SAFETY_LABEL.repair, value: "For when something breaks", look: false }] : view.tiles;
   return (
     <div className="mt safety">
       <section aria-labelledby="safety-h">
         <div className="safety-top">
-          <h2 id="safety-h" className={`mt-h safety-verdict${title.tone}`}>{title.text}</h2>
-          {sec?.readAt != null && <span className="faint safety-age">Checked {ago(sec.readAt, now)}</span>}
+          <h2 id="safety-h" className="mt-h">{view.title}</h2>
+          {pc.security?.readAt != null && <span className="faint safety-age">Checked {ago(pc.security.readAt, Date.now())}</span>}
         </div>
-        <Rows label="Safe and up to date">
-          {rows.map((r) => <SafetyRowItem key={r.id} r={r} />)}
-        </Rows>
-        <h3 className="safety-sub">If something goes wrong</h3>
-        <Rows label="Backups and recovery">
-          {recovery.map((r) => <SafetyRowItem key={r.id} r={r} />)}
-        </Rows>
-        <div className="safety-foot">
-          {one
-            ? <button type="button" className="btn primary sm" onClick={() => ask(one.ask, { fresh: true, about: [askAbout.finding({ id: `safety:${one.id}`, title: one.title })] })}>Ask about {one.title.toLowerCase()}</button>
-            : <button type="button" className="btn sm safety-ask" onClick={() => ask(`Is ${pc.name} safe and up to date? Look at its Windows updates, virus protection, firewall, backup, restore points and drive encryption.`, { fresh: true })}><Icon d={askPath} />Ask Rig about these</button>}
-          <p className="faint">{sec ? "Rig only reads these. It never changes them by itself." : `Rig reads these with the rest of ${pc.name}'s settings, from the Rig app on it.`}</p>
-        </div>
+        {counting.current && open !== "repair" && <RecoveryRestart />}
+        {jobs.map((j) => <AwayJob key={j.id} job={j} onSee={() => setOpen(j.topic)} />)}
+        {(view.todos.length > 0 || reading || failed || known) && (
+          <ul className="safety-do" aria-label="What to do">
+            {listed.map((t, i) => (
+              <li key={t.topic} data-bad={t.bad || undefined}>
+                <span className="safety-do-what"><b>{t.title}</b><span>{t.line}</span></span>
+                <button type="button" className={i === 0 ? "btn primary sm" : "btn sm"} aria-label={`${t.action}: ${t.title}`} onClick={() => setOpen(t.topic)}>{t.action}</button>
+              </li>
+            ))}
+            {reading ? <li><Loading className="safety-checking">Checking what starts by itself, your browsers and Defender's history…</Loading></li>
+              : failed ? <li><ReadFailed read={checkup} what="what starts by itself, your browsers and Defender's history" /></li>
+                : folded && (found.length === 0 ? <li className="safety-checking">Nothing else found.</li> : (
+                  <li data-bad={found.some((t) => t.bad) || undefined}>
+                    <span className="safety-do-what"><b>{found.length} more things to do</b><span>{found.map((t) => SAFETY_LABEL[t.topic]).join(", ")}.</span></span>
+                    <button type="button" className={listed.length ? "btn sm" : "btn primary sm"} onClick={() => setUnfolded(true)}>Show them</button>
+                  </li>
+                ))}
+          </ul>
+        )}
       </section>
-      <Checkup />
-      {!hold && <>
-        <Backups />
-        <WindowsUpdate />
-        <RestorePoints />
-        <Repairs />
-      </>}
+      <section aria-labelledby={hold ? undefined : "safety-all-h"} className="safety-all" data-wait={hold || undefined}>
+        {!hold && <>
+        <h2 id="safety-all-h" className="mt-h">Everything Rig checks</h2>
+        <ul className="safety-tiles" aria-labelledby="safety-all-h">
+          {tiles.map((t) => (
+            <li key={t.topic}>
+              <button type="button" data-look={t.look || undefined} onClick={() => setOpen(t.topic)}>
+                <b>{t.label}</b>
+                <span>{t.look && <i className={view.todos.some((x) => x.topic === t.topic && x.bad) ? "sf-dot is-bad" : "sf-dot"} aria-hidden="true" />}{t.value}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="safety-foot">
+          <button type="button" className="btn sm safety-ask" onClick={() => ask(`Is ${pc.name} safe and up to date? Look at its Windows updates, virus protection, firewall, backup, restore points and drive encryption.`, { fresh: true })}><Icon d={askPath} />Ask Rig about these</button>
+          <p className="faint">{!pc.security ? `Rig reads these with the rest of ${pc.name}'s settings, from the Rig app on it.` : checkup.state === "off" ? `What starts by itself, browser extensions and more show in the Rig app on ${pc.name}.` : "Rig only reads these. Any change asks you first."}</p>
+        </div>
+        </>}
+      </section>
+      {open && Object.hasOwn(SAFETY_LABEL, open) && <Sheet topic={open as SafetyTopic} view={view} checkup={checkup} onClose={() => setOpen(null)} />}
     </div>
   );
 });
+
+/** What a question about one of the check-up's parts asks. */
+const QUESTION: Partial<Record<SafetyTopic, (name: string) => string>> = {
+  autoruns: (n) => `What starts by itself on ${n}, and is any of it unsafe or not needed?`,
+  extensions: (n) => `Are the browser extensions on ${n} safe?`,
+  threats: (n) => `What did Defender find on ${n}, and is anything left to do?`,
+  privacy: (n) => `Which apps used the camera and microphone on ${n}, and how do I block one?`,
+  hosts: (n) => `Is the hosts file on ${n} normal?`,
+  repair: (n) => `Something in Windows is broken on ${n}. Which repair fits?`,
+};
+
+const sameRows = (a: (SafetyRow | RecoveryRow)[], b: (SafetyRow | RecoveryRow)[]) => JSON.stringify(a) === JSON.stringify(b);
+
+/** One topic's sheet: its state under the title, its detail and cards, and a question about it at the foot. */
+function Sheet({ topic, view, checkup, onClose }: { topic: SafetyTopic; view: SafetyView; checkup: ReturnType<typeof useSafety>["checkup"]; onClose: () => void }) {
+  const { ask } = useActions();
+  const pc = useStillPC();
+  const rows = useAppSelector((c) => [...safetyRows(c.pc.security, Date.now(), c.pc.kind), ...recoveryRows(c.pc.security, c.pc.drives, Date.now(), c.pc.kind)], sameRows);
+  const row = rows.find((r) => r.id === topic), stake = rows.find((r) => r.id === "drive");
+  const v = readValue(checkup);
+  const tile = view.tiles.find((t) => t.topic === topic);
+  const line = topic === "repair" ? "Windows' own tools, for when something breaks"
+    : topic === "updates" && pc.security?.updates?.list ? updatesHead(pc.security.updates.list).text
+      : topic === "backup" ? backupView(pc.security).head : topic === "antivirus" && v?.defender.state === "off" ? tile?.value : row ? row.line : tile?.value;
+  const label = SAFETY_LABEL[topic];
+  // The answer comes in the panel beside the page, so the sheet makes way for it.
+  const question = (q: string) => { onClose(); ask(q, { fresh: true, ...(row?.state === "look" ? { about: [askAbout.finding({ id: `safety:${topic}`, title: label })] } : {}) }); };
+  /** One of the check-up's parts, which says so while it's read and when it couldn't be. */
+  const part = <T,>(value: T | null | undefined, draw: (x: T) => ReactNode) =>
+    value != null ? draw(value)
+      : checkup.state === "reading" ? <Loading>Checking…</Loading>
+        : checkup.state === "failed" ? <ReadFailed read={checkup} what="this" />
+          : <p className="sf-say">Rig couldn't read this.</p>;
+  /** A topic that's only said: why it matters, and what to do in Windows. */
+  const said = row && <><p className="sf-say">{row.why}</p>{row.steps && <><h3 className="safety-sub">What to do</h3><p className="sf-say">{row.steps}</p></>}</>;
+  const body = (): ReactNode => {
+    switch (topic) {
+      case "updates": return <>{row?.state === "look" && !(pc.security?.updates?.restartPending || pausedUntil(pc.security?.updates?.list)) && said}<WindowsUpdate /></>;
+      case "antivirus": return <>{said}<DefenderPanel v={v} sec={pc.security} onScanned={checkup.again} /></>;
+      case "firewall": case "encryption": return said;
+      case "backup": return <Backups atStake={stake?.state === "unknown" ? "" : stake?.line ?? ""} />;
+      case "restore": return pc.security?.recovery?.restorePoints?.points || pc.security?.recovery?.restorePoints?.drives ? <RestorePoints /> : said;
+      case "autoruns": return part(v?.autoruns, (x) => <AutorunsPanel list={x} onChanged={checkup.again} onAsk={question} />);
+      case "extensions": return part(v?.extensions, (x) => <ExtensionsPanel list={x} />);
+      case "threats": return part(v?.threats, (x) => <ThreatsPanel threats={x} />);
+      case "privacy": return part(v?.privacy, (x) => <PrivacyPanel privacy={x} />);
+      case "hosts": return part(v && v.hosts.state !== "unread" ? v.hosts : null, (x) => <HostsPanel hosts={x} about="Windows' hosts file can block a site, or send its name somewhere else." />);
+      case "repair": return <Repairs />;
+    }
+  };
+  return (
+    <DetailSheet title={label} line={line} onClose={onClose}
+      actions={<button type="button" className="btn sm safety-ask" onClick={() => question(row?.ask ?? QUESTION[topic]!(pc.name))}><Icon d={askPath} />Ask Rig about this</button>}>
+      {body()}
+    </DetailSheet>
+  );
+}

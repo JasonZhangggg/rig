@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appLink, manualLink, parseAppLink, stretchWords, type AppLink } from "../src";
+import { appLink, manualLink, parseAppLink, placeMentions, stretchWords, type AppLink } from "../src";
 
 describe("app links", () => {
   const each: AppLink[] = [
@@ -12,6 +12,9 @@ describe("app links", () => {
     { kind: "change", id: "c-42" },
     { kind: "part", part: "gpu" },
     { kind: "part", part: "motherboard", tab: "manual" },
+    { kind: "page", page: "devices" },
+    { kind: "page", page: "settings", sub: "ai" },
+    { kind: "open", what: "netCheck" },
   ];
 
   it.each(each.map((l) => [l.kind, l] as const))("round trips a %s link", (_, l) => {
@@ -23,9 +26,15 @@ describe("app links", () => {
   it.each([
     undefined, "", "https://example.com", "rig:", "rig:logs", "rig:logs#from=5", "rig:logs#from=10&to=5", "rig:logs#from=1&to=2&part=../x",
     "rig:logs#from=1&to=2&at=-3", "rig:logs/x#from=1&to=2", "rig:recording/", "rig:change/", "rig:event#t=1&id=2", "rig:event#t=x&source=a&id=2",
-    "rig:part/", "rig:part/gpu#tab=<b>", "rig:somewhere/else", "javascript:alert(1)", manualLink("asrock", 4), `rig:change/${"x".repeat(300)}`,
+    "rig:part/", "rig:part/gpu#tab=<b>", "rig:somewhere/else", "rig:page/signin", "rig:page/chat", "rig:page/", "rig:page/devices#sub=../x", "rig:open/format", "rig:open/netCheck#x=1", "javascript:alert(1)", manualLink("asrock", 4), `rig:change/${"x".repeat(300)}`,
   ])("rejects %s", (url) => {
     expect(parseAppLink(url)).toBeNull();
+  });
+
+  it("finds Rig's own places named in an answer, and leaves Windows' alone", () => {
+    const at = (t: string) => placeMentions(t).map((m) => [m.text, appLink(m.link)]);
+    expect(at("Roll it back on the Devices tab, or run the connection check.")).toEqual([["Devices tab", "rig:page/devices"], ["connection check", "rig:open/netCheck"]]);
+    expect(at("Open Settings, then System. Your devices are listed there.")).toEqual([]);
   });
 
   it("names a stretch on the clock", () => {

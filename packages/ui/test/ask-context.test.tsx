@@ -71,7 +71,7 @@ describe("Ask knows what you were looking at", () => {
     await askFromGpu(c);
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     await waitFor(() => expect(chips()).toHaveLength(0));
-    fireEvent.click(screen.getByRole("button", { name: "Past chats" }));
+    fireEvent.click(await screen.findByRole("button", { name: "See all" }));
     const list = within(screen.getByRole("dialog", { name: "Past chats" }));
     fireEvent.click(list.getAllByRole("button").find((b) => b.classList.contains("past-open") && /graphics card is at 86/i.test(b.textContent ?? ""))!);
     await waitFor(() => expect([...chips()].map((x) => x.textContent)).toEqual(["Graphics card, 86°C"]));
@@ -84,7 +84,7 @@ describe("Ask knows what you were looking at", () => {
     await screen.findByText(/Things to look at/i);
     await go("pc/gpu");
     fireEvent.click(await screen.findByRole("button", { name: "Ask what to do" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await screen.findByText(/^Answer to: My graphics card/);
     expect(c.sent).toHaveLength(2);
     expect(c.sent[1].at(-1)!.context).toEqual([{ kind: "part", part: "gpu", temp: 86, label: "Graphics card, 86°C" }]);
@@ -96,12 +96,12 @@ describe("Ask knows what you were looking at", () => {
     render(<RigApp client={c} />);
     await screen.findByText(/Things to look at/i);
     await go("events");
-    const button = (await screen.findAllByRole("button", { name: /^Ask about this event:/ }))[0];
-    fireEvent.click(button);
+    fireEvent.click((await screen.findAllByText("Discord.exe crashed"))[0].closest("button")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Rig about it" }));
     await screen.findByText(/^Answer to: Windows logged/);
     const [about] = c.sent.at(-1)!.at(-1)!.context!;
     expect(about).toMatchObject({ kind: "event", source: expect.any(String), eventId: expect.any(Number), at: expect.any(Number) });
-    expect(chips()[0].textContent).toContain(about.kind === "event" ? about.source : "");
+    expect(chips()[0].textContent).toContain("Application Error");
     expect(chips()[0].textContent).toMatch(/\d:\d\d/);
   });
 

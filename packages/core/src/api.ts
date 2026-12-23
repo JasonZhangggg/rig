@@ -57,7 +57,8 @@ export interface ServerConfig { google: boolean; chat: boolean }
 /** Body of POST /api/chat. The desktop sends its live view; the web sends only the id. */
 export interface ChatRequest {
   machineId: string;
-  messages: Pick<ChatMessage, "from" | "text" | "seal" | "context" | "attachments">[];
+  /** `note`: what an answer of Rig's showed besides its words, and what came of it, in Rig's own words (chatNotes.ts). */
+  messages: (Pick<ChatMessage, "from" | "text" | "seal" | "context" | "attachments" | "at"> & { note?: string })[];
   view?: PC;
   facts?: SystemFacts;
   /** The person's time zone, like "Europe/Berlin", so Rig can say when to check back. */

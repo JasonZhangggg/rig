@@ -106,7 +106,7 @@ export function networkChain(r: NetworkReading): ChainNode[] {
 /** "Intel(R) Wi-Fi 6 AX201 160MHz" as "Intel Wi-Fi 6 AX201": the maker's marks and trailing widths left out. */
 function shortName(d?: string): string | undefined {
   if (!d) return undefined;
-  const s = d.replace(/\((R|TM)\)/gi, "").replace(/\s+\d+\s?MHz$/i, "").replace(/\s+(Family Controller|Controller|Network Connection|Network Adapter|Adapter)$/i, "").replace(/\s+/g, " ").trim();
+  const s = d.replace(/\((R|TM)\)/gi, "").replace(/\s+\d+\s?MHz$/i, "").replace(/\s+(Family Controller|Controller|Network Connection|Network Adapter|Adapter)$/i, "").replace(/ Ethernet (Controller|Connection|Network Adapter) (?=\S)/i, " ").replace(/\s+/g, " ").trim();
   return s.length > 28 ? `${s.slice(0, 27).trimEnd()}…` : s;
 }
 

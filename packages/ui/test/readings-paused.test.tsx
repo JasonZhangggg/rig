@@ -46,7 +46,7 @@ describe("Readings that stopped", () => {
   it("My PC and a part's page say it too", async () => {
     location.hash = "#pc";
     render(<RigApp client={new Paused()} />);
-    await waitFor(() => expect(document.querySelector(".pc-head .sub")!.textContent).toContain(`${said}. `));
+    await waitFor(() => expect(document.querySelector(".pc-line")!.textContent).toContain(`${said}. `));
     expect(words()).not.toContain("right now");
     cleanup(); location.hash = "#pc/cpu";
     render(<RigApp client={new Paused()} />);

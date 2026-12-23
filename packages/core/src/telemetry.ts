@@ -89,6 +89,8 @@ export interface Disk {
   /** Times it was turned on, and times it lost power without shutting down, decoded from `smart` (smart.ts). */
   powerCycles?: number;
   unsafeShutdowns?: number;
+  /** A hard drive's own counts of spots on its disks that went bad, decoded from `smart` (smart.ts). Missing on SSDs. */
+  badSpots?: BadSpots;
   /**
    * A drive Windows sees that isn't set up: never set up (RAW), or set up with no partitions (a reserved one Windows made
    * aside), and not the drive Windows starts from. `serial` pins it for the diskSetup op; `bytes` is its exact size.
@@ -98,6 +100,19 @@ export interface Disk {
 }
 
 /** One SMART attribute as the drive reports it: its number, normalized current and worst values, and the raw counter. */
+/** What a hard drive counts about spots on its disks that went bad. */
+export interface BadSpots {
+  /** Moved to spare room, for good (SMART 5). A few are normal with age. */
+  moved: number;
+  /** Hard to read, waiting to be moved or cleared (197), and the ones it couldn't read when it last checked itself (198). */
+  waiting: number;
+  unreadable: number;
+  /** Reads it gave up on over its life (187), where it counts them. */
+  failedReads: number;
+  /** How many more of each since `since` (ms), when any went up in the last month, and on how many days (smart.ts `spotHistory`). */
+  grew?: { moved: number; waiting: number; failedReads: number; since: number; days: number };
+}
+
 export interface SmartAttribute {
   id: number;
   current: number;

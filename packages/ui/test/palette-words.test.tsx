@@ -51,22 +51,33 @@ describe("Ctrl K finds what people type", () => {
       ["motherboard", "Parts: MSI MAG B650 TOMAHAWK WIFI"],
       ["baldur", "Games: Baldur's Gate 3"],
       ["cyberpunk", "Games: Cyberpunk 2077"],
-      ["froze", "Check: Why is Atlas slow or loud?"],
-      ["freeze", "Check: Why is Atlas slow or loud?"],
-      ["blue screen", "Pages: Events"],
-      ["bsod", "Pages: Events"],
-      ["crash", "Pages: Events"],
+      ["froze", "Problems: An app is frozen"],
+      ["freeze", "Problems: An app is frozen"],
+      ["blue screen", "Problems: Windows crashes"],
+      ["bsod", "Problems: Windows crashes"],
+      ["crash", "Problems: A game crashes"],
       ["free up space", "Pages: Free up space"],
       ["drive health", "Parts: Samsung 990 PRO 2 TB"],
       ["smart", "Parts: Samsung 990 PRO 2 TB"],
-      ["failing drive", "Parts: Samsung 990 PRO 2 TB"],
-      ["temprature", "Pages: My PC"],
+      ["failing drive", "Problems: Is a drive failing?"],
+      ["temprature", "Problems: It gets too hot"],
       ["startp", "Pages: Startup apps"],
       ["setings", "Pages: Settings"],
       ["benchmark", "Pages: Test my PC"],
       ["stress test", "Pages: Test my PC"],
       ["speed test", "Pages: Test my PC"],
       ["throttling", "Pages: Test my PC"],
+      ["bios", "Pages: BIOS"],
+      ["update bios", "Pages: BIOS"],
+      ["restore point", "Pages: Restore points"],
+      ["hard drive", "Parts: Samsung 990 PRO 2 TB"],
+      ["how much ram do i have", "Parts: 2 × 16 GB Corsair"],
+      ["wifi", "Problems: The internet doesn't work"],
+      ["fast startup", "Windows settings: Fast startup"],
+      ["file extensions", "Windows settings: File extensions"],
+      ["remove an app", "Windows settings: Apps that come with Windows"],
+      ["144hz", "Problems: The screen flickers or goes black"],
+      ["Stop code: CRITICAL_PROCESS_DIED", "Problems: 0xEF: a part of Windows it can't run without stopped, so it crashed"],
       ["lower priority", "Pages: Right now"],
       ["end task", "Pages: Right now"],
     ];
@@ -80,6 +91,20 @@ describe("Ctrl K finds what people type", () => {
       expect(top(p)).toBe(want);
     }
   }, 20000);
+
+  it("lists an event that keeps happening once, and opens a Windows setting at its own sheet", async () => {
+    class Stops extends DemoClient { constructor() { super({ stops: true }); } }
+    render(<RigApp client={new Stops()} />);
+    await screen.findByText(/Things to look at/i);
+    fireEvent.click(screen.getByRole("button", { name: /Search or ask/ }));
+    const p = within(screen.getByRole("dialog", { name: "Search" }));
+    type(p, "event 41");
+    await waitFor(() => expect(p.getAllByText("Turned off without shutting down", { selector: ".pal-text b" })).toHaveLength(1), { timeout: 5000 });
+    expect(top(p)).toBe("Problems: It turns off by itself");
+    type(p, "file extensions");
+    fireEvent.keyDown(box(p), { key: "Enter" });
+    expect(await screen.findByRole("dialog", { name: "File extensions" }, { timeout: 10_000 })).toBeTruthy();
+  }, 20_000);
 
   it("finds the battery page on a laptop", async () => {
     const p = await openSearch(true);
@@ -107,12 +132,12 @@ describe("Ctrl K finds what people type", () => {
     await waitFor(() => expect(nav.getByRole("button", { name: "Appearance" }).getAttribute("aria-current")).toBe("location"));
   });
 
-  it("opens the drive's Free up space list for free up space, whether or not the drive is full", async () => {
+  it("opens what's safe to clear for free up space, whether or not the drive is full", { timeout: 15_000 }, async () => {
     const p = await openSearch();
     type(p, "free up space");
     fireEvent.keyDown(box(p), { key: "Enter" });
-    await waitFor(() => expect(location.hash).toBe("#pc"));
-    await waitFor(() => expect(document.getElementById("free-up-space")).toBeTruthy(), { timeout: 5000 });
+    expect(await screen.findByRole("dialog", { name: "Clear leftovers" }, { timeout: 10_000 })).toBeTruthy();
+    expect(location.hash).toBe("#pc/ssd");
   });
 
   it("shows the keyboard hints only where there's a keyboard and a mouse", async () => {

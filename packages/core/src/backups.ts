@@ -52,6 +52,8 @@ export interface BackupView {
   rows: CoverRow[];
   fileHistory?: FileHistoryFacts & { lastAt?: number };
   images: SystemImage[];
+  /** File History is on, but hasn't copied for a while: its drive is unplugged, most often. */
+  stale: boolean;
   restorePointAt?: number;
 }
 
@@ -123,7 +125,7 @@ export function backupView(s: SecurityFacts | undefined, now = Date.now()): Back
     fhState === "fresh" ? `File History copied ${agoText(lastAt!, now)}` : fhState === "stale" ? `File History last copied ${agoText(lastAt!, now)}` : fhState === "new" ? "File History is on, with no copy seen yet" : fhOld,
     image ? "a system image" : "",
   ].filter(Boolean).join(", and ");
-  return { verdict, head: words[verdict][0], line: words[verdict][1], kept: `${kept.charAt(0).toUpperCase()}${kept.slice(1)}`, rows, ...(fh || lastAt != null ? { fileHistory: { ...(fh ?? { state: "on" as const }), ...(lastAt != null ? { lastAt } : {}) } } : {}), images, ...(restorePointAt != null ? { restorePointAt } : {}) };
+  return { verdict, head: words[verdict][0], line: words[verdict][1], kept: `${kept.charAt(0).toUpperCase()}${kept.slice(1)}`, rows, ...(fh || lastAt != null ? { fileHistory: { ...(fh ?? { state: "on" as const }), ...(lastAt != null ? { lastAt } : {}) } } : {}), images, stale: fhState === "stale" && verdict !== "backedUp", ...(restorePointAt != null ? { restorePointAt } : {}) };
 }
 
 const and = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);

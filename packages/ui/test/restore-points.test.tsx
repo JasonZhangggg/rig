@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
+import { openSheet } from "./safety-sheet";
+
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
 
@@ -17,7 +19,7 @@ async function openSafety(pc = "demo-atlas", client = new DemoClient()) {
   return client;
 }
 
-const section = async () => within((await screen.findByRole("heading", { level: 2, name: "Restore points" }, { timeout: 4000 })).closest("section")!);
+const section = () => openSheet("Restore points");
 const items = async () => within(await screen.findByRole("list", { name: "Restore points, newest first" })).getAllByRole("listitem");
 
 /** Opens Show what runs, waits for Apply to wake up, and presses it. */
@@ -36,7 +38,7 @@ describe("Restore points", () => {
   it("lists each restore point by when and what made it, with the space they use, and links Rig's own to its change", async () => {
     await openSafety();
     const s = await section();
-    expect(s.getByText("System Protection on for C:")).toBeTruthy();
+    expect(s.getByText(/System Protection on for C:$/)).toBeTruthy();
     expect(s.getByText("Uses 4.6 GB")).toBeTruthy();
     expect(s.getByText("of up to 93 GB (5% of C:)")).toBeTruthy();
     expect(s.getByRole("meter", { name: "Space for restore points" }).getAttribute("aria-valuenow")).toBe("5");
@@ -49,10 +51,7 @@ describe("Restore points", () => {
     // Each was made at its own time of day, as on a real PC.
     const clocks = rows.map((r) => r.querySelector(".rp-when")?.textContent?.slice(-5));
     expect(new Set(clocks).size).toBe(4);
-    expect(s.getByText("4 restore points, newest first")).toBeTruthy();
-    // Rig's own is marked as Rig's; Make one now is the section's one main action.
-    expect(rows[3].querySelector(".rp-src")?.getAttribute("data-source")).toBe("rig");
-    expect(rows[3].querySelector(".rp-src svg")).toBeTruthy();
+    // Make one now is the sheet's one main action.
     expect(s.getByRole("button", { name: "Make one now…" }).className).toContain("primary");
     // Rig's own restore point opens the change it was made before.
     const link = within(rows[3]).getByRole("button", { name: /^Before: / });
@@ -67,7 +66,7 @@ describe("Restore points", () => {
     const newest = (await items())[0].querySelector(".rp-when")!.textContent!;
     fireEvent.click(s.getByRole("button", { name: "Make one now…" }));
     // While the card shows, the button closes it.
-    expect(s.getByRole("button", { name: "Close" }).getAttribute("aria-expanded")).toBe("true");
+    expect(s.getAllByRole("button", { name: "Close" }).map((b) => b.getAttribute("aria-expanded"))).toContain("true");
     const region = await screen.findByRole("region", { name: "Make a restore point now" }, { timeout: 4000 });
     const card = within(region);
     // The card's newest restore point is the top of the list, to the minute.
@@ -97,7 +96,7 @@ describe("Restore points", () => {
   it("turns on System Protection where it's off, showing Off before On and how to turn it off again", async () => {
     await openSafety("demo-comet");
     const s = await section();
-    expect(s.getByText("System Protection off for C:")).toBeTruthy();
+    expect(s.getByText("System Protection is off for C:")).toBeTruthy();
     expect(s.getByText("No restore points: Windows makes none while System Protection is off for C:.")).toBeTruthy();
     expect(s.queryByRole("button", { name: "Make one now…" })).toBeNull();
     fireEvent.click(s.getByRole("button", { name: "Turn on System Protection…" }));
@@ -108,12 +107,13 @@ describe("Restore points", () => {
     await apply(card);
     // The card shows what happened in place of its buttons.
     expect(await s.findByText(/^System Protection is on for C:\./, {}, { timeout: 4000 })).toBeTruthy();
-    expect(await s.findByText("System Protection on for C:", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await s.findByText(/System Protection on for C:$/, {}, { timeout: 4000 })).toBeTruthy();
     expect(s.getByRole("button", { name: "Make one now…" })).toBeTruthy();
   }, 20_000);
 
   it("gives the steps for a roll back first, says what it takes back, and only opens Windows' own window", async () => {
     const client = await openSafety();
+    await section();
     const rows = await items();
     const when = rows[1].querySelector(".rp-when")!.textContent!;
     fireEvent.click(within(rows[1]).getByRole("button", { name: `Roll back to ${when}` }));

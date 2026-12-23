@@ -256,8 +256,17 @@ export function appGpuWords(gpu: AppGpu | "none" | undefined): string {
 /** Whether the row for this call needs the helper to read the PC first (the facts don't hold it). */
 export const needsRead = (call: ActionCall) => call.kind === "power.setting";
 
-/** One before and after row for a call, from the PC's current settings, or for a power setting what the helper read (`now`). */
-export function describeCall(call: ActionCall, facts: SystemFacts | null, displays: { name: string; refreshHz: number }[] = [], now?: FixNow): DiffRow {
+/** A power setting's row. Windows keeps a value for plugged in and one for battery; a PC with no battery only ever uses the first, so its row says only that, unless the battery's is the one that changes. */
+function powerRow(title: string, value: (ac: number, dc: number) => string, plugged: (ac: number) => string, now: { ac: number; dc: number } | null | undefined, next: { ac: number; dc: number }, missing: string, desktop?: boolean): DiffRow {
+  if (desktop && now?.ac !== next.ac) return [title, now ? plugged(now.ac) : missing, plugged(next.ac)];
+  return [`${title} (plugged in / battery)`, now ? value(now.ac, now.dc) : missing, value(next.ac, next.dc)];
+}
+
+/**
+ * One before and after row for a call, from the PC's current settings, or for a power setting what the helper read
+ * (`now`). `desktop`: the PC has no battery, so a power setting is one value.
+ */
+export function describeCall(call: ActionCall, facts: SystemFacts | null, displays: { name: string; refreshHz: number }[] = [], now?: FixNow, desktop?: boolean): DiffRow {
   switch (call.kind) {
     case "power.plan": {
       const was = facts?.powerPlans.find((p) => p.active)?.name ?? "Unknown";
@@ -271,8 +280,7 @@ export function describeCall(call: ActionCall, facts: SystemFacts | null, displa
     case "windows.gameMode": return ["Game Mode", facts ? onOff(facts.gameMode) : "Unknown", onOff(call.enabled)];
     case "windows.visualEffects": return ["Visual effects", facts ? effects[facts.visualEffects] : "Unknown", effects[call.mode]];
     case "power.maxProcessorState": {
-      const f = facts?.maxProcessorState;
-      return ["Processor speed cap (plugged in / battery)", f ? `${f.ac}% / ${f.dc}%` : "Unknown", `${call.ac}% / ${call.dc}%`];
+      return powerRow("Processor speed cap", (ac, dc) => `${ac}% / ${dc}%`, (ac) => `${ac}%`, facts?.maxProcessorState, call, "Unknown", desktop);
     }
     case "display.refreshRate": {
       const d = displays.find((x) => x.name === call.display);
@@ -282,7 +290,7 @@ export function describeCall(call: ActionCall, facts: SystemFacts | null, displa
       const info = powerSettingOf(call.subgroup, call.setting);
       if (!info) return [`Power setting ${call.setting}`, NOT_READ, `${call.ac} / ${call.dc}`];
       const n = now ?? (info.id === "processorMax" && facts ? facts.maxProcessorState : undefined);
-      return [`${info.title} (plugged in / battery)`, n ? pair(info, n.ac, n.dc) : NOT_READ, pair(info, call.ac, call.dc)];
+      return powerRow(info.title, (ac, dc) => pair(info, ac, dc), (ac) => powerValue(info, ac), n, call, NOT_READ, desktop);
     }
     case "display.appGpu": return [`Graphics for ${call.app}, from its next start`, facts?.gpuPreferences ? appGpuWords(facts.gpuPreferences[call.app.toLowerCase()]) : "Unknown", appGpuWords(call.gpu)];
   }
