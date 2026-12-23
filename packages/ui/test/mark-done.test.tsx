@@ -59,14 +59,15 @@ describe("Marking a finding done", () => {
     render(<RigApp client={new DemoClient()} />);
     const title = "Graphics card runs hotter than it used to";
     const row = (await todo()).getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && b.textContent!.includes(title))!;
-    expect(row.textContent).toContain("Ask about it");
+    expect(row.textContent).toContain("See what to do");
     const count = Number(homeCount());
     fireEvent.click(row);
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     expect(screen.queryByText(`Marked done: ${title}`)).toBeNull();
     expect(await titles()).toContain(title);
     expect(Number(homeCount())).toBe(count);
-    expect(document.querySelector(".f-head")!.textContent).toMatch(/One thing needs a look\./);
+    expect(document.querySelector(".f-head")!.textContent).toMatch(/2 things need a look\./);
   });
 
   it("stays done after Rig opens again", async () => {

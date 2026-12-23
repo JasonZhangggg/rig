@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPC, categoryState, cleanFacts, isTheirs, withManual, withNamedParts, wantsM2Slot, type FactsReading, type ManualFacts, demoCatalog, fitOf, gainOf, hardwareFacts, makerOf, makersIn, matchesQuery, priceOf, sameRetailPart, shopFor, suggestUpgrades, type Inventory, type Retail } from "../src";
+import { buildPC, categoryState, cleanFacts, isTheirs, withManual, withNamedParts, wantsM2Slot, type FactsReading, type ManualFacts, demoCatalog, fitOf, gainOf, hardwareFacts, makerOf, makersIn, matchesQuery, priceOf, realPrices, sameRetailPart, shopFor, suggestUpgrades, type Inventory, type Retail } from "../src";
 import { fixtures, sampleBoardFacts } from "../src/demo";
 
 const atlas = (): Inventory => structuredClone(fixtures.atlas.inv);
@@ -504,5 +504,15 @@ describe("the cooler and power supply the person named", () => {
     // Not named: as before.
     expect(categoryState("psu", named({})).have).toBe("Windows can't see it");
     expect(categoryState("cooler", named({})).have).toBe("Windows can't see it");
+  });
+});
+
+describe("prices on a real PC", () => {
+  it("shows no made-up price: only what a shop said, and nothing where none did", () => {
+    const shop = shopFor(atlas());
+    expect(shop.items.some((i) => i.offers.length && priceOf(i) !== null)).toBe(true);
+    const real = realPrices(shop);
+    expect(real.demo).toBe(false);
+    expect(real.items.filter((i) => !i.retail).every((i) => priceOf(i) === null && !i.offers.length && !i.history?.length)).toBe(true);
   });
 });

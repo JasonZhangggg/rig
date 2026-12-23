@@ -51,7 +51,7 @@ describe("alerts in Things to look at", () => {
   it("puts the most severe first and leaves out the issues an alert already covers", async () => {
     render(<RigApp client={demoWith([full, hot], (pc) => [
       { id: "vol-C:", severity: "warn", title: "Drive C: is almost full", body: "", action: "", go: "chat" },
-      ...(pc.issues ?? []).filter((i) => i.severity !== "ok"),
+      ...(pc.issues ?? []).filter((i) => i.severity !== "ok" && i.id !== "crashes"),
     ])} />);
     await (await todo()).findByText(hot.title);
     const titles = await rows();
@@ -74,9 +74,10 @@ describe("alerts in Things to look at", () => {
     expect(screen.queryByText(/What can I safely remove/)).toBeNull();
   });
 
-  it("asks Rig about an alert when it's opened", async () => {
+  it("says what to do about an alert when it's opened, and asks Rig from there", async () => {
     render(<RigApp client={demoWith([hot])} />);
     fireEvent.click(await (await todo()).findByText(hot.title));
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
     expect(await screen.findByText(hot.ask!)).toBeTruthy();
   });
 
@@ -88,6 +89,7 @@ describe("alerts in Things to look at", () => {
     expect(list.getByText("192° now, limit 190°")).toBeTruthy();
     expect(list.queryByText(/°C/)).toBeNull();
     fireEvent.click(list.getByText("Graphics card is staying at its 190°F limit"));
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
     expect(await screen.findByText("My graphics card has been at 192°F for a while. What should I do?")).toBeTruthy();
   });
 
@@ -123,7 +125,7 @@ describe("NotificationSettings", () => {
   it("lists every kind, on until turned off, and remembers the choice", () => {
     const { unmount } = render(<NotificationSettings />);
     const switches = screen.getAllByRole("switch");
-    expect(switches).toHaveLength(5);
+    expect(switches).toHaveLength(8);
     expect(switches.every((s) => s.getAttribute("aria-checked") === "true")).toBe(true);
     fireEvent.click(screen.getByRole("switch", { name: /A drive is nearly full/ }));
     unmount();

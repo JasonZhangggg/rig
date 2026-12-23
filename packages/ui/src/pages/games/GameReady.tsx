@@ -76,7 +76,7 @@ export function GameReady() {
       <div className="gr-head">
         <div className="gr-verdict">
           <h2 id="gr-h" className="gr-title">{v.headline}</h2>
-          <p className="muted gr-sub">{todo.length ? `${todo.length === 1 ? "One setting" : `${todo.length} settings`} could make games smoother. Each change shows what it is now first, and Undo puts it back.` : "Every setting Rig checks for games is set the way it suggests."}</p>
+          <p className="muted gr-sub">{todo.length ? `${todo.length === 1 ? "One setting" : `${todo.length} settings`} could help your games. Each change shows what it is now first, and Undo puts it back.` : "Every setting Rig checks for games is set the way it suggests."}</p>
         </div>
         <ol className="gr-pips" aria-label={`${v.ready} of ${v.total} ready`}>
           {counted.map((r) => <li key={r.id} className={r.ready ? "is-ready" : "is-look"} title={`${r.name}: ${r.ready ? "ready" : "worth a change"}`} />)}

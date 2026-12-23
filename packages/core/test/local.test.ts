@@ -61,6 +61,25 @@ describe("LocalClient", () => {
     expect(pc.breakdown?.map((b) => b.label)).toContain("Crashes and errors");
   });
 
+  it("leaves out a shutdown the person explained, on every page, and remembers it after Rig opens again", async () => {
+    const at = new Date("2026-11-17T20:00:00").getTime(), id = fixtures.atlas.inv.machine.id;
+    const off = (daysAgo: number) => ({ t: at - daysAgo * 864e5, log: "System" as const, source: "Microsoft-Windows-Kernel-Power", id: 41, level: "critical" as const, message: "The system has rebooted without cleanly shutting down first." });
+    const { client, store } = setup({ events: async () => [off(1), off(4)] });
+    await client.events(id);
+    await client.explainStop(id, off(1).t, "button");
+    await client.explainStop(id, off(4).t, "power");
+    const stops = async (c: LocalClient) => (await c.machines())[0].issues?.filter((i) => i.id === "shutdowns").length;
+    expect(await stops(client)).toBe(0);
+    expect((await client.events(id)).filter((e) => e.id === 41)).toHaveLength(2);
+    // Taking it back counts it again.
+    await client.explainStop(id, off(1).t, null);
+    await client.explainStop(id, off(4).t, null);
+    expect(await stops(client)).toBe(1);
+    await client.explainStop(id, off(1).t, "button");
+    client.stop();
+    expect(Object.values((await store.get<Record<string, unknown>>("stopsExplained"))!)).toHaveLength(1);
+  });
+
   it("reads only new Windows events after the first read, and keeps the earlier ones", async () => {
     const at = new Date("2026-11-17T20:00:00").getTime();
     const ev = (t: number, id: number) => ({ t, log: "System" as const, source: "Microsoft-Windows-Kernel-Power", id, level: "critical" as const, message: "The system has rebooted without cleanly shutting down first." });

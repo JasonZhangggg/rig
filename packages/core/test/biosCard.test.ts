@@ -11,11 +11,11 @@ const read = (o: Record<string, unknown> = {}) => JSON.stringify({
 
 describe("the firmware read as the BIOS card's state", () => {
   it("reads each setting, and memory speed as a number", () => {
-    expect(firmwareStateOf(read())).toEqual({ secureBoot: "off", tpm: "off", virtualization: "off", bootMode: "UEFI", memorySpeed: 2133, driveEncryption: "off" });
+    expect(firmwareStateOf(read())).toEqual({ secureBoot: "off", tpm: "off", virtualization: "off", bootMode: "UEFI", memorySpeed: 2133, driveEncryption: "off", certs: "waiting" });
   });
 
   it("says what Windows couldn't read, and what an older helper didn't, as not known", () => {
-    expect(firmwareStateOf(read({ secureBoot: "not supported", tpm: "not found", virtualization: "not known", bootMode: undefined, memorySpeed: "not known" })))
+    expect(firmwareStateOf(read({ secureBoot: "not supported", tpm: "not found", virtualization: "not known", bootMode: undefined, memorySpeed: "not known", secureBootCerts: "not known" })))
       .toEqual({ secureBoot: "legacy", tpm: "none", virtualization: "unknown", bootMode: "unknown", driveEncryption: "off" });
   });
 
@@ -60,6 +60,16 @@ describe("the BIOS card's rows", () => {
     // The manual is searched by MSI's own words for each, likeliest first.
     expect(rows[0].find[0]).toBe("X.M.P.");
     expect(rows[3].find[0]).toBe("Intel Virtualization Tech");
+  });
+
+  it("says where the 2023 Secure Boot certificates are, only while Secure Boot is on, and asks for nothing Windows does by itself", () => {
+    const certs = (fw: Partial<FirmwareState>) => biosRows(undefined, { ...off, secureBoot: "on", ...fw }).find((r) => r.key === "certs");
+    expect(certs({ certs: "updated" })).toMatchObject({ state: "on", value: "Renewed" });
+    expect(certs({ certs: "going" })).toMatchObject({ value: "Windows is renewing them" });
+    expect(certs({ certs: "waiting" })!.action).toBeUndefined();
+    expect(certs({ certs: "error" })).toMatchObject({ state: "off", value: "Windows couldn't renew them", action: "Ask about it" });
+    expect(certs({ secureBoot: "off", certs: "error" })).toBeUndefined();
+    expect(certs({})).toBeUndefined();
   });
 
   it("uses AMD's words on an AMD board, and offers nothing for what's on", () => {

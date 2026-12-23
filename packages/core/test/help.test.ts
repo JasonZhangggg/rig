@@ -103,12 +103,13 @@ describe("a sudden shutdown", () => {
 });
 
 describe("a load test the PC died in", () => {
+  const pc = new DemoClient()["view"]("demo-atlas");
   const snap = (at: number) => simulate(fixtures.atlas.inv, at, { activity: { cpu: 1, gpu: 1, game: null } });
   /** Runs a test and "turns the PC off" after a few readings; what's left is only what was on disk. */
   async function died() {
     const store = new MemoryStore();
     let t = NOW, over = false;
-    const src = { start: async () => ({ running: true }), state: async () => { t += 5000; return { running: !over }; }, stop: async () => ({ running: false }), snapshot: () => snap(t), pc: () => new DemoClient()["view"]("demo-atlas"), now: () => t, pollMs: 1 };
+    const src = { start: async () => ({ running: true }), state: async () => { t += 5000; return { running: !over }; }, stop: async () => ({ running: false }), snapshot: () => snap(t), pc: () => pc, now: () => t, pollMs: 1 };
     const first = new TestRunner(src, store);
     await first.start({ kind: "load", target: "gpu", minutes: 5 });
     while (t < NOW + 130_000) await new Promise((r) => setTimeout(r, 2));

@@ -171,7 +171,7 @@ export function readyRows(i: ReadyInput): ReadyRow[] {
   const rows: ReadyRow[] = [];
   const { read, firmware: fw } = i;
   // Some games' anti-cheat won't start at all without these two, whatever else is set.
-  const bios: HelpLink | undefined = i.kind === "laptop" ? undefined : { label: "See your BIOS", go: "pc", part: "motherboard", tab: "bios" };
+  const bios: HelpLink | undefined = i.kind === "laptop" ? undefined : { label: "See BIOS", go: "pc", part: "motherboard", tab: "bios" };
   if (fw && fw.secureBoot !== "unknown") {
     const on = fw.secureBoot === "on";
     rows.push({ id: "secureBoot", name: "Secure Boot", why: "Battlefield 6, Valorant and some other games won't start without it.", now: ON_OFF(on), ready: on, ...(on ? {} : { suggest: "On", ...(bios ? { open: bios } : {}), note: fw.secureBoot === "legacy" ? "Windows starts in the older BIOS mode here, which has to change first." : "It's turned on in the BIOS." }) });
