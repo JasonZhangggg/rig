@@ -3,12 +3,13 @@
 //! start the elevated helper, keep data on disk, keep the sign-in token and
 //! the person's Anthropic key in the keychain, run the person's Claude Code,
 //! relay Rig's MCP tools to their Claude app, start with Windows when the
-//! person turns that on, read the background recorder's log and how far a folder move has come, and install updates.
+//! person turns that on, keep watching by the clock with the window closed, read the background recorder's log and how far a folder move has come, and install updates.
 
 mod claude;
 mod clipboard;
 mod downloads;
 mod helper;
+mod keep_watch;
 mod maker_site;
 pub mod mcp;
 mod progress;
@@ -212,6 +213,14 @@ fn clipboard_text() -> Option<String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Started by Windows, the window waits hidden until setup knows whether it shows (keep_watch.rs).
+    let with_windows = std::env::args().any(|a| a == keep_watch::WITH_WINDOWS);
+    let mut context = tauri::generate_context!();
+    if with_windows {
+        for w in &mut context.config_mut().app.windows {
+            w.visible = false;
+        }
+    }
     tauri::Builder::default()
         // Rig.log in %LOCALAPPDATA%\app.rig.desktop\logs (Settings > About opens it), plus the terminal under `pnpm desktop`.
         .plugin(
@@ -227,9 +236,9 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_autostart::Builder::new().app_name("Rig").build())
+        .plugin(tauri_plugin_autostart::Builder::new().app_name("Rig").arg(keep_watch::WITH_WINDOWS).build())
         .plugin(tauri_plugin_notification::init())
-        .setup(|app| {
+        .setup(move |app| {
             // Only installer builds carry the updater's key and address (the windows-installer
             // action adds them), so a copy run from the code never replaces itself with a release.
             #[cfg(desktop)]
@@ -244,10 +253,15 @@ pub fn run() {
             app.manage(helper::Helper::default());
             app.manage(claude::Runs::default());
             app.manage(stop_key::StopKey::default());
-            let handle = app.handle().clone();
-            let server = mcp::Server::new(move |e| {
-                let _ = handle.emit("mcp", e);
-            });
+            app.manage(keep_watch::KeepWatch::default());
+            keep_watch::first_window(app.handle(), with_windows);
+            let (handle, again) = (app.handle().clone(), app.handle().clone());
+            let server = mcp::Server::new(
+                move |e| {
+                    let _ = handle.emit("mcp", e);
+                },
+                move || keep_watch::show(&again),
+            );
             mcp::listen(server.clone());
             app.manage(server);
             Ok(())
@@ -257,8 +271,9 @@ pub fn run() {
             ai_key_get, ai_key_set, claude_code_info, claude_code_sign_in, claude_code_install, claude_code_choose, claude_code_run, claude_code_cancel,
             mcp_launch, mcp_serve, mcp_send, mcp_add_to_claude_desktop,
             recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, open_download, clipboard_text, step_progress, step_cancel, stop_key_on, stop_key_off,
+            keep_watch::watch_tuck, keep_watch::watch_show, keep_watch::watch_hold, keep_watch::watch_reading,
             maker_site::maker_site_open, maker_site::maker_site_close
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Rig couldn't start");
 }

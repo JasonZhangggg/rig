@@ -6,5 +6,9 @@ fn main() {
     if let Some(session) = rig_lib::mcp::bridge_args(std::env::args().skip(1)) {
         std::process::exit(rig_lib::mcp::bridge(session));
     }
+    // Rig is open already, maybe with only its icon by the clock: that one's window shows, and this copy is done.
+    if rig_lib::mcp::show_running() {
+        return;
+    }
     rig_lib::run()
 }
