@@ -1,0 +1,17 @@
+/* Rig's questions away from Ask (components/Waiting.tsx): in the corner, over the page and under any dialog. */
+.waiting {
+  position: fixed; z-index: 46; right: 20px; bottom: max(20px, env(safe-area-inset-bottom, 0px)); box-sizing: border-box;
+  width: min(400px, calc(100vw - 40px)); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain;
+  display: grid; border-radius: var(--r-card); background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-md);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+@starting-style { .waiting { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .waiting { transition: none; } }
+.waiting .proposal, .waiting .drive-bar { background: none; box-shadow: none; }
+.waiting .drive-bar { padding: 8px 12px 8px 18px; border-radius: 0; }
+.waiting .drive-bar p { margin-right: auto; }
+/* Under a card, a line sets the bar apart; alone it needs none. */
+.waiting > .drive-bar:not(:nth-child(2)) { border-top: 1px solid var(--line); }
+.waiting-more { margin: 0; padding: 0 18px 12px; color: var(--text-3); font-size: 12px; }
+/* The update notice waits for the question. */
+:root:has(.waiting) .update-notice { display: none; }

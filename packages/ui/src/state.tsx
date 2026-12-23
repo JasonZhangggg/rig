@@ -27,6 +27,10 @@ export interface AppHost {
   updates?: UpdatesHost;
   /** Rig's AI, run the way the person picks on this device. Without it the screens use the client alone and never ask. */
   ai?: AiLink;
+  /** Tells the person something while Rig's window isn't in front: a Windows notification, and for something that `waits` on them the taskbar button flashes too. */
+  tell?: (n: { title: string; body: string; waits?: boolean }) => void;
+  /** Takes one key for Rig, wherever the person is, until `off`. Null when Windows won't give it. */
+  stopKey?: (pressed: () => void) => Promise<{ keys: string; off(): void } | null>;
   /** The maker's own site in a window inside Rig, for a manual Rig couldn't fetch by itself. */
   makerSite?: MakerSiteHost;
 }
@@ -810,7 +814,12 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       const edit = (f: (m: ChatMessage) => ChatMessage) => !ab.signal.aborted && setData((d) => ({ ...d, chat: d.chat.map((m) => (m.id === reply.id ? f(m) : m)) }));
       client.chat(pcId, history, (e) => {
         if (e.type === "text") edit((m) => ({ ...m, text: m.text + e.text }));
-        else if (e.type === "activity") edit((m) => ({ ...m, activity: [...(m.activity ?? []), { text: e.text, at: m.text.length, ...(e.brief ? { brief: true as const } : {}) }].slice(-30) }));
+        else if (e.type === "activity") edit((m) => {
+          const list = m.activity ?? [], step = { text: e.text, at: m.text.length, ...(e.brief ? { brief: true as const } : {}) };
+          // How a step went takes the place of the line that said it was going on.
+          const was = e.was === undefined ? -1 : list.map((s) => s.text).lastIndexOf(e.was);
+          return { ...m, activity: was < 0 ? [...list, step].slice(-30) : list.map((s, i) => (i === was ? { ...s, text: e.text } : s)) };
+        });
         else if (e.type === "sources") edit((m) => ({ ...m, sources: [...(m.sources ?? []), ...e.sources] }));
         else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true, ...(e.firmwareStep ? { firmwareStep: e.firmwareStep } : {}) } : {}), ...(e.systemRestore ? { systemRestore: true } : {}), ...(e.links?.length ? { links: e.links } : {}), ...(e.shareReport ? { shareReport: true } : {}) }));
         else if (e.type === "proposal") {

@@ -160,7 +160,8 @@ function targetOf(raw: unknown): ActingTarget | null | undefined {
   if (!r) return undefined;
   const type = plain(r.type, 40), kind = plain(r.kind, 40), name = plain(r.name, 80), automationId = plain(r.automationId ?? "", 80);
   if (!type || !kind || name === null || automationId === null || typeof r.password !== "boolean" || typeof r.inDocument !== "boolean" || typeof r.resolved !== "boolean") return undefined;
-  return { type, kind, name, automationId, password: r.password, inDocument: r.inDocument, resolved: r.resolved };
+  const state = r.state === "on" || r.state === "off" || r.state === "mixed" ? r.state : undefined;
+  return { type, kind, name, automationId, password: r.password, inDocument: r.inDocument, resolved: r.resolved, ...(state ? { state } : {}) };
 }
 
 /** A refusal as a classification, so the gate can say why without anything to act on. */
@@ -198,7 +199,7 @@ export function actReply(raw: unknown): ActResult {
     case "acted": {
       const front = r.front === "same" || r.front === "app" ? r.front : "other";
       const where = front === "same" ? "" : front === "app" ? " The app opened another window of its own." : " Another window is in front now.";
-      return { done: true, words: `Done.${where}${note ? ` ${note}` : ""}`, front };
+      return { done: true, words: `Done.${where}${note ? ` ${note}` : ""}`, front, ...(note.startsWith(screenWords("act-mouse-moved")) ? { mouse: true as const } : {}) };
     }
     case "partly": {
       const typed = whole(r.typed, 0, 1e6) ?? 0, of = whole(r.of, 0, 1e6) ?? 0;

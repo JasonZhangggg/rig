@@ -48,6 +48,8 @@ export interface ActingTarget {
   inDocument: boolean;
   /** The helper found exactly one element under the point or in focus. */
   resolved: boolean;
+  /** For a switch or a check box: which way it is now, as the helper read it for this step. The nonce is of this too. */
+  state?: "on" | "off" | "mixed";
 }
 
 /** A screen action as the helper classifies it before acting. The nonce binds the act to exactly this. */

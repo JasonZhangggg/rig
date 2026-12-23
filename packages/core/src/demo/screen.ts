@@ -34,7 +34,7 @@ export class DemoScreen implements ScreenHelper {
     if (action.via !== "element" || action.node !== DEMO_NIGHT_LIGHT || action.verb !== "toggle") return refusedClassified("The demo only switches Night light.", action);
     return {
       nonce: `demo${++this.n}`, expiresAt: new Date(Date.now() + 60_000).toISOString(), app: SETTINGS,
-      target: { type: "Button", kind: "switch", name: "Night light", automationId: "NightLightToggle", password: false, inDocument: false, resolved: true },
+      target: { type: "Button", kind: "switch", name: "Night light", automationId: "NightLightToggle", password: false, inDocument: false, resolved: true, state: this.on ? "on" : "off" },
       via: "element", class: "set", clean: true, asks: [],
     };
   }

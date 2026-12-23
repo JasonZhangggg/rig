@@ -1,6 +1,6 @@
 import { useEffect, type CSSProperties } from "react";
 import type { PermissionAsk, Prompt, PromptAnswer } from "@rig/core";
-import { useComputer } from "../../computer";
+import { useComputer, useStopKeys } from "../../computer";
 import { useActions, useData } from "../../state";
 
 const CROP_W = 280;
@@ -23,6 +23,11 @@ const askedBy = (p: Prompt) => (p.by === "claude-code" ? "Claude Code asks" : p.
 /** The label over the AI's own words on a card: what it would type, set or press. */
 const textLabel = (ask: PermissionAsk) => (ask.classified.class === "key" ? "Rig would press" : ask.classified.class === "set" ? "Rig would set it to" : "Rig would type");
 
+/** A card's heading, in Rig's words. */
+export const promptTitle = (p: Prompt) =>
+  p.kind === "look" ? (p.opens ? `Let Rig open ${p.app} and look at it?` : `Let Rig look at ${p.app}?`)
+  : p.kind === "resume" ? "You moved the mouse. Go on?" : p.ask.doing;
+
 /**
  * A card in the answer: may Rig look at an app, or may it take one step. The heading and the reason are Rig's words;
  * the control's name and any text to type are shown labelled, as the app's and the AI's words.
@@ -31,7 +36,7 @@ export function PermissionCard({ prompt, onAnswer }: { prompt: Prompt; onAnswer:
   const by = askedBy(prompt);
   const who = by && <p className="perm-who">{by}</p>;
   if (prompt.kind === "look") {
-    const title = prompt.opens ? `Let Rig open ${prompt.app} and look at it?` : `Let Rig look at ${prompt.app}?`;
+    const title = promptTitle(prompt);
     return (
       <section className="proposal perm-card" aria-label={title}>
         {who}
@@ -40,6 +45,20 @@ export function PermissionCard({ prompt, onAnswer }: { prompt: Prompt; onAnswer:
         <div className="proposal-foot">
           <button type="button" className="btn sm ghost" onClick={() => onAnswer("deny")}>Don't allow</button>
           <button type="button" className="btn sm primary" onClick={() => onAnswer("allow")}>Allow</button>
+        </div>
+      </section>
+    );
+  }
+  if (prompt.kind === "resume") {
+    const title = promptTitle(prompt);
+    return (
+      <section className="proposal perm-card" aria-label={title}>
+        {who}
+        <div className="proposal-head"><h3>{title}</h3></div>
+        <p className="muted">The mouse moved while Rig was clicking in {prompt.app}, so Rig is waiting. Check what it pressed before it goes on.</p>
+        <div className="proposal-foot">
+          <button type="button" className="btn sm ghost" onClick={() => onAnswer("deny")}>Stop here</button>
+          <button type="button" className="btn sm primary" onClick={() => onAnswer("allow")}>Go on</button>
         </div>
       </section>
     );
@@ -53,10 +72,12 @@ export function PermissionCard({ prompt, onAnswer }: { prompt: Prompt; onAnswer:
       <dl className="perm-facts">
         <div><dt>App</dt><dd>{ask.app}</dd></div>
         {name && <div><dt>{ask.app} calls it</dt><dd className="perm-theirs">{name}</dd></div>}
+        {ask.change && <div><dt>It goes from</dt><dd><b>{ask.change.from}</b> to <b>{ask.change.to}</b></dd></div>}
         {ask.text !== undefined && <div><dt>{textLabel(ask)}</dt><dd className="perm-theirs">{ask.text}</dd></div>}
       </dl>
       {!ask.classified.app.trusted && <p className="perm-maker">Rig can't confirm who made this app.</p>}
       {ask.crop && <Crop crop={ask.crop} app={ask.app} />}
+      {ask.mouse && <p className="perm-maker">The mouse moved during the step before this, so check that one in {ask.app} first.</p>}
       <p className="muted perm-why">{ask.why}</p>
       <div className="proposal-foot">
         <button type="button" className="btn sm ghost" onClick={() => onAnswer("deny")}>Deny</button>
@@ -86,20 +107,48 @@ export function ComputerCards({ chat }: { chat?: string }) {
     document.addEventListener("keydown", key, true);
     return () => document.removeEventListener("keydown", key, true);
   }, [c, newest]);
-  if (!c || !prompts.length) return null;
-  return <div className="perm-cards">{prompts.map((p) => <PermissionCard key={p.id} prompt={p} onAnswer={(a) => c.answer(p.id, a)} />)}</div>;
+  if (!c) return null;
+  return (
+    <>
+      {prompts.length > 0 && <div className="perm-cards">{prompts.map((p) => <PermissionCard key={p.id} prompt={p} onAnswer={(a) => c.answer(p.id, a)} />)}</div>}
+      {chat && <SaidNo chat={chat} />}
+    </>
+  );
 }
 
-/** While Rig drives an app: which one, and Stop, which also ends the answer. */
-export function DrivingBar() {
+/** Under an answer where the person said no to an app: a way to change their mind, since Escape is a no too. */
+function SaidNo({ chat }: { chat: string }) {
+  const { c, s } = useComputer();
+  const { ask } = useActions();
+  const { answering } = useData("answering");
+  const list = (s?.denied ?? []).filter((d) => d.chatId === chat);
+  if (!c || !list.length) return null;
+  return (
+    <ul className="perm-no">
+      {list.map((d) => (
+        <li key={d.app}>
+          {d.now
+            ? <><span>Rig can look at {d.app} in this chat now.</span>{!answering && <button type="button" className="f-link" onClick={() => ask(`You can look at ${d.app} now. Go on.`)}>Go on</button>}</>
+            : <><span>You didn't let Rig look at {d.app}.</span><button type="button" className="f-link" onClick={() => c.askAgain(chat, d.app)}>Ask me again</button></>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** While Rig drives an app, or asks to: which one, and Stop, which also ends the answer. `toAsk` adds the way to the conversation. */
+export function DrivingBar({ toAsk = false }: { toAsk?: boolean }) {
   const { c, s } = useComputer();
   const { stopAnswer } = useActions();
   const { answering } = useData("answering");
-  if (!c || !s?.driving) return null;
+  const keys = useStopKeys();
+  const app = s?.driving ?? s?.wants;
+  if (!c || !s || !app) return null;
   return (
     <div className="drive-bar">
-      <p role="status">Rig is using {s.driving}.</p>
-      <button type="button" className="btn sm" aria-label={`Stop using ${s.driving}`} onClick={() => { c.stop(); if (answering) stopAnswer(); }}>Stop</button>
+      <p role="status">{s.driving ? `Rig is using ${app}.` : `Rig wants to use ${app}.`}{keys && <span className="drive-keys"> {keys} stops it.</span>}</p>
+      {toAsk && <a className="btn sm ghost" href="#chat">Open Ask</a>}
+      <button type="button" className="btn sm" aria-label={`Stop using ${app}`} onClick={() => { c.stop(); if (answering) stopAnswer(); }}>Stop</button>
     </div>
   );
 }

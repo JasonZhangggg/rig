@@ -72,7 +72,8 @@ export type ScreenAction =
 
 /** How one acting step ended, in words for the AI and the person. */
 export type ActResult =
-  | { done: true; words: string; front: "same" | "app" | "other" }
+  /** `mouse`: the person moved the mouse while Rig clicked. `change`: which way a switch went. */
+  | { done: true; words: string; front: "same" | "app" | "other"; mouse?: true; change?: { from: string; to: string } }
   | { done: false; why: "denied" | "refused" | "changed" | "stopped" | "plan" | "expired"; words: string };
 
 /** What the gate shows on a card and gets back. The UI implements `ask`; the app's gate calls it. */
@@ -86,6 +87,10 @@ export interface PermissionAsk {
   canAlways: boolean;
   /** What Rig would type, the value it would set or the keys it would press: the AI's words, shown labelled as such. */
   text?: string;
+  /** Which way a switch goes, in Rig's words: "Off" to "On". */
+  change?: { from: string; to: string };
+  /** The person moved the mouse while Rig did the step before this one. */
+  mouse?: true;
   /** The last picture of the window and the spot in it the step would land on, in picture pixels, for the card to crop. */
   crop?: { png: string; width: number; height: number; at: [number, number] };
 }

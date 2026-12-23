@@ -1396,7 +1396,7 @@ export class DemoClient implements RigClient {
   async manualFacts(id: string, mid: string): Promise<ManualFacts | null> { return this.shelf.facts(id, mid); }
 
   /** Rig switches Night light in the demo's pretend Settings, through the same gate and cards as on a PC. */
-  private async driveDemo(history: ChatMessage[], doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>) {
+  private async driveDemo(history: ChatMessage[], doing: (t: string) => Promise<void>, say: (t: string) => Promise<void>, onEvent: (e: ChatEvent) => void) {
     const host = this.computer.host({ by: "chat", chat: history.find((m) => m.from === "you")?.id ?? "demo" });
     try {
       await doing("Looking at Settings");
@@ -1404,6 +1404,7 @@ export class DemoClient implements RigClient {
       if ("done" in tree) { await say(tree.words); return; }
       await doing("Switching \"Night light\" in Settings");
       const r = await host.act(DEMO_SETTINGS_WINDOW, { via: "element", treeId: tree.treeId, node: DEMO_NIGHT_LIGHT, verb: "toggle" });
+      if (r.done && r.change) onEvent({ type: "activity", was: "Switching \"Night light\" in Settings", text: `Switched "Night light" in Settings, ${r.change.from} to ${r.change.to}` });
       await say(r.done ? "Night light is switched in Settings. Your screen shows warmer colors in the evening, which is easier on your eyes." : r.words);
     } finally {
       host.done();
@@ -1556,7 +1557,7 @@ export class DemoClient implements RigClient {
       await say("Here's how to do it yourself in Windows Security. Rig doesn't change anything.");
       onEvent({ type: "steps", steps: refused.steps! });
     } else if (/night light/.test(q)) {
-      await this.driveDemo(history, doing, say);
+      await this.driveDemo(history, doing, say, onEvent);
     } else if (blank && /\b(new|second|extra|another) (drive|ssd|nvme|hard drive)\b|set (up )?(my|the|a) (new )?(drive|ssd)|initiali[sz]e|(drive|ssd) (doesn't|does not|isn't|won't) show/.test(q)) {
       await doing("Reading your drives");
       await say(`Windows sees your ${driveName(blank)} as Disk ${blank.number}, but it isn't set up yet, so it has no letter and File Explorer doesn't show it. Rig can set it up from empty: one NTFS partition over the whole drive, named Data. Rig checked there's nothing on it, and checks again right before it runs.`);

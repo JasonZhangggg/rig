@@ -21,6 +21,8 @@ export interface ScreenSession {
   apps: Record<string, string>;
   /** The last tree's controls by node id, for the activity line. */
   tree?: { id: string; nodes: Record<string, { name: string; kind: string }> };
+  /** How the last step in an app went, in place of the line that said it was going on (`was`): "Switched “Night light” in Settings, Off to On". */
+  did?: { was: string; text: string };
   /** When this answer first used a computer tool: from then on the computer budget applies. */
   since?: number;
   /** The person pressed Stop: no more app steps in this answer. */
@@ -192,8 +194,14 @@ function actOutcome(r: ActResult): ComputerOutcome {
 
 const isAct = (r: object): r is ActResult => "done" in r;
 
-async function act(host: ComputerHost, sc: ScreenSession, window: string, action: ScreenAction): Promise<ComputerOutcome> {
+const ENDED: Record<Extract<ActResult, { done: false }>["why"], string> = {
+  denied: "you said no", refused: "Rig doesn't do that", changed: "the window changed first", stopped: "you pressed Stop", plan: "Plan only is on", expired: "it took too long",
+};
+
+async function act(host: ComputerHost, sc: ScreenSession, window: string, action: ScreenAction, was: string): Promise<ComputerOutcome> {
   const r = await host.act(window, action);
+  const [now, then] = Object.entries(PAST).find(([w]) => was.startsWith(w)) ?? ["", ""];
+  sc.did = { was, text: r.done ? `${then}${was.slice(now.length)}${r.change ? `, ${r.change.from} to ${r.change.to}` : ""}` : `${was}: ${ENDED[r.why]}` };
   if (!r.done && r.why === "stopped") sc.stopped = true;
   if (r.done && action.via === "pointer") sc.cursor = action.coordinate;
   return actOutcome(r);
@@ -275,6 +283,7 @@ export async function runAppTool(name: string, input: Record<string, unknown>, c
   const window = str(input.window, 100);
   if (name !== "app_windows" && name !== "app_open" && !window) return failed("window is required: a window's id from app_windows or app_open.");
   if (window) sc.window = window;
+  const was = appActivity(name, input, sc) ?? "";
   switch (name) {
     case "app_windows": {
       let list: ScreenWindow[];
@@ -315,7 +324,7 @@ export async function runAppTool(name: string, input: Record<string, unknown>, c
       if (!verb) return failed(`verb must be one of ${VERBS.join(", ")}.`);
       const value = typeof input.value === "string" ? input.value : undefined;
       if (verb === "setValue" && (value === undefined || value.length > MAX_TYPE)) return failed(`setValue needs value, at most ${MAX_TYPE} characters.`);
-      return act(host, sc, window, { via: "element", treeId, node, verb, ...(verb === "setValue" ? { value } : {}) });
+      return act(host, sc, window, { via: "element", treeId, node, verb, ...(verb === "setValue" ? { value } : {}) }, was);
     }
     case "app_look": {
       const r = await host.shot(window);
@@ -326,7 +335,7 @@ export async function runAppTool(name: string, input: Record<string, unknown>, c
       if (!member) return failed(`member must be one of ${INPUT_MEMBERS.join(", ")}.`);
       if (member === "type" || member === "key") {
         const a = keys(member, input.text);
-        return typeof a === "string" ? failed(a) : act(host, sc, window, a);
+        return typeof a === "string" ? failed(a) : act(host, sc, window, a, was);
       }
       const at = pointIn(sc, window, input.coordinate);
       if (typeof at === "string") return failed(at);
@@ -335,7 +344,7 @@ export async function runAppTool(name: string, input: Record<string, unknown>, c
       const scroll = member === "scroll" ? scrollOf(sr?.direction, sr?.amount) : undefined;
       if (typeof scroll === "string") return failed(scroll);
       const a = pointer(sc, member, at, { modifiers: member === "mouse_move" || member === "scroll" ? undefined : plain(input.text, 40) || undefined, scroll });
-      return typeof a === "string" ? failed(a) : act(host, sc, window, a);
+      return typeof a === "string" ? failed(a) : act(host, sc, window, a, was);
     }
     default: return failed(`Unknown tool ${name}`);
   }
@@ -359,6 +368,7 @@ export async function runToolsetMember(member: string, raw: unknown, ctx: ChatCo
   sc.since ??= Date.now();
   const input = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const window = sc.window;
+  const was = toolsetActivity(member, sc);
   if (!window) return failed("Pick a window first: list them with app_windows, or open one with app_open, then read it with app_tree. The computer tool works only in that window, never the whole screen.");
   if (member === "wait") {
     const d = Number(input.duration);
@@ -372,7 +382,7 @@ export async function runToolsetMember(member: string, raw: unknown, ctx: ChatCo
   }
   if (member === "type") {
     const a = keys("type", input.text);
-    return typeof a === "string" ? failed(a) : act(host, sc, window, a);
+    return typeof a === "string" ? failed(a) : act(host, sc, window, a, was);
   }
   if (member === "key") {
     const a = keys("key", input.text);
@@ -381,7 +391,7 @@ export async function runToolsetMember(member: string, raw: unknown, ctx: ChatCo
     if (!Number.isInteger(repeat) || repeat < 1 || repeat > MAX_REPEAT) return failed(`repeat must be a whole number from 1 to ${MAX_REPEAT}.`);
     let out: ComputerOutcome = failed("Nothing pressed.");
     for (let i = 0; i < repeat; i++) {
-      out = await act(host, sc, window, a);
+      out = await act(host, sc, window, a, was);
       if (out.isError) break;
     }
     return out;
@@ -395,7 +405,7 @@ export async function runToolsetMember(member: string, raw: unknown, ctx: ChatCo
     if (typeof scroll === "string") return failed(scroll);
     const modifiers = member === "mouse_move" ? undefined : plain(input.text, 40) || undefined;
     const a = pointer(sc, member, at, { modifiers, scroll });
-    return typeof a === "string" ? failed(a) : act(host, sc, window, a);
+    return typeof a === "string" ? failed(a) : act(host, sc, window, a, was);
   }
   return failed(`Rig doesn't do ${plain(member, 40) || "that"} in apps. Use the members Rig offers, or app_do.`);
 }
@@ -405,6 +415,12 @@ const VERB_WORDS: Record<ElementVerb, string> = {
 };
 const POINTER_WORDS: Record<string, string> = {
   left_click: "Clicking", double_click: "Double-clicking", right_click: "Right-clicking", mouse_move: "Moving the pointer", scroll: "Scrolling", type: "Typing", key: "Pressing keys",
+};
+
+/** Each step's line once it's done. */
+const PAST: Record<string, string> = {
+  "Double-clicking": "Double-clicked", "Right-clicking": "Right-clicked", "Clicking": "Clicked", "Switching": "Switched", "Choosing": "Chose", "Opening": "Opened", "Closing": "Closed",
+  "Filling in": "Filled in", "Moving": "Moved", "Scrolling": "Scrolled", "Typing": "Typed", "Pressing": "Pressed", "Working": "Worked",
 };
 
 /**

@@ -183,7 +183,8 @@ export type ChatEvent =
    * One thing Rig is doing now, in plain words, like "Looking at your drivers". `brief`: only worth showing while Rig works.
    * Apps from before this ignore it.
    */
-  | { type: "activity"; text: string; brief?: true }
+  /** `was`: how the step that said so went, in its place ("Switching “Night light”…" becomes "Switched “Night light”…, Off to On"). */
+  | { type: "activity"; text: string; brief?: true; was?: string }
   | { type: "sources"; sources: Source[] }
   /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. `shareReport`: they post a report, so the app offers Share a report. */
   | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[]; shareReport?: true }

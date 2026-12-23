@@ -12,6 +12,7 @@ import { isDone, useDone } from "../pages/overview/done";
 import { pointerLed } from "../nav";
 import { reducedMotion } from "../appearance";
 import { useScrollFade } from "./scrollFade";
+import { useWaitingCount } from "./Waiting";
 
 // Settings isn't here: it opens from the account menu at the bottom.
 /** What kind of PC it is, to follow its name after a comma: "Atlas, desktop", "Pebble, ASUS laptop". */
@@ -347,8 +348,11 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
     const t = window.setTimeout(() => setSwap(false), REVEAL_MS);
     return () => clearTimeout(t);
   }, [id]);
+  const waiting = useWaitingCount();
+  const waits = waiting === 1 ? "1 question waiting for you" : `${waiting} questions waiting for you`;
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
-    : r === "changes" && changes > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(unseen))}>{changes}</em> : null;
+    : r === "changes" && changes > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(unseen))}>{changes}</em>
+    : r === "chat" && waiting > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(waits))}>{waiting}</em> : null;
   return (
     <div ref={slide.shell} className={`shell-fpanel${mini ? " mini" : ""}`} data-reveal={reveal ? "" : undefined} data-swap={swap ? "" : undefined}
       onAnimationEnd={(e) => { if (e.animationName === "shell-in") setReveal(false); if (e.animationName === "pc-swap") setSwap(false); }}>
@@ -397,7 +401,7 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
                   <div key={g || ids[0]} className="fp-group">
                     {g && <div className="fp-label">{g}</div>}
                     {ids.map((r) => (
-                      <a key={r} href={`#${r}`} className="fp-item" {...named(label(r), r === "changes" && changes > 0 ? `${label(r)}, ${unseen}` : label(r))} aria-current={homeOf(ui.route) === r ? "page" : undefined} onClick={(e) => phone.pick(e, r)}>
+                      <a key={r} href={`#${r}`} className="fp-item" {...named(label(r), r === "changes" && changes > 0 ? `${label(r)}, ${unseen}` : r === "chat" && waiting > 0 ? `${label(r)}, ${waits}` : label(r))} aria-current={homeOf(ui.route) === r ? "page" : undefined} onClick={(e) => phone.pick(e, r)}>
                         <Icon d={navIcon(r, word)} /><span>{label(r)}</span>{count(r)}
                       </a>
                     ))}

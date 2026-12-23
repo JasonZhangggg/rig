@@ -1808,8 +1808,21 @@ export async function runTool(name: string, raw: unknown, ctx: ChatContext, s: T
     case "watch_for": return watchFor(input, ctx, s, emit, now);
     case "search_manuals": return searchManuals(input, ctx, s);
     case "cite": return cite(input, ctx, s, now);
-    default: return isAppTool(name) ? runAppTool(name, input, ctx, s) : failed(`Unknown tool ${name}`);
+    default: {
+      if (!isAppTool(name)) return failed(`Unknown tool ${name}`);
+      const out = await runAppTool(name, input, ctx, s);
+      await sayDid(s, emit);
+      return out;
+    }
   }
+}
+
+/** Tells the app how the step in an app went, so What Rig did keeps what was pressed and what came of it. */
+async function sayDid(s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>): Promise<void> {
+  const did = s.screen?.did;
+  if (!did) return;
+  delete s.screen!.did;
+  await emit({ type: "activity", ...did });
 }
 
 /** A read or a look the PC makes before the answer goes on, when it can be made from here. */
@@ -2246,7 +2259,7 @@ async function answerTurn(client: Streamer, ctx: ChatContext, turn: Turn, emit: 
             results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content: "This answer has used all the steps it gets in apps. Tell the person where you got to; they can ask again to go on.", ...echo });
             continue;
           }
-          const out = member(u) ? await runToolsetMember(u.name, u.input, ctx, s) : await runTool(u.name, u.input, ctx, s, show, now);
+          const out = member(u) ? await runToolsetMember(u.name, u.input, ctx, s).finally(() => sayDid(s, show)) : await runTool(u.name, u.input, ctx, s, show, now);
           if ("read" in out) continue;
           if (out.isError) broke = true;
           results.push({ type: "tool_result", tool_use_id: u.id, ...(out.isError ? { is_error: true } : {}), content: out.content, ...echo });
