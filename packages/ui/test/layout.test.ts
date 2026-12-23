@@ -44,38 +44,36 @@ describe("the saved layout", () => {
     expect(parseDashboard(JSON.stringify({ v: LAYOUT_VERSION + 1, widgets: [] }))).toEqual(fallback);
   });
 
-  it("starts with the PC in 3D large on the left, Health and Storage as two squares beside it over what needs a look, then the week in cards, with no gaps", () => {
+  it("starts with the PC in 3D and what needs a look beside it, then the figures in a row, then the week, with no gaps", () => {
     const d = defaultDashboard();
-    const lg = d.layouts.lg!;
-    expect(orderOf(lg)).toEqual(["model", "health", "storage", "todo", "temps", "fans", "evenings"]);
-    // The PC in the left two thirds; beside it Health and Storage side by side, each half the column, then what needs a look.
-    expect(at(lg, "model")).toMatchObject({ x: 0, y: 0, w: 8 });
-    expect(at(lg, "health")).toMatchObject({ x: 8, y: 0, w: 2, h: 2 });
-    expect(at(lg, "storage")).toMatchObject({ x: 10, y: 0, w: 2, h: 2 });
-    expect(at(lg, "todo")).toMatchObject({ x: 8, y: 2, w: 4 });
-    expect(at(lg, "health")!.h + at(lg, "todo")!.h).toBeLessThanOrEqual(at(lg, "model")!.h);
-    // Under the PC, the week's heat; Fans beside it ends level with it.
-    expect(at(lg, "temps")).toMatchObject({ x: 0, y: at(lg, "model")!.h, w: 8 });
-    expect(at(lg, "fans")).toMatchObject({ x: 8, y: at(lg, "model")!.h, w: 4 });
-    expect(at(lg, "fans")!.y + at(lg, "fans")!.h).toBe(at(lg, "temps")!.y + at(lg, "temps")!.h);
-    // Then the evenings across the page; the questions to ask close Things to look at.
-    expect(at(lg, "evenings")).toMatchObject({ x: 0, w: 12 });
+    for (const [bp, cols] of [["lg", 12], ["md", 8]] as const) {
+      const c = cellsFor(d, bp), row = (...ids: string[]) => ids.map((i) => at(c, i)!);
+      expect(orderOf(c)).toEqual(["model", "todo", "health", "storage", "fans", "temps", "evenings"]);
+      // What needs a look is on the first screen, level with the PC, at any width with a grid.
+      expect(at(c, "model")).toMatchObject({ x: 0, y: 0 });
+      expect(at(c, "todo")).toMatchObject({ x: at(c, "model")!.w, y: 0, h: at(c, "model")!.h });
+      // Each row under it fills the page and ends level.
+      for (const r of [row("health", "storage", "fans"), row("temps", "evenings")]) {
+        expect(new Set(r.map((x) => `${x.y} ${x.h}`)).size).toBe(1);
+        expect(r.reduce((n, x) => n + x.w, 0)).toBe(cols);
+      }
+      // Fourteen rows: under two screens on a small desktop window.
+      expect(Math.max(...c.map((x) => x.y + x.h))).toBeLessThanOrEqual(14);
+      expect(gaps(c, cols)).toBe(0);
+    }
     const frame = (k: string) => d.widgets.find((w) => w.kind === k)!.frame;
     expect(frame("model")).toBe("open");
-    // The PC and Things to look at beside it stand open on the page; Health and every widget below the PC sit on cards.
-    expect(["health", "todo", "temps", "storage", "fans", "evenings"].map(frame)).toEqual(["tile", "open", "tile", "tile", "tile", "tile"]);
+    expect(["health", "todo", "temps", "storage", "fans", "evenings"].map(frame)).toEqual(Array(6).fill("tile"));
     expect(d.widgets.find((w) => w.kind === "health")!.style).toBe("ring");
     expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["evenings", "fans", "health", "model", "storage", "temps", "todo"]);
     expect(d.widgets.find((w) => w.kind === "temps")!.style).toBe("rows");
-    expect(gaps(lg)).toBe(0);
   });
 
   it("puts the PC in 3D first on the tablet grid and on a phone, then the widgets", () => {
     const md = cellsFor(defaultDashboard(), "md");
     expect(orderOf(md)[0]).toBe("model");
-    expect(at(md, "model")).toMatchObject({ x: 0, w: 8 });
     // On a phone what needs a look comes straight after the PC, before the score.
-    expect(defaultDashboard().phone).toEqual(["model", "todo", "health", "storage", "temps", "fans", "evenings"]);
+    expect(defaultDashboard().phone).toEqual(["model", "todo", "health", "storage", "fans", "temps", "evenings"]);
     // A new Home's fans are bars under day names, not a field of dots to count.
     expect(defaultDashboard().widgets.find((w) => w.kind === "fans")!.style).toBe("bars");
     expect(gaps(md, 8)).toBe(0);

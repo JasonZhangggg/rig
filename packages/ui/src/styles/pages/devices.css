@@ -21,6 +21,7 @@ button:is(.dv-line, .dv-find) { cursor: pointer; }
 .dv-state { flex: none; max-width: 60%; overflow: hidden; color: var(--text-3); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .dv-more { flex: none; width: 14px; height: 14px; margin-right: -4px; fill: none; stroke: var(--text-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
 .dv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); }
+.dv-dot.is-bad { background: var(--red); }
 .dv-all .dv-name, .dv-old .dv-name { color: var(--text-2); font-weight: 400; }
 .dv-none { margin: 0; padding: 6px 10px; color: var(--text-3); font-size: 13px; }
 .dv-card .read-failed { padding-inline: 10px; }
@@ -41,6 +42,14 @@ button:is(.dv-line, .dv-find) { cursor: pointer; }
 .dv-foot svg, .detail-foot .btn svg { width: 16px; height: 16px; }
 .dv-card > i { display: flex; }
 .dv-card .ph-line { --w: 62%; }
+/* The same card on the other pages (components/OpenRows.tsx): a name, its rows, and what's open under one. */
+.or-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding-right: 10px; font-size: 13px; }
+.rows-card .dv-found li { flex-wrap: wrap; }
+.rows-card .dv-found li > .dv-find { flex: 1 1 0; }
+/* Names line up whether or not a row leads with a dot, and a button's words end where the arrows do. */
+.rows-card .dv-found:has(.dv-dot) .dv-find:not(:has(.dv-dot))::before { content: ""; flex: none; width: 8px; }
+.rows-card .dv-found li > .btn:not(.primary) { margin-right: calc(10px - var(--hang, 11px)); }
+.or-card { flex: 1 0 100%; min-width: 0; padding: 4px 10px 14px; }
 @container page (max-width: 760px) { .dv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container page (max-width: 520px) {
   .dv-grid { grid-template-columns: minmax(0, 1fr); }

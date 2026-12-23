@@ -120,7 +120,7 @@ export const KINDS: Record<Kind, KindMeta> = {
     options: [
       { key: "worth", label: "Include things worth knowing", type: "toggle", value: true },
       { key: "count", label: "Show the count", type: "toggle", value: true },
-      { key: "foot", label: "Show the checkup link", type: "toggle", value: true },
+      { key: "foot", label: "Show the safety link", type: "toggle", value: true },
       { key: "asks", label: "Show questions to ask", type: "toggle", value: true },
     ],
   },
@@ -779,30 +779,24 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
 }
 
 /**
- * A new Home is the PC on the left and a column of widgets on the right, the way Rig's Home has always read. The 3D PC
- * takes two thirds of the first rows, with each main part's name, model and temperature in a block over its lower
- * left. Beside it, top to bottom: the health score as the page's one solid block, what needs a look, and storage.
- * Under them the week: temperatures large, the fans and questions to ask stacked narrow beside them, then the evenings
- * across. `cell` is where each sits on the wide grid; `tablet` is its preset size on the narrower one, where they
- * stack. The rest waits in Add widget.
+ * Home's first layout: each widget's cell on the wide grid (x, y, w, h) and on the narrower one (`md`, 8 columns). The
+ * first screen answers whether the PC is fine: the 3D PC at the left, and beside it what needs a look and what to do
+ * about it. Under them a row of figures (the score, the drives, the fans), then the week: its heat, and when it was
+ * played on. The PC stands open on the page and the rest sit on tiles. Everything else waits in Add widget.
  */
-/** Home's first layout: each widget's cell on the wide grid (x, y, w, h) and on the narrower one (`md`, 8 columns). */
 export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; md: [number, number, number, number]; tablet: SizeName; frame: Frame; style?: string; opts?: Record<string, OptValue> }[] = [
-  // The PC large in the left two thirds, the week's heat under it; one column at the right, Health first; the evenings
-  // across the page under both. The PC and the list beside it stand open on the page; Health and every widget below
-  // the PC sit on tiles.
-  { kind: "model", cell: [0, 0, 8, 7], md: [0, 0, 8, 7], tablet: "wide", frame: "open" },
-  { kind: "health", cell: [8, 0, 2, 2], md: [0, 7, 3, 3], tablet: "tall", frame: "tile", style: "ring" },
-  { kind: "storage", cell: [10, 0, 2, 2], md: [0, 16, 4, 3], tablet: "m", frame: "tile" },
-  { kind: "todo", cell: [8, 2, 4, 5], md: [3, 7, 5, 3], tablet: "l", frame: "open" },
-  { kind: "temps", cell: [0, 7, 8, 6], md: [0, 10, 8, 6], tablet: "full", frame: "tile", style: "rows" },
+  { kind: "model", cell: [0, 0, 8, 6], md: [0, 0, 5, 6], tablet: "wide", frame: "open" },
+  { kind: "todo", cell: [8, 0, 4, 6], md: [5, 0, 3, 6], tablet: "l", frame: "tile", opts: { asks: false } },
+  { kind: "health", cell: [0, 6, 3, 3], md: [0, 6, 2, 3], tablet: "tall", frame: "tile", style: "ring" },
+  { kind: "storage", cell: [3, 6, 4, 3], md: [2, 6, 3, 3], tablet: "m", frame: "tile" },
   // Bars, under day names: a field of dots had to be counted to be read.
-  { kind: "fans", cell: [8, 7, 4, 6], md: [4, 16, 4, 3], tablet: "m", frame: "tile", style: "bars" },
-  { kind: "evenings", cell: [0, 13, 12, 5], md: [0, 19, 8, 5], tablet: "full", frame: "tile" },
+  { kind: "fans", cell: [7, 6, 5, 3], md: [5, 6, 3, 3], tablet: "m", frame: "tile", style: "bars" },
+  { kind: "temps", cell: [0, 9, 5, 5], md: [0, 9, 3, 5], tablet: "full", frame: "tile", style: "rows" },
+  { kind: "evenings", cell: [5, 9, 7, 5], md: [3, 9, 5, 5], tablet: "full", frame: "tile" },
 ];
 
 /** The wide grid's columns and rows the 3D PC takes when it leads Home on the left. */
-const LEAD: [number, number] = [8, 7];
+const LEAD: [number, number] = [8, 6];
 
 export function defaultDashboard(): Dashboard {
   const first = HOME_FIRST.map((f) => f.kind);

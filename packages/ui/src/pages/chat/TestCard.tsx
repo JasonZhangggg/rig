@@ -30,7 +30,7 @@ export function TestCard({ req }: { req: TestRequest }) {
         ? <DiskSteps run={running} />
         : <LoadRunning run={running} compact parts={partsOf(running.req.target, pc)} limits={{ cpu: pc.cpu?.limit, gpu: pc.gpu?.limit }} onStop={stop} />)}
       {result?.kind === "disk" && <div className="pt-drive"><p className="pt-part-name"><span className={`chip ${result.verdict.look === "good" ? "ok" : "warn"}`}>{result.verdict.headline}</span></p><SpeedBars r={result} /></div>}
-      {result?.kind === "load" && <LoadResult r={result} compact />}
+      {result?.kind === "load" && <LoadResult r={result} />}
       {error && pressed != null && !running && !result && <p className="pt-error" role="alert">{error}</p>}
       <div className="proposal-foot">
         {!here ? <span className="faint">Tests run in the Rig app on {pc.name}. Open Rig there and use My PC, Test.</span>

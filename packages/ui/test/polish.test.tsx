@@ -59,8 +59,8 @@ describe("Greeting", () => {
     // The week's card is named for the hours it counts once its history arrives, so wait for that before reading the row.
     await screen.findByRole("heading", { level: 2, name: "When you played" });
     const tiles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    // Health and what needs a look first, beside the PC in 3D; then what's now, then history, each chart saying so.
-    expect(tiles).toEqual(["Health", "Storage", "Things to look at", "Temperatures this week", "Fans", "When you played"]);
+    // What needs a look first, beside the PC in 3D; then what's now, then history, each chart saying so.
+    expect(tiles).toEqual(["Things to look at", "Health", "Storage", "Fans", "Temperatures this week", "When you played"]);
     // Health is one compact card: the score in its ring, with the title and the way to the readings beside it, and no sentence.
     const health = screen.getByRole("img", { name: /^Health \d+ of 100$/ }).closest("section")!;
     expect(within(health as HTMLElement).getByRole("link", { name: "See readings" }).getAttribute("href")).toBe("#logs");

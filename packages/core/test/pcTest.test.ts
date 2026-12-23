@@ -79,7 +79,7 @@ describe("how a part held up under load", () => {
     const samples = run(180, (s) => ({ cpuTemp: Math.min(89, 46 + s * 1.1), cpuClock: s < 40 ? 5050 : Math.max(4400, 5050 - (s - 40) * 20), cpuLoad: 100, cpuPower: 85, fan: 1800, fanPct: 100 }));
     const v = partVerdict(samples, cpu());
     expect(v.look).toBe("warn");
-    expect(v.headline).toBe("Throttled at 89°C after 38 s");
+    expect(v.headline).toBe("Slowed down at 89°C after 38 s");
     expect(v.sub).toBe("Its clock fell from 5.05 GHz to 4.40 GHz to keep it under its limit, so it's slower than it should be.");
     expect(v.throttle).toEqual({ s: 38, temp: 89 });
     expect(v.facts.map((f) => [f.label, f.value, f.sub])).toEqual([["Hottest", "89°C", "limit 89°C"], ["Clock", "4.40 GHz", "from 5.05 GHz"], ["Power", "85 W", "while loaded"], ["Load", "100%", "average"], ["Fans", "1,800 rpm", "full speed"]]);
@@ -108,7 +108,7 @@ describe("how a part held up under load", () => {
   it("a graphics card that keeps its clock well under its limit held up", () => {
     const samples = run(180, (s) => ({ gpuTemp: Math.min(72, 41 + s), gpuClock: 2640, gpuLoad: 99, gpuPower: 218 }));
     const v = partVerdict(samples, { part: "gpu", name: "NVIDIA GeForce RTX 4070 SUPER", limit: 90, laptop: false, events: [] });
-    expect(v).toMatchObject({ look: "good", headline: "Held its clock: 2,640 MHz", sub: "72°C at most, well under its 90°C limit over 3 min." });
+    expect(v).toMatchObject({ look: "good", headline: "Ran at full speed: 2,640 MHz", sub: "72°C at most, well under its 90°C limit over 3 min." });
   });
 
   it("a driver reset during the test, a part Rig stopped for heat, and a part that never got loaded", () => {
@@ -214,8 +214,8 @@ describe("the demo's tests", () => {
     expect(disk?.kind === "disk" && disk.verdict.headline).toBe("Running at about half the speed it should");
     const load = results.find((r) => r.kind === "load");
     expect(load?.kind === "load" && load.parts.map((p) => [p.part, p.look, p.headline])).toEqual([
-      ["cpu", "warn", "Throttled at 89°C after 40 s"],
-      ["gpu", "good", "Held its clock: 2,640 MHz"],
+      ["cpu", "warn", "Slowed down at 89°C after 40 s"],
+      ["gpu", "good", "Ran at full speed: 2,640 MHz"],
     ]);
   });
 
