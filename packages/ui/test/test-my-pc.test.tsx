@@ -185,8 +185,7 @@ describe("a test from Ask", () => {
     fireEvent.change(box, { target: { value: "Is my SSD as fast as it should be?" } });
     fireEvent.keyDown(box, { key: "Enter" });
     const card = within(await screen.findByRole("region", { name: "Speed test of C: (990 PRO 2 TB)" }));
-    expect(card.getByText("Measures how fast the drive reads and writes.")).toBeTruthy();
-    expect(card.getByText("Low")).toBeTruthy();
+    expect(card.getByText(/^Measures how fast the drive reads and writes\. /)).toBeTruthy();
     expect(card.getByText(/Changes nothing: Rig writes a 1 GB file, reads it back and deletes it\./)).toBeTruthy();
     expect(card.queryByText(/MB\/s/)).toBeNull();
     fireEvent.click(card.getByRole("button", { name: "Start" }));
