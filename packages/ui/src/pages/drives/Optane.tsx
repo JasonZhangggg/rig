@@ -12,7 +12,7 @@ export function optaneStateWord(o: OptaneView) {
 
 /** What it is and what to do about it, for its one line on the page. */
 export function optaneState(o: OptaneView) {
-  if (o.state === "off") return "A speed-up module. It holds no files, and you can leave it.";
+  if (o.state === "off") return "A speed-up module. You can leave it.";
   return o.state === "on" ? "A speed-up module for a slower drive." : "A speed-up module. It holds no files.";
 }
 

@@ -87,7 +87,9 @@ function Letter({ letter, d, many, open, onOpen, onClose, onDone }: {
   letter: string; d: DriveMap; many: boolean; open: HelperStep | RecipeStep | null;
   onOpen: (step: HelperStep) => void; onClose: () => void; onDone: () => void;
 }) {
-  const action = optimizeAction(d.media);
+  // Defragmenting reads and writes the whole drive, which is the last thing a failing one needs.
+  const sick = d.media === "hdd" && (d.health.sev === "bad" || d.health.sev === "warn");
+  const action = sick ? null : optimizeAction(d.media);
   const op = (a: DriveCareOp["action"]): HelperStep => ({ kind: "native", op: { name: "driveCare", drive: letter, action: a } });
   const nop = open?.kind === "native" ? open.op : null;
   const what = nop?.name === "driveCare" ? nop.action : null;
@@ -98,7 +100,7 @@ function Letter({ letter, d, many, open, onOpen, onClose, onDone }: {
         <OpenButton id={cardId} open={what === "scan"} onToggle={() => (what === "scan" ? onClose() : onOpen(op("scan")))}><Icon d={SCAN_ICON} />{many ? `Scan ${letter}: for errors…` : "Scan for errors…"}</OpenButton>
         {action && <OpenButton id={cardId} open={what === action} onToggle={() => (what === action ? onClose() : onOpen(op(action)))}><Icon d={OPTIMIZE_ICON} />{many ? `Optimize ${letter}:…` : "Optimize…"}</OpenButton>}
       </div>
-      {!action && <p className="dc-line faint">Rig can't tell whether this is an SSD or a hard drive, so it leaves optimizing to Windows.</p>}
+      {!action && <p className="dc-line faint">{sick ? "Optimizing works a drive hard, so Rig leaves it alone while this one may be failing." : "Rig can't tell whether this is an SSD or a hard drive, so it leaves optimizing to Windows."}</p>}
       {what && (
         <OpenCard id={cardId} className="dc-card">
           {what !== "scan" && <p className="dc-line">{optimizeWhy(what as "retrim" | "defrag")}</p>}

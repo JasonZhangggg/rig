@@ -37,7 +37,7 @@ describe("Optane on Storage", () => {
     await openStorage(new DemoClient({ optane: true }));
     expect(await driveNames()).toEqual(["C: Seagate FireCuda 520 1 TB", "D: Crucial MX500 500 GB", "Intel Optane Memory M10 16 GB"]);
     const line = (await linesOf("Drives"))[2];
-    expect(line.textContent).toBe("Intel Optane Memory M10 16 GBNot in useA speed-up module. It holds no files, and you can leave it.");
+    expect(line.textContent).toBe("Intel Optane Memory M10 16 GBNot in useA speed-up module. You can leave it.");
     // Leaving it is fine, so nothing about it asks for a look.
     expect(line.querySelector(".is-look, .is-bad")).toBeNull();
     const c = await openSheet("Optane");

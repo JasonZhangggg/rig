@@ -125,6 +125,9 @@ describe("Storage", { timeout: 20_000 }, () => {
     expect(sheet.getByText("96 spots it can't read, 1,840 spots went bad and were moved to spare room, 12 reads it gave up on over its life.")).toBeTruthy();
     expect(within(sheet.getByRole("list", { name: "What to do" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "Copy anything you need off it now. See your backups", "Don't save anything new to it.", "Replace it. See drives that fit"]);
+    // Defragmenting would work it hard, so that isn't offered.
+    expect(sheet.queryByRole("button", { name: "Optimize…" })).toBeNull();
+    expect(sheet.getByRole("button", { name: "Scan for errors…" })).toBeTruthy();
   });
 
   it("measures again in the background, and says so while it runs", async () => {
