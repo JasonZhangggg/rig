@@ -229,13 +229,13 @@ describe("the AI picker", () => {
     expect(dialog.getByText("Not accepted")).toBeTruthy();
     expect(use()).toBeNull();
 
-    fireEvent.click(dialog.getByRole("button", { name: "Replace key" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Replace key…" }));
     await enter("sk-ant-offline-key-for-now-2222");
     expect(await dialog.findByText(/Rig couldn't reach Anthropic to check it/)).toBeTruthy();
     expect(dialog.getByRole("button", { name: "Check again" })).toBeTruthy();
     expect(use()).toBeNull();
 
-    fireEvent.click(dialog.getByRole("button", { name: "Replace key" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Replace key…" }));
     fireEvent.change(dialog.getByLabelText("Anthropic API key"), { target: { value: GOOD_KEY } });
     fireEvent.click(dialog.getByRole("button", { name: "Show key" }));
     expect((dialog.getByLabelText("Anthropic API key") as HTMLInputElement).type).toBe("text");
@@ -307,7 +307,7 @@ describe("the AI picker", () => {
     fireEvent.click(dialog.getByRole("radio", { name: "With Claude Code" }));
     fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
     const setup = within(dialog.getByRole("region", { name: "Set up: With Claude Code" }));
-    fireEvent.click(await setup.findByRole("button", { name: "Point Rig at claude.exe" }));
+    fireEvent.click(await setup.findByRole("button", { name: "Point Rig at claude.exe…" }));
     const field = setup.getByLabelText("Path to claude.exe");
     expect(setup.getByText(/hold Shift, right-click claude.exe, and pick Copy as path/)).toBeTruthy();
 
@@ -326,7 +326,7 @@ describe("the AI picker", () => {
     expect(setup.queryByLabelText("Path to claude.exe")).toBeNull();
 
     // Once chosen, Rig can go back to finding it on its own.
-    fireEvent.click(setup.getByRole("button", { name: "Use a different file" }));
+    fireEvent.click(setup.getByRole("button", { name: "Use a different file…" }));
     fireEvent.click(setup.getByRole("button", { name: "Let Rig find Claude Code again" }));
     expect(await setup.findByText("Not installed yet")).toBeTruthy();
   });
@@ -443,7 +443,7 @@ describe("Settings, AI", () => {
     expect(section.getByText("Ask here in Rig, with your own Anthropic API key.")).toBeTruthy();
     expect(await section.findByText("••••WXYZ")).toBeTruthy();
     expect(await section.findByText("It works")).toBeTruthy();
-    expect(section.getByRole("button", { name: "Replace key" })).toBeTruthy();
+    expect(section.getByRole("button", { name: "Replace key…" })).toBeTruthy();
     expect(section.queryByRole("radio")).toBeNull();
     expect(document.body.textContent).not.toContain(GOOD_KEY);
 
@@ -481,7 +481,7 @@ describe("Settings, AI", () => {
 
     // The lines for the settings file stay out of the way until they're asked for.
     expect(section.queryByLabelText("Claude Desktop settings")).toBeNull();
-    fireEvent.click(section.getByRole("button", { name: "Add it by hand" }));
+    fireEvent.click(section.getByRole("button", { name: "Add it by hand…" }));
     expect(section.getByText(/open Settings, then Developer, then Edit Config/)).toBeTruthy();
     expect(section.getByLabelText("Claude Desktop settings").textContent).toContain('"mcpServers"');
 
@@ -507,7 +507,7 @@ describe("Settings, AI", () => {
     const section = within(await screen.findByRole("region", { name: "AI" }));
     expect(section.getByText("Connected to Claude Desktop")).toBeTruthy();
     expect(section.queryByRole("button", { name: "Add to Claude Desktop" })).toBeNull();
-    fireEvent.click(section.getByRole("button", { name: "Add another Claude app" }));
+    fireEvent.click(section.getByRole("button", { name: "Add another Claude app…" }));
     expect(section.getByRole("button", { name: "Add to Claude Desktop" })).toBeTruthy();
   });
 });
@@ -538,7 +538,7 @@ describe("other AI features", () => {
     const laptop = within(await screen.findByRole("article", { name: /^Laptop:/ }));
     fireEvent.click(laptop.getByRole("button", { name: "Find manual" }));
     expect(await laptop.findByText("Rig needs its AI to find this manual, and it isn't set up yet.")).toBeTruthy();
-    expect(laptop.getByRole("button", { name: "Add a PDF you have" })).toBeTruthy();
+    expect(laptop.getByRole("button", { name: "Add a PDF you have…" })).toBeTruthy();
     expect(laptop.queryByRole("button", { name: /Search again/ })).toBeNull();
     fireEvent.click(laptop.getByRole("button", { name: "Set up Rig's AI" }));
     expect(await picker()).toBeTruthy();

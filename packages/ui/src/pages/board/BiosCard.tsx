@@ -12,6 +12,7 @@ import { askAbout } from "../../askAbout";
 import { useManuals } from "../../manuals/useManuals";
 import { openManual } from "../../manuals/viewerState";
 import { BiosRestart } from "../chat/FirmwareRestart";
+import { Loading } from "../../components/Loading";
 
 const fold = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -139,7 +140,7 @@ function BiosCard({ id, part, read, fw, rows, main }: { id: string; part: Part; 
           })}
         </ul>
       )}
-      {fw === undefined && <p className="faint bios-note" role="status">Reading Secure Boot, the security chip and virtualization…</p>}
+      {fw === undefined && <Loading className="bios-note">Reading Secure Boot, the security chip and virtualization…</Loading>}
       <ReadFailed read={read} what="Secure Boot, the security chip and virtualization" className="bios-note" />
       {(read.state === "off" || (read.state === "read" && !fw)) && <p className="faint bios-note">Rig reads Secure Boot, the security chip and virtualization in the Rig app on {pc.name}.</p>}
       {fw && <p className="faint bios-note">Rig only reads these. It never changes BIOS settings or installs BIOS updates by itself.</p>}

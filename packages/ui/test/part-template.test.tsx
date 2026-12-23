@@ -259,14 +259,14 @@ describe("A part's page", () => {
   it("keeps the graphics card open when Escape closes Which card is it?, and gives the keyboard back to Change", async () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
-    const change = screen.getByRole("button", { name: "Change" });
+    const change = screen.getByRole("button", { name: "Change…" });
     fireEvent.click(change);
     expect(screen.getByRole("dialog", { name: /Which .* is it\?/ })).toBeTruthy();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: /Which .* is it\?/ })).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Specs" }).getAttribute("aria-selected")).toBe("true");
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change" })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change…" })));
   });
 
   it("names the limit one way on Specs, without the card's idle clock", async () => {
@@ -307,7 +307,7 @@ describe("A part's page", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Rig can't see your power supply" })).toBeTruthy();
     // One way to add it, and the keyboard goes to the field to fill in.
     expect(screen.queryByRole("button", { name: "Find its manual" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add its model" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add its model…" }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Maker")));
     fireEvent.change(screen.getByLabelText("Maker"), { target: { value: "Corsair" } });
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "RM750x" } });

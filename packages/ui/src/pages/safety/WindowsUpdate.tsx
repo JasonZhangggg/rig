@@ -21,6 +21,8 @@ import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { useEvents } from "../Logs";
 import { ago } from "../games/words";
+import { useKept } from "../../nav";
+import { OpenButton, OpenCard } from "../../components/InPlace";
 
 /** How many updates and recent installs show before "Show all". */
 const FIRST = 6;
@@ -77,8 +79,8 @@ export function WindowsUpdate() {
   const events = useEvents();
   const [open, setOpen] = useState<Open>(null);
   const [picked, setPicked] = useState<Set<string> | null>(null);
-  const [allWaiting, setAllWaiting] = useState(false);
-  const [showHidden, setShowHidden] = useState(false);
+  const [allWaiting, setAllWaiting] = useKept("updates.waiting", false);
+  const [showHidden, setShowHidden] = useKept("updates.hidden", false);
   const [weeks, setWeeks] = useState(1);
   const started = useRef(false);
   const can = here && !!client.previewStep && !!client.applyStep;
@@ -102,7 +104,7 @@ export function WindowsUpdate() {
   const toggle = (id: string) => setPicked(new Set(chosen.has(id) ? [...chosen].filter((x) => x !== id) : [...chosen, id]));
   const openCard = (key: string, op: WindowsUpdateOp) => setOpen(open?.key === key ? null : { key, op });
   const card = (key: string) => open?.key === key && can && (
-    <div className="wu-card"><UpdateCard op={open.op} onClose={() => setOpen(null)} onDone={() => { setPicked(null); void read("local"); }} /></div>
+    <OpenCard id="wu-card" className="wu-card"><UpdateCard op={open.op} onClose={() => setOpen(null)} onDone={() => { setPicked(null); void read("local"); }} /></OpenCard>
   );
   return (
     <section className="wu" aria-labelledby="wu-h">
@@ -122,7 +124,7 @@ export function WindowsUpdate() {
         <div className="wu-paused">
           <Icon d={PAUSE} />
           <span><b>Paused until {dayWords(paused, now)}.</b> <span className="faint">Windows installs nothing until then, security fixes included.</span></span>
-          {can && !list?.managed && <button type="button" className="btn sm" aria-expanded={open?.key === "resume"} onClick={() => openCard("resume", { name: "windowsUpdate", action: "resume" })}>{open?.key === "resume" ? "Close" : "Resume now"}</button>}
+          {can && !list?.managed && <OpenButton id="wu-card" open={open?.key === "resume"} onToggle={() => openCard("resume", { name: "windowsUpdate", action: "resume" })}>Resume now…</OpenButton>}
         </div>
       )}
       {card("resume")}
@@ -150,10 +152,10 @@ export function WindowsUpdate() {
           {can && (waiting.length > 0 || !paused) && (
             <div className="wu-acts">
               {installable.length > 0 && (
-                <button type="button" className={open?.key === "install" ? "btn sm" : "btn primary sm"} disabled={ticked.length === 0 && open?.key !== "install"} aria-expanded={open?.key === "install"}
-                  onClick={() => openCard("install", { name: "windowsUpdate", action: "install", ids: ticked.map((u) => u.id) })}>
-                  {open?.key === "install" ? "Close" : ticked.length === 0 ? "Tick an update to install" : `Install ${ticked.length === 1 ? "1 update" : `${ticked.length} updates`}`}
-                </button>
+                <OpenButton id="wu-card" className="btn primary sm" disabled={ticked.length === 0} open={open?.key === "install"}
+                  onToggle={() => openCard("install", { name: "windowsUpdate", action: "install", ids: ticked.map((u) => u.id) })}>
+                  {ticked.length === 0 ? "Tick an update to install" : `Install ${ticked.length === 1 ? "1 update" : `${ticked.length} updates`}…`}
+                </OpenButton>
               )}
               {!paused && !list.managed && (
                 <span className="wu-pause">
@@ -162,12 +164,12 @@ export function WindowsUpdate() {
                     {[1, 2, 3, 4, 5].map((w) => <button key={w} type="button" aria-pressed={weeks === w} onClick={() => setWeeks(w)}>{w}</button>)}
                   </span>
                   <span className="faint">{weeks === 1 ? "week" : "weeks"}</span>
-                  <button type="button" className="btn sm" aria-expanded={open?.key === "pause"} onClick={() => openCard("pause", { name: "windowsUpdate", action: "pause", weeks })}>{open?.key === "pause" ? "Close" : "Pause…"}</button>
+                  <OpenButton id="wu-card" open={open?.key === "pause"} onToggle={() => openCard("pause", { name: "windowsUpdate", action: "pause", weeks })}>Pause…</OpenButton>
                 </span>
               )}
             </div>
           )}
-          {open?.key === "install" && <div className="wu-card"><UpdateCard op={open.op} installing={ticked} onClose={() => setOpen(null)} onDone={() => { setPicked(null); void read("local"); }} /></div>}
+          {open?.key === "install" && <OpenCard id="wu-card" className="wu-card"><UpdateCard op={open.op} installing={ticked} onClose={() => setOpen(null)} onDone={() => { setPicked(null); void read("local"); }} /></OpenCard>}
           {card("pause")}
           {list.hidden.length > 0 && (
             <div className="wu-hidden">
@@ -208,7 +210,7 @@ function WaitingRow({ u, can, checked, onTick, hidden, past, hiding, onHide, car
           {!past && u.settingsOnly && <span className="wu-own">Install from Settings</span>}
         </span>
       </div>
-      {can && <button type="button" className="btn sm wu-hide" aria-expanded={hiding} aria-label={hiding ? `Close ${hidden ? "show again" : "hide"} ${label}` : `${hidden ? "Show again" : "Hide"} ${label}`} onClick={onHide}>{hiding ? "Close" : hidden ? "Show again" : "Hide"}</button>}
+      {can && <OpenButton id="wu-card" className="btn sm wu-hide" open={hiding} label={`${hidden ? "Show again" : "Hide"} ${label}`} onToggle={onHide}>{hidden ? "Show again…" : "Hide…"}</OpenButton>}
       {card}
     </li>
   );
@@ -216,7 +218,7 @@ function WaitingRow({ u, can, checked, onTick, hidden, past, hiding, onHide, car
 
 /** Recent updates: the strip of the last 30 days, then each update, newest first, the one before trouble marked. */
 function Recent({ list, events, now, can, open, openCard, card }: { list: UpdateList; events: PCEvent[] | null; now: number; can: boolean; open: Open; openCard: (key: string, op: WindowsUpdateOp) => void; card: (key: string) => ReactNode }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useKept("updates.done", false);
   const recent = list.recent;
   if (recent.length === 0) return null;
   const trouble = new Map(recent.map((u) => [u, troubleAfter(u, events, now)]));
@@ -245,9 +247,7 @@ function Recent({ list, events, now, can, open, openCard, card }: { list: Update
                 {lines.length > 0 && <ul className="wu-trouble" aria-label={`After ${updateName(u)}`}>{lines.map((l) => <li key={l}>{l}</li>)}</ul>}
               </div>
               {(removable || open?.key === key) && (
-                <button type="button" className="btn sm wu-hide" aria-expanded={open?.key === key} aria-label={open?.key === key ? `Close uninstall KB${u.kb}` : `Uninstall KB${u.kb}`} onClick={() => openCard(key, { name: "windowsUpdate", action: "uninstall", kb: u.kb! })}>
-                  {open?.key === key ? "Close" : "Uninstall…"}
-                </button>
+                <OpenButton id="wu-card" className="btn sm wu-hide" open={open?.key === key} label={`Uninstall KB${u.kb}`} onToggle={() => openCard(key, { name: "windowsUpdate", action: "uninstall", kb: u.kb! })}>Uninstall…</OpenButton>
               )}
               {open?.key === key && can && !u.removed && <UninstallWhy u={u} lines={lines} />}
               {card(key)}

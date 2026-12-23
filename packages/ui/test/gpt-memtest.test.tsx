@@ -132,7 +132,7 @@ describe("Windows' memory test, from the memory page", () => {
     await openPart(/^Memory/);
     const test = await section("Memory test");
     expect(within(test).getByText("Not tested yet")).toBeTruthy();
-    const button = within(test).getByRole("button", { name: "Test memory" });
+    const button = within(test).getByRole("button", { name: "Test memory…" });
     // Nothing points at memory, so it is a plain button.
     expect(button.className).not.toContain("primary");
     fireEvent.click(button);
@@ -154,7 +154,7 @@ describe("Windows' memory test, from the memory page", () => {
   it("sets the test for the next restart, says so, and takes it off with Undo", async () => {
     await openPart(/^Memory/);
     const test = await section("Memory test");
-    fireEvent.click(within(test).getByRole("button", { name: "Test memory" }));
+    fireEvent.click(within(test).getByRole("button", { name: "Test memory…" }));
     await within(dialog()).findByText("This changes how Windows starts once: the next restart runs Windows' memory test first.");
     await approve("test");
     await within(dialog()).findByText("Windows' memory test runs the next time you restart. Rig shows the result on the memory page after.");
@@ -177,6 +177,6 @@ describe("Windows' memory test, from the memory page", () => {
       "If it still fails, test one stick at a time: leave one in, test, then swap.",
       "The stick that fails on its own is the bad one. Most memory has a lifetime warranty.",
     ]);
-    expect(within(test).getByRole("button", { name: "Test again" }).className).toContain("primary");
+    expect(within(test).getByRole("button", { name: "Test again…" }).className).toContain("primary");
   });
 });

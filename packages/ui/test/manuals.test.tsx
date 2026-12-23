@@ -164,8 +164,8 @@ describe("Manuals", () => {
     act(() => closeManual());
     fireEvent.click(board.getByRole("button", { name: /^More for the/ }));
     const menu = within(board.getByRole("menu"));
-    expect(menu.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Replace with another PDF", "Remove this manual"]);
-    fireEvent.click(menu.getByRole("menuitem", { name: "Remove this manual" }));
+    expect(menu.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Replace with another PDF…", "Remove this manual…"]);
+    fireEvent.click(menu.getByRole("menuitem", { name: "Remove this manual…" }));
     expect(board.queryByRole("menu")).toBeNull();
     expect(board.getByText(/Its pages leave search and the chat/)).toBeTruthy();
   });
@@ -211,8 +211,8 @@ describe("Manuals", () => {
     fireEvent.change(gpu.getByLabelText("Model"), { target: { value: "GAMING X TRIO 4080" } });
     fireEvent.click(gpu.getByRole("button", { name: "Find manual" }));
     expect(await gpu.findByText(/Rig couldn't find this manual on .+'s site\./)).toBeTruthy();
-    expect(gpu.getByRole("button", { name: "Add a PDF you have" })).toBeTruthy();
-    expect(gpu.getByRole("button", { name: "Search again with a different model name" })).toBeTruthy();
+    expect(gpu.getByRole("button", { name: "Add a PDF you have…" })).toBeTruthy();
+    expect(gpu.getByRole("button", { name: "Search again with a different model name…" })).toBeTruthy();
   });
 
   it("offers setting up Rig's AI as the one filled button when the AI is needed to find a manual", async () => {
@@ -226,7 +226,7 @@ describe("Manuals", () => {
     fireEvent.click(laptop.getByRole("button", { name: "Find manual" }));
     const setUp = await laptop.findByRole("button", { name: "Set up Rig's AI" });
     expect(setUp.classList.contains("primary")).toBe(true);
-    const pdf = laptop.getByRole("button", { name: "Add a PDF you have" });
+    const pdf = laptop.getByRole("button", { name: "Add a PDF you have…" });
     expect(pdf.classList.contains("primary")).toBe(false);
   });
 
@@ -267,7 +267,7 @@ describe("Manuals", () => {
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noreferrer");
     // Once it's downloaded, the PDF goes in right beside it.
-    expect(found.getByRole("button", { name: "Add a PDF you have" })).toBeTruthy();
+    expect(found.getByRole("button", { name: "Add a PDF you have…" })).toBeTruthy();
   });
 
   it("finds a manual on the maker's site in Rig's own window, and keeps the PDF the person opens there", async () => {

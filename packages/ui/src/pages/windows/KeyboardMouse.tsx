@@ -11,6 +11,7 @@ import { ChangeDialog } from "../../components/ChangeDialog";
 import { ReadFailed, readValue, useRead } from "../../reads";
 import { useActions } from "../../state";
 import { useHere } from "../logs/Recorder";
+import { Loading } from "../../components/Loading";
 
 type Open = { step: HelperStep; title: string; sub: string } | null;
 
@@ -43,7 +44,7 @@ export function KeyboardMouse({ search }: { search: string }) {
   return (
     <section className={from.state === "reading" ? "card tn-card km is-reading" : "card tn-card km"} aria-labelledby="ws-km" aria-busy={from.checking}>
       <div className="card-head"><h2 id="ws-km">Keyboard and mouse <span className="chip ok km-now">Applies at once</span></h2></div>
-      {from.state === "reading" && <p className="faint km-line" aria-live="polite">Reading your keyboards and pointer…</p>}
+      {from.state === "reading" && <Loading className="km-line">Reading your keyboards and pointer…</Loading>}
       <ReadFailed read={from} what="these" className="callout warn" />
       {r && (
         <>
@@ -68,8 +69,8 @@ export function KeyboardMouse({ search }: { search: string }) {
                   ? <span>Switch with <b>{HOTKEY_WORDS[r.hotkey]}</b><span className="faint">, and Windows key + Space</span></span>
                   : <span>Switch with <b>Windows key + Space</b><span className="faint"> only. No other keys switch.</span></span>}
                 {r.hotkey !== "none"
-                  ? <button type="button" className={switchPrimary ? "btn primary sm" : "btn sm"} onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "none" }), title: `Stop ${HOTKEY_WORDS[r.hotkey!]} switching the keyboard`, sub: "Windows key + Space still switches, so you can always change keyboards on purpose." })}>Stop {HOTKEY_WORDS[r.hotkey]} switching</button>
-                  : <button type="button" className="btn sm" onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "altShift" }), title: "Let Left Alt + Shift switch keyboards", sub: "Windows' own way to switch keyboards from the keys." })}>Use Left Alt + Shift</button>}
+                  ? <button type="button" className={switchPrimary ? "btn primary sm" : "btn sm"} onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "none" }), title: `Stop ${HOTKEY_WORDS[r.hotkey!]} switching the keyboard`, sub: "Windows key + Space still switches, so you can always change keyboards on purpose." })}>Stop {HOTKEY_WORDS[r.hotkey]} switching…</button>
+                  : <button type="button" className="btn sm" onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "altShift" }), title: "Let Left Alt + Shift switch keyboards", sub: "Windows' own way to switch keyboards from the keys." })}>Use Left Alt + Shift…</button>}
               </div>
             )}
             {slips && <p className="km-warn">A slip of {HOTKEY_WORDS[r.hotkey!]} switches to another keyboard, and the keys type other letters. That's the usual reason for "my keyboard types the wrong characters".</p>}
@@ -82,7 +83,7 @@ export function KeyboardMouse({ search }: { search: string }) {
               <div className="km-row">
                 <span className="km-label">Enhance pointer precision</span>
                 <span className="km-val"><b>{r.precision ? "On" : "Off"}</b><span className="faint"> · {r.precision ? "the pointer goes further when you move fast" : "the same move always goes the same distance"}</span></span>
-                <button type="button" className="btn sm" onClick={() => setOpen({ step: step({ name: "input", set: "precision", on: !r.precision }), title: `Turn Enhance pointer precision ${r.precision ? "off" : "on"}`, sub: r.precision ? "Many gamers turn it off, so aiming feels the same at any speed." : "The pointer goes further when you move the mouse fast." })}>{r.precision ? "Turn off" : "Turn on"}</button>
+                <button type="button" className="btn sm km-one" onClick={() => setOpen({ step: step({ name: "input", set: "precision", on: !r.precision }), title: `Turn Enhance pointer precision ${r.precision ? "off" : "on"}`, sub: r.precision ? "Many gamers turn it off, so aiming feels the same at any speed." : "The pointer goes further when you move the mouse fast." })}>{r.precision ? "Turn off…" : "Turn on…"}</button>
               </div>
             )}
             {r.repeatDelay != null && r.repeatRate != null && (

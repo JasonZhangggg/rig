@@ -39,8 +39,8 @@ describe("Sound", () => {
     expect(chips(out.getByText("Speakers (Realtek USB Audio)").closest("li")!)).toEqual(["Default"]);
     expect(chips(out.getByText("Headphones (WH-1000XM5)").closest("li")!)).toEqual([]);
     // The default has no Make default; the other one does.
-    expect(tileOf(out, "Speakers (Realtek USB Audio)").queryByRole("button", { name: "Make default" })).toBeNull();
-    expect(tileOf(out, "Headphones (WH-1000XM5)").getByRole("button", { name: "Make default" })).toBeTruthy();
+    expect(tileOf(out, "Speakers (Realtek USB Audio)").queryByRole("button", { name: "Make default…" })).toBeNull();
+    expect(tileOf(out, "Headphones (WH-1000XM5)").getByRole("button", { name: "Make default…" })).toBeTruthy();
     expect(within(sound.getByRole("group", { name: "Input" })).getByText("Headset (WH-1000XM5 Hands-Free)")).toBeTruthy();
   });
 
@@ -65,7 +65,7 @@ describe("Sound", () => {
   it("makes the headphones the default speaker on a green card with the default now and after, and Undo puts the speakers back", async () => {
     open();
     const out = within(await screen.findByRole("group", { name: "Output" }));
-    fireEvent.click(tileOf(out, "Headphones (WH-1000XM5)").getByRole("button", { name: "Make default" }));
+    fireEvent.click(tileOf(out, "Headphones (WH-1000XM5)").getByRole("button", { name: "Make default…" }));
     const card = within(await region("Changes the default speaker"));
     await waitFor(() => expect(changes(card)).toHaveLength(1), { timeout: 4000 });
     expect(card.getByText("Speaker").closest("p")?.textContent).toBe("Speaker Headphones (WH-1000XM5)");
@@ -90,17 +90,17 @@ describe("Printers", () => {
     expect(hp.getByText("Default")).toBeTruthy();
     expect(chips(hp.getByRole("group", { name: "HP OfficeJet Pro 9015e: how it is" }))).toEqual(["Offline", "3 jobs stuck", "Network"]);
     expect(hp.getByRole("list", { name: "What to try for HP OfficeJet Pro 9015e" }).textContent).toMatch(/same Wi-Fi or network/);
-    expect(hp.getByRole("button", { name: "Clear stuck jobs" }).className).toContain("primary");
+    expect(hp.getByRole("button", { name: "Clear stuck jobs…" }).className).toContain("primary");
     // Windows' own PDF printer can't be removed or test-printed from here.
     const pdf = tileOf(prn, "Microsoft Print to PDF");
     expect(pdf.queryByRole("button", { name: "More for Microsoft Print to PDF" })).toBeNull();
-    expect(pdf.queryByRole("button", { name: "Print a test page" })).toBeNull();
+    expect(pdf.queryByRole("button", { name: "Print a test page…" })).toBeNull();
   });
 
   it("clears the stuck jobs on an amber card with no undo, and the verdict says only that it's offline", async () => {
     open();
     const prn = within(await screen.findByRole("region", { name: /^HP OfficeJet Pro 9015e is offline/ }));
-    fireEvent.click(tileOf(prn, "HP OfficeJet Pro 9015e").getByRole("button", { name: "Clear stuck jobs" }));
+    fireEvent.click(tileOf(prn, "HP OfficeJet Pro 9015e").getByRole("button", { name: "Clear stuck jobs…" }));
     const card = within(await region("Clears stuck print jobs"));
     await waitFor(() => expect(changes(card)).toEqual(["Jobs waiting:3→ changed to 0"]), { timeout: 4000 });
     expect(card.getByText("No. The jobs are cancelled: print them again from their app.")).toBeTruthy();
@@ -113,7 +113,7 @@ describe("Printers", () => {
   it("makes the Canon the default on a green card, and Windows stops picking it", async () => {
     open();
     const prn = within(await screen.findByRole("region", { name: /^HP OfficeJet Pro 9015e is offline/ }));
-    fireEvent.click(tileOf(prn, "Canon PIXMA TS6420").getByRole("button", { name: "Make default" }));
+    fireEvent.click(tileOf(prn, "Canon PIXMA TS6420").getByRole("button", { name: "Make default…" }));
     const card = within(await region("Changes the default printer"));
     await waitFor(() => expect(changes(card)).toEqual(["Default printer:HP OfficeJet Pro 9015e→ changed to Canon PIXMA TS6420", "Windows picks the default:On→ changed to Off"]), { timeout: 4000 });
     await apply(card);

@@ -10,6 +10,8 @@ import { ReadFailed, readValue, useRead } from "../../reads";
 import { useActions, useAppSelector } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { ClearCard } from "./ClearCard";
+import { OpenButton, OpenCard } from "../../components/InPlace";
+import { Loading } from "../../components/Loading";
 
 export const BIGGEST_ID = "biggest-on-drive";
 
@@ -113,7 +115,7 @@ export function Biggest() {
           <li key={to}>{i === all.length - 1 ? <span aria-current="location">{name}</span> : <button type="button" onClick={() => go(to)}>{name}</button>}</li>
         ))}
       </ol>
-      {from.state === "reading" && <p className="faint fs-tip" aria-live="polite">Sizing what's in {fileName(path) || path}… big folders take up to half a minute.</p>}
+      {from.state === "reading" && <Loading className="fs-tip">{`Sizing what's in ${fileName(path) || path}… big folders take up to half a minute.`}</Loading>}
       <ReadFailed read={from} what="this folder" />
       {from.state === "failed" && parentPath(path) && <p className="fs-note"><button className="f-link" type="button" onClick={() => go(parentPath(path)!)}>Back up</button></p>}
       {read && <FolderMap read={read} picked={picked} onOpen={go} onFlip={flip} />}
@@ -125,19 +127,19 @@ export function Biggest() {
           )}
         </ul>
       )}
-      {canSend && picked.size > 0 && !card && (
+      {canSend && (picked.size > 0 || card) && (
         <div className="bg-go">
-          <button className="btn primary" type="button" onClick={() => setCard({ kind: "native", op: { name: "recycle", action: "send", paths: [...picked.keys()] } })}>
+          <OpenButton id="bg-card" className="btn primary" open={!!card} onToggle={() => setCard(card ? null : { kind: "native", op: { name: "recycle", action: "send", paths: [...picked.keys()] } })}>
             {`Send ${picked.size} to the Recycle Bin, ${bytesText(pickedBytes)}…`}
-          </button>
-          <button className="f-link" type="button" onClick={() => setPicked(new Map())}>Clear picks</button>
+          </OpenButton>
+          {!card && <button className="f-link" type="button" onClick={() => setPicked(new Map())}>Clear picks</button>}
           <span className="faint">They wait in the Recycle Bin, so you can put them back until you empty it.</span>
         </div>
       )}
       {card && (
-        <ClearCard step={card} why="You picked these on the storage map's Biggest on this drive."
+        <OpenCard id="bg-card"><ClearCard step={card} why="You picked these on the storage map's Biggest on this drive."
           steps={["Open File Explorer and go to each one.", "Select it and press Delete. It goes to the Recycle Bin."]}
-          onDone={() => { setPicked(new Map()); from.again(); }} onClose={() => setCard(null)} />
+          onDone={() => { setPicked(new Map()); from.again(); }} onClose={() => setCard(null)} /></OpenCard>
       )}
       {canSend && client.duplicates && <Duplicates />}
     </section>
@@ -234,7 +236,7 @@ function Duplicates() {
         <p className="fs-note"><span className="faint">The same file in two places, like a video in Downloads and in Videos, takes its space twice.</span>
           <button className="btn sm" type="button" onClick={() => setAsked(true)}>Find duplicates</button></p>
       )}
-      {from.state === "reading" && <p className="faint fs-tip" aria-live="polite">Comparing your files… this takes up to half a minute.</p>}
+      {from.state === "reading" && <Loading className="fs-tip">Comparing your files… this takes up to half a minute.</Loading>}
       <ReadFailed read={from} what="your files to compare them" />
       {read && read.groups.length === 0 && <p className="muted fs-tip">{`No duplicates of 20 MB or more in ${read.looked.join(" and ") || "your folders"}.`}</p>}
       {read && read.groups.length > 0 && (
@@ -243,18 +245,18 @@ function Duplicates() {
           <ul className="dp-sets" aria-label="Sets of duplicates">
             {read.groups.map((g) => <DupeSet key={g.files[0].path} g={g} picked={picked} onFlip={flip} />)}
           </ul>
-          {picked.size > 0 && !card && (
+          {(picked.size > 0 || card) && (
             <div className="bg-go">
-              <button className="btn primary" type="button" onClick={() => setCard({ kind: "native", op: { name: "recycle", action: "send", paths: [...picked] } })}>
+              <OpenButton id="dp-card" className="btn primary" open={!!card} onToggle={() => setCard(card ? null : { kind: "native", op: { name: "recycle", action: "send", paths: [...picked] } })}>
                 {`Send ${picked.size} ${picked.size === 1 ? "copy" : "copies"} to the Recycle Bin, ${bytesText(pickedBytes)}…`}
-              </button>
+              </OpenButton>
               <span className="faint">You can put them back until you empty the Recycle Bin.</span>
             </div>
           )}
           {card && (
-            <ClearCard step={card} why="You picked these extra copies in the storage map's Duplicates."
+            <OpenCard id="dp-card"><ClearCard step={card} why="You picked these extra copies in the storage map's Duplicates."
               steps={["Open File Explorer and go to each copy.", "Select it and press Delete. It goes to the Recycle Bin."]}
-              onDone={(apply) => { if (apply.outcome === "applied") from.again(); }} onClose={() => setCard(null)} />
+              onDone={(apply) => { if (apply.outcome === "applied") from.again(); }} onClose={() => setCard(null)} /></OpenCard>
           )}
         </>
       )}

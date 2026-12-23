@@ -18,6 +18,7 @@ import { CheckAgain, ReadFailed, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { ago } from "../games/words";
+import { Loading } from "../../components/Loading";
 
 /** The title's look by its tone, written out in full so the stylesheet check sees each class. */
 const VERDICT_CLASS = { ok: "mt-h sw-verdict is-ok", look: "mt-h sw-verdict is-look", unknown: "mt-h sw-verdict is-unknown" } as const;
@@ -44,7 +45,7 @@ export const SleepWakeTab = memo(function SleepWakeTab() {
       </div>
     );
   }
-  if (read.state === "reading") return <div className="mt sw"><section aria-labelledby="sw-h"><h2 id="sw-h" className="mt-h">Sleep and wake</h2><p className="muted" role="status">Reading what keeps it awake and what woke it…</p></section></div>;
+  if (read.state === "reading") return <div className="mt sw"><section aria-labelledby="sw-h"><h2 id="sw-h" className="mt-h">Sleep and wake</h2><Loading>Reading what keeps it awake and what woke it…</Loading></section></div>;
   if (read.state === "failed") {
     return (
       <div className="mt sw">

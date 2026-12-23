@@ -4,13 +4,15 @@
 // runs only once approved, and says when there's nothing to undo. TRIM off gets the trim recipe's card, with its value
 // now and its undo. Only in the Rig app on the PC itself: the website and other PCs on the account can't run these.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { DRIVE_CARE_WORDS, driveLetters, helperStep, optimizeAction, optimizedChip, optimizedLine, optimizeWhy, TRIM_ON, type DriveCareOp, type DriveCareRead, type DriveMap, type HelperStep, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Icon } from "../../components/common";
 import { ReadFailed, readValue, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
+import { OpenButton, OpenCard } from "../../components/InPlace";
+import { Loading } from "../../components/Loading";
 
 /**
  * The care read for every drive row, read once when the list shows and again after a change from a row. Null where
@@ -36,6 +38,7 @@ const OPTIMIZE_ICON = "M4 6h12M4 10h8M4 14h4";
 export function DriveCare({ d, care }: { d: DriveMap; care: NonNullable<ReturnType<typeof useDriveCare>> }) {
   const letters = driveLetters(d);
   const [open, setOpen] = useState<Open>(null);
+  const cardId = useId();
   if (!letters.length) return null;
   const read = readValue(care);
   const ssd = optimizeAction(d.media) === "retrim";
@@ -57,7 +60,7 @@ export function DriveCare({ d, care }: { d: DriveMap; care: NonNullable<ReturnTy
   return (
     <section className="dc" aria-label={`Check and tidy ${d.model}`}>
       <p className="sm-move-label">Check and tidy</p>
-      {care.state === "reading" && <p className="faint dc-line" aria-live="polite">Checking how Windows looks after it…</p>}
+      {care.state === "reading" && <Loading className="dc-line">Checking how Windows looks after it…</Loading>}
       <ReadFailed read={care} what="how Windows looks after it" />
       {chips.length > 0 && (
         <div className="dc-chips" role="group" aria-label={`How Windows looks after ${d.model}`}>
@@ -67,10 +70,10 @@ export function DriveCare({ d, care }: { d: DriveMap; care: NonNullable<ReturnTy
       {trimOff && (
         <div className="dc-look">
           <p className="dc-line">Windows isn't telling this SSD which space is free, so it slows down as it fills.</p>
-          {open?.step.kind !== "recipe" && <button type="button" className="btn primary sm" onClick={() => setOpen({ letter: "", step: TRIM_ON })}>Turn TRIM back on…</button>}
+          <OpenButton id={cardId} className="btn primary sm" open={open?.step.kind === "recipe"} onToggle={() => setOpen(open?.step.kind === "recipe" ? null : { letter: "", step: TRIM_ON })}>Turn TRIM back on…</OpenButton>
         </div>
       )}
-      {open?.step.kind === "recipe" && <CareCard step={open.step} title="TRIM for SSDs" why="You chose to turn TRIM back on from the storage map." onClose={close} onDone={care.again} />}
+      {open?.step.kind === "recipe" && <OpenCard id={cardId}><CareCard step={open.step} title="TRIM for SSDs" why="You chose to turn TRIM back on from the storage map." onClose={close} onDone={care.again} /></OpenCard>}
       {letters.map((l) => (
         <Letter key={l} letter={l} d={d} many={many} open={open?.letter === l ? open.step : null}
           onOpen={(step) => setOpen({ letter: l, step })} onClose={close} onDone={care.again} />
@@ -87,18 +90,19 @@ function Letter({ letter, d, many, open, onOpen, onClose, onDone }: {
   const op = (a: DriveCareOp["action"]): HelperStep => ({ kind: "native", op: { name: "driveCare", drive: letter, action: a } });
   const nop = open?.kind === "native" ? open.op : null;
   const what = nop?.name === "driveCare" ? nop.action : null;
+  const cardId = useId();
   return (
     <div className="dc-letter">
       <div className="dc-acts">
-        <button type="button" className="btn sm" aria-expanded={what === "scan"} onClick={() => onOpen(op("scan"))}><Icon d={SCAN_ICON} />{many ? `Scan ${letter}: for errors` : "Scan for errors"}</button>
-        {action && <button type="button" className="btn sm" aria-expanded={what === action} onClick={() => onOpen(op(action))}><Icon d={OPTIMIZE_ICON} />{many ? `Optimize ${letter}:` : "Optimize"}</button>}
+        <OpenButton id={cardId} open={what === "scan"} onToggle={() => (what === "scan" ? onClose() : onOpen(op("scan")))}><Icon d={SCAN_ICON} />{many ? `Scan ${letter}: for errors…` : "Scan for errors…"}</OpenButton>
+        {action && <OpenButton id={cardId} open={what === action} onToggle={() => (what === action ? onClose() : onOpen(op(action)))}><Icon d={OPTIMIZE_ICON} />{many ? `Optimize ${letter}:…` : "Optimize…"}</OpenButton>}
       </div>
       {!action && <p className="dc-line faint">Rig can't tell whether this is an SSD or a hard drive, so it leaves optimizing to Windows.</p>}
       {what && (
-        <div className="dc-card">
+        <OpenCard id={cardId} className="dc-card">
           {what !== "scan" && <p className="dc-line">{optimizeWhy(what as "retrim" | "defrag")}</p>}
           <CareCard step={open!} title={DRIVE_CARE_WORDS[what].title(letter)} why={what === "scan" ? "You chose to check the drive for errors from the storage map." : "You chose to optimize the drive from the storage map."} onClose={onClose} onDone={onDone} />
-        </div>
+        </OpenCard>
       )}
     </div>
   );

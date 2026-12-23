@@ -51,7 +51,7 @@ describe("Backups and recovery", () => {
     const pick = await screen.findByRole("button", { name: "Turn on File History to D: Games, 1.9 TB free" }, { timeout: 4000 });
     expect(pick.textContent).toContain("inside this PC");
     fireEvent.click(pick);
-    expect(pick.getAttribute("aria-pressed")).toBe("true");
+    expect(pick.getAttribute("aria-expanded")).toBe("true");
     const card = within(await screen.findByRole("region", { name: "Turn on File History to D:" }, { timeout: 4000 }));
     await waitFor(() => expect(card.getByText("File History:")).toBeTruthy());
     expect(card.getByText("Never set up")).toBeTruthy();
@@ -72,7 +72,7 @@ describe("Backups and recovery", () => {
 
   it("restarts into recovery options on the red card, counts down a minute and cancels", async () => {
     const client = await openSafety();
-    const restart = await screen.findByRole("button", { name: "Restart into recovery options" }, { timeout: 4000 });
+    const restart = await screen.findByRole("button", { name: "Restart into recovery options…" }, { timeout: 4000 });
     expect(screen.getByText("Rig can restart Atlas into Windows' recovery options for you. For when Windows won't start right, or to roll back from outside Windows.")).toBeTruthy();
     fireEvent.click(restart);
     const card = within((await screen.findByRole("heading", { level: 3, name: "Restarts into recovery options" }, { timeout: 4000 })).closest(".restart-card") as HTMLElement);
@@ -90,7 +90,7 @@ describe("Backups and recovery", () => {
 
   it("opens Windows Backup on a card with nothing to undo", async () => {
     await openSafety();
-    fireEvent.click(await screen.findByRole("button", { name: "Open Windows Backup" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Windows Backup…" }, { timeout: 4000 }));
     const card = within(await screen.findByRole("region", { name: "Open Windows Backup" }, { timeout: 4000 }));
     await waitFor(() => expect(card.getByText("Nothing to undo: Rig only opens Settings. Close it to leave everything as it is.")).toBeTruthy());
     await apply(card);

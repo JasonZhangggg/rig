@@ -16,6 +16,8 @@ import { StepCard } from "../../components/change";
 import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useData, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
+import { useKept } from "../../nav";
+import { OpenButton, OpenCard } from "../../components/InPlace";
 
 /** How many restore points show before "Show all". */
 const FIRST = 5;
@@ -49,7 +51,7 @@ export function RestorePoints() {
   const word = useMachineWord();
   const [open, setOpen] = useState<"make" | "turnOn" | null>(null);
   const [back, setBack] = useState<number | null>(null);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useKept("restore.all", false);
   // An older helper reads only how many there are; the row above already says that.
   if (!r?.points && !r?.drives) return null;
   const can = here && !!client.previewStep && !!client.applyStep;
@@ -67,17 +69,17 @@ export function RestorePoints() {
       {r.space && <Space r={r} drive={sys} />}
       <div className="rp-acts">
         {on === false && (can
-          ? <button type="button" className={open === "turnOn" ? "btn sm" : "btn primary sm"} aria-expanded={open === "turnOn"} onClick={() => setOpen(open === "turnOn" ? null : "turnOn")}>{open === "turnOn" ? "Close" : "Turn on System Protection…"}</button>
+          ? <OpenButton id="rp-card" className="btn primary sm" open={open === "turnOn"} onToggle={() => setOpen(open === "turnOn" ? null : "turnOn")}>Turn on System Protection…</OpenButton>
           : <p className="faint rp-line">Turn it on in Start, Create a restore point, Configure.</p>)}
-        {on === true && !wait && can && <button type="button" className={open === "make" ? "btn sm" : "btn primary sm"} aria-expanded={open === "make"} onClick={() => setOpen(open === "make" ? null : "make")}>{open === "make" ? "Close" : "Make one now"}</button>}
+        {on === true && (!wait || open === "make") && can && <OpenButton id="rp-card" className="btn primary sm" open={open === "make"} onToggle={() => setOpen(open === "make" ? null : "make")}>Make one now…</OpenButton>}
         {wait && <p className="faint rp-line">{wait}</p>}
       </div>
       {open && can && (
-        <div className="rp-card">
+        <OpenCard id="rp-card" className="rp-card">
           <PointCard step={{ kind: "native", op: { name: "restorePoint", action: open } }} title={RESTORE_POINT_WORDS[open].done}
             why={open === "make" ? "You chose to make a restore point from the Safety tab." : "You chose to turn on System Protection from the Safety tab."}
             onClose={() => setOpen(null)} />
-        </div>
+        </OpenCard>
       )}
       {points.length > 0 && <p className="rp-count faint">{points.length === 1 ? "1 restore point" : `${points.length} restore points`}, newest first</p>}
       {points.length > 0 ? (
@@ -131,11 +133,9 @@ function Point({ p, now, changes, can, word, open, onOpen }: { p: RestorePointIt
         )}
       </div>
       {can && (
-        <button type="button" className="btn sm rp-back" aria-expanded={open} onClick={onOpen} aria-label={open ? `Close roll back to ${when}` : `Roll back to ${when}`}>
-          {open ? "Close" : "Roll back…"}
-        </button>
+        <OpenButton id="rp-back" className="btn sm rp-back" open={open} label={`Roll back to ${when}`} onToggle={onOpen}>Roll back…</OpenButton>
       )}
-      {open && <Rollback p={p} when={when} after={changesAfter(p.at, changes).length} word={word} now={now} />}
+      {open && <OpenCard id="rp-back" className="rp-panel-in"><Rollback p={p} when={when} after={changesAfter(p.at, changes).length} word={word} now={now} /></OpenCard>}
     </li>
   );
 }
@@ -155,9 +155,8 @@ function Rollback({ p, when, after, word, now }: { p: RestorePointItem; when: st
       <ol className="cc-steps" aria-label="How to roll back">
         {rollbackSteps(p, now, button).map((s) => <li key={s}>{s}</li>)}
       </ol>
-      {button && (opening
-        ? <OpenCard onClose={() => setOpening(false)} />
-        : <button type="button" className="btn primary sm" onClick={() => setOpening(true)}>Open System Restore</button>)}
+      {button && <OpenButton id="rp-restore" className="btn primary sm" open={opening} onToggle={() => setOpening(!opening)}>Open System Restore…</OpenButton>}
+      {opening && <OpenCard id="rp-restore"><SystemRestoreCard onClose={() => setOpening(false)} /></OpenCard>}
     </div>
   );
 }
@@ -203,7 +202,7 @@ function PointCard({ step, title, why, read, onClose }: { step: HelperStep; titl
 }
 
 /** Windows' System Restore window, opened only from the button the person pressed under the steps. */
-export function OpenCard({ onClose }: { onClose: () => void }) {
+export function SystemRestoreCard({ onClose }: { onClose: () => void }) {
   const { client } = useActions();
   const pcId = useAppSelector((s) => s.pc.id, Object.is);
   return (

@@ -52,18 +52,18 @@ describe("Windows Update on the Safety tab", () => {
     expect(within(rows[0]).getByText("672 MB")).toBeTruthy();
     expect(within(rows[0]).getByText("Restart")).toBeTruthy();
     expect(rows.map((r) => (r.querySelector("input[type=checkbox]") as HTMLInputElement).checked)).toEqual([true, true, false]);
-    const install = s.getByRole("button", { name: "Install 2 updates" });
+    const install = s.getByRole("button", { name: "Install 2 updates…" });
     expect(install.className).toContain("primary");
     // Ticking the driver too adds it.
     fireEvent.click(within(rows[2]).getByRole("checkbox", { name: "Install Realtek Semiconductor Corp. - MEDIA - 6.0.9739.1" }));
-    expect(s.getByRole("button", { name: "Install 3 updates" })).toBeTruthy();
+    expect(s.getByRole("button", { name: "Install 3 updates…" })).toBeTruthy();
   }, 20_000);
 
   it("installs the ticked updates on Rig's card, then says what came of each and which can be uninstalled", async () => {
     const client = await openSafety();
     const before = (await client.changes("demo-atlas")).length;
     const s = await section();
-    fireEvent.click(s.getByRole("button", { name: "Install 2 updates" }));
+    fireEvent.click(s.getByRole("button", { name: "Install 2 updates…" }));
     expect(s.getByRole("button", { name: "Close" }).getAttribute("aria-expanded")).toBe("true");
     const region = await screen.findByRole("region", { name: "Installs 2 Windows updates" }, { timeout: 4000 });
     const card = within(region);
@@ -168,7 +168,7 @@ describe("Windows Update on the Safety tab", () => {
     await openSafety("demo-comet");
     const s = await section();
     expect(s.getByText(/^Paused until [A-Z][a-z]{2} \d{1,2}: 2 updates waiting, 2 need a restart$/)).toBeTruthy();
-    expect(s.getByRole("button", { name: "Resume now" })).toBeTruthy();
+    expect(s.getByRole("button", { name: "Resume now…" })).toBeTruthy();
     // Pausing again isn't offered while it's paused.
     expect(s.queryByRole("button", { name: "Pause…" })).toBeNull();
     const feature = (await waitingRows()).find((r) => r.textContent?.includes("Windows 11, version 25H2"))!;

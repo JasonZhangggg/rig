@@ -88,7 +88,7 @@ describe("check for problems", () => {
     const { client, sec } = await openCheckup();
     fireEvent.click(tile(sec, "Virus protection"));
     expect(sec.getByText("Real-time protection").nextSibling?.textContent).toBe("On");
-    fireEvent.click(sec.getByRole("button", { name: "Quick scan" }));
+    fireEvent.click(sec.getByRole("button", { name: "Quick scan…" }));
     const card = within(await sec.findByRole("region", { name: "Run a quick scan with Microsoft Defender" }, { timeout: 4000 }));
     const what = await waitFor(() => { const t = card.getByRole("list", { name: "What changes" }).textContent; expect(t).toMatch(/Last quick scan:\d{4}-\d{2}-\d{2} \d{2}:\d{2}→ changed to Now/); return t; }, { timeout: 4000 });
     expect(what).toMatch(/Threats found:2→ changed to What the scan finds/);

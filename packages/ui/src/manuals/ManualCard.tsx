@@ -134,15 +134,15 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
         {inRig && <button type="button" className="btn ghost sm" onClick={() => void openSite(inRig.href, inRig.domains)}>Find it on {maker}'s site</button>}
         {support && <a className="btn ghost sm" href={support.href} target="_blank" rel="noreferrer">{support.label}<OpensOutside /></a>}
         {/* When Rig's AI needs setting up first, that's the one filled button; the PDF is the other way. */}
-        <PickPdf className={compact && !(job.step === "error" && job.ai && block) ? "btn primary sm" : "btn ghost sm"} onPick={(f) => add(f, m?.id)}>Add a PDF you have</PickPdf>
-        {job.step === "error" && job.ai ? null : job.step === "notfound" || !m ? <button type="button" className="btn ghost sm" onClick={() => setForm("again")}>Search again with a different model name</button>
+        <PickPdf className={compact && !(job.step === "error" && job.ai && block) ? "btn primary sm" : "btn ghost sm"} onPick={(f) => add(f, m?.id)}>Add a PDF you have…</PickPdf>
+        {job.step === "error" && job.ai ? null : job.step === "notfound" || !m ? <button type="button" className="btn ghost sm" onClick={() => setForm("again")}>Search again with a different model name…</button>
           : <button type="button" className="btn ghost sm" onClick={() => { store.clearJob(target.part); void store.read(m); }}>Try again</button>}
       </>
     );
   } else if (m) {
     const canOpen = m.indexed || !fileElsewhere;
     if (canOpen) openable = m;
-    menu = <MoreMenu label={`More for the ${m.title}`} items={[{ label: "Replace with another PDF", run: pickReplacement }, { label: "Remove this manual", run: () => setConfirm(true), danger: true }]} />;
+    menu = <MoreMenu label={`More for the ${m.title}`} items={[{ label: "Replace with another PDF…", run: pickReplacement }, { label: "Remove this manual…", run: () => setConfirm(true), danger: true }]} />;
     const from = m.source === "added" ? "added from a file" : m.host ? `from ${m.host}` : "from the maker";
     facts = m.pageCount ? `${pagesText(m)}, ${from}` : `${from}, not read yet`;
     line = facts[0].toUpperCase() + facts.slice(1);
@@ -164,7 +164,7 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
     actions = (
       <>
         {canFind && <button type="button" className={compact ? "btn primary sm" : "btn ghost sm"} onClick={() => (target.askModel ? setForm("exact") : find(target))}>Find manual</button>}
-        <PickPdf className={canFind || !compact ? "btn ghost sm" : "btn primary sm"} onPick={(f) => add(f)}>Add a PDF you have</PickPdf>
+        <PickPdf className={canFind || !compact ? "btn ghost sm" : "btn primary sm"} onPick={(f) => add(f)}>Add a PDF you have…</PickPdf>
         {target.source === "added" && <button type="button" className="btn ghost sm" onClick={() => store.dropExtra(target.part)}>Remove</button>}
       </>
     );

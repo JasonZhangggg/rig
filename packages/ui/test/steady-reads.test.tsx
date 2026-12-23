@@ -290,12 +290,12 @@ describe("a card opened in place", () => {
 
   it("says it's reading before the review sheet opens", async () => {
     const client = await open("devices");
-    const use = await screen.findByRole("button", { name: "Use 165 Hz" });
+    const use = await screen.findByRole("button", { name: "Review: LG 27GP850, 60 of 165 Hz" });
     client.held.add("preview");
     fireEvent.click(use);
     expect(use.textContent).toBe("Reading the setting…");
     await act(async () => { client.letGo(); });
     await screen.findByRole("dialog", {}, { timeout: 4000 });
-    await waitFor(() => expect(use.textContent).toBe("Use 165 Hz"));
+    await waitFor(() => expect(use.textContent).toBe("Review"));
   }, 20_000);
 });

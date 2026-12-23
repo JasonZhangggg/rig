@@ -5,15 +5,16 @@
 // normal (with Undo), and Restart File Explorer for the taskbar. Windows' own processes, services and Rig itself say why
 // Rig leaves them alone. Only in the Rig app on the PC itself.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import { APP_PROCESS_WORDS, appStep, appTitle, groupRunning, helperStep, leftAloneWhy, memText, rateText, RUNNING_EVERY_MS, RUNNING_SORTS, runningKind, shareText, shareTone, type AppProcessAction, type HelperStep, type PreviewReply, type RunningApp, type RunningRead, type RunningSort, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { ReadFailed, readValue, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord, useStillPC, useUI } from "../../state";
-import { useKept } from "../../nav";
+import { pointerLed, useKept } from "../../nav";
 import { Loading } from "../../components/Loading";
 import { LogsHead } from "./Head";
 import { useHere } from "./Recorder";
+import { OpenButton, OpenCard } from "../../components/InPlace";
 
 /** How many background rows show before "Show all". */
 const BACKGROUND_ROWS = 8;
@@ -34,28 +35,36 @@ export function RightNow() {
   const from = useRead<RunningRead>("runningApps", can && ((id) => client.runningApps!(id)), { onChange: false, everyMs: RUNNING_EVERY_MS });
   const read = readValue(from), again = from.again;
   const [sort, setSort] = useKept<RunningSort>("running.sort", "cpu");
-  const [open, setOpen] = useState<string | null>(ui.runningApp);
+  const [open, setOpen] = useKept<string | null>("running.open", ui.runningApp);
   const [card, setCard] = useState<Card>(null);
   const [allBackground, setAllBackground] = useKept("running.all", false);
   // The row Slow or loud pointed at opens once, and comes into view when it's read.
   useEffect(() => { if (ui.runningApp) set({ runningApp: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const scrolled = useRef(false);
+  const pointed = useRef(ui.runningApp);
   useEffect(() => {
-    if (scrolled.current || !open || !read) return;
-    scrolled.current = true;
-    document.getElementById(`rn-${open}`)?.scrollIntoView?.({ block: "center" });
-  }, [open, read]);
+    if (!pointed.current || !read) return;
+    const row = document.getElementById(`rn-${pointed.current}`);
+    pointed.current = null;
+    row?.scrollIntoView?.({ block: "center" });
+  }, [read]);
 
   // An app keeps its row while it's open, even once it's gone (ended), so its card can say what happened.
   const seen = useRef(new Map<string, RunningApp>());
   for (const a of read?.apps ?? []) seen.current.set(a.key, a);
   const grouped = useMemo(() => (read ? groupRunning(read.apps, sort) : null), [read, sort]);
-  // While a row is open the order holds still, so the row under the pointer doesn't move away.
-  const frozen = useRef<string[] | null>(null);
-  if (!open) frozen.current = null;
-  else if (!frozen.current && grouped) frozen.current = [...grouped.apps, ...grouped.background].map((a) => a.key);
+  // While a row is open, or the pointer or the keyboard is in the list, the order holds still, so the row about to be
+  // pressed doesn't move away. Picking what to sort by still sorts.
+  const [over, setOver] = useState(false);
+  const [keyed, setKeyed] = useState(false);
+  const frozen = useRef<{ sort: RunningSort; keys: string[] } | null>(null);
+  if (!(open || over || keyed) || frozen.current?.sort !== sort) frozen.current = null;
+  if ((open || over || keyed) && !frozen.current && grouped) frozen.current = { sort, keys: [...grouped.apps, ...grouped.background].map((a) => a.key) };
+  const hold = {
+    onPointerEnter: () => setOver(true), onPointerLeave: () => setOver(false),
+    onFocus: () => setKeyed(!pointerLed()), onBlur: (e: FocusEvent) => { if (!e.currentTarget.contains(e.relatedTarget)) setKeyed(false); },
+  };
   const ordered = (list: RunningApp[]) => {
-    const keys = frozen.current;
+    const keys = frozen.current?.keys;
     if (!keys) return list;
     const at = (k: string) => { const i = keys.indexOf(k); return i < 0 ? keys.length : i; };
     return [...list].sort((a, b) => at(a.key) - at(b.key));
@@ -78,7 +87,8 @@ export function RightNow() {
       </div>
     );
   }
-  const shownBackground = grouped ? (allBackground ? grouped.background : grouped.background.slice(0, BACKGROUND_ROWS)) : [];
+  const background = ordered(grouped?.background ?? []);
+  const shownBackground = allBackground ? background : background.slice(0, BACKGROUND_ROWS);
   return (
     <div className="page lg-page rn-page">
       <LogsHead />
@@ -97,11 +107,11 @@ export function RightNow() {
                 <button key={k} type="button" className="rn-col" aria-pressed={sort === k} onClick={() => setSort(k)}>{label}</button>
               ))}
             </div>
-            <ul className="rn-list" aria-label="Apps">
+            <ul className="rn-list" aria-label="Apps" {...hold}>
               {rows(withGone(grouped!.apps, true))}
             </ul>
             <h2 className="lg-h rn-bg-h" id="rn-bg-h">Background ({grouped!.background.length})</h2>
-            <ul className="rn-list" aria-labelledby="rn-bg-h">
+            <ul className="rn-list" aria-labelledby="rn-bg-h" {...hold}>
               {rows(withGone(shownBackground, false))}
             </ul>
             {grouped!.background.length > BACKGROUND_ROWS && (
@@ -196,6 +206,7 @@ function AppDetail({ app, kind, ended, card, onCard, onDone }: {
   const why = leftAloneWhy(kind);
   const lowered = app.priority === "Below normal" || app.priority === "Idle";
   const programs = [app.exe, ...(app.also ?? [])].join(", ");
+  const act = (a: AppProcessAction, words: string, main?: boolean) => <OpenButton id="rn-card" open={card === a} className={main ? "btn sm primary" : "btn sm"} onToggle={() => onCard(card === a ? null : a)}>{words}</OpenButton>;
   return (
     <div className="rn-detail">
       {app.hung && !ended && (
@@ -213,20 +224,19 @@ function AppDetail({ app, kind, ended, card, onCard, onDone }: {
         <div className="rn-acts">
           {kind === "explorer" ? (
             <>
-              <button type="button" className="btn sm" aria-expanded={card === "restartExplorer"} onClick={() => onCard("restartExplorer")}>Restart File Explorer…</button>
+              {act("restartExplorer", "Restart File Explorer…")}
               <span className="rn-why faint">{why}</span>
             </>
           ) : (
             <>
-              <button type="button" className={`btn sm${app.hung ? " primary" : ""}`} aria-expanded={card === "end"} onClick={() => onCard("end")}>End this app…</button>
-              {lowered
-                ? <button type="button" className="btn sm" aria-expanded={card === "normal"} onClick={() => onCard("normal")}>Back to normal</button>
-                : <button type="button" className="btn sm" aria-expanded={card === "lower"} onClick={() => onCard("lower")}>Lower priority</button>}
+              {act("end", "End this app…", app.hung)}
+              {/* The one that's open stays as Close, even once what it did would put the other in its place. */}
+              {(card === "lower" || card === "normal" ? card === "normal" : lowered) ? act("normal", "Back to normal…") : act("lower", "Lower priority…")}
             </>
           )}
         </div>
       )}
-      {card && <AppCard step={appStep(app, card)} title={APP_PROCESS_WORDS[card].title(appTitle(app.exe))} why={`You chose to ${card === "end" ? "end" : card === "restartExplorer" ? "restart" : card === "lower" ? "lower the priority of" : "set back to normal"} ${card === "restartExplorer" ? "File Explorer" : app.name} from Right now.`} onClose={() => onCard(null)} onDone={onDone} />}
+      {card && <OpenCard id="rn-card"><AppCard key={card} step={appStep(app, card)} title={APP_PROCESS_WORDS[card].title(appTitle(app.exe))} why={`You chose to ${card === "end" ? "end" : card === "restartExplorer" ? "restart" : card === "lower" ? "lower the priority of" : "set back to normal"} ${card === "restartExplorer" ? "File Explorer" : app.name} from Right now.`} onClose={() => onCard(null)} onDone={onDone} /></OpenCard>}
     </div>
   );
 }

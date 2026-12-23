@@ -51,7 +51,7 @@ describe("the frame around every page", () => {
   it("says which PC a change is for in the line under the review's question", async () => {
     location.hash = "#upgrades";
     render(<RigApp client={new DemoClient()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Review change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }));
     const sheet = within(await screen.findByRole("dialog", { name: /\?$/ }));
     expect(sheet.getByText("Nothing changes on Atlas until you apply.")).toBeTruthy();
     // The question is the first thing in the sheet, with no label over it.

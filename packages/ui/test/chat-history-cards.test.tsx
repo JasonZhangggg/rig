@@ -59,7 +59,7 @@ describe("Cards in past chats", () => {
     const box = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: card("restartToFirmware").ask } });
     fireEvent.keyDown(box, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("button", { name: "Restart into BIOS" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Restart into BIOS…" }, { timeout: 4000 }));
     fireEvent.click(await screen.findByRole("button", { name: "Restart in 1 minute" }, { timeout: 4000 }));
     await screen.findByRole("timer", {}, { timeout: 4000 });
     const title = (await store.list("demo-atlas"))[0].title;

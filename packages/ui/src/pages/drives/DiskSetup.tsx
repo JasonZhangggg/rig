@@ -32,7 +32,7 @@ export function NewDrive({ d, onSetup }: { d: DriveMap; onSetup: () => void }) {
         <p className="ds-line faint">{DISK_SETUP_WORDS.noSerial} Set it up in Windows' Disk Management instead.</p>
       ) : can ? (
         <div className="ds-acts">
-          <button type="button" className="btn primary sm" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onSetup(); }}>Set up this drive</button>
+          <button type="button" className="btn primary sm" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onSetup(); }}>Set up this drive…</button>
         </div>
       ) : (
         <p className="ds-line faint">Set it up in the Rig app on {pcName}.</p>

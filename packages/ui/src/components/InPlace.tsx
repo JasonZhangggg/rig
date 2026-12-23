@@ -1,19 +1,32 @@
 // A button that opens a card right under its row, and turns into Close while it's open. Escape closes it too, from the
 // button or from inside the card, and the keyboard goes back to the button (useEscapeFolds reads aria-controls).
+//
+// What such a button says ends in "…" when it names something Rig would do ("Restart it…"): there's more to see before
+// anything happens. So does one that does it by a dialog or the review sheet. One that only shows ("Review", "Details",
+// "See what it does") says so itself and takes none, and one that acts at once never has it.
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
-export function OpenButton({ id, open, onToggle, className = "btn sm", focus, children }: {
+export function OpenButton({ id, open, onToggle, className = "btn sm", focus, label, disabled, children, ...rest }: {
   /** The card's id, the same as its OpenCard's. Buttons of one list can share it, as one card is open at a time. */
   id: string;
   open: boolean;
-  onToggle: () => void;
+  /** Left out for a form's button, which the form's submit opens and closes. */
+  onToggle?: () => void;
+  /** With "primary" it's the main button only until it's open: then the card's own is. */
   className?: string;
   /** Takes the keyboard as it appears, for one that stands in for what was pressed. */
   focus?: boolean;
+  /** Its full name, for one of several that say the same ("Uninstall KB5031455"). */
+  label?: string;
   children: ReactNode;
-}) {
-  return <button type="button" className={className} autoFocus={focus} aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle}>{open ? "Close" : children}</button>;
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "id" | "onToggle">) {
+  return (
+    <button type="button" onClick={onToggle} {...rest} className={open ? className.replace(" primary", "") : className} autoFocus={focus} disabled={disabled && !open}
+      aria-expanded={open} aria-controls={open ? id : undefined} aria-label={label && (open ? `Close ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label)}>
+      {open ? "Close" : children}
+    </button>
+  );
 }
 
 export function OpenCard({ id, className, children }: { id: string; className?: string; children: ReactNode }) {

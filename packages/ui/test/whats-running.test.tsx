@@ -107,14 +107,16 @@ describe("Right now", () => {
     await open("running");
     await appsList();
     fireEvent.click(within(row("HandBrake")).getByRole("button", { expanded: false }));
-    fireEvent.click(within(row("HandBrake")).getByRole("button", { name: "Lower priority" }));
+    fireEvent.click(within(row("HandBrake")).getByRole("button", { name: "Lower priority…" }));
     const region = await screen.findByRole("region", { name: "Lower HandBrake's priority" }, { timeout: 4000 });
     const card = within(region);
     await waitFor(() => expect(card.getByRole("list", { name: "What changes" }).textContent).toBe("Priority:Normal→ changed to Below normal"), { timeout: 4000 });
     await apply(card);
     expect(await screen.findByText(/^HandBrake runs at Below normal priority now/, {}, { timeout: 4000 })).toBeTruthy();
     await waitFor(() => expect(within(row("HandBrake")).getByText("Below normal priority")).toBeTruthy(), { timeout: 4000 });
-    expect(within(row("HandBrake")).getByRole("button", { name: "Back to normal" })).toBeTruthy();
+    // The card it was lowered from stays open with its Undo; closed, the button offers the way back.
+    fireEvent.click(within(row("HandBrake")).getByRole("button", { name: "Close" }));
+    expect(within(row("HandBrake")).getByRole("button", { name: "Back to normal…" })).toBeTruthy();
   }, 20_000);
 
   it("offers only a restart for File Explorer, and leaves Windows' own processes and Rig alone with the reason", async () => {

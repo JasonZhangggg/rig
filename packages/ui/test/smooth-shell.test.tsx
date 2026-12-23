@@ -72,7 +72,7 @@ describe("Upgrades tab", () => {
     const preview = vi.spyOn(client, "preview").mockImplementation(() => wait.promise);
     location.hash = "#upgrades";
     render(<RigApp client={client} />);
-    const fix = await screen.findByRole("button", { name: "Review change" });
+    const fix = await screen.findByRole("button", { name: "Review" });
     fireEvent.click(fix);
     const busy = screen.getByRole("button", { name: "Checking…" }) as HTMLButtonElement;
     expect(busy.disabled).toBe(true);
@@ -85,7 +85,7 @@ describe("Escape closes only what's on top", () => {
   it("closes search over the review sheet and leaves the sheet open", async () => {
     location.hash = "#upgrades";
     render(<RigApp client={new DemoClient()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Review change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }));
     const sheet = await screen.findByRole("dialog", { name: /\?$/ });
     fireEvent.click(searchButton());
     const input = within(screen.getByRole("dialog", { name: "Search" })).getByRole("textbox", { name: "Search" });
@@ -166,7 +166,7 @@ describe("Presses that take a moment", () => {
   it("clears the toast when Undo is pressed, so it can't be pressed twice", async () => {
     location.hash = "#upgrades";
     render(<RigApp client={new DemoClient()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Review change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }));
     fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     const undo = await screen.findByRole("button", { name: "Undo" }, { timeout: 3000 });
     fireEvent.click(undo);

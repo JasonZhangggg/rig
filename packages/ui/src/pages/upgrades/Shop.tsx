@@ -17,6 +17,7 @@ import { ManualQuote, useManualFacts } from "../../manuals/manualFacts";
 import { Reveal } from "../../components/Reveal";
 import { ideaText } from "./pick";
 import { askAbout } from "../../askAbout";
+import { useKept } from "../../nav";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`;
 
@@ -137,7 +138,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   const facts = useMemo(() => shop && withNamedParts(withManual(shop.facts, manual), pc, shop.items), [shop, manual, pc]);
   const store = usePrefs(pc.id);
   const { prefs } = store;
-  const [q, setQ] = useState("");
+  const [q, setQ] = useKept("shop.search", "");
   // A kind picked with the pointer fades its parts in; the first kind shown, or one picked with the keys, is just there.
   const [still, setStill] = useState(true);
   // Wait for Rig's pick too, so the kind of part it starts on doesn't change under the person once it arrives.
@@ -317,13 +318,13 @@ interface CategoryProps {
 function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere, onElsewhere }: CategoryProps) {
   const psuW = store.prefs.psuW;
   const st = categoryState(cat, facts, psuW, useBoardFans());
-  const [onlyFits, setOnlyFits] = useState(true);
-  const [sort, setSort] = useState<Sort>("rig");
-  const [makers, setMakers] = useState<string[]>([]);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [onlyFits, setOnlyFits] = useKept(`shop.${cat}.fits`, true);
+  const [sort, setSort] = useKept<Sort>(`shop.${cat}.sort`, "rig");
+  const [makers, setMakers] = useKept<string[]>(`shop.${cat}.makers`, []);
+  const [openId, setOpenId] = useKept<string | null>(`shop.${cat}.open`, null);
   const [adding, setAdding] = useState(false);
-  const [filtering, setFiltering] = useState(false);
-  const [all, setAll] = useState(false);
+  const [filtering, setFiltering] = useKept(`shop.${cat}.filtering`, false);
+  const [all, setAll] = useKept(`shop.${cat}.all`, false);
   // With no socket Rig can't say any processor goes in, so none is listed as one that could until asked.
   const noSocket = cat === "cpu" && !facts.laptop && !facts.cpu.socket;
   const found = useMemo(() => items.filter((i) => matchesQuery(i, q)), [items, q]);
@@ -390,7 +391,7 @@ function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere
       <div className="shop-own">
         {adding
           ? <AddOwn cat={cat} kind={kind} name={searching && !found.length ? q.trim() : ""} store={store} onDone={() => setAdding(false)} />
-          : <button type="button" className="linkish" onClick={() => setAdding(true)}>{searching && !found.length ? `Add "${q.trim()}" to your list anyway` : "Add a part Rig doesn't list"}</button>}
+          : <button type="button" className="linkish" onClick={() => setAdding(true)}>{searching && !found.length ? `Add "${q.trim()}" to your list anyway…` : "Add a part Rig doesn't list…"}</button>}
       </div>
       {/* Where the prices come from, once, at the foot of the list. */}
       {from && rows.some(({ i }) => i.retail) && <SourceNote from={from} />}
@@ -683,7 +684,7 @@ function ListView({ items, own, facts, store, demo, from }: { items: ShopItem[];
           <button type="button" className="btn primary sm" onClick={() => ask(`Check this upgrade list for ${facts.name}: ${text}. Will it all work together, and what order should I install it in?`, { fresh: true })}>Ask Rig to check this list</button>
           {clearing
             ? <><span className="muted">Remove all {items.length + own.length} parts{own.length ? ", including the ones you added" : ""}?</span><button type="button" className="btn ghost sm" onClick={() => setClearing(false)} autoFocus>Keep them</button><button type="button" className="btn sm" onClick={() => { setClearing(false); store.clear(); }}>Clear list</button></>
-            : <button type="button" className="btn ghost sm" onClick={() => setClearing(true)}>Clear list</button>}
+            : <button type="button" className="btn ghost sm" onClick={() => setClearing(true)}>Clear list…</button>}
         </div>
       </div>
     </section>

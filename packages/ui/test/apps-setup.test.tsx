@@ -60,7 +60,7 @@ describe("Apps and setup", () => {
     expect(within(node).getByText("Major")).toBeTruthy();
     // Unticking one leaves 12.
     fireEvent.click(within(all.find((r) => r.textContent?.includes("Docker"))!).getByRole("checkbox"));
-    fireEvent.click(s.getByRole("button", { name: "Update 12 apps" }));
+    fireEvent.click(s.getByRole("button", { name: "Update 12 apps…" }));
     const c = await card("Updates 12 apps");
     expect(await c.findByText(/This runs 12 apps' own installers, and Rig can't promise to put the old versions back\./, {}, { timeout: 4000 })).toBeTruthy();
     expect(c.getAllByText(/^Discord\.Discord/).length).toBeGreaterThan(0);
@@ -104,7 +104,7 @@ describe("Apps and setup", () => {
     const s = await sec("Linux (WSL)");
     const list = within(await s.findByRole("list", { name: "Linux distributions" }, { timeout: 4000 }));
     expect(list.getByText("★ Default").closest("li")?.textContent).toContain("Ubuntu-24.04");
-    fireEvent.click(list.getByRole("button", { name: "Make default" }));
+    fireEvent.click(list.getByRole("button", { name: "Make default…" }));
     const c = await card("Makes docker-desktop the default Linux");
     await apply(c);
     expect(await s.findByRole("button", { name: "Undo" }, { timeout: 6000 })).toBeTruthy();

@@ -59,7 +59,7 @@ export function PartManual({ id, about }: { id: string; about: string }) {
           <ManualSections manual={related} only={helpsWith[id]} prefer={helpsWith[id]} />
         </section>
       )}
-      {kind && !row && !add && <button type="button" className="linkish mn-add-own" onClick={() => setAdding(true)}>Add this {name}'s own manual</button>}
+      {kind && !row && !add && <button type="button" className="linkish mn-add-own" onClick={() => setAdding(true)}>Add this {name}'s own manual…</button>}
       {!row && !related && !kind && <p className="muted">Rig doesn't keep a manual for this part.</p>}
       </div>
       <section className="mn-part-ask" aria-labelledby="mn-ask-h">

@@ -9,6 +9,7 @@ import { InlineStep } from "../../components/InlineStep";
 import { MoreMenu } from "../../components/MoreMenu";
 import { useActions, useAppSelector } from "../../state";
 import { useHere } from "../logs/Recorder";
+import { OpenButton, OpenCard } from "../../components/InPlace";
 
 const SPEAKER = "M3 8v4h3l4 3V5L6 8H3zM13 7.5a3.5 3.5 0 0 1 0 5M15 5a7 7 0 0 1 0 10";
 const MIC = "M10 3a2 2 0 0 0-2 2v5a2 2 0 0 0 4 0V5a2 2 0 0 0-2-2zM6 10a4 4 0 0 0 8 0M10 14v3";
@@ -32,14 +33,15 @@ export function SoundSection({ sound }: { sound: Sound }) {
   const out = defaultOf(sound.outputs), inp = defaultOf(sound.inputs);
   const line = [out ? `Apps play through ${out.name}` : "No speaker is the default", inp ? `listen to ${inp.name}` : sound.inputs.length ? "no microphone is the default" : "no microphone is connected"].join(" and ");
 
-  const makeDefault = (flow: SoundFlow, e: Endpoint) => setOpen({
+  const show = (next: Open) => setOpen(open?.key === next.key ? null : next);
+  const makeDefault = (flow: SoundFlow, e: Endpoint) => show({
     key: `default:${e.id}`, step: { kind: "native", op: { name: "audioDefault", flow, endpoint: e.id } },
     title: SOUND_WORDS[flow].done(e.name), why: `You chose ${e.name} on the Devices tab.`, own: OWN[flow],
   });
   const act = (a: DeviceAction, e: Endpoint) => {
     const cmd = deviceActionCommand(a, endpointDevice(e.id), e.name);
     if (typeof cmd === "string") return;
-    setOpen({ key: `${a}:${e.id}`, step: { kind: "command", cmd }, title: DEVICE_ACTION_WORDS[a].done(e.name), why: `You chose this from ${e.name} on the Devices tab.`, own: OWN_ACTION[a], rigBuilt: DEVICE_ACTION_WORDS[a].title(e.name) });
+    show({ key: `${a}:${e.id}`, step: { kind: "command", cmd }, title: DEVICE_ACTION_WORDS[a].done(e.name), why: `You chose this from ${e.name} on the Devices tab.`, own: OWN_ACTION[a], rigBuilt: DEVICE_ACTION_WORDS[a].title(e.name) });
   };
 
   return (
@@ -61,7 +63,7 @@ export function SoundSection({ sound }: { sound: Sound }) {
           );
         })}
       </div>
-      {open && <div className="snd-card"><InlineStep key={open.key} step={open.step} title={open.title} why={open.why} own={open.own} rigBuilt={open.rigBuilt} onClose={() => setOpen(null)} /></div>}
+      {open && <OpenCard id="snd-card" className="snd-card"><InlineStep key={open.key} step={open.step} title={open.title} why={open.why} own={open.own} rigBuilt={open.rigBuilt} onClose={() => setOpen(null)} /></OpenCard>}
     </section>
   );
 }
@@ -118,6 +120,7 @@ function Tile({ flow, e, can, open, onDefault, onAct }: { flow: SoundFlow; e: En
 
   const actions: DeviceAction[] = ["restart", "reinstall"];
   const listening = test.state === "listening";
+  const fromMenu = actions.find((a) => open === `${a}:${e.id}`);
   return (
     <li className={`snd-tile${e.isDefault ? " is-default" : ""}`}>
       <span className="snd-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d={flow === "render" ? SPEAKER : MIC} /></svg></span>
@@ -134,8 +137,8 @@ function Tile({ flow, e, can, open, onDefault, onAct }: { flow: SoundFlow; e: En
           {flow === "render"
             ? <button type="button" className="btn sm" disabled={test.state === "busy"} onClick={() => void play()}>{test.state === "busy" ? "Playing…" : "Play a test sound"}</button>
             : <button type="button" className="btn sm" aria-pressed={listening} onClick={() => void listen()}>{listening ? "Stop" : "Test it"}</button>}
-          {!e.isDefault && <button type="button" className="btn sm" aria-expanded={open === `default:${e.id}`} onClick={onDefault}>Make default</button>}
-          <MoreMenu label={`More for ${e.name}`} items={actions.map((a) => ({ label: `${DEVICE_ACTION_WORDS[a].label}…`, run: () => onAct(a), danger: a === "reinstall" }))} />
+          {(!e.isDefault || open === `default:${e.id}`) && <OpenButton id="snd-card" open={open === `default:${e.id}`} onToggle={onDefault}>Make default…</OpenButton>}
+          {fromMenu ? <OpenButton id="snd-card" focus open onToggle={() => onAct(fromMenu)}>Close</OpenButton> : <MoreMenu label={`More for ${e.name}`} items={actions.map((a) => ({ label: `${DEVICE_ACTION_WORDS[a].label}…`, run: () => onAct(a), danger: a === "reinstall" }))} />}
         </span>
       )}
       {listening && (

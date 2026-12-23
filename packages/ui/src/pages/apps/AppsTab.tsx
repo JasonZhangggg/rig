@@ -25,6 +25,9 @@ import { StepCard } from "../../components/change";
 import { CheckAgain, ReadFailed, readValue, useHoldBack, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
+import { useKept } from "../../nav";
+import { OpenButton, OpenCard } from "../../components/InPlace";
+import { Loading } from "../../components/Loading";
 
 const POLL_MS = 700;
 
@@ -133,7 +136,7 @@ function Tile({ label, figure, note, tone, href }: { label: string; figure: stri
 // ----- One change, on Rig's card -----
 
 /** Rig's card for one step: it reads as it opens, then waits for the person. `working` shows while it runs. */
-function OpCard({ step, why, rigBuilt, onClose, onDone, working }: { step: HelperStep; why: string; rigBuilt?: { title: string }; onClose: () => void; onDone: () => void; working?: (since: number, progress: StepProgress | null) => ReactNode }) {
+function OpCard({ id, step, why, rigBuilt, onClose, onDone, working }: { /** The same as its button's. */ id: string; step: HelperStep; why: string; rigBuilt?: { title: string }; onClose: () => void; onDone: () => void; working?: (since: number, progress: StepProgress | null) => ReactNode }) {
   const { client, toast, refreshChanges } = useActions();
   const pc = useAppSelector((s) => ({ id: s.pc.id, name: s.pc.name }));
   const word = useMachineWord();
@@ -166,7 +169,7 @@ function OpCard({ step, why, rigBuilt, onClose, onDone, working }: { step: Helpe
     return () => { live = false; };
   }, [since]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="ap-card">
+    <OpenCard id={id} className="ap-card">
       <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} rigBuilt={rigBuilt}
         onRead={look}
         onApply={() => run("do it", async () => {
@@ -186,7 +189,7 @@ function OpCard({ step, why, rigBuilt, onClose, onDone, working }: { step: Helpe
         })}
         onDecline={onClose} onSteps={onClose} />
       {since != null && working?.(since, progress)}
-    </div>
+    </OpenCard>
   );
 }
 
@@ -204,7 +207,7 @@ function useOpen() {
 
 function AppUpdates({ from, read, can }: { from: Read<AppUpdatesReply>; read: AppUpdatesRead | null; can: boolean }) {
   const [picked, setPicked] = useState<Set<string> | null>(null);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useKept("apps.all", false);
   const { open, toggle, close } = useOpen();
   const apps = read?.apps ?? [];
   const ready = apps.filter(canUpdate);
@@ -226,7 +229,7 @@ function AppUpdates({ from, read, can }: { from: Read<AppUpdatesReply>; read: Ap
       <p className="muted ap-sec-sub">From winget, Windows' App Installer. Each update runs the app's own installer.</p>
       {from.state === "reading" && (
         <>
-          <p className="ap-reading" role="status">Asking winget which apps have newer versions…</p>
+          <Loading className="ap-reading">Asking winget which apps have newer versions…</Loading>
           {/* Room for the list, so what's under it doesn't move once winget has answered. */}
           <div className="ap-room" aria-hidden="true" />
         </>
@@ -243,17 +246,16 @@ function AppUpdates({ from, read, can }: { from: Read<AppUpdatesReply>; read: Ap
             {apps.length > 8 && <button type="button" className="f-link" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${apps.length}`}</button>}
             {can && ready.length > 1 && <button type="button" className="f-link" onClick={() => setPicked(new Set(ticked.length === ready.length ? [] : ready.map((a) => a.id)))}>{ticked.length === ready.length ? "Untick all" : "Tick all"}</button>}
             {can && ready.length > 0 && (
-              <button type="button" className={open ? "btn sm" : "btn primary sm"} disabled={!open && ticked.length === 0} aria-expanded={!!open}
-                onClick={() => toggle("update", native(op))}>
-                {open ? "Close" : ticked.length === 0 ? "Tick an app to update" : ticked.length === ready.length && ticked.length > 1 ? `Update all ${ticked.length}` : APP_UPDATE_WORDS.ask(ticked.length)}
-              </button>
+              <OpenButton id="ap-updates-card" className="btn primary sm" disabled={ticked.length === 0} open={!!open} onToggle={() => toggle("update", native(op))}>
+                {ticked.length === 0 ? "Tick an app to update" : ticked.length === ready.length && ticked.length > 1 ? `Update all ${ticked.length}…` : `${APP_UPDATE_WORDS.ask(ticked.length)}…`}
+              </OpenButton>
             )}
           </div>
           {read?.skipped?.length ? <p className="faint ap-note">winget also lists {read.skipped.join(", ")}, without a version Rig can read, so update {read.skipped.length === 1 ? "it" : "them"} from the app itself.</p> : null}
         </>
       )}
       {open && can && (
-        <OpCard step={open.step} why={WHY} onClose={close} onDone={() => { setPicked(null); from.again(); }}
+        <OpCard id="ap-updates-card" step={open.step} why={WHY} onClose={close} onDone={() => { setPicked(null); from.again(); }}
           working={(since, p) => <Updating op={(open.step as { op: ReturnType<typeof appUpdateOp> }).op} apps={names.current} since={since} progress={p} />} />
       )}
       {!can && apps.length > 0 && <p className="faint ap-note">Updating works from the Rig app on this PC.</p>}
@@ -326,15 +328,15 @@ function Features({ read, can }: { read: DevSetupRead | null; can: boolean }) {
         {feats && <span className="chip quiet">{feats.filter((f) => f.state === "on").length} of {FEATURE_IDS.length} on</span>}
       </div>
       <p className="muted ap-sec-sub">The same switches as Turn Windows features on or off.</p>
-      {!read && <p className="ap-reading" role="status">Reading Windows features…</p>}
+      {!read && <Loading className="ap-reading">Reading Windows features…</Loading>}
       {read && !feats && <p className="muted">Rig needs its admin rights to read Windows features. Restart Rig and choose Yes when Windows asks.</p>}
       {restart.length > 0 && (
         <div className="ap-restart" role="status">
           <span><b>Restart to finish</b> {restart.map((f) => `${FEATURES[f.id].name} ${f.state === "onAfterRestart" ? "on" : "off"}`).join(", ")}. Rig never restarts your PC by itself.</span>
-          {can && <button type="button" className="btn sm" aria-expanded={open?.key === "restart"} onClick={() => toggle("restart", { kind: "command", cmd: RESTART }, { title: "Restart this PC" })}>{open?.key === "restart" ? "Close" : "Restart now…"}</button>}
+          {can && <OpenButton id="ap-features-card" open={open?.key === "restart"} onToggle={() => toggle("restart", { kind: "command", cmd: RESTART }, { title: "Restart this PC" })}>Restart now…</OpenButton>}
         </div>
       )}
-      {open?.key === "restart" && can && <OpCard step={open.step} rigBuilt={open.rigBuilt} why={WHY} onClose={close} onDone={close} />}
+      {open?.key === "restart" && can && <OpCard id="ap-features-card" step={open.step} rigBuilt={open.rigBuilt} why={WHY} onClose={close} onDone={close} />}
       {feats && (
         <ul className="ap-feats" aria-label="Windows features">
           {FEATURE_IDS.map((id) => {
@@ -353,16 +355,14 @@ function Features({ read, can }: { read: DevSetupRead | null; can: boolean }) {
                 {info.caution && !on && <p className="ap-feat-note">{info.caution}</p>}
                 {info.virtualization && virtOff && !on && <p className="ap-feat-note is-look">Needs virtualization, which is off in the BIOS. The BIOS tab shows where it is.</p>}
                 {can && state !== "absent" && (
-                  <button type="button" className="btn sm ap-feat-btn" aria-expanded={open?.key === key} onClick={() => toggle(key, native({ name: "windowsFeature", feature: id as FeatureId, on: !on }))}>
-                    {open?.key === key ? "Close" : on ? "Turn off…" : "Turn on…"}
-                  </button>
+                  <OpenButton id="ap-features-card" className="btn sm ap-feat-btn" open={open?.key === key} onToggle={() => toggle(key, native({ name: "windowsFeature", feature: id as FeatureId, on: !on }))}>{on ? "Turn off…" : "Turn on…"}</OpenButton>
                 )}
               </li>
             );
           })}
         </ul>
       )}
-      {open?.key.startsWith("feature:") && can && <OpCard key={open.key} step={open.step} why={WHY} onClose={close} onDone={() => undefined} />}
+      {open?.key.startsWith("feature:") && can && <OpCard key={open.key} id="ap-features-card" step={open.step} why={WHY} onClose={close} onDone={() => undefined} />}
     </section>
   );
 }
@@ -377,7 +377,7 @@ function Wsl({ read, can }: { read: DevSetupRead | null; can: boolean }) {
   const featOn = (id: FeatureId) => { const s = read.features?.find((f) => f.id === id)?.state; return s === "on" ? "on" : s === "onAfterRestart" ? "restart" : "off"; };
   const offered = (w?.online ?? []).filter((o) => !w?.distros.some((d) => d.name.toLowerCase() === o.name.toLowerCase()));
   const chosen = pick && offered.some((o) => o.name === pick) ? pick : offered.find((o) => /^Ubuntu-\d/.test(o.name))?.name ?? offered[0]?.name ?? "";
-  const card = (key: string) => open?.key === key && can && <OpCard key={key} step={open.step} why={WHY} onClose={close} onDone={() => undefined} />;
+  const card = (key: string) => open?.key === key && can && <OpCard key={key} id="ap-wsl-card" step={open.step} why={WHY} onClose={close} onDone={() => undefined} />;
   return (
     <section className="ap-sec" id="ap-wsl" aria-labelledby="ap-wsl-h">
       <div className="ap-sec-top">
@@ -408,8 +408,8 @@ function Wsl({ read, can }: { read: DevSetupRead | null; can: boolean }) {
                     </span>
                     {can && (
                       <span className="ap-distro-acts">
-                        {!d.default && <button type="button" className="btn sm" aria-expanded={open?.key === `default:${d.name}`} onClick={() => toggle(`default:${d.name}`, native({ name: "wsl", action: "setDefault", distro: d.name }))}>{open?.key === `default:${d.name}` ? "Close" : "Make default"}</button>}
-                        <button type="button" className="btn ghost sm" aria-expanded={open?.key === `remove:${d.name}`} aria-label={`Remove ${d.name}`} onClick={() => toggle(`remove:${d.name}`, native({ name: "wsl", action: "unregister", distro: d.name }))}>{open?.key === `remove:${d.name}` ? "Close" : "Remove…"}</button>
+                        {(!d.default || open?.key === `default:${d.name}`) && <OpenButton id="ap-wsl-card" open={open?.key === `default:${d.name}`} onToggle={() => toggle(`default:${d.name}`, native({ name: "wsl", action: "setDefault", distro: d.name }))}>Make default…</OpenButton>}
+                        <OpenButton id="ap-wsl-card" className="btn ghost sm" open={open?.key === `remove:${d.name}`} label={`Remove ${d.name}`} onToggle={() => toggle(`remove:${d.name}`, native({ name: "wsl", action: "unregister", distro: d.name }))}>Remove…</OpenButton>
                       </span>
                     )}
                     {card(`default:${d.name}`)}
@@ -427,11 +427,11 @@ function Wsl({ read, can }: { read: DevSetupRead | null; can: boolean }) {
                   <select id="ap-distro" value={chosen} onChange={(e) => setPick(e.target.value)}>
                     {offered.map((o) => <option key={o.name} value={o.name}>{o.friendly}</option>)}
                   </select>
-                  <button type="button" className="btn sm" disabled={!chosen} aria-expanded={open?.key === "install"} onClick={() => toggle("install", native({ name: "wsl", action: "install", distro: chosen }))}>{open?.key === "install" ? "Close" : "Install…"}</button>
+                  <OpenButton id="ap-wsl-card" disabled={!chosen} open={open?.key === "install"} onToggle={() => toggle("install", native({ name: "wsl", action: "install", distro: chosen }))}>Install…</OpenButton>
                 </span>
               )}
-              <button type="button" className="btn ghost sm" aria-expanded={open?.key === "update"} onClick={() => toggle("update", native({ name: "wsl", action: "update" }))}>{open?.key === "update" ? "Close" : "Update WSL…"}</button>
-              {w.distros.some((d) => /^running$/i.test(d.state)) && <button type="button" className="btn ghost sm" aria-expanded={open?.key === "shutdown"} onClick={() => toggle("shutdown", native({ name: "wsl", action: "shutdown" }))}>{open?.key === "shutdown" ? "Close" : "Shut down…"}</button>}
+              <OpenButton id="ap-wsl-card" className="btn ghost sm" open={open?.key === "update"} onToggle={() => toggle("update", native({ name: "wsl", action: "update" }))}>Update WSL…</OpenButton>
+              {(w.distros.some((d) => /^running$/i.test(d.state)) || open?.key === "shutdown") && <OpenButton id="ap-wsl-card" className="btn ghost sm" open={open?.key === "shutdown"} onToggle={() => toggle("shutdown", native({ name: "wsl", action: "shutdown" }))}>Shut down…</OpenButton>}
             </div>
           )}
           {card("install")}
@@ -491,11 +491,11 @@ function PathPart({ read, can }: { read: DevSetupRead | null; can: boolean }) {
             <form className="ap-path-add" onSubmit={(e) => { e.preventDefault(); if (folder && !dup) toggle(`path:${folder}`, native({ name: "userPath", folder })); }}>
               <label htmlFor="ap-path-in" className="ap-path-label">Add a folder to the end</label>
               <input id="ap-path-in" className="input" value={typed} placeholder="C:\Tools\bin" spellCheck={false} aria-invalid={!!problem} aria-describedby="ap-path-why" onChange={(e) => { setTyped(e.target.value); close(); }} />
-              <button type="submit" className="btn sm" disabled={!folder || !!dup}>{open ? "Close" : "Add to PATH…"}</button>
+              <OpenButton id="ap-path-card" type="submit" disabled={!folder || !!dup} open={!!open}>Add to PATH…</OpenButton>
               <span id="ap-path-why" className={problem ? "ap-why is-look" : "ap-why faint"}>{problem ?? "Only ever at the end of your own PATH, so no program you have now changes."}</span>
             </form>
           )}
-          {open && can && <OpCard key={open.key} step={open.step} why={WHY} onClose={close} onDone={() => setTyped("")} />}
+          {open && can && <OpCard key={open.key} id="ap-path-card" step={open.step} why={WHY} onClose={close} onDone={() => setTyped("")} />}
         </>
       )}
     </section>
@@ -518,10 +518,10 @@ function FolderAccess({ can }: { can: boolean }) {
       <form className="ap-path-add" onSubmit={(e) => { e.preventDefault(); if (folder && !no) toggle(`access:${folder}`, native({ name: "folderAccess", path: folder })); }}>
         <label htmlFor="ap-access-in" className="ap-path-label">Folder</label>
         <input id="ap-access-in" className="input" value={typed} placeholder="D:\Photos" spellCheck={false} aria-invalid={!!problem} aria-describedby="ap-access-why" onChange={(e) => { setTyped(e.target.value); close(); }} />
-        <button type="submit" className="btn sm" disabled={!folder || !!no}>{open ? "Close" : "Check it…"}</button>
+        <OpenButton id="ap-access-card" type="submit" disabled={!folder || !!no} open={!!open}>Check it…</OpenButton>
         <span id="ap-access-why" className={problem ? "ap-why is-look" : "ap-why faint"}>{problem ?? "Never Windows, Program Files or another account's folders."}</span>
       </form>
-      {open && <OpCard key={open.key} step={open.step} why={WHY} onClose={close} onDone={() => undefined} />}
+      {open && <OpCard key={open.key} id="ap-access-card" step={open.step} why={WHY} onClose={close} onDone={() => undefined} />}
     </section>
   );
 }

@@ -156,10 +156,10 @@ describe("safe and up to date", () => {
     render(<RigApp client={client} />);
     const section = (await screen.findByRole("heading", { level: 2, name: "Fix a Windows problem" })).closest("section")!;
     expect(within(section).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Reset Windows Update: see what it does", "Reset network settings: see what it does", "Repair Windows' file store: see what it does", "Repair system files: see what it does",
+      "See what it does: Reset Windows Update", "See what it does: Reset network settings", "See what it does: Repair Windows' file store", "See what it does: Repair system files",
     ]);
     expect(within(section).getByText(/none of them can be undone/)).toBeTruthy();
-    fireEvent.click(within(section).getByRole("button", { name: "Reset Windows Update: see what it does" }));
+    fireEvent.click(within(section).getByRole("button", { name: "See what it does: Reset Windows Update" }));
     // Nothing is read or run until the person asks: the card reads first, as the chat's card does.
     expect(previewStep).not.toHaveBeenCalled();
     fireEvent.click(await within(section).findByRole("button", { name: "Read current settings" }));

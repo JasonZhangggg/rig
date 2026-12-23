@@ -144,7 +144,7 @@ export function McpSnippets({ store, lead }: { store: AiStore; lead?: boolean })
         <>
           <div className="ai-row">
             <button type="button" className={`btn sm${lead ? " primary" : ""}`} aria-disabled={added === "adding"} onClick={() => void press()}>{added === "adding" ? "Adding…" : "Add to Claude Desktop"}</button>
-            {byHand && <button type="button" className="btn ghost sm" aria-expanded={byHandOpen} aria-controls={id} onClick={() => setHand(!byHandOpen)}>Add it by hand</button>}
+            {byHand && <button type="button" className="btn ghost sm" aria-expanded={byHandOpen} aria-controls={id} onClick={() => setHand(!byHandOpen)}>Add it by hand…</button>}
           </div>
           <p className="ai-said" role="status">{added && added !== "adding" ? ADDED[added] : ""}</p>
           {byHand && byHandOpen && (
@@ -178,7 +178,7 @@ export function McpSetup({ store, state, first, lead }: { store: AiStore; state:
       <>
         <div className="ai-conn-row">
           <ConnectionLine peers={state.peers} />
-          <button type="button" className="btn ghost sm" onClick={() => setSteps(true)}>Add another Claude app</button>
+          <button type="button" className="btn ghost sm" onClick={() => setSteps(true)}>Add another Claude app…</button>
         </div>
         {ask && <div className="ai-try"><p className="ai-hint">Now ask Claude something, like this.</p>{ask}</div>}
       </>
@@ -310,7 +310,7 @@ export function ClaudeCodeSetup({ store, state, lead }: { store: AiStore; state:
   const pathLine = installed && s.path && canPick && (
     <div className="ai-where">
       <code title={s.path}>{s.path}</code>
-      {!picking && <button type="button" className="btn ghost sm" onClick={() => setPicking(true)}>Use a different file</button>}
+      {!picking && <button type="button" className="btn ghost sm" onClick={() => setPicking(true)}>Use a different file…</button>}
     </div>
   );
   return (
@@ -338,13 +338,13 @@ export function ClaudeCodeSetup({ store, state, lead }: { store: AiStore; state:
           {s?.state === "missing" && !picking && (
             <p className="ai-hint ai-elsewhere">
               Rig looks in Windows, on your PATH and where installers put it. Claude Code in WSL or in the Claude app doesn't count, because Rig can't run those.
-              {canPick && <> <button type="button" className="linkish" onClick={() => setPicking(true)}>Point Rig at claude.exe</button></>}
+              {canPick && <> <button type="button" className="linkish" onClick={() => setPicking(true)}>Point Rig at claude.exe…</button></>}
             </p>
           )}
           {s?.state === "error" && (
             <>
               <p className="ai-hint">{s.message}</p>
-              <div className="ai-row ai-hang">{again}{canPick && !picking && <button type="button" className="btn ghost sm" onClick={() => setPicking(true)}>Point Rig at claude.exe</button>}</div>
+              <div className="ai-row ai-hang">{again}{canPick && !picking && <button type="button" className="btn ghost sm" onClick={() => setPicking(true)}>Point Rig at claude.exe…</button>}</div>
             </>
           )}
           {picking && <ClaudePath store={store} chosen={installed && s.chosen} onDone={() => setPicking(false)} />}
@@ -408,8 +408,8 @@ export function ApiKeySetup({ store, state, lead }: { store: AiStore; state: AiS
   const acts = (
     <>
       {!works && <button type="button" className="btn ghost sm" aria-disabled={busy} onClick={() => { if (!busy) void store.check("api-key"); }}>Check again</button>}
-      <button type="button" className="btn ghost sm" onClick={() => setReplacing(true)}>Replace key</button>
-      <button type="button" className="btn ghost sm" onClick={() => setRemoving(true)}>Remove key</button>
+      <button type="button" className="btn ghost sm" onClick={() => setReplacing(true)}>Replace key…</button>
+      <button type="button" className="btn ghost sm" onClick={() => setRemoving(true)}>Remove key…</button>
     </>
   );
   const keyForm = (

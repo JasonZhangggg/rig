@@ -70,7 +70,7 @@ describe("Optane on the storage map", () => {
     const drives = await openStorage(new DemoClient({ optane: true }));
     fireEvent.click(card(drives).getByRole("button", { name: "Set up acceleration" }));
     // The demo chat streams its answer first; a busy CI runner took past 6 s.
-    const restart = await screen.findByRole("button", { name: "Restart into BIOS" }, { timeout: 15000 });
+    const restart = await screen.findByRole("button", { name: "Restart into BIOS…" }, { timeout: 15000 });
     const steps = [...document.querySelectorAll(".msg.claude .steps > li")];
     expect(steps).toHaveLength(6);
     expect(steps[0].textContent).toMatch(/Intel says switching SATA mode from AHCI to RAID stops an installed Windows from starting/);
@@ -81,7 +81,7 @@ describe("Optane on the storage map", () => {
     expect(steps[2].textContent).toMatch(/^With the backup and USB ready, restart into the BIOS and set Settings > Advanced > Integrated Peripherals > SATA Mode to RAID \(Intel RST Premium\) and turn on M.2\/Optane Genie/);
     expect(steps[2].contains(restart)).toBe(true);
     expect(within(steps[2] as HTMLElement).getByText("Do steps 1 and 2 first. Then Rig can restart Forge into BIOS setup.")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Restart into BIOS" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Restart into BIOS…" })).toHaveLength(1);
     expect(steps[3].textContent).toMatch(/choose Load driver and pick the RST driver from the USB/);
     expect(steps[5].textContent).toMatch(/pick Crucial MX500 500 GB \(D:\) and restart/);
   }, 20000);
@@ -91,7 +91,7 @@ describe("Optane on the storage map", () => {
     fireEvent.click(card(drives).getByRole("button", { name: "Use it as a small extra drive" }));
     expect(await screen.findByText("Find Disk 1, about 13 GB, marked Unallocated. If Windows asks to initialize it, choose GPT.", {}, { timeout: 6000 })).toBeTruthy();
     expect(screen.getByText(/formatting the wrong disk erases it/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Restart into BIOS" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Restart into BIOS…" })).toBeNull();
   }, 20000);
 
   it("shows a module that speeds up a drive after the drives, with only Turn acceleration off", async () => {

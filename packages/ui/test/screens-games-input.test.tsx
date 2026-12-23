@@ -55,7 +55,7 @@ describe("Ready for games", () => {
     const client = await open("games");
     const section = await screen.findByRole("region", { name: "Ready for games: 2 of 6" }, { timeout: 4000 });
     const list = section.querySelector(".gr-list") as HTMLElement;
-    fireEvent.click(rowNamed(list, "Variable refresh rate").getByRole("button", { name: "Change" }));
+    fireEvent.click(rowNamed(list, "Variable refresh rate").getByRole("button", { name: "Change…" }));
     const card = within(await screen.findByRole("region", { name: /Variable refresh rate/ }, { timeout: 4000 }));
     expect(await card.findByText("Not set (Windows decides)", {}, { timeout: 4000 })).toBeTruthy();
     await apply(card);
@@ -96,7 +96,7 @@ describe("Screens on the Devices tab", () => {
     fireEvent.click(within(map).getByRole("button", { name: "Dell P2422H, 1920 × 1080" }));
     const dell = within(section.getByRole("group", { name: "Dell P2422H settings" }));
     expect(dell.getByText("This screen can't show HDR")).toBeTruthy();
-    expect(dell.getByRole("button", { name: "Make main" })).toBeTruthy();
+    expect(dell.getByRole("button", { name: "Make main…" })).toBeTruthy();
   }, 20_000);
 
   it("changes the refresh rate on Rig's card, then asks to keep it, and Keep keeps it", async () => {
@@ -122,7 +122,7 @@ describe("Screens on the Devices tab", () => {
     const client = await open("devices");
     const section = within(await screen.findByRole("region", { name: "Screens" }, { timeout: 4000 }));
     const panel = within(await section.findByRole("group", { name: "LG 27GP850 settings" }, { timeout: 4000 }));
-    fireEvent.click(panel.getByRole("button", { name: "Turn on" }));
+    fireEvent.click(panel.getByRole("button", { name: "Turn on…" }));
     const card = within(await screen.findByRole("region", { name: /Turns HDR on on LG 27GP850/ }, { timeout: 4000 }));
     await apply(card);
     await section.findByRole("alertdialog", { name: "Keep these settings?" }, { timeout: 4000 });
@@ -144,7 +144,7 @@ describe("Keyboard and mouse on the Windows settings page", () => {
     expect(km.getByText("English (United Kingdom)")).toBeTruthy();
     expect(km.getByRole("button", { name: "Remove English (United Kingdom)" })).toBeTruthy();
     expect(km.getByText(/A slip of Left Alt \+ Shift switches to another keyboard/)).toBeTruthy();
-    expect(km.getByRole("button", { name: "Stop Left Alt + Shift switching" }).className).toBe("btn primary sm");
+    expect(km.getByRole("button", { name: "Stop Left Alt + Shift switching…" }).className).toBe("btn primary sm");
     expect(km.getByRole("slider", { name: "Pointer speed" })).toBeTruthy();
     expect(km.getByRole("slider", { name: "Text size" })).toBeTruthy();
     // The precision switch here applies at once, so the recipe that waits for a sign out isn't listed twice.
@@ -154,13 +154,13 @@ describe("Keyboard and mouse on the Windows settings page", () => {
   it("stops Left Alt + Shift switching on Rig's card, applied at once, and the line says so", async () => {
     await open("windows");
     const km = within(await screen.findByRole("region", { name: /^Keyboard and mouse/ }, { timeout: 4000 }));
-    fireEvent.click(await km.findByRole("button", { name: "Stop Left Alt + Shift switching" }, { timeout: 4000 }));
+    fireEvent.click(await km.findByRole("button", { name: "Stop Left Alt + Shift switching…" }, { timeout: 4000 }));
     const dialog = within(await screen.findByRole("dialog", { name: "Stop Left Alt + Shift switching the keyboard" }));
     expect(await dialog.findByText("Left Alt + Shift", {}, { timeout: 4000 })).toBeTruthy();
     await apply(dialog);
     fireEvent.click(await dialog.findByRole("button", { name: /Close/ }, { timeout: 4000 }));
     expect(await km.findByText(/only\. No other keys switch\./, {}, { timeout: 4000 })).toBeTruthy();
-    expect(km.getByRole("button", { name: "Use Left Alt + Shift" })).toBeTruthy();
+    expect(km.getByRole("button", { name: "Use Left Alt + Shift…" })).toBeTruthy();
     expect(km.queryByText(/A slip of/)).toBeNull();
   }, 20_000);
 
@@ -187,7 +187,7 @@ describe("Keyboard and mouse on the Windows settings page", () => {
     fireEvent.change(text, { target: { value: "150" } });
     expect(review(text).className).toBe("btn primary sm");
     // The switch keys' button steps back while a slider waits.
-    expect(km.getByRole("button", { name: "Stop Left Alt + Shift switching" }).className).toBe("btn sm");
+    expect(km.getByRole("button", { name: "Stop Left Alt + Shift switching…" }).className).toBe("btn sm");
     fireEvent.change(pointer, { target: { value: "5" } });
     expect(review(pointer).className).toBe("btn primary sm");
     expect(review(text).className).toBe("btn sm");

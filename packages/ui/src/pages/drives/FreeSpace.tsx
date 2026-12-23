@@ -8,6 +8,8 @@ import { StepCard } from "../../components/change";
 import { ReadFailed, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { FREE_SPACE_ID } from "../shared";
+import { OpenButton, OpenCard } from "../../components/InPlace";
+import { Loading } from "../../components/Loading";
 
 /** Where most of the safe ones are cleared, so the person can tick them together. */
 /** How many safe rows show before "Show all". */
@@ -26,7 +28,7 @@ export function FreeSpace() {
   const drives = useAppSelector((c) => c.pc.drives, Object.is);
   const from = useRead<CleanupRead>("cleanupSizes", client.cleanupSizes && ((id) => client.cleanupSizes!(id)));
   const [lookOpen, setLookOpen] = useState(false);
-  const [sense, setSense] = useState(false);
+  const [sense, setSense] = useState<StorageSenseOffer | null>(null);
   const lookId = useId();
   const here = useHere();
   const canClear = here && !!client.previewStep && !!client.applyStep && client.caps.applyChanges;
@@ -48,7 +50,7 @@ export function FreeSpace() {
     return (
       <FsCard busy={from.checking} extra={from.state === "reading" ? " is-reading" : ""}>
         <div className="fs-top"><div className="fs-head">{head}</div></div>
-        {from.state === "reading" && <p className="faint fs-note" aria-live="polite">Checking what's safe to clear…</p>}
+        {from.state === "reading" && <Loading className="fs-note">Checking what's safe to clear…</Loading>}
         <ReadFailed read={from} what="what's safe to clear" />
       </FsCard>
     );
@@ -64,9 +66,9 @@ export function FreeSpace() {
       <ReadFailed read={from} what="what's safe to clear" />
       <div className="fs-top">
         <div className="fs-head"><p id="fs-h" className="fs-label">Free up space</p><h2 className="fs-big">{numbered(words.headline)}</h2></div>
-        {plan.storageSense && !sense && <button className="btn primary" type="button" onClick={() => setSense(true)}>Turn on Storage Sense…</button>}
+        {(plan.storageSense || sense) && <OpenButton id="fs-sense" className="btn primary" open={!!sense} onToggle={() => setSense(sense ? null : plan.storageSense!)}>Turn on Storage Sense…</OpenButton>}
       </div>
-      {plan.storageSense && sense && <StorageSense offer={plan.storageSense} pc={pc} onChanged={refreshChanges} toast={toast} onClose={() => setSense(false)} />}
+      {sense && <OpenCard id="fs-sense"><StorageSense offer={sense} pc={pc} onChanged={refreshChanges} toast={toast} onClose={() => setSense(null)} /></OpenCard>}
       {safe.length > 0 && (
         <ListSection label="Safe to clear" first={TOP} className="fs-safe"
           after={(all) => all && safe.filter((c) => c.how.steps[0]?.includes("Temporary files")).length > 1 && <p className="faint fs-tip">{TOGETHER}</p>}>
@@ -118,7 +120,7 @@ function ClearSpace({ read, plan, drives, again }: { read: CleanupRead; plan: Re
   const tiles = cleanTiles(read.sizes, letter);
   const [ticked, setTicked] = useState<Set<string>>(() => new Set(tiles.filter((t) => t.ticked).map((t) => t.id)));
   const [opened, setOpened] = useState<Opened | null>(null);
-  const [sense, setSense] = useState(false);
+  const [sense, setSense] = useState<StorageSenseOffer | null>(null);
   const [lookOpen, setLookOpen] = useState(false);
   const lookId = useId();
   const system = sys?.freeGb != null ? { letter, freeGb: sys.freeGb } : null;
@@ -141,25 +143,25 @@ function ClearSpace({ read, plan, drives, again }: { read: CleanupRead; plan: Re
           <h2 className="fs-big">{numbered(w.headline)}</h2>
           {w.detail && !(sys && w.afterGb != null) && <p className="faint cl-detail">{w.detail}</p>}
         </div>
-        {plan.storageSense && !sense && <button className="btn" type="button" onClick={() => setSense(true)}>Turn on Storage Sense…</button>}
+        {(plan.storageSense || sense) && <OpenButton id="fs-sense" className="btn" open={!!sense} onToggle={() => setSense(sense ? null : plan.storageSense!)}>Turn on Storage Sense…</OpenButton>}
       </div>
-      {plan.storageSense && sense && <StorageSense offer={plan.storageSense} pc={pc} onChanged={refreshChanges} toast={toast} onClose={() => setSense(false)} />}
+      {sense && <OpenCard id="fs-sense"><StorageSense offer={sense} pc={pc} onChanged={refreshChanges} toast={toast} onClose={() => setSense(null)} /></OpenCard>}
       {sys && system && w.afterGb != null && <FreeMeter letter={letter} sizeGb={sys.sizeGb} freeGb={system.freeGb} afterGb={w.afterGb} />}
       {tiles.length > 0 && (
         <ul className="cl-tiles" aria-label="What Rig can clear">
           {tiles.map((t) => <Tile key={t.id} t={t} on={on.has(t.id)} most={most} locked={!!opened} onFlip={() => flip(t.id)} />)}
         </ul>
       )}
-      {!opened && tiles.length > 0 && (
+      {(opened || tiles.length > 0) && (
         <div className="cl-go">
-          <button className="btn primary" type="button" disabled={count === 0} onClick={open}>
+          <OpenButton id="cl-cards" className="btn primary" open={!!opened} disabled={count === 0} onToggle={() => { if (opened) { setOpened(null); again(); } else open(); }}>
             {count === 0 ? "Clear…" : `Clear ${count} ${count === 1 ? "place" : "places"}${w.tickedGb >= 0.1 ? `, ${spaceText(w.tickedGb)}` : ""}…`}
-          </button>
+          </OpenButton>
           <span className="faint">Windows' own cleanup does it. Nothing runs until you approve it on Rig's card.</span>
         </div>
       )}
       {opened && (
-        <div className="cl-cards">
+        <OpenCard id="cl-cards" className="cl-cards">
           {opened.amber && (
             <ClearCard step={opened.amber} why="You chose to clear these from the storage map's Free up space."
               steps={["Open Settings, then go to System > Storage > Temporary files.", "Tick the ones you want, then choose Remove files."]}
@@ -172,8 +174,7 @@ function ClearSpace({ read, plan, drives, again }: { read: CleanupRead; plan: Re
                 onDone={again} onClose={() => setOpened((o) => (o ? { ...o, red: o.red.filter((x) => x.id !== r.id) } : o))} />
             </div>
           ))}
-          <button className="f-link cl-done" type="button" onClick={() => { setOpened(null); again(); }}>Done</button>
-        </div>
+        </OpenCard>
       )}
       {yourself.length > 0 && (
         <>

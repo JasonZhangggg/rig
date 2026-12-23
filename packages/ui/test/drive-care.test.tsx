@@ -50,10 +50,10 @@ describe("Check and tidy", () => {
     expect(chips(ssd)).toEqual(["TRIM on (ok)", "Optimized 3 days ago (ok)", "Weekly optimize on (ok)"]);
     // The longer sentence stays for a screen reader and on hover.
     expect(ssd.getByText("TRIM is on: Windows tells this SSD which space is free, so it stays fast.")).toBeTruthy();
-    expect(ssd.getByRole("button", { name: "Scan for errors" })).toBeTruthy();
-    expect(ssd.getByRole("button", { name: "Optimize" })).toBeTruthy();
+    expect(ssd.getByRole("button", { name: "Scan for errors…" })).toBeTruthy();
+    expect(ssd.getByRole("button", { name: "Optimize…" })).toBeTruthy();
     // Neither is the area's main action: they're Rig's plain text buttons, each with its icon.
-    for (const name of ["Scan for errors", "Optimize"]) {
+    for (const name of ["Scan for errors…", "Optimize…"]) {
       const b = ssd.getByRole("button", { name });
       expect(b.className).toBe("btn sm");
       expect(b.querySelector("svg")).toBeTruthy();
@@ -69,7 +69,7 @@ describe("Check and tidy", () => {
     const client = await openStorage();
     const before = (await client.changes("demo-atlas")).length;
     const hdd = await area("Seagate BarraCuda 4 TB");
-    fireEvent.click(hdd.getByRole("button", { name: "Scan for errors" }));
+    fireEvent.click(hdd.getByRole("button", { name: "Scan for errors…" }));
     const region = await screen.findByRole("region", { name: "Scan D: for errors" }, { timeout: 4000 });
     const card = within(region);
     expect(await card.findByText("Nothing to undo.", {}, { timeout: 4000 })).toBeTruthy();
@@ -104,7 +104,7 @@ describe("Check and tidy", () => {
   it("says in green when a scan finds nothing wrong", async () => {
     await openStorage();
     const ssd = await area("Samsung 990 PRO 2 TB");
-    fireEvent.click(ssd.getByRole("button", { name: "Scan for errors" }));
+    fireEvent.click(ssd.getByRole("button", { name: "Scan for errors…" }));
     await apply(within(await screen.findByRole("region", { name: "Scan C: for errors" }, { timeout: 4000 })));
     const found = await ssd.findByText("No errors found on C:", {}, { timeout: 4000 });
     expect(found.closest(".cc-found")!.className).toBe("cc-found ok");
@@ -114,7 +114,7 @@ describe("Check and tidy", () => {
   it("lays the card out across the drive row: no box of its own, and its columns stacked as label and value", async () => {
     await openStorage();
     const hdd = await area("Seagate BarraCuda 4 TB");
-    fireEvent.click(hdd.getByRole("button", { name: "Optimize" }));
+    fireEvent.click(hdd.getByRole("button", { name: "Optimize…" }));
     const region = await screen.findByRole("region", { name: "Optimize D: (defragment)" }, { timeout: 4000 });
     await within(region).findByText("Nothing to undo.", {}, { timeout: 4000 });
     expect(computed(region, "box-shadow")).toBe("none");
@@ -130,11 +130,11 @@ describe("Check and tidy", () => {
   it("optimizes a hard drive by defragmenting, after showing Windows' own analysis, and an SSD by retrim", async () => {
     await openStorage();
     const hdd = await area("Seagate BarraCuda 4 TB");
-    fireEvent.click(hdd.getByRole("button", { name: "Optimize" }));
+    fireEvent.click(hdd.getByRole("button", { name: "Optimize…" }));
     expect(hdd.getByText("It's a hard drive, so Rig defragments it, after Windows checks how fragmented it is.")).toBeTruthy();
     expect(await hdd.findByText("Windows checked D: and suggests optimizing it: 14% of it is in pieces.", {}, { timeout: 4000 })).toBeTruthy();
     const ssd = await area("Samsung 990 PRO 2 TB");
-    fireEvent.click(ssd.getByRole("button", { name: "Optimize" }));
+    fireEvent.click(ssd.getByRole("button", { name: "Optimize…" }));
     expect(ssd.getByText(/^It's an SSD, so Rig retrims it/)).toBeTruthy();
     const card = within(await screen.findByRole("region", { name: "Optimize C: (retrim)" }, { timeout: 4000 }));
     await apply(card);
@@ -169,6 +169,6 @@ describe("Check and tidy", () => {
     await openStorage(client);
     await screen.findByRole("list", { name: "Drives" });
     expect(screen.queryByRole("region", { name: /^Check and tidy/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Scan for errors" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Scan for errors…" })).toBeNull();
   }, 20_000);
 });

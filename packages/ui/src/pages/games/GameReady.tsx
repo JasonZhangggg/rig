@@ -11,6 +11,7 @@ import { ReviewButton } from "../../components/ReviewButton";
 import { ReadFailed, useRead } from "../../reads";
 import { useActions, useData, useStillPC } from "../../state";
 import { useHere } from "../logs/Recorder";
+import { OpenButton, OpenCard } from "../../components/InPlace";
 
 /** Two steps make the same kind of change: the same kind of fix, recipe or op. A recipe can be stored as the command it compiles to. */
 function sameStep(a: Step, b: Step): boolean {
@@ -98,15 +99,15 @@ export function GameReady() {
                 ) : <b className="gr-to">{r.now}</b>}
               </div>
               <div className="gr-act">
-                {r.step && (r.step.kind === "fix" ? <ReviewButton steps={[r.step]} why={why(r)}>Change</ReviewButton>
-                  : <button type="button" className="btn sm" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "Close" : "Change"}</button>)}
+                {r.step && (r.step.kind === "fix" ? <ReviewButton steps={[r.step]} why={why(r)}>Change…</ReviewButton>
+                  : <OpenButton id="gr-card" open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)}>Change…</OpenButton>)}
                 {!r.step && made && <button type="button" className="btn sm" onClick={() => void toggleChange(made.id)}>Undo</button>}
               </div>
               {open === r.id && r.step && r.step.kind !== "fix" && (
-                <div className="gr-card">
+                <OpenCard id="gr-card" className="gr-card">
                   <RecipeCard step={r.step as HelperStep | RecipeStep} title={`${r.name}: ${r.suggest}`} why={why(r)}
                     onClose={() => setOpen(null)} onChanged={from.again} />
-                </div>
+                </OpenCard>
               )}
             </li>
           );

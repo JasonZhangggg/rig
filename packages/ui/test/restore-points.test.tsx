@@ -53,7 +53,7 @@ describe("Restore points", () => {
     // Rig's own is marked as Rig's; Make one now is the section's one main action.
     expect(rows[3].querySelector(".rp-src")?.getAttribute("data-source")).toBe("rig");
     expect(rows[3].querySelector(".rp-src svg")).toBeTruthy();
-    expect(s.getByRole("button", { name: "Make one now" }).className).toContain("primary");
+    expect(s.getByRole("button", { name: "Make one now…" }).className).toContain("primary");
     // Rig's own restore point opens the change it was made before.
     const link = within(rows[3]).getByRole("button", { name: /^Before: / });
     fireEvent.click(link);
@@ -65,7 +65,7 @@ describe("Restore points", () => {
     const before = (await client.changes("demo-atlas")).length;
     const s = await section();
     const newest = (await items())[0].querySelector(".rp-when")!.textContent!;
-    fireEvent.click(s.getByRole("button", { name: "Make one now" }));
+    fireEvent.click(s.getByRole("button", { name: "Make one now…" }));
     // While the card shows, the button closes it.
     expect(s.getByRole("button", { name: "Close" }).getAttribute("aria-expanded")).toBe("true");
     const region = await screen.findByRole("region", { name: "Make a restore point now" }, { timeout: 4000 });
@@ -82,7 +82,7 @@ describe("Restore points", () => {
     expect(top.querySelector(".rp-src")?.textContent).toBe("Rig");
     expect(top.querySelector(".rp-name")?.textContent).toBe("Rig: made from the Safety tab");
     // Windows makes at most one a day, so Rig says when instead of offering a button that would do nothing.
-    expect(s.queryByRole("button", { name: "Make one now" })).toBeNull();
+    expect(s.queryByRole("button", { name: "Make one now…" })).toBeNull();
     expect(s.getByText(/^Windows made one today \d{1,2}:\d{2}\s[AP]M and makes at most one a day, so a new one can be made from tomorrow \d{1,2}:\d{2}\s[AP]M\./)).toBeTruthy();
     const made = await client.changes("demo-atlas");
     expect(made).toHaveLength(before + 1);
@@ -99,7 +99,7 @@ describe("Restore points", () => {
     const s = await section();
     expect(s.getByText("System Protection off for C:")).toBeTruthy();
     expect(s.getByText("No restore points: Windows makes none while System Protection is off for C:.")).toBeTruthy();
-    expect(s.queryByRole("button", { name: "Make one now" })).toBeNull();
+    expect(s.queryByRole("button", { name: "Make one now…" })).toBeNull();
     fireEvent.click(s.getByRole("button", { name: "Turn on System Protection…" }));
     const region = await screen.findByRole("region", { name: "Turn on System Protection" }, { timeout: 4000 });
     const card = within(region);
@@ -109,7 +109,7 @@ describe("Restore points", () => {
     // The card shows what happened in place of its buttons.
     expect(await s.findByText(/^System Protection is on for C:\./, {}, { timeout: 4000 })).toBeTruthy();
     expect(await s.findByText("System Protection on for C:", {}, { timeout: 4000 })).toBeTruthy();
-    expect(s.getByRole("button", { name: "Make one now" })).toBeTruthy();
+    expect(s.getByRole("button", { name: "Make one now…" })).toBeTruthy();
   }, 20_000);
 
   it("gives the steps for a roll back first, says what it takes back, and only opens Windows' own window", async () => {
@@ -131,7 +131,7 @@ describe("Restore points", () => {
     expect(steps[3]).toContain("\"Installed Realtek USB Audio 6.3.9600.2355\"");
     // Nothing is opened until the person presses the button and approves Rig's card.
     const before = (await client.changes("demo-atlas")).length;
-    fireEvent.click(panel.getByRole("button", { name: "Open System Restore" }));
+    fireEvent.click(panel.getByRole("button", { name: "Open System Restore…" }));
     const card = within(await screen.findByRole("region", { name: "Open System Restore" }, { timeout: 4000 }));
     expect(await card.findByText("Nothing to undo: Rig only opens the window. Close it to leave everything as it is.", {}, { timeout: 4000 })).toBeTruthy();
     expect(await client.changes("demo-atlas")).toHaveLength(before);
@@ -155,7 +155,7 @@ describe("Restore points", () => {
     expect(await screen.findByText("Save your work and close your apps.", {}, { timeout: 4000 })).toBeTruthy();
     expect(screen.getByText(/^Pick the one from .*"Windows Modules Installer"/)).toBeTruthy();
     expect(open).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Open System Restore" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open System Restore…" }));
     expect(await screen.findByRole("region", { name: "Open System Restore" }, { timeout: 4000 })).toBeTruthy();
     expect(open).toHaveBeenCalledWith("demo-atlas");
   }, 20_000);
@@ -166,7 +166,7 @@ describe("Restore points", () => {
     await openSafety("demo-atlas", client);
     const s = await section();
     expect(await items()).toHaveLength(4);
-    expect(s.queryByRole("button", { name: "Make one now" })).toBeNull();
+    expect(s.queryByRole("button", { name: "Make one now…" })).toBeNull();
     expect(s.queryByRole("button", { name: /^Roll back/ })).toBeNull();
     expect(s.getByText("Making one and rolling back work from the Rig app on Atlas.")).toBeTruthy();
   }, 20_000);

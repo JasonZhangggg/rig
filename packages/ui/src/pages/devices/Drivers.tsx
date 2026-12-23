@@ -8,7 +8,7 @@
 // new crashes says so first, with Roll back beside it. Rig never downloads a driver: every version shown is already on
 // the PC. The buttons show only in the Rig app on the PC itself.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   bytesWords, changedBeforeCrashes, classWords, compareVersions, crashLinkWords, dateWords, displayDriverOf, DRIVER_WORDS, driverTimeline, installedAt, oldVersions, packageWords, rollbackTarget, sinceWords, unswitchableWhy, versionWords, whenWords,
   type CrashLink, type DeviceDriver, type DriverPackage, type DriversRead, type DriversReply, type HelperStep, type PCEvent, type PreviewReply, type StepOutcome,
@@ -19,6 +19,8 @@ import { ReadFailed, readValue, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useMachineWord, useUI } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { useCrashCauses } from "../logs/CrashCause";
+import { OpenButton, OpenCard } from "../../components/InPlace";
+import { Loading } from "../../components/Loading";
 
 export type DriversLoad =
   | { state: "reading" }
@@ -85,7 +87,7 @@ export function DriversSection({ drivers: { load, again, from } }: { drivers: Re
     return (
       <section className="drv-sec" aria-labelledby="drv-h">
         {head}
-        {load.state !== "failed" && <p className="faint drv-line" aria-live="polite">{load.state === "reading" ? "Reading which driver each device uses…" : `Update Rig on ${name} to see its drivers. Settings, Updates has the newest version.`}</p>}
+        {load.state === "reading" ? <Loading className="drv-line">Reading which driver each device uses…</Loading> : load.state !== "failed" && <p className="faint drv-line">Update Rig on {name} to see its drivers. Settings, Updates has the newest version.</p>}
         <ReadFailed read={from} what="the drivers" />
       </section>
     );
@@ -131,9 +133,9 @@ export function DriversSection({ drivers: { load, again, from } }: { drivers: Re
         </Rows>
       )}
       {old.length > 0 && (can
-        ? !cleaning && <button type="button" className="btn sm drv-clean-open" onClick={() => setCleaning(true)}>Remove old versions…</button>
+        ? <OpenButton id="drv-clean" className="btn sm drv-clean-open" open={cleaning} onToggle={() => setCleaning(!cleaning)}>Remove old versions…</OpenButton>
         : <p className="faint drv-line">Removing old versions works from the Rig app on {name}.</p>)}
-      {cleaning && can && <Cleanup read={read} onClose={() => setCleaning(false)} onDone={again} />}
+      {cleaning && can && <OpenCard id="drv-clean"><Cleanup read={read} onClose={() => setCleaning(false)} onDone={again} /></OpenCard>}
       <p className="faint drv-line">Rig only uses drivers Windows already has. It never downloads one.</p>
     </section>
   );
@@ -143,6 +145,7 @@ export function DriversSection({ drivers: { load, again, from } }: { drivers: Re
 export function DriverPicture({ d, link, dumps, can, onDone, bare }: { d: DeviceDriver; link?: CrashLink | null; /** Blue screen dumps that point at this driver. */ dumps?: DumpLink; can: boolean; onDone: () => void; bare?: boolean }) {
   const { openLink } = useActions();
   const [open, setOpen] = useState<DriverPackage | null>(null);
+  const cardId = useId();
   const now = Date.now();
   const target = rollbackTarget(d);
   const since = installedAt(d);
@@ -175,7 +178,7 @@ export function DriverPicture({ d, link, dumps, can, onDone, bare }: { d: Device
               <span className="drv-mark-state">{m.current ? "In use" : m.older ? "Older, in store" : "Newer, in store"}</span>
               {m.installedAt != null && <span className="drv-mark-date faint">Put in {whenWords(m.installedAt, now)}</span>}
               {can && !why && !m.current && m.pkg.inf !== target?.inf && (
-                <button type="button" className="f-link drv-use" aria-expanded={open?.inf === m.pkg.inf} onClick={() => pick(m.pkg)} aria-label={`Switch to ${versionWords(m.pkg)}`}>{open?.inf === m.pkg.inf ? "Close" : "Use this one…"}</button>
+                <OpenButton id={cardId} className="f-link drv-use" open={open?.inf === m.pkg.inf} label={`Switch to ${versionWords(m.pkg)}`} onToggle={() => pick(m.pkg)}>Use this one…</OpenButton>
               )}
             </li>
           ))}
@@ -183,21 +186,19 @@ export function DriverPicture({ d, link, dumps, can, onDone, bare }: { d: Device
       )}
       <div className="drv-acts">
         {target && can && !why && (
-          <button type="button" className={open?.inf === target.inf ? "btn sm" : link || dumps ? "btn primary sm" : "btn sm"} aria-expanded={open?.inf === target.inf} onClick={() => pick(target)}>
-            {open?.inf === target.inf ? "Close" : `Roll back to ${versionWords(target)}…`}
-          </button>
+          <OpenButton id={cardId} className={link || dumps ? "btn primary sm" : "btn sm"} open={open?.inf === target.inf} onToggle={() => pick(target)}>{`Roll back to ${versionWords(target)}…`}</OpenButton>
         )}
         {why && marks.length > 1 && <p className="faint drv-line">{why}</p>}
         {!target && <p className="faint drv-line">{d.unread ? "Rig couldn't read this driver's files, so it can't show older versions. Device Manager can." : "No older version in Windows' driver store, so there's nothing to roll back to."}</p>}
         {target && !can && <p className="faint drv-line">Rolling back works from the Rig app on the PC itself.</p>}
       </div>
       {open && can && (
-        <div className="drv-card">
+        <OpenCard id={cardId} className="drv-card">
           <DriverCard step={sw(d, open)} title={`${compareVersions(open.version, d.current.version) < 0 ? "Rolled back" : "Switched"} ${d.name} to ${versionWords(open)}`}
             why={link ? `${crashLinkWords(d, link, now).title}. You chose to go back to the version before.` : dumps ? `${dumpsWords(dumps)}. You chose to go back to the version before.` : "You chose another version of this driver on the Devices tab."}
             undoLine={`Rig makes a restore point first, and Undo switches back to ${packageWords(d.current)}.`}
             onClose={() => setOpen(null)} onDone={onDone} />
-        </div>
+        </OpenCard>
       )}
     </section>
   );
@@ -247,15 +248,14 @@ function Cleanup({ read, onClose, onDone }: { read: DriversRead; onClose: () => 
         <input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); setReview(null); }} />
         <span>Keep a copy so this can be undone<span className="faint"> · in {DRIVER_WORDS.copies}, taking the same space until you delete it</span></span>
       </label>
-      {!review ? (
-        <div className="drv-acts">
-          <button type="button" className="btn ghost sm" onClick={onClose}>Not now</button>
-          <button type="button" className="btn primary sm" disabled={!infs.length} onClick={() => setReview({ infs, keep })}>{infs.length === 1 ? "Remove 1 old version…" : `Remove ${infs.length} old versions…`}</button>
-        </div>
-      ) : (
-        <DriverCard key={`${review.infs.join(",")}:${review.keep}`} step={{ kind: "native", op: { name: "driverCleanup", infs: review.infs, keep: review.keep } }}
+      <div className="drv-acts">
+        {!review && <button type="button" className="btn ghost sm" onClick={onClose}>Not now</button>}
+        <OpenButton id="drv-review" className="btn primary sm" disabled={!infs.length} open={!!review} onToggle={() => setReview(review ? null : { infs, keep })}>{infs.length === 1 ? "Remove 1 old version…" : `Remove ${infs.length} old versions…`}</OpenButton>
+      </div>
+      {review && (
+        <OpenCard id="drv-review"><DriverCard key={`${review.infs.join(",")}:${review.keep}`} step={{ kind: "native", op: { name: "driverCleanup", infs: review.infs, keep: review.keep } }}
           title={`Removed ${review.infs.length === 1 ? "an old driver version" : `${review.infs.length} old driver versions`}`}
-          why="You chose old driver versions no device uses on the Devices tab." onClose={() => setReview(null)} onDone={onDone} />
+          why="You chose old driver versions no device uses on the Devices tab." onClose={() => setReview(null)} onDone={onDone} /></OpenCard>
       )}
     </div>
   );

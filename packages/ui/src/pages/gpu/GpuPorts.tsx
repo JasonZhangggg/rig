@@ -153,7 +153,7 @@ function ScreenRow({ s }: { s: ScreenOn }) {
     <li className={s.fix ? "is-slow" : undefined}>
       <b>{s.name}</b>
       <span>{where}{s.width} × {s.height} at {s.fix ? <b className="num">{s.hz} Hz</b> : `${s.hz} Hz`}{s.fix ? `. It can run at ${s.maxHz} Hz, which looks smoother in games and when scrolling.` : ""}</span>
-      {s.fix && <button type="button" className="btn sm gp-screen-fix" onClick={() => void run()} disabled={opening}>{opening ? "Opening…" : `Run at ${s.maxHz} Hz`}</button>}
+      {s.fix && <button type="button" className="btn sm gp-screen-fix" onClick={() => void run()} disabled={opening}>{opening ? "Opening…" : `Run at ${s.maxHz} Hz…`}</button>}
     </li>
   );
 }

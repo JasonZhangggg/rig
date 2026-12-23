@@ -17,6 +17,9 @@ import { StepCard } from "../../components/change";
 import { ReadFailed, readValue, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
+import { useKept } from "../../nav";
+import { OpenButton, OpenCard } from "../../components/InPlace";
+import { Loading } from "../../components/Loading";
 
 type TileId = CheckupTile["id"];
 
@@ -39,7 +42,7 @@ export function Checkup() {
   // The first tile that needs a look opens by itself, once; from the first draw, so the page is its full height at once.
   const first = useRef<TileId | null>();
   if (v && first.current === undefined) first.current = (v.tiles.find((t) => t.tone === "bad") ?? v.tiles.find((t) => t.tone === "look"))?.id ?? null;
-  const [picked, setOpen] = useState<TileId | null>();
+  const [picked, setOpen] = useKept<TileId | null | undefined>("checkup.open", undefined);
   const open = picked === undefined ? first.current ?? null : picked;
   if (read.state === "off") return null;
   const head = <h2 id="ck-h" className="mt-h">Check for problems</h2>;
@@ -47,7 +50,7 @@ export function Checkup() {
     return (
       <section className="ck" aria-labelledby="ck-h" aria-busy={read.checking}>
         {head}
-        {read.state === "reading" && <p className="faint ck-line" aria-live="polite">Checking Defender, what starts by itself, the hosts file and your browsers…</p>}
+        {read.state === "reading" && <Loading className="ck-line">Checking Defender, what starts by itself, the hosts file and your browsers…</Loading>}
         {/* What it checks is known before the answers are, so the tiles hold their place. */}
         {read.state === "reading" && (
           <ul className="ck-tiles" aria-hidden="true">
@@ -105,13 +108,11 @@ function DefenderPanel({ v, onScanned }: { v: CheckupView; onScanned: () => void
         {facts.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}
       </dl>
       {d.state === "off" && <p className="ck-line">Turn it back on in Windows Security, Virus &amp; threat protection, Manage settings.</p>}
-      {scan ? <ScanCard scan={scan} onClose={() => setScan(null)} onDone={onScanned} /> : (
-        <div className="ck-acts">
-          <button type="button" className="btn primary sm" onClick={() => setScan("quick")}>{SCAN_WORDS.quick.button}</button>
-          <button type="button" className="btn sm" onClick={() => setScan("full")}>{SCAN_WORDS.full.button}</button>
-          <span className="faint">Quick takes a few minutes. Full checks every file and takes an hour or more.</span>
-        </div>
-      )}
+      <div className="ck-acts">
+        {(["quick", "full"] as const).map((k) => <OpenButton key={k} id="ck-scan" className={k === "quick" && !scan ? "btn primary sm" : "btn sm"} open={scan === k} onToggle={() => setScan(scan === k ? null : k)}>{SCAN_WORDS[k].button}…</OpenButton>)}
+        <span className="faint">Quick takes a few minutes. Full checks every file and takes an hour or more.</span>
+      </div>
+      {scan && <OpenCard id="ck-scan"><ScanCard key={scan} scan={scan} onClose={() => setScan(null)} onDone={onScanned} /></OpenCard>}
     </>
   );
 }

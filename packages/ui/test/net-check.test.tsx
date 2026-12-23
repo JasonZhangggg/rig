@@ -123,7 +123,7 @@ describe("Is it my PC or my internet?", () => {
     const wifi = within(within(dialog).getByRole("list", { name: "What Rig measured" })).getAllByRole("listitem")[1];
     expect(wifi.getAttribute("aria-label")).toBe("Wi-Fi: 34%, 2.4 GHz, Wi-Fi 5, a problem");
     const fixes = within(within(dialog).getByRole("list", { name: "Fixes to try" }));
-    fireEvent.click(fixes.getByRole("button", { name: "Get a stronger Wi-Fi signal: show the steps" }));
+    fireEvent.click(fixes.getByRole("button", { name: "Show steps: Get a stronger Wi-Fi signal" }));
     expect(fixes.getByRole("list", { name: "Steps: Get a stronger Wi-Fi signal" }).textContent).toMatch(/5 GHz network/);
   });
 
@@ -135,7 +135,7 @@ describe("Is it my PC or my internet?", () => {
     expect(dns.querySelector(".nc-value")?.textContent).toBe("Failed");
     const fixes = within(within(dialog).getByRole("list", { name: "Fixes to try" }));
     expect(fixes.getAllByRole("listitem").map((li) => li.querySelector("b")?.textContent)).toEqual(["Clear saved lookups", "Use Cloudflare DNS (1.1.1.1)"]);
-    fireEvent.click(fixes.getByRole("button", { name: "Use Cloudflare DNS (1.1.1.1): see what it does" }));
+    fireEvent.click(fixes.getByRole("button", { name: "See what it does: Use Cloudflare DNS (1.1.1.1)" }));
     expect(await within(dialog).findByText("192.168.1.1 (your router)")).toBeTruthy();
     expect(within(dialog).getByText("1.1.1.1, 1.0.0.1 (Cloudflare)")).toBeTruthy();
     fireEvent.click(await within(dialog).findByRole("button", { name: "Show what runs" }));

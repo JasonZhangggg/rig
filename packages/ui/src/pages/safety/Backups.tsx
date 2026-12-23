@@ -11,6 +11,7 @@ import { InlineStep } from "../../components/InlineStep";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { RecoveryRestart } from "../chat/FirmwareRestart";
+import { OpenButton, OpenCard } from "../../components/InPlace";
 
 const same = <T,>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -67,33 +68,33 @@ export function Backups() {
               ? (
                 <span className="bk-drives" role="group" aria-label="Turn on File History to">
                   <span className="faint bk-to" aria-hidden="true">Turn on, copying to</span>
-                  {choices.map((d) => <DriveButton key={d.letter} d={d} on={open === "fileHistory" && drive === d.letter} onPick={() => { setDrive(d.letter); setOpen("fileHistory"); }} />)}
+                  {choices.map((d) => <DriveButton key={d.letter} d={d} on={open === "fileHistory" && drive === d.letter} onPick={() => { const same = open === "fileHistory" && drive === d.letter; setDrive(d.letter); setOpen(same ? null : "fileHistory"); }} />)}
                 </span>
               )
               : <span className="faint bk-hint">Plug in an external drive, and it shows here to pick.</span>)}
           </div>
           {open === "fileHistory" && drive && (
-            <div className="bk-card">
+            <OpenCard id="bk-card" className="bk-card">
               <InlineStep key={drive} step={{ kind: "native", op: { name: "fileHistory", drive } }} title={FILE_HISTORY_WORDS.done(drive)}
                 why="You chose to turn on File History from the Safety tab."
                 own={`To do it yourself: open Start, type File History, open it, choose Select drive and pick ${drive}:, then Turn on.`}
                 onClose={() => setOpen(null)} />
-            </div>
+            </OpenCard>
           )}
           <div className="bk-offer">
             <span className="bk-offer-what">
               <b>Windows Backup</b>
               <span className="faint">Copies Desktop, Documents and Pictures to OneDrive, with your settings and apps list. Needs a Microsoft account.</span>
             </span>
-            {open !== "windowsBackup" && <button type="button" className="btn sm" onClick={() => setOpen("windowsBackup")}>Open Windows Backup</button>}
+            <OpenButton id="bk-card" open={open === "windowsBackup"} onToggle={() => setOpen(open === "windowsBackup" ? null : "windowsBackup")}>Open Windows Backup…</OpenButton>
           </div>
           {open === "windowsBackup" && (
-            <div className="bk-card">
+            <OpenCard id="bk-card" className="bk-card">
               <InlineStep step={{ kind: "native", op: { name: "openWindowsBackup" } }} title={OPEN_BACKUP_WORDS.done}
                 why="You chose to open Windows Backup from the Safety tab."
                 own="To do it yourself: open Start, type Windows Backup and open it."
                 onClose={() => setOpen(null)} />
-            </div>
+            </OpenCard>
           )}
         </div>
       )}
@@ -113,7 +114,7 @@ export function Backups() {
 function DriveButton({ d, on, onPick }: { d: BackupDrive; on: boolean; onPick: () => void }) {
   const free = d.freeGb != null ? `${spaceText(d.freeGb)} free` : spaceText(d.sizeGb);
   return (
-    <button type="button" className={on ? "bk-drive is-on" : "bk-drive"} aria-pressed={on} onClick={onPick} aria-label={`Turn on File History to ${d.letter}: ${d.label}, ${free}`}>
+    <button type="button" className={on ? "bk-drive is-on" : "bk-drive"} aria-expanded={on} aria-controls={on ? "bk-card" : undefined} onClick={onPick} aria-label={`Turn on File History to ${d.letter}: ${d.label}, ${free}`}>
       <b>{d.letter}:</b> <span>{d.label}</span> <span className="faint">{free}{d.external ? " · external" : " · inside this PC"}</span>
     </button>
   );

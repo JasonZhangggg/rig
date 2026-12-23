@@ -214,12 +214,12 @@ describe("customizing Home", () => {
     await customize();
     fireEvent.click(options("Health").getByRole("button", { name: "Dark" }));
     fireEvent.keyDown(document, { key: "Escape" });
-    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset…" }));
     const confirm = within(screen.getByRole("dialog", { name: "Reset Home?" }));
     fireEvent.click(confirm.getByRole("button", { name: "Keep my layout" }));
     expect(screen.getByRole("heading", { name: "Health" }).closest(".dw")!.classList.contains("tone-dark")).toBe(true);
     expect(screen.getByRole("heading", { name: "Temperatures this week" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset…" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Reset Home?" })).getByRole("button", { name: "Reset Home" }));
     // Home as it ships: the PC in 3D with its part blocks, Health in its first tone beside it, what needs a look, and the week.
     expect(screen.getByRole("heading", { name: "Health" }).closest(".dw")!.classList.contains("tone-dark")).toBe(false);

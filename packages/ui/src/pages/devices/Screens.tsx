@@ -13,6 +13,8 @@ import { RecipeCard } from "../../components/change";
 import { ReadFailed, readValue, useRead, type Read } from "../../reads";
 import { useActions } from "../../state";
 import { useHere } from "../logs/Recorder";
+import { OpenButton, OpenCard } from "../../components/InPlace";
+import { Loading } from "../../components/Loading";
 
 const op = (o: Omit<DisplayOp, "name"> & { set: DisplayOp["set"] }): HelperStep => ({ kind: "native", op: { name: "display", ...o } as DisplayOp });
 
@@ -32,7 +34,7 @@ export function ScreensSection({ read }: { read: Read<ScreensRead> }) {
     return (
       <section className="scr" aria-labelledby="scr-h" aria-busy={read.checking}>
         <h2 id="scr-h" className="mt-h">Screens</h2>
-        {read.state !== "failed" && <p className="muted">{screens ? "Windows doesn't show a screen right now." : "Reading where your screens sit and what they can do…"}</p>}
+        {read.state !== "failed" && (screens ? <p className="muted">Windows doesn't show a screen right now.</p> : <Loading>Reading where your screens sit and what they can do…</Loading>)}
         <ReadFailed read={read} what="the screens" />
       </section>
     );
@@ -40,6 +42,7 @@ export function ScreensSection({ read }: { read: Read<ScreensRead> }) {
   const main = screens.find((s) => s.primary) ?? screens[0];
   const s = screens.find((d) => d.name === pick) ?? main;
   const choose = (step: HelperStep, title: string) => setOpen({ step, title });
+  const setting = open?.step.kind === "native" && open.step.op.name === "display" ? open.step.op.set : null;
   const many = screens.length > 1;
   return (
     <section className="scr" aria-labelledby="scr-h">
@@ -60,23 +63,23 @@ export function ScreensSection({ read }: { read: Read<ScreensRead> }) {
           <div className="scr-row">
             <dt>HDR</dt>
             <dd>{s.hdr ? <b>{s.hdr === "on" ? "On" : "Off"}</b> : <span className="faint">This screen can't show HDR</span>}</dd>
-            <dd className="scr-act">{s.hdr && <button type="button" className={s.hdr === "off" ? "btn primary sm" : "btn sm"} onClick={() => choose(op({ screen: s.name, set: "hdr", hdr: s.hdr === "on" ? "off" : "on" } as DisplayOp), `HDR ${s.hdr === "on" ? "off" : "on"} on ${s.name}`)}>{s.hdr === "on" ? "Turn off" : "Turn on"}</button>}</dd>
+            <dd className="scr-act">{s.hdr && <OpenButton id="scr-card" open={setting === "hdr"} onToggle={() => (setting === "hdr" ? setOpen(null) : choose(op({ screen: s.name, set: "hdr", hdr: s.hdr === "on" ? "off" : "on" } as DisplayOp), `HDR ${s.hdr === "on" ? "off" : "on"} on ${s.name}`))}>{s.hdr === "on" ? "Turn off…" : "Turn on…"}</OpenButton>}</dd>
           </div>
           {many && (
             <div className="scr-row">
               <dt>Main screen</dt>
               <dd>{s.primary ? <b>Yes</b> : <span>No, {main.name} is</span>}</dd>
-              <dd className="scr-act">{!s.primary && <button type="button" className="btn sm" onClick={() => choose(op({ screen: s.name, set: "main" } as DisplayOp), `${s.name} as the main screen`)}>Make main</button>}</dd>
+              <dd className="scr-act">{(!s.primary || setting === "main") && <OpenButton id="scr-card" open={setting === "main"} onToggle={() => (setting === "main" ? setOpen(null) : choose(op({ screen: s.name, set: "main" } as DisplayOp), `${s.name} as the main screen`))}>Make main…</OpenButton>}</dd>
             </div>
           )}
           {many && <Place s={s} screens={screens} onChoose={choose} />}
         </dl>
       </div>
       {open && (
-        <div className="scr-card">
+        <OpenCard id="scr-card" className="scr-card">
           <RecipeCard key={JSON.stringify(open.step)} step={open.step} title={open.title} why="You chose it on the Devices tab's Screens."
             onClose={() => setOpen(null)} onChanged={read.again} />
-        </div>
+        </OpenCard>
       )}
     </section>
   );
