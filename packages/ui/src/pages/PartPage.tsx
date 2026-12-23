@@ -2,10 +2,10 @@
 // sentence that carries its readings with a quiet list of facts beside it, then the tabs and what the picked tab holds.
 // Every part opens as the graphics card's ports do: the part itself, big in 3D and kept in view, beside its table, a
 // name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
-// ports, the drives each drive, the rest their specs.
+// ports, the rest their specs. Storage has a page of its own (drives/Storage.tsx).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { askAboutDriver, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
-import { StageSlot, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
+import { StageSlot, StageTools, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
 import { reducedMotion } from "../appearance";
@@ -33,12 +33,10 @@ import { MemorySticks } from "./memory/MemorySticks";
 import { MemoryTest } from "./memory/MemoryTest";
 import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
-import { DriveList, drivesLine } from "./drives/StorageMap";
+import { drivesLine } from "./drives/StorageMap";
+import { Storage } from "./drives/Storage";
 import { FansNow } from "./fans/FansNow";
 import { CoolerAsk } from "./fans/CoolerAsk";
-import { FreeSpace } from "./drives/FreeSpace";
-import { Biggest } from "./drives/Biggest";
-import { MakeRoom } from "./drives/MakeRoom";
 import { BatteryHealth, BatteryLife, ChargeBar, batteryLede, capacityOf } from "./battery/Battery";
 import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
@@ -446,7 +444,7 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "cables": return <Split stage="board" label="Power cables"><BoardCables /></Split>;
     case "heat": return part.temp !== undefined && part.limit && rangePart(id) ? <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} /> : null;
     case "manual": return <PartManual id={id} about={part.name} />;
-    case "drives": return <><Split stage="part" label="Drives"><DriveList /><ManualFacts part="storage" /></Split><MakeRoom /><FreeSpace /><Biggest /></>;
+    case "drives": return <Storage facts={<ManualFacts part="storage" />} />;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} part={part} /> : null;
     case "bios": case "drivers": {
       const under = tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>;
@@ -488,7 +486,8 @@ function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; la
     if (!el || !split || typeof ResizeObserver === "undefined") return;
     const fit = () => {
       if (!isBeside(split)) { el.style.removeProperty("height"); return; }
-      const top = el.getBoundingClientRect().top + window.scrollY;
+      // From the split, which scrolls away with the page: the view itself sticks, so its own top would be the scroll's.
+      const top = split.getBoundingClientRect().top + window.scrollY;
       el.style.height = `${Math.round(Math.min(760, Math.max(420, window.innerHeight - top - 28)))}px`;
     };
     fit();
@@ -508,9 +507,7 @@ function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; la
           if (d && e.button === 0 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) store.pick();
         }}>
         {stage === "board" ? <BoardView intro={intro} /> : stage === "gpu" ? <GpuView intro={intro} /> : <StageSlot id="part-stage" />}
-        <div className="stage-tools" role="toolbar" aria-label="View">
-          <button className="btn ghost sm" type="button" onClick={() => store.reset()}>Reset view</button>
-        </div>
+        <StageTools el={ref} onReset={() => store.reset()} />
       </section>
       <section className="card part-side" aria-labelledby={label ? "part-side-h" : undefined}>
         {label && <h2 id="part-side-h" className="part-side-h">{label}</h2>}

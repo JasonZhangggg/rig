@@ -1,11 +1,11 @@
-// Check and tidy, on each drive's row of the storage map: an error scan and an optimize for each of its letters, when
-// Windows last optimized it and whether its weekly optimize is on, and for an SSD whether Windows sends it TRIM. Each
+// Check and tidy, in each drive's sheet on Storage: an error scan and an optimize for each of its letters, when Windows
+// last optimized it and whether its weekly optimize is on, and for an SSD whether Windows sends it TRIM. Each
 // action is Rig's own step (packages/core/src/driveCare.ts), on the same card as any change Rig makes: it reads first,
 // runs only once approved, and says when there's nothing to undo. TRIM off gets the trim recipe's card, with its value
 // now and its undo. Only in the Rig app on the PC itself: the website and other PCs on the account can't run these.
 
 import { useEffect, useId, useRef, useState } from "react";
-import { DRIVE_CARE_WORDS, driveLetters, helperStep, optimizeAction, optimizedChip, optimizedLine, optimizeWhy, TRIM_ON, type DriveCareOp, type DriveCareRead, type DriveMap, type HelperStep, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
+import { DRIVE_CARE_WORDS, driveLetters, helperStep, optimizeAction, optimizedChip, optimizeWhy, TRIM_ON, type DriveCareOp, type DriveCareRead, type DriveMap, type HelperStep, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Icon } from "../../components/common";
 import { ReadFailed, readValue, useRead, type Read } from "../../reads";
@@ -13,29 +13,35 @@ import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { OpenButton, OpenCard } from "../../components/InPlace";
 import { Loading } from "../../components/Loading";
+import { Facts, type Fact } from "../../components/Lede";
+import { Shown, useRunning } from "./StaySheet";
 
+export type DriveCareState = Read<DriveCareRead>;
 /**
- * The care read for every drive row, read once when the list shows and again after a change from a row. Null where
- * drives can't be checked from here, so the rows leave the area out.
+ * The care read for every drive, read once when the list shows and again after a change from a sheet. Null where drives
+ * can't be checked from here, so the sheets leave the area out.
  */
-export function useDriveCare(): Read<DriveCareRead> | null {
+export function useDriveCare(): DriveCareState | null {
   const { client } = useActions();
   const here = useHere();
   const read = useRead<DriveCareRead>("driveCare", here && !!client.previewStep && !!client.applyStep && client.driveCare && ((id) => client.driveCare!(id)));
   return read.state === "off" ? null : read;
 }
 
-type Open = { letter: string; step: HelperStep | RecipeStep } | null;
+/** What about how Windows looks after a drive needs a look, in a few words for its row on the page. The sheet says the rest. */
+export function careTrouble(d: DriveMap, care: DriveCareRead | null): string | null {
+  if (!care || !driveLetters(d).length) return null;
+  if (optimizeAction(d.media) === "retrim" && care.trim === "off") return "TRIM is off";
+  return care.weekly === "off" ? "Weekly optimize is off" : null;
+}
 
-/** One status at a glance: a dot and a few words, amber when it needs a look. `why` is the longer sentence, on hover and for a screen reader. */
-type Chip = { key: string; text: string; tone: "ok" | "look" | "quiet"; why: string };
-const chipClass = { ok: "chip ok", look: "chip warn", quiet: "chip quiet" } as const;
+type Open = { letter: string; step: HelperStep | RecipeStep } | null;
 
 const SCAN_ICON = "M8.5 3.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12.2 12.2 16 16";
 const OPTIMIZE_ICON = "M4 6h12M4 10h8M4 14h4";
 
-/** The area on one drive's row: how Windows looks after it as a row of chips, then a scan and an optimize per letter. */
-export function DriveCare({ d, care }: { d: DriveMap; care: NonNullable<ReturnType<typeof useDriveCare>> }) {
+/** The area in one drive's sheet: how Windows looks after it, then a scan and an optimize per letter. */
+export function DriveCare({ d, care }: { d: DriveMap; care: DriveCareState }) {
   const letters = driveLetters(d);
   const [open, setOpen] = useState<Open>(null);
   const cardId = useId();
@@ -45,35 +51,30 @@ export function DriveCare({ d, care }: { d: DriveMap; care: NonNullable<ReturnTy
   const trimOff = ssd && read?.trim === "off";
   const many = letters.length > 1;
   const close = () => setOpen(null);
-  const chips: Chip[] = read ? [
+  const facts: Fact[] = read ? [
     ...(ssd && read.trim ? [read.trim === "on"
-      ? { key: "trim", text: "TRIM on", tone: "ok" as const, why: "TRIM is on: Windows tells this SSD which space is free, so it stays fast." }
-      : { key: "trim", text: "TRIM off", tone: "look" as const, why: "TRIM is off." }] : []),
+      ? { key: "trim", label: "TRIM", value: "On", note: "Windows keeps it fast" }
+      : { key: "trim", label: "TRIM", value: "Off", tone: "look" as const }] : []),
     ...letters.map((l) => {
       const c = optimizedChip(read.last[l]);
-      return { key: `opt-${l}`, text: many ? `${l}: ${c.text.charAt(0).toLowerCase()}${c.text.slice(1)}` : c.text, tone: c.tone, why: `${many ? `${l}: ` : ""}${optimizedLine(read.last[l])}` };
+      return { key: `opt-${l}`, label: many ? `${l}: last optimized` : "Last optimized", value: read.last[l] ? c.text.replace(/^Optimized /, "").replace(/^./, (x) => x.toUpperCase()) : "Not in Windows' log", tone: c.tone === "look" && ("look" as const) };
     }),
-    ...(read.weekly ? [read.weekly === "on"
-      ? { key: "weekly", text: "Weekly optimize on", tone: "ok" as const, why: "Windows optimizes it every week." }
-      : { key: "weekly", text: "Weekly optimize off", tone: "look" as const, why: "Windows' weekly optimize is off, so it's only optimized when you do it." }] : []),
+    ...(read.weekly ? [read.weekly === "on" ? { key: "weekly", label: "Optimized every week", value: "On" }
+      : { key: "weekly", label: "Optimized every week", value: "Off", tone: "look" as const, note: "Only when you do it yourself" }] : []),
   ] : [];
   return (
     <section className="dc" aria-label={`Check and tidy ${d.model}`}>
-      <p className="sm-move-label">Check and tidy</p>
+      <h3 className="st-h">Check and tidy</h3>
       {care.state === "reading" && <Loading className="dc-line">Checking how Windows looks after it…</Loading>}
       <ReadFailed read={care} what="how Windows looks after it" />
-      {chips.length > 0 && (
-        <div className="dc-chips" role="group" aria-label={`How Windows looks after ${d.model}`}>
-          {chips.map((c) => <span key={c.key} className={chipClass[c.tone]} title={c.why}><span aria-hidden="true">{c.text}</span><span className="sr-only">{c.why}</span></span>)}
-        </div>
-      )}
+      <Facts className="st-facts" label={`How Windows looks after ${d.model}`} facts={facts} />
       {trimOff && (
         <div className="dc-look">
           <p className="dc-line">Windows isn't telling this SSD which space is free, so it slows down as it fills.</p>
           <OpenButton id={cardId} className="btn primary sm" open={open?.step.kind === "recipe"} onToggle={() => setOpen(open?.step.kind === "recipe" ? null : { letter: "", step: TRIM_ON })}>Turn TRIM back on…</OpenButton>
         </div>
       )}
-      {open?.step.kind === "recipe" && <OpenCard id={cardId}><CareCard step={open.step} title="TRIM for SSDs" why="You chose to turn TRIM back on from the storage map." onClose={close} onDone={care.again} /></OpenCard>}
+      {open?.step.kind === "recipe" && <OpenCard id={cardId}><CareCard step={open.step} title="TRIM for SSDs" why="You chose to turn TRIM back on from Storage." onClose={close} onDone={care.again} /></OpenCard>}
       {letters.map((l) => (
         <Letter key={l} letter={l} d={d} many={many} open={open?.letter === l ? open.step : null}
           onOpen={(step) => setOpen({ letter: l, step })} onClose={close} onDone={care.again} />
@@ -101,7 +102,7 @@ function Letter({ letter, d, many, open, onOpen, onClose, onDone }: {
       {what && (
         <OpenCard id={cardId} className="dc-card">
           {what !== "scan" && <p className="dc-line">{optimizeWhy(what as "retrim" | "defrag")}</p>}
-          <CareCard step={open!} title={DRIVE_CARE_WORDS[what].title(letter)} why={what === "scan" ? "You chose to check the drive for errors from the storage map." : "You chose to optimize the drive from the storage map."} onClose={onClose} onDone={onDone} />
+          <CareCard step={open!} title={DRIVE_CARE_WORDS[what].title(letter)} why={what === "scan" ? "You chose to check the drive for errors from Storage." : "You chose to optimize the drive from Storage."} onClose={onClose} onDone={onDone} />
         </OpenCard>
       )}
     </div>
@@ -120,6 +121,7 @@ function CareCard({ step, title, why, onClose, onDone }: { step: HelperStep | Re
   const run = async (what: string, f: () => Promise<void>) => {
     try { await f(); } catch (e) { toast(`Rig couldn't ${what}, so nothing changed. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim()); }
   };
+  const running = useRunning();
   const read = () => run("read the drive", async () => {
     if (!client.previewStep || typeof built === "string") return;
     setOutcome(null);
@@ -136,21 +138,21 @@ function CareCard({ step, title, why, onClose, onDone }: { step: HelperStep | Re
     );
   }
   return (
-    <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
+    <Shown at={outcome ?? preview}><StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
       onRead={read}
-      onApply={() => run("start this", async () => {
+      onApply={() => run("start this", () => running(async () => {
         if (preview?.outcome !== "ready" || !client.applyStep) return;
         setOutcome({ apply: await client.applyStep(pc.id, preview.nonce, { title, by: "you", why }) });
         await refreshChanges();
         onDone();
-      })}
-      onUndo={(force) => run("undo it", async () => {
+      }))}
+      onUndo={(force) => run("undo it", () => running(async () => {
         if (outcome?.apply.outcome !== "applied" || !client.undoStep) return;
         setOutcome({ ...outcome, undo: await client.undoStep(pc.id, outcome.apply.undo.id, force) });
         await refreshChanges();
         onDone();
-      })}
+      }))}
       onDecline={onClose}
-      onSteps={() => setSteps(true)} />
+      onSteps={() => setSteps(true)} /></Shown>
   );
 }

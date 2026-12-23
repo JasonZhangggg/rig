@@ -1,5 +1,5 @@
 // A new drive on the storage map: one Windows sees but that isn't set up yet, so it has no letter and File Explorer
-// doesn't show it. Its box says so, with a dashed empty bar where the space would be, and Set up this drive opens a dialog:
+// doesn't show it. Its line says so, and Set up this drive opens a dialog:
 // first the choices (letter, name, file system), with the drive as File Explorer will show it, then Rig's own red card
 // (packages/core/src/diskSetup.ts), read first, approved, made by the helper and read back. After it runs the drive shows
 // as any other, with its letter and free space. Only in the Rig app on the PC itself.
@@ -10,12 +10,13 @@ import { RecipeCard } from "../../components/change";
 import { useActions, useAppSelector } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { ChangeDialog } from "../../components/ChangeDialog";
+import { StateWord } from "./lines";
 
 const WHY = "You chose to set up a new drive from the storage map.";
 const DEFAULT_LABEL = "Data";
 
-/** The middle of a new drive's box: what's wrong in a line, the empty bar, and the way to set it up. */
-export function NewDrive({ d, onSetup }: { d: DriveMap; onSetup: () => void }) {
+/** A new drive's line in the list: what's wrong, and the way to set it up. */
+export function NewDrive({ d, kind, onSetup }: { d: DriveMap; /** How it connects and where it sits. */ kind: string; onSetup: () => void }) {
   const { client } = useActions();
   const pcName = useAppSelector((c) => c.pc.name, Object.is);
   const here = useHere();
@@ -25,15 +26,12 @@ export function NewDrive({ d, onSetup }: { d: DriveMap; onSetup: () => void }) {
   const size = spaceText(bytesGb(blank.bytes));
   return (
     <div className="ds-new" role="group" aria-label={`${d.model}: new drive, not set up yet`}>
-      <p className="ds-head"><span className="ds-dot" aria-hidden="true" />New drive, not set up yet</p>
-      <div className="ds-bar" role="img" aria-label={`${size}, not set up`}><span>{size} · no letter yet</span></div>
-      <p className="ds-line">Windows sees it, but it has no drive letter, so File Explorer doesn't show it. Setting it up takes a minute.</p>
+      <span className="st-top"><h3 className="st-name">{d.model}</h3><StateWord s={{ text: "Not set up yet", tone: "look" }} /></span>
+      <p className="st-kind">{`${kind} · ${size}. It has no drive letter yet, so File Explorer doesn't show it.`}</p>
       {!pinned ? (
         <p className="ds-line faint">{DISK_SETUP_WORDS.noSerial} Set it up in Windows' Disk Management instead.</p>
       ) : can ? (
-        <div className="ds-acts">
-          <button type="button" className="btn primary sm" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onSetup(); }}>Set up this drive…</button>
-        </div>
+        <button type="button" className="btn primary sm" aria-haspopup="dialog" onClick={onSetup}>Set up this drive…</button>
       ) : (
         <p className="ds-line faint">Set it up in the Rig app on {pcName}.</p>
       )}

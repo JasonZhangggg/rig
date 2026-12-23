@@ -188,7 +188,8 @@ export function roomPlan(d: DriveMap, all: DriveMap[], read: KnownFolderRead | n
   const letter = letterOf(d);
   if (!letter || (!nearlyFull(d) && !opts.evenWithRoom)) return null;
   const targets: RoomTarget[] = all
-    .filter((o) => o !== d && !o.external && o.freeGb != null && o.freeGb > KEEP_FREE_GB && letterOf(o))
+    // Never onto a drive that's failing or wearing out.
+    .filter((o) => o !== d && !o.external && o.health.sev !== "bad" && o.health.sev !== "warn" && o.freeGb != null && o.freeGb > KEEP_FREE_GB && letterOf(o))
     .map((o) => ({ letter: letterOf(o)!, model: o.model, freeGb: o.freeGb!, sizeGb: o.sizeGb, media: o.media }))
     .sort((a, b) => b.freeGb - a.freeGb);
   if (!targets.length) return null;

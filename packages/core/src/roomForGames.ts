@@ -88,7 +88,7 @@ const fast = (d: DriveMap) => d.media === "nvme" || d.media === "ssd";
 export function moveOne(d: DriveMap, all: DriveMap[]): MoveOne | null {
   const room = roomFor(d, all);
   if (!room) return null;
-  const roomier = all.filter((o) => o !== d && o.freeGb != null && o.freeGb > room.freeGb).sort((a, b) => b.freeGb! - a.freeGb!)[0];
+  const roomier = all.filter((o) => o !== d && o.health.sev !== "bad" && o.health.sev !== "warn" && o.freeGb != null && o.freeGb > room.freeGb).sort((a, b) => b.freeGb! - a.freeGb!)[0];
   if (!roomier) return null;
   const game = gamesOn(d).find((g): g is { name: string; gb: number } => !!g.name && g.gb < roomier.freeGb!);
   if (!game) return null;

@@ -1,10 +1,9 @@
-// Biggest on this drive: what fills a drive, folder by folder, below the top level. A map of the folder (each block sized
-// to what it holds) and the list beside it; a folder opens on a press, and a file or folder Rig's rule allows can be
-// ticked and sent to the Recycle Bin on Rig's card, with Undo that puts each back. Duplicates: the same file in two or
-// three places, newest kept. Everything is read by the helper's worker as the person, so it shows only what they could
-// open; Windows', apps' and other accounts' folders are there to see but never ticked.
+// Finding big files, in a sheet on Storage: what fills a drive, folder by folder. A folder opens on a press, and a file or
+// folder Rig's rule allows can be ticked and sent to the Recycle Bin on Rig's card, with Undo that puts each back.
+// Duplicates: the same file in two or three places, newest kept. Everything is read by the helper's worker as the person,
+// so it shows only what they could open; Windows', apps' and other accounts' folders are there to see but never ticked.
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { bytesText, dupeWaste, keptShort, parentPath, pathCrumbs, RECYCLE_MAX, type DupeGroup, type DupeRead, type HelperStep, type SpaceEntry, type SpaceFolder } from "@rig/core";
 import { ReadFailed, readValue, useAt, useRead } from "../../reads";
 import { useActions, useAppSelector } from "../../state";
@@ -12,9 +11,7 @@ import { useHere } from "../logs/Recorder";
 import { ClearCard } from "./ClearCard";
 import { OpenButton, OpenCard } from "../../components/InPlace";
 import { Loading } from "../../components/Loading";
-
-export const BIGGEST_ID = "biggest-on-drive";
-
+import { arrowKeys } from "../../components/modal";
 
 /** "2 years ago", "3 months ago", "today". */
 export function agoWords(ms: number | undefined, now = Date.now()): string | null {
@@ -28,67 +25,51 @@ export function agoWords(ms: number | undefined, now = Date.now()): string | nul
   return `${years === 1 ? "a year" : `${years} years`} ago`;
 }
 
-export interface Box { x: number; y: number; w: number; h: number; i: number }
-
-/**
- * A squarified map: each value gets a rectangle in a w by h box with an area in proportion to it, kept as close to square
- * as it can (Bruls, Huizing and van Wijk). Values biggest first; zero and negative values get none.
- */
-export function squarify(values: number[], w: number, h: number): Box[] {
-  const items = values.map((v, i) => ({ v: Math.max(0, v), i })).filter((x) => x.v > 0);
-  const total = items.reduce((n, x) => n + x.v, 0);
-  if (!total || w <= 0 || h <= 0) return [];
-  const scale = (w * h) / total;
-  const out: Box[] = [];
-  let x = 0, y = 0, rw = w, rh = h;
-  let row: { v: number; i: number }[] = [];
-  const worst = (r: { v: number }[], side: number) => {
-    const s = r.reduce((n, a) => n + a.v * scale, 0);
-    const max = Math.max(...r.map((a) => a.v * scale)), min = Math.min(...r.map((a) => a.v * scale));
-    return Math.max((side * side * max) / (s * s), (s * s) / (side * side * min));
-  };
-  const lay = (r: { v: number; i: number }[]) => {
-    const s = r.reduce((n, a) => n + a.v * scale, 0);
-    if (rw >= rh) {
-      const cw = s / rh;
-      let cy = y;
-      for (const a of r) { const ch = (a.v * scale) / cw; out.push({ x, y: cy, w: cw, h: ch, i: a.i }); cy += ch; }
-      x += cw; rw -= cw;
-    } else {
-      const ch = s / rw;
-      let cx = x;
-      for (const a of r) { const cw = (a.v * scale) / ch; out.push({ x: cx, y, w: cw, h: ch, i: a.i }); cx += cw; }
-      y += ch; rh -= ch;
-    }
-  };
-  for (const it of items) {
-    const side = Math.min(rw, rh);
-    if (row.length === 0 || worst([...row, it], side) <= worst(row, side)) row.push(it);
-    else { lay(row); row = [it]; }
-  }
-  if (row.length) lay(row);
-  return out;
-}
-
 const fileName = (p: string) => p.split("\\").filter(Boolean).pop() ?? p;
 const folderOf = (p: string) => p.slice(0, Math.max(3, p.lastIndexOf("\\")));
 
-export function Biggest() {
+/** The drives whose folders can be looked through from here: this PC's own, in the Rig app. */
+export function useBigDrives(): string[] {
   const { client } = useActions();
   const here = useHere();
   const drives = useAppSelector((c) => c.pc.drives, Object.is);
-  const letters = [...new Set((drives ?? []).filter((d) => !d.external && !d.blank).flatMap((d) => d.volumes.map((v) => v.match(/^([A-Z]):/i)?.[1]?.toUpperCase()).filter((l): l is string => !!l)))].sort();
-  const system = drives?.find((d) => d.system)?.volumes[0]?.match(/^([A-Z]):/i)?.[1]?.toUpperCase() ?? letters[0] ?? "C";
-  const [path, setPath] = useState(`${system}:\\`);
+  if (!here || !client.spaceFolder) return [];
+  return [...new Set((drives ?? []).filter((d) => !d.external && !d.blank && d.optane !== "module").flatMap((d) => d.volumes.map((v) => v.match(/^([A-Z]):/i)?.[1]?.toUpperCase()).filter((l): l is string => !!l)))].sort();
+}
+
+/** The Find big files sheet: what's biggest, folder by folder, and the files kept twice. */
+export function BigFiles({ start }: { /** The drive to open on; Windows' own otherwise. */ start?: string }) {
+  const { client } = useActions();
+  const [view, setView] = useState<"biggest" | "twice">("biggest");
+  const canSend = useCanSend();
+  if (!canSend || !client.duplicates) return <div className="st-body"><Biggest start={start} /></div>;
+  return (
+    <div className="st-body">
+      <div className="tabs st-tabs" role="tablist" aria-label="Find big files" onKeyDown={arrowKeys("tab")}>
+        {([["biggest", "Biggest"], ["twice", "Duplicates"]] as const).map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} onClick={() => setView(v)}>{l}</button>)}
+      </div>
+      {/* Both stay, so what was ticked in one is still ticked after a look at the other. */}
+      <div role="tabpanel" aria-label="Biggest" hidden={view !== "biggest"}><Biggest start={start} /></div>
+      <div role="tabpanel" aria-label="Duplicates" hidden={view !== "twice"}><Duplicates /></div>
+    </div>
+  );
+}
+
+function useCanSend() {
+  const { client } = useActions();
+  return useHere() && !!client.previewStep && !!client.applyStep && client.caps.applyChanges;
+}
+
+function Biggest({ start }: { start?: string }) {
+  const { client } = useActions();
+  const letters = useBigDrives(), canSend = useCanSend();
+  const system = useAppSelector((c) => c.pc.drives?.find((d) => d.system)?.volumes[0]?.match(/^([A-Z]):/i)?.[1]?.toUpperCase()) ?? letters[0] ?? "C";
+  const [path, setPath] = useState(`${start && letters.includes(start) ? start : system}:\\`);
   const [picked, setPicked] = useState<Map<string, number>>(new Map());
   const [card, setCard] = useState<HelperStep | null>(null);
-  const can = here && !!client.spaceFolder;
-  const canSend = can && !!client.previewStep && !!client.applyStep && client.caps.applyChanges;
-
   // Each folder's sizes are kept, so going back up shows them at once.
-  const from = useRead<SpaceFolder>(`space:${path}`, can && ((id) => client.spaceFolder!(id, path)), { onChange: false });
-
-  if (!can || !letters.length) return null;
+  const from = useRead<SpaceFolder>(`space:${path}`, letters.length > 0 && ((id) => client.spaceFolder!(id, path)), { onChange: false });
+  if (!letters.length) return null;
   const go = (to: string) => { setPath(to); setCard(null); };
   const flip = (e: SpaceEntry) => {
     // An open card is for the picks it was opened with.
@@ -101,93 +82,51 @@ export function Biggest() {
   };
   const read = readValue(from);
   const pickedBytes = [...picked.values()].reduce((n, b) => n + b, 0);
+  const rest = read ? read.entries.length - Math.min(20, read.entries.length) + (read.rest?.count ?? 0) : 0;
   return (
-    <section className="card fs bg-card" id={BIGGEST_ID} aria-labelledby="bg-h">
-      <div className="fs-top">
-        <div className="fs-head">
-          <h2 id="bg-h" className="fs-label">Biggest on this drive</h2>
-          <p className="fs-big">{read ? <>{pathCrumbs(read.path).pop()![0]} holds <span className="n">{bytesText(read.bytes)}</span>{read.partial ? " or more" : ""}</> : "What fills each folder"}</p>
+    <section className="bg" aria-label="Biggest on this drive">
+      {letters.length > 1 && (
+        <div className="bg-drives" role="group" aria-label="Drive">
+          {letters.map((l) => <button key={l} type="button" className={`btn sm${path.startsWith(`${l}:`) ? " is-on" : ""}`} aria-pressed={path.startsWith(`${l}:`)} onClick={() => go(`${l}:\\`)}>{l}:</button>)}
         </div>
-        {letters.length > 1 && (
-          <div className="bg-drives" role="group" aria-label="Drive">
-            {letters.map((l) => <button key={l} type="button" className={`btn sm${path.startsWith(`${l}:`) ? " is-on" : ""}`} aria-pressed={path.startsWith(`${l}:`)} onClick={() => go(`${l}:\\`)}>{l}:</button>)}
-          </div>
-        )}
-      </div>
+      )}
       <ol className="bg-crumbs" aria-label="Where you are">
         {pathCrumbs(path).map(([name, to], i, all) => (
-          <li key={to}>{i === all.length - 1 ? <span aria-current="location">{name}</span> : <button type="button" onClick={() => go(to)}>{name}</button>}</li>
+          <li key={to}>{i === all.length - 1 ? <span aria-current="location">{name}{read && <span className="num faint">{` ${bytesText(read.bytes)}${read.partial ? " or more" : ""}`}</span>}</span> : <button type="button" onClick={() => go(to)}>{name}</button>}</li>
         ))}
       </ol>
       {from.state === "reading" && <Loading className="fs-tip">{`Sizing what's in ${fileName(path) || path}… big folders take up to half a minute.`}</Loading>}
       <ReadFailed read={from} what="this folder" />
       {from.state === "failed" && parentPath(path) && <p className="fs-note"><button className="f-link" type="button" onClick={() => go(parentPath(path)!)}>Back up</button></p>}
-      {read && <FolderMap read={read} picked={picked} onOpen={go} onFlip={flip} />}
       {read && (
-        <ul className="bg-list" aria-label={`What's in ${pathCrumbs(read.path).pop()![0]}`}>
+        <ul className={`bg-list${canSend && read.entries.slice(0, 20).some((e) => !e.kept && !e.denied) ? " has-ticks" : ""}`} aria-label={`What's in ${pathCrumbs(read.path).pop()![0]}`}>
           {read.entries.slice(0, 20).map((e) => <EntryRow key={e.path} e={e} most={read.entries[0]?.bytes ?? 1} on={picked.has(e.path)} canSend={canSend} full={picked.size >= RECYCLE_MAX} onOpen={() => go(e.path)} onFlip={() => flip(e)} />)}
-          {(read.entries.length > 20 || read.rest) && (
-            <li className="bg-row"><span /><span className="bg-meta">{`And ${read.entries.length - Math.min(20, read.entries.length) + (read.rest?.count ?? 0)} smaller ones`}</span><span /><span className="num bg-gb faint">{bytesText(read.entries.slice(20).reduce((n, e) => n + e.bytes, 0) + (read.rest?.bytes ?? 0))}</span></li>
+          {rest > 0 && (
+            <li className="bg-row"><span className="bg-meta">{`And ${rest} smaller ones`}</span><span className="num bg-gb faint">{bytesText(read.entries.slice(20).reduce((n, e) => n + e.bytes, 0) + (read.rest?.bytes ?? 0))}</span></li>
           )}
         </ul>
       )}
+      {read && canSend && read.entries.some((e) => e.kept) && <p className="faint fs-tip">What has no tick belongs to Windows or an app, so Rig leaves it.</p>}
       {canSend && (picked.size > 0 || card) && (
         <div className="bg-go">
           <OpenButton id="bg-card" className="btn primary" open={!!card} onToggle={() => setCard(card ? null : { kind: "native", op: { name: "recycle", action: "send", paths: [...picked.keys()] } })}>
             {`Send ${picked.size} to the Recycle Bin, ${bytesText(pickedBytes)}…`}
           </OpenButton>
           {!card && <button className="f-link" type="button" onClick={() => setPicked(new Map())}>Clear picks</button>}
-          <span className="faint">They wait in the Recycle Bin, so you can put them back until you empty it.</span>
+          <span className="faint">You can put them back until you empty the Recycle Bin.</span>
         </div>
       )}
       {card && (
-        <OpenCard id="bg-card"><ClearCard step={card} why="You picked these on the storage map's Biggest on this drive."
+        <OpenCard id="bg-card" className="dc-card"><ClearCard step={card} why="You picked these in Storage's Find big files."
           steps={["Open File Explorer and go to each one.", "Select it and press Delete. It goes to the Recycle Bin."]}
           onDone={() => { setPicked(new Map()); from.again(); }} onClose={() => setCard(null)} /></OpenCard>
       )}
-      {canSend && client.duplicates && <Duplicates />}
     </section>
   );
 }
 
-/** The folder as a map: a block per child sized to what it holds. A folder opens on a press; a file can be ticked. */
-function FolderMap({ read, picked, onOpen, onFlip }: { read: SpaceFolder; picked: Map<string, number>; onOpen: (path: string) => void; onFlip: (e: SpaceEntry) => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(640);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(200, e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const H = 220;
-  const shown = read.entries.filter((e) => e.bytes > 0).slice(0, 24);
-  const restBytes = read.entries.slice(24).reduce((n, e) => n + e.bytes, 0) + (read.rest?.bytes ?? 0);
-  const values = [...shown.map((e) => e.bytes), restBytes];
-  const boxes = squarify(values, w, H);
-  const total = values.reduce((n, v) => n + v, 0) || 1;
-  return (
-    <div ref={box} className="bg-map" role="img" aria-label={`Map of ${pathCrumbs(read.path).pop()![0]}: ${shown.slice(0, 3).map((e) => `${e.name} ${bytesText(e.bytes)}`).join(", ")}`}>
-      {boxes.map((b) => {
-        const e = shown[b.i];
-        const share = values[b.i] / total;
-        const tone = e ? (share > 0.25 ? 0 : share > 0.1 ? 1 : share > 0.03 ? 2 : 3) : 3;
-        const big = b.w > 70 && b.h > 34;
-        const style = { left: b.x, top: b.y, width: b.w, height: b.h };
-        if (!e) return <div key="rest" className="bg-block t3" style={style} title={`Smaller ones, ${bytesText(restBytes)}`} aria-hidden="true">{big && <><b>Smaller ones</b><span>{bytesText(restBytes)}</span></>}</div>;
-        const folder = e.kind === "folder" && !e.denied;
-        return (
-          <div key={e.path} aria-hidden="true" title={`${e.name}, ${bytesText(e.bytes)}${e.kept ? ` (${e.kept})` : ""}`}
-            className={`bg-block t${tone}${folder ? " is-folder" : ""}${e.kept ? " is-kept" : ""}${picked.has(e.path) ? " is-picked" : ""}`} style={style}
-            onClick={() => (folder ? onOpen(e.path) : !e.kept && onFlip(e))}>
-            {big && <><b>{e.name}</b><span>{bytesText(e.bytes)}{e.partial ? "+" : ""}</span></>}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+/** Rig's plain reason for the folders Windows and apps keep. It's said once under the list, not on every row. */
+const PLAIN = "Windows' or an app's: Rig leaves it";
 
 function EntryRow({ e, most, on, canSend, full, onOpen, onFlip }: { e: SpaceEntry; most: number; on: boolean; canSend: boolean; full: boolean; onOpen: () => void; onFlip: () => void }) {
   const folder = e.kind === "folder" && !e.denied;
@@ -196,13 +135,13 @@ function EntryRow({ e, most, on, canSend, full, onOpen, onFlip }: { e: SpaceEntr
   const tickable = canSend && !e.kept && !e.denied;
   return (
     <li className="bg-row">
-      {tickable ? <input type="checkbox" checked={on} disabled={!on && full} onChange={onFlip} aria-label={`Pick ${e.name}`} /> : <span />}
+      {tickable ? <input type="checkbox" checked={on} disabled={!on && full} onChange={onFlip} aria-label={`Pick ${e.name}`} /> : null}
       <span className="bg-name">
         {folder ? <button type="button" onClick={onOpen} aria-label={`Open ${e.name}`}>{e.name}</button> : <b>{e.name}</b>}
-        {e.kept ? <span className="bg-meta kept" title={e.kept}>{keptShort(e)}</span> : meta && <span className="bg-meta">{meta}</span>}
+        {e.kept && keptShort(e) !== PLAIN ? <span className="bg-meta" title={e.kept}>{keptShort(e)}</span> : meta && <span className="bg-meta">{meta}</span>}
       </span>
-      <span className="bg-size"><span className="cl-bar" aria-hidden="true"><i style={{ width: `${Math.max(2, (e.bytes / Math.max(1, most)) * 100)}%` }} /></span></span>
       <span className="num bg-gb">{e.partial ? "At least " : ""}{bytesText(e.bytes)}</span>
+      <span className="cl-bar" aria-hidden="true"><i style={{ width: `${Math.max(1, (e.bytes / Math.max(1, most)) * 100)}%` }} /></span>
     </li>
   );
 }
@@ -242,9 +181,8 @@ function Duplicates() {
     setChosen((m) => new Map(m).set(p, !picked.has(p)));
   };
   return (
-    <div className="dp" role="group" aria-labelledby="dp-h">
+    <div className="dp" role="group" aria-label="Duplicates">
       <div className="dp-head">
-        <h3 id="dp-h">Duplicates</h3>
         {read && read.groups.length > 0 && <span className="faint">{`${read.groups.length} ${read.groups.length === 1 ? "set" : "sets"}, ${bytesText(dupeWaste(read.groups))} in extra copies`}</span>}
       </div>
       {from.state === "off" && (
@@ -270,7 +208,7 @@ function Duplicates() {
             </div>
           )}
           {card && (
-            <OpenCard id="dp-card"><ClearCard step={card} why="You picked these extra copies in the storage map's Duplicates."
+            <OpenCard id="dp-card" className="dc-card"><ClearCard step={card} why="You picked these extra copies in Storage's Duplicates."
               steps={["Open File Explorer and go to each copy.", "Select it and press Delete. It goes to the Recycle Bin."]}
               onDone={(apply) => { if (apply.outcome === "applied") from.again(); }} onClose={() => setCard(null)} /></OpenCard>
           )}
