@@ -1253,7 +1253,9 @@ export function createScene(
     for (const e of mine) _box.union(_part.setFromObject(e.obj));
     if (alone) { soloOutline(mine.map((e) => e.obj)); applyOpen(); }
     _box.getBoundingSphere(_sphere);
-    let dir = side?.clone() ?? camera.position.clone().sub(controls.target).normalize();
+    // Framed again before the camera has arrived (the card changed size), it's from the side it's on its way to.
+    const [eye, at] = camAnim?.look ? [camAnim.to, camAnim.look.to] : [camera.position, controls.target];
+    let dir = side?.clone() ?? eye.clone().sub(at).normalize();
     // Alone, the part fills the stage by its own size, so a small drive shows as large as a graphics card;
     // the camera may come as close as it needs. In the PC, small parts keep a floor so the view doesn't dive in.
     // A tower's motherboard opens in its own close-up, which shows the board face on and filling the view:

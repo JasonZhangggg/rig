@@ -63,7 +63,8 @@ function drawnAt(part: string, pc = atlas, first: string[] = []) {
   const view = createScene(host);
   view.setPC(pc, sceneTheme);
   advance(200);
-  for (const p of [...first, part]) { view.select(p); advance(3000); }
+  // The page frames it once more as its card takes its size, before the camera has moved.
+  for (const p of [...first, part]) { view.select(p); view.resetView(); advance(3000); }
   const { scene, camera } = gl.last as { scene: ThreeModule.Scene; camera: ThreeModule.PerspectiveCamera };
   const shown = (o: ThreeModule.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   let ink = 0;
