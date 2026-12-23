@@ -12,14 +12,14 @@ import type { SleepLog } from "./sleeps";
 import { STABILITY, type HistoryPoint, type Issue } from "./model";
 import { isBlueScreen, oneEach, writtenAt } from "./oneEach";
 import { appOf, type PCEvent } from "./recordings";
-import { beforeStop, stopsMatter, stopsView } from "./stops";
+import { beforeStop, lasted, stopsMatter, stopsView, type CutTest } from "./stops";
 import { describeChange, memoryTest, type PCChange } from "./changes";
 import { machineWord } from "./machineWord";
 import { diskKey, driveName } from "./driveName";
 import { solderedMemory } from "./shop";
 import type { Inventory, Snapshot, SystemFacts } from "./telemetry";
 import { usesBasicDriver } from "./graphicsDriver";
-import { cardChip, cpuLimit, driveTemp, gpuHotSpot, gpuLimit, gpuLoad, gpuMemTemp, gpuTemp, hotSpotLimit, reached, gpuLimitKnown, HOT_MARGIN, hotFrom } from "./limits";
+import { cardChip, powerLimitOf, cpuLimit, driveTemp, gpuHotSpot, gpuLimit, gpuLoad, gpuMemTemp, gpuTemp, hotSpotLimit, reached, gpuLimitKnown, HOT_MARGIN, hotFrom } from "./limits";
 
 export interface Finding extends Issue { category: string; weight: number }
 
@@ -39,6 +39,10 @@ export interface HealthInput {
   holding?: ReadonlySet<string>;
   /** The busiest the processor has been in the last half minute, in percent, when readings are followed over time. */
   loadLately?: number;
+  /** A load test the PC turned off in (testRun.ts), for the shutdown it caused. */
+  cutTest?: CutTest | null;
+  /** The last time the graphics card's power limit was seen to change. */
+  limitChange?: { at: number; from: number } | null;
 }
 
 const MIN = 60_000;
@@ -465,7 +469,7 @@ function appCrashes({ inv }: HealthInput, events: readonly PCEvent[], fortnight:
         id: "app-crash-graphics", category: STABILITY, weight: 15, severity: "warn", part: "gpu", confidence: apps.length >= 2 || c ? "likely" : "possible",
         title: apps.length >= 2 ? `Games and apps crashed ${times(n)} in the graphics driver` : `${apps[0]} crashed ${times(n)} in the graphics driver`,
         body: [`Each crash was inside the graphics driver's own files (${file}), so the driver is the likely cause, not the ${apps.length >= 2 ? "apps" : "app"}.`, why ? why.body : "A clean install of the newest driver fixes most of these; remove any graphics overclock while you test."].join(" "),
-        evidence: [...evidence, ...(why ? [why.evidence] : [])],
+        evidence: [...evidence, ...(why ? [why.evidence] : [])], ...(c ? { hint: { change: c.type } } : {}),
         action: "Ask what to do", go: "chat", ask: `My games keep crashing in ${file}, which is the graphics driver. How do I fix it?`,
       });
       shown++;
@@ -551,13 +555,21 @@ function stability(input: HealthInput, now: number, add: Add) {
         ...(test ? [`Windows Memory Diagnostic on ${day(test.t)}: ${memoryTest(test) === "failed" ? "errors found" : "no errors"}`] : []),
         ...(why ? [why.evidence] : []),
       ],
+      hint: { ...(lead ? { points: lead } : {}), ...(change ? { change: change.type } : {}) },
       action: "Ask why", go: "chat", ask: `Windows crashed ${times(crashes.length)} recently${named.length ? ` (${[...new Set(named)].slice(0, 3).join(", ")})` : ""}. What's causing it?`,
     });
   }
 
   // Sudden power-offs, apart from the ones a blue screen caused.
-  const view = stopsView(events, { kind: inv.machine.kind, limits: { cpu: cpuLimit(inv.cpu.name, snap), gpu: gpuLim, gpuGuess }, history }, now);
-  if (view && now - view.stops[0].t < 14 * DAY) {
+  const limitNow = powerLimitOf(gpu?.limits);
+  const view = stopsView(events, { kind: inv.machine.kind, limits: { cpu: cpuLimit(inv.cpu.name, snap), gpu: gpuLim, gpuGuess }, history, test: input.cutTest, power: limitNow && { ...limitNow, ...(input.limitChange ? { changed: input.limitChange } : {}) } }, now);
+  if (view?.since.fixed) {
+    add({
+      id: "shutdowns-fixed", at: view.at, category: STABILITY, weight: 0, severity: "info", confidence: "likely", action: "See what changed", go: "events",
+      title: `No sudden shutdowns for ${view.since.days} days`, body: `${view.since.line} It turned off ${times(view.stops.length)} in the weeks before that. Rig says so here if it happens again.`,
+      evidence: [`The last one was on ${day(view.stops[0].t)}`],
+    });
+  } else if (view && now - view.stops[0].t < 14 * DAY) {
     const offs = view.stops, n = offs.length;
     const word = machineWord(inv.machine.kind);
     const known = offs.map((e) => beforeStop(history, e.t, from)).filter((s): s is NonNullable<typeof s> => !!s);
@@ -566,7 +578,16 @@ function stability(input: HealthInput, now: number, add: Add) {
     // What to check, in order, is on the Events page, where the stops themselves are.
     const look = { category: STABILITY, at: view.at, action: "See what to check", go: "events" as const };
     const counted = `${n} sudden shutdown${n === 1 ? "" : "s"} in 30 days, the last on ${day(offs[0].t)}`;
-    if (hot.length) {
+    const cut = input.cutTest && offs.find((e) => Math.abs(writtenAt(e) - input.cutTest!.at) <= 15 * MIN) ? input.cutTest : null;
+    if (cut && !hot.length) {
+      const tested = { cpu: "processor", gpu: "graphics card", both: "load" }[cut.target];
+      add({
+        ...look, id: "shutdowns-test", weight: 35, severity: "bad", part: inv.machine.kind === "tower" ? "psu" : undefined, confidence: "likely",
+        title: `The ${word} turned off ${lasted(cut.ranFor)} into the ${tested} test`,
+        body: `${cut.hottest != null ? `Nothing was hot: ${cut.hottest}°C at most. ` : ""}That points at power: ${inv.machine.kind === "laptop" ? "a charger that can't keep up, or a worn battery" : "a power supply that can't keep up, or a loose power cable"}. ${view.steps[0].title} first.`,
+        evidence: [counted, `Rig's load test had run for ${lasted(cut.ranFor)}`],
+      });
+    } else if (hot.length) {
       const part = hot.filter((s) => s.hot === "graphics card").length >= hot.length / 2 ? "graphics card" : "processor";
       add({
         ...look, id: "shutdowns-hot", weight: 35, severity: "bad", part: part === "graphics card" ? "gpu" : "cpu", confidence: "likely",
@@ -589,7 +610,7 @@ function stability(input: HealthInput, now: number, add: Add) {
       add({
         ...look, id: "shutdowns", weight: often ? 30 : 20, severity: often ? "bad" : "warn", confidence: "possible",
         title: view.title,
-        body: [...view.says, `Check ${view.steps[0].id === "power" ? (inv.machine.kind === "laptop" ? "the charger" : "the power lead and power supply") : "the power"} first.`].join(" "),
+        body: [...view.says, `${view.steps[0].title} first.`].join(" "),
         evidence: [counted, known.some((s) => s.unsure) ? "The graphics card was warm before one of them, and Rig doesn't know its exact limit" : known.length ? "Temperatures were normal before each one Rig has history for" : "Rig has no readings from just before them"],
       });
     }
@@ -617,7 +638,7 @@ function stability(input: HealthInput, now: number, add: Add) {
           : cool > hot
           ? "The card wasn't hot when they happened, so the driver itself or an overclock is more likely. A clean driver install, and removing any overclock, fixes most of these."
           : "A clean driver install fixes most of these. If they keep coming, Rig can record what the card does next time.",
-      evidence: [`${resets.length} driver resets in 7 days`, ...(hot + cool ? [`${hot} while the card was hot, ${cool} while it was cool`] : []), ...(why ? [why.evidence] : [])],
+      evidence: [`${resets.length} driver resets in 7 days`, ...(hot + cool ? [`${hot} while the card was hot, ${cool} while it was cool`] : []), ...(why ? [why.evidence] : [])], ...(change ? { hint: { change: change.type } } : {}),
       action: "Ask what to do", go: "chat", ask: "My graphics driver keeps crashing and recovering. How do I fix it?",
     });
   }
@@ -673,11 +694,19 @@ export function diagnose(input: HealthInput, add: Add) {
   for (const f of slowChecks(input, now)) add(f);
 }
 
+/** A drive that may be failing, from its own health and from what Windows logged, for the alert about it. A hot or worn one has an alert of its own. */
+export function driveTrouble(input: HealthInput): Finding[] {
+  const found: Found[] = [];
+  drives(input, (f) => found.push(f));
+  if (input.events) found.push(...slowChecks(input, input.now ?? input.snap?.at ?? Date.now()).filter((f) => f.id === "disk-errors"));
+  return found.filter((f) => f.severity === "bad" && !f.id.startsWith("disk-hot-"));
+}
+
 /** How long the checks over days of history and weeks of Windows events may reuse their answer while nothing they read changed. */
 export const SLOW_CHECKS_MS = 60_000;
 
 type Found = Parameters<Add>[0];
-interface SlowEntry { inv: HealthInput["inv"]; events: HealthInput["events"]; history: HealthInput["history"]; length: number; last: number | undefined; lim: number; at: number; found: Found[] }
+interface SlowEntry { inv: HealthInput["inv"]; events: HealthInput["events"]; history: HealthInput["history"]; length: number; last: number | undefined; lim: number; cut: number | undefined; moved: number | undefined; at: number; found: Found[] }
 const slow = new WeakMap<object, SlowEntry>();
 
 /**
@@ -690,10 +719,10 @@ function slowChecks(input: HealthInput, now: number): Found[] {
   const lim = cpuLimit(inv.cpu.name, input.snap);
   const key = events ?? history ?? inv;
   const e = slow.get(key);
-  if (e && e.inv === inv && e.events === events && e.history === history && e.length === (history?.length ?? 0) && e.last === history?.[history.length - 1]?.t && e.lim === lim && now >= e.at && now - e.at < SLOW_CHECKS_MS) return e.found;
+  if (e && e.inv === inv && e.events === events && e.history === history && e.length === (history?.length ?? 0) && e.last === history?.[history.length - 1]?.t && e.lim === lim && e.cut === input.cutTest?.at && e.moved === input.limitChange?.at && now >= e.at && now - e.at < SLOW_CHECKS_MS) return e.found;
   const found: Found[] = [];
   restingHeat(input, now, (f) => found.push(f));
   stability(input, now, (f) => found.push(f));
-  slow.set(key, { inv, events, history, length: history?.length ?? 0, last: history?.[history.length - 1]?.t, lim, at: now, found });
+  slow.set(key, { inv, events, history, length: history?.length ?? 0, last: history?.[history.length - 1]?.t, lim, cut: input.cutTest?.at, moved: input.limitChange?.at, at: now, found });
   return found;
 }

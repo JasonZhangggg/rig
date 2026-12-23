@@ -94,10 +94,10 @@ describe("a sudden shutdown", () => {
     expect(list.map(eventTitle)).toEqual(["Windows crashed (blue screen)"]);
   });
 
-  it("says what to check in order: power first, then sleep, any overclock, memory, heat, drivers and the BIOS", () => {
+  it("says what to check in order: power first, then sleep, any overclock, load, memory, heat, drivers and the BIOS", () => {
     const events = cleanEvents(WINDOWS);
     const v = stopsView(events, { kind: "tower", limits: { cpu: 100, gpu: 93 }, history: BOOTS.slice(3).map(([t]) => ({ t: t - 10 * MIN, cpu: 48, gpu: 54, busy: false })) }, NOW)!;
-    expect(v.steps.map((s) => s.id)).toEqual(["power", "sleep", "overclock", "memory", "heat", "driver", "bios"]);
+    expect(v.steps.map((s) => s.id)).toEqual(["power", "sleep", "overclock", "load", "memory", "heat", "driver", "bios"]);
     expect(v.steps.find((s) => s.id === "heat")!.detail).toBe("Rig has readings from just before 2 of the 5, 54°C at most, so heat doesn't look like the cause.");
     const laptop = stopsView(events, { kind: "laptop", limits: {} }, NOW)!;
     expect(laptop.steps.slice(0, 2).map((s) => s.id)).toEqual(["power", "battery"]);

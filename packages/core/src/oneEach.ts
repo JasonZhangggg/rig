@@ -82,9 +82,44 @@ export function oneEach(events: readonly PCEvent[]): PCEvent[] {
 /** When Windows last wrote about an event: for a stop, when it next started. It stays the same whichever of Rig's sources had it. */
 export const writtenAt = (e: PCEvent) => Math.max(e.t, Number(e.facts?.restarted) || 0, ...(e.also ?? []).map((a) => a.t));
 
-/** The sudden stops with no blue screen in the days before `now`, newest first. */
-export const suddenStops = (events: readonly PCEvent[], now: number, days: number): PCEvent[] =>
+/** Every sudden stop with no blue screen in the days before `now`, newest first, the ones the person explained too. */
+export const everyStop = (events: readonly PCEvent[], now: number, days: number): PCEvent[] =>
   oneEach(events).filter((e) => e.kind === "shutdown" && e.t <= now && now - e.t < days * 24 * HOUR);
+
+/** The ones nobody has explained: what's counted, and what Rig looks for a cause of. */
+export const suddenStops = (events: readonly PCEvent[], now: number, days: number): PCEvent[] =>
+  everyStop(events, now, days).filter((e) => !explainedAs(e));
+
+// ----- What the person says a stop was -----
+
+/** Why a sudden stop needs no cause: the person held the button in, or the power went out. */
+export type StopReason = "button" | "power";
+/** What the person said, by when Windows wrote about each stop (writtenAt). */
+export type StopsExplained = Record<string, StopReason>;
+export const EXPLAINED_WORDS: Record<StopReason, string> = { button: "You held the power button.", power: "The power went out." };
+
+export const explainedAs = (e: PCEvent): StopReason | null => (e.facts?.explained === "button" || e.facts?.explained === "power" ? e.facts.explained : null);
+/** The same stop read from another log can be written a few minutes off. */
+const SAME_STOP_MS = 10 * MIN;
+const saidFor = (said: StopsExplained, e: PCEvent) => Object.entries(said).find(([at]) => Math.abs(Number(at) - writtenAt(e)) <= SAME_STOP_MS);
+
+/** The list with what the person said on each stop it's about. Takes a list that's already one row per thing (oneEach). */
+export function withExplained(events: PCEvent[], said: StopsExplained): PCEvent[] {
+  if (!Object.keys(said).length) return events;
+  return events.map((e) => {
+    const why = e.kind === "shutdown" ? saidFor(said, e)?.[1] : undefined;
+    return why ? { ...e, facts: { ...e.facts, explained: why } } : e;
+  });
+}
+
+/** What was said with one stop's answer changed; null takes it back. Answers older than Windows keeps its log go. */
+export function explainStop(said: StopsExplained, at: number, why: StopReason | null, now: number): StopsExplained {
+  const kept = Object.fromEntries(Object.entries(said).filter(([t]) => Math.abs(Number(t) - at) > SAME_STOP_MS && now - Number(t) < 60 * 24 * HOUR));
+  return why ? { ...kept, [at]: why } : kept;
+}
+
+/** What was kept on disk, only what fits. */
+export const cleanExplained = (raw: unknown): StopsExplained => Object.fromEntries(Object.entries(raw && typeof raw === "object" ? raw : {}).filter((x): x is [string, StopReason] => Number(x[0]) > 0 && (x[1] === "button" || x[1] === "power")));
 
 /** What Windows or Rig's recorder says the PC was doing as it stopped: going to sleep or asleep, or its power button held in. */
 export function stopDuring(e: PCEvent): "sleep" | "button" | null {
@@ -93,4 +128,4 @@ export function stopDuring(e: PCEvent): "sleep" | "button" | null {
 }
 
 /** The same in a sentence, for a row about the stop. Empty when neither says. */
-export const stopNote = (e: PCEvent) => ({ sleep: "It was going to sleep or asleep at the time.", button: "The power button was held in.", none: "" })[stopDuring(e) ?? "none"];
+export const stopNote = (e: PCEvent) => (explainedAs(e) ? EXPLAINED_WORDS[explainedAs(e)!] : { sleep: "It was going to sleep or asleep at the time.", button: "The power button was held in.", none: "" }[stopDuring(e) ?? "none"]);
