@@ -48,6 +48,8 @@ export interface StepCardProps {
    * and the paths, what Rig read and the scripts wait closed under Technical details. Every step of the card is the same.
    */
   tidy?: boolean;
+  /** One of Rig's recipes in a set the person opened: a short row with what it does, the same on every page. */
+  row?: boolean;
 }
 
 type Ready = Extract<PreviewReply, { outcome: "ready" }>;
@@ -301,7 +303,7 @@ function Body({ look, ready, tainted, retry, risk, undo, noUndo, tidy, saved, te
     <>
       {/* The plain sentence first; the paths and values it touches come after it. */}
       {tainted && <OutsideText />}
-      <div className="cc-facts">{look.says}</div>
+      {look.says && <div className="cc-facts">{look.says}</div>}
       <GlanceFrame label={look.whatLabel} what={look.what(ready)} risk={risk} undo={undo} noUndo={noUndo} />
       <div className="cc-facts">
         {look.checked?.(ready)}
@@ -369,46 +371,57 @@ function AmberCard(p: TierProps) {
  * Tier 2, for one of Rig's recipes the person opened from a button of the app's, like Storage Sense: one line with the
  * setting, its value now and after, and when it takes effect, with the buttons beside it. Undo is said only when it
  * can't put everything back. Everything Rig read and the scripts it runs open under "Show what runs". Approve wakes up
- * a moment after the read, so a double press can't apply.
+ * a moment after the read, so a double press can't apply. In a set (`row`) it also says what the change does, and one
+ * that sets more than one value shows what runs before it can be applied, as it does on a card of its own.
  */
 function PlainCard(p: TierProps & { recipe: RecipeStep }) {
   const [armed, setArmed] = useState(false);
   const [runs, setRuns] = useState(false);
   const [busy, run] = useBusy();
   const runsId = useId();
+  const review = !recipeSetting(p.recipe);
+  const live = !!p.ready && (!review || runs);
   useEffect(() => {
     setArmed(false);
-    if (!p.ready) return;
+    if (!live) return;
     const t = setTimeout(() => setArmed(true), 500);
     return () => clearTimeout(t);
-  }, [p.ready]);
+  }, [live, p.ready]);
   const [touch] = (p.step as Extract<HelperStep, { kind: "command" }>).cmd.touches;
   const read = p.ready?.touches.find((t) => touch && key(t.touch) === key(touch));
-  const s = recipeSetting(p.recipe, read ? read.value : undefined)!;
-  const now = !p.ready ? "Not read yet" : s.now ?? "Rig didn't read this";
+  const s = recipeSetting(p.recipe, read ? read.value : undefined);
+  const now = !p.ready ? "Not read yet" : s?.now ?? "Rig didn't read this";
   const own = recipeOf(p.recipe.id);
-  const act = s.turn === "on" ? "Turn on" : s.turn === "off" ? "Turn off" : "Apply";
+  const act = s?.turn === "on" ? "Turn on" : s?.turn === "off" ? "Turn off" : "Apply";
   const when = p.waitsFor ? (p.waitsFor.failed ? `${p.waitsFor.label} didn't go through, so this one won't run.` : `Apply ${p.waitsFor.label} first.`)
     : own ? takesEffectWords(own).replace(/\.$/, "") : null;
+  const show = <button type="button" className="linkish cc-row-link" aria-expanded={runs} aria-controls={runsId} onClick={() => setRuns(!runs)}>Show what runs</button>;
+  // In a set there's one row after another, so none of their buttons is filled, and what runs opens from beside them.
+  const below = p.row && p.canApply, main = `btn sm${p.row ? "" : " primary"}`;
   return (
     <section className="proposal step-card t2 cc-row" aria-label={p.look.title}>
       <div className="cc-row-line">
         <div className="cc-row-text">
           <div className="cc-row-title"><h3>{p.look.title}</h3>{p.place && <span className="faint cc-place">{p.place}</span>}</div>
+          {p.row && <p className="cc-row-does">{p.look.does}</p>}
           <p className="cc-row-sub">
-            <span className="cc-row-change">
-              <span className="sr-only">Now: </span><span className="cc-row-now">{now}</span>
-              <span className="cc-arrow" aria-hidden="true"> → </span>
-              <span className="sr-only">, after: </span><b>{s.after}</b>
-            </span>
+            {s && (
+              <span className="cc-row-change">
+                <span className="sr-only">Now: </span><span className="cc-row-now">{now}</span>
+                <span className="cc-arrow" aria-hidden="true"> → </span>
+                <span className="sr-only">, after: </span><b>{s.after}</b>
+              </span>
+            )}
             {when && <span>{when}</span>}
-            <button type="button" className="linkish cc-row-link" aria-expanded={runs} aria-controls={runsId} onClick={() => setRuns(!runs)}>Show what runs</button>
+            {!below && show}
           </p>
         </div>
         {p.canApply && (
           <div className="cc-row-acts">
+            {below && show}
             <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onDecline}>Not now</button>
-            {!p.waitsFor && (p.ready ? <button className="btn primary sm" type="button" disabled={!armed || busy} onClick={() => run(p.onApply)}>{busy ? "Applying…" : act}</button> : <ReadFirst busy={busy} again={!!p.retry} onRead={() => run(p.onRead)} />)}
+            {!p.waitsFor && (p.ready && !live ? <button className={main} type="button" onClick={() => setRuns(true)}>Review</button>
+              : p.ready ? <button className={main} type="button" disabled={!armed || busy} onClick={() => run(p.onApply)}>{busy ? "Applying…" : act}</button> : <ReadFirst busy={busy} again={!!p.retry} onRead={() => run(p.onRead)} />)}
           </div>
         )}
       </div>
@@ -418,7 +431,7 @@ function PlainCard(p: TierProps & { recipe: RecipeStep }) {
       {p.retry && <p className="cc-note" role="status">{p.retry}</p>}
       {!p.canApply && <p className="cc-note faint">Changes are made in the Rig app on {p.pcName}. Open Rig there to apply this.</p>}
       <div id={runsId} className="cc-row-runs" hidden={!runs}>
-        <Body {...p} {...p.look.amber} tainted={false} retry={undefined} />
+        <Body {...p} {...p.look.amber} look={p.row ? { ...p.look, says: null } : p.look} tainted={false} retry={undefined} />
         <p className="faint cc-note">{p.look.exact}</p>
         {p.look.folds(true)}
       </div>
@@ -597,7 +610,7 @@ function HelperCard(p: HelperCardProps) {
   const verdict = p.preview?.verdict ?? checkStep(p.step, { tainted: !!p.tainted, looks: p.looks, byPerson: p.byPerson });
   if (p.step.kind === "native" && !knownNative(p.step.op)) return <RefusedCard step={p.step} verdict={newerKind} place={p.place} onSteps={p.onSteps} />;
   const look = lookOf(p.step, verdict, p.pcName, p.word ?? "PC", p.looks, p.recipe, p.rigBuilt);
-  if (look && p.outcome && !back && !(p.declined && nothingRan)) return <DoneCard {...p} look={look} outcome={p.outcome} focus={pressed.current} />;
+  if (look && p.outcome && !back && !(p.declined && nothingRan)) return <DoneCard {...p} tidy={p.tidy || p.row} look={look} outcome={p.outcome} focus={pressed.current} />;
   if (verdict.status === "refused" || !look) return <RefusedCard step={p.step} verdict={verdict.status === "refused" ? verdict : refusal("This isn't a kind of change Rig makes.")} place={p.place} onSteps={p.onSteps} />;
   if (p.declined) {
     return (
@@ -612,9 +625,9 @@ function HelperCard(p: HelperCardProps) {
   if (verdict.tier !== 3 && p.tidy) {
     return <TidyCard {...p} look={look} verdict={verdict} ready={ready} retry={retry} onApply={() => { pressed.current = true; return p.onApply(); }} />;
   }
-  if (verdict.tier !== 3 && p.byPerson && p.recipe && recipeSetting(p.recipe)) {
+  if (verdict.tier !== 3 && p.byPerson && p.recipe && (p.row || recipeSetting(p.recipe))) {
     return <PlainCard {...p} recipe={p.recipe} look={look} verdict={verdict} ready={ready} retry={retry} onApply={() => { pressed.current = true; return p.onApply(); }} />;
   }
   const Card = verdict.tier === 3 ? RedCard : AmberCard;
-  return <Card {...p} look={look} verdict={verdict} ready={ready} retry={retry} onApply={() => { pressed.current = true; return p.onApply(); }} />;
+  return <Card {...p} tidy={p.tidy || p.row} look={look} verdict={verdict} ready={ready} retry={retry} onApply={() => { pressed.current = true; return p.onApply(); }} />;
 }

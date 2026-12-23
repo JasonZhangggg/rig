@@ -380,6 +380,45 @@ describe("Windows settings", () => {
     await waitFor(() => expect(changesOf(client)[0].status).toBe("undone"));
   });
 
+  // The same set was one line a change on Tune and a full card a change here, and only the full card said what it does.
+  it("shows a set the way Tune shows it: a short row a change, with what it does", async () => {
+    fast();
+    const rowsOf = async (name: string) => {
+      const set = within(await screen.findByRole("group", { name }));
+      await waitFor(() => expect(set.queryByText("Not read yet")).toBeNull());
+      return set.getAllByRole("region").map((r) => r.querySelector(".cc-row-text")!.textContent!);
+    };
+    await show(new DemoClient(), "demo-atlas", "windows");
+    await waitFor(() => expect(stateOf("Stop background apps").textContent).toBe("3 to change"));
+    press("Stop background apps");
+    const here = await rowsOf("Stop background apps");
+    expect(here).toHaveLength(3);
+    expect(here[0]).toContain("Edge opens a little slower, and will say it's managed by your organization.");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await act(async () => { location.hash = "tune"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    await screen.findByRole("heading", { level: 1, name: "Tune" });
+    press("Stop background apps");
+    expect(await rowsOf("Stop background apps")).toEqual(here);
+  });
+
+  it("shows what runs before a set's change that sets more than one value can be applied", async () => {
+    fast();
+    const client = await show(new DemoClient(), "demo-atlas", "windows");
+    const applied = vi.spyOn(client, "applyStep");
+    await waitFor(() => expect(stateOf("The usual changes").textContent).toMatch(/to change$/));
+    press("The usual changes");
+    const row = within(await screen.findByRole("region", { name: "Telemetry service" }));
+    const review = await row.findByRole("button", { name: "Review" });
+    expect(row.queryByRole("button", { name: "Apply" })).toBeNull();
+    fireEvent.click(review);
+    expect(row.getByText("How risky")).toBeTruthy();
+    const apply = row.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    await waitFor(() => expect(applied).toHaveBeenCalledTimes(1));
+  });
+
   it("offers the settings made on another of your computers, as a set to make here", async () => {
     fast();
     const client = await show();
