@@ -14,7 +14,7 @@ import {
 import { reducedMotion } from "../appearance";
 import { askAbout } from "../askAbout";
 import { dateText } from "../dateText";
-import { keepGuide, useGuideRun, type GuideRun } from "../guideStore";
+import { dropGuide, keepGuide, useGuideRuns, useGuideRun, type GuideRun } from "../guideStore";
 import { useStep } from "../nav";
 import { foundLine, useWatches, watchesChanged } from "../pages/chat/WatchCard";
 import { useHere } from "../pages/logs/Recorder";
@@ -42,7 +42,7 @@ export function GuideSheet() {
 function Sheet() {
   const [open, setOpen] = useDetail(GUIDE);
   const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const run = useGuideRun(pcId);
+  const runs = useGuideRuns(pcId), run = runs[0] ?? null;
   if (!open) return null;
   const close = () => setOpen(null);
   const [id, given] = open.split("?");
@@ -50,7 +50,7 @@ function Sheet() {
   const guide = guideOf(running?.guide ?? id);
   return (
     <Holder>
-      {!guide ? <All onPick={setOpen} onClose={close} run={run} />
+      {!guide ? <All onPick={setOpen} onClose={close} runs={runs} />
         : running ? <Try guide={guide} run={running} fixed={id === "run:yes"} onOpen={setOpen} onClose={close} />
           : <Start key={open} guide={guide} given={Object.fromEntries(new URLSearchParams(given))} onOpen={setOpen} onClose={close} />}
     </Holder>
@@ -88,20 +88,21 @@ const Back = ({ children, onClick }: { children: ReactNode; onClick: () => void 
 
 // ----- The list -----
 
-function All({ run, onPick, onClose }: { run: GuideRun | null; onPick: (id: string) => void; onClose: () => void }) {
+function All({ runs, onPick, onClose }: { runs: GuideRun[]; onPick: (id: string) => void; onClose: () => void }) {
   const issues = useAppSelector((c) => c.pc.issues, Object.is);
   const { set } = useActions();
   const inUnit = useTempText();
   const kept = (useWatches() ?? []).filter((w) => w.id.startsWith("w-guide-") && w.state !== "stopped" && Date.now() - w.endsAt < WATCH_DAYS * 864e5);
-  const going = run && guideOf(run.guide);
+  const pcId = useAppSelector((c) => c.pc.id, Object.is);
+  const going = runs.flatMap((run) => { const g = guideOf(run.guide); return g ? [{ run, g }] : []; });
   // Back from a problem, the button pressed is gone: the keyboard starts at the title again.
   useEffect(() => { if (document.activeElement === document.body) document.getElementById("detail-h")?.focus({ preventScroll: true }); }, []);
   return (
     <View title="What's wrong?" line="Pick what fits. Rig checks it, then gives you one thing to try at a time." onClose={onClose}>
       <div className="gd">
-        {going && (
+        {going.length > 0 && (
           <section aria-label="Still going">
-            <OpenRows label="Still going"><OpenRow title={`Carry on: ${lower(going.say)}`} line={inUnit(run.at < run.causes.length ? run.causes[run.at].step.title : "Everything was tried")} onOpen={() => onPick("run")} /></OpenRows>
+            <OpenRows label="Still going">{going.map(({ run, g }) => <OpenRow key={g.id} title={`Carry on: ${lower(g.say)}`} line={inUnit(run.at < run.causes.length ? run.causes[run.at].step.title : "Everything was tried")} onOpen={() => { keepGuide(pcId, run); onPick("run"); }} />)}</OpenRows>
           </section>
         )}
         <OpenRows label="Problems">
@@ -260,7 +261,7 @@ function Try({ guide, run, fixed, onOpen, onClose }: { guide: Guide; run: GuideR
   const head = useHead<HTMLHeadingElement>(helped ? "helped" : `${run.at}`);
   // It's open, so the question needn't follow them about.
   useEffect(() => { if (run.out) keepGuide(pcId, { ...run, out: false }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  if (helped) return <Helped guide={guide} run={run} cause={helped} head={head} onClose={() => { onClose(); keepGuide(pcId, null); }} />;
+  if (helped) return <Helped guide={guide} run={run} cause={helped} head={head} onClose={() => { onClose(); dropGuide(pcId, guide.id); }} />;
   if (!c) return <Tried guide={guide} run={run} head={head} onBack={run.causes.length ? () => at(run.causes.length - 1) : undefined} onOpen={onOpen} onClose={onClose} />;
   const calm = !run.causes.some((x) => x.likely);
   const kind = c.likely ? (guide.id === "space" ? (run.at === 0 ? "Start here" : "Then") : run.at === 0 ? "Most likely" : "Also possible") : calm && run.at === 0 ? "Nothing Rig checked looks wrong, so start with what's most common" : "Worth trying";
@@ -369,11 +370,11 @@ function Tried({ guide, run, head, onBack, onOpen, onClose }: { guide: Guide; ru
   const tried = run.causes.filter((c) => !run.skipped?.includes(c.id)), skipped = run.causes.filter((c) => run.skipped?.includes(c.id));
   const go = () => {
     onClose();
-    keepGuide(pc.id, null);
+    dropGuide(pc.id, guide.id);
     ask(inUnit(guideQuestion(guide, pc.name, run.said, run.rows, tried, skipped)), { fresh: true, about: [askAbout.finding({ id: `guide:${guide.id}`, title: guide.say })] });
   };
   return (
-    <View title={guide.say} onClose={onClose} actions={<><button type="button" className="btn ghost" onClick={() => { keepGuide(pc.id, null); onOpen(guide.id); }}>Start over</button><button type="button" className="btn primary" disabled={answering} onClick={go}>Ask Rig about it</button></>}>
+    <View title={guide.say} onClose={onClose} actions={<><button type="button" className="btn ghost" onClick={() => { dropGuide(pc.id, guide.id); onOpen(guide.id); }}>Start over</button><button type="button" className="btn primary" disabled={answering} onClick={go}>Ask Rig about it</button></>}>
       {onBack && <Back onClick={onBack}>The one before</Back>}
       <div className="gd">
         <section className="gd-cause">

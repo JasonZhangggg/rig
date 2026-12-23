@@ -108,6 +108,32 @@ describe("What's wrong?", () => {
     expect(tryName()).toBe("Check the power lead and the power supply");
   }, 60_000);
 
+  it("keeps where the person was in one problem when they start another", async () => {
+    await open();
+    await press("It's loud");
+    await press("A high whine or buzz");
+    await checked();
+    const loud = tryName();
+    fireEvent.click(sheet().getByRole("button", { name: "All problems" }));
+    await press(/^It gets hot/);
+    await press("I'm not sure");
+    await checked();
+    const hot = tryName();
+    fireEvent.click(sheet().getByRole("button", { name: "All problems" }));
+    // Both are there to carry on with, the newest first.
+    expect(within(sheet().getByRole("list", { name: "Still going" })).getAllByRole("button").map((b) => b.textContent)).toEqual([expect.stringMatching(/^Carry on: it gets hot/), expect.stringMatching(/^Carry on: it's loud/)]);
+    await press(/^Carry on: it's loud/);
+    expect(tryName()).toBe(loud);
+    // Done with one, the other is still there.
+    fireEvent.click(sheet().getByRole("button", { name: "Yes" }));
+    fireEvent.click(sheet().getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: "What's wrong?" }, LONG));
+    expect(within(await sheet().findByRole("list", { name: "Still going" }, LONG)).getAllByRole("button")).toHaveLength(1);
+    await press(/^Carry on: it gets hot/);
+    expect(tryName()).toBe(hot);
+  }, 60_000);
+
   it("ends on Yes, and watches for it coming back where Windows' log can say", async () => {
     const { client } = await open(new DemoClient({ stops: true }));
     await press(/^It turns off by itself/);
