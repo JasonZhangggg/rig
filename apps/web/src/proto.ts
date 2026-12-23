@@ -6,13 +6,17 @@ import { coolers, gpus, layoutFromReading, resolveBuild, type BuildInput, type L
 import msiRead from "../../../packages/core/test/fixtures/layout-msi-pro-b650-a.json";
 import asrockRead from "../../../packages/core/test/fixtures/layout-asrock-b650m-pro-rs.json";
 import { DemoClient } from "@rig/core/demo";
-import { createBoardScene, createScene, makeCooler, makeGpu, makeRam, plainFan, realMaterial, sceneTheme, sceneThemeDark, type Kit } from "@rig/ui/proto3d";
+import { createBoardScene, createScene, makeCooler, makeGpu, makeRam, plainFan, realMaterial, defaultAppearance, sceneThemeFor, type Kit } from "@rig/ui/proto3d";
 
 const presets: Record<string, { title: string; input: BuildInput }> = {
   generic: { title: "Today: one typical tower for every PC", input: {} },
   atlas: {
     title: "Detected only: MSI B650 Tomahawk layout, Corsair Vengeance 35 mm in A2 and B2, a typical 4070 SUPER",
     input: { gpu: { name: "NVIDIA GeForce RTX 4070 SUPER" }, board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" }, memory: { slotsTotal: 4, modules: [{ partNumber: "CMK32GX5M2B6000C30", slot: "DIMM_A2" }, { partNumber: "CMK32GX5M2B6000C30", slot: "DIMM_B2" }] } },
+  },
+  plain: {
+    title: "A typical white case, an RTX 3070 and a liquid cooler Rig can't name: a 360 mm radiator under the top panel",
+    input: { gpu: { name: "NVIDIA GeForce RTX 3070" }, board: { manufacturer: "Micro-Star International Co., Ltd.", product: "Z370-A PRO (MS-7B48)" }, cooler: { liquid: true } },
   },
   north: {
     title: "Fractal North + ASUS TUF 4070 SUPER (301 mm, 3 fans) + Noctua NH-D15",
@@ -63,24 +67,22 @@ async function cad(n: number) {
 }
 
 /** The app's own light rig (room3d.ts lightRig, as scene.ts createScene uses it, real finish): the baked studio, sky
- *  and ground, a soft key with shadows, rim and cool fill, the shared black level and edge light, and ACES at the app's
- *  exposure. &dark takes the night theme's values, &bg=studio a mid-gray backdrop like a product photo. */
+ *  and ground, a soft key with shadows, rim and cool fill, the shared black level and edge light, and the app's tone curve
+ *  and exposure. &dark takes the night theme's values, &bg=studio a mid-gray backdrop like a product photo. */
 /** The page and caption bar in the theme's tones, so the night theme is judged on a dark page. */
 function pageTone(bg: string, dark: boolean) {
-  if (!dark) return;
+  if (!dark) { document.body.style.background = "#F5F5F7"; return; }
   document.documentElement.dataset.theme = "dark";
   document.body.style.background = bg;
   Object.assign(cap.style, { background: "#232325", color: "#e8e8ea", borderBottom: "1px solid #38383b" });
 }
 
 async function studio(r: import("@rig/ui/proto3d").THREE.WebGLRenderer) {
-  const { THREE, bakeRoom, lightRig, setRig, aimRig, LOOK, sceneTheme, sceneThemeDark } = await import("@rig/ui/proto3d");
+  const { THREE, bakeRoom, drawAsRig, lightRig, setRig, aimRig, LOOK, sceneTheme, sceneThemeDark } = await import("@rig/ui/proto3d");
   const th = q.has("dark") ? sceneThemeDark : sceneTheme;
   r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   r.setSize(stage.clientWidth, stage.clientHeight);
-  r.toneMapping = THREE.ACESFilmicToneMapping;
-  r.toneMappingExposure = th.exposure ?? 1;
-  r.outputColorSpace = THREE.SRGBColorSpace;
+  drawAsRig(r, th.exposure);
   r.shadowMap.enabled = true;
   r.shadowMap.type = THREE.PCFSoftShadowMap;
   stage.appendChild(r.domElement);
@@ -271,7 +273,8 @@ async function main() {
   const parts = hot && atlas.parts?.[hot] ? { ...atlas.parts, [hot]: { ...atlas.parts[hot], temp: 88, warn: true } } : atlas.parts;
   const pc: PC = { ...atlas, parts, build };
   const scene = createScene(stage);
-  const th = q.has("dark") ? sceneThemeDark : sceneTheme;
+  // The theme as the app gives it: on the page's own ground, standing on its table.
+  const th = sceneThemeFor({ ...defaultAppearance, theme: q.has("dark") ? "dark" : "light" });
   // The PC view draws on a see-through canvas, so the page behind it is the theme's own page.
   pageTone(th.bg, q.has("dark"));
   scene.setPC(pc, { ...th, finish: q.has("ink") ? "ink" : "real" });

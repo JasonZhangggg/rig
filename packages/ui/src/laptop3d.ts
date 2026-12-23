@@ -174,7 +174,7 @@ export interface LaptopBody {
 /** `M` makes the body's materials; `flat`, if given, the screen's, which is lit only by itself, so it can skip real lighting. */
 export function makeLaptopBody(M: MakeMat, c: LaptopColors, accent: string, flat: MakeMat = M): LaptopBody {
   const { w: W, d: D, r: R, cover, lid: T } = LAPTOP;
-  const shell = M(c.shell, { metal: 0.55, rough: 0.42 });
+  const shell = M(c.shell, { rough: 0.42 });
   // The well under the keys and the rubber feet, darker than the keys so the gaps between them draw the grid.
   const deep = M("#" + new THREE.Color(c.keys).multiplyScalar(0.42).getHexString(), { rough: 0.8 });
 
@@ -220,7 +220,7 @@ export function makeLaptopBody(M: MakeMat, c: LaptopColors, accent: string, flat
 
   // The trackpad: a glass plate flush with the palm rest. Its edge is a hairline on the real thing, so it has no ink
   // outline, and it is drawn just above the surface so the two never flicker into each other.
-  const padMat = M(c.trackpad, { metal: 0.1, rough: 0.3 });
+  const padMat = M(c.trackpad, { rough: 0.3 });
   padMat.userData.outlineParameters = { visible: false };
   padMat.polygonOffset = true; padMat.polygonOffsetFactor = -2; padMat.polygonOffsetUnits = -2;
   const pad = new THREE.Mesh(panel(tp.w, tp.d, 0.05).rotateX(Math.PI), padMat);
@@ -230,7 +230,7 @@ export function makeLaptopBody(M: MakeMat, c: LaptopColors, accent: string, flat
 
   // One hinge barrel across the back, and the lid turning on it.
   const axisY = deckTop(-D / 2) - 0.004, axisZ = -D / 2 + 0.05;
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(T * 0.62, T * 0.62, W - 0.86, 24), M(c.keys, { metal: 0.4, rough: 0.45 }));
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(T * 0.62, T * 0.62, W - 0.86, 24), M(c.keys, { rough: 0.45 }));
   barrel.rotation.z = Math.PI / 2;
   barrel.position.set(0, axisY, axisZ);
   deck.add(barrel);
@@ -250,7 +250,7 @@ export function makeLaptopBody(M: MakeMat, c: LaptopColors, accent: string, flat
   screen.position.set(0, -T / 2 - 0.0012, 0.02 + lidD / 2);
   lid.add(screen);
   // The PC's color, as a small mark on the back of the lid.
-  const mark = new THREE.Mesh(slab(0.34, 0.06, 0.03, 0.003, { bevel: 0.001 }), M(accent, { emissive: accent, ei: 0.35, metal: 0.6, rough: 0.3 }));
+  const mark = new THREE.Mesh(slab(0.34, 0.06, 0.03, 0.003, { bevel: 0.001 }), M(accent, { emissive: accent, ei: 0.35, rough: 0.3 }));
   mark.position.set(0, T / 2, 0.02 + lidD * 0.55);
   lid.add(mark);
   hinge.add(lid);

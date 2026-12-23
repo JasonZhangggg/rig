@@ -9,7 +9,7 @@ import { plugPinout, type GpuOutput, type GpuPlug, type GpuPorts, type GpuShape,
 import { FAN_FPS, canvasTex, fanSpeed, gpuPlugAt, isSharedTexture, makeGpu, mm, realMaterial, type Kit } from "./parts3d";
 import { IN_USE, INTRO_DELAY, INTRO_FROM, INTRO_MS, pinInk, soft } from "./boardScene";
 import { reducedMotion } from "./appearance";
-import { bakeRoom, redrawOnRestore } from "./room3d";
+import { bakeRoom, drawAsRig, redrawOnRestore } from "./room3d";
 
 /** What the pointer is over: an output or a plug, and the pin when it's over one, with the pointer's place in the view. */
 export interface GpuHover { id: string; pin?: number; x: number; y: number }
@@ -85,9 +85,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   // Asking the driver for each shader's error log makes the page wait for the shader to finish compiling; only worth it while developing.
   renderer.debug.checkShaderErrors = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  drawAsRig(renderer);
   if (getComputedStyle(container).position === "static") container.style.position = "relative";
   // The card shows once its shaders are ready (see the frame loop), fading in, so the page never stops while they compile.
   renderer.domElement.style.opacity = "0";
@@ -136,7 +134,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   shadow.position.set(L / 2, -T / 2, -0.09);
   body.add(shadow);
 
-  const steel = realMaterial("#c7cacf", { metal: 0.95, rough: 0.3 });
+  const steel = realMaterial("#c7cacf", { metal: true, rough: 0.3 });
   const cavity = realMaterial("#0e0f11", { rough: 0.8 });
   const tongue = realMaterial("#202124", { rough: 0.55 });
   const nylon = realMaterial("#141516", { rough: 0.6 });
@@ -364,7 +362,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
       const pin = all[i];
       pinMats.set(m, m.material as THREE.Material);
       const c = plugPinColor[pin.name] ?? soft.grey;
-      m.material = realMaterial(c, { metal: 0.35, rough: 0.35, emissive: c, ei: 0.25 });
+      m.material = realMaterial(c, { rough: 0.35, emissive: c, ei: 0.25 });
     });
   }
 
