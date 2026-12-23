@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  appOutcomes, appUpdateOp, appsHead, canUpdate, checkStep, cleanAppUpdates, cleanDevSetup, devHead, devSetupForModel, folderLine, inPath, nativeRows, plainFolder, stepsTitle, whyNotUpdate,
+  appOutcomes, appUpdateOp, bigJump, canUpdate, checkStep, cleanAppUpdates, cleanDevSetup, devSetupForModel, folderLine, inPath, nativeRows, plainFolder, stepsTitle, whyNotUpdate,
   type AppUpdate, type AppUpdateOp, type HelperStep,
 } from "../src";
 import { DemoClient } from "../src/demo";

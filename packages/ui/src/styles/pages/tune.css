@@ -1,41 +1,34 @@
 /* ---------- Tune ----------
-   What was kept and what it gained, then what's worth trying, then the power plan. Rows as on Changes. */
+   What's worth trying, then a tile each for the checks and the power plan, then what was kept and what it gained. */
 .tn-main { min-width: 0; display: flex; flex-direction: column; gap: 26px; }
-.tn-card { padding-bottom: 10px; }
-.tn-card .card-head h2 > .num { margin-left: 2px; }
-.tn-card .row-more { grid-column: 1; align-items: stretch; }
 .tn-empty { margin: 0; padding: 4px 0 8px; max-width: 72ch; }
-/* The background apps set: one line per setting, flat in the card with hairlines between, like the rows above it. */
-.tn-set { display: flex; flex-direction: column; padding: 0 0 4px; border-top: 1px solid var(--line); }
+/* A few changes together, one card each: flat, with hairlines between. */
+.tn-set { display: flex; flex-direction: column; }
 .tn-set > .step-card { padding-inline: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .tn-set > .step-card + .step-card { border-top: 1px solid var(--line); }
+/* The power plans in their sheet. */
+.tn-plans { display: grid; margin: 0; padding: 0; list-style: none; }
+.tn-plans > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 0; }
+.tn-plans > li + li { border-top: 1px solid var(--hair); }
+.tn-plans .btn:not(.primary) { border-color: transparent; background: transparent; box-shadow: none; }
+.tn-plans > li > .btn { margin-right: -11px; }
+.tn-plans > li > div { flex-basis: 100%; }
 /* On a phone a row's buttons are a full finger tall. */
-@media (max-width: 760px) {
-  .tn-page .row-acts { gap: 12px; }
-  .tn-page .row-acts .btn.sm { min-height: 44px; }
-}
+@media (max-width: 760px) { .tn-page .pl-act .btn.sm { min-height: 44px; } }
 
 /* ---------- Windows settings ----------
-   Tune's cards and rows, one card per group, with a search over them and a list of values under the row being changed. */
+   A search, a tile for each group and the changes made together; a group is one card of rows (list.css). */
 .ws-page .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ws-page .page-head > div { flex: 1; }
+.ws-page h1:focus-visible { outline: none; }
 .ws-search .input { width: 100%; max-width: 420px; }
-/* Each row's state sits in one column of its own, the same width on every row, so On, Off and Windows default line up
-   down the page. A state that needs a look (set outside Rig) takes the look colour; Windows default stays quiet. */
-.ws-page .ws-state { flex: none; width: 8.5rem; align-self: center; align-items: flex-start; text-align: left; color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.35; }
-.ws-page .ws-state.quiet { color: var(--text-3); font-weight: 400; }
-.ws-page .ws-state.look { color: var(--look-text); }
-.ws-state .row-wait { width: 64px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--line) 0%, var(--line-strong) 50%, var(--line) 100%); background-size: 200% 100%; animation: row-wait 1.6s ease-in-out infinite; opacity: .7; }
-@media (prefers-reduced-motion: reduce) { .ws-state .row-wait { animation: none; } }
-:root[data-motion="reduce"] .ws-state .row-wait { animation: none; }
-@container page (max-width: 528px) { .ws-page .ws-state { width: auto; } }
-/* Details and the row's button each keep a column of their own too, the same width on every row, so a row with Details
-   doesn't push its state left of the rest, and a row without one leaves the slot empty. */
-@container page (min-width: 550px) {
-  .ws-cols .rows > .row { grid-template-columns: minmax(0, 1fr) calc(16px + 10rem + 6px - var(--hang)); }
-  .ws-cols .row-acts { display: grid; grid-template-columns: 5rem 5rem; justify-items: end; }
-  .ws-cols .row-acts > [aria-expanded] { grid-column: 1; }
-  .ws-cols .row-acts > :not([aria-expanded]) { grid-column: 2; }
-}
+.row-wait { display: block; width: 64px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--line) 0%, var(--line-strong) 50%, var(--line) 100%); background-size: 200% 100%; animation: row-wait 1.6s ease-in-out infinite; opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .row-wait { animation: none; } }
+:root[data-motion="reduce"] .row-wait { animation: none; }
+/* A setting's sheet: what it is, the values, then the card. */
+.ws-setting { display: grid; gap: 14px; }
+.ws-setting > p { margin: 0; color: var(--text-2); font-size: 14px; }
+.ws-names { display: grid; gap: 6px; margin: 0 0 14px; padding-left: 18px; font-size: 14px; }
 
 /* A change in its dialog: the head with Close in its corner, the values to pick on one line, then the card, flat on
    the dialog rather than a card on a card. */
@@ -50,19 +43,16 @@
 .ws-values legend { float: left; width: 100%; padding: 0 0 4px; color: var(--text-3); font: var(--t-label); }
 .ws-value { display: flex; gap: 8px; align-items: baseline; cursor: pointer; line-height: 1.4; }
 .ws-value.off { cursor: default; opacity: 0.6; }
-.ws-none p, .ws-only { margin: 0; }
-.ws-note { margin: 0 0 8px; max-width: 70ch; }
-.ws-set-acts { display: inline-flex; gap: 8px; }
 
-/* Keyboard and mouse, and Easier to see, on the Windows settings page (windows/KeyboardMouse.tsx): the keyboards as chips,
-   the keys that switch them, then a slider per setting with now → picked and a preview. */
-.km { display: grid; gap: 12px; }
+/* Mouse and keyboard, a group of Windows settings (windows/KeyboardMouse.tsx): the keyboards as chips, the keys that
+   switch them, then a slider per setting with now → picked and a preview. */
+.km { display: grid; gap: 26px; }
 /* About as tall as it is once read, so the settings under it stay put. */
-.km.is-reading { min-height: 480px; align-content: start; }
-.km-now { margin-left: 8px; vertical-align: 2px; font-size: 12px; font-weight: 500; }
+.km.is-reading { min-height: 560px; align-content: start; }
+.km-card { display: grid; gap: 12px; padding: 16px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.km-card.km-sliders { gap: 0; padding-block: 6px; }
+.km-why { display: block; color: var(--text-2); }
 .km-line { margin: 0; font-size: 13px; }
-.km-block { display: grid; gap: 8px; }
-.km-block .label { margin: 0; }
 .km-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .km-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 12px; border-radius: var(--r-pill); background: var(--card-well); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 500; }
 .km-chip:not(:has(.km-x)) { padding-right: 12px; }
@@ -70,8 +60,6 @@
 @media (hover: hover) and (pointer: fine) { .km-x:hover { background: var(--hover); color: var(--text); } }
 .km-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; font-size: 13px; }
 .km-switch b { font-weight: 600; }
-.km-warn { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--look-bg); font-size: 13px; }
-.km-h { margin: 6px 0 0; font: var(--t-title); font-weight: 600; }
 .km-sliders { display: grid; }
 /* Every row lines up on the same columns: label, value, slider, preview, buttons. */
 .km-row { display: grid; grid-template-columns: 14em minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; min-height: 44px; padding-block: 6px; }

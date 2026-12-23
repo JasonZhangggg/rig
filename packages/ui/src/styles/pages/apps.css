@@ -1,44 +1,22 @@
-/* My PC, Apps and setup (pages/apps/AppsTab.tsx). A verdict with four tiles, then each part as its own group: the app
-   updates as a ticked list with now → newest, the Windows features as tiles, WSL's Linux distributions, your PATH in
-   order, and the folder check. Status keeps Rig's hues: green fine, amber worth a look, grey only worth knowing. */
-
-.apps { gap: 40px; }
-.apps .mt-h { margin: 0; }
-
-/* The verdict: a dot in the status hue, the line, then the tiles. */
-.ap-verdict { display: grid; gap: 6px; }
-.apps .ap-verdict-h { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; }
-.ap-verdict-h::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-3px); background: var(--text-3); }
-.ap-verdict-h.is-fine::before { background: var(--good); }
-.ap-verdict-h.is-look::before { background: var(--look); }
-.ap-verdict-sub { margin: 0 0 8px; }
-.ap-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.ap-tile a { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); color: inherit; text-decoration: none; }
-.ap-tile-label { font: var(--t-label); color: var(--text-3); }
-.ap-tile-fig { font: var(--t-figure); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-.ap-tile-note { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
-.ap-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
-.ap-tile[data-tone="ok"] .ap-dot, .ap-dot.is-ok { background: var(--good-mark); }
-.ap-tile[data-tone="look"] .ap-dot, .ap-dot.is-look { background: var(--look); }
-@media (hover: hover) and (pointer: fine) { .ap-tile a:hover { background: var(--hover); } }
-@container page (max-width: 600px) { .ap-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-/* A group's head: its title, a chip, and a link at the right end. */
-.ap-sec { display: grid; gap: 10px; scroll-margin-top: 16px; }
-.ap-sec-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.ap-again { margin-left: auto; }
-.ap-sec-sub { margin: -4px 0 0; font-size: 13px; }
+/* My PC, Apps and setup (pages/apps/AppsTab.tsx): the app updates as one white card of ticked rows with now → newest,
+   then a tile each for WSL, Windows features, your PATH and the folder check, which open their sheets. */
+.apps { gap: 28px; }
 .ap-line { margin: 0; font-size: 13px; }
-.ap-note { margin: 0; font-size: 12px; }
-.ap-reading { margin: 0; font-size: 13px; color: var(--text-2); }
-.ap-room { height: 440px; border-radius: var(--r); background: repeating-linear-gradient(var(--hair) 0 1px, transparent 1px 55px); }
-.ap-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ap-note { margin: 10px 0 0; font-size: 12px; }
+.ap-list { padding: 4px 20px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+/* The list's room while winget answers, and kept after, so the tiles under it stay where they are. */
+.ap-updates[data-waited] { min-height: 398px; }
+.ap-room { height: 336px; box-sizing: border-box; padding-block: 4px; }
+.ap-room > .ph-line { --w: 46%; display: block; margin: 0; height: 45px; background-clip: content-box; padding-block: 17px; box-sizing: border-box; }
+.ap-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
 .ap-acts .btn.primary, .ap-acts .btn:last-child { margin-left: auto; }
-.ap-card { margin-top: 4px; }
+.ap-card { margin-top: 12px; }
+.ap-sheet { display: grid; gap: 14px; }
+.ap-sheet .ap-card { margin-top: 0; }
 
 /* The apps: a tick, the name over its id, and the versions lined up at the right. */
-.ap-apps { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
-.ap-app { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--hair); }
+.ap-apps { display: grid; margin: 0; padding: 0; list-style: none; }
+.ap-app { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; border-bottom: 1px solid var(--hair); }
 .ap-app[data-off] { color: var(--text-3); }
 .ap-tick { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .ap-app-main { display: grid; min-width: 0; }
@@ -70,28 +48,29 @@
 .ap-done-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--look); transform: translateY(-1px); }
 .ap-done-list li[data-ok] .ap-done-dot { background: var(--good-mark); }
 
-/* Windows features: tiles, each its name and state, what it's for, and its button at the foot. */
-.ap-restart { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-radius: var(--r); background: var(--look-bg); font-size: 13px; }
-.ap-restart .btn { margin-left: auto; }
-.ap-feats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.ap-feat { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); }
-.ap-feat[data-state="absent"] { color: var(--text-3); }
-.ap-feat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ap-feat-name { font-weight: 600; }
-.ap-feat-does, .ap-feat-note { margin: 0; font-size: 12px; color: var(--text-2); }
-.ap-feat-note.is-look { color: var(--look-text); }
-.ap-feat-btn { align-self: flex-start; margin-top: auto; }
+/* A feature waiting for a restart: something to do, so it's on the tab. */
+.ap-restart { padding: 0 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.ap-restart-row { display: flex; align-items: center; gap: 6px 20px; min-height: 64px; }
+.ap-restart > .ap-card { margin: 0 0 16px; }
 
-/* WSL: the Linux distributions as rows, and the setup steps as a short track. */
-.ap-distros { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
-.ap-distro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 0; border-bottom: 1px solid var(--hair); }
-.ap-distro > .ap-card { flex-basis: 100%; }
-.ap-distro-main { flex: 1; min-width: 0; font-size: 13px; }
+/* In the sheets: a row for each feature and each Linux, its state and its buttons at the end, its card under it. */
+.ap-feats, .ap-distros { display: grid; margin: 0; padding: 0; list-style: none; }
+.ap-feat, .ap-distro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 0; }
+:is(.ap-feat, .ap-distro) + li { border-top: 1px solid var(--hair); }
+:is(.ap-feat, .ap-distro) > .pl-what { flex: 1 1 200px; }
+:is(.ap-feat, .ap-distro) > .ap-card { flex-basis: 100%; }
+.ap-feat[data-state="absent"] { color: var(--text-3); }
+.pl-what > .ap-feat-note { color: var(--look-text); }
+.ap-feat-state { font-size: 13px; }
+.ap-feat-state.is-quiet { color: var(--text-3); }
+.ap-sheet .btn:not(.primary), .ap-restart .btn:not(.primary) { border-color: transparent; background: transparent; box-shadow: none; }
+:is(.ap-feat, .ap-restart-row) > .btn:not(.primary), .ap-distro-acts > .btn:last-child { margin-right: -11px; }
+@media (hover: hover) and (pointer: fine) { :is(.ap-sheet, .ap-restart) .btn:not(.primary, :disabled):hover { background: var(--hover); } }
 .ap-distro-acts { display: flex; gap: 6px; }
-.ap-default { margin-left: 8px; padding: 1px 7px; border-radius: var(--r-pill); background: var(--sel); font-size: 11px; font-weight: 500; }
-.ap-add { display: inline-flex; align-items: center; gap: 8px; }
+.ap-add { flex-basis: 100%; display: inline-flex; align-items: center; gap: 8px; }
 .ap-add select { height: var(--ctl); padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--r-field); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
-.ap-wsl-acts .btn:last-child { margin-left: 0; }
+.ap-wsl-acts > .btn { margin-left: -11px; }
+.ap-wsl-acts > .btn:last-child:not(:first-child) { margin-left: 0; }
 .ap-plan { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: plan; }
 .ap-plan-step { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 10px; font-size: 13px; }
 .ap-plan-dot { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: 11px; font-style: normal; color: var(--accent-text); }
@@ -99,8 +78,10 @@
 .ap-plan-step[data-state="now"] .ap-plan-dot { box-shadow: inset 0 0 0 2px var(--look); }
 
 /* Your PATH: each folder with its place in the search, the missing ones marked. */
-.ap-path-list { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
-.ap-path-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--hair); font-size: 13px; }
+.ap-path-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.ap-path-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 0; font-size: 13px; }
+.ap-path-list li + li { border-top: 1px solid var(--hair); }
+.ap-path-no { color: var(--text-3); font-size: 12px; }
 .ap-path-list.is-pc li { color: var(--text-2); }
 .ap-path-list li[data-missing] .ap-path-folder { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--line-strong); }
 .ap-path-n { color: var(--text-3); font-variant-numeric: tabular-nums; font-size: 12px; text-align: right; }

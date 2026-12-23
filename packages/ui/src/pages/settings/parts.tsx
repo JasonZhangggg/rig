@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export const sectionAnchor = (id: string) => `settings-${id}`;
 
-const chevron = <svg className="set-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+export const chevron = <svg className="set-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 /**
  * Rows that belong together, in one bordered box with a hairline between them. A small label over the box names it

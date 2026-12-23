@@ -1,16 +1,16 @@
 import { Icon } from "../../components/common";
 import { useMachineWord } from "../../state";
-import { useSectionInView, useShownSections } from "./Settings";
-import { focusSection, groupLabel, type SettingsSectionDef } from "./sections";
+import { useOpenSection, useShownSections } from "./Settings";
+import { openSection, groupLabel, type SettingsSectionDef } from "./sections";
 
 /**
- * The sidebar while Settings is open: its sections under small labels, the one in view marked with the grey fill a
- * picked page has. Clicking one scrolls Settings to it; Enter or Space jumps straight there.
+ * The sidebar while Settings is open: its sections under small labels, the open one marked with the grey fill a picked
+ * page has.
  */
 export function SettingsNav({ pick = (go) => go() }: { pick?: (go: () => void) => void }) {
   const word = useMachineWord();
   const shown = useShownSections();
-  const here = useSectionInView();
+  const here = useOpenSection().id;
   const groups: [string | null, SettingsSectionDef[]][] = [];
   for (const s of shown) {
     const last = groups.at(-1);
@@ -23,7 +23,7 @@ export function SettingsNav({ pick = (go) => go() }: { pick?: (go: () => void) =
         <div key={list[0].id} className={`fp-group${label ? "" : " bare"}`}>
           {label && <div className="fp-label">{label}</div>}
           {list.map((s) => (
-            <button key={s.id} type="button" className="fp-item" aria-current={here === s.id ? "location" : undefined} onClick={(e) => { const glide = e.detail > 0; pick(() => focusSection(s.id, glide)); }}>
+            <button key={s.id} type="button" className="fp-item" aria-current={here === s.id ? "location" : undefined} onClick={() => pick(() => openSection(s.id))}>
               <Icon d={s.icon} /><span>{s.title}</span>
             </button>
           ))}

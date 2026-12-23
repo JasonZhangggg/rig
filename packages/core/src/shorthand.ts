@@ -130,8 +130,10 @@ interface RecipeValue { key: string; name: string; type: RegistryType; value?: W
 export interface Recipe {
   id: string;
   title: string;
-  /** What it's for, for the model. */
+  /** What it's for, for the person on the settings page and for the model. */
   when: string;
+  /** What only the model needs, like what to read before proposing it. Never on screen. */
+  modelNote?: string;
   params: Record<string, RecipeParam>;
   /** Rig's sentence for the card, by the value of the recipe's one param, or one sentence. */
   does: string | Record<string, string>;
@@ -162,6 +164,8 @@ export interface Recipe {
    * nothing is set ("Hidden (Windows default)"). The caution and the fit are about the other values; without it, about every value.
    */
   windows?: string;
+  /** What Windows comes with, in a word, where no value's own word says it (a recipe with one value, or one called Default). */
+  comes?: string;
 }
 
 export type RecipeGroup = "privacy" | "start" | "explorer" | "look" | "input" | "system" | "power" | "network" | "performance" | "browsers" | "updates" | "repair";

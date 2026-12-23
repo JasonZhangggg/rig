@@ -1,21 +1,21 @@
 /* ---------- Settings ----------
-   One page that scrolls, in one column in the middle of the panel, every section on it in order. The sidebar becomes
-   the list of sections (pages/settings/SettingsNav.tsx) and jumps to the one picked, so the page carries no menu. A
-   section is its title over its settings in bordered boxes, a hairline between rows, the words on the left and the
-   control on the right. */
-.set-page > .page-head, .set-list { width: 100%; max-width: 680px; margin-inline: auto; }
-.set-list { display: flex; flex-direction: column; gap: 56px; padding: 6px 0 48px; }
-.set-section { display: grid; gap: 16px; scroll-margin-top: 28px; }
-.set-top { display: grid; gap: 4px; }
-.set-top h2 { margin: 0; font: var(--t-lead); letter-spacing: -.02em; outline: none; }
-.set-top h2:focus-visible { outline: 2px solid var(--focus, var(--text)); outline-offset: 4px; border-radius: var(--r-sm); }
-.set-intro { margin: 0; color: var(--text-2); font-size: 15px; line-height: 22px; }
+   One section at a time, in one column in the middle of the panel. The sidebar becomes the list of sections
+   (pages/settings/SettingsNav.tsx); on a phone, a picker stands over the section. A section is its name over its
+   settings in white boxes, a hairline between rows, the words on the left and the control on the right. */
+.set-page > * { width: 100%; max-width: 680px; margin-inline: auto; }
+.set-section { display: grid; gap: 6px; padding-bottom: 48px; }
+.set-section h1 { outline: none; }
+/* On a phone the picker names the section, so its name is kept for screen readers alone. */
+.set-pick .input { width: 100%; font-weight: 600; }
+.set-pick + .set-section { gap: 12px; }
+.set-pick + .set-section > .page-head { padding: 0; }
+.set-pick + .set-section h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .set-body { display: grid; gap: 24px; }
 .set-group-wrap { display: grid; gap: 8px; min-width: 0; }
 .set-group-label { padding: 0 2px; font: var(--t-label); color: var(--text-2); }
-.set-group { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.set-group { display: flex; flex-direction: column; min-width: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 /* The line between rows: each part of a box draws one over itself, except the first. */
-:is(.set-group, .look-more) > :not(:first-child) { border-top: 1px solid var(--line); }
+:is(.set-group, .look-more) > :not(:first-child) { border-top: 1px solid var(--hair); }
 /* A fold's line is drawn by what's inside it, so a folded one leaves no line of its own. */
 .set-group > .fold { border-top: 0; }
 .fold > div > .look-more { border-top: 1px solid var(--line); }
@@ -92,15 +92,9 @@
   .look-swatch:not([aria-pressed="true"]):hover { background: var(--hover); }
 }
 
-@media (max-width: 760px) {
-  /* Under the phone's sticky top bar. */
-  .set-section { scroll-margin-top: calc(var(--top-bar) + 16px); }
-}
-
 @container page (max-width: 528px) {
-  .set-list { gap: 44px; padding-top: 0; }
   .set-row { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; }
-  .set-row:has(.set-toggle) { flex-direction: row; align-items: center; }
+  .set-row:has(.set-toggle, [type="radio"]) { flex-direction: row; align-items: center; }
   .set-more-btn { padding-inline: 14px; }
   :is(.set-block, .set-group > .ai-set, .set-danger) { padding-inline: 14px; }
   .set-control > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }

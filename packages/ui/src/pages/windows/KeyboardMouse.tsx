@@ -1,13 +1,13 @@
-// Keyboard and mouse, and Easier to see, at the head of the Windows settings page: the keyboards Windows switches
-// between as chips with Remove, the keys that switch them, pointer speed and key repeat as sliders, and text and pointer
-// size with a live preview. Each change is the `input` op (packages/core/src/inputSettings.ts) on Rig's card in a
-// dialog: now → after, applied the moment it's approved (no signing out), and undone from the card or Changes. Only
+// The Mouse and keyboard group of Windows settings: the keyboards Windows switches between as chips with Remove, the
+// keys that switch them, pointer speed and key repeat as sliders, and text and pointer size with a live preview. Each
+// change is the `input` op (packages/core/src/inputSettings.ts) on Rig's card in the side sheet: now → after, applied the moment it's approved (no signing out), and undone from the card or Changes. Only
 // in the Rig app on the PC itself.
 
 import { useEffect, useState, type ReactNode } from "react";
 import { HOTKEY_WORDS, keyboardWords, POINTER_DEFAULT, removeProblem, repeatDelayWords, type HelperStep, type InputOp, type InputRead } from "@rig/core";
 import { RecipeCard } from "../../components/change";
-import { ChangeDialog } from "../../components/ChangeDialog";
+import { DetailSheet } from "../../components/DetailSheet";
+import { PageSection } from "../../components/PageList";
 import { ReadFailed, readValue, useRead } from "../../reads";
 import { useActions } from "../../state";
 import { useHere } from "../logs/Recorder";
@@ -22,7 +22,7 @@ const step = (o: InputOp): HelperStep => ({ kind: "native", op: o });
 /** Whether a search finds this section. */
 export const keyboardMouseShown = (search: string) => search.trim().toLowerCase().split(/\s+/).filter(Boolean).every((w) => WORDS.includes(w));
 
-export function KeyboardMouse({ search }: { search: string }) {
+export function KeyboardMouse() {
   const { client } = useActions();
   const here = useHere();
   const from = useRead<InputRead>("inputSettings", here && !!client.previewStep && !!client.applyStep && client.inputSettings && ((id) => client.inputSettings!(id)));
@@ -35,91 +35,96 @@ export function KeyboardMouse({ search }: { search: string }) {
     return on ? [label, ...rest] : rest.length === w.length ? w : rest;
   });
   const slide = (label: string) => ({ label, primary: waiting[0] === label, onMoved: moved(label) });
-  if (from.state === "off" || !keyboardMouseShown(search)) return null;
+  if (from.state === "off") return null;
   const r = readValue(from);
   const many = (r?.keyboards.length ?? 0) > 1;
   const slips = many && r?.hotkey && r.hotkey !== "none";
   // One main action on the card: a slider waiting for Review outranks the switch keys' button.
   const switchPrimary = slips && !waiting.length;
   return (
-    <section className={from.state === "reading" ? "card tn-card km is-reading" : "card tn-card km"} aria-labelledby="ws-km" aria-busy={from.checking}>
-      <div className="card-head"><h2 id="ws-km">Keyboard and mouse <span className="chip ok km-now">Applies at once</span></h2></div>
+    <div className={from.state === "reading" ? "km is-reading" : "km"} aria-busy={from.checking}>
       {from.state === "reading" && <Loading className="km-line">Reading your keyboards and pointer…</Loading>}
-      <ReadFailed read={from} what="these" className="callout warn" />
+      <ReadFailed read={from} what="your keyboards and pointer" className="callout warn" />
       {r && (
         <>
-          <div className="km-block">
-            <p className="label">Keyboards Windows switches between</p>
-            <ul className="km-chips">
-              {r.keyboards.map((k) => (
-                <li key={k.id} className="km-chip">
-                  <span>{keyboardWords(k)}</span>
-                  {many && !removeProblem(r, k.id) && (
-                    <button type="button" className="km-x" aria-label={`Remove ${keyboardWords(k)}`}
-                      onClick={() => setOpen({ step: step({ name: "input", set: "removeKeyboard", keyboard: k.id }), title: `Remove ${keyboardWords(k)}`, sub: "Windows stops switching to it, so your keys can't end up typing its letters. Undo adds it back." })}>
-                      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {r.hotkey && (
-              <div className="km-switch">
-                {r.hotkey !== "none"
-                  ? <span>Switch with <b>{HOTKEY_WORDS[r.hotkey]}</b><span className="faint">, and Windows key + Space</span></span>
-                  : <span>Switch with <b>Windows key + Space</b><span className="faint"> only. No other keys switch.</span></span>}
-                {r.hotkey !== "none"
-                  ? <button type="button" className={switchPrimary ? "btn primary sm" : "btn sm"} onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "none" }), title: `Stop ${HOTKEY_WORDS[r.hotkey!]} switching the keyboard`, sub: "Windows key + Space still switches, so you can always change keyboards on purpose." })}>Stop {HOTKEY_WORDS[r.hotkey]} switching…</button>
-                  : <button type="button" className="btn sm" onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "altShift" }), title: "Let Left Alt + Shift switch keyboards", sub: "Windows' own way to switch keyboards from the keys." })}>Use Left Alt + Shift…</button>}
-              </div>
-            )}
-            {slips && <p className="km-warn">A slip of {HOTKEY_WORDS[r.hotkey!]} switches to another keyboard, and the keys type other letters. That's the usual reason for "my keyboard types the wrong characters".</p>}
-          </div>
-
-          <div className="km-sliders">
-            <Slider {...slide("Pointer speed")} min={1} max={20} now={r.pointerSpeed} words={(v) => `${v} of 20${v === POINTER_DEFAULT ? " (Windows' own)" : ""}`}
-              onPick={(v) => setOpen({ step: step({ name: "input", set: "pointerSpeed", value: v }), title: `Pointer speed ${v} of 20`, sub: "How far the pointer moves for each move of the mouse." })} />
-            {r.precision != null && (
-              <div className="km-row">
-                <span className="km-label">Enhance pointer precision</span>
-                <span className="km-val"><b>{r.precision ? "On" : "Off"}</b><span className="faint"> · {r.precision ? "the pointer goes further when you move fast" : "the same move always goes the same distance"}</span></span>
-                <button type="button" className="btn sm km-one" onClick={() => setOpen({ step: step({ name: "input", set: "precision", on: !r.precision }), title: `Turn Enhance pointer precision ${r.precision ? "off" : "on"}`, sub: r.precision ? "Many gamers turn it off, so aiming feels the same at any speed." : "The pointer goes further when you move the mouse fast." })}>{r.precision ? "Turn off…" : "Turn on…"}</button>
-              </div>
-            )}
-            {r.repeatDelay != null && r.repeatRate != null && (
-              <Slider {...slide("Wait before a held key repeats")} min={0} max={3} now={3 - r.repeatDelay} words={(v) => repeatDelayWords(3 - v)} ends={["Long", "Short"]}
-                onPick={(v) => setOpen({ step: step({ name: "input", set: "repeat", delay: 3 - v, rate: r.repeatRate! }), title: `Wait ${repeatDelayWords(3 - v)} before a key repeats`, sub: "How long you hold a key before it types again and again." })} />
-            )}
-          </div>
-
-          <h3 className="km-h">Easier to see</h3>
-          <div className="km-sliders">
-            <Slider {...slide("Text size")} min={100} max={225} stepBy={5} now={r.textSize} words={(v) => `${v}%`}
-              preview={(v) => <span className="km-text" style={{ fontSize: `${(13 * v) / 100}px` }}>Text looks like this</span>}
-              onPick={(v) => setOpen({ step: step({ name: "input", set: "textSize", value: v }), title: `Text size ${v}%`, sub: "Text in Windows and apps. Apps that are open may need closing and opening again to show it." })} />
-            <Slider {...slide("Pointer size")} min={1} max={15} now={r.cursorSize} words={(v) => `${v} of 15${v === 1 ? " (Windows' own)" : ""}`}
-              preview={(v) => (
-                <svg className="km-cursor" viewBox="0 0 16 22" width={10 + v * 3} height={(10 + v * 3) * 1.375} aria-hidden="true">
-                  <path d="M1 1v17l4.5-4.2 3 6.6 2.6-1.2-3-6.4H14Z" />
-                </svg>
+          <PageSection id="km-keys" title="Keyboards">
+            <div className="km-card">
+              <ul className="km-chips" aria-label="Keyboards Windows switches between">
+                {r.keyboards.map((k) => (
+                  <li key={k.id} className="km-chip">
+                    <span>{keyboardWords(k)}</span>
+                    {many && !removeProblem(r, k.id) && (
+                      <button type="button" className="km-x" aria-label={`Remove ${keyboardWords(k)}`}
+                        onClick={() => setOpen({ step: step({ name: "input", set: "removeKeyboard", keyboard: k.id }), title: `Remove ${keyboardWords(k)}`, sub: "Windows stops switching to it, so your keys can't end up typing its letters. Undo adds it back." })}>
+                        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {r.hotkey && (
+                <div className="km-switch">
+                  <span>
+                    {r.hotkey !== "none"
+                      ? <>Switch with <b>{HOTKEY_WORDS[r.hotkey]}</b>, or Windows key + Space</>
+                      : <>Switch with <b>Windows key + Space</b> only</>}
+                    {slips && <span className="km-why">Pressing {HOTKEY_WORDS[r.hotkey]} by accident is the usual reason a keyboard types the wrong characters.</span>}
+                  </span>
+                  {r.hotkey !== "none"
+                    ? <button type="button" className={switchPrimary ? "btn primary sm" : "btn sm"} onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "none" }), title: `Stop ${HOTKEY_WORDS[r.hotkey!]} switching the keyboard`, sub: "Windows key + Space still switches, so you can always change keyboards on purpose." })}>Stop {HOTKEY_WORDS[r.hotkey]} switching…</button>
+                    : <button type="button" className="btn sm" onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "altShift" }), title: "Let Left Alt + Shift switch keyboards", sub: "Windows' own way to switch keyboards from the keys." })}>Use Left Alt + Shift…</button>}
+                </div>
               )}
-              onPick={(v) => setOpen({ step: step({ name: "input", set: "cursorSize", value: v }), title: `Pointer size ${v} of 15`, sub: "The mouse pointer, everywhere in Windows." })} />
-          </div>
+            </div>
+          </PageSection>
+
+          <PageSection id="km-point" title="Pointer and keys">
+            <div className="km-card km-sliders">
+              <Slider {...slide("Pointer speed")} min={1} max={20} now={r.pointerSpeed} words={(v) => `${v} of 20`} usual={POINTER_DEFAULT}
+                onPick={(v) => setOpen({ step: step({ name: "input", set: "pointerSpeed", value: v }), title: `Pointer speed ${v} of 20`, sub: "How far the pointer moves for each move of the mouse." })} />
+              {r.precision != null && (
+                <div className="km-row">
+                  <span className="km-label">Enhance pointer precision</span>
+                  <span className="km-val"><b>{r.precision ? "On" : "Off"}</b><span className="faint">, {r.precision ? "so the pointer goes further when you move fast" : "so the same move always goes the same distance"}</span></span>
+                  <button type="button" className="btn sm km-one" onClick={() => setOpen({ step: step({ name: "input", set: "precision", on: !r.precision }), title: `Turn Enhance pointer precision ${r.precision ? "off" : "on"}`, sub: r.precision ? "Many gamers turn it off, so aiming feels the same at any speed." : "The pointer goes further when you move the mouse fast." })}>{r.precision ? "Turn off…" : "Turn on…"}</button>
+                </div>
+              )}
+              {r.repeatDelay != null && r.repeatRate != null && (
+                <Slider {...slide("Wait before a held key repeats")} min={0} max={3} now={3 - r.repeatDelay} words={(v) => repeatDelayWords(3 - v)} ends={["Long", "Short"]}
+                  onPick={(v) => setOpen({ step: step({ name: "input", set: "repeat", delay: 3 - v, rate: r.repeatRate! }), title: `Wait ${repeatDelayWords(3 - v)} before a key repeats`, sub: "How long you hold a key before it types again and again." })} />
+              )}
+            </div>
+          </PageSection>
+
+          <PageSection id="km-see" title="Easier to see">
+            <div className="km-card km-sliders">
+              <Slider {...slide("Text size")} min={100} max={225} stepBy={5} now={r.textSize} words={(v) => `${v}%`}
+                preview={(v) => <span className="km-text" style={{ fontSize: `${(13 * v) / 100}px` }}>Text looks like this</span>}
+                onPick={(v) => setOpen({ step: step({ name: "input", set: "textSize", value: v }), title: `Text size ${v}%`, sub: "Text in Windows and apps. Apps that are open may need closing and opening again to show it." })} />
+              <Slider {...slide("Pointer size")} min={1} max={15} now={r.cursorSize} words={(v) => `${v} of 15`} usual={1}
+                preview={(v) => (
+                  <svg className="km-cursor" viewBox="0 0 16 22" width={10 + v * 3} height={(10 + v * 3) * 1.375} aria-hidden="true">
+                    <path d="M1 1v17l4.5-4.2 3 6.6 2.6-1.2-3-6.4H14Z" />
+                  </svg>
+                )}
+                onPick={(v) => setOpen({ step: step({ name: "input", set: "cursorSize", value: v }), title: `Pointer size ${v} of 15`, sub: "The mouse pointer, everywhere in Windows." })} />
+            </div>
+          </PageSection>
         </>
       )}
       {open && (
-        <ChangeDialog key={JSON.stringify(open.step)} label="Keyboard and mouse" title={open.title} sub={open.sub} onClose={() => setOpen(null)}>
+        <DetailSheet key={JSON.stringify(open.step)} title={open.title} line={open.sub} onClose={() => setOpen(null)}>
           <RecipeCard step={open.step} title={open.title} why={WHY} tidy onClose={() => setOpen(null)} onChanged={from.again} />
-        </ChangeDialog>
+        </DetailSheet>
       )}
-    </section>
+    </div>
   );
 }
 
 /** A slider with the value now, the one picked, a preview of it, and Review once it differs (the primary only when
  *  it's the last slider moved, so the card never shows two main actions). */
-function Slider({ label, min, max, stepBy = 1, now, words, ends, preview, primary, onMoved, onPick }: {
-  label: string; min: number; max: number; stepBy?: number; now: number | null; words: (v: number) => string;
+function Slider({ label, min, max, stepBy = 1, now, words, usual, ends, preview, primary, onMoved, onPick }: {
+  label: string; min: number; max: number; stepBy?: number; now: number | null; words: (v: number) => string; /** The value Windows comes with, marked "usual". */ usual?: number;
   ends?: [string, string]; preview?: (v: number) => ReactNode; primary: boolean; onMoved: (moved: boolean) => void; onPick: (v: number) => void;
 }) {
   const [v, setV] = useState(now ?? min);
@@ -132,6 +137,7 @@ function Slider({ label, min, max, stepBy = 1, now, words, ends, preview, primar
       <span className="km-label">{label}</span>
       <span className="km-val">
         {moved ? <><span className="km-was">{words(now)}</span><span aria-hidden="true" className="km-arrow">→</span><span className="sr-only"> to </span><b>{words(v)}</b></> : <b>{words(now)}</b>}
+        {(moved ? v : now) === usual && <span className="faint">, usual</span>}
       </span>
       <span className="km-track">
         {ends && <span className="faint km-end">{ends[0]}</span>}

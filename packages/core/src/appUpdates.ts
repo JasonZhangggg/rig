@@ -195,12 +195,13 @@ export function jumpOf(from: string, to: string): "major" | "minor" | "patch" {
   return "patch";
 }
 
-/** The verdict at the top: "14 apps have updates", "Every app winget knows is up to date". */
-export function appsHead(read: AppUpdatesRead | null | undefined): { text: string; tone: "ok" | "look" | "quiet" } {
-  if (!read) return { text: "Not checked yet", tone: "quiet" };
-  const n = read.apps.length;
-  if (n === 0) return { text: APP_UPDATE_WORDS.none, tone: "ok" };
-  return { text: `${n} app${n === 1 ? " has an update" : "s have updates"}`, tone: "look" };
+/**
+ * Whether an update may change how the app works: its first number moves. Not for an app that counts up every few weeks,
+ * like a browser (Chrome 131 to 132), whose new version is its ordinary, often its security, update.
+ */
+export function bigJump(a: Pick<AppUpdate, "version" | "available">): boolean {
+  const first = Number(/^\d+/.exec(a.version)?.[0] ?? 0);
+  return jumpOf(a.version, a.available) === "major" && (first < 40 || first >= 1990);
 }
 
 /** The list as the model sees it: ids, versions and sources, never the names makers wrote. */

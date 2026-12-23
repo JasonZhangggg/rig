@@ -51,7 +51,7 @@ export class DemoManuals {
     this.samples.set(id, { bytes, pages, title: sample.title, board: t.kind === "motherboard" });
     const m: Manual = {
       id, machineId: pcId, part: t.part, kind: t.kind, maker: t.maker, model: t.model, title: sample.title,
-      host: "Sample made by Rig", source: "found", indexed: false, diagrams: [], addedAt: new Date().toISOString(), bytes: bytes.length,
+      host: "a sample made by Rig", source: "found", indexed: false, diagrams: [], addedAt: new Date().toISOString(), bytes: bytes.length,
     };
     this.shelf(pcId).list.unshift(m);
     return m;

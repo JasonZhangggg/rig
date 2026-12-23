@@ -558,8 +558,13 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 
 .drive-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 12px; border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: 13px; }
 
-.perm-grants, .perm-never { margin: 0; padding: 0; list-style: none; }
-.perm-grants > li + li, .perm-never > li + li { border-top: 1px solid var(--line); }
+.perm-grants { margin: 0; padding: 0; list-style: none; }
+.perm-never { display: grid; margin: 0; }
+.perm-never > div { padding: 12px 0; }
+.perm-never > div + div { border-top: 1px solid var(--hair); }
+.perm-never dt { font-size: 14px; font-weight: 600; }
+.perm-never dd { margin: 2px 0 0; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+.perm-grants > li + li { border-top: 1px solid var(--hair); }
 .perm-mode { cursor: pointer; }
 .perm-mode input { width: 16px; height: 16px; accent-color: var(--primary); }
 

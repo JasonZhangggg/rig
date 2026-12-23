@@ -331,20 +331,6 @@ export const RESTART_COMMAND = {
 
 // ----- The page -----
 
-/** The verdict for the dev setup group, from what was read. */
-export function devHead(read: DevSetupRead | null | undefined): string {
-  if (!read) return "Not read yet";
-  const on = (read.features ?? []).filter((f) => f.state === "on").length;
-  const restart = (read.features ?? []).some((f) => featureRestarts(f.state));
-  const linux = read.wsl?.distros.length ?? 0;
-  const parts = [
-    read.wsl ? (read.wsl.installed ? `WSL with ${linux === 0 ? "no Linux yet" : linux === 1 ? "1 Linux" : `${linux} Linux distributions`}` : "WSL isn't installed") : null,
-    read.features ? `${on} of ${FEATURE_IDS.length} features on` : null,
-    restart ? "a restart finishes a change" : null,
-  ].filter(Boolean);
-  return parts.join(" · ") || "Nothing read";
-}
-
 /** Folders in your PATH that aren't there. */
 export const missingPath = (p: PathState | undefined) => (p?.user ?? []).filter((e) => !e.exists);
 

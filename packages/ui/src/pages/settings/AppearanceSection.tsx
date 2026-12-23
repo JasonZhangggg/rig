@@ -3,7 +3,7 @@ import { cornerSets, densities, isDefaultAppearance, motions, pageTones, textSiz
 import { resetAppearance, setAppearance, useActions, useAppearance, useMachineWord } from "../../state";
 import { Fold } from "../../components/Fold";
 import { MoreToggle, SettingRow, SettingsGroup } from "./parts";
-import { peekFocusSection } from "./focus";
+import { sentTo } from "./focus";
 
 /** Theme, text size and motion, the three people change; the rest behind More options. */
 export function AppearanceSection() {
@@ -11,7 +11,7 @@ export function AppearanceSection() {
   const look = useAppearance();
   const { toast } = useActions();
   // Sent here from elsewhere (Home's layout panel, about corners and density), More options starts open.
-  const [more, setMore] = useState(() => peekFocusSection() === "appearance");
+  const [more, setMore] = useState(() => sentTo("appearance"));
   const named = <T extends { id: string; name: string }>(list: readonly T[], id: string) => list.find((x) => x.id === id)?.name ?? "";
   const summary = `${named(pageTones, look.page)} page, ${named(cornerSets, look.corners).toLowerCase()} corners, ${named(densities, look.density).toLowerCase()} spacing`;
   const dark = themeOf(look) === "dark";

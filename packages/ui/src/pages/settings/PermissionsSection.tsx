@@ -1,7 +1,9 @@
 import { NEVER_APPS } from "@rig/core";
+import { useState } from "react";
+import { DetailSheet } from "../../components/DetailSheet";
 import { MODES, grantWhat, useComputer } from "../../computer";
 import { dateText } from "../../dateText";
-import { SettingRow, SettingsGroup } from "./parts";
+import { chevron, SettingRow, SettingsGroup } from "./parts";
 
 const DAY = 86_400_000;
 /** "today", "yesterday" or the date. */
@@ -11,9 +13,14 @@ function dayWords(iso: string): string {
   return t >= start ? "today" : t >= start - DAY ? "yesterday" : dateText(t, { day: "numeric", month: "short" });
 }
 
+/** "Rig doesn't drive web browsers" as the kind it names: "Web browsers". */
+const kindOf = (says: string) => { const k = says.replace(/^Rig doesn't drive /, ""); return k === "itself" ? "Rig itself" : k.charAt(0).toUpperCase() + k.slice(1); };
+const NEVER_KINDS = NEVER_APPS.map((r) => kindOf(r.says)).filter((k) => k !== "Rig itself").map((k, i) => (i && !k.startsWith("Windows") ? k.charAt(0).toLowerCase() + k.slice(1) : k)).join(", ");
+
 /** How Rig acts in apps: the mode the chat box starts on, the Always allows with Revoke, and the apps it never touches. */
 export function PermissionsSection() {
   const { c, s } = useComputer();
+  const [never, setNever] = useState(false);
   if (!c || !s) return null;
   return (
     <>
@@ -42,13 +49,19 @@ export function PermissionsSection() {
           <SettingRow title="No Always allows yet" body="When you pick Always allow on a card, it shows here. One lapses after 30 days unused." />
         )}
       </SettingsGroup>
-      <SettingsGroup label="Apps Rig never touches">
-        <ul className="perm-never" aria-label="Apps Rig never touches">
-          {NEVER_APPS.map((r) => (
-            <li key={r.says} className="set-row"><div className="set-text"><b>{r.says}.</b><p className="muted">{r.images.join(", ")}</p></div></li>
-          ))}
-        </ul>
+      <SettingsGroup>
+        <button type="button" className="set-more-btn" aria-haspopup="dialog" onClick={() => setNever(true)}>
+          <span className="set-text"><b>Apps Rig never touches</b><span className="muted">{NEVER_KINDS}.</span></span>
+          {chevron}
+        </button>
       </SettingsGroup>
+      {never && (
+        <DetailSheet title="Apps Rig never touches" line="In any mode, and even if you ask" onClose={() => setNever(false)}>
+          <dl className="perm-never">
+            {NEVER_APPS.map((r) => <div key={r.says}><dt>{kindOf(r.says)}</dt><dd>{r.images.join(", ")}</dd></div>)}
+          </dl>
+        </DetailSheet>
+      )}
     </>
   );
 }

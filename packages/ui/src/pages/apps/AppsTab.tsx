@@ -1,25 +1,25 @@
 // My PC, Apps and setup: what a Claude Code session on Windows does for apps and developer setup, on Rig's cards.
 //
-//   Verdict and tiles  how many apps have updates, WSL, the five Windows features and your PATH, at a glance.
-//   App updates        every app winget lists with a newer version: a tick each, now → newest, and Update N apps on one
-//                      red card with one typed word. While it runs, each app's own line says waiting, updating or done.
-//   Windows features   WSL, Virtual Machine Platform, Hyper-V, Windows Sandbox and .NET 3.5 as tiles, each with Turn on or
-//                      Turn off on an amber card with Undo. A change that needs a restart says so, with Restart now.
-//   Linux (WSL)        the Linux distributions installed, the default one, add one from Microsoft's list, update or shut
-//                      down WSL, and remove one (red: its files go). With no WSL yet, the steps to set it up, each with
-//                      its state.
-//   Your PATH          your own folders in order with whether each is there, the PC's below (searched first), and Add a
-//                      folder to the end, on a green card with Undo.
-//   Access denied      a folder you can't open: Rig reads its owner and your access, and gives your account Full control
-//                      on an amber card, with Undo that puts the permissions back exactly.
+//   App updates        the tab's headline and its one card: every app winget lists with a newer version, a tick each, now →
+//                      newest, and Update N apps on one red card with one typed word. A big jump starts unticked. While it
+//                      runs, each app's own line says waiting, updating or done.
+// and under it four tiles, each opening its sheet (openDetail("apps", id)):
+//   wsl       the Linux distributions installed, the default one, add one from Microsoft's list, update or shut down WSL,
+//             and remove one (red: its files go). With no WSL yet, the steps to set it up, each with its state.
+//   features  WSL, Virtual Machine Platform, Hyper-V, Windows Sandbox and .NET 3.5, each with Turn on or Turn off on an
+//             amber card with Undo. A change that needs a restart also says so on the tab, with Restart now.
+//   path      your own folders in order with whether each is there, the PC's (searched first), and Add a folder to the
+//             end, on a green card with Undo.
+//   access    a folder you can't open: Rig reads its owner and your access, and gives your account Full control on an
+//             amber card, with Undo that puts the permissions back exactly.
 // Every change reads first and runs only once approved, through the helper's native ops (packages/core/src/appUpdates.ts
 // and devSetup.ts). Only the Rig app on the PC itself shows the buttons.
 
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  APP_UPDATE_WORDS, appUpdateOp, appsHead, canUpdate, devHead, FEATURES, FEATURE_IDS, FEATURE_STATE_WORDS, featureRestarts, inPath, jumpOf, MAX_APP_UPDATES, missingPath, plainFolder,
+  APP_UPDATE_WORDS, appUpdateOp, bigJump, canUpdate, FEATURES, FEATURE_IDS, FEATURE_STATE_WORDS, featureRestarts, inPath, MAX_APP_UPDATES, missingPath, plainFolder,
   folderRefusal, RESTART_COMMAND, stepsTitle, whyNotUpdate,
-  type AppUpdate, type AppUpdatesRead, type AppUpdatesReply, type Command, type DevSetupRead, type DevSetupReply, type FeatureId, type FeatureState, type HelperStep, type NativeOp, type PreviewReply, type StepOutcome, type StepProgress,
+  type AppUpdate, type AppUpdatesRead, type AppUpdatesReply, type Command, type DevSetupRead, type DevSetupReply, type FeatureId, type HelperStep, type NativeOp, type PreviewReply, type StepOutcome, type StepProgress,
 } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { CheckAgain, ReadFailed, readValue, useHoldBack, useRead, type Read } from "../../reads";
@@ -27,7 +27,8 @@ import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { useKept } from "../../nav";
 import { OpenButton, OpenCard } from "../../components/InPlace";
-import { Loading } from "../../components/Loading";
+import { DetailSheet, useDetail } from "../../components/DetailSheet";
+import { PageSection, PageTiles, type PageTile } from "../../components/PageList";
 
 const POLL_MS = 700;
 
@@ -52,6 +53,7 @@ export const AppsTab = memo(function AppsTab() {
   const word = useMachineWord();
   const apps = useApps();
   const dev = useDev(), hold = useHoldBack(dev);
+  const [open, setOpen] = useDetail("apps");
   const here = useHere();
   const { client } = useActions();
   const can = here && !!client.previewStep && !!client.applyStep && !!client.undoStep;
@@ -75,7 +77,8 @@ export const AppsTab = memo(function AppsTab() {
           <h2 id="ap-h" className="mt-h">Rig couldn't read your apps and setup</h2>
           <ReadFailed read={{ ...apps, checking: apps.checking || dev.checking, again: () => { apps.again(); dev.again(); } }} what="them" said />
         </section>
-        {!hold && <FolderAccess can={can} />}
+        {!hold && <More dev={dev} read={null} can={can} onOpen={setOpen} />}
+        {open === "access" && <DevSheet id="access" read={null} can={can} onClose={() => setOpen(null)} />}
       </div>
     );
   }
@@ -83,66 +86,74 @@ export const AppsTab = memo(function AppsTab() {
   const devRead = devReply?.kind === "done" ? devReply.read : null;
   return (
     <div className="mt apps">
-      <Verdict apps={appRead} appsState={apps.state} dev={devRead} devState={dev.state} />
       <AppUpdates from={apps} read={appRead} can={can} />
-      {devReply?.kind === "unsupported"
-        ? <section><h2 className="mt-h">Update Rig to see WSL, Windows features and your PATH</h2><p className="muted">This version of Rig's helper can't read them yet. Settings, Updates has the newest version.</p></section>
-        : dev.state === "failed" ? <section aria-labelledby="ap-features-h"><h2 id="ap-features-h" className="mt-h">Rig couldn't read WSL, features and your PATH</h2><ReadFailed read={dev} what="them" said /></section>
-        : (
-          <>
-            <ReadFailed read={dev} what="WSL, Windows features and your PATH" />
-            <Features read={devRead} can={can} />
-            <Wsl read={devRead} can={can} />
-            <PathPart read={devRead} can={can} />
-          </>
-        )}
-      {/* It waits for the parts above it the first time, so it isn't pushed down as they come. */}
-      {!hold && <FolderAccess can={can} />}
+      {devRead && <RestartToFinish read={devRead} can={can} />}
+      <More dev={dev} read={devRead} can={can} onOpen={setOpen} />
+      {devReply?.kind === "unsupported" ? <p className="muted ap-line">Update Rig to see WSL, Windows features and your PATH. Settings, Updates has the newest version.</p>
+        : <ReadFailed read={dev} what="WSL, Windows features and your PATH" />}
+      {isDev(open) && <DevSheet key={open} id={open} read={devRead} can={can} onClose={() => setOpen(null)} />}
     </div>
   );
 });
 
-// ----- Verdict and tiles -----
+// ----- The tiles and their sheets -----
 
-/** What a tile says in place of its figure: still on its way, or not to be had. */
-const NO_FIGURE = { reading: { figure: "…", note: "reading" }, failed: { figure: "–", note: "couldn't be read" }, read: { figure: "–", note: "not read" }, off: { figure: "–", note: "not read" } } as const;
-type State = Read<unknown>["state"];
+const DEV = { wsl: "Linux (WSL)", features: "Windows features", path: "Your PATH", access: "\"Access denied\" on a folder" } as const;
+type DevId = keyof typeof DEV;
+const isDev = (id: string | null): id is DevId => !!id && id in DEV;
 
-function Verdict({ apps, appsState, dev, devState }: { apps: AppUpdatesRead | null; appsState: State; dev: DevSetupRead | null; devState: State }) {
-  const head = appsHead(apps);
-  const updatable = apps?.apps.filter(canUpdate).length ?? 0;
-  const on = dev?.features?.filter((f) => f.state === "on" || f.state === "onAfterRestart").length ?? 0;
-  const restart = dev?.features?.some((f) => featureRestarts(f.state)) ?? false;
-  const missing = missingPath(dev?.path).length;
-  const linux = dev?.wsl?.distros.length ?? 0;
-  // Green only once both are read: "couldn't be read" isn't fine.
-  const tone = (apps && updatable > 0) || restart || missing ? " is-look" : apps && dev ? " is-fine" : "";
-  const none = NO_FIGURE[appsState], noDev = NO_FIGURE[devState];
-  const quiet = "quiet" as const;
+function More({ dev, read, can, onOpen }: { dev: Read<DevSetupReply>; read: DevSetupRead | null; can: boolean; onOpen: (id: DevId) => void }) {
+  const none = dev.state === "reading" ? "Reading…" : "Not read";
+  const on = read?.features?.filter((f) => f.state === "on" || f.state === "onAfterRestart").length ?? 0;
+  const restart = read?.features?.some((f) => featureRestarts(f.state)) ?? false;
+  const missing = missingPath(read?.path).length, folders = read?.path?.user.length ?? 0, linux = read?.wsl?.distros.length ?? 0;
+  const tile = (id: DevId, value: string, look?: boolean): PageTile => ({ id, label: DEV[id], value, look, onOpen: () => onOpen(id) });
   return (
-    <section className="ap-verdict" aria-labelledby="ap-h">
-      <h2 id="ap-h" className={`mt-h ap-verdict-h${tone}`}>{appsState === "reading" ? "Checking your apps for updates…" : appsState === "failed" ? "Rig couldn't check your apps for updates" : head.text}</h2>
-      {/* Couldn't be read, or not by this version: their own part below says so, with what to do. */}
-      {(dev || devState === "reading") && <p className="muted ap-verdict-sub">{dev ? devHead(dev) : "Reading WSL, Windows features and your PATH…"}</p>}
-      <ul className="ap-tiles" aria-label="At a glance">
-        <Tile label="App updates" {...(apps ? { figure: String(updatable), note: updatable ? "ready to update" : "all up to date", tone: updatable ? "look" : "ok" } : { ...none, tone: quiet })} href="#ap-updates" />
-        <Tile label="Linux (WSL)" {...(dev?.wsl ? { figure: dev.wsl.installed ? String(linux) : "Off", note: dev.wsl.installed ? `${linux === 1 ? "Linux" : "Linux distributions"}${dev.wsl.version ? ` · WSL ${dev.wsl.version.split(".").slice(0, 2).join(".")}` : ""}` : "not installed", tone: dev.wsl.installed ? "ok" : quiet } : { ...noDev, tone: quiet })} href="#ap-wsl" />
-        <Tile label="Windows features" {...(dev?.features ? { figure: `${on}/${FEATURE_IDS.length}`, note: restart ? "restart to finish" : "turned on", tone: restart ? "look" : quiet } : { ...noDev, tone: quiet })} href="#ap-features" />
-        <Tile label="Your PATH" {...(dev?.path ? { figure: String(dev.path.user.length), note: missing ? `${missing} not there` : dev.path.user.length === 1 ? "folder, there" : "folders, all there", tone: missing ? "look" : "ok" } : { ...noDev, tone: quiet })} href="#ap-path" />
-      </ul>
-    </section>
+    <PageSection id="ap-more" title="For setting up Windows">
+      <PageTiles label="For setting up Windows" tiles={[
+        tile("wsl", !read?.wsl ? none : !read.wsl.installed ? "Not installed" : linux ? `${linux} installed` : "On, with no Linux yet"),
+        tile("features", !read?.features ? none : restart ? "Restart to finish" : `${on} of ${FEATURE_IDS.length} on`, restart),
+        tile("path", !read?.path ? none : `${folders} folder${folders === 1 ? "" : "s"}${missing ? `, ${missing} not there` : ""}`),
+        ...(can ? [tile("access", "Get back into it")] : []),
+      ]} />
+    </PageSection>
   );
 }
 
-function Tile({ label, figure, note, tone, href }: { label: string; figure: string; note: string; tone: "ok" | "look" | "quiet"; href: string }) {
+const DEV_LINE: Record<DevId, string> = {
+  wsl: "Linux tools and apps inside Windows. Rig installs, updates and removes them, and never runs a command inside.",
+  features: "The same switches as Windows' own Turn Windows features on or off.",
+  path: "Where Windows looks for a program you run by its name.",
+  access: "A drive from an old PC keeps the old Windows' accounts, so yours can't open it. Rig gives your account access, and nobody else.",
+};
+
+function DevSheet({ id, read, can, onClose }: { id: DevId; read: DevSetupRead | null; can: boolean; onClose: () => void }) {
   return (
-    <li className="ap-tile" data-tone={tone}>
-      <a href={href} onClick={(e) => { e.preventDefault(); document.querySelector(href)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
-        <span className="ap-tile-label">{label}</span>
-        <span className="ap-tile-fig">{figure}</span>
-        <span className="ap-tile-note"><i className="ap-dot" aria-hidden="true" />{note}</span>
-      </a>
-    </li>
+    <DetailSheet title={DEV[id]} line={DEV_LINE[id]} onClose={onClose}>
+      <div className="ap-sheet">
+        {id === "access" ? can && <FolderAccess />
+          : !read ? <p className="muted ap-line">Rig hasn't read this yet.</p>
+            : id === "wsl" ? <Wsl read={read} can={can} /> : id === "features" ? <Features read={read} can={can} /> : <PathPart read={read} can={can} />}
+      </div>
+    </DetailSheet>
+  );
+}
+
+/** A feature that waits for a restart: said on the tab, as it's something to do. */
+function RestartToFinish({ read, can }: { read: DevSetupRead; can: boolean }) {
+  const { open, toggle, close } = useOpen();
+  const restart = read.features?.filter((f) => featureRestarts(f.state)) ?? [];
+  if (!restart.length && !open) return null;
+  return (
+    <section className="ap-restart" aria-label="Restart to finish">
+      {restart.length > 0 && (
+        <div className="ap-restart-row" role="status">
+          <span className="pl-what"><b>Restart to finish</b><span>{restart.map((f) => `${FEATURES[f.id].name} turns ${f.state === "onAfterRestart" ? "on" : "off"}`).join(", ")}. Rig never restarts your PC by itself.</span></span>
+          {can && <OpenButton id="ap-restart-card" open={!!open} onToggle={() => toggle("restart", { kind: "command", cmd: RESTART }, { title: "Restart this PC" })}>Restart now…</OpenButton>}
+        </div>
+      )}
+      {open && can && <OpCard id="ap-restart-card" step={open.step} rigBuilt={open.rigBuilt} why={WHY} onClose={close} onDone={close} />}
+    </section>
   );
 }
 
@@ -218,6 +229,9 @@ function useOpen() {
 
 // ----- App updates -----
 
+/** How many apps show before "Show all". */
+const FIRST = 6;
+
 function AppUpdates({ from, read, can }: { from: Read<AppUpdatesReply>; read: AppUpdatesRead | null; can: boolean }) {
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [all, setAll] = useKept("apps.all", false);
@@ -227,36 +241,34 @@ function AppUpdates({ from, read, can }: { from: Read<AppUpdatesReply>; read: Ap
   // The names on the progress list stay those of the list the card was made from.
   const names = useRef<AppUpdate[]>([]);
   if (apps.length && !open) names.current = apps;
-  const chosen = picked ?? new Set(ready.map((a) => a.id));
+  const big = ready.filter(bigJump);
+  // A big jump can change how an app works, so it waits for the person's own tick.
+  const chosen = picked ?? new Set(ready.filter((a) => !bigJump(a)).map((a) => a.id));
   const ticked = ready.filter((a) => chosen.has(a.id)).slice(0, MAX_APP_UPDATES);
-  const shownApps = all ? apps : apps.slice(0, 8);
+  const shownApps = all ? apps : apps.slice(0, FIRST);
   const tick = (id: string) => setPicked(new Set(chosen.has(id) ? [...chosen].filter((x) => x !== id) : [...chosen, id]));
   const op = appUpdateOp(ticked);
+  // Drawn while winget was still answering: the list keeps the room it held, so what's under it stays where it was.
+  const waited = useRef(false);
+  if (from.state === "reading") waited.current = true;
+  const others = apps.length - ready.length;
   return (
-    <section className="ap-sec" id="ap-updates" aria-labelledby="ap-updates-h">
-      <div className="ap-sec-top">
-        <h2 id="ap-updates-h" className="mt-h">App updates</h2>
-        {read && <span className={apps.length ? "chip warn" : "chip ok"}>{apps.length ? `${apps.length} with updates` : "Up to date"}</span>}
-        {read && <CheckAgain read={from} className="f-link ap-again" onPress={() => { setPicked(null); close(); }} />}
+    <section className="ap-updates" data-waited={waited.current || undefined} aria-labelledby="ap-updates-h">
+      <div className="pl-top">
+        <h2 id="ap-updates-h" className="mt-h">{from.state === "reading" ? "Checking your apps for updates…" : from.state === "failed" ? "Rig couldn't check your apps for updates" : !read ? "App updates" : ready.length ? `${ready.length} app${ready.length === 1 ? "" : "s"} to update` : others ? "Nothing Rig can update" : "Your apps are up to date"}</h2>
+        {read && <CheckAgain read={from} onPress={() => { setPicked(null); close(); }} />}
       </div>
-      <p className="muted ap-sec-sub">From winget, Windows' App Installer. Each update runs the app's own installer.</p>
-      {from.state === "reading" && (
-        <>
-          <Loading className="ap-reading">Asking winget which apps have newer versions…</Loading>
-          {/* Room for the list, so what's under it doesn't move once winget has answered. */}
-          <div className="ap-room" aria-hidden="true" />
-        </>
-      )}
+      {(from.state === "reading" || big.length > 0) && <p className="pl-line" role={from.state === "reading" ? "status" : undefined}>{big.length > 0 ? `${big.length === 1 ? "1 is a big jump, so it isn't" : `${big.length} are big jumps, so they aren't`} ticked. The app may look or work differently after.` : "Windows' App Installer is asking each app's maker. It can take a minute."}</p>}
+      {from.state === "reading" && <div className="ap-list ap-room" aria-hidden="true">{Array.from({ length: FIRST }, (_, i) => <i key={i} className="ph-line" />)}</div>}
       <ReadFailed read={from} what="the app updates" said />
-      {from.state === "read" && from.value.kind === "unsupported" && <p className="muted">Update Rig to see app updates here. Settings, Updates has the newest version.</p>}
-      {read && apps.length === 0 && <p className="ap-line">{APP_UPDATE_WORDS.none}</p>}
+      {from.state === "read" && from.value.kind === "unsupported" && <p className="muted ap-line">Update Rig to see app updates here. Settings, Updates has the newest version.</p>}
       {apps.length > 0 && (
-        <>
+        <div className="ap-list">
           <ul className="ap-apps" aria-label="Apps with updates">
             {shownApps.map((a) => <AppRow key={a.id} a={a} can={can} checked={chosen.has(a.id)} onTick={() => tick(a.id)} />)}
           </ul>
           <div className="ap-acts">
-            {apps.length > 8 && <button type="button" className="f-link" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${apps.length}`}</button>}
+            {apps.length > FIRST && <button type="button" className="f-link" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${apps.length - FIRST} more`}</button>}
             {can && ready.length > 1 && <button type="button" className="f-link" onClick={() => setPicked(new Set(ticked.length === ready.length ? [] : ready.map((a) => a.id)))}>{ticked.length === ready.length ? "Untick all" : "Tick all"}</button>}
             {can && ready.length > 0 && (
               <OpenButton id="ap-updates-card" className="btn primary sm" disabled={ticked.length === 0} open={!!open} onToggle={() => toggle("update", native(op))}>
@@ -264,8 +276,8 @@ function AppUpdates({ from, read, can }: { from: Read<AppUpdatesReply>; read: Ap
               </OpenButton>
             )}
           </div>
-          {read?.skipped?.length ? <p className="faint ap-note">winget also lists {read.skipped.join(", ")}, without a version Rig can read, so update {read.skipped.length === 1 ? "it" : "them"} from the app itself.</p> : null}
-        </>
+          {read?.skipped?.length ? <p className="faint ap-note">Windows also lists {read.skipped.join(", ")}, without a version Rig can read, so update {read.skipped.length === 1 ? "it" : "them"} from the app itself.</p> : null}
+        </div>
       )}
       {open && can && (
         <OpCard id="ap-updates-card" step={open.step} why={WHY} onClose={close} onDone={() => { setPicked(null); from.again(); }}
@@ -278,20 +290,19 @@ function AppUpdates({ from, read, can }: { from: Read<AppUpdatesReply>; read: Ap
 
 function AppRow({ a, can, checked, onTick }: { a: AppUpdate; can: boolean; checked: boolean; onTick: () => void }) {
   const no = whyNotUpdate(a);
-  const jump = jumpOf(a.version, a.available);
   return (
-    <li className="ap-app" data-off={no ? true : undefined}>
+    <li className="ap-app" title={a.id} data-off={no ? true : undefined}>
       {can && !no ? <input type="checkbox" className="ap-tick" checked={checked} onChange={onTick} aria-label={`Update ${a.name}`} /> : <span className="ap-tick-gap" aria-hidden="true" />}
       <span className="ap-app-main">
         <span className="ap-app-name">{a.name}</span>
-        <span className="ap-app-id">{a.id}{a.source === "msstore" ? " · Microsoft Store" : ""}</span>
+        {a.source === "msstore" && <span className="ap-app-id">Microsoft Store</span>}
       </span>
       {no ? <span className="ap-app-no">{no}</span> : (
         <span className="ap-ver" aria-label={`${a.version} to ${a.available}`}>
           <span className="ap-ver-now">{a.version}</span>
           <span className="ap-ver-arrow" aria-hidden="true">→</span>
           <span className="ap-ver-new">{a.available}</span>
-          {jump === "major" && <span className="ap-jump">Major</span>}
+          {bigJump(a) && <span className="ap-jump">Big jump</span>}
         </span>
       )}
     </li>
@@ -325,31 +336,15 @@ function Updating({ op, apps, since, progress }: { op: ReturnType<typeof appUpda
 
 // ----- Windows features -----
 
-const stateTone = (s: FeatureState) => (s === "on" ? "ok" : featureRestarts(s) ? "warn" : "quiet");
-
 const RESTART: Command = RESTART_COMMAND;
 
-function Features({ read, can }: { read: DevSetupRead | null; can: boolean }) {
+function Features({ read, can }: { read: DevSetupRead; can: boolean }) {
   const { open, toggle, close } = useOpen();
-  const feats = read?.features;
-  const restart = feats?.filter((f) => featureRestarts(f.state)) ?? [];
-  const virtOff = read?.virtualization === false;
+  const feats = read.features;
+  const virtOff = read.virtualization === false;
   return (
-    <section className="ap-sec" id="ap-features" aria-labelledby="ap-features-h">
-      <div className="ap-sec-top">
-        <h2 id="ap-features-h" className="mt-h">Windows features</h2>
-        {feats && <span className="chip quiet">{feats.filter((f) => f.state === "on").length} of {FEATURE_IDS.length} on</span>}
-      </div>
-      <p className="muted ap-sec-sub">The same switches as Turn Windows features on or off.</p>
-      {!read && <Loading className="ap-reading">Reading Windows features…</Loading>}
-      {read && !feats && <p className="muted">Rig needs its admin rights to read Windows features. Restart Rig and choose Yes when Windows asks.</p>}
-      {restart.length > 0 && (
-        <div className="ap-restart" role="status">
-          <span><b>Restart to finish</b> {restart.map((f) => `${FEATURES[f.id].name} ${f.state === "onAfterRestart" ? "on" : "off"}`).join(", ")}. Rig never restarts your PC by itself.</span>
-          {can && <OpenButton id="ap-features-card" open={open?.key === "restart"} onToggle={() => toggle("restart", { kind: "command", cmd: RESTART }, { title: "Restart this PC" })}>Restart now…</OpenButton>}
-        </div>
-      )}
-      {open?.key === "restart" && can && <OpCard id="ap-features-card" step={open.step} rigBuilt={open.rigBuilt} why={WHY} onClose={close} onDone={close} />}
+    <>
+      {!feats && <p className="muted ap-line">Rig needs its admin rights to read Windows features. Restart Rig and choose Yes when Windows asks.</p>}
       {feats && (
         <ul className="ap-feats" aria-label="Windows features">
           {FEATURE_IDS.map((id) => {
@@ -360,48 +355,41 @@ function Features({ read, can }: { read: DevSetupRead | null; can: boolean }) {
             const key = `feature:${id}`;
             return (
               <li key={id} className="ap-feat" data-state={state}>
-                <div className="ap-feat-top">
-                  <b className="ap-feat-name">{info.name}</b>
-                  <span className={`chip ${stateTone(state)}`}>{FEATURE_STATE_WORDS[state]}</span>
-                </div>
-                <p className="ap-feat-does">{info.does}</p>
-                {info.caution && !on && <p className="ap-feat-note">{info.caution}</p>}
-                {info.virtualization && virtOff && !on && <p className="ap-feat-note is-look">Needs virtualization, which is off in the BIOS. The BIOS tab shows where it is.</p>}
+                <span className="pl-what">
+                  <b>{info.name}</b>
+                  <span>{info.does}{info.caution && !on ? ` ${info.caution}` : ""}</span>
+                  {info.virtualization && virtOff && !on && <span className="ap-feat-note">Needs virtualization, which is off in the BIOS. The BIOS tab shows where it is.</span>}
+                </span>
+                <span className={on ? "ap-feat-state" : "ap-feat-state is-quiet"}>{FEATURE_STATE_WORDS[state]}</span>
                 {can && state !== "absent" && (
-                  <OpenButton id="ap-features-card" className="btn sm ap-feat-btn" open={open?.key === key} onToggle={() => toggle(key, native({ name: "windowsFeature", feature: id as FeatureId, on: !on }))}>{on ? "Turn off…" : "Turn on…"}</OpenButton>
+                  <OpenButton id="ap-features-card" label={`${on ? "Turn off" : "Turn on"} ${info.name}`} open={open?.key === key} onToggle={() => toggle(key, native({ name: "windowsFeature", feature: id as FeatureId, on: !on }))}>{on ? "Turn off…" : "Turn on…"}</OpenButton>
                 )}
+                {open?.key === key && can && <OpCard key={open.key} id="ap-features-card" step={open.step} why={WHY} onClose={close} onDone={() => undefined} />}
               </li>
             );
           })}
         </ul>
       )}
-      {open?.key.startsWith("feature:") && can && <OpCard key={open.key} id="ap-features-card" step={open.step} why={WHY} onClose={close} onDone={() => undefined} />}
-    </section>
+    </>
   );
 }
 
 // ----- Linux (WSL) -----
 
-function Wsl({ read, can }: { read: DevSetupRead | null; can: boolean }) {
+function Wsl({ read, can }: { read: DevSetupRead; can: boolean }) {
   const { open, toggle, close } = useOpen();
   const [pick, setPick] = useState("");
-  const w = read?.wsl;
-  if (!read) return null;
+  const w = read.wsl;
   const featOn = (id: FeatureId) => { const s = read.features?.find((f) => f.id === id)?.state; return s === "on" ? "on" : s === "onAfterRestart" ? "restart" : "off"; };
   const offered = (w?.online ?? []).filter((o) => !w?.distros.some((d) => d.name.toLowerCase() === o.name.toLowerCase()));
   const chosen = pick && offered.some((o) => o.name === pick) ? pick : offered.find((o) => /^Ubuntu-\d/.test(o.name))?.name ?? offered[0]?.name ?? "";
   const card = (key: string) => open?.key === key && can && <OpCard key={key} id="ap-wsl-card" step={open.step} why={WHY} onClose={close} onDone={() => undefined} />;
   return (
-    <section className="ap-sec" id="ap-wsl" aria-labelledby="ap-wsl-h">
-      <div className="ap-sec-top">
-        <h2 id="ap-wsl-h" className="mt-h">Linux (WSL)</h2>
-        {w && <span className={w.installed ? "chip ok" : "chip quiet"}>{w.installed ? `WSL ${w.version ?? ""}`.trim() : "Not installed"}</span>}
-      </div>
-      <p className="muted ap-sec-sub">Linux tools and apps inside Windows. Rig never runs a command inside Linux; it installs, updates and removes.</p>
+    <>
       {w && !w.installed && (
         <ol className="ap-plan" aria-label="Set up WSL">
           <PlanStep state={read.virtualization === false ? "todo" : read.virtualization ? "done" : "unknown"} text="Virtualization on in the BIOS" note={read.virtualization === false ? "Off now: the BIOS tab shows where it is." : read.virtualization ? "On" : "Windows doesn't say"} />
-          <PlanStep state={featOn("wsl") === "on" && featOn("vmp") === "on" ? "done" : featOn("wsl") !== "off" && featOn("vmp") !== "off" ? "now" : "todo"} text="Windows Subsystem for Linux and Virtual Machine Platform on" note="Turn both on under Windows features above." />
+          <PlanStep state={featOn("wsl") === "on" && featOn("vmp") === "on" ? "done" : featOn("wsl") !== "off" && featOn("vmp") !== "off" ? "now" : "todo"} text="Windows Subsystem for Linux and Virtual Machine Platform on" note="Turn both on under Windows features." />
           <PlanStep state={featOn("wsl") === "restart" || featOn("vmp") === "restart" ? "now" : featOn("wsl") === "on" && featOn("vmp") === "on" ? "done" : "todo"} text="Restart" note="Windows finishes turning them on." />
           <PlanStep state="todo" text="Add a Linux" note="Ubuntu, Debian and others from Microsoft's own list, here." />
         </ol>
@@ -411,13 +399,10 @@ function Wsl({ read, can }: { read: DevSetupRead | null; can: boolean }) {
           {w.distros.length === 0 ? <p className="ap-line">No Linux installed yet.</p> : (
             <ul className="ap-distros" aria-label="Linux distributions">
               {w.distros.map((d) => {
-                const running = /^running$/i.test(d.state);
                 return (
                   <li key={d.name} className="ap-distro">
-                    <i className={`ap-dot is-${running ? "ok" : "quiet"}`} aria-hidden="true" />
-                    <span className="ap-distro-main">
-                      <b>{d.name}</b>{d.default && <span className="ap-default">★ Default</span>}
-                      <span className="faint"> · {d.state} · WSL {d.version}</span>
+                    <span className="pl-what">
+                      <b>{d.name}</b><span>{d.default ? "The default. " : ""}{d.state}, WSL {d.version}</span>
                     </span>
                     {can && (
                       <span className="ap-distro-acts">
@@ -452,7 +437,8 @@ function Wsl({ read, can }: { read: DevSetupRead | null; can: boolean }) {
           {card("shutdown")}
         </>
       )}
-    </section>
+      {!w && <p className="muted ap-line">Rig couldn't read WSL this time.</p>}
+    </>
   );
 }
 
@@ -467,37 +453,31 @@ function PlanStep({ state, text, note }: { state: "done" | "now" | "todo" | "unk
 
 // ----- PATH -----
 
-function PathPart({ read, can }: { read: DevSetupRead | null; can: boolean }) {
+function PathPart({ read, can }: { read: DevSetupRead; can: boolean }) {
   const { open, toggle, close } = useOpen();
   const [typed, setTyped] = useState("");
   const [pcOpen, setPcOpen] = useState(false);
-  const p = read?.path;
-  if (!read) return null;
+  const p = read.path;
   const folder = plainFolder(typed);
   const dup = folder ? inPath(p, folder) : null;
   const problem = !typed.trim() ? null : !folder ? "Write the folder's full path, like C:\\Tools\\bin, with no ; or %." : dup ? `It's already in ${dup === "user" ? "your" : "the PC's"} PATH.` : null;
   return (
-    <section className="ap-sec" id="ap-path" aria-labelledby="ap-path-h">
-      <div className="ap-sec-top">
-        <h2 id="ap-path-h" className="mt-h">Your PATH</h2>
-        {p && <span className={missingPath(p).length ? "chip warn" : "chip quiet"}>{p.user.length} folder{p.user.length === 1 ? "" : "s"}{missingPath(p).length ? `, ${missingPath(p).length} not there` : ""}</span>}
-      </div>
-      <p className="muted ap-sec-sub">Where Windows looks for a program you run by name. The PC's folders come first, then yours, in this order.</p>
+    <>
       {p && (
         <>
           <ol className="ap-path-list" aria-label="Your PATH">
             {p.user.map((e, i) => (
               <li key={`${i}:${e.folder}`} data-missing={!e.exists || undefined}>
-                <span className="ap-path-n">{p.machine.length + i + 1}</span>
+                <span className="ap-path-n">{i + 1}</span>
                 <span className="ap-path-folder">{e.folder}</span>
-                {!e.exists && <span className="chip warn">Not there</span>}
+                {!e.exists && <span className="ap-path-no">Not there</span>}
               </li>
             ))}
           </ol>
-          <button type="button" className="f-link ap-pc-path" aria-expanded={pcOpen} onClick={() => setPcOpen(!pcOpen)}>{pcOpen ? "Hide the PC's PATH" : `The PC's PATH, searched first: ${p.machine.length} folders`}</button>
+          <button type="button" className="f-link ap-pc-path" aria-expanded={pcOpen} onClick={() => setPcOpen(!pcOpen)}>{pcOpen ? "Hide the PC's own folders" : `Show the PC's own ${p.machine.length} folders, searched before yours`}</button>
           {pcOpen && (
             <ol className="ap-path-list is-pc" aria-label="The PC's PATH">
-              {p.machine.map((e, i) => <li key={`${i}:${e.folder}`}><span className="ap-path-n">{i + 1}</span><span className="ap-path-folder">{e.folder}</span>{!e.exists && <span className="chip quiet">Not there</span>}</li>)}
+              {p.machine.map((e, i) => <li key={`${i}:${e.folder}`}><span className="ap-path-n">{i + 1}</span><span className="ap-path-folder">{e.folder}</span>{!e.exists && <span className="ap-path-no">Not there</span>}</li>)}
             </ol>
           )}
           {can && (
@@ -511,23 +491,21 @@ function PathPart({ read, can }: { read: DevSetupRead | null; can: boolean }) {
           {open && can && <OpCard key={open.key} id="ap-path-card" step={open.step} why={WHY} onClose={close} onDone={() => setTyped("")} />}
         </>
       )}
-    </section>
+      {!p && <p className="muted ap-line">Rig couldn't read your PATH this time.</p>}
+    </>
   );
 }
 
 // ----- Access denied -----
 
-function FolderAccess({ can }: { can: boolean }) {
+function FolderAccess() {
   const { open, toggle, close } = useOpen();
   const [typed, setTyped] = useState("");
   const folder = plainFolder(typed);
   const no = folder ? folderRefusal(folder) : null;
   const problem = !typed.trim() ? null : !folder ? "Write the folder's full path, like D:\\Photos." : no ? `${no}.` : null;
-  if (!can) return null;
   return (
-    <section className="ap-sec" id="ap-access" aria-labelledby="ap-access-h">
-      <div className="ap-sec-top"><h2 id="ap-access-h" className="mt-h">"Access denied" on a folder?</h2></div>
-      <p className="muted ap-sec-sub">A drive from an old PC keeps the old Windows' accounts, so yours can't open it. Rig reads who owns the folder and gives your own account access, and nobody else.</p>
+    <>
       <form className="ap-path-add" onSubmit={(e) => { e.preventDefault(); if (folder && !no) toggle(`access:${folder}`, native({ name: "folderAccess", path: folder })); }}>
         <label htmlFor="ap-access-in" className="ap-path-label">Folder</label>
         <input id="ap-access-in" className="input" value={typed} placeholder="D:\Photos" spellCheck={false} aria-invalid={!!problem} aria-describedby="ap-access-why" onChange={(e) => { setTyped(e.target.value); close(); }} />
@@ -535,6 +513,6 @@ function FolderAccess({ can }: { can: boolean }) {
         <span id="ap-access-why" className={problem ? "ap-why is-look" : "ap-why faint"}>{problem ?? "Never Windows, Program Files or another account's folders."}</span>
       </form>
       {open && <OpCard key={open.key} id="ap-access-card" step={open.step} why={WHY} onClose={close} onDone={() => undefined} />}
-    </section>
+    </>
   );
 }

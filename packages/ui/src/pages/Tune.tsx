@@ -1,11 +1,14 @@
-// Tune: every tool that makes the PC faster or quieter, in one place, with what each change kept from them gained.
-// Tune makes no change itself. Each row opens the tool's own review: the startup apps list and the power plan go
-// through the review sheet, and each step of the background-apps set through the same card the chat shows.
+// Tune: what makes the PC faster or quieter, in one place, with what each change kept from it gained. Tune makes no
+// change itself. A row or a tile opens the tool: the startup apps list, Storage, the check-ups, or a sheet with the same
+// card the chat shows for each step (openDetail("tune", id): "background", "power" or a kept change's id).
 
 import { useState } from "react";
 import { bootLine, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, type TryTune, type TuneInput } from "@rig/core";
 import { RecipeCard, SetCards } from "../components/change";
-import { Row, Rows } from "../components/Rows";
+import { DetailSheet, useDetail } from "../components/DetailSheet";
+import { OpenButton, OpenCard } from "../components/InPlace";
+import { Loading } from "../components/Loading";
+import { PageRow, PageRows, PageSection, PageTiles, type PageTile } from "../components/PageList";
 import { RollingNumber } from "../components/RollingNumber";
 import { netCheckQuestion } from "../components/NetCheck";
 import { ReadFailed, useChangesRead } from "../reads";
@@ -13,8 +16,6 @@ import { useActions, useAppSelector, useMachineWord } from "../state";
 import { BeforeAfter, canUndoOrRedo, useMeasures } from "./Changes";
 import { useHere } from "./logs/Recorder";
 import { openFreeSpace } from "./shared";
-import { OpenButton, OpenCard } from "../components/InPlace";
-import { Loading } from "../components/Loading";
 
 /** Only what Tune reads, so the page draws again when one of these changes, not with every reading. */
 function useTunePC(): { name: string; pc: TuneInput["pc"]; memoryGb?: number; boot?: BootSummary } {
@@ -30,55 +31,97 @@ function useTunePC(): { name: string; pc: TuneInput["pc"]; memoryGb?: number; bo
   }), (a, b) => JSON.stringify(a) === JSON.stringify(b));
 }
 
+/** Windows' hidden plan Rig can add on a desktop, as a recipe, so its card says what it costs first. */
+const ULTIMATE: RecipeStep = { kind: "recipe", id: "ultimatePlan", params: {} };
+
 export function Tune() {
   const { name, pc, memoryGb, boot } = useTunePC();
+  const { set, go, client } = useActions();
+  const word = useMachineWord();
+  const here = useHere();
   const changes = useAppSelector((c) => c.data.changes, Object.is);
   const measures = useMeasures(changes);
   const { kept, trying, plans } = tuneRows({ pc, changes, measures, memoryGb });
+  const [open, setOpen] = useDetail("tune");
+  const canSet = here && client.caps.applyChanges && !!client.previewStep && !!client.applyStep && !!client.undoStep;
+  // As the sheet was opened, so a step doesn't go from under its card once it's made.
+  const [steps, setSteps] = useState<RecipeStep[]>([]);
+  const tryIt = (t: TryTune): (() => void) | undefined => {
+    if (t.tool === "startupApps") return () => set({ startupApps: true });
+    if (t.tool === "freeSpace") return () => openFreeSpace({ set, go });
+    return canSet ? () => { setSteps(t.steps!); setOpen("background"); } : undefined;
+  };
+  const background = steps.length ? steps : trying.find((t) => t.tool === "backgroundApps")?.steps ?? [];
+  const inUse = plans.find((p) => p.active);
+  const tiles: PageTile[] = [
+    { id: "slow", label: "Slow or loud?", value: "Check what's busy or hot now", onOpen: () => set({ slowLoud: true }) },
+    { id: "net", label: netCheckQuestion(word), value: "Check the connection", onOpen: () => set({ netCheck: true }) },
+    ...(client.watchTests ? [{ id: "test", label: "As fast as it should be?", value: "Test each part", onOpen: () => go("test"), goes: true }] : []),
+    ...(plans.length > 0 ? [{ id: "power", label: "Power plan", value: inUse?.name ?? "None in use", onOpen: () => setOpen("power") }] : []),
+  ];
+  const shown = kept.find((k) => k.change.id === open);
   return (
     <div className="page pg-focus tn-page">
       <div className="page-head">
         <div>
           <h1>Tune</h1>
-          <p className="sub">Make {name} faster or quieter. Keep what helps, and undo what doesn't.{boot ? ` ${bootLine(boot)}.` : ""}</p>
+          <p className="sub">{boot ? `${bootLine(boot)}.` : `Make ${name} faster or quieter.`}</p>
         </div>
       </div>
       <div className="tn-main">
-        <Kept kept={kept} gb={memoryGb} />
-        <Trying trying={trying} name={name} />
-        {plans.length > 0 && <PowerPlans plans={plans} tower={pc.kind !== "laptop"} />}
+        {trying.length > 0 && (
+          <PageSection id="tn-try-h" title="Worth trying">
+            <PageRows label="Worth trying">
+              {trying.map((t) => <PageRow key={t.tool} title={t.title} line={t.tool === "backgroundApps" && !canSet ? `${t.meta} You can do this from Rig on ${name}.` : t.meta} onOpen={tryIt(t)} goes={t.tool === "freeSpace"} />)}
+            </PageRows>
+          </PageSection>
+        )}
+        <PageSection id="tn-check-h" title="Checks and power"><PageTiles label="Checks and power" tiles={tiles} /></PageSection>
+        <Kept kept={kept} gb={memoryGb} onOpen={setOpen} />
       </div>
+      {open === "background" && canSet && background.length > 0 && (
+        <DetailSheet title="Stop background apps" line="Each frees a little memory and processor time. Not now skips just that one." onClose={() => { setSteps([]); setOpen(null); }}>
+          <SetCards steps={background} label="Stop background apps" why="You chose to stop apps running in the background." titleOf={(s) => `${recipeOf(s.id)!.title} off`} onClose={() => { setSteps([]); setOpen(null); }} />
+        </DetailSheet>
+      )}
+      {open === "power" && <PowerPlans plans={plans} tower={pc.kind !== "laptop"} onClose={() => setOpen(null)} />}
+      {shown && <KeptSheet k={shown} gb={memoryGb} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function Kept({ kept, gb }: { kept: KeptTune[]; gb?: number }) {
+function Kept({ kept, gb, onOpen }: { kept: KeptTune[]; gb?: number; onOpen: (id: string) => void }) {
   const word = useMachineWord();
   const read = useChangesRead();
   return (
-    <section className="card tn-card" aria-labelledby="tn-kept-h">
-      <div className="card-head"><h2 id="tn-kept-h">Kept and what it gained {kept.length > 0 && <span className="faint num">{kept.length}</span>}</h2></div>
-      {kept.length ? <Rows>{kept.map((k) => <KeptRow key={k.change.id} k={k} gb={gb} />)}</Rows>
-        : read.state === "reading" ? <Loading className="tn-empty">Reading what you've changed…</Loading>
-        : read.state === "failed" ? <div className="tn-empty"><ReadFailed read={read} what="the changes" /></div>
-        : <p className="muted tn-empty">Nothing kept yet. Once you make a change below, Rig compares the week before it with the time since and shows here what it gained for your {word}.</p>}
-    </section>
+    <PageSection id="tn-kept-h" title="Kept, and what it gained">
+      <PageRows label="Kept, and what it gained">
+        {kept.length ? kept.map((k) => <PageRow key={k.change.id} title={k.change.title} line={<Gained k={k} gb={gb} />} wrap look={k.verdict === "heavier"} onOpen={() => onOpen(k.change.id)} action={<UndoIt k={k} />} />)
+          : read.state === "reading" ? <li className="pl-say"><Loading>Reading what you've changed…</Loading></li>
+          : read.state === "failed" ? <li className="pl-say"><ReadFailed read={read} what="the changes" /></li>
+          : <li className="pl-say">Nothing yet. After a change above, Rig compares the week before it with the time since, and says here what your {word} gained.</li>}
+      </PageRows>
+    </PageSection>
   );
 }
 
-function KeptRow({ k, gb }: { k: KeptTune; gb?: number }) {
+function UndoIt({ k }: { k: KeptTune }) {
   const { toggleChange, client } = useActions();
   const [busy, setBusy] = useState(false);
   const c = k.change;
-  const undo = client.caps.applyChanges && canUndoOrRedo(c);
+  if (!client.caps.applyChanges || !canUndoOrRedo(c)) return null;
   return (
-    <Row name={c.title} title={c.title} meta={<Gained k={k} gb={gb} />} mark={k.verdict === "heavier" ? "look" : "dot"} markLabel={k.verdict === "heavier" ? "Needs a look: this change made it slower." : undefined}
-      action={undo && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `Undo: ${c.title}`} disabled={busy}
-        onClick={() => { setBusy(true); void toggleChange(c.id).finally(() => setBusy(false)); }}>{busy ? "Undoing…" : "Undo"}</button>}
-      details={<>
-        {c.why && <p className="muted">{c.why}</p>}
-        {k.measure && <BeforeAfter m={k.measure} />}
-      </>} />
+    <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `Undo: ${c.title}`} disabled={busy}
+      onClick={() => { setBusy(true); void toggleChange(c.id).finally(() => setBusy(false)); }}>{busy ? "Undoing…" : "Undo"}</button>
+  );
+}
+
+function KeptSheet({ k, gb, onClose }: { k: KeptTune; gb?: number; onClose: () => void }) {
+  return (
+    <DetailSheet title={k.change.title} line={gainedText(k.measure, gb).gained} actions={<UndoIt k={k} />} onClose={onClose}>
+      {k.change.why && <p className="muted">{k.change.why}</p>}
+      {k.measure && <BeforeAfter m={k.measure} />}
+    </DetailSheet>
   );
 }
 
@@ -90,42 +133,7 @@ function Gained({ k, gb }: { k: KeptTune; gb?: number }) {
     format={(ds) => gainedText({ ...m, lines: m.lines.map((l, i) => ({ ...l, after: l.before + ds[i] })) }, gb).gained} />;
 }
 
-function Trying({ trying, name }: { trying: TryTune[]; name: string }) {
-  const { set, go, client } = useActions();
-  const word = useMachineWord();
-  const here = useHere();
-  const [open, setOpen] = useState<RecipeStep[] | null>(null);
-  const canSet = here && client.caps.applyChanges && !!client.previewStep && !!client.applyStep && !!client.undoStep;
-  const action = (t: TryTune) => {
-    if (t.tool === "startupApps") return <button className="btn sm" type="button" onClick={() => set({ startupApps: true })}>Choose apps…</button>;
-    if (t.tool === "freeSpace") return <button className="btn sm" type="button" onClick={() => openFreeSpace({ set, go })}>See what to clear</button>;
-    if (!canSet) return null;
-    return <OpenButton id="tn-try" open={!!open} onToggle={() => setOpen(open ? null : t.steps!)}>See what it changes</OpenButton>;
-  };
-  const meta = (t: TryTune) => (t.tool === "backgroundApps" && !canSet ? `${t.meta} You can do this from Rig on ${name}.` : t.meta);
-  return (
-    <section className="card tn-card" aria-labelledby="tn-try-h">
-      <div className="card-head"><h2 id="tn-try-h">Worth trying</h2></div>
-      <Rows>
-        {trying.map((t) => <Row key={t.tool} name={t.title} title={t.title} meta={meta(t)} action={action(t)} />)}
-        <Row name="slow or loud" title={`Why is ${name} slow or loud?`} meta="Checks the readings and the busiest apps now."
-          action={<button className="btn sm" type="button" onClick={() => set({ slowLoud: true })}>Check now</button>} />
-        <Row name="internet" title={netCheckQuestion(word)} meta="Checks the connection, your router and the internet."
-          action={<button className="btn sm" type="button" onClick={() => set({ netCheck: true })}>Check now</button>} />
-        {client.watchTests && (
-          <Row name="test" title={`Does each part of ${name} run as fast as it should?`} meta="Tests drive speed, and the processor and graphics card under load."
-            action={<button className="btn sm" type="button" onClick={() => go("test")}>Test my {word}</button>} />
-        )}
-      </Rows>
-      {open && <OpenCard id="tn-try"><SetCards steps={open} label="Stop background apps" why="You chose to stop apps running in the background." titleOf={(s) => `${recipeOf(s.id)!.title} off`} onClose={() => setOpen(null)} /></OpenCard>}
-    </section>
-  );
-}
-
-/** Windows' hidden plan Rig can add on a desktop, as a recipe, so its card says what it costs first. */
-const ULTIMATE: RecipeStep = { kind: "recipe", id: "ultimatePlan", params: {} };
-
-function PowerPlans({ plans, tower }: { plans: PowerPlanRow[]; tower: boolean }) {
+function PowerPlans({ plans, tower, onClose }: { plans: PowerPlanRow[]; tower: boolean; onClose: () => void }) {
   const { review, client } = useActions();
   const here = useHere();
   const word = useMachineWord();
@@ -139,24 +147,23 @@ function PowerPlans({ plans, tower }: { plans: PowerPlanRow[]; tower: boolean })
     void review([{ kind: "fix", call: { kind: "power.plan", guid: p.guid } }], { by: "you", why: `You chose the ${p.name} plan on Tune.` }).finally(() => setReading(null));
   };
   return (
-    <section className="card tn-card" aria-labelledby="tn-power-h">
-      <div className="card-head"><h2 id="tn-power-h">Power plan</h2></div>
-      <Rows>
+    <DetailSheet title="Power plan" line={plans.length === 1 && !offerUltimate ? `It's the only plan on this ${word}` : "How hard Windows lets the processor work"} onClose={onClose}>
+      <ul className="tn-plans">
         {plans.map((p) => (
-          <Row key={p.guid} name={p.name} title={p.name} meta={p.hint} tag={p.active && <span className="chip ok">In use</span>}
-            action={!p.active && <button className="btn sm" type="button" aria-label={`Switch to ${p.name}`} aria-disabled={reading === p.guid || undefined} onClick={() => reading == null && pick(p)}>{reading === p.guid ? "Reading settings…" : "Switch…"}</button>} />
+          <li key={p.guid}>
+            <span className="pl-what"><b>{p.name}</b>{p.hint && <span>{p.hint}</span>}</span>
+            {p.active ? <span className="pl-end">In use</span>
+              : <button className="btn sm" type="button" aria-label={`Switch to ${p.name}`} aria-disabled={reading === p.guid || undefined} onClick={() => reading == null && pick(p)}>{reading === p.guid ? "Reading settings…" : "Switch…"}</button>}
+          </li>
         ))}
         {offerUltimate && (
-          <Row name={ultimate.title} title={ultimate.title} meta={`Hidden in Windows. ${ultimate.caution}`} tag={<span className="chip warn">Read first</span>}
-            action={<OpenButton id="tn-plan" open={adding} label={`Add the ${ultimate.title}`} onToggle={() => setAdding(!adding)}>Add…</OpenButton>} />
+          <li>
+            <span className="pl-what"><b>{ultimate.title}</b><span>Hidden in Windows. {ultimate.caution}</span></span>
+            <OpenButton id="tn-plan" open={adding} label={`Add the ${ultimate.title}`} onToggle={() => setAdding(!adding)}>Add…</OpenButton>
+            {adding && <OpenCard id="tn-plan"><RecipeCard step={ULTIMATE} title={`Add the ${ultimate.title}`} why="You chose to add this plan on Tune." onClose={() => setAdding(false)} /></OpenCard>}
+          </li>
         )}
-      </Rows>
-      {plans.length === 1 && !offerUltimate && <p className="muted tn-empty">It's the only plan on this {word}.</p>}
-      {offerUltimate && adding && (
-        <OpenCard id="tn-plan"><div className="tn-set" role="group" aria-label={`Add the ${ultimate.title}`}>
-          <RecipeCard step={ULTIMATE} title={`Add the ${ultimate.title}`} why="You chose to add this plan on Tune." onClose={() => setAdding(false)} />
-        </div></OpenCard>
-      )}
-    </section>
+      </ul>
+    </DetailSheet>
   );
 }

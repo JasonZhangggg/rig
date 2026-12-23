@@ -1,0 +1,39 @@
+/* ---------- A page's rows (components/PageList.tsx) ----------
+   A headline, then one white card with a hairline between rows. The whole row is the button; its state stands at its
+   end, before the chevron. Tiles are Safety's (pages/security.css). */
+.pl-sec { min-width: 0; }
+.pl-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.pl-top .mt-h { margin: 0; }
+.pl-line { margin: -6px 0 12px; max-width: 72ch; color: var(--text-2); font-size: 14px; }
+.pl-rows { list-style: none; margin: 0; padding: 0; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.pl-rows > li { display: flex; align-items: center; }
+.pl-rows > li + li { border-top: 1px solid var(--hair); }
+.pl-row { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 60px; box-sizing: border-box; padding: 10px 14px 10px 20px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+div.pl-row { padding-right: 20px; }
+button.pl-row { cursor: pointer; }
+button.pl-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 12px; }
+button.pl-row:active { background: var(--sel); }
+@media (hover: hover) and (pointer: fine) { button.pl-row:hover { background: var(--hover); } }
+.pl-what { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.pl-what b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.pl-what > span { color: var(--text-2); font-size: 13px; }
+.pl-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-end { flex: none; max-width: 45%; font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.pl-end.is-quiet { color: var(--text-3); }
+.pl-chev { flex: none; width: 18px; height: 18px; color: var(--text-3); }
+.pl-act { flex: none; padding-right: 14px; }
+.pl-act .btn:not(.primary) { border-color: transparent; background: transparent; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { .pl-act .btn:not(.primary, :disabled):hover { background: var(--sel); } }
+.pl-what b > .chip { margin-left: 8px; vertical-align: 1px; font-weight: 500; }
+.pl-rows > li.row-new { animation: row-new 2.4s var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .pl-rows > li.row-new { animation: none; } }
+/* A row that isn't a button: a read under way, or one that failed. */
+.pl-rows > li.pl-say { min-height: 60px; box-sizing: border-box; padding: 10px 20px; color: var(--text-3); font-size: 14px; }
+.pl-say .read-failed { margin: 0; }
+/* Back to the page this was opened from. */
+.pl-back { justify-self: start; display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin: 0 0 -4px -4px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.pl-back svg { width: 16px; height: 16px; }
+@container page (max-width: 480px) {
+  .pl-row { padding-left: 16px; }
+  .pl-cut { white-space: normal; }
+}
