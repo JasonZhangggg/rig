@@ -239,6 +239,7 @@ const slow: Guide = {
   ],
   also: (f, a) => [
     ...(fresh(f) ? [] : [restart]),
+    ...(a.when === "start" ? [] : [maybe("open-apps", "Too much may be open at once", "Each app and browser tab takes a share, even when you aren't using it.", step("Close what you don't need", "Right now lists every app with what it uses, the busiest first.", open(link("See what's running", "running"))))]),
     ...(a.when === "start" ? [maybe("fast-startup", "Fast startup may be getting in the way", "It saves part of Windows at each shut down. When that part goes wrong, every start is slow until a real restart.", step("Turn off fast startup for a few days", "Each start is then a full one. Rig can turn it back on.", { do: { kind: "card", label: "Turn off fast startup…", step: { kind: "recipe", id: "fastStartup", params: { state: "off" } }, title: "Turned fast startup off", own: "To do it yourself: open Control Panel, Power Options, Choose what the power buttons do, and untick Turn on fast startup." } }))] : []),
     scan, repair("That can slow down everything built on them."),
   ],
@@ -537,7 +538,7 @@ const space: Guide = {
       const d = picked(f, a), top = d?.fills.filter((x) => x.kind === "games" || x.kind === "files" || x.kind === "apps").sort((x, y) => y.gb - x.gb)[0], l = d && letterOf(d);
       if (!d || !top || !l) return quiet(d?.scanning ? "Rig is still measuring" : "Not measured yet");
       const name = top.top?.[0], says = `${top.label}, ${spaceText(top.gb)}`;
-      const how = top.kind === "games" ? "Uninstall what you no longer play in its launcher. Saves are most often kept online." : top.kind === "apps" ? "Uninstall what you no longer use." : "Look at the biggest first: videos and old downloads take the most.";
+      const how = top.kind === "games" ? "Uninstall what you no longer play in its launcher. See that it keeps your saves online first." : top.kind === "apps" ? "Uninstall what you no longer use." : "Look at the biggest first: videos and old downloads take the most.";
       return top.gb < 10 ? ok(says) : look(says, [cause("big", 72, `${top.label} take ${spaceText(top.gb)} of ${l}:`, name ? `The biggest is ${name.name}, ${spaceText(name.gb)}.` : undefined, top.kind === "apps" ? step("Take out apps you don't use", how, open(link("See your apps", "apps"))) : step(top.kind === "games" ? "Take out games you don't play" : "Go through your biggest files", how, open(link("See the biggest", "pc", { part: "ssd", tab: "drives", detail: `big:${l}` }))))]);
     } },
     { id: "other", label: "Room on another drive", look: (f, a) => {

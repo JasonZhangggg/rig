@@ -123,8 +123,8 @@ const lower = (s: string) => `${s.charAt(0).toLowerCase()}${s.slice(1)}`;
 
 // ----- The reads -----
 
-/** How long one read may take before the check goes on without it. The rest of what Rig knows still counts. */
-const READ_MS = 25_000;
+/** How long one read may take before the check goes on without it. The PC's helper answers one at a time, so the last waits for the rest. */
+const READ_MS = 45_000;
 const READS: { [K in ReadId]: (c: RigClient, id: string) => Promise<GuideReads[K] | null> } = {
   history: (c, id) => c.history(id, "30d"),
   today: (c, id) => c.history(id, "24h"),
@@ -199,15 +199,15 @@ function Start({ guide, given, onOpen, onClose }: { guide: Guide; given: GuideAn
 function Checks({ guide, answers, facts, head, onBack, onOpen, onClose }: { guide: Guide; answers: GuideAnswers; facts: GuideFacts; head: React.RefObject<HTMLHeadingElement>; onBack: () => void; onOpen: (id: string) => void; onClose: () => void }) {
   const rows = guideRows(guide, facts, answers), all = checksDone(rows);
   const still = reducedMotion();
-  // One line at a time, each once its read is back.
-  const [shown, setShown] = useState(still ? Infinity : 0);
-  const ready = shown < rows.length && rows[shown].state !== "reading";
+  // One line at a time, whichever is back: a slow read never holds up the lines under it.
+  const [shown, setShown] = useState<readonly string[]>([]);
+  const ready = rows.find((r) => r.state !== "reading" && !shown.includes(r.id))?.id;
   useEffect(() => {
-    if (!ready) return;
-    const t = setTimeout(() => setShown((n) => n + 1), LINE_MS);
+    if (!ready || still) return;
+    const t = setTimeout(() => setShown((ids) => [...ids, ready]), LINE_MS);
     return () => clearTimeout(t);
-  }, [ready, shown]);
-  const done = all && shown >= rows.length;
+  }, [ready, still]);
+  const done = all && (still || !ready);
   const latest = useRef({ rows, facts });
   latest.current = { rows, facts };
   useEffect(() => {
@@ -224,7 +224,7 @@ function Checks({ guide, answers, facts, head, onBack, onOpen, onClose }: { guid
       <Back onClick={onBack}>Change your answer</Back>
       <div className="gd" aria-busy={!done}>
         <h3 className="gd-h" ref={head} tabIndex={-1}>{done ? "Checked" : "Checking…"}</h3>
-        <Rows rows={rows.map((r, i) => (i < shown ? r : { ...r, state: "reading", says: "" }))} />
+        <Rows rows={rows.map((r) => (still || shown.includes(r.id) ? r : { ...r, state: "reading", says: "" }))} />
       </div>
     </View>
   );
