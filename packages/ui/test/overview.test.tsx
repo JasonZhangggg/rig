@@ -204,6 +204,6 @@ describe("Home hero in 3D", () => {
     const todo = within((await screen.findByText("Things to look at")).closest("section")!);
     expect(await todo.findByText(/Nothing to look at\. Rig keeps watching while you use/)).toBeTruthy();
     expect(todo.queryByRole("list")).toBeNull();
-    expect(todo.getByRole("button", { name: "Run a checkup" })).toBeTruthy();
+    expect(todo.getByRole("button", { name: "Check safety" })).toBeTruthy();
   });
 });

@@ -96,12 +96,12 @@ describe("Ask knows what you were looking at", () => {
     render(<RigApp client={c} />);
     await screen.findByText(/Things to look at/i);
     await go("events");
-    const button = (await screen.findAllByRole("button", { name: /^Ask about this event:/ }))[0];
-    fireEvent.click(button);
+    fireEvent.click((await screen.findAllByText("Discord.exe crashed"))[0].closest("button")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Rig about it" }));
     await screen.findByText(/^Answer to: Windows logged/);
     const [about] = c.sent.at(-1)!.at(-1)!.context!;
     expect(about).toMatchObject({ kind: "event", source: expect.any(String), eventId: expect.any(Number), at: expect.any(Number) });
-    expect(chips()[0].textContent).toContain(about.kind === "event" ? about.source : "");
+    expect(chips()[0].textContent).toContain("Application Error");
     expect(chips()[0].textContent).toMatch(/\d:\d\d/);
   });
 

@@ -267,10 +267,9 @@ describe("What a page says", () => {
   it("says one thing about how Atlas starts on its BIOS tab", async () => {
     await open("pc/motherboard");
     fireEvent.click(await screen.findByRole("tab", { name: "BIOS" }));
-    const card = await screen.findByRole("list", { name: "Steps to Secure Boot and Windows 11" });
-    expect(card.textContent).toContain("Legacy now");
-    const tile = (await screen.findAllByText("Boot mode")).map((e) => e.parentElement!.textContent);
-    expect(tile.some((t) => /Legacy/.test(t!))).toBe(true);
-    expect(tile.some((t) => /UEFI$|^UEFI/.test(t!))).toBe(false);
+    const how = await screen.findByRole("button", { name: "See how to switch" }, { timeout: 4000 });
+    expect(how.closest("li")!.querySelector(".dv-state")!.textContent).toBe("Legacy");
+    fireEvent.click(how);
+    expect((await screen.findByRole("list", { name: "Steps to Secure Boot and Windows 11" })).textContent).toContain("Legacy now");
   });
 });

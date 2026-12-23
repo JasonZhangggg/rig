@@ -518,7 +518,7 @@ export function partVerdict(samples: readonly LoadSample[], p: PartInput): PartV
         next: coolingSteps(p.part, true, false), ask: `My laptop's ${word} reached ${p.limit}°C after ${t} in Rig's load test and slowed down. Is that normal?` };
     }
     const hot = Math.round(peak ?? (hit![k.temp] as number));
-    return { ...out, look: "warn", headline: `Throttled at ${hot}°C after ${t}`, sub: `Its clock fell from ${clockText(start!, p.part)} to ${clockText(end!, p.part)} to keep it under its limit, so it's slower than it should be.`,
+    return { ...out, look: "warn", headline: `Slowed down at ${hot}°C after ${t}`, sub: `Its clock fell from ${clockText(start!, p.part)} to ${clockText(end!, p.part)} to keep it under its limit, so it's slower than it should be.`,
       next: coolingSteps(p.part, false, false, (dutyPeak != null && dutyPeak < 80) || (fanPeak != null && fanPeak < 900)), ask: `My ${word} throttled at ${hot}°C after ${t} in Rig's load test. How do I fix it?` };
   }
   if (slowed) {
@@ -529,9 +529,9 @@ export function partVerdict(samples: readonly LoadSample[], p: PartInput): PartV
       ask: `My ${word} slowed to ${clockText(end!, p.part)} in Rig's load test while it stayed cool. Why?` };
   }
   if (atLimit) {
-    return { ...out, look: "warn", headline: `Held its clock, but at ${its}`, sub: "It has no room to spare: dust or a warm room would slow it down.", next: coolingSteps(p.part, p.laptop, false) };
+    return { ...out, look: "warn", headline: `Ran at full speed, but at ${its}`, sub: "It has no room to spare: dust or a warm room would slow it down.", next: coolingSteps(p.part, p.laptop, false) };
   }
-  return { ...out, look: "good", headline: clock ? `Held its clock: ${clockText(clock.end, p.part)}` : "Held up well", sub: `${peak != null ? `${Math.round(peak)}°C at most${p.limit && !p.limitGuess ? `, well under ${its}` : ""}` : "No heat or errors"}${dur ? ` over ${secondsText(dur)}` : ""}.`, next: [] };
+  return { ...out, look: "good", headline: clock ? `Ran at full speed: ${clockText(clock.end, p.part)}` : "Held up well", sub: `${peak != null ? `${Math.round(peak)}°C at most${p.limit && !p.limitGuess ? `, well under ${its}` : ""}` : "No heat or errors"}${dur ? ` over ${secondsText(dur)}` : ""}.`, next: [] };
 }
 
 function coolingSteps(part: "cpu" | "gpu", laptop: boolean, hot: boolean, fansSlow?: boolean): string[] {

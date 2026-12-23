@@ -329,7 +329,6 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
   const rest = issues.length - fits;
   return (
     <section className="f-todo" data-style={style}>
-      {/* The checkup link sits on the title's line, so the rows below get all the tile's height and none goes to a footer. */}
       <div className="f-todo-head">
         <h2>Things to look at</h2>
         {/* The count says what it counts, so one thing to fix over three rows doesn't read as a mistake. */}
@@ -339,7 +338,6 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
             {issues.length > open.length && <span>{issues.length - open.length} worth knowing</span>}
           </span>
         )}
-        {on(opts, "foot") && <button type="button" className="f-link f-todo-check" onClick={() => go("safety")}>Run a checkup<Go /></button>}
       </div>
       {issues.length > 0 ? (
         <ul className="f-todo-list" ref={list}>
@@ -364,6 +362,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
       ) : (
         <div className="f-todo-empty"><i className="f-todo-ico"><Status sev="ok" /></i><p>Nothing to look at. Rig keeps watching while you use {pc.name}.</p></div>
       )}
+      {on(opts, "foot") && <button type="button" className="f-link f-todo-check" onClick={() => go("safety")}>Check safety<Go /></button>}
       {/* A few questions close the tile, so the next step after reading the list is one press away. */}
       {asks && on(opts, "asks") && style !== "compact" && (
         <div className="f-todo-asks" role="group" aria-labelledby="f-todo-asks">

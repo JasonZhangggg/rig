@@ -76,13 +76,10 @@ describe("Sources open their place in Rig", { timeout: 25000 }, () => {
     fireEvent.click(sources.getByRole("button", { name: /^The graphics driver stopped and recovered, / }));
     expect(location.hash).toBe("#events");
     await follow();
-    const details = await screen.findAllByRole("button", { name: "Details: The graphics driver stopped and recovered" });
-    // Of the two driver resets, the one the answer cited opens and lights up.
-    const open = details.filter((b) => b.getAttribute("aria-expanded") === "true");
-    expect(open).toHaveLength(1);
-    const row = open[0].closest("li")!;
-    expect(row.className).toContain("row-new");
-    expect(within(row).getByText(/Logged by Display at .* as event 4101/)).toBeTruthy();
+    // Of the two driver resets, the one the answer cited lights up, with its sheet open.
+    const sheet = within(await screen.findByRole("dialog", { name: "The graphics driver stopped and recovered" }));
+    expect(sheet.getByText(/Logged by Display at .* as event 4101/)).toBeTruthy();
+    expect(document.querySelectorAll(".row-new")).toHaveLength(1);
   });
 
   it("a recording source opens the recording", async () => {

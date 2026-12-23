@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, mainDriveSensor, recorded, summarise, type HistoryPoint, type PC, type Recording, type RecordingInfo, type RecordingSummary, HOT_MARGIN, runsHot, type Limits } from "@rig/core";
+import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, mainDriveSensor, recorded, summarise, type HistoryPoint, type PC, type PCEvent, type Recording, type RecordingInfo, type RecordingSummary, HOT_MARGIN, runsHot, type Limits } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useData, useMachineWord, useStillPC, useTemp, useTempText, useUI } from "../../state";
@@ -8,7 +8,7 @@ import { useEvents } from "../Logs";
 import { CaughtChart, CaughtChecks, CaughtLead, CaughtTodo } from "./Caught";
 import { backTo, CustomLogDetail } from "./CustomLog";
 import { Rows } from "../../components/Rows";
-import { EventRow } from "./Events";
+import { EventRow, EventSheet } from "./Events";
 import { Progress, StateChip } from "./RecordingCard";
 import { AllSensors } from "./Lanes";
 import { clock, clockSec, dayName, gb, isPhone, shortDay } from "./words";
@@ -219,6 +219,7 @@ const appName = (name: string) => { const m = /^(.+)(\.exe)$/i.exec(name); retur
 /** The busiest apps and what Windows logged, behind a toggle at the foot of a recording's page. */
 function MoreAbout({ rec, sum, active }: { rec: Recording; sum: RecordingSummary; active: boolean }) {
   const [more, setMore] = useState(false);
+  const [event, setEvent] = useState<PCEvent | null>(null);
   const pc = useStillPC();
   const gpu = sum.offenders.some((o) => o.gpuMax != null);
   return (
@@ -254,7 +255,8 @@ function MoreAbout({ rec, sum, active }: { rec: Recording; sum: RecordingSummary
             <section className="rec-events">
               <h2>Windows events during the recording</h2>
               {rec.events.length === 0 ? <p className="muted">{active ? "Rig reads the event log when the recording ends." : "Windows logged no errors while Rig recorded."}</p>
-                : <Rows timeline>{rec.events.map((e) => <EventRow key={`${e.t}${e.source}${e.id}`} e={e} seconds />)}</Rows>}
+                : <Rows timeline>{rec.events.map((e) => <EventRow key={`${e.t}${e.source}${e.id}`} e={e} seconds onOpen={() => setEvent(e)} />)}</Rows>}
+              {event && <EventSheet e={event} onClose={() => setEvent(null)} />}
             </section>
           </div>
         ) : <p className="faint">The busiest apps, and what Windows logged.</p>}

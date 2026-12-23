@@ -1,26 +1,23 @@
-// The Sleep and wake tab of My PC: the verdict as its title, the last seven nights as small tracks with a dot for each
-// time the PC woke (coloured by what woke it), then what stops it sleeping right now, its wake timers and the devices
-// allowed to wake it (packages/core/src/sleepWake.ts). Read by the helper when the tab opens, only in the Rig app on the
-// PC itself. Each fix is Rig's own step on its usual card, with the value now and an Undo: a device stopped from waking
-// the PC, an app's requests to stay awake ignored, and wake timers turned off for the power plan (a catalog fix, in the
-// review sheet). A laptop's battery page keeps its own list of what each sleep cost.
+// The Sleep and wake tab of My PC: the verdict as its title; the things that wake it or keep it awake, each with the one
+// button that stops it; then the last seven nights as small tracks with a dot for each time the PC woke, and a line for
+// everything allowed to wake it, whose sheet has the rest (packages/core/src/sleepWake.ts). Read by the helper when the
+// tab opens, only in the Rig app on the PC itself. Each fix is Rig's own step on its usual card, with the value now and an
+// Undo: a device stopped from waking the PC, an app's requests to stay awake ignored, and wake timers turned off for the
+// power plan (a catalog fix, in the review sheet). A laptop's battery page keeps its own list of what each sleep cost.
 
-import { memo, useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 import {
-  AWAKE_LABEL, deviceWhy, fixSteps, onItsOwn, sleepHeadline, TIMER_SETTING_LABEL, topNightWaker, WAKE_KIND_LABEL, wakeTimersOff, WAKE_WORDS,
+  deviceWhy, fixSteps, onItsOwn, sleepHeadline, TIMER_SETTING_LABEL, timerWhen, topNightWaker, wakeDeviceName, WAKE_KIND_LABEL, wakeTimersOff, WAKE_WORDS,
   type AwakeReason, type SleepWakeView, type WakeDevice, type WakeEvent, type WakeKind, type WakeTimerItem,
 } from "@rig/core";
-import { Row, Rows } from "../../components/Rows";
+import { DetailSheet, useDetail } from "../../components/DetailSheet";
 import { InlineStep } from "../../components/InlineStep";
 import { OpenButton, OpenCard, useHeld } from "../../components/InPlace";
+import { OpenRow, OpenRows, RowCard } from "../../components/OpenRows";
 import { ReviewButton } from "../../components/ReviewButton";
 import { CheckAgain, ReadFailed, useAt, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
-import { Loading } from "../../components/Loading";
-
-/** The title's look by its tone, written out in full so the stylesheet check sees each class. */
-const VERDICT_CLASS = { ok: "mt-h sw-verdict is-ok", look: "mt-h sw-verdict is-look", unknown: "mt-h sw-verdict is-unknown" } as const;
 
 const H = 3_600_000;
 /** Each night's track runs from 8 PM to 8 AM. */
@@ -45,7 +42,7 @@ export const SleepWakeTab = memo(function SleepWakeTab() {
       </div>
     );
   }
-  if (read.state === "reading") return <div className="mt sw"><section aria-labelledby="sw-h"><h2 id="sw-h" className="mt-h">Sleep and wake</h2><Loading>Reading what keeps it awake and what woke it…</Loading></section></div>;
+  if (read.state === "reading") return <Waiting />;
   if (read.state === "failed") {
     return (
       <div className="mt sw">
@@ -56,26 +53,99 @@ export const SleepWakeTab = memo(function SleepWakeTab() {
       </div>
     );
   }
-  const v = read.value;
-  const head = sleepHeadline(v, word);
-  const top = topNightWaker(v);
+  return <Read v={read.value} laptop={pc.kind === "laptop"} word={word} head={<span className="faint sw-age">From {at} <CheckAgain read={read} /></span>} failed={<ReadFailed read={read} what="these" />} onDone={read.again} />;
+});
+
+/** The page's own shape while Windows answers, so nothing moves when it does. */
+function Waiting() {
+  const lines = (n: number) => <div className="dv-found">{Array.from({ length: n }, (_, i) => <i key={i} className="dv-find"><i className="ph ph-line" /></i>)}</div>;
+  return (
+    <div className="mt sw" aria-busy="true">
+      <section aria-labelledby="sw-h">
+        <div className="sw-top"><h2 id="sw-h" className="mt-h">Reading sleep and wake…</h2></div>
+        <p className="sw-line" role="status">Rig is asking Windows what woke it and what keeps it awake.</p>
+        <div className="dv-card loading" aria-hidden="true">{lines(4)}</div>
+      </section>
+      <div className="sw-grid loading" aria-hidden="true"><div className="dv-card sw-wait" /><div className="dv-card">{lines(4)}</div></div>
+    </div>
+  );
+}
+
+/** One thing that wakes it or keeps it awake, on the list under the title. `act` is what its button does, where Rig can. */
+interface Cause { key: string; title: string; line: string; act?: "device" | "app" | "timers" }
+
+function Read({ v, laptop, word, head, failed, onDone }: { v: SleepWakeView; laptop: boolean; word: string; head: ReactNode; failed: ReactNode; onDone: () => void }) {
+  const verdict = sleepHeadline(v, word), top = topNightWaker(v);
+  const [detail, setDetail] = useDetail("sleep");
+  const [open, setOpen] = useState<string | null>(null);
+  const timersOn = !!v.timerSetting && (v.timerSetting.ac !== "off" || (laptop && v.timerSetting.dc !== "off"));
+  const order: WakeDevice["kind"][] = ["network", "wifi", "mouse", "keyboard", "other"];
+  const devices = [...v.devices].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  // The one that woke it most at night, by Windows' own name for it: wakeName drops (R) and the like, so compare loosely.
+  const fold = (s: string) => s.toLowerCase().replace(/\((r|tm|c)\)/g, "").replace(/[^a-z0-9]/g, "");
+  const isTop = (d: WakeDevice) => !!top && (d.label ? d.label === top.name : fold(d.name).startsWith(fold(top.name).slice(0, 12)));
+  const waker = devices.find(isTop);
+  const next = v.timers.find((t) => t.at);
+  const causes = useHeld<Cause>([
+    ...(waker && top ? [{ key: `device:${waker.name}`, title: `${wakeDeviceName(waker)} woke it ${top.times} ${top.times === 1 ? "time" : "times"}`, line: deviceWhy(waker, word), act: "device" as const }] : []),
+    ...(timersOn && v.timers.length ? [{
+      key: "timers", act: "timers" as const,
+      title: v.timers.length > 1 ? `${v.timers.length} timers are set to wake it` : `${v.timers[0].name} wakes it${next ? ` ${timerWhen(next.at!)}` : ""}`,
+      line: `${v.timers.length > 1 ? "" : `${TIMER_BY[v.timers[0].kind]} set a timer. `}Windows can stop every timer waking the ${word}.`,
+    }] : []),
+    ...v.awake.map((r): Cause => ({
+      key: `app:${r.exe ?? r.name}`, ...(r.exe ? { act: "app" as const } : {}),
+      title: `${r.name.replace(/\.exe$/i, "")} ${r.what === "screen" ? "keeps the screen on" : "keeps it awake"}`, line: `${r.why ? `${r.why.replace(/\.$/, "")}. ` : ""}${awakeNext(r, word)}`,
+    })),
+  ], (c) => c.key, open);
+  const button = (c: Cause, first: boolean) => {
+    const cls = first ? "btn primary sm" : "btn sm";
+    if (c.act === "timers") return <TimersOff className={cls} />;
+    if (!c.act) return undefined;
+    return <OpenButton id="sw-cause" className={open === c.key ? "btn sm" : cls} open={open === c.key} label={`${c.act === "device" ? "Stop it waking" : "Stop it keeping"} the ${word}${c.act === "device" ? "" : " awake"}: ${c.title}`} onToggle={() => setOpen(open === c.key ? null : c.key)}>Stop it…</OpenButton>;
+  };
+  const main = causes.find((c) => c.act)?.key;
+  // Its sheet stays with its card once Windows no longer lists it, so the card can say what it did.
+  const named = detail?.startsWith("device:") ? detail.slice(7) : null;
+  const sheet = useHeld(devices, (d) => d.name, named).find((d) => d.name === named);
   return (
     <div className="mt sw">
       <section aria-labelledby="sw-h">
-        <div className="safety-top">
-          <h2 id="sw-h" className={VERDICT_CLASS[head.tone]}>{head.head}</h2>
-          <span className="faint sw-age">From {at} <CheckAgain read={read} /></span>
+        <div className="sw-top">
+          <h2 id="sw-h" className="mt-h">{verdict.head}</h2>
+          {head}
         </div>
-        <ReadFailed read={read} what="these" />
-        <p className="sw-line">{head.line}</p>
-        <Nights wakes={v.wakes} missing={v.missing.includes("wakes")} />
+        {failed}
+        <p className="sw-line">{verdict.line}</p>
+        {causes.length > 0 && (
+          <div className="dv-card rows-card">
+            <OpenRows label="What wakes it or keeps it awake">
+              {causes.map((c) => (
+                <OpenRow key={c.key} title={c.title} line={c.line} action={button(c, c.key === main)}
+                  card={open === c.key && <OpenCard id="sw-cause">{c.act === "device" ? <DeviceStep name={c.key.slice(7)} word={word} onClose={() => setOpen(null)} onDone={onDone} /> : <AppStep exe={c.key.slice(4)} word={word} onClose={() => setOpen(null)} onDone={onDone} />}</OpenCard>} />
+              ))}
+            </OpenRows>
+          </div>
+        )}
       </section>
-      <Awake reasons={v.awake} ignored={v.ignored} missing={v.missing.includes("requests")} word={word} onDone={read.again} />
-      <Timers timers={v.timers} setting={v.timerSetting} laptop={pc.kind === "laptop"} missing={v.missing.includes("timers")} word={word} />
-      <Devices devices={v.devices} top={top?.name} missing={v.missing.includes("devices")} word={word} onDone={read.again} />
+      <div className="sw-grid">
+        <RowCard id="sw-nights-h" title="The last 7 nights"><Nights wakes={v.wakes} missing={v.missing.includes("wakes")} /></RowCard>
+        <RowCard id="sw-can-h" title="Can wake it">
+          <OpenRows label="Can wake it">
+            {devices.map((d) => <OpenRow key={d.name} title={wakeDeviceName(d)} state={isTop(d) ? `${top!.times} at night` : undefined} onOpen={() => setDetail(`device:${d.name}`)} />)}
+            <OpenRow title="Wake timers" onOpen={() => setDetail("timers")}
+              state={v.missing.includes("timers") ? "Not read" : !v.timerSetting ? (v.timers.length ? `${v.timers.length} set` : "None set") : timersOn ? (v.timers.length ? `On, ${v.timers.length} set` : "On, none set") : "Off"} />
+          </OpenRows>
+          {v.missing.includes("devices") ? <p className="dv-none">Windows didn't list the devices allowed to wake it.</p> : devices.length === 0 && <p className="dv-none">No device can. Only the power button wakes the {word}.</p>}
+          {v.missing.includes("requests") && <p className="dv-none">Windows didn't say what's keeping it awake. Rig needs its helper running with admin rights to read this.</p>}
+          {v.ignored.length > 0 && <p className="dv-none">Windows ignores {v.ignored.join(", ")} when {v.ignored.length === 1 ? "it asks" : "they ask"} to keep the {word} awake. Undo that from Changes.</p>}
+        </RowCard>
+      </div>
+      {sheet && <DeviceSheet d={sheet} woke={isTop(sheet) ? top!.times : 0} word={word} onClose={() => setDetail(null)} onDone={onDone} />}
+      {detail === "timers" && <TimersSheet timers={v.timers} setting={v.timerSetting} laptop={laptop} on={timersOn} missing={v.missing.includes("timers")} word={word} onClose={() => setDetail(null)} />}
     </div>
   );
-});
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const clock = (t: number) => { const d = new Date(t); const h = d.getHours() % 12 || 12; return `${h}:${pad(d.getMinutes())} ${d.getHours() < 12 ? "AM" : "PM"}`; };
@@ -146,44 +216,9 @@ function Nights({ wakes, missing }: { wakes: WakeEvent[]; missing: boolean }) {
   );
 }
 
-const BY_LABEL: Record<AwakeReason["by"], string> = { app: "App", driver: "Driver", service: "Windows service", other: "Windows" };
+const TIMER_BY: Record<WakeTimerItem["kind"], string> = { update: "Windows Update", task: "A scheduled task", app: "An app" };
 
-/** What stops it sleeping now. An app's own requests can be ignored, on Rig's card; a driver or service says what to do. */
-function Awake({ reasons: now, ignored, missing, word, onDone }: { reasons: AwakeReason[]; ignored: string[]; missing: boolean; word: string; onDone: () => void }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const reasons = useHeld(now, (r) => r.exe ?? r.name, open);
-  return (
-    <section aria-labelledby="sw-awake-h">
-      <h2 id="sw-awake-h" className="mt-h sw-h">Stopping sleep now</h2>
-      {missing ? <p className="faint sw-note">Windows didn't say what's keeping it awake. Rig needs its helper running with admin rights to read this.</p>
-        : reasons.length === 0 ? <p className="sw-none"><i className="sw-ok" aria-hidden="true" />Nothing. The {word} can go to sleep on time.</p>
-          : (
-            <Rows label="Stopping sleep now">
-              {reasons.map((r, i) => {
-                const what = AWAKE_LABEL[r.what];
-                return (
-                  <Row key={`${r.by}:${r.name}:${i}`} name={r.name} title={r.name} mark={r.what === "screen" && r.by !== "app" ? "dot" : "look"} markLabel={`${what}:`}
-                    tag={<span className="chip info no-dot">{BY_LABEL[r.by]}</span>}
-                    meta={<span className="safety-meta"><span>{what}{r.why ? `: ${r.why}` : ""}</span><span className="safety-why">{awakeNext(r, word)}</span></span>}
-                    action={r.exe ? <OpenButton id="sw-awake-card" open={open === r.exe} onToggle={() => setOpen(open === r.exe ? null : r.exe!)}>Stop it keeping the {word} awake…</OpenButton> : null}
-                    card={r.exe && open === r.exe && reasons.findIndex((x) => x.exe === r.exe) === i && (
-                      <OpenCard id="sw-awake-card">
-                        <InlineStep key={open} step={{ kind: "native", op: { name: "wake", app: open, allow: false } }} title={WAKE_WORDS.appDone(open, false)}
-                          why={`You chose to stop ${open} keeping the ${word} awake, from the Sleep and wake tab.`}
-                          own="To do it yourself: open Start, type cmd, right-click Command Prompt and choose Run as administrator, then type powercfg /requestsoverride PROCESS followed by the app's file name and SYSTEM DISPLAY AWAYMODE."
-                          onClose={() => setOpen(null)} onDone={onDone} />
-                      </OpenCard>
-                    )} />
-                );
-              })}
-            </Rows>
-          )}
-      {ignored.length > 0 && <p className="faint sw-note">Windows ignores {ignored.join(", ")} when {ignored.length === 1 ? "it asks" : "they ask"} to keep the {word} awake. Undo that from Changes.</p>}
-    </section>
-  );
-}
-
-/** What to do about a request Rig can't override itself. */
+/** What to do about something keeping it awake: Rig can only override an app itself. */
 function awakeNext(r: AwakeReason, word: string): string {
   if (r.by === "app") return r.what === "screen" ? "Usually a video or a game. Close it, or let Windows ignore it." : "Close it or let it finish, or let Windows ignore it.";
   if (r.by === "driver" && /audio/i.test(`${r.name} ${r.why ?? ""}`)) return `Something is playing sound. Close the app that plays it, and the ${word} can sleep.`;
@@ -191,80 +226,61 @@ function awakeNext(r: AwakeReason, word: string): string {
   return "It usually ends by itself when the work is done.";
 }
 
-/** Wake timers: what will wake it and when, the plan's setting, and turning them off (a catalog fix, in the review sheet). */
-function Timers({ timers, setting, laptop, missing, word }: { timers: WakeTimerItem[]; setting?: { ac: keyof typeof TIMER_SETTING_LABEL; dc: keyof typeof TIMER_SETTING_LABEL }; laptop: boolean; missing: boolean; word: string }) {
-  const on = setting && (setting.ac !== "off" || (laptop && setting.dc !== "off"));
+function DeviceStep({ name, word, onClose, onDone }: { name: string; word: string; onClose: () => void; onDone: () => void }) {
   return (
-    <section aria-labelledby="sw-timers-h">
-      <div className="sw-head">
-        <h2 id="sw-timers-h" className="mt-h sw-h">Wake timers</h2>
-        {setting && <span className={on ? (timers.length ? "chip warn" : "chip info") : "chip ok"}>{laptop ? `Plugged in: ${TIMER_SETTING_LABEL[setting.ac]} · On battery: ${TIMER_SETTING_LABEL[setting.dc]}` : `Wake timers ${TIMER_SETTING_LABEL[setting.ac].toLowerCase()}`}</span>}
-      </div>
-      {missing ? <p className="faint sw-note">Windows didn't list its wake timers.</p>
-        : timers.length === 0 ? <p className="sw-none"><i className="sw-ok" aria-hidden="true" />No app or task has set a timer to wake the {word}.</p>
-          : (
-            <Rows label="Wake timers">
-              {timers.map((t, i) => (
-                <Row key={`${t.name}:${i}`} name={t.name} title={t.name} mark={on ? "look" : "hollow"} markLabel={on ? "Will wake it:" : "Won't wake it:"}
-                  tag={<span className="chip info no-dot">{t.kind === "update" ? "Windows Update" : t.kind === "task" ? "Scheduled task" : "App"}</span>}
-                  meta={<span className="safety-meta"><span>{t.at ? `Next: ${t.at.replace(/:00 (AM|PM)/, " $1")}` : "Set"}</span>{!on && <span className="safety-why">Wake timers are off, so it won't wake the {word}.</span>}</span>} />
-              ))}
-            </Rows>
-          )}
-      {on && (
-        <div className="sw-acts">
-          <ReviewButton steps={fixSteps([wakeTimersOff()])} why="You chose to turn off wake timers, from the Sleep and wake tab." className={timers.length ? "btn primary sm" : "btn sm"}>Turn off wake timers…</ReviewButton>
-          <span className="faint">For this power plan. Windows Update can still restart it to finish an update, inside your active hours' limits.</span>
-        </div>
-      )}
-    </section>
+    <InlineStep key={name} step={{ kind: "native", op: { name: "wake", device: name, allow: false } }} title={WAKE_WORDS.deviceDone(name, false)}
+      why={`You chose to stop ${name} waking the ${word}, from the Sleep and wake tab.`}
+      own="To do it yourself: open Device Manager, double-click the device, open Power Management and untick Allow this device to wake the computer."
+      onClose={onClose} onDone={onDone} />
   );
 }
 
-const DEVICE_ICON: Record<WakeDevice["kind"], string> = {
-  network: "M4 15V9h12v6M7 9V6h6v3M7 12h.01M10 12h.01M13 12h.01",
-  wifi: "M3.5 8.5a9.5 9.5 0 0 1 13 0M6 11a6 6 0 0 1 8 0M8.5 13.5a2.5 2.5 0 0 1 3 0M10 16h.01",
-  keyboard: "M3 6h14v8H3zM6 9h.01M9 9h.01M12 9h.01M15 9h.01M7 12h6",
-  mouse: "M10 3a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4ZM10 3v4",
-  other: "M6.5 6.5h7v7h-7zM8.5 4v2.5M11.5 4v2.5M8.5 13.5V16M11.5 13.5V16",
-};
-
-/** Devices allowed to wake the PC, network cards first: each can be stopped on Rig's card, and let again from Undo. */
-function Devices({ devices, top, missing, word, onDone }: { devices: WakeDevice[]; top?: string; missing: boolean; word: string; onDone: () => void }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const order: WakeDevice["kind"][] = ["network", "wifi", "mouse", "keyboard", "other"];
-  const list = useHeld([...devices].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)), (d) => d.name, open);
-  // The one that woke it most at night, by Windows' own name for it: wakeName drops (R) and the like, so compare loosely.
-  const fold = (s: string) => s.toLowerCase().replace(/\((r|tm|c)\)/g, "").replace(/[^a-z0-9]/g, "");
-  const isTop = (d: WakeDevice) => !!top && (d.label ? d.label === top : fold(d.name).startsWith(fold(top).slice(0, 12)));
+function AppStep({ exe, word, onClose, onDone }: { exe: string; word: string; onClose: () => void; onDone: () => void }) {
   return (
-    <section aria-labelledby="sw-dev-h">
-      <h2 id="sw-dev-h" className="mt-h sw-h">Devices that can wake it</h2>
-      {missing ? <p className="faint sw-note">Windows didn't list the devices allowed to wake it.</p>
-        : list.length === 0 ? <p className="sw-none"><i className="sw-ok" aria-hidden="true" />None. Only the power button wakes the {word}.</p>
-          : (
-            <ul className="sw-devices" aria-label="Devices that can wake it">
-              {list.map((d) => (
-                <li key={d.name} className={isTop(d) ? "sw-device is-top" : "sw-device"}>
-                  <svg className="sw-icon" viewBox="0 0 20 20" aria-hidden="true"><path d={DEVICE_ICON[d.kind]} /></svg>
-                  <span className="sw-dev-main">
-                    <b>{d.label ?? d.name}</b>
-                    {isTop(d) && <span className="chip warn">Woke it most at night</span>}
-                    <span className="faint">{deviceWhy(d, word)}{d.label ? ` Windows calls it ${d.name}.` : ""}</span>
-                  </span>
-                  <OpenButton id="sw-dev-card" className={isTop(d) && open !== d.name ? "btn primary sm" : "btn sm"} open={open === d.name} onToggle={() => setOpen(open === d.name ? null : d.name)}>Stop it waking the {word}…</OpenButton>
-                  {open === d.name && (
-                    <OpenCard id="sw-dev-card" className="sw-card">
-                      <InlineStep step={{ kind: "native", op: { name: "wake", device: open, allow: false } }} title={WAKE_WORDS.deviceDone(open, false)}
-                        why={`You chose to stop ${open} waking the ${word}, from the Sleep and wake tab.`}
-                        own="To do it yourself: open Device Manager, double-click the device, open Power Management and untick Allow this device to wake the computer."
-                        onClose={() => setOpen(null)} onDone={onDone} />
-                    </OpenCard>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-    </section>
+    <InlineStep key={exe} step={{ kind: "native", op: { name: "wake", app: exe, allow: false } }} title={WAKE_WORDS.appDone(exe, false)}
+      why={`You chose to stop ${exe} keeping the ${word} awake, from the Sleep and wake tab.`}
+      own="To do it yourself: open Start, type cmd, right-click Command Prompt and choose Run as administrator, then type powercfg /requestsoverride PROCESS followed by the app's file name and SYSTEM DISPLAY AWAYMODE."
+      onClose={onClose} onDone={onDone} />
+  );
+}
+
+/** Turning wake timers off for the power plan: a catalog fix, in the review sheet. */
+const TimersOff = ({ className }: { className: string }) => (
+  <ReviewButton steps={fixSteps([wakeTimersOff()])} why="You chose to turn off wake timers, from the Sleep and wake tab." className={className}>Turn off wake timers…</ReviewButton>
+);
+
+/** One device allowed to wake it. The sheet stays, with its card, once the device no longer is. */
+function DeviceSheet({ d, woke, word, onClose, onDone }: { d: WakeDevice; woke: number; word: string; onClose: () => void; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const name = wakeDeviceName(d);
+  return (
+    <DetailSheet title={name} line={woke ? `Woke it ${woke} ${woke === 1 ? "time" : "times"} at night this week` : `Can wake the ${word}`} onClose={onClose}>
+      <div className="dv-sheet">
+        <p>{deviceWhy(d, word)}{name !== d.name && !d.name.startsWith(name) ? ` Windows calls it ${d.name}.` : ""}</p>
+        <div><OpenButton id="sw-dev-card" className={open ? "btn sm" : "btn primary sm"} open={open} onToggle={() => setOpen(!open)}>Stop it waking the {word}…</OpenButton></div>
+        {open && <OpenCard id="sw-dev-card"><DeviceStep name={d.name} word={word} onClose={() => setOpen(false)} onDone={onDone} /></OpenCard>}
+      </div>
+    </DetailSheet>
+  );
+}
+
+/** Wake timers: what will wake it and when, the plan's setting, and turning them off. */
+function TimersSheet({ timers, setting, laptop, on, missing, word, onClose }: { timers: WakeTimerItem[]; setting: SleepWakeView["timerSetting"]; laptop: boolean; on: boolean; missing: boolean; word: string; onClose: () => void }) {
+  return (
+    <DetailSheet title="Wake timers" onClose={onClose}
+      line={setting && (laptop ? `Plugged in: ${TIMER_SETTING_LABEL[setting.ac].toLowerCase()}. On battery: ${TIMER_SETTING_LABEL[setting.dc].toLowerCase()}.` : TIMER_SETTING_LABEL[setting.ac])}>
+      <div className="dv-sheet">
+        <p>An app or a scheduled task can set a timer that wakes the {word} from sleep.</p>
+        {missing ? <p className="muted">Windows didn't list its wake timers.</p>
+          : timers.length === 0 ? <p>None is set now.</p>
+            : (
+              <ul className="sw-timers" aria-label="Wake timers">
+                {timers.map((t, i) => <li key={`${t.name}:${i}`}><b>{t.name}</b><span>{TIMER_BY[t.kind]}{t.at ? `, ${timerWhen(t.at)}` : ""}</span></li>)}
+              </ul>
+            )}
+        {on ? <><div><TimersOff className="btn primary sm" /></div><p className="muted">For this power plan. Windows Update can still restart it to finish an update, outside your active hours.</p></>
+          : timers.length > 0 && setting && <p className="muted">Wake timers are off, so {timers.length === 1 ? "it won't" : "they won't"} wake the {word}.</p>}
+      </div>
+    </DetailSheet>
   );
 }

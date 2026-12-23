@@ -29,9 +29,6 @@
   .f-head-tools { flex-wrap: wrap; }
   .f-act { height: 44px; flex: none; }
   .f-act.primary { order: -1; }
-  /* Things to look at keeps Run a checkup on its heading's line; the count takes the line under them. */
-  .f-todo-head { flex-wrap: wrap; }
-  .f-todo-head .f-count { order: 3; flex: 0 0 100%; margin-left: 0; }
 }
 /* On touch, Home's small text buttons are a full finger tall. */
 @media (pointer: coarse) {
@@ -87,11 +84,17 @@
   .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 28px 16px 12px 16px; }
   .f-blocks { width: auto; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); column-gap: 20px; border-top: 1px solid var(--line); }
   .f-block + .f-block { border-top: 0; }
+  /* Its model under both, so a long name keeps the column's whole width. */
+  .f-block-temp { grid-row: 1; }
+  .f-block-name { grid-column: 1 / -1; }
 }
 @container pcw (max-width: 680px) {
   .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 28px 12px 12px 12px; }
   .f-blocks { width: auto; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); column-gap: 20px; border-top: 1px solid var(--line); }
   .f-block + .f-block { border-top: 0; }
+  /* Its model under both, so a long name keeps the column's whole width. */
+  .f-block-temp { grid-row: 1; }
+  .f-block-name { grid-column: 1 / -1; }
 }
 
 /* ----- Fewer pills ----- */
@@ -139,10 +142,11 @@
 /* Cards: white tiles on the grey page, set apart by tone alone as Apple does; their labels quiet, their figures at reading
    size, narrow and semibold as My PC's temperatures are. */
 .dw[data-frame="tile"] { padding: 16px 18px; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
-/* A tile 600px wide or more gets a wider margin, so a big chart doesn't run up to the tile's edge. Each grid cell
-   is a container for its tile to measure; Things to look at's cell already is one. */
+/* A tile across most of the page gets a wider margin, so a big chart doesn't run up to its edge. Tiles that share a row
+   keep one margin, so their names line up. Each grid cell is a container for its tile to measure; Things to look at's
+   cell already is one. */
 .dash-grid > .dg { container-type: inline-size; }
-@container (min-width: 600px) {
+@container (min-width: 780px) {
   .dw[data-frame="tile"]:not(.tone-dark) { padding: 22px 24px 20px; }
 }
 .dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-2); font: 500 12px/16px var(--font); letter-spacing: 0; }
@@ -154,6 +158,8 @@
 .dw .pl-head .f-faint, .dw .pl-head:has(.pl-figure) .f-faint { order: 1; margin: 0; color: var(--text-3); font: 400 12px/16px var(--font); }
 .dw .pl-figure { order: 2; flex: 1 0 100%; margin-top: 12px; }
 .dw .f-pane > .pl-head + * { margin-top: 4px; }
+/* A figure under the head starts where the other cards' figures do. */
+.dw .f-pane > .pl-head + .pl-stat { margin-top: -4px; }
 @container wbox (max-height: 260px) { .dw .pl-figure b { font-size: 24px; } }
 @container wbox (min-height: 261px) {
   .f-list .pl-figure b { font-size: clamp(24px, min(6cqi, 8cqh), 28px); }

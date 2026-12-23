@@ -61,11 +61,13 @@ function whereFrom(from: string) {
  * One kind of slot, port or plug as a row that folds: its name and count with the slots under it always in view, and
  * the sentence about them on opening. Shared by the board's Slots tab and the graphics card's Ports tab.
  */
-export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, cells, checks, children }: {
+export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, cells, checks, all, children }: {
   id: string; title: string; count?: ReactNode; open?: boolean; onToggle?: () => void; lit?: boolean;
   onEnter?: () => void; onLeave?: () => void; cells?: ReactNode;
   /** What's worth knowing about these slots, always in view under the cells, folded or not. */
-  checks?: ReactNode; children?: ReactNode;
+  checks?: ReactNode;
+  /** Folded, it's one line: the slots fold away with the sentence. */
+  all?: boolean; children?: ReactNode;
 }) {
   // A group with nothing more to say is a plain heading: no button, no chevron.
   if (!children) {
@@ -78,16 +80,16 @@ export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, 
     );
   }
   return (
-    <li id={id} className={`bu-group${lit ? " is-lit" : ""}${open ? " is-open" : ""}`} onPointerEnter={onEnter} onPointerLeave={onLeave}>
+    <li id={id} className={`bu-group${lit ? " is-lit" : ""}${open ? " is-open" : ""}${all ? " is-line" : ""}`} onPointerEnter={onEnter} onPointerLeave={onLeave}>
       {/* The heading's button is the group's name; it reaches across the whole head, so a click on the count folds it too. */}
       <div className="bu-head">
         <h3 className="bu-h"><button type="button" className="bu-toggle" aria-expanded={!!open} aria-controls={`${id}-more`} onClick={onToggle}>{title}</button></h3>
         {count}
         <svg className="bu-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </div>
-      {cells}
+      {!all && cells}
       {checks}
-      <div id={`${id}-more`} className="bu-more" hidden={!open}>{children}</div>
+      <div id={`${id}-more`} className="bu-more" hidden={!open}>{all && cells}{children}</div>
     </li>
   );
 }
@@ -111,9 +113,10 @@ function showOnBoard(id: string) {
 }
 
 /**
- * Which slots, ports and headers on the motherboard are in use, group by group, from what Windows reports. The first
- * two groups start open. Pointing at a group or a slot lights it on the board; clicking a slot zooms the board to it;
- * clicking something on the board opens its row and brings it into view.
+ * Which slots, ports and headers on the motherboard are in use, group by group, from what Windows reports. The ones
+ * people come for (memory and drives) start open, and the rest are a line each until they're pressed. Pointing at a
+ * group or a slot lights it on the board; clicking a slot zooms the board to it; clicking something on the board opens
+ * its row and brings it into view.
  */
 export function BoardUsage() {
   const board = useBoardShape();
@@ -128,12 +131,16 @@ export function BoardUsage() {
     setToggled((t) => ({ ...t, [g.key]: true }));
     revealRow(`bu-${g.key}`);
   }), [groups]);
+  // A slot shown from an answer or a manual page has its card in its group, so the group opens.
+  const focused = useBoardFocused();
+  const focusedIn = groups.find((g) => g.slots.some((s) => s.id === focused))?.key;
+  useEffect(() => { if (focusedIn) setToggled((t) => ({ ...t, [focusedIn]: true })); }, [focused, focusedIn]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!groups.length) return <p className="muted">Rig shows what's plugged into the board once the Rig app on this PC sends its parts.</p>;
   return (
     <div className="bu">
       <ul className="bu-groups" aria-label="Slots and headers">
         {heat.length > 0 && <Heat heat={heat} pointed={pointed} />}
-        {groups.map((g, i) => <Group key={g.key} g={g} board={board} checks={checks.filter((c) => c.group === g.key)} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
+        {groups.map((g) => <Group key={g.key} g={g} board={board} checks={checks.filter((c) => c.group === g.key)} pointed={pointed} open={toggled[g.key] ?? startsOpen(g)} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? startsOpen(g)) }))} />)}
         <RearGroup board={board} pointed={pointed} toggled={toggled.rear} onToggle={(open) => setToggled((t) => ({ ...t, rear: open }))} />
       </ul>
       <UpgradePlan board={board} groups={groups} />
@@ -142,6 +149,9 @@ export function BoardUsage() {
     </div>
   );
 }
+
+/** Memory, and the drives there are. */
+const startsOpen = (g: UsageGroup) => g.key === "memory" || !!g.drives?.length;
 
 function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; board: BoardShape; checks: BoardCheck[]; pointed: string | null; open: boolean; onToggle: () => void }) {
   const ids = g.slots.map((s) => s.id);
@@ -158,15 +168,15 @@ function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; b
   // Drives read as one row each, the drive's name, size and slot, with nothing under them that says it again.
   if (g.drives) {
     return (
-      <Fold id={`bu-${g.key}`} title={g.title} count={count} open={open} onToggle={onToggle} lit={lit}
+      <Fold id={`bu-${g.key}`} title={g.title} count={count} open={open} onToggle={onToggle} lit={lit} all
         onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
         cells={<DriveRows g={g} board={board} pointed={pointed} focused={focused} />}>
-        {g.note ? <p className="bu-note">{g.note}</p> : undefined}
+        {g.note ? <p className="bu-note">{g.note}</p> : g.drives.length === 0 ? <></> : undefined}
       </Fold>
     );
   }
   return (
-    <Fold id={`bu-${g.key}`} title={g.title} count={count} open={open} onToggle={onToggle} lit={lit}
+    <Fold id={`bu-${g.key}`} title={g.title} count={count} open={open} onToggle={onToggle} lit={lit} all
       onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
       cells={g.slots.length > 0 && (
         <div className="bu-cells">
@@ -402,7 +412,7 @@ function RearGroup({ board, pointed, toggled, onToggle }: { board: BoardShape; p
     ? <span className="bu-count is-warm">{panel.screens.length === 1 ? "1 screen on it" : `${panel.screens.length} screens on it`}</span>
     : panel.screens.length ? <span className="bu-count">{panel.screens.length === 1 ? "1 screen" : `${panel.screens.length} screens`}</span> : null;
   return (
-    <Fold id="bu-rear" title="Back panel" count={count} open={open} onToggle={() => onToggle(!open)} lit={pointed === panel.id}
+    <Fold id="bu-rear" title="Back panel" count={count} open={open} onToggle={() => onToggle(!open)} lit={pointed === panel.id} all
       onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
       cells={panel.ports.length > 0 && (
         <div className="bu-cells">
