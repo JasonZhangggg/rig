@@ -10,6 +10,7 @@ import {
   type Limits, type PCEvent, type RawEvent, type Recording, type RecordingSample, type SensorRef,
 } from "./recordings";
 import type { HardwareKind, Sensor, SensorType, Snapshot } from "./telemetry";
+import { oneEach } from "./oneEach";
 import { readBattery } from "./battery";
 import { wakeName, type SleepLog } from "./sleeps";
 import type { ProbeSpec, ProbeStatus } from "./probes";
@@ -75,6 +76,9 @@ const DAY = 864e5;
 const SOURCE = "Rig recorder";
 /** The background log keeps the battery's charge this often, enough to read a sleep's two ends. */
 const CHARGE_EVERY_MS = 2 * 60_000;
+
+/** The power events, updates, installs and service changes the recorder's week is listed with. A busy day of updates has a hundred. */
+const BACKGROUND_INFO_MAX = 2000;
 
 export interface BackgroundSample extends RecordingSample {
   /** Written during a closer look, every few seconds. */
@@ -185,8 +189,12 @@ export class BackgroundLog {
           const at = num(prev?.t);
           if (!prev || prev.clean !== false || at == null) break;
           const asleep = prev.state === "asleep";
+          // Windows started before the recorder's last word: only the recorder stopped (an update, a crash of its own), not the PC.
+          const boot = num(r.boot);
+          if (boot != null && boot < at - 60_000) break;
           this.events.push({
             t: at, log: "System", source: SOURCE, id: RIG_EVENT.unclean, level: "critical",
+            facts: { restarted: String(Math.round(boot ?? t)), ...(asleep ? { asleep: "1" } : {}) },
             message: asleep
               ? `It was asleep at ${dayClock(at)} and next started fresh at ${dayClock(t)}, so it lost power while asleep (a flat battery, or it was unplugged).`
               : `Rig's recorder last wrote at ${dayClock(at)} and Windows next started at ${dayClock(t)} without shutting down: it lost power, froze or crashed then.`,
@@ -271,7 +279,7 @@ export class BackgroundLog {
    * week of sleep and wake can't push out a crash. An info event Rig can't name is left out: it isn't a problem.
    */
   cleanEvents(): { problems: PCEvent[]; info: PCEvent[] } {
-    const info = cleanEvents(this.events.filter((e) => e.level === "info"), 150).filter((e) => e.kind === "power" || e.kind === "change");
+    const info = cleanEvents(this.events.filter((e) => e.level === "info"), BACKGROUND_INFO_MAX).filter((e) => e.kind === "power" || e.kind === "change");
     return { problems: cleanEvents(this.events.filter((e) => e.level !== "info")), info };
   }
 }
@@ -283,7 +291,7 @@ const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0
 export function backgroundRecordings(log: BackgroundLog, pcId: string, limits: Limits, now: number): Recording[] {
   log.settle(now);
   const samples = sorted(log.samples);
-  const events = cleanEvents(log.events.filter((e) => e.level !== "info"), 1000);
+  const events = oneEach(cleanEvents(log.events.filter((e) => e.level !== "info"), 1000));
   const out: Recording[] = [];
 
   // Closer looks: from a few minutes before what started it to the last reading taken up close. Ones that overlap are one.

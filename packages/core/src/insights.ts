@@ -169,6 +169,8 @@ export interface EveningDay {
   day: number;
   /** Oldest first. Empty when the PC was quiet or off that evening. */
   sessions: EveningSession[];
+  /** Rig has readings from then, so no sessions means nothing ran. Without them Rig can't tell. */
+  read?: boolean;
 }
 
 export interface WeekEvenings {
@@ -274,7 +276,7 @@ export function weekEvenings(points: readonly HistoryPoint[], ctx: InsightContex
       const play = sumPlay(games.map((g) => ({ name: g.name, hours: (Math.min(g.to, b) - Math.max(g.from, a)) / HOUR })).filter((g) => g.hours > 0));
       return [{ from, to, start: (a - open) / HOUR, hours: (b - a) / HOUR, game, play, kind: sessionKind(inside, game, ctx) }];
     });
-    return { day: fromWall(d * DAY, ctx.offset), sessions: sittings(sessions) };
+    return { day: fromWall(d * DAY, ctx.offset), sessions: sittings(sessions), read: past.some((p) => p.t + HISTORY_WINDOW_MS > open && p.t < close) };
   });
   const hours = sumPlay(days.flatMap((d) => d.sessions).flatMap((s) => s.play)).reduce((n, g) => n + g.hours, 0);
   return { opens, days, hours };

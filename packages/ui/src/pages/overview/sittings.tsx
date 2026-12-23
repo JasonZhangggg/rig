@@ -31,6 +31,8 @@ export interface Evening {
   sittings: Sitting[];
   /** Hours a game ran that day. */
   played: number;
+  /** What an empty day says: nothing ran, or Rig has no readings from it. */
+  empty: string;
 }
 
 /** What was played over the days shown, most played first, with the hours the Games page gives each. */
@@ -45,7 +47,7 @@ function eveningOf(d: EveningDay, top: string | undefined, today: boolean, opens
     const tone: Tone = s.kind === "background" ? "background" : name === top ? "top" : "other";
     return { s, name, tone, hot: s.kind === "hot", from: at(s.start), to: at(s.start + s.hours) };
   });
-  return { day: d.day, today, sittings, played: hoursPlayed([d]) };
+  return { day: d.day, today, sittings, played: hoursPlayed([d]), empty: today ? "Nothing yet" : d.read === false ? "No readings" : "Nothing ran" };
 }
 
 export const dayName = (e: Evening) => (e.today ? "Today" : longWeekday(e.day));

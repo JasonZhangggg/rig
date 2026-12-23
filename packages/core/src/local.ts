@@ -40,7 +40,9 @@ import { ADMIN_READ_WAIT_MS, ADMIN_READ_WORDS, adminReadHash, adminReadSays, typ
 import { isLook, lookText, screenLookReply, screenWords, type ScreenLook } from "./screen";
 import type { ScreenHelper } from "./computer";
 import { actReply, classifiedReply, helperAction, openReply, refusedClassified, refusedResult, shotReply, treeReply, windowNumber, windowsReply } from "./screenReplies";
-import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
+import { oneEach } from "./oneEach";
+import { gameNames, historyFromLog, withLogHistory } from "./logHistory";
+import { checkRequest, cleanEvents, cleanProcesses, isServiceChange, limitsOf, toInfo, type PCEvent, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest } from "./recordings";
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
 import { parseBootDisk, type BootDiskRead } from "./bootDisk";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
@@ -209,6 +211,10 @@ type SyncPart = (typeof syncParts)[number];
 /** History points sent to the account at most at once, after a time signed out or offline: five days. Older ones were never going to be sent. */
 const UNSYNCED_MAX = 720;
 const BACKGROUND_PAGES = 30;
+/** The most events of the month kept: more than a busy PC's updates, services and sleeps come to. */
+const EVENTS_KEPT = 3000;
+/** What the account gets of Windows' events: the problems, updates and installs, not when the PC slept or which services changed. */
+const accountEvents = (list: PCEvent[]) => cleanEvents(oneEach(list).filter((e) => e.kind !== "power" && !isServiceChange(e)));
 const EVENTS_EVERY_MS = 5 * 60_000;
 /** With no reading for this long, what's shown is called paused, not live. While the window is hidden, readings can come a minute apart (READING_GAP_MS). */
 const PAUSED_MS = 15_000;
@@ -300,6 +306,10 @@ export class LocalClient implements RigClient {
   private bgAt = -Infinity;
   private bgReading: Promise<void> | null = null;
   private bgRecs: Recording[] = [];
+  /** History the app missed, made from the recorder's log (logHistory.ts) and kept in the store. On this PC only: sync sends `recent` alone. */
+  private fromLog: HistoryPoint[] = [];
+  private pastMade: { recent: HistoryPoint[]; n: number; fromLog: HistoryPoint[]; list: HistoryPoint[] } | null = null;
+  private allMade: { windows: PCEvent[] | undefined; log: RawEvent[]; n: number; list: PCEvent[] } | null = null;
   /** What the custom logs wrote, and what the recorder says about them. Kept on this PC only too. */
   private custom = new CustomLog();
   /** What Rig watches for on this PC, kept in the store and looked at with the events (watches.ts). */
@@ -428,6 +438,7 @@ export class LocalClient implements RigClient {
       await this.stage("opening Rig's saved history", async () => {
         this.alertState = await this.store.get<AlertState>("alerts") ?? emptyAlertState();
         this.recent = await this.store.history(this.o.now() - USUAL.baselineFrom * 864e5);
+        this.fromLog = (await this.store.get<HistoryPoint[]>("historyFromLog")) ?? [];
         this.syncedTo = await this.store.get<number>("syncedTo") ?? await this.fromUnsynced();
         this.deviceList = await this.store.get<{ name: string; id?: string }[]>("coolerDevices") as typeof this.deviceList ?? undefined;
         this.unsent = new Set(await this.store.get<string[]>("recordingsUnsent") ?? []);
@@ -692,7 +703,7 @@ export class LocalClient implements RigClient {
   view(): PC {
     if (!this.inv) throw new Error("Rig hasn't read this PC yet.");
     const paused = this.pausedNow();
-    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { events: this.eventLog?.list, history: this.recent, now: this.o.now(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList, driveFrom: this.driveKept?.from, steady: this.steady, paused });
+    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { events: this.known(), history: this.past(), now: this.o.now(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList, driveFrom: this.driveKept?.from, steady: this.steady, paused });
     // An alert about heat or a fan is about now, so it isn't said from readings that stopped; a full or worn drive still is.
     const pc = withAlerts({ ...built, id: this.id }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
     if (paused) pc.summary = `${pc.lastSync}. The temperatures and speeds here are from then.`;
@@ -743,7 +754,7 @@ export class LocalClient implements RigClient {
     this.syncedAt = this.o.now();
     const parts: Required<Pick<MachineSync, SyncPart>> = {
       inventory: this.inv, facts: this.facts, changes: (await this.changes(this.id)).slice(0, 200), games: await this.games(this.id),
-      events: await this.windowsEvents().catch(() => []),
+      events: accountEvents(await this.windowsEvents().catch(() => [])),
     };
     const json = Object.fromEntries(syncParts.map((k) => [k, JSON.stringify(parts[k])])) as Record<SyncPart, string>;
     const history = this.unsynced();
@@ -879,8 +890,8 @@ export class LocalClient implements RigClient {
     if (!(await this.isLocal(id))) return this.cloud?.history(id, range) ?? [];
     const since = this.o.now() - rangeMs[range];
     // Rig holds the last month in memory for the alerts, so a chart over it needs no trip to the disk.
-    if (rangeMs[range] <= USUAL.baselineFrom * 864e5) return this.recent.filter((p) => p.t >= since);
-    return this.store.history(since);
+    if (rangeMs[range] <= USUAL.baselineFrom * 864e5) return this.past().filter((p) => p.t >= since);
+    return withLogHistory(await this.store.history(since), this.fromLog.filter((p) => p.t >= since));
   }
 
   async upgrades(id: string) {
@@ -922,9 +933,14 @@ export class LocalClient implements RigClient {
           const newest = held.find((e) => e.t <= now);
           const since = newest ? Math.max(oldest, newest.t - 60_000) : oldest;
           const raw = await this.link.events?.(since) ?? [];
-          this.eventLog = { at: now, list: cleanEvents([...raw, ...held]) };
+          this.eventLog = { at: now, list: cleanEvents([...raw, ...held], EVENTS_KEPT) };
           this.eventsFailedAt = -Infinity;
-        } catch (e) { this.eventsFailedAt = now; throw e; } finally { this.eventRead = null; }
+        } catch (e) {
+          // Said once until it works again: without this read Home can't know about a crash or a sudden shutdown.
+          if (this.eventsFailedAt === -Infinity) this.o.log("warn", `events: couldn't read Windows' event log. ${e instanceof Error ? e.message : String(e)}`);
+          this.eventsFailedAt = now;
+          throw e;
+        } finally { this.eventRead = null; }
       })();
       await this.eventRead;
     }
@@ -947,9 +963,44 @@ export class LocalClient implements RigClient {
   async events(id: string): Promise<PCEvent[]> {
     if (!(await this.isLocal(id))) return this.cloud?.events(id) ?? [];
     await this.readBackground();
-    const fromWindows = await this.windowsEvents().catch((e) => { if (this.bg.events.length) return []; throw e; });
+    await this.windowsEvents().catch((e) => { if (!this.bg.events.length) throw e; });
+    return this.known() ?? [];
+  }
+
+  /**
+   * Every event Rig knows of, each thing once (oneEach): the one list behind Logs, Home's findings and score, the week and
+   * Ask, so they can't disagree. Undefined until either log was read. Worked out again only when one of them has more.
+   */
+  private known(): PCEvent[] | undefined {
+    const windows = this.eventLog?.list, log = this.bg.events;
+    if (!windows && !log.length) return undefined;
+    const made = this.allMade;
+    if (made && made.windows === windows && made.log === log && made.n === log.length) return made.list;
     const { problems, info } = this.bg.cleanEvents();
-    return [...cleanEvents([...fromWindows, ...problems]), ...info].sort((a, b) => b.t - a.t);
+    const list = oneEach(cleanEvents([...(windows ?? []), ...problems, ...info], EVENTS_KEPT));
+    this.allMade = { windows, log, n: log.length, list };
+    return list;
+  }
+
+  /** The app's history with what the recorder's log adds, oldest first: the one list behind Home, Logs and Games. */
+  private past(): HistoryPoint[] {
+    const { recent, fromLog, pastMade: made } = this;
+    if (made && made.recent === recent && made.n === recent.length && made.fromLog === fromLog) return made.list;
+    const list = withLogHistory(recent, fromLog);
+    this.pastMade = { recent, n: recent.length, fromLog, list };
+    return list;
+  }
+
+  /** Adds the history the app missed, from what the recorder's log holds. */
+  private async fillHistory(now: number) {
+    if (!this.inv) return;
+    const fresh = historyFromLog(this.bg, this.recent, gameNames(this.scan, this.past()), now, { chip: this.chip, drive: this.drive?.model, driveNumber: this.drive?.number });
+    // What the log no longer holds stays as it was made; the log's week is made again, as a game may be known by name now.
+    const from = fresh[0]?.t ?? Infinity, keep = now - USUAL.baselineFrom * 864e5;
+    const next = [...this.fromLog.filter((p) => p.t < from - HISTORY_WINDOW_MS && p.t >= keep), ...fresh.filter((p) => p.t >= keep)];
+    if (JSON.stringify(next) === JSON.stringify(this.fromLog)) return;
+    this.fromLog = next;
+    await this.store.set("historyFromLog", next);
   }
 
   /**
@@ -1306,6 +1357,7 @@ export class LocalClient implements RigClient {
         if (added || this.bgAt === -Infinity) {
           this.bg.trim(from);
           this.custom.trim(from);
+          await this.fillHistory(now);
           this.bgRecs = this.inv ? [...backgroundRecordings(this.bg, this.id, limitsOf(this.view()), now), ...customRecordings(this.custom, this.id, now, this.probeStatus ?? undefined)] : [];
           this.emitRecordings();
         }

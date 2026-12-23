@@ -3,6 +3,7 @@
 // Changes are only made from the Rig app on the PC itself, so preview, apply
 // and undo aren't available through here.
 
+import { oneEach } from "./oneEach";
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "./manuals";
 import { changeOf, type Step, type StoredChange } from "./change";
 import {
@@ -225,7 +226,7 @@ export class CloudClient implements RigClient {
 
   /** The busiest apps are read on the PC itself and never synced, so the website can't list them. */
   async processes(_id: string): Promise<null> { return null; }
-  events(id: string) { return this.req<PCEvent[]>(paths.events(id)); }
+  async events(id: string) { return oneEach(await this.req<PCEvent[]>(paths.events(id))); }
   recording(id: string, rid: string) { return this.req<Recording | null>(paths.recording(id, rid)).catch(() => null); }
 
   watchRecordings(id: string, cb: (list: RecordingInfo[]) => void) { return poll(() => this.req<RecordingInfo[]>(paths.recordings(id)), cb); }

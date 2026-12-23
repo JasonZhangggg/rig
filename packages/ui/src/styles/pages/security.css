@@ -78,6 +78,17 @@ span.ck-tile { cursor: default; }
 /* The driver a dump points at, on the Drivers tab. */
 .drv-dumps { margin: 0 0 6px; font-size: 13px; color: var(--text); }
 .lv-page > .cz { margin: 0 0 14px; max-width: 760px; }
+/* Sudden shutdowns, above the log: what Windows wrote and what to check, in order. */
+.lv-page > .st { gap: 6px; padding: 14px 16px; }
+.st-says { margin: 0; max-width: 70ch; font-size: 14px; }
+.st-what { margin: 10px 0 2px; font-size: 13px; font-weight: 600; }
+.st-steps { display: grid; margin: 0; padding: 0 0 6px; list-style: none; counter-reset: st; }
+.st-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 9px 0; counter-increment: st; font-size: 13px; }
+.st-steps li + li { border-top: 1px solid var(--hair); }
+.st-steps li::before { content: counter(st); align-self: start; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.st-steps li > span { display: grid; gap: 2px; min-width: 0; }
+.st-steps b { font-size: 14px; font-weight: 600; }
+@media (max-width: 760px) { .st-steps li { grid-template-columns: 22px minmax(0, 1fr); } .st-steps .btn { grid-column: 2; justify-self: start; } }
 .cz-off { margin: 0 0 14px; font-size: 13px; }
 .drv-look[tabindex="-1"]:focus { outline: none; }
 .drv-look[tabindex="-1"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 12px; }

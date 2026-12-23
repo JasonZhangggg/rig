@@ -76,6 +76,9 @@ export interface IssueFigure {
   than?: { label: string; value: number };
 }
 
+/** The health score's name for crashes, shutdowns and hardware errors. */
+export const STABILITY = "Crashes and errors";
+
 export interface Issue {
   id: string;
   severity: Severity;
@@ -98,6 +101,8 @@ export interface Issue {
   confidence?: "sure" | "likely" | "possible";
   /** The reading it's about, when there is one. */
   figure?: IssueFigure;
+  /** When it's about something that happened: when the last one was written down, so one marked done comes back when it happens again. */
+  at?: number;
 }
 
 export interface Stat { label: string; value: number; unit: string; note: string; warn?: boolean }

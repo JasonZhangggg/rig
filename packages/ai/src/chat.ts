@@ -30,7 +30,7 @@ import {
   type ComputerCaller, type ComputerHost, type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
   updatesForModel, MAX_INSTALL, MAX_APP_UPDATES,
-  cleanAskContext, type AskContext, incidents, incidentKinds, changeLogCheck, changeStepKind, checkTimelineQuery, incidentDetail, logSummary, timeline, TIMELINE_KINDS, TIMELINE_MAX, type TimelineEntry,
+  cleanAskContext, isServiceChange, type AskContext, incidents, incidentKinds, changeLogCheck, changeStepKind, checkTimelineQuery, incidentDetail, logSummary, timeline, TIMELINE_KINDS, TIMELINE_MAX, type TimelineEntry,
   DOWNLOADS, DOWNLOAD_WORDS, makerLinks, makerUrl, makerUrlsIn, MAX_LINKS, type MakerLink, fromDownload, INSTALLER_WORDS, INSTALLERS,
   memoryTestFact, chipDriverFact, chipDriverInUse, graphicsChips, type GraphicsChip,
   cleanAttachments, fileSize, modelText, shortName, type Attachment, readNeedsAdmin,
@@ -1310,7 +1310,8 @@ export function describePC(ctx: ChatContext): string {
     optane: view.optane && optaneFacts(view.optane, inventory),
     now: localTime(ctx.now ?? new Date(), ctx.timeZone),
     nowISO: isoAt(ctx.now ?? new Date(), ctx.timeZone),
-    windowsEvents: ctx.events?.slice(0, MAX_EVENTS).map((e, i) => ({ ref: `e${i + 1}`, at: at(e.t), kind: e.kind, source: e.source, id: e.id, level: e.level, ...stopCodeOf(e) })),
+    // Services changing and the PC sleeping happen all day; read_timeline has them. A ref stays the event's place among all of them.
+    windowsEvents: ctx.events?.map((e, i) => ({ e, i })).filter(({ e }) => e.kind !== "power" && !isServiceChange(e)).slice(0, MAX_EVENTS).map(({ e, i }) => ({ ref: `e${i + 1}`, at: at(e.t), kind: e.kind, source: e.source, id: e.id, level: e.level, ...stopCodeOf(e), ...(e.kind === "shutdown" && e.facts && { facts: e.facts }) })),
     logSummary: summary && { ...summary, since: at(summary.since) },
     incidents: ctx.events && incidents(ctx.events).slice(0, 8).map((i, n) => {
       const first = i.events.find(incidentKinds.find((k) => k.kind === i.kind)!.is)!;

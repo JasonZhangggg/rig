@@ -10,7 +10,7 @@ import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit, useLeads } from "./parts";
 import { PartByPart } from "./PartByPart";
 import { Popover } from "./Popover";
-import { doneUndoKey, markDone, settleDone, stayAfterDone, useDone } from "./done";
+import { doneUndoKey, isDone, markDone, settleDone, stayAfterDone, useDone } from "./done";
 import { StageMarks, figureLine, pickOf, pickedIssue, useFigureText, useLitPart, usePick } from "./PCStage";
 
 export const Go = () => <svg className="f-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -51,7 +51,7 @@ export function useHomeIssues() {
   const done = useDone(pc.id);
   const ids = every.map((i) => i.id).join("\n");
   useEffect(() => { settleDone(pc.id, ids ? ids.split("\n") : []); }, [pc.id, ids]);
-  const issues = every.filter((i) => !(i.id in done));
+  const issues = every.filter((i) => !isDone(done, i));
   const open = issues.filter((i) => i.severity === "warn" || i.severity === "bad");
   // The score comes from Rig's checks alone, so an alert that needs a look takes nothing off it.
   const alertIds = new Set(alerts.map((a) => alertIssue(a).id));
@@ -64,7 +64,7 @@ export function useMarkDone() {
   const { pc, toast } = useApp();
   const inUnit = useTempText();
   return (i: Issue) => {
-    markDone(pc.id, i.id);
+    markDone(pc.id, i.id, undefined, i.at);
     toast(`Marked done: ${inUnit(i.title)}`, doneUndoKey(pc.id, i.id));
   };
 }

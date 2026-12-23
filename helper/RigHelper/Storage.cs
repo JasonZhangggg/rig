@@ -41,6 +41,7 @@ public static partial class StorageScan
             }
             var o = new JsonObject { ["running"] = worker != null, ["volumes"] = last?["volumes"]?.DeepClone() ?? new JsonArray() };
             if (at != null) o["at"] = at;
+            if (last?["games"] is JsonArray games) o["games"] = games.DeepClone();
             return o;
         }
     }
@@ -125,7 +126,9 @@ public static partial class StorageScan
             }
             volumes.Add(new JsonObject { ["letter"] = root.TrimEnd('\\'), ["fills"] = fills });
         }
-        return new JsonObject { ["at"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ["volumes"] = volumes };
+        return new JsonObject { ["at"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ["volumes"] = volumes,
+            // Every game by name, not only the biggest on each drive: Rig names a game played while its app was closed by them.
+            ["games"] = new JsonArray(games.Select(g => g.Name).Distinct(StringComparer.OrdinalIgnoreCase).Take(300).Select(n => (JsonNode?)JsonValue.Create(n)).ToArray()) };
     }
 
     // Gigabytes as Windows counts them (1024³ bytes), like the volumes' sizes.

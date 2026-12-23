@@ -1,4 +1,5 @@
 import { manualLink, type Manual, type ManualDiagram, type ManualHit, type ManualPage, type ManualTarget } from "../manuals";
+import { oneEach } from "../oneEach";
 import type { ManualFacts } from "../manualFacts";
 import { describeCall, type ActionCall } from "../actions";
 import { newPlan, type Plan, type PlanPart } from "../plan";
@@ -901,7 +902,7 @@ export class DemoClient implements RigClient {
     // A memory test the demo restarted for reads as done, with no errors, right after: the real one logs it after the restart.
     const tests = p.changes.filter((c) => c.status === "applied" && c.applied.some((a) => a.step.kind === "native" && a.step.op.name === "memoryTest" && a.step.op.when === "restartNow"))
       .map((c): RawEvent => ({ t: Date.parse(c.at) + 1000, log: "System", source: "Microsoft-Windows-MemoryDiagnostics-Results", id: 1201, level: "info", message: "The Windows Memory Diagnostic tested the computer's memory and detected no errors." }));
-    return cleanEvents([...tests, ...demoEvents(p.inv.machine.kind, Date.now())].sort((a, b) => b.t - a.t));
+    return oneEach(cleanEvents([...tests, ...demoEvents(p.inv.machine.kind, Date.now())]));
   }
 
   /**

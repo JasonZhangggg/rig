@@ -82,8 +82,8 @@ export function DayByDay({ unread, temps, week, name, kind, days: count = 7, gam
   const said = (d: Day, i: number) => [
     `${dayName(d, i)}:`,
     d.hi == null ? "no readings." : d.lo === d.hi ? `${temp(d.hi)}.` : `from ${temp(d.lo)} at rest to ${temp(d.hi)} at its hottest.`,
-    d.ran ? `${d.ran.what}, ${hours(d.ran.hours)} hours${d.hot ? ", ran hot" : ""}.` : "Nothing ran.",
-  ].join(" ");
+    d.ran ? `${d.ran.what}, ${hours(d.ran.hours)} hours${d.hot ? ", ran hot" : ""}.` : d.hi == null ? "" : "Nothing ran.",
+  ].filter(Boolean).join(" ");
   // Each day is a row, so its card sits beside the pointer rather than over the day above. A day opens Logs on that day.
   const m = useMarks({ n: days.length, tip: (i) => tip(days[i], i), side: "beside", onPick: (i) => lead.logs(temps?.subject ?? "gpu", days[i].day) });
   return (
@@ -107,7 +107,7 @@ export function DayByDay({ unread, temps, week, name, kind, days: count = 7, gam
                       <i className="dd-bar" style={{ "--w": (d.ran.hours / longest).toFixed(4) } as CSSProperties} />
                       {games && !compact && <b>{d.ran.what}</b>}
                     </>
-                  ) : <i className="dd-none">{i === last ? "Nothing yet" : "Nothing ran"}</i>}
+                  ) : <i className="dd-none">{i === last ? "Nothing yet" : d.hi == null ? "No readings" : "Nothing ran"}</i>}
                 </span>
                 <b className="dd-hi" aria-hidden="true">{d.hi != null ? <>{temp(d.hi, { mark: "degree" })}{d.hot && <Warm />}</> : "–"}</b>
               </li>
