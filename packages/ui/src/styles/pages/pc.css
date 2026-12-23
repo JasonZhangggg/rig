@@ -406,8 +406,7 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .space-bar i::before { content: ""; position: absolute; inset: -6px -1.5px; }
 @media (hover: hover) and (pointer: fine) { .space-bar:hover i:not(:hover) { opacity: .45; } }
 
-/* The BIOS tab: its cards one under another, no wider than their sentences need. */
-:is(.bios-card, .bios-restart, .bios-spot) { max-width: 880px; }
+/* The BIOS tab: its cards one under another, as wide as every tab's. */
 .bios-card .or-head h2 { margin: 0 0 4px; padding-inline: 10px; color: var(--text-3); font: var(--t-cap); }
 .bios-card .dv-find { min-height: 44px; }
 .bios-page { font-size: 13px; white-space: nowrap; }

@@ -35,7 +35,7 @@ function shelf(pc: StepPC) {
     bios: step("bios", "Update the BIOS", `Only from the page for this ${laptop ? "laptop" : "motherboard"}, and only on steady power.`, laptop ? undefined : link("See your BIOS", "pc", { part: "motherboard", tab: "bios" })),
     slower: step("speed", "Try the memory at its standard speed", "Turn its XMP or EXPO profile off in the BIOS for a few days. If the trouble stops, the speed was the cause.", link("See your BIOS", "pc", { part: "motherboard", tab: "bios" })),
     stock: step("overclock", laptop ? "Undo any overclock or undervolt" : "Undo any overclock",
-      limit?.usual != null && limit.watts > limit.usual ? `The graphics card is set to ${limit.watts} W, over its usual ${limit.usual} W. Put it and anything else you raised back to default for a week.`
+      limit?.usual != null && limit.watts > limit.usual ? `The graphics card is set to ${limit.watts} W, over its usual ${limit.usual} W. Put it back to default for a week in the app that raised it, most often MSI Afterburner, with anything else you raised.`
         : "Put the processor, graphics card and memory back to their defaults for a week, in the tool or BIOS that changed them.", link("See the graphics card", "pc", { part: "gpu", tab: "specs" })),
     fans: step("fans", "Check that every fan spins", `Rig shows each fan's speed. One at 0 while the ${word} is hot is the likely cause.`, link("See the fans", "pc", { part: "fans" })),
     dust: laptop ? step("dust", "Clear the vents", "Use it on a hard, flat surface, and blow the dust out of the vents with it turned off.")

@@ -32,7 +32,9 @@ export function Popover({ anchor, label, onClose, children, width = 360 }: { anc
       const r = anchor.getBoundingClientRect();
       const a = { top: r.top / z, bottom: r.bottom / z, right: r.right / z };
       const h = ref.current?.offsetHeight ?? 400;
-      const left = Math.min(Math.max(MARGIN, a.right - width), vw - width - MARGIN);
+      // From the page's own left edge on, so it never covers the sidebar.
+      const edge = Math.max(MARGIN, (document.getElementById("main")?.getBoundingClientRect().left ?? 0) / z + MARGIN);
+      const left = Math.min(Math.max(edge, a.right - width), vw - width - MARGIN);
       const below = vh - a.bottom - MARGIN * 2, above = a.top - MARGIN * 2;
       const down = below >= Math.min(h, 420) || below >= above;
       const maxHeight = Math.max(240, down ? below : above);
