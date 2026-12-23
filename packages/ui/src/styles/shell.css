@@ -120,7 +120,7 @@
 .fp-skip,
 .fp-next { height: 26px; padding: 0 10px; border-radius: var(--r-sm); border: 0; font: 500 12px var(--font); cursor: pointer; }
 .fp-skip { margin-left: auto; background: transparent; color: var(--text-2); }
-.fp-next { border-radius: var(--r-btn); background: var(--primary); color: var(--primary-text); }
+.fp-next { border-radius: var(--r-btn); background: var(--accent); color: var(--accent-text); }
 
 .fp-foot { position: relative; flex: none; padding: 6px 8px 8px; }
 .fp-foot .sh-menu { left: 8px; right: 8px; }
@@ -165,7 +165,7 @@
   .fp-item:not([aria-current]):hover { background: var(--hover); }
   .fp-item.fp-search:hover { background: color-mix(in srgb, var(--text) 9%, var(--ground)); color: var(--text-2); }
   .fp-skip:hover { color: var(--text); }
-  .fp-next:hover { background: var(--primary-hover, var(--graphite-2)); }
+  .fp-next:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
 }
 @media (max-width: 760px) {
   .fp-frame,

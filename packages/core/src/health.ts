@@ -88,9 +88,9 @@ export function findings(input: HealthInput): Finding[] {
 
   // Permission for sensors
   if (snap && !snap.elevated) {
-    add({ id: "needs-admin", category: "Temperatures", weight: 0, severity: "info", title: "Rig can't read every temperature yet", body: "Windows only shares processor and board temperatures with apps that have admin permission. Restart Rig and choose Yes when Windows asks.", action: "How this works", go: "chat", ask: "Why does Rig need admin permission to read temperatures?" });
+    add({ id: "needs-admin", category: "Temperatures", weight: 0, severity: "info", part: "cpu", title: "Rig can't read every temperature yet", body: "Windows only shares processor and board temperatures with apps that have admin permission. Restart Rig and choose Yes when Windows asks.", action: "How this works", go: "chat", ask: "Why does Rig need admin permission to read temperatures?" });
   } else if (snap?.driver && !snap.driver.installed) {
-    add({ id: "needs-driver", category: "Temperatures", weight: 0, severity: "info", title: "Rig can't read processor temperatures yet", body: `They come through PawnIO, a small signed driver that installs with Rig, and it isn't on this ${word}. Run Rig's installer again and choose Yes when Windows asks.`, action: "How this works", go: "chat", ask: "What is PawnIO and why does Rig need it for processor temperatures?" });
+    add({ id: "needs-driver", category: "Temperatures", weight: 0, severity: "info", part: "cpu", title: "Rig can't read processor temperatures yet", body: `They come through PawnIO, a small signed driver that installs with Rig, and it isn't on this ${word}. Run Rig's installer again and choose Yes when Windows asks.`, action: "How this works", go: "chat", ask: "What is PawnIO and why does Rig need it for processor temperatures?" });
   }
 
   // Processor temperature, read against how hard it's working: at its limit under load is how laptops and some desktop chips are built; at its limit at rest is a cooling fault.
@@ -285,5 +285,7 @@ export function score(laptop: boolean, fs: Finding[], stability = fs.some((f) =>
 export function summaryLine(health: number, fs: readonly Pick<Issue, "severity">[]): string {
   const look = fs.filter((f) => f.severity === "warn" || f.severity === "bad").length;
   if (look === 0) return health >= 90 ? "Running well. Nothing needs a look." : "Running fine.";
-  return `${health >= 75 ? "Running well." : "Could be better."} ${look === 1 ? "One thing needs a look." : `${look} things need a look.`}`;
+  // A problem, like a PC that keeps turning off, is never "running well", however the rest of it scores.
+  const bad = fs.some((f) => f.severity === "bad");
+  return `${bad ? "" : health >= 75 ? "Running well. " : "Could be better. "}${look === 1 ? "One thing needs a look." : `${look} things need a look.`}`;
 }

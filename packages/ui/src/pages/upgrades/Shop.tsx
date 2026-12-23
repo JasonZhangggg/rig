@@ -138,7 +138,8 @@ export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades 
   const read = useShop(), shop = readValue(read);
   const manual = useManualFacts();
   // The cooler and power supply named in Your parts count as what the PC has.
-  const facts = useMemo(() => shop && withNamedParts(withManual(shop.facts, manual), pc, shop.items), [shop, manual, pc]);
+  // The shop is read by Windows' name for the PC. Every line here says the name the person gave it, as the rest of Rig does.
+  const facts = useMemo(() => shop && { ...withNamedParts(withManual(shop.facts, manual), pc, shop.items), name: pc.name }, [shop, manual, pc]);
   const store = usePrefs(pc.id);
   const { prefs } = store;
   const [q, setQ] = useKept("shop.search", "");

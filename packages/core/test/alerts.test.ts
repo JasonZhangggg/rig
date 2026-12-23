@@ -292,7 +292,8 @@ describe("the PC view", () => {
   it("counts only the shown alerts once some kinds are off, and keeps any other summary", () => {
     const hot: Alert = { id: "too-hot:gpu", kind: "too-hot", part: "gpu", severity: "bad", title: "", detail: "", since: "2026-11-17T11:00:00Z" };
     const view = withAlerts(pc([{ id: "cpu-warm", severity: "warn", title: "", body: "", action: "", go: "chat" }]), [full, hot]);
-    expect(view.summary).toBe("Running well. 3 things need a look.");
+    // A part that's too hot is a problem, so it isn't running well.
+    expect(view.summary).toBe("3 things need a look.");
     expect(shownSummary(view, view.alerts!)).toBe(view.summary);
     expect(shownSummary(view, shownAlerts(view.alerts, ["too-hot"]))).toBe("Running well. 2 things need a look.");
     expect(shownSummary(view, [])).toBe("Running well. One thing needs a look.");
@@ -348,6 +349,22 @@ describe("LocalClient alerts", () => {
     t += 11 * MIN;
     await client.tick();
     expect(ids(client.view().alerts ?? [])).toEqual(["drive-full:C:"]);
+    client.stop();
+  });
+
+  it("says on Home why there are no temperatures when the helper never gives any, and stops once it does", async () => {
+    let t = T0, broken = true;
+    const link = new SimulatedLink(atlas(), fixtures.atlas.facts, { now: () => t });
+    const client = new LocalClient({ ...link, hello: () => link.hello(), facts: () => link.facts(), apply: (c) => link.apply(c), inventory: () => link.inventory(),
+      snapshot: () => (broken ? Promise.reject(new Error("Rig's helper didn't answer in time.")) : link.snapshot()) }, new MemoryStore(), null, { tickMs: 1e9, now: () => t });
+    await client.start();
+    const off = client.view().issues!.find((i) => i.id === "sensors-off")!;
+    expect(off).toMatchObject({ severity: "warn", part: "cpu", title: "Rig can't read the temperatures or fans" });
+    expect(off.body).toContain("Rig's helper didn't answer in time.");
+    broken = false;
+    t += MIN;
+    await client.tick();
+    expect(client.view().issues!.some((i) => i.id === "sensors-off")).toBe(false);
     client.stop();
   });
 });

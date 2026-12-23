@@ -31,7 +31,7 @@ describe("the Test tab", () => {
 
   it("is a tab of My PC, and says what needs a look first", async () => {
     await openTab();
-    expect(await screen.findByRole("heading", { level: 2, name: "2 things to look at" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Test" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Drive speed", "Under load"]);
   });
@@ -70,7 +70,7 @@ describe("the Test tab", () => {
       return () => {};
     };
     await openTab(client);
-    expect(await screen.findByRole("heading", { level: 2, name: "1 thing to look at" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
     const off = within(within(screen.getByRole("list", { name: "The last load test" })).getAllByRole("listitem")[0]);
     expect(off.getByText(/^The PC turned off/)).toBeTruthy();
     expect(off.getByText(/^Nothing went over 71°C until then\. That points at power more than heat: a power supply/)).toBeTruthy();
@@ -152,7 +152,7 @@ describe("the Test tab", () => {
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     fireEvent.click(await screen.findByRole("button", { name: /^As fast as it should be\?/ }));
-    expect(await screen.findByRole("heading", { level: 2, name: "2 things to look at" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
     expect(location.hash).toBe("#test");
     cleanup();
     location.hash = "pc/ssd";

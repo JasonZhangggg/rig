@@ -49,7 +49,7 @@
 .shop-maker { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 1px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .shop-maker .num { color: var(--text-3); font-size: 12px; font-weight: 400; }
 .shop-check { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; cursor: pointer; }
-.shop-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--text); }
+.shop-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
 .shop-demo { display: block; margin: 0; font-size: 12px; }
 .shop-psu { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .shop-psu label { flex: 1 1 280px; }

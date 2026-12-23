@@ -6,8 +6,7 @@
 .sw-age { display: inline-flex; align-items: baseline; gap: 10px; font-size: 13px; }
 .sw-line { margin: 0; max-width: 100ch; color: var(--text-2); font-size: 14px; text-wrap: pretty; }
 .sw-line + .dv-card { margin-top: 14px; }
-.sw .rows-card { padding-block: 6px; }
-.sw-grid > .rows-card { padding-top: 14px; }
+.sw-grid > .rows-card { padding-block: 14px 6px; }
 .sw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 12px; }
 .sw-grid .dv-find { min-height: 40px; }
 .sw-wait { min-height: 260px; }

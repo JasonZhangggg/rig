@@ -61,6 +61,8 @@ export interface StoryMark {
   detail: string;
   /** Windows logged it, so the Events list has it too. */
   logged: boolean;
+  /** Which entry of the Events list it is, so its row can open that one. */
+  event?: { t: number; source: string; id: number };
   /** A change Rig made, for its row's link. */
   changeId?: string;
   /** A recording that covers the moment. */
@@ -175,6 +177,7 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
   const resets = (input.events ?? []).filter((e) => e.kind === "driver");
   const merged = new Set<PCEvent>();
 
+  const inLog = (e: PCEvent) => ({ logged: true, event: { t: e.t, source: e.source, id: e.id } });
   for (const s of hot) {
     const reset = events.find((e) => e.kind === "driver" && e.t >= s.from && e.t <= s.to && !merged.has(e));
     const peakWords = s.peak == null ? "" : limitWords(s.peak);
@@ -183,7 +186,7 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
       const into = afterWords(reset.t - s.from);
       const earlier = resets.filter((e) => e.t < reset.t - HOUR && e.t >= reset.t - EARLIER_RESET_MS).sort((a, b) => b.t - a.t)[0];
       marks.push({
-        t: reset.t, kind: "hot", look: true, logged: true, label: "{temp}, driver reset", temp: s.peak ?? undefined,
+        t: reset.t, kind: "hot", look: true, ...inLog(reset), label: "{temp}, driver reset", temp: s.peak ?? undefined,
         title: `${s.game} took the ${partWord(subject)} to ${s.peak}°C, and the graphics driver reset`,
         detail: `${cap(peakWords)}. The reset came ${into} in${earlier ? `; it also reset on ${shortDate(earlier.t, ctx)}` : ""}.`,
         recordingId: recordingAt(reset.t),
@@ -207,19 +210,19 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
     if (e.kind === "driver") {
       const earlier = resets.filter((x) => x.t < e.t - HOUR && x.t >= e.t - EARLIER_RESET_MS).sort((a, b) => b.t - a.t)[0];
       marks.push({
-        t: e.t, kind: "driver", look: true, logged: true, label: "Driver reset", title: "The graphics driver reset",
+        t: e.t, kind: "driver", look: true, ...inLog(e), label: "Driver reset", title: "The graphics driver reset",
         detail: [game && v != null ? `During ${game}, with the ${partWord(subject)} at ${v}°C.` : then, earlier ? `It also reset on ${shortDate(earlier.t, ctx)}.` : ""].filter(Boolean).join(" "), recordingId,
       });
     } else if (e.kind === "crash") {
       const title = eventTitle(e).replace(/\.exe\b/i, "");
-      marks.push({ t: e.t, kind: "crash", look: false, logged: true, label: title, title, detail: then || "Windows logged it.", recordingId });
+      marks.push({ t: e.t, kind: "crash", look: false, ...inLog(e), label: title, title, detail: then || "Windows logged it.", recordingId });
     } else if (e.kind === "shutdown" && !explainedAs(e)) {
-      marks.push({ t: e.t, kind: "shutdown", look: true, logged: true, label: "Turned off", title: eventTitle(e), detail: [stopNote(e), then].filter(Boolean).join(" ") || "Windows logged it when it started again.", recordingId });
+      marks.push({ t: e.t, kind: "shutdown", look: true, ...inLog(e), label: "Turned off", title: eventTitle(e), detail: [stopNote(e), then].filter(Boolean).join(" ") || "Windows logged it when it started again.", recordingId });
     } else if (e.kind === "hardware" || e.kind === "disk") {
-      marks.push({ t: e.t, kind: e.kind, look: e.level !== "warning", logged: true, label: e.kind === "disk" ? "Drive problem" : "Hardware error", title: eventTitle(e), detail: then || "Windows logged it.", recordingId });
+      marks.push({ t: e.t, kind: e.kind, look: e.level !== "warning", ...inLog(e), label: e.kind === "disk" ? "Drive problem" : "Hardware error", title: eventTitle(e), detail: then || "Windows logged it.", recordingId });
     } else if (e.kind === "change") {
       const c = describeChange(e);
-      if (c?.graphics) marks.push({ t: e.t, kind: "install", look: false, logged: true, label: "New graphics driver", title: `Installed ${c.what}`, detail: then || "Windows logged it.", recordingId });
+      if (c?.graphics) marks.push({ t: e.t, kind: "install", look: false, ...inLog(e), label: "New graphics driver", title: `Installed ${c.what}`, detail: then || "Windows logged it.", recordingId });
     }
   }
 
