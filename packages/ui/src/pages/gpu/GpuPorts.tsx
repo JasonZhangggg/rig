@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { cardLive, fixSteps, outputKindName, type CardLive, type CardUse, type GpuPorts as Ports, type OutputState, type ScreenOn, type gpuPowerOptions, pausedLabel } from "@rig/core";
+import { cardLive, fixSteps, outputKindName, powerLimitWords, type CardLive, type CardUse, type GpuPorts as Ports, type OutputState, type ScreenOn, type gpuPowerOptions, pausedLabel } from "@rig/core";
 import { gpuStage, useCard, useGpuPointed } from "./gpuStage";
 import { CardModel, layoutName } from "./CardPick";
 import { useActions, useApp, useMachineWord, useTemp } from "../../state";
@@ -227,7 +227,7 @@ function Live({ live, fold }: { live: CardLive; fold: FoldState }) {
   const t = useTip();
   const temp = useTemp();
   const { pc } = useApp();
-  const { fans, power, link } = live, last = lastOnly(pc);
+  const { fans, power, link } = live, last = lastOnly(pc), cap = pc.parts?.gpu?.powerLimit;
   const temps = live.temps.map((x) => ({ ...x, hot: hotNow(pc, x.hot, ...FINDINGS[x.key]) }));
   if (!temps.length && !fans.length && !power && !link) return null;
   const words = temps.map(heatWords);
@@ -273,6 +273,7 @@ function Live({ live, fold }: { live: CardLive; fold: FoldState }) {
         </div>
       )}
       {power && <p className="bu-note">{power.limit ? `${last ? "It was drawing" : "Drawing"} ${power.watts} W. Its power plugs and the slot can give ${power.limit} W together.` : `${last ? "It was drawing" : "Drawing"} ${power.watts} W.`}</p>}
+      {cap && <p className="bu-note"><b>Power limit {powerLimitWords(cap)}.</b> {cap.usual == null ? "It's the most the card lets itself draw, and what it comes with." : cap.watts > cap.usual ? "Someone set it higher than the card comes with, in a tool like MSI Afterburner. The card runs a little faster, hotter and draws more from the power supply." : "Someone set it lower than the card comes with, in a tool like MSI Afterburner. The card runs a little slower, cooler and quieter."}</p>}
       {fans.length > 0 && !turning.length && <p className="bu-note">The fans are stopped. Most cards keep them off until the card warms up.</p>}
       {link && <p className={`bu-note${link.slow ? " is-warm" : ""}`}><b>Slot speed {link.words}.</b> {link.says}</p>}
     </Fold>

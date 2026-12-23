@@ -201,7 +201,7 @@ export function shareReport(input: ReportInput, include: readonly ReportSection[
       .filter(([k, p]) => k !== "fans" && !placeholder(p))
       .sort(([a], [b]) => rank(a) - rank(b));
     const rows = parts.map(([, p]) => {
-      const specs = p.specs.filter((sp) => !liveSpec(sp) && sp[0] !== "Slows down at" && sp[0] !== "Life left" && sp[0] !== "Windows health check" && sp[0] !== "Written so far" && sp[0] !== "Drives in this PC");
+      const specs = p.specs.filter((sp) => !liveSpec(sp) && sp[0] !== "Slows down at" && sp[0] !== "Made for up to" && sp[0] !== "Life left" && sp[0] !== "Windows health check" && sp[0] !== "Written so far" && sp[0] !== "Drives in this PC");
       const serials = specs.filter(([l]) => SERIAL_LABEL.test(l));
       if (hide.has("serial")) hidden.serial += serials.length;
       const shown = specs.filter(([l]) => !hide.has("serial") || !SERIAL_LABEL.test(l)).slice(0, 4);
@@ -226,7 +226,7 @@ export function shareReport(input: ReportInput, include: readonly ReportSection[
     const flags = [...(pc.alerts ?? []).map((a) => a.title), ...(pc.issues ?? []).filter((i) => !(pc.alerts ?? []).some((a) => a.covers?.includes(i.id))).map((i) => i.title)].slice(0, 6);
     counts.health = temps.length + drives.length + flags.length;
     out.push("", "### Health and temperatures", "", `Read ${when(pc.seenAt ? Date.parse(pc.seenAt) : now)}.`);
-    if (temps.length) out.push("", table(["Part", "Now", "Highest today", "Slows down at", "Load"], temps));
+    if (temps.length) out.push("", table(["Part", "Now", "Highest today", "Limit", "Load"], temps));
     if (drives.length) out.push("", table(["Drive", "Windows' health check", "Life left", "Temp", "Powered on"], drives));
     if (flags.length) out.push("", "What Rig flagged:", "", ...flags.map((f) => `- ${s(f)}`));
   }

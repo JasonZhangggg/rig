@@ -46,7 +46,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
  * Opens the card on My PC. picked: the demo's owner told Rig it's MSI's Ventus. detected: Windows' ids name it.
  * unknown: neither, so Rig asks which card it is first. An RX 6700 XT from XFX that Windows doesn't name the model of.
  */
-async function openCard(how: "picked" | "detected" | "unknown" | "xfx" | "fe" = "picked") {
+async function openCard(how: "picked" | "detected" | "unknown" | "xfx" | "fe" = "picked", limits?: object) {
   location.hash = "pc";
   const client = new DemoClient();
   const atlas = (client as unknown as DemoPCs).pcs["demo-atlas"];
@@ -54,7 +54,7 @@ async function openCard(how: "picked" | "detected" | "unknown" | "xfx" | "fe" = 
   if (how === "detected") Object.assign(atlas.inv.gpus[0], { subsysVendor: "1462", subsysId: "0001" });
   // NVIDIA's own RTX 3070: Windows' subsystem vendor is NVIDIA itself, 10DE.
   if (how === "fe") {
-    Object.assign(atlas.inv.gpus[0], { name: "NVIDIA GeForce RTX 3070", subsysVendor: "10DE", subsysId: "146B" });
+    Object.assign(atlas.inv.gpus[0], { name: "NVIDIA GeForce RTX 3070", subsysVendor: "10DE", subsysId: "146B", ...(limits && { limits }) });
     atlas.inv.displays.forEach((d) => { d.gpu = "NVIDIA GeForce RTX 3070"; });
   }
   if (how === "xfx") {
@@ -207,6 +207,12 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(document.querySelector(".board-tip-pin")?.textContent).toBe("Power pin (+12V or ground)");
     act(() => card.point!(null));
     expect(document.querySelector(".board-tip")).toBeNull();
+  });
+
+  // A card set to 231 W in place of its own 220 W: nothing in Rig said so.
+  it("says when the card's power limit was changed, beside what it draws", async () => {
+    await openCard("fe", { maxC: 93, slowdownC: 95, powerW: 231, defaultPowerW: 220 });
+    expect(group("Now").textContent).toContain("Power limit 231 W, raised from 220 W. Someone set it higher than the card comes with");
   });
 
   it("puts Reset view back to the whole card", async () => {

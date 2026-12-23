@@ -28,8 +28,23 @@ describe("the graphics card's temperature limit", () => {
     const gpu = buildPC(desktop([rtx3070]), null, null).parts!.gpu!;
     expect(gpu.limit).toBe(93);
     expect(gpu.limitGuess).toBeUndefined();
-    expect(spec(gpu, "Slows down at")).toBe("93°C");
+    expect(spec(gpu, "Made for up to")).toBe("93°C");
+    expect(spec(gpu, "Slows down at")).toBeUndefined();
     expect([gpuLimit("nvidia", "NVIDIA GeForce RTX 4070 SUPER"), gpuLimit("nvidia", "NVIDIA GeForce RTX 3090 Ti"), gpuLimit("nvidia", "NVIDIA GeForce RTX 5070")]).toEqual([90, 92, 85]);
+  });
+
+  // nvidia-smi on an RTX 3070 lists 93°C as its highest operating temperature and 95°C as where it slows down. Rig called
+  // the first one "Slows down at".
+  it("gives where the card slows down and its power limit from NVIDIA's own driver", () => {
+    const at = (limits: Inventory["gpus"][number]["limits"]) => buildPC(desktop([{ ...rtx3070, limits }]), null, null).parts!.gpu!;
+    const raised = at({ maxC: 93, slowdownC: 95, powerW: 231, defaultPowerW: 220 });
+    expect(raised.specs.filter(([k]) => /up to|Slows|Power/.test(k))).toEqual([["Made for up to", "93°C"], ["Slows down at", "95°C"], ["Power limit", "231 W, raised from 220 W"]]);
+    expect(raised.powerLimit).toEqual({ watts: 231, usual: 220 });
+    // The checks for a hot card go by the lower one, as before.
+    expect(raised.limit).toBe(93);
+    expect(spec(at({ powerW: 180, defaultPowerW: 220 }), "Power limit")).toBe("180 W, lowered from 220 W");
+    expect(spec(at({ powerW: 220, defaultPowerW: 220 }), "Power limit")).toBe("220 W");
+    expect(spec(at(null), "Power limit")).toBeUndefined();
   });
 
   it("is said as only usual for cards like it where NVIDIA's figure for the chip isn't known", () => {

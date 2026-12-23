@@ -95,7 +95,7 @@ describe("Games", () => {
     fireEvent.click(row);
     const sessions = await screen.findByRole("list", { name: "Sessions" });
     // The dashed line's key says what the limit means, in the words the part page uses.
-    expect(within(screen.getByRole("region", { name: "Sessions chart" })).getByText("Slows down")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Sessions chart" })).getByText("Limit")).toBeTruthy();
     const live = () => screen.getByRole("region", { name: "Sessions chart" }).querySelector("[aria-live]")!.textContent!;
     let charted = 0;
     for (const button of within(sessions).getAllByRole("button")) {
@@ -242,7 +242,7 @@ describe("Games", () => {
     expect(cards()).toEqual([]);
     fireEvent.focus(line);
     expect(cards()).toHaveLength(1);
-    expect(cards()[0]).toMatch(/^Hottest\d+°CMost of the time\d+°CSlows down at90°C$/);
+    expect(cards()[0]).toMatch(/^Hottest\d+°CMost of the time\d+°CMade for up to90°C$/);
     fireEvent.blur(line);
     expect(cards()).toEqual([]);
   });

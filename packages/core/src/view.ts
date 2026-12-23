@@ -8,7 +8,7 @@ import type { FanReading, HistoryPoint, Issue, Part, PC, Reading, Stat, StorageS
 import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
 import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
 import { chipDriverLine, chipMaker, graphicsChips, usesBasicDriver } from "./graphicsDriver";
-import { cardChip, chipSensorName, gpuAsleep, gpuLimitKnown, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
+import { cardChip, chipSensorName, gpuAsleep, gpuLimitKnown, gpuLoad, gpuSensor, graphicsCard, limitName, mainDrive, mainDriveTemp, powerLimitOf, powerLimitWords } from "./limits";
 import { driveMaps } from "./drives";
 import { diskKey, driveName } from "./driveName";
 import { optaneOf } from "./optane";
@@ -176,6 +176,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     const cardFan = maxOf(snap, (s) => s.hw === "gpu" && s.type === "fan" && (chip == null || s.hwName === chipSensorName(snap?.sensors, chip)));
     // NVIDIA's published limit for this chip where Rig has it; otherwise a cautious figure for its maker's cards, said as one.
     const gLim = gpuLimit(dgpu.vendor, dgpu.name, inv.machine.kind), gKnown = gpuLimitKnown(dgpu.vendor, dgpu.name, inv.machine.kind);
+    const powerLimit = powerLimitOf(dgpu.limits);
     // The processor's own graphics, which Windows lists only while it's turned on, said beside the card it isn't.
     const builtIn = !dgpu.integrated ? inv.gpus.find((g) => g.integrated && !usesBasicDriver(g)) : undefined;
     parts.gpu = {
@@ -184,8 +185,10 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       maker: chipMaker[dgpu.vendor], model: dgpu.name.replace(/\s*\((TM|R)\)/gi, "").replace(/^(NVIDIA|AMD|Intel)\s+/i, ""),
       temp: round(gt?.value), tempMax: gt ? round(Math.max(dayMax[gt.id] ?? 0, gt.value ?? 0)) : undefined, limit: gLim, ...(gKnown ? {} : { limitGuess: true }),
       load: round(gpuLoad(snap, chip)?.value), clock: ghz(gpuSensor(snap, "clock", /core/i, chip)?.value),
-      fan: round(cardFan), warn: runsHot("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}),
-      specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), gKnown ? ["Slows down at", `${gLim}°C`] as [string, string] : ["Usual limit", `About ${gLim}°C`] as [string, string],
+      fan: round(cardFan), warn: runsHot("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}), ...(powerLimit ? { powerLimit } : {}),
+      specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), gKnown ? [limitName("gpu"), `${gLim}°C`] as [string, string] : ["Usual limit", `About ${gLim}°C`] as [string, string],
+        ...(dgpu.limits?.slowdownC != null ? [["Slows down at", `${dgpu.limits.slowdownC}°C`] as [string, string]] : []),
+        ...(powerLimit ? [["Power limit", powerLimitWords(powerLimit)] as [string, string]] : []),
         ...(builtIn ? [["Built-in graphics", builtIn.name.replace(/\((TM|R)\)|[®™]/gi, "").replace(/\s+/g, " ").trim()] as [string, string]] : [])],
       manual: [],
       driver: chipDriverLine(graphicsChips([dgpu])[0]),

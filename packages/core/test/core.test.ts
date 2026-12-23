@@ -170,7 +170,7 @@ describe("each part's readings", () => {
     const pc = buildPC(atlas(), simulate(atlas(), at3am), facts());
     for (const id of ["cpu", "gpu"] as const) {
       const keys = pc.parts![id].specs.map(([k]) => k);
-      expect(keys).toContain("Slows down at");
+      expect(keys).toContain(id === "gpu" ? "Made for up to" : "Slows down at");
       expect(keys).not.toContain("Safe limit");
     }
     expect(pc.parts!.case.specs).toEqual([["Model", "Not set yet"]]);

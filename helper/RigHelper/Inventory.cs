@@ -135,6 +135,7 @@ public static class Inventory
                 integrated,
                 link = integrated ? null : PciLink.Of(pnp),
                 scheduling = basic ? null : GpuScheduling.Of(pnp),
+                limits = basic || vendor != "nvidia" ? null : Nvml.Of(pnp),
             });
         }
         return list;

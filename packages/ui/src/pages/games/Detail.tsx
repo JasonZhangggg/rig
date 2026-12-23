@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { heatTrend, type Game, type GameLibrary, type GameNote, type GameSession, type GameStats, type TempSubject } from "@rig/core";
+import { heatTrend, limitName, type Game, type GameLibrary, type GameNote, type GameSession, type GameStats, type TempSubject } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
 import { Lede, LedeBlock, N, numbered } from "../../components/Lede";
@@ -89,7 +89,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
         {/* The game's heat on one line: its hottest moment riding it, what's typical as a tick, the limit past which it's darker. */}
         {game.peak != null && (
           <HeatLine
-            now={game.peak} limit={library.limit} guess={library.limitGuess} look={hot != null && game.headroom != null && game.headroom <= 0}
+            now={game.peak} limit={library.limit} limitName={limitName(library.subject, library.limitGuess)} guess={library.limitGuess} look={hot != null && game.headroom != null && game.headroom <= 0}
             lo={Math.floor((Math.min(game.typical ?? 60, game.peak, 70) - 22) / 10) * 10} hi={Math.max(library.limit + 6, game.peak + 3)}
             ticks={game.typical == null ? [] : [game.typical]} nowName="Hottest" tickName="Most of the time"
             text={`Peaked at ${temp(game.peak, unit)}${game.typical != null ? `, ${temp(game.typical, unit)} most of the time` : ""}, on a line up to ${library.limitGuess ? `about ${temp(library.limit, unit)}, where cards like it usually slow down` : `its ${temp(library.limit, unit)} limit`}.`}
@@ -110,7 +110,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
           <div className="legend">
             {library.subject === "gpu" && <span><i className="lg-cpu" />Processor</span>}
             <span><i className="lg-gpu" />{cap(part)}</span>
-            <span><i className="lg-limit" />Slows down</span>
+            <span><i className="lg-limit" />Limit</span>
           </div>
         </div>
         <SessionChart s={shown} subject={library.subject} limit={library.limit} guess={library.limitGuess} at={picked.at} />

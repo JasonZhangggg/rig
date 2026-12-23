@@ -59,7 +59,7 @@ describe("hover cards on My PC", { timeout: 40000 }, () => {
     expect(await hover(ribbon.querySelector(".trange-band.busy")!)).toMatch(/^Usual in games\d+ to \d+°C$/);
     expect(await hover(ribbon.querySelector(".trange-band.rest")!)).toMatch(/^Usual at rest\d+ to \d+°C$/);
     expect(await hover(ribbon.querySelector(".trange-peak")!)).toBe("YesterdayHottest this week89°C");
-    expect(await hover(ribbon.querySelector(".trange-past")!)).toBe("Limit90°CIt slows itself down from here.");
+    expect(await hover(ribbon.querySelector(".trange-past")!)).toBe("Limit90°CThe hottest it's made to run.");
     expect(await hover(ribbon.querySelector(".trange-mark")!)).toMatch(/^Now\d+°C$/);
     expect(await hover(within(ribbon).getByText("Cool"))).toMatch(/^CoolUnder \d+°C$/);
     expect(await hover(within(ribbon).getByText("Near the limit"))).toMatch(/^Near the limit\d+ to 90°C$/);

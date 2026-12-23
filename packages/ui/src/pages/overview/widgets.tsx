@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { coveredIssues, pausedLabel, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat, spaceText } from "@rig/core";
+import { coveredIssues, limitName, pausedLabel, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat, spaceText } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm, useTween } from "../../components/common";
@@ -509,7 +509,7 @@ export function LiveWidget({ style, opts, box }: WidgetProps) {
     if (limit == null) return { title: s.label, rows: [{ name: "Now", value: value(s) }], note: s.note || undefined };
     return {
       title: s.label,
-      rows: [{ name: "Now", value: value(s) }, { name: "Slows down at", value: `${guess ? "about " : ""}${temp(limit, { mark: "degree" })}` }],
+      rows: [{ name: "Now", value: value(s) }, { name: limitName(s.label === "GPU" ? "gpu" : "cpu", guess), value: `${guess ? "about " : ""}${temp(limit, { mark: "degree" })}` }],
       note: s.value >= limit && !guess ? "At its limit" : s.note || undefined,
     };
   };

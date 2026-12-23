@@ -57,6 +57,8 @@ export interface Part {
   specs: [string, string][];
   manual: [string, string][];
   driver?: Driver;
+  /** The most the graphics card lets itself draw, in watts, and what it comes with when someone changed it. Missing when the driver doesn't say. */
+  powerLimit?: { watts: number; usual?: number };
   /** What Rig read, kept when the person renamed the part (partEdits.ts), so taking their name back shows it again. */
   detected?: { name: string; maker?: string; model?: string };
   /** A part only the person named: Rig doesn't read it. */

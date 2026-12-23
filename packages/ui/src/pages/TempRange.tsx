@@ -21,11 +21,14 @@ function dayWord(t: number, now = new Date()) {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Where a part slows itself down, as a sentence: as fact when it's the maker's figure, as a guess when it's only usual for cards like it (limitGuess is set for graphics cards alone). */
-export const slowsAt = (limit: string, guess = false) => (guess ? `Cards like it usually slow down near ${limit}.` : `It slows itself down from ${limit}.`);
+/**
+ * What a part's limit means, as a sentence: as fact when it's the maker's figure, as a guess when it's only usual for cards like
+ * it (limitGuess is set for graphics cards alone). A card's own figure is the hottest it's made to run (`card`).
+ */
+export const slowsAt = (limit: string, guess = false, card = false) => (card && !guess ? `It's made to run up to ${limit}.` : guess ? `Cards like it usually slow down near ${limit}.` : `It slows itself down from ${limit}.`);
 
 /** The headline and the line under it: how the temperature now compares with where this part usually sits. */
-export function rangeWords(s: Standing, temp: number, limit: number, r: UsualRange | null, unit: TempUnit, guess = false): { title: string; sub: string } {
+export function rangeWords(s: Standing, temp: number, limit: number, r: UsualRange | null, unit: TempUnit, guess = false, card = false): { title: string; sub: string } {
   const t = (c: number) => formatTemp(c, unit);
   const span = (lo: number, hi: number) => (lo === hi ? t(lo) : `${formatTemp(lo, unit, { mark: "none" })} to ${t(hi)}`);
   const games = r?.gaming ?? false;
@@ -33,8 +36,8 @@ export function rangeWords(s: Standing, temp: number, limit: number, r: UsualRan
   const inGames = games ? "in games" : "when it's busy";
   const both = rest && b ? `It usually rests at ${span(rest.low, rest.high)} and sits at ${span(b.low, b.high)} ${inGames}.` : "";
   switch (s) {
-    case "over": return { title: "Over its limit", sub: guess ? slowsAt(t(limit), true) : `It slows itself down from ${t(limit)} to cool off.` };
-    case "near": return { title: "Near its limit", sub: slowsAt(t(limit), guess) };
+    case "over": return { title: "Over its limit", sub: guess ? slowsAt(t(limit), true) : card ? `It's made to run up to ${t(limit)}, so it slows itself down to cool off.` : `It slows itself down from ${t(limit)} to cool off.` };
+    case "near": return { title: "Near its limit", sub: slowsAt(t(limit), guess, card) };
     case "above": return { title: `Warmer than usual ${games ? "for a game" : "when busy"}`, sub: `It usually sits at ${span(b!.low, b!.high)} ${inGames}.` };
     case "busy": return { title: games ? "Normal for a game" : "Normal for heavy work", sub: `Where it usually sits ${inGames}: ${span(b!.low, b!.high)}.` };
     case "resting": return { title: "Its usual resting temperature", sub: both || `It usually rests at ${span(rest!.low, rest!.high)}.` };
@@ -86,7 +89,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
   const hot = !last && isHot(temp, part.load);
   const peak = range?.peak;
   const keyed = !!range && !!(range.busy || range.resting || peak);
-  const words = rangeWords(s, temp, limit, range, unit, part.limitGuess);
+  const words = rangeWords(s, temp, limit, range, unit, part.limitGuess, id === "gpu");
   // A highest at or past the limit says so in words, as Logs does, not by its red alone.
   const pastBy = (c: number) => (part.limitGuess ? "" : Math.round(c - limit) > 0 ? `, ${deg(Math.round(c - limit))} past its limit` : Math.round(c - limit) === 0 ? ", at its limit" : "");
 
@@ -112,7 +115,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
       tip: { rows: [{ name: "Usual at rest", value: span(range.resting.low, range.resting.high) }] } }] : []),
     ...(range?.busy ? [{ cls: "trange-band busy", style: { left: at(range.busy.low), width: width(range.busy.low, Math.max(range.busy.high, range.busy.low + 1)) },
       tip: { rows: [{ name: range.gaming ? "Usual in games" : "Usual when busy", value: span(range.busy.low, range.busy.high) }] } }] : []),
-    { cls: "trange-past", style: { left: at(limit), width: width(limit, hi) }, tip: { rows: [{ name: "Limit", value: t(limit) }], note: part.limitGuess ? "Cards like it usually slow down near here." : "It slows itself down from here." } },
+    { cls: "trange-past", style: { left: at(limit), width: width(limit, hi) }, tip: { rows: [{ name: "Limit", value: t(limit) }], note: part.limitGuess ? "Cards like it usually slow down near here." : id === "gpu" ? "The hottest it's made to run." : "It slows itself down from here." } },
     ...(peak ? [{ cls: `trange-peak${isHot(peak.temp, peak.load) ? " is-hot" : ""}`, style: { left: at(peak.temp) },
       tip: { rows: [{ name: "Hottest this week", value: t(peak.temp) }], ...(peak.at ? { title: cap(dayWord(peak.at)) } : {}) } }] : []),
     { cls: "trange-mark", style: { "--x": nowX } as CSSProperties, tip: { rows: [{ name: last ? "At the last reading" : "Now", value: t(temp) }] } },
@@ -122,7 +125,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
     `${last ? "At the last reading" : "Now"} ${t(temp)}.`,
     range?.busy && `Usually ${t(range.busy.low)} to ${t(range.busy.high)} ${range.gaming ? "in games" : "when busy"}.`,
     range?.resting && `Usually ${t(range.resting.low)} to ${t(range.resting.high)} at rest.`,
-    slowsAt(t(limit), part.limitGuess),
+    slowsAt(t(limit), part.limitGuess, id === "gpu"),
   ].filter(Boolean).join(" ");
 
   return (

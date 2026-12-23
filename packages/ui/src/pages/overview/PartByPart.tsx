@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { batteryWord, graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView, pausedLabel } from "@rig/core";
+import { batteryWord, graphicsWord, limitName, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView, pausedLabel } from "@rig/core";
 import { useApp, useTemp } from "../../state";
 import { lastOnly } from "../../heatWords";
 import { useTip, type TipContent } from "../../components/Tip";
@@ -53,7 +53,7 @@ function useFormat() {
 export const usualName = (when: PartsView["usualWhen"], id?: string) => (when === "any" || id === "battery" ? "Its usual this week" : when === "busy" ? "Its usual when busy" : "Its usual while you play");
 
 /** A limit's name and figure for a track's card: a hard drive wears past its own, and one Rig only guessed is "about". */
-export const limitRow = (r: Pick<PartRow, "limitKind" | "limitGuess">, value: string) => ({ name: r.limitKind === "wears" ? "Wears faster past" : "Slows down at", value: r.limitGuess ? `about ${value}` : value });
+export const limitRow = (r: Pick<PartRow, "id" | "limitKind" | "limitGuess">, value: string) => ({ name: r.limitKind === "wears" ? "Wears faster past" : limitName(r.id, r.limitGuess), value: r.limitGuess ? `about ${value}` : value });
 
 /** A laptop's graphics chip switched off to save power: no reading now, but nothing wrong. */
 export const ASLEEP = "Asleep to save power";

@@ -4,7 +4,7 @@
 // name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
 // ports, the drives each drive, the rest their specs.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { askAboutDriver, chipMakerOf, datedOn, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
+import { askAboutDriver, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
 import { StageSlot, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
@@ -106,7 +106,7 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
   return (
     <div ref={width.ref} className={`part-hl${off ? " is-off" : ""}`} aria-hidden={off || undefined}>
       <HeatLine
-        now={part.temp} nowName={last ? "At the last reading" : "Now"} limit={part.limit} guess={part.limitGuess} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
+        now={part.temp} nowName={last ? "At the last reading" : "Now"} limit={part.limit} limitName={limitName(id, part.limitGuess)} guess={part.limitGuess} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
         text={`${t(part.temp)} ${last ? "at the last reading" : "now"}, on a line up to ${part.limitGuess ? `about ${t(part.limit)}, where cards like it usually slow down` : `its ${t(part.limit)} limit`}.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
       />
       <div className="part-hl-ends" aria-hidden="true">
@@ -426,7 +426,7 @@ function usePartLede(id: string, part: Part): PartLedeData {
     const at = peak && (read!.room.from === "week" && read!.room.at ? whenText(read!.room.at, read!.room.game ?? undefined) : peak.at ? whenText(peak.at) : undefined);
     const hot = !!peak && runsHot(peak.temp, part.limit, { guess: part.limitGuess, ...(id === "cpu" ? { cpu: part.name, kind: pc.kind, load: peak.load } : {}) });
     // Past or close to the limit is said in words, not only by the number's color.
-    const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} where it slows itself down` : "";
+    const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} ${id === "gpu" && !part.limitGuess ? "it's made to run up to" : "where it slows itself down"}` : "";
     // The limit is the bar's to mark, and the sentence says it once the part runs near it.
     return { say: <>{now} {lastOnly(pc) ? "at the last reading" : "now"}{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</> };
   }

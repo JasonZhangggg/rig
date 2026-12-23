@@ -102,7 +102,7 @@ describe("hover cards on Home", () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findAllByText(/ran hot this week/);
     fireEvent.pointerEnter(document.querySelector(".pbp-track:not(.none)")!);
-    await waitFor(() => expect(card()).toMatch(/^Graphics cardNow\d+°Usual\d+–\d+°Highest this week\d+°(Slows down at\d+°)?(Today|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+), in Cyberpunk 2077$/));
+    await waitFor(() => expect(card()).toMatch(/^Graphics cardNow\d+°Usual\d+–\d+°Highest this week\d+°((Made for up to|Slows down at)\d+°)?(Today|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+), in Cyberpunk 2077$/));
   });
 
   it("says what wore a drive from its life left bar", async () => {
