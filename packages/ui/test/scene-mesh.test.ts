@@ -1,6 +1,7 @@
 // A case's perforated mesh stays see-through in the 3D PC: its holes blend in, so the fans behind the front panel show,
 // and it keeps doing so after the view has redrawn its highlights.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
 import type * as ThreeModule from "three";
 
 const seen = vi.hoisted(() => ({ scene: null as unknown }));
@@ -68,5 +69,24 @@ describe("the case's mesh in the 3D PC", () => {
       expect(m.transparent).toBe(true);
       expect(m.depthWrite).toBe(false);
     }
+  });
+
+  it("has a dust filter behind the front, so the fans show through it faintly and not as if it were glass", () => {
+    const view = createScene(host);
+    view.setPC({ ...atlas, picks: {} }, sceneTheme);
+    advance(200);
+    const scene = seen.scene as ThreeModule.Scene;
+    scene.updateMatrixWorld(true);
+    const all: ThreeModule.Object3D[] = [];
+    scene.traverseVisible((o) => { if ((o as ThreeModule.Mesh).isMesh && o.userData.part && ((o as ThreeModule.Mesh).material as ThreeModule.Material).visible) all.push(o); });
+    const hits = new THREE.Raycaster(new THREE.Vector3(0.45, 3.5, 12), new THREE.Vector3(0, 0, -1)).intersectObjects(all, false);
+    view.dispose();
+    const materials = hits.map((h) => (h.object as ThreeModule.Mesh).material as ThreeModule.MeshStandardMaterial);
+    const fan = hits.findIndex((h) => h.object.userData.part !== "case");
+    expect(materials.slice(0, fan).some((m) => m.alphaMap)).toBe(true);
+    // What gets through everything but the mesh: some light, but a small part of it.
+    const through = materials.slice(0, fan).filter((m) => !m.alphaMap).reduce((t, m) => t * (1 - m.opacity), 1);
+    expect(through).toBeGreaterThan(0.05);
+    expect(through).toBeLessThan(0.4);
   });
 });
