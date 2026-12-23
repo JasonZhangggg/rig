@@ -67,18 +67,28 @@ describe("checking a change in Windows' logs", () => {
     expect(check(c, [msi(at + 4 * MIN, "0")], at + D).status).toBe("watching");
   });
 
-  it("names serious incidents that came more often since the change than in the week before, and leaves out app crashes", () => {
+  it("names serious incidents that came clearly more often since the change than before it, and leaves out app crashes", () => {
     const raw = [
       ...blueScreen(at + D), ...blueScreen(at + 3 * D),
       ev(at - 2 * D, "Display", 4101, "warning"), ev(at + 2 * D, "Display", 4101, "warning"),
       ev(at + 4 * D, "Application Error", 1000, "error", undefined, "Application"), ev(at + 5 * D, "Application Error", 1000, "error", undefined, "Application"),
-      ev(at - 3 * D, "Microsoft-Windows-Kernel-Power", 41, "critical"), ev(at + 5 * D + 3 * H, "Microsoft-Windows-Kernel-Power", 41, "critical"), ev(at + 6 * D, "Microsoft-Windows-Kernel-Power", 41, "critical"),
+      ev(at - 3 * D, "Microsoft-Windows-Kernel-Power", 41, "critical"), ev(at + 4 * D + 3 * H, "Microsoft-Windows-Kernel-Power", 41, "critical"), ev(at + 5 * D + 3 * H, "Microsoft-Windows-Kernel-Power", 41, "critical"), ev(at + 6 * D, "Microsoft-Windows-Kernel-Power", 41, "critical"),
     ];
     expect(check(theme, raw, at + 6 * D + H)).toEqual({
       status: "trouble",
       text: "Windows logged trouble after this change. Undo puts it back.",
-      lines: ["2 blue screens since this change, none in the week before.", "2 sudden shutdowns since this change, 1 in the week before."],
+      lines: ["2 blue screens since this change, none in the week before.", "3 sudden shutdowns since this change, 1 in the weeks before."],
     });
+  });
+
+  it("doesn't blame a change for a PC that already turned off by itself before it", () => {
+    const off = (days: number) => ev(at + days * D, "Microsoft-Windows-Kernel-Power", 41, "critical");
+    // Once in the week before and twice since, or none that week but two in the month: the PC's own trouble, going on.
+    expect(check(theme, [off(-2), off(1), off(3)], at + 4 * D).status).toBe("watching");
+    expect(check(theme, [off(-20), off(-12), off(2)], at + 4 * D).status).toBe("watching");
+    expect(check(theme, [off(-20), off(-12), off(-5), off(1), off(2), off(3)], at + 8 * D).status).toBe("clear");
+    // Clearly more than in all the weeks before still says so.
+    expect(check(theme, [off(-20), off(1), off(2), off(3)], at + 4 * D).lines).toEqual(["3 sudden shutdowns since this change, 1 in the weeks before."]);
   });
 
   it("looks only at the week after a change", () => {
