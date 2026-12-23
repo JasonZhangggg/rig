@@ -446,7 +446,6 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
   .mode-pick-btn:hover { background: var(--hover); color: var(--text); }
   .mode-menu > button:hover { background: var(--hover); }
 }
-@media (max-width: 760px) { .mode-pick-btn span { display: none; } }
 
 .perm-cards { display: grid; gap: 10px; margin-top: 10px; }
 .perm-card .muted { color: var(--text-3); }
