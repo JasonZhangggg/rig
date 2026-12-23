@@ -221,6 +221,8 @@ const EVENTS_KEPT = 3000;
 /** What the account gets of Windows' events: the problems, updates and installs, not when the PC slept or which services changed. */
 const accountEvents = (list: PCEvent[]) => cleanEvents(oneEach(list).filter((e) => e.kind !== "power" && !isServiceChange(e)));
 const EVENTS_EVERY_MS = 5 * 60_000;
+/** While the window is hidden, settings and parts are read this often: only the alerts about a filling or failing drive and protection that's off need them. */
+const QUIET_PARTS_MS = 30 * 60_000;
 /** With no reading for this long, what's shown is called paused, not live. While the window is hidden, readings can come a minute apart (READING_GAP_MS). */
 const PAUSED_MS = 15_000;
 /** The parts are read again when Rig's window comes to the front and they're older than this, or this long after a read that failed. */
@@ -288,6 +290,8 @@ export class LocalClient implements RigClient {
   private running = false;
   /** Rig's window is minimised or hidden: read less often, and only tell the screens when the alerts change. */
   private quiet = false;
+  /** The person paused the readings from the icon by the clock (pauseReadings). */
+  private held = false;
   /** When the last upload started, on the clock in `now`. */
   private syncedAt = -Infinity;
   private emitted = "";
@@ -492,8 +496,8 @@ export class LocalClient implements RigClient {
 
   /**
    * Rig's window was minimised or hidden (true), or shown again (false). While quiet the sensors are read less often
-   * (unless a recording runs), the background log and Windows' event log wait, and the screens hear only of alerts
-   * starting or ending, so notifications still go out. Showing again brings the screens up to date at once.
+   * (unless a recording runs), settings and parts every half hour, the background log waits, and the screens hear only
+   * of alerts starting or ending, so notifications still go out. Showing again brings the screens up to date at once.
    */
   setQuiet(quiet: boolean) {
     if (quiet === this.quiet) return;
@@ -502,6 +506,22 @@ export class LocalClient implements RigClient {
     // Readings from before the window was hidden aren't shown as paused for the moment the next one takes.
     if (!quiet) { if (!this.pausedNow()) this.emit(); this.partsIfOld(); void this.tick(); if (this.running) this.syncDue(); }
   }
+
+  /**
+   * Pause readings, from the icon by the clock: nothing on this PC is read by itself until it's resumed, as if Rig were
+   * closed. A recording the app keeps picks up where it left off, and one the background log keeps goes on.
+   */
+  pauseReadings(on: boolean) {
+    if (on === this.held) return;
+    this.held = on;
+    this.o.log("info", on ? "sensors: paused by the person" : "sensors: resumed");
+    if (!on && this.running) void this.tick();
+  }
+
+  /** Whether Rig can keep watch with its window closed: it has started, with the admin rights heat is read with. */
+  get canWatch(): boolean { return this.running && !!this.snap?.elevated; }
+  /** Whether readings are coming in. */
+  get reading(): boolean { return this.running && !this.held && !this.lastError && !this.pausedNow(); }
 
   /** Rig's window came to the front: something may have changed outside it, so parts read over a minute ago are read again now. */
   async cameToFront(): Promise<void> {
@@ -613,6 +633,7 @@ export class LocalClient implements RigClient {
    * hidden. Half a timer step of slack, so a tick that lands a moment early isn't put off to the next one.
    */
   private syncDue() {
+    if (this.held) return;
     const every = this.quiet ? this.o.quietSyncEveryMs : this.o.syncEveryMs;
     if (this.o.now() - this.syncedAt < every - this.o.syncEveryMs / 2) return;
     void this.sync();
@@ -644,6 +665,7 @@ export class LocalClient implements RigClient {
 
   /** One sensor read: updates the live view, today's highs and the history window. */
   async tick() {
+    if (this.held) return;
     if (this.busy) {
       // One call to the helper can hold up the readings for minutes: the screens hear once that they're not live.
       if (this.pausedNow() && !this.saidPaused) { this.saidPaused = true; this.emit(); }
@@ -654,9 +676,10 @@ export class LocalClient implements RigClient {
       const now = this.o.now();
       if (now < this.tickedAt - 1000) this.clockBack(now);
       this.tickedAt = now;
-      // Settings and parts only feed the screens too: while hidden they wait, and the first read after showing catches up.
-      if (!this.quiet && now - this.factsAt > this.o.factsEveryMs) { this.facts = await this.link.facts().catch(() => this.facts); this.factsAt = now; await this.readPower(); await this.readCharge(); }
-      if (!this.quiet && now - this.invAt > this.o.inventoryEveryMs) await this.readParts();
+      // Settings and parts mostly feed the screens: while hidden they're read now and then for the alerts that need them,
+      // and the first read after showing catches up.
+      if (now - this.factsAt > (this.quiet ? Math.max(QUIET_PARTS_MS, this.o.factsEveryMs) : this.o.factsEveryMs)) { this.facts = await this.link.facts().catch(() => this.facts); this.factsAt = now; await this.readPower(); await this.readCharge(); }
+      if (now - this.invAt > (this.quiet ? Math.max(QUIET_PARTS_MS, this.o.inventoryEveryMs) : this.o.inventoryEveryMs)) await this.readParts();
       this.snap = this.believed(await this.link.snapshot());
       this.snapAt = this.o.now();
       this.saidPaused = false;
@@ -668,14 +691,12 @@ export class LocalClient implements RigClient {
       await this.record(now);
       await this.watchAlerts(now);
       await this.recorder.tick(this.snap);
-      // Both only feed the screens, so they wait while the window is hidden; showing it again catches up.
+      // It only feeds the screens, so it waits while the window is hidden; showing it again catches up.
       // A recording the log keeps is read back from the log even while the window is hidden, so it finishes on time.
       if (!this.quiet || this.recorder.active()?.kept === "log") void this.readBackground();
-      if (!this.quiet) {
-        // The crash checks read Windows' event log; it's cached, so this reads it at most every few minutes.
-        if (this.link.events && now - this.eventsFailedAt > EVENTS_EVERY_MS) void this.windowsEvents().catch(() => {});
-        void this.readStorage(now).catch(() => {});
-      }
+      // The crash alert and checks read Windows' event log, hidden or not; it's cached, so this reads it at most every few minutes.
+      if (this.link.events && now - this.eventsFailedAt > EVENTS_EVERY_MS) void this.windowsEvents().catch(() => {});
+      if (!this.quiet) void this.readStorage(now).catch(() => {});
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (msg !== this.lastError) this.o.log("warn", `sensors: ${msg}`);
@@ -2002,6 +2023,7 @@ export class LocalClient implements RigClient {
 
   /** Looks at every watch against the events and custom logs Rig holds now. Never throws. */
   private async stepWatches(): Promise<void> {
+    if (this.held) return;
     try {
       if (!(await this.watcher.list()).some((w) => w.state === "watching")) return;
       const events = await this.events(this.id);
