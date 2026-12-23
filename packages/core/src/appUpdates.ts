@@ -195,13 +195,23 @@ export function jumpOf(from: string, to: string): "major" | "minor" | "patch" {
   return "patch";
 }
 
+/** A version named for its year and month, like 7-Zip's 24.09 or Ubuntu's 24.04: a month under ten keeps its zero. */
+const YEAR_MONTH = /^[1-4]\d\.0[0-9](?!\d)/;
+
 /**
  * Whether an update may change how the app works: its first number moves. Not for an app that counts up every few weeks,
- * like a browser (Chrome 131 to 132), whose new version is its ordinary, often its security, update.
+ * like a browser (Chrome 131 to 132), or is named for its year (2024.1 to 2025.3, 24.09 to 25.00), whose new version is
+ * its ordinary, often its security, update. A first number that goes down, or changes from one kind of counting to
+ * the other, is the maker numbering it anew, so that's a big jump whatever the numbers are.
  */
 export function bigJump(a: Pick<AppUpdate, "version" | "available">): boolean {
-  const first = Number(/^\d+/.exec(a.version)?.[0] ?? 0);
-  return jumpOf(a.version, a.available) === "major" && (first < 40 || first >= 1990);
+  if (jumpOf(a.version, a.available) !== "major") return false;
+  const first = (v: string) => Number(/^\d+/.exec(v)?.[0] ?? 0);
+  const from = first(a.version), to = first(a.available), years = (n: number) => n >= 1990 && n < 2100;
+  if (to < from || years(from) !== years(to)) return true;
+  if (years(from) || YEAR_MONTH.test(a.version) || YEAR_MONTH.test(a.available)) return false;
+  // Past 40 it counts up often. One just under it is the same app on its way there.
+  return from < 40 && !(to >= 40 && to - from <= 2);
 }
 
 /** The list as the model sees it: ids, versions and sources, never the names makers wrote. */
