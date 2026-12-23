@@ -9,8 +9,10 @@
 // Pure, so the desktop, the demo and the tests agree.
 
 import type { SleepLog } from "./sleeps";
-import type { HistoryPoint, Issue } from "./model";
-import type { PCEvent } from "./recordings";
+import { STABILITY, type HistoryPoint, type Issue } from "./model";
+import { isBlueScreen, oneEach, writtenAt } from "./oneEach";
+import { appOf, type PCEvent } from "./recordings";
+import { beforeStop, stopsMatter, stopsView } from "./stops";
 import { describeChange, memoryTest, type PCChange } from "./changes";
 import { machineWord } from "./machineWord";
 import { diskKey, driveName } from "./driveName";
@@ -38,8 +40,6 @@ export interface HealthInput {
   /** The busiest the processor has been in the last half minute, in percent, when readings are followed over time. */
   loadLately?: number;
 }
-
-export const STABILITY = "Crashes and errors";
 
 const MIN = 60_000;
 const DAY = 864e5;
@@ -379,8 +379,6 @@ export function stopCode(message: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-const isBlueScreen = (e: PCEvent) => e.kind === "crash" && /bugcheck|systemerrorreporting/i.test(e.source);
-
 /** Events joined into incidents: ones less than `gapMs` apart are one. Oldest first. */
 function incidents<T extends { t: number }>(list: readonly T[], gapMs: number): T[][] {
   const out: T[][] = [];
@@ -390,20 +388,6 @@ function incidents<T extends { t: number }>(list: readonly T[], gapMs: number): 
     else out.push([e]);
   }
   return out;
-}
-
-/** What the PC was doing in the half hour before a moment, from its history. */
-function before(history: readonly HistoryPoint[], t: number, from: { cpu: number; gpu: number; unsure: number }) {
-  const pts = history.filter((p) => p.t <= t && t - p.t <= 30 * MIN);
-  if (!pts.length) return null;
-  const hot = pts.find((p) => (p.cpu ?? -Infinity) >= from.cpu || (p.gpu ?? -Infinity) >= from.gpu);
-  return {
-    hot: hot ? ((hot.gpu ?? -Infinity) >= from.gpu ? "graphics card" as const : "processor" as const) : null,
-    // Warm for a card whose own limit Rig doesn't know: neither hot nor normal.
-    unsure: !hot && pts.some((p) => (p.gpu ?? -Infinity) >= from.unsure),
-    busy: pts.some((p) => p.busy || (p.gpuLoad ?? 0) >= 60),
-    game: pts.map((p) => p.game).find((g) => !!g) ?? null,
-  };
 }
 
 const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
@@ -458,13 +442,12 @@ const ADDONS: [RegExp, string][] = [
   [/^medal/i, "Medal's recorder"],
 ];
 
-const appOf = (m: string) => /faulting application name:?\s+([^\s,]+)/i.exec(m)?.[1];
 const moduleOf = (m: string) => /faulting module name:?\s+([^\s,]+)/i.exec(m)?.[1];
 
 function appCrashes({ inv }: HealthInput, events: readonly PCEvent[], fortnight: readonly PCEvent[], add: Add) {
   const list = fortnight
     .filter((e) => e.kind === "crash" && /^application error$/i.test(e.source))
-    .map((e) => ({ t: e.t, app: appOf(e.message), mod: moduleOf(e.message) }))
+    .map((e) => ({ t: e.t, app: appOf(e), mod: moduleOf(e.message) }))
     .filter((x): x is { t: number; app: string; mod: string } => !!x.app && !!x.mod && x.app.toLowerCase() !== x.mod.toLowerCase());
   const groups = new Map<string, typeof list>();
   for (const x of list) groups.set(x.mod.toLowerCase(), [...(groups.get(x.mod.toLowerCase()) ?? []), x]);
@@ -518,8 +501,9 @@ function appCrashes({ inv }: HealthInput, events: readonly PCEvent[], fortnight:
 }
 
 function stability(input: HealthInput, now: number, add: Add) {
-  const { inv, snap, events, history = [] } = input;
-  if (!events) return;
+  const { inv, snap, history = [] } = input;
+  if (!input.events) return;
+  const events = oneEach(input.events);
   const recent = (days: number) => events.filter((e) => e.t <= now && now - e.t < days * DAY);
   const gpu = inv.gpus.find((g) => !g.integrated);
   const gpuLim = gpu && gpuLimit(gpu.vendor, gpu.name, inv.machine.kind), gpuGuess = !!gpu && !gpuLimitKnown(gpu.vendor, gpu.name, inv.machine.kind);
@@ -558,7 +542,7 @@ function stability(input: HealthInput, now: number, add: Add) {
     const test = lead === "memory" || lead === "hardware" ? lastMemoryTest : null;
     const testLine = test ? (memoryTest(test) === "failed" ? "Windows' memory test found errors, so memory is the likely cause." : `Windows' memory test passed on ${day(test.t)}, which makes failing memory less likely, though it can miss a memory speed that's only just unstable.`) : "";
     add({
-      id: "crashes", category: STABILITY, weight: Math.min(40, 20 + (crashes.length - 1) * 10), severity: crashes.length >= 2 || lead === "hardware" ? "bad" : "warn",
+      id: "crashes", at: Math.max(...crashes.flat().map(writtenAt)), category: STABILITY, weight: Math.min(40, 20 + (crashes.length - 1) * 10), severity: crashes.length >= 2 || lead === "hardware" ? "bad" : "warn",
       confidence: (lead && top[1] >= 2 && top[1] === groups.length) || (test && memoryTest(test) === "failed") ? "likely" : "possible",
       title: crashes.length === 1 ? "Windows crashed with a blue screen" : `Windows crashed ${times(crashes.length)} in two weeks`,
       body: [lead ? (inv.machine.kind === "laptop" && lead === "graphics" ? LAPTOP_GRAPHICS_CRASH : crashAdvice[lead]) : "Ask Rig to read the crash codes and what was running.", testLine || extra, why?.body ?? ""].filter(Boolean).join(" "),
@@ -572,43 +556,41 @@ function stability(input: HealthInput, now: number, add: Add) {
   }
 
   // Sudden power-offs, apart from the ones a blue screen caused.
-  const offs = incidents(fortnight.filter((e) => e.kind === "shutdown"), 10 * MIN)
-    .filter((run) => !crashes.some((c) => Math.abs(c[0].t - run[0].t) <= 15 * MIN));
-  if (offs.length) {
+  const view = stopsView(events, { kind: inv.machine.kind, limits: { cpu: cpuLimit(inv.cpu.name, snap), gpu: gpuLim, gpuGuess }, history }, now);
+  if (view && now - view.stops[0].t < 14 * DAY) {
+    const offs = view.stops, n = offs.length;
     const word = machineWord(inv.machine.kind);
-    const seen = offs.map((run) => before(history, run[0].t, from));
-    const known = seen.filter((s): s is NonNullable<typeof s> => !!s);
+    const known = offs.map((e) => beforeStop(history, e.t, from)).filter((s): s is NonNullable<typeof s> => !!s);
     const hot = known.filter((s) => s.hot);
     const loaded = known.filter((s) => s.busy && !s.hot && !s.unsure);
+    // What to check, in order, is on the Events page, where the stops themselves are.
+    const look = { category: STABILITY, at: view.at, action: "See what to check", go: "events" as const };
+    const counted = `${n} sudden shutdown${n === 1 ? "" : "s"} in 30 days, the last on ${day(offs[0].t)}`;
     if (hot.length) {
       const part = hot.filter((s) => s.hot === "graphics card").length >= hot.length / 2 ? "graphics card" : "processor";
       add({
-        id: "shutdowns-hot", category: STABILITY, weight: 35, severity: "bad", part: part === "graphics card" ? "gpu" : "cpu", confidence: "likely",
+        ...look, id: "shutdowns-hot", weight: 35, severity: "bad", part: part === "graphics card" ? "gpu" : "cpu", confidence: "likely",
         title: `The ${word} shut off suddenly while running hot`,
-        body: `${hot.length === offs.length ? "Each time" : `${hot.length} of ${offs.length} times`}, the ${part} was ${gpuGuess && part === "graphics card" ? "hotter than cards like it should run" : "near its limit"} just before. That's what a ${word} does to protect itself from heat. Clean the dust out and check that every fan spins.`,
-        evidence: [`${offs.length} sudden shutdown${offs.length === 1 ? "" : "s"} in 14 days`, `${hot.length} came within half an hour of the ${part} reaching ${part === "graphics card" ? from.gpu : from.cpu}°C or more`],
-        action: "Ask what to do", go: "chat", ask: `My ${word} shut off suddenly while it was running hot. What should I do?`,
+        body: `${hot.length === n ? "Each time" : `${hot.length} of ${n} times`}, the ${part} was ${gpuGuess && part === "graphics card" ? "hotter than cards like it should run" : "near its limit"} just before. That's what a ${word} does to protect itself from heat. Clean the dust out and check that every fan spins.`,
+        evidence: [counted, `${hot.length} came within half an hour of the ${part} reaching ${part === "graphics card" ? from.gpu : from.cpu}°C or more`],
       });
-    } else if (offs.length >= 2 && loaded.length >= 2 && loaded.length === known.length) {
+    } else if (n >= 2 && loaded.length >= 2 && loaded.length === known.length) {
       const game = loaded.map((s) => s.game).find((g) => !!g);
       add({
-        id: "shutdowns-load", category: STABILITY, weight: 30, severity: "bad", part: inv.machine.kind === "tower" ? "psu" : undefined, confidence: "likely",
-        title: `The ${word} shut off ${times(offs.length)} under load`,
+        ...look, id: "shutdowns-load", weight: 30, severity: "bad", part: inv.machine.kind === "tower" ? "psu" : undefined, confidence: "likely",
+        title: `The ${word} shut off ${times(n)} under load`,
         body: inv.machine.kind === "laptop"
           ? `It was working hard${game ? ` (${game})` : ""} but nothing was hot, which points at power: a charger that can't keep up, a loose charger plug, or a worn battery. Use the charger that came with the laptop, plugged in firmly.`
           : `It was working hard${game ? ` (${game})` : ""} but nothing was hot, which points at power: a power supply that can't keep up with the graphics card's spikes, or a loose power cable to the card. Check the card's power cables first.`,
-        evidence: [`${offs.length} sudden shutdowns in 14 days`, `${loaded.length} came while busy, with temperatures normal`],
-        action: "Ask what to do", go: "chat", ask: inv.machine.kind === "laptop" ? `My laptop shuts off suddenly while gaming but nothing is hot. Is it the charger or the battery?` : `My PC shuts off suddenly while gaming but nothing is hot. Is it my power supply?`,
+        evidence: [counted, `${loaded.length} came while busy, with temperatures normal`],
       });
-    } else if (offs.length >= 2) {
+    } else if (stopsMatter(view, now)) {
+      const often = offs.filter((e) => now - e.t < 14 * DAY).length >= 3;
       add({
-        id: "shutdowns", category: STABILITY, weight: 20, severity: "warn", confidence: "possible",
-        title: `The ${word} turned off without shutting down ${times(offs.length)}`,
-        body: inv.machine.kind === "laptop"
-          ? "Holding the power button, a battery that ran flat and a failing charger all look like this. If you didn't do it, Rig can record what happens next time."
-          : "Power cuts, holding the power button and a failing power supply all look like this. If you didn't do it, Rig can record what happens next time.",
-        evidence: [`${offs.length} sudden shutdowns in 14 days`, known.some((s) => s.unsure) ? "The graphics card was warm before one of them, and Rig doesn't know its exact limit" : known.length ? "Temperatures were normal before each one Rig has history for" : "Rig has no readings from just before them"],
-        action: "Ask about it", go: "chat", ask: `My ${word} turned off without shutting down ${times(offs.length)}. Why?`,
+        ...look, id: "shutdowns", weight: often ? 30 : 20, severity: often ? "bad" : "warn", confidence: "possible",
+        title: view.title,
+        body: [...view.says, `Check ${view.steps[0].id === "power" ? (inv.machine.kind === "laptop" ? "the charger" : "the power lead and power supply") : "the power"} first.`].join(" "),
+        evidence: [counted, known.some((s) => s.unsure) ? "The graphics card was warm before one of them, and Rig doesn't know its exact limit" : known.length ? "Temperatures were normal before each one Rig has history for" : "Rig has no readings from just before them"],
       });
     }
   }
@@ -626,7 +608,7 @@ function stability(input: HealthInput, now: number, add: Add) {
     const change = hot > cool ? null : startedAfter(events, first, (c) => c.graphics || c.type === "update");
     const why = change && first != null ? afterChange(change, first, false) : null;
     add({
-      id: "driver-resets", category: STABILITY, weight: 15, severity: "warn", part: "gpu", confidence: hot > cool || cool > hot || why ? "likely" : "possible",
+      id: "driver-resets", at: Math.max(...resets.flat().map((e) => e.t)), category: STABILITY, weight: 15, severity: "warn", part: "gpu", confidence: hot > cool || cool > hot || why ? "likely" : "possible",
       title: `The graphics driver stopped and recovered ${times(resets.length)} this week`,
       body: hot > cool
         ? inv.machine.kind === "laptop" ? "Most came while the graphics were near their limit, so heat is the likely cause. Keep the vents clear and clean the dust out of the fans." : "Most came while the card was near its limit, so heat is the likely cause. Clean its fans and check case airflow."
@@ -646,7 +628,7 @@ function stability(input: HealthInput, now: number, add: Add) {
   const corrected = whea.filter((e) => e.level === "warning" && now - e.t < 7 * DAY);
   if (fatal.length) {
     add({
-      id: "whea-fatal", category: STABILITY, weight: 30, severity: "bad", confidence: "possible",
+      id: "whea-fatal", at: Math.max(...fatal.map((e) => e.t)), category: STABILITY, weight: 30, severity: "bad", confidence: "possible",
       title: "Hardware reported an error it couldn't correct",
       body: "This usually comes from an unstable overclock, memory speed or voltage, or a failing part. Undo any overclock and run Windows Memory Diagnostic first.",
       evidence: [`${fatal.length} uncorrectable hardware error${fatal.length === 1 ? "" : "s"} in 14 days`, ...[...new Set(fatal.map((e) => `WHEA-Logger ${e.id}`))].slice(0, 3)],

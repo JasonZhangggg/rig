@@ -9,7 +9,8 @@ using System.Text.RegularExpressions;
 
 namespace Rig.Helper;
 
-public record EventDto(long T, string Log, string Source, int Id, string Level, string Message);
+/// Facts are the event's own typed values (rules/logs.json), like a service's name or whether the PC was going to sleep.
+public record EventDto(long T, string Log, string Source, int Id, string Level, string Message, System.Text.Json.Nodes.JsonObject? Facts = null);
 /// Gpu is the share of the busiest graphics chip the app used; Gpus, each chip's share by the chip's name, so on a
 /// laptop with built-in and dedicated graphics each share belongs to its own chip. Gpus is left out when a chip
 /// couldn't be named, and Gpu then still never adds two chips together.
@@ -17,9 +18,13 @@ public record ProcessDto(string Name, double Cpu, long MemMb, double? Gpu, IRead
 
 public static class EventLogs
 {
-    public const int MaxEvents = 300;
+    /// More than the queries' own caps come to together, so an event a query read is never left out after it.
+    public const int MaxEvents = 2000;
     public const int MaxDays = 30;
     const int MessageMax = 300;
+    /// Windows writes an event's words one at a time, which can take seconds for a month of them, and the sensors wait
+    /// meanwhile. Past this, the rest come with their values only, well inside the app's wait for an answer.
+    static readonly TimeSpan WordsBudget = TimeSpan.FromSeconds(6);
 
     /// Sources whose warnings matter: driver resets, corrected hardware errors and disk retries are logged as warnings, not errors.
     public static readonly string[] WarningSources =
@@ -28,20 +33,25 @@ public static class EventLogs
         "Microsoft-Windows-WHEA-Logger", "disk", "Ntfs", "Microsoft-Windows-Ntfs", "volmgr", "stornvme", "storahci",
     ];
 
-    /// What to read from each log, newest first: every critical and error, plus warnings from the sources above.
-    /// Then what changed on the PC (Windows updates, driver installs, app installs) and Windows' memory test
-    /// results, so Rig can tell when a problem started right after a change.
-    public static IEnumerable<(string log, string xpath, int cap)> Queries(DateTime sinceUtc)
+    /// What to read from each log, newest first: the sudden stops and blue screens on their own, so a noisy log can't push
+    /// one out; every critical and error, plus warnings from the sources above. Then what changed on the PC (Windows
+    /// updates, driver installs, app installs) and Windows' memory test results, so Rig can tell when a problem started
+    /// right after a change. Last, a month of services installed or changed and of sleeps and wakes, whose facts say
+    /// all there is, so their words aren't read. The background recorder's log holds these for its last week only.
+    public static IEnumerable<(string log, string xpath, int cap, bool words)> Queries(DateTime sinceUtc)
     {
         string since = $"TimeCreated[@SystemTime>='{sinceUtc:yyyy-MM-ddTHH:mm:ss.fffZ}']";
         string sources = string.Join(" or ", WarningSources.Select(s => $"@Name='{s}'"));
-        yield return ("System", $"*[System[(Level=1 or Level=2) and {since}]]", 150);
-        yield return ("System", $"*[System[Provider[{sources}] and (Level=3) and {since}]]", 100);
-        yield return ("Application", $"*[System[(Level=1 or Level=2) and {since}]]", 100);
-        yield return ("System", $"*[System[Provider[@Name='Microsoft-Windows-WindowsUpdateClient'] and EventID=19 and {since}]]", 40);
-        yield return ("System", $"*[System[Provider[@Name='Microsoft-Windows-UserPnp'] and EventID=20001 and {since}]]", 40);
-        yield return ("System", $"*[System[Provider[@Name='Microsoft-Windows-MemoryDiagnostics-Results'] and {since}]]", 5);
-        yield return ("Application", $"*[System[Provider[@Name='MsiInstaller'] and (EventID=11707 or EventID=1033) and {since}]]", 30);
+        yield return ("System", $"*[System[((Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41) or (Provider[@Name='EventLog'] and EventID=6008) or (Provider[@Name='Microsoft-Windows-WER-SystemErrorReporting'] and EventID=1001)) and {since}]]", 150, true);
+        yield return ("System", $"*[System[(Level=1 or Level=2) and {since}]]", 150, true);
+        yield return ("System", $"*[System[Provider[{sources}] and (Level=3) and {since}]]", 100, true);
+        yield return ("Application", $"*[System[(Level=1 or Level=2) and {since}]]", 100, true);
+        yield return ("System", $"*[System[Provider[@Name='Microsoft-Windows-WindowsUpdateClient'] and EventID=19 and {since}]]", 40, true);
+        yield return ("System", $"*[System[Provider[@Name='Microsoft-Windows-UserPnp'] and EventID=20001 and {since}]]", 40, true);
+        yield return ("System", $"*[System[Provider[@Name='Microsoft-Windows-MemoryDiagnostics-Results'] and {since}]]", 5, true);
+        yield return ("Application", $"*[System[Provider[@Name='MsiInstaller'] and (EventID=11707 or EventID=1033) and {since}]]", 30, true);
+        yield return ("System", $"*[System[Provider[@Name='Service Control Manager'] and (EventID=7040 or EventID=7045) and {since}]]", 800, false);
+        yield return ("System", $"*[System[((Provider[@Name='Microsoft-Windows-Kernel-Power'] and (EventID=42 or EventID=506 or EventID=507)) or (Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1)) and {since}]]", 500, false);
     }
 
     public static List<EventDto> Read(long sinceMs, int max)
@@ -52,8 +62,11 @@ public static class EventLogs
         if (since < floor) since = floor;
 
         var list = new List<EventDto>();
+        // Two queries can match the same event; its number in its log tells.
+        var seen = new HashSet<(string, long)>();
+        var clock = Stopwatch.StartNew();
         int failed = 0, asked = 0;
-        foreach (var (log, xpath, cap) in Queries(since))
+        foreach (var (log, xpath, cap, words) in Queries(since))
         {
             asked++;
             try
@@ -64,7 +77,10 @@ public static class EventLogs
                     using var rec = reader.ReadEvent();
                     if (rec == null) break;
                     if (rec.TimeCreated is not DateTime at) continue;
-                    list.Add(new EventDto(new DateTimeOffset(at.ToUniversalTime()).ToUnixTimeMilliseconds(), log, rec.ProviderName ?? "Unknown", rec.Id, Level(rec.Level), Message(rec)));
+                    if (rec.RecordId is long number && !seen.Add((log, number))) continue;
+                    string source = rec.ProviderName ?? "Unknown";
+                    string message = !words ? "" : clock.Elapsed < WordsBudget ? Message(rec) : Values(rec);
+                    list.Add(new EventDto(new DateTimeOffset(at.ToUniversalTime()).ToUnixTimeMilliseconds(), log, source, rec.Id, Level(rec.Level), message, LogReads.FactsOf(rec, source).Facts));
                 }
             }
             catch (Exception e) when (e is EventLogException or UnauthorizedAccessException) { failed++; }
@@ -80,12 +96,14 @@ public static class EventLogs
         string? text = null;
         try { text = rec.FormatDescription(); } catch (EventLogException) { }
         // No message file for this source: the raw values still say which app, module or device it was.
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            try { text = string.Join(", ", rec.Properties.Select(p => p.Value?.ToString()).Where(v => !string.IsNullOrWhiteSpace(v)).Take(8)); }
-            catch (EventLogException) { text = ""; }
-        }
-        return Clean(text ?? "", MessageMax);
+        return string.IsNullOrWhiteSpace(text) ? Values(rec) : Clean(text, MessageMax);
+    }
+
+    /// The event's own values, in order: quick to read, with none of the words around them.
+    static string Values(EventRecord rec)
+    {
+        try { return Clean(string.Join(", ", rec.Properties.Select(p => p.Value?.ToString()).Where(v => !string.IsNullOrWhiteSpace(v)).Take(8)), MessageMax); }
+        catch (EventLogException) { return ""; }
     }
 
     public static string Clean(string text, int max)

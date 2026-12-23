@@ -92,14 +92,20 @@ function nightStarts(now: number): number[] {
 const nightName = (start: number, i: number) => (i === 0 ? (Date.now() - start < SPAN_H * H ? "Tonight" : "Last night") : `${new Date(start).toLocaleDateString("en-US", { weekday: "short" })} night`);
 
 /** The kinds that woke it this week, in a fixed order, for the legend. */
-const KIND_ORDER: WakeKind[] = ["network", "wifi", "timer", "device", "you", "other"];
+const KIND_ORDER: WakeKind[] = ["network", "wifi", "timer", "device", "you", "other", "unknown"];
 
-/** Seven small tracks, 8 PM to 8 AM, with a dot at each wake: the pattern a person would spot on a chart. */
+/** The parts of a night it slept through, from when Windows says it went to sleep to each wake. */
+const sleptIn = (wakes: WakeEvent[], from: number, to: number) => wakes.flatMap((w) => (w.slept != null && w.slept < to && w.t > from ? [{ from: Math.max(w.slept, from), to: Math.min(w.t, to) }] : [])).sort((a, b) => a.from - b.from);
+const hoursOf = (ms: number) => (ms < H ? `${Math.max(1, Math.round(ms / 60_000))} min` : `${Math.round((ms / H) * 10) / 10} h`);
+
+/** Seven small tracks, 8 PM to 8 AM: a bar while it slept and a dot at each wake, the pattern a person would spot on a chart. */
 function Nights({ wakes, missing }: { wakes: WakeEvent[]; missing: boolean }) {
   const starts = nightStarts(Date.now());
   if (missing) return <p className="faint sw-note">Windows' wake log couldn't be read, so the nights aren't shown.</p>;
   // Only what shows as a dot: a wake after 8 AM is off the tracks, so its kind isn't in the legend either.
   const shown = wakes.filter((w) => starts.some((s) => w.t >= s && w.t < s + SPAN_H * H));
+  const anySleep = starts.some((s) => sleptIn(wakes, s, s + SPAN_H * H).length > 0);
+  if (!shown.length && !anySleep) return <p className="faint sw-note">Windows logged no sleep in the last 7 nights: it was on, or shut down.</p>;
   const kinds = KIND_ORDER.filter((k) => shown.some((w) => w.kind === k));
   return (
     <div className="sw-nights">
@@ -113,22 +119,26 @@ function Nights({ wakes, missing }: { wakes: WakeEvent[]; missing: boolean }) {
           const these = wakes.filter((w) => w.t >= s && w.t < s + SPAN_H * H).sort((a, b) => a.t - b.t);
           const own = these.filter((w) => w.night && onItsOwn(w)).length;
           const name = nightName(s, i);
-          const said = these.length ? `${name}: ${these.map((w) => `${w.name} at ${clock(w.t)}`).join(", ")}` : `${name}: didn't wake`;
+          const slept = sleptIn(wakes, s, s + SPAN_H * H), asleep = slept.reduce((n, x) => n + x.to - x.from, 0);
+          const place = (t: number) => `${Math.min(100, Math.max(0, ((t - s) / (SPAN_H * H)) * 100))}%`;
+          const said = !asleep && !these.length ? `${name}: no sleep` : (asleep ? `${name}: asleep ${hoursOf(asleep)}. ` : `${name}: `) + (these.length ? `Woke: ${these.map((w) => `${w.name} at ${clock(w.t)}`).join(", ")}` : "Didn't wake");
           return (
             <li key={s} className="sw-night" aria-label={said}>
               <span className="sw-day">{name}</span>
               <span className="sw-track" aria-hidden="true">
+                {slept.map((x) => <i key={`s${x.from}`} className="sw-slept" style={{ left: place(x.from), right: `calc(100% - ${place(x.to)})` }} title={`Asleep, ${clock(x.from)} to ${clock(x.to)}`} />)}
                 {these.map((w) => (
-                  <i key={w.t} className="sw-dot" data-kind={w.kind} style={{ left: `${Math.min(100, Math.max(0, ((w.t - s) / (SPAN_H * H)) * 100))}%` }} title={`${w.name}, ${clock(w.t)}`} />
+                  <i key={w.t} className="sw-dot" data-kind={w.kind} style={{ left: place(w.t) }} title={`${w.name}, ${clock(w.t)}`} />
                 ))}
               </span>
-              <span className={own ? "sw-count is-look" : "sw-count"}>{own ? `${own}×` : "–"}</span>
+              <span className={own ? "sw-count is-look" : "sw-count"}>{own ? `${own}×` : asleep ? hoursOf(asleep) : "–"}</span>
             </li>
           );
         })}
       </ol>
-      {kinds.length > 0 && (
-        <ul className="sw-legend" aria-label="What woke it">
+      {(kinds.length > 0 || anySleep) && (
+        <ul className="sw-legend" aria-label="What the marks mean">
+          {anySleep && <li><i className="sw-slept" />Asleep</li>}
           {kinds.map((k) => <li key={k}><i className="sw-dot" data-kind={k} />{WAKE_KIND_LABEL[k]}</li>)}
         </ul>
       )}
@@ -226,7 +236,7 @@ function Devices({ devices, top, missing, word, onDone }: { devices: WakeDevice[
   const list = useHeld([...devices].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)), (d) => d.name, open);
   // The one that woke it most at night, by Windows' own name for it: wakeName drops (R) and the like, so compare loosely.
   const fold = (s: string) => s.toLowerCase().replace(/\((r|tm|c)\)/g, "").replace(/[^a-z0-9]/g, "");
-  const isTop = (d: WakeDevice) => !!top && fold(d.name).startsWith(fold(top).slice(0, 12));
+  const isTop = (d: WakeDevice) => !!top && (d.label ? d.label === top : fold(d.name).startsWith(fold(top).slice(0, 12)));
   return (
     <section aria-labelledby="sw-dev-h">
       <h2 id="sw-dev-h" className="mt-h sw-h">Devices that can wake it</h2>
@@ -238,9 +248,9 @@ function Devices({ devices, top, missing, word, onDone }: { devices: WakeDevice[
                 <li key={d.name} className={isTop(d) ? "sw-device is-top" : "sw-device"}>
                   <svg className="sw-icon" viewBox="0 0 20 20" aria-hidden="true"><path d={DEVICE_ICON[d.kind]} /></svg>
                   <span className="sw-dev-main">
-                    <b>{d.name}</b>
+                    <b>{d.label ?? d.name}</b>
                     {isTop(d) && <span className="chip warn">Woke it most at night</span>}
-                    <span className="faint">{deviceWhy(d, word)}</span>
+                    <span className="faint">{deviceWhy(d, word)}{d.label ? ` Windows calls it ${d.name}.` : ""}</span>
                   </span>
                   <OpenButton id="sw-dev-card" className={isTop(d) && open !== d.name ? "btn primary sm" : "btn sm"} open={open === d.name} onToggle={() => setOpen(open === d.name ? null : d.name)}>Stop it waking the {word}…</OpenButton>
                   {open === d.name && (

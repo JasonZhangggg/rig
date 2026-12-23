@@ -167,7 +167,7 @@ function Calendar({ days, opens, grow }: { days: EveningDay[]; opens: PlayFrom; 
                       x.hot && <span key={`${x.from}-hot`} className="ev-hot" aria-hidden="true" style={{ "--y": y + h } as CSSProperties}><WarmMark /><span>ran hot</span></span>,
                     ];
                   })}
-                  {!e.sittings.length && <span className="ev-none">{e.today ? "Nothing yet" : "Nothing ran"}</span>}
+                  {!e.sittings.length && <span className="ev-none">{e.empty}</span>}
                   {nowAt >= 0 && nowAt <= 1 && <span className="ev-now" aria-hidden="true" style={{ "--y": nowAt } as CSSProperties} />}
                 </span>
                 <span className={`ev-sum${e.played ? "" : " none"}`}>{e.played ? ranFor(e.played) : <span aria-hidden="true">–</span>}</span>

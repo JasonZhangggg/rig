@@ -26,7 +26,7 @@ export interface ChargeReading { t: number; pct: number; onBattery: boolean | nu
 /** What the recorder keeps about sleep, for sleepsOf. History points add their own charge readings. */
 export interface SleepLog { moments: SleepMoment[]; wokeBy: WakeSource[]; charge: ChargeReading[] }
 
-export type WakeKind = "wifi" | "network" | "device" | "timer" | "you" | "other";
+export type WakeKind = "wifi" | "network" | "device" | "timer" | "you" | "other" | "unknown";
 
 /** One sleep on battery, as the battery page shows it. Times in milliseconds. */
 export interface SleepView {
@@ -113,6 +113,7 @@ export function wakeName(by: string): string {
 
 /** What kind of thing woke it, from the name Windows gives. */
 export function wakeKind(by: string): WakeKind {
+  if (!by.trim()) return "unknown";
   if (/^\s*timer\b/i.test(by)) return "timer";
   if (/power button|\blid\b/i.test(by)) return "you";
   if (/wi-?fi|wireless|wlan|802\.11/i.test(by)) return "wifi";

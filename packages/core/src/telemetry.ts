@@ -128,6 +128,8 @@ export interface StorageScan {
   at?: number;
   /** A scan is running now. */
   running: boolean;
+  /** Every installed game by name, from the launchers' own lists. Missing from an older helper, or until the next scan. */
+  games?: string[];
   volumes: {
     letter: string;
     fills: { kind: FillKind; gb: number; /** The biggest things in it (games by name, your folders), largest first, at most five. A game names the launcher that keeps it, where the helper knows. */ top?: { name: string; gb: number; launcher?: string }[] }[];

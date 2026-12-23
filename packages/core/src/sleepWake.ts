@@ -16,6 +16,7 @@
 
 import type { NativeRule } from "./change";
 import type { DiffRow } from "./model";
+import { deviceMaker, withMaker } from "./devices";
 import { wakeKind, wakeName, type WakeKind } from "./sleeps";
 import { powerSettingOf, type ActionCall } from "./actions";
 
@@ -35,6 +36,8 @@ export interface SleepWakeRaw {
   /** /devicequery wake_programmable: the devices that could be allowed to. */
   programmable?: string;
   wakes?: WakeEventRaw[];
+  /** The devices powercfg gives only a stock name, by that name: what each really is, who made it and its USB port. */
+  wakers?: { name: string; id: string; real?: string; maker?: string; port?: number }[];
   /** Allow wake timers on the active plan, plugged in and on battery: 0 off, 1 on, 2 important ones only. */
   wakeTimers?: { ac: number; dc: number } | null;
 }
@@ -46,13 +49,14 @@ export type AwakeBy = "app" | "driver" | "service" | "other";
 /** One thing stopping the PC sleeping now. `exe` is an app's file name, which a request override takes. */
 export interface AwakeReason { what: AwakeWhat; by: AwakeBy; name: string; exe?: string; why?: string }
 
-export interface WakeEvent { t: number; name: string; kind: WakeKind; /** Between 10 PM and 7 AM, when nobody is likely to be at it. */ night: boolean }
+export interface WakeEvent { t: number; name: string; kind: WakeKind; /** Between 10 PM and 7 AM, when nobody is likely to be at it. */ night: boolean; /** When it had gone to sleep, when Windows says. */ slept?: number }
 
 export type TimerKind = "update" | "task" | "app";
 export interface WakeTimerItem { name: string; kind: TimerKind; /** When it's due, as Windows wrote it ("3:30:00 AM on 12/22/2026"). */ at?: string; why?: string }
 
 export type WakeDeviceKind = "network" | "wifi" | "keyboard" | "mouse" | "other";
-export interface WakeDevice { name: string; kind: WakeDeviceKind }
+/** `name` is Windows' own, which a change goes by; `label` is what the device really is, where that name is a stock one. */
+export interface WakeDevice { name: string; kind: WakeDeviceKind; label?: string }
 
 export type TimerSetting = "off" | "on" | "important";
 
@@ -181,7 +185,36 @@ export function wakeEventName(source: string): string {
     const task = /'NT TASK\\(.+?)'/i.exec(source)?.[1]?.split("\\").pop()?.trim();
     return task ? `Timer: ${task}` : "A wake timer";
   }
-  return wakeName(source) || "Not named";
+  return wakeName(source) || "Windows didn't say what";
+}
+
+const KIND_WORD: Partial<Record<WakeDeviceKind, string>> = { keyboard: "keyboard", mouse: "mouse" };
+
+/** What "HID Keyboard Device (003)" really is: "Logitech USB Receiver", else its maker and kind, else its kind and USB port. Undefined when Windows knows no more. */
+export function wakerLabel(name: string, w: { id: string; real?: string; maker?: string; port?: number }): string | undefined {
+  const maker = deviceMaker(w.id, w.maker), kind = KIND_WORD[deviceKind(name)] ?? "device";
+  if (w.real) return withMaker(w.real, maker);
+  if (maker) return withMaker(kind, maker);
+  const Kind = kind[0].toUpperCase() + kind.slice(1);
+  return w.port ? `${Kind} on USB port ${w.port}` : /^BTH/i.test(w.id) || /_VID&/i.test(w.id) ? `Bluetooth ${kind}` : undefined;
+}
+
+const text = (x: unknown) => (typeof x === "string" && x.trim() ? x.replace(/\s+/g, " ").trim().slice(0, 80) : undefined);
+/** The labels by Windows' name. Two devices with one label each get their USB port, or their own number, so they can be told apart. */
+function wakerLabels(raw: SleepWakeRaw["wakers"]): Map<string, string> {
+  const list = (Array.isArray(raw) ? raw : []).flatMap((w) => {
+    const name = text(w?.name), id = text(w?.id);
+    if (!name || !id) return [];
+    const port = Number.isInteger(w.port) && w.port! > 0 && w.port! < 100 ? w.port : undefined;
+    const label = wakerLabel(name, { id: w.id, real: text(w.real), maker: text(w.maker), port });
+    return label ? [{ name, label, port }] : [];
+  });
+  return new Map(list.map((w) => {
+    const twins = list.filter((x) => x.label === w.label && deviceKind(x.name) === deviceKind(w.name));
+    if (twins.length < 2 || /USB port/.test(w.label)) return [w.name, w.label];
+    const apart = w.port && twins.filter((x) => x.port === w.port).length === 1 ? `USB port ${w.port}` : `${twins.indexOf(w) + 1} of ${twins.length}`;
+    return [w.name, `${w.label} (${apart})`];
+  }));
 }
 
 const str = (x: unknown) => (typeof x === "string" ? x : undefined);
@@ -198,11 +231,16 @@ export function sleepWakeView(raw: SleepWakeRaw, now = Date.now()): SleepWakeVie
   if (raw.wakes == null) missing.push("wakes");
   if (raw.timers == null) missing.push("timers");
   if (raw.armed == null) missing.push("devices");
+  const labels = wakerLabels(raw.wakers);
+  const labelOf = (source: string) => labels.get(source.replace(/^\s*device\s*-\s*/i, "").trim());
   const wakes = (raw.wakes ?? [])
     .filter((w) => !!w && typeof w === "object" && Number.isFinite(w.t) && w.t <= now + 60_000 && w.t >= now - WEEK && typeof w.source === "string")
     .sort((a, b) => b.t - a.t)
     .filter((w, i, all) => i === 0 || Math.abs(all[i - 1].t - w.t) > 60_000)
-    .map((w): WakeEvent => ({ t: w.t, name: wakeEventName(w.source), kind: wakeKind(w.source), night: nightAt(w.t) }));
+    .map((w): WakeEvent => ({
+      t: w.t, name: labelOf(w.source) ?? wakeEventName(w.source), kind: wakeKind(w.source), night: nightAt(w.t),
+      ...(Number.isFinite(w.slept) && w.slept! < w.t && w.t - w.slept! < 30 * 864e5 ? { slept: w.slept } : {}),
+    }));
   const last = raw.lastWake ? parseLastWake(raw.lastWake) : undefined;
   const wt = raw.wakeTimers;
   return {
@@ -211,7 +249,7 @@ export function sleepWakeView(raw: SleepWakeRaw, now = Date.now()): SleepWakeVie
     wakes,
     ...(last ? { lastWake: last } : {}),
     timers: raw.timers ? parseTimers(raw.timers) : [],
-    devices: raw.armed ? parseDevices(raw.armed) : [],
+    devices: raw.armed ? parseDevices(raw.armed).map((d) => { const label = labels.get(d.name); return label ? { ...d, label } : d; }) : [],
     ...(wt && Number.isInteger(wt.ac) && Number.isInteger(wt.dc) ? { timerSetting: { ac: timerSetting(wt.ac), dc: timerSetting(wt.dc) } } : {}),
     missing,
   };
@@ -219,12 +257,12 @@ export function sleepWakeView(raw: SleepWakeRaw, now = Date.now()): SleepWakeVie
 
 // ----- Words -----
 
-export const WAKE_KIND_LABEL: Record<WakeKind, string> = { wifi: "Wi-Fi", network: "Network card", device: "Keyboard, mouse or USB", timer: "Timer", you: "You", other: "Other" };
+export const WAKE_KIND_LABEL: Record<WakeKind, string> = { wifi: "Wi-Fi", network: "Network card", device: "Keyboard, mouse or USB", timer: "Timer", you: "You", other: "Other", unknown: "Windows didn't say" };
 export const AWAKE_LABEL: Record<AwakeWhat, string> = { screen: "Keeps the screen on", system: "Keeps the PC awake", away: "Away mode", running: "Finishing a task" };
 export const TIMER_SETTING_LABEL: Record<TimerSetting, string> = { off: "Off", on: "On", important: "Important ones only" };
 
-/** Wakes on their own: not the person pressing a key, the power button or opening the lid. */
-export const onItsOwn = (w: Pick<WakeEvent, "kind">) => w.kind !== "you";
+/** Wakes on their own: not the person pressing a key, the power button or opening the lid. One Windows named nothing for is most often the button, so it isn't called one. */
+export const onItsOwn = (w: Pick<WakeEvent, "kind">) => w.kind !== "you" && w.kind !== "unknown";
 
 /** The thing that woke it most at night this week, and how often, or null. */
 export function topNightWaker(v: Pick<SleepWakeView, "wakes">): { name: string; kind: WakeKind; times: number } | null {

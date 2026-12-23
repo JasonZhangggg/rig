@@ -348,7 +348,8 @@ public static class Program
         if (changes != "000001001" || driverWatch.Known != "a") yield return $"a graphics driver change was noticed as {changes}";
         if (GraphicsWatch.Drivers() is string drivers && drivers != GraphicsWatch.Drivers()) yield return "the graphics drivers read differently twice in a row";
         if (EventLogs.Clean("a\r\n  b\tc", 4) != "a b ") yield return "event message clean-up is off";
-        if (EventLogs.Queries(DateTime.UnixEpoch).Count() != 7) yield return "event queries are off";
+        if (EventLogs.Queries(DateTime.UnixEpoch).Count() != 10) yield return "event queries are off";
+        if (EventLogs.Queries(DateTime.UnixEpoch).Sum(q => q.cap) > EventLogs.MaxEvents) yield return "an event a query read can be left out after it";
         foreach (var p in RecorderChecks()) yield return p;
         foreach (var p in ProbeChecks()) yield return p;
         foreach (var p in Steps.SelfChecks()) yield return p;

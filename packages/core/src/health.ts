@@ -1,8 +1,8 @@
 // Turns readings and settings into the issues and health score people see.
 // Pure functions, so they run the same on the desktop, the server and in tests.
 
-import { HISTORY_WINDOW_MS, type HealthPart, type Issue, type Severity } from "./model";
-import { diagnose, STABILITY, WEAR_CRITICAL, WEAR_LOW, type Finding, type HealthInput } from "./diagnose";
+import { HISTORY_WINDOW_MS, STABILITY, type HealthPart, type Issue, type Severity } from "./model";
+import { diagnose, WEAR_CRITICAL, WEAR_LOW, type Finding, type HealthInput } from "./diagnose";
 import { boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuLimitKnown, gpuTemp, limitText, mobileChip, reached, throttlingHard, hotFrom, tooHotFrom } from "./limits";
 import { safetyFindings } from "./safety";
 import { batteryHolds } from "./battery";

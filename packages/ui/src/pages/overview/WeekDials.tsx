@@ -131,7 +131,7 @@ export function Dials({ days, opens, grow }: { days: EveningDay[]; opens: PlayFr
               <span className="evd-day">{e.today ? "Today" : weekday(e.day)}</span>
               {played && <span className="evd-sum" aria-hidden="true">{ranFor(e.played)}</span>}
               {e.sittings.length > 0 && <What e={e} />}
-              <span className="evd-note">{e.sittings.length ? (hot ? <span className="evd-hot"><WarmMark />ran hot</span> : null) : (e.today ? "Nothing yet" : "Nothing ran")}</span>
+              <span className="evd-note">{e.sittings.length ? (hot ? <span className="evd-hot"><WarmMark />ran hot</span> : null) : e.empty}</span>
             </li>
           );
         })}
