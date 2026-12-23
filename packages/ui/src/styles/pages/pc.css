@@ -358,7 +358,9 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-named { display: grid; gap: 2px; }
 .part-named h2 { margin: 0; font: var(--t-title); }
 .part-named p { margin: 0; font-size: 13px; }
-.part-empty .shop-psu { justify-self: stretch; margin-top: 12px; text-align: left; }
+/* Already in a white card, so it's a part of it under a hairline, not a box of its own. */
+:is(.part-empty, .part-model) .shop-psu { justify-self: stretch; padding: 16px 0 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; text-align: left; }
+.part-empty .shop-psu { margin-top: 8px; }
 /* A link that leaves Rig for the browser, with the small arrow that says so. */
 .opens-link { display: inline-flex; align-items: center; gap: 4px; }
 .opens-out { width: 14px; height: 14px; flex: none; }

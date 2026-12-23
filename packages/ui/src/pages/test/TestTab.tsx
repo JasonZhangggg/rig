@@ -254,12 +254,15 @@ function useCard() {
   return { kind, card: graphicsWord(kind) };
 }
 
+/** That the PC turns off by itself, as Home's finding says it, or undefined. */
+const useOffs = () => useAppSelector((c) => c.pc.issues?.find((i) => i.id.startsWith("shutdowns"))?.title, Object.is);
+
 function LoadSetup({ hasGpu, busy, onStart }: { hasGpu: boolean; busy: boolean; onStart: (req: TestRequest) => void }) {
   const { kind, card } = useCard();
   const [target, setTarget] = useState<LoadTarget>(hasGpu ? "both" : "cpu");
   const [minutes, setMinutes] = useState(3);
   const req: TestRequest = { kind: "load", target, minutes };
-  const cost = testCost(req, kind);
+  const cost = testCost(req, kind, useOffs());
   const targets: [LoadTarget, string][] = hasGpu ? [["cpu", "Processor"], ["gpu", card], ["both", "Both"]] : [["cpu", "Processor"]];
   return (
     <div className="pt-setup">
@@ -283,7 +286,7 @@ function LoadSetup({ hasGpu, busy, onStart }: { hasGpu: boolean; busy: boolean; 
 /** What a test does, on its card in the chat, laid out as the other cards there: a sentence or two, then how careful to be. */
 export function TestAsk({ req }: { req: TestRequest }) {
   const { kind } = useCard();
-  const cost = testCost(req, kind);
+  const cost = testCost(req, kind, useOffs());
   return (
     <>
       <p className="cc-does">{req.kind === "disk" ? `Measures how fast the drive reads and writes. ${cost.uses}` : `${cost.uses} Rig watches temperature, clock and fans.`}</p>

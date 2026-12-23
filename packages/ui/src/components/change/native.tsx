@@ -800,7 +800,7 @@ const appUpdate: NativePart<AppUpdateOp> = {
   changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
   more: () => <p className="cc-note">An app that's open may not update: close it first. It can take a few minutes per app, and the card shows which one it's on.</p>,
   red: (op) => ({ kind: "unsure", words: { head: `This runs ${op.apps.length === 1 ? "an app's own installer" : `${op.apps.length} apps' own installers`}, and Rig can't promise to put the old versions back.`, chip: "Runs app installers", word: "update" }, undo: `Not for sure. ${APP_UPDATE_WORDS.undo}`, noUndo: false,
-    instead: { [APP_UPDATE_WORDS.tier]: `${op.apps.length === 1 ? "It accepts the app's licence" : "They accept each app's licence"} for you.`, [APP_UPDATE_WORDS.person]: "One that needs admin rights asks with Windows' own prompt." } }),
+    instead: { [APP_UPDATE_WORDS.tier]: `${op.apps.length === 1 ? "It accepts the app's licence" : "They accept each app's licence"} for you.`, [APP_UPDATE_WORDS.person]: "An installer that needs admin rights asks with Windows' own prompt." } }),
   done: (op, result, _look, undone) => {
     if (undone) return <p className="cc-note" role="status">Rig put back the old versions it could.</p>;
     const each = appOutcomes(op, result.after, result.output);

@@ -7,7 +7,7 @@
 
 import { memo, useState, type ReactNode } from "react";
 import {
-  deviceWhy, fixSteps, onItsOwn, sleepHeadline, TIMER_SETTING_LABEL, timerWhen, topNightWaker, wakeDeviceName, WAKE_KIND_LABEL, wakeTimersOff, WAKE_WORDS,
+  deviceWhy, fixSteps, NIGHT_OVER_H, onItsOwn, sleepHeadline, TIMER_SETTING_LABEL, timerWhen, topNightWaker, wakeDeviceName, WAKE_KIND_LABEL, wakeTimersOff, WAKE_WORDS,
   type AwakeReason, type SleepWakeView, type WakeDevice, type WakeEvent, type WakeKind, type WakeTimerItem,
 } from "@rig/core";
 import { DetailSheet, useDetail } from "../../components/DetailSheet";
@@ -158,8 +158,8 @@ function nightStarts(now: number): number[] {
   return Array.from({ length: NIGHTS }, (_, i) => { const x = new Date(d); x.setDate(d.getDate() - i); return x.getTime(); });
 }
 
-/** The newest night is "Tonight" while it's still going on (8 PM to 8 AM), then "Last night". */
-const nightName = (start: number, i: number) => (i === 0 ? (Date.now() - start < SPAN_H * H ? "Tonight" : "Last night") : `${new Date(start).toLocaleDateString("en-US", { weekday: "short" })} night`);
+/** The newest night is "Tonight" from 8 PM until 5 AM, then "Last night", as a wake timer's "tonight" is the one to come by then. */
+const nightName = (start: number, i: number) => (i === 0 ? (Date.now() - start < (24 - FROM_H + NIGHT_OVER_H) * H ? "Tonight" : "Last night") : `${new Date(start).toLocaleDateString("en-US", { weekday: "short" })} night`);
 
 /** The kinds that woke it this week, in a fixed order, for the legend. */
 const KIND_ORDER: WakeKind[] = ["network", "wifi", "timer", "device", "you", "other", "unknown"];

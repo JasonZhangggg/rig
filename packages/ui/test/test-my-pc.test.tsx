@@ -147,6 +147,16 @@ describe("the Test tab", () => {
     expect(await partRow("Graphics card")).toBeUndefined();
   }, 15_000);
 
+  it("says so before a load test when this PC has been turning off by itself, and to test one part at a time", async () => {
+    location.hash = "test";
+    render(<RigApp client={new DemoClient({ stops: true })} />);
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    const setup = within((await screen.findByRole("button", { name: "Start load test" })).closest(".pt-setup") as HTMLElement);
+    expect(setup.getByText(/turned off without shutting down \d times, and this may make it do it again, so save your work first\. Test one part at a time: the one it turns off on is where to look\.$/)).toBeTruthy();
+    fireEvent.click(setup.getByRole("button", { name: "Graphics card" }));
+    expect(setup.getByText(/so save your work first\.$/)).toBeTruthy();
+  });
+
   it("is opened from Tune and from each drive's sheet on Storage", { timeout: 20_000 }, async () => {
     location.hash = "tune";
     render(<RigApp client={new DemoClient()} />);
