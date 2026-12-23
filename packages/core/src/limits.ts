@@ -264,6 +264,20 @@ export const hotFrom = (limit: number | undefined, guess?: boolean): number => (
 /** Where a part is at its limit: its own, or for a limit that's only usual for parts like it, where any of them is too hot. */
 export const tooHotFrom = (limit: number, guess?: boolean): number => (guess ? hotFrom(limit, true) : limit);
 
+/**
+ * What a part's limit is called beside its figure. NVIDIA's figure for a card is the hottest it's made to run, a little under
+ * where the card slows itself down to protect itself; a processor's is where it slows down.
+ */
+export const limitName = (part: string | undefined, guess?: boolean): string => (part === "gpu" && !guess ? "Made for up to" : "Slows down at");
+
+/** A card's power limit now, against the one it comes with: "231 W, raised from 220 W". Null when the driver doesn't say. */
+export function powerLimitOf(l: { powerW?: number | null; defaultPowerW?: number | null } | null | undefined): { watts: number; usual?: number } | null {
+  if (typeof l?.powerW !== "number") return null;
+  const watts = Math.round(l.powerW), usual = typeof l.defaultPowerW === "number" ? Math.round(l.defaultPowerW) : undefined;
+  return { watts, ...(usual != null && usual !== watts ? { usual } : {}) };
+}
+export const powerLimitWords = (p: { watts: number; usual?: number }): string => (p.usual == null ? `${p.watts} W` : `${p.watts} W, ${p.watts > p.usual ? "raised" : "lowered"} from ${p.usual} W`);
+
 /** A part's limit inside a sentence: "its 88°C limit", or "the 88°C where cards like it usually slow down" when the figure is only usual for parts like it. */
 export function limitText(limit: number, part: "cpu" | "gpu", guess?: boolean): string {
   return guess ? `the ${limit}°C where ${part === "gpu" ? "cards" : "chips"} like it usually slow down` : `its ${limit}°C limit`;

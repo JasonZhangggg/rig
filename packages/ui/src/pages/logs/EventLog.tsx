@@ -11,6 +11,7 @@ import { Loading } from "../../components/Loading";
 import { ReadFailed, readValue } from "../../reads";
 import { blueScreen, highlights, serious } from "./summary";
 import { causeMeta, CrashCause, CrashSummary, useCrashRead } from "./CrashCause";
+import { StopsSummary } from "./Stops";
 import { clock, dayName } from "./words";
 import { askAbout } from "../../askAbout";
 
@@ -136,6 +137,7 @@ export function EventLog() {
     <div className="page lg-page lv-page">
       <LogsHead />
       {events == null && <CountersWait />}
+      {windows.length > 0 && <StopsSummary events={windows} />}
       {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
       {causes && windows.some(blueScreen) && <CrashSummary view={causes} />}
       {/* More than one blue screen most likely has something to say, so its line keeps its place while the dumps are read. */}

@@ -46,7 +46,7 @@ describe("Sleep and wake", () => {
     expect(nights.some((n) => /Timer: PlayHub Nightly Update at 3:30 AM/.test(n.getAttribute("aria-label")!))).toBe(true);
     expect(nights.flatMap((n) => [...n.querySelectorAll(".sw-dot")]).length).toBeGreaterThan(6);
     // The keyboard wakes it each morning after 8 AM, off the tracks, so the legend leaves it out.
-    expect(within(screen.getByRole("list", { name: "What woke it" })).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Network card", "Timer"]);
+    expect(within(screen.getByRole("list", { name: "What the marks mean" })).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Asleep", "Network card", "Timer"]);
   }, 20_000);
 
   it("stops the network card waking it on Rig's card, Yes to No, then lets it again with Undo", async () => {

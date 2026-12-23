@@ -8,7 +8,7 @@ import { arrowKeys, focusFirstItem, lockPage, openedBy, useModal } from "./modal
 import { RecorderLine, RecordingChip } from "../pages/logs/Recorder";
 import { SettingsNav } from "../pages/settings/SettingsNav";
 import { alertIssue } from "../pages/shared";
-import { useDone } from "../pages/overview/done";
+import { isDone, useDone } from "../pages/overview/done";
 import { pointerLed } from "../nav";
 import { reducedMotion } from "../appearance";
 import { useScrollFade } from "./scrollFade";
@@ -331,7 +331,7 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
   const done = useDone(useAppSelector((c) => c.pc.id, Object.is));
   const warn = useAppSelector((c) => {
     const alerts = shownAlerts(c.pc.alerts, off), covered = coveredIssues(alerts);
-    return [...alerts.map((a) => alertIssue(a)), ...(c.pc.issues ?? []).filter((i) => !covered.has(i.id))].filter((i) => (i.severity === "warn" || i.severity === "bad") && !(i.id in done)).length;
+    return [...alerts.map((a) => alertIssue(a)), ...(c.pc.issues ?? []).filter((i) => !covered.has(i.id))].filter((i) => (i.severity === "warn" || i.severity === "bad") && !isDone(done, i)).length;
   }, Object.is);
   // The first time Rig opens, its sidebar and page fade in over the window (styles/shell.css), once.
   const [reveal, setReveal] = useState(true);

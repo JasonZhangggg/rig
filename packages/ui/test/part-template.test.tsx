@@ -101,7 +101,7 @@ describe("The graphics card", () => {
     // One sentence carries the reading now, the load and the week's hottest; the bar under it marks the limit.
     expect(lede.textContent).toMatch(/^\d+°C now, (mostly resting|light work|busy|working flat out) at \d+% load\. Its hottest this week was 90°C, /);
     // Past its limit is said in words, not only by the figure's color.
-    expect(lede.textContent).toMatch(/, past the 90°C where it slows itself down\.$/);
+    expect(lede.textContent).toMatch(/, past the 90°C it's made to run up to\.$/);
     // No block of facts beside it repeating the limit, and no idle clock.
     expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
     // The small heat line names its cool end and the limit, and where it usually sits; the week's hottest is past the
@@ -275,7 +275,7 @@ describe("A part's page", () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     const specs = document.querySelector<HTMLElement>(".part-specs")!;
-    expect(within(specs).getByText("Slows down at")).toBeTruthy();
+    expect(within(specs).getByText("Made for up to")).toBeTruthy();
     expect(within(specs).queryByText("Safe limit")).toBeNull();
     expect(within(specs).queryByText("Clock")).toBeNull();
   });

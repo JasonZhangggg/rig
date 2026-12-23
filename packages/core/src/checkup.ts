@@ -14,7 +14,8 @@
 // The read is the helper's own (`step.checkup`, helper/RigHelper/Checkup.cs), with admin rights, since Defender's threat
 // history and the hosts file need them. Everything is judged here, so the app, the demo and the tests agree.
 
-import type { NativeRule } from "./change";
+import type { HelperStep, NativeRule } from "./change";
+import { taskCommand } from "./shorthands/task";
 import type { DiffRow } from "./model";
 
 // ----- The helper's read -----
@@ -113,6 +114,10 @@ export interface Autorun {
   /** Why it's flagged, or null. */
   flag: string | null;
   scope?: "you" | "pc";
+  /** One of Rig's own two programs, which aren't signed: what it does. */
+  own?: string;
+  /** The program it starts isn't on the PC any more, so it does nothing. */
+  gone?: true;
 }
 
 export type HostKind = "blocks" | "local" | "sends";
@@ -173,13 +178,29 @@ const MS_SIGNER = /^Microsoft (Windows|Corporation)\b/i;
 /** Places a program that starts by itself shouldn't normally live: temp, downloads, the public profile. */
 const ODD_PLACE = /\\(Temp|Tmp|Downloads|Users\\Public|AppData\\Local\\Temp)\\/i;
 
+/** Rig's own two programs that start by themselves, in Program Files, where only an admin can put or change one (RecorderSetup.cs, HelperTask.cs). */
+const RIGS_OWN: { kind: AutorunKind; path: RegExp; name: string; does: string }[] = [
+  { kind: "service", path: /^[A-Z]:\\Program Files\\Rig\\Recorder\\RigRecorder\.exe$/i, name: "Rig background recorder", does: "Rig's own. It keeps temperatures and events while Rig is closed." },
+  { kind: "task", path: /^[A-Z]:\\Program Files\\Rig\\Helper\\RigHelper\.exe$/i, name: "Rig's helper", does: "Rig's own. It reads sensors, and runs only when Rig opens." },
+];
+
 export function autorunOf(a: AutorunRaw): Autorun | null {
   const name = text(a.name, 120);
   if (!name || !["service", "task", "run", "startup"].includes(a.kind)) return null;
   const path = text(a.path, 260) || undefined, signer = text(a.signer, 80) || undefined;
   const microsoft = !!signer && MS_SIGNER.test(signer);
+  const own = a.gone ? undefined : RIGS_OWN.find((o) => o.kind === a.kind && path !== undefined && o.path.test(path));
+  if (own) return { kind: a.kind, name: own.name, path, ...(signer ? { signer } : {}), microsoft: false, flag: null, own: own.does, ...(a.scope ? { scope: a.scope } : {}) };
   const flag = a.gone ? "Its program is gone" : !signer ? (path && ODD_PLACE.test(path) ? "Not signed, and runs from a temporary or downloads folder" : "No valid signature") : path && ODD_PLACE.test(path) ? "Runs from a temporary or downloads folder" : null;
-  return { kind: a.kind, name, ...(path ? { path } : {}), ...(signer ? { signer } : {}), microsoft, flag, ...(a.scope ? { scope: a.scope } : {}) };
+  return { kind: a.kind, name, ...(path ? { path } : {}), ...(signer ? { signer } : {}), microsoft, flag, ...(a.gone ? { gone: true as const } : {}), ...(a.scope ? { scope: a.scope } : {}) };
+}
+
+/** Turning off a scheduled task whose program is gone, which undo turns back on. Null where Rig can't: not a task, or one it leaves alone. */
+export function goneTaskStep(a: Autorun): HelperStep | null {
+  // The helper cuts a very long name, and a cut one could be another task's.
+  if (!a.gone || a.kind !== "task" || a.name.length >= 120) return null;
+  const cmd = taskCommand({ path: `\\${a.name}`, enabled: false });
+  return typeof cmd === "string" ? null : { kind: "command", cmd };
 }
 
 export const AUTORUN_KIND_WORDS: Record<AutorunKind, string> = { service: "Service", task: "Scheduled task", run: "Run at sign-in", startup: "Startup folder" };
@@ -309,6 +330,7 @@ export function checkupView(raw: CheckupRaw | null | undefined, now = Date.now()
   const openThreats = threats?.filter((t) => t.tone === "bad") ?? [];
   const recent = threats?.filter((t) => t.at != null && now - t.at <= 30 * DAY) ?? [];
   const oddStarts = autoruns?.filter((a) => a.flag && !a.microsoft) ?? [];
+  const goneStarts = oddStarts.filter((a) => a.gone), unsure = oddStarts.filter((a) => !a.gone);
   const badHosts = hostLines.filter((h) => h.tone === "bad"), lookHosts = hostLines.filter((h) => h.tone === "look");
   const oddExtensions = extensions?.filter((x) => x.flag) ?? [];
   const live = privacy ? [...privacy.camera, ...privacy.microphone].filter((u) => u.inUse) : [];
@@ -350,8 +372,13 @@ export function checkupView(raw: CheckupRaw | null | undefined, now = Date.now()
   ];
 
   // The verdict: Defender's own word first, then what Rig found to look at.
+  // What starts by itself is one thing to look at, whatever was found there: the same way its tile counts it.
+  const starts = [
+    unsure.length ? `${plural(unsure.length, "thing")} ${unsure.length === 1 ? "starts" : "start"} by ${unsure.length === 1 ? "itself" : "themselves"} that ${unsure.length === 1 ? "isn't" : "aren't"} signed or ${unsure.length === 1 ? "runs" : "run"} from an odd place` : "",
+    goneStarts.length ? `${plural(goneStarts.length, "thing")} set to start ${goneStarts.length === 1 ? "has" : "have"} no program left on the PC, so ${goneStarts.length === 1 ? "it does" : "they do"} nothing` : "",
+  ].filter(Boolean).join(". ");
   const looks = [
-    oddStarts.length ? `${plural(oddStarts.length, "thing")} ${oddStarts.length === 1 ? "starts" : "start"} by ${oddStarts.length === 1 ? "itself" : "themselves"} that ${oddStarts.length === 1 ? "isn't" : "aren't"} signed or ${oddStarts.length === 1 ? "runs" : "run"} from an odd place` : "",
+    starts,
     badHosts.length ? "The hosts file sends a well-known site somewhere else" : lookHosts.length || hostLines.some((h) => h.kind === "sends") ? `The hosts file has ${plural(hostLines.length, "extra line")}` : "",
     oddExtensions.length ? `${plural(oddExtensions.length, "browser extension")} from outside the store can read every site` : "",
   ].filter(Boolean);

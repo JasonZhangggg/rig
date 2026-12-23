@@ -65,7 +65,7 @@ export function demoGameReady(st: DemoSgi, changes: Change[]): GameReadyRead {
   // A recipe change made in the demo wins; Windows' own value for Game Bar's recording is off, which is how most PCs come.
   const madeHags = changes.some((c) => c.status === "applied" && c.applied.some((a) => a.step.kind === "command" && /HwSchMode/.test(a.step.cmd.run)));
   const madeHistory = changes.some((c) => c.status === "applied" && c.applied.some((a) => a.step.kind === "command" && /HistoricalCaptureEnabled/.test(a.step.cmd.run)));
-  return { hags: madeHags ? set("hags") : st.hags, dx: st.dx, capture: 1, history: madeHistory ? set("backgroundRecording") : st.history, policy: null, build: 26100 };
+  return { hags: madeHags ? set("hags") : st.hags, dx: st.dx, scheduling: { supported: true, on: st.hags === 2 }, capture: 1, history: madeHistory ? set("backgroundRecording") : st.history, policy: null, build: 26100 };
 }
 
 // ----- The three ops -----

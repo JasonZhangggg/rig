@@ -35,6 +35,8 @@ export interface CaseShape {
 
 export interface GpuShape {
   model: string; source: ShapeSource;
+  /** The model is worked out, not named: Windows says only that the chip's maker made the card (ownBoard). Say it as a guess. */
+  likely?: true;
   /** Length, height off the board and thickness, mm. */
   length: number; height: number; thick: number;
   fans: number; fanMm: number;
@@ -482,7 +484,7 @@ export function resolveBuild(input: BuildInput): BuildShape {
     else if (own) {
       // The chip maker's own board: drawn as Rig's record of it where it has one, by name otherwise.
       const drawn = found.find(([, g]) => g.maker === own.maker);
-      gpu = drawn ? { ...card(drawn[1]), source: "detected" } : byName(own, "detected");
+      gpu = { ...(drawn ? { ...card(drawn[1]), source: "detected" as const } : byName(own, "detected")), likely: true };
     }
     else gpu = { model: input.gpu.name, source: chip && chipTypical[chip] ? "estimated" : "generic", ...size, shroud: "#2f3033", backplate: true };
   }

@@ -82,8 +82,8 @@ describe("the motherboard's slot usage", () => {
     const one = { ...tomahawk, items: tomahawk.items.filter((i) => i.kind !== "m2" || i.name === "M2_1") };
     const drives = [{ model: "WD_BLACK SN770 1TB", media: "nvme" as const, sizeGb: 1000, system: true }, { model: "Samsung SSD 980 PRO 2TB", media: "nvme" as const, sizeGb: 2000 }];
     const g = group(boardUsage(one, facts({ drives })), "m2");
-    expect(g.drives).toEqual([{ name: "WD_BLACK SN770 1TB", size: "1 TB", slot: "M2_1", id: expect.any(String) }, { name: "Samsung SSD 980 PRO 2TB", size: "2 TB" }]);
-    expect(g.note).toBe("Samsung SSD 980 PRO 2TB is past the board's slots, most likely in an adapter card.");
+    expect(g.drives).toEqual([{ name: "WD_BLACK SN770 1TB", size: "1 TB", slot: "M2_1", id: expect.any(String) }, { name: "Samsung SSD 980 PRO 2TB", size: "2 TB", slot: "probably on a card" }]);
+    expect(g.note).toBe("Windows doesn't say which of these 2 is in the board's one M.2 slot. Rig's guess is WD_BLACK SN770 1TB there, and Samsung SSD 980 PRO 2TB on an adapter card.");
   });
 
   const twoDrives = [

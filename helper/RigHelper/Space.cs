@@ -39,10 +39,20 @@ public static partial class Space
     {
         "Windows", "Program Files", "Program Files (x86)", "ProgramData", "$Recycle.Bin", "System Volume Information", "Recovery", "Boot", "Config.Msi", "PerfLogs",
         "$WinREAgent", "$SysReset", "$Windows.~BT", "$Windows.~WS", "Windows.old", "Documents and Settings", "MSOCache", "OneDriveTemp",
+        "Program Files (Arm)", "WindowsApps", "WpSystem", "WUDownloadCache", "DeliveryOptimization",
     };
-    static readonly HashSet<string> RootFiles = new(StringComparer.OrdinalIgnoreCase) { "pagefile.sys", "hiberfil.sys", "swapfile.sys", "bootmgr", "BOOTNXT", "DumpStack.log", "DumpStack.log.tmp" };
-    /// Launchers' libraries at the top of a drive: games, which duplicates leave alone (they share many files on purpose).
-    static readonly HashSet<string> GameRoots = new(StringComparer.OrdinalIgnoreCase) { "SteamLibrary", "XboxGames", "Epic Games", "Riot Games", "GOG Games" };
+    static readonly HashSet<string> RootFiles = new(StringComparer.OrdinalIgnoreCase) { "pagefile.sys", "hiberfil.sys", "swapfile.sys", "bootmgr", "BOOTNXT", "DumpStack.log", "DumpStack.log.tmp", ".GamingRoot" };
+    /// The backups Windows itself makes at the top of a drive: a system image, and File History.
+    static readonly HashSet<string> RootBackups = new(StringComparer.OrdinalIgnoreCase) { "WindowsImageBackup", "FileHistory" };
+    /// Launchers' folders of installed games at the top of a drive. A game goes from its launcher, never by its folder.
+    static readonly HashSet<string> GameRoots = new(StringComparer.OrdinalIgnoreCase) { "XboxGames", "SteamLibrary", "Epic Games", "Riot Games", "GOG Games", "EA Games", "Origin Games" };
+    /// A person's own folders, which Windows and apps look for by place: what's inside can go, the folder itself stays.
+    static readonly HashSet<string> OwnFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Favorites", "Links", "Contacts", "Searches", "Saved Games", "3D Objects",
+    };
+    /// In AppData, folders that hold every app's settings and data. These keep all they hold.
+    static readonly HashSet<string> AppDataWhole = new(StringComparer.OrdinalIgnoreCase) { @"Local\Packages", @"Local\Microsoft", @"Local\Programs", @"Roaming\Microsoft" };
 
     public const string BadPath = "Each item needs its full path, like D:\\Videos\\old.mp4.";
 
@@ -61,10 +71,37 @@ public static partial class Space
         if (parts.Any(p => p.Length == 0 || p == "." || p == ".." || p.EndsWith(' ') || p.EndsWith('.') || Device().IsMatch(p)))
             return path.Length <= 3 ? "Rig never sends a whole drive to the Recycle Bin." : BadPath;
         string top = parts[0];
+        if (top.Equals("inetpub", StringComparison.OrdinalIgnoreCase)) return "Keep inetpub, even when it's empty. It's part of a Windows security fix from April 2025, and Microsoft says not to delete it.";
         if (RootKept.Contains(top)) return $"{top} at the top of a drive is Windows' or your apps' own, so Rig never sends anything there to the Recycle Bin.";
+        if (RootBackups.Contains(top)) return $"{top} holds the backups Windows made. Remove old ones in Windows' backup settings, so the ones left still work.";
+        bool games = GameRoots.Contains(top);
+        if (games || parts.Contains("steamapps", StringComparer.OrdinalIgnoreCase)) return GamesKept(games ? top : "A steamapps folder");
         if (parts.Length == 1 && RootFiles.Contains(top)) return $"{top} is Windows' own file, so Rig leaves it.";
-        if (top.Equals("Users", StringComparison.OrdinalIgnoreCase) && parts.Length <= 2) return "Rig never sends a whole account's folder, or the Users folder, to the Recycle Bin.";
+        if (!top.Equals("Users", StringComparison.OrdinalIgnoreCase)) return null;
+        if (parts.Length <= 2 || parts[1].ToLowerInvariant() is "all users" or "default" or "default user") return "Rig never sends a whole account's folder, or the Users folder, to the Recycle Bin.";
+        string own = parts[2];
+        if (parts.Length == 3 && own.StartsWith("ntuser.", StringComparison.OrdinalIgnoreCase)) return $"{own} holds an account's Windows settings, so Rig leaves it.";
+        if (parts.Length == 3 && OwnFolders.Contains(own)) return $"Windows and your apps save to {own}, so Rig keeps the folder. Open it to pick what's inside.";
+        if (parts.Length == 3 && (own.Equals("OneDrive", StringComparison.OrdinalIgnoreCase) || own.StartsWith("OneDrive - ", StringComparison.OrdinalIgnoreCase)))
+            return "Sending the whole OneDrive folder away would delete your files online too. Open it to pick what's inside.";
+        if (own.Equals("AppData", StringComparison.OrdinalIgnoreCase) && (parts.Length <= 4 || AppDataWhole.Contains($@"{parts[3]}\{parts[4]}")))
+            return "Your apps keep their settings and data here, so Rig leaves it. Uninstall an app to remove what it keeps.";
         return null;
+    }
+
+    static string GamesKept(string name) => $"{name} holds installed games. Uninstall a game from its launcher instead, so it goes cleanly and you can install it again.";
+
+    /// What only the PC can tell: a folder a launcher keeps games in, whatever it's called and wherever it is. Null when it isn't one.
+    internal static string? BlockedHere(string path)
+    {
+        if (Blocked(path) is string no) return no;
+        try
+        {
+            bool games = Directory.Exists(path) && (Directory.Exists(Path.Combine(path, "steamapps")) || Directory.Exists(Path.Combine(path, ".egstore"))
+                || File.Exists(Path.Combine(path, "MicrosoftGame.config")) || File.Exists(Path.Combine(path, "Content", "MicrosoftGame.config")));
+            return games ? GamesKept(Path.GetFileName(path)) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     static string Gb2(long bytes) => (bytes / (1024.0 * 1024 * 1024)).ToString("0.00", CultureInfo.InvariantCulture);
@@ -136,7 +173,7 @@ public static partial class Space
                 if (newest != DateTime.MinValue) o["modified"] = Ms(newest);
                 if (partial) o["partial"] = true;
             }
-            if (Blocked(k.FullName) is string kept) o["kept"] = kept;
+            if (BlockedHere(k.FullName) is string kept) o["kept"] = kept;
             entries.Add(o);
         });
         var sorted = entries.OrderByDescending(e => (long)Json.Num(e["bytes"], 0)).ToList();
@@ -163,7 +200,7 @@ public static partial class Space
         if (profile.Length > 0 && Directory.Exists(profile))
             foreach (var c in Shallow(profile).Where(c => !Path.GetFileName(c).Equals("AppData", StringComparison.OrdinalIgnoreCase))) roots.Add((c, "your folders"));
         foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady && !d.RootDirectory.FullName.Equals(sys, StringComparison.OrdinalIgnoreCase)))
-            foreach (var c in Shallow(d.RootDirectory.FullName).Where(c => Blocked(c) == null && !GameRoots.Contains(Path.GetFileName(c)) && !Path.GetFileName(c).StartsWith('$')))
+            foreach (var c in Shallow(d.RootDirectory.FullName).Where(c => Blocked(c) == null && !Path.GetFileName(c).StartsWith('$')))
                 roots.Add((c, d.RootDirectory.FullName.TrimEnd('\\')));
         return roots;
     }
@@ -274,6 +311,9 @@ public static partial class Space
             (@"D:\Videos\old.mp4", true), (@"C:\Users\Alex\Downloads\Win11.iso", true), (@"C:\Windows\Temp", false), (@"E:\Program Files (x86)\Steam", false),
             (@"C:\ProgramData\NVIDIA", false), (@"C:\hiberfil.sys", false), (@"C:\Users\Alex", false), (@"D:\", false), (@"D:\a\..\Windows", false),
             (@"D:\Videos\*.mp4", false), (@"D:\Videos\a.mp4:zone", false), (@"D:\con\a.mp4", false), (@"\\server\share\a.mp4", false), (@"c:\program files\Adobe", false),
+            (@"C:\inetpub", false), (@"C:\inetpub\wwwroot", false), (@"C:\XboxGames", false), (@"D:\XboxGames\Halo Infinite", false), (@"D:\WindowsApps", false), (@"E:\Play\Steam\steamapps\common\Portal 2", false),
+            (@"D:\WindowsImageBackup", false), (@"C:\Users\Alex\AppData", false), (@"C:\Users\Alex\AppData\Local", false), (@"C:\Users\Alex\AppData\Local\Packages\Claude", false), (@"C:\Users\Alex\OneDrive", false),
+            (@"C:\Users\Alex\Downloads", false), (@"C:\Users\All Users\NVIDIA", false), (@"C:\Users\Alex\AppData\Local\OldApp", true), (@"C:\Users\Alex\OneDrive\old.mp4", true), (@"D:\inetpub backup", true), (@"D:\Games\notes.txt", true),
         ];
         foreach (var (p, ok) in rule) if ((Blocked(p) == null) != ok) problems.Add($"space: the Recycle Bin rule {(ok ? "refused" : "allowed")} {p}");
 
@@ -487,7 +527,7 @@ sealed class RecycleStep : INativeStep
         foreach (var n in list)
         {
             if (n is not JsonValue v || !v.TryGetValue(out string? p)) throw new RigException(Space.BadPath);
-            if (Space.Blocked(p) is string no) throw new RigException(no);
+            if (Space.BlockedHere(p) is string no) throw new RigException(no);
             string tidy = char.ToUpperInvariant(p[0]) + p[1..];
             if (paths.Any(q => q.Equals(tidy, StringComparison.OrdinalIgnoreCase) || tidy.StartsWith(q + "\\", StringComparison.OrdinalIgnoreCase) || q.StartsWith(tidy + "\\", StringComparison.OrdinalIgnoreCase)))
                 throw new RigException("The same item is on the card twice.");

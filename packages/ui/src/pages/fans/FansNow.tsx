@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { coolerLine, fanCurve, fansNow, ignoresDuty, type FanCurve } from "@rig/core";
+import { coolerLine, drawnCooler, fanCurve, fansNow, ignoresDuty, type FanCurve } from "@rig/core";
 import { lastOnly } from "../../heatWords";
 import { useHistory } from "../../reads";
 import { useApp, useTemp } from "../../state";
@@ -25,6 +25,10 @@ export function FansNow() {
   // The fan Rig's cooler guess took for the pump (guessCooler), while the 3D view draws that guess: said as the view has it.
   const pumpName = coolerLine(pc) ? pc.cooler?.pump : undefined;
   const pump = pumpName ? fans.find((f) => !f.card && f.name === pumpName) : undefined;
+  // The other signs a liquid cooler was guessed from (a USB controller, its software): the drawing is a guess, so it's said as one.
+  const guess = !pump && drawnCooler(pc).source === "estimated" ? coolerLine(pc) : null;
+  // A fan with no speed now that has turned before (fansNow leaves out inputs that never have). Not the processor's, which shouldn't stop for long.
+  const stopped = fans.filter((f) => !f.card && f.rpm === 0 && f.label !== "CPU fan");
   // A fan running fast while set low isn't following the board: a pump, or a header that gives it full power.
   const fixed = fans.filter((f) => f !== pump && !f.card && ignoresDuty(f, pc.kind === "laptop" ? "laptop" : "tower"));
   return (
@@ -37,10 +41,12 @@ export function FansNow() {
           </li>
         ))}
       </ul>
-      {(unnamed || pump || fixed.length > 0 || fans.some((f) => f.card)) && (
+      {(unnamed || pump || guess || stopped.length > 0 || fixed.length > 0 || fans.some((f) => f.card)) && (
         <p className="bu-note">
           {unnamed && "The board doesn't say which header each fan is on. "}
-          {pump && `${pump.label} looks like a liquid cooler's pump, so the 3D view draws a liquid cooler. `}
+          {stopped.length > 0 && `${stopped.length === 1 ? `${stopped[0].label} is stopped right now.` : "Some fans are stopped right now."} Many fans stop while the PC is cool and start again as it warms. `}
+          {pump && `Rig's guess: ${pump.label} looks like a liquid cooler's pump, so the 3D view draws a liquid cooler. If it's wrong, pick Air under Customize on My PC. `}
+          {guess && `Rig's guess: ${guess[0].toLowerCase()}${guess.slice(1)} `}
           {fixed.length > 0 && `${fixed.map((f) => f.label).join(" and ")} ${fixed.length === 1 ? "runs" : "run"} fast while set low, so ${fixed.length === 1 ? "it may be a pump or a fan" : "they may be pumps or fans"} on a header that runs at one speed. `}
           {fans.some((f) => f.card) && "The graphics card runs its own fans from its own heat."}
         </p>

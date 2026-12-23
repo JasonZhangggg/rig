@@ -57,6 +57,8 @@ export interface Part {
   specs: [string, string][];
   manual: [string, string][];
   driver?: Driver;
+  /** The most the graphics card lets itself draw, in watts, and what it comes with when someone changed it. Missing when the driver doesn't say. */
+  powerLimit?: { watts: number; usual?: number };
   /** What Rig read, kept when the person renamed the part (partEdits.ts), so taking their name back shows it again. */
   detected?: { name: string; maker?: string; model?: string };
   /** A part only the person named: Rig doesn't read it. */
@@ -75,6 +77,9 @@ export interface IssueFigure {
   /** What it's measured against, in the same unit: its usual, its limit. */
   than?: { label: string; value: number };
 }
+
+/** The health score's name for crashes, shutdowns and hardware errors. */
+export const STABILITY = "Crashes and errors";
 
 export interface Issue {
   id: string;
@@ -98,6 +103,8 @@ export interface Issue {
   confidence?: "sure" | "likely" | "possible";
   /** The reading it's about, when there is one. */
   figure?: IssueFigure;
+  /** When it's about something that happened: when the last one was written down, so one marked done comes back when it happens again. */
+  at?: number;
 }
 
 export interface Stat { label: string; value: number; unit: string; note: string; warn?: boolean }

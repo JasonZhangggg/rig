@@ -123,7 +123,7 @@ describe("Biggest on this drive", () => {
     // Windows' own folders are there to see, never to tick.
     expect(list().getByRole("button", { name: "Open Windows" })).toBeTruthy();
     expect(list().queryByRole("checkbox", { name: "Pick Windows" })).toBeNull();
-    expect(list().getByText("pagefile.sys").closest("li")!.textContent).toContain("Windows' or an app's: Rig leaves it");
+    expect(list().getByText("pagefile.sys").closest("li")!.textContent).toContain("Windows' own file");
     fireEvent.click(list().getByRole("button", { name: "Open Users" }));
     fireEvent.click(await big.findByRole("button", { name: "Open Alex" }));
     fireEvent.click(await big.findByRole("button", { name: "Open Videos" }));

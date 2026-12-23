@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type MutableRefObject, type PointerEvent, type ReactNode, type RefObject, type SVGProps } from "react";
-import { findReadings, machineWord, sensorGroups, type PartsView, type Recorded, type RecordedPoint, type SensorType, type Limits } from "@rig/core";
+import { findReadings, limitName, machineWord, sensorGroups, type PartsView, type Recorded, type RecordedPoint, type SensorType, type Limits } from "@rig/core";
 import { useScrub, useTip, type TipContent } from "../../components/Tip";
 import { useTemp } from "../../state";
 import { clock, clockSec, momentText } from "./words";
@@ -31,7 +31,7 @@ export interface LaneSeries { i: number; cls: string; name: string }
 /** A custom log can chart things no sensor reads: memory in MB, or a plain count. */
 export type LaneType = SensorType | "mb" | "plain";
 /** A lane draws its key lines; `more` are the rest of its sensors, drawn only when you ask to see them all. */
-export interface Lane { title: string; type: LaneType; series: LaneSeries[]; more?: LaneSeries[]; limit?: number; /** The limit is only usual for parts like it. */ limitGuess?: boolean; h?: number }
+export interface Lane { title: string; type: LaneType; series: LaneSeries[]; more?: LaneSeries[]; limit?: number; /** The limit is only usual for parts like it. */ limitGuess?: boolean; /** What it's called (limitName in limits.ts). */ limitName?: string; h?: number }
 /** A stretch to shade: a closer look, or a game. */
 export interface Band { from: number; to: number; kind: "look" | "game" }
 /** A moment to number on the chart, matching a list beside it. */
@@ -647,7 +647,7 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, near: nearest, when, live
         {...t.on({
           title: name,
           rows: [lane.type === "temperature" && lane.limit != null
-            ? { name: "Slows down at", value: reading(temp, lane.type, lane.limit) }
+            ? { name: lane.limitName ?? "Slows down at", value: reading(temp, lane.type, lane.limit) }
             : { name: "Range", value: `${reading(temp, lane.type, min)} to ${reading(temp, lane.type, max)}` }],
           note: near(max) ? "Its highest came close to that" : undefined,
         })}>
@@ -771,8 +771,8 @@ const colour = (j: number) => (j < cycle.length ? cycle[j] : "c-faint");
 
 /** The lanes for the whole PC: each part's main temperature and usage, power and fans. */
 /** The dashed line a part's temperatures get, and whether it's only a guess. */
-const limitOf = (id: string, limits: Limits): { limit?: number; limitGuess?: boolean } =>
-  id === "gpu" ? { limit: limits.gpu, limitGuess: limits.gpuGuess } : id === "cpu" ? { limit: limits.cpu, limitGuess: limits.cpuGuess } : {};
+const limitOf = (id: string, limits: Limits): { limit?: number; limitGuess?: boolean; limitName?: string } =>
+  id === "gpu" ? { limit: limits.gpu, limitGuess: limits.gpuGuess, limitName: limitName("gpu", limits.gpuGuess) } : id === "cpu" ? { limit: limits.cpu, limitGuess: limits.cpuGuess } : {};
 
 function wholeLanes(r: Recorded, limits: Limits, h?: number): Lane[] {
   const part = (id: string) => r.parts.find((p) => p.id === id);

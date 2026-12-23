@@ -2,7 +2,7 @@
 // Rig read, with the maker's download page.
 
 import { memo, useState } from "react";
-import { chipDriverPages, datedOn, driverRows, laptopDriverNote, type ManualKind } from "@rig/core";
+import { chipDriverPages, datedOn, deviceDriverRows, driverRows, laptopDriverNote, type ManualKind } from "@rig/core";
 import { useActions, useStillPC } from "../state";
 import { AddManual } from "./AddManual";
 import { ManualCard } from "./ManualCard";
@@ -12,6 +12,7 @@ import { openManual } from "./viewerState";
 import { manualRows } from "./words";
 import { OpenButton, OpenCard } from "../components/InPlace";
 import { DriverHowTo } from "../pages/devices/DriverHowTo";
+import { useDrivers } from "../pages/devices/Drivers";
 import { Row, Rows } from "../components/Rows";
 import { OpensOutside } from "./ManualOutline";
 import { askAbout } from "../askAbout";
@@ -82,7 +83,10 @@ function Drivers() {
   const { ask } = useActions();
   const pc = useStillPC();
   const [open, setOpen] = useState<string | null>(null);
-  const rows = driverRows(pc);
+  // Sound, network, Wi-Fi and chipset come from the drivers read, which takes a moment: they go after the rows already there.
+  const { load, from } = useDrivers();
+  const own = driverRows(pc);
+  const rows = [...own, ...(load.state === "read" ? deviceDriverRows(load.read, pc, Date.now()) : [])];
   if (!rows.length) return null;
   const note = laptopDriverNote(pc);
   return (
@@ -110,6 +114,8 @@ function Drivers() {
           );
         })}
       </Rows>
+      {load.state === "reading" && <Loading className="faint mt-note">Reading the sound, network and chipset drivers…</Loading>}
+      <ReadFailed read={from} what="the sound, network and chipset drivers" />
       {note && <p className="faint mt-note">{note}</p>}
       <p className="faint mt-note">Rig doesn't look for newer versions or install drivers and BIOS updates by itself.</p>
     </section>

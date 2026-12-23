@@ -541,9 +541,11 @@ public static class RevertSelfTest
         if (code != RecorderSetup.StillOff) yield return $"the uninstall answered {code}, not that a protection is still off";
         var query = new EventLogQuery("Application", PathType.LogName, $"*[System[Provider[@Name='{RecorderPaths.ServiceName}'] and TimeCreated[@SystemTime>='{since:yyyy-MM-dd'T'HH:mm:ss.fff'Z'}']]]");
         bool said = false;
-        using (var reader = new EventLogReader(query))
-            for (var e = reader.ReadEvent(); e != null && !said; e = reader.ReadEvent())
-                using (e) said = e.ToXml().Contains(row, StringComparison.Ordinal);
+        // Windows writes an event after the call that reports it returns, seconds later on a busy PC
+        for (var until = DateTime.UtcNow.AddSeconds(15); !said && DateTime.UtcNow < until; Thread.Sleep(500))
+            using (var reader = new EventLogReader(query))
+                for (var e = reader.ReadEvent(); e != null && !said; e = reader.ReadEvent())
+                    using (e) said = e.ToXml().Contains(row, StringComparison.Ordinal);
         if (!said) yield return "Windows' event log doesn't say which protection is still off";
     }
 }

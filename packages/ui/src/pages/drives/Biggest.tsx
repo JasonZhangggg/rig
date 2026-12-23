@@ -5,7 +5,7 @@
 // open; Windows', apps' and other accounts' folders are there to see but never ticked.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { bytesText, dupeWaste, parentPath, pathCrumbs, RECYCLE_MAX, type DupeGroup, type DupeRead, type HelperStep, type SpaceEntry, type SpaceFolder } from "@rig/core";
+import { bytesText, dupeWaste, keptShort, parentPath, pathCrumbs, RECYCLE_MAX, type DupeGroup, type DupeRead, type HelperStep, type SpaceEntry, type SpaceFolder } from "@rig/core";
 import { ReadFailed, readValue, useAt, useRead } from "../../reads";
 import { useActions, useAppSelector } from "../../state";
 import { useHere } from "../logs/Recorder";
@@ -187,14 +187,6 @@ function FolderMap({ read, picked, onOpen, onFlip }: { read: SpaceFolder; picked
       })}
     </div>
   );
-}
-
-/** Why a row has no tick, in a few words; the whole reason is its tooltip. */
-function keptShort(e: SpaceEntry): string {
-  if (e.kind === "link") return "Points to another place";
-  if (/whole account|Users folder/.test(e.kept ?? "")) return "Holds whole accounts: open it to pick inside";
-  if (/whole drive/.test(e.kept ?? "")) return "A whole drive";
-  return "Windows' or an app's: Rig leaves it";
 }
 
 function EntryRow({ e, most, on, canSend, full, onOpen, onFlip }: { e: SpaceEntry; most: number; on: boolean; canSend: boolean; full: boolean; onOpen: () => void; onFlip: () => void }) {

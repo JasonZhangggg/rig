@@ -141,7 +141,7 @@ function seams({ meshes }: ReturnType<typeof build>) {
   for (const m of meshes) {
     const mat = m.material as THREE.Material;
     // Printed shapes are pulled toward the camera (polygonOffset) so they never fight what they're printed on.
-    if (mat.polygonOffset || mat.opacity === 0) continue;
+    if ((mat.polygonOffset && mat.polygonOffsetFactor < 0) || mat.opacity === 0) continue;
     const look = lookOf(m).replace(/^\S+ /, ""), pos = m.geometry.attributes.position, idx = m.geometry.index, count = idx ? idx.count : pos.count;
     for (let k = 0, all = m instanceof THREE.InstancedMesh ? m.count : 1; k < all; k++) {
       if (m instanceof THREE.InstancedMesh) { m.getMatrixAt(k, at); at.premultiply(m.matrixWorld); } else at.copy(m.matrixWorld);

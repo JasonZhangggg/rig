@@ -305,14 +305,13 @@ export function withDisplayChange(screens: ScreenInfo[], op: DisplayOp): ScreenI
   return next;
 }
 
-/** What Rig finds worth a look on one screen, worst first: below its best resolution or refresh rate, or HDR off. */
-export function screenNotes(s: ScreenInfo): { what: "resolution" | "refresh" | "hdr"; text: string }[] {
-  const out: { what: "resolution" | "refresh" | "hdr"; text: string }[] = [];
+/** What Rig finds worth a look on one screen, worst first: below its best resolution or refresh rate. HDR off is a matter of taste, and its own row says it. */
+export function screenNotes(s: ScreenInfo): { what: "resolution" | "refresh"; text: string }[] {
+  const out: { what: "resolution" | "refresh"; text: string }[] = [];
   const best = bestMode(s);
   if (best && belowBestResolution(s)) out.push({ what: "resolution", text: `Runs at ${resolutionWords(s.width, s.height)}, but it's made for ${resolutionWords(best.width, best.height)}, so it looks soft.` });
   const fast = fastestHere(s);
   if (fast > s.hz && fast >= 75) out.push({ what: "refresh", text: `Runs at ${s.hz} Hz, but can do ${fast} Hz.` });
-  if (s.hdr === "off") out.push({ what: "hdr", text: "Can show HDR, and it's off." });
   return out;
 }
 

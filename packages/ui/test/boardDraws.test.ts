@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { resolveBuild } from "@rig/core";
 import { makeBoard, type BoardNode } from "../src/board3d";
+import { cpuLid } from "../src/drives3d";
 import { realMaterial } from "../src/parts3d";
 
 const board = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board;
@@ -79,5 +80,16 @@ describe("board header pins", () => {
     const scales = Array.from({ length: base.count }, (_, k) => { base.getMatrixAt(k, m); return s.setFromMatrixScale(m).x; });
     expect(scales.filter((x) => x > 1.4)).toHaveLength(1);
     expect(drawnPins(n).size).toBe(n.pins!.present.filter(Boolean).length);
+  });
+});
+
+// An i7-9700's board was drawn with an AMD Ryzen in its socket.
+describe("the processor in the board's socket", () => {
+  it("carries the PC's own chip's name, and none when Rig can't tell", () => {
+    expect(cpuLid("Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz")).toEqual({ lines: ["INTEL", "CORE I7-9700"], notched: false });
+    expect(cpuLid("Intel(R) Core(TM) Ultra 7 265K")).toEqual({ lines: ["INTEL", "CORE ULTRA 7 265K"], notched: false });
+    expect(cpuLid("AMD Ryzen 7 7800X3D 8-Core Processor")).toEqual({ lines: ["RYZEN", "7 7800X3D"], notched: true });
+    expect(cpuLid("AMD Ryzen 5 5600X 6-Core Processor")).toEqual({ lines: ["RYZEN", "5 5600X"], notched: false });
+    for (const unknown of [undefined, "", "Processor"]) expect(cpuLid(unknown)).toEqual({ lines: [], notched: false });
   });
 });

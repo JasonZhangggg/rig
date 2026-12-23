@@ -19,18 +19,21 @@
 
 /* The last seven nights, 8 PM to 8 AM, a dot at each wake. */
 .sw-nights { display: grid; gap: 6px; max-width: 720px; padding: 14px 16px 12px; border-radius: 12px; background: var(--card-well); }
-.sw-axis, .sw-night { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 2.5em; align-items: center; gap: 12px; }
+.sw-axis, .sw-night { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 3.5em; align-items: center; gap: 12px; }
 .sw-ticks { display: flex; justify-content: space-between; color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
 .sw-ticks i { font-style: normal; }
 .sw-night-list { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
 .sw-day { font-size: 13px; font-weight: 500; white-space: nowrap; }
 .sw-track { position: relative; height: 18px; border-radius: var(--r-pill); background: linear-gradient(90deg, transparent calc(25% - .5px), var(--hair) calc(25% - .5px), var(--hair) calc(25% + .5px), transparent calc(25% + .5px), transparent calc(50% - .5px), var(--hair) calc(50% - .5px), var(--hair) calc(50% + .5px), transparent calc(50% + .5px), transparent calc(75% - .5px), var(--hair) calc(75% - .5px), var(--hair) calc(75% + .5px), transparent calc(75% + .5px)), var(--data-soft); }
+.sw-slept { display: inline-block; width: 18px; height: 6px; border-radius: 3px; background: var(--data-faint); }
+.sw-track .sw-slept { position: absolute; top: 6px; width: auto; }
 .sw-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--h-gray); box-shadow: 0 0 0 2px var(--surface); }
 .sw-track .sw-dot { position: absolute; top: 4px; margin-left: -5px; }
 .sw-dot[data-kind="network"] { background: var(--hot); }
 .sw-dot[data-kind="wifi"] { background: var(--h-blue); }
 .sw-dot[data-kind="timer"] { background: var(--look); border-radius: 2px; transform: rotate(45deg); }
 .sw-dot[data-kind="device"] { background: var(--data-quiet); }
+.sw-dot[data-kind="unknown"] { background: var(--surface); box-shadow: inset 0 0 0 2px var(--text-3), 0 0 0 2px var(--surface); }
 .sw-dot[data-kind="you"] { background: var(--good-mark); }
 .sw-count { justify-self: end; color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; }
 .sw-count.is-look { color: var(--text); font-weight: 600; }
@@ -56,10 +59,7 @@
 .bk-verdict.is-not::before { background: var(--red); }
 .bk-line { margin: 0 0 12px; max-width: 64ch; color: var(--text-2); font-size: 14px; }
 .bk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
-.bk-cell { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--card-well); box-shadow: inset 3px 0 0 var(--line-strong); }
-.bk-cell[data-state="yes"] { box-shadow: inset 3px 0 0 var(--good-mark); }
-.bk-cell[data-state="part"] { box-shadow: inset 3px 0 0 var(--look); }
-.bk-cell[data-state="no"] { box-shadow: inset 3px 0 0 var(--red); }
+.bk-cell { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--card-well); }
 .bk-mark { width: 20px; height: 20px; padding: 2px; box-sizing: border-box; border-radius: 50%; fill: none; stroke: var(--surface); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; background: var(--h-gray); }
 .bk-cell[data-state="yes"] .bk-mark { background: var(--good-mark); }
 .bk-cell[data-state="part"] .bk-mark { background: var(--look); fill: var(--surface); stroke: none; }
@@ -83,7 +83,7 @@
 .bk-recovery { margin-top: 8px; }
 .bk-note { margin: 8px 0 0; font-size: 13px; }
 @container page (max-width: 549px) {
-  .sw-axis, .sw-night { grid-template-columns: 5.5em minmax(0, 1fr) 2em; gap: 8px; }
+  .sw-axis, .sw-night { grid-template-columns: 5.5em minmax(0, 1fr) 3.2em; gap: 8px; }
   .sw-device { grid-template-columns: 24px minmax(0, 1fr); }
   .sw-device > .btn { grid-column: 2; justify-self: start; }
 }

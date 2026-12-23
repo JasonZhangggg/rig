@@ -88,7 +88,7 @@ export function GameReady() {
                 <span className="faint">{r.why}</span>
               </div>
               <div className="gr-vals">
-                <span className="sr-only">{r.ready ? "Ready: " : r.maybe ? "If your screen has it: " : "Worth a change: "}</span>
+                <span className="sr-only">{r.ready ? "Ready: " : r.maybe ? (r.suggest ? "If your screen has it: " : "") : "Worth a change: "}</span>
                 {r.suggest ? (
                   <>
                     <span className="gr-now">{r.now}</span>

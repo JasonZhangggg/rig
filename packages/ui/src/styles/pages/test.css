@@ -69,8 +69,9 @@
 .pt-live-head { display: flex; align-items: center; gap: 14px; }
 .pt-left { margin-right: auto; font-weight: 600; }
 .pt-tiles { display: flex; flex-wrap: wrap; gap: 12px 40px; }
-.pt-tile { display: grid; gap: 2px; padding-left: 12px; border-left: 3px solid var(--p-cpu); }
-.pt-tile.is-gpu { border-left-color: var(--p-gpu); }
+.pt-tile { --pt-c: var(--p-cpu); display: grid; gap: 2px; }
+.pt-tile.is-gpu { --pt-c: var(--p-gpu); }
+.pt-tile-name::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--pt-c); }
 .pt-tile-name { color: var(--text-3); font: var(--t-label); }
 .pt-tile-fig { font: var(--t-figure); }
 .pt-tile-fig.is-hot { color: var(--hot-text); }

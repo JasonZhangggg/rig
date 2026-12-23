@@ -29,16 +29,16 @@ async function openPart(name: RegExp, client: DemoClient = new DemoClient()) {
 describe("Temperature range", { timeout: 40000 }, () => {
   it("shows the graphics card against its limit and where it usually sits this week", async () => {
     const box = await openPart(/^Graphics card/, new AtTheLimit());
-    // Atlas's card hit 90°C in Cyberpunk this week, at the 90°C where it slows itself down. The page's figures say
+    // Atlas's card hit 90°C in Cyberpunk this week, at the 90°C it's made to run up to. The page's figures say
     // so once, apart from the reading now; the ribbon under them doesn't repeat them.
     // (The small heat line under the sentence is folded away on this tab, out of sight and hidden from screen readers.)
     const lede = document.querySelector(".part-lede")!;
     expect(lede.querySelector(".part-hl")!.getAttribute("aria-hidden")).toBe("true");
-    expect(lede.querySelector(".lede")!.textContent).toMatch(/^\d+°C now, .+ load\. Its hottest this week was 90°C, yesterday in Cyberpunk 2077, past the 90°C where it slows itself down\.$/);
+    expect(lede.querySelector(".lede")!.textContent).toMatch(/^\d+°C now, .+ load\. Its hottest this week was 90°C, yesterday in Cyberpunk 2077, past the 90°C it's made to run up to\.$/);
     expect(within(box).getAllByText("Now").length).toBeGreaterThan(0);
     expect(within(box).queryByText("Yesterday in Cyberpunk 2077.")).toBeNull();
     const ribbon = within(box).getByRole("img");
-    expect(ribbon.getAttribute("aria-label")).toMatch(/^Now \d+°C\. Usually \d+°C to \d+°C in games\. Usually \d+°C to \d+°C at rest\. It slows itself down from 90°C\.$/);
+    expect(ribbon.getAttribute("aria-label")).toMatch(/^Now \d+°C\. Usually \d+°C to \d+°C in games\. Usually \d+°C to \d+°C at rest\. It's made to run up to 90°C\.$/);
     for (const zone of ["Cool", "Normal", "Warm", "Near the limit"]) within(box).getByText(zone);
     const key = within(box).getByText("Hottest this week").closest("dl")!;
     // Past the limit in words, not only in red.
@@ -93,6 +93,8 @@ describe("rangeWords", () => {
   it("says a reading inside the usual game range is normal for a game, and one near the limit is near it", () => {
     expect(rangeWords("busy", 76, 88, range, "c")).toEqual({ title: "Normal for a game", sub: "Where it usually sits in games: 76°C." });
     expect(rangeWords("near", 84, 88, range, "c")).toEqual({ title: "Near its limit", sub: "It slows itself down from 88°C." });
+    // NVIDIA's figure for a card is the hottest it's made to run, a little under where it slows down.
+    expect(rangeWords("near", 84, 88, range, "c", false, true).sub).toBe("It's made to run up to 88°C.");
     // A limit that's only usual for cards like it, where the maker's figure isn't known, isn't said as a fact.
     expect(rangeWords("near", 84, 88, range, "c", true)).toEqual({ title: "Near its limit", sub: "Cards like it usually slow down near 88°C." });
     expect(rangeWords("over", 90, 88, range, "c", true).sub).toBe("Cards like it usually slow down near 88°C.");

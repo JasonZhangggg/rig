@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPC, categoryState, cleanFacts, isTheirs, withManual, withNamedParts, type FactsReading, type ManualFacts, demoCatalog, fitOf, gainOf, hardwareFacts, makerOf, makersIn, matchesQuery, priceOf, sameRetailPart, shopFor, suggestUpgrades, type Inventory, type Retail } from "../src";
+import { buildPC, categoryState, cleanFacts, isTheirs, withManual, withNamedParts, wantsM2Slot, type FactsReading, type ManualFacts, demoCatalog, fitOf, gainOf, hardwareFacts, makerOf, makersIn, matchesQuery, priceOf, sameRetailPart, shopFor, suggestUpgrades, type Inventory, type Retail } from "../src";
 import { fixtures, sampleBoardFacts } from "../src/demo";
 
 const atlas = (): Inventory => structuredClone(fixtures.atlas.inv);
@@ -235,6 +235,23 @@ describe("what fits, with the board's manual", () => {
     expect(fitOf(drive, withNvme(3, four)).manual).toBeUndefined();
     // Nor does a list with fewer slots than the drives Windows sees speak for the board.
     expect(withNvme(3, { m2Slots: { value: [{ name: "M2_1" }], page: 8 } }).board.m2Slots).toBe(3);
+  });
+
+  // His board: the manual lists one M.2 slot, Windows sees two NVMe drives, and Rig has no record of the board. It said to look for a free slot.
+  it("counts no slot as free when there are more NVMe drives than the manual's slots, and puts a SATA drive first", () => {
+    const inv = { ...unknownBoard(), disks: [
+      { model: "ZP960GM30001", sizeGb: 960, media: "nvme" as const, number: 0 },
+      { model: "INTEL MEMPEK1J032GA", sizeGb: 27, media: "nvme" as const, number: 2 },
+      { model: "CT500MX500SSD1", sizeGb: 500, media: "ssd" as const, number: 1 },
+    ] };
+    const f = hardwareFacts(inv, manual({ m2Slots: { value: [{ name: "M2_1" }], page: 28 } }));
+    expect(fitOf(drive, f)).toMatchObject({ verdict: "check", why: "Every M.2 slot is in use, so this would replace a drive." });
+    expect(categoryState("storage", f).room).toBe("Every M.2 slot in use");
+    expect(wantsM2Slot(drive, f)).toBe(true);
+    expect(wantsM2Slot(item("s-870evo-2"), f)).toBe(false);
+    // With no manual read, a free slot isn't known either.
+    expect(wantsM2Slot(drive, hardwareFacts(inv))).toBe(true);
+    expect(wantsM2Slot(drive, hardwareFacts(atlas()))).toBe(false);
   });
 
   it("no manual keeps Check first", () => {

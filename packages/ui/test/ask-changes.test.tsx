@@ -177,7 +177,7 @@ describe("Ask, read aloud", { timeout: 20000 }, () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await go("chat");
-    expect(await screen.findByText(/Rig can be wrong, so check what it says\. Nothing changes without your yes\./)).toBeTruthy();
+    expect(await screen.findByText(/Rig can be wrong, so check what it says\. Nothing changes without your yes, and each card says whether it can be undone\./)).toBeTruthy();
   });
 });
 

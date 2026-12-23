@@ -24,7 +24,7 @@ import type { PCEvent } from "./recordings";
 export interface DriverPackage {
   /** The published name: "oem45.inf". */
   inf: string;
-  /** The maker's own file name, the same for every version of one driver: "nv_dispi.inf". */
+  /** The maker's own file name: "nv_dispi.inf". Usually the same for every version, but not always (fits). */
   original: string;
   /** Windows' version of it: "32.0.15.6590". */
   version: string;
@@ -37,6 +37,11 @@ export interface DriverPackage {
   bytes?: number;
   /** A device, plugged in or remembered, uses it. */
   inUse: boolean;
+  /**
+   * The packages in use whose device Windows would also take this one for, though the maker named the file differently:
+   * NVIDIA's own installer and Windows Update don't name theirs alike. Missing when there's none, and from older helpers.
+   */
+  fits?: string[];
 }
 
 /** One time Windows set a device up with a driver, from its own logs. */
@@ -72,6 +77,8 @@ export interface DriversRead {
   devices: DeviceDriver[];
   /** Every maker's package in the store. */
   packages: DriverPackage[];
+  /** Sound, network and Bluetooth hardware that runs on a driver Windows brought itself. Missing from older helpers. */
+  windows?: { device: string; name: string; class: string }[];
 }
 
 export type DriversReply =
@@ -96,7 +103,12 @@ export function compareVersions(a: string, b: string): number {
 }
 
 const newestFirst = (a: DriverPackage, b: DriverPackage) => compareVersions(b.version, a.version) || b.date.localeCompare(a.date);
-const sameDriver = (a: DriverPackage, b: DriverPackage) => a.original === b.original && a.class.toLowerCase() === b.class.toLowerCase() && a.provider.toLowerCase() === b.provider.toLowerCase();
+/** "Intel Corporation" and "Intel" are one maker: the first word of the name. */
+const makerWord = (provider: string) => /[a-z0-9]+/i.exec(provider)?.[0].toLowerCase() ?? "";
+/** Two versions of one driver: the same file name from the same maker, or another name that Windows takes for the same device. */
+const sameDriver = (a: DriverPackage, b: DriverPackage) => a.class.toLowerCase() === b.class.toLowerCase()
+  && ((a.original === b.original && a.provider.toLowerCase() === b.provider.toLowerCase())
+    || (makerWord(a.provider) === makerWord(b.provider) && !!(a.fits?.includes(b.inf) || b.fits?.includes(a.inf))));
 
 /** What an .inf calls its maker by a name it gives elsewhere in the file: "%NVIDIA%". A helper that couldn't look the name up sent it as it is. */
 const TOKEN = /%[^%]*%/;
@@ -127,7 +139,8 @@ function cleanPackage(x: unknown, makerOf: (o: Record<string, unknown>) => strin
   const inf = infOf(o.inf), original = text(o.original, 80).toLowerCase(), version = text(o.version, 30), date = text(o.date, 10);
   if (!inf || !/^[\w.-]+\.inf$/.test(original) || !VERSION.test(version)) return null;
   const bytes = typeof o.bytes === "number" && Number.isFinite(o.bytes) && o.bytes >= 0 ? Math.round(o.bytes) : undefined;
-  return { inf, original, version, date: DATE.test(date) ? date : "", provider: makerOf(o), class: plainClass(o.class) || "Other", ...(bytes != null ? { bytes } : {}), inUse: o.inUse === true };
+  const fits = (Array.isArray(o.fits) ? o.fits : []).map(infOf).filter(Boolean).slice(0, 20);
+  return { inf, original, version, date: DATE.test(date) ? date : "", provider: makerOf(o), class: plainClass(o.class) || "Other", ...(bytes != null ? { bytes } : {}), inUse: o.inUse === true, ...(fits.length ? { fits } : {}) };
 }
 
 /** The driver as Windows says it of the device itself, for one whose package Rig couldn't read: it's in use all the same. */
@@ -142,7 +155,7 @@ const MAX_DEVICES = 80;
 
 /** The helper's answer, read as outside data: packages and devices Rig can't use are dropped. */
 export function cleanDrivers(raw: unknown, now: number): DriversRead {
-  const r = (raw ?? {}) as { at?: unknown; devices?: unknown; packages?: unknown; history?: unknown };
+  const r = (raw ?? {}) as { at?: unknown; devices?: unknown; packages?: unknown; history?: unknown; windows?: unknown };
   const raws = (Array.isArray(r.devices) ? r.devices : []).map((x) => (x ?? {}) as Record<string, unknown>);
   const rawPackages = Array.isArray(r.packages) ? r.packages : [], makerOf = makersFromDevices(rawPackages, raws);
   const packages = rawPackages.map((x) => cleanPackage(x, makerOf)).filter((p): p is DriverPackage => !!p);
@@ -177,7 +190,11 @@ export function cleanDrivers(raw: unknown, now: number): DriversRead {
       ...(installed != null ? { installed } : {}), ...(problem != null ? { problem } : {}), ...(read ? {} : { unread: true }),
     });
   }
-  return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices, packages };
+  const windows = Array.isArray(r.windows) ? r.windows.slice(0, MAX_DEVICES).flatMap((x) => {
+    const o = (x ?? {}) as Record<string, unknown>, device = text(o.id, 400), name = text(o.name), cls = plainClass(o.class);
+    return device && name && cls ? [{ device, name, class: cls }] : [];
+  }) : undefined;
+  return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices, packages, ...(windows ? { windows } : {}) };
 }
 
 // ----- Words -----
@@ -196,9 +213,9 @@ export function makerVersion(p: Pick<DriverPackage, "version" | "provider">): st
 /** "565.90", or Windows' own "2.1.4.3": the version as the maker names it. */
 export const versionWords = (p: Pick<DriverPackage, "version" | "provider">) => makerVersion(p) ?? p.version;
 
-/** "Oct 22, 2026" for a maker's date, or "" when it has none. */
+/** "Oct 22, 2026" for a maker's date, or "" when it has none. Intel dates its chipset drivers 1968 so that others win over them, which isn't a date. */
 export function dateWords(date: string): string {
-  if (!DATE.test(date)) return "";
+  if (!DATE.test(date) || date < "1990") return "";
   const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }

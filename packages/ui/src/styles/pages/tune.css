@@ -70,7 +70,7 @@
 @media (hover: hover) and (pointer: fine) { .km-x:hover { background: var(--hover); color: var(--text); } }
 .km-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; font-size: 13px; }
 .km-switch b { font-weight: 600; }
-.km-warn { margin: 0; padding-left: 10px; border-left: 2px solid var(--look); font-size: 13px; }
+.km-warn { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--look-bg); font-size: 13px; }
 .km-h { margin: 6px 0 0; font: var(--t-title); font-weight: 600; }
 .km-sliders { display: grid; }
 /* Every row lines up on the same columns: label, value, slider, preview, buttons. */

@@ -8,10 +8,12 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 export interface HeatBand { from: number; to: number; quiet?: boolean }
 
-export function HeatLine({ now, limit, guess, lo, hi, bands = [], ticks = [], look, text, nowName = "Now", tickName = "Hottest this week", hidden }: {
+export function HeatLine({ now, limit, limitName = "Slows down at", guess, lo, hi, bands = [], ticks = [], look, text, nowName = "Now", tickName = "Hottest this week", hidden }: {
   /** The reading the dot rides at: the live temperature, or a game's hottest moment. */
   now: number;
   limit?: number;
+  /** What the limit is called in the card (limitName in limits.ts). */
+  limitName?: string;
   /** The limit is only usual for parts like it. */
   guess?: boolean;
   lo: number; hi: number;
@@ -36,7 +38,7 @@ export function HeatLine({ now, limit, guess, lo, hi, bands = [], ticks = [], lo
     { name: nowName, value: temp(now) },
     ...bands.map((b) => ({ name: b.quiet ? "Usual at rest" : "Usual when busy", value: span(b.from, b.to) })),
     ...ticks.map((t) => ({ name: tickName, value: temp(t) })),
-    ...(limit != null ? [{ name: "Slows down at", value: `${guess ? "about " : ""}${temp(limit)}` }] : []),
+    ...(limit != null ? [{ name: limitName, value: `${guess ? "about " : ""}${temp(limit)}` }] : []),
   ];
   return (
     <div className={`hl${look ? " is-look" : ""}`} role="img" aria-label={text} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : 0} {...tip.on({ rows })}>

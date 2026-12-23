@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canonicalNative, checkStep, cleanDupes, cleanSpace, cleanTiles, clearSteps, clearWords, cleanupFreed, nativeRows, parentPath, pathCrumbs,
-  recycleBlock, stepsTitle, type CleanupSizes, type HelperStep,
+  keptShort, recycleBlock, stepsTitle, type CleanupSizes, type HelperStep,
 } from "../src";
 import { DemoClient } from "../src/demo";
 
@@ -92,6 +92,26 @@ describe("sending to the Recycle Bin", () => {
     expect(checkStep(send)).toMatchObject({ status: "allowed", tier: 2, admin: false });
     expect(canonicalNative({ name: "recycle", action: "send", paths: ["D:\\Videos", "D:\\Videos\\old.mp4"] })).toMatch(/twice/);
     expect(stepsTitle([send])).toBe("Sent 2 items to the Recycle Bin");
+  });
+
+  it("keeps what Windows, a store or every app needs, says why, and leaves the person's own things tickable", () => {
+    // C:\\ as the worker reads it on a PC with the April 2025 update and the Xbox app.
+    const top = cleanSpace({ path: "C:\\", bytes: 9, entries: ["inetpub", "XboxGames", "WindowsApps", "WindowsImageBackup", ".GamingRoot", "Old photos"].map((name, i) => ({ name, kind: name.startsWith(".") ? "file" : "folder", bytes: 100 - i })) });
+    expect(top.entries.filter((e) => !e.kept).map((e) => e.name)).toEqual(["Old photos"]);
+    const why = (name: string) => top.entries.find((e) => e.name === name)!;
+    expect(why("inetpub").kept).toMatch(/security fix.*Microsoft says not to delete it/);
+    expect(keptShort(why("inetpub"))).toMatch(/Windows security fix/);
+    expect(why("XboxGames").kept).toMatch(/Uninstall a game from its launcher/);
+    expect(keptShort(why("XboxGames"))).toMatch(/launcher/);
+    // In the folder too, not just at the top.
+    expect(recycleBlock("C:\\XboxGames\\Halo Infinite")).toMatch(/launcher/);
+    expect(recycleBlock("E:\\Play\\Steam\\steamapps\\common\\Portal 2")).toMatch(/launcher/);
+    expect(recycleBlock("C:\\Users\\Alex\\AppData")).toMatch(/apps keep their settings/);
+    expect(recycleBlock("C:\\Users\\Alex\\AppData\\Local\\Packages\\Claude_x")).toMatch(/apps keep their settings/);
+    expect(recycleBlock("C:\\Users\\Alex\\OneDrive")).toMatch(/online too/);
+    expect(recycleBlock("C:\\Users\\Alex\\Documents")).toMatch(/Open it to pick/);
+    expect(recycleBlock("C:\\Users\\All Users\\NVIDIA")).not.toBeNull();
+    for (const mine of ["C:\\Users\\Alex\\AppData\\Local\\OldApp", "C:\\Users\\Alex\\Documents\\taxes", "C:\\Users\\Alex\\OneDrive\\old.mp4", "D:\\inetpub backup", "D:\\Games\\notes.txt"]) expect(recycleBlock(mine), mine).toBeNull();
   });
 
   it("shows where the items are before and after, and the bin's size when it's emptied", () => {

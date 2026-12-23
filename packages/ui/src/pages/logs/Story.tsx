@@ -14,7 +14,8 @@ import { dateText } from "../../dateText";
 type Temp = ReturnType<typeof useTemp>;
 
 const MIN = 60_000, DAY = 864e5, WINDOW = 10 * MIN;
-const hours = (h: number) => `${Math.round(h * 2) / 2} h`;
+// To a tenth, as Home and Games give the same hours.
+const hours = (h: number) => `${Math.round(h * 10) / 10} h`;
 const played = (min: number) => (min < 60 ? `${min} min` : hours(min / 60));
 const flagText = (m: StoryMark, temp: Temp) => m.label.replace("{temp}", m.temp == null ? "" : temp(m.temp, { mark: "degree" }));
 

@@ -69,6 +69,8 @@ public static class Power
         Put("timers", "/waketimers");
         Put("armed", "/devicequery", "wake_armed");
         Put("programmable", "/devicequery", "wake_programmable");
+        // Which real device each name above stands for: "HID Keyboard Device (003)" says nothing by itself.
+        try { o["wakers"] = global::Rig.Helper.Devices.WakeNames(); } catch (Exception e) when (e is System.Management.ManagementException or DllNotFoundException or EntryPointNotFoundException or InvalidOperationException or System.Runtime.InteropServices.COMException) { }
         if (Wakes(nowMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) is JsonArray w) o["wakes"] = w;
         try
         {
@@ -108,15 +110,18 @@ public static class Power
     }
 
     /// One wake as the app reads it: its time, the source as Windows wrote it (one line, at most 200 characters) and when
-    /// it went to sleep, when the event says. Null when the event names no source.
+    /// it went to sleep, when the event says. Windows often doesn't know the source ("Wake Source: Unknown"): the wake is
+    /// still one, with an empty source. Null only when the event says neither.
     public static JsonObject? WakeEntry(long t, IReadOnlyDictionary<string, string> values)
     {
-        if (!values.TryGetValue("WakeSourceText", out var raw) || string.IsNullOrWhiteSpace(raw)) return null;
+        string raw = values.TryGetValue("WakeSourceText", out var said) ? said : "";
+        bool knowsSlept = values.TryGetValue("SleepTime", out var slept) && DateTimeOffset.TryParse(slept, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out _);
+        if (string.IsNullOrWhiteSpace(raw) && !knowsSlept) return null;
         string source = new(raw.Where(c => !char.IsControl(c)).ToArray());
         source = source.Trim();
         if (source.Length > 200) source = source[..200];
         var o = new JsonObject { ["t"] = t, ["source"] = source };
-        if (values.TryGetValue("SleepTime", out var slept) && DateTimeOffset.TryParse(slept, out var s)) o["slept"] = s.ToUnixTimeMilliseconds();
+        if (knowsSlept) o["slept"] = DateTimeOffset.Parse(slept!, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal).ToUnixTimeMilliseconds();
         return o;
     }
 
@@ -166,6 +171,9 @@ public static class Power
         if (!OverrideApps("[SERVICE]\r\n\r\n[PROCESS]\r\nPlayHubLauncher.exe DISPLAY SYSTEM AWAYMODE\r\n\r\n[DRIVER]\r\nRealtek SYSTEM\r\n").SequenceEqual(["PlayHubLauncher.exe"])) problems.Add("power: the apps Windows ignores read wrong");
         var wake = WakeEntry(1_795_000_000_000, new Dictionary<string, string> { ["WakeSourceText"] = "Device -Intel(R) Ethernet\nController", ["SleepTime"] = "2026-12-21T01:00:00.0000000Z" });
         if (wake?["source"]?.ToString() != "Device -Intel(R) EthernetController" || wake["slept"] == null || WakeEntry(1, new Dictionary<string, string>()) != null) problems.Add("power: a wake event read wrong");
+        // As Windows writes it when it doesn't know the source: an empty text beside the times, with nine decimals.
+        var nameless = WakeEntry(1_795_000_000_000, new Dictionary<string, string> { ["SleepTime"] = "2026-12-21T01:00:00.123456700Z", ["WakeSourceType"] = "0", ["WakeSourceText"] = "" });
+        if (nameless?["source"]?.ToString() != "" || nameless["slept"]?.GetValue<long>() != DateTimeOffset.Parse("2026-12-21T01:00:00.123Z", System.Globalization.CultureInfo.InvariantCulture).ToUnixTimeMilliseconds()) problems.Add("power: a wake Windows named no source for was lost");
         // The real read on this PC: every part may be missing on a runner, but it must answer and its wakes must be a list.
         try
         {

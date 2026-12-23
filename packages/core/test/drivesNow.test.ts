@@ -62,7 +62,7 @@ describe("drivesNow, honest about what it can't know", () => {
     const guess = { ...gen4, source: "generic" } as BoardShape;
     expect(drivesNow([drive({ system: true })], guess)[0].slot).toBeUndefined();
     const four = drivesNow([1, 2, 3].map((n) => drive({ model: `Drive ${n} 1TB`, soldGb: 1000 })), gen4);
-    expect(four.map((d) => d.slot)).toEqual(["M2_1", "M2_2", undefined]);
+    expect(four.map((d) => d.slot)).toEqual(["M2_1", "M2_2", "probably on a card"]);
   });
 
   it("says the slot is a guess even for one NVMe drive, when the board has more than one M.2 slot", () => {

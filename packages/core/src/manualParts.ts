@@ -140,7 +140,7 @@ export const laptopSupportPages: Record<string, string> = {
 
 /** One row of Drivers and BIOS on the Manuals tab. */
 export interface DriverRow {
-  /** The part's key on My PC; "laptop" for a laptop's support site; "graphics:<chip>" for a chip with no part of its own. */
+  /** The part's key on My PC; "laptop" for a laptop's support site; "graphics:<chip>" for a chip with no part of its own; "driver:<device>" for one from the drivers read. */
   id: string;
   /** In bold: the part, chip or laptop. */
   name: string;
@@ -161,7 +161,7 @@ export interface DriverRow {
 }
 
 /** The maker of a laptop as people write it, like "ASUS" for "ASUSTeK COMPUTER INC.". */
-const laptopMaker = (pc: StillPC) => makerName(pc.parts?.chassis?.maker);
+export const laptopMaker = (pc: StillPC) => makerName(pc.parts?.chassis?.maker);
 
 /**
  * What a laptop's maker says about its graphics driver: its own build is tested on that model, so it can be the

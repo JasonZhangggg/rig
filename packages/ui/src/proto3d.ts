@@ -9,5 +9,6 @@ export { makeCpu, makeM2Drive, makeSataDrive } from "./drives3d";
 export { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 export { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 export { makeCase, makePsu } from "./case3d";
-export { aimRig, bakeRoom, lightRig, setRig } from "./room3d";
-export { sceneTheme, sceneThemeDark } from "./themes";
+export { aimRig, bakeRoom, drawAsRig, lightRig, setRig } from "./room3d";
+export { sceneTheme, sceneThemeDark, sceneThemeFor } from "./themes";
+export { defaultAppearance } from "./appearance";

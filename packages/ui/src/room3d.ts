@@ -56,7 +56,31 @@ export function bakeRoom(renderer: THREE.WebGLRenderer): THREE.Texture {
   return texture;
 }
 /** How bright the studio's sweep and panels are (linear; white paper under the key is about 1). */
-export const STUDIO = { top: 0.4, horizon: 0.2, floor: 0.04, key: 7, strip: 3.6, fill: 1.0, bounce: 0.45, chamfer: 7 };
+export const STUDIO = { top: 0.4, horizon: 0.2, floor: 0.04, key: 4, strip: 3.2, fill: 1.0, bounce: 0.45, chamfer: 5 };
+
+/**
+ * How every 3D view turns light into colour on screen. A white case and black parts share one picture, and a film curve
+ * (ACES, before) deepened the blacks and burned out the whites: the case's inside went flat white while the board and
+ * radiator went flat black. Here everything up to a bright grey is drawn as lit, and only what's brighter is eased toward
+ * white without ever reaching it, so white panels keep their shading and black plastic keeps its shape. The eased part
+ * goes by the brightest channel, so a colour stays the colour it is.
+ */
+const TONE = `vec3 CustomToneMapping( vec3 color ) {
+	color *= toneMappingExposure;
+	float peak = max( color.r, max( color.g, color.b ) );
+	const float knee = 0.6, room = 1.0 - knee;
+	if ( peak <= knee ) return color;
+	float eased = 1.0 - room * room / ( peak + room - knee );
+	return color * ( eased / peak );
+}`;
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(/vec3 CustomToneMapping\([^}]*\}/, TONE);
+
+/** Sets a view's renderer up the way every 3D view draws: the tone curve above and sRGB out. */
+export function drawAsRig(renderer: THREE.WebGLRenderer, exposure = 1) {
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.CustomToneMapping;
+  renderer.toneMappingExposure = exposure;
+}
 
 /** The lights of every 3D view of a part or the PC, matched to the studio above. */
 export interface Rig {

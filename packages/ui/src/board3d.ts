@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import type { BoardItem, BoardShape } from "@rig/core";
 import { brushed, canvasTex, rng, span, type Kit, type MatOpts } from "./parts3d";
-import { Batch, chamferSlab, cutRect, makeCpu, planarUV } from "./drives3d";
+import { Batch, chamferSlab, cpuLid, cutRect, makeCpu, planarUV } from "./drives3d";
 
 /** Shape (sx, sy) pressed out along sz, turned so sx runs along X, sy up Z and the press along -Y. */
 const PRESS_Y = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
@@ -80,7 +80,7 @@ export function mountHoles(board: BoardShape): [number, number][] {
 }
 
 /** How light the solder mask's black is drawn, as a share of white (linear), like LOOK.blackLevel for plain colors. */
-const PCB_LIFT = 0.04;
+const PCB_LIFT = 0.012;
 
 function pcbTexture(board: BoardShape, ppm: number) {
   return canvasTex(`pcb-${board.model}-${ppm}`, Math.round(board.w * ppm), Math.round(board.h * ppm), (g, W, H) => {
@@ -144,12 +144,6 @@ function pcbTexture(board: BoardShape, ppm: number) {
       g.fillStyle = "#151617"; g.fillRect(P(u), P(v), P(s), P(s));
       g.fillStyle = "rgba(255,255,255,0.25)"; g.beginPath(); g.arc(P(u + 1), P(v + 1), P(0.4), 0, Math.PI * 2); g.fill();
     }
-    // Printed accent lines in the maker's style
-    g.strokeStyle = "rgba(150,155,162,0.22)"; g.lineCap = "butt";
-    for (const [a, b, c, d, wdt] of [[board.w * 0.55, board.h, board.w, board.h * 0.78, 5], [board.w * 0.62, board.h, board.w, board.h * 0.83, 1.5], [0, board.h * 0.62, board.w * 0.12, board.h * 0.55, 2]]) {
-      g.lineWidth = P(wdt); g.beginPath(); g.moveTo(P(a), P(b)); g.lineTo(P(c), P(d)); g.stroke();
-    }
-
     // Silkscreen: outlines round headers and slots, pin 1 marks, printed names
     const silk = "rgba(222,225,228,0.82)";
     g.strokeStyle = silk; g.fillStyle = silk; g.lineWidth = P(0.28);
@@ -375,13 +369,13 @@ export class HeaderPins {
  * The board and every part on it. `pins` draws each header pin (the board view); without it headers are
  * drawn as their plastic bases only (the tower, where pins are too small to see).
  */
-export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?: number } = {}) {
+export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?: number; /** The processor's name as Windows gives it, for its lid. */ cpu?: string } = {}) {
   const group = new THREE.Group();
   const BW = board.w / 100, BH = board.h / 100;
-  const pcbMat = kit.M(board.color, { rough: 0.55, metal: 0.05 });
+  const pcbMat = kit.M(board.color, { rough: 0.85 });
   const pcb = span(0, BW, -BH, 0, -0.016, 0, pcbMat, 0.003);
   group.add(pcb);
-  const art = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), kit.M("#ffffff", { map: pcbTexture(board, o.ppm ?? 7), rough: 0.62, metal: 0.05, envI: 0.35 }));
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), kit.M("#ffffff", { map: pcbTexture(board, o.ppm ?? 7), rough: 0.85 }));
   art.position.set(BW / 2, -BH / 2, 0.0006);
   art.receiveShadow = true;
   group.add(art);
@@ -400,22 +394,28 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         // The shroud over the rear ports: a chamfered gunmetal body, a satin plate with the board's name on top
         const slant = Math.min(0.12, H * 0.2);
         const shape = pts([[-W / 2, -H / 2], [W / 2, -H / 2 + slant], [W / 2, H / 2], [-W / 2, H / 2]]);
-        const cover = new THREE.Mesh(chamferSlab(shape, 0.3, 0.022), M("#2c2e32", { metal: 0.55, rough: 0.45, roughMap: brushed([1, 3]) }));
+        const cover = new THREE.Mesh(chamferSlab(shape, 0.3, 0.022), M("#2c2e32", { rough: 0.6 }));
         cover.castShadow = true;
         g.add(cover);
         const px0 = -W / 2 + 0.03, px1 = W / 2 - 0.022, py0 = -H / 2 + slant * 0.9, py1 = H / 2 - 0.035;
         const plate = chamferSlab(pts([[px0, py0], [px1, py0 + slant * 0.75], [px1, py1], [px0, py1]]), 0.024, 0.011);
         plate.translate(0, 0, 0.296);
-        const top = new THREE.Mesh(planarUV(plate, px0, px1, py0, py1), M("#ffffff", { map: ioArt(board.model), metal: 0.85, rough: 0.5, envI: 0.35 }));
+        const top = new THREE.Mesh(planarUV(plate, px0, px1, py0, py1), M("#ffffff", { map: ioArt(board.model), rough: 0.6 }));
         top.castShadow = true;
         g.add(top);
-        // Rear ports sticking out past the board's edge
-        const ports: [number, number, string][] = [[0.1, 0.2, "#d7d9dc"], [0.38, 0.14, "#2f6fd6"], [0.58, 0.14, "#d63a3a"], [0.78, 0.16, "#b9bcc0"], [1.0, 0.14, "#2f6fd6"], [1.24, 0.24, "#e2c35a"]];
-        const pm = new Map<string, THREE.Material>(), pb = new Batch();
-        for (const [y, h, c] of ports) {
-          if (!pm.has(c)) pm.set(c, M(c, { metal: c === "#e2c35a" ? 0.9 : 0.3, rough: 0.45 }));
-          pb.box(-W / 2 - 0.08, -W / 2 + 0.02, H / 2 - y - h, H / 2 - y, 0.02, 0.18, pm.get(c)!);
-        }
+        // Rear ports sticking out past the board's edge: steel shells, with the colour only inside each one's mouth, where a
+        // real port has it. The ports' dark cover carries on down behind them, as a built-in I/O shield does.
+        const ports: [number, number, string][] = [[0.1, 0.2, "#c9ccd0"], [0.38, 0.14, "#2f6fd6"], [0.58, 0.14, "#d63a3a"], [0.78, 0.16, "#b9bcc0"], [1.0, 0.14, "#2f6fd6"], [1.24, 0.24, "#e2c35a"]];
+        const pm = new Map<string, THREE.Material>(), pb = new Batch(), x = -W / 2;
+        const shell = M("#94979c", { metal: true, rough: 0.6 }), mouth = M("#060607", { rough: 0.9 });
+        pb.box(x - 0.045, x - 0.03, -H / 2, H / 2, 0.005, 0.3, M("#1b1c1f", { rough: 0.7 }));
+        ports.forEach(([y, h, c], i) => {
+          if (!pm.has(c)) pm.set(c, M(c, { rough: 0.6 }));
+          const y0 = H / 2 - y - h, y1 = H / 2 - y, z1 = i % 2 ? 0.26 : 0.2;
+          pb.box(x - 0.075, x + 0.02, y0, y1, 0.02, z1, shell);
+          pb.box(x - 0.079, x - 0.07, y0 + 0.014, y1 - 0.014, 0.034, z1 - 0.014, mouth);
+          pb.box(x - 0.083, x - 0.07, y0 + 0.03, y1 - 0.03, 0.07, 0.1, pm.get(c)!);
+        });
         pb.build(g);
         node.top = 0.32;
         break;
@@ -424,10 +424,10 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         // A power stage heatsink: a fin comb over a chamfered base, a faceted cover along the board's edge, a trim strip
         // and two screws. Built lying along X with its cover toward +Y, then turned for the one beside the ports.
         const along = W >= H, L = along ? W : H, T = along ? H : W;
-        const body = M("#2e3136", { metal: 0.75, rough: 0.42, roughMap: brushed([2, 1]) });
+        const body = M("#2e3136", { rough: 0.6 });
         const grooves = grooveArt();
-        const cap = M("#b9bec6", { metal: 0.8, rough: 0.45, map: grooves, bump: grooves, bumpScale: 2 });
-        const trim = satin(M("#9a9fa6", { metal: 0.9, rough: 0.55 }));
+        const cap = M("#767b83", { rough: 0.6, map: grooves, bump: grooves, bumpScale: 2 });
+        const trim = satin(M("#9a9fa6", { metal: true, rough: 0.55 }));
         const b = new Batch(), turn = along ? null : new THREE.Matrix4().makeRotationZ(Math.PI / 2);
         const put = (geo: THREE.BufferGeometry, mat: THREE.Material) => b.add(turn ? geo.applyMatrix4(turn) : geo, mat);
         put(chamferSlab(cutRect(L, T), 0.05, 0.008), body);
@@ -452,13 +452,13 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
       case "socket": {
         // The socket with a processor in it: black body, the processor, the steel load plate with its window, four
         // screws, the hinge tabs and the bent load lever along one side.
-        const steel = satin(M("#a2a6ac", { metal: 0.85, rough: 0.8, roughMap: brushed([1, 1]) }));
+        const steel = satin(M("#a2a6ac", { metal: true, rough: 0.8, roughMap: brushed([1, 1]) }));
         const plastic = M("#1b1c1f", { rough: 0.65 });
         // A processor is 40 mm square; a socket drawn larger (read from a manual, with its retention area) keeps it so.
         const size = Math.min(0.4, Math.min(W, H) - 0.03), SW = Math.min(W, size + 0.1), SH = Math.min(H, size + 0.1);
         const b = new Batch();
         b.add(chamferSlab(cutRect(SW, SH, 0.01), 0.014, 0.003), plastic);
-        const cpu = makeCpu({ ...kit, M }, size);
+        const cpu = makeCpu({ ...kit, M }, size, cpuLid(o.cpu));
         cpu.position.z = 0.012;
         g.add(cpu);
         const win = size * 0.84 + 0.012;
@@ -503,7 +503,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         const kx = -W / 2 + 0.115;
         b.box(kx - 0.009, kx + 0.009, -gw, gw, 0.025, 0.1, body);
         if (it.id === "pcie1" && long) {
-          const steel = satin(M("#a4a8ae", { metal: 0.9, rough: 0.6, roughMap: brushed([4, 1]) }));
+          const steel = satin(M("#a4a8ae", { metal: true, rough: 0.6, roughMap: brushed([4, 1]) }));
           const o = hw + 0.007, i = hw - 0.0005, lip = gw + 0.003;
           const left: [number, number][] = [[-o, 0.004], [-i, 0.004], [-i, top], [-lip, top], [-lip, top + 0.006], [-o + 0.003, top + 0.006], [-o, top + 0.003]];
           const right = left.map(([x, y]) => [-x, y] as [number, number]).reverse();
@@ -525,10 +525,10 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         const turn = along ? null : new THREE.Matrix4().makeRotationZ(Math.PI / 2);
         const k = Math.min(0.03, T * 0.15);
         const slabGeo = planarUV(chamferSlab(cutRect(L, T, k), 0.05, Math.min(0.008, T * 0.2)), -L / 2, L / 2, -T / 2, T / 2);
-        const slab = new THREE.Mesh(turn ? slabGeo.applyMatrix4(turn) : slabGeo, M("#ffffff", { map: m2Art(it.name), metal: 0.8, rough: 0.5, envI: 0.35 }));
+        const slab = new THREE.Mesh(turn ? slabGeo.applyMatrix4(turn) : slabGeo, M("#ffffff", { map: m2Art(it.name), rough: 0.6 }));
         slab.castShadow = true;
         g.add(slab);
-        const steel = satin(M("#6c7177", { metal: 0.85, rough: 0.7, roughMap: brushed([3, 1]) }));
+        const steel = satin(M("#6c7177", { metal: true, rough: 0.7, roughMap: brushed([3, 1]) }));
         const b = new Batch(), put = (geo: THREE.BufferGeometry) => b.add(turn ? geo.applyMatrix4(turn) : geo, steel);
         const xa = L * 0.12, hy = T / 2 - 0.022;
         if (L > 0.4 && T > 0.12) put(chamferSlab(pts([[xa, -hy], [L / 2 - 0.028, -hy], [L / 2 - 0.028, hy], [xa + 0.07, hy]]), 0.013, 0.005).translate(0, 0, 0.047));
@@ -543,12 +543,12 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         // satin nameplate
         const k = Math.min(0.06, W * 0.2, H * 0.2);
         const body = chamferSlab(pts([[-W / 2, -H / 2 + k], [-W / 2 + k, -H / 2], [W / 2, -H / 2], [W / 2, H / 2 - k], [W / 2 - k, H / 2], [-W / 2, H / 2]]), 0.085, 0.014);
-        const slab = new THREE.Mesh(planarUV(body, -W / 2, W / 2, -H / 2, H / 2), M("#ffffff", { map: chipsetArt(), metal: 0.8, rough: 0.45, envI: 0.35 }));
+        const slab = new THREE.Mesh(planarUV(body, -W / 2, W / 2, -H / 2, H / 2), M("#ffffff", { map: chipsetArt(), rough: 0.6 }));
         slab.castShadow = true;
         g.add(slab);
         const pw = W * 0.62, ph = H * 0.34, pcx = -W * 0.1, pcy = H * 0.2;
         const plate = chamferSlab(cutRect(pw, ph, 0.025, pcx, pcy), 0.019, 0.007).translate(0, 0, 0.08);
-        const name = new THREE.Mesh(planarUV(plate, pcx - pw / 2, pcx + pw / 2, pcy - ph / 2, pcy + ph / 2), M("#ffffff", { map: nameplateArt(board.model), metal: 0.85, rough: 0.55, envI: 0.35 }));
+        const name = new THREE.Mesh(planarUV(plate, pcx - pw / 2, pcx + pw / 2, pcy - ph / 2, pcy + ph / 2), M("#ffffff", { map: nameplateArt(board.model), rough: 0.6 }));
         name.castShadow = true;
         g.add(name);
         node.top = 0.1;
@@ -594,7 +594,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
             else { g.add(span(bw / 2, bw / 2 + 0.008, -bh / 2, bh / 2, 0, 0.075, wall, 0.002)); g.add(span(-bw / 2 - 0.004, bw / 2, -bh / 2, bh / 2, 0, 0.026, wall, 0.002)); }
           }
           const missing = p.missing ?? [];
-          const gold = M("#d6b35e", { metal: 1, rough: 0.28 });
+          const gold = M("#d6b35e", { metal: true, rough: 0.28 });
           for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
             node.pinAt.push(new THREE.Vector3((c - (cols - 1) / 2) * PITCH, ((rows - 1) / 2 - r) * PITCH, 0.056));
           }
@@ -629,22 +629,22 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
     deco.add(im);
   };
   // Chokes: square ferrite blocks with chamfered edges, the light catching their tops.
-  put(chokes, chamferSlab(cutRect(0.075, 0.075, 0.008), 0.056, 0.006).translate(0, 0, -0.028), kit.M("#43464b", { metal: 0.5, rough: 0.55 }));
+  put(chokes, chamferSlab(cutRect(0.075, 0.075, 0.008), 0.056, 0.006).translate(0, 0, -0.028), kit.M("#43464b", { rough: 0.55 }));
   // Solid capacitors: a dark sleeve under a brushed aluminium top, as on a real board.
-  const capTop = satin(kit.M("#6f7378", { metal: 0.7, rough: 1, roughMap: brushed([1, 1]) }));
-  put(caps, new THREE.CylinderGeometry(0.026, 0.026, 0.07, 12), kit.M("#1c1d20", { metal: 0.25, rough: 0.55 }), Math.PI / 2);
+  const capTop = satin(kit.M("#6f7378", { metal: true, rough: 1, roughMap: brushed([1, 1]) }));
+  put(caps, new THREE.CylinderGeometry(0.026, 0.026, 0.07, 12), kit.M("#1c1d20", { rough: 0.55 }), Math.PI / 2);
   put(caps.map((p) => p.clone().setZ(p.z + 0.0355)), new THREE.CylinderGeometry(0.0235, 0.0235, 0.002, 12), capTop, Math.PI / 2);
   const audio: THREE.Vector3[] = [];
   for (const [u, v] of [[12, 262], [22, 262], [32, 262], [12, 276], [22, 276], [32, 276]]) if (v < board.h - 10) audio.push(new THREE.Vector3(u / 100, -v / 100, 0.045));
   // Audio capacitors: a muted gold sleeve, not a coin's shine, under the same aluminium top.
-  put(audio, new THREE.CylinderGeometry(0.032, 0.032, 0.09, 18), kit.M("#7d6638", { metal: 0.35, rough: 0.55 }), Math.PI / 2);
+  put(audio, new THREE.CylinderGeometry(0.032, 0.032, 0.09, 18), kit.M("#7d6638", { rough: 0.55 }), Math.PI / 2);
   put(audio.map((p) => p.clone().setZ(p.z + 0.0455)), new THREE.CylinderGeometry(0.029, 0.029, 0.002, 18), capTop, Math.PI / 2);
   const bat = new THREE.Vector3(1.2, -2.68, 0.016);
   if (board.h > 280 && !occupied(bat)) {
     // The clock battery sits in a black holder, its face brushed steel rather than a white disc.
     const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.02, 40), kit.M("#17181a", { rough: 0.7 }));
     holder.rotation.x = Math.PI / 2; holder.position.copy(bat).setZ(0.01);
-    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 40), satin(kit.M("#7a7e83", { metal: 0.75, rough: 1, roughMap: brushed([1, 1]) })));
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 40), satin(kit.M("#7a7e83", { metal: true, rough: 1, roughMap: brushed([1, 1]) })));
     coin.rotation.x = Math.PI / 2; coin.position.copy(bat).setZ(0.022);
     holder.castShadow = coin.castShadow = true;
     deco.add(holder, coin);

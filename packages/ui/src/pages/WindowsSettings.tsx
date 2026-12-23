@@ -224,7 +224,7 @@ function nowLine(r: Recipe, now: SettingNow, word: string): string {
 function ChangeSetting({ row, word, onClose, onChanged }: { row: SettingRow; word: string; onClose: () => void; onChanged: () => void }) {
   const r = row.recipe;
   const name = Object.keys(r.params)[0];
-  const now = row.now.kind === "value" ? row.now.value : row.now.kind === "windows" ? r.windows : undefined;
+  const now = row.now.kind === "value" || row.now.kind === "own" ? row.now.value : row.now.kind === "windows" ? r.windows : undefined;
   const offered = choices(r);
   const blocked = (v: string | number) => row.misfit !== null && v !== r.windows;
   const open = offered.filter((c) => !blocked(c.value) && c.value !== now);

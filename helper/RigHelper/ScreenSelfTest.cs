@@ -483,7 +483,14 @@ static class ScreenSelfTest
     }
 
     static string Error(JsonNode? reply) => reply?["error"]?.ToString() ?? "";
-    static string Left(JsonNode? reply) => string.Join("; ", (reply?["left"] as JsonArray ?? []).Select(l => l?.ToString()));
+    /// What a reply says was left behind. Windows adds and runs tasks of its own at any moment, so a line that names only those isn't this window's doing.
+    static string Left(JsonNode? reply)
+    {
+        const string tasks = "the scheduled tasks: ";
+        bool windowsOwn(string l) => l.StartsWith(tasks, StringComparison.Ordinal)
+            && l[tasks.Length..].Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).All(t => t.StartsWith(@"\Microsoft\Windows\", StringComparison.Ordinal));
+        return string.Join("; ", (reply?["left"] as JsonArray ?? []).Select(l => l?.ToString() ?? "").Where(l => !windowsOwn(l)));
+    }
 
     /// Stop is pressed on the apply's own bar before the checkbox is set (its tab is emptied so the walk waits there).
     /// Every Stop bar that shows is noted: one after Stop is a walk that shouldn't have started.

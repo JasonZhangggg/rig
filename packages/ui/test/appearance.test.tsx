@@ -233,7 +233,7 @@ describe("one colour, one meaning", () => {
     const chart = await screen.findByRole("region", { name: "Sessions chart" });
     const key = chart.querySelector(".legend")!;
     expect([...key.querySelectorAll("span")].map((s) => [s.querySelector("i")?.className, s.textContent])).toEqual([
-      ["lg-cpu", "Processor"], ["lg-gpu", "Graphics card"], ["lg-limit", "Slows down"],
+      ["lg-cpu", "Processor"], ["lg-gpu", "Graphics card"], ["lg-limit", "Limit"],
     ]);
     cleanup();
     location.hash = "";

@@ -1,7 +1,7 @@
 // The PC's drive is the one Windows runs from, everywhere Rig names one drive: My PC, Home, Logs, the board and a shared report.
 import { describe, expect, it } from "vitest";
 import {
-  buildPC, LocalClient, mainDrive, mainDriveSensor, MemoryStore, ownHistory, partByPart, recorded, shareReport,
+  boardUsage, drivesNow, resolveBuild, wearWords, buildPC, LocalClient, mainDrive, mainDriveSensor, MemoryStore, ownHistory, partByPart, recorded, shareReport,
   type Disk, type HelperLink, type HistoryPoint, type Inventory, type Sensor, type Snapshot, type Volume,
 } from "../src";
 import { fixtures } from "../src/demo";
@@ -31,6 +31,25 @@ describe("the PC's drive", () => {
     const line = shareReport({ pc, events: [], drivers: null, changes: [], now: 0 } as never, ["parts"]).markdown.split("\n").find((l) => l.startsWith("| Storage"))!;
     expect(line).toMatch(/Seagate NVMe SSD 960 GB/);
     expect(line).not.toMatch(/MEMPEK/);
+  });
+
+  // On a board with one M.2 slot the Slots list and the Storage page put different drives in it, and said "1 of 1 in use".
+  it("is in the board's one M.2 slot on every page, with the Optane module probably on a card, said as a guess", () => {
+    const pc = buildPC(inv(), snap(0), null);
+    const board = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board;
+    const one = { ...board, items: board.items.filter((i) => i.kind !== "m2" || i.name === "M2_1") };
+    const slots = boardUsage(one, pc.board!).find((g) => g.key === "m2")!;
+    expect(slots.drives!.map((d) => [d.name, d.slot])).toEqual([["Seagate NVMe SSD", "M2_1"], ["Intel Optane Memory M10", "probably on a card"]]);
+    expect(slots.note).toMatch(/^Windows doesn't say which of these 2 is in the board's one M\.2 slot\. Rig's guess is Seagate NVMe SSD there, and Intel Optane/);
+    expect(drivesNow(pc.drives!, one).map((d) => [d.short, d.slot, !!d.slotGuessed])).toEqual([["960 GB NVMe SSD", "M2_1", true], ["MX500 500 GB", "Drive bay", false], ["Optane Memory M10 14 GB", "probably on a card", true]]);
+  });
+
+  it("says why an SSD with 55% life left is healthy", () => {
+    const mx500 = buildPC(inv(), snap(0), null).drives!.find((d) => /MX500/.test(d.model))!;
+    expect(mx500.health.text).toBe("Healthy");
+    expect(wearWords(mx500.lifeLeft)!.long).toMatch(/^55% of the writing it's rated for is left\. That's wear from use, not a fault\./);
+    // Nothing to explain on a nearly new one, and Rig's own finding says it below 20%.
+    for (const n of [undefined, 97, 80, 19]) expect(wearWords(n)).toBeNull();
   });
 
   it("is the SATA SSD when Windows is on it, beside a faster games drive", () => {

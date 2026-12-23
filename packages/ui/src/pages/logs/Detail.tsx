@@ -99,7 +99,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
         <div className="legend">
           {hasGpu && <span><i className="lg-cpu" />Processor</span>}
           <span><i className="lg-gpu" />{hasGpu ? graphicsWord(pc.kind) : "Processor"}</span>
-          {mainLimit != null && <span><i className="lg-limit" />Slows down</span>}
+          {mainLimit != null && <span><i className="lg-limit" />Limit</span>}
         </div>
       </div>
       <LineChart points={temps} series={series} limit={mainLimit != null ? { v: mainLimit, label: limits[hasGpu ? "gpuGuess" : "cpuGuess"] ? `Usual limit, about ${temp(mainLimit)}` : `${temp(mainLimit)} limit` } : undefined} h={240} marks={marks} label="Temperatures during the recording" />

@@ -86,8 +86,13 @@ export const gameReadyScript = [
 ].join("\n");
 
 export interface GameReadyRead {
-  /** HwSchMode: 2 on, 1 off, null not set. */
+  /**
+   * HwSchMode, what Settings or Rig last asked for: 2 on, 1 off. Null is not set, which says nothing: a newer driver has it
+   * on by default without the value.
+   */
   hags: number | null;
+  /** Whether the graphics card can schedule its own work and does now, from Windows itself. Null when Windows didn't say. */
+  scheduling?: { supported: boolean; on: boolean } | null;
   /** DirectX's settings text, or null when it isn't set. */
   dx: string | null;
   /** Game Bar captures at all (AppCaptureEnabled), and recording all the time (HistoricalCaptureEnabled). */
@@ -105,6 +110,12 @@ export function parseGameReady(printed: string): GameReadyRead | null {
   const get = (k: string) => lines.find((l) => l.startsWith(`${k}=`))?.slice(k.length + 1).trim() ?? null;
   const num = (k: string) => { const v = get(k); return v !== null && /^-?\d+$/.test(v) ? Number(v) : null; };
   return { hags: num("hags"), dx: get("dx"), capture: num("capture"), history: num("history"), policy: num("policy"), build: num("build") };
+}
+
+/** What Windows says of the card games run on: the graphics card, else the processor's own graphics. */
+export function schedulingOf(gpus: { integrated: boolean; scheduling?: { supported: boolean; on: boolean } | null }[]): { supported: boolean; on: boolean } | null {
+  const s = (gpus.find((g) => !g.integrated) ?? gpus[0])?.scheduling;
+  return s && typeof s.supported === "boolean" && typeof s.on === "boolean" ? { supported: s.supported, on: s.on } : null;
 }
 
 // ----- The rows -----
@@ -126,7 +137,7 @@ export interface ReadyRow {
   want: Step;
   /** When it takes effect, when it isn't at once. */
   when?: string;
-  /** It only does something on some screens, and Rig can't tell whether this one is such a screen, so it isn't counted as missing. */
+  /** Rig can't tell whether it's missing: it only does something on some screens, or Windows doesn't say what it is now. So it isn't counted. */
   maybe?: true;
   /** A short note beside the suggestion. */
   note?: string;
@@ -161,11 +172,16 @@ export function readyRows(i: ReadyInput): ReadyRow[] {
     });
   }
 
-  const hagsOn = read.hags === 2;
-  rows.push({
+  // Windows itself says what the card does now. The registry value only says what was asked for, so a different one there
+  // is a change that waits for a restart, and a missing one alone is never taken for off.
+  const card = read.scheduling ?? null;
+  const asked = read.hags === 2 ? true : read.hags === 1 ? false : null;
+  const waits = card !== null && asked !== null && asked !== card.on;
+  const hagsOn = asked ?? card?.on ?? null;
+  if (card?.supported !== false) rows.push({
     id: "hags", name: "Hardware-accelerated GPU scheduling", why: "The graphics card schedules its own work, which can cut a little lag.",
-    now: read.hags === 2 ? "On" : read.hags === 1 ? "Off" : "Not set", ready: hagsOn, want: HAGS_ON,
-    ...(hagsOn ? {} : { suggest: "On", step: HAGS_ON, when: "after a restart", note: "Needs a graphics card from about 2016 on (GTX 10, RX 5000, Arc) and its current driver." }),
+    now: hagsOn === null ? "Rig can't tell" : `${ON_OFF(hagsOn)}${waits ? " after a restart" : ""}`, ready: hagsOn === true, want: HAGS_ON,
+    ...(hagsOn ? {} : hagsOn === null ? { maybe: true as const } : { suggest: "On", step: HAGS_ON, when: "after a restart", note: "Needs a graphics card from about 2016 on (GTX 10, RX 5000, Arc) and its current driver." }),
   });
 
   if (read.build === null || read.build >= WINDOWS_11) {
@@ -225,5 +241,5 @@ export function readyVerdict(all: ReadyRow[]): { ready: number; total: number; h
 
 /** The checklist in one line, for the PC block Ask reads. */
 export function readyForModel(rows: ReadyRow[]): string {
-  return rows.map((r) => `${r.name}: ${r.now}${r.ready ? "" : ` (Rig suggests ${r.suggest ?? "a change"}${r.maybe ? ", only for a screen with G-SYNC or FreeSync" : ""})`}`).join("; ");
+  return rows.map((r) => `${r.name}: ${r.now}${r.ready || !r.suggest ? "" : ` (Rig suggests ${r.suggest}${r.maybe ? ", only for a screen with G-SYNC or FreeSync" : ""})`}`).join("; ");
 }

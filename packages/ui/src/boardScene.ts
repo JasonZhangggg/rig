@@ -11,7 +11,7 @@ import { makeBoard, pinNumber, type BoardNode } from "./board3d";
 import { canvasTex, isSharedTexture, rbox, realMaterial, type Kit } from "./parts3d";
 import { reducedMotion } from "./appearance";
 import { makeTable, type TableTones } from "./table3d";
-import { bakeRoom, redrawOnRestore } from "./room3d";
+import { bakeRoom, drawAsRig, redrawOnRestore } from "./room3d";
 import { createSceneLabels, type LabelItem, type LabelPoint } from "./sceneLabels";
 
 export { pinNumber } from "./board3d";
@@ -104,6 +104,8 @@ export function createBoardScene(
     landmarks?: boolean;
     /** The app's heat color: what a part near its limit warms to, and the mark on a slot running below full speed. */
     hot?: string;
+    /** The processor in the socket, as Windows names it. */
+    cpu?: string;
   } = {},
 ): BoardScene {
   const accent = new THREE.Color(opts.accent ?? "#8A8F98");
@@ -111,9 +113,7 @@ export function createBoardScene(
   // Asking the driver for each shader's error log makes the page wait for the shader to finish compiling; only worth it while developing.
   renderer.debug.checkShaderErrors = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  drawAsRig(renderer, 1.5);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Nothing on the board moves but the cables, so the shadows are drawn again only when cables come or go, not on every frame.
@@ -170,7 +170,7 @@ export function createBoardScene(
 
   // ---------- the board ----------
   const kit: Kit = { M: (c, o) => realMaterial(c, o), accent: `#${accent.getHexString()}` };
-  const built = makeBoard(kit, board, { pins: true, ppm: 8 });
+  const built = makeBoard(kit, board, { pins: true, ppm: 8, cpu: opts.cpu });
   const BW = board.w / 100, BH = board.h / 100;
   const root = new THREE.Group();
   root.rotation.x = -0.42; // tilted back, like a board lying on a desk in front of you
@@ -542,7 +542,7 @@ export function createBoardScene(
     const mapped = !!one && (groups.length > 0 || one.item.pins?.from === "manual");
     if (one && mapped) {
       const runs = groups.map((g) => {
-        const m = realMaterial(g.color, { metal: 0.35, rough: 0.32, emissive: g.color, ei: 0.28 });
+        const m = realMaterial(g.color, { rough: 0.32, emissive: g.color, ei: 0.28 });
         pinMats.push(m);
         return { pins: g.pins.map((q) => q.index), material: m };
       });
@@ -684,9 +684,9 @@ export function createBoardScene(
     const color = cableColor[d.id] ?? soft.grey;
     const mats: THREE.Material[] = [];
     const group = new THREE.Group();
-    const sleeve = realMaterial(color, { metal: 0.05, rough: 0.62 });
-    const housing = realMaterial("#1c1d20", { metal: 0.05, rough: 0.5 });
-    const band = realMaterial(color, { metal: 0.05, rough: 0.5 });
+    const sleeve = realMaterial(color, { rough: 0.62 });
+    const housing = realMaterial("#1c1d20", { rough: 0.5 });
+    const band = realMaterial(color, { rough: 0.5 });
     mats.push(sleeve, housing, band);
     let to: BoardNode | null = null, end: THREE.Vector3, route: THREE.Vector3[], hole: [number, number];
     // The plug's footprint (long side, short side, and which way the long side runs) and its pins, so the wires land on them.

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { eventTitle, type PCEvent } from "@rig/core";
+import { eventSays, eventTitle, stopNote, type PCEvent } from "@rig/core";
 import { Row } from "../../components/Rows";
 import { useActions, useData, useStillPC } from "../../state";
 import { isApp, needsLook, serious, type Highlight } from "./summary";
@@ -56,16 +56,18 @@ export function EventRow({ e, seconds, fresh, cited, caught, times, crash }: { e
   const { ask } = useActions();
   const pc = useStillPC();
   const data = useData("answering");
-  const title = eventTitle(e);
+  const title = eventTitle(e), says = eventSays(e), note = stopNote(e);
+  // The other events about the same thing, so a person who knows Event Viewer finds each of them.
+  const also = [...new Set((e.also ?? []).map((a) => `${a.source} ${a.id}`))];
   return (
     <Row fresh={fresh} cited={cited} name={title} title={title} time={seconds ? clockSec(e.t) : clock(e.t)} at={new Date(e.t).toISOString()}
       mark={needsLook(e) ? "look" : "dot"} markLabel={kindWord(e.kind)}
-      meta={crash ? <>{times ? `${kindWord(e.kind)}, ${times}` : kindWord(e.kind)} · <span className="cz-meta">{crash.meta}</span></> : times ? `${kindWord(e.kind)}, ${times}` : kindWord(e.kind)}
+      meta={crash ? <>{times ? `${kindWord(e.kind)}, ${times}` : kindWord(e.kind)} · <span className="cz-meta">{crash.meta}</span></> : `${times ? `${kindWord(e.kind)}, ${times}` : kindWord(e.kind)}${note ? `. ${note}` : ""}`}
       details={<>
         {crash?.node}
-        {e.message && <p className="muted">{e.message}</p>}
+        {says && <p className="muted">{says}</p>}
         {/* Who logged it, and the exact second, are for a closer read: the row says what it was. */}
-        <p className="faint ev-src">Logged by {e.source} at {clockSec(e.t)} as event {e.id}</p>
+        <p className="faint ev-src">Logged by {e.source} at {clockSec(e.t)} as event {e.id}{also.length > 0 && `, and as ${also.join(" and ")}`}</p>
       </>}
       action={<>{caught}<button type="button" className="btn sm" aria-label={`Ask about this event: ${title}`} disabled={data.answering} onClick={() => ask(eventQuestion(e, pc.name), { fresh: true, about: [eventAbout(e)] })}>Ask</button></>} />
   );

@@ -125,12 +125,6 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
           {problem && <p className="attach-problem" role="alert">{problem}</p>}
         </div>
       )}
-      <button type="button" className="chat-attach" aria-label="Attach a picture or file" title="Attach a picture or file: a screenshot, a photo of the screen, a log"
-        disabled={files.length >= ATTACH_LIMITS.perMessage} onClick={() => picker.current?.click()}>
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14.5 9.5l-5.3 5.3a3.2 3.2 0 0 1-4.5-4.5l6-6a2.2 2.2 0 0 1 3.1 3.1l-5.9 5.9a1.1 1.1 0 0 1-1.6-1.6l5.3-5.3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </button>
-      <input ref={picker} type="file" multiple hidden accept={ATTACH_ACCEPT} aria-hidden="true" tabIndex={-1} data-testid="attach-input"
-        onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ""; void take(list); }} />
       <textarea
         id="ask-chat"
         ref={(el) => { own.current = el; if (typeof outer === "function") outer(el); else if (outer) outer.current = el; }}
@@ -142,6 +136,12 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
         placeholder={answering ? "Rig is answering. Type your next question, or press Stop." : files.length ? "Ask about it, or just send" : `Ask about ${pc.name}`}
         aria-label="Message"
       />
+      <button type="button" className="chat-attach" aria-label="Attach a picture or file" title="Attach a picture or file: a screenshot, a photo of the screen, a log"
+        disabled={files.length >= ATTACH_LIMITS.perMessage} onClick={() => picker.current?.click()}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14.5 9.5l-5.3 5.3a3.2 3.2 0 0 1-4.5-4.5l6-6a2.2 2.2 0 0 1 3.1 3.1l-5.9 5.9a1.1 1.1 0 0 1-1.6-1.6l5.3-5.3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
+      <input ref={picker} type="file" multiple hidden accept={ATTACH_ACCEPT} aria-hidden="true" tabIndex={-1} data-testid="attach-input"
+        onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ""; void take(list); }} />
       <ModePicker />
       {answering ? (
         // While Rig answers, the same place stops it: what's written so far stays, and the box keeps the keyboard.

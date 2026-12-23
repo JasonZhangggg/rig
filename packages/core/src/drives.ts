@@ -84,6 +84,15 @@ export function driveHealth(d: Disk | null): { sev: Severity; text: string } {
   return { sev: "info", text: "No health reading" };
 }
 
+/**
+ * What an SSD's life left means, for one that has worn some but isn't near Rig's line for wearing out: why 55% sits beside
+ * "Healthy". Null when there's nothing to explain.
+ */
+export function wearWords(lifeLeft: number | undefined): { short: string; long: string } | null {
+  if (lifeLeft == null || lifeLeft >= 80 || lifeLeft < WEAR_LOW) return null;
+  return { short: "Normal wear", long: `${lifeLeft}% of the writing it's rated for is left. That's wear from use, not a fault. Rig says so when it drops under ${WEAR_LOW}%.` };
+}
+
 /** What Windows didn't tell Rig about a drive, in plain words. */
 function unknownOf(d: Disk): string[] {
   const out: string[] = [];

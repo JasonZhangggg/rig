@@ -30,7 +30,7 @@ import {
   type ComputerCaller, type ComputerHost, type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
   updatesForModel, MAX_INSTALL, MAX_APP_UPDATES,
-  cleanAskContext, type AskContext, incidents, incidentKinds, changeLogCheck, changeStepKind, checkTimelineQuery, incidentDetail, logSummary, timeline, TIMELINE_KINDS, TIMELINE_MAX, type TimelineEntry,
+  cleanAskContext, isServiceChange, type AskContext, incidents, incidentKinds, changeLogCheck, changeStepKind, checkTimelineQuery, incidentDetail, logSummary, timeline, TIMELINE_KINDS, TIMELINE_MAX, type TimelineEntry,
   DOWNLOADS, DOWNLOAD_WORDS, makerLinks, makerUrl, makerUrlsIn, MAX_LINKS, type MakerLink, fromDownload, INSTALLER_WORDS, INSTALLERS,
   memoryTestFact, chipDriverFact, chipDriverInUse, graphicsChips, type GraphicsChip,
   cleanAttachments, fileSize, modelText, shortName, type Attachment, readNeedsAdmin,
@@ -179,7 +179,7 @@ How to answer:
 
 Diagnosing:
 - Each issue in the PC block comes with its evidence and how sure Rig is (sure, likely or possible). Build on it, and say how sure you are in plain words. Don't turn a "possible" into a fact.
-- Each part's limit in the block is that chip's own, unless the part has limitGuess: then it's a usual figure for parts like it, because the maker doesn't publish one for this chip, so call it that ("cards like it usually slow down near 100°C") or say "about", and don't call it this part's spec. Ryzen 7000 and 9000 chips (not X3D) and Intel's unlocked 13th and 14th gen and Core Ultra 200 chips run right up to their limit under a heavy load by design. That's only a problem at rest, or when the PC also slows down or crashes.
+- Each part's limit in the block is that chip's own, unless the part has limitGuess: then it's a usual figure for parts like it, because the maker doesn't publish one for this chip, so call it that ("cards like it usually slow down near 100°C") or say "about", and don't call it this part's spec. A graphics card's own limit is the hottest NVIDIA made it to run; where it slows itself down is its "Slows down at" spec, when there is one. A "Power limit" spec that says raised means someone set it past what the card comes with. Ryzen 7000 and 9000 chips (not X3D) and Intel's unlocked 13th and 14th gen and Core Ultra 200 chips run right up to their limit under a heavy load by design. That's only a problem at rest, or when the PC also slows down or crashes.
 - Start from logSummary and incidents in the PC block: each incident groups a crash, graphics reset or sudden shutdown with the warnings, errors and installs in the 30 minutes before it. Before guessing, call read_timeline to look further back than the block's newest events, or into one incident by its ref.
 - Tie events to readings before naming a cause. A shutdown with no blue screen while the PC was busy but cool points at the power supply; one near a limit points at heat. A blue screen's stop code narrows it: 0x124 is a hardware error (processor, memory or an overclock), 0x1A and 0x50 often memory, 0x116 and 0x117 the graphics card or its driver, 0x3B, 0x133 and 0x9F a driver, 0x7A and 0xF4 storage.
 - Each recent applied change in rigChanges has a logCheck: trouble Windows logged after it (its own failures, or serious incidents more often than the week before), or watching or clear. Trouble after a change is a lead, not proof; suggest undoing it as a test.
@@ -1310,7 +1310,8 @@ export function describePC(ctx: ChatContext): string {
     optane: view.optane && optaneFacts(view.optane, inventory),
     now: localTime(ctx.now ?? new Date(), ctx.timeZone),
     nowISO: isoAt(ctx.now ?? new Date(), ctx.timeZone),
-    windowsEvents: ctx.events?.slice(0, MAX_EVENTS).map((e, i) => ({ ref: `e${i + 1}`, at: at(e.t), kind: e.kind, source: e.source, id: e.id, level: e.level, ...stopCodeOf(e) })),
+    // Services changing and the PC sleeping happen all day; read_timeline has them. A ref stays the event's place among all of them.
+    windowsEvents: ctx.events?.map((e, i) => ({ e, i })).filter(({ e }) => e.kind !== "power" && !isServiceChange(e)).slice(0, MAX_EVENTS).map(({ e, i }) => ({ ref: `e${i + 1}`, at: at(e.t), kind: e.kind, source: e.source, id: e.id, level: e.level, ...stopCodeOf(e), ...(e.kind === "shutdown" && e.facts && { facts: e.facts }) })),
     logSummary: summary && { ...summary, since: at(summary.since) },
     incidents: ctx.events && incidents(ctx.events).slice(0, 8).map((i, n) => {
       const first = i.events.find(incidentKinds.find((k) => k.kind === i.kind)!.is)!;

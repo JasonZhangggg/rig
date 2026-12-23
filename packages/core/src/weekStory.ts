@@ -14,6 +14,7 @@ import { HOT_MARGIN } from "./limits";
 import { HISTORY_WINDOW_MS, type HistoryPoint } from "./model";
 import { limitText } from "./limits";
 import { machineWord } from "./machineWord";
+import { oneEach, stopNote } from "./oneEach";
 import { eventTitle, type PCEvent, type RecordingInfo } from "./recordings";
 
 const MIN = 60_000;
@@ -170,7 +171,7 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
   const limitAt = limitText(limit, subject, ctx.limits[`${subject}Guess`]);
   const limitWords = (v: number) => (v > limit ? `${v - limit}° over ${limitAt}` : v === limit ? `right at ${limitAt}` : `${limit - v}° under ${limitAt}`);
   const recordingAt = (t: number) => input.recordings?.find((r) => !r.id.startsWith("bg-d-") && !r.custom && r.startedAt != null && r.startedAt <= t && t <= (r.finishedAt ?? r.endsAt ?? r.startedAt))?.id;
-  const events = (input.events ?? []).filter((e) => e.t >= from && e.t <= to);
+  const events = oneEach(input.events ?? []).filter((e) => e.t >= from && e.t <= to);
   const resets = (input.events ?? []).filter((e) => e.kind === "driver");
   const merged = new Set<PCEvent>();
 
@@ -213,7 +214,7 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
       const title = eventTitle(e).replace(/\.exe\b/i, "");
       marks.push({ t: e.t, kind: "crash", look: false, logged: true, label: title, title, detail: then || "Windows logged it.", recordingId });
     } else if (e.kind === "shutdown") {
-      marks.push({ t: e.t, kind: "shutdown", look: true, logged: true, label: "Turned off", title: eventTitle(e), detail: then || "Windows logged it when it started again.", recordingId });
+      marks.push({ t: e.t, kind: "shutdown", look: true, logged: true, label: "Turned off", title: eventTitle(e), detail: [stopNote(e), then].filter(Boolean).join(" ") || "Windows logged it when it started again.", recordingId });
     } else if (e.kind === "hardware" || e.kind === "disk") {
       marks.push({ t: e.t, kind: e.kind, look: e.level !== "warning", logged: true, label: e.kind === "disk" ? "Drive problem" : "Hardware error", title: eventTitle(e), detail: then || "Windows logged it.", recordingId });
     } else if (e.kind === "change") {
@@ -261,7 +262,7 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
   return {
     subject, limit, ...(ctx.limits[`${subject}Guess`] ? { limitGuess: true } : {}), hotLine, from, to, days, headline, figures, marks, ...(since ? { since } : {}),
     resting: days.map((d, i) => rest(week.filter((p) => p.t >= d && p.t < (days[i + 1] ?? to + 1)))),
-    points: week.map((p) => ({ t: p.t, v: read(p), game: p.game ?? null })),
+    points: week.map(asPlayed).map((p) => ({ t: p.t, v: read(p), game: p.game ?? null })),
   };
 }
 
