@@ -19,7 +19,7 @@
 @media (max-width: 760px) { .waiting { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); width: auto; } }
 
 /* A download on its card, in place of the buttons (components/change/DownloadProgress.tsx). */
-.dl-run { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px 12px; margin-top: 4px; padding: 10px 0 0; border-top: 1px solid var(--line); }
+.dl-now { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px 12px; margin-top: 4px; padding: 10px 0 0; border-top: 1px solid var(--line); }
 .dl-words { margin: 0; font-size: 13px; }
 .dl-size { grid-column: 2; color: var(--text-2); font-size: 13px; }
 .dl-stop { grid-column: 3; grid-row: 1; }

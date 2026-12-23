@@ -100,7 +100,7 @@ describe("Share a report", () => {
     fireEvent.change(box, { target: { value: "I want to post on Reddit for help with my crashes" } });
     fireEvent.keyDown(box, { key: "Enter" });
     const offer = await screen.findByRole("button", { name: "Share a report…" }, { timeout: 4000 });
-    expect(screen.getByText("Press Share a report below.")).toBeTruthy();
+    expect(offer.closest(".msg")!.querySelector(".answer-list li")!.textContent).toBe("Press Share a report below.");
     fireEvent.click(offer);
     expect(await preview(screen.getByRole("dialog", { name: "Share a report" }))).toContain("### Parts");
   });

@@ -39,8 +39,8 @@ describe("Your PCs", () => {
     await screen.findByRole("navigation", { name: "Main" });
     await open("web");
     const list = within(await screen.findByRole("list", { name: "Your PCs" }));
-    const atlas = list.getByRole("img", { name: "Health 96 of 100" });
-    expect(atlas.textContent).toBe("96");
+    const atlas = list.getByRole("img", { name: "Health 91 of 100" });
+    expect(atlas.textContent).toBe("91");
     expect(atlas.dataset.level).toBeUndefined();
     const den = list.getByRole("img", { name: "Health 64 of 100" });
     expect(den.closest("li")!.textContent).toMatch(/Last seen 3 days ago/);

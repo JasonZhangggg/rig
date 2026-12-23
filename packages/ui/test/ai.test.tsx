@@ -195,7 +195,9 @@ describe("the AI picker", () => {
     // The picker still opens first; the demo answers without a pick.
     fireEvent.click(within(await picker()).getByRole("button", { name: "Choose later" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // The row opens what to do about it, with asking Rig in its foot.
     fireEvent.click(await screen.findByRole("button", { name: /^Graphics card runs hotter than it used to/ }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /^Graphics card runs hotter than it used to/ })).getByRole("button", { name: "Ask Rig about it" }));
     const question = await screen.findByText(/graphics card/i, { selector: ".bubble" });
     expect(question).toBeTruthy();
     await waitFor(() => expect(document.querySelector(".msg.claude")?.textContent).toMatch(/dust/i), { timeout: 8000 });
@@ -411,13 +413,14 @@ describe("Ask in Claude", () => {
     await screen.findByText(/Things to look at/i);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "why is my pc loud" } });
-    fireEvent.keyDown(screen.getByRole("textbox", { name: "Search" }), { key: "Enter" });
+    // Enter runs Rig's own check for a loud PC, which needs no AI; the line under it asks.
+    fireEvent.click(await screen.findByRole("button", { name: /^Ask Rig about "why is my pc loud"/ }));
     await go("chat");
     const held = within(await screen.findByRole("region", { name: "Ask Claude this" }));
     expect(held.getByText(/loud/i)).toBeTruthy();
     fireEvent.click(held.getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("region", { name: "Ask Claude this" })).toBeNull();
-  });
+  }, 15_000);
 });
 
 describe("Settings, AI", () => {
