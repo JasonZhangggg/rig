@@ -201,6 +201,8 @@ export interface SettingsPC { kind: "tower" | "laptop"; memoryGb?: number; os?: 
 
 /** Policies only Windows Enterprise and Education follow, by the recipe that sets them. */
 const ENTERPRISE_ONLY = new Set(["consumerFeatures", "lockScreen"]);
+/** Settings for parts of Windows that Windows 10 doesn't have. */
+const ELEVEN_ONLY = new Set(["taskbarAlignment", "widgets", "startLayout", "startRecommendations", "endTaskOnTaskbar", "classicContextMenu", "explorerHomeGallery", "settingsHome", "batteryPercent", "recall"]);
 /** Processors from before Copilot+ PCs, which Recall needs. One Rig doesn't know counts as able to have it. */
 const BEFORE_COPILOT = /\bi[3579]-\d|\bRyzen(?:\(TM\))? (?:Threadripper |[3579] )(?:PRO )?\d{4}|\bXeon\b|\bPentium\b|\bCeleron\b/i;
 
@@ -210,6 +212,7 @@ export function settingMisfit(step: RecipeStep, pc: SettingsPC): string | null {
   if (no) return no;
   const leaves = Object.values(step.params)[0] !== RECIPES.find((r) => r.id === step.id)?.windows;
   if (leaves && ENTERPRISE_ONLY.has(step.id) && pc.os && !/enterprise|education|ltsc/i.test(pc.os)) return "Only Windows Enterprise and Education follow it";
+  if (leaves && ELEVEN_ONLY.has(step.id) && /\bWindows 10\b/i.test(pc.os ?? "")) return "Only Windows 11 has it";
   if (step.id === "recall" && pc.cpu && BEFORE_COPILOT.test(pc.cpu)) return "Only Copilot+ PCs have it";
   return null;
 }

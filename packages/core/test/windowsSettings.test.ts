@@ -214,6 +214,15 @@ describe("the page's rows", () => {
     // Nor does a set count it as still to change.
     expect(setRows(null, old).find((x) => x.set.id === "usual")!.todo.map((x) => x.id)).not.toContain("consumerFeatures");
   });
+  it("leave out what only Windows 11 has on Windows 10", () => {
+    const rows = (os: string) => settingGroups(null, { kind: "tower", os }).flatMap((g) => g.rows).filter(settingApplies).map((x) => x.recipe.id);
+    for (const id of ["taskbarAlignment", "widgets", "endTaskOnTaskbar", "classicContextMenu", "startLayout"]) {
+      expect(rows("Windows 10 Pro"), id).not.toContain(id);
+      expect(rows("Windows 11 Pro"), id).toContain(id);
+    }
+    expect(rows("Windows 10 Pro")).toContain("fileExtensions");
+    expect(settingGroups(null, { kind: "tower", os: "Windows 10 Home" }, "taskbar alignment")[0].rows[0].misfit).toBe("Only Windows 11 has it");
+  });
   // TRIM's and Hibernation's lines read "read DisableDeleteNotification first, and offer on only when it's off".
   it("never show the person what's written for the chat", () => {
     for (const x of SETTING_RECIPES) expect(x.when, x.id).not.toMatch(/\bread \S+ (first|before)|\boffer (it|on|off)\b|before saying|before proposing/i);
