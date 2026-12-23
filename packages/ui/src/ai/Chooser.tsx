@@ -350,7 +350,7 @@ export function ClaudeCodeSetup({ store, state, lead }: { store: AiStore; state:
           {picking && <ClaudePath store={store} chosen={installed && s.chosen} onDone={() => setPicking(false)} />}
           {failed && s?.state === "missing" && <p className="callout warn">{failed}</p>}
         </Check>
-        <Check n={2} done={!s ? null : ready} title={ready ? `Signed in${s.account ? ` with your ${s.account}` : ""}` : s?.state === "signed-out" ? "Not signed in yet" : "Signed in"}>
+        <Check n={2} done={!s ? null : ready} title={ready ? `Signed in${s.account ? ` with your ${s.account}` : ""}` : s?.state === "signed-out" ? "Not signed in yet" : "Sign in"}>
           {s?.state === "signed-out" && (
             <>
               <p className="ai-hint" role="status">{watching === "sign-in" ? "Finish signing in in the window that opened. Rig notices on its own." : "Signing in happens in Claude Code itself. Rig never sees it."}</p>

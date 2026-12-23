@@ -120,7 +120,7 @@
   .mv-scrim { padding: 0; }
   .mv { height: 100%; border-radius: 0; }
   .mv-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .mv-rail { max-height: 40vh; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .mv-rail { max-height: calc(40vh / var(--z)); padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
   .mv-diagrams { flex-direction: row; gap: 14px; overflow-x: auto; scrollbar-width: none; }
   .mv-diagrams li { flex: none; }
   .mv-diagrams button { height: 32px; padding: 0 2px; font-size: 13px; white-space: nowrap; }

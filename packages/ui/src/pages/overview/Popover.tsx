@@ -1,12 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { pageZoom } from "../../appearance";
 import { useScrollFade } from "../../components/scrollFade";
 
 const MARGIN = 12;
 const focusable = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** The page's CSS zoom from Settings > Text size: rects come back zoomed, while the panel's own top and left are zoomed again. */
-const zoomOf = (el: Element) => (el as Element & { currentCSSZoom?: number }).currentCSSZoom ?? (parseFloat(getComputedStyle(document.documentElement).zoom) || 1);
 
 /**
  * A panel beside the control that opened it, on the body so no tile clips it, following the control as it moves.
@@ -22,7 +20,7 @@ export function Popover({ anchor, label, onClose, children, width = 360 }: { anc
   useLayoutEffect(() => {
     let last = "", frame = 0;
     const place = () => {
-      const z = zoomOf(document.body);
+      const z = pageZoom();
       const vw = window.innerWidth / z, vh = window.innerHeight / z;
       if (vw < 560) {
         if (last !== "sheet") { last = "sheet"; setSheet(true); setPos(null); }

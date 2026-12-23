@@ -1,3 +1,4 @@
+import { pageZoom } from "../../appearance";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type MutableRefObject, type PointerEvent, type ReactNode, type RefObject, type SVGProps } from "react";
 import { findReadings, limitName, machineWord, sensorGroups, type PartsView, type Recorded, type RecordedPoint, type SensorType, type Limits } from "@rig/core";
 import { useScrub, useTip, type TipContent } from "../../components/Tip";
@@ -421,10 +422,10 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
     const lane = (e.target as Element).closest?.<HTMLElement>(".ln-lane");
     const r = (lane ?? e.currentTarget).getBoundingClientRect();
     const top = lane?.querySelector(".ln-svg")?.getBoundingClientRect().top ?? r.top;
-    const px = e.clientX - r.left - pad.l;
+    const z = pageZoom(), px = (e.clientX - r.left) / z - pad.l;
     const v = view.current;
     setOver(lane ? Number(lane.dataset.li) : null);
-    if (px >= 0 && px <= iw) { onCursor(v.t0 + (px / iw) * (v.t1 - v.t0)); setPt({ x: px, y: e.clientY - top }); }
+    if (px >= 0 && px <= iw) { onCursor(v.t0 + (px / iw) * (v.t1 - v.t0)); setPt({ x: px, y: (e.clientY - top) / z }); }
   };
 
   // Readings further apart than a few of their usual steps (the PC was off or asleep) leave a gap.

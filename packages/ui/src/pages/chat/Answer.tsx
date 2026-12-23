@@ -241,6 +241,9 @@ function ListView({ list: b, inner, ...line }: { list: List; inner?: boolean; li
   return b.kind === "ul" ? <ul className={cls}>{items}</ul> : <ol className={cls} start={b.start && b.start !== 1 ? b.start : undefined}>{items}</ol>;
 }
 
+/** A cell this short, like a date or a time, stays on one line; the table scrolls sideways rather than breaking it. */
+const ONE_LINE_CHARS = 14;
+
 /**
  * An answer from Rig, drawn as paragraphs, lists, tables and code. With `board`, names on the PC's board show it there.
  * `live` while it's being written in front of the person, so new words fade in.
@@ -257,7 +260,7 @@ export function Answer({ text, live, board, pages }: Points & { text: string; li
             <div key={i} className="answer-table" role="region" aria-label="Table" tabIndex={0}>
               <table>
                 <thead><tr>{b.head.map((c, k) => <th key={k} scope="col" style={{ textAlign: b.align[k] }}><Line text={c} {...line} /></th>)}</tr></thead>
-                <tbody>{b.rows.map((r, n) => <tr key={n}>{r.map((c, k) => <td key={k} style={{ textAlign: b.align[k] }}><Line text={c} {...line} /></td>)}</tr>)}</tbody>
+                <tbody>{b.rows.map((r, n) => <tr key={n}>{r.map((c, k) => <td key={k} className={c.length <= ONE_LINE_CHARS ? "is-short" : undefined} style={{ textAlign: b.align[k] }}><Line text={c} {...line} /></td>)}</tr>)}</tbody>
               </table>
             </div>
           );

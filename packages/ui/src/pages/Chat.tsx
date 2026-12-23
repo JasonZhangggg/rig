@@ -1,6 +1,6 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { CHAT_TURNS, chatTitle, cleanAdminReads, cleanAskContext, cleanAttachments, makerLinks, makerUrl, type Attachment, type ChatMessage, type MakerLink } from "@rig/core";
-import { useActions, useAppSelector, useData, useStillPC, useTempText } from "../state";
+import { chatKey, useActions, useAppSelector, useData, useStillPC, useTempText, useUI } from "../state";
 import { dateText } from "../dateText";
 import { RecordingCard } from "./logs/RecordingCard";
 import { TestCard } from "./chat/TestCard";
@@ -18,7 +18,7 @@ import { Answer, Line, pagesOf, plainAnswer } from "./chat/Answer";
 import { CopyButton } from "../components/Copy";
 import { useBoardLinks, type BoardLinks } from "./board/boardStage";
 import { Activity, Thinking } from "./chat/Activity";
-import { ProposalCard } from "./chat/ProposalCard";
+import { ProposalCard, toComposer } from "./chat/ProposalCard";
 import { AttachmentChips } from "./chat/AttachmentChips";
 import { AdminReadCard } from "./chat/AdminReadCard";
 import { CheckBack, CheckBackCards, WatchCard } from "./chat/WatchCard";
@@ -26,7 +26,7 @@ import { PlanCard } from "./chat/PlanCard";
 import { AskInClaude } from "./chat/AskInClaude";
 import { AiFix } from "./chat/AiFix";
 import { AiWith } from "../ai/AiNeeded";
-import { reducedMotion } from "../appearance";
+import { pageZoom, reducedMotion } from "../appearance";
 import { useAi } from "../ai/store";
 import { useScrollFade } from "../components/scrollFade";
 import { ComputerCards, DrivingBar } from "./chat/PermissionCard";
@@ -34,11 +34,16 @@ import { OpensOutside } from "../manuals/ManualOutline";
 
 /** Ask, as its own page or, with `panel`, beside another page (components/AskPanel.tsx). Both show the same chat. */
 export function Chat({ panel = false }: { panel?: boolean }) {
-  return useAi().state.mode === "mcp" ? <AskInClaude /> : <AskRig panel={panel} />;
+  const { chat, chatId } = useData("chat", "chatId");
+  const { reading } = useUI();
+  const mcp = useAi().state.mode === "mcp";
+  // A past chat can be read whichever way Rig's AI runs now.
+  return mcp && !(chat.length && reading === chatKey({ chat, chatId })) ? <AskInClaude /> : <AskRig panel={panel} read={mcp} />;
 }
 
-function AskRig({ panel }: { panel: boolean }) {
-  const { client, clearChat, openChat } = useActions();
+/** `read`: a past chat, only to read, since questions go to the person's Claude app now. */
+function AskRig({ panel, read }: { panel: boolean; read: boolean }) {
+  const { client, clearChat, openChat, set } = useActions();
   const pc = useStillPC();
   const data = useData("answering", "chat", "chatId", "chats", "chatsRead", "away", "answered");
   const starters = useStarters();
@@ -55,7 +60,7 @@ function AskRig({ panel }: { panel: boolean }) {
   const watchIds = data.chat.flatMap((m) => (m.watch ? [m.watch.id] : [])).join(" ");
   const shownWatches = useMemo(() => new Set(watchIds.split(" ").filter(Boolean)), [watchIds]);
   // Leaving a chat Rig is still answering in keeps what it was allowed there: it isn't done.
-  const startOver = () => { if (chatId && !data.answering) client.computer?.forget(chatId); clearChat(); box.current?.focus(); };
+  const startOver = () => { if (chatId && !data.answering) client.computer?.forget(chatId); clearChat(); box.current?.focus({ preventScroll: true }); if (!panel) window.scrollTo(0, 0); };
   const closePast = useCallback(() => setPast(false), []);
   const openAll = () => setPast(true);
   // When this chat was, over its first message, unless it's from today.
@@ -105,7 +110,12 @@ function AskRig({ panel }: { panel: boolean }) {
               <button type="button" className="f-link" onClick={() => void openChat(other.id)}>Open it</button>
             </p>
           )}
-          <Composer ref={box} big={empty} />
+          {read ? (
+            <p className="other-chat">
+              <span>Rig's AI runs in your Claude app now, so this chat is only to read.</span>
+              <button type="button" className="f-link" onClick={() => set({ reading: null })}>Ask in Claude</button>
+            </p>
+          ) : <Composer ref={box} big={empty} narrow={panel} />}
         </div>
         {empty && data.chatsRead && (
           <div className="chat-start">
@@ -153,7 +163,7 @@ function useHandOff(empty: boolean): [boolean, (on: boolean) => void, () => void
     if (empty || was == null) return;
     const el = document.querySelector<HTMLElement>(".chat-composer");
     if (!el || typeof el.animate !== "function") return;
-    el.animate([{ transform: `translateY(${was - el.getBoundingClientRect().top}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+    el.animate([{ transform: `translateY(${(was - el.getBoundingClientRect().top) / pageZoom()}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
   }, [empty]);
   const glide = () => { from.current = document.querySelector(".chat-composer")?.getBoundingClientRect().top ?? null; };
   // A question that didn't go out, like one held while Rig's AI isn't set up, leaves the box where it is.
@@ -374,11 +384,13 @@ function Acts({ m, last, copy }: { m: ChatMessage; last: boolean; copy: string |
   const { answering } = useData("answering");
   const again = last && !answering && !changed(m);
   if (!copy && !again) return null;
+  // The button goes as the new answer starts, so the keyboard moves to the message box.
+  const askAgain = () => { retry(m.id); toComposer(); };
   return (
     <div className="msg-acts">
-      {again && (m.error || m.stopped) && <button type="button" className="btn sm" onClick={() => retry(m.id)}><Again />Try again</button>}
+      {again && (m.error || m.stopped) && <button type="button" className="btn sm" onClick={askAgain}><Again />Try again</button>}
       {copy && <CopyButton icon text={copy} what="Rig's answer" className="btn ghost sm msg-act" />}
-      {again && !m.error && !m.stopped && <button type="button" className="btn ghost sm msg-act" aria-label="Try again" title="Try again" onClick={() => retry(m.id)}><Again /></button>}
+      {again && !m.error && !m.stopped && <button type="button" className="btn ghost sm msg-act" aria-label="Try again" title="Try again" onClick={askAgain}><Again /></button>}
       {m.at && <time className="msg-time" dateTime={new Date(m.at).toISOString()}>{time(m.at)}</time>}
     </div>
   );
@@ -401,7 +413,7 @@ function Yours({ m, about, files, isNew }: { m: ChatMessage; about: string[]; fi
   const editing = draft !== null;
   useEffect(() => { const t = field.current; if (editing && t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, [editing]);
   const close = () => { setDraft(null); requestAnimationFrame(() => pencil.current?.focus()); };
-  const send = () => { if (!draft?.trim() || answering) return; setDraft(null); resend(m.id, draft); };
+  const send = () => { if (!draft?.trim() || answering) return; setDraft(null); resend(m.id, draft); toComposer(); };
   const made = useAppSelector((c) => editing && c.data.chat.slice(c.data.chat.findIndex((x) => x.id === m.id) + 1).some(changed), Object.is);
   return (
     <>

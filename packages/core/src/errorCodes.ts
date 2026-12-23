@@ -7,7 +7,7 @@ import { problemWords } from "./devices";
 import { stepsFor } from "./helpSteps";
 import type { HelpLink, IssueStep, PC } from "./model";
 
-type Group = "update" | "files" | "online" | "space" | "drive" | "access" | "busy" | "upgrade" | "app" | "activation" | "printer";
+type Group = "update" | "files" | "online" | "space" | "drive" | "access" | "busy" | "upgrade" | "app" | "activation" | "printer" | "graphics";
 
 const link = (label: string, go: HelpLink["go"], more: Partial<HelpLink> = {}): HelpLink => ({ label, go, ...more });
 const repair: IssueStep = { id: "repair", title: "Have Windows repair its own files", detail: "Repair the store first, then the system files. Nothing of yours changes.", open: link("Repair Windows", "safety", { detail: "repair" }) };
@@ -42,6 +42,11 @@ const STEPS: Record<Group, IssueStep[]> = {
   activation: [
     { id: "trouble", title: "Run Windows' own activation check", detail: "Open Settings, System, Activation and choose Troubleshoot. After a new motherboard, pick I changed hardware on this device recently." },
     net,
+  ],
+  graphics: [
+    { id: "driver", title: "Put the graphics driver in fresh", detail: "Or go back to the one before, if this began after an update.", open: link("See the graphics card", "pc", { part: "gpu", tab: "specs" }) },
+    { id: "clock", title: "Take off any overclock", detail: "Set the card back to how it came. A power limit that's raised counts too." },
+    { id: "heat", title: "Look at how hot it gets", detail: "Rig shows the card's temperature while the game ran.", open: link("See Logs", "logs") },
   ],
   printer: [{ id: "printer", title: "Look at the printer", detail: "Rig shows each printer, its driver and a stuck queue.", open: link("See printers", "devices", { detail: "printers" }) }, again],
 };
@@ -87,9 +92,16 @@ const CODES: Record<number, [string, Group]> = {
   0xc004f074: ["Windows couldn't reach the server that activates it", "activation"],
   0xc004f211: ["Windows was activated on other hardware", "activation"],
   0x803f7001: ["Windows has no valid license on this PC", "activation"],
+  0xef: ["A part of Windows it can't run without stopped, so it crashed", "files"],
+  0x887a0005: ["The graphics card stopped answering, or its driver restarted", "graphics"],
+  0x887a0006: ["The graphics card froze on what the app sent it", "graphics"],
+  0x887a0007: ["The graphics driver restarted while the app was using it", "graphics"],
   0x11b: ["Windows couldn't connect to a shared printer", "printer"],
   0x709: ["Windows couldn't use or set that printer", "printer"],
 };
+
+/** The names people paste for some of those codes. The blue screens' own names are in stopCodes. */
+const NAMES: Record<string, number> = { CRITICAL_PROCESS_DIED: 0xef, DXGI_ERROR_DEVICE_REMOVED: 0x887a0005, DXGI_ERROR_DEVICE_HUNG: 0x887a0006, DXGI_ERROR_DEVICE_RESET: 0x887a0007 };
 
 const POINTS: Record<StopGroup, string> = {
   hardware: "It points at the hardware: an overclock or memory speed that isn't steady, or a failing part.",
@@ -106,8 +118,11 @@ const hex = (n: number) => `0x${n.toString(16).toUpperCase()}`;
 
 /** The code in what someone typed or pasted, whichever kind it is, or null when there's none. */
 export function codeIn(q: string): string | null {
-  const named = Object.entries(stopCodes).find(([, c]) => new RegExp(`\\b${c.name}\\b`, "i").test(q.replace(/[\s-]+/g, "_").replace(/^_+|_+$/g, "")));
-  if (named) return `stop:${hex(Number(named[0]))}`;
+  const said = q.replace(/[\s-]+/g, "_").replace(/^_+|_+$/g, "");
+  // The longest name in it: "Stop code: DRIVER_IRQL_NOT_LESS_OR_EQUAL" also holds IRQL_NOT_LESS_OR_EQUAL.
+  const [name, id] = [...Object.entries(stopCodes).map(([n, c]) => [c.name, `stop:${hex(Number(n))}`] as const), ...Object.entries(NAMES).map(([w, n]) => [w, `win:${hex(n)}`] as const)]
+    .filter(([w]) => new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`, "i").test(said)).sort((a, b) => b[0].length - a[0].length)[0] ?? [];
+  if (name && id) return id;
   const h = /\b0x([0-9a-f]{1,8})\b/i.exec(q) ?? /\b([89ac][0-9a-f]{7})\b/i.exec(q);
   if (h) {
     const n = parseInt(h[1], 16);

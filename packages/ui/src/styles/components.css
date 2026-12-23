@@ -182,7 +182,7 @@
 .sh-menu.up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom left; }
 /* A menu is never wider than the screen, and one whose button sits near the left edge hangs from that button's left
    edge instead (fitMenu in modal.ts), so its words start on the screen. */
-.sh-menu { max-width: calc(100vw - 16px); }
+.sh-menu { max-width: calc(100vw / var(--z) - 16px); }
 .sh-menu[data-side="start"] { left: 0; right: auto; transform-origin: top left; }
 .sh-menu > button,
 .sh-menu > a {
@@ -226,9 +226,9 @@
 kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: var(--text-3); font: 500 11px/16px var(--font); text-align: center; white-space: nowrap; }
 
 /* ---------- Command palette. It opens instantly on purpose: no motion. ---------- */
-.palette-scrim { position: fixed; inset: 0; z-index: 60; display: grid; justify-items: center; align-items: start; padding-top: 14vh; background: var(--scrim); }
+.palette-scrim { position: fixed; inset: 0; z-index: 60; display: grid; justify-items: center; align-items: start; padding-top: calc(14vh / var(--z)); background: var(--scrim); }
 .palette {
-  width: min(640px, calc(100vw - 32px)); max-height: 68vh; display: flex; flex-direction: column; overflow: hidden;
+  width: min(640px, calc(100vw / var(--z) - 32px)); max-height: calc(68vh / var(--z)); display: flex; flex-direction: column; overflow: hidden;
   border-radius: var(--r-dialog); background: var(--raised, var(--surface));
   box-shadow: var(--shadow-dialog);
 }
@@ -284,8 +284,9 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .pal-foot > span:last-child { margin-left: auto; }
 .palette kbd { min-width: 20px; height: 20px; padding: 0 5px; border: 0; border-radius: 5px; background: var(--sel); color: var(--text-2); font: 500 11px/20px var(--font); }
 .pal-foot kbd + kbd { margin-left: -2px; }
-/* Keys mean nothing on a touch screen. */
+/* Keys mean nothing on a touch screen, and have no room in a very narrow window. */
 @media (pointer: coarse) { .pal-foot { display: none; } }
+@media (max-width: 480px) { .pal-foot { display: none; } }
 
 /* ---------- Review sheet and toast ---------- */
 .scrim { container: page / inline-size; position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
@@ -293,12 +294,12 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 @starting-style { .scrim { opacity: 0; } }
 /* The page keeps its scrollbar's gutter while a layer is open (base.css), and inset: 0 stops short of it: the full
    window's width dims that strip too. */
-:is(.scrim, .palette-scrim) { width: 100vw; }
+:is(.scrim, .palette-scrim) { width: calc(100vw / var(--z)); }
 /* Every dialog is the same three parts: a head (a small grey line, the question as its title, one line about it),
    the body, and a foot with its buttons on the right, the main one last. A dialog is a warm-white card, rounder than
    the cards on the page, with no hairline around it: its shadow lifts it. */
 .sheet {
-  width: min(560px, 100%); max-height: 90vh; overflow: auto; border-radius: var(--r-dialog); background: var(--raised, var(--surface));
+  width: min(560px, 100%); max-height: calc(90vh / var(--z)); overflow: auto; border-radius: var(--r-dialog); background: var(--raised, var(--surface));
   box-shadow: var(--shadow-dialog);
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
@@ -352,8 +353,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 
 /* "Can it run a game?": the name field, then the parts in rows. The sheet hangs from near the top, as Ask Rig's does,
    so the field stays put while the answer grows under it. */
-.scrim:has(.cr-sheet) { place-items: start center; padding-top: clamp(20px, 11vh, 120px); }
-.sheet.cr-sheet { max-height: calc(100dvh - clamp(20px, 11vh, 120px) - 20px); }
+.scrim:has(.cr-sheet) { place-items: start center; padding-top: clamp(20px, calc(11vh / var(--z)), 120px); }
+.sheet.cr-sheet { max-height: calc(100dvh / var(--z) - clamp(20px, calc(11vh / var(--z)), 120px) - 20px); }
 .cr-form { display: flex; gap: 8px; align-items: center; }
 .cr-form .input { flex: 1; min-width: 0; }
 .cr-sheet .row-fig b { font-size: 14px; font-weight: 500; }
@@ -395,7 +396,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 @keyframes cr-row { from { opacity: 0; transform: translateY(6px); } }
 .cr-lv { display: none; }
 .cr-lv.look { color: var(--look-text); }
-@media (max-width: 760px) { .scrim:has(.cr-sheet) { padding-top: 12px; } .sheet.cr-sheet { max-height: calc(100dvh - 32px); } }
+@media (max-width: 760px) { .scrim:has(.cr-sheet) { padding-top: 12px; } .sheet.cr-sheet { max-height: calc(100dvh / var(--z) - 32px); } }
 @media (max-width: 860px) {
   .cr-sheet .row { grid-template-columns: minmax(0, 1fr) auto; }
   .cr-sheet .row-acts { margin-left: 12px; }
@@ -428,7 +429,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
   background: var(--raised, var(--surface)); color: var(--text); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg); font-size: 13px;
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
-.toast { width: max-content; max-width: min(560px, calc(100vw - 32px)); }
+.toast { width: max-content; max-width: min(560px, calc(100vw / var(--z) - 32px)); }
 .toast > span { line-height: 1.45; }
 /* With no button its words get the same room on both sides. */
 .toast:not(:has(.btn)) { padding-right: 18px; }
@@ -473,7 +474,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 /* A new version of Rig is ready: a small card in the corner that never covers the page or takes focus. It sits under
    a dialog's scrim (50), since a dialog makes it inert and it would otherwise hide the dialog's own buttons. */
 .update-notice {
-  position: fixed; z-index: 45; right: 20px; bottom: max(20px, env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 40px));
+  position: fixed; z-index: 45; right: 20px; bottom: max(20px, env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw / var(--z) - 40px));
   display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 14px; border: 0; border-radius: var(--r-card);
   background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-md);
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
@@ -485,7 +486,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .update-notice-text p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
 .update-notice-actions { display: flex; justify-content: flex-end; gap: 8px; }
 /* Safe Mode at the next start: at the top, so it never sits on the update notice, and wide enough for its card once opened. */
-.safe-mode-notice { top: 20px; bottom: auto; width: min(460px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow-y: auto; }
+.safe-mode-notice { top: 20px; bottom: auto; width: min(460px, calc(100vw / var(--z) - 40px)); max-height: calc(100vh / var(--z) - 40px); overflow-y: auto; }
 @media (prefers-reduced-motion: reduce) {
   .sh-menu { transition: opacity 150ms var(--ease-out) !important; }
   .toast { transition: opacity 200ms var(--ease-out) !important; }
@@ -761,6 +762,9 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 /* At this size a struck word is heavy: the old value steps back in grey, and the arrow says which way it went. */
 .cc-readback-values .cc-before { color: var(--text-3); text-decoration: none; }
 .cc-readback-values .cc-arrow { font-size: 20px; }
+/* Words, not a figure: at figure size they'd be cut short, so they read in full at the card's own size. */
+.cc-readback-values.is-words { flex-wrap: wrap; gap: 0 6px; min-width: 0; font: 500 14px/1.5 var(--font); overflow-wrap: anywhere; }
+.cc-readback-values.is-words .cc-arrow { font-size: inherit; }
 .cc-undone { display: grid; gap: 10px; }
 .cc-undone p { margin: 0; }
 @media (hover: hover) and (pointer: fine) { .cc-fold summary:hover { color: var(--text); } }
@@ -980,8 +984,8 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .sr-preview-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .sr-preview-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .sr-preview-head .faint { font-size: 12px; }
-.sr-preview { flex: 1; min-height: 320px; max-height: min(56vh, 520px); margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text); font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.sr-preview { flex: 1; min-height: 320px; max-height: min(calc(56vh / var(--z)), 520px); margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text); font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
 .sr-wait { display: grid; place-items: center; font: inherit; color: var(--text-3); }
 @media (hover: hover) and (pointer: fine) { .sr-opt:hover { background: var(--surface-2); } .sr-private .sr-opt:hover { background: color-mix(in srgb, var(--good) 10%, transparent); } }
-@media (max-width: 760px) { .sr-body { grid-template-columns: minmax(0, 1fr); } .sr-preview { min-height: 220px; max-height: 40vh; } }
+@media (max-width: 760px) { .sr-body { grid-template-columns: minmax(0, 1fr); } .sr-preview { min-height: 220px; max-height: calc(40vh / var(--z)); } }
 .lg-head-acts { display: flex; align-items: center; gap: 8px; }

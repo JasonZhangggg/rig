@@ -11,7 +11,7 @@ import { SettingsNav } from "../pages/settings/SettingsNav";
 import { alertRows, FINDING } from "../pages/shared";
 import { isDone, useDone } from "../pages/overview/done";
 import { pointerLed } from "../nav";
-import { reducedMotion } from "../appearance";
+import { pageZoom, reducedMotion } from "../appearance";
 import { useScrollFade } from "./scrollFade";
 import { useWaitingCount } from "./Waiting";
 
@@ -260,12 +260,12 @@ function placeInk(list: HTMLElement, ink: HTMLElement, glide: boolean) {
   const row = list.querySelector<HTMLElement>('.fp-group .fp-item[aria-current="page"]');
   if (!row) { delete list.dataset.ink; return; }
   // Read to the fraction of a pixel, so the fill sits exactly under the row at any text size.
-  const r = row.getBoundingClientRect(), box = list.getBoundingClientRect();
+  const r = row.getBoundingClientRect(), box = list.getBoundingClientRect(), z = pageZoom();
   list.dataset.ink = "";
   ink.style.transition = glide ? "" : "none";
-  ink.style.transform = `translate(${r.left - box.left + list.scrollLeft}px, ${r.top - box.top + list.scrollTop}px)`;
-  ink.style.width = `${r.width}px`;
-  ink.style.height = `${r.height}px`;
+  ink.style.transform = `translate(${(r.left - box.left) / z + list.scrollLeft}px, ${(r.top - box.top) / z + list.scrollTop}px)`;
+  ink.style.width = `${r.width / z}px`;
+  ink.style.height = `${r.height / z}px`;
 }
 
 /**

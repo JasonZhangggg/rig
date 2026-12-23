@@ -32,7 +32,10 @@ export function WebLink({ at, words }: { at: WebUrl; words?: string }) {
 
 function LinkAsk({ at, onClose }: { at: WebUrl; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLHeadingElement>(null);
   useModal(box, true);
+  // The question takes focus, so a screen reader starts with it and the first Tab lands on the address's own Copy.
+  useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); onClose(); } };
     document.addEventListener("keydown", key, true);
@@ -42,7 +45,7 @@ function LinkAsk({ at, onClose }: { at: WebUrl; onClose: () => void }) {
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sheet link-ask" role="dialog" aria-modal="true" aria-labelledby="link-ask-h" aria-describedby="link-ask-p">
         <div className="sheet-head">
-          <h2 id="link-ask-h">Open {at.host}?</h2>
+          <h2 id="link-ask-h" ref={head} tabIndex={-1} className="plain-h">Open {at.host}?</h2>
           <p id="link-ask-p" className="muted">Rig didn't read this page for its answer, so check the address first.</p>
         </div>
         <p className="link-ask-url"><code>{at.url}</code><CopyButton icon text={at.url} what="the address" className="btn ghost sm msg-act" /></p>

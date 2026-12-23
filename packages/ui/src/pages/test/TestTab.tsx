@@ -5,7 +5,7 @@
 
 import { memo, useState } from "react";
 import {
-  graphicsWord, offHeadline, TEST_MINUTES, mbps, resultLine, resultLook, secondsText, targetWords, testCost, testableDrives, testTitle,
+  graphicsWord, offHeadline, TEST_MINUTES, mbps, resultLine, resultLook, secondsText, testCost, testableDrives, testTitle,
   type DiskSpeeds, type DiskTestResult, type DriveMap, type LoadTarget, type LoadTestResult, type Look, type PartVerdict, type PC, type RunningTest, type TestRequest, type TestResult, type TestView,
 } from "@rig/core";
 import { useActions, useAppSelector, useTemp, useTempText } from "../../state";
@@ -280,16 +280,15 @@ function LoadSetup({ hasGpu, busy, onStart }: { hasGpu: boolean; busy: boolean; 
   );
 }
 
-/** What a test does before it starts, in the shape of a change card's glance: what it does, how risky, what it costs. */
-export function TestGlance({ req }: { req: TestRequest }) {
+/** What a test does, on its card in the chat, laid out as the other cards there: a sentence or two, then how careful to be. */
+export function TestAsk({ req }: { req: TestRequest }) {
   const { kind } = useCard();
   const cost = testCost(req, kind);
   return (
-    <dl className="cc-glance pt-glance">
-      <div><dt>What it does</dt><dd>{req.kind === "disk" ? "Measures how fast the drive reads and writes." : `Works the ${targetWords(req.target, kind)} flat out and watches temperature, clock and fans.`}</dd></div>
-      <div><dt>How risky</dt><dd><span className="chip ok">Low</span> {cost.changes}</dd></div>
-      <div><dt>What it uses</dt><dd>{cost.uses}</dd></div>
-    </dl>
+    <>
+      <p className="cc-does">{req.kind === "disk" ? `Measures how fast the drive reads and writes. ${cost.uses}` : `${cost.uses} Rig watches temperature, clock and fans.`}</p>
+      <p className="cc-tags"><span className="chip ok">Low risk</span><span>{cost.changes}</span></p>
+    </>
   );
 }
 

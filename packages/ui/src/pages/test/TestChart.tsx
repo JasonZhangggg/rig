@@ -1,6 +1,7 @@
 // A load test's readings over its length: temperature against each part's limit, the clock it kept, and the power it
 // drew, one small chart each, stacked on the same time line. The processor is the quiet grey and the graphics card the
 // chart's blue, as everywhere in Rig. The moment a part reached its limit and slowed is marked across all three.
+import { pageZoom } from "../../appearance";
 import { useId, useMemo, useState, type PointerEvent } from "react";
 import { clockText, graphicsWord, secondsText, type LoadSample } from "@rig/core";
 import { useWidth } from "../logs/Lanes";
@@ -50,7 +51,7 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
   const near = at == null ? null : samples.reduce<LoadSample | null>((b, s) => (!b || Math.abs(s.s - at) < Math.abs(b.s - at) ? s : b), null);
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const s = ((e.clientX - r.left - LEFT) / plotW) * total;
+    const s = (((e.clientX - r.left) / pageZoom() - LEFT) / plotW) * total;
     setAt(s >= 0 && s <= total && samples.length ? s : null);
   };
 

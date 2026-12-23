@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ADMIN_READ_WORDS, adminReadLine, type AdminReadAsk } from "@rig/core";
+import { TechFold } from "../../components/change/Result";
 import { useActions } from "../../state";
 
 const Shield = () => (
@@ -32,13 +33,10 @@ export function AdminReadCard({ a, live }: { a: AdminReadAsk; live: boolean }) {
       </div>
       <div className="ar-body">
         <p className="ar-line"><Shield /><span>{adminReadLine(a.says)}</span></p>
-        <details className="ar-script">
-          <summary>Show what runs</summary>
-          <pre className="script-text">{a.script}</pre>
-        </details>
         {looking && <p className="faint ar-note" aria-live="polite">Choose Yes when Windows asks. Rig reads it once, then the answer goes on.</p>}
         {a.state === "done" && <p className="faint ar-note">Rig read it with admin rights. Nothing changed.</p>}
         {a.state === "failed" && <div className="callout warn" role="alert">{a.error ?? "Rig couldn't look with admin rights."}</div>}
+        <TechFold label="Show what runs"><pre className="script-text">{a.script}</pre></TechFold>
       </div>
       {waiting && (
         <div className="proposal-foot">

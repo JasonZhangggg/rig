@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent } from "react";
 import { dateText } from "../../dateText";
 import { findChats, type ChatSummary, type ChatWords } from "@rig/core";
-import { chatKey, useActions, useData, useMachineWord } from "../../state";
+import { useAi } from "../../ai/store";
+import { chatKey, useActions, useData, useMachineWord, useUI } from "../../state";
 import { DetailSheet } from "../../components/DetailSheet";
 
 const DAY = 864e5;
@@ -54,6 +55,9 @@ function ChatRows({ chats, found, onOpen, label, cur, setCur }: { chats: ChatSum
   const [act, setAct] = useState<Act | null>(null);
   const box = useRef<HTMLUListElement>(null);
   const here = chatKey(data);
+  // While questions go to the person's Claude app, the chat kept from before isn't on screen until it's opened.
+  const { reading } = useUI(), mcp = useAi().state.mode === "mcp";
+  const open = mcp && reading !== here ? null : here;
   // The chat Rig is answering in can't be deleted under it.
   const busy = data.answering ? (data.away ? chatKey(data.away) : here) : null;
   useEffect(() => {
@@ -97,7 +101,7 @@ function ChatRows({ chats, found, onOpen, label, cur, setCur }: { chats: ChatSum
   return (
     <ul className="past-rows" ref={box} aria-label={label} onKeyDown={onKey}>
       {chats.map((c) => (
-        <li key={c.id} data-id={c.id} className={c.id === here ? "is-open" : undefined} onFocus={() => setCur(c.id)}>
+        <li key={c.id} data-id={c.id} className={c.id === open ? "is-open" : undefined} onFocus={() => setCur(c.id)}>
           {act?.id === c.id && act.what === "delete" ? (
             <div className="past-ask" role="group" aria-label={`Delete “${c.title}”?`} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(c.id, "past-del"); } }}>
               <span>Delete this chat?</span>
@@ -112,10 +116,10 @@ function ChatRows({ chats, found, onOpen, label, cur, setCur }: { chats: ChatSum
             </form>
           ) : (
             <>
-              <button type="button" className="past-open" aria-current={c.id === here ? "true" : undefined} tabIndex={c.id === tabRow || (!cur && c === chats[0]) ? 0 : -1} onClick={() => onOpen(c.id)}>
+              <button type="button" className="past-open" aria-current={c.id === open ? "true" : undefined} tabIndex={c.id === tabRow || (!cur && c === chats[0]) ? 0 : -1} onClick={() => onOpen(c.id)}>
                 <b>{c.title}</b>
                 {found?.get(c.id) && <span className="past-found">{found.get(c.id)}</span>}
-                <span className="past-when">{c.id === here ? "Open now" : chatWhen(c.updatedAt)}</span>
+                <span className="past-when">{c.id === open ? "Open now" : chatWhen(c.updatedAt)}</span>
               </button>
               <span className="past-acts">
                 <button type="button" className="past-edit" aria-label={`Rename “${c.title}”`} title="Rename" tabIndex={c.id === tabRow ? 0 : -1} onClick={() => setAct({ id: c.id, what: "rename" })}><Pencil /></button>
