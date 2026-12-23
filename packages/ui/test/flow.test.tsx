@@ -57,7 +57,7 @@ describe("One verdict", () => {
     const top = list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && /warn|bad/.test(b.className))!;
     const title = top.querySelector("b")!.textContent!;
     location.hash = "pc";
-    const sub = await waitFor(() => { const p = document.querySelector(".pc-head .sub"); expect(p).toBeTruthy(); return p!; });
+    const sub = await waitFor(() => { const p = document.querySelector(".pc-line"); expect(p).toBeTruthy(); return p!; });
     expect(sub.textContent).not.toMatch(/Nothing is running hot/);
     expect(sub.textContent).toContain(title);
   });

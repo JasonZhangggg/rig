@@ -285,7 +285,7 @@ export class DemoClient implements RigClient {
   private disks = new Map<string, DiskSetupOp>();
   /** When Scan now last ran on each demo PC. */
   private scans = new Map<string, DemoScans>();
-  /** Defender's scan times in the demo PC's settings, the ones its Check for problems reads. */
+  /** Defender's scan times in the demo PC's settings, the ones its check-up reads. */
   private scanned(facts: SystemFacts, inv: Inventory, scans: DemoScans) {
     const { quickScanAt, fullScanAt } = demoCheckup(inv, scans, Date.now()).defender ?? {};
     if (facts.security?.defender) facts.security = { ...facts.security, defender: { ...facts.security.defender, quickScanAt, fullScanAt } };

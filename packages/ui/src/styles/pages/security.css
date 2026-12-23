@@ -25,7 +25,7 @@
 .safety-running { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 12px 16px 12px 20px; }
 .safety-running > span { display: grid; gap: 2px; font-size: 14px; }
 .safety > section > .restart-card { margin-bottom: 12px; }
-.safety-all[data-wait] { visibility: hidden; }
+.safety-all[data-wait] { min-height: 280px; }
 /* Hairlines drawn by each tile on its right and foot, cut off at the card's edge, so any number of columns works. */
 .safety-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .safety-tiles > li { box-shadow: 1px 0 0 var(--hair), 0 1px 0 var(--hair); }

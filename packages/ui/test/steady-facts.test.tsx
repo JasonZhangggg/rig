@@ -47,7 +47,7 @@ describe("a part said to run warm", () => {
     expect(row.textContent).not.toMatch(/running warm/);
     // The line over the tabs counts what the list marks.
     const marked = document.querySelectorAll(".part-list .part-look").length;
-    const sub = document.querySelector(".pc-head .sub")!.textContent!;
+    const sub = document.querySelector(".pc-line")!.textContent!;
     expect(marked).toBeGreaterThan(1);
     expect(sub).toMatch(new RegExp(`^${marked} things need a look\\.`));
   });

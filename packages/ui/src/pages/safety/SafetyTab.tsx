@@ -5,7 +5,7 @@
 // Windows' own repair tools (Repairs.tsx). A link from anywhere opens one with openDetail("safety", topic).
 
 import { memo, useRef, useState, type ReactNode } from "react";
-import { backupView, recoveryRows, safetyRows, SAFETY_LABEL, updatesHead, type RecoveryRow, type SafetyRow, type SafetyTopic, type SafetyView } from "@rig/core";
+import { backupView, pausedUntil, recoveryRows, safetyRows, SAFETY_LABEL, updatesHead, type RecoveryRow, type SafetyRow, type SafetyTopic, type SafetyView } from "@rig/core";
 import { askAbout } from "../../askAbout";
 import { Icon } from "../../components/common";
 import { DetailSheet, useDetail } from "../../components/DetailSheet";
@@ -74,7 +74,8 @@ export const SafetyTab = memo(function SafetyTab() {
           </ul>
         )}
       </section>
-      <section aria-labelledby="safety-all-h" className="safety-all" data-wait={hold || undefined}>
+      <section aria-labelledby={hold ? undefined : "safety-all-h"} className="safety-all" data-wait={hold || undefined}>
+        {!hold && <>
         <h2 id="safety-all-h" className="mt-h">Everything Rig checks</h2>
         <ul className="safety-tiles" aria-labelledby="safety-all-h">
           {tiles.map((t) => (
@@ -90,6 +91,7 @@ export const SafetyTab = memo(function SafetyTab() {
           <button type="button" className="btn sm safety-ask" onClick={() => ask(`Is ${pc.name} safe and up to date? Look at its Windows updates, virus protection, firewall, backup, restore points and drive encryption.`, { fresh: true })}><Icon d={askPath} />Ask Rig about these</button>
           <p className="faint">{!pc.security ? `Rig reads these with the rest of ${pc.name}'s settings, from the Rig app on it.` : checkup.state === "off" ? `What starts by itself, browser extensions and more show in the Rig app on ${pc.name}.` : "Rig only reads these. Any change asks you first."}</p>
         </div>
+        </>}
       </section>
       {open && open in SAFETY_LABEL && <Sheet topic={open as SafetyTopic} view={view} checkup={checkup} onClose={() => setOpen(null)} />}
     </div>
@@ -132,7 +134,7 @@ function Sheet({ topic, view, checkup, onClose }: { topic: SafetyTopic; view: Sa
   const said = row && <><p className="sf-say">{row.why}</p>{row.steps && <><h3 className="safety-sub">What to do</h3><p className="sf-say">{row.steps}</p></>}</>;
   const body = (): ReactNode => {
     switch (topic) {
-      case "updates": return <>{row?.state === "look" && !pc.security?.updates?.list && said}<WindowsUpdate /></>;
+      case "updates": return <>{row?.state === "look" && !(pc.security?.updates?.restartPending || pausedUntil(pc.security?.updates?.list)) && said}<WindowsUpdate /></>;
       case "antivirus": return <>{said}<DefenderPanel v={v} sec={pc.security} onScanned={checkup.again} /></>;
       case "firewall": case "encryption": return said;
       case "backup": return <Backups atStake={stake?.state === "unknown" ? "" : stake?.line ?? ""} />;

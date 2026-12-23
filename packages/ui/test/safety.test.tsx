@@ -46,7 +46,7 @@ describe("safe and up to date", () => {
     ]);
     expect(screen.getByText("Checked 5 minutes ago")).toBeTruthy();
     // My PC's own line stays on Parts, so two headlines never disagree.
-    expect(document.querySelector(".pc-head .sub")).toBeNull();
+    expect(document.querySelector(".pc-line")).toBeNull();
   }, 20_000);
 
   it("opens a row's detail in a sheet over the page, and gives the keyboard back when it closes", async () => {
