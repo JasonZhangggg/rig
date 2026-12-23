@@ -11,7 +11,7 @@ import { formatTemp, pcBuild, placeDrives, type CaseShape, type CoolerShape, typ
 import { reducedMotion } from "./appearance";
 import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
-import { mergeStatic } from "./merge3d";
+import { mergeStatic, setBack } from "./merge3d";
 import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
 import { makeHardDrive, makeM2Drive, makeSataDrive } from "./drives3d";
@@ -541,11 +541,8 @@ export function createScene(
         const mat = o.material as THREE.Material;
         if (partId !== "case" && !o.userData.noShadow && mat.opacity >= 0.5 && !mat.userData?.cutout) o.castShadow = true;
         o.receiveShadow = true;
-        // A face seen edge on is a sliver whose depth runs off steeply from one pixel to the next, and a dot of it can land
-        // in front of the solid panel it's behind: a case's back wore specks of the fan inside it. Each face inside the case
-        // is set back by as much as its depth changes over a pixel, so a sliver goes well behind and a face seen square
-        // doesn't move.
-        if (partId !== "case" && !mat.polygonOffset) { mat.polygonOffset = true; mat.polygonOffsetFactor = 1; mat.polygonOffsetUnits = 0; }
+        // Nothing inside shows through the case's solid panels, not even as a dot (the case sets its own inner pieces back).
+        if (partId !== "case") setBack(mat);
         if (!opts.noPick) state.pickables.push(o);
       }
     });

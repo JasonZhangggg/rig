@@ -619,7 +619,7 @@ function fanFrameGeometry(fw: number, fh: number, R: number, thick: number, size
  * so its faces have something to catch the light with; satin, not matte. Its color comes from its shape (vertexColors).
  */
 function frameMaterial(kit: Kit, color: string) {
-  const c = new THREE.Color(color), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, floor = 0.026;
+  const c = new THREE.Color(color), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, floor = 0.032;
   if (lum < 1e-4) c.setRGB(floor, floor, floor);
   else if (lum < floor) c.multiplyScalar(floor / lum);
   const m = kit.M(c, { rough: 0.22 });
@@ -1739,7 +1739,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   // The core: tubes and folded fins, painted rather than built, between the side rails
   const coreLen = len - 0.4;
   const rep: [number, number] = [Math.round(coreLen / RAD_PITCH), Math.round(wid / RAD_PITCH)];
-  const core = withNormals(kit.M("#ffffff", { map: repeated(radColor(), rep), rough: 0.55 }), repeated(radNormal(), rep), 0.8);
+  const core = withNormals(kit.M("#ffffff", { map: repeated(radColor(), rep), rough: 0.55 }), repeated(radNormal(), rep), 0.3);
   // Its ends run on into the tanks, past where the rails stop.
   g.add(span(-coreLen / 2 - 0.01, coreLen / 2 + 0.01, 0.004, top - 0.004, -wid / 2, wid / 2, core, 0));
   // Side rails, in painted steel a shade lighter than the tanks and satin, so their edges catch the light: a wall down

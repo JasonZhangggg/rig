@@ -8,6 +8,7 @@ import type { CaseShape } from "@rig/core";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { brushed, canvasTex, decal, makeFan, mm, perforated, plainFan, rbox, rng, roundRect, span, type FanLook, type Kit } from "./parts3d";
 import { Batch, chamferSlab, cutRect } from "./drives3d";
+import { setBack } from "./merge3d";
 
 export interface CaseColors { caseColor: string; glass: string; glassOpacity: number; trim: string; fanFrame: string }
 
@@ -445,6 +446,8 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     : look === "north" ? plainFan("#17181a", "#1d1e20")
     : look === "o11-evo" ? { ...plainFan("#141517", "#1a1b1d"), rgb: kit.accent }
     : { ...plainFan(col.fanFrame), rgb: kit.accent };
+  // What stands inside the outer panels is set back behind them (merge3d setBack).
+  shell.traverse((o) => { if (o instanceof THREE.Mesh && o.material !== body) setBack(o.material as THREE.Material); });
   return { shell, top, front, glass, surf, yTop, zBack, shroud, psu, fan };
 }
 

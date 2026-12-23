@@ -271,7 +271,9 @@ async function main() {
   const build = resolveBuild(preset.input);
   const hot = q.get("hot");
   const parts = hot && atlas.parts?.[hot] ? { ...atlas.parts, [hot]: { ...atlas.parts[hot], temp: 88, warn: true } } : atlas.parts;
-  const pc: PC = { ...atlas, parts, build };
+  // &laptop draws the demo's laptop instead, and &solo=cpu shows one part alone, as its page does.
+  const laptop = q.has("laptop") ? pcs.find((p: PC) => p.kind === "laptop") : undefined;
+  const pc: PC = laptop ?? { ...atlas, parts, build };
   const scene = createScene(stage);
   // The theme as the app gives it: on the page's own ground, standing on its table.
   const th = sceneThemeFor({ ...defaultAppearance, theme: q.has("dark") ? "dark" : "light" });
@@ -279,6 +281,7 @@ async function main() {
   pageTone(th.bg, q.has("dark"));
   scene.setPC(pc, { ...th, finish: q.has("ink") ? "ink" : "real" });
   if (q.has("exploded")) scene.setExploded(true);
+  if (q.get("solo")) scene.select(q.get("solo"));
   const built = performance.now() - t0;
   cap.textContent = `${preset.title} · ${Math.round(build.known * 100)}% of parts real`;
   setTimeout(() => { w.__stats = { ...scene.stats(), buildMs: built, known: build.known, sources: { case: build.case.source, board: build.board.source, gpu: build.gpu?.source, cooler: build.cooler.source, memory: build.memory.source } }; w.__ready = true; }, 2500);
