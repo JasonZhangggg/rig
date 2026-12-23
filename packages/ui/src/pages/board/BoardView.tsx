@@ -80,6 +80,7 @@ export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC,
 export function BoardView({ intro = false }: { intro?: boolean }) {
   const board = useBoardShape();
   const { pc } = useApp();
+  const cpu = pc.parts?.cpu?.detected?.name ?? pc.parts?.cpu?.name;
   const usage = useUsage(board);
   const heat = useBoardHeat(board);
   const checks = useBoardChecks(board);
@@ -135,6 +136,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
           table: { top: table.split(" ")[0], edge: table.split(" ")[1] },
           intro: introRef.current,
           landmarks: false,
+          cpu,
           onHover: (h) => {
             boardStage.pointed(h?.id ?? null);
             if (!h) { setTip(null); return; }
@@ -158,7 +160,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
       if (!s) return;
       sceneRef.current = null; boardStage.attach(null); boardStage.pointed(null); s.dispose();
     };
-  }, [board, accent, hot, table]);
+  }, [board, accent, hot, table, cpu]);
 
   // Beside the pointer, flipped to its left where it would run under the pin map or off the view.
   function placeTip() {

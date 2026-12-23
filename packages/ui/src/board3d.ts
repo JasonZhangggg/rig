@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import type { BoardItem, BoardShape } from "@rig/core";
 import { brushed, canvasTex, rng, span, type Kit, type MatOpts } from "./parts3d";
-import { Batch, chamferSlab, cutRect, makeCpu, planarUV } from "./drives3d";
+import { Batch, chamferSlab, cpuLid, cutRect, makeCpu, planarUV } from "./drives3d";
 
 /** Shape (sx, sy) pressed out along sz, turned so sx runs along X, sy up Z and the press along -Y. */
 const PRESS_Y = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
@@ -375,7 +375,7 @@ export class HeaderPins {
  * The board and every part on it. `pins` draws each header pin (the board view); without it headers are
  * drawn as their plastic bases only (the tower, where pins are too small to see).
  */
-export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?: number } = {}) {
+export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?: number; /** The processor's name as Windows gives it, for its lid. */ cpu?: string } = {}) {
   const group = new THREE.Group();
   const BW = board.w / 100, BH = board.h / 100;
   const pcbMat = kit.M(board.color, { rough: 0.55, metal: 0.05 });
@@ -458,7 +458,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         const size = Math.min(0.4, Math.min(W, H) - 0.03), SW = Math.min(W, size + 0.1), SH = Math.min(H, size + 0.1);
         const b = new Batch();
         b.add(chamferSlab(cutRect(SW, SH, 0.01), 0.014, 0.003), plastic);
-        const cpu = makeCpu({ ...kit, M }, size);
+        const cpu = makeCpu({ ...kit, M }, size, cpuLid(o.cpu));
         cpu.position.z = 0.012;
         g.add(cpu);
         const win = size * 0.84 + 0.012;

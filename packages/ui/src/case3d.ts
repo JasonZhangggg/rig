@@ -416,19 +416,15 @@ function psuAtlas() {
       g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); wire(9);
       g.fillStyle = "#2b2d31"; g.beginPath(); g.arc(cx, cy, R * 0.3, 0, Math.PI * 2); g.fill();
       g.strokeStyle = "#4b4e53"; g.lineWidth = 3; g.stroke();
-      g.fillStyle = "#c9a646"; g.font = font(800, 30); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("750W", cx, cy);
     }
-    // Side label: maker, wattage, the efficiency badge and a small table, gold and white on black
+    // Side label: a plain one with a small table, gold and white on black. Windows can't see a power supply, so nothing on it says a wattage or a grade
     {
       const [x, y, w, h] = PSU_ATLAS.label;
       g.fillStyle = "#141517"; g.fillRect(x, y, w, h);
       g.strokeStyle = "#2a2b2e"; g.lineWidth = 3; g.strokeRect(x + 4, y + 4, w - 8, h - 8);
       g.textAlign = "left"; g.textBaseline = "middle";
       g.fillStyle = "#cfa94a"; g.font = font(800, 26, true); g.fillText("RIG POWER", x + 26, y + 58);
-      g.fillStyle = "#e7e5df"; g.font = font(800, 92); g.fillText("750W", x + 22, y + 150);
-      g.fillStyle = "#cfa94a"; g.font = font(700, 20); g.fillText("FULLY MODULAR  ·  ATX 3.1", x + 26, y + 214);
-      g.beginPath(); g.arc(x + 300, y + 76, 34, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#141517"; g.font = font(800, 13); g.textAlign = "center"; g.fillText("80 PLUS", x + 300, y + 68); g.fillText("GOLD", x + 300, y + 86);
+      g.fillStyle = "#e7e5df"; g.font = font(800, 58); g.fillText("POWER", x + 24, y + 128); g.fillText("SUPPLY", x + 24, y + 190);
       g.strokeStyle = "rgba(231,229,223,0.75)"; g.lineWidth = 2;
       g.strokeRect(x + 360, y + 100, 126, 112);
       for (let k = 1; k < 5; k++) { g.beginPath(); g.moveTo(x + 360, y + 100 + k * 22.4); g.lineTo(x + 486, y + 100 + k * 22.4); g.stroke(); }
@@ -441,7 +437,7 @@ function psuAtlas() {
       const s = g.createLinearGradient(x, y, x + w, y + h); s.addColorStop(0, "#c4c6c9"); s.addColorStop(1, "#9c9fa3");
       g.fillStyle = s; g.fillRect(x + 12, y + 12, w - 24, h - 24);
       g.fillStyle = "#2a2c30"; g.textAlign = "left"; g.textBaseline = "middle";
-      g.font = font(800, 24); g.fillText("750W POWER SUPPLY", x + 30, y + 42);
+      g.font = font(800, 24); g.fillText("POWER SUPPLY", x + 30, y + 42);
       g.font = font(600, 14); g.fillText("AC INPUT 100-240V~  10A  50-60Hz", x + 30, y + 72);
       g.strokeStyle = "#2a2c30"; g.lineWidth = 1.5; g.strokeRect(x + 30, y + 92, w - 60, 90);
       for (let k = 1; k < 3; k++) { g.beginPath(); g.moveTo(x + 30, y + 92 + k * 30); g.lineTo(x + w - 30, y + 92 + k * 30); g.stroke(); }

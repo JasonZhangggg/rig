@@ -221,8 +221,8 @@ function DriveRows({ g, board, pointed, focused }: { g: UsageGroup; board: Board
     const on = tip ? t.on(tip) : null;
     const isPicked = !!d.id && d.id === focused;
     const words = <><span className="bu-drive-name">{d.name}</span><span className="bu-drive-size num">{d.size}</span>{d.slot && <span className="bu-drive-slot">{d.slot}</span>}</>;
-    // With no slot or port on record to light, the row only reads.
-    if (!lights.length) return <li key={`drive-${i}`}><div className="bu-drive is-static">{words}</div></li>;
+    // With no slot or port on record to light, the row only reads. So does a drive past the board's slots, which isn't on it.
+    if (!lights.length || (g.bySlot && !d.id)) return <li key={`drive-${i}`}><div className="bu-drive is-static">{words}</div></li>;
     return (
       <li key={`${d.id ?? "drive"}-${i}`}>
         <button type="button" className={`bu-drive${d.id && pointed === d.id ? " is-lit" : ""}${isPicked ? " is-picked" : ""}`}

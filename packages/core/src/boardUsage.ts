@@ -7,6 +7,7 @@ import type { BoardFacts } from "./model";
 import { placeDrives, slotName, withDriveSlots, type BoardItem, type BoardShape } from "./build";
 import type { Paged } from "./manualFacts";
 import { driveSize } from "./driveName";
+import { OFF_BOARD } from "./drivesNow";
 
 /** used and free are what Windows shows; unknown is a slot Rig can't see into. */
 export type SlotState = "used" | "free" | "unknown";
@@ -44,7 +45,7 @@ export interface DriveRow {
   name: string;
   /** "960 GB", "2 TB". */
   size: string;
-  /** The printed name of the slot Rig shows it in ("M2_1"). None for a SATA drive, whose port Windows doesn't say. */
+  /** The printed name of the slot Rig shows it in ("M2_1"). None for a SATA drive, whose port Windows doesn't say. For a drive past the board's slots, OFF_BOARD. */
   slot?: string;
   /** The board item to light for it, when Rig shows it in one. */
   id?: string;
@@ -137,15 +138,16 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
     const n = nvme.length, t = m2.length;
     const drives: DriveRow[] = [
       ...m2.flatMap((it) => { const d = inSlot.get(it.id); return d ? [{ name: d.model, size: driveSize(d.sizeGb), slot: it.name, id: it.id }] : []; }),
-      ...extra.map((d) => ({ name: d.model, size: driveSize(d.sizeGb) })),
+      ...extra.map((d) => ({ name: d.model, size: driveSize(d.sizeGb), ...(t && !typical ? { slot: OFF_BOARD } : {}) })),
     ];
     out.push({
       key: "m2", title: "M.2 drives", slots, used: inSlot.size, total: (!typical && t) || undefined, bySlot: true, drives,
       // The rows name each drive and its slot, so the note only says what they can't: which slot is a guess, and a drive past the slots.
       note: n === 0 ? "No NVMe drives."
         : [
-          n > 1 && t > 1 ? "Windows doesn't say which slot each drive is in, so they're shown in the slots boards fill first, the drive Windows runs from in the first." : "",
-          extra.length ? `${extra.map((d) => d.model).join(" and ")} ${extra.length === 1 ? "is" : "are"} past the board's slots, most likely in an adapter card.` : "",
+          t && extra.length ? `Windows doesn't say which of these ${n} is in ${t === 1 ? "the board's one M.2 slot" : `the board's ${t} M.2 slots`}. Rig's guess is ${[...inSlot.values()].map((d) => d.model).join(" and ")} there, and ${extra.map((d) => d.model).join(" and ")} on an adapter card.`
+            : n > 1 && t > 1 ? "Windows doesn't say which slot each drive is in, so they're shown in the slots boards fill first, the drive Windows runs from in the first." : "",
+          !t && extra.length ? `${extra.map((d) => d.model).join(" and ")} ${extra.length === 1 ? "is" : "are"} past the board's slots, most likely in an adapter card.` : "",
         ].filter(Boolean).join(" "),
     });
   }

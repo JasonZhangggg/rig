@@ -104,6 +104,8 @@ export function createBoardScene(
     landmarks?: boolean;
     /** The app's heat color: what a part near its limit warms to, and the mark on a slot running below full speed. */
     hot?: string;
+    /** The processor in the socket, as Windows names it. */
+    cpu?: string;
   } = {},
 ): BoardScene {
   const accent = new THREE.Color(opts.accent ?? "#8A8F98");
@@ -170,7 +172,7 @@ export function createBoardScene(
 
   // ---------- the board ----------
   const kit: Kit = { M: (c, o) => realMaterial(c, o), accent: `#${accent.getHexString()}` };
-  const built = makeBoard(kit, board, { pins: true, ppm: 8 });
+  const built = makeBoard(kit, board, { pins: true, ppm: 8, cpu: opts.cpu });
   const BW = board.w / 100, BH = board.h / 100;
   const root = new THREE.Group();
   root.rotation.x = -0.42; // tilted back, like a board lying on a desk in front of you

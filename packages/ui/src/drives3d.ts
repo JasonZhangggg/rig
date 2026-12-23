@@ -291,6 +291,19 @@ function ihsShape(a: number, b: number, notched: boolean) {
 }
 
 /**
+ * What a processor's lid says, from the name Windows gives it, and whether the lid is AM5's with its notched sides. A name
+ * Rig can't place gets a plain lid: the drawing never shows a chip the PC doesn't have.
+ */
+export function cpuLid(name?: string): { lines: string[]; notched: boolean } {
+  const n = (name ?? "").replace(/\((R|TM)\)|[®™]/gi, "").replace(/\s+CPU\b.*$|\s*@.*$|\s+\d+-Core\b.*$|\s+w\/.*$|\s+with .*$/i, "").replace(/\s+/g, " ").trim();
+  const ryzen = /\bRyzen\s+(.+)$/i.exec(n);
+  // Desktop Ryzen 7000 and later sit in AM5.
+  if (ryzen) return { lines: ["RYZEN", ryzen[1].toUpperCase()], notched: /\b[789]\d{3}(X|X3D|F|G|GE|GT|X3D2)?$/i.test(ryzen[1]) && !/threadripper/i.test(n) };
+  const maker = /^(Intel|AMD)\s+(.+)$/i.exec(n);
+  return maker ? { lines: [maker[1].toUpperCase(), maker[2].toUpperCase()], notched: false } : { lines: [], notched: false };
+}
+
+/**
  * A processor lying in the board frame (Z up), centered, `size` square: its green substrate with gold pads round the
  * edge and a chamfered heat spreader with the printed name. Two meshes.
  */
@@ -302,9 +315,9 @@ export function makeCpu(kit: Kit, size = 0.4, o: { notched?: boolean; lines?: st
   g.add(sub);
   const a = h * 0.84, b = h * 0.84;
   // A wide chamfer round the top, so the plate's edge catches the light as a machined one does
-  const ihsGeo = chamferSlab(ihsShape(a, b, o.notched ?? true), 0.035, 0.011);
+  const ihsGeo = chamferSlab(ihsShape(a, b, o.notched ?? false), 0.035, 0.011);
   ihsGeo.translate(0, 0, t);
-  const ihs = new THREE.Mesh(planarUV(ihsGeo, -a, a, -b, b), kit.M("#ffffff", { map: ihsArt(o.lines ?? ["RYZEN", "AMD  7000 SERIES", "100-000000910"]), metal: 0.9, rough: 0.34, envI: 0.6 }));
+  const ihs = new THREE.Mesh(planarUV(ihsGeo, -a, a, -b, b), kit.M("#ffffff", { map: ihsArt(o.lines ?? []), metal: 0.9, rough: 0.34, envI: 0.6 }));
   ihs.castShadow = ihs.receiveShadow = true;
   g.add(ihs);
   g.userData.top = t + 0.035;

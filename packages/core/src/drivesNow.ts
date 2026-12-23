@@ -5,6 +5,9 @@ import { placeDrives, type BoardShape } from "./build";
 import { DRIVE_SLOWS } from "./diagnose";
 import type { DriveMap, PciLink } from "./model";
 
+/** Where a drive past the board's M.2 slots sits, said as the guess it is. */
+export const OFF_BOARD = "probably on a card";
+
 export interface DriveNow {
   /** Its place in the storage map's list, so the close-up can open the same drive there. */
   index: number;
@@ -12,9 +15,11 @@ export interface DriveNow {
   /** A name that fits a line: "990 PRO 2 TB", or "4 TB hard drive" for a model code like ST4000DM004. */
   short: string;
   media: DriveMap["media"];
-  /** "M2_1", or "Drive bay" for a SATA drive. Missing without a known board layout, or past the board's own slots. */
+  /** "M2_1", "Drive bay" for a SATA drive, or "probably on a card" past the board's own slots. Missing without a known board layout. */
   slot?: string;
-  /** Windows doesn't say which M.2 slot a drive is in, so on a board with two or more the slot is the order boards fill. */
+  /** More NVMe drives than the board has slots: this one is somewhere else, most likely an adapter card. */
+  offBoard?: true;
+  /** Windows doesn't say which M.2 slot a drive is in, so with two or more slots, or more drives than slots, the slot is the order boards fill. */
   slotGuessed?: boolean;
   temp?: number;
   /** The temperature it slows itself down near, °C. */
@@ -87,7 +92,7 @@ export function driveLink(link: PciLink, name: string, slotGen?: number, boardGe
 
 /**
  * The drives inside the PC, in the storage map's order, each placed on the board when Rig knows the board's layout.
- * Only the board's own slots are named: a drive past them, or on a board Rig only guessed, has no slot. Two drives of
+ * Only the board's own slots are named: a drive past them is probably on a card, and on a board Rig only guessed none has a slot. Two drives of
  * the same model can't be told apart in Windows' temperature readings, so neither gets one.
  */
 export function drivesNow(drives: readonly DriveMap[], board?: BoardShape): DriveNow[] {
@@ -96,16 +101,18 @@ export function drivesNow(drives: readonly DriveMap[], board?: BoardShape): Driv
   const places = known ? placeDrives(inside.map(({ d, index }) => ({ ...d, index })), known) : [];
   const fastest = boardDriveGen(known ?? (board && { model: board.model, items: [] }));
   const m2 = known?.items.filter((i) => i.kind === "m2").length ?? 0;
+  const nvme = inside.filter(({ d }) => d.media === "nvme").length;
   const same = (d: DriveMap) => inside.filter((x) => x.d.model === d.model).length > 1;
   const rows = inside.map(({ d, index }) => {
     const at = places.find((p) => p.drive.index === index)?.at;
     const slot = at?.kind === "m2" ? (known!.items.includes(at.slot) ? at.slot : undefined) : undefined;
     const bay = at?.kind === "bay" && d.media !== "nvme";
+    const off = !!known && m2 > 0 && d.media === "nvme" && !slot;
     const short = shortDriveName(d);
     return {
       index, model: d.model, short, media: d.media, limit: LIMIT[d.media],
-      ...(slot ? { slot: slot.name || "M.2 slot" } : bay ? { slot: "Drive bay" } : {}),
-      ...(slot && m2 > 1 ? { slotGuessed: true } : {}),
+      ...(slot ? { slot: slot.name || "M.2 slot" } : bay ? { slot: "Drive bay" } : off ? { slot: OFF_BOARD, offBoard: true } : {}),
+      ...((slot && (m2 > 1 || nvme > m2)) || off ? { slotGuessed: true } : {}),
       ...(d.temp != null && !same(d) ? { temp: d.temp } : {}),
       ...(d.lifeLeft != null ? { lifeLeft: d.lifeLeft } : {}),
       ...(d.link ? { link: driveLink(d.link, short, slot?.spec?.gen, fastest) } : {}),
@@ -115,7 +122,7 @@ export function drivesNow(drives: readonly DriveMap[], board?: BoardShape): Driv
   return rows.map((r, i) => {
     const twin = rows.filter((x) => x.short === r.short).length > 1;
     if (!twin) return r;
-    const short = `${r.short} ${r.slot && r.slot !== "Drive bay" ? `in ${r.slot}` : `(drive ${i + 1})`}`;
+    const short = `${r.short} ${r.slot && r.slot !== "Drive bay" && !r.offBoard ? `in ${r.slot}` : `(drive ${i + 1})`}`;
     return { ...r, short, ...(r.link ? { link: driveLink(drives[r.index].link!, short, (known?.items.find((x) => x.name === r.slot))?.spec?.gen, fastest) } : {}) };
   });
 }

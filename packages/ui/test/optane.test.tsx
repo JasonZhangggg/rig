@@ -62,8 +62,8 @@ describe("Optane on the storage map", () => {
     // It takes the module's place in the list, with no space bar for a drive that holds no files.
     expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Seagate FireCuda 520 1 TB", "Crucial MX500 500 GB", "Intel Optane Memory M10 16 GB"]);
     expect(c.queryByRole("img", { name: /Intel Optane Memory M10 16 GB:/ })).toBeNull();
-    // The page's sentence counts the drives that hold files.
-    expect(screen.getByText(/both drives healthy/)).toBeTruthy();
+    // The page's sentence counts every drive in the list: it said "both" over three.
+    expect(screen.getByText(/all 3 drives healthy/)).toBeTruthy();
   });
 
   it("opens Ask on Set up acceleration with Intel's order, the SATA mode warning once, and the restart at the BIOS step", async () => {
