@@ -2,13 +2,14 @@
    The whole PC as a row of tiles, then the apps the way Task Manager groups them: a row each, the icon and name, then a
    figure with a thin bar under it for the processor, memory, the drive and graphics, the sorted one in ink. A frozen app
    carries a red "Not responding" chip and a red edge. A row opens to its windows and what Rig can do about it. */
-.rn-page { gap: 22px; }
+.rn-page { --lg-gap: 22px; }
 .rn-away { margin: 0; max-width: 62ch; }
 
-.rn-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin: 0; padding: 0; overflow: hidden; list-style: none; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.rn-tile { display: grid; gap: 4px; align-content: start; padding: 14px 18px; box-shadow: 1px 0 0 var(--hair), 0 1px 0 var(--hair); }
+.rn-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); margin: 0; padding: 0; container-type: inline-size; overflow: hidden; list-style: none; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.rn-tile { display: grid; gap: 4px; align-content: start; padding: 14px 14px 14px 18px; box-shadow: 1px 0 0 var(--hair), 0 1px 0 var(--hair); }
+.rn-tile:last-child { box-shadow: none; }
 .rn-tile-name { color: var(--text-3); font: var(--t-label); }
-.rn-tile-fig { font: var(--t-figure); font-variant-numeric: tabular-nums; }
+.rn-tile-fig { font: var(--t-figure); font-size: clamp(19px, 2.8cqi, 28px); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rn-tile-sub { color: var(--text-2); font-size: 12px; }
 .rn-tile .rn-meter { height: 6px; }
 

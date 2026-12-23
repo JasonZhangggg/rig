@@ -64,6 +64,11 @@ button:is(.dv-line, .dv-find) { cursor: pointer; }
   .rows-card .dv-found:not(:has(.dv-dot)) li > .btn { margin-left: 10px; }
   .rows-card .dv-found:not(:has(.dv-dot)) li > .btn:not(.primary) { margin-left: calc(10px - var(--hang, 11px)); }
   .rows-card .dv-found li:has(> .btn) > .dv-find { flex-basis: 100%; }
+  /* A value goes under its words, which keep the card's width. */
+  .rows-card div.dv-find:has(.dv-state) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .rows-card .dv-found:has(.dv-dot) div.dv-find:has(.dv-state) { grid-template-columns: 8px minmax(0, 1fr); column-gap: 12px; }
+  .rows-card .dv-found:has(.dv-dot) div.dv-find .dv-state { grid-column: 2; }
+  .rows-card div.dv-find .dv-state { max-width: none; white-space: normal; }
   .dv-cap + .dv-found li > .btn:not(.primary) { margin-left: calc(10px - var(--hang)); }
 }
 

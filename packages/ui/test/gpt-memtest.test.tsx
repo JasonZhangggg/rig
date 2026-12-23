@@ -131,6 +131,18 @@ describe("Converting the system disk to GPT, from the BIOS tab", () => {
 });
 
 describe("Windows' memory test, from the memory page", () => {
+  // It came in once Windows' log was read and pushed Upgrade, under it, down the page.
+  it("holds the memory test's place while Windows' log is read", async () => {
+    const client = new DemoClient();
+    let answer!: (e: PCEvent[]) => void;
+    vi.spyOn(client, "events").mockReturnValue(new Promise((r) => { answer = r; }));
+    await openPart(/^Memory/, client);
+    const test = await section("Memory test");
+    within(test).getByText("Checking…");
+    await act(async () => answer([]));
+    within(test).getByText("Not tested yet");
+  });
+
   it("restarts to test on the red card with a minute and Cancel, then shows the result as a green chip", async () => {
     await openPart(/^Memory/);
     const test = await section("Memory test");

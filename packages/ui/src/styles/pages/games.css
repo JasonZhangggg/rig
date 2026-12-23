@@ -161,4 +161,3 @@
 .gr-when { margin: 0 0 6px; color: var(--text-2); font-size: 13px; }
 /* In the sheet the rows start at its own margin. */
 .gr-rest { margin-inline: -10px; }
-.pg-focus > :has(+ .gm-ready) { margin-bottom: 20px; }

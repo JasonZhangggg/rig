@@ -410,11 +410,17 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 :is(.bios-card, .bios-restart, .bios-spot) { max-width: 880px; }
 .bios-card .or-head h2 { margin: 0 0 4px; padding-inline: 10px; color: var(--text-3); font: var(--t-cap); }
 .bios-card .dv-find { min-height: 44px; }
-.bios-page { margin-left: 4px; font-size: 13px; white-space: nowrap; }
+.bios-page { font-size: 13px; white-space: nowrap; }
 .bios-note { margin: 0; padding: 8px 10px; font-size: 13px; }
 .bios-restart { display: grid; gap: 8px; }
 .bios-restart > .restart-offer { margin: 0; padding: 10px 18px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); font-size: 13px; }
 .bios-restart > .restart-offer .btn:not(.primary) { margin-right: calc(-1 * var(--hang, 11px)); }
+@container page (max-width: 520px) {
+  .bios-restart > .restart-offer { flex-wrap: wrap; justify-content: flex-start; }
+  .bios-restart > .restart-offer .faint { flex: 1 0 100%; }
+  .bios-restart > .restart-offer .btn { flex: none; }
+  .bios-restart > .restart-offer .btn:not(.primary) { margin-inline: calc(-1 * var(--hang, 11px)) 0; }
+}
 .bios-spot { display: grid; gap: 12px; }
 .bios-age { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
 

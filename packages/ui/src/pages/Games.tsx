@@ -125,8 +125,8 @@ export function Games() {
           </div>
         </section>
       )}
-      <div className="gm-ready"><GameReady /></div>
       {library != null && <p className="faint pg-note">Rig reads temperatures only. It never touches the game, so anti-cheat has nothing to flag.</p>}
+      <GameReady />
     </div>
   );
 }

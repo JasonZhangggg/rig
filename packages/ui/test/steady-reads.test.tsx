@@ -75,7 +75,7 @@ describe("coming back to a page", () => {
     await go("web");
     fireEvent.click(await screen.findByRole("button", { name: /Pebble/ }));
     await go("sleep");
-    await screen.findByText("Reading what keeps it awake and what woke it…");
+    await screen.findByText("Rig is asking Windows what woke it and what keeps it awake.");
     expect(screen.queryByRole("heading", { name: /^Woke up/ })).toBeNull();
     await act(async () => { client.letGo(); });
     await heading("Sleeps when it should");
