@@ -66,8 +66,9 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
     if (keptAt.current !== kept) return;
     if (q || files.length) drafts.set(kept, { q, files }); else drafts.delete(kept);
   }, [kept, q, files, drafts]);
-  // A question that waited for an answer that failed comes back here, since it would only fail too.
-  useEffect(() => { if (waiting && !data.answering && data.failed) back(); }, [waiting, data.answering, data.failed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A question that waited for an answer that failed comes back here, since it would only fail too. So does one whose
+  // answer the person stopped: they decide when Rig goes on.
+  useEffect(() => { if (waiting && (waiting.held || (!data.answering && data.failed))) back(); }, [waiting, data.answering, data.failed]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Puts the waiting question back in the box, before anything typed since. */
   const back = () => {
     if (!waiting) return;

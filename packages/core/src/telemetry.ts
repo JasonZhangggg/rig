@@ -109,8 +109,8 @@ export interface BadSpots {
   unreadable: number;
   /** Reads it gave up on over its life (187), where it counts them. */
   failedReads: number;
-  /** How many more of each since `since` (ms), when any went up in the last month (smart.ts `spotHistory`). */
-  grew?: { moved: number; waiting: number; failedReads: number; since: number };
+  /** How many more of each since `since` (ms), when any went up in the last month, and on how many days (smart.ts `spotHistory`). */
+  grew?: { moved: number; waiting: number; failedReads: number; since: number; days: number };
 }
 
 export interface SmartAttribute {

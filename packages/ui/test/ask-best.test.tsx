@@ -4,9 +4,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { manualLink, type ChatEvent, type ChatMessage } from "@rig/core";
+import { manualLink, type ChatEvent, type ChatMessage, type Proposal, type StepOutcome } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import { answerBlocks, plainAnswer } from "../src/pages/chat/Answer";
+import { ChangeCards } from "../src/components/change";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -171,6 +172,33 @@ describe("while Rig is answering", { timeout: 20_000 }, () => {
     expect(h.c.sent).toHaveLength(2);
   });
 
+  it("puts the waiting question back in the box when the person stops Rig, wherever they stop it from", async () => {
+    const c = new Says((_on, q, signal) => (q === "Slow one" ? new Promise<void>((r) => signal?.addEventListener("abort", () => r())) : undefined));
+    await open(c);
+    send("Slow one");
+    const stop = await screen.findByRole("button", { name: "Stop answering" });
+    send("And then turn on night light");
+    fireEvent.click(stop);
+    await waitFor(() => expect(box().value).toBe("And then turn on night light"));
+    expect(screen.queryByText("Sends when this answer is done")).toBeNull();
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(c.sent).toHaveLength(1);
+    fireEvent.keyDown(box(), { key: "Enter" });
+    await waitFor(() => expect(c.sent.map((h) => h.at(-1)!.text)).toEqual(["Slow one", "And then turn on night light"]));
+  });
+
+  it("doesn't say Rig answered when the answer broke off while the person was elsewhere", async () => {
+    let fail = () => {};
+    const c = new Says((on, q) => (q === "Slow one" ? new Promise<void>((r) => { fail = () => { on({ type: "error", message: "The line dropped." }); r(); }; }) : undefined));
+    await open(c);
+    send("Slow one");
+    await screen.findByRole("button", { name: "Stop answering" });
+    await go("logs");
+    await act(async () => fail());
+    expect(screen.getByRole("link", { name: "Ask" })).toBeTruthy();
+    expect(document.querySelector(".fp-ready")).toBeNull();
+  });
+
   it("opens a past chat to read, says the other is still going, and goes back to it finished", async () => {
     const h = held();
     await open(h.c);
@@ -284,6 +312,23 @@ describe("a question already asked", { timeout: 20_000 }, () => {
 });
 
 describe("a finished download", { timeout: 30_000 }, () => {
+  const kept = (url: string, what: string, after: string) => {
+    const step = { kind: "native", op: { name: "download", url, what } } as const;
+    const p = { id: "p", title: what, steps: [step], tier: 2, rows: [], status: "waiting" } as unknown as Proposal;
+    render(<ChangeCards proposal={p} previews={[]} outcomes={[{ apply: { outcome: "applied", result: { before: "", after }, undo: { id: "u" } } } as unknown as StepOutcome]} pcName="Atlas" canApply onReviewFixes={() => {}} onDecline={() => {}} onCommandStep={() => {}} onSteps={() => {}} />);
+    return within(document.querySelector<HTMLElement>(".dl-foot")!).getAllByRole("button").map((b) => b.textContent);
+  };
+  it("never offers to run an installer for a BIOS file, or for one with no program in it", () => {
+    const by = "by Micro-Star International CO., LTD. SHA-256 5d2c7a9e41b0.";
+    expect(kept("https://download.msi.com/bos_exe/mb/7B45vAC.zip", "New version for the Z370-A PRO", `9.1 MB. 2 signed files inside, ${by}`)).toEqual(["Delete the download", "Show me the steps"]);
+    cleanup();
+    expect(kept("https://dl.dell.com/FOLDER1/1/XPS_1.21.0.exe", "BIOS update for the XPS 15", `21 MB. Signed ${by}`)).toEqual(["Delete the download", "Show me the steps"]);
+    cleanup();
+    expect(kept("https://download.msi.com/dvr_exe/mb/profile.zip", "Colour profile", "1.2 MB. No signed files. SHA-256 5d2c7a9e41b0.")).toEqual(["Delete the download", "Ask what's in it"]);
+    cleanup();
+    expect(kept("https://download.msi.com/dvr_exe/mb/lan.exe", "Network driver", `21 MB. Signed ${by}`)).toEqual(["Delete the download", "Run the installer…"]);
+  });
+
   it("opens its folder by the address it came from, and asks for the installer as a card of its own", async () => {
     const openDownload = vi.fn().mockResolvedValue(undefined);
     await open(new DemoClient(), { openDownload });

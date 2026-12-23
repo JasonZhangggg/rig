@@ -102,7 +102,7 @@ export interface AskFrom { route: Route; sub: string | null; selected: string | 
 export interface Draft { q: string; files: Attachment[] }
 
 /** A question typed while Rig was answering: it goes out once that answer is done, in the chat it was typed in. */
-export interface NextQuestion { q: string; about?: AskContext[]; attachments?: Attachment[]; /** `chatKey` of that chat. */ chat: string }
+export interface NextQuestion { q: string; about?: AskContext[]; attachments?: Attachment[]; /** `chatKey` of that chat. */ chat: string; /** The person stopped the answer it waited for, so it goes back to the box, never out by itself. */ held?: boolean }
 
 /** The key of the chat on screen: its saved id, its first message's before that, or "new" for one with nothing in it. */
 export const chatKey = (d: Pick<Data, "chat" | "chatId">) => d.chatId ?? d.chat[0]?.id ?? "new";
@@ -182,7 +182,7 @@ export interface Data {
   /** The question that goes out when this answer is done. */
   next: NextQuestion | null;
   /** An answer that finished while the person was elsewhere, until its chat is on screen. */
-  answered: { id: string; title: string } | null;
+  answered: { id: string; title: string; /** It broke off, so there's nothing new to read. */ failed?: boolean } | null;
   /** The on-screen PC's recordings, newest first, kept live. */
   recordings: RecordingInfo[];
   /** Changes made on the on-screen PC that you haven't seen: not made in this window, and since you last opened Changes. */
@@ -751,10 +751,10 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     setData((d) => (d.answered ? { ...d, answered: null } : d));
   }, [data.answered, data.chat, data.chatId, ui.route, ui.askPanel]);
   // The question typed meanwhile goes out once the answer is done. After one that failed it goes back to the message box
-  // (Composer.tsx), since it would only fail too.
+  // (Composer.tsx), since it would only fail too, and after one the person stopped, since Stop means Rig does nothing more.
   useEffect(() => {
     const { next, answering, chat } = data;
-    if (!next || answering || next.chat !== chatKey(data) || chat[chat.length - 1]?.error) return;
+    if (!next || next.held || answering || next.chat !== chatKey(data) || chat[chat.length - 1]?.error) return;
     setData((d) => (d.next === next ? { ...d, next: null } : d));
     sendNow.current?.(next.q, [], false, next.about, next.attachments, true);
   }, [data.next, data.answering, data.chat, data.chatId]);
@@ -931,7 +931,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           const mineIn = (d: Pick<Data, "chat"> | null) => !!d?.chat.some((m) => m.id === reply.id);
           const home = mineIn(at) ? at : mineIn(at.away) ? at.away : null;
           const seen = home === at && (u.route === "chat" || u.askPanel);
-          setData((d) => ({ ...d, answering: false, ...(home && !seen ? { answered: { id: chatOf(home)!, title: chatTitle(home.chat) } } : {}) }));
+          setData((d) => ({ ...d, answering: false, ...(home && !seen ? { answered: { id: chatOf(home)!, title: chatTitle(home.chat), ...(failed ? { failed } : {}) } } : {}) }));
           // An answer that took a while says it's done, for a person who went elsewhere meanwhile.
           const said = home?.chat.find((m) => m.id === reply.id);
           if (home && said && worked > TELL_AFTER_MS) host.tell?.({
@@ -966,7 +966,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         chatAbort.current?.abort();
         chatAbort.current = null;
         const stopped = (m: ChatMessage): ChatMessage => (m.pending ? { ...m, pending: false, stopped: true, worked: Date.now() - chatBegan.current } : m);
-        setData((d) => ({ ...d, answering: false, chat: d.chat.map(stopped), ...(d.away ? { away: { ...d.away, chat: d.away.chat.map(stopped) } } : {}) }));
+        setData((d) => ({ ...d, answering: false, next: d.next && { ...d.next, held: true }, chat: d.chat.map(stopped), ...(d.away ? { away: { ...d.away, chat: d.away.chat.map(stopped) } } : {}) }));
       },
 
       retry: (messageId) => {

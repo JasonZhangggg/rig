@@ -300,7 +300,7 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
   const ui = useUI();
   // Only what the sidebar shows, so a new reading doesn't draw it (or the page inside it) again.
   const { id, name, nickname, changes, ready } = useAppSelector((c) => ({
-    id: c.pc.id, name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges, ready: !!c.data.answered,
+    id: c.pc.id, name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges, ready: !!c.data.answered && !c.data.answered.failed,
   }));
   const [open, setOpen] = useState(false);
   const [how, setHow] = useState("");

@@ -100,7 +100,7 @@ export const AppsTab = memo(function AppsTab() {
 
 const DEV = { wsl: "Linux (WSL)", features: "Windows features", path: "Your PATH", access: "\"Access denied\" on a folder" } as const;
 type DevId = keyof typeof DEV;
-const isDev = (id: string | null): id is DevId => !!id && id in DEV;
+const isDev = (id: string | null): id is DevId => !!id && Object.hasOwn(DEV, id);
 
 function More({ said, dev, read, can, onOpen }: { /** That it couldn't be read is said over it already. */ said?: boolean; dev: Read<DevSetupReply>; read: DevSetupRead | null; can: boolean; onOpen: (id: DevId) => void }) {
   const none = dev.state === "reading" ? "Reading…" : "Not read";

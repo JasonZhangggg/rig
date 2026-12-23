@@ -106,8 +106,13 @@ describe("Updates", () => {
   it("has no Updates section or notice on the website", async () => {
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
-    await screen.findByRole("heading", { name: "Settings" });
+    const sections = within(await screen.findByRole("navigation", { name: "Settings sections" }));
+    expect(sections.getByRole("button", { name: "About" })).toBeTruthy();
+    expect(sections.queryByRole("button", { name: "Updates" })).toBeNull();
+    // Its own address opens another section, not an empty one.
+    await open("settings/updates");
     expect(screen.queryByRole("region", { name: "Updates" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Appearance" })).toBeTruthy();
     expect(document.querySelector(".update-notice")).toBeNull();
   });
 });

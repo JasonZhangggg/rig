@@ -257,16 +257,26 @@ describe("Changes after an undo", { timeout: 20000 }, () => {
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz" }));
     fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
-    const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
+    await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
     const entry = () => screen.getByRole("button", { name: /^(Undo|Redo): Set LG 27GP850/ }).closest("li") as HTMLElement;
-    expect(within(entry()).getByText("By you.")).toBeTruthy();
-    const cells = () => [...entry().querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => `${td.className}:${td.textContent}`));
-    const applied = cells();
+    expect(within(entry()).getByText(/By you\.$/)).toBeTruthy();
+    // The values are in the change's own sheet, a press on its row.
+    const values = async () => {
+      fireEvent.click(within(entry()).getByRole("button", { name: /^Set LG 27GP850 to 165 Hz/ }));
+      const sheet = await screen.findByRole("dialog");
+      const heads = [...sheet.querySelectorAll("th")].map((t) => t.textContent);
+      const cells = [...sheet.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => `${td.className}:${td.textContent}`));
+      fireEvent.keyDown(document, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      return { heads, cells };
+    };
+    const applied = (await values()).cells;
     expect(applied[0]).toEqual([expect.any(String), "before:60 Hz", "arrow:→", "after:165 Hz"]);
 
-    fireEvent.click(undo);
+    fireEvent.click(screen.getByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }));
     await screen.findByRole("button", { name: "Redo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
-    expect([...entry().querySelectorAll("th")].map((t) => t.textContent)).toEqual(["Setting", "Rig had set", "changes to", "Now"]);
-    expect(cells()[0]).toEqual([applied[0][0], "before:165 Hz", "arrow:→", "after:60 Hz"]);
+    const undone = await values();
+    expect(undone.heads).toEqual(["Setting", "Rig had set", "changes to", "Now"]);
+    expect(undone.cells[0]).toEqual([applied[0][0], "before:165 Hz", "arrow:→", "after:60 Hz"]);
   });
 });

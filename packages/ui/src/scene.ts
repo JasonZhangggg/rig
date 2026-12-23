@@ -1212,6 +1212,7 @@ export function createScene(
 
   function frame(exploded: boolean, instant: boolean) {
     if (!framing) return;
+    side = null;
     const want = wantPos(exploded);
     if (instant) { controls.target.copy(framing.target); camera.position.copy(want); camAnim = null; setOffset(pcOffset); }
     else camAnim = { from: camera.position.clone(), to: want, t: 0, look: { from: controls.target.clone(), to: framing.target.clone() }, view: { from: offset(), to: pcOffset } };
@@ -1237,6 +1238,8 @@ export function createScene(
 
   // A picked part pulls the camera in until it fills most of the view, from the side you were already looking at.
   const _sphere = new THREE.Sphere();
+  /** The side the PC was looked at from before the motherboard's page turned the view face on, for the part picked next. */
+  let side: THREE.Vector3 | null = null;
   function focusOn(id: string) {
     // Picked in the whole PC, the case (or a laptop's body) is the PC itself, so the view stays as it is. Shown alone, on
     // its own page, it's framed in that page's box like any other part.
@@ -1250,12 +1253,14 @@ export function createScene(
     for (const e of mine) _box.union(_part.setFromObject(e.obj));
     if (alone) { soloOutline(mine.map((e) => e.obj)); applyOpen(); }
     _box.getBoundingSphere(_sphere);
-    let dir = camera.position.clone().sub(controls.target).normalize();
+    let dir = side?.clone() ?? camera.position.clone().sub(controls.target).normalize();
     // Alone, the part fills the stage by its own size, so a small drive shows as large as a graphics card;
     // the camera may come as close as it needs. In the PC, small parts keep a floor so the view doesn't dive in.
     // A tower's motherboard opens in its own close-up, which shows the board face on and filling the view:
     // fly to that same view, so the close-up fades in over a picture that already matches it.
     const board = alone && id === "motherboard" && state.pc?.kind === "tower";
+    // Face on is the board's alone: parts that stand on it, like the memory, would be seen by their edge from there.
+    side = board ? dir.clone() : null;
     if (board) dir = faceOn(_box, dir);
     const solo = alone && !board ? soloFrame(_sphere, dir) : null;
     const dist = solo ? solo.dist : alone ? soloDistance(_sphere.radius, camera.fov, camera.aspect, 0.88)
