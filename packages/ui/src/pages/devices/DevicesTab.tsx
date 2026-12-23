@@ -8,7 +8,7 @@
 // Rig's usual card in place; a problem that a restart or a fresh setup usually clears gets that as its finding's main button.
 
 import { memo, useState } from "react";
-import { bluetoothAddress, DEVICE_ACTION_WORDS, deviceActionCommand, deviceActions, deviceFindings, deviceGroups, deviceLine, devicesSummary, findingAction, findingLabel, fixSteps, FORGET_WORDS, isTurnedOff, problemWhy, worthKnowing, type Device, type DeviceAction, type DevicesReply, type HelperStep } from "@rig/core";
+import { bluetoothAddress, DEVICE_ACTION_WORDS, deviceActionCommand, deviceActions, deviceFindings, deviceGroups, deviceLine, devicesSummary, devicesToLook, findingAction, findingLabel, fixSteps, FORGET_WORDS, isTurnedOff, problemWhy, worthKnowing, type Device, type DeviceAction, type DevicesReply, type HelperStep, type DeviceFinding } from "@rig/core";
 import { InlineStep } from "../../components/InlineStep";
 import { OpenButton, OpenCard, useHeld } from "../../components/InPlace";
 import { MoreMenu } from "../../components/MoreMenu";
@@ -24,6 +24,7 @@ import { Icon } from "../../components/common";
 import { askPath } from "../chat/starters";
 import { DriversSection, useDrivers } from "./Drivers";
 import { ScreensSection, useScreens } from "./Screens";
+import { Loading } from "../../components/Loading";
 
 /** A step open in place, under its row: `where` is "found" for a finding's row, or the group of the device's. */
 type Open = { where: string; row: string; key: string; step: HelperStep; title: string; why: string; own: string; rigBuilt?: string };
@@ -72,7 +73,7 @@ export const DevicesTab = memo(function DevicesTab() {
       <div className="mt devices" aria-busy={read.checking}>
         <section aria-labelledby="devices-h">
           <h2 id="devices-h" className="mt-h">{head.h}</h2>
-          {head.p && <p className="muted">{head.p}</p>}
+          {head.p && (read.state === "reading" ? <Loading>{head.p}</Loading> : <p className="muted">{head.p}</p>)}
           <ReadFailed read={read} what="the devices" said />
         </section>
       </div>
@@ -92,6 +93,8 @@ export const DevicesTab = memo(function DevicesTab() {
   };
   const forget = (where: string, d: Device, address: string) =>
     toggle({ where, row: d.id, key: `forget:${d.id}`, step: { kind: "native", op: { name: "bluetoothForget", address } }, title: FORGET_WORDS.title(d.name).replace(/^Forget/, "Forgot"), why: `You chose to forget ${d.name} on the Devices tab.`, own: OWN.forget });
+  // The first finding's button is the section's one filled button.
+  const main = (f: DeviceFinding) => (f.id === foundGroups.find((g) => g.list.length)?.list[0].id ? "btn primary sm" : "btn sm");
   const isOpen = (where: string, key: string) => open?.where === where && open.key === key;
   const card = (where: string, row: string) => open?.where === where && open.row === row && (
     <OpenCard id={`devices-card-${where}`} className="devices-card"><InlineStep key={open.key} step={open.step} title={open.title} why={open.why} own={open.own} rigBuilt={open.rigBuilt} onClose={() => setOpen(null)} /></OpenCard>
@@ -113,7 +116,7 @@ export const DevicesTab = memo(function DevicesTab() {
   return (
     <div className="mt devices">
       <section aria-labelledby="devices-h">
-        <h2 id="devices-h" className={`mt-h devices-verdict${found.some((f) => !worthKnowing(f)) ? " is-look" : " is-fine"}`}>{devicesSummary(found)}</h2>
+        <h2 id="devices-h" className={`mt-h devices-verdict${devicesToLook(found, reply.read.printers) ? " is-look" : " is-fine"}`}>{devicesSummary(found, reply.read.printers)}</h2>
         <ReadFailed read={read} what="the devices" />
         {foundGroups.map(({ label, list, mark }) => list.length > 0 && (
           <Rows key={label} label={label}>
@@ -123,8 +126,8 @@ export const DevicesTab = memo(function DevicesTab() {
               return (
                 <Row key={f.id} name={f.title} title={f.title} mark={now ? mark : "dot"} markLabel={now ? `${label}:` : "Fine now:"} meta={f.next} tag={now ? null : <span className="chip ok">Fine now</span>} details={<p>{f.steps}</p>}
                   action={<>
-                    {f.fix && <ReviewButton steps={fixSteps(f.fix)} why={f.title} className="btn primary sm">{f.fixLabel}</ReviewButton>}
-                    {can && (a && d ? <OpenButton id="devices-card-found" className={isOpen("found", `${a}:${d.id}`) ? "btn sm" : "btn primary sm"} open={isOpen("found", `${a}:${d.id}`)} onToggle={() => act("found", a, d, f.id)}>{findingLabel(a)}…</OpenButton>
+                    {f.fix && <ReviewButton steps={fixSteps(f.fix)} why={f.title} className={main(f)} label={`Review: ${f.title}`}>Review</ReviewButton>}
+                    {can && (a && d ? <OpenButton id="devices-card-found" className={main(f)} open={isOpen("found", `${a}:${d.id}`)} onToggle={() => act("found", a, d, f.id)}>{findingLabel(a)}…</OpenButton>
                       : open?.where === "found" && open.row === f.id && <OpenButton id="devices-card-found" open onToggle={() => setOpen(null)}>Close</OpenButton>)}
                     <button type="button" className="btn ghost sm" aria-label={`Ask Rig about ${f.title}`} onClick={() => askAbout(f.ask)}>Ask</button>
                   </>}

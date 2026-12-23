@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { batteryWord, graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView, pausedLabel } from "@rig/core";
 import { useApp, useTemp } from "../../state";
+import { lastOnly } from "../../heatWords";
 import { useTip, type TipContent } from "../../components/Tip";
 import { shortType } from "../shared";
 import { isPlaceholderName } from "../partNames";
@@ -57,18 +58,26 @@ export const limitRow = (r: Pick<PartRow, "limitKind" | "limitGuess">, value: st
 /** A laptop's graphics chip switched off to save power: no reading now, but nothing wrong. */
 export const ASLEEP = "Asleep to save power";
 
-/** How the part is doing now, in a word or two, and rust only when it needs a look. */
-function stateOf(r: PartRow, asleep: boolean, battery?: BatteryView): { text: string; look?: boolean } {
+/**
+ * A reading against its limit and its usual, in a word or two, and rust only when it needs a look. With `last` it's the
+ * last reading before they paused or the PC went off, so it says how it was, and nothing needs a look for it.
+ */
+export function readingWords(state: Exclude<PartRow["state"], "unread">, unit: PartRow["unit"], last: boolean): { text: string; look?: boolean } {
+  const was = (text: string) => (last ? `Was ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text);
+  switch (state) {
+    case "slowing": return { text: was("Slowing itself down"), look: !last };
+    case "hot": return { text: was("Running hot"), look: !last };
+    case "design": return { text: was("At its limit, as built") };
+    case "above": return { text: was(unit === "percent" ? "Fuller than usual" : unit === "rpm" ? "Faster than usual" : "Warmer than usual") };
+    default: return { text: was("Calm") };
+  }
+}
+
+/** How the part is doing now. */
+function stateOf(r: PartRow, asleep: boolean, last: boolean, battery?: BatteryView): { text: string; look?: boolean } {
   if (asleep) return { text: ASLEEP };
   if (r.id === "battery" && r.state !== "unread") return { text: battery?.state ? batteryWord[battery.state] : "Charge left" };
-  switch (r.state) {
-    case "unread": return { text: "Rig can't read it" };
-    case "slowing": return { text: "Slowing itself down", look: true };
-    case "hot": return { text: "Running hot", look: true };
-    case "design": return { text: "At its limit, as built" };
-    case "above": return { text: r.unit === "percent" ? "Fuller than usual" : r.unit === "rpm" ? "Faster than usual" : "Warmer than usual" };
-    default: return { text: "Calm" };
-  }
+  return r.state === "unread" ? { text: "Rig can't read it" } : readingWords(r.state, r.unit, last);
 }
 
 /** What the week says about the part: its highest, in rust only when that came close to where it slows down. */
@@ -134,11 +143,11 @@ const dayWord = (t: number) => (new Date(t).toDateString() === new Date().toDate
 /** Whether an element took focus from the keyboard, not a press, as the browser judges it for its focus ring. */
 const byKeys = (el: Element) => { try { return el.matches(":focus-visible"); } catch { return false; } };
 
-function trackTip(r: PartRow, label: string, { said, range }: ReturnType<typeof useFormat>): TipContent | null {
+function trackTip(r: PartRow, label: string, last: boolean, { said, range }: ReturnType<typeof useFormat>): TipContent | null {
   const mark = r.id === "battery" ? r.low && { name: "Lowest this week", value: r.low.value, at: r.low.at, game: null } : r.high && { name: "Highest this week", ...r.high };
   const rows = [
     // The reading now and its usual lead, as the row's dot and band do; the week's extreme and the limit follow.
-    ...(r.now != null ? [{ name: "Now", value: said(r, r.now) }] : []),
+    ...(r.now != null ? [{ name: last ? "Last" : "Now", value: said(r, r.now) }] : []),
     ...(r.usual ? [{ name: "Usual", value: range(r, r.usual.lo, r.usual.hi) }] : []),
     ...(mark ? [{ name: mark.name, value: said(r, mark.value), color: r.id === "battery" ? undefined : r.ranHot ? "var(--hot-text)" : "var(--s-mark-a)" }] : []),
     ...(r.limit != null && r.limit < r.scale.max ? [limitRow(r, said(r, r.limit))] : []),
@@ -176,7 +185,7 @@ export function PartByPart({ points, unread: noWeek, names, box }: { points: His
   const view = partByPart(pc, points ?? []);
   const loading = points == null;
   const laptop = pc.kind === "laptop";
-  const paused = pausedLabel(pc);
+  const paused = pausedLabel(pc), last = lastOnly(pc);
   const head = headline(view, pc.name, pc.online, laptop, paused);
   // Parts with nothing to read (and not just asleep) don't take a row each: they close the list in one quiet line.
   const blind = (r: PartRow) => r.state === "unread" && !pc.parts?.[r.id]?.asleep;
@@ -205,8 +214,8 @@ export function PartByPart({ points, unread: noWeek, names, box }: { points: His
           const model = names && !isPlaceholderName(p.name) ? shortModel(p.model ?? p.name) : null;
           // Asleep, the part keeps its week: the usual band and highest from when it last worked.
           const asleep = r.now == null && !!p.asleep;
-          const state = stateOf(r, asleep, pc.battery), week = loading && (r.state !== "unread" || asleep) ? null : weekOf(r, !view.usualWhen, fmt.said, asleep);
-          const tip = loading ? null : trackTip(r, r.id === "gpu" ? graphicsWord(pc.kind) : plain.label, fmt);
+          const state = stateOf(r, asleep, last, pc.battery), week = loading && (r.state !== "unread" || asleep) ? null : weekOf(r, !view.usualWhen, fmt.said, asleep);
+          const tip = loading ? null : trackTip(r, r.id === "gpu" ? graphicsWord(pc.kind) : plain.label, last, fmt);
           return (
             <li key={r.id}>
               {/* A row reached by the keyboard shows its track's card too, so the usual and the limit aren't for the pointer only. */}
@@ -225,7 +234,7 @@ export function PartByPart({ points, unread: noWeek, names, box }: { points: His
                 </span>
                 {/* The first row names its dot and band, once, so the list needs no key at its foot. */}
                 {i === 0 && r.now != null && (
-                  <span className="pbp-label" aria-hidden="true"><span><i className="k-now" />Now</span>{r.usual && view.usualWhen && <span><i className="k-band" />{usualName(view.usualWhen, r.id)}</span>}</span>
+                  <span className="pbp-label" aria-hidden="true"><span><i className="k-now" />{last ? "Last" : "Now"}</span>{r.usual && view.usualWhen && <span><i className="k-band" />{usualName(view.usualWhen, r.id)}</span>}</span>
                 )}
                 <span className="pbp-state">
                   <b className={state.look ? "look" : undefined}>{state.text}</b>

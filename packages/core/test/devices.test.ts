@@ -10,7 +10,6 @@ describe("device findings", () => {
     const [f] = deviceFindings([screen({ hdr: undefined })]);
     expect(f.title).toBe("LG 27GP850, 60 of 165 Hz");
     expect(f.fix).toEqual([{ kind: "display.refreshRate", display: "LG 27GP850", hz: 165 }]);
-    expect(f.fixLabel).toBe("Use 165 Hz");
     expect(f.ask).toContain("LG 27GP850");
   });
 

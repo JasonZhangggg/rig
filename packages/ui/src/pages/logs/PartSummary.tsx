@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { batteryWord, cpuLimitByDesign, type BatteryView, type PCKind, type PartsView, type Recorded, type SensorType, againstUsual, partState, runsHot, type PartRow, type ReadingUnit } from "@rig/core";
 import { useTip, type TipContent } from "../../components/Tip";
 import { useTemp } from "../../state";
-import { ASLEEP, bandAt, limitRow, usualName } from "../overview/PartByPart";
+import { ASLEEP, bandAt, limitRow, readingWords, usualName } from "../overview/PartByPart";
 import { value } from "./Lanes";
 import { momentText } from "./words";
 
@@ -103,7 +103,7 @@ function scaleOf(type: SensorType, seen: (number | undefined)[], limit: number |
  * The kind of PC the rows are about, whether it's a laptop, its battery now, and the parts asleep now (a laptop's
  * graphics chip switched off to save power) when the stretch runs up to now.
  */
-export interface Device { laptop: boolean; battery?: BatteryView; asleep?: readonly string[]; cpu?: CpuInfo }
+export interface Device { laptop: boolean; /** Readings paused or the PC went off, so the newest are the last, not now. */ last?: boolean; battery?: BatteryView; asleep?: readonly string[]; cpu?: CpuInfo }
 
 const lower = (s: string) => s[0].toLowerCase() + s.slice(1);
 
@@ -124,16 +124,15 @@ function Track({ l, tip }: { l: PartLine; tip: ReturnType<ReturnType<typeof useT
   );
 }
 
-function stateWord(l: PartLine): { text: string; look?: boolean; quiet?: boolean } {
-  if (l.state === "slowing") return { text: "Slowing itself down", look: true };
-  if (l.state === "hot") return { text: "Running hot", look: true };
-  if (l.state === "design") return { text: "At its limit, as built" };
+function stateWord(l: PartLine, last: boolean): { text: string; look?: boolean; quiet?: boolean } {
+  const words = readingWords(l.state, UNIT[l.type] ?? null, last);
+  if (l.state === "slowing" || l.state === "hot" || l.state === "design") return words;
   // A highest that came near the limit outranks "as usual", so the word agrees with the line under it.
   if (l.hiHot && l.limit != null) return { text: "Came close to its limit" };
-  if (l.state === "above") return { text: l.type === "load" ? "Fuller than usual" : l.type === "fan" ? "Faster than usual" : "Warmer than usual" };
+  if (l.state === "above") return words;
   // Calm says so, quietly, so the column always answers how it's doing: "As usual" only for a reading inside the usual
   // on its track, and Home's own word for one under it.
-  return { text: l.inUsual ? "As usual" : "Calm", quiet: true };
+  return { text: l.inUsual ? (last ? "Was as usual" : "As usual") : words.text, quiet: true };
 }
 
 /**
@@ -146,6 +145,7 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   const when = (t: number) => momentText(t, span);
   const range = (l: PartLine, a: number, b: number) => (Math.round(a) === Math.round(b) ? said(l, b) : `${said(l, a)} to ${said(l, b)}`);
   const t = useTip();
+  const now = live && !device?.last ? "Now" : "Last";
   const limitWords = (d: number) => {
     const by = temp(Math.abs(Math.round(d)), { delta: true, mark: "degree" });
     return Math.round(d) > 0 ? `${by} under its limit` : Math.round(d) === 0 ? "at its limit" : `${by} past its limit`;
@@ -154,7 +154,7 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   const trackTip = (l: PartLine): TipContent => ({
     title: l.name,
     rows: [
-      ...(l.now != null ? [{ name: live ? "Now" : "Last", value: said(l, l.now) }] : []),
+      ...(l.now != null ? [{ name: now, value: said(l, l.now) }] : []),
       { name: "Lowest to highest", value: range(l, l.lo, l.hi) },
       ...(l.usual ? [{ name: l.usualName ?? "Usual", value: range(l, l.usual.lo, l.usual.hi) }] : []),
       ...(l.limit != null ? [limitRow(l, said(l, l.limit))] : []),
@@ -163,7 +163,7 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   /** How it's doing, in a word, and the line under it. A battery says whether it's on battery and its drain, or how low it ran. */
   const doing = (l: PartLine): { head: { text: string; look?: boolean }; line: string; look?: boolean } => {
     // A highest that came close to the limit says how close, so the rust has its reason in words.
-    if (l.id !== "battery") return { head: stateWord(l), line: `Highest ${said(l, l.hi)} at ${when(l.hiAt)}${l.hiHot && l.limit != null ? `, ${limitWords(l.limit - l.hi)}` : ""}`, look: l.hiHot };
+    if (l.id !== "battery") return { head: stateWord(l, !!device?.last), line: `Highest ${said(l, l.hi)} at ${when(l.hiAt)}${l.hiHot && l.limit != null ? `, ${limitWords(l.limit - l.hi)}` : ""}`, look: l.hiHot };
     const b = live ? device?.battery : undefined;
     const lowest = `Lowest ${said(l, l.lo)} at ${when(l.loAt)}`;
     const head = b?.state ? batteryWord[b.state] : Math.round(l.now!) < Math.round(l.first) ? "Ran down" : Math.round(l.now!) > Math.round(l.first) ? "Charged up" : "Held steady";
@@ -171,7 +171,7 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   };
   return (
     <section className="lp-parts" aria-label="Parts">
-      <div className="pbp-cols" aria-hidden="true"><span>Part</span><span>{live ? "Now" : "Last"}</span><span>Lowest to highest</span><span>How it's doing</span></div>
+      <div className="pbp-cols" aria-hidden="true"><span>Part</span><span>{now}</span><span>Lowest to highest</span><span>How it's doing</span></div>
       <ul className="pbp-list">
         {lines.map((line0) => {
           // Asleep now, a part has no reading now: its last one is from before it slept, so it keeps only its stretch.

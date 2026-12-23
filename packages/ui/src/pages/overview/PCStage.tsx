@@ -5,6 +5,7 @@ import { useApp, useTemp, useTempText } from "../../state";
 import type { LabelPoint } from "../../sceneLabels";
 import { issueAction, shortType } from "../shared";
 import { Popover } from "./Popover";
+import { stayAfterDone } from "./done";
 
 // The PC in 3D on Home and My PC: pins on the parts that something in Things to look at is about and, on My PC, a leader
 // line from the picked pin to a glass card that says what it is. The list, the pins and the card share one pick, so
@@ -181,7 +182,7 @@ export function StageMarks({ issues, heat, onOpen, onDone, card: withCard = true
       {i.figure && <p className="f-issue-fig">{figureLine(i.figure, fig)}</p>}
       <div className="f-issue-acts">
         {onOpen && <button type="button" className="f-issue-go" onClick={() => { setOpened(null); onOpen(i); }}>{issueAction(i)}</button>}
-        {onDone && <button type="button" className="f-issue-done" onClick={() => { if (list.length === 1) setOpened(null); onDone(i); }}><Done />Mark done</button>}
+        {onDone && <button type="button" className="f-issue-done" onClick={(e) => { stayAfterDone(e.currentTarget); if (list.length === 1) setOpened(null); onDone(i); }}><Done />Mark done</button>}
       </div>
     </div>
   ));
@@ -248,7 +249,7 @@ export function StageMarks({ issues, heat, onOpen, onDone, card: withCard = true
           <div className="f-issue-foot">
             <div className="f-issue-acts">
               <button type="button" className="f-issue-go" onClick={() => onOpen?.(cur)}>{issueAction(cur)}</button>
-              {onDone && <button type="button" className="f-issue-done" aria-label={`Mark done: ${inUnit(cur.title)}`} onClick={() => onDone(cur)}><Done />Done</button>}
+              {onDone && <button type="button" className="f-issue-done" aria-label={`Mark done: ${inUnit(cur.title)}`} onClick={(e) => { stayAfterDone(e.currentTarget); onDone(cur); }}><Done />Done</button>}
             </div>
             {n > 1 && (
               <div className="f-step" role="group" aria-label="Things to look at">

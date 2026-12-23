@@ -4,12 +4,14 @@ import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
 import { ReadFailed, reason, useHistory, useHistoryRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useData, useStillPC, useUI } from "../../state";
+import { lastOnly } from "../../heatWords";
 import { useOpenLog } from "../Logs";
 import { LogsHead } from "./Head";
 import { AllSensors, type Band } from "./Lanes";
 import { WeekStory } from "./Story";
 import { clock, dayName, isPhone } from "./words";
 import { askAbout } from "../../askAbout";
+import { useKept } from "../../nav";
 
 const MIN = 60_000, HOUR = 36e5, DAY = 864e5;
 
@@ -115,10 +117,10 @@ function ReadingsView() {
   const { set, ask } = useActions();
   useEffect(() => { if (at) set({ logsAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Logs opens on the week, told as a story: what stood out, and when. A part's "See history" opens on its sensors.
-  const [span, setSpan] = useState<Span>(at?.span ?? "week");
-  const [pick, setPick] = useState(0);
+  const [span, setSpan] = useKept<Span>("logs.span", at?.span ?? "week");
+  const [pick, setPick] = useKept("logs.day", 0);
   // The older "#history" address meant the week's sensors, so it still opens on them.
-  const [allSensors, setAllSensors] = useState(!!at || ui.route === "history");
+  const [allSensors, setAllSensors] = useKept("logs.sensors", !!at || ui.route === "history");
   const story = !allSensors && span === "week";
   const limits = limitsOf(full);
   const days = useMemo(() => data.recordings.filter((r) => r.id.startsWith("bg-d-")).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0)), [data.recordings]);
@@ -247,7 +249,7 @@ function ReadingsView() {
         {/* An older answer is still on screen when a later read fails, and says how old it is. */}
         {!story && !logged && !isLive(span) && read.read.state === "read" && <ReadFailed read={read.read} what="what was recorded" />}
         {story ? <WeekStory openDay={openDay} /> : shown.failed ? <ReadFailed read={shown.failed} what="what was recorded" chart /> : !shown.r ? <ChartNote busy={shown.loading}>{shown.empty ?? "Nothing to show."}</ChartNote>
-          : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${fansWhen}?`, { fresh: true, about: [askAbout.range(shown.from, shown.to, shown.title, at?.part)] })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} stretch={`${span}|${dayInfo?.id ?? ""}|${span === "stretch" ? from : ""}`} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
+          : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${fansWhen}?`, { fresh: true, about: [askAbout.range(shown.from, shown.to, shown.title, at?.part)] })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} stretch={`${span}|${dayInfo?.id ?? ""}|${span === "stretch" ? from : ""}`} device={{ laptop: full.kind === "laptop", last: isLive(span) && lastOnly(full), battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
         {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}
       </section>
     </div>

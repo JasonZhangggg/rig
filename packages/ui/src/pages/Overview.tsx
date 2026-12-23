@@ -372,7 +372,7 @@ export function Overview() {
               <button type="button" ref={barLayout} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "dash"} onClick={(e) => toggle("dash", e.currentTarget)}>Layout</button>
               {/* Undo stays here after the note has gone, for touch, where there's no Ctrl Z. */}
               <button type="button" className="dbtn" disabled={!board.canUndo} onClick={undo}>Undo</button>
-              <button type="button" ref={barReset} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "reset"} onClick={(e) => toggle("reset", e.currentTarget)}>Reset</button>
+              <button type="button" ref={barReset} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "reset"} onClick={(e) => toggle("reset", e.currentTarget)}>Reset…</button>
             </div>
             <button type="button" className="dbtn primary" onClick={() => done()}>Done</button>
           </div>

@@ -19,7 +19,7 @@ describe("the Devices tab", () => {
   it("lists devices by kind", async () => {
     location.hash = "devices";
     render(<RigApp client={new DemoClient()} />);
-    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "3 things need a look" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Devices" }).getAttribute("aria-current")).toBe("page");
     const kinds = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     // Speakers and microphones show under Sound, with their defaults, instead of as a plain Audio list.
@@ -48,14 +48,14 @@ describe("the Devices tab", () => {
     // Only the refresh rate has a fix in Rig's catalog; it opens the review sheet with the rate now and after.
     expect(within(rows[0]).queryByRole("button", { name: /^Use/ })).toBeNull();
     expect(within(rows[1]).queryByRole("button", { name: /^Use/ })).toBeNull();
-    fireEvent.click(within(know[0]).getByRole("button", { name: "Use 165 Hz" }));
+    fireEvent.click(within(know[0]).getByRole("button", { name: "Review: LG 27GP850, 60 of 165 Hz" }));
     const sheet = within(await screen.findByRole("dialog"));
     expect(sheet.getByText("LG 27GP850 refresh rate")).toBeTruthy();
     expect(sheet.getByText("60 Hz")).toBeTruthy();
     expect(sheet.getByText("165 Hz")).toBeTruthy();
     fireEvent.click(sheet.getByRole("button", { name: /^Apply/ }));
     await waitFor(() => expect(screen.queryByText("LG 27GP850, 60 of 165 Hz")).toBeNull());
-    expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "3 things need a look" })).toBeTruthy();
   });
 
   it("Ask carries the device", async () => {

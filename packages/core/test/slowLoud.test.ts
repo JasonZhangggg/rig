@@ -110,7 +110,7 @@ describe("why is my PC slow or loud", () => {
     const a = slowOrLoud({ pc, processes: [], now: AT });
     const c = a.causes.find((x) => x.id === "power-saver")!;
     expect(c.title).toBe("Power saver is holding the processor back");
-    expect(c.step).toEqual({ kind: "fix", label: "Review change", fix: [{ kind: "power.plan", guid: "381b4222-f694-41f0-9685-ff5bb260df2e" }], why: "Power saver keeps the processor's speed down." });
+    expect(c.step).toEqual({ kind: "fix", label: "Review", fix: [{ kind: "power.plan", guid: "381b4222-f694-41f0-9685-ff5bb260df2e" }], why: "Power saver keeps the processor's speed down." });
   });
 
   it("marks fans that run fast with nothing busy as likely dust or settings", () => {
@@ -264,7 +264,7 @@ describe("why is my laptop slow: on battery, and a game on the built-in graphics
     const c = slowOrLoud({ pc, processes: [], now: AT }).causes.find((x) => x.id === "battery-power")!;
     expect(c.title).toBe("On battery, the processor is capped at 60%");
     expect(c.evidence).toBe("Unplugged at 46%. Capped at 60% on battery, 100% plugged in");
-    expect(c.step).toEqual({ kind: "fix", label: "Review change", fix: [{ kind: "power.maxProcessorState", ac: 100, dc: 100 }], why: "On battery the processor is capped at 60%." });
+    expect(c.step).toEqual({ kind: "fix", label: "Review", fix: [{ kind: "power.maxProcessorState", ac: 100, dc: 100 }], why: "On battery the processor is capped at 60%." });
     // Rig's own battery saver turns boost off at 99%: that isn't a cap worth undoing.
     const boostOff = cometPc(REST, { unplugged: true, facts: (f) => { f.maxProcessorState = { ac: 100, dc: 99 }; f.powerMode = { ac: "balanced", dc: "balanced", saver: false }; } });
     expect(ids(slowOrLoud({ pc: boostOff, processes: [], now: AT }))).not.toContain("battery-power");
@@ -277,7 +277,7 @@ describe("why is my laptop slow: on battery, and a game on the built-in graphics
     expect(c.title).toBe("Baldur's Gate 3 is running on the built-in graphics");
     expect(c.evidence).toMatch(/^bg3\.exe uses \d+% of the Radeon 780M, and the RTX 4060 is asleep$/);
     expect(c.why).toBe("This laptop has two graphics chips. Windows ran Baldur's Gate 3 on the built-in Radeon 780M, which saves power but is much slower than the RTX 4060. Setting it to use the RTX 4060 takes effect the next time Baldur's Gate 3 starts.");
-    expect(c.step).toEqual({ kind: "fix", label: "Review change", fix: [{ kind: "display.appGpu", app: "bg3.exe", gpu: "high" }], why: "Windows ran Baldur's Gate 3 on the built-in graphics. It uses the RTX 4060 the next time it starts." });
+    expect(c.step).toEqual({ kind: "fix", label: "Review", fix: [{ kind: "display.appGpu", app: "bg3.exe", gpu: "high" }], why: "Windows ran Baldur's Gate 3 on the built-in graphics. It uses the RTX 4060 the next time it starts." });
     expect(a.headline).toBe("Here's what's slowing Comet down.");
     // Busy on the built-in chip is still busy: fast fans aren't put down to dust.
     expect(ids(a)).not.toContain("fans-fast");

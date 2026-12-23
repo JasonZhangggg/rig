@@ -759,16 +759,20 @@ export class DemoClient implements RigClient {
 
   async stopTest(machineId: string): Promise<void> { await this.testRunners.get(machineId)?.stop(); }
 
-  /** Each demo PC's devices, after a short pause like the helper's read. */
-  /** The demo PCs' firmware as Windows would read it: Secure Boot off, so the BIOS tab has one to show how; the rest on. */
+  /**
+   * The demo PCs' firmware as Windows would read it: Atlas in the older BIOS mode, as its boot disk is read (bootDisk),
+   * so with no Secure Boot; the others with Secure Boot off, so the BIOS tab has one to show how. The rest is on.
+   */
   async firmware(machineId: string): Promise<FirmwareState | null> {
     const p = this.pcs[machineId];
     if (!p) return null;
     await sleep(300 * DemoClient.pace);
     const speeds = p.inv.memory.modules.map((m) => m.speedMhz).filter((v): v is number => !!v);
-    return { secureBoot: "off", tpm: "on", virtualization: "on", bootMode: "UEFI", ...(speeds.length ? { memorySpeed: Math.min(...speeds) } : {}), driveEncryption: "on" };
+    const older = machineId === "demo-atlas";
+    return { secureBoot: older ? "legacy" : "off", tpm: "on", virtualization: "on", bootMode: older ? "legacy" : "UEFI", ...(speeds.length ? { memorySpeed: Math.min(...speeds) } : {}), driveEncryption: "on" };
   }
 
+  /** Each demo PC's devices, after a short pause like the helper's read. */
   async devices(machineId: string): Promise<DevicesReply> {
     const p = this.pcs[machineId];
     if (!p) return { kind: "unsupported", reason: "elsewhere" };
@@ -911,7 +915,7 @@ export class DemoClient implements RigClient {
     const made = (name: string, when?: string) => p.changes.some((c) => c.status === "applied" && c.applied.some((a) => a.step.kind === "native" && a.step.op.name === name && (!when || (a.step.op as { when?: string }).when === when)));
     // A restart to test memory has, in the demo, already happened: only a test for the next restart still waits.
     const memoryTest = made("memoryTest", "nextRestart") ? "set" as const : "not set" as const;
-    if (machineId !== "demo-atlas") return { bootMode: "uefi", disk: { number: 0, style: "gpt", serial: "", name: p.inv.disks[0]?.model }, encryption: "off", memoryTest, secureBoot: "on" };
+    if (machineId !== "demo-atlas") return { bootMode: "uefi", disk: { number: 0, style: "gpt", serial: "", name: p.inv.disks[0]?.model }, encryption: "off", memoryTest, secureBoot: "off" };
     const converted = made("convertToGpt");
     return {
       bootMode: "legacy", disk: { ...DEMO_SYSTEM_DISK, style: converted ? "gpt" : "mbr" }, encryption: "off", memoryTest, secureBoot: "not supported",

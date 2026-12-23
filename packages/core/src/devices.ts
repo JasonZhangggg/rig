@@ -6,7 +6,7 @@
 // steps and a question for Ask.
 
 import type { ActionCall } from "./actions";
-import { cleanPrinters, type PrintersRead } from "./printers";
+import { cleanPrinters, printerNeedsLook, type PrintersRead } from "./printers";
 import { cleanSound, type Sound } from "./sound";
 
 export type DeviceKind = "monitor" | "mouse" | "keyboard" | "audio" | "camera" | "controller" | "usb" | "bluetooth" | "other";
@@ -56,7 +56,6 @@ export interface DeviceFinding {
   ask: string;
   /** Rig's own catalog fix, when one does it: it goes through the review sheet like any other change. */
   fix?: ActionCall[];
-  fixLabel?: string;
 }
 
 const KINDS: [DeviceKind, string][] = [
@@ -151,7 +150,6 @@ export function deviceFindings(devices: readonly Device[]): DeviceFinding[] {
         steps: "Rig shows the rate now and after before anything changes, and you can undo it from Changes. Check your cable can carry the higher rate: DisplayPort, or HDMI 2.0 or newer.",
         ask: `My ${d.name} runs at ${d.refreshHz} Hz but can do ${d.maxRefreshHz} Hz. Should I change it, and does my cable allow it?`,
         fix: [{ kind: "display.refreshRate", display: d.id, hz: d.maxRefreshHz! }],
-        fixLabel: `Use ${d.maxRefreshHz} Hz`,
       });
     }
     if (slowPort(d)) {
@@ -188,9 +186,15 @@ export function deviceFindings(devices: readonly Device[]): DeviceFinding[] {
  */
 export const worthKnowing = (f: Pick<DeviceFinding, "what">) => f.what === "refresh" || f.what === "hdr";
 
-/** The tab's title: how many findings need a look, in Safety's words. */
-export function devicesSummary(findings: readonly DeviceFinding[]): string {
-  const n = findings.filter((f) => !worthKnowing(f)).length;
+/** How many things on the tab need a look: its findings, and the printers its Printers part flags (all of them, once the print service stopped). */
+export function devicesToLook(findings: readonly DeviceFinding[], printers?: PrintersRead): number {
+  const flagged = !printers ? 0 : printers.spooler === "stopped" ? 1 : printers.list.filter(printerNeedsLook).length;
+  return findings.filter((f) => !worthKnowing(f)).length + flagged;
+}
+
+/** The tab's title, in Safety's words. */
+export function devicesSummary(findings: readonly DeviceFinding[], printers?: PrintersRead): string {
+  const n = devicesToLook(findings, printers);
   return n === 0 ? "Nothing needs a look" : n === 1 ? "One thing needs a look" : `${n} things need a look`;
 }
 

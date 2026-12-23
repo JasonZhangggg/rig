@@ -173,7 +173,7 @@ export function findings(input: HealthInput): Finding[] {
   // Screens below their best refresh rate
   for (const d of inv.displays) {
     const fix = refreshFix(d);
-    if (fix) add({ id: `hz-${d.name}`, category: "Startup and speed", weight: 6, severity: "info", title: `${d.name} runs at ${d.refreshHz} Hz but can do ${d.maxRefreshHz} Hz`, body: "Games and scrolling look smoother at the higher rate. Nothing else changes.", action: "Review change", go: "overview", fix: [fix] });
+    if (fix) add({ id: `hz-${d.name}`, category: "Startup and speed", weight: 6, severity: "info", title: `${d.name} runs at ${d.refreshHz} Hz but can do ${d.maxRefreshHz} Hz`, body: "Games and scrolling look smoother at the higher rate. Nothing else changes.", action: "Review", go: "overview", fix: [fix] });
   }
 
   // Battery wear
