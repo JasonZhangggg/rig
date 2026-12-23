@@ -49,7 +49,7 @@ const charts: { name: string; shown: Shown; find: () => Promise<HTMLElement> }[]
   { name: "Temperatures, big numbers", shown: { kind: "temps", style: "big" }, find: async () => within(await findTile("temps")).findByRole("img") },
   { name: "Fans, bars", shown: { kind: "fans", style: "bars" }, find: () => screen.findByRole("img", { name: /^Fastest fan every six hours/ }) },
   { name: "Fans, dots", shown: { kind: "fans", style: "dots" }, find: () => screen.findByRole("img", { name: /^Fastest fan every six hours/ }) },
-  { name: "Storage", shown: { kind: "storage", style: "bar" }, find: () => screen.findByRole("img", { name: /% used, .* free$/ }) },
+  { name: "Storage", shown: { kind: "storage", style: "bar" }, find: () => screen.findByRole("img", { name: /% used across all drives, .* free$/ }) },
   { name: "Day by day", shown: { kind: "week" }, find: () => screen.findByRole("list", { name: "Each day" }) },
   { name: "Last hour", shown: { kind: "trend" }, find: async () => within(await findTile("trend")).findByRole("img") },
 ];

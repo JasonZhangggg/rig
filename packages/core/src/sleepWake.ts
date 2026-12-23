@@ -309,6 +309,9 @@ export function wakeDeviceName(d: WakeDevice): string {
   return d.name.replace(/\((r|tm|c)\)/gi, "").replace(/\s+/g, " ").trim();
 }
 
+/** The hour a night is over, in what Rig calls it: from then on "tonight" is the one to come, and the last one is "last night". */
+export const NIGHT_OVER_H = 5;
+
 /**
  * When a wake timer goes off, in words: "tonight at 3:30 AM". Windows writes the date the way the PC's region does, so
  * only the US order is read, and anything else stays as it was written.
@@ -323,7 +326,7 @@ export function timerWhen(at: string, now = Date.now()): string {
   const clock = `${m[1]}:${m[2]} ${m[3]}`, today = new Date(now).setHours(0, 0, 0, 0), day = new Date(when).setHours(0, 0, 0, 0);
   const days = Math.round((day - today) / 864e5), small = hour < 6;
   // The small hours belong to the night before them.
-  if ((days === 0 && (small || hour >= 18)) || (days === 1 && small && new Date(now).getHours() >= 5)) return `tonight at ${clock}`;
+  if ((days === 0 && (small || hour >= 18)) || (days === 1 && small && new Date(now).getHours() >= NIGHT_OVER_H)) return `tonight at ${clock}`;
   if (days === 0) return `today at ${clock}`;
   if (days === 1) return `tomorrow at ${clock}`;
   return `on ${when.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} at ${clock}`;

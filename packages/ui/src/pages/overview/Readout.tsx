@@ -1,7 +1,8 @@
 import { pausedLabel, seenLabel } from "@rig/core";
 import { hotAtLast } from "../../heatWords";
 import { useApp, useTemp, useTempText } from "../../state";
-import { firstName, greeting } from "../shared";
+import { openDetail } from "../../components/DetailSheet";
+import { FINDING, firstName, greeting } from "../shared";
 import { scored, useHomeIssues } from "./widgets";
 
 /**
@@ -32,7 +33,7 @@ export function useVerdict() {
     : open.length === 0 ? (hot ? `${hot.type} was at ${temp(hot.temp!)} at the last reading` : paused ? "Nothing else needs a look" : "Nothing needs a look")
     : open.length === 1 ? "One thing needs a look"
     : `${open.length} things need a look`;
-  return { lead, rest };
+  return { lead, rest, look: open.length > 0 };
 }
 
 /**
@@ -41,12 +42,13 @@ export function useVerdict() {
  */
 export function HomeTitle() {
   const { pc, client, data } = useApp();
-  const { lead, rest } = useVerdict();
+  const { lead, rest, look } = useVerdict();
   const name = client.kind === "demo" ? null : firstName(data.account?.name);
   return (
     <div className={`f-title${pc.online ? "" : " off"}`}>
       <h1>{name ? `${greeting()}, ${name}` : greeting()}</h1>
-      <p className="f-verdict">{lead}. {rest}.</p>
+      {/* What needs a look opens from here: on a Home someone arranged, Things to look at can be further down or hidden. */}
+      <p className="f-verdict">{lead}. {look ? <button type="button" className="linkish" aria-haspopup="dialog" onClick={() => openDetail(FINDING, "all")}>{rest}</button> : rest}.</p>
     </div>
   );
 }

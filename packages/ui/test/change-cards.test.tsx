@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkStep, deviceCommand, driverCommand, taskCommand, fixSteps, type ApplyReply, type ChatMessage, type Command, type PreviewReply, type Proposal, type StepOutcome } from "@rig/core";
-import { DemoClient, demoApply, demoCards, demoPreview, demoProposal, demoUndo, demoUndoRecord } from "@rig/core/demo";
+import { DemoClient, demoApply, demoCards, demoPreview, demoProposal, demoSafeModeCard, demoUndo, demoUndoRecord } from "@rig/core/demo";
 import { ChangeCards, StepRecord, type ChangeCardsProps } from "../src/components/change";
 
 vi.mock("../src/scene", () => ({
@@ -188,6 +188,16 @@ describe("one of Rig's recipes", () => {
 });
 
 describe("the red card", () => {
+  // "Rig can't promise to put this back." sat under "This can't be undone.", and the first reason was the title again.
+  it("says a thing once: what the head, the title or the sentence says isn't a reason under it too", () => {
+    show(demoProposal(card("uninstall")));
+    expect(screen.queryByText(/can't promise to put this back/)).toBeNull();
+    expect(screen.getAllByText(/ninstalls an app from winget's community catalog/, { selector: "h3, .cc-first li" })).toHaveLength(1);
+    cleanup();
+    show(demoProposal(demoSafeModeCard));
+    expect(screen.getAllByText("Windows starts in Safe Mode at every restart until this is turned off again. Rig never restarts the PC itself.")).toHaveLength(1);
+  });
+
   it("says what can't be undone before anything else", () => {
     show(demoProposal(card("uninstall")));
     const box = screen.getByRole("region", { name: /^Uninstalls an app/ });

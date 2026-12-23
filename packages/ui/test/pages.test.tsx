@@ -233,6 +233,16 @@ describe("Upgrades", () => {
     expect(screen.getByText("Showing below")).toBeTruthy();
   });
 
+  // The pick was "Add 2 × 8 GB", and the list it pointed at held one other kit, marked "a different kit from yours".
+  it("says so when the list doesn't have the memory it picked, with what to match, and helps find it", async () => {
+    localStorage.setItem("rig.pc", "demo-forge");
+    await show("upgrades", new DemoClient({ optane: true }));
+    expect(await screen.findByRole("heading", { level: 2, name: /^Add 2 × 8 GB/ })).toBeTruthy();
+    expect(screen.getByText(/2 of 4 slots are free\. Matching your current kit \(\S+\) keeps it stable\. Rig's list below doesn't have that kit\.$/)).toBeTruthy();
+    expect(screen.queryByText("Showing below")).toBeNull();
+    expect(screen.getByRole("button", { name: "Ask what to buy" }).className).toContain("primary");
+  });
+
   it("checks memory against Atlas: same kit fits, the wrong type is hidden until asked for", async () => {
     await show("upgrades");
     fireEvent.click(await rail().findByRole("button", { name: /Memory/ }));

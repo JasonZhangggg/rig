@@ -70,6 +70,22 @@ it("comes into a sheet that's open, where it can be answered, and back to the co
   expect(corner()).not.toBeNull();
 }, 40_000);
 
+// The box is last on the page: about 16 Shift+Tabs away for someone using the keyboard.
+it("F6 goes to the question from anywhere on the page, and back to where they were", async () => {
+  const { box } = await start();
+  ask(box, "Turn on night light");
+  await screen.findByRole("region", { name: "Let Rig look at Settings?" }, LONG);
+  await go("changes");
+  await waitFor(() => expect(corner()).not.toBeNull());
+  expect(corner()!.querySelector(".sr-only[role='status']")!.textContent).toBe("Let Rig look at Settings? Press F6 to go to it.");
+  const link = screen.getByRole("link", { name: "Tune" });
+  link.focus();
+  fireEvent.keyDown(link, { key: "F6" });
+  expect(document.activeElement).toBe(corner());
+  fireEvent.keyDown(corner()!, { key: "F6" });
+  expect(document.activeElement).toBe(link);
+}, 40_000);
+
 it("Stop from another page stops Rig and the answer", async () => {
   const { box } = await start();
   ask(box, "Turn on night light");

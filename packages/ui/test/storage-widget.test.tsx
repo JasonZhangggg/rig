@@ -29,6 +29,8 @@ describe("Storage on Home", () => {
     const drives = (await new DemoClient().machines())[0].drives!.filter((d) => d.model !== "Other drives");
     const widths = [...document.querySelectorAll<HTMLElement>(".f-store-list .f-store-mini > i")].map((i) => i.style.width);
     expect(widths).toEqual(drives.map((d) => `${Math.round((d.usedGb! / (d.usedGb! + d.freeGb!)) * 100)}%`));
+    // One figure for both drives says it's for both: "50% used" beside a nearly full C: read as C:'s.
+    expect(document.querySelector(".f-store .pl-figure")!.textContent).toMatch(/^\d+%Used, all drives$/);
     // The heading says what's free across every drive, not only their total size.
     expect(document.querySelector(".f-store .pl-head")!.textContent).toMatch(/^Storage[\d.]+ [GT]B free of [\d.]+ [GT]B/);
   });

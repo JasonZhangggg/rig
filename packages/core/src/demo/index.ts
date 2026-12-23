@@ -339,8 +339,9 @@ export class DemoClient implements RigClient {
     const board = this.pcs["demo-atlas"].inv.board;
     this.shelf.seed("demo-atlas", { part: "motherboard", kind: "motherboard", maker: makerName(board.manufacturer), model: board.product, source: "detected" });
     const day = 864e5;
+    // At noon, not to the second: made at a new time on every load, it read as a new change on every load.
     this.pcs["demo-atlas"].changes.push({
-      id: "seed1", machineId: "demo-atlas", at: new Date(Date.now() - 5 * day).toISOString(), title: "Turned off NVIDIA Broadcast at startup", by: "rig", status: "applied",
+      id: "seed1", machineId: "demo-atlas", at: new Date(new Date(Date.now() - 5 * day).setHours(12, 0, 0, 0)).toISOString(), title: "Turned off NVIDIA Broadcast at startup", by: "rig", status: "applied",
       why: "It started with Windows but you never use it.", result: "", diff: [["NVIDIA Broadcast", "Starts with Windows", "Off"]],
       tier: 1, applied: [{ step: { kind: "fix", call: { kind: "startup.app", name: "NVIDIA Broadcast", enabled: false } }, undo: { kind: "fix", call: { kind: "startup.app", name: "NVIDIA Broadcast", enabled: true } }, rows: [["NVIDIA Broadcast", "Starts with Windows", "Off"]] }],
     });
@@ -423,7 +424,8 @@ export class DemoClient implements RigClient {
   /** What runs on a demo PC now, for Right now: following the scene it's in, and the changes made here. */
   private runningNow(p: DemoPC) {
     const now = Date.now();
-    return demoRunning(p.inv, p.changes, now, p.scene && now < p.scene.until ? p.scene.act : undefined);
+    const mem = this.snapshot(p, now).sensors.find((s) => s.type === "load" && s.hwName === "Total Memory")?.value;
+    return demoRunning(p.inv, p.changes, now, p.scene && now < p.scene.until ? p.scene.act : undefined, mem ?? undefined);
   }
 
   async runningApps(id: string): Promise<RunningRead> {

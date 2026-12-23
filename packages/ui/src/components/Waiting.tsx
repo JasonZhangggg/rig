@@ -89,11 +89,26 @@ export function Waiting() {
     keys.current = box.current ? "here" : "lent";
   });
 
+  // The box is last on the page, so F6, Windows' own key for the next part of a window, goes to it, and back again.
+  const from = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const at = document.activeElement as HTMLElement | null;
+      if (e.key !== "F6" || e.ctrlKey || e.altKey || e.metaKey || !box.current || box.current.closest("[inert]")) return;
+      e.preventDefault();
+      if (!box.current.contains(at)) { from.current = at; box.current.focus({ preventScroll: true }); return; }
+      const back = from.current?.isConnected && from.current !== document.body ? from.current : document.getElementById("main");
+      back?.focus({ preventScroll: true });
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+
   if (!first && !read && (onAsk || !using)) return null;
   const card = (
-    <aside ref={box} className="waiting" aria-label="Rig is waiting for you" tabIndex={-1} onFocus={() => { keys.current = "here"; }}
+    <aside ref={box} className="waiting" aria-label="Rig is waiting for you" aria-keyshortcuts="F6" tabIndex={-1} onFocus={() => { keys.current = "here"; }}
       onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) keys.current = null; }}>
-      <p className="sr-only" role="status">{first ? said(first) : read ? ADMIN_READ_WORDS.title : ""}</p>
+      <p className="sr-only" role="status">{first || read ? `${(first ? said(first) : ADMIN_READ_WORDS.title).replace(/[^.?!]$/, "$&.")} Press F6 to go to it.` : ""}</p>
       {first ? <PermissionCard key={first.id} prompt={first} onAnswer={(a) => c?.answer(first.id, a)} /> : read && <AdminReadCard key={read.id} a={read} live />}
       {more > 0 && <p className="waiting-more">{more === 1 ? "1 more question after this." : `${more} more questions after this.`}</p>}
       {!onAsk && <DrivingBar toAsk />}

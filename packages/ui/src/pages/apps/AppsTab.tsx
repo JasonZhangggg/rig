@@ -22,7 +22,7 @@ import {
   type AppUpdate, type AppUpdatesRead, type AppUpdatesReply, type Command, type DevSetupRead, type DevSetupReply, type FeatureId, type HelperStep, type NativeOp, type PreviewReply, type StepOutcome, type StepProgress,
 } from "@rig/core";
 import { StepCard } from "../../components/change";
-import { CheckAgain, ReadFailed, readValue, useHoldBack, useRead, type Read } from "../../reads";
+import { CheckAgain, keepAppNames, ReadFailed, readValue, useHoldBack, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { useKept } from "../../nav";
@@ -38,6 +38,7 @@ function useApps(): Read<AppUpdatesReply> {
   return useRead<AppUpdatesReply>("appUpdates", client.appUpdates && (async (id) => {
     const r = await client.appUpdates!(id);
     if (r.kind === "failed") throw new Error(r.message);
+    if (r.kind === "done") keepAppNames(client, r.read.apps);
     return r;
   }), { onChange: false });
 }

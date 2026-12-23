@@ -4,8 +4,13 @@
 .tn-empty { margin: 0; padding: 4px 0 8px; max-width: 72ch; }
 /* A few changes together, one card each: flat, with hairlines between. */
 .tn-set { display: flex; flex-direction: column; }
-.tn-set > .step-card { padding-inline: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.tn-set > .step-card { padding: 14px 0 10px; border-radius: 0; background: transparent; box-shadow: none; }
 .tn-set > .step-card + .step-card { border-top: 1px solid var(--line); }
+.tn-set .cc-row-line { flex-wrap: wrap; }
+.tn-set .cc-row-text { flex-basis: 100%; }
+.tn-set .cc-row-acts { width: 100%; }
+.tn-set .cc-row-acts .btn { flex: none; }
+.tn-set .cc-row-link { margin-right: auto; }
 /* The power plans in their sheet. */
 .tn-plans { display: grid; margin: 0; padding: 0; list-style: none; }
 .tn-plans > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 0; }

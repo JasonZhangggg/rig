@@ -931,8 +931,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       const began = (chatBegan.current = Date.now());
       const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), at: began, ...(context.length ? { context } : {}), ...(files.length ? { attachments: files } : {}) };
       const reply: ChatMessage = { id: uid(), from: "rig", text: "", at: began, pending: true };
-      // An answer that failed, or was stopped before its first word, said nothing to go on from.
-      const history = [...dataNow.current.chat.filter((m) => !m.error && !(m.stopped && !m.text.trim()) && !drop.includes(m.id)), mine];
+      // An answer that failed or was stopped before its first word said nothing to go on from. One that broke off part way did.
+      const history = [...dataNow.current.chat.filter((m) => !((m.error || m.stopped) && !m.text.trim()) && !drop.includes(m.id)), mine];
       setData((d) => ({ ...d, chat: [...d.chat.filter((m) => !drop.includes(m.id)), mine, reply], answering: true }));
       chatAbort.current?.abort();
       const ab = new AbortController();
