@@ -75,9 +75,12 @@ describe("hover cards on My PC", { timeout: 40000 }, () => {
   it("gives each share of a drive its size and share, and the free space its own", async () => {
     await show("pc");
     await openPart(/^Storage/);
+    const open = async (name: RegExp) => { if (screen.queryByRole("dialog")) fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }); fireEvent.click((await screen.findByText(name, { selector: ".st-name" })).closest("button")!); };
+    await open(/BarraCuda/);
     const hdd = await screen.findByRole("img", { name: /^Seagate BarraCuda 4 TB: Games/ });
     expect(await hover(hdd.querySelector("i")!)).toBe("GamesSize1.7 TBShare46%");
-    const ssd = screen.getByRole("img", { name: /^Samsung 990 PRO 2 TB: / });
+    await open(/990 PRO/);
+    const ssd = await screen.findByRole("img", { name: /^Samsung 990 PRO 2 TB: / });
     expect(await hover(ssd.querySelector("i:last-child")!)).toMatch(/^FreeSize726 GBShare\d+%$/);
   });
 

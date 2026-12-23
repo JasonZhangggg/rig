@@ -139,13 +139,15 @@ export function findings(input: HealthInput): Finding[] {
     else if (reached(gt.value, hotFrom(lim), warm)) add({ id: "gpu-warm", category: "Temperatures", weight: 12, severity: "warn", confidence: "sure", evidence, title: `Graphics card is near its limit at ${Math.round(gt.value)}°C`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `${Math.round(lim - gt.value)}° under its limit. If it's warmer than it used to be at the same settings, dust is the usual cause.`, action: "Ask about it", part: "gpu", go: "chat", ask: `My graphics card runs at ${Math.round(gt.value)}°C while gaming. Is that okay?` });
   }
 
-  // Storage: each opens the storage map's Free up space list.
+  // Storage: each opens Storage at the way to make room there.
   for (const v of inv.volumes) {
     if (isRecoveryVolume(v)) continue;
+    // What Rig clears is on Windows' own drive, so another one that's full opens at what fills it.
+    const see = v.letter.toUpperCase() === "C:" ? { action: "See what to clear" } : { action: "See what fills it", detail: `big:${v.letter.charAt(0).toUpperCase()}` };
     // Unrounded, so 9.6% free is "nearly full" here as in the alert.
     const free = v.sizeGb > 0 ? (v.freeGb / v.sizeGb) * 100 : 100;
-    if (free < 10) add({ id: `vol-${v.letter}`, category: "Storage", weight: 25, severity: "warn", title: `Drive ${v.letter} is nearly full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. ${fullMeans(v.letter)}`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `Drive ${v.letter} only has ${spaceText(v.freeGb)} free. What can I safely remove?` });
-    else if (free < 15) add({ id: `vol-${v.letter}`, category: "Storage", weight: 8, severity: "info", title: `Drive ${v.letter} is getting full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `How can I free up space on drive ${v.letter}?` });
+    if (free < 10) add({ id: `vol-${v.letter}`, category: "Storage", weight: 25, severity: "warn", title: `Drive ${v.letter} is nearly full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. ${fullMeans(v.letter)}`, ...see, part: "ssd", go: "pc", tab: "drives", ask: `Drive ${v.letter} only has ${spaceText(v.freeGb)} free. What can I safely remove?` });
+    else if (free < 15) add({ id: `vol-${v.letter}`, category: "Storage", weight: 8, severity: "info", title: `Drive ${v.letter} is getting full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}.`, ...see, part: "ssd", go: "pc", tab: "drives", ask: `How can I free up space on drive ${v.letter}?` });
   }
   // Life left as the drive reports it. 80% left still means years of use, so only the last fifth counts.
   for (const d of inv.disks) {

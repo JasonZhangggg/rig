@@ -1,6 +1,8 @@
 // A hard drive that's failing says so in its own counts long before Windows does. A few old spots are normal.
 import { describe, expect, it } from "vitest";
 import { buildPC, spotHistory, withDriveFacts, type Disk, type Inventory, type SmartAttribute, type SpotLog } from "../src";
+import { LocalClient, MemoryStore } from "../src";
+import { SimulatedLink, fixtures } from "../src/demo";
 import atlas from "../src/demo/fixtures/atlas.inventory.json";
 
 const a = (id: number, current: number, raw: number): SmartAttribute => ({ id, current, worst: current, raw });
@@ -76,5 +78,20 @@ describe("spots that keep coming", () => {
     const swapped = read(seagate(0, 0, 0), one.log, NOW + DAY);
     expect(swapped.log["ST4000DM004-2CV104"]).toEqual([[NOW + DAY, 0, 0, 0]]);
     expect(look(swapped.inv).health.text).toBe("Healthy");
+  });
+
+  it("remembers yesterday's count on the PC, so new spots show after Rig was closed", async () => {
+    const store = new MemoryStore();
+    const open = async (moved: number, now: number) => {
+      const sim = new SimulatedLink(withDisk(seagate(moved, 0, 0)), fixtures.atlas.facts, { now: () => now });
+      const client = new LocalClient({ hello: () => sim.hello(), inventory: () => sim.inventory(), facts: () => sim.facts(), snapshot: () => sim.snapshot(), apply: (c) => sim.apply(c) }, store, null, { tickMs: 1e9, syncEveryMs: 1e9, now: () => now });
+      const [pc] = await client.machines();
+      client.stop();
+      return pc.drives!.find((d) => d.media === "hdd")!;
+    };
+    expect((await open(8, NOW)).health.text).toBe("Healthy");
+    const next = await open(20, NOW + DAY);
+    expect(next.health.text).toBe("Back it up now");
+    expect(next.badSpots!.grew).toEqual({ moved: 12, waiting: 0, failedReads: 0, since: NOW });
   });
 });

@@ -100,7 +100,7 @@ describe("Tune", () => {
     expect(trying.getByText("Is it my PC or my internet?")).toBeTruthy();
   });
 
-  it("rows open the existing sheets", async () => {
+  it("rows open the existing sheets", { timeout: 20_000 }, async () => {
     fast();
     const low = new DemoClient();
     (low as unknown as { pcs: Record<string, { inv: { volumes: { freeGb: number }[] } }> }).pcs["demo-atlas"].inv.volumes[0].freeGb = 200;
@@ -124,7 +124,7 @@ describe("Tune", () => {
     fireEvent.click(within(rowOf(card("Worth trying"), "Free up space")).getByRole("button", { name: "See what to clear" }));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     await waitFor(() => expect(location.hash).toMatch(/^#pc/));
-    await waitFor(() => expect(document.getElementById("free-up-space")).toBeTruthy());
+    expect(await screen.findByRole("dialog", { name: "Clear leftovers" }, { timeout: 10_000 })).toBeTruthy();
   });
 
   it("a power plan switch changes nothing until Apply on the review sheet", async () => {

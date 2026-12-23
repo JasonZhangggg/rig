@@ -112,7 +112,10 @@ export function sinceText(iso: string, now = new Date()): string {
 /** An alert as a row in Things to look at. Opening it asks Rig about it, except a full drive, which opens what's safe to clear (issueGo). */
 export function alertIssue(a: Alert, now = new Date()): Issue {
   const row = { id: `alert-${a.id}`, severity: a.severity, part: a.part, title: a.title, body: `Since ${sinceText(a.since, now)}. ${a.detail}`, figure: a.figure };
-  if (a.kind === "drive-full") return { ...row, go: "pc", tab: "drives", ask: a.ask, action: "See what to clear" };
+  if (a.kind === "drive-full") {
+    const other = /^drive-full:([ABD-Z]):/i.exec(a.id)?.[1].toUpperCase();
+    return { ...row, go: "pc", tab: "drives", ask: a.ask, ...(other ? { action: "See what fills it", detail: `big:${other}` } : { action: "See what to clear" }) };
+  }
   return { ...row, go: "chat", ask: a.ask, action: "Ask about it" };
 }
 

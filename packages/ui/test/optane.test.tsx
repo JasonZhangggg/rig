@@ -1,5 +1,5 @@
-// An Intel Optane Memory module on the storage map: what it is, whether it speeds a drive up, what acceleration needs
-// against what Rig read, and its options, each opening the steps in Ask.
+// An Intel Optane Memory module on Storage: one quiet line, and in its sheet what it means here, what speeding a drive up
+// needs against what Rig read, and its options, each opening the steps in Ask.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -12,6 +12,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { driveNames, factsOf, linesOf, openSheet } = await import("./storage-sheet");
 
 type DemoPCs = { pcs: Record<string, { inv: Inventory }> };
 
@@ -24,51 +25,35 @@ async function openStorage(client: DemoClient, pc = "demo-forge") {
   return within(await screen.findByRole("list", { name: "Drives" }));
 }
 
-/** The Optane card, found by its heading. */
-const card = (drives: ReturnType<typeof within>) => within(drives.getByRole("heading", { level: 3, name: "Intel Optane Memory M10 16 GB" }).closest("li")!);
-const needs = (c: ReturnType<typeof within>) => [...c.getByText("What acceleration needs").parentElement!.querySelectorAll(".fact")].map((f) => f.textContent);
-/** Each need's value in its colour: every unmet one reads alike. */
-const needTones = (c: ReturnType<typeof within>) => [...c.getByText("What acceleration needs").parentElement!.querySelectorAll(".fact .n")].map((n) => n.className);
-/** The options, each its name, its chip if any, and what it gets, as the tile reads. */
-const options = (c: ReturnType<typeof within>) => within(c.getByRole("group", { name: /Your option/ })).getAllByRole("button")
-  .map((b) => ({ name: b.getAttribute("aria-labelledby") && document.getElementById(b.getAttribute("aria-labelledby")!)!.textContent, tile: b.textContent }));
+const needs = (c: ReturnType<typeof within>) => factsOf(c, "What speeding a drive up needs");
+/** The options, each its name and what it gets, as its line reads. */
+const options = (c: ReturnType<typeof within>) => within(c.getByRole("region", { name: /you can do$/ })).getAllByRole("button").map((b) => b.textContent);
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; DemoClient.pace = 0; });
 afterEach(() => cleanup());
 
-describe("Optane on the storage map", () => {
-  it("shows an idle module as not in use, what acceleration needs, what it means here, and its options", async () => {
-    const drives = await openStorage(new DemoClient({ optane: true }));
-    const c = card(drives);
-    expect(c.getByText((_, el) => el?.tagName === "P" && el.textContent === "M.2 cache module · Disk 1 · 13 GB")).toBeTruthy();
-    expect(c.getByText("Not in use")).toBeTruthy();
-    expect(c.getByText("A small, very fast cache that speeds up a slower drive.")).toBeTruthy();
-    expect(c.getByRole("img", { name: "Optane isn't paired with any drive" }).textContent).toBe("Optane13 GB cachenot pairedNo drive");
-    expect(needs(c)).toEqual(["SATA modeAHCINeeds RAID", "DriverWindows' ownNeeds Intel RST", "Intel's appNot foundComes with Intel RST"]);
-    // Every unmet need is amber, Intel's app as well as the mode and the driver.
-    const tones = needTones(c);
-    expect(new Set(tones).size).toBe(1);
-    expect(tones[0]).not.toBe("n");
-    expect(c.getByText(/Little to gain here\./).textContent).toBe("For this PC Little to gain here. It can't speed up Seagate FireCuda 520 1 TB, your Windows drive, since it's an NVMe SSD. Crucial MX500 500 GB is an SSD already, and Optane was built to speed up hard drives.");
-    // The options read as choices: tiles under "Your options", each with what it gets, the one that fits marked.
-    expect(options(c)).toEqual([
-      { name: "Use it as a small extra drive", tile: "Use it as a small extra driveBest here13 GB of fast space with its own letter." },
-      { name: "Set up acceleration", tile: "Set up accelerationSpeeds up D:, after a fresh Windows install." },
-    ]);
-    expect(c.getByRole("button", { name: "Set up acceleration" }).getAttribute("class")).toBe("op-option");
+describe("Optane on Storage", () => {
+  it("is one quiet line on the page, and says in its sheet what it means here, its options and what it would need", async () => {
+    await openStorage(new DemoClient({ optane: true }));
+    expect(await driveNames()).toEqual(["C: Seagate FireCuda 520 1 TB", "D: Crucial MX500 500 GB", "Intel Optane Memory M10 16 GB"]);
+    const line = (await linesOf("Drives"))[2];
+    expect(line.textContent).toBe("Intel Optane Memory M10 16 GBNot in useA speed-up module. It holds no files, and you can leave it.");
+    // Leaving it is fine, so nothing about it asks for a look.
+    expect(line.querySelector(".is-look, .is-bad")).toBeNull();
+    const c = await openSheet("Optane");
+    expect(c.getByText("Not in use · 13 GB · Disk 1")).toBeTruthy();
+    expect(c.getByText(/^A small, very fast cache that speeds up a slower drive\. Little to gain here\. It can't speed up Seagate FireCuda 520 1 TB, your Windows drive, since it's an NVMe SSD\. Crucial MX500 500 GB is an SSD already/)).toBeTruthy();
+    expect(needs(c)).toEqual(["SATA mode: AHCI", "Driver: Windows' own", "Intel's app: Not found"]);
+    expect(c.getByText("Needs RAID")).toBeTruthy();
+    expect(options(c)).toEqual(["Use it as a small extra driveBest here13 GB of fast space with its own letter.", "Set up accelerationSpeeds up D:, after a fresh Windows install."]);
     expect(c.getByText(/Rig doesn't change BIOS settings or run Intel's tools\./)).toBeTruthy();
-    // The state's word and each part under the title stay whole when the column narrows.
-    expect([...c.getByText(/^M\.2 cache module/).closest("p")!.querySelectorAll(".op-cap")].map((x) => x.textContent)).toEqual(["M.2 cache module", " · Disk 1", " · 13 GB"]);
-    // It takes the module's place in the list, with no space bar for a drive that holds no files.
-    expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Seagate FireCuda 520 1 TB", "Crucial MX500 500 GB", "Intel Optane Memory M10 16 GB"]);
-    expect(c.queryByRole("img", { name: /Intel Optane Memory M10 16 GB:/ })).toBeNull();
     // The page's sentence counts every drive in the list: it said "both" over three.
     expect(screen.getByText(/all 3 drives healthy/)).toBeTruthy();
   });
 
   it("opens Ask on Set up acceleration with Intel's order, the SATA mode warning once, and the restart at the BIOS step", async () => {
-    const drives = await openStorage(new DemoClient({ optane: true }));
-    fireEvent.click(card(drives).getByRole("button", { name: "Set up acceleration" }));
+    await openStorage(new DemoClient({ optane: true }));
+    fireEvent.click((await openSheet("Optane")).getByRole("button", { name: "Set up acceleration" }));
     // The demo chat streams its answer first; a busy CI runner took past 6 s.
     const restart = await screen.findByRole("button", { name: "Restart into BIOS…" }, { timeout: 15000 });
     const steps = [...document.querySelectorAll(".msg.claude .steps > li")];
@@ -87,8 +72,8 @@ describe("Optane on the storage map", () => {
   }, 20000);
 
   it("opens Ask on Use it as a small extra drive with Disk Management's steps for that disk", async () => {
-    const drives = await openStorage(new DemoClient({ optane: true }));
-    fireEvent.click(card(drives).getByRole("button", { name: "Use it as a small extra drive" }));
+    await openStorage(new DemoClient({ optane: true }));
+    fireEvent.click((await openSheet("Optane")).getByRole("button", { name: "Use it as a small extra drive" }));
     expect(await screen.findByText("Find Disk 1, about 13 GB, marked Unallocated. If Windows asks to initialize it, choose GPT.", {}, { timeout: 6000 })).toBeTruthy();
     expect(screen.getByText(/formatting the wrong disk erases it/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Restart into BIOS…" })).toBeNull();
@@ -99,19 +84,20 @@ describe("Optane on the storage map", () => {
     const inv = (client as unknown as DemoPCs).pcs["demo-forge"].inv;
     inv.disks = [inv.disks[2], { model: "Intel Optane+465GBSSD", media: "unknown", sizeGb: 500, number: 0 }];
     inv.storage = { mode: "raid", controller: "Intel(R) Chipset SATA/PCIe RST Premium Controller", driver: "iaStorAC", driverVersion: "17.11.3.1010", apps: ["oms"] };
-    const drives = await openStorage(client);
-    expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Seagate FireCuda 520 1 TB", "465 GB SSD with Intel Optane", "Intel Optane Memory"]);
-    const c = within(drives.getByRole("heading", { level: 3, name: "Intel Optane Memory" }).closest("li")!);
-    expect(c.getByText("Accelerating D:")).toBeTruthy();
-    expect(c.getByRole("img", { name: "Optane speeds up 465 GB SSD with Intel Optane" })).toBeTruthy();
-    expect(needs(c)).toEqual(["SATA modeRAID", "DriverIntel RST 17.11.3", "Intel's appInstalledIntel Optane Memory and Storage Management"]);
-    expect(options(c)).toEqual([{ name: "Turn acceleration off", tile: "Turn acceleration offStops the cache. Back up first." }]);
+    await openStorage(client);
+    expect(await driveNames()).toEqual(["C: Seagate FireCuda 520 1 TB", "D: 465 GB SSD with Intel Optane", "Intel Optane Memory"]);
+    expect((await linesOf("Drives"))[2].textContent).toContain("Speeding up D:");
+    const c = await openSheet(/^Intel Optane Memory$/);
+    expect(needs(c)).toEqual(["SATA mode: RAID", "Driver: Intel RST 17.11.3", "Intel's app: Installed"]);
+    expect(options(c)).toEqual(["Turn acceleration offStops the cache. Back up first."]);
     fireEvent.click(c.getByRole("button", { name: "Turn acceleration off" }));
+    // The sheet makes way for the answer.
+    expect(screen.queryByRole("dialog", { name: "Intel Optane Memory" })).toBeNull();
     expect(await screen.findByText("Go to the Intel Optane Memory tab and choose Disable, then confirm.", {}, { timeout: 6000 })).toBeTruthy();
     expect(screen.getByText("Leave SATA Mode on RAID in the BIOS: switching it to AHCI can stop Windows from starting.")).toBeTruthy();
   }, 20000);
 
-  it("shows no Optane card on a PC without a module", async () => {
+  it("says nothing of Optane on a PC without a module", async () => {
     await openStorage(new DemoClient({ optane: true }), "demo-atlas");
     expect(screen.queryByText(/Intel Optane/)).toBeNull();
   });

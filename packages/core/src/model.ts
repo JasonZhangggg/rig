@@ -91,9 +91,9 @@ export interface Issue {
   go: Route;
   /** A question to start the chat with when the issue is opened. */
   ask?: string;
-  /** The tab of the part to open on My PC, when it's not the usual one. "drives" opens the storage map at Free up space. */
+  /** The tab of the part to open on My PC, when it's not the usual one. "drives" opens Storage, at what to clear unless `detail` says otherwise. */
   tab?: string;
-  /** What to open on that page, where the page shows details in a sheet (Storage: "drive:1" is Windows' disk 1). */
+  /** What to open on that page, where the page shows details in a sheet (Storage: "drive:1" is Windows' disk 1, "big:D" what fills D:). */
   detail?: string;
   /** A dialog that opening the issue shows, in place of the chat or a page: startup, the startup apps list. */
   open?: "startup";

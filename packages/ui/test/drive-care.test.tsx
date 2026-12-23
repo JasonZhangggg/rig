@@ -1,4 +1,4 @@
-// Check and tidy, on each drive's row of the storage map: how Windows looks after the drive, an error scan and an
+// Check and tidy, in each drive's sheet on Storage: how Windows looks after the drive, an error scan and an
 // optimize, each on Rig's own card, and TRIM turned back on where it's off.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { closeSheet, factsOf, linesOf, openSheet } = await import("./storage-sheet");
 
 async function openStorage(client = new DemoClient()) {
   location.hash = "pc";
@@ -21,14 +22,17 @@ async function openStorage(client = new DemoClient()) {
   return client;
 }
 
-/** The status chips of a drive's area, as a person sees them: their words and whether each is fine, needs a look or is unknown. */
-const chips = (where: ReturnType<typeof within>) =>
-  [...where.getByRole("group", { name: /^How Windows looks after/ }).children]
-    .map((c) => `${c.querySelector("[aria-hidden]")!.textContent} (${c.className.replace("chip ", "")})`);
+/** How Windows looks after a drive, as a person reads it. */
+const care = (where: ReturnType<typeof within>) => factsOf(where, /^How Windows looks after/);
+const careRead = (where: ReturnType<typeof within>) => where.findByLabelText(/^How Windows looks after/, { selector: "dl" }, { timeout: 4000 });
 
 const glanceOf = (region: HTMLElement, dt: string) => within(region).getByText(dt, { selector: "dt" }).nextElementSibling!.textContent;
 
-const area = async (model: string) => within(await screen.findByRole("region", { name: `Check and tidy ${model}` }, { timeout: 4000 }));
+const area = async (model: string) => {
+  if (screen.queryByRole("dialog")) closeSheet();
+  await openSheet(model);
+  return within(await screen.findByRole("region", { name: `Check and tidy ${model}` }, { timeout: 4000 }));
+};
 
 /** Opens Show what runs, waits for Apply to wake up, and presses it. */
 async function apply(where: ReturnType<typeof within>) {
@@ -43,15 +47,11 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => { cleanup(); DemoClient.pace = pace; });
 
 describe("Check and tidy", () => {
-  it("shows on each drive how Windows looks after it as status chips, with TRIM only on the SSD, and offers a scan and an optimize", async () => {
+  it("says in each drive's sheet how Windows looks after it, with TRIM only on the SSD, and offers a scan and an optimize", async () => {
     await openStorage();
     const ssd = await area("Samsung 990 PRO 2 TB");
-    await ssd.findByRole("group", { name: /^How Windows looks after/ }, { timeout: 4000 });
-    expect(chips(ssd)).toEqual(["TRIM on (ok)", "Optimized 3 days ago (ok)", "Weekly optimize on (ok)"]);
-    // The longer sentence stays for a screen reader and on hover.
-    expect(ssd.getByText("TRIM is on: Windows tells this SSD which space is free, so it stays fast.")).toBeTruthy();
-    expect(ssd.getByRole("button", { name: "Scan for errors…" })).toBeTruthy();
-    expect(ssd.getByRole("button", { name: "Optimize…" })).toBeTruthy();
+    await careRead(ssd);
+    expect(care(ssd)).toEqual(["TRIM: On", "Last optimized: 3 days ago", "Optimized every week: On"]);
     // Neither is the area's main action: they're Rig's plain text buttons, each with its icon.
     for (const name of ["Scan for errors…", "Optimize…"]) {
       const b = ssd.getByRole("button", { name });
@@ -59,9 +59,9 @@ describe("Check and tidy", () => {
       expect(b.querySelector("svg")).toBeTruthy();
     }
     const hdd = await area("Seagate BarraCuda 4 TB");
-    await hdd.findByRole("group", { name: /^How Windows looks after/ }, { timeout: 4000 });
+    await careRead(hdd);
     // Past a week it says the day.
-    expect(chips(hdd)).toEqual([expect.stringMatching(/^Optimized [A-Z][a-z]{2} \d{1,2}(, \d{4})? \(ok\)$/), "Weekly optimize on (ok)"]);
+    expect(care(hdd)).toEqual([expect.stringMatching(/^Last optimized: [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/), "Optimized every week: On"]);
     expect(hdd.queryByText(/TRIM/)).toBeNull();
   }, 20_000);
 
@@ -111,7 +111,7 @@ describe("Check and tidy", () => {
     expect(within(ssd.getByRole("region", { name: "Scan C: for errors" })).getByText("No errors").className).toBe("chip ok");
   }, 20_000);
 
-  it("lays the card out across the drive row: no box of its own, and its columns stacked as label and value", async () => {
+  it("lays the card out across the sheet: no box of its own, and its columns stacked as label and value", async () => {
     await openStorage();
     const hdd = await area("Seagate BarraCuda 4 TB");
     fireEvent.click(hdd.getByRole("button", { name: "Optimize…" }));
@@ -140,15 +140,18 @@ describe("Check and tidy", () => {
     await apply(card);
     expect(await ssd.findByText("Windows retrimmed C:, so the SSD knows which space is free.", {}, { timeout: 4000 })).toBeTruthy();
     // The row reads Windows' log again, and says it was optimized just now.
-    await waitFor(() => expect(chips(ssd)).toEqual(["TRIM on (ok)", "Optimized today (ok)", "Weekly optimize on (ok)"]), { timeout: 4000 });
+    await waitFor(() => expect(care(ssd)).toEqual(["TRIM: On", "Last optimized: Today", "Optimized every week: On"]), { timeout: 4000 });
   }, 20_000);
 
-  it("marks TRIM off in amber with the area's one main action, opens the recipe's card with its value now, and says it's on once applied", async () => {
+  it("says on the drive's line that TRIM is off, gives its sheet one main action, opens the recipe's card with its value now, and says it's on once applied", async () => {
     localStorage.setItem("rig.pc", "demo-comet");
     const client = await openStorage();
+    // The line says it in the place that says how the drive is, so nothing on the page moves when it's read.
+    await waitFor(async () => expect((await linesOf("Drives"))[0].querySelector(".st-state.is-look")!.textContent).toBe("TRIM is off"), { timeout: 4000 });
+    await openSheet(/./);
     const off = await screen.findByText("Windows isn't telling this SSD which space is free, so it slows down as it fills.", {}, { timeout: 4000 });
     const where = within(off.closest("section")!);
-    expect(chips(where)[0]).toBe("TRIM off (warn)");
+    expect(care(where)[0]).toBe("TRIM: Off");
     const turn = within(off.parentElement!).getByRole("button", { name: "Turn TRIM back on…" });
     expect(turn.className).toBe("btn primary sm");
     fireEvent.click(turn);
@@ -158,7 +161,7 @@ describe("Check and tidy", () => {
     const on = within(region).getByRole("button", { name: "Turn on" }) as HTMLButtonElement;
     await waitFor(() => expect(on.disabled).toBe(false));
     fireEvent.click(on);
-    await waitFor(() => expect(chips(where)[0]).toBe("TRIM on (ok)"), { timeout: 4000 });
+    await waitFor(() => expect(care(where)[0]).toBe("TRIM: On"), { timeout: 4000 });
     expect(screen.queryByText(/^Windows isn't telling this SSD/)).toBeNull();
     expect((await client.changes("demo-comet"))[0]).toMatchObject({ by: "you", status: "applied" });
   }, 20_000);
@@ -167,7 +170,7 @@ describe("Check and tidy", () => {
     const client = new DemoClient();
     (client as { driveCare?: unknown }).driveCare = undefined;
     await openStorage(client);
-    await screen.findByRole("list", { name: "Drives" });
+    await openSheet("990 PRO");
     expect(screen.queryByRole("region", { name: /^Check and tidy/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Scan for errors…" })).toBeNull();
   }, 20_000);

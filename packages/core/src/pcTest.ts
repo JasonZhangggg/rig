@@ -364,7 +364,7 @@ export function diskVerdict(d: Pick<DriveMap, "media" | "link" | "model" | "sold
   const slow = linkSlow || causes.some((c) => c.id === "sata2") || tooSlow;
   if (slow && !causes.length) {
     causes.push(d.media === "hdd"
-      ? { id: "hdd", text: "That's slower than hard drives usually read.", next: "Check its health on the storage map; a drive that's wearing out slows down first." }
+      ? { id: "hdd", text: "That's slower than hard drives usually read.", next: "Check its health on Storage; a drive that's wearing out slows down first." }
       : { id: "unknown", text: "Windows' readings show no reason for it.", next: `Compare with the read speed the maker gives for ${name}: some drives of this kind are rated lower.` });
   }
   const headline = !slow
