@@ -82,7 +82,7 @@
 .bk-card { margin: 4px 0 8px; }
 .bk-recovery { margin-top: 8px; }
 .bk-note { margin: 8px 0 0; font-size: 13px; }
-@media (max-width: 760px) {
+@container page (max-width: 549px) {
   .sw-axis, .sw-night { grid-template-columns: 5.5em minmax(0, 1fr) 2em; gap: 8px; }
   .sw-device { grid-template-columns: 24px minmax(0, 1fr); }
   .sw-device > .btn { grid-column: 2; justify-self: start; }

@@ -21,7 +21,7 @@
 .ap-tile[data-tone="ok"] .ap-dot, .ap-dot.is-ok { background: var(--good-mark); }
 .ap-tile[data-tone="look"] .ap-dot, .ap-dot.is-look { background: var(--look); }
 @media (hover: hover) and (pointer: fine) { .ap-tile a:hover { background: var(--hover); } }
-@media (max-width: 760px) { .ap-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container page (max-width: 600px) { .ap-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* A group's head: its title, a chip, and a link at the right end. */
 .ap-sec { display: grid; gap: 10px; scroll-margin-top: 16px; }
@@ -111,7 +111,7 @@
 .ap-path-add .input { width: 100%; font-family: var(--mono); font-size: 12px; }
 .ap-why { grid-column: 2 / -1; font-size: 12px; }
 .ap-why.is-look { color: var(--look-text); }
-@media (max-width: 760px) { .ap-path-add { grid-template-columns: minmax(0, 1fr) auto; } .ap-path-label, .ap-why { grid-column: 1 / -1; } }
+@container page (max-width: 600px) { .ap-path-add { grid-template-columns: minmax(0, 1fr) auto; } .ap-path-label, .ap-why { grid-column: 1 / -1; } }
 
 /* The PATH a card shows: every folder now, and the new one at the end. */
 .ap-path { margin: 0; padding-left: 20px; list-style: decimal; font-family: var(--mono); font-size: 12px; color: var(--text-2); }

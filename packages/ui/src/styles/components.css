@@ -128,7 +128,7 @@
 :is(.ai-apps, .set-control) .seg { --ink-pad: 0; }
 :is(.tabs, .seg, .lg-views)[data-ink]::after {
   content: ""; position: absolute; left: 0; bottom: 0; width: 1px; height: 2px; background: var(--text); pointer-events: none; transform-origin: 0 0;
-  transform: translateX(calc((var(--ink-x) + var(--ink-pad, 0)) * 1px)) scaleX(calc(var(--ink-w) - 2 * var(--ink-pad, 0)));
+  transform: translate(calc((var(--ink-x) + var(--ink-pad, 0)) * 1px), calc(var(--ink-up, 0) * -1px)) scaleX(calc(var(--ink-w) - 2 * var(--ink-pad, 0)));
 }
 :is(.tabs, .seg, .lg-views)[data-ink="on"]::after { transition: transform 220ms var(--ease-drawer); }
 .seg[data-ink]::after { bottom: 2px; }
@@ -288,7 +288,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 @media (pointer: coarse) { .pal-foot { display: none; } }
 
 /* ---------- Review sheet and toast ---------- */
-.scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
+.scrim { container: page / inline-size; position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
 .scrim { transition: opacity 200ms var(--ease-out); }
 @starting-style { .scrim { opacity: 0; } }
 /* The page keeps its scrollbar's gutter while a layer is open (base.css), and inset: 0 stops short of it: the full
@@ -698,7 +698,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-found .cc-steps { font-size: 13px; }
 /* A read that found nothing there says so in one quiet word, not in a grey box. */
 .cc-quiet { margin: 0; color: var(--text-3); font-size: 13px; }
-@media (max-width: 560px) { .cc-sum > div { grid-template-columns: minmax(0, 1fr); } }
+@container page (max-width: 528px) { .cc-sum > div { grid-template-columns: minmax(0, 1fr); } }
 .cc-first { display: grid; gap: 4px; padding-left: 12px; border-left: 2px solid var(--red); color: var(--red-text); }
 .cc-first[role="status"] { display: block; border-left-color: var(--line-strong); color: var(--text); }
 .cc-folds { display: grid; margin-top: 12px; border-top: 1px solid var(--line); }
@@ -727,11 +727,12 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-row > .cc-note { margin-top: 6px; }
 .cc-row-runs { display: grid; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .cc-row-runs[hidden] { display: none; }
-@media (max-width: 760px) {
+@container page (max-width: 600px) {
   .cc-row-line { flex-wrap: wrap; }
   .cc-row-acts { width: 100%; gap: 8px; }
-  .cc-row-acts .btn { flex: 1; min-height: 44px; }
+  .cc-row-acts .btn { flex: 1; }
 }
+@media (max-width: 760px) { .cc-row-acts .btn { min-height: 44px; } }
 .cc-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; font-size: 13px; }
 .cc-confirm .input { flex: 1; min-width: 140px; max-width: 220px; height: 36px; }
 .cc-undo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
@@ -763,7 +764,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-undone { display: grid; gap: 10px; }
 .cc-undone p { margin: 0; }
 @media (hover: hover) and (pointer: fine) { .cc-fold summary:hover { color: var(--text); } }
-@media (max-width: 760px) {
+@container page (max-width: 600px) {
   .cc-cmd { grid-template-columns: minmax(0, 1fr); }
   .cc-glance { grid-template-columns: minmax(0, 1fr); }
   .cc-glance { gap: 12px; }
@@ -902,7 +903,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 
 /* The sentence and its block side by side: the sentence from the left edge under the title, the block at the right
    edge, both from the top, and the heat line runs the sentence's width. */
-@media (min-width: 901px) {
+@container page (min-width: 590px) {
   .lede-block.gm-lede.has-facts { grid-template-columns: minmax(0, 560px) minmax(260px, 320px); justify-content: space-between; column-gap: 56px; align-items: start; }
 }
 :is(.part-lede, .gm-lede) .hl { max-width: none; }

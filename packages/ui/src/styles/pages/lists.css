@@ -72,7 +72,7 @@
 .bar { height: 10px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface-2); }
 .bar i { display: block; height: 100%; border-radius: inherit; background: var(--expected); }
 
-@media (max-width: 860px) {
+@container page (max-width: 549px) {
   .page.ch-is-empty { min-height: 0; margin-bottom: 0; }
   .ch-is-empty .ch-empty, .ch-empty { padding: 28px 0 8px; }
   .game { grid-template-columns: 1fr; }

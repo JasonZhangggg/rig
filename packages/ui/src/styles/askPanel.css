@@ -5,7 +5,7 @@
    right edge; on a phone it covers the screen. */
 :root { --ask-w: clamp(360px, 30vw, 440px); }
 .ask-panel {
-  --bg: var(--ground); --surface-2: var(--well); --page-pad: 20px;
+  --bg: var(--ground); --surface-2: var(--well); --page-pad: 20px; container: page / inline-size;
   position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(var(--ask-w), calc(100vw - 72px));
   display: flex; flex-direction: column; min-width: 0; background: var(--ground); box-shadow: var(--shadow-lg);
 }

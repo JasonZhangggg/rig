@@ -2,12 +2,14 @@
 // Changes opens Redo in it, so a change made again is read and approved like the first time.
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Close } from "./common";
 import { useModal } from "./modal";
 
 /**
  * A change in a dialog of its own, over the page: its title, one line about it, then the change. Tab stays inside,
- * Escape or Close puts it away, and focus goes back to the button that opened it.
+ * Escape or Close puts it away, and focus goes back to the button that opened it. It's drawn over the app, not inside
+ * the page that opened it: the page is a container (styles/shell.css), and some browsers fix what's in one to it.
  */
 export function ChangeDialog({ label, title, sub, onClose, children }: { label: string; title: string; sub?: ReactNode; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
@@ -21,7 +23,7 @@ export function ChangeDialog({ label, title, sub, onClose, children }: { label: 
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
-  return (
+  return createPortal(
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={sheet} tabIndex={-1} className="sheet ws-sheet" role="dialog" aria-modal="true" aria-labelledby={`${id}h`} aria-describedby={sub ? `${id}p` : undefined}>
         <div className="sheet-head ws-sheet-head">
@@ -32,6 +34,7 @@ export function ChangeDialog({ label, title, sub, onClose, children }: { label: 
         </div>
         <div className="ws-sheet-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

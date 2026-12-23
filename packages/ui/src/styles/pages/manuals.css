@@ -44,7 +44,7 @@
 .mn-bar { max-width: 320px; height: 4px; }
 .mn-bar i { background: var(--data-mark); transition: transform 200ms linear; }
 /* Under 860px a row's buttons go under its grey line, as in the Changes list. */
-@media (max-width: 860px) {
+@container page (max-width: 589px) {
   .mn-row-body { flex-basis: 100%; }
   .mn-row-acts > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
 }
@@ -112,9 +112,11 @@
 .mv-textpage { display: flex; flex-direction: column; gap: 12px; }
 .mv-text { max-width: 72ch; margin: 0 auto; padding: 24px 28px; border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-@media (max-width: 860px) {
+@container page (max-width: 549px) {
   .mn-fields.three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .mn-fields.three .field:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
   .mv-scrim { padding: 0; }
   .mv { height: 100%; border-radius: 0; }
   .mv-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -225,7 +227,7 @@
 .repairs-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding-block: 8px; }
 .repairs-what { display: grid; gap: 2px; min-width: 0; }
 .repairs-what .faint { font-size: 13px; }
-.repairs-item > :only-child { flex: 1; }
+.repairs-card { flex: 1 1 100%; }
 
 /* Windows Update: the status as a chip beside the title, when it was checked under it, a restart or a pause as a line
    with its drawing, then Waiting, Hidden and Recent updates. Each update is one line: a tick box, a short title and, in
@@ -311,7 +313,7 @@
 .wu-done-ok::before, .wu-done-no::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--good-mark); }
 .wu-done-no::before { background: var(--red); }
 /* On a phone the time sits over the title, and the row's button stays on the right. */
-@media (max-width: 760px) {
+@container page (max-width: 549px) {
   .wu-past { grid-template-columns: minmax(0, 1fr) auto; }
   .wu-when, .wu-past .wu-main { grid-column: 1; }
   .wu-past .wu-hide { grid-column: 2; grid-row: 1; }
@@ -347,7 +349,8 @@
 .rp-back[aria-expanded="true"] { background: var(--sel); }
 .rp-name { color: var(--text-3); font-size: 13px; overflow-wrap: anywhere; }
 .rp-links { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
-.rp-panel { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
+.rp-panel-in { grid-column: 1 / -1; min-width: 0; }
+.rp-panel { display: grid; gap: 10px; margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
 .rp-panel:focus { outline: none; }
 .rp-facts { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .rp-fact { position: relative; padding-left: 16px; }
@@ -360,7 +363,7 @@
 .rp-note { margin: 8px 0 0; font-size: 13px; }
 .rp-own { display: grid; gap: 6px; }
 /* On a phone the time sits over the tag, and Roll back stays on the right. */
-@media (max-width: 760px) {
+@container page (max-width: 549px) {
   .rp-item { grid-template-columns: minmax(0, 1fr) auto; }
   .rp-when { grid-column: 1; }
   .rp-main { grid-column: 1; }
@@ -387,7 +390,7 @@
 .mt-head .mt-h { margin: 0; }
 .mt-head .mt-q { flex: 0 1 380px; }
 .mt-head + .mt-results { margin: 4px 0 16px; }
-@media (max-width: 640px) { .mt-head .mt-q { flex-basis: 100%; } }
+@container page (max-width: 600px) { .mt-head .mt-q { flex-basis: 100%; } }
 
 /* A board manual's header names on this page that are on the PC's board, each a button that shows it there. */
 .mv-board { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding: 4px 14px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 13px; }

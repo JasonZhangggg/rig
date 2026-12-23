@@ -5,7 +5,7 @@
 // ports, the drives each drive, the rest their specs.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { askAboutDriver, chipDriverPages, chipMakerOf, datedOn, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot } from "@rig/core";
-import { StageSlot, getStage, useWheelScrollsPage } from "../components/Stage";
+import { StageSlot, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
 import { reducedMotion } from "../appearance";
@@ -46,6 +46,8 @@ import { HeatLine, type HeatBand } from "../components/HeatLine";
 import { askAbout } from "../askAbout";
 import { GpuDriver } from "./devices/Drivers";
 import { ReadFailed } from "../reads";
+import { keepTab, keptTab } from "../nav";
+import { Loading } from "../components/Loading";
 
 /**
  * What a part's page leads with: one sentence carrying its readings. Every part says them in the sentence, with no
@@ -62,7 +64,7 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
     <LedeBlock className="part-lede">
       <div className="lede-main">
         <Lede>{say}</Lede>
-        {/* The Heat tab draws the same line with its scale and key, so the small one folds away while it's open. */}
+        {/* The Heat tab draws the same line with its scale and key, so the small one fades while it's open. */}
         <PartHeatLine id={id} part={part} off={tab === "heat"} />
         {id === "ram" && <MemoryBar part={part} />}
         {id === "battery" && battery && <ChargeBar battery={battery} part={part} />}
@@ -75,7 +77,7 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
  * Under the sentence, the part's temperature on one thin line from cool to past its limit: where it usually sits at
  * rest and when busy, the week's hottest as a tick, and the reading now riding along it. Its cool end, its limit and
  * each mark are named under it, so the line reads without the Heat tab. On the Heat tab, which draws the same line big,
- * it folds away.
+ * it fades but keeps its room, so the tabs under it don't move.
  */
 function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean }) {
   const unit = useTempUnit();
@@ -104,17 +106,15 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
   ]);
   return (
     <div ref={width.ref} className={`part-hl${off ? " is-off" : ""}`} aria-hidden={off || undefined}>
-      <div className="part-hl-in">
-        <HeatLine
-          now={part.temp} nowName={last ? "At the last reading" : "Now"} limit={part.limit} guess={part.limitGuess} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
-          text={`${t(part.temp)} ${last ? "at the last reading" : "now"}, on a line up to ${part.limitGuess ? `about ${t(part.limit)}, where cards like it usually slow down` : `its ${t(part.limit)} limit`}.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
-        />
-        <div className="part-hl-ends" aria-hidden="true">
-          {marks.map((m) => (
-            <span key={m.text} className={m.align === "end" ? "part-hl-limit" : m.align === "start" ? undefined : "part-hl-mark"}
-              style={m.align === "end" ? { right: `${100 - m.at}%` } : m.align === "start" ? undefined : { left: `${m.at}%` }}>{m.text}</span>
-          ))}
-        </div>
+      <HeatLine
+        now={part.temp} nowName={last ? "At the last reading" : "Now"} limit={part.limit} guess={part.limitGuess} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
+        text={`${t(part.temp)} ${last ? "at the last reading" : "now"}, on a line up to ${part.limitGuess ? `about ${t(part.limit)}, where cards like it usually slow down` : `its ${t(part.limit)} limit`}.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
+      />
+      <div className="part-hl-ends" aria-hidden="true">
+        {marks.map((m) => (
+          <span key={m.text} className={m.align === "end" ? "part-hl-limit" : m.align === "start" ? undefined : "part-hl-mark"}
+            style={m.align === "end" ? { right: `${100 - m.at}%` } : m.align === "start" ? undefined : { left: `${m.at}%` }}>{m.text}</span>
+        ))}
       </div>
     </div>
   );
@@ -229,13 +229,15 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   const tabs = tabsFor(id, part, pc, ideas.length);
   // Moving to another part (a link, the address) starts it on its own first tab, unless the same move asked for a tab.
   const seen = useRef({ id, tab: ui.tab });
-  const carried = seen.current.id !== id && seen.current.tab === ui.tab;
+  const carried = seen.current.id !== id && seen.current.tab === ui.tab && keptTab(id) !== ui.tab;
   useEffect(() => {
     const moved = seen.current.id !== id;
     seen.current = { id, tab: moved && carried ? "" : ui.tab };
     if (moved && carried && ui.tab) set({ tab: "" });
   });
   const tab = pickTab(carried ? "" : ui.tab, id, tabs);
+  // Back to this part opens it here.
+  useEffect(() => keepTab(id, tab));
   const tabRow = useRef<HTMLDivElement>(null);
   const pickTabBy = (t: string) => {
     set({ tab: t });
@@ -483,17 +485,19 @@ function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; la
   // view, as tall, while a longer list beside it scrolls.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || typeof matchMedia !== "function") return;
-    const wide = matchMedia("(min-width: 1101px)");
+    const split = el?.parentElement;
+    if (!el || !split || typeof ResizeObserver === "undefined") return;
     const fit = () => {
-      if (!wide.matches) { el.style.removeProperty("height"); return; }
+      if (!isBeside(split)) { el.style.removeProperty("height"); return; }
       const top = el.getBoundingClientRect().top + window.scrollY;
       el.style.height = `${Math.round(Math.min(760, Math.max(420, window.innerHeight - top - 28)))}px`;
     };
     fit();
+    // The page changes width without the window doing so (Ask opens beside it, the sidebar folds).
+    const ro = new ResizeObserver(fit);
+    ro.observe(split);
     window.addEventListener("resize", fit);
-    wide.addEventListener?.("change", fit);
-    return () => { window.removeEventListener("resize", fit); wide.removeEventListener?.("change", fit); };
+    return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
   }, []);
   return (
     <div className="part-split">
@@ -576,7 +580,7 @@ function Driver({ id, part, actionsOnly }: { id: string; part: Part; actionsOnly
       )}
       {d.basic && d.note && <p className="part-note">{d.note}</p>}
       <div className="detail-actions">
-        <button className="btn primary sm" type="button" onClick={() => ask(asked.question, { fresh: true, about: [askAbout.part(id, part)] })}>{asked.label}</button>
+        <button className={actionsOnly ? "btn sm" : "btn primary sm"} type="button" onClick={() => ask(asked.question, { fresh: true, about: [askAbout.part(id, part)] })}>{asked.label}</button>
         {maker && <a className="f-link opens-link" href={chipDriverPages[maker]} target="_blank" rel="noreferrer">{maker} downloads<OpensOutside /></a>}
       </div>
       <p className="faint detail-note">Rig never installs drivers or BIOS updates by itself.</p>
@@ -720,7 +724,7 @@ function ModelBody({ id, part, onTab }: { id: string; part: Part; onTab: (t: str
         <section className="part-named" aria-labelledby="part-named-h">
           <span className="label">Model</span>
           <h2 id="part-named-h">{named}</h2>
-          <p className="faint">You added it. <button ref={changeBtn} type="button" className="f-link" onClick={() => setRenaming(true)}>Change</button></p>
+          <p className="faint">You added it. <button ref={changeBtn} type="button" className="f-link" onClick={() => setRenaming(true)}>Change…</button></p>
         </section>
         {/* Changed where every name is changed, so it is the same name everywhere. */}
         {renaming && <PartsEditor onClose={() => { setRenaming(false); requestAnimationFrame(() => changeBtn.current?.focus({ preventScroll: true })); }} />}
@@ -733,7 +737,7 @@ function ModelBody({ id, part, onTab }: { id: string; part: Part; onTab: (t: str
       <h2 id="part-empty-h">Rig can't see your {name}</h2>
       <p className="muted">Windows doesn't report it. Tell Rig the model and it finds the manual.{id === "psu" ? " Add the wattage and Rig checks what it can power." : ""}</p>
       <div className="part-empty-acts">
-        <button type="button" className="btn primary" onClick={addModel}>Add its model</button>
+        <button type="button" className="btn primary" onClick={addModel}>Add its model…</button>
       </div>
       {watts}
     </section>
@@ -761,7 +765,7 @@ function Space() {
   const { pc } = useApp();
   const st = pc.storage;
   const t = useTip();
-  if (!st) return <p className="muted">Reading drives…</p>;
+  if (!st) return <Loading>Reading drives…</Loading>;
   return (
     <div className="space">
       <div className="space-head"><span className="label">Space</span><span className="faint">{spaceText(st.totalGb)}</span></div>

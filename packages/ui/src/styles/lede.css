@@ -15,7 +15,7 @@ b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular
 /* The sentence and its facts: an asymmetric pair, the sentence wide, the facts a narrow ruled column at its right. */
 .lede-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 56px; align-items: start; }
 .lede-block.has-facts { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); }
-@media (max-width: 900px) { .lede-block.has-facts { grid-template-columns: minmax(0, 1fr); } }
+@container page (max-width: 589px) { .lede-block.has-facts { grid-template-columns: minmax(0, 1fr); } }
 
 .facts { display: grid; margin: 0; padding: 0; border-top: 1px solid var(--line-strong); }
 .fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; padding: 9px 0 10px; border-bottom: 1px solid var(--line); }

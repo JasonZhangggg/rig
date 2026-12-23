@@ -10,25 +10,29 @@ const stylesDir = join(dirname(fileURLToPath(import.meta.url)), "../src/styles/"
 const files = [...readFileSync(join(stylesDir, "index.css"), "utf8").matchAll(/@import "\.\/([^"]+)"/g)].map((m) => m[1]);
 
 interface Decl { prop: string; value: string; important: boolean }
-interface Entry { rule: Rule; media: string[]; order: number; decls: Decl[] }
+interface Entry { rule: Rule; media: string[]; page: string[]; order: number; decls: Decl[] }
 
 let order = 0;
 const entries: Entry[] = [];
 for (const f of files) {
   postcss.parse(readFileSync(join(stylesDir, f), "utf8")).walkRules((rule) => {
-    const media: string[] = [];
+    const media: string[] = [], page: string[] = [];
     for (let p = rule.parent; p && p.type !== "root"; p = p.parent) {
       if (p.type !== "atrule") continue;
       const a = p as postcss.AtRule;
       if (/keyframes$/i.test(a.name) || a.name === "starting-style" || a.name === "supports") return;
       if (a.name === "media") media.push(a.params);
+      if (a.name === "container" && a.params.startsWith("page ")) page.push(a.params.slice(5));
     }
     const decls = rule.nodes.filter((n): n is postcss.Declaration => n.type === "decl").map((d) => ({ prop: d.prop, value: d.value, important: !!d.important }));
-    entries.push({ rule, media, order: order++, decls });
+    entries.push({ rule, media, page, order: order++, decls });
   });
 }
 
-export interface Window { width: number; reduce?: boolean; coarse?: boolean }
+export interface Window { width: number; reduce?: boolean; coarse?: boolean; /** How wide the page's own area is, when Ask or a folded sidebar makes it other than usual. */ page?: number }
+
+/** The room a page has in a window this wide: less the phone's side room, or the sidebar and the page's (shell.css). */
+const pageWidth = (w: Window) => w.page ?? (w.width <= 760 ? w.width - 32 : w.width - 296);
 
 /** Whether a media condition holds: widths, hover and pointer, and reduced motion; anything else doesn't. */
 function holds(params: string, w: Window) {
@@ -81,7 +85,7 @@ export function computed(el: Element, prop: string, w: Window = { width: 1440 },
   const short = /^(padding|margin)-(top|right|bottom|left)$/.exec(prop);
   let best: { rank: number[]; value: string } | undefined;
   for (const e of entries) {
-    if (!e.media.every((m) => holds(m, w))) continue;
+    if (!e.media.every((m) => holds(m, w)) || !e.page.every((p) => holds(p, { ...w, width: pageWidth(w) }))) continue;
     for (const sel of e.rule.selectors) {
       if (pseudo ? !sel.endsWith(pseudo) : sel.includes("::")) continue;
       let hit = false;

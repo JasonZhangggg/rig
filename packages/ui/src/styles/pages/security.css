@@ -42,6 +42,11 @@ span.ck-tile { cursor: default; }
 .ck-item + .ck-item { border-top: 1px solid var(--hair); }
 .ck-item > .ck-tone { margin-top: 6px; }
 .ck-item > .chip { align-self: center; }
+@container page (max-width: 528px) {
+  /* A long verdict goes under what it's about, in full. */
+  .ck-item { grid-template-columns: 10px minmax(0, 1fr); }
+  .ck-item > .chip { grid-column: 2; justify-self: start; white-space: normal; }
+}
 .ck-main { display: grid; gap: 2px; min-width: 0; }
 .ck-main b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .ck-sub { color: var(--text-2); font-size: 13px; }

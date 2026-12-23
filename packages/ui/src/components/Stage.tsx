@@ -156,6 +156,9 @@ export function StageSlot({ id, interactive = true, zoom = true, spin = false }:
   return <div className="stage-slot" id={id} ref={ref} />;
 }
 
+/** Whether the 3D view has its list beside it: the stylesheet says so (pc.css, --beside), as it knows the page's width. */
+export const isBeside = (el: Element) => getComputedStyle(el).getPropertyValue("--beside").trim() === "1";
+
 /**
  * The wheel over a 3D view scrolls the page, as it does everywhere else, until the person is clearly working the model:
  * after a click or drag in it (until the pointer leaves it), or with Ctrl held, which is also how a trackpad pinch

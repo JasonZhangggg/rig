@@ -55,14 +55,14 @@
 .rows.timeline > .row::before { transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out); }
 .rows.timeline > .row .row-title { transition: color 160ms var(--ease-out); }
 
-@media (max-width: 860px) {
+@container page (max-width: 549px) {
   .row { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
   .row-acts { margin-left: 0; }
   .row-acts:has(> .btn:not(.primary):first-child) { margin-left: calc(-1 * var(--hang)); }
   .row-acts:has(> .btn:not(.primary):last-child) { margin-right: 0; }
   .row.has-time .row-more { padding-left: 0; }
 }
-@media (max-width: 560px) {
+@container page (max-width: 528px) {
   .row-main { flex-wrap: wrap; row-gap: 2px; }
   .row-time { width: 100%; padding: 0; }
 }

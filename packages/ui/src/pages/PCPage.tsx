@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit, pausedLabel } from "@rig/core";
-import { StageSlot, getStage, hoverPart, useStageHover, useWheelScrollsPage } from "../components/Stage";
+import { StageSlot, getStage, hoverPart, isBeside, useStageHover, useWheelScrollsPage } from "../components/Stage";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
 import { replaceHash } from "../nav";
 import { ManualsTab } from "../manuals/ManualsTab";
@@ -127,8 +127,6 @@ function LitPart() {
   return null;
 }
 
-/** Wide windows only: the 3D view's height is the window's, less what sits above and below it. */
-const wideQuery = "(min-width: 1101px)";
 const [STAGE_MIN, STAGE_MAX] = [420, 900];
 
 /**
@@ -138,10 +136,9 @@ const [STAGE_MIN, STAGE_MAX] = [420, 900];
 function useFitStage(view: RefObject<HTMLDivElement | null>, page: string) {
   useLayoutEffect(() => {
     const el = view.current;
-    if (!el || typeof ResizeObserver === "undefined" || typeof matchMedia !== "function") return;
-    const wide = matchMedia(wideQuery);
+    if (!el || typeof ResizeObserver === "undefined") return;
     const fit = () => {
-      if (!wide.matches) { el.style.removeProperty("--fit-h"); return; }
+      if (!isBeside(el)) { el.style.removeProperty("--fit-h"); return; }
       const main = el.closest("main");
       const shell = main?.parentElement?.parentElement;
       const padBelow = (e: Element | null | undefined) => (e ? parseFloat(getComputedStyle(e).paddingBottom) || 0 : 0);
@@ -151,13 +148,14 @@ function useFitStage(view: RefObject<HTMLDivElement | null>, page: string) {
       el.style.setProperty("--fit-h", `${h}px`);
     };
     fit();
-    // The title above can change height (a long name wraps, the sidebar folds), so watch it as well as the window.
+    // The title above can change height (a long name wraps) and the page its width (the sidebar folds, Ask opens beside
+    // it), so watch the title and the view as well as the window.
     const ro = new ResizeObserver(fit);
     const head = el.parentElement?.querySelector(".page-head");
     if (head) ro.observe(head);
+    ro.observe(el);
     window.addEventListener("resize", fit);
-    wide.addEventListener("change", fit);
-    return () => { ro.disconnect(); window.removeEventListener("resize", fit); wide.removeEventListener("change", fit); };
+    return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
   }, [view, page]);
 }
 
@@ -226,7 +224,7 @@ function Customize({ onDone, onParts }: { onDone: () => void; onParts: () => voi
       <p className="faint customize-note">The accent marks this {machineWord(pc.kind)} in your list of PCs.</p>
       <div className="field customize-parts">
         <span className="label">Parts</span>
-        <button className="btn ghost sm" type="button" onClick={() => { saveName(); onParts(); }}>Fix names or add parts</button>
+        <button className="btn ghost sm" type="button" onClick={() => { saveName(); onParts(); }}>Fix names or add parts…</button>
       </div>
       {pc.kind !== "laptop" && (
         <div className="field">

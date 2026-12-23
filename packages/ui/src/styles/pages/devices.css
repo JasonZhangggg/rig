@@ -97,7 +97,7 @@
 .scr-act .seg { margin-inline: 0; }
 .scr-pick { max-width: 16em; height: var(--ctl-sm); padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
 .scr-card { max-width: 760px; }
-@media (max-width: 760px) {
+@container page (max-width: 600px) {
   .scr-row { grid-template-columns: minmax(0, 1fr) auto; }
   .scr-row dt { grid-column: 1 / -1; }
 }
