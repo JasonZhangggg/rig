@@ -167,7 +167,9 @@ function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string,
     title: own ? own.title : rigBuilt ? rigBuilt.title : headline(cmd, commands, word), does: cmd.does, runs, own: !!own || !!rigBuilt, admin,
     brief: (ready) => {
       const read = new Map(ready?.touches.map((t) => [key(t.touch), t.value]));
-      const setting = recipe && cmd.touches.length === 1 ? recipeSetting(recipe, read.get(key(cmd.touches[0]))) : null;
+      // One setting, whatever else goes with it, like hibernation and its file.
+      const kept = cmd.touches.filter((t) => t.kind !== "other");
+      const setting = recipe && kept.length === 1 ? recipeSetting(recipe, read.get(key(kept[0]))) : null;
       if (setting?.now) return [{ name: "", before: setting.now, after: setting.after }];
       return cmd.touches.flatMap((t) => (read.has(key(t)) ? [{ name: touchShort(t), before: value(read.get(key(t))!), said: true as const }] : []));
     },

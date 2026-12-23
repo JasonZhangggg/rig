@@ -114,7 +114,7 @@ describe("Windows settings", () => {
     const full = await client.readSettings("demo-atlas");
     Object.assign(client, { readSettings: async () => new Map([...full, ["fileExtensions", ["7"]]]) });
     await show(client);
-    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("7, set outside Rig"));
+    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Set outside Rig"));
   });
 
   it("opens a change in its own sheet: what it does, the risk and the undo first, the technical part closed", async () => {

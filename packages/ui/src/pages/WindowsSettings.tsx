@@ -6,7 +6,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  CLEAR_TEMP_STEP, CLEAR_TEMP_WORDS, clearTempShown, copiedSet, GROUP_TITLES, memoryGbOf, readShown, recipeDoes, recipeOf, recipeValueWords, settingApplies, settingChanged, settingGroups, settingNowWords, settingStateWords, setRow, setRows, setWhy, storeAppRows, storeAppStep,
+  CLEAR_TEMP_STEP, CLEAR_TEMP_WORDS, clearTempShown, copiedSet, GROUP_TITLES, memoryGbOf, readShown, recipeDoes, recipeOf, recipeValueWords, settingApplies, settingChanged, settingGroups, settingNowWords, settingStateWords, settingUnsure, setRow, setRows, setWhy, storeAppRows, storeAppStep,
   type Change, type Recipe, type RecipeSet, type RecipeStep, type SetRow, type SettingNow, type SettingRow, type SettingsPC, type SettingsRead, type StoreAppRow,
 } from "@rig/core";
 import { RecipeCard, SetCards } from "../components/change";
@@ -179,6 +179,8 @@ function Group({ id, s }: { id: string; s: Settings }) {
   const isApps = id === APPS;
   const rows = isApps ? [] : rowsIn(s).find((g) => g.group === id)!.rows.filter(settingApplies);
   const changed = rows.filter((r) => settingChanged(r.recipe, r.now)).length;
+  // Rig says a setting is as Windows sets it only where it knows what that is.
+  const unsure = rows.some((r) => settingUnsure(r.recipe, r.now));
   const title = isApps ? APPS_TITLE : GROUP_TITLES[id as keyof typeof GROUP_TITLES];
   const keys = id === "input" && s.live;
   const list = (
@@ -199,7 +201,7 @@ function Group({ id, s }: { id: string; s: Settings }) {
           <h1 ref={h} tabIndex={-1}>{title}</h1>
           <p className="sub">{isApps ? "Remove one you don't use. Undo installs a fresh copy from the Store, without its own data and settings."
             : keys ? "The pointer, keys and sizes change at once, with no signing out."
-              : changed ? `${changed} changed from how Windows comes. The rest are as Windows sets them.` : s.read ? "All as Windows sets them." : `What Windows is set to on ${s.pc.name}.`}</p>
+              : changed ? `${changed} changed from how Windows comes.${unsure ? "" : " The rest are as Windows sets them."}` : s.read && !unsure ? "All as Windows sets them." : `What Windows is set to on ${s.pc.name}.`}</p>
         </div>
         {s.from.state === "read" && <CheckAgain read={s.from} className="btn sm ghost" />}
       </div>
