@@ -70,7 +70,7 @@ public static class Power
         Put("armed", "/devicequery", "wake_armed");
         Put("programmable", "/devicequery", "wake_programmable");
         // Which real device each name above stands for: "HID Keyboard Device (003)" says nothing by itself.
-        try { o["wakers"] = Rig.Helper.Devices.WakeNames(); } catch (Exception e) when (e is System.Management.ManagementException or DllNotFoundException or EntryPointNotFoundException or InvalidOperationException or System.Runtime.InteropServices.COMException) { }
+        try { o["wakers"] = global::Rig.Helper.Devices.WakeNames(); } catch (Exception e) when (e is System.Management.ManagementException or DllNotFoundException or EntryPointNotFoundException or InvalidOperationException or System.Runtime.InteropServices.COMException) { }
         if (Wakes(nowMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) is JsonArray w) o["wakes"] = w;
         try
         {

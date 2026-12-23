@@ -83,12 +83,14 @@ span.ck-tile { cursor: default; }
 .st-says { margin: 0; max-width: 70ch; font-size: 14px; }
 .st-what { margin: 10px 0 2px; font-size: 13px; font-weight: 600; }
 .st-steps { display: grid; margin: 0; padding: 0 0 6px; list-style: none; counter-reset: st; }
-.st-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 9px 0; counter-increment: st; font-size: 13px; }
+.st-steps li { counter-increment: st; }
 .st-steps li + li { border-top: 1px solid var(--hair); }
-.st-steps li::before { content: counter(st); align-self: start; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.st-steps li > span { display: grid; gap: 2px; min-width: 0; }
-.st-steps b { font-size: 14px; font-weight: 600; }
-@media (max-width: 760px) { .st-steps li { grid-template-columns: 22px minmax(0, 1fr); } .st-steps .btn { grid-column: 2; justify-self: start; } }
+.st-step { display: grid; grid-template-columns: 22px minmax(0, 1fr) 16px; align-items: center; width: 100%; min-height: 36px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
+.st-step::before { content: counter(st); color: var(--text-3); font-variant-numeric: tabular-nums; font-weight: 400; }
+.st-step::after { content: ""; width: 7px; height: 7px; margin: -4px 0 0 4px; border: solid var(--text-3); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
+.st-step[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+.st-steps .fold p { margin: 0 0 6px 22px; max-width: 66ch; font-size: 13px; }
+.st-steps .fold .btn { margin: 0 0 10px 10px; }
 .cz-off { margin: 0 0 14px; font-size: 13px; }
 .drv-look[tabindex="-1"]:focus { outline: none; }
 .drv-look[tabindex="-1"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 12px; }

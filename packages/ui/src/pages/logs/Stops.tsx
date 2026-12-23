@@ -19,6 +19,7 @@ export function StopsSummary({ events }: { events: PCEvent[] }) {
   const view = useMemo(() => stopsView(events, { kind: pc.kind, limits, history: history ?? [] }, Date.now()), [events, history, pc.kind, limits.cpu, limits.gpu, limits.gpuGuess]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = useDone(pc.id), cleared = !!found && isDone(done, found);
   const [open, setOpen] = useState<boolean | null>(null);
+  const [step, setStep] = useState<StopStep["id"] | null | undefined>(undefined);
   if (!stopsMatter(view, Date.now())) return null;
   const shown = open ?? !cleared;
   const openStep = (s: StopStep) => {
@@ -35,12 +36,19 @@ export function StopsSummary({ events }: { events: PCEvent[] }) {
       <Fold id="st-steps" open={shown}>
         <h3 className="st-what">What to check, in this order</h3>
         <ol className="st-steps">
-          {view.steps.map((s) => (
-            <li key={s.id}>
-              <span><b>{s.title}</b><span className="muted">{s.detail}</span></span>
-              {has(s) && <button type="button" className="btn sm" onClick={() => openStep(s)}>{s.open!.label}</button>}
-            </li>
-          ))}
+          {view.steps.map((s) => {
+            const on = step === undefined ? s === view.steps[0] : step === s.id;
+            return (
+              <li key={s.id}>
+                {/* One step open at a time, the first to begin with, so the log under them stays near. */}
+                <button type="button" className="st-step" aria-expanded={on} aria-controls={`st-${s.id}`} onClick={() => setStep(on ? null : s.id)}>{s.title}</button>
+                <Fold id={`st-${s.id}`} open={on}>
+                  <p className="muted">{s.detail}</p>
+                  {has(s) && <button type="button" className="btn sm" onClick={() => openStep(s)}>{s.open!.label}</button>}
+                </Fold>
+              </li>
+            );
+          })}
         </ol>
       </Fold>
       <div className="cz-acts">
