@@ -95,7 +95,7 @@ function Read({ v, laptop, word, head, failed, onDone }: { v: SleepWakeView; lap
     }] : []),
     ...v.awake.map((r): Cause => ({
       key: `app:${r.exe ?? r.name}`, ...(r.exe ? { act: "app" as const } : {}),
-      title: `${r.name.replace(/\.exe$/i, "")} ${r.what === "screen" ? "keeps the screen on" : "keeps it awake"}`, line: `${r.why ? `${r.why.replace(/\.$/, "")}. ` : ""}${awakeNext(r, word)}`,
+      title: `${r.name.replace(/\.exe$/i, "")} ${r.what === "screen" ? "keeps the screen on" : "keeps it awake"}`, line: `${r.why && !isSound(r) ? `${r.why.replace(/\.$/, "")}. ` : ""}${awakeNext(r, word)}`,
     })),
   ], (c) => c.key, open);
   const button = (c: Cause, first: boolean) => {
@@ -218,10 +218,13 @@ function Nights({ wakes, missing }: { wakes: WakeEvent[]; missing: boolean }) {
 
 const TIMER_BY: Record<WakeTimerItem["kind"], string> = { update: "Windows Update", task: "A scheduled task", app: "An app" };
 
+/** Windows' words for sound playing ("An audio stream is currently in use") say what the advice does, so only that shows. */
+const isSound = (r: AwakeReason) => r.by === "driver" && /audio/i.test(`${r.name} ${r.why ?? ""}`);
+
 /** What to do about something keeping it awake: Rig can only override an app itself. */
 function awakeNext(r: AwakeReason, word: string): string {
   if (r.by === "app") return r.what === "screen" ? "Usually a video or a game. Close it, or let Windows ignore it." : "Close it or let it finish, or let Windows ignore it.";
-  if (r.by === "driver" && /audio/i.test(`${r.name} ${r.why ?? ""}`)) return `Something is playing sound. Close the app that plays it, and the ${word} can sleep.`;
+  if (isSound(r)) return `Something is playing sound. Close the app that plays it, and the ${word} can sleep.`;
   if (r.by === "service") return "Windows is busy with this. It usually ends by itself.";
   return "It usually ends by itself when the work is done.";
 }

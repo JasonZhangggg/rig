@@ -33,7 +33,9 @@ const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0
 export type Span = "5m" | "1h" | "night" | "day" | "week" | "month" | "stretch";
 /** The stretches after Now. */
 export const spanWords: [Span, string][] = [["1h", "Hour"], ["night", "Last night"], ["day", "Day"], ["week", "Week"], ["month", "Month"]];
-const spanMs: Record<Exclude<Span, "day" | "stretch">, number> = { "5m": 5 * MIN, "1h": HOUR, night: 13 * HOUR, week: 7 * DAY, month: 30 * DAY };
+const spanMs: Record<Exclude<Span, "day" | "week" | "stretch">, number> = { "5m": 5 * MIN, "1h": HOUR, night: 13 * HOUR, month: 30 * DAY };
+/** The week's seven days, today being the last: the ones the week's story and Home show, so its hottest is theirs too. */
+const weekFrom = (now: number) => { const d = new Date(startOfDay(now)); return d.setDate(d.getDate() - 6); };
 const isLive = (s: Span) => s === "5m" || s === "1h";
 const historyRange = (s: Span, from: number, now: number): HistoryRange =>
   s === "month" || (s === "stretch" && now - from > 7 * DAY) ? "30d" : s === "week" || s === "night" || (s === "stretch" && now - from > DAY) ? "7d" : "24h";
@@ -139,7 +141,7 @@ function ReadingsView() {
   const dayInfo = span === "day" && logged ? days[Math.min(pick, days.length - 1)] : undefined;
   // Last night and a cited stretch have fixed ends; the rest run up to now.
   const fixed = span === "night" ? lastNight(now) : span === "stretch" && cited ? cited : null;
-  const from = dayInfo?.startedAt != null ? startOfDay(dayInfo.startedAt) : fixed ? fixed.from : span === "day" || span === "stretch" ? now - DAY : now - spanMs[span];
+  const from = dayInfo?.startedAt != null ? startOfDay(dayInfo.startedAt) : fixed ? fixed.from : span === "week" ? weekFrom(now) : span === "day" || span === "stretch" ? now - DAY : now - spanMs[span];
   const to = dayInfo ? from + DAY : fixed ? fixed.to : now;
   const need = !logged ? [] : dayInfo ? [dayInfo] : days.filter((d) => d.startedAt != null && d.startedAt < to && startOfDay(d.startedAt) + DAY > from);
   const dayRead = useDays(need);

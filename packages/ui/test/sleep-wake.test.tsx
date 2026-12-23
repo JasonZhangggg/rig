@@ -92,6 +92,8 @@ describe("Sleep and wake", () => {
     const list = await causes(), audio = rowOf(list, /^Realtek/), launcher = rowOf(list, /^PlayHubLauncher/);
     expect(audio.querySelector("b")!.textContent).toBe("Realtek High Definition Audio keeps it awake");
     expect(within(audio).getByText(/Something is playing sound\. Close the app that plays it/)).toBeTruthy();
+    // Windows' own words for it say the same thing, so they're left out.
+    expect(within(audio).queryByText(/audio stream/)).toBeNull();
     // A driver has no button: only an app's own requests can be ignored.
     expect(within(audio).queryByRole("button")).toBeNull();
     expect(within(launcher).getByText(/^Downloading game updates\. Close it or let it finish/)).toBeTruthy();
