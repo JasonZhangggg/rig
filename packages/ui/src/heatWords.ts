@@ -1,4 +1,4 @@
-import { EASE, HOT_MARGIN, hotFrom, runsHot, type PC } from "@rig/core";
+import { EASE, HOT_MARGIN, hotFrom, runsHot, type Part, type PC } from "@rig/core";
 
 /**
  * How a close-up says a temperature, from the line Rig's own findings warn at (`hot`, HOT_MARGIN under the limit unless
@@ -14,6 +14,17 @@ export function heatWords({ temp, limit, hot = hotFrom(limit) }: { temp: number;
 
 /** No reading is coming in, because they paused or the PC is off: what a close-up shows is the last one, not how warm it is now. */
 export const lastOnly = (pc: Partial<Pick<PC, "online" | "pausedSince">>) => pc.online === false || !!pc.pausedSince;
+
+/**
+ * The part that was hot at the last reading, for a PC whose readings stopped: its findings from live readings are gone
+ * by then, so this goes by the temperature itself. A processor at a limit it's built to run at isn't hot, as when it's live.
+ */
+export function hotAtLast(pc: Pick<PC, "kind" | "parts"> & Partial<Pick<PC, "online" | "pausedSince">>): Part | undefined {
+  if (!lastOnly(pc)) return undefined;
+  return Object.entries(pc.parts ?? {}).find(([id, p]) => p.temp != null && !!p.limit && (p.warn || (id === "cpu"
+    ? runsHot(p.temp, p.limit, { guess: p.limitGuess, cpu: p.name, kind: pc.kind, load: p.load })
+    : p.temp >= (id === "gpu" ? Math.min(hotFrom(p.limit, p.limitGuess), p.limit) : p.limit))))?.[1];
+}
 
 /**
  * The line a close-up counts as near the limit from (`hot`), as Things to look at has it: a little lower while one of

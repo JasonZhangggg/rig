@@ -4,7 +4,7 @@
 // name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
 // ports, the drives each drive, the rest their specs.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { askAboutDriver, chipDriverPages, chipMakerOf, datedOn, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot } from "@rig/core";
+import { askAboutDriver, chipDriverPages, chipMakerOf, datedOn, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
 import { StageSlot, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
@@ -177,7 +177,7 @@ const loadWords = (load: number) => (load < 15 ? "Mostly resting" : load < 50 ? 
 
 /** "8° under its 88°C limit", in the viewer's unit (said as a guess when `guess`); the gap is a difference, so it's scaled but not offset. */
 export function limitWords(temp: number | undefined, limit: number | undefined, unit: TempUnit = "c", guess?: boolean) {
-  if (temp == null || !limit) return "near its limit";
+  if (temp == null || !limit) return "running warm";
   const d = Math.round(limit - temp);
   const gap = formatTemp(Math.abs(limit - temp), unit, { delta: true, mark: "degree" });
   const lim = formatTemp(limit, unit);
@@ -335,7 +335,7 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
       </div>
     );
   }
-  if (part.warn && part.temp !== undefined) {
+  if (part.warn && part.temp !== undefined && !lastOnly(pc)) {
     return (
       <div className="part-status is-look" role="status">
         <p>{`${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit, part.limitGuess)}`}</p>
@@ -344,7 +344,7 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
     );
   }
   // Its readings are in the lines around this one, so it says when they're from while none come in.
-  const paused = part.temp !== undefined || part.load !== undefined || part.fan !== undefined ? pausedLabel(pc) : null;
+  const paused = part.temp !== undefined || part.load !== undefined || part.fan !== undefined ? pausedLabel(pc) ?? (pc.online ? null : seenLabel(pc)) : null;
   if (paused) return <p className="part-status">{paused}</p>;
   const line = statusLine(id, part, pc, read?.room ? roomText(read.room, unit, part.limitGuess) : null, part.temp !== undefined ? temp(part.temp) : undefined);
   return line ? <p className={`part-status${read && read.room.degrees < 0 ? " is-look" : ""}`}>{line}</p> : null;
@@ -429,11 +429,11 @@ function usePartLede(id: string, part: Part): PartLedeData {
     // Past or close to the limit is said in words, not only by the number's color.
     const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} where it slows itself down` : "";
     // The limit is the bar's to mark, and the sentence says it once the part runs near it.
-    return { say: <>{now} {pausedLabel(pc) ? "at the last reading" : "now"}{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</> };
+    return { say: <>{now} {lastOnly(pc) ? "at the last reading" : "now"}{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</> };
   }
   // A part with no week of history: the reading against its limit, where it has one, and its hottest today.
   return {
-    say: <>{now} {pausedLabel(pc) ? "at the last reading" : "now"}{loadBit}{runs}{part.limit ? `, ${limitWords(part.temp, part.limit, unit, part.limitGuess)}` : ""}.{part.tempMax !== undefined && part.tempMax > part.temp && <> Its hottest today was <N>{temp(part.tempMax)}</N>.</>}</>,
+    say: <>{now} {lastOnly(pc) ? "at the last reading" : "now"}{loadBit}{runs}{part.limit ? `, ${limitWords(part.temp, part.limit, unit, part.limitGuess)}` : ""}.{part.tempMax !== undefined && part.tempMax > part.temp && <> Its hottest today was <N>{temp(part.tempMax)}</N>.</>}</>,
   };
 }
 
