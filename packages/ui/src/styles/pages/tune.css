@@ -58,7 +58,8 @@
 .km-chip:not(:has(.km-x)) { padding-right: 12px; }
 .km-x { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-3); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .km-x:hover { background: var(--hover); color: var(--text); } }
-.km-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; font-size: 13px; }
+/* As tall with one line as with the two a second keyboard brings, so the room held while Rig reads is right for both. */
+.km-switch { min-height: 2lh; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; font-size: 13px; }
 .km-switch b { font-weight: 600; }
 .km-sliders { display: grid; }
 /* Every row lines up on the same columns: label, value, slider, preview, buttons. */
