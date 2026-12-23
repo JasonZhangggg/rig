@@ -69,6 +69,26 @@ describe("Ready for games", () => {
     expect(changes[0]).toMatchObject({ status: "undone", title: "Variable refresh rate: On" });
   }, 20_000);
 
+  it("holds every row's place until the slower firmware read is in, so the games under it don't move", async () => {
+    const client = new DemoClient();
+    let give = () => {};
+    const slow = client.firmware.bind(client);
+    client.firmware = (id) => new Promise((r) => { give = () => r(slow(id)); });
+    const ready = client.gameReady.bind(client);
+    let read = false;
+    client.gameReady = async (id) => { const v = await ready(id); read = true; return v; };
+    await open("games", client);
+    await waitFor(() => expect(read).toBe(true), { timeout: 4000 });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const names = () => [...document.querySelectorAll(".gr-list .gr-name b")].map((b) => b.textContent);
+    const held = names();
+    expect(screen.getByText("Checking the settings games care about…")).toBeTruthy();
+    expect(held.slice(0, 2)).toEqual(["Secure Boot", "Security chip (TPM)"]);
+    await act(async () => { give(); });
+    await screen.findByRole("region", { name: "Ready for games: 3 of 8" }, { timeout: 4000 });
+    expect(names()).toEqual(held);
+  }, 20_000);
+
   it("isn't on the website, which can't read these", async () => {
     const client = new DemoClient();
     (client as unknown as { gameReady?: unknown }).gameReady = undefined;

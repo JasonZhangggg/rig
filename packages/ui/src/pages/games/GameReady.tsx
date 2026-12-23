@@ -43,14 +43,16 @@ export function GameReady() {
   const wait = useHoldBack(fw), firmware = readValue(fw);
   const rowsOf = (read: GameReadyRead) => readyRows({ read, firmware: wait ? ASSUMED : firmware, gameMode: pc.settings?.gameMode, plans: pc.settings?.powerPlans, displays: pc.displays ?? [], kind: pc.kind });
   if (from.state === "off") return null;
-  if (from.state !== "read" || (wait && fw.state === "reading")) {
+  if (from.state !== "read" || wait) {
+    // Its own answer can be in while the firmware's isn't: that's still reading.
+    const reading = from.state !== "failed";
     return (
-      <section className={from.state === "reading" ? "card gr is-reading" : "card gr"} aria-labelledby="gr-h" aria-busy={from.checking}>
-        <h2 id="gr-h" className="gr-title">{from.state === "reading" ? "Checking the settings games care about…" : "Rig couldn't read the settings games care about"}</h2>
+      <section className={reading ? "card gr is-reading" : "card gr"} aria-labelledby="gr-h" aria-busy={reading || from.checking}>
+        <h2 id="gr-h" className="gr-title">{reading ? "Checking the settings games care about…" : "Rig couldn't read the settings games care about"}</h2>
         <ReadFailed read={from} what="them" said />
-        {from.state === "reading" && <p className="muted gr-sub">Each change shows what it is now first, and Undo puts it back.</p>}
+        {reading && <p className="muted gr-sub">Each change shows what it is now first, and Undo puts it back.</p>}
         {/* The first time, the rows' names hold their room, so the games under them don't move when the values come. */}
-        {from.state === "reading" && (
+        {reading && (
           <ul className="gr-list">
             {rowsOf(NOT_READ).map((r) => (
               <li key={r.id} className="gr-row">
