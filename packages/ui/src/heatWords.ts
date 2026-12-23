@@ -21,9 +21,8 @@ export const lastOnly = (pc: Partial<Pick<PC, "online" | "pausedSince">>) => pc.
  */
 export function hotAtLast(pc: Pick<PC, "kind" | "parts"> & Partial<Pick<PC, "online" | "pausedSince">>): Part | undefined {
   if (!lastOnly(pc)) return undefined;
-  return Object.entries(pc.parts ?? {}).find(([id, p]) => p.temp != null && !!p.limit && (p.warn || (id === "cpu"
-    ? runsHot(p.temp, p.limit, { guess: p.limitGuess, cpu: p.name, kind: pc.kind, load: p.load })
-    : p.temp >= (id === "gpu" ? Math.min(hotFrom(p.limit, p.limitGuess), p.limit) : p.limit))))?.[1];
+  return Object.entries(pc.parts ?? {}).find(([id, p]) => p.temp != null && !!p.limit && (p.warn
+    || (id === "cpu" || id === "gpu" ? runsHot(p.temp, p.limit, { guess: p.limitGuess, ...(id === "cpu" ? { cpu: p.name, kind: pc.kind, load: p.load } : {}) }) : p.temp >= p.limit)))?.[1];
 }
 
 /**
