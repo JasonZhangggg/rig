@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { checkChange, driftLine, durationWords, fixSteps, measurable, measureChange, recipeDoes, settingStepOf, type AppliedStep, type ChangeCheck, type HistoryPoint, type Measure, type PCEvent, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
-import { namesLine, nativeNoUndo, recordRuns, SetCards, StepCard, StepRecord, undoReach } from "../components/change";
+import { namesLine, nativeNoUndo, recordRuns, RecipeCard, SetCards, StepCard, StepRecord, undoReach } from "../components/change";
 import { DetailSheet, useDetail } from "../components/DetailSheet";
 import { PageRow, PageRows, PageSection } from "../components/PageList";
 import { TURN_BACK_ON } from "../components/change/native";
@@ -475,9 +475,11 @@ function Entry({ c, fresh, check, onOpen }: { c: Change; fresh: boolean; check?:
 
 /** A setting put back, made again on a card of its own, read and approved like the first time. */
 function RedoSheet({ c, steps, onClose }: { c: Change; steps: RecipeStep[]; onClose: () => void }) {
+  const why = "You chose Redo in Changes.";
   return (
     <DetailSheet title={c.title} line="Rig reads what it's set to now. Nothing changes until you approve it." onClose={onClose}>
-      <SetCards steps={steps} label={c.title} why="You chose Redo in Changes." titleOf={(st) => (steps.length === 1 ? c.title : recipeDoes(st).replace(/\.$/, ""))} tidy onClose={onClose} />
+      {steps.length === 1 ? <RecipeCard step={steps[0]} title={c.title} why={why} tidy onClose={onClose} />
+        : <SetCards steps={steps} label={c.title} why={why} titleOf={(st) => recipeDoes(st).replace(/\.$/, "")} onClose={onClose} />}
     </DetailSheet>
   );
 }

@@ -70,7 +70,7 @@ describe("Greeting", () => {
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
     // Storage has its summary: how full, and each drive by name.
     const storage = within(screen.getByRole("heading", { name: "Storage" }).closest("section")!);
-    expect(storage.getByText(/^\d+%$/).parentElement!.textContent).toMatch(/^\d+%Used$/);
+    expect(storage.getByText(/^\d+%$/).parentElement!.textContent).toMatch(/^\d+%Used, all drives$/);
     expect(storage.getByText(/^C: Samsung 990 PRO 2 TB$/)).toBeTruthy();
     // The week's play names what ran, written out.
     const week = within((await screen.findByRole("heading", { name: "When you played" })).closest("section")!);

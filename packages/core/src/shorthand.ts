@@ -8,6 +8,7 @@ import type { Command, Touch } from "./change";
 import recipesJson from "./rules/recipes.json";
 import { policyCommand } from "./shorthands/policy";
 import { plain, quote } from "./shorthands/text";
+import { hibernateCommand } from "./shorthands/hibernate";
 import { REPAIRS, type RepairId } from "./shorthands/repair";
 
 export * from "./shorthands/firewall";
@@ -126,7 +127,16 @@ export interface RecipeStep { kind: "recipe"; id: string; params: RecipeParams }
 export type RecipeParam = { values: string[] } | { min: number; max: number };
 
 type Written = Record<string, number | string>;
-interface RecipeValue { key: string; name: string; type: RegistryType; value?: Written; from?: string; /** Windows' own switch for the setting, when the recipe sets more besides. */ main?: true }
+interface RecipeValue { key: string; name: string; type: RegistryType; value?: Written; from?: string; /** Windows' own switch for the setting, when the recipe sets more besides. */ main?: true;
+  /** The number holds more than this setting: only this bit says which of the param's values it is. */
+  bit?: number;
+  /** Other values Windows or other apps write that mean one of the param's words, by what's read. */
+  same?: Record<string, string>;
+  /** What other values mean, in a word, where none of the param's words says it. */
+  names?: Record<string, string>;
+  /** The param's word that a missing value means, where the recipe has no `windows`. */
+  unset?: string;
+}
 export interface Recipe {
   id: string;
   title: string;
@@ -144,13 +154,17 @@ export interface Recipe {
   service?: { name: string; startType: Record<string, ServiceStart> };
   /**
    * For a recipe that sets a policy: the value the person's own switch in Windows' Settings writes, which applies while the
-   * policy isn't set. Only read, never written. `off` is what it holds when they turned it off; anything else is `set`.
+   * policy isn't set. Also Windows' own default, kept beside a value that isn't set. Only read, never written. `off` is what it holds when they turned it off; anything else is `set`.
    */
   own?: { key: string; name: string; off: string; set: string };
   /** Meant to lighten the PC, so its change gets a before-and-after (measure.ts). */
   measure?: true;
   /** A fixed repair script from shorthands/repair.ts, in place of settings. */
   repair?: RepairId;
+  /** A setting Windows changes with a command of its own: `registry` is only where Rig reads it. */
+  script?: "hibernation";
+  /** The recipe that has to be as Windows comes for this one to do anything: fast startup needs hibernation. */
+  needs?: string;
   /** Where the Windows settings page lists it. */
   group: RecipeGroup;
   /** The cost of the change in one sentence, shown before it on the card and the settings page. Set on recipes that help only some PCs. */
@@ -268,6 +282,14 @@ export function policyOwner(recipe: Recipe): string | undefined {
   return /^Microsoft\\Edge(\\|$)/i.test(policy.key) ? "Edge's" : /^BraveSoftware(\\|$)/i.test(policy.key) ? "Brave's" : "Windows'";
 }
 
+/** The param's word for what's read at one of a recipe's registry places, or undefined when it's none of them. */
+export function registryWord(v: Pick<RecipeValue, "value" | "bit" | "same">, read: string): string | undefined {
+  if (!v.value) return undefined;
+  const words = Object.entries(v.value), n = /^\d+$/.test(read.trim()) ? Number(read) : NaN;
+  const hit = words.find(([, w]) => String(w) === read) ?? (v.bit !== undefined && Number.isSafeInteger(n) ? words.find(([, w]) => (Number(w) & v.bit!) === (n & v.bit!)) : undefined);
+  return hit?.[0] ?? v.same?.[read];
+}
+
 /**
  * A recipe that sets one value, as a person reads it: the setting's name, what it is now in the recipe's own words,
  * and what it becomes. `read` is the value the helper read (null when it isn't set); leave it out before Rig has read.
@@ -281,8 +303,9 @@ export function recipeSetting(step: RecipeStep, read?: string | null): { name: s
   const given = v.from !== undefined ? step.params[v.from] : Object.values(step.params)[0];
   if (given === undefined || (v.from === undefined && !v.value)) return null;
   const after = typeof given === "number" ? String(given) : word(given);
-  const back = v.value && Object.entries(v.value).find(([, w]) => String(w) === read)?.[0];
-  const now = read === undefined ? undefined : read === null ? unsetWords(recipe) : back ? word(back) : read;
+  const back = typeof read === "string" ? registryWord(v, read) : undefined;
+  // A value Rig has no word for is said to be another one, never shown as a bare number.
+  const now = read === undefined ? undefined : read === null ? unsetWords(recipe) : back ? word(back) : v.value ? v.names?.[read] ?? "Something else" : read;
   return { name: recipe.title, now, after, turn: given === "on" || given === "off" ? given : undefined };
 }
 
@@ -302,6 +325,7 @@ export function recipeCommand(raw: unknown): Command | string {
   if (typeof step === "string") return step;
   const recipe = recipeOf(step.id)!;
   if (recipe.repair) return { ...REPAIRS[recipe.repair], does: recipeDoes(step) };
+  if (recipe.script === "hibernation") return { ...hibernateCommand(step.params.state as "on" | "off"), does: recipeDoes(step) };
   const parts: (Command | string)[] = [
     ...(recipe.registry ?? []).map((v) => registryCommand({ key: v.key, name: v.name, type: v.type, value: written(v.type, pick(step.params, v.value, v.from)) })),
     ...(recipe.policy ?? []).map((v) => policyCommand({ scope: v.scope, key: v.key, name: v.name, type: v.type, value: written(v.type, pick(step.params, v.value, v.from)) })),

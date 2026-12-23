@@ -74,12 +74,17 @@ describe("Apps and setup", () => {
     fireEvent.click(s.getByRole("button", { name: "Update 12 apps…" }));
     const c = await card("Updates 12 apps");
     expect(await c.findByText(/This runs 12 apps' own installers, and Rig can't promise to put the old versions back\./, {}, { timeout: 4000 })).toBeTruthy();
-    expect(c.getAllByText(/^Discord\.Discord/).length).toBeGreaterThan(0);
-    expect(c.queryByText("Docker.DockerDesktop")).toBeNull();
+    // By name, as on the list above it, never "9N0DX20HK701"; and that the old versions may be gone isn't said again.
+    const listed = within(c.getByRole("list", { name: "What changes" })).getAllByRole("listitem").map((l) => l.textContent!.split(":")[0]);
+    expect(listed).toContain("Discord");
+    expect(listed).toContain("Windows Terminal");
+    expect(listed.filter((n) => /Docker|^\w+\.\w+$|^9N/.test(n))).toEqual([]);
+    expect(c.getAllByText(/old version|installs the version you had/)).toHaveLength(2);
     await apply(c, "update");
     expect(await s.findByText("11 of 12 updated.", {}, { timeout: 8000 })).toBeTruthy();
     const each = within(s.getByRole("list", { name: "Each app" }));
     expect(each.getByText(/didn't update: Spotify is open/)).toBeTruthy();
+    expect(each.getByText("Windows Terminal")).toBeTruthy();
     expect(each.getByText("1.0.9170 → 1.0.9175")).toBeTruthy();
     expect((await client.changes("demo-atlas"))[0]).toMatchObject({ title: "Updated 12 apps", tier: 3 });
     // The list reads again: Spotify, Docker and AnyDesk are left.

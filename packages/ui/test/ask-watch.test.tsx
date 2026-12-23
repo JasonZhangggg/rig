@@ -25,7 +25,7 @@ async function ask(q: string) {
 /** Atlas with one change applied from a chat card, and that chat open. */
 class Fixed extends DemoClient {
   change: Change;
-  constructor(private seed?: (c: Change) => Watch) {
+  constructor(private seed?: (c: Change) => Watch, private asked = "My screen keeps going black in games.") {
     super();
     this.change = { id: "c-roll", machineId: "demo-atlas", at: new Date(Date.now() - 8 * DAY).toISOString(), title: "Roll back the graphics driver", by: "rig", status: "applied", why: "", diff: [], result: "", applied: [], from: { proposalId: "p-roll", messageId: "a1" } } as unknown as Change;
   }
@@ -34,7 +34,7 @@ class Fixed extends DemoClient {
   override conversation(id: string): ChatMessage[] {
     if (id !== "demo-atlas") return [];
     return [
-      { id: "q1", from: "you", text: "My screen keeps going black in games." },
+      { id: "q1", from: "you", text: this.asked },
       { id: "a1", from: "rig", text: "Rolling back the graphics driver usually stops it.", proposal: { id: "p-roll", title: "Roll back the graphics driver", why: "x", steps: [], tier: 2, rows: [], status: "applied" } },
     ];
   }
@@ -83,6 +83,18 @@ describe("check the fix worked", () => {
     expect(card.getByText("7 days left")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Check back in 7 days" })).toBeNull());
   }, 20_000);
+
+  it("knows a PC that turns off by the words people use for it, and not a battery that's empty", async () => {
+    for (const said of ["It just dies when I open a game", "My PC powers down by itself", "The power cuts out and it goes dead", "It loses power in the middle of a match", "It locks up every evening"]) {
+      await openAsk(new Fixed(undefined, said));
+      expect(await screen.findByRole("button", { name: "Check back in 7 days" }, { timeout: 4000 }), said).toBeTruthy();
+      cleanup();
+      location.hash = "";
+    }
+    await openAsk(new Fixed(undefined, "My battery dies in two hours"));
+    await screen.findByText("Rolling back the graphics driver usually stops it.");
+    expect(screen.queryByRole("button", { name: "Check back in 7 days" })).toBeNull();
+  }, 30_000);
 
   it("offers Undo the fix when crashes didn't go down since the change", async () => {
     const client = new Fixed((c) => ({

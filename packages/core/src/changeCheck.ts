@@ -1,6 +1,6 @@
 // Did trouble follow a change? Rig reads the Windows events it already keeps for the change's own failures (a service
 // it changed failing, a device it turned on not starting, a driver or app install going wrong), and counts serious
-// incidents in the week since the change against the week before. It says what came after a change, never that the
+// incidents in the week since the change against the weeks before. It says what came after a change, never that the
 // change caused it. Nothing is run to check; it's read from what's already recorded.
 
 import type { Change } from "./client";
@@ -92,24 +92,29 @@ export const COMPARED: { kind: IncidentKind; one: string }[] = [
   { kind: "disk", one: "disk error" },
 ];
 
+/** How far back a kind of incident counts as the PC's own habit, and how many after a change stand out from one. */
+const BEFORE_DAYS = 28, STANDS_OUT = 3;
+
 /**
- * Serious incidents from `at` until `until` against the same kinds in the week before `at`, one line per kind with more
- * after than before: "1 sudden shutdown since this change, none in the week before." `what` names the thing.
+ * Serious incidents from `at` until `until` against the same kinds before `at`, one line per kind that stands out:
+ * "1 sudden shutdown since this change, none in the week before." `what` names the thing. A PC that already did it in
+ * the weeks before would have done it again anyway, so there it takes 3 or more, and more than in all those weeks.
  */
 function incidentLines(events: readonly PCEvent[], at: number, until: number, what: string): string[] {
   const found = incidents(events);
   const tally = (kind: IncidentKind, start: number, end: number) => found.filter((i) => i.kind === kind && i.start >= start && i.start < end).length;
   const lines: string[] = [];
   for (const { kind, one } of COMPARED) {
-    const after = tally(kind, at, until), before = tally(kind, at - CHECK_DAYS * D, at);
-    if (after > before) lines.push(`${count(after, one)} since ${what}, ${before ? before : "none"} in the week before.`);
+    const after = tally(kind, at, until), before = tally(kind, at - BEFORE_DAYS * D, at);
+    if (!before && after) lines.push(`${count(after, one)} since ${what}, none in the week before.`);
+    else if (after > before && after >= STANDS_OUT) lines.push(`${count(after, one)} since ${what}, ${before} in the weeks before.`);
   }
   return lines;
 }
 
 /**
  * The same check for something that isn't a change Rig made, like a Windows update installed at `at`: serious incidents
- * in the week after it against the week before, one line per kind with more after.
+ * in the week after it against the weeks before, one line per kind that stands out.
  */
 export function troubleAround(at: number, events: readonly PCEvent[], now: number, what: string): string[] {
   return incidentLines(events, at, Math.min(now, at + CHECK_DAYS * D), what);

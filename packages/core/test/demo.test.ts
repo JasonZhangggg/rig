@@ -366,3 +366,26 @@ describe("the demo laptop's battery", () => {
     expect(demoBattery(inv, Date.now())!.state).toBe("discharging");
   });
 });
+
+describe("the demo agrees with itself", () => {
+  // Changes showed a new "1" every time the demo was opened: its newest change was made afresh, a few seconds later.
+  it("made its newest change at the same time each time it's opened that day", async () => {
+    const newest = async () => (await new DemoClient().changes("demo-atlas"))[0].at;
+    const now = new Date(2026, 11, 23, 9, 0).getTime();
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    try {
+      const first = await newest();
+      vi.setSystemTime(now + 5 * 36e5);
+      expect(await newest()).toBe(first);
+    } finally { vi.useRealTimers(); }
+  });
+
+  // Right now said 62% of memory was in use while Memory said 28%.
+  it("says the same share of memory in use under Right now as its memory sensor reads", async () => {
+    const c = new DemoClient();
+    for (const pc of (await c.machines()).filter((m) => ["demo-atlas", "demo-pebble"].includes(m.id))) {
+      const { memUsedMb, memTotalMb } = (await c.runningApps!(pc.id)).totals;
+      expect(Math.abs((memUsedMb / memTotalMb) * 100 - pc.parts!.ram.load!)).toBeLessThan(3);
+    }
+  });
+});

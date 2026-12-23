@@ -42,10 +42,21 @@ describe("updating apps on one card", () => {
   it("tells a big jump from an app that counts up every few weeks", () => {
     expect(bigJump({ version: "20.18.0", available: "22.12.0" })).toBe(true);
     expect(bigJump({ version: "30.2.3", available: "31.0.0" })).toBe(true);
-    expect(bigJump({ version: "2023.3", available: "2024.1" })).toBe(true);
     expect(bigJump({ version: "1.95.3", available: "1.96.2" })).toBe(false);
     // A browser's next version is its ordinary update, and often its security one.
     expect(bigJump({ version: "131.0.6778.86", available: "132.0.6834.83" })).toBe(false);
+    expect(bigJump({ version: "39.0.1", available: "40.1" })).toBe(false);
+    expect(bigJump({ version: "566.14", available: "572.16" })).toBe(false);
+  });
+
+  // 7-Zip's and JetBrains' yearly updates waited for a tick of their own, and a new numbering didn't.
+  it("takes a year's new number for the ordinary update, and a new way of numbering for a big one", () => {
+    expect(bigJump({ version: "24.09", available: "25.00" })).toBe(false);
+    expect(bigJump({ version: "2024.1", available: "2025.3" })).toBe(false);
+    expect(bigJump({ version: "20.10.0", available: "22.12.0" })).toBe(true);
+    expect(bigJump({ version: "41.0", available: "7.0" })).toBe(true);
+    expect(bigJump({ version: "2019.4", available: "7.1" })).toBe(true);
+    expect(bigJump({ version: "60.2", available: "2025.1" })).toBe(true);
   });
 });
 

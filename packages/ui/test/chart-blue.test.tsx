@@ -161,7 +161,7 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
 
   it("draws the system drive's share of Storage in blue, and the other drives grey", async () => {
     home({ kind: "storage", style: "bar" });
-    const bar = await screen.findByRole("img", { name: /% used, .* free$/ });
+    const bar = await screen.findByRole("img", { name: /% used across all drives, .* free$/ });
     expect(blueMarks(bar)).toEqual([bar.firstElementChild]);
   });
 

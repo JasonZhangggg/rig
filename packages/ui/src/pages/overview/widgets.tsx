@@ -414,7 +414,9 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   const st = pc.storage;
   // With several drives, the list is one line per drive (what's free on each) rather than per letter.
   const perDrive = (pc.drives ?? []).filter((d) => d.model !== "Other drives");
-  const rows = perDrive.length > 1
+  // One figure for several drives says so: C: can be nearly full while they're half empty together.
+  const several = perDrive.length > 1;
+  const rows = several
     ? perDrive.map((d) => ({ key: `${d.model}-${d.volumes[0] ?? ""}`, label: [d.volumes.map((v) => v.split(" ")[0]).join(" "), d.model].filter(Boolean).join(" "), value: `${spaceText(d.freeGb ?? 0)} free`, free: false, pct: d.usedGb != null && d.freeGb != null && d.usedGb + d.freeGb > 0 ? Math.round((d.usedGb / (d.usedGb + d.freeGb)) * 100) : undefined }))
     : (st?.slices ?? []).map((s) => ({ key: s.label, label: s.label, value: spaceText(s.gb), free: s.label === "Free", pct: undefined as number | undefined }));
   const [drives, fits] = useFit<HTMLUListElement>(rows.length, { on: fixed(box), min: 0, watch: style });
@@ -447,10 +449,10 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
     <section className="f-store" data-style={style}>
       <div className="pl-head">
         <div><h2><a className="f-store-open" href="#pc/ssd">Storage</a></h2>{style !== "number" && <span className="f-faint">{spaceText(free)} free of {spaceText(st.totalGb)}</span>}</div>
-        {style !== "number" && <div className="pl-figure"><b>{counted ?? pct}%</b><span>Used</span></div>}
+        {style !== "number" && <div className="pl-figure"><b>{counted ?? pct}%</b><span>{several ? "Used, all drives" : "Used"}</span></div>}
       </div>
       {style === "ring" ? (
-        <div className="f-store-ring" role="img" aria-label={`${pct}% used, ${spaceText(free)} free`} {...t.on({ title: "All drives", rows: [{ name: "Used", value: spaceText(used) }, { name: "Free", value: spaceText(free) }] })}>
+        <div className="f-store-ring" role="img" aria-label={`${pct}% used${several ? " across all drives" : ""}, ${spaceText(free)} free`} {...t.on({ title: "All drives", rows: [{ name: "Used", value: spaceText(used) }, { name: "Free", value: spaceText(free) }] })}>
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle cx="50" cy="50" r="44" className="tr" />
             <circle cx="50" cy="50" r="44" className="vl" strokeDasharray={`${(c * pct) / 100} ${c}`} transform="rotate(-90 50 50)" />
@@ -458,9 +460,9 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
           <div aria-hidden="true"><b>{spaceText(free)}</b><span>free</span></div>
         </div>
       ) : style === "number" ? (
-        <div className="f-store-num"><b>{spaceText(free)}</b><span>free of {spaceText(st.totalGb)}</span></div>
+        <div className="f-store-num"><b>{spaceText(free)}</b><span>free of {spaceText(st.totalGb)}{several && " on all drives"}</span></div>
       ) : (
-        <div className="f-store-bar" role="img" aria-label={`${pct}% used, ${spaceText(free)} free`} {...m.groupProps}>
+        <div className="f-store-bar" role="img" aria-label={`${pct}% used${several ? " across all drives" : ""}, ${spaceText(free)} free`} {...m.groupProps}>
           {segs.map((s, i) => <i key={s.label} className={s.label === "Free" ? "free" : undefined} data-n={s.label === "Free" ? undefined : i % 3} style={{ flexGrow: s.gb }} {...m.mark(i)} />)}
         </div>
       )}

@@ -3,11 +3,14 @@
 
 import { CLEAR_TEMP_WORDS, type Command, type HelperStep, type TouchChange } from "./change";
 import type { Change } from "./client";
-import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, policyOwner, recipeCommand, recipeCaution, recipeMisfit, type Recipe, type RecipeGroup, type RecipeSet, type RecipeStep, type StoreApp } from "./shorthand";
+import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, policyOwner, recipeCommand, recipeCaution, recipeMisfit, registryWord, type Recipe, type RecipeGroup, type RecipeSet, type RecipeStep, type StoreApp } from "./shorthand";
 
 /** One value a recipe sets: a registry value (policies included) or how a service starts, with what each param value writes. */
 type Place =
-  | { kind: "registry"; key: string; name: string; type: "dword" | "qword" | "string"; by: (step: RecipeStep) => string | undefined; /** The one Windows' own switch sets, so it says what the setting is when the others don't match. */ main?: true }
+  | { kind: "registry"; key: string; name: string; type: "dword" | "qword" | "string"; by: (step: RecipeStep) => string | undefined; /** The one Windows' own switch sets, so it says what the setting is when the others don't match. */ main?: true;
+      /** What's read, as the value the recipe would write for the same thing: Windows writes some settings in more ways than one. */ plain: (read: string) => string;
+      /** What a value none of the recipe's means, in a word. */ names?: Record<string, string>;
+      /** What a missing value means, as the value the recipe would write for it. */ unset?: string }
   | { kind: "service"; name: string; by: (step: RecipeStep) => string | undefined };
 
 /** The settings the page lists: every recipe that sets something. Repairs have their own buttons. */
@@ -16,8 +19,10 @@ export const SETTING_RECIPES = RECIPES.filter((r) => !r.repair);
 const START_READS: Record<string, string> = { automatic: "Automatic", automaticDelayed: "Automatic", manual: "Manual", disabled: "Disabled" };
 
 function placesOf(r: Recipe): Place[] {
+  const written = (v: NonNullable<Recipe["registry"]>[number], word: string | undefined) => (word === undefined || v.value?.[word] === undefined ? undefined : String(v.value[word]));
   const reg = (key: string, v: NonNullable<Recipe["registry"]>[number]): Place => ({
     kind: "registry", key, name: v.name, type: v.type as "dword" | "qword" | "string", ...(v.main ? { main: true as const } : {}),
+    plain: (read) => written(v, registryWord(v, read)) ?? read, names: v.names, unset: written(v, v.unset ?? r.windows),
     by: (step) => {
       const given = v.from !== undefined ? step.params[v.from] : v.value?.[String(Object.values(step.params)[0])];
       return given === undefined ? undefined : String(given);
@@ -138,32 +143,38 @@ export type SettingNow =
   /** Set, but not to any of the recipe's values: by another app, an organization, or by hand. `is` is what it's set to, in a word, when that can be said. */
   | { kind: "other"; is?: string }
   /** Its service isn't on this PC. */
-  | { kind: "absent" };
+  | { kind: "absent" }
+  /** On, but it does nothing while another setting it needs is off: `needs` is that one's name. */
+  | { kind: "waits"; needs: string };
 
-/** What a setting that matches none of the recipe's values is, in a word: its main switch's value, one they all lean to, or the raw value. */
+/** What a setting that matches none of the recipe's values is, in a word: its main switch's value, one they all lean to, or what Windows calls it. Never a bare number: that says nothing to a person. */
 function otherIs(r: Recipe, places: Place[], read: (string | null)[]): string | undefined {
   const [name, param] = Object.entries(r.params)[0]!;
   const values = "values" in param ? param.values : [];
   const wordOf = (i: number) => values.find((v) => places[i].by({ kind: "recipe", id: r.id, params: { [name]: v } }) === read[i]);
   const main = places.findIndex((p) => p.kind === "registry" && p.main);
-  if (main >= 0 && read[main] !== null) return recipeValueWords(r, wordOf(main) ?? read[main]!);
+  if (main >= 0 && read[main] !== null) { const word = wordOf(main); return word === undefined ? undefined : recipeValueWords(r, word); }
   const set = places.flatMap((_, i) => (read[i] === null ? [] : [i]));
-  if (places.length === 1) return read[0]!.length <= 24 ? recipeValueWords(r, wordOf(0) ?? read[0]!) : undefined;
+  const [only] = places;
+  if (places.length === 1) return only.kind === "service" ? read[0]! : only.names?.[read[0]!];
   const said = [...new Set(set.map((i) => wordOf(i)))];
   return said.length === 1 && said[0] !== undefined ? `Partly ${recipeValueWords(r, said[0]).toLowerCase()}` : "Mixed";
 }
 
 /** `own` is what the person set in Windows' own Settings, for a recipe that sets a policy over it. */
-export function settingNow(r: Recipe, read: (string | null)[] | undefined, own?: string | null): SettingNow {
-  if (!read) return { kind: "unread" };
+export function settingNow(r: Recipe, raw: (string | null)[] | undefined, own?: string | null): SettingNow {
+  if (!raw) return { kind: "unread" };
   const places = placesOf(r);
+  const plain = raw.map((v, i) => { const p = places[i]; return v !== null && p.kind === "registry" ? p.plain(v) : v; });
   const regs = places.flatMap((p, i) => (p.kind === "registry" ? [i] : []));
   const service = places.findIndex((p) => p.kind === "service");
-  if (service >= 0 && read[service] === null) return { kind: "absent" };
-  const unset = regs.filter((i) => read[i] === null).length;
-  // Some of its registry values set and some not: set outside Rig, or a change that didn't finish.
-  const other = (): SettingNow => { const is = otherIs(r, places, read); return { kind: "other", ...(is ? { is } : {}) }; };
-  if (unset > 0 && unset < regs.length) return other();
+  if (service >= 0 && plain[service] === null) return { kind: "absent" };
+  const unset = regs.filter((i) => plain[i] === null).length;
+  // With some of its registry values set, a missing one means what Windows does without it, where Rig knows.
+  const read = unset === regs.length ? plain : plain.map((v, i) => { const p = places[i]; return v ?? (p.kind === "registry" ? p.unset ?? null : null); });
+  const other = (): SettingNow => { const is = otherIs(r, places, plain); return { kind: "other", ...(is ? { is } : {}) }; };
+  // Some set and some not, and no knowing what the missing ones mean: set outside Rig, or a change that didn't finish.
+  if (unset < regs.length && regs.some((i) => read[i] === null)) return other();
   // None set and no service to read: Windows' own setting applies.
   if (unset === regs.length && service < 0) return r.own && own != null ? { kind: "own", value: own === r.own.off ? "off" : r.own.set } : { kind: "windows" };
   const compared = unset === regs.length ? [service] : places.map((_, i) => i);
@@ -177,13 +188,21 @@ export function settingNow(r: Recipe, read: (string | null)[] | undefined, own?:
 }
 
 /** What a setting is now by a read of them all. */
-const nowIn = (r: Recipe, read: SettingsRead | null) => settingNow(r, read?.get(r.id), read?.get(`own:${r.id}`)?.[0]);
+function nowIn(r: Recipe, read: SettingsRead | null): SettingNow {
+  const now = settingNow(r, read?.get(r.id), read?.get(`own:${r.id}`)?.[0]);
+  const needs = r.needs ? RECIPES.find((x) => x.id === r.needs) : undefined;
+  if (!needs || (now.kind !== "windows" && !(now.kind === "value" && now.value === r.windows))) return now;
+  const other = nowIn(needs, read);
+  return (other.kind === "value" || other.kind === "own") && other.value !== needs.windows ? { kind: "waits", needs: needs.title } : now;
+}
 
 /** The PC a setting is judged for. `os` is Windows as it names itself ("Windows 11 Pro"), `cpu` the processor's name. */
 export interface SettingsPC { kind: "tower" | "laptop"; memoryGb?: number; os?: string; cpu?: string }
 
 /** Policies only Windows Enterprise and Education follow, by the recipe that sets them. */
 const ENTERPRISE_ONLY = new Set(["consumerFeatures", "lockScreen"]);
+/** Settings for parts of Windows that Windows 10 doesn't have. */
+const ELEVEN_ONLY = new Set(["taskbarAlignment", "widgets", "startLayout", "startRecommendations", "endTaskOnTaskbar", "classicContextMenu", "explorerHomeGallery", "settingsHome", "batteryPercent", "recall"]);
 /** Processors from before Copilot+ PCs, which Recall needs. One Rig doesn't know counts as able to have it. */
 const BEFORE_COPILOT = /\bi[3579]-\d|\bRyzen(?:\(TM\))? (?:Threadripper |[3579] )(?:PRO )?\d{4}|\bXeon\b|\bPentium\b|\bCeleron\b/i;
 
@@ -193,6 +212,7 @@ export function settingMisfit(step: RecipeStep, pc: SettingsPC): string | null {
   if (no) return no;
   const leaves = Object.values(step.params)[0] !== RECIPES.find((r) => r.id === step.id)?.windows;
   if (leaves && ENTERPRISE_ONLY.has(step.id) && pc.os && !/enterprise|education|ltsc/i.test(pc.os)) return "Only Windows Enterprise and Education follow it";
+  if (leaves && ELEVEN_ONLY.has(step.id) && /\bWindows 10\b/i.test(pc.os ?? "")) return "Only Windows 11 has it";
   if (step.id === "recall" && pc.cpu && BEFORE_COPILOT.test(pc.cpu)) return "Only Copilot+ PCs have it";
   return null;
 }
@@ -377,15 +397,21 @@ function comesWord(r: Recipe): string | undefined {
   return word === "Default" ? undefined : word;
 }
 
-/** Whether a setting isn't as Windows comes, as far as Rig can tell. */
+/** Whether a setting isn't as Windows comes, as far as Rig can tell. One whose default Rig doesn't know isn't said to be changed. */
 export function settingChanged(r: Recipe, now: SettingNow): boolean {
   if (now.kind === "other") return true;
   // A switch in Windows' own Settings comes on.
   if (now.kind === "own") return now.value !== r.own?.set;
   if (now.kind !== "value") return false;
   const fresh = settingNow(r, windowsRead(r));
-  return now.value !== (fresh.kind === "value" ? fresh.value : r.windows);
+  if (fresh.kind === "value") return now.value !== fresh.value;
+  if (r.windows !== undefined) return now.value !== r.windows;
+  return r.comes ? recipeValueWords(r, now.value) !== r.comes : !!r.policy;
 }
+
+/** Whether Rig can't say if a setting is as Windows comes: it's set, and what Windows comes with differs between PCs. */
+export const settingUnsure = (r: Recipe, now: SettingNow): boolean =>
+  now.kind === "unread" || (now.kind === "value" && !settingChanged(r, now) && r.windows === undefined && !r.comes && settingNow(r, windowsRead(r)).kind !== "value");
 
 /**
  * What a setting is now, in words for a sentence: the value's word, and, where nothing is set, the value Windows comes
@@ -432,9 +458,10 @@ export function settingStateWords(r: Recipe, now: SettingNow, word = "PC"): stri
     // Where Rig knows what Windows comes with, that's what it is now. A policy that isn't set, or a default that differs
     // between versions of Windows, is Windows' (or the browser's) to say.
     case "windows": return comesWord(r) ?? `${(policyOwner(r) ?? "Windows'").replace(/'s?$/, "")} decides`;
-    case "own": return `${recipeValueWords(r, now.value)}, set in Windows`;
+    case "own": return now.value === r.windows ? recipeValueWords(r, now.value) : `${recipeValueWords(r, now.value)}, set in Windows`;
     case "other": return now.is ? `${now.is}, set outside Rig` : "Set outside Rig";
     case "absent": return `Not on this ${word}`;
+    case "waits": return `Off while ${now.needs.toLowerCase()} is off`;
   }
 }
 

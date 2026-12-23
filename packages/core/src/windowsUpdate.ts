@@ -223,7 +223,7 @@ export const canUninstall = (u: PastUpdate, now = Date.now()) =>
 
 /**
  * What Windows logged after an update, the same way the Changes page checks a change (changeCheck.ts): serious
- * incidents in the week after it against the week before. Lines only when there's more after than before. It says what
+ * incidents in the week after it against the weeks before. Lines only when there's clearly more after than before. It says what
  * came after the update, never that the update caused it.
  */
 export function troubleAfter(u: PastUpdate, events: readonly PCEvent[] | null | undefined, now = Date.now()): string[] {
