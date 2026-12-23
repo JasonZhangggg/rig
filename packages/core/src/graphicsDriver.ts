@@ -45,8 +45,8 @@ export function chipDriverLine(c: GraphicsChip): Driver | undefined {
 /** The date in a driver's or BIOS's note, "Oct 22, 2026", or null. An older Rig wrote the maker's date as "Installed Oct 22, 2026." */
 export const datedOn = (note: string | undefined): string | null => /^(?:From|Installed) (.+?)\.?$/.exec(note ?? "")?.[1] ?? null;
 
-/** A driver's note inside a line: "dated Oct 22, 2026", "NVIDIA's driver isn't in yet", or null when there's nothing to say. */
-export const noteWords = (note: string | undefined): string | null => (datedOn(note) ? `dated ${datedOn(note)}` : note?.replace(/\.$/, "") || null);
+/** A driver's note inside a line: "released Oct 22, 2026", "NVIDIA's driver isn't in yet", or null when there's nothing to say. */
+export const noteWords = (note: string | undefined): string | null => (datedOn(note) ? `released ${datedOn(note)}` : note?.replace(/\.$/, "") || null);
 
 /** What to ask about a chip's driver, and the button's words: whether there's a newer one, or how to get the maker's first one. */
 export function askAboutDriver(d: Pick<Driver, "installed" | "basic">, name: string, maker: string | undefined): { label: string; question: string } {

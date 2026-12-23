@@ -83,9 +83,11 @@ describe("Manuals", () => {
     await show("manuals");
     const drivers = within(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" }).closest("section")!);
     const gpu = within(drivers.getByText("NVIDIA GeForce RTX 4070 SUPER").closest("li, article, [role=listitem], .row") as HTMLElement);
-    // The maker's page says it opens in the browser; the row says when the driver went in and that Rig hasn't checked it.
-    expect(gpu.getByRole("link", { name: "NVIDIA downloads (opens in your browser)" })).toBeTruthy();
-    expect(gpu.getByText("Graphics card driver NVIDIA 565.90, dated Oct 22, 2026. Rig hasn't checked for a newer one")).toBeTruthy();
+    // The row says it's in and whose date it has; the maker's page comes with what to do there, and says it opens in the browser.
+    expect(gpu.getByText("Graphics card driver NVIDIA 565.90, installed and in use. Released Oct 22, 2026")).toBeTruthy();
+    fireEvent.click(gpu.getByRole("button", { name: "How to update it: NVIDIA GeForce RTX 4070 SUPER" }));
+    expect(gpu.getByRole("link", { name: "NVIDIA's driver page (opens in your browser)" }).getAttribute("href")).toBe("https://www.nvidia.com/en-us/drivers/");
+    expect(within(gpu.getByRole("list", { name: "How to update the driver" })).getAllByRole("listitem")).toHaveLength(5);
     fireEvent.click(gpu.getByRole("button", { name: "Ask if there's a newer one" }));
     expect(await screen.findByText(/Is there a newer driver for my NVIDIA GeForce RTX 4070 SUPER\? I have NVIDIA 565\.90\./)).toBeTruthy();
     // In a chat of its own, not added to the end of whatever chat was open (the demo's one about a black screen).
@@ -115,7 +117,8 @@ describe("Manuals", () => {
 
     const graphics = within(rows[1]);
     expect(graphics.getByText(/^Graphics driver Intel 32\.0\.101\.6078\b/)).toBeTruthy();
-    expect(graphics.getByRole("link", { name: /^Intel downloads/ }).getAttribute("href")).toBe("https://www.intel.com/content/www/us/en/support/detect.html");
+    fireEvent.click(graphics.getByRole("button", { name: /^How to update it/ }));
+    expect(graphics.getByRole("link", { name: /^Intel's driver page/ }).getAttribute("href")).toBe("https://www.intel.com/content/www/us/en/support/detect.html");
     expect(drivers.getByText("ASUS's own graphics driver is tested on this laptop, so it can be the safer pick than the newest one from the chip maker.")).toBeTruthy();
     expect(within(rows[2]).getByText(/^BIOS /)).toBeTruthy();
 

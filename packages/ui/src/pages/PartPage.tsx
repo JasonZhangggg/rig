@@ -4,13 +4,12 @@
 // name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
 // ports, the drives each drive, the rest their specs.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { askAboutDriver, chipDriverPages, chipMakerOf, datedOn, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
+import { askAboutDriver, chipMakerOf, datedOn, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
 import { StageSlot, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
 import { reducedMotion } from "../appearance";
 import { PartManual } from "../manuals/PartManual";
-import { OpensOutside } from "../manuals/ManualOutline";
 import { FromManual, useManualFacts } from "../manuals/manualFacts";
 import { useApp, useAppSelector, useTemp, useTempText, useTempUnit } from "../state";
 import { lastOnly } from "../heatWords";
@@ -554,36 +553,38 @@ function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[
       {id === "battery" && <BatteryHealth part={part} />}
       {rows.length > 0 && <dl className="spec-grid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{inUnit(v)}</dd></div>)}</dl>}
       {id === "gpu" && card && <CardModel model={card.shape.model} source={card.shape.source} />}
-      {id === "gpu" && <GpuDriver name={part.detected?.name ?? part.name} fallback={part.driver ? <Driver id={id} part={part} /> : null} after={part.driver ? <Driver id={id} part={part} actionsOnly /> : null} />}
+      {id === "gpu" && <GpuDriver name={part.detected?.name ?? part.name} driver={part.driver} maker={chipMakerOf(part)} ask={part.driver && <AskDriver id={id} part={part} />} />}
       {part.soldered && <p className="part-note faint">Soldered to the board, so it can't be upgraded.</p>}
     </div>
   );
 }
 
-/** The driver or BIOS installed, and a way to ask whether there's a newer one. Rig never installs either itself. */
-function Driver({ id, part, actionsOnly }: { id: string; part: Part; actionsOnly?: boolean }) {
+/** Asks whether there's a newer driver, or how to get the maker's first one. */
+function AskDriver({ id, part }: { id: string; part: Part }) {
+  const { ask } = useApp();
+  const asked = askAboutDriver(part.driver!, part.name, chipMakerOf(part));
+  return <button className="btn ghost sm" type="button" onClick={() => ask(asked.question, { fresh: true, about: [askAbout.part(id, part)] })}>{asked.label}</button>;
+}
+
+/** The BIOS a laptop or an older board's part runs, or a part's driver, and a way to ask whether there's a newer one. */
+function Driver({ id, part }: { id: string; part: Part }) {
   const { ask } = useApp();
   const d = part.driver;
   if (!d) return null;
   const bios = d.installed.startsWith("BIOS");
-  const maker = chipMakerOf(part);
-  const date = datedOn(d.note);
-  const asked = bios ? { label: "Ask if there's a newer one", question: `Is there a newer ${part.type.toLowerCase()} BIOS for my ${part.name}? I have ${d.installed}.` } : askAboutDriver(d, part.name, maker);
+  const released = datedOn(d.note);
   return (
-    <section className="part-driver" aria-label={actionsOnly ? "Newer drivers" : bios ? "BIOS" : "Driver"}>
-      {!actionsOnly && (
-        <dl className="spec-grid">
-          <div><dt>{bios ? "BIOS" : "Driver"}</dt><dd>{d.installed.replace(/^BIOS /, "")}</dd></div>
-          {d.latest && <div><dt>Latest</dt><dd>{d.latest}</dd></div>}
-          {date && <div><dt>Dated</dt><dd>{date}</dd></div>}
-        </dl>
-      )}
-      {d.basic && d.note && <p className="part-note">{d.note}</p>}
+    <section className="part-driver" aria-label={bios ? "BIOS" : "Driver"}>
+      <dl className="spec-grid">
+        <div><dt>{bios ? "BIOS version" : "Driver"}</dt><dd>{d.installed.replace(/^BIOS /, "")}</dd></div>
+        {d.latest && <div><dt>Latest</dt><dd>{d.latest}</dd></div>}
+        {released && <div><dt>Released</dt><dd>{released}</dd></div>}
+      </dl>
       <div className="detail-actions">
-        <button className={actionsOnly ? "btn sm" : "btn primary sm"} type="button" onClick={() => ask(asked.question, { fresh: true, about: [askAbout.part(id, part)] })}>{asked.label}</button>
-        {maker && <a className="f-link opens-link" href={chipDriverPages[maker]} target="_blank" rel="noreferrer">{maker} downloads<OpensOutside /></a>}
+        {bios ? <button className="btn primary sm" type="button" onClick={() => ask(`Is there a newer ${part.type.toLowerCase()} BIOS for my ${part.name}? I have ${d.installed}.`, { fresh: true, about: [askAbout.part(id, part)] })}>Ask if there's a newer one</button>
+          : <AskDriver id={id} part={part} />}
       </div>
-      <p className="faint detail-note">Rig never installs drivers or BIOS updates by itself.</p>
+      <p className="faint detail-note">Rig never installs {bios ? "BIOS updates" : "drivers"} by itself.</p>
     </section>
   );
 }

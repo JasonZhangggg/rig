@@ -119,9 +119,11 @@ describe("The graphics card", () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
-    expect(screen.getByText("NVIDIA 565.90")).toBeTruthy();
+    expect(screen.getByText("565.90", { selector: ".drv-num" })).toBeTruthy();
+    expect(screen.getByText("Installed and in use")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ask if there's a newer one" })).toBeTruthy();
-    expect(screen.getByText("Rig never installs drivers or BIOS updates by itself.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "How to update it" }));
+    expect(screen.getByText(/^Rig doesn't look for newer drivers or install them itself\./)).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Drivers" })).toBeNull();
   });
 });
