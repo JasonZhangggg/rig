@@ -55,7 +55,7 @@ describe("Greeting", () => {
   it("opens a new Home on how the PC is doing, what to look at, each temperature once on the 3D PC, storage, and the week", async () => {
     render(<RigApp client={new DemoClient()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
-    expect(h1.closest("header")!.textContent).toMatch(/Atlas is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
+    expect(h1.closest("header")!.textContent).toMatch(/Atlas (is running well|needs a look\. Windows crashed [^.]+)\. (Nothing needs a look|One (more )?thing needs a look|\d+ (more )?things need a look)\./);
     // The week's card is named for the hours it counts once its history arrives, so wait for that before reading the row.
     await screen.findByRole("heading", { level: 2, name: "When you played" });
     const tiles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
@@ -145,7 +145,7 @@ describe("Escape and focus", () => {
     const palette = within(await screen.findByRole("dialog", { name: "Search" }));
     fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "cyber" } });
     const game = await palette.findByRole("button", { name: /^Cyberpunk 2077/ });
-    expect(game.textContent).toMatch(/\d+ fps/);
+    expect(game.textContent).toMatch(/\d+ h this month/);
     expect(game.textContent).not.toMatch(/FPS/);
     fireEvent.click(game);
     expect(location.hash).toBe("#games/cyberpunk-2077");

@@ -241,8 +241,8 @@ describe("My PC's parts list", () => {
     expect(within(screen.getByRole("button", { name: /^Motherboard/ })).queryByText("Needs a look")).toBeNull();
     // A phone has no pin or card on the 3D view, so the first finding and its button sit over the list.
     const lead = document.querySelector<HTMLElement>(".parts-lead")!;
-    expect(lead.textContent).toMatch(/^Graphics card runs hotter than it used to/);
-    expect(within(lead).getByRole("button", { name: "Ask about it" })).toBeTruthy();
+    expect(lead.textContent).toMatch(/^Windows crashed/);
+    expect(within(lead).getByRole("button", { name: "See what to do" })).toBeTruthy();
   });
 
   it("puts the tabs before Customize for the keyboard", async () => {

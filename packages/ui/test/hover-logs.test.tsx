@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import { withMeasured } from "./measured-games";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -32,9 +33,9 @@ async function start() {
   await screen.findByText(/Things to look at/i);
 }
 
-async function openCyberpunk() {
+async function openCyberpunk(client = new DemoClient()) {
   location.hash = "games";
-  render(<RigApp client={new DemoClient()} />);
+  render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: "Month" }));
   await screen.findByText("Games this month");
   fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Cyberpunk 2077"))!);
@@ -142,7 +143,7 @@ describe("hover cards in Games", () => {
   });
 
   it("gives what tuning changes, since both frame rates are printed beside the bars", async () => {
-    await openCyberpunk();
+    await openCyberpunk(withMeasured());
     // Both bars are one target, so the pointer anywhere on them gives the card.
     mouse(document.querySelector(".game .bars-pair")!);
     expect(text()).toMatch(/^What tuning changesAverage\+\d+ fpsWorst moments\+\d+ fps$/);

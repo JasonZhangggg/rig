@@ -77,7 +77,7 @@ describe("Logs", () => {
     expect(count(/Driver resets/).textContent).toBe("2Driver resetsLast yesterday");
     expect(count(/Unexpected shutdown/).textContent).toMatch(/^1Unexpected shutdown/);
     expect(count(/Discord crash/).textContent).toMatch(/^1Discord crash/);
-    expect(count(/Minor/).textContent).toMatch(/^3Minor/);
+    expect(count(/Minor/).textContent).toMatch(/^4Minor/);
     expect(screen.queryByText("Reading the logs…")).toBeNull();
 
     // Every event is listed straight away, one line each, the latest five days first.
@@ -100,7 +100,7 @@ describe("Logs", () => {
     expect(screen.queryByRole("region", { name: "Graphics driver reset" })).toBeNull();
 
     fireEvent.click(count(/Minor/));
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(3);
+    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(4);
     fireEvent.click(within(list).getByRole("button", { name: "Remove filter: Minor" }));
     expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(4);
     expect(count(/Minor/).getAttribute("aria-pressed")).toBe("false");

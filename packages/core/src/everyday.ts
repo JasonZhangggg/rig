@@ -33,7 +33,7 @@ export const PROBLEMS: readonly Problem[] = [
   { id: "game-crashes", say: "A game crashes", sub: "When, and what it crashed in", words: "game games crash crashes crashing closes desktop", open: { label: "See events", go: "events" }, found: /^app-crash/ },
   { id: "game-start", say: "A game won't start", sub: "What games need, Secure Boot included", words: "game games wont start launch open secure boot anti-cheat anticheat tpm", open: { label: "See games", go: "games" } },
   { id: "no-space", say: "A drive is full", sub: "What's safe to clear or move", words: "drive disk full low space storage room c: free up", open: { label: "Free up space", go: "pc", part: "ssd", tab: "drives" }, found: /^vol-/ },
-  { id: "drive-dying", say: "Is a drive failing?", sub: "Each drive's own health and life left", words: "drive disk ssd hdd hard failing fail dying die health smart bad sectors", open: { label: "See your drives", go: "pc", part: "ssd", tab: "drives" }, found: /^disk-/ },
+  { id: "drive-dying", say: "Is a drive failing?", sub: "Each drive's own health and life left", words: "drive disk ssd hdd hard failing fail dying die health bad sectors", open: { label: "See your drives", go: "pc", part: "ssd", tab: "drives" }, found: /^disk-/ },
   { id: "wont-sleep", say: "It won't sleep, or wakes up at night", sub: "What stops it, what woke it and how to stop that", words: "wont sleep awake wakes wake up night turns on by itself insomnia", open: { label: "See sleep and wake", go: "sleep" } },
   { id: "slow-start", say: "It takes long to start", sub: "Which apps start with Windows", words: "slow start startup boot booting takes long forever apps open themselves", open: { label: "See startup apps", dialog: "startup" } },
   { id: "printer", say: "The printer doesn't print", sub: "Your printers, and a stuck queue", words: "printer print printing prints queue stuck offline scanner", open: { label: "See printers", go: "devices", detail: "printers" } },
@@ -48,7 +48,7 @@ export const PROBLEMS: readonly Problem[] = [
   { id: "overclock", say: "Is my graphics card overclocked?", sub: "Its power limit now and what it came with", words: "power limit overclock overclocked undervolt afterburner watts graphics card gpu", open: { label: "See the graphics card", go: "pc", part: "gpu", tab: "specs" } },
   { id: "fans", say: "A fan isn't spinning", sub: "Each fan's speed now", words: "fan fans spin spinning stopped curve speed rpm pump", open: { label: "See the fans", go: "pc", part: "fans" } },
   { id: "battery", say: "The battery runs out fast", sub: "What drained it, and how to stretch it", words: "battery drains drain dies fast charge charging life short", open: { label: "See the battery", go: "pc", part: "battery", tab: "life" }, found: /^(battery|sleep-drain)$/, kind: "laptop" },
-  { id: "just-built", say: "I just built or changed it", sub: "A few minutes of load, to see it holds up", words: "built build new pc first stress test stable stability benchmark check works", open: { label: "Open the tests", go: "test" } },
+  { id: "just-built", say: "I just built or changed it", sub: "A few minutes of load, to see it holds up", words: "built build new pc first stress test stable stability check works", open: { label: "Open the tests", go: "test" } },
 ];
 
 /** The problems that fit this PC, each with the finding that's already about it. */

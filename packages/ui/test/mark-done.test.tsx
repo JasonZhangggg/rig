@@ -67,7 +67,7 @@ describe("Marking a finding done", () => {
     expect(screen.queryByText(`Marked done: ${title}`)).toBeNull();
     expect(await titles()).toContain(title);
     expect(Number(homeCount())).toBe(count);
-    expect(document.querySelector(".f-head")!.textContent).toMatch(/2 things need a look\./);
+    expect(document.querySelector(".f-head")!.textContent).toMatch(/One more thing needs a look\./);
   });
 
   it("stays done after Rig opens again", async () => {
