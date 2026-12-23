@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useKept } from "../nav";
-import { isInert, useModal } from "./modal";
+import { useModal } from "./modal";
 import { useScrollFade } from "./scrollFade";
 import { SheetHold } from "./sheetHold";
 
