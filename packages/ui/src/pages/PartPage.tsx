@@ -8,7 +8,7 @@ import { cleanGain, askAboutDriver, chipMakerOf, datedOn, formatTemp, limitName,
 import { StageSlot, StageTools, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
-import { reducedMotion } from "../appearance";
+import { pageZoom, reducedMotion } from "../appearance";
 import { PartManual } from "../manuals/PartManual";
 import { FromManual, useManualFacts } from "../manuals/manualFacts";
 import { useApp, useAppSelector, useTemp, useTempText, useTempUnit } from "../state";
@@ -487,7 +487,7 @@ function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; la
       if (!isBeside(split)) { el.style.removeProperty("height"); return; }
       // From the split, which scrolls away with the page: the view itself sticks, so its own top would be the scroll's.
       const top = split.getBoundingClientRect().top + window.scrollY;
-      el.style.height = `${Math.round(Math.min(760, Math.max(420, window.innerHeight - top - 28)))}px`;
+      el.style.height = `${Math.round(Math.min(760, Math.max(420, (window.innerHeight - top) / pageZoom() - 28)))}px`;
     };
     fit();
     // The page changes width without the window doing so (Ask opens beside it, the sidebar folds).

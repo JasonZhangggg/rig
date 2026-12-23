@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type Clipboar
 import { ATTACH_ACCEPT, ATTACH_LIMITS, attachKind, neitherWords, PASTE_CHARS, pastedText, readsItself, shortName, type Attachment } from "@rig/core";
 import { chatKey, useActions, useAppSelector, useMachineWord, useStillPC, useUI } from "../../state";
 import { useAi } from "../../ai/store";
+import { usePhone } from "../../components/Sidebar";
 import { ModePicker } from "./ModePicker";
 import { AttachmentChips } from "./AttachmentChips";
 import { readAttachment } from "./attach";
@@ -20,11 +21,12 @@ const Cross = () => <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden=
  * A picture or file pasted, dropped anywhere on Ask or picked with the paper clip rides on the question as a chip; Rig
  * reads each one once, here, as it's attached. What's typed stays with its chat while the person looks at something else.
  */
-export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(function Composer({ big }, outer) {
+export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean; /** Beside a page, where a PC's name would be cut off. */ narrow?: boolean }>(function Composer({ big, narrow }, outer) {
   const { ask, askNext, takeNext, stopAnswer, drafts, set } = useActions();
   const pc = useStillPC();
   const word = useMachineWord();
   const ui = useUI();
+  const phone = usePhone();
   // Only what the box needs of the chat, so an answer's words coming in don't draw it again.
   const data = useAppSelector(({ data: d }) => ({
     answering: d.answering, next: d.next, chat: chatKey(d), here: d.chat.some((m) => m.pending), failed: !!d.chat[d.chat.length - 1]?.error,
@@ -248,7 +250,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={onKey}
         onPaste={onPaste}
-        placeholder={data.answering ? (waiting ? "One is waiting" : "Next question") : files.length ? "Ask about it, or just send" : `Ask about ${pc.name}`}
+        placeholder={data.answering ? (waiting ? "One is waiting" : "Next question") : files.length ? "Ask about it, or just send" : !big && (narrow || phone) ? "Ask Rig" : `Ask about ${pc.name}`}
         aria-label="Message"
       />
       <button type="button" className="chat-attach" aria-label="Attach a picture or file" title="Attach a picture or file: a screenshot, a photo of the screen, a log"

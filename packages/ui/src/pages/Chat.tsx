@@ -26,7 +26,7 @@ import { PlanCard } from "./chat/PlanCard";
 import { AskInClaude } from "./chat/AskInClaude";
 import { AiFix } from "./chat/AiFix";
 import { AiWith } from "../ai/AiNeeded";
-import { reducedMotion } from "../appearance";
+import { pageZoom, reducedMotion } from "../appearance";
 import { useAi } from "../ai/store";
 import { useScrollFade } from "../components/scrollFade";
 import { ComputerCards, DrivingBar } from "./chat/PermissionCard";
@@ -60,7 +60,7 @@ function AskRig({ panel, read }: { panel: boolean; read: boolean }) {
   const watchIds = data.chat.flatMap((m) => (m.watch ? [m.watch.id] : [])).join(" ");
   const shownWatches = useMemo(() => new Set(watchIds.split(" ").filter(Boolean)), [watchIds]);
   // Leaving a chat Rig is still answering in keeps what it was allowed there: it isn't done.
-  const startOver = () => { if (chatId && !data.answering) client.computer?.forget(chatId); clearChat(); box.current?.focus(); };
+  const startOver = () => { if (chatId && !data.answering) client.computer?.forget(chatId); clearChat(); box.current?.focus({ preventScroll: true }); if (!panel) window.scrollTo(0, 0); };
   const closePast = useCallback(() => setPast(false), []);
   const openAll = () => setPast(true);
   // When this chat was, over its first message, unless it's from today.
@@ -115,7 +115,7 @@ function AskRig({ panel, read }: { panel: boolean; read: boolean }) {
               <span>Rig's AI runs in your Claude app now, so this chat is only to read.</span>
               <button type="button" className="f-link" onClick={() => set({ reading: null })}>Ask in Claude</button>
             </p>
-          ) : <Composer ref={box} big={empty} />}
+          ) : <Composer ref={box} big={empty} narrow={panel} />}
         </div>
         {empty && data.chatsRead && (
           <div className="chat-start">
@@ -163,7 +163,7 @@ function useHandOff(empty: boolean): [boolean, (on: boolean) => void, () => void
     if (empty || was == null) return;
     const el = document.querySelector<HTMLElement>(".chat-composer");
     if (!el || typeof el.animate !== "function") return;
-    el.animate([{ transform: `translateY(${was - el.getBoundingClientRect().top}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+    el.animate([{ transform: `translateY(${(was - el.getBoundingClientRect().top) / pageZoom()}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
   }, [empty]);
   const glide = () => { from.current = document.querySelector(".chat-composer")?.getBoundingClientRect().top ?? null; };
   // A question that didn't go out, like one held while Rig's AI isn't set up, leaves the box where it is.

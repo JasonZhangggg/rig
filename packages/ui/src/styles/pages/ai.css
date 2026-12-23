@@ -4,8 +4,8 @@
 /* ---------- The picker ---------- */
 /* The sheet hangs from near the top, so a setup opening under a way grows downward and the way stays under the
    pointer. The list scrolls between the heading and the buttons, which never leave the screen. */
-.scrim.ai-scrim { align-items: start; padding-top: clamp(20px, 11vh, 120px); }
-.sheet.ai-sheet { display: flex; flex-direction: column; width: min(600px, 100%); max-height: calc(100dvh - clamp(20px, 11vh, 120px) - 20px); overflow: hidden; }
+.scrim.ai-scrim { align-items: start; padding-top: clamp(20px, calc(11vh / var(--z)), 120px); }
+.sheet.ai-sheet { display: flex; flex-direction: column; width: min(600px, 100%); max-height: calc(100dvh / var(--z) - clamp(20px, calc(11vh / var(--z)), 120px) - 20px); overflow: hidden; }
 .ai-sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px var(--sheet-pad) 0; }
 /* Use arrives once the picked way can run. */
 .ai-use { transition: background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out), opacity 200ms var(--ease-out); }
@@ -165,6 +165,9 @@
 /* A change or test Claude proposed sits in the row: the row is the card. */
 .ac-inner .proposal { max-width: 760px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .ask-claude .recent-chats { margin: 0; }
+.ask-claude .recent-head { margin: 0 0 8px; padding: 0; }
+.ask-claude .recent-head h2 { color: var(--text); font: var(--t-section); }
+.ask-claude .past-rows { padding-inline: 6px; }
 
 @media (prefers-reduced-motion: reduce) {
   .ai-conn:not(.on) i::after { animation: none; }
@@ -173,7 +176,7 @@
 /* ---------- Phones ---------- */
 @media (max-width: 760px) {
   .scrim.ai-scrim { padding: 10px; }
-  .sheet.ai-sheet { max-height: calc(100dvh - 20px); }
+  .sheet.ai-sheet { max-height: calc(100dvh / var(--z) - 20px); }
   .ai-way .ai-setup { padding-left: 0; }
   .ai-key-acts { margin-left: calc(-1 * var(--hang)); }
   .ac-line { grid-template-columns: minmax(0, 1fr); }

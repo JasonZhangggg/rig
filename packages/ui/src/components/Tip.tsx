@@ -2,6 +2,7 @@
 // It renders on the page's top layer, so a card or widget that clips its contents never cuts it off.
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { pageZoom } from "../appearance";
 
 export interface TipRow {
   name: string;
@@ -25,13 +26,13 @@ export interface TipContent {
  */
 type Side = "above" | "below" | "beside" | "right";
 
-/** Where the card points: a mark's box, or a point (no width or height) that a card beside it centers on. */
+/** Where the card points, in screen pixels: a mark's box, or a point (no width or height) that a card beside it centers on. */
 interface Anchor { left: number; top: number; width: number; height: number; side: Side }
 
 const GAP = 8, EDGE = 8;
 
-function place(a: Anchor, w: number, h: number) {
-  const vw = window.innerWidth, vh = window.innerHeight;
+function place(a: Anchor, w: number, h: number, z: number) {
+  const vw = window.innerWidth / z, vh = window.innerHeight / z;
   if (a.side === "right") {
     const right = a.left + a.width + GAP;
     return { left: right + w > vw - EDGE ? Math.max(EDGE, a.left - GAP - w) : right, top: Math.min(Math.max(EDGE, a.top + (a.height - h) / 2), vh - h - EDGE) };
@@ -59,7 +60,8 @@ function TipCard({ at, tip, quiet, hint, instant }: { at: Anchor; tip: TipConten
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el) setPos(place(at, el.offsetWidth, el.offsetHeight));
+    const z = pageZoom();
+    if (el) setPos(place({ left: at.left / z, top: at.top / z, width: at.width / z, height: at.height / z, side: at.side }, el.offsetWidth, el.offsetHeight, z));
   }, [at, tip]);
   // A card held on a chart that has scrolled out of view would otherwise cling to the window's edge.
   const away = at.top + at.height < 0 || at.top > window.innerHeight;

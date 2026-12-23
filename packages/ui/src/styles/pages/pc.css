@@ -1,7 +1,7 @@
 @import "../scene-labels.css";
 
 /* My PC: the 3D PC and the list of its parts, with clear air between them. A picked part takes the page. */
-.pc-view { --stage-h: clamp(420px, calc(100dvh - 248px), 900px); display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
+.pc-view { --stage-h: clamp(420px, calc(100dvh / var(--z) - 248px), 900px); display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
 /* The 3D view is a picture, not a section: one flat tint, no gradient. */
 /* --stage-foot keeps the parts list and labels clear of the view buttons along the bottom. */
 .stage-card { --stage-foot: 60px; position: relative; isolation: isolate; min-height: 420px; height: var(--stage-h); overflow: hidden; border-radius: calc(var(--r) + 6px);
@@ -122,7 +122,7 @@
 
 @container page (max-width: 789px) {
   .pc-view { grid-template-columns: 1fr; }
-  .pc-view { --stage-h: clamp(360px, 60dvh, 620px); gap: 28px; }
+  .pc-view { --stage-h: clamp(360px, calc(60dvh / var(--z)), 620px); gap: 28px; }
 }
 
 /* ---------- My PC tabs ---------- */
@@ -218,7 +218,7 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
   .stage-card .f-marks, .stage-card .f-issue { display: none; }
   .parts-lead { display: flex; }
   /* Over the page's words, Customize is solid so it reads as its own panel. */
-  .pc-customize > .customize { width: min(300px, calc(100vw - 32px)); background: var(--glass-solid); }
+  .pc-customize > .customize { width: min(300px, calc(100vw / var(--z) - 32px)); background: var(--glass-solid); }
 }
 
 /* ---------- A part's page (PartPage.tsx) ----------
@@ -308,7 +308,7 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 /* The board's slots and the card's ports: the 3D view on seven of twelve columns, kept in view while the list beside
    it scrolls past. On a phone the view sits above the list, shorter. */
 .part-split { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; gap: 32px; }
-.part-split > .part-stage { grid-column: span 7; position: sticky; top: calc(var(--stick) + 16px); height: clamp(420px, calc(100dvh - var(--stick) - 48px), 760px); min-height: 0; }
+.part-split > .part-stage { grid-column: span 7; position: sticky; top: calc(var(--stick) + 16px); height: clamp(420px, calc(100dvh / var(--z) - var(--stick) - 48px), 760px); min-height: 0; }
 .part-split > .part-side { grid-column: span 5; min-width: 0; }
 .fp-main .stage-card.part-stage { background: var(--surface); box-shadow: var(--shadow-card); }
 
@@ -371,13 +371,13 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
   /* Stacked, the twelve columns' gaps alone would be wider than a small phone. */
   .part-split { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .part-split > .part-stage, .part-split > .part-side { grid-column: auto; }
-  .part-split > .part-stage { position: relative; top: auto; height: clamp(320px, 56dvh, 520px); }
+  .part-split > .part-stage { position: relative; top: auto; height: clamp(320px, calc(56dvh / var(--z)), 520px); }
 }
 @media (max-width: 760px) {
   /* A part alone in 3D is a picture: short, so its figures start on the first screen. The board's slots and the card's
      ports are what the page is about, so they keep the room. */
-  .part-split > .part-stage { height: clamp(200px, 32dvh, 280px); }
-  .part-page:is([data-part="motherboard"], [data-part="gpu"]) .part-split > .part-stage { height: clamp(320px, 56dvh, 520px); }
+  .part-split > .part-stage { height: clamp(200px, calc(32dvh / var(--z)), 280px); }
+  .part-page:is([data-part="motherboard"], [data-part="gpu"]) .part-split > .part-stage { height: clamp(320px, calc(56dvh / var(--z)), 520px); }
   /* Picking a slot in the list brings the board back up under the bar (showOnBoard). */
   .part-split > .part-stage { scroll-margin-top: calc(var(--stick) + 4px); }
   .part-head { grid-template-columns: minmax(0, 1fr); }

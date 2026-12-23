@@ -1,3 +1,4 @@
+import { pageZoom } from "../appearance";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit, pausedLabel } from "@rig/core";
 import { StageSlot, StageTools, getStage, hoverPart, isBeside, useStageHover, useWheelScrollsPage } from "../components/Stage";
@@ -146,7 +147,7 @@ function useFitStage(view: RefObject<HTMLDivElement | null>, page: string) {
       const padBelow = (e: Element | null | undefined) => (e ? parseFloat(getComputedStyle(e).paddingBottom) || 0 : 0);
       const below = padBelow(main) + padBelow(shell);
       const top = el.getBoundingClientRect().top + window.scrollY;
-      const h = Math.round(Math.min(STAGE_MAX, Math.max(STAGE_MIN, window.innerHeight - top - below)));
+      const h = Math.round(Math.min(STAGE_MAX, Math.max(STAGE_MIN, (window.innerHeight - top) / pageZoom() - below)));
       el.style.setProperty("--fit-h", `${h}px`);
     };
     fit();
