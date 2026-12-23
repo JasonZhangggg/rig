@@ -415,10 +415,15 @@ sealed class WindowsUpdateStep : INativeStep, IExpectsChanges
     /// An update's install or uninstall may add or change services, scheduled tasks and start-up entries, as an app's installer does.
     public IReadOnlySet<string> Expects(JsonObject op) => Text(op, "action") is "install" or "uninstall" ? new HashSet<string> { "services", "run", "scheduledTasks" } : new HashSet<string>();
 
+    static int unfinished;
+    /// Windows Update work is still going, also after Rig stopped waiting for it: it lives in this process, so the helper stays for it.
+    public static bool Working => Volatile.Read(ref unfinished) > 0;
+
     /// Runs Windows Update work on its own thread, so a call that never answers can't hold the helper forever.
     static T Timed<T>(Func<T> work, TimeSpan limit, string what)
     {
-        var call = Task.Run(work);
+        Interlocked.Increment(ref unfinished);
+        var call = Task.Run(() => { try { return work(); } finally { Interlocked.Decrement(ref unfinished); } });
         if (Task.WaitAny([call], limit) < 0) throw new RigException($"Windows didn't finish {what} in {(int)limit.TotalMinutes} minutes, so Rig stopped waiting. It may still be working in the background.");
         try { return call.GetAwaiter().GetResult(); }
         catch (RigException) { throw; }

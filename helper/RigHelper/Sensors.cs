@@ -53,6 +53,34 @@ public sealed class GraphicsWatch(Func<string?> read)
     }
 }
 
+/// Which graphics chips give a temperature, so that after a driver change Rig waits for every one that did before: with two
+/// makers' chips in a PC, the other one reading says nothing about the card whose driver changed. Counted by maker, since a
+/// new driver can give a chip a slightly different name.
+public sealed class CardTemps
+{
+    readonly Dictionary<string, int> seen = [], wanted = [];
+
+    /// Some chip gave a temperature since the driver last changed.
+    public bool Any => seen.Count > 0;
+    /// A chip gave a temperature before the driver changed and hasn't since. A sleeping one that has been read since counts as back.
+    public bool Missing => wanted.Any(w => seen.GetValueOrDefault(w.Key) < w.Value);
+
+    public void Saw(IEnumerable<SensorDto> readings)
+    {
+        // "/gpu-nvidia/0/temperature/0": the maker, then which of its chips.
+        foreach (var maker in readings.Where(s => s.Hw == "gpu" && s.Type == "temperature" && s.Value > 0)
+            .Select(s => s.Id.Split('/', StringSplitOptions.RemoveEmptyEntries)).Where(p => p.Length > 1).GroupBy(p => p[0]))
+            seen[maker.Key] = Math.Max(seen.GetValueOrDefault(maker.Key), maker.Select(p => p[1]).Distinct().Count());
+    }
+
+    /// An install can change the drivers twice, the old one out and the new one in, so what was missing after the first stays wanted.
+    public void DriverChanged()
+    {
+        foreach (var (maker, count) in seen) wanted[maker] = Math.Max(wanted.GetValueOrDefault(maker), count);
+        seen.Clear();
+    }
+}
+
 public sealed class Sensors : IDisposable
 {
     readonly Computer pc;
@@ -88,9 +116,8 @@ public sealed class Sensors : IDisposable
     readonly GraphicsWatch graphics = new(GraphicsWatch.Drivers);
     long graphicsAt;
     int triesLeft;
-    // cardRead: the last reading had a card's temperature. everRead: any did since the driver last changed, as a card can go
-    // quiet while its driver is replaced.
-    bool cardRead, everRead, hadCard, driverChanged;
+    readonly CardTemps cards = new();
+    bool driverChanged;
 
     /// A card that could be read before its driver changed can't be now, and only starting this program again would help.
     public bool NeedsFreshStart { get; private set; }
@@ -100,10 +127,10 @@ public sealed class Sensors : IDisposable
         long now = Environment.TickCount64;
         if (now - graphicsAt < GraphicsLookMs) return;
         graphicsAt = now;
-        if (graphics.Changed()) { driverChanged = true; hadCard = everRead; everRead = false; triesLeft = GraphicsTries; }
+        if (graphics.Changed()) { driverChanged = true; cards.DriverChanged(); triesLeft = GraphicsTries; }
         else if (triesLeft == 0) return;
-        else if (cardRead) { triesLeft = 0; return; }
-        else if (--triesLeft == 0) { NeedsFreshStart = hadCard; return; }
+        else if (cards.Any && !cards.Missing) { triesLeft = 0; return; }
+        else if (--triesLeft == 0) { NeedsFreshStart = cards.Missing; return; }
         try { pc.IsGpuEnabled = false; pc.IsGpuEnabled = true; }
         catch (Exception) { /* the driver is still starting: the next look tries again */ }
     }
@@ -139,8 +166,8 @@ public sealed class Sensors : IDisposable
             FollowGraphics();
             foreach (var h in pc.Hardware)
                 if (h.HardwareType != HardwareType.Storage || keepDrive == null || keepDrive(h)) Read(h, null, list);
-            cardRead = list.Any(s => s.Hw == "gpu" && s.Type == "temperature" && s.Value > 0);
-            if (cardRead) { everRead = true; NeedsFreshStart = false; }
+            cards.Saw(list);
+            if (!cards.Missing) NeedsFreshStart = false;
         }
         return list;
     }

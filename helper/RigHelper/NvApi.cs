@@ -37,6 +37,7 @@ public static class DriverDll
         all.Count == 0 ? $"Rig couldn't read {m.Who}'s graphics settings on this PC, or which graphics driver it uses."
         : Drivers.Graphics(all, m.Pci) is not Drivers.Device d ? $"Windows shows no {m.Who} graphics on this PC, so there are no {m.Who} settings to read or change."
         : Drivers.Basic(d.Inf, d.Name) ? $"Windows runs this PC's {m.Who} graphics with Windows' own basic driver, because {m.Who}'s isn't in yet. There are no {m.Who} settings to read or change until it is."
+        : d.Problem is int code ? $"{m.Who}'s graphics driver is installed (version {Version(m, d)}), but {(code == 22 ? "the card is turned off in Device Manager" : code == 14 ? "Windows needs a restart before it uses the card" : $"Windows reports a problem with the card (code {code} in Device Manager)")}, so there are no {m.Who} settings to read or change until that's fixed."
         : $"{m.Who}'s graphics driver is installed (version {Version(m, d)}), but Rig can't read its settings: {m.File}, the driver file it reads them through, isn't in Windows' System32 folder.";
 
     static string Version(Maker m, Drivers.Device d) => m == Nvidia ? Inventory.DriverVersion("nvidia", d.Version) : d.Version;

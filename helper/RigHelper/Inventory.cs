@@ -95,11 +95,14 @@ public static class Inventory
     static object Gpus(List<IHardware> lhm)
     {
         var list = new List<object>();
-        foreach (var v in Query("SELECT Name, AdapterRAM, DriverVersion, DriverDate, InfFilename, PNPDeviceID FROM Win32_VideoController"))
+        foreach (var v in Query("SELECT Name, AdapterRAM, DriverVersion, DriverDate, InfFilename, PNPDeviceID, ConfigManagerErrorCode FROM Win32_VideoController"))
         {
             string name = Str(v, "Name");
             string pnp = Str(v, "PNPDeviceID");
-            if (name.Length == 0 || pnp.StartsWith("ROOT", StringComparison.OrdinalIgnoreCase)) continue; // remote and virtual adapters
+            // Remote and virtual screens (ROOT\, and SWD\ for Remote Desktop's and other apps') are no part of the PC.
+            if (name.Length == 0 || pnp.StartsWith("ROOT\\", StringComparison.OrdinalIgnoreCase) || pnp.StartsWith("SWD\\", StringComparison.OrdinalIgnoreCase)) continue;
+            // Device Manager's code when Windows can't run it: turned off (22), stopped (43), waiting for a restart (14).
+            int problem = (int)Num(v, "ConfigManagerErrorCode");
             string vendor = pnp.Contains("VEN_10DE") || name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ? "nvidia"
                 : pnp.Contains("VEN_1002") || name.Contains("AMD", StringComparison.OrdinalIgnoreCase) || name.Contains("Radeon", StringComparison.OrdinalIgnoreCase) ? "amd"
                 : pnp.Contains("VEN_8086") || name.Contains("Intel", StringComparison.OrdinalIgnoreCase) ? "intel" : "other";
@@ -128,6 +131,7 @@ public static class Inventory
                 driverVersion = basic ? null : DriverVersion(vendor, Str(v, "DriverVersion")),
                 driverDate = !basic && date is DateTime d ? Pretty(d, true) : null,
                 basicDriver = basic ? (bool?)true : null,
+                problem = problem > 0 ? (int?)problem : null,
                 integrated,
                 link = integrated ? null : PciLink.Of(pnp),
             });
