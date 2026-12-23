@@ -7,7 +7,6 @@ import { AdminReadCard } from "../pages/chat/AdminReadCard";
 import { DrivingBar, PermissionCard, promptTitle } from "../pages/chat/PermissionCard";
 
 /** A longer answer than this says it's done, when Rig isn't in front. */
-const LONG_ANSWER_MS = 20_000;
 
 
 
@@ -60,18 +59,6 @@ export function Waiting() {
       host.tell?.({ title: "Rig needs your answer", body: n.body, waits: true });
     }
   }, [host, prompts, reads]);
-
-  // An answer that took a while says it's done.
-  const began = useRef(0);
-  const { chat } = useData("chat");
-  useEffect(() => {
-    if (answering) { began.current = Date.now(); return; }
-    const long = began.current && Date.now() - began.current >= LONG_ANSWER_MS;
-    began.current = 0;
-    const last = chat[chat.length - 1];
-    if (!long || last?.from !== "rig" || last.stopped) return;
-    host.tell?.({ title: last.error ? "Rig couldn't finish its answer" : "Rig answered", body: last.error ? "Open Ask to try again." : last.proposal || last.plan ? "It suggests a change for you to look over." : "It's in Ask." });
-  }, [answering]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The key that stops Rig is taken from Windows only while Rig uses an app, and given back after.
   const stop = useRef(() => {});

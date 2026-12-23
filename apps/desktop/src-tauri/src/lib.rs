@@ -7,6 +7,7 @@
 
 mod claude;
 mod clipboard;
+mod downloads;
 mod helper;
 mod maker_site;
 pub mod mcp;
@@ -168,6 +169,14 @@ fn open_logs(app: tauri::AppHandle) -> R<()> {
     app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Shows a file Rig downloaded in its folder, selected. It opens nothing: only a file Rig's own record of changes says it
+/// downloaded from that address, in the folder Rig keeps downloads in.
+#[tauri::command]
+fn open_download(app: tauri::AppHandle, store: State<'_, store::Store>, url: String, file: String) -> R<()> {
+    let at = downloads::kept(&store.changes()?, &url, &file).ok_or("Rig has no record of that download.")?;
+    app.opener().reveal_item_in_dir(at).map_err(|e| e.to_string())
+}
+
 /// How far a folder move has come while the helper copies, from the file its worker writes beside the app's own
 /// data (src/progress.rs): bytes copied and all it copies, or None when nothing is copying.
 #[tauri::command]
@@ -247,7 +256,7 @@ pub fn run() {
             helper_call, kv_get, kv_set, history_add, history_since, changes_list, change_put, token_get, token_set,
             ai_key_get, ai_key_set, claude_code_info, claude_code_sign_in, claude_code_install, claude_code_choose, claude_code_run, claude_code_cancel,
             mcp_launch, mcp_serve, mcp_send, mcp_add_to_claude_desktop,
-            recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, clipboard_text, step_progress, step_cancel, stop_key_on, stop_key_off,
+            recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, open_download, clipboard_text, step_progress, step_cancel, stop_key_on, stop_key_off,
             maker_site::maker_site_open, maker_site::maker_site_close
         ])
         .run(tauri::generate_context!())

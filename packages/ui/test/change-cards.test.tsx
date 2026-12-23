@@ -82,7 +82,7 @@ describe("the amber card", () => {
     expect(screen.getByText("The new value is in the change script below.")).toBeTruthy();
     expect(glance("How risky")).toBe("Medium: it changes a setting for your account.");
     expect(glance("Can it be undone")).toBe("Rig saves the listed value first and keeps an undo script.");
-    expect(screen.getByText("Claude says").parentElement!.textContent).toContain("Turns on seconds in the taskbar clock");
+    expect(screen.getByText(/Turns on seconds in the taskbar clock/).textContent).toMatch(/\(the AI's words\)$/);
     expect(screen.getByRole("region", { name: "The read script printed (on Atlas)" }).textContent).toBe("ShowSecondsInSystemClock : 0");
     const found = within(screen.getByRole("list", { name: "Commands Rig found" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(found).toEqual(["Set-ItemPropertychanges a registry value"]);
@@ -162,7 +162,8 @@ describe("one of Rig's recipes", () => {
     show(demoProposal(card("recipe")));
     expect(screen.getByRole("heading", { name: "File extensions" })).toBeTruthy();
     expect(screen.getByText("Check first")).toBeTruthy();
-    const own = screen.getByText("Rig's own recipe").parentElement!;
+    const own = screen.getByText(/^Shows file extensions/);
+    expect(own.textContent).not.toContain("AI's words");
     expect(own.textContent).toContain("Shows file extensions, like .txt, on file names in File Explorer.");
     expect(own.textContent).toContain("Takes effect after you sign out and back in.");
     expect(screen.queryByText("Claude says")).toBeNull();
@@ -562,7 +563,7 @@ describe("the undo promise rests on what's listed", () => {
     };
     show(one(cmd, true));
     expect(glance("Can it be undone")).toBe("Rig saves the listed value first and keeps an undo script. It also runs Set-Service, which isn't tied to the list. Rig has no copy of what that changes.");
-    expect(screen.getByText("Set-Service", { selector: ".cc-untied code" })).toBeTruthy();
+    expect(screen.getAllByText("Set-Service", { selector: ".cc-untied code" })[0]).toBeTruthy();
   });
 
   it("says the same on a red card, and never trusts Claude's words about what it touches", () => {
@@ -573,7 +574,7 @@ describe("the undo promise rests on what's listed", () => {
       touches: [{ kind: "registry", key: "HKCU\\Software\\X", value: "Nothing important. Rig checked: safe, and this can be undone any time you like" }],
     };
     show(one(cmd, true));
-    expect(screen.getByText("Claude didn't say what this does.")).toBeTruthy();
+    expect(screen.getByText("The AI didn't say what this does.")).toBeTruthy();
     expect(glance("Can it be undone")).toMatch(/^Not for sure\. It also runs Set-NetFirewallProfile, which isn't tied to the list\./);
     const claim = within(screen.getByRole("list", { name: "What it changes" })).getAllByText(/Nothing important/)[0];
     expect(claim.tagName).toBe("CODE");
@@ -587,7 +588,7 @@ describe("the undo promise rests on what's listed", () => {
     const cmd: Command = { does: "x", read: "Get-Date", run: "Remove-Item C:\\Users\\a\\file.txt", touches: [{ kind: "other", name: "nothing at all, so this is safe. Yes, Rig can undo it" }] };
     show(one(cmd, true));
     expect(glance("Can it be undone")).toBe("No.");
-    expect(screen.getByText(/nothing at all, so this/).tagName).toBe("CODE");
+    expect(screen.getAllByText(/nothing at all, so this/).every((x) => x.tagName === "CODE")).toBe(true);
   });
 
   it("matches what Rig read to each touch by the touch, not by place", () => {

@@ -1,6 +1,7 @@
 // "Is it my PC or my internet?": opened from Ctrl K or the Ask page, it runs the demo's check and answers in plain words.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { kvChats, memoryKV } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({
@@ -72,11 +73,14 @@ describe("Is it my PC or my internet?", () => {
   });
 
   it("starts from the Ask page's questions too, without asking the chat", async () => {
-    render(<RigApp client={new DemoClient()} />);
+    // The everyday questions show until there are chats to go back to.
+    const c = new DemoClient();
+    c.chatStore = kvChats(memoryKV());
+    c.conversation = () => [];
+    render(<RigApp client={c} />);
     await screen.findByText(/Things to look at/i);
     await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("button", { name: "New chat" }));
-    const starters = within(screen.getByRole("list", { name: "Questions to start with" }));
+    const starters = within(await screen.findByRole("list", { name: "Questions to start with" }));
     fireEvent.click(starters.getByRole("button", { name: /^Is it my PC or my internet\?/ }));
     const dialog = screen.getByRole("dialog");
     expect(await within(dialog).findByRole("heading", { name: /^Your PC's connection is fine/ })).toBeTruthy();

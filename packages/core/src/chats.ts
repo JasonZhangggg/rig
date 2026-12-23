@@ -8,8 +8,9 @@ import { shortName } from "./attachments";
 export interface SavedChat {
   id: string;
   machineId: string;
-  /** The first question, on one line and cut short. */
+  /** The first question, on one line and cut short, or the name the person gave it (`named`). */
   title: string;
+  named?: true;
   /** ISO times. */
   startedAt: string;
   updatedAt: string;
@@ -26,6 +27,8 @@ export interface ChatStore {
   /** Adds or replaces one, keeping the newest CHATS_KEEP. */
   save(chat: SavedChat): Promise<void>;
   remove(machineId: string, id: string): Promise<void>;
+  /** Gives one a name of the person's own. When it was used stays as it was. */
+  rename?(machineId: string, id: string, title: string): Promise<void>;
   /** Every saved conversation with its words, the one used most recently first, for search. */
   words(machineId: string): Promise<ChatWords[]>;
 }
@@ -38,6 +41,8 @@ export interface ChatFind { chat: ChatSummary; snippet: string }
 
 /** How many conversations each PC keeps; the oldest goes when there's one more. */
 export const CHATS_KEEP = 100;
+/** How many messages of a chat go to the AI with a question, that one included: MAX_TURNS in packages/ai/src/chat.ts. */
+export const CHAT_TURNS = 20;
 const TITLE_CHARS = 80;
 /** How much of a conversation search reads: plenty for every question and answer in a long chat. */
 const WORDS_CHARS = 20_000;
@@ -58,6 +63,19 @@ export function settledMessages(messages: ChatMessage[]): ChatMessage[] {
 }
 
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/**
+ * A conversation's messages as this Rig reads them. Rig used to keep only that an answer failed, with the reason as its
+ * words: those become the reason, and an answer stopped before its first word loses the line that stood in for it.
+ */
+export function readMessages(messages: ChatMessage[]): ChatMessage[] {
+  return messages.map((m) => {
+    if ((m.error as unknown) === true) return { ...m, error: m.text || "Rig couldn't answer.", text: "" };
+    if (m.from === "rig" && !m.stopped && m.text === OLD_STOPPED) return { ...m, stopped: true, text: "" };
+    return m;
+  });
+}
+const OLD_STOPPED = "You stopped this answer.";
 
 /** What was said in a conversation, questions and answers, on one line, without the marks that make answers bold or code. */
 export function chatText(messages: ChatMessage[]): string {
@@ -132,7 +150,7 @@ export function kvChats(kv: ChatKV): ChatStore {
     list: (machineId) => inTurn(async () => newestFirst(await readList(machineId))),
     get: async (machineId, id) => {
       const c = await kv.get<SavedChat>(chatKey(machineId, id));
-      return c && Array.isArray(c.messages) ? c : null;
+      return c && Array.isArray(c.messages) ? { ...c, messages: readMessages(c.messages) } : null;
     },
     save: (chat) => inTurn(async () => {
       const { messages, ...summary } = chat;
@@ -144,6 +162,14 @@ export function kvChats(kv: ChatKV): ChatStore {
     remove: (machineId, id) => inTurn(async () => {
       await kv.set(listKey(machineId), (await readList(machineId)).filter((c) => c.id !== id));
       await kv.set(chatKey(machineId, id), null);
+      read.delete(chatKey(machineId, id));
+    }),
+    rename: (machineId, id, title) => inTurn(async () => {
+      const name = oneLine(title).slice(0, TITLE_CHARS);
+      const c = await kv.get<SavedChat>(chatKey(machineId, id));
+      if (!name || !c) return;
+      await kv.set(chatKey(machineId, id), { ...c, title: name, named: true });
+      await kv.set(listKey(machineId), (await readList(machineId)).map((x) => (x.id === id ? { ...x, title: name, named: true as const } : x)));
       read.delete(chatKey(machineId, id));
     }),
     words: async (machineId) => {

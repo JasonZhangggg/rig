@@ -19,6 +19,17 @@ export function AlsoChanged({ items }: { items: string[] }) {
   );
 }
 
+/** Everything Rig read about a command that ran: before and after, each place it touched, and what the script printed. */
+function AppliedRead({ reply, pcName }: { reply: Applied; pcName: string }) {
+  return (
+    <>
+      <ReadCompare before={reply.result.before} after={reply.result.after} pcName={pcName} />
+      <Fact label="What changed" note="read by Rig before and after"><TouchList label="What changed" rows={reply.result.touches} /></Fact>
+      {reply.result.output.trim() && <Printed label="The change script printed" text={reply.result.output} />}
+    </>
+  );
+}
+
 function AppliedResult({ reply, pcName, tidy, undone }: { reply: Applied; pcName: string; tidy?: boolean; undone?: ReactNode }) {
   const read = (
     <>
@@ -33,11 +44,11 @@ function AppliedResult({ reply, pcName, tidy, undone }: { reply: Applied; pcName
   return <>{read}<AlsoChanged items={reply.result.alsoChanged} />{printed}</>;
 }
 
-/** Technical details on a tidy card: closed until the person opens it. */
-export function TechFold({ open, children }: { open?: boolean; children: ReactNode }) {
+/** Technical details on a tidy card, or Details on one in the chat: closed until the person opens it. */
+export function TechFold({ open, label = "Technical details", children }: { open?: boolean; label?: string; children: ReactNode }) {
   return (
     <details className="cc-tech" open={open}>
-      <summary>Technical details</summary>
+      <summary>{label}</summary>
       <div className="cc-tech-body">{children}</div>
     </details>
   );
@@ -146,12 +157,14 @@ export interface ResultViewProps {
   busy?: boolean;
   /** On a tidy card: what Rig read waits under Technical details. */
   tidy?: boolean;
+  /** On a card in the chat: what else goes under its Details, with everything Rig read. */
+  brief?: ReactNode;
   /** `force` puts it back even though something else changed those places since. */
   onUndo: (force?: boolean) => void;
 }
 
 /** What happened after Apply: before and after, what else changed, a rollback, and Undo with what it can reach. */
-export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply, looks, busy, tidy, onUndo }: ResultViewProps) {
+export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply, looks, busy, tidy, brief, onUndo }: ResultViewProps) {
   const a = outcome.apply;
   const [asking, setAsking] = useState(() => a.outcome === "applied" && keepAsking(a.result.keep));
   if (a.outcome === "expired") return <p className="cc-note">This card was too old to run, so nothing changed on {pcName}. Ask again and Rig will read the settings fresh.</p>;
@@ -171,7 +184,19 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
   const waiting = asking && !outcome.undo && canApply;
   return (
     <>
-      {tidy && step.kind === "command" ? (
+      {brief ? (
+        // In the chat: what else changed and what an undo did, then one Details for the rest.
+        <>
+          {step.kind === "native" && native?.part.done?.(native.op, a.result, native.look, outcome.undo?.outcome === "undone")}
+          <AlsoChanged items={a.result.alsoChanged} />
+          {outcome.undo && <Undone undo={outcome.undo} folded readLabel={readLabel} />}
+          <TechFold label="Details">
+            {brief}
+            {step.kind === "command" ? <AppliedRead reply={a} pcName={pcName} /> : native && !a.result.stopped && changes(native, a).length > 0 && <Fact label="What changed" note="read by Rig before and after"><ChangeList label="What changed" changes={changes(native, a)} /></Fact>}
+            {outcome.undo?.outcome === "undone" && <Printed label={readLabel} text={outcome.undo.printed} />}
+          </TechFold>
+        </>
+      ) : tidy && step.kind === "command" ? (
         // On a tidy card the undo's line comes first, then one Technical details for everything Rig read.
         <>
           {outcome.undo && <Undone undo={outcome.undo} tidy folded readLabel={readLabel} />}

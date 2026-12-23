@@ -93,6 +93,8 @@
 /* A count is the number alone in its colour, no badge around it. */
 .fp-count { min-width: 18px; height: 18px; padding: 0 2px; font: 600 12px/18px var(--font); font-style: normal; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
 /* A count that appears grows in from a little smaller; one that changes just changes. */
+/* An answer came in while the person was elsewhere. */
+.fp-item .fp-ready { flex: none; width: 7px; height: 7px; margin-right: 1px; border-radius: 50%; background: var(--accent); }
 @media (prefers-reduced-motion: no-preference) { .fp-count { transition: opacity 160ms var(--ease-out), scale 160ms var(--ease-out); } }
 @starting-style { .fp-count { opacity: 0; scale: .8; } }
 /* Search is a pill on the ground, its shortcut a small key at the end. */
@@ -140,6 +142,7 @@
   .shell-fpanel.mini .fp-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   .shell-fpanel.mini .fp-label { display: none; }
   .shell-fpanel.mini .fp-item { width: 36px; height: 34px; padding: 0; justify-content: center; position: relative; }
+  .shell-fpanel.mini .fp-ready { position: absolute; top: 2px; right: 2px; }
   .shell-fpanel.mini .fp-count { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 4px; font-size: 10px; line-height: 15px; text-align: center; border-radius: 8px; background: var(--text); color: var(--ground); }
   .shell-fpanel.mini .fp-foot { display: flex; justify-content: center; }
   .shell-fpanel.mini .fp-rec { display: none; }

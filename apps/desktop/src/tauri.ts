@@ -3,7 +3,7 @@
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { isAiMode, type AiHost, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun, type McpHost, type McpPeer, scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes, type StepProgress, type HelperTestStart, type HelperTestState, type UpdatesCheck } from "@rig/core";
+import { downloadPlace, isAiMode, type AiHost, type ClaudeCodeHost, type ClaudeCodeInfo, type ClaudeCodeRun, type McpHost, type McpPeer, scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes, type StepProgress, type HelperTestStart, type HelperTestState, type UpdatesCheck } from "@rig/core";
 
 export const inTauri = "__TAURI_INTERNALS__" in window;
 
@@ -85,6 +85,16 @@ export async function tauriStopKey(pressed: () => void): Promise<{ keys: string;
 
 /** Opens the folder with Rig.log. */
 export const openLogs = () => invoke<void>("open_logs");
+
+/**
+ * Shows a file a download step kept, in its folder. The app works out the place from the address by Rig's own rule, and
+ * the shell opens it only when Rig's record of changes has that download applied and the file is where Rig keeps one.
+ */
+export const openDownload = async (url: string) => {
+  const at = downloadPlace({ url });
+  if (!at) throw new Error("That isn't a file Rig downloaded.");
+  await invoke<void>("open_download", { url, file: at.file });
+};
 
 let unlistenMakerSite: (() => void) | null = null;
 /** The maker's site in a window of its own (src-tauri/src/maker_site.rs). The PDF the person picks there comes back as an event. */

@@ -3,6 +3,7 @@ import type { AppLink, RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
 import { aiStore, type AiLink } from "./ai/store";
 import { goBack, keptTab, replaceHash, startNav } from "./nav";
+import { openDetail } from "./components/DetailSheet";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
 import { APP_OPENED, planActions, type PlanAct } from "./planActions";
 import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
@@ -31,6 +32,8 @@ export interface AppHost {
   tell?: (n: { title: string; body: string; waits?: boolean }) => void;
   /** Takes one key for Rig, wherever the person is, until `off`. Null when Windows won't give it. */
   stopKey?: (pressed: () => void) => Promise<{ keys: string; off(): void } | null>;
+  /** Opens the folder a download step kept its file in, by the address it came from: Rig works out the place itself, never from the chat's words. Desktop only. */
+  openDownload?: (url: string) => Promise<void>;
   /** The maker's own site in a window inside Rig, for a manual Rig couldn't fetch by itself. */
   makerSite?: MakerSiteHost;
 }
@@ -92,6 +95,18 @@ export interface Review {
  */
 export interface ToastState { id: number; msg: string; undo?: string; error?: boolean; ms?: number }
 
+/** Where the person was in Rig when they went to Ask. */
+export interface AskFrom { route: Route; sub: string | null; selected: string | null }
+
+/** What's typed and attached in a chat's message box, kept while the person looks at something else. */
+export interface Draft { q: string; files: Attachment[] }
+
+/** A question typed while Rig was answering: it goes out once that answer is done, in the chat it was typed in. */
+export interface NextQuestion { q: string; about?: AskContext[]; attachments?: Attachment[]; /** `chatKey` of that chat. */ chat: string }
+
+/** The key of the chat on screen: its saved id, its first message's before that, or "new" for one with nothing in it. */
+export const chatKey = (d: Pick<Data, "chat" | "chatId">) => d.chatId ?? d.chat[0]?.id ?? "new";
+
 export interface UI {
   route: Route;
   /** What's open on the page, from the address after its slash: a game, a Settings section. */
@@ -121,6 +136,10 @@ export interface UI {
   sideMini: boolean;
   /** Ask is open beside the page (components/AskPanel.tsx): a question asked from a page answers there, not on the Ask page. */
   askPanel: boolean;
+  /** The page the person came to the Ask page from. The panel is beside its page, so it needs none. */
+  askFrom: AskFrom | null;
+  /** The page the message box no longer offers to ask about: its question went out, or the person took it off. */
+  askAboutDone: string | null;
   /** Counts the questions asked from a page, so the Ask panel moves the keyboard in for each one and for nothing else. */
   asked: number;
   /**
@@ -155,7 +174,15 @@ export interface Data {
   chatId: string | null;
   /** The PC's past chats, the one used most recently first. */
   chats: ChatSummary[];
+  /** Whether `chats` has been read, so the start screen waits rather than show one thing and then another. */
+  chatsRead: boolean;
   answering: boolean;
+  /** The conversation Rig is still answering in while the person reads another. Saved once it's done. */
+  away: { chat: ChatMessage[]; chatId: string | null } | null;
+  /** The question that goes out when this answer is done. */
+  next: NextQuestion | null;
+  /** An answer that finished while the person was elsewhere, until its chat is on screen. */
+  answered: { id: string; title: string } | null;
   /** The on-screen PC's recordings, newest first, kept live. */
   recordings: RecordingInfo[];
   /** Changes made on the on-screen PC that you haven't seen: not made in this window, and since you last opened Changes. */
@@ -254,6 +281,9 @@ const recordingFromHash = (hash = location.hash) => (logRoutes.includes(routeFro
 /** The part in the address, as "#pc/gpu" names it. */
 const partFromHash = (hash = location.hash) => /^#pc\/(.+)$/.exec(hash)?.[1] ?? null;
 
+/** An answer that took longer than this tells the person it's ready, when Rig isn't in front. */
+const TELL_AFTER_MS = 20_000;
+
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 export interface Ctx {
@@ -275,12 +305,21 @@ export interface Ctx {
   ask: (q: string, opts?: { fresh?: boolean; about?: AskContext[]; attachments?: Attachment[] }) => void;
   /** Stops the answer Rig is writing. What it wrote so far stays, and the next question can go at once. */
   stopAnswer: () => void;
-  /** Asks a failed answer's question again, in place of the question and the failed answer. Does nothing while Rig is answering. */
+  /** Asks an answer's question again, in place of the question and that answer. Does nothing while Rig is answering. */
   retry: (messageId: string) => void;
-  /** Starts a fresh conversation. The one on screen is already saved. Does nothing while Rig is answering. */
+  /** Sends a question again in other words, in place of it and everything after it. Changes already made stay made. */
+  resend: (messageId: string, text: string) => void;
+  /** Keeps a question to send once Rig is done answering. */
+  askNext: (q: string, opts?: { about?: AskContext[]; attachments?: Attachment[] }) => void;
+  /** Takes that question back, for the message box. */
+  takeNext: () => void;
+  /** What's in each chat's message box, by PC and `chatKey`. */
+  drafts: Map<string, Draft>;
+  /** Starts a fresh conversation. The one on screen is already saved, or is once Rig is done answering in it. */
   clearChat: () => void;
-  /** Opens a past chat to read or go on with. Does nothing while Rig is answering. */
+  /** Opens a past chat to read or go on with. An answer under way goes on in its own chat. */
   openChat: (id: string) => Promise<void>;
+  renameChat: (id: string, title: string) => Promise<void>;
   /** Deletes a past chat from this device. Deleting the one on screen starts a fresh one. */
   deleteChat: (id: string) => Promise<void>;
   /** Every past chat with what was said in it, newest first, for search. */
@@ -455,10 +494,10 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     route: routeFromHash(), sub: subFromHash(), selected: partFromHash(),
     pcId: storage.get("rig.pc"),
     exploded: false, tab: "live", shopCat: null, range: "7d",
-    review: null, toast: null, palette: false, slowLoud: false, runningApp: null, netCheck: false, shareReport: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, asked: 0, recordingId: recordingFromHash(),
+    review: null, toast: null, palette: false, slowLoud: false, runningApp: null, netCheck: false, shareReport: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, askFrom: null, askAboutDone: null, asked: 0, recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
-  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], changesRead: "reading", changed: 0, chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {}, recoveryRestart: {} });
+  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], changesRead: "reading", changed: 0, chat: [], chatFor: null, chatId: null, chats: [], chatsRead: false, answering: false, away: null, next: null, answered: null, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {}, recoveryRestart: {} });
   const [loaded, setLoaded] = useState(false);
   /** Why the first read failed or stalled, or null while it hasn't. */
   const [failed, setFailed] = useState<string | null>(null);
@@ -504,7 +543,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     storage.set("rig.pc", ui.pcId);
     const id = ui.pcId;
     firstRead.current = null;
-    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], changesRead: "reading", chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
+    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], changesRead: "reading", chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], chatsRead: false, away: null, next: null, answered: null, recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
     setUI((u) => ({ ...u, recordingId: null }));
     const stop = client.watch(id, (next) => setData((d) => {
       const pc = keepUnchanged(d.pc?.id === next.id ? d.pc : null, next);
@@ -514,7 +553,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     }));
     const stopRecordings = client.watchRecordings(id, (recordings) => setData((d) => ({ ...d, recordings })));
     let live = true;
-    chatStore.list(id).then((chats) => { if (live) setData((d) => ({ ...d, chats })); }).catch(() => {});
+    chatStore.list(id).catch(() => []).then((chats) => { if (live) setData((d) => ({ ...d, chats, chatsRead: true })); });
     client.changes(id).then((changes) => { if (!live) return; firstRead.current = { list: changes, known: new Set(changes.map((c) => c.id)) }; setData((d) => ({ ...d, changes, changesRead: "read" })); }).catch(() => { if (live) setData((d) => ({ ...d, changesRead: "failed" })); });
     return () => { live = false; stop(); stopRecordings(); };
   }, [client, chatStore, ui.pcId]);
@@ -575,7 +614,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       // A part's address picks it, on the tab that was open there if this is Back to it; going from a part's address to "#pc", as Back does, goes back to the list.
       const route = routeFromHash();
       // The Ask page is the panel's chat at full size, so going there puts the panel away.
-      set({ route, sub: subFromHash(), recordingId: recordingFromHash(), ...(route === "chat" ? { askPanel: false } : {}), ...(part ? { selected: part, ...(keptTab(part) != null ? { tab: keptTab(part) } : {}) } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
+      set((u) => ({ route, sub: subFromHash(), recordingId: recordingFromHash(), ...(route === "chat" ? { askPanel: false, ...(u.route === "chat" ? {} : { askFrom: { route: u.route, sub: u.sub ?? u.recordingId, selected: u.selected } }) } : {}), ...(part ? { selected: part, ...(keptTab(part) != null ? { tab: keptTab(part) } : {}) } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) }));
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
@@ -599,15 +638,21 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]") !== null;
       // Ctrl , opens Settings, as it does in most apps.
       const settings = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === ",";
-      if (!settings && !(((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing))) return;
+      // Ctrl J opens Ask beside the page, or puts it away.
+      const beside = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "j";
+      if (!settings && !beside && !(((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing))) return;
       // Not over another dialog: Escape would then close the wrong one.
       if (document.querySelector('[aria-modal="true"]')) return;
       e.preventDefault();
-      if (settings) { if (location.hash !== "#settings") location.hash = "settings"; } else set({ palette: true });
+      if (beside) {
+        if (uiNow.current.route === "chat") { document.getElementById("ask-chat")?.focus(); return; }
+        if (host.ai && aiStore(host.ai).askBlock()?.kind === "mcp") { location.hash = "chat"; return; }
+        set((u) => (u.askPanel ? { askPanel: false } : { askPanel: true, asked: u.asked + 1 }));
+      } else if (settings) { if (location.hash !== "#settings") location.hash = "settings"; } else set({ palette: true });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [set]);
+  }, [set, host.ai]);
 
   // Actions already under way, by item: a second press while the first is still running does nothing.
   const inFlight = useRef(new Set<string>());
@@ -640,7 +685,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   /** When the answer under way started, so a finished or stopped answer keeps how long Rig worked on it. */
   const chatBegan = useRef(0);
   /** Sends a question; set with the actions. */
-  const sendNow = useRef<((q: string) => void) | null>(null);
+  const sendNow = useRef<((q: string, drop?: string[], fresh?: boolean, about?: AskContext[], attached?: Attachment[], quiet?: boolean) => void) | null>(null);
   /** What a held question was about, so it still goes with it once it's sent. */
   const heldAbout = useRef<{ q: string; about: AskContext[] } | null>(null);
   // A question held while Rig's AI couldn't answer goes out by itself once a way is set and ready, so it's never left
@@ -676,9 +721,21 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     if (text === savedText.current) return;
     savedText.current = text;
     const id = data.chatId ?? chat[0].id;
+    keepChat(chatFor, id, chat, (d) => ({ ...d, chatId: id }));
+  }, [data.chat, data.chatFor, data.answering]);
+  // An answer that finished in a chat the person left is saved there.
+  useEffect(() => {
+    const { away, chatFor, answering } = data;
+    if (!away || !chatFor || answering) return;
+    keepChat(chatFor, away.chatId ?? away.chat[0].id, away.chat, (d) => (d.away === away ? { ...d, away: null } : d));
+  }, [data.away, data.chatFor, data.answering]);
+  /** Saves a conversation and puts it at the top of the list; `then` is what else that changes on screen. */
+  const keepChat = (chatFor: string, id: string, chat: ChatMessage[], then: (d: Data) => Data) => {
     const now = new Date().toISOString();
-    const summary: ChatSummary = { id, machineId: chatFor, title: chatTitle(chat), startedAt: data.chats.find((c) => c.id === id)?.startedAt ?? now, updatedAt: now };
-    setData((d) => (d.chatFor !== chatFor ? d : { ...d, chatId: id, chats: [summary, ...d.chats.filter((c) => c.id !== id)].slice(0, CHATS_KEEP) }));
+    const known = data.chats.find((c) => c.id === id);
+    // A name the person gave it stays, whatever its first question says now.
+    const summary: ChatSummary = { id, machineId: chatFor, title: known?.named ? known.title : chatTitle(chat), ...(known?.named ? { named: true as const } : {}), startedAt: known?.startedAt ?? now, updatedAt: now };
+    setData((d) => (d.chatFor !== chatFor ? d : then({ ...d, chats: [summary, ...d.chats.filter((c) => c.id !== id)].slice(0, CHATS_KEEP) })));
     // The list then shows what the store really holds: without the oldest past the limit, and without this one if it couldn't be kept.
     const relist = () => chatStore.list(chatFor).then((chats) => setData((d) => (d.chatFor !== chatFor ? d : { ...d, chats }))).catch(() => {});
     chatStore.save({ ...summary, messages: chat }).then(relist, () => {
@@ -686,13 +743,29 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       if (!saveFailed.current) fail("Rig couldn't keep this chat on this device. Its storage may be full.");
       saveFailed.current = true;
     });
-  }, [data.chat, data.chatFor, data.answering]);
+  };
+
+  // An answer that came in while the person was elsewhere counts as seen once its chat is on screen.
+  useEffect(() => {
+    if (!data.answered || chatKey(data) !== data.answered.id || !(ui.route === "chat" || ui.askPanel)) return;
+    setData((d) => (d.answered ? { ...d, answered: null } : d));
+  }, [data.answered, data.chat, data.chatId, ui.route, ui.askPanel]);
+  // The question typed meanwhile goes out once the answer is done. After one that failed it goes back to the message box
+  // (Composer.tsx), since it would only fail too.
+  useEffect(() => {
+    const { next, answering, chat } = data;
+    if (!next || answering || next.chat !== chatKey(data) || chat[chat.length - 1]?.error) return;
+    setData((d) => (d.next === next ? { ...d, next: null } : d));
+    sendNow.current?.(next.q, [], false, next.about, next.attachments, true);
+  }, [data.next, data.answering, data.chat, data.chatId]);
 
   // The actions read the newest screen state and data through these, so they stay the same functions from one reading to the next.
   const uiNow = useRef(ui);
   uiNow.current = ui;
   const dataNow = useRef(data);
   dataNow.current = data;
+
+  const drafts = useRef(new Map<string, Draft>());
 
   const actions = useMemo<Actions | null>(() => {
     if (!pcId) return null;
@@ -701,12 +774,16 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
 
     /** The chat on screen, so a card's result still lands in its own chat when the person opens another while it runs. */
     type Home = { pc: string | null; id: string | null };
-    const chatOf = (d: Data) => d.chatId ?? d.chat[0]?.id ?? null;
+    const chatOf = (d: Pick<Data, "chat" | "chatId">) => d.chatId ?? d.chat[0]?.id ?? null;
     const homeNow = (): Home => ({ pc: dataNow.current.chatFor, id: chatOf(dataNow.current) });
     const patchChat = (home: Home, f: (m: ChatMessage) => ChatMessage) => {
       const d = dataNow.current;
       if (d.chatFor === home.pc && chatOf(d) === home.id) {
         setData((d) => (d.chatFor === home.pc && chatOf(d) === home.id ? { ...d, chat: d.chat.map(f) } : d));
+        return;
+      }
+      if (d.chatFor === home.pc && d.away && chatOf(d.away) === home.id) {
+        setData((d) => (d.away && chatOf(d.away) === home.id ? { ...d, away: { ...d.away, chat: d.away.chat.map(f) } } : d));
         return;
       }
       if (!home.pc || !home.id) return;
@@ -721,7 +798,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const proposalOf = (id: string): { p: Proposal; messageId?: string } | null => {
       const c = claudeProposal(id);
       if (c) return { p: c };
-      const m = dataNow.current.chat.find((x) => x.proposal?.id === id);
+      const m = [...dataNow.current.chat, ...(dataNow.current.away?.chat ?? [])].find((x) => x.proposal?.id === id);
       return m?.proposal ? { p: m.proposal, messageId: m.id } : null;
     };
     const patchProposal = (proposalId: string, patch: Partial<Proposal> | ((p: Proposal) => Partial<Proposal>), home = homeNow()) => {
@@ -778,8 +855,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }
     });
 
-    /** Sends a question, first taking `drop` (a failed question and its answer) out of the chat, or starting a fresh chat. */
-    const send = (q: string, drop: string[] = [], fresh = false, about?: AskContext[], attached?: Attachment[]) => {
+    /** Sends a question, `quiet` without opening Ask for one that waited its turn, first taking `drop` (a failed question and its answer) out of the chat, or starting a fresh chat. */
+    const send = (q: string, drop: string[] = [], fresh = false, about?: AskContext[], attached?: Attachment[], quiet = false) => {
       const files = cleanAttachments(attached);
       if ((!q.trim() && !files.length) || dataNow.current.answering) return;
       const held = heldAbout.current;
@@ -790,7 +867,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       // here, so the Ask page says how.
       const onAsk = uiNow.current.route === "chat";
       if (!onAsk && ai?.askBlock()?.kind === "mcp") location.hash = "chat";
-      else if (!onAsk) set((u) => ({ askPanel: true, asked: u.asked + 1 }));
+      else if (!onAsk && !quiet) set((u) => ({ askPanel: true, asked: u.asked + 1 }));
       // The chat on screen is already saved, so a fresh one leaves it in the list.
       if (fresh && dataNow.current.chat.length) {
         dataNow.current = { ...dataNow.current, chat: [], chatId: null };
@@ -805,15 +882,19 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         return;
       }
       ai?.dropHeld();
-      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), at: Date.now(), ...(context.length ? { context } : {}), ...(files.length ? { attachments: files } : {}) };
-      const reply: ChatMessage = { id: uid(), from: "rig", text: "", pending: true, at: Date.now() };
-      const history = [...dataNow.current.chat.filter((m) => !m.error && !drop.includes(m.id)), mine];
+      const began = (chatBegan.current = Date.now());
+      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), at: began, ...(context.length ? { context } : {}), ...(files.length ? { attachments: files } : {}) };
+      const reply: ChatMessage = { id: uid(), from: "rig", text: "", at: began, pending: true };
+      // An answer that failed, or was stopped before its first word, said nothing to go on from.
+      const history = [...dataNow.current.chat.filter((m) => !m.error && !(m.stopped && !m.text.trim()) && !drop.includes(m.id)), mine];
       setData((d) => ({ ...d, chat: [...d.chat.filter((m) => !drop.includes(m.id)), mine, reply], answering: true }));
       chatAbort.current?.abort();
       const ab = new AbortController();
       chatAbort.current = ab;
-      const began = (chatBegan.current = Date.now());
-      const edit = (f: (m: ChatMessage) => ChatMessage) => !ab.signal.aborted && setData((d) => ({ ...d, chat: d.chat.map((m) => (m.id === reply.id ? f(m) : m)) }));
+      // The person may be reading another chat by now: the answer goes on in its own.
+      const inPlace = (list: ChatMessage[], f: (m: ChatMessage) => ChatMessage) => list.map((m) => (m.id === reply.id ? f(m) : m));
+      const edit = (f: (m: ChatMessage) => ChatMessage) => !ab.signal.aborted && setData((d) => (d.away?.chat.some((m) => m.id === reply.id)
+        ? { ...d, away: { ...d.away, chat: inPlace(d.away.chat, f) } } : { ...d, chat: inPlace(d.chat, f) }));
       client.chat(pcId, history, (e) => {
         if (e.type === "text") edit((m) => ({ ...m, text: m.text + e.text }));
         else if (e.type === "activity") edit((m) => {
@@ -836,18 +917,36 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         else if (e.type === "watch") edit((m) => ({ ...m, watch: { id: e.watch.id, label: e.watch.label, mode: e.watch.mode, ...(e.error ? { error: e.error } : {}) } }));
         else if (e.type === "adminRead") edit((m) => ({ ...m, adminReads: [...(m.adminReads ?? []).filter((a) => a.id !== e.ask.id), e.ask] }));
         else if (e.type === "seal") edit((m) => ({ ...m, seal: e.seal }));
-        else if (e.type === "error") edit((m) => ({ ...m, error: true, text: m.text || e.message }));
+        else if (e.type === "error") edit((m) => ({ ...m, error: e.message }));
       }, ab.signal)
-        .catch((err: unknown) => edit((m) => ({ ...m, error: true, text: m.text || (err instanceof AiUnavailable ? aiUnavailable(err) : `Rig couldn't answer just now. ${err instanceof Error ? err.message : ""} Check your internet connection and send it again.`.replace(/\s+/g, " ").trim()) })))
-        .finally(() => { if (ab.signal.aborted) return; edit((m) => ({ ...m, pending: false, worked: Date.now() - began })); setData((d) => ({ ...d, answering: false })); });
+        .catch((err: unknown) => edit((m) => ({ ...m, error: err instanceof AiUnavailable ? aiUnavailable(err) : `Rig couldn't answer just now. ${err instanceof Error ? err.message : ""} Check your internet connection and try again.`.replace(/\s+/g, " ").trim() })))
+        .finally(() => {
+          if (ab.signal.aborted) return;
+          const worked = Date.now() - began;
+          edit((m) => ({ ...m, pending: false, worked }));
+          const at = dataNow.current, u = uiNow.current;
+          const mineIn = (d: Pick<Data, "chat"> | null) => !!d?.chat.some((m) => m.id === reply.id);
+          const home = mineIn(at) ? at : mineIn(at.away) ? at.away : null;
+          const seen = home === at && (u.route === "chat" || u.askPanel);
+          setData((d) => ({ ...d, answering: false, ...(home && !seen ? { answered: { id: chatOf(home)!, title: chatTitle(home.chat) } } : {}) }));
+          // An answer that took a while says it's done, for a person who went elsewhere meanwhile.
+          const said = home?.chat.find((m) => m.id === reply.id);
+          if (home && said && worked > TELL_AFTER_MS) host.tell?.({
+            title: said.error ? "Rig couldn't finish its answer" : "Rig answered your question",
+            body: said.error ? "Open Ask to try again." : said.proposal || said.plan ? "It suggests a change for you to look over." : chatTitle(home.chat),
+          });
+        });
       if (onAsk) requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));
     };
+
+    /** The conversation to go on answering in when the person leaves it for another: this one, or the one left before. */
+    const leave = (d: Data): Data["away"] => (d.answering && d.chat.some((m) => m.pending) ? { chat: d.chat, chatId: d.chatId } : d.away);
 
     /** Rig's AI stopped being ready while it answered: Ask's fix shows again once the way is checked. */
     const aiUnavailable = (err: AiUnavailable) => {
       const ai = host.ai && aiStore(host.ai);
       if (ai && err.status.mode) void ai.check(err.status.mode);
-      return `${err.message} Fix it below, then send it again.`;
+      return `${err.message} Fix it below, then try again.`;
     };
 
     const ctx: Actions = {
@@ -863,38 +962,64 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (!dataNow.current.answering) return;
         chatAbort.current?.abort();
         chatAbort.current = null;
-        setData((d) => ({ ...d, answering: false, chat: d.chat.map((m) => (m.pending ? { ...m, pending: false, worked: Date.now() - chatBegan.current, text: m.text || "You stopped this answer." } : m)) }));
+        const stopped = (m: ChatMessage): ChatMessage => (m.pending ? { ...m, pending: false, stopped: true, worked: Date.now() - chatBegan.current } : m);
+        setData((d) => ({ ...d, answering: false, chat: d.chat.map(stopped), ...(d.away ? { away: { ...d.away, chat: d.away.chat.map(stopped) } } : {}) }));
       },
 
       retry: (messageId) => {
         const chat = dataNow.current.chat;
         const at = chat.findIndex((m) => m.id === messageId);
         const question = chat.slice(0, at).reverse().find((m) => m.from === "you");
-        if (at < 0 || !chat[at].error || !question) return;
+        if (at < 0 || !question) return;
         send(question.text, [question.id, messageId], false, question.context, question.attachments);
       },
 
-      clearChat: () => { if (!dataNow.current.answering) setData((d) => ({ ...d, chat: [], chatId: null })); },
+      resend: (messageId, text) => {
+        const chat = dataNow.current.chat;
+        const at = chat.findIndex((m) => m.id === messageId);
+        if (at < 0 || chat[at].from !== "you") return;
+        send(text, chat.slice(at).map((m) => m.id), false, chat[at].context, chat[at].attachments);
+      },
+
+      askNext: (q, opts) => setData((d) => (d.answering ? { ...d, next: { q: q.trim(), about: opts?.about, attachments: opts?.attachments, chat: chatKey(d) } } : d)),
+      takeNext: () => setData((d) => (d.next ? { ...d, next: null } : d)),
+      drafts: drafts.current,
+
+      clearChat: () => setData((d) => ({ ...d, chat: [], chatId: null, away: leave(d) })),
+
+      renameChat: async (id, title) => {
+        const name = title.replace(/\s+/g, " ").trim();
+        if (!name || !chatStore.rename) return;
+        try { await chatStore.rename(pcId, id, name); } catch { fail("Couldn't rename that chat. Try again in a moment."); return; }
+        setData((d) => ({ ...d, chats: d.chats.map((c) => (c.id === id ? { ...c, title: name, named: true } : c)) }));
+      },
 
       openChat: async (id) => {
-        if (dataNow.current.answering) return;
+        const show = () => { if (!uiNow.current.askPanel && location.hash !== "#chat") location.hash = "chat"; };
+        const { away } = dataNow.current;
+        if (away && chatOf(away) === id) {
+          setData((d) => (d.away && chatOf(d.away) === id ? { ...d, chat: d.away.chat, chatId: d.away.chatId, away: null } : d));
+          show();
+          return;
+        }
+        if (chatOf(dataNow.current) === id) { show(); return; }
         const saved = await chatStore.get(pcId, id).catch(() => null);
-        if (uiNow.current.pcId !== pcId || dataNow.current.answering) return;
+        if (uiNow.current.pcId !== pcId) return;
         if (!saved) {
           setData((d) => ({ ...d, chats: d.chats.filter((c) => c.id !== id) }));
           toast("That chat isn't saved on this device any more.");
           return;
         }
         savedChat.current = saved.messages;
-        setData((d) => ({ ...d, chat: saved.messages, chatId: saved.id }));
-        if (!uiNow.current.askPanel && location.hash !== "#chat") location.hash = "chat";
+        setData((d) => ({ ...d, chat: saved.messages, chatId: saved.id, away: leave(d) }));
+        show();
       },
 
       chatWords: () => chatStore.words(pcId),
 
       deleteChat: async (id) => {
         const d0 = dataNow.current;
-        if (d0.chatId === id && d0.answering) return;
+        if (d0.answering && (chatOf(d0) === id || (d0.away && chatOf(d0.away) === id))) return;
         try { await chatStore.remove(pcId, id); } catch {
           fail("Couldn't delete that chat. Try again in a moment.");
           return;
@@ -961,6 +1086,11 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           case "change": return to({ changeAt: link.id }, "changes");
           case "part": return to({ selected: link.part, ...(link.tab ? { tab: link.tab } : {}) }, "pc");
           case "recording": return ctx.openRecording(link.id);
+          case "page":
+            if (link.page === "settings") { location.hash = link.sub ? `settings/${link.sub}` : "settings"; return; }
+            if (link.sub) openDetail(link.page, link.sub);
+            return to(link.page === "pc" ? { selected: null } : {}, link.page);
+          case "open": return set(link.what === "canRun" ? { canRun: "" } : { [link.what]: true });
         }
       },
 

@@ -45,7 +45,7 @@ async function send(text: string) {
 }
 
 function openList() {
-  fireEvent.click(screen.getByRole("button", { name: "Past chats" }));
+  fireEvent.click(screen.getByRole("button", { name: /^(Past chats|See all)$/ }));
   return within(screen.getByRole("dialog", { name: "Past chats" }));
 }
 
@@ -120,8 +120,9 @@ describe("Past chats", () => {
 
   it("closes with Escape", async () => {
     await openAsk(new DemoClient(), false);
+    screen.getByRole("button", { name: "Past chats" }).focus();
     openList();
-    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Past chats" })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Past chats" }));
   });
