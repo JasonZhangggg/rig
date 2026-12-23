@@ -140,6 +140,8 @@ export interface UI {
   askFrom: AskFrom | null;
   /** The page the message box no longer offers to ask about: its question went out, or the person took it off. */
   askAboutDone: string | null;
+  /** The past chat (its `chatKey`) opened to read while questions go to the person's Claude app: Ask shows it rather than "Ask in Claude". */
+  reading: string | null;
   /** Counts the questions asked from a page, so the Ask panel moves the keyboard in for each one and for nothing else. */
   asked: number;
   /**
@@ -494,7 +496,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     route: routeFromHash(), sub: subFromHash(), selected: partFromHash(),
     pcId: storage.get("rig.pc"),
     exploded: false, tab: "live", shopCat: null, range: "7d",
-    review: null, toast: null, palette: false, slowLoud: false, runningApp: null, netCheck: false, shareReport: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, askFrom: null, askAboutDone: null, asked: 0, recordingId: recordingFromHash(),
+    review: null, toast: null, palette: false, slowLoud: false, runningApp: null, netCheck: false, shareReport: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, askFrom: null, askAboutDone: null, reading: null, asked: 0, recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
   const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], changesRead: "reading", changed: 0, chat: [], chatFor: null, chatId: null, chats: [], chatsRead: false, answering: false, away: null, next: null, answered: null, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {}, recoveryRestart: {} });
@@ -878,6 +880,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         // A question with pictures or files stays in the message box with them, for once Rig's AI is set up.
         if (files.length) return;
         ai.hold(q.trim());
+        set({ reading: null });
         if (context.length) heldAbout.current = { q: q.trim(), about: context };
         return;
       }
@@ -998,6 +1001,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       },
 
       openChat: async (id) => {
+        set({ reading: id });
         const show = () => { if (!uiNow.current.askPanel && location.hash !== "#chat") location.hash = "chat"; };
         const { away } = dataNow.current;
         if (away && chatOf(away) === id) {

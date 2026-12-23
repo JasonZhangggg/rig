@@ -107,6 +107,9 @@ function Undone({ undo, readLabel, tidy, folded }: { undo: UndoReply; readLabel:
   );
 }
 
+/** The longest value shown at figure size. */
+const FIGURE_CHARS = 14;
+
 /**
  * The result first, once a change is applied: what Rig read back, before and after, for the first value that changed,
  * with a tick. The full list is further down the card. Nothing shows once it's undone, or if nothing read differently.
@@ -129,6 +132,8 @@ export function ReadBack({ step, recipe, outcome, looks }: { step: HelperStep; r
   const changed = pairs.filter((x) => x.before !== x.after);
   if (!changed.length) return null;
   const [first] = changed;
+  // A number or a word reads as a figure; anything longer is words, and is never cut short.
+  const words = first.before.length > FIGURE_CHARS || first.after.length > FIGURE_CHARS;
   return (
     <div className="cc-readback">
       <p className="cc-readback-head">
@@ -137,7 +142,7 @@ export function ReadBack({ step, recipe, outcome, looks }: { step: HelperStep; r
       </p>
       <p className="cc-readback-pair">
         <span className="cc-readback-name">{clip(first.name, 48)}</span>
-        <span className="cc-readback-values"><span className="cc-before">{clip(first.before, 16)}</span><span className="cc-arrow" aria-hidden="true">→</span><span className="sr-only"> changed to </span><b>{clip(first.after, 16)}</b></span>
+        <span className={`cc-readback-values${words ? " is-words" : ""}`}><span className="cc-before">{clip(first.before, 80)}</span><span className="cc-arrow" aria-hidden="true">→</span><span className="sr-only"> changed to </span><b>{clip(first.after, 80)}</b></span>
       </p>
     </div>
   );

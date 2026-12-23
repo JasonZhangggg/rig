@@ -72,9 +72,23 @@ export function Waiting() {
     return () => { live = false; off(); setStopKeys(null); };
   }, [busy, host]);
 
+  // Answered from the keyboard, the card goes and the next may come a moment later: the keyboard waits on this box, or on
+  // the page while the box is gone, and comes back with the next question. Never on nothing.
+  const box = useRef<HTMLElement>(null);
+  const keys = useRef<"here" | "lent" | null>(null);
+  useEffect(() => {
+    const at = document.activeElement, main = document.getElementById("main"), lost = !at || at === document.body;
+    if (!lost && box.current?.contains(at)) { keys.current = "here"; return; }
+    if (!lost && !(keys.current === "lent" && at === main)) { keys.current = null; return; }
+    if (!keys.current) return;
+    (box.current ?? main)?.focus({ preventScroll: true });
+    keys.current = box.current ? "here" : "lent";
+  });
+
   if (!first && !read && (onAsk || !using)) return null;
   return (
-    <aside className="waiting" aria-label="Rig is waiting for you">
+    <aside ref={box} className="waiting" aria-label="Rig is waiting for you" tabIndex={-1} onFocus={() => { keys.current = "here"; }}
+      onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) keys.current = null; }}>
       <p className="sr-only" role="status">{first ? said(first) : read ? ADMIN_READ_WORDS.title : ""}</p>
       {first ? <PermissionCard key={first.id} prompt={first} onAnswer={(a) => c?.answer(first.id, a)} /> : read && <AdminReadCard key={read.id} a={read} live />}
       {more > 0 && <p className="waiting-more">{more === 1 ? "1 more question after this." : `${more} more questions after this.`}</p>}

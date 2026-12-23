@@ -761,6 +761,9 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 /* At this size a struck word is heavy: the old value steps back in grey, and the arrow says which way it went. */
 .cc-readback-values .cc-before { color: var(--text-3); text-decoration: none; }
 .cc-readback-values .cc-arrow { font-size: 20px; }
+/* Words, not a figure: at figure size they'd be cut short, so they read in full at the card's own size. */
+.cc-readback-values.is-words { flex-wrap: wrap; gap: 0 6px; min-width: 0; font: 500 14px/1.5 var(--font); overflow-wrap: anywhere; }
+.cc-readback-values.is-words .cc-arrow { font-size: inherit; }
 .cc-undone { display: grid; gap: 10px; }
 .cc-undone p { margin: 0; }
 @media (hover: hover) and (pointer: fine) { .cc-fold summary:hover { color: var(--text); } }

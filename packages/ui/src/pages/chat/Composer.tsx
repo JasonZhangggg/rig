@@ -248,7 +248,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={onKey}
         onPaste={onPaste}
-        placeholder={data.answering ? (waiting ? "Your next question is waiting" : "Type your next question") : files.length ? "Ask about it, or just send" : `Ask about ${pc.name}`}
+        placeholder={data.answering ? (waiting ? "One is waiting" : "Next question") : files.length ? "Ask about it, or just send" : `Ask about ${pc.name}`}
         aria-label="Message"
       />
       <button type="button" className="chat-attach" aria-label="Attach a picture or file" title="Attach a picture or file: a screenshot, a photo of the screen, a log"

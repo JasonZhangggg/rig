@@ -70,11 +70,17 @@ function useStale(expiresAt?: string): boolean {
   return old;
 }
 
-function Frame({ tone, title, chips, place, lead, focus, bare, children }: { tone: "t2" | "t3" | "refused" | "plain"; title: string; chips: ReactNode; place?: string; lead?: ReactNode; focus?: boolean; bare?: boolean; children: ReactNode }) {
+/** `now`: what the card stands at. A button that goes with it (Undo) hands the keyboard to the card, never to the page. */
+function Frame({ tone, title, chips, place, lead, focus, now, bare, children }: { now?: string; tone: "t2" | "t3" | "refused" | "plain"; title: string; chips: ReactNode; place?: string; lead?: ReactNode; focus?: boolean; bare?: boolean; children: ReactNode }) {
   const box = useRef<HTMLElement>(null);
   useEffect(() => { if (focus) box.current?.focus({ preventScroll: true }); }, [focus]);
+  const was = useRef(now);
+  useEffect(() => {
+    if (was.current !== now && (!document.activeElement || document.activeElement === document.body)) box.current?.focus({ preventScroll: true });
+    was.current = now;
+  }, [now]);
   return (
-    <section ref={box} className={`proposal step-card ${tone}`} aria-label={title} tabIndex={focus ? -1 : undefined}>
+    <section ref={box} className={`proposal step-card ${tone}`} aria-label={title} tabIndex={focus || now ? -1 : undefined}>
       {lead}
       {/* A card alone in a dialog leaves its heading to the dialog's. */}
       {!bare && (
@@ -279,7 +285,7 @@ function Body({ look, ready, tainted, retry, risk, undo, noUndo, tidy, saved, te
           {undoes && <span>{undoes}</span>}
           {look.admin && <span>Windows asks for permission first</span>}
         </p>
-        {!saved && !noUndo && <p className="cc-note cc-undo-note">{undo}</p>}
+        {!saved && !noUndo && <p className="cc-note cc-undo-note">{typeof undo === "string" ? undo.replace(/^Yes\. /, "") : undo}</p>}
         {retry && <p className="cc-note" role="status">{retry}</p>}
         <TechFold label="Details" open={techOpen}>
           <GlanceFrame label={look.whatLabel} what={look.what(ready)} risk={risk} undo={undo} noUndo={noUndo} />
@@ -543,13 +549,13 @@ function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus
   const kept = keptBy(p.step, p.outcome);
   if (kept && brief) {
     return (
-      <Frame tone="plain" title={kept.file} place={p.place} chips={resultChip(p.outcome, p.step, p.looks)} focus={p.focus}>
+      <Frame tone="plain" title={kept.file} place={p.place} chips={resultChip(p.outcome, p.step, p.looks)} focus={p.focus} now={p.outcome.undo?.outcome ?? "done"}>
         <DownloadDone kept={kept} canApply={p.canApply} busy={busy} onDelete={() => run(() => p.onUndo())} />
       </Frame>
     );
   }
   return (
-    <Frame tone="plain" title={p.look.title} place={p.place} chips={resultChip(p.outcome, p.step, p.looks)} focus={p.focus}>
+    <Frame tone="plain" title={p.look.title} place={p.place} chips={resultChip(p.outcome, p.step, p.looks)} focus={p.focus} now={p.outcome.undo?.outcome ?? "done"}>
       <ReadBack step={p.step} recipe={p.recipe} outcome={p.outcome} looks={p.looks} />
       <div className="cc-facts">
         {p.outcome.auto && a === "applied" && <p className="cc-note" role="status">{AUTO_RAN}</p>}
