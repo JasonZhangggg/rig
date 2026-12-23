@@ -102,8 +102,8 @@ function Result({ w }: { w: Watch }) {
   );
 }
 
-/** Something that crashes, freezes, restarts or turns off, in the person's words. */
-const TROUBLE = /crash|blue ?screen|bsod|black screen|(goes?|going|went) black|freez|froze|hang|hung|stutter|restart|reboot|shut(s|ting)? ?(down|off)|(turn|switch|power)(s|ed|ing)? (itself )?off|stop code|0x[0-9a-f]{2,}/i;
+/** Something that crashes, freezes, restarts or turns off, in the person's words. A battery that dies is only empty. */
+const TROUBLE = /(?<!batter(y|ies) (just |always |suddenly )?)\b(dies|died|dying)\b|(goes?|going|went|is|drops?) dead|power(s|ed|ing)? (itself )?down|(cuts?|cutting) (itself )?(out|off)|los(es?|ing|t) power|lock(s|ed|ing)? up|not responding|unresponsive|crash|blue ?screen|bsod|black screen|(goes?|going|went) black|freez|froze|hang|hung|stutter|restart|reboot|shut(s|ting)? ?(down|off)|(turn|switch|power)(s|ed|ing)? (itself )?off|stop code|0x[0-9a-f]{2,}/i;
 
 /**
  * Under a change applied from the chat, when the chat is about crashes or shutdowns: Check back in 7 days, which counts crashes and shutdowns since it against the
