@@ -7,11 +7,11 @@
 .safety { gap: 28px; }
 .safety .mt-h { margin-bottom: 12px; }
 :is(.safety-do, .safety-tiles, .safety-running) { list-style: none; margin: 0; padding: 0; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.safety-do > li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 71px; box-sizing: border-box; padding: 12px 16px 12px 20px; }
+.safety-do > li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 60px; box-sizing: border-box; padding: 10px 16px 10px 20px; }
 .safety-do > li + li { border-top: 1px solid var(--hair); }
-.safety-do-what { display: grid; gap: 2px; min-width: 0; }
-.safety-do-what b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-.safety-do-what span { max-width: 80ch; color: var(--text-2); font-size: 14px; }
+.safety-do-what { display: grid; gap: 1px; min-width: 0; }
+.safety-do-what b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.safety-do-what span { max-width: 80ch; color: var(--text-2); font-size: 13px; }
 [data-bad] > .safety-do-what b { color: var(--red-text); }
 /* The whole row is its button's: the words can be pressed as well. */
 .safety-do .btn { flex: none; }

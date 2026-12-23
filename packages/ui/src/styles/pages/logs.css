@@ -270,7 +270,6 @@
 .lv-feed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .lv-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .lv-feed .mt-h { margin: 0; }
-.lv-look { padding-block: 6px; }
 /* What the log holds, by kind: small filters in one line. */
 .ev-picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .ev-pick { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); color: var(--text); font: 500 13px/1 var(--font); cursor: pointer; }

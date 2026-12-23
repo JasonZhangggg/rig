@@ -61,7 +61,7 @@ function Tests({ view, error, start, stop, pc }: { view: TestView; error?: strin
   const older = view.results.filter((r) => !shownIds.has(r.id)).slice(0, 8);
   const looks = latest.flatMap((r) => (r.kind === "load" && r.stopped === "off" ? ["bad" as const] : r.kind === "disk" ? [r.verdict.look] : r.parts.map((p) => p.look)));
   const toLook = looks.filter((l) => l === "warn" || l === "bad").length;
-  const summary = !latest.length ? "Not tested yet" : toLook ? `${toLook} ${toLook === 1 ? "thing" : "things"} to look at` : "Everything ran as it should";
+  const summary = !latest.length ? "Not tested yet" : toLook ? (toLook === 1 ? "One thing needs a look" : `${toLook} things need a look`) : "Everything ran as it should";
   const running = view.running, busy = !!running;
   const partName = (p: "cpu" | "gpu") => (p === "cpu" ? "Processor" : card);
   const again = (req: TestRequest) => { setOpen(null); void start(req); };

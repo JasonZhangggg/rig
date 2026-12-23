@@ -118,7 +118,7 @@ function Read({ v, laptop, word, head, failed, onDone }: { v: SleepWakeView; lap
         {failed}
         <p className="sw-line">{verdict.line}</p>
         {causes.length > 0 && (
-          <div className="dv-card rows-card">
+          <div className="dv-card rows-card todo-card">
             <OpenRows label="What wakes it or keeps it awake">
               {causes.map((c) => (
                 <OpenRow key={c.key} title={c.title} line={c.line} action={button(c, c.key === main)}

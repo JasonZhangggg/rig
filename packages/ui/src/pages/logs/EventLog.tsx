@@ -166,7 +166,7 @@ export function EventLog() {
         {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
         <ReadFailed read={read} what="the event log" chart={read.state === "failed"} />
         {(stops || top) && (
-          <div className="dv-card rows-card lv-look">
+          <div className="dv-card rows-card todo-card lv-look">
             <OpenRows label="What stands out">
               {stops && <StopsRow stops={stops} main />}
               {top && <CrashRow top={top} main={!stops} />}

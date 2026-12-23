@@ -32,8 +32,8 @@ describe("the Devices tab", () => {
     expect(lines("Mouse, keyboard, controller")).toEqual(["Logitech G502 X LIGHTSPEED", "Keychron K8 Pro", "8BitDo Ultimate 2C: Not working"]);
     // The PC's own Bluetooth radio comes after what's connected.
     expect(lines("USB and Bluetooth")).toEqual(["Samsung T7: Slow USB port", "Logitech USB Receiver", "WH-1000XM5: Battery 80%", "Intel Wireless Bluetooth"]);
-    // A dot marks only what needs a look.
-    expect(screen.getAllByRole("img", { name: "Needs a look:" }).map((dot) => dot.parentElement!.querySelector("b, .dv-name")!.textContent)).toHaveLength(4 + 4);
+    // A dot marks what needs a look among the rest; the card at the top is all things that do, so it has none.
+    expect(screen.getAllByRole("img", { name: "Needs a look:" }).map((dot) => dot.parentElement!.querySelector("b, .dv-name")!.textContent)).toHaveLength(4);
   });
 
   it("lists every problem at the top, printers and drivers too, and the title counts those rows", async () => {
