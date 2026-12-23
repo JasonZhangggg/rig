@@ -207,6 +207,14 @@ describe("the folder move in the Rig app", () => {
     await none.start();
     expect(await none.stepProgress!(none.id)).toBeNull();
     expect(app().stepProgress).toBeUndefined();
+    // Cancel is offered only where the app can pass it on, and only for this PC.
+    expect(app().cancelStep).toBeUndefined();
+    let asked = 0;
+    const stops = app({ cancel: async () => { asked++; } });
+    await stops.start();
+    await stops.cancelStep!(stops.id);
+    await stops.cancelStep!("another-pc");
+    expect(asked).toBe(1);
     expect(app().knownFolders).toBeUndefined();
   });
 });

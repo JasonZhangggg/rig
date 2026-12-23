@@ -1,3 +1,4 @@
+import { DOWNLOAD_WORDS } from "../download";
 import { manualLink, type Manual, type ManualDiagram, type ManualHit, type ManualPage, type ManualTarget } from "../manuals";
 import { oneEach } from "../oneEach";
 import type { ManualFacts } from "../manualFacts";
@@ -1011,6 +1012,9 @@ export class DemoClient implements RigClient {
     return { done: Math.round(c.total * share), total: c.total };
   }
 
+  private cancelled = false;
+  async cancelStep(): Promise<void> { this.cancelled = true; }
+
   /** Where a known folder is in the demo, and where a move would take it: the helper's read for the card. */
   private moveRead(p: DemoPC, op: MoveFolderOp): { line: string; folder: ReturnType<typeof demoKnownFolders>[number]; target: string } {
     const folder = demoKnownFolders(p.inv, !!p.full, Object.fromEntries(p.moves.map((m) => [m.id, m.to]))).find((f) => f.id === op.folder)!;
@@ -1241,6 +1245,15 @@ export class DemoClient implements RigClient {
     }
     const step = demoStep(card);
     const tier = cardTier([step]);
+    // The download comes in over a few seconds, and Cancel stops it.
+    if (card.key === "download") {
+      const ms = 5000 * DemoClient.pace;
+      this.cancelled = false;
+      p.copying = { total: 64_800_000, at: Date.now(), ms };
+      for (let left = ms; left > 0 && !this.cancelled; left -= 100) await sleep(Math.min(100, left));
+      p.copying = undefined;
+      if (this.cancelled) return { outcome: "rolledBack", result: { before: DOWNLOAD_WORDS.before, after: DOWNLOAD_WORDS.before, touches: [], output: "", alsoChanged: [] }, sentinels: [], error: DOWNLOAD_WORDS.cancelled };
+    }
     const now = Date.now();
     const points = () => p.facts.security?.recovery?.restorePoints;
     const before = newestLine(points());

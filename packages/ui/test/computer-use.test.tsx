@@ -99,8 +99,11 @@ describe("the permission card in an answer", () => {
     void client.computer.host({ by: "chat", chat: "another chat" }).shot(DEMO_SETTINGS_WINDOW);
     void client.computer.host({ by: "mcp", chat: "mcp:desk", app: "Claude Desktop" }).shot(DEMO_SETTINGS_WINDOW);
     await waitFor(() => expect(client.computer.state().prompts).toHaveLength(3));
-    const cards = await screen.findAllByRole("region", { name: "Let Rig look at Settings?" });
+    const cards = await within(document.querySelector<HTMLElement>(".thread")!).findAllByRole("region", { name: "Let Rig look at Settings?" });
     expect(cards.map((c) => c.querySelector(".perm-who")?.textContent ?? null)).toEqual([null, "Claude Desktop asks"]);
+    // The other chat's answer waits on its card too, so that one comes up in the corner instead.
+    const corner = screen.getByRole("complementary", { name: "Rig is waiting for you" });
+    expect(within(corner).getAllByRole("region", { name: "Let Rig look at Settings?" })).toHaveLength(1);
   });
 
   it("Stop shows while Rig drives an app and ends it", async () => {

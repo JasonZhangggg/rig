@@ -1,4 +1,4 @@
-//! How far a folder move has come while the helper runs it. The helper is busy with the move and answers nothing
+//! How far a folder move or a download has come while the helper runs it. The helper is busy with the move and answers nothing
 //! else meanwhile, so its worker writes `done total` (bytes) to a small file in the app's local data folder as it
 //! copies, and the app reads it here. It is only a number on a bar: nothing here acts on it.
 
@@ -26,9 +26,25 @@ pub fn read(file: &Path) -> Option<(u64, u64)> {
     parse(&std::fs::read_to_string(file).ok()?)
 }
 
+/// The person's Cancel for a download: an empty file its worker looks for twice a second (StepCancel in Download.cs) and
+/// deletes. A folder move doesn't look, so nothing stops one half way.
+pub fn cancel(dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    std::fs::write(dir.join("step-cancel"), b"")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::parse;
+    use super::{cancel, parse};
+
+    #[test]
+    fn cancel_leaves_the_file_the_download_looks_for_and_can_be_pressed_twice() {
+        let dir = std::env::temp_dir().join(format!("rig-cancel-{}", std::process::id()));
+        cancel(&dir).unwrap();
+        cancel(&dir).unwrap();
+        assert!(dir.join("step-cancel").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn reads_done_and_total_and_nothing_else() {

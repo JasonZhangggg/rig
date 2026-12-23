@@ -401,7 +401,7 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
                   <div key={g || ids[0]} className="fp-group">
                     {g && <div className="fp-label">{g}</div>}
                     {ids.map((r) => (
-                      <a key={r} href={`#${r}`} className="fp-item" {...named(label(r), r === "changes" && changes > 0 ? `${label(r)}, ${unseen}` : r === "chat" && waiting > 0 ? `${label(r)}, ${waits}` : label(r))} aria-current={homeOf(ui.route) === r ? "page" : undefined} onClick={(e) => phone.pick(e, r)}>
+                      <a key={r} href={`#${r}`} className="fp-item" {...named(label(r), r === "changes" && changes > 0 ? `${label(r)}, ${unseen}` : label(r))} {...(r === "chat" && waiting > 0 ? { "aria-label": `${label(r)}, ${waits}` } : {})} aria-current={homeOf(ui.route) === r ? "page" : undefined} onClick={(e) => phone.pick(e, r)}>
                         <Icon d={navIcon(r, word)} /><span>{label(r)}</span>{count(r)}
                       </a>
                     ))}

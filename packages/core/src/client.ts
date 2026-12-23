@@ -320,6 +320,8 @@ export interface RigClient {
    * none is copying. Read beside the running step, not through the helper, which is busy with it. Missing on the website.
    */
   stepProgress?(machineId: string): Promise<StepProgress | null>;
+  /** Desktop and demo: stops a download that's running, which then keeps nothing. A folder move goes on. Missing on the website. */
+  cancelStep?(machineId: string): Promise<void>;
   /**
    * Desktop and demo: Windows Update's list of waiting, hidden and recent updates, read by the helper on its own thread.
    * `start` begins a read ("local": what Windows found at its own last check; "online": asks Microsoft, as Check now does)

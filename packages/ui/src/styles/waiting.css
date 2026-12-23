@@ -15,3 +15,12 @@
 .waiting-more { margin: 0; padding: 0 18px 12px; color: var(--text-3); font-size: 12px; }
 /* The update notice waits for the question. */
 :root:has(.waiting) .update-notice { display: none; }
+
+/* A download on its card, in place of the buttons (components/change/DownloadProgress.tsx). */
+.dl-run { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px 12px; margin-top: 4px; padding: 10px 0 0; border-top: 1px solid var(--line); }
+.dl-words { margin: 0; font-size: 13px; }
+.dl-size { grid-column: 2; color: var(--text-2); font-size: 13px; }
+.dl-stop { grid-column: 3; }
+.dl-bar { grid-column: 1 / -1; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--hover); }
+.dl-bar i { display: block; height: 100%; border-radius: inherit; background: var(--hi); transition: width 500ms linear; }
+@media (prefers-reduced-motion: reduce) { .dl-bar i { transition: none; } }

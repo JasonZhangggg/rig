@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, helperStep, taintedReason, recipeCaution, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
+import { checkStep, DOWNLOAD_WORDS, helperStep, taintedReason, recipeCaution, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
 import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, NativeWhat } from "./native";
 import { stale } from "./order";
 import { ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, Printed, RecipeSays, RigSays, Scripts, TouchGlance, Untied } from "./parts";
 import { ReadBack, ResultView, TechFold } from "./Result";
 import { showAboveDock } from "./Settle";
+import { DownloadProgress, isDownload } from "./DownloadProgress";
 import { headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, touchName, undoPlan, type RedKind } from "./words";
 
 export interface StepCardProps {
@@ -290,7 +291,7 @@ function AmberCard(p: TierProps) {
     <Frame tone="t2" title={p.look.title} place={p.place} chips={tierChip(p.verdict.tier)}>
       <Body {...p} {...p.look.amber} />
       {p.look.folds(reviewing)}
-      {!p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : reviewing && p.ready ? (
+      {busy && isDownload(p.step) ? <DownloadProgress /> : !p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : reviewing && p.ready ? (
         <div className="proposal-foot" ref={foot} tabIndex={-1} role="group" aria-label="Apply this change?">
           <span className="faint">{p.look.exact}</span>
           <button className="btn ghost sm" type="button" disabled={busy} onClick={() => { back.current = true; setReviewing(false); }}>Back</button>
@@ -390,7 +391,7 @@ function TidyCard(p: TierProps) {
   return (
     <Frame tone="t2" title={p.look.title} place={p.place} bare={!p.place} chips={null}>
       <Body {...p} {...p.look.amber} techOpen={reviewing || undefined} />
-      {!p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : (
+      {busy && isDownload(p.step) ? <DownloadProgress /> : !p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : (
         <div className="proposal-foot">
           {live && review && <span className="faint">{p.look.exact}</span>}
           {live && review
@@ -426,7 +427,7 @@ function RedCard(p: TierProps) {
       {/* After outside text the card's own reasons say why it asks for the word, so the general note isn't repeated. */}
       <Body {...p} {...p.look.red} tainted={p.tainted && !p.verdict.reasons.includes(taintedReason)} />
       {!p.tidy && p.look.folds()}
-      {!p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : p.ready ? (
+      {busy && isDownload(p.step) ? <DownloadProgress /> : !p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : p.ready ? (
         <>
           {tick && <label className="cc-confirm"><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} disabled={busy} /> {tick}</label>}
           <div className="cc-confirm">
@@ -476,6 +477,7 @@ function resultChip(o: StepOutcome, step: HelperStep, looks?: ScreenLook[]) {
   const found = native && o.apply.outcome === "applied" ? native.part.found?.(native.op, o.apply.result) : null;
   if (found) return <span className={`chip ${found.chip.tone}`}>{found.chip.text}</span>;
   if (a === "applied") return o.undo?.outcome === "undone" ? <span className="chip quiet">Undone</span> : <span className="chip ok">Applied</span>;
+  if (o.apply.outcome === "rolledBack" && o.apply.error?.includes(DOWNLOAD_WORDS.cancelled)) return <span className="chip quiet">Cancelled</span>;
   return <span className="chip quiet">{a === "rolledBack" ? "Put back" : "Nothing changed"}</span>;
 }
 

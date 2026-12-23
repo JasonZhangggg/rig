@@ -128,7 +128,7 @@ function SaidNo({ chat }: { chat: string }) {
       {list.map((d) => (
         <li key={d.app}>
           {d.now
-            ? <><span>Rig can look at {d.app} in this chat now.</span>{!answering && <button type="button" className="f-link" onClick={() => ask(`You can look at ${d.app} now. Go on.`)}>Go on</button>}</>
+            ? <><span>Rig can look at {d.app} in this chat now.</span>{!answering && <button type="button" className="f-link" onClick={() => { c.askAgain(chat, d.app); ask(`You can look at ${d.app} now. Go on.`); }}>Go on</button>}</>
             : <><span>You didn't let Rig look at {d.app}.</span><button type="button" className="f-link" onClick={() => c.askAgain(chat, d.app)}>Ask me again</button></>}
         </li>
       ))}

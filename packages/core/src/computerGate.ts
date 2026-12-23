@@ -66,7 +66,7 @@ export interface ComputerControls {
   revoke(scope: Scope): Promise<void>;
   answer(id: string, answer: PromptAnswer): void;
   stop(): void;
-  /** The person changed their mind about an app they said no to: the same card comes up again, and only its Allow lets Rig look. */
+  /** The person changed their mind about an app they said no to: the same card comes up again, and only its Allow lets Rig look. For one they've allowed since, only takes its line away. */
   askAgain(chatId: string, app: string): void;
   /** Forgets which apps the person let Rig look at in a chat. */
   forget(chatId: string): void;
@@ -236,8 +236,10 @@ export class ComputerGate implements ComputerControls {
 
   askAgain(chatId: string, app: string): void {
     const no = this.saidNo.get(`${chatId}\n${app}`);
-    if (!no || !this.s.denied.some((d) => d.chatId === chatId && d.app === app && !d.now)) return;
+    const line = this.s.denied.find((d) => d.chatId === chatId && d.app === app);
+    if (!no || !line) return;
     this.undeny(chatId, app);
+    if (line.now) return;
     no.run.lookDenied.delete(no.key);
     // The card itself, not this press, lets Rig look. The run may have ended: the yes then holds for the chat's next answer.
     void this.allowedToLook(no.run, no.key, app, no.opens).then((ok) => { if (ok) this.set({ denied: [...this.s.denied, { chatId, app, now: true }] }); });
