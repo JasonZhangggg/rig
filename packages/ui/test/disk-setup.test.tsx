@@ -125,7 +125,7 @@ describe("Setting up a new drive", () => {
     await waitFor(() => expect(screen.queryByRole("group", { name: /new drive, not set up yet/ })).toBeNull());
     const box = screen.getByRole("heading", { name: /990 EVO Plus/ }).closest("li")!;
     expect(box.querySelector(".sm-cap")!.textContent).toMatch(/E: Games/);
-    expect(within(box).getByText(/931 GB free/)).toBeTruthy();
+    expect(box.querySelector(".sm-room")!.textContent).toBe("931 GB free");
     expect(screen.queryByText(/a new drive to set up/)).toBeNull();
   }, 20_000);
 

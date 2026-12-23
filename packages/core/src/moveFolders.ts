@@ -9,7 +9,7 @@
 
 import type { DriveMap } from "./model";
 import type { NativeRule } from "./change";
-import { gameTitle } from "./roomForGames";
+import { gameTitle } from "./driveGames";
 import { spaceText } from "./space";
 
 export type KnownFolder = "downloads" | "documents" | "pictures" | "videos" | "music" | "desktop";
