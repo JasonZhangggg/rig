@@ -13,7 +13,7 @@ export const sceneTheme: SceneTheme = {
   chip: "#1B1C1B", battery: "#303130", ssd: "#26331A", keys: "#2B2D31", trackpad: "#C6C7C4",
   screenBg: "#0B0C0F", screenPanel: "#232C3D", screenLine: "#6A7793",
   ...sceneColorsOf(defaultAppearance), highlight: "#D1D1D6", accent: "#D1D1D6",
-  hemi: 0.16, key: 3.0, rim: 0.7, fill: 0.22, edgeLight: 0.3, blackLevel: 0.014, exposure: 1.1, transparent: true, shadow: 0.22, edge: "#8E8E93", edgeOpacity: 0.35,
+  hemi: 0.16, key: 3.0, rim: 0.7, fill: 0.22, edgeLight: 0.3, blackLevel: 0.008, exposure: 1.1, transparent: true, shadow: 0.22, edge: "#8E8E93", edgeOpacity: 0.35,
   glow: 0, glowBlend: "normal", interior: 1.5, darkCaseFill: 1.5, finish: "real", inkLight: { hemi: 0.75, key: 1.8, rim: 0.6 },
   pageLight: { hemi: 0.8, key: 2.1, fill: 0.35, exposure: 1.05 },
 };

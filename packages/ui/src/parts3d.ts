@@ -62,6 +62,8 @@ export const LOOK = {
    * at aoMax.x. aoMin and aoMax are the faces of the walls seen from inside; AO_REACH is how far past them it goes.
    */
   aoMin: { value: new THREE.Vector3() }, aoMax: { value: new THREE.Vector3() }, aoStrength: { value: 0 },
+  /** The big parts standing off the board, as boxes (two corners each): what lies close to one is in its shade. Empty: none. */
+  aoBoxMin: { value: [new THREE.Vector3(), new THREE.Vector3()] }, aoBoxMax: { value: [new THREE.Vector3(), new THREE.Vector3()] },
 };
 /**
  * How far into a wall the case's shading reaches, so the wall's inner face is always in it and its outer face never is:
@@ -78,7 +80,7 @@ export function lookShader(m: THREE.Material) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LOOK);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 edgeColor;\nuniform float edgeStrength;\nuniform float blackLevel;\nuniform vec3 aoMin;\nuniform vec3 aoMax;\nuniform float aoStrength;")
+      .replace("#include <common>", "#include <common>\nuniform vec3 edgeColor;\nuniform float edgeStrength;\nuniform float blackLevel;\nuniform vec3 aoMin;\nuniform vec3 aoMax;\nuniform float aoStrength;\nuniform vec3 aoBoxMin[2];\nuniform vec3 aoBoxMax[2];")
       .replace("#include <aomap_fragment>", `#include <aomap_fragment>
       #ifdef RIG_CASE_AO
       if (aoStrength > 0.0) {
@@ -93,6 +95,13 @@ export function lookShader(m: THREE.Material) {
             * (1.0 - aoStrength * (1.0 - smoothstep(0.0, 0.7, hi.y)) * 0.5 * (1.0 + wn.y))
             * (1.0 - aoStrength * (1.0 - smoothstep(0.0, 0.8, lo.z)) * 0.5 * (1.0 - wn.z))
             * (1.0 - aoStrength * (1.0 - smoothstep(0.0, 0.6, hi.z)) * 0.5 * (1.0 + wn.z));
+          for (int i = 0; i < 2; i++) {
+            // Toward the nearest point of the box: a face turned to it takes its whole shade, one square to the way there half,
+            // and one turned away none, so the part itself keeps its light.
+            vec3 off = clamp(wp, aoBoxMin[i], aoBoxMax[i]) - wp;
+            float d = length(off);
+            if (d > 0.0 && d < 0.6) ao *= 1.0 - aoStrength * 0.75 * (1.0 - smoothstep(0.0, 0.6, d)) * (0.5 + 0.5 * dot(wn, off / d));
+          }
           reflectedLight.indirectDiffuse *= ao;
           reflectedLight.indirectSpecular *= ao;
           reflectedLight.directDiffuse *= mix(1.0, ao, 0.7);
@@ -825,7 +834,7 @@ const gpuDesigns: Record<string, GpuDesign> = {
     edge: "GEFORCE RTX", edgeColor: "#f4f6f8", edgeLit: 1.4, backText: "", flow: true,
   },
   generic: {
-    shroud: ["#2c2d31", false, 0.62], trim: ["#62656b", false, 0.5], rim: ["#38393e", false, 0.6], back: ["#3a3b3f", false, 0.6], bracket: ["#b9bcc0", true, 0.5],
+    shroud: ["#232427", false, 0.62], trim: ["#62656b", false, 0.5], rim: ["#38393e", false, 0.6], back: ["#3a3b3f", false, 0.6], bracket: ["#b9bcc0", true, 0.5],
     fins: "#959ba2", depth: 0.32, wall: 0.45, rimW: 0.018,
     fan: { blades: 9, blade: "#1b1c1e", hub: "#1b1c1e", sweep: -0.55, fill: 0.8 },
     flow: false,
@@ -1746,7 +1755,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   // each long side pressed with a channel along its middle, and a flange over the core, top and bottom, drilled for the
   // fan screws.
   const base = new THREE.Color(c.color);
-  const rail = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.12), { rough: 0.55 });
+  const rail = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.03), { rough: 0.55 });
   const channel = kit.M(base.clone().multiplyScalar(0.7), { rough: 0.55 });
   const fl = 0.115, ft = 0.012, ch0 = top * 0.34, ch1 = top * 0.66;
   for (const s of [-1, 1]) {
@@ -1783,7 +1792,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   // End tanks: moulded blocks, wider and taller than the core, with broad chamfers all round that catch the light, and a
   // dark seam where each one's cap meets it
   const tw = wid + 0.04, seam = kit.M("#0b0c0d", { rough: 0.8 });
-  const tank = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.07), { rough: 0.6 });
+  const tank = kit.M(base.clone(), { rough: 0.6 });
   for (const s of [-1, 1]) {
     const xo = s * len / 2;
     g.add(cbox(0.065, th, tw, 0.02, tank, xo - s * 0.0325, th / 2, 0));

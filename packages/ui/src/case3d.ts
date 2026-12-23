@@ -446,8 +446,22 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     : look === "north" ? plainFan("#17181a", "#1d1e20")
     : look === "o11-evo" ? { ...plainFan("#141517", "#1a1b1d"), rgb: kit.accent }
     : { ...plainFan(col.fanFrame), rgb: kit.accent };
+  // The key stops at the glass: inside, a case is lit by what bounces about in it, evenly, and a product photo shows no
+  // hard shadow across its walls. Let in, it threw the frame's and the fans' outlines over the board as odd bright shapes.
+  // These sheets are never drawn; they only cast.
+  const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  const shade = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), unseen);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.userData.shade = true;
+    shell.add(m);
+  };
+  // Into the floor, the top and the corners, so no slit of light gets past their edges.
+  shade(0.004, H - 0.06, D - 0.012, -W / 2 + 0.024, H / 2 + 0.02, 0);
+  if (look === "o11-evo") shade(W - 0.012, H - 0.06, 0.004, 0, H / 2 + 0.02, D / 2 - 0.02);
   // What stands inside the outer panels is set back behind them (merge3d setBack).
-  shell.traverse((o) => { if (o instanceof THREE.Mesh && o.material !== body) setBack(o.material as THREE.Material); });
+  shell.traverse((o) => { if (o instanceof THREE.Mesh && o.material !== body && !o.userData.shade) setBack(o.material as THREE.Material); });
   return { shell, top, front, glass, surf, yTop, zBack, shroud, psu, fan };
 }
 

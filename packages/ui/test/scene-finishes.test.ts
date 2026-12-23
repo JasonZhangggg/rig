@@ -1,6 +1,6 @@
 // Jason, December 2026, looking at his own PC: "pc parts lighting still looks messed up and some stuff that looks metalic
 // that should not. ALso dont say liquid on the pump thats just wierd". Parts are drawn in their real finishes, the light
-// comes in through the glass and no longer between a radiator's fans, nothing is printed that Rig doesn't know, and the
+// inside is even and no longer falls in stripes between a radiator's fans, nothing is printed that Rig doesn't know, and the
 // back shows what a real back shows.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ThreeModule from "three";
@@ -100,24 +100,22 @@ describe("the 3D PC's finishes", () => {
 function size(m: ThreeModule.Mesh) { const s = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()); return s.y * s.z; }
 
 describe("the 3D PC's light", () => {
-  for (const [name, picks] of [["a typical case", {}], ["a Fractal North", { case: "fractal-north" }], ["an NZXT H5", { case: "nzxt-h5-flow" }]] as const) {
-    it(`reaches ${name}'s board through the glass alone, so no stripes fall on it between the fans`, async () => {
+  for (const [name, picks] of [["a typical case", {}], ["a Fractal North", { case: "fractal-north" }], ["an NZXT H5", { case: "nzxt-h5-flow" }], ["a Lian Li O11", { case: "lianli-o11-evo" }]] as const) {
+    it(`stays off ${name}'s board and walls, so no bright stripes or hard shadows fall across them`, async () => {
       await draw({ ...LIQUID, picks }, (scene, parts, shape) => {
         const key = scene.children.find((o) => o instanceof THREE.DirectionalLight && o.castShadow) as ThreeModule.DirectionalLight;
-        const to = key.position.clone().sub(key.target.position).normalize();
-        const casters = parts.filter((p) => p.castShadow), ray = new THREE.Raycaster();
-        const W = shape.case.w / 100, H = shape.case.h / 100, D = shape.case.d / 100;
+        const to = key.position.clone().sub(key.target.position).normalize(), ray = new THREE.Raycaster();
+        const casters: ThreeModule.Mesh[] = [];
+        scene.traverseVisible((o) => { if (o instanceof THREE.Mesh && o.castShadow) casters.push(o); });
+        const H = shape.case.h / 100, D = shape.case.d / 100;
         const board = new THREE.Box3().setFromObject(parts.filter((p) => p.userData.part === "motherboard").sort((a, b) => size(b) - size(a))[0]);
-        let lit = 0;
-        for (let y = board.min.y + 0.05; y < board.max.y; y += 0.15) for (let z = board.min.z + 0.05; z < board.max.z; z += 0.15) {
+        // The board and the tray beside it, in to the case's edges.
+        const lit: string[] = [];
+        for (let y = 1; y < H - 0.03; y += 0.12) for (let z = -D / 2 + 0.05; z < D / 2 - 0.05; z += 0.12) {
           ray.set(new THREE.Vector3(board.min.x - 0.001, y, z), to);
-          if (ray.intersectObjects(casters, false).length) continue;
-          lit++;
-          const out = ray.ray.origin.clone().addScaledVector(to, (-W / 2 - ray.ray.origin.x) / to.x);
-          expect(out.y).toBeLessThan(H);
-          expect(Math.abs(out.z)).toBeLessThan(D / 2);
+          if (!ray.intersectObjects(casters, false).length) lit.push(`${y.toFixed(2)}, ${z.toFixed(2)}`);
         }
-        expect(lit).toBeGreaterThan(20);
+        expect(lit).toEqual([]);
       });
     });
   }

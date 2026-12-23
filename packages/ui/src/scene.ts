@@ -110,10 +110,9 @@ const FLAT = new Set(["PlaneGeometry", "CircleGeometry", "RingGeometry", "ShapeG
 /** The camera's vertical field of view on a landscape stage, in degrees. */
 const BASE_FOV = 32;
 /**
- * Where a desktop's key comes from (room3d.ts aimRig): in through the glass, from a little above and in front, the only way
- * light gets into a real case. So the board, the tray and the shroud are lit, and the card, the cooler and the case's own top
- * cast their shadows on them. It came from high up before, through a steel top that let it by, and the gaps between a
- * radiator's fans drew bright stripes across the board.
+ * Where a desktop's key comes from (room3d.ts aimRig): the glass side, from a little above and in front. It lights the
+ * outside alone (case3d keeps it out of the inside). It came from high up before, through a steel top that let it by, and
+ * the gaps between a radiator's fans drew bright stripes across the board.
  */
 const TOWER_KEY_FROM = [10, 5, 3.4] as const;
 /** A laptop lies open to the light above it. */
@@ -246,11 +245,17 @@ export function createScene(
   const rig = lightRig(scene);
   // The case's darker corners (LOOK.ao*) belong to this view's PC alone, so they're set only while it draws: another
   // view (a close-up of the card or the board) drawn with the same materials isn't darkened by this case.
-  const caseAo = { min: new THREE.Vector3(), max: new THREE.Vector3(), strength: 0 };
+  const caseAo = { min: new THREE.Vector3(), max: new THREE.Vector3(), strength: 0, boxes: [new THREE.Box3(), new THREE.Box3()], parts: [] as THREE.Object3D[] };
   scene.onBeforeRender = (_r, _s, cam) => {
     facePanels(cam.position);
     LOOK.aoMin.value.copy(caseAo.min); LOOK.aoMax.value.copy(caseAo.max); LOOK.aoStrength.value = caseAo.strength;
+    // The card and the cooler shade what's close to them, and carry their shade along as the PC comes apart.
+    caseAo.boxes.forEach((b, i) => {
+      const o = caseAo.parts[i], here = !!o && shown(o), by = here ? _ao.copy(o.position).sub(o.userData.basePos) : _ao.set(0, -1000, 0);
+      LOOK.aoBoxMin.value[i].copy(b.min).add(by); LOOK.aoBoxMax.value[i].copy(b.max).add(by);
+    });
   };
+  const _ao = new THREE.Vector3();
   scene.onAfterRender = () => { LOOK.aoStrength.value = 0; };
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
@@ -535,7 +540,7 @@ export function createScene(
     obj.userData.offset = new THREE.Vector3(...offset);
     state.entries.push({ obj, partId, fadeWhenExploded: opts.fade });
     obj.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
+      if (o instanceof THREE.Mesh && !o.userData.shade) {
         o.userData.part = partId;
         // The case's walls cast shadows as made (case3d): its steel does, its glass and mesh don't.
         const mat = o.material as THREE.Material;
@@ -746,7 +751,7 @@ export function createScene(
     // A dark case's walls give back less of it, so its parts are lit a little more.
     if (th.finish === "real") {
       const lift = darkCase ? th.darkCaseFill ?? 1 : 1;
-      const bounce = new THREE.PointLight("#ffffff", 0.9 * lift, 7, 1);
+      const bounce = new THREE.PointLight("#ffffff", 1.6 * lift, 9, 0.8);
       // Just inside the glass: outside it, the pane would mirror it as a bright spot.
       bounce.position.set(-W / 2 + 0.1, H * 0.58, 0.3);
       root.add(bounce);
@@ -800,6 +805,13 @@ export function createScene(
         rearFan = rear;
       }
     }
+
+    // What the card and what stands on the processor shade (LOOK.aoBox*). A radiator is shade enough under its own panel.
+    caseAo.parts = [gpu, cool].filter((o) => o != null);
+    root.updateMatrixWorld(true);
+    caseAo.boxes.forEach((b, i) => { const o = caseAo.parts[i]; if (o) b.setFromObject(o === cool ? parts.head : o).expandByScalar(-0.04); });
+    // The card's bracket reaches the back wall and shades nothing there.
+    caseAo.boxes[caseAo.parts.indexOf(gpu!)]?.min.setZ(-D / 2 + 0.25);
 
     // Labels
     if (gpu) addLabel("gpu", gpu, gpuAnchor);
@@ -959,6 +971,7 @@ export function createScene(
     LOOK.edgeStrength.value = th.edgeLight ?? 0;
     LOOK.blackLevel.value = th.blackLevel ?? 0;
     caseAo.strength = 0;
+    caseAo.parts = [];
     renderer.toneMappingExposure = real ? th.exposure ?? 1 : 1;
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
     framing = state.pc!.kind === "laptop" ? buildLaptop(state.pc!, th) : buildTower(state.pc!, th);

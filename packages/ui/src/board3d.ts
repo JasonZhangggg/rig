@@ -80,7 +80,7 @@ export function mountHoles(board: BoardShape): [number, number][] {
 }
 
 /** How light the solder mask's black is drawn, as a share of white (linear), like LOOK.blackLevel for plain colors. */
-const PCB_LIFT = 0.015;
+const PCB_LIFT = 0.012;
 
 function pcbTexture(board: BoardShape, ppm: number) {
   return canvasTex(`pcb-${board.model}-${ppm}`, Math.round(board.w * ppm), Math.round(board.h * ppm), (g, W, H) => {
