@@ -1,6 +1,6 @@
 // Drives and the processor, drawn as the parts they are: an M.2 drive (its board, controller and memory chips under a
 // label), a 2.5-inch SATA drive (a metal shell, its label and the connector at one end) and a processor (the green
-// substrate with its gold edge and a chamfered heat spreader with its printed name). Also the small shape tools the
+// substrate with its gold edge and a chamfered heat spreader). Also the small shape tools the
 // board, memory and power supply share: chamfered slabs, flat UVs, and a batch that joins pieces by material.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -85,8 +85,8 @@ export class Batch {
 }
 
 // ---------- M.2 drive ----------
-function m2Art(cap: string) {
-  return canvasTex(`m2drive-${cap}`, 512, 144, (g, w, h) => {
+function m2Art() {
+  return canvasTex("m2drive", 512, 144, (g, w, h) => {
     const r = rng(31);
     g.fillStyle = "#111214"; g.fillRect(0, 0, w, h);
     // Traces and small parts round the edge, mostly hidden by the label
@@ -102,37 +102,32 @@ function m2Art(cap: string) {
   });
 }
 
-function m2Label(cap: string) {
+function m2Label() {
   // Drawn at the label's own shape (43 by 19 mm), so the print isn't squeezed.
-  return canvasTex(`m2label-${cap}`, 512, 224, (g, w, h) => {
+  return canvasTex("m2label", 512, 224, (g, w, h) => {
     // A silver label with a dark band at its far end: reads as a bright bar from afar, and its print reads up close.
     const grad = g.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, "#e2e4e7"); grad.addColorStop(0.55, "#c8cbcf"); grad.addColorStop(1, "#aeb2b7");
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
     g.fillStyle = "#17181b"; g.fillRect(w * 0.84, 0, w * 0.16, h);
     g.fillStyle = "#c8a24e"; g.fillRect(w * 0.84 - 5, 0, 5, h);
-    g.fillStyle = "#1c1e21"; g.textBaseline = "middle";
-    g.font = "800 92px Arial, Helvetica, sans-serif"; g.fillText(cap, 22, h * 0.32);
-    g.font = "800 40px Arial, Helvetica, sans-serif"; g.fillText("NVMe SSD", 26, h * 0.64);
-    g.font = "600 21px Arial, Helvetica, sans-serif"; g.fillStyle = "rgba(28,30,33,0.75)";
-    g.fillText("PCIe 4.0 x4  M.2 2280", 26, h * 0.86);
+    // Lines of small print, not words: a size or a name Rig made up would be wrong on most PCs.
+    g.fillStyle = "rgba(28,30,33,0.7)";
+    [0.44, 0.3, 0.36, 0.24, 0.4].forEach((n, i) => g.fillRect(24, h * (0.2 + i * 0.14), w * n, i ? 7 : 16));
     // Barcode and fine print
     const r = rng(4);
     g.fillStyle = "#1c1e21";
     for (let x = w * 0.55; x < w * 0.79;) { const bw = 1 + Math.floor(r() * 3); g.fillRect(x, h * 0.12, bw, h * 0.32); x += bw + 1 + Math.floor(r() * 2); }
-    g.font = "600 15px Arial, Helvetica, sans-serif"; g.fillText("S/N 2280-4T0", w * 0.55, h * 0.52);
   });
 }
 
-/** A chip's top: dark epoxy with a faint maker's mark, its pin-1 dot and a lot code. One map for every chip. */
+/** A chip's top: dark epoxy with its pin-1 dot and two lines of faint print. One map for every chip. */
 function chipTop() {
   return canvasTex("m2-chip-top", 128, 128, (g, w, h) => {
     g.fillStyle = "#1d1e21"; g.fillRect(0, 0, w, h);
     g.fillStyle = "rgba(255,255,255,0.05)"; g.fillRect(4, 4, w - 8, h - 8);
     g.fillStyle = "#2b2c30"; g.beginPath(); g.arc(18, 18, 7, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "rgba(200,202,206,0.55)"; g.font = "700 22px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText("RIG", w / 2, h * 0.45);
-    g.font = "600 13px Arial, Helvetica, sans-serif"; g.fillStyle = "rgba(200,202,206,0.35)"; g.fillText("2311 A1", w / 2, h * 0.68);
+    g.fillStyle = "rgba(200,202,206,0.3)"; g.fillRect(w * 0.3, h * 0.42, w * 0.4, 8); g.fillRect(w * 0.36, h * 0.58, w * 0.28, 5);
   });
 }
 
@@ -141,7 +136,7 @@ function chipTop() {
  * centered: its board with the gold fingers and screw half-moon, the controller and its memory chip by the plug, and the
  * flash chips under a label.
  */
-export function makeM2Drive(kit: Kit, len = 0.8, wid = 0.22, cap = "2TB") {
+export function makeM2Drive(kit: Kit, len = 0.8, wid = 0.22) {
   const g = new THREE.Group();
   const t = 0.008, x0 = -len / 2, x1 = len / 2, y0 = -wid / 2, y1 = wid / 2;
   // The board's outline: key notch at the plug end, the screw's half-moon at the far end
@@ -151,12 +146,12 @@ export function makeM2Drive(kit: Kit, len = 0.8, wid = 0.22, cap = "2TB") {
   s.absarc(x1, 0, moon, -Math.PI / 2, -Math.PI * 1.5, true);
   s.lineTo(x1, y1); s.lineTo(x0, y1); s.lineTo(x0, nY + 0.006); s.lineTo(x0 + 0.03, nY + 0.006); s.lineTo(x0 + 0.03, nY - 0.006); s.lineTo(x0, nY - 0.006);
   s.closePath();
-  const pcb = new THREE.Mesh(planarUV(chamferSlab(s, t, 0.0015, 6), x0, x1, y0, y1), kit.M("#ffffff", { map: m2Art(cap), rough: 0.55, metal: 0.1 }));
+  const pcb = new THREE.Mesh(planarUV(chamferSlab(s, t, 0.0015, 6), x0, x1, y0, y1), kit.M("#ffffff", { map: m2Art(), rough: 0.55 }));
   pcb.castShadow = pcb.receiveShadow = true;
   g.add(pcb);
   // The controller and its memory chip by the plug, chamfered so their edges catch the light; the flash chips under
   // the label
-  const chips = new Batch(), dark = kit.M("#ffffff", { map: chipTop(), rough: 0.45, metal: 0.1 });
+  const chips = new Batch(), dark = kit.M("#ffffff", { map: chipTop(), rough: 0.45 });
   const chip = (cx: number, cy: number, w: number, d: number, h: number) =>
     chips.add(planarUV(chamferSlab(cutRect(w, d, 0, cx, cy), h, 0.002), cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2).translate(0, 0, t), dark);
   const cz = 0.009;
@@ -165,11 +160,11 @@ export function makeM2Drive(kit: Kit, len = 0.8, wid = 0.22, cap = "2TB") {
   chip(x0 + 0.4, 0, 0.15, 0.15, cz);
   chip(x0 + 0.58, 0, 0.15, 0.15, cz);
   // Small parts beside the controller
-  const smd = kit.M("#6b6458", { rough: 0.5, metal: 0.3 });
+  const smd = kit.M("#6b6458", { rough: 0.5 });
   for (let k = 0; k < 6; k++) chips.box(x0 + 0.075 + k * 0.022, x0 + 0.087 + k * 0.022, y1 - 0.03, y1 - 0.016, t, t + 0.004, smd);
   chips.build(g);
   const lx0 = x0 + 0.31, lx1 = x1 - 0.06;
-  const label = new THREE.Mesh(new THREE.PlaneGeometry(lx1 - lx0, wid * 0.88), kit.M("#ffffff", { map: m2Label(cap), rough: 0.55, metal: 0.3 }));
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(lx1 - lx0, wid * 0.88), kit.M("#ffffff", { map: m2Label(), rough: 0.55 }));
   label.position.set((lx0 + lx1) / 2, 0, t + cz + 0.0006);
   label.receiveShadow = true;
   g.add(label);
@@ -177,20 +172,15 @@ export function makeM2Drive(kit: Kit, len = 0.8, wid = 0.22, cap = "2TB") {
 }
 
 // ---------- 2.5-inch SATA drive ----------
-function sataLabel(cap: string) {
-  return canvasTex(`sata-label-${cap}`, 640, 448, (g, w, h) => {
+function sataLabel() {
+  return canvasTex("sata-label", 640, 448, (g, w, h) => {
     g.fillStyle = "#1b1c1f"; g.fillRect(0, 0, w, h);
     const r = rng(17);
     for (let i = 0; i < 600; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.035})`; g.fillRect(r() * w, r() * h, 2, 2); }
-    // A brushed band across with the name, as on most drives' lids
+    // A pale band across, as on most drives' lids, and lines of small print: no words, since Rig would be making them up
     const band = g.createLinearGradient(0, h * 0.18, 0, h * 0.46);
     band.addColorStop(0, "#7f8388"); band.addColorStop(0.5, "#a7abb0"); band.addColorStop(1, "#6d7176");
     g.fillStyle = band; g.fillRect(w * 0.08, h * 0.18, w * 0.84, h * 0.28);
-    g.fillStyle = "#1c1d20"; g.font = "800 58px Arial, Helvetica, sans-serif"; g.textBaseline = "middle";
-    g.fillText("SSD", w * 0.13, h * 0.32);
-    g.font = "700 30px Arial, Helvetica, sans-serif"; g.fillText(`SATA III  ${cap}`, w * 0.4, h * 0.32);
-    g.fillStyle = "rgba(210,212,215,0.6)"; g.font = "600 22px Arial, Helvetica, sans-serif";
-    g.fillText("2.5\"  6Gb/s", w * 0.1, h * 0.62);
     g.fillStyle = "rgba(210,212,215,0.35)";
     for (let k = 0; k < 4; k++) g.fillRect(w * 0.1, h * (0.7 + k * 0.05), w * (0.5 - k * 0.07), 6);
   });
@@ -212,7 +202,7 @@ function sataPlug() {
  * A 2.5-inch SATA drive in the tower frame, centered: `w` across (X), `h` thick (Y), `d` long (Z), the connector at the
  * -Z end. A chamfered metal shell with its label on top and the plug in a notch at its end.
  */
-export function makeSataDrive(kit: Kit, w = 0.7, h = 0.07, d = 1.0, cap = "1TB") {
+export function makeSataDrive(kit: Kit, w = 0.7, h = 0.07, d = 1.0) {
   const g = new THREE.Group();
   // Built lying: X across, Y along (plug at +Y), Z up; turned to the tower frame at the end.
   const lie = new THREE.Group();
@@ -220,11 +210,11 @@ export function makeSataDrive(kit: Kit, w = 0.7, h = 0.07, d = 1.0, cap = "1TB")
   const s = new THREE.Shape();
   s.moveTo(x0, y0); s.lineTo(x1, y0); s.lineTo(x1, y1); s.lineTo(x0 + 0.05 + notchW, y1); s.lineTo(x0 + 0.05 + notchW, y1 - notchD);
   s.lineTo(x0 + 0.05, y1 - notchD); s.lineTo(x0 + 0.05, y1); s.lineTo(x0, y1); s.closePath();
-  const shell = new THREE.Mesh(chamferSlab(s, h, Math.min(0.012, h * 0.2)), kit.M("#26272b", { metal: 0.6, rough: 0.45 }));
+  const shell = new THREE.Mesh(chamferSlab(s, h, Math.min(0.012, h * 0.2)), kit.M("#26272b", { rough: 0.45 }));
   shell.castShadow = shell.receiveShadow = true;
   lie.add(shell);
   // The label reads along the drive's length
-  const top = new THREE.Mesh(new THREE.PlaneGeometry(d - 0.1, w - 0.05), kit.M("#ffffff", { map: sataLabel(cap), metal: 0.3, rough: 0.5 }));
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(d - 0.1, w - 0.05), kit.M("#ffffff", { map: sataLabel(), rough: 0.5 }));
   top.rotation.z = -Math.PI / 2;
   top.position.set(0, -0.02, h + 0.0006);
   top.receiveShadow = true;
@@ -238,6 +228,45 @@ export function makeSataDrive(kit: Kit, w = 0.7, h = 0.07, d = 1.0, cap = "1TB")
   face.rotation.x = Math.PI / 2;
   face.position.set(x0 + 0.05 + notchW / 2, y1 - 0.0035, 0.006 + h * 0.28);
   lie.add(face);
+  lie.rotation.x = -Math.PI / 2;
+  lie.position.y = -h / 2;
+  g.add(lie);
+  return g;
+}
+
+// ---------- 3.5-inch hard drive ----------
+function hddLabel() {
+  return canvasTex("hdd-label", 512, 512, (g, w, h) => {
+    g.fillStyle = "#e4e5e6"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#3f7d4e"; g.fillRect(0, 0, w, h * 0.13);
+    // Lines of small print and a barcode, no words: the drawing is the same for every hard drive.
+    g.fillStyle = "rgba(40,42,46,0.75)";
+    [0.5, 0.34, 0.42, 0.28].forEach((n, k) => g.fillRect(w * 0.08, h * (0.22 + k * 0.08), w * n, k ? 9 : 18));
+    const r = rng(12);
+    for (let x = w * 0.08; x < w * 0.72;) { const bw = 2 + Math.floor(r() * 4); g.fillRect(x, h * 0.72, bw, h * 0.16); x += bw + 2 + Math.floor(r() * 3); }
+  });
+}
+
+/**
+ * A 3.5-inch hard drive in the tower frame, centered: `w` across (X), `h` thick (Y), `d` long (Z), its connectors at the
+ * -Z end. A cast body painted black, the pressed aluminium lid set into it with the round boss over the platters' motor,
+ * its label, and screws round the edge.
+ */
+export function makeHardDrive(kit: Kit, w = 1.02, h = 0.26, d = 1.47) {
+  const g = new THREE.Group(), lie = new THREE.Group();
+  const parts = new Batch(), lidT = Math.min(0.016, h * 0.1), top = h - 0.006;
+  const cast = kit.M("#1f2023", { rough: 0.7 }), lid = kit.M("#a4a7ac", { metal: true, rough: 0.6 });
+  parts.add(chamferSlab(cutRect(w, d, 0.02), h - lidT, 0.008), cast);
+  parts.add(chamferSlab(cutRect(w - 0.05, d - 0.16, 0.07, 0, -0.045), lidT, 0.005).translate(0, 0, top - lidT), lid);
+  parts.add(new THREE.CylinderGeometry(0.13, 0.14, 0.008, 32).rotateX(Math.PI / 2).translate(0, -d * 0.16, top + 0.002), lid);
+  for (const sx of [-1, 1]) for (const y of [-d / 2 + 0.09, -0.05, d / 2 - 0.18]) parts.add(new THREE.CylinderGeometry(0.018, 0.018, 0.006, 6).rotateX(Math.PI / 2).translate(sx * (w / 2 - 0.055), y, top + 0.002), lid);
+  // The plug in the end wall, in black plastic a step in from it
+  parts.box(-w / 2 + 0.12, w / 2 - 0.2, d / 2 - 0.02, d / 2 + 0.003, 0.02, 0.09, kit.M("#0c0c0d", { rough: 0.8 }));
+  parts.build(lie);
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.62, w * 0.56), kit.M("#ffffff", { map: hddLabel(), rough: 0.7 }));
+  label.position.set(0, d * 0.19, top + 0.0012);
+  label.receiveShadow = true;
+  lie.add(label);
   lie.rotation.x = -Math.PI / 2;
   lie.position.y = -h / 2;
   g.add(lie);
@@ -264,16 +293,17 @@ function substrateArt() {
   });
 }
 
-function ihsArt(lines: string[]) {
-  return canvasTex(`cpu-ihs-${lines.join("|")}`, 256, 256, (g, w, h) => {
-    // Nickel plating: a cool light grey, lapped in faint rings round the middle, with the printed name in dark ink
+function ihsArt() {
+  return canvasTex("cpu-ihs", 256, 256, (g, w, h) => {
+    // Nickel plating: a cool light grey, lapped in faint rings round the middle
     const grad = g.createRadialGradient(w * 0.42, h * 0.38, 0, w / 2, h / 2, w * 0.75);
     grad.addColorStop(0, "#d3d6da"); grad.addColorStop(1, "#a9adb3");
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
     const r = rng(41);
     for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(${r() < 0.5 ? "255,255,255" : "0,0,0"},${0.02 + r() * 0.03})`; g.lineWidth = 1 + r() * 2; g.beginPath(); g.arc(w / 2, h / 2, 6 + r() * w * 0.7, 0, Math.PI * 2); g.stroke(); }
-    g.fillStyle = "rgba(28,30,33,0.85)"; g.textAlign = "center"; g.textBaseline = "middle";
-    lines.forEach((t, i) => { g.font = `${i === 0 ? 800 : 700} ${i === 0 ? 38 : 16}px Arial, Helvetica, sans-serif`; g.fillText(t, w / 2, h * (0.4 + i * 0.11 + (i ? 0.04 : 0))); });
+    // Lines where the maker prints the model: not its words, since the drawing is the same for every processor
+    g.fillStyle = "rgba(28,30,33,0.6)";
+    [[0.34, 0.4, 14], [0.42, 0.52, 6], [0.3, 0.58, 6], [0.38, 0.64, 6]].forEach(([n, y, t]) => g.fillRect(w * (0.5 - n / 2), h * y, w * n, t));
     g.strokeStyle = "rgba(28,30,33,0.45)"; g.lineWidth = 3; g.strokeRect(w * 0.17, h * 0.26, w * 0.66, h * 0.52);
   });
 }
@@ -305,19 +335,19 @@ export function cpuLid(name?: string): { lines: string[]; notched: boolean } {
 
 /**
  * A processor lying in the board frame (Z up), centered, `size` square: its green substrate with gold pads round the
- * edge and a chamfered heat spreader with the printed name. Two meshes.
+ * edge and a chamfered heat spreader. Two meshes.
  */
 export function makeCpu(kit: Kit, size = 0.4, o: { notched?: boolean; lines?: string[] } = {}) {
   const g = new THREE.Group();
   const h = size / 2, t = 0.012;
-  const sub = new THREE.Mesh(planarUV(chamferSlab(cutRect(size, size, 0.004), t, 0.0015), -h, h, -h, h), kit.M("#ffffff", { map: substrateArt(), rough: 0.5, metal: 0.15 }));
+  const sub = new THREE.Mesh(planarUV(chamferSlab(cutRect(size, size, 0.004), t, 0.0015), -h, h, -h, h), kit.M("#ffffff", { map: substrateArt(), rough: 0.5 }));
   sub.castShadow = sub.receiveShadow = true;
   g.add(sub);
   const a = h * 0.84, b = h * 0.84;
   // A wide chamfer round the top, so the plate's edge catches the light as a machined one does
   const ihsGeo = chamferSlab(ihsShape(a, b, o.notched ?? false), 0.035, 0.011);
   ihsGeo.translate(0, 0, t);
-  const ihs = new THREE.Mesh(planarUV(ihsGeo, -a, a, -b, b), kit.M("#ffffff", { map: ihsArt(o.lines ?? []), metal: 0.9, rough: 0.34, envI: 0.6 }));
+  const ihs = new THREE.Mesh(planarUV(ihsGeo, -a, a, -b, b), kit.M("#ffffff", { map: ihsArt(o.lines ?? []), metal: true, rough: 0.34, envI: 0.6 }));
   ihs.castShadow = ihs.receiveShadow = true;
   g.add(ihs);
   g.userData.top = t + 0.035;

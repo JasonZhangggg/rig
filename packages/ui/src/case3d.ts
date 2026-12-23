@@ -6,8 +6,9 @@
 import * as THREE from "three";
 import type { CaseShape } from "@rig/core";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { brushed, canvasTex, decal, makeFan, mm, perforated, plainFan, rbox, rng, span, type FanLook, type Kit } from "./parts3d";
+import { brushed, canvasTex, decal, makeFan, mm, perforated, plainFan, rbox, rng, roundRect, span, type FanLook, type Kit } from "./parts3d";
 import { Batch, chamferSlab, cutRect } from "./drives3d";
+import { setBack } from "./merge3d";
 
 export interface CaseColors { caseColor: string; glass: string; glassOpacity: number; trim: string; fanFrame: string }
 
@@ -20,6 +21,8 @@ export interface CaseParts {
   surf: number; yTop: number; zBack: number;
   /** Power supply shroud top, or 0 in a dual-chamber case. */
   shroud: number;
+  /** The power supply's middle (x and y) and its size across the back. */
+  psu: { x: number; y: number; w: number; h: number };
   fan: FanLook;
 }
 
@@ -55,9 +58,9 @@ function standing(x0: number, x1: number, y0: number, y1: number, z0: number, z1
 }
 
 /** A perforated sheet facing +z (front panels, top vents). */
-function sheet(kit: Kit, w: number, h: number, color: string, holes: { key: string; per: number; size?: number; hex?: boolean }, o: { metal?: number; rough?: number } = {}) {
+function sheet(kit: Kit, w: number, h: number, color: string, holes: { key: string; per: number; size?: number; hex?: boolean }, shape: THREE.BufferGeometry = new THREE.PlaneGeometry(w, h)) {
   const alpha = perforated(holes.key, [Math.max(1, Math.round(w * holes.per)), Math.max(1, Math.round(h * holes.per))], holes.size ?? 0.32, holes.hex ?? true);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), kit.M(color, { alphaMap: alpha, side: THREE.DoubleSide, metal: o.metal ?? 0.3, rough: o.rough ?? 0.55 }));
+  const m = new THREE.Mesh(shape, kit.M(color, { alphaMap: alpha, side: THREE.DoubleSide, rough: 0.6 }));
   // Most light passes through mesh, so it casts no shadow; a solid one darkened the whole inside.
   m.castShadow = false;
   return m;
@@ -67,14 +70,14 @@ function sheet(kit: Kit, w: number, h: number, color: string, holes: { key: stri
  * A mesh front facing +z, its dust filter behind it as real ones have: what's right behind it, the fans, shows faintly
  * and the rest of the inside doesn't. The filter is painted before the mesh (scene.ts facePanels keeps their order).
  */
-function meshFront(kit: Kit, w: number, h: number, color: string, holes: Parameters<typeof sheet>[4], o: Parameters<typeof sheet>[5] = {}) {
+function meshFront(kit: Kit, w: number, h: number, color: string, holes: Parameters<typeof sheet>[4]) {
   const g = new THREE.Group();
-  // The case's own colour with little light on it, so its holes read darker than the steel round them in any theme:
-  // metal takes hardly any of the lamps' light, and a small envI hardly any of the room's.
-  const filter = new THREE.Mesh(new THREE.PlaneGeometry(w, h), kit.M(color, { op: 0.8, side: THREE.DoubleSide, metal: 0.9, rough: 1, envI: 0.3 }));
+  // The case's own colour, much darker, so its holes read darker than the steel round them in any theme.
+  const filter = new THREE.Mesh(new THREE.PlaneGeometry(w, h), kit.M(new THREE.Color(color).multiplyScalar(0.3), { op: 0.8, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
   filter.position.z = -0.012;
-  filter.castShadow = false;
-  const mesh = sheet(kit, w, h, color, holes, o);
+  // Little light gets in through mesh and filter: without this the gaps round the front fans drew stripes on the board.
+  filter.castShadow = true;
+  const mesh = sheet(kit, w, h, color, holes);
   mesh.renderOrder = 1;
   g.add(filter, mesh);
   return g;
@@ -111,14 +114,29 @@ const RUBBER = "#141416", HOLE = "#040405", PORT_STEEL = "#9a9ca0";
 /** The grey a dark case's inside is drawn toward. */
 const INNER_LIFT = new THREE.Color("#7c7e83");
 
-/** A rubber grommet over a cable hole in a panel facing the glass or up (`n`), centred on (x, y, z), w x h across. */
+/**
+ * A rubber grommet over a cable hole in a panel facing the glass or up (`n`), centred on (x, y, z), w x h across: a rounded
+ * lip standing 2 mm proud all round, and well inside it the split rubber flaps over the dark behind the panel, so it reads
+ * as an opening and not as a flat dark tile. Each layer is a clear step in from the one over it.
+ */
 function grommet(kit: Kit, n: "-x" | "y", x: number, y: number, z: number, w: number, h: number) {
   const g = new THREE.Group();
-  const rubber = kit.M(RUBBER, { rough: 0.85 });
+  const rubber = kit.M("#2b2c2f", { rough: 0.8 });
   const hole = kit.M(HOLE, { rough: 1 });
-  // The lip stands 4 mm proud with a soft round edge; the slit in its middle shows the dark behind the panel.
-  g.add(rbox(0.008, h, w, rubber, 0, 0, 0, 0.0035));
-  g.add(rbox(0.009, h * 0.62, w - (h - h * 0.62), hole, -0.0006, 0, 0, 0.002));
+  const lip = 0.026, short = Math.min(w, h), long = Math.max(w, h), ring = roundRect(w, h, short * 0.3);
+  ring.holes.push(new THREE.Path(roundRect(w - 2 * lip, h - 2 * lip, short * 0.3 - lip * 0.7).getPoints(5)));
+  // Drawn facing +z, then turned to face -x.
+  const face = (o: THREE.BufferGeometry, m: THREE.Material) => { const p = new THREE.Mesh(o.rotateY(-Math.PI / 2), m); p.receiveShadow = true; g.add(p); };
+  face(chamferSlab(ring, 0.026, 0.008).translate(0, 0, -0.006), rubber);
+  face(new THREE.PlaneGeometry(w - lip, h - lip).translate(0, 0, 0.0045), hole);
+  // Two rows of flaps meeting along the middle, a gap between each and the next.
+  const across = short / 2 - lip - 0.006, n1 = Math.max(2, Math.round(long / 0.085)), step = (long - 2 * lip) / n1;
+  const shapes: THREE.Shape[] = [];
+  for (let i = 0; i < n1; i++) for (const s of [-1, 1]) {
+    const a0 = -long / 2 + lip + i * step + 0.003, a1 = a0 + step - 0.006, b0 = s * 0.004, b1 = s * across;
+    shapes.push(new THREE.Shape((w > h ? [[a0, b0], [a1, b0], [a1, b1], [a0, b1]] : [[b0, a0], [b1, a0], [b1, a1], [b0, a1]]).map(([p, q]) => new THREE.Vector2(p, q))));
+  }
+  face(new THREE.ShapeGeometry(shapes).translate(0, 0, 0.0085), kit.M("#1a1b1d", { rough: 0.85, side: THREE.DoubleSide }));
   if (n === "y") g.rotation.z = -Math.PI / 2;
   g.position.set(x, y, z);
   return g;
@@ -128,12 +146,12 @@ function grommet(kit: Kit, n: "-x" | "y", x: number, y: number, z: number, w: nu
 function topIo(kit: Kit, x0: number, y: number, z: number, look: string, light: boolean) {
   const io = new THREE.Group();
   const dark = kit.M(HOLE, { rough: 1 });
-  const steel = kit.M(PORT_STEEL, { metal: 0.8, rough: 0.4 });
+  const steel = kit.M(PORT_STEEL, { metal: true, rough: 0.4 });
   const plate = kit.M(light ? "#dcdcd8" : RUBBER, { rough: 0.55 });
   // A slightly sunken strip the ports sit in.
   io.add(rbox(0.82, 0.006, 0.12, plate, x0 + 0.38, y - 0.002, z, 0.003));
   // Power button: a ring and a domed cap
-  const btnMat = kit.M(look === "north" ? "#b39058" : light ? "#f4f4f2" : "#26272a", { metal: look === "north" ? 0.9 : 0.1, rough: 0.35 });
+  const btnMat = kit.M(look === "north" ? "#b39058" : light ? "#f4f4f2" : "#26272a", { metal: look === "north", rough: 0.4 });
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.012, 24), dark);
   ring.position.set(x0, y + 0.003, z);
   io.add(ring);
@@ -173,21 +191,38 @@ export function northSlats(W: number, H: number) {
 export const NORTH_GLASS_SHARE = 0.77;
 export function northGlassSplit(D: number) { return -D / 2 + D * NORTH_GLASS_SHARE; }
 
-export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
+/**
+ * How far the rear I/O stands off the motherboard, in scene units: the ATX I/O shield opening is 44.45 mm, and the
+ * board's port cover fills it. The rear fan sits beside it, as in a real case, never through it.
+ */
+export const IO_CLEARANCE = 0.48;
+
+/** Where the rear exhaust fan's centre sits across the case: beside the rear I/O, but inside the glass. */
+export function rearFanX(surf: number, caseW: number, fan: number) {
+  const half = (fan + 0.05) / 2;
+  return Math.max(surf - IO_CLEARANCE - half, -caseW / 2 + 0.06 + half);
+}
+
+/** What shows at the back: how many slots the graphics card's bracket fills, and the rear ports' top and height down the board. */
+export interface AtTheBack { slots?: number; io?: { v: number; h: number } }
+
+export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack = {}): CaseParts {
   const W = mm(c.w), H = mm(c.h), D = mm(c.d);
   const t = 0.02;
   const look = c.look ?? "generic";
   const dual = c.layout === "dual-chamber";
   const bodyColor = look === "generic" ? col.caseColor : c.color;
   const lightness = new THREE.Color(bodyColor).getHSL({ h: 0, s: 0, l: 0 }).l, light = lightness > 0.5;
-  // Painted steel is a satin paint over the metal, so it shades as paint; the O11's brushed aluminium stays metal.
-  const body = kit.M(bodyColor, { metal: look === "o11-evo" ? 0.6 : 0.04, rough: look === "o11-evo" ? 0.38 : 0.42, roughMap: look === "o11-evo" ? brushed([2, 2]) : undefined });
+  // Painted steel and the O11's anodised aluminium shade as paint, not as bare metal.
+  const body = kit.M(bodyColor, { rough: 0.5, roughMap: look === "o11-evo" ? brushed([2, 2]) : undefined });
   // Inside, a dark case's steel is drawn a step lighter than outside: lit only through the glass, a black tray swallowed
   // the light and the black card, cooler and fans sank into it; a grey one lets them stand off the wall, as the white
   // walls of a pale case do, while the panels seen from outside keep the case's own black.
   // The darker the case, the more: a black one most, a graphite one (the night theme's) a little.
-  const innerColor = "#" + new THREE.Color(bodyColor).lerp(INNER_LIFT, 0.7 * THREE.MathUtils.clamp((0.28 - lightness) / 0.16, 0, 1)).getHexString();
-  const inner = kit.M(innerColor, { metal: 0.02, rough: 0.58 });
+  // A pale case goes the other way: less light gets in than falls on the outside, so in a photo a white case's inside is a
+  // light grey with every edge in it showing, and only its outer panels are white.
+  const innerColor = "#" + new THREE.Color(bodyColor).lerp(INNER_LIFT, 0.45 * THREE.MathUtils.clamp((0.28 - lightness) / 0.16, 0, 1)).multiplyScalar(light ? 0.66 : 1).getHexString();
+  const inner = kit.M(innerColor, { rough: 0.58 });
   // Outer panels' edges are rolled, as bent steel is: wide enough to catch a line of light.
   const edgeR = t / 2 - 0.0005;
   const shell = new THREE.Group(), top = new THREE.Group(), front = new THREE.Group(), glass = new THREE.Group();
@@ -199,10 +234,35 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   // so they stop a hair inside those panels' outer faces: two colours in one plane flicker as the view turns.
   const lap = 0.004;
   shell.add(standing(W / 2 - t, W / 2, 0.05, H - t, -D / 2, D / 2, body, edgeR));
-  shell.add(span(-W / 2 + lap, W / 2 - lap, 0.05 + lap, 0.05 + t, -D / 2 + lap, D / 2 - lap, inner, 0.004));
-  shell.add(span(-W / 2 + lap, W / 2 - lap, 0.05 + lap, H - t, -D / 2 + lap, -D / 2 + t, inner, 0.004));
+  shell.add(span(-W / 2 + lap, W / 2 - lap, 0.05 + lap, 0.05 + t, -D / 2 + t - 0.002, D / 2 - lap, inner, 0.004));
+  // The power supply's place: under the shroud, or behind the board tray in a dual-chamber case.
+  const psu = dual ? { x: (surf + 0.09 + W / 2 - 0.02) / 2, y: 0.55, w: 0.78, h: 0.86 } : { x: W / 2 - 0.85, y: 0.5, w: 1.5, h: 0.82 };
+  // The back, with the openings a real one has: what's behind each shows through it, a clear step in from the steel.
+  const slotY = (i: number) => yTop - 1.58 - i * 0.2032, slotX0 = surf - 1.22, slotX1 = surf - 0.08;
+  const lastSlot = [1, 2, 3, 4, 5, 6].filter((i) => slotY(i) >= (dual ? 0.3 : 1.0)).pop() ?? 0;
+  {
+    const y0 = 0.05 + lap, y1 = H - t, wall = cutRect(W - 2 * lap, y1 - y0, 0, 0, (y0 + y1) / 2);
+    // Seen from the front, x runs the same way as the case's.
+    const hole = (x0: number, x1: number, ya: number, yb: number) => wall.holes.push(new THREE.Path(roundRect(x1 - x0, yb - ya, 0.012, (x0 + x1) / 2, (ya + yb) / 2).getPoints(3)));
+    const io = at.io ?? { v: 0.08, h: 1.5 };
+    // One opening a slot, a bar of steel between each and the next, as they're stamped
+    for (let i = 0; i <= lastSlot; i++) hole(slotX0, slotX1, slotY(i) - 0.163, slotY(i) + 0.008);
+    hole(surf - 0.36, surf - 0.004, Math.max(yTop - io.v - io.h - 0.02, slotY(0) + 0.038), Math.min(yTop - io.v + 0.02, H - t - 0.05));
+    hole(psu.x - psu.w / 2 + 0.05, psu.x + psu.w / 2 - 0.05, psu.y - psu.h / 2 + 0.05, psu.y + psu.h / 2 - 0.05);
+    if (c.fans.rear) {
+      // The rear fan's grille: a round opening with punched steel across it
+      const size = mm(c.fans.size), r = size * 0.47, x = rearFanX(surf, W, size), y = yTop - size / 2 - 0.08;
+      wall.holes.push(new THREE.Path(new THREE.Path().absarc(x, y, r, 0, Math.PI * 2, true).getPoints(40)));
+      const grille = sheet(kit, 2 * r, 2 * r, bodyColor, { key: "rear-fan", per: 12, size: 0.42 }, new THREE.CircleGeometry(r + 0.004, 40));
+      grille.position.set(x, y, -D / 2 + 0.007);
+      shell.add(grille);
+    }
+    const back = new THREE.Mesh(chamferSlab(wall, t - lap, 0.004, 6).translate(0, 0, -D / 2 + lap), body);
+    back.castShadow = back.receiveShadow = true;
+    shell.add(back);
+  }
   // Motherboard tray, with rubber grommets for the cables by the board's front edge
-  shell.add(span(surf + 0.07, surf + 0.09, 0.05 + t, H - t, -D / 2 + t, D / 2 - 0.06, inner, 0.004));
+  shell.add(span(surf + 0.07, surf + 0.09, 0.05 + t, H - t, -D / 2 + t + 0.004, D / 2 - 0.06, inner, 0.004));
   if (look === "h5-flow") {
     // The H5's wide cable cover beside the board, with the NZXT mark at its foot
     const z0 = zBack + 2.57, z1 = zBack + 3.1;
@@ -216,20 +276,24 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
     // The cutout above the board for the processor's power cable, and the one behind the processor
     shell.add(grommet(kit, "-x", surf + 0.066, yTop + 0.13, zBack + 0.35, 0.42, 0.11));
   }
-  // Expansion slot covers on the back, below the rear ports
-  const slotMat = kit.M(light ? "#e6e6e3" : "#2a2b2e", { metal: 0.6, rough: 0.45 });
-  for (let i = 1; i < 7; i++) {
-    const y = yTop - 1.58 - i * 0.2032;
-    if (y < (dual ? 0.3 : 1.0)) break;
-    shell.add(span(surf - 1.25, surf - 0.05, y - 0.17, y, -D / 2 + t, -D / 2 + t + 0.01, slotMat, 0.002));
-  }
+  // Expansion slot covers in their openings, set back a little from the steel round them
+  const slotMat = kit.M(light ? "#e6e6e3" : "#2a2b2e", { rough: 0.45 });
+  // (the card's own bracket stands in its slots' places)
+  for (let i = at.slots ?? 0; i <= lastSlot; i++) shell.add(span(slotX0 + 0.003, slotX1 - 0.003, slotY(i) - 0.16, slotY(i) + 0.005, -D / 2 + 0.0065, -D / 2 + t - 0.002, slotMat, 0));
   // Power supply shroud
   let shroud = 0;
   if (!dual) {
     shroud = 0.95;
     const shroudMat = look === "h5-flow" ? body : inner;
-    const sh = span(-W / 2 + 0.03, W / 2 - t, 0.05, shroud, -D / 2 + t, D / 2 - 0.085, shroudMat, 0.018);
-    shell.add(sh);
+    // Bent from one sheet, as a real one is: a top and a side toward the glass with a rolled edge between them, open to the
+    // back, where the power supply shows through its opening, and closed at the front.
+    const x0 = -W / 2 + 0.03, x1 = W / 2 - t, z0 = -D / 2 + t, z1 = D / 2 - 0.085, r = 0.018;
+    const bend = new THREE.Shape();
+    bend.moveTo(x0, 0.05); bend.lineTo(x0 + t, 0.05); bend.lineTo(x0 + t, shroud - t); bend.lineTo(x1, shroud - t); bend.lineTo(x1, shroud);
+    bend.lineTo(x0 + r, shroud); bend.absarc(x0 + r, shroud - r, r, Math.PI / 2, Math.PI, false); bend.closePath();
+    const sh = new THREE.Mesh(new THREE.ExtrudeGeometry(bend, { depth: z1 - z0 - 0.004, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, z0 + 0.002), shroudMat);
+    sh.castShadow = sh.receiveShadow = true;
+    shell.add(sh, span(x0 + 0.004, x1 - 0.004, 0.05, shroud - 0.004, z1 - t, z1 - 0.001, shroudMat, 0));
     // The cutout with a grommet where cables come up to the card and the board's front edge.
     shell.add(grommet(kit, "y", surf - 0.17, shroud + 0.002, D / 2 - 1.15, 0.5, 0.22));
     if (look === "h5-flow" || look === "generic") {
@@ -263,7 +327,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   // Feet
   if (look === "o11-evo") {
     // Four block feet, and the I/O module under the front corner, as in Lian Li's photos
-    const footMat = kit.M("#121214", { metal: 0.6, rough: 0.4 });
+    const footMat = kit.M("#121214", { rough: 0.4 });
     for (const fx of [-1, 1]) for (const fz of [-1, 1]) {
       const z1 = fz * (D / 2 - 0.1) - (fx > 0 && fz > 0 ? 0.3 : 0), z0 = z1 - fz * 0.9;
       shell.add(span(fx * (W / 2 - 0.1), fx * (W / 2 - 0.5), 0, 0.05, z0, z1, footMat, 0.015));
@@ -273,7 +337,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
     for (const [x0, x1] of [[-0.85, -0.78], [-0.72, -0.62], [-0.57, -0.47], [-0.4, -0.36]]) shell.add(span(W / 2 + x0, W / 2 + x1, 0.018, 0.036, D / 2 - 0.021, D / 2 - 0.017, port, 0));
   } else if (look === "north") {
     for (const [fx, fz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.05, 24), kit.M("#141416", { metal: 0.5, rough: 0.4 }));
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.05, 24), kit.M("#141416", { rough: 0.4 }));
       foot.position.set(fx * (W / 2 - 0.25), 0.025, fz * (D / 2 - 0.35));
       shell.add(foot);
     }
@@ -308,7 +372,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   if (look !== "o11-evo") {
     top.add(topIo(kit, -W / 2 + 0.3, H + 0.001, D / 2 - 0.2, look, light));
   } else {
-    top.add(span(W / 2 - 0.153, W / 2 - 0.01, H - 0.4, H - 0.05, D / 2 - 0.06, D / 2 + 0.003, kit.M("#202124", { metal: 0.6, rough: 0.35 }), 0.01));
+    top.add(span(W / 2 - 0.153, W / 2 - 0.01, H - 0.4, H - 0.05, D / 2 - 0.06, D / 2 + 0.003, kit.M("#202124", { rough: 0.35 }), 0.01));
   }
 
   // Front
@@ -382,7 +446,23 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
     : look === "north" ? plainFan("#17181a", "#1d1e20")
     : look === "o11-evo" ? { ...plainFan("#141517", "#1a1b1d"), rgb: kit.accent }
     : { ...plainFan(col.fanFrame), rgb: kit.accent };
-  return { shell, top, front, glass, surf, yTop, zBack, shroud, fan };
+  // The key stops at the glass: inside, a case is lit by what bounces about in it, evenly, and a product photo shows no
+  // hard shadow across its walls. Let in, it threw the frame's and the fans' outlines over the board as odd bright shapes.
+  // These sheets are never drawn; they only cast.
+  const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  const shade = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), unseen);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.userData.shade = true;
+    shell.add(m);
+  };
+  // Into the floor, the top and the corners, so no slit of light gets past their edges.
+  shade(0.004, H - 0.06, D - 0.012, -W / 2 + 0.024, H / 2 + 0.02, 0);
+  if (look === "o11-evo") shade(W - 0.012, H - 0.06, 0.004, 0, H / 2 + 0.02, D / 2 - 0.02);
+  // What stands inside the outer panels is set back behind them (merge3d setBack).
+  shell.traverse((o) => { if (o instanceof THREE.Mesh && o.material !== body && !o.userData.shade) setBack(o.material as THREE.Material); });
+  return { shell, top, front, glass, surf, yTop, zBack, shroud, psu, fan };
 }
 
 /** A power supply: matte black with a fan grille underneath. */
@@ -417,14 +497,13 @@ function psuAtlas() {
       g.fillStyle = "#2b2d31"; g.beginPath(); g.arc(cx, cy, R * 0.3, 0, Math.PI * 2); g.fill();
       g.strokeStyle = "#4b4e53"; g.lineWidth = 3; g.stroke();
     }
-    // Side label: a plain one with a small table, gold and white on black. Windows can't see a power supply, so nothing on it says a wattage or a grade
+    // Side label: a gold band, lines of print and a small table on black. No maker or wattage: Windows never says them.
     {
       const [x, y, w, h] = PSU_ATLAS.label;
       g.fillStyle = "#141517"; g.fillRect(x, y, w, h);
       g.strokeStyle = "#2a2b2e"; g.lineWidth = 3; g.strokeRect(x + 4, y + 4, w - 8, h - 8);
-      g.textAlign = "left"; g.textBaseline = "middle";
-      g.fillStyle = "#cfa94a"; g.font = font(800, 26, true); g.fillText("RIG POWER", x + 26, y + 58);
-      g.fillStyle = "#e7e5df"; g.font = font(800, 58); g.fillText("POWER", x + 24, y + 128); g.fillText("SUPPLY", x + 24, y + 190);
+      g.fillStyle = "#b8964a"; g.fillRect(x + 26, y + 44, 150, 12);
+      g.fillStyle = "rgba(231,229,223,0.6)"; [230, 190, 250, 160].forEach((n, k) => g.fillRect(x + 26, y + 112 + k * 26, n, 8));
       g.strokeStyle = "rgba(231,229,223,0.75)"; g.lineWidth = 2;
       g.strokeRect(x + 360, y + 100, 126, 112);
       for (let k = 1; k < 5; k++) { g.beginPath(); g.moveTo(x + 360, y + 100 + k * 22.4); g.lineTo(x + 486, y + 100 + k * 22.4); g.stroke(); }
@@ -437,7 +516,7 @@ function psuAtlas() {
       const s = g.createLinearGradient(x, y, x + w, y + h); s.addColorStop(0, "#c4c6c9"); s.addColorStop(1, "#9c9fa3");
       g.fillStyle = s; g.fillRect(x + 12, y + 12, w - 24, h - 24);
       g.fillStyle = "#2a2c30"; g.textAlign = "left"; g.textBaseline = "middle";
-      g.font = font(800, 24); g.fillText("POWER SUPPLY", x + 30, y + 42);
+      g.fillRect(x + 30, y + 32, 210, 16);
       g.font = font(600, 14); g.fillText("AC INPUT 100-240V~  10A  50-60Hz", x + 30, y + 72);
       g.strokeStyle = "#2a2c30"; g.lineWidth = 1.5; g.strokeRect(x + 30, y + 92, w - 60, 90);
       for (let k = 1; k < 3; k++) { g.beginPath(); g.moveTo(x + 30, y + 92 + k * 30); g.lineTo(x + w - 30, y + 92 + k * 30); g.stroke(); }
@@ -507,7 +586,7 @@ export function makePsu(kit: Kit, w: number, h: number, d: number, o: { fanUp?: 
   const body = new THREE.Group();
   if (onEdge) body.rotation.z = Math.PI / 2;
   g.add(body);
-  const shell = new THREE.Mesh(chamferSlab(cutRect(A, B, 0.03), d, 0.022).translate(0, 0, -d / 2), kit.M("#17181a", { metal: 0.35, rough: 0.62 }));
+  const shell = new THREE.Mesh(chamferSlab(cutRect(A, B, 0.03), d, 0.022).translate(0, 0, -d / 2), kit.M("#17181a", { rough: 0.62 }));
   shell.castShadow = shell.receiveShadow = true;
   body.add(shell);
   const e = 0.0015, R = Math.min(A, d) * 0.42;
@@ -524,12 +603,12 @@ export function makePsu(kit: Kit, w: number, h: number, d: number, o: { fanUp?: 
     q(psuDecal(A - 0.08, Math.min((A - 0.08) / 2, B - 0.08), PSU_ATLAS.front), 0, 0, 0, 0, d / 2 + e),
   ];
   const atlas = psuAtlas();
-  const printed = new THREE.Mesh(mergeGeometries(decals, false), kit.M("#ffffff", { map: atlas, bump: atlas, bumpScale: 1.2, rough: 0.6, metal: 0.25 }));
+  const printed = new THREE.Mesh(mergeGeometries(decals, false), kit.M("#ffffff", { map: atlas, bump: atlas, bumpScale: 1.2, rough: 0.6 }));
   decals.forEach((x) => x.dispose());
   printed.receiveShadow = true;
   body.add(printed);
   // The guard's raised rim and the hub, and the rear's inlet and switch, standing proud of their faces
-  const b = new Batch(), dark = kit.M("#232427", { metal: 0.5, rough: 0.5 });
+  const b = new Batch(), dark = kit.M("#232427", { rough: 0.5 });
   b.add(new THREE.TorusGeometry(R * 0.985, 0.012, 4, 48).rotateX(Math.PI / 2).translate(0, -B / 2 - 0.004, 0), dark);
   b.add(new THREE.CylinderGeometry(R * 0.28, R * 0.29, 0.012, 24, 1, true).translate(0, -B / 2 - 0.006, 0), dark);
   const rw = A - 0.08, rh = Math.min(rw / 2, B - 0.08), sx = rw / 512, sy = rh / 256;
