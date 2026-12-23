@@ -50,6 +50,8 @@ const wordOf = (f: GuideFacts) => machineWord(f.pc.kind);
 const laptop = (f: GuideFacts) => f.pc.kind === "laptop";
 const stepPc = (pc: PC) => ({ kind: pc.kind, board: pc.board, parts: pc.parts });
 const issueOf = (f: GuideFacts, re: RegExp): Issue | undefined => f.pc.issues?.find((i) => re.test(i.id) && i.severity !== "ok");
+/** Anything Rig found about a drive but its heat, which has a check of its own. The ones that only name the drive are about wear. */
+const DRIVE_BAD = /^disk-(?!hot-)/, WORN = /^disk-(?!hot-|status-|spots-|spare-|errors)/;
 /** An alert that's still going on, as the finding its steps are written for. */
 const alertOf = (f: GuideFacts, re: RegExp): Issue | undefined => {
   const a = f.pc.alerts?.find((x) => re.test(x.id));
@@ -143,8 +145,9 @@ const makeRoom = (d: DriveMap): GuideCause => cause("windows-drive-full", 70, "W
 const drive = (when?: GuideCheck["when"]): GuideCheck => ({
   id: "drive", label: "Windows' drive", needs: ["running", "today"], when,
   look: (f) => {
-    const bad = issueOf(f, /^disk-(status|errors|spots|spare|failing)/), d = systemDrive(f), slow = fromSlow(f, /^(windows-on-hdd|disk-busy)$/);
-    if (bad) return look("One needs a look", [...causesFor(f, bad, 2), ...slow]);
+    const bad = issueOf(f, DRIVE_BAD), d = systemDrive(f), slow = fromSlow(f, /^(windows-on-hdd|disk-busy)$/);
+    // Wear is for the backup and the next drive: it doesn't slow this one down, so what does goes first.
+    if (bad) return look("One needs a look", [...causesFor(f, bad, 2, WORN.test(bad.id) ? 61 : undefined), ...slow]);
     if (slow.length) return look(slow[0].id === "disk-busy" ? "Busy all the time" : "A hard drive", [...slow, ...(d && tight(d) ? [makeRoom(d)] : [])]);
     if (d && tight(d)) return look(freeText(d), [makeRoom(d)]);
     return d ? ok(freeText(d)) : quiet("Not reported");
@@ -155,7 +158,7 @@ const logged = (o: { id: string; label: string; finding: RegExp; is: (e: ReturnT
   id: o.id, label: o.label, needs: ["events"], when,
   look: (f) => {
     const n = oneEach(f.events!).filter((e) => o.is(e) && f.now - e.t < MONTH).length, i = issueOf(f, o.finding), most = o.most ?? 3;
-    if (i) return look(n ? o.says(n) : "Found in Windows' log", causesFor(f, i, most, o.found));
+    if (i) return look(n ? o.says(n) : WORN.test(i.id) || /^disk-(status|spots|spare)-/.test(i.id) ? "One needs a look" : "Found in Windows' log", causesFor(f, i, most, o.found));
     if (!n) return ok("None in 30 days");
     // Too few for a finding. The person says something is wrong, though, so more than one is followed, and a single one comes later.
     const few = causesFor(f, { id: o.as, severity: "info", title: o.title(n), body: "", action: "", go: "chat" }, n > 1 ? most : 1, n > 1 ? o.rank ?? 60 : 42).map(({ why: _w, ...c }) => ({ ...c, likely: n > 1 }));
@@ -166,7 +169,7 @@ const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times
 const blueScreens = (when?: GuideCheck["when"], found?: number) => logged({ id: "blue", label: "Blue screens", finding: /^crashes$/, is: isBlueScreen, says: (n) => `${n} in 30 days`, title: (n) => `Windows stopped with an error ${times(n)} in 30 days`, as: "crashes", rank: found ?? 84, found, most: 4 }, when);
 const hardware = (when?: GuideCheck["when"]) => logged({ id: "hardware", label: "Hardware errors", finding: /^whea-(fatal|corrected)$/, is: (e) => e.kind === "hardware", says: (n) => `${n} in 30 days`, title: (n) => `The hardware reported an error ${times(n)}`, as: "whea-fatal" }, when);
 const resets = (when?: GuideCheck["when"]) => logged({ id: "resets", label: "Graphics driver", finding: /^driver-resets$/, is: (e) => e.kind === "driver", says: (n) => `Stopped ${times(n)} in 30 days`, title: (n) => `The graphics driver stopped ${times(n)} in 30 days`, as: "driver-resets" }, when);
-const diskErrors = (when?: GuideCheck["when"]) => logged({ id: "disks", label: "Drive errors", finding: /^disk-(errors|status|spots|spare)/, is: (e) => e.kind === "disk", says: (n) => `${n} in 30 days`, title: (n) => `Windows logged a drive error ${times(n)}`, as: "disk-errors", most: 2 }, when);
+const diskErrors = (when?: GuideCheck["when"]) => logged({ id: "disks", label: "Drive errors", finding: DRIVE_BAD, is: (e) => e.kind === "disk", says: (n) => `${n} in 30 days`, title: (n) => `Windows logged a drive error ${times(n)}`, as: "disk-errors", most: 2 }, when);
 
 /** The same thing to try, by stops.ts' names and by the tables'. */
 const STOP_ABOUT: Record<string, string> = { load: "load-test", memory: "memory-test", overclock: "stock", limit: "limit", power: "lead", battery: "battery", driver: "drivers", bios: "bios", heat: "dust", sleep: "sleep" };
@@ -297,6 +300,25 @@ const hot: Guide = {
 
 const airy = (a: GuideAnswers) => a.what === "air" || a.what === "unsure";
 const hdd = (f: GuideFacts) => f.pc.drives?.find((d) => d.media === "hdd" && !d.external);
+const listen = maybe("hdd", "The hard drive may be wearing out", "A hard drive that starts to click or grind can stop working soon, whatever it says about itself.", { ...step("Listen to the hard drive", "See if the sound comes when files open or copy.", open(link("See your backup", "safety", { detail: "backup" }))), ask: "Does it come from the drive?", then: "Then copy what matters off it today, and plan on a new drive. It can stop working without another warning." });
+const WORST = ["bad", "warn", "info", "ok"];
+/** What a hard drive says about itself, in the words its own page uses. An SSD has nothing in it that makes a sound. */
+const hardDrives: GuideCheck = {
+  id: "drives", label: "Hard drives", when: (a) => a.what !== "whine",
+  look: (f, a) => {
+    const all = (f.pc.drives ?? []).filter((d) => !d.external), list = all.filter((d) => d.media === "hdd");
+    if (!all.length || (!list.length && all.some((d) => d.media === "unknown"))) return quiet("Not reported");
+    if (!list.length) return ok("None inside, so it isn't one");
+    const d = [...list].sort((x, y) => WORST.indexOf(x.health.sev) - WORST.indexOf(y.health.sev))[0], { sev, text } = d.health, model = d.detectedModel ?? d.model;
+    const own = f.pc.issues?.find((i) => DRIVE_BAD.test(i.id) && i.severity !== "ok" && (i.id.endsWith(`-${model}`) || i.id.endsWith(`-${model}#${d.disk}`)));
+    if (own || sev === "bad" || sev === "warn") return look(sev === "ok" || sev === "info" ? "Needs a look" : text, causesFor(f, own ?? { id: `disk-status-${model}`, severity: sev, title: "The hard drive needs a look", body: `${text}.`, action: "", go: "pc" }, 2, 92));
+    const logged = issueOf(f, /^disk-errors$/);
+    if (logged) return look("Errors in Windows' log", causesFor(f, logged, 2, 92));
+    if (sev === "info") return quiet("Not reported");
+    // Moved spots don't make a finding by themselves, but with a sound like this they count.
+    return text === "Healthy" ? ok(text) : a.what === "click" ? look(text, [{ ...listen, likely: true, rank: 75 }]) : quiet(text);
+  },
+};
 const loud: Guide = {
   id: "loud", say: "It's loud",
   questions: [{ id: "what", ask: "What does it sound like?", choices: [{ id: "air", say: "Rushing air" }, { id: "click", say: "Clicking, rattling or grinding" }, { id: "whine", say: "A high whine or buzz" }, { id: "unsure", say: "I'm not sure" }] }],
@@ -315,17 +337,13 @@ const loud: Guide = {
           : { ...x, step: laptop(f) ? x.step : step("Turn the fans down in the BIOS", "Look for the fan curve and pick its quiet or standard setting. Rig can restart into the BIOS and show the page in your manual.", open(link("See your BIOS", "pc", { part: "motherboard", tab: "bios" }))) })));
       },
     },
-    { id: "drives", label: "Hard drives", when: (a) => a.what !== "whine", look: (f) => {
-      const bad = issueOf(f, /^disk-(status|errors|spots|spare)/);
-      if (bad) return look("One needs a look", causesFor(f, bad, 2, 92));
-      return hdd(f) ? ok("Healthy") : ok("None inside, so it isn't one");
-    } },
+    hardDrives,
   ],
   also: (f, a) => [
     ...(a.what === "click" ? [
       ...(laptop(f) ? [] : [maybe("cable", "Something may be touching a fan", "A loose cable against the blades ticks or rattles, and it's the most common cause.", step("Look for a cable in a fan", "Turn it off, unplug it and open the side. Tuck away anything near a fan, and turn each fan with a finger to feel for a rub."))]),
-      ...(hdd(f) ? [maybe("hdd", "The hard drive may be wearing out", "A hard drive that starts to click or grind can stop working soon, whatever it says about itself.", { ...step("Listen to the hard drive", "See if the sound comes when files open or copy.", open(link("See your backup", "safety", { detail: "backup" }))), ask: "Does it come from the drive?", then: "Then copy what matters off it today, and plan on a new drive. It can stop working without another warning." })] : []),
-      maybe("bearing", "A fan's bearing may be worn", "It grinds or rattles, often only at some speeds.", laptop(f) ? { ...step("Listen to the fan", "See if the sound follows its speed, up when it works hard and down when it rests."), ask: "Does it follow the fan?", then: "Then the fan is worn. A repair shop can swap it." } : { ask: "Did stopping one end it?", then: "Then that fan is worn. Any case fan of the same size does.", ...step("Find which fan it is", "With the side open and the PC on, stop each case fan for a second by pressing its middle.", open(link("See what fits", "upgrades"))) }),
+      ...(hdd(f) ? [listen] : []),
+      maybe("bearing", "A fan's bearing may be worn", "It grinds or rattles, often only at some speeds.", laptop(f) ? { ...step("Listen to the fan", "See if the sound follows its speed, up when it works hard and down when it rests."), ask: "Does it follow the fan?", then: "Then the fan is worn. A repair shop can swap it." } : { ask: "Does one feel rough or grind?", then: "Then that fan is worn. Any case fan of the same size does.", ...step("Find which fan it is", "Turn it off and unplug it, then open the side and spin each fan by hand. A worn one feels rough, grinds or stops short.", open(link("See what fits", "upgrades"))) }),
     ] : []),
     ...(a.what === "whine" ? [
       maybe("coil", "It's likely coil whine", "Parts that carry a lot of power can sing at high frame rates. It's harmless.", step("Cap the frame rate", "Set the game's limit to your screen's refresh rate, menus included. The whine gets lower or goes away.")),
@@ -477,10 +495,11 @@ const sleep: Guide = {
       return look(`${top.name}, ${often}`, [cause("waker", 80, `${top.name} wakes it`, why, step("See what can wake it", "Rig lists every device that may, with a switch for each.", open(link("See sleep and wake", "sleep"))))]);
     } },
     { id: "timers", label: "Wake timers", needs: ["sleep"], when: (a) => a.what === "wakes", look: (f) => {
-      const v = f.sleep!, on = !!v.timerSetting && (v.timerSetting.ac !== "off" || (laptop(f) && v.timerSetting.dc !== "off"));
+      const v = f.sleep!, set = v.timerSetting, off = !!set && set.ac === "off" && (!laptop(f) || set.dc === "off");
       if (v.missing.includes("timers")) return quiet("Windows didn't say");
-      if (!on) return ok(v.timerSetting ? "Off" : "None set");
-      if (!v.timers.length) return ok("On, none set");
+      if (off) return ok("Off");
+      // With the setting unread, a timer that's set counts: it may well wake it.
+      if (!v.timers.length) return ok(set ? "On, none set" : "None set");
       return look(`${v.timers.length} set`, [cause("timers", 75, v.timers.length === 1 ? `${v.timers[0].name} is set to wake it` : `${v.timers.length} timers are set to wake it`, "Updates and scheduled jobs use them to run at night.", timersOff(f))]);
     } },
     { id: "can", label: "Devices that can wake it", needs: ["sleep"], when: (a) => a.what === "wakes", look: (f) => {

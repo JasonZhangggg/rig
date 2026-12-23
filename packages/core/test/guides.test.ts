@@ -2,8 +2,8 @@
 // the PC says; what Rig reads puts the likely cause first; and nothing asks an AI before the end.
 import { describe, expect, it } from "vitest";
 import {
-  cleanEvents, checkStep, checksDone, GUIDE_QUESTIONS, GUIDE_TRIES, guideCauses, guideFound, guideOf, guideNeeds, guideQuestion, guideRows, GUIDES, helperStep, nextQuestion, oneEach, PROBLEMS,
-  type Guide, type GuideAnswers, type GuideCause, type GuideChoice, type GuideFacts, type NetworkReading, type PC, type RawEvent, type SleepWakeView,
+  cleanEvents, checkStep, checksDone, driveHealth, GUIDE_QUESTIONS, GUIDE_TRIES, guideCauses, guideFound, guideOf, guideNeeds, guideQuestion, guideRows, GUIDES, helperStep, nextQuestion, oneEach, PROBLEMS,
+  type Disk, type Guide, type GuideAnswers, type GuideCause, type GuideChoice, type GuideFacts, type Issue, type NetworkReading, type PC, type RawEvent, type SleepWakeView,
 } from "../src";
 import { DemoClient } from "../src/demo";
 
@@ -106,6 +106,66 @@ describe("what's wrong", () => {
     expect(c.title).toMatch(/I225-V wakes it$/);
     const name = (c.step.do as { step: { op: { device: string } } }).step.op.device;
     expect((f.sleep as SleepWakeView).devices.map((d) => d.name)).toContain(name);
+  });
+
+  // "Healthy" has to come from the drive, whatever finding there is or isn't.
+  it("gives a hard drive's own health to someone who hears clicking, never a guess", async () => {
+    const f = await factsOf("demo-atlas"), g = guideOf("loud")!, a = { what: "click" };
+    const disk = (d: Partial<Disk>): Disk => ({ model: "ST2000DM008-2FR102", sizeGb: 2000, media: "hdd", number: 3, ...d });
+    /** The guide on a PC with only this hard drive beside its own SSD, with what Rig finds about it. */
+    const hear = (d: Disk, issues: Issue[] = []) => {
+      const facts = { ...f, pc: { ...f.pc, issues, drives: [...f.pc.drives!.filter((x) => x.media !== "hdd"), { model: d.model, disk: d.number, media: d.media, sizeGb: d.sizeGb, volumes: ["D:"], system: false, fills: [], unknown: [], health: driveHealth(d) }] } };
+      return { row: guideRows(g, facts, a).find((r) => r.id === "drives")!, causes: guideCauses(g, facts, a) };
+    };
+    const found = (id: string, title: string): Issue => ({ id, severity: "bad", part: "ssd", title, body: "Back up what matters.", action: "", go: "pc" });
+
+    expect(hear(disk({ status: "healthy" })).row).toMatchObject({ state: "ok", says: "Healthy" });
+    expect(hear(disk({})).row).toMatchObject({ state: "quiet", says: "Not reported" });
+    // Moved spots with a few failed reads: no finding yet, but not something to call healthy either.
+    const watched = hear(disk({ status: "healthy", badSpots: { moved: 60, waiting: 0, unreadable: 0, failedReads: 3 } }));
+    expect(watched.row).toMatchObject({ state: "look", says: "Keep an eye on it" });
+    expect([watched.causes[0].id, watched.causes[0].likely]).toEqual(["hdd", true]);
+    // Wearing out, by the finding Rig has for it.
+    const worn = hear(disk({ status: "healthy", healthPercent: 8 }), [found("disk-ST2000DM008-2FR102", "The Seagate is wearing out")]);
+    expect(worn.row).toMatchObject({ state: "look", says: "Nearly worn out" });
+    expect(worn.causes[0].title).toBe("The Seagate is wearing out");
+    expect(hear(disk({ status: "unhealthy" }), [found("disk-status-ST2000DM008-2FR102", "Windows says the Seagate is failing")]).row).toMatchObject({ state: "look", says: "Windows says it's failing" });
+    // Errors it couldn't fix have no finding of their own.
+    expect(hear(disk({ errors: 4 })).causes[0].title).toBe("The hard drive needs a look");
+    // An SSD makes no sound, so one that's wearing out isn't what they hear.
+    const ssd = { ...f, pc: { ...f.pc, drives: f.pc.drives!.filter((d) => d.media !== "hdd"), issues: [found("disk-Samsung SSD 990 PRO 2TB", "The Samsung is wearing out")] } };
+    expect(guideRows(g, ssd, a).find((r) => r.id === "drives")).toMatchObject({ state: "ok", says: "None inside, so it isn't one" });
+    expect(guideRows(g, { ...ssd, pc: { ...ssd.pc, drives: undefined } }, a).find((r) => r.id === "drives")).toMatchObject({ state: "quiet", says: "Not reported" });
+  });
+
+  it("counts a drive that's wearing out when it's slow, freezes or a game stutters, after what slows it down now", async () => {
+    const f = await factsOf("demo-atlas"), worn: Issue = { id: `disk-${f.pc.drives![0].model}`, severity: "warn", part: "ssd", title: "The drive is wearing out", body: "It reports 12% of its life left.", action: "", go: "upgrades" };
+    const facts = { ...f, pc: { ...f.pc, issues: [worn] } };
+    for (const [id, a] of [["slow", { when: "always" }], ["freezes", { what: "moment" }], ["games", { what: "stutter", which: "other" }]] as const) {
+      expect(guideRows(guideOf(id)!, facts, a).find((r) => r.id === "drive"), id).toMatchObject({ state: "look", says: "One needs a look" });
+      expect(guideCauses(guideOf(id)!, facts, a).some((c) => c.title === worn.title), id).toBe(true);
+    }
+    // Its heat is another check's to say.
+    const hot = { ...f, pc: { ...f.pc, issues: [{ ...worn, id: `disk-hot-${f.pc.drives![0].model}` }] } };
+    expect(guideRows(guideOf("slow")!, hot, { when: "always" }).find((r) => r.id === "drive")!.says).not.toBe("One needs a look");
+  });
+
+  it("says a wake timer is set even when Windows didn't say whether timers are on", async () => {
+    const f = await factsOf("demo-atlas"), v = f.sleep as SleepWakeView, timer = { ...v.timers[0], name: "Windows Update" };
+    const see = (x: Partial<SleepWakeView>) => { const facts = { ...f, sleep: { ...v, wakes: [], ...x } }; return { says: guideRows(guideOf("sleep")!, facts, { what: "wakes" }).find((r) => r.id === "timers")!, causes: guideCauses(guideOf("sleep")!, facts, { what: "wakes" }) }; };
+    const set = see({ timers: [timer], timerSetting: undefined });
+    expect(set.says).toMatchObject({ state: "look", says: "1 set" });
+    expect(set.causes.find((c) => c.id === "timers")).toMatchObject({ likely: true, title: "Windows Update is set to wake it" });
+    expect(see({ timers: [], timerSetting: undefined }).says).toMatchObject({ state: "ok", says: "None set" });
+    expect(see({ timers: [timer], timerSetting: { ac: "off", dc: "off" } }).says).toMatchObject({ state: "ok", says: "Off" });
+  });
+
+  it("has nobody reach into a desktop that's running", async () => {
+    const f = await factsOf("demo-atlas");
+    for (const c of guideCauses(guideOf("loud")!, f, { what: "click" }).filter((x) => /fan/.test(x.step.title))) {
+      expect(c.step.detail).toMatch(/^Turn it off(,| and) unplug it/);
+      expect(c.step.detail).not.toMatch(/PC on|pressing/);
+    }
   });
 
   it("doesn't blame Secure Boot for a game that has run here before", async () => {
