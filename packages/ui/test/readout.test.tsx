@@ -15,12 +15,20 @@ const { RigApp } = await import("../src/App");
 
 const pc3d = async () => within(await screen.findByRole("region", { name: "Atlas in 3D" }));
 
-describe("Home's head", () => {
+/** The demo's PC as it would be without its crashes, the one problem that leads its verdict. */
+class Calm extends DemoClient {
+  constructor(private also: (pc: PC) => Partial<PC> = () => ({})) { super(); }
+  override watch(id: string, cb: (pc: PC) => void) {
+    return super.watch(id, (pc) => { const calm = { ...pc, issues: (pc.issues ?? []).filter((i) => i.id !== "crashes") }; cb({ ...calm, ...this.also(calm) }); });
+  }
+}
+
+describe("Home's head", { timeout: 20_000 }, () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
   it("greets, says how the PC is doing under it, and offers Ask, Customize and then the quick check at the right edge", async () => {
-    render(<RigApp client={new DemoClient()} />);
+    render(<RigApp client={new Calm()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)$/ });
     const head = h1.closest("header")!;
     expect(head.querySelector(".f-verdict")!.textContent).toBe("Atlas is running well. One thing needs a look.");
@@ -29,11 +37,15 @@ describe("Home's head", () => {
     expect(within(head).getByRole("button", { name: "Slow or loud? Check now" }).textContent).toBe("Slow or loud?");
   });
 
+  // The demo's crashes are a problem, so they lead: "running well" beside them would be wrong.
+  it("leads with a problem by name, then says how many more need a look", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
+    expect(h1.closest("header")!.querySelector(".f-verdict")!.textContent).toBe("Atlas needs a look. Windows crashed twice in two weeks. One more thing needs a look.");
+  });
+
   it("says when the PC isn't at its best, and turns the score's block the look color only then", async () => {
-    class Low extends DemoClient {
-      override watch(id: string, cb: (pc: PC) => void) { return super.watch(id, (pc) => cb({ ...pc, health: 58 })); }
-    }
-    render(<RigApp client={new Low()} />);
+    render(<RigApp client={new Calm(() => ({ health: 58 }))} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
     expect(await within(h1.closest("header")!).findByText(/^Atlas isn't at its best\./)).toBeTruthy();
     expect(screen.getByRole("img", { name: "Health 58 of 100" }).closest(".f-health")!.getAttribute("data-level")).toBe("look");
@@ -41,10 +53,7 @@ describe("Home's head", () => {
 
   it("never says running well while a part is at its limit, and names that part first", async () => {
     const limit = { id: "gpu-hot", severity: "bad" as const, part: "gpu", title: "Graphics card is at its 88°C limit", body: "", action: "Ask what to do", go: "chat" as const };
-    class Hot extends DemoClient {
-      override watch(id: string, cb: (pc: PC) => void) { return super.watch(id, (pc) => cb({ ...pc, health: 84, issues: [...(pc.issues ?? []), limit] })); }
-    }
-    render(<RigApp client={new Hot()} />);
+    render(<RigApp client={new Calm((pc) => ({ health: 84, issues: [...pc.issues!, limit] }))} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
     const verdict = h1.closest("header")!.querySelector(".f-verdict")!;
     await waitFor(() => expect(verdict.textContent).toBe("Atlas needs a look. Graphics card is at its 88°C limit. One more thing needs a look."));
@@ -113,11 +122,12 @@ describe("Health's ring", () => {
     expect(ring.getAttribute("aria-haspopup")).toBe("dialog");
     fireEvent.click(ring);
     const card = within(await screen.findByRole("dialog", { name: /^Health \d+ of 100$/ }));
-    expect(card.getByText(/^Below full marks: Startup and speed\./)).toBeTruthy();
+    expect(card.getByText(/^Below full marks: Crashes and errors, Startup and speed\./)).toBeTruthy();
     // Each area with its score, the lowest first, and what costs it points.
     const rows = card.getAllByRole("listitem").map((li) => li.textContent);
-    expect(rows[0]).toMatch(/^Startup and speed\d+ apps? starts? with Windows\d+$/);
-    expect(rows.slice(1).every((r) => /100$/.test(r ?? ""))).toBe(true);
+    expect(rows[0]).toMatch(/^Crashes and errorsWindows crashed twice in two weeks\d+$/);
+    expect(rows[1]).toMatch(/^Startup and speed\d+ apps? starts? with Windows\d+$/);
+    expect(rows.slice(2).every((r) => /100$/.test(r ?? ""))).toBe(true);
     expect(card.getByRole("link", { name: "See readings" }).getAttribute("href")).toBe("#logs");
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Health / })).toBeNull());

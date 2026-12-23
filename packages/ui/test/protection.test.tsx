@@ -55,7 +55,8 @@ describe("the card that turns a protection off", () => {
     expect(screen.queryByText("Claude didn't say what this does.")).toBeNull();
     expect(screen.queryByText("Claude says")).toBeNull();
     expect(screen.getByText("Turns Windows Firewall on public networks off for 15 minutes, then back on by itself.")).toBeTruthy();
-    expect(screen.getByText("What it does")).toBeTruthy();
+    // The card marks a sentence that is the AI's own; this one is Rig's.
+    expect(screen.queryByText(/the AI's words/)).toBeNull();
   });
 
   it("says it is back on once it was turned back on from the card, with no countdown left", () => {

@@ -6,10 +6,6 @@ import { setStopKeys, useComputer } from "../computer";
 import { AdminReadCard } from "../pages/chat/AdminReadCard";
 import { DrivingBar, PermissionCard, promptTitle } from "../pages/chat/PermissionCard";
 
-/** A longer answer than this says it's done, when Rig isn't in front. */
-
-
-
 /** Everything an answer can't go on without: the cards about apps, and a look with admin rights. */
 function useWaits(): { prompts: Prompt[]; reads: AdminReadAsk[]; chatId: string } {
   const { s } = useComputer();

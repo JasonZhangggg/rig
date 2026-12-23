@@ -895,6 +895,9 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       const inPlace = (list: ChatMessage[], f: (m: ChatMessage) => ChatMessage) => list.map((m) => (m.id === reply.id ? f(m) : m));
       const edit = (f: (m: ChatMessage) => ChatMessage) => !ab.signal.aborted && setData((d) => (d.away?.chat.some((m) => m.id === reply.id)
         ? { ...d, away: { ...d.away, chat: inPlace(d.away.chat, f) } } : { ...d, chat: inPlace(d.chat, f) }));
+      // Kept beside the message: the state it's written to may not be read back before the answer ends.
+      let failed = false;
+      const fail = (words: string) => { failed = true; edit((m) => ({ ...m, error: words })); };
       client.chat(pcId, history, (e) => {
         if (e.type === "text") edit((m) => ({ ...m, text: m.text + e.text }));
         else if (e.type === "activity") edit((m) => {
@@ -917,9 +920,9 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         else if (e.type === "watch") edit((m) => ({ ...m, watch: { id: e.watch.id, label: e.watch.label, mode: e.watch.mode, ...(e.error ? { error: e.error } : {}) } }));
         else if (e.type === "adminRead") edit((m) => ({ ...m, adminReads: [...(m.adminReads ?? []).filter((a) => a.id !== e.ask.id), e.ask] }));
         else if (e.type === "seal") edit((m) => ({ ...m, seal: e.seal }));
-        else if (e.type === "error") edit((m) => ({ ...m, error: e.message }));
+        else if (e.type === "error") fail(e.message);
       }, ab.signal)
-        .catch((err: unknown) => edit((m) => ({ ...m, error: err instanceof AiUnavailable ? aiUnavailable(err) : `Rig couldn't answer just now. ${err instanceof Error ? err.message : ""} Check your internet connection and try again.`.replace(/\s+/g, " ").trim() })))
+        .catch((err: unknown) => fail(err instanceof AiUnavailable ? aiUnavailable(err) : `Rig couldn't answer just now. ${err instanceof Error ? err.message : ""} Check your internet connection and try again.`.replace(/\s+/g, " ").trim()))
         .finally(() => {
           if (ab.signal.aborted) return;
           const worked = Date.now() - began;
@@ -932,8 +935,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           // An answer that took a while says it's done, for a person who went elsewhere meanwhile.
           const said = home?.chat.find((m) => m.id === reply.id);
           if (home && said && worked > TELL_AFTER_MS) host.tell?.({
-            title: said.error ? "Rig couldn't finish its answer" : "Rig answered your question",
-            body: said.error ? "Open Ask to try again." : said.proposal || said.plan ? "It suggests a change for you to look over." : chatTitle(home.chat),
+            title: failed ? "Rig couldn't finish its answer" : "Rig answered your question",
+            body: failed ? "Open Ask to try again." : said.proposal || said.plan ? "It suggests a change for you to look over." : chatTitle(home.chat),
           });
         });
       if (onAsk) requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));

@@ -2,8 +2,8 @@
 :root { --link: color-mix(in srgb, var(--accent) 86%, var(--text)); }
 
 /* The chat is the window's height at least, so the message box sits at the same place in a short chat as in a long
-   one. The shell leaves 60px under a page, which this one takes back. */
-.page.chat-page { --chat-col: 760px; max-width: none; min-height: 100dvh; margin-bottom: -60px; gap: 0; position: relative; }
+   one. The shell leaves 56px under a page, which this one takes back. */
+.page.chat-page { --chat-col: 760px; max-width: none; min-height: 100dvh; margin-bottom: -56px; gap: 0; position: relative; }
 .chat-main { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: var(--chat-col); margin: 0 auto; }
 
 /* ---------- Top bar: the page name, past chats and a new one, on one line ---------- */

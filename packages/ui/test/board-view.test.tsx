@@ -547,7 +547,9 @@ describe("The motherboard on My PC", () => {
     fireEvent.click(how[0]);
     const step = await screen.findByText("Open Settings, then Security, then Secure Boot.", undefined, { timeout: 4000 });
     const answer = within(step.closest(".msg")! as HTMLElement);
-    expect(answer.getByText(/Your board's manual puts it under Settings, Security \(page 2\)\./)).toBeTruthy();
+    // The page it names opens from the sentence itself.
+    const page = answer.getByRole("button", { name: "page 2" });
+    expect(page.closest("p")!.textContent).toContain("Your board's manual puts it under Settings, Security (page 2).");
     expect(answer.getByText("Set Secure Boot to Enabled.")).toBeTruthy();
     expect(await answer.findByRole("button", { name: "Restart into BIOS…" }, { timeout: 4000 })).toBeTruthy();
     expect(answer.queryByText(/firmware setup/i)).toBeNull();

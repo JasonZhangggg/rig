@@ -77,6 +77,9 @@ describe("Is it my PC or my internet?", () => {
     const c = new DemoClient();
     c.chatStore = kvChats(memoryKV());
     c.conversation = () => [];
+    // What Rig found comes first, two at most, so this PC has one thing found and room for the everyday ones.
+    const watch = c.watch.bind(c);
+    c.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, issues: pc.issues?.filter((i) => i.id !== "crashes") }));
     render(<RigApp client={c} />);
     await screen.findByText(/Things to look at/i);
     await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });

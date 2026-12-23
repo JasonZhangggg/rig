@@ -15,6 +15,14 @@
 @media (min-width: 761px) {
   :root[data-locked]:has(.detail-scrim:not([data-closing])):not(:has(.scrim:not(.detail-scrim, [data-closing]))) { background: var(--surface); }
 }
+/* A note that comes up while it's open sits over the dimmed page beside it, not over its title or its buttons. A dialog in
+   front of it puts the note back at the top (components.css), clear of that dialog. */
+@media (min-width: 761px) {
+  body:has(.detail-scrim:not([data-closing])):not(:has(.scrim:not(.detail-scrim, [data-closing]))) .toast {
+    --beside: calc(100vw - min(520px, 100vw - 64px));
+    top: auto; bottom: max(24px, env(safe-area-inset-bottom, 0px)); left: calc(var(--beside) / 2); max-width: min(560px, var(--beside) - 32px);
+  }
+}
 /* A change's card in it: a tinted card on the sheet's white, not white on white. */
 .detail-body .proposal { background: var(--surface-2); }
 @keyframes detail-in { from { transform: translateX(32px); opacity: 0; } }

@@ -12,8 +12,7 @@ type Host = NonNullable<Parameters<typeof RigApp>[0]["host"]>;
 const go = async (hash: string) => act(async () => { location.hash = hash; window.dispatchEvent(new HashChangeEvent("hashchange")); });
 const LONG = { timeout: 10_000 };
 
-async function start(host?: Host) {
-  const client = new DemoClient();
+async function start(host?: Host, client = new DemoClient()) {
   render(<RigApp client={client} host={host} />);
   await screen.findByText(/Things to look at/i, {}, LONG);
   await go("chat");
@@ -26,7 +25,7 @@ function ask(box: HTMLElement, q: string) {
 const corner = () => screen.queryByRole("complementary", { name: "Rig is waiting for you" });
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); DemoClient.pace = 0.05; });
-afterEach(() => { cleanup(); DemoClient.pace = 1; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); DemoClient.pace = 1; });
 
 it("brings Rig's question to another page, counts it on Ask, and carries on from there", async () => {
   const { box } = await start();
@@ -47,8 +46,10 @@ it("brings Rig's question to another page, counts it on Ask, and carries on from
   expect(within(corner()!).getByText("Rig is using Settings.")).toBeTruthy();
   fireEvent.click(within(step).getByRole("button", { name: "Allow once" }));
   await waitFor(() => expect(corner()).toBeNull(), LONG);
-  expect(screen.getByRole("link", { name: "Ask" })).toBeTruthy();
+  // The count goes, and once the answer is done Ask says so until they look.
+  expect(await screen.findByRole("link", { name: "Ask, Rig answered" }, LONG)).toBeTruthy();
   await go("chat");
+  expect(screen.getByRole("link", { name: "Ask" })).toBeTruthy();
   expect(await screen.findByText(/Switched "Night light" in Settings, Off to On/)).toBeTruthy();
 }, 40_000);
 
@@ -81,6 +82,26 @@ it("tells Windows once for each question, and holds one key to stop Rig only whi
   expect(screen.queryByText(/Backspace stops it/)).toBeNull();
 }, 40_000);
 
+it("says a long answer couldn't be finished, not that it's ready", async () => {
+  const tell = vi.fn();
+  let fail = () => {}, done = () => {};
+  class Slow extends DemoClient {
+    override chat() { return new Promise<void>((ok, no) => { done = ok; fail = () => no(new Error("The line dropped.")); }); }
+  }
+  const { box } = await start({ tell } as Host, new Slow());
+  const from = Date.now(), clock = vi.spyOn(Date, "now");
+  const after30s = async (end: () => void) => { clock.mockReturnValue(from + 30_000); await act(async () => end()); clock.mockReturnValue(from); };
+  clock.mockReturnValue(from);
+  ask(box, "Why is it slow?");
+  await screen.findByRole("button", { name: "Stop answering" });
+  await after30s(() => fail());
+  expect(tell.mock.calls).toEqual([[{ title: "Rig couldn't finish its answer", body: "Open Ask to try again." }]]);
+  ask(await screen.findByRole("textbox", { name: "Message" }), "And now?");
+  await screen.findByRole("button", { name: "Stop answering" });
+  await after30s(() => done());
+  expect(tell.mock.calls[1][0].title).toBe("Rig answered your question");
+}, 40_000);
+
 it("lets someone who said no by mistake be asked again", async () => {
   const { client, box } = await start();
   ask(box, "Turn on night light");
@@ -99,8 +120,8 @@ it("a download says how far it is, and Cancel keeps nothing", async () => {
   DemoClient.pace = 0.4;
   const { box } = await start();
   ask(box, demoDownloadCard.ask);
-  fireEvent.click(await screen.findByRole("button", { name: "Show what runs" }, LONG));
-  const apply = await screen.findByRole("button", { name: "Apply" });
+  fireEvent.click(await screen.findByRole("button", { name: "Review" }, LONG));
+  const apply = await screen.findByRole("button", { name: "Download" });
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
   await waitFor(() => expect(screen.getByRole("progressbar", { name: "Download" }).getAttribute("aria-valuenow")).toBeTruthy(), LONG);
