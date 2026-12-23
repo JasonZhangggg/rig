@@ -5,9 +5,10 @@
 .ap-note { margin: 10px 0 0; font-size: 12px; }
 .ap-list { padding: 4px 20px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 /* The list's room while winget answers, and kept after, so the tiles under it stay where they are. */
-.ap-updates[data-waited] { min-height: 398px; }
-.ap-room { height: 336px; box-sizing: border-box; padding-block: 4px; }
-.ap-room > .ph-line { --w: 46%; display: block; margin: 0; height: 45px; background-clip: content-box; padding-block: 17px; box-sizing: border-box; }
+.ap-updates[data-waited] { min-height: 415px; }
+.ap-room { height: 347px; box-sizing: border-box; padding-block: 4px; }
+.ap-room > i { display: flex; align-items: center; height: 44px; border-bottom: 1px solid var(--hair); }
+.ap-room span { width: 180px; height: 10px; margin-left: 32px; border-radius: 5px; background: var(--hair); }
 .ap-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
 .ap-acts .btn.primary, .ap-acts .btn:last-child { margin-left: auto; }
 .ap-card { margin-top: 12px; }

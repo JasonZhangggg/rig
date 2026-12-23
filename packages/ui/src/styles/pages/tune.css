@@ -48,7 +48,7 @@
    switch them, then a slider per setting with now → picked and a preview. */
 .km { display: grid; gap: 26px; }
 /* About as tall as it is once read, so the settings under it stay put. */
-.km.is-reading { min-height: 560px; align-content: start; }
+.km.is-reading .km-card { height: 479px; box-sizing: border-box; align-content: start; }
 .km-card { display: grid; gap: 12px; padding: 16px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .km-card.km-sliders { gap: 0; padding-block: 6px; }
 .km-why { display: block; color: var(--text-2); }
@@ -79,6 +79,7 @@
 @container page (max-width: 728px) {
   .km-row, .km-slide { grid-template-columns: minmax(0, 1fr) auto; }
   .km-track, .km-preview, .km-go:not(:empty) { grid-column: 1 / -1; }
+  .km-preview:empty { display: none; }
   .km-go { justify-content: flex-start; }
   /* A switch's row wraps what doesn't fit, so its long words never print over its name. */
   .km-row:has(> .km-one) { display: flex; flex-wrap: wrap; justify-content: space-between; }

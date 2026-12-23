@@ -2,9 +2,9 @@
    A headline, then one white card with a hairline between rows. The whole row is the button; its state stands at its
    end, before the chevron. Tiles are Safety's (pages/security.css). */
 .lr-sec { min-width: 0; }
-.lr-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.lr-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; min-height: 28px; margin-bottom: 8px; }
 .lr-top .mt-h { margin: 0; }
-.lr-line { margin: -6px 0 12px; max-width: 72ch; color: var(--text-2); font-size: 14px; }
+.lr-line { margin: -4px 0 12px; max-width: 72ch; color: var(--text-2); font-size: 14px; }
 .lr-rows { list-style: none; margin: 0; padding: 0; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .lr-rows > li { display: flex; align-items: center; }
 .lr-rows > li + li { border-top: 1px solid var(--hair); }
@@ -37,3 +37,6 @@ button.lr-row:active { background: var(--sel); }
   .lr-row { padding-left: 16px; }
   .lr-cut { white-space: normal; }
 }
+
+/* Four tiles go two by two where three would fit, so none is left alone on a line. */
+@container page (max-width: 860px) { .safety-tiles.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

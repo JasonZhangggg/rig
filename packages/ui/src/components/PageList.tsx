@@ -69,7 +69,7 @@ export interface PageTile { id: string; label: string; value: ReactNode; look?: 
 /** Everything else, as one card of tiles: a name and its state in a few words. */
 export function PageTiles({ label, tiles }: { label: string; tiles: PageTile[] }) {
   return (
-    <ul className="safety-tiles" aria-label={label}>
+    <ul className={tiles.length === 4 ? "safety-tiles is-four" : "safety-tiles"} aria-label={label}>
       {tiles.map((t) => (
         <li key={t.id}>
           <button type="button" aria-haspopup={t.goes ? undefined : "dialog"} onClick={t.onOpen}>

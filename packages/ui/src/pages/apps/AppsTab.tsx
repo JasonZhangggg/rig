@@ -260,7 +260,7 @@ function AppUpdates({ from, read, can }: { from: Read<AppUpdatesReply>; read: Ap
         {read && <CheckAgain read={from} onPress={() => { setPicked(null); close(); }} />}
       </div>
       {(from.state === "reading" || big.length > 0) && <p className="lr-line" role={from.state === "reading" ? "status" : undefined}>{big.length > 0 ? `${big.length === 1 ? "1 is a big jump, so it isn't" : `${big.length} are big jumps, so they aren't`} ticked. The app may look or work differently after.` : "Windows' App Installer is asking each app's maker. It can take a minute."}</p>}
-      {from.state === "reading" && <div className="ap-list ap-room" aria-hidden="true">{Array.from({ length: FIRST }, (_, i) => <i key={i} className="ph-line" />)}</div>}
+      {from.state === "reading" && <div className="ap-list ap-room" aria-hidden="true">{Array.from({ length: FIRST }, (_, i) => <i key={i}><span /></i>)}</div>}
       <ReadFailed read={from} what="the app updates" said />
       {from.state === "read" && from.value.kind === "unsupported" && <p className="muted ap-line">Update Rig to see app updates here. Settings, Updates has the newest version.</p>}
       {apps.length > 0 && (

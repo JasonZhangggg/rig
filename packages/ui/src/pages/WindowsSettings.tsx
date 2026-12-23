@@ -272,7 +272,8 @@ function SetSheet({ row, first, made, s, word, onClose }: { row: SetRow; first: 
       line={!s.read ? undefined : `${first.todo.length ? `${first.todo.length} to change, each on its own. Not now skips just that one.` : `Everything in it is set on this ${word}.`}${left}`}
       actions={made.length > 0 && s.canSet ? <button type="button" className="btn" aria-label={busy ? undefined : `Undo ${row.set.title}`} disabled={busy} onClick={() => void undo()}>{busy ? "Undoing…" : made.length === 1 ? "Undo it" : `Undo all ${made.length}`}</button> : undefined}>
       {!s.canSet ? <><ul className="ws-names">{first.todo.map((x) => <li key={x.id}>{recipeDoes(x)}</li>)}</ul><Elsewhere s={s} /></>
-        : s.read && first.todo.length > 0 && <SetCards steps={first.todo} label={row.set.title} why={setWhy(row.set)} titleOf={(st) => recipeDoes(st).replace(/\.$/, "")} tidy onClose={onClose} onChanged={s.from.again} />}
+        : !s.read ? <p className="muted">Rig reads what they're set to now first.{s.from.state === "failed" ? " That didn't work this time, so close this and try again." : ""}</p>
+        : first.todo.length > 0 && <SetCards steps={first.todo} label={row.set.title} why={setWhy(row.set)} titleOf={(st) => recipeDoes(st).replace(/\.$/, "")} tidy onClose={onClose} onChanged={s.from.again} />}
     </DetailSheet>
   );
 }
