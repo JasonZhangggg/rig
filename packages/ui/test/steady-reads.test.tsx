@@ -54,16 +54,17 @@ describe("coming back to a page", () => {
   it("shows what it read before at once, all of it, and the new answer once it comes", async () => {
     const client = await open("devices");
     await heading("Drivers");
-    await screen.findByText("Rig only uses drivers Windows already has. It never downloads one.");
-    const before = main();
+    await screen.findByText("Older versions Windows keeps");
+    // "Check again" says it's checking while the new answer comes; everything else is as it was.
+    const shown = () => main().replace("Checking…", "Check again"), before = shown();
     await go("settings");
     for (const m of ["devices", "screens", "drivers"] as const) client.held.add(m);
     await go("devices");
     expect(screen.queryByText("Reading devices…")).toBeNull();
-    expect(main()).toBe(before);
+    expect(shown()).toBe(before);
     expect(client.count("devices")).toBe(2);
     await act(async () => { client.letGo(); });
-    expect(main()).toBe(before);
+    expect(shown()).toBe(before);
   }, 20_000);
 
   it("never shows one PC's answer for another", async () => {
@@ -135,7 +136,7 @@ describe("Try again", () => {
     await waitFor(() => expect(again.isConnected).toBe(false));
     expect(client.count(read)).toBe(n);
     // The answer took the button's place, so the keyboard goes to the section's heading, not to the top of the page.
-    await waitFor(() => expect(document.activeElement?.tagName).toBe("H2"));
+    await waitFor(() => expect(document.activeElement?.tagName).toMatch(/^H[23]$/));
   }, 20_000);
 
   it("is offered when the parts that fit couldn't be read, and brings them", async () => {
@@ -249,10 +250,11 @@ describe("the first time a page opens", () => {
 });
 
 describe("a card opened in place", () => {
-  it("sits under its device's row, turns the button into Close, and Escape closes it with the keyboard back on the button", async () => {
+  it("sits under what it's for in the sheet, turns the button into Close, and Escape closes it with the keyboard back on the button", async () => {
     await open("devices");
-    const row = (await screen.findByText(/stopped after it reported a problem/)).closest("li") as HTMLElement;
-    const button = within(row).getByRole("button", { name: "Restart it…" });
+    fireEvent.click((await screen.findByText(/stopped after it reported a problem/)).closest("button")!);
+    const sheet = await screen.findByRole("dialog", { name: "8BitDo Ultimate 2C" });
+    const button = within(sheet).getByRole("button", { name: "Restart…" }), row = button.closest("li") as HTMLElement;
     button.focus();
     fireEvent.click(button);
     const card = await within(row).findByRole("region", { name: /^Restart / }, { timeout: 4000 });
@@ -260,9 +262,9 @@ describe("a card opened in place", () => {
     expect(document.activeElement).toBe(button);
     fireEvent.keyDown(button, { key: "Escape" });
     await waitFor(() => expect(card.isConnected).toBe(false));
-    expect(button.textContent).toBe("Restart it…");
+    expect(button.textContent).toBe("Restart…");
     expect(document.activeElement).toBe(button);
-    // From inside the card too.
+    // From inside the card too, and the sheet stays.
     fireEvent.click(button);
     await within(row).findByText("This can't be undone.", {}, { timeout: 4000 });
     const inside = within(row).getByRole("button", { name: "Not now" });
@@ -270,24 +272,13 @@ describe("a card opened in place", () => {
     fireEvent.keyDown(inside, { key: "Escape" });
     await waitFor(() => expect(inside.isConnected).toBe(false));
     expect(document.activeElement).toBe(button);
-    // Pressing it again closes it as well.
+    expect(sheet.isConnected).toBe(true);
+    // Pressing it again closes it as well, and the next Escape closes the sheet.
     fireEvent.click(button);
     fireEvent.click(button);
     expect(within(row).queryByRole("region", { name: /^Restart / })).toBeNull();
-  }, 20_000);
-
-  it("closes a device's restart from where its menu was", async () => {
-    await open("devices");
-    await screen.findByText("Rig only uses drivers Windows already has. It never downloads one.");
-    const more = document.querySelector<HTMLElement>(".devices-group .more-btn")!;
-    const row = more.closest("li") as HTMLElement;
-    fireEvent.click(more);
-    fireEvent.click(within(row).getAllByRole("menuitem")[0]);
-    const close = await within(row).findByRole("button", { name: "Close" });
-    expect(document.activeElement).toBe(close);
-    fireEvent.click(close);
-    await waitFor(() => expect(row.contains(document.activeElement)).toBe(true));
-    expect(within(row).getByRole("button", { name: /^More for / })).toBeTruthy();
+    fireEvent.keyDown(button, { key: "Escape" });
+    await waitFor(() => expect(sheet.isConnected).toBe(false));
   }, 20_000);
 
   it("says it's reading before the review sheet opens", async () => {

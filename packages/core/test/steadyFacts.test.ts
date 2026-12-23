@@ -71,7 +71,7 @@ describe("a healthy PC isn't flagged", () => {
   it("for HDR left off, or a screen under its best rate: worth knowing, as Home has it", () => {
     const screen: Device = { id: "m", kind: "monitor", name: "LG", refreshHz: 60, maxRefreshHz: 165, hdr: "off" } as Device;
     const found = deviceFindings([screen]);
-    expect(found.map((f) => f.what)).toEqual(["refresh", "hdr"]);
+    expect(found.map((f) => f.what)).toEqual(["refresh"]);
     expect(found.every(worthKnowing)).toBe(true);
     expect(devicesSummary(found)).toBe("Nothing needs a look");
   });

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useKept } from "../nav";
-import { useModal } from "./modal";
+import { isInert, useModal } from "./modal";
 import { useScrollFade } from "./scrollFade";
+import { SheetHold } from "./sheetHold";
 
 /** A detail another page asked for, held until the page that has it is drawn. */
 let asked: { page: string; id: string } | null = null;
@@ -32,10 +33,10 @@ export function useDetail(page: string): [string | null, (id: string | null) => 
 /**
  * The one way Rig shows more about something: a sheet from the right, over the page, which stays where it was. On a phone
  * it rises from the bottom. Escape, Close or a press on the dimmed page shuts it, and focus goes back to what opened it.
- * For detail only: a warning, a failed read or anything that needs doing stays on the page. `busy` keeps it open while a
- * change runs in it.
+ * For detail only: a warning, a failed read or anything that needs doing stays on the page. It stays open while a change
+ * card in it is at work (sheetHold.ts), or while its page says `busy`.
  */
-export function DetailSheet({ title, line, actions, busy, onClose, children }: {
+export function DetailSheet({ title, line, actions, busy: pageBusy, onClose, children }: {
   title: string; /** Its state in one line, under the title. */ line?: ReactNode; /** Buttons that stay in view at its foot. */ actions?: ReactNode;
   busy?: boolean; onClose: () => void; children: ReactNode;
 }) {
@@ -44,11 +45,23 @@ export function DetailSheet({ title, line, actions, busy, onClose, children }: {
   useModal(box, true);
   // The title takes focus, so a screen reader starts with what this is and the first Tab lands on its first control.
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
+  const [holds, setHolds] = useState(0);
+  const hold = useCallback(() => { setHolds((n) => n + 1); return () => setHolds((n) => n - 1); }, []);
+  const busy = pageBusy || holds > 0;
   const shut = () => { if (!busy) onClose(); };
+  // A button in it that went with the press ("Did you hear it?" once answered) leaves the keyboard on the page's body,
+  // where the sheet's own Escape can't hear it.
+  const latest = useRef(shut);
+  latest.current = shut;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && document.activeElement === document.body && !isInert(box.current)) { e.preventDefault(); latest.current(); } };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
   return createPortal(
     <div className="scrim detail-scrim" ref={box} onMouseDown={(e) => { if (e.target === e.currentTarget) shut(); }}
       onKeyDown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); shut(); } }}>
-      <div className="detail" role="dialog" aria-modal="true" aria-labelledby="detail-h">
+      <div className="detail" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="detail-h">
         <div className="detail-head">
           <div className="detail-title">
             <h2 id="detail-h" tabIndex={-1} ref={head}>{title}</h2>
@@ -58,7 +71,7 @@ export function DetailSheet({ title, line, actions, busy, onClose, children }: {
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
           </button>
         </div>
-        <div className="detail-body" ref={fade}>{children}</div>
+        <div className="detail-body" ref={fade}><SheetHold.Provider value={hold}>{children}</SheetHold.Provider></div>
         {actions && <div className="detail-foot">{actions}</div>}
       </div>
     </div>,

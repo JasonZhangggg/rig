@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useActions, useAppSelector } from "../../state";
+import { useHoldSheet } from "../sheetHold";
 
 /** What the person chose for each change in this run of the app, so a card drawn again doesn't ask twice. */
 const chosen = new Map<string, "kept" | "back">();
@@ -21,6 +22,7 @@ export function KeepBar({ keep, onBack, onKept }: { keep: { id: string; seconds:
   const [state, setState] = useState<"asking" | "kept" | "back">(() => chosen.get(keep.id) ?? "asking");
   // Only a card that was counting when it was drawn goes back at 0.
   const counting = useRef(left > 0);
+  useHoldSheet(state === "asking" && counting.current);
   const back = () => {
     chosen.set(keep.id, "back");
     setState("back");

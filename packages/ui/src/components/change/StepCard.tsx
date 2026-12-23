@@ -6,6 +6,7 @@ import { ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, Printed, Recipe
 import { ReadBack, ResultView, TechFold } from "./Result";
 import { showAboveDock } from "./Settle";
 import { headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, touchName, undoPlan, type RedKind } from "./words";
+import { useHoldSheet } from "../sheetHold";
 
 export interface StepCardProps {
   /** A command, a native op, or one of Rig's recipes, which the card shows as the command it compiles to. */
@@ -51,6 +52,7 @@ type Ready = Extract<PreviewReply, { outcome: "ready" }>;
 
 function useBusy(): [boolean, (f: () => Promise<void> | void) => void] {
   const [busy, setBusy] = useState(false);
+  useHoldSheet(busy);
   return [busy, (f) => { setBusy(true); void (async () => f())().catch(() => {}).finally(() => setBusy(false)); }];
 }
 

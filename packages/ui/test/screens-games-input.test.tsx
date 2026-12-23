@@ -77,16 +77,22 @@ describe("Ready for games", () => {
   });
 });
 
+/** A screen's sheet, opened from its line on the Devices tab. */
+async function openScreen(name: string) {
+  const card = within(await screen.findByRole("region", { name: "Screens" }, { timeout: 4000 }));
+  fireEvent.click(card.getByText(name));
+  return within(await screen.findByRole("dialog", { name }, { timeout: 4000 }));
+}
+
 describe("Screens on the Devices tab", () => {
   it("draws the screens where Windows has them and lists the picked one's settings", async () => {
     await open("devices");
-    const section = within(await screen.findByRole("region", { name: "Screens" }, { timeout: 4000 }));
-    await section.findByRole("group", { name: "Where your screens sit" }, { timeout: 4000 });
-    expect(section.getByText("2 screens · main: LG 27GP850")).toBeTruthy();
+    const section = await openScreen("LG 27GP850");
+    expect(section.getByText("2560 × 1440 at 60 Hz, your main screen")).toBeTruthy();
     const map = section.getByRole("group", { name: "Where your screens sit" });
     expect(within(map).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["LG 27GP850, 2560 × 1440, main screen", "Dell P2422H, 1920 × 1080"]);
     const panel = within(section.getByRole("group", { name: "LG 27GP850 settings" }));
-    expect(panel.getByText("Runs at 60 Hz, but can do 165 Hz.")).toBeTruthy();
+    expect(panel.getByText(/^Runs at 60 Hz, but can do 165 Hz\. Your cable has to carry it/)).toBeTruthy();
     const row = (dt: string) => panel.getByText(dt, { selector: "dt" }).parentElement!.textContent;
     expect(row("Resolution")).toMatch(/^Resolution2560 × 1440 · its best/);
     expect(row("Refresh rate")).toMatch(/^Refresh rate60 Hz of 165/);
@@ -94,14 +100,14 @@ describe("Screens on the Devices tab", () => {
     expect(row("Where it sits")).toMatch(/^Where it sitsLeft of Dell P2422H/);
     // The Dell has no HDR and isn't the main screen.
     fireEvent.click(within(map).getByRole("button", { name: "Dell P2422H, 1920 × 1080" }));
-    const dell = within(section.getByRole("group", { name: "Dell P2422H settings" }));
+    const dell = within(within(await screen.findByRole("dialog", { name: "Dell P2422H" })).getByRole("group", { name: "Dell P2422H settings" }));
     expect(dell.getByText("This screen can't show HDR")).toBeTruthy();
     expect(dell.getByRole("button", { name: "Make main…" })).toBeTruthy();
   }, 20_000);
 
   it("changes the refresh rate on Rig's card, then asks to keep it, and Keep keeps it", async () => {
     const client = await open("devices");
-    const section = within(await screen.findByRole("region", { name: "Screens" }, { timeout: 4000 }));
+    const section = await openScreen("LG 27GP850");
     const panel = within(await section.findByRole("group", { name: "LG 27GP850 settings" }, { timeout: 4000 }));
     fireEvent.change(panel.getByRole("combobox", { name: "Refresh rate for LG 27GP850" }), { target: { value: "165" } });
     const card = within(await screen.findByRole("region", { name: /Sets LG 27GP850 to 2560 × 1440 at 165 Hz/ }, { timeout: 4000 }));
@@ -120,7 +126,7 @@ describe("Screens on the Devices tab", () => {
 
   it("goes back by itself when nobody answers", async () => {
     const client = await open("devices");
-    const section = within(await screen.findByRole("region", { name: "Screens" }, { timeout: 4000 }));
+    const section = await openScreen("LG 27GP850");
     const panel = within(await section.findByRole("group", { name: "LG 27GP850 settings" }, { timeout: 4000 }));
     fireEvent.click(panel.getByRole("button", { name: "Turn on…" }));
     const card = within(await screen.findByRole("region", { name: /Turns HDR on on LG 27GP850/ }, { timeout: 4000 }));

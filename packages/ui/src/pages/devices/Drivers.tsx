@@ -1,4 +1,4 @@
-// Drivers, on the Devices tab and on the graphics card's page: for each device with a maker's driver, the version it
+// Drivers, in the Devices tab's side sheets and on the graphics card's page: for each device with a maker's driver, the version it
 // uses with its date and maker, when Windows put it in, and every other version still in Windows' driver store, drawn
 // as a short line of versions, oldest on the left (packages/core/src/drivers.ts).
 //
@@ -10,18 +10,17 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  bytesWords, changedBeforeCrashes, classWords, compareVersions, crashLinkWords, dateWords, datedOn, displayDriverOf, DRIVER_WORDS, driverTimeline, installedAt, oldVersions, packageWords, problemWords, rollbackTarget, sinceWords, unswitchableWhy, versionWords, whenWords,
-  type CrashLink, type DeviceDriver, type Driver, type DriverPackage, type DriversRead, type DriversReply, type HelperStep, type PCEvent, type PreviewReply, type StepOutcome,
+  bytesWords, changedBeforeCrashes, compareVersions, crashLinkWords, dateWords, datedOn, displayDriverOf, DRIVER_WORDS, driverDumps, driverTimeline, dumpsWords, installedAt, oldVersions, packageWords, problemWords, rollbackTarget, sinceWords, tidyName, unswitchableWhy, versionWords, whenWords,
+  type AppLink, type CrashLink, type DeviceDriver, type Driver, type DriverPackage, type DriversRead, type DriversReply, type DumpLink, type HelperStep, type PCEvent, type PreviewReply, type StepOutcome,
 } from "@rig/core";
 import { StepCard } from "../../components/change";
-import { Row, Rows } from "../../components/Rows";
 import { CheckAgain, ReadFailed, readValue, useRead, type Read } from "../../reads";
-import { useActions, useAppSelector, useMachineWord, useUI } from "../../state";
+import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { DriverHowTo, driverMaker, DriverNow, graphicsMaker, releasedOn } from "./DriverHowTo";
 import { useHere } from "../logs/Recorder";
 import { useCrashCauses } from "../logs/CrashCause";
+import { openDetail, useDetail } from "../../components/DetailSheet";
 import { OpenButton, OpenCard } from "../../components/InPlace";
-import { Loading } from "../../components/Loading";
 
 export type DriversLoad =
   | { state: "reading" }
@@ -55,95 +54,30 @@ function useCanChange() {
 
 const sw = (d: DeviceDriver, p: DriverPackage): HelperStep => ({ kind: "native", op: { name: "driverVersion", device: d.device, inf: p.inf } });
 
-/** Devices by what needs a look first: a driver changed before crashes, then graphics, then those with other versions to go to. */
+/** Graphics first, then those with other versions to go to. */
 const ORDER = ["display", "net", "media", "bluetooth"];
 const rank = (d: DeviceDriver) => (ORDER.includes(d.class.toLowerCase()) ? ORDER.indexOf(d.class.toLowerCase()) : ORDER.length) - (d.others.length ? 10 : 0);
+export const byRank = (devices: readonly DeviceDriver[]) => [...devices].sort((a, b) => rank(a) - rank(b));
 
-/** How many blue screen dumps point at a device's driver (crashCauses.ts), with the driver's file. */
-interface DumpLink { count: number; of: number; file: string }
-
-/** The Drivers section of the Devices tab. */
-export function DriversSection({ drivers: { load, again, from } }: { drivers: ReturnType<typeof useDrivers> }) {
-  const causes = useCrashCauses();
-  const ui = useUI();
-  const { set } = useActions();
-  // The device a blue screen's likely cause opened, taken once: it shows first, and comes into view.
-  const [asked] = useState(() => ui.driverAt);
-  useEffect(() => { if (asked) set({ driverAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const sectionRef = useRef<HTMLElement>(null);
-  const scrolled = useRef(false);
-  useEffect(() => {
-    if (!asked || scrolled.current || load.state !== "read") return;
-    const el = [...(sectionRef.current?.querySelectorAll<HTMLElement>("[data-device]") ?? [])].find((x) => x.dataset.device === asked.toUpperCase());
-    if (el) { scrolled.current = true; el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
-  });
-  const name = useAppSelector((c) => c.pc.name, Object.is);
-  const can = useCanChange();
-  const [cleaning, setCleaning] = useState(false);
-  // A device that led the section stays at the top after a roll back, so its card and Undo stay where the person is.
-  const pinned = useRef(new Set<string>());
-  if (load.state === "unsupported" && load.reason === "elsewhere") return null;
-  const head = <h2 id="drv-h" className="mt-h">Drivers</h2>;
-  if (load.state !== "read") {
-    return (
-      <section className="drv-sec" aria-labelledby="drv-h">
-        {head}
-        {load.state === "reading" ? <Loading className="drv-line">Reading which driver each device uses…</Loading> : load.state !== "failed" && <p className="faint drv-line">Update Rig on {name} to see its drivers. Settings, Updates has the newest version.</p>}
-        <ReadFailed read={from} what="the drivers" />
-      </section>
-    );
-  }
-  const { read, events } = load;
-  const now = Date.now();
-  const links = new Map(read.devices.map((d) => [d.device, changedBeforeCrashes(d, events, now)]));
-  const dumps = new Map<string, DumpLink>();
-  for (const d of read.devices) {
-    // Only dumps made with the version in use now: after a roll back they no longer speak of this driver.
-    const hits = causes?.dumps.filter((x) => x.cause && !x.cause.windows && x.cause.devices.some((id) => id.toUpperCase() === d.device.toUpperCase()) && (!x.cause.version || x.cause.version === d.current.version)) ?? [];
-    if (hits.length) dumps.set(d.device, { count: hits.length, of: causes!.dumps.length, file: hits[0].cause!.file });
-  }
-  for (const d of read.devices) if (links.get(d.device) || dumps.has(d.device) || d.device.toUpperCase() === asked?.toUpperCase()) pinned.current.add(d.device);
-  const flagged = read.devices.filter((d) => pinned.current.has(d.device));
-  const rest = read.devices.filter((d) => !pinned.current.has(d.device)).sort((a, b) => rank(a) - rank(b));
+/** The old versions Windows keeps, in a line: "4 versions, 2.8 GB". Null with none. */
+export function oldLine(read: DriversRead): string | null {
   const old = oldVersions(read);
-  const oldBytes = old.reduce((n, o) => n + (o.pkg.bytes ?? 0), 0);
+  return old.length ? `${old.length === 1 ? "1 version" : `${old.length} versions`}, ${bytesWords(old.reduce((n, o) => n + (o.pkg.bytes ?? 0), 0))}` : null;
+}
+
+/** One device's driver in its sheet on the Devices tab. */
+export function DriverBody({ d, events, onDone, from }: { d: DeviceDriver; events: PCEvent[]; onDone: () => void; from: Read<unknown> }) {
+  const causes = useCrashCauses(), can = useCanChange();
   return (
-    <section className="drv-sec" aria-labelledby="drv-h" ref={sectionRef}>
-      <div className="drv-top">
-        {head}
-        {old.length > 0 && <span className="chip quiet">{old.length === 1 ? "1 older version" : `${old.length} older versions`} kept by Windows, {bytesWords(oldBytes)}</span>}
-      </div>
-      <ReadFailed read={from} what="the drivers" />
-      {flagged.map((d) => (
-        <div key={d.device} className={links.get(d.device) || dumps.has(d.device) ? "drv-look" : "drv-look is-done"} data-device={d.device.toUpperCase()} tabIndex={-1}>
-          <DriverPicture d={d} link={links.get(d.device)} dumps={dumps.get(d.device)} can={can} onDone={again} from={from} />
-        </div>
-      ))}
-      {read.devices.length === 0 ? <p className="faint drv-line">Every device uses a driver that comes with Windows, so there are no other versions to go back to.</p> : rest.length > 0 && (
-        <Rows label="Drivers">
-          {rest.map((d) => {
-            const older = d.others.filter((p) => compareVersions(p.version, d.current.version) < 0).length;
-            const since = installedAt(d);
-            return (
-              <Row key={d.device} name={d.name} title={d.name} mark="dot" markLabel="Driver:"
-                meta={<>{classWords(d.class)} driver {versionWords(d.current)}{releasedOn(d.current.date) && `, released ${releasedOn(d.current.date)}`}{since != null && <span className="faint">, installed {whenWords(since, now)}</span>}</>}
-                tag={older > 0 ? <span className="chip quiet">{older === 1 ? "1 older" : `${older} older`}</span> : null}
-                details={<DriverPicture d={d} can={can} onDone={again} from={from} bare />} />
-            );
-          })}
-        </Rows>
-      )}
-      {old.length > 0 && (can
-        ? <OpenButton id="drv-clean" className="btn sm drv-clean-open" open={cleaning} onToggle={() => setCleaning(!cleaning)}>Remove old versions…</OpenButton>
-        : <p className="faint drv-line">Removing old versions works from the Rig app on {name}.</p>)}
-      {cleaning && can && <OpenCard id="drv-clean"><Cleanup read={read} onClose={() => setCleaning(false)} onDone={again} /></OpenCard>}
-      <p className="faint drv-line">Rig only uses drivers Windows already has. It never downloads one.</p>
-    </section>
+    <div className="dv-sheet">
+      <DriverPicture d={d} link={changedBeforeCrashes(d, events, Date.now())} dumps={driverDumps(d, causes)} can={can} onDone={onDone} from={from} />
+      <p className="muted">Rig only uses drivers Windows already has. It never downloads one.</p>
+    </div>
   );
 }
 
-/** One device's driver: the version now, a line of every version in the store, and Roll back. `bare` leaves out the name, for a row that already shows it. */
-export function DriverPicture({ d, link, dumps, can, onDone, from, ask, bare }: { d: DeviceDriver; link?: CrashLink | null; /** Blue screen dumps that point at this driver. */ dumps?: DumpLink; can: boolean; onDone: () => void; /** The read it's from, for Check again. */ from?: Read<unknown>; ask?: ReactNode; bare?: boolean }) {
+/** One device's driver: the version now, a line of every version in the store, and Roll back. */
+export function DriverPicture({ d, link, dumps, can, onDone, from, ask }: { d: DeviceDriver; link?: CrashLink | null; /** Blue screen dumps that point at this driver. */ dumps?: DumpLink | null; can: boolean; onDone: () => void; /** The read it's from, for Check again. */ from?: Read<unknown>; ask?: ReactNode }) {
   const { openLink } = useActions();
   const [open, setOpen] = useState<DriverPackage | null>(null);
   const cardId = useId();
@@ -162,7 +96,6 @@ export function DriverPicture({ d, link, dumps, can, onDone, from, ask, bare }: 
   const pick = (p: DriverPackage) => setOpen(open?.inf === p.inf ? null : p);
   return (
     <section className="drv" aria-label={`${d.name} driver`}>
-      {!bare && <p className="drv-name"><span className="drv-kind">{classWords(d.class)}</span><b>{d.name}</b></p>}
       <DriverNow maker={driverMaker(d.current.provider)} version={versionWords(d.current)} released={releasedOn(d.current.date)} installed={since != null ? sinceWords(since, now) : null}
         trouble={problem ? `It ${problemWords(problem).short}.` : null} />
       {(words || dumps) && (
@@ -208,14 +141,8 @@ export function DriverPicture({ d, link, dumps, can, onDone, from, ask, bare }: 
   );
 }
 
-/** "Both blue screen dumps point at nvlddmkm.sys": the dumps that name this driver, in a few words. */
-export function dumpsWords(x: DumpLink): string {
-  const which = x.count === x.of ? (x.of === 1 ? "The last blue screen's crash dump points" : x.of === 2 ? "Both blue screen crash dumps point" : `All ${x.of} blue screen crash dumps point`) : `${x.count} of ${x.of} blue screen crash dumps point`;
-  return `${which} at ${x.file}, this driver`;
-}
-
 /** Old versions no device uses, picked one by one, with a copy kept for undo unless unticked. */
-function Cleanup({ read, onClose, onDone }: { read: DriversRead; onClose: () => void; onDone: () => void }) {
+export function Cleanup({ read, onDone }: { read: DriversRead; onDone: () => void }) {
   const old = oldVersions(read);
   // The one a roll back would go to stays, unless the person ticks it too.
   const [picked, setPicked] = useState(() => new Set(old.filter((o) => !o.newest).map((o) => o.pkg.inf)));
@@ -223,15 +150,14 @@ function Cleanup({ read, onClose, onDone }: { read: DriversRead; onClose: () => 
   // What the card removes, fixed when the person asks for it: once it runs, the read no longer lists those packages,
   // and the card has to keep showing what it did, with its Undo.
   const [review, setReview] = useState<{ infs: string[]; keep: boolean } | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
+  const can = useCanChange();
   const total = old.reduce((n, o) => n + (o.pkg.bytes ?? 0), 0);
   const chosen = old.filter((o) => picked.has(o.pkg.inf));
   const bytes = chosen.reduce((n, o) => n + (o.pkg.bytes ?? 0), 0);
   const flip = (inf: string) => { const next = new Set(picked); if (next.has(inf)) next.delete(inf); else next.add(inf); setPicked(next); setReview(null); };
   const infs = chosen.map((o) => o.pkg.inf);
   return (
-    <div className="drv-clean" role="region" aria-label="Remove old versions" tabIndex={-1} ref={ref}>
+    <div className="drv-clean" role="region" aria-label="Remove old versions">
       <div className="drv-bar" role="meter" aria-label="Old versions picked to remove" aria-valuemin={0} aria-valuemax={total || 1} aria-valuenow={bytes} aria-valuetext={`${bytesWords(bytes)} of ${bytesWords(total)}`}>
         <i style={{ width: `${total ? Math.max(bytes ? 2 : 0, Math.round((bytes / total) * 100)) : 0}%` }} />
       </div>
@@ -241,7 +167,7 @@ function Cleanup({ read, onClose, onDone }: { read: DriversRead; onClose: () => 
           <li key={o.pkg.inf}>
             <label>
               <input type="checkbox" checked={picked.has(o.pkg.inf)} onChange={() => flip(o.pkg.inf)} />
-              <span className="drv-pick-main"><b>{versionWords(o.pkg)}</b> <span className="faint">{[dateWords(o.pkg.date), o.of].filter(Boolean).join(" · ")}</span></span>
+              <span className="drv-pick-main"><b>{versionWords(o.pkg)}</b> <span className="faint">{[dateWords(o.pkg.date), tidyName(o.of)].filter(Boolean).join(" · ")}</span></span>
               <span className="drv-pick-size">{bytesWords(o.pkg.bytes ?? 0)}</span>
             </label>
             {o.newest && <span className="drv-pick-note faint">{picked.has(o.pkg.inf) ? "Roll back won't be possible without it" : "Kept, so Roll back still works"}</span>}
@@ -253,8 +179,8 @@ function Cleanup({ read, onClose, onDone }: { read: DriversRead; onClose: () => 
         <span>Keep a copy so this can be undone<span className="faint"> · in {DRIVER_WORDS.copies}, taking the same space until you delete it</span></span>
       </label>
       <div className="drv-acts">
-        {!review && <button type="button" className="btn ghost sm" onClick={onClose}>Not now</button>}
-        <OpenButton id="drv-review" className="btn primary sm" disabled={!infs.length} open={!!review} onToggle={() => setReview(review ? null : { infs, keep })}>{infs.length === 1 ? "Remove 1 old version…" : `Remove ${infs.length} old versions…`}</OpenButton>
+        {!can && <p className="faint drv-line">Removing old versions works from the Rig app on the PC itself.</p>}
+        {can && <OpenButton id="drv-review" className="btn primary sm" disabled={!infs.length} open={!!review} onToggle={() => setReview(review ? null : { infs, keep })}>{infs.length === 1 ? "Remove 1 old version…" : `Remove ${infs.length} old versions…`}</OpenButton>}
       </div>
       {review && (
         <OpenCard id="drv-review"><DriverCard key={`${review.infs.join(",")}:${review.keep}`} step={{ kind: "native", op: { name: "driverCleanup", infs: review.infs, keep: review.keep } }}
@@ -314,6 +240,12 @@ function DriverCard({ step, title, why, undoLine, onClose, onDone }: { step: Hel
   );
 }
 
+/** Opens the graphics card's page at its driver, where Roll back is. */
+export function openCardDriver(openLink: (link: AppLink) => void) {
+  openDetail("gpu", "driver");
+  openLink({ kind: "part", part: "gpu", tab: "specs" });
+}
+
 /**
  * The graphics card's driver on its page: what's installed as the PC's own details have it, then, once the drivers read
  * has it, when it was installed, its older versions and Roll back. `name` is what Windows calls the card, whatever the
@@ -321,19 +253,29 @@ function DriverCard({ step, title, why, undoLine, onClose, onDone }: { step: Hel
  */
 export function GpuDriver({ name, driver, maker, ask }: { name: string; driver?: Driver; maker?: string; ask?: ReactNode }) {
   const { load, again, from } = useDrivers();
-  const can = useCanChange();
+  const can = useCanChange(), causes = useCrashCauses();
   const d = load.state === "read" ? displayDriverOf(load.read, name) : null;
+  // Asked for by a link: brought into view once it's read, as it can sit below the window's edge. The frames let the
+  // page's own jump to its top go first.
+  const [asked, setAsked] = useDetail("gpu");
+  const box = useRef<HTMLDivElement>(null);
+  const shown = asked === "driver" && load.state !== "reading";
+  useEffect(() => {
+    if (!shown) return;
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => { setAsked(null); box.current?.scrollIntoView?.({ block: "start" }); }); });
+    return () => cancelAnimationFrame(frame);
+  }, [shown, setAsked]);
   if (d && load.state === "read") {
     return (
-      <div className="drv-part">
-        <DriverPicture d={d} link={changedBeforeCrashes(d, load.events, Date.now())} can={can} onDone={again} from={from} ask={ask} bare />
+      <div className="drv-part" ref={box}>
+        <DriverPicture d={d} link={changedBeforeCrashes(d, load.events, Date.now())} dumps={driverDumps(d, causes)} can={can} onDone={again} from={from} ask={ask} />
       </div>
     );
   }
   if (!driver) return <ReadFailed read={from} what="the driver" />;
   const released = datedOn(driver.note), version = maker ? driver.installed.replace(new RegExp(`^${maker} `), "") : driver.installed.replace(/^Driver /, "");
   return (
-    <div className="drv-part">
+    <div className="drv-part" ref={box}>
       <section className="drv" aria-label="Driver">
         <DriverNow maker={maker} version={version} released={released} basic={driver.basic} trouble={driver.basic || released ? null : driver.note} />
         <GetNewer maker={maker} card={name} version={version} released={released} basic={driver.basic} from={from} ask={ask} />

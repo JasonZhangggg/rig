@@ -257,8 +257,8 @@ describe("What a page says", () => {
 
   it("counts an offline printer in the Devices title", async () => {
     await open("devices");
-    expect((await screen.findByRole("heading", { name: /need a look$/ })).textContent).toBe("3 things need a look");
-    expect(await screen.findByRole("heading", { name: /is offline/ })).toBeTruthy();
+    expect((await screen.findByRole("heading", { name: /need a look$/ })).textContent).toBe("4 things need a look");
+    expect(await screen.findByText(/is offline with/)).toBeTruthy();
   });
 
   it("says one thing about how Atlas starts on its BIOS tab", async () => {

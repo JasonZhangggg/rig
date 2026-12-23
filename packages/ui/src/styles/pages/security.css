@@ -92,5 +92,3 @@ span.ck-tile { cursor: default; }
 .st-steps .fold p { margin: 0 0 6px 22px; max-width: 66ch; font-size: 13px; }
 .st-steps .fold .btn { margin: 0 0 10px 10px; }
 .cz-off { margin: 0 0 14px; font-size: 13px; }
-.drv-look[tabindex="-1"]:focus { outline: none; }
-.drv-look[tabindex="-1"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 12px; }

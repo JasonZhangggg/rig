@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   actionForProblem, bluetoothAddress, canonicalNative, checkStep, cleanDevices, cleanPrinters, cleanSound, cleanSoundTest, deviceActionCommand, deviceActions, deviceFindings, devicesSummary,
-  findingAction, nativeRows, printerFacts, printerName, printersVerdict, soundLine, stepsTitle, type Device, type Printer, type PrintersRead,
+  findingAction, nativeRows, printerFacts, printerName, printerState, soundLine, stepsTitle, type Device, type Printer, type PrintersRead,
 } from "../src";
 import { DemoClient } from "../src/demo";
 
@@ -139,23 +139,30 @@ describe("sound", () => {
 });
 
 describe("printers", () => {
-  it("leads with the worst printer: offline, with how many jobs are stuck", () => {
-    const r = read([printer("Canon PIXMA TS6420", { port: "usb" }), printer("HP OfficeJet Pro 9015e", { isDefault: true, state: "offline", jobs: 3, stuck: 3 })]);
-    expect(printersVerdict(r)).toEqual({ head: "HP OfficeJet Pro 9015e is offline. 3 jobs are stuck.", tone: "look" });
+  const said = (r: PrintersRead) => deviceFindings([], { printers: r }).map((f) => f.title);
+
+  it("lists each printer that needs a look, with how many jobs are stuck and the first thing to check", () => {
+    const r = read([printer("Canon PIXMA TS6420", { port: "usb" }), printer("HP OfficeJet Pro 9015e", { isDefault: true, state: "offline", jobs: 3, stuck: 3 }), printer("Brother HL", { state: "paused" }), printer("Epson", { problem: "jammed", state: "error" })]);
+    expect(said(r)).toEqual(["HP OfficeJet Pro 9015e is offline with 3 jobs stuck", "Brother HL is paused", "Epson says: paper jam"]);
+    expect(deviceFindings([], { printers: r })[0].next).toBe("Check it's on and on the same network as this PC. If the jobs stay stuck, clear them.");
+    // One plugged in by its cable isn't told about the network.
+    expect(deviceFindings([], { printers: read([printer("Canon", { port: "usb", state: "offline" })]) })[0].next).toBe("Check it's on and its cable is in at both ends.");
   });
 
-  it("says when every printer is ready, and when there are none but Windows' own", () => {
-    expect(printersVerdict(read([printer("Brother HL-L2350DW"), printer("Microsoft Print to PDF", { builtIn: true, port: "file" })]))).toEqual({ head: "Brother HL-L2350DW is ready", tone: "ok" });
-    expect(printersVerdict(read([printer("Microsoft Print to PDF", { builtIn: true, port: "file" })])).head).toBe("No printers, only Windows' own ones that print to a file");
-    expect(printersVerdict(read([printer("A"), printer("B")])).head).toBe("2 printers, all ready");
+  it("says nothing of printers that are ready, or low on ink", () => {
+    expect(said(read([printer("Brother HL-L2350DW"), printer("HP", { problem: "lowToner" }), printer("Microsoft Print to PDF", { builtIn: true, port: "file" })]))).toEqual([]);
   });
 
-  it("names the printer for stuck jobs at one of Windows' own, and a stopped print service first", () => {
-    expect(printersVerdict(read([printer("Microsoft Print to PDF", { builtIn: true, jobs: 1, stuck: 1 })])).head).toBe("1 job is stuck at Microsoft Print to PDF.");
-    expect(printersVerdict(read([printer("A")], { spooler: "stopped" })).head).toMatch(/print service is stopped/);
+  it("names the printer for stuck jobs at one of Windows' own, and only the print service once that's stopped", () => {
+    expect(said(read([printer("Microsoft Print to PDF", { builtIn: true, jobs: 1, stuck: 1 })]))).toEqual(["1 job stuck at Microsoft Print to PDF"]);
+    expect(said(read([printer("A", { state: "offline" })], { spooler: "stopped" }))).toEqual(["Windows' print service is stopped, so nothing prints"]);
   });
 
-  it("a tile's facts: its state, what it reports, its queue and its port", () => {
+  it("says a printer's state in a word or two", () => {
+    expect([printer("A", { isDefault: true }), printer("B"), printer("C", { state: "offline", stuck: 2, jobs: 2 }), printer("D", { problem: "lowPaper" }), printer("E", { builtIn: true })].map(printerState)).toEqual(["Default", "Ready", "Offline", "Paper low", "To a file"]);
+  });
+
+  it("what a printer says of itself: its state, what it reports, its queue and its port", () => {
     expect(printerFacts(printer("HP", { state: "offline", jobs: 3, stuck: 3, problem: "lowToner" })).map((f) => `${f.text}:${f.tone}`)).toEqual(["Offline:look", "Ink or toner low:quiet", "3 jobs stuck:look", "Network:quiet"]);
     expect(printerFacts(printer("\\\\pc\\HP", { shared: true, jobs: 1 })).map((f) => f.text)).toEqual(["Ready", "1 job waiting", "Shared from another PC"]);
   });
@@ -184,7 +191,7 @@ describe("the demo", () => {
     const c = new DemoClient();
     const first = await c.devices!("demo-atlas");
     if (first.kind !== "done") throw new Error("no read");
-    expect(printersVerdict(first.read.printers!).head).toBe("HP OfficeJet Pro 9015e is offline. 3 jobs are stuck.");
+    expect(deviceFindings([], { printers: first.read.printers }).map((f) => f.title)).toEqual(["HP OfficeJet Pro 9015e is offline with 3 jobs stuck"]);
     const clear = await c.previewStep!("demo-atlas", { kind: "native", op: { name: "printerAdmin", printer: "HP OfficeJet Pro 9015e", action: "clearJobs" } });
     if (clear.outcome !== "ready") throw new Error("not ready");
     expect(clear.verdict.tier).toBe(2);
@@ -240,14 +247,13 @@ describe("the demo", () => {
 
 describe("the Devices tab's title counts its printers", () => {
   it("counts each printer that needs a look with the findings, and a stopped print service once", () => {
+    const sum = (ds: Device[], printers: PrintersRead) => devicesSummary(deviceFindings(ds, { printers }));
     const off = printer("HP OfficeJet", { state: "offline" }), ok = printer("Brother HL"), pdf = printer("Microsoft Print to PDF", { builtIn: true });
-    expect(devicesSummary([], read([ok, pdf]))).toBe("Nothing needs a look");
-    expect(devicesSummary([], read([off, ok]))).toBe("One thing needs a look");
-    expect(devicesSummary([], read([off, printer("Canon", { state: "error" })], { spooler: "stopped" }))).toBe("One thing needs a look");
+    expect(sum([], read([ok, pdf]))).toBe("Nothing needs a look");
+    expect(sum([], read([off, ok]))).toBe("One thing needs a look");
+    expect(sum([], read([off, printer("Canon", { state: "error" })], { spooler: "stopped" }))).toBe("One thing needs a look");
     const pad: Device = { id: "u", kind: "usb", name: "Pad", problem: 43 };
-    const found = deviceFindings([pad]);
-    expect(found).toHaveLength(1);
-    expect(devicesSummary(found, read([off]))).toBe("2 things need a look");
+    expect(sum([pad], read([off]))).toBe("2 things need a look");
   });
 });
 
