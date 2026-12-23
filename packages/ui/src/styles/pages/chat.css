@@ -216,16 +216,17 @@
 @media (max-width: 760px) { .chat-jump { width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .chat-jump, .chat-jump::after { transition: opacity 150ms ease; } .chat-jump, .chat-jump.is-shown, .chat-jump.is-shown:active { transform: translate(-50%, 0); } }
 
-/* A bordered field with soft corners and a round send button in its corner. */
+/* What's typed on its own line, and the controls in one row under it. Words, pictures and the paperclip share the left
+   edge (--box-x in); the controls share one centre line; the send button sits as far from the corner on both sides. */
 .chat-composer {
-  display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line-strong); border-radius: calc(var(--r-btn) + 6px);
+  --box-x: 14px;
+  display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 4px 8px; padding: 8px; border: 1px solid var(--line-strong); border-radius: calc(var(--r-btn) + 6px);
   background: var(--surface); box-shadow: var(--shadow-sm), var(--shadow-field);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 .chat-composer:focus-within { border-color: color-mix(in srgb, var(--text) 32%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 7%, transparent), var(--shadow-field); }
-.chat-composer textarea { flex: 1; min-width: 0; min-height: 32px; padding: 6px 0; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: var(--fs); line-height: 20px; color: var(--text); }
+.chat-composer textarea { grid-column: 1 / -1; min-width: 0; min-height: 32px; padding: 6px calc(var(--box-x) - 8px); border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: var(--fs); line-height: 20px; color: var(--text); }
 .chat-composer textarea::placeholder { color: var(--text-3); }
-.chat-composer.big { padding: 8px 8px 8px 14px; }
 .chat-composer.big textarea { min-height: 64px; }
 .chat-send { flex: none; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; border: 0; border-radius: var(--r-btn); background: var(--primary); color: var(--primary-text); cursor: pointer; transition: opacity 120ms ease, background-color 120ms ease, transform 120ms var(--ease-out); }
 .chat-send svg { width: 16px; height: 16px; }
@@ -267,8 +268,8 @@
   .chat-dock:has(textarea:focus) .followups { display: none; }
   .chat-title { display: none; }
   .chat-page.is-empty .chat-main { padding: 28px 0 32px; }
-  /* The field itself is a full finger tall, as tall as the send button beside it. */
-  .chat-composer textarea { min-height: 44px; padding: 12px 0; }
+  /* The field itself is a full finger tall. */
+  .chat-composer textarea { min-height: 44px; padding-block: 12px; }
   .chat-composer.big textarea { min-height: 64px; }
 }
 @media (max-width: 560px) {
@@ -431,7 +432,7 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
   .plan-state { margin-left: 0; }
 }
 /* ---------- Computer use: the mode beside Send, the cards in the answer, and Stop while Rig drives an app ---------- */
-.mode-pick { position: relative; flex: none; align-self: flex-end; }
+.mode-pick { position: relative; grid-column: 3; }
 .mode-pick-btn { display: inline-flex; align-items: center; gap: 2px; height: var(--ctl); padding: 0 6px 0 9px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
 .mode-pick-btn svg { width: 14px; height: 14px; }
 .mode-pick-btn[aria-expanded="true"] { background: var(--hover); color: var(--text); }
@@ -469,8 +470,7 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 
 /* Pictures and files on a question: chips with a thumbnail or a file mark, the name and what it is. In the message box
    they sit on their own row over the words, each with a Remove; over a sent question they line up on the right. */
-.chat-composer.has-files { flex-wrap: wrap; }
-.composer-files { flex: 1 0 100%; display: grid; gap: 6px; padding: 2px 0 4px; }
+.composer-files { grid-column: 1 / -1; display: grid; gap: 6px; padding: 4px calc(var(--box-x) - 8px); }
 .attach-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .attach-chip { display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 280px); padding: 4px 6px 4px 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size: 12px; line-height: 1.35; }
 .attach-thumb { flex: none; width: 36px; height: 36px; border-radius: calc(var(--r-sm) - 2px); object-fit: cover; background: var(--well); }
@@ -481,7 +481,8 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .attach-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-left: 2px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
 .attach-problem { margin: 0; color: var(--warn); font-size: 12px; }
 .attach-reading { margin: 0; font-size: 12px; }
-.chat-attach { flex: none; align-self: flex-end; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; margin-left: -6px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+/* Its drawing starts where the words do: the button's own padding hangs over the edge. */
+.chat-attach { flex: none; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; justify-self: start; margin-left: calc(var(--box-x) - 8px - (var(--ctl) - 18px) / 2 - 3.5px); border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
 .chat-attach svg { width: 18px; height: 18px; }
 .chat-attach:disabled { opacity: .35; cursor: default; }
 .chat-composer.is-over { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow-field); }
