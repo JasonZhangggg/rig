@@ -10,15 +10,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  AUTORUN_KIND_WORDS, dayAgo, HOSTS_STEPS, SCAN_WORDS,
+  AUTORUN_KIND_WORDS, dayAgo, goneTaskStep, HOSTS_STEPS, SCAN_WORDS,
   type Autorun, type CheckupTile, type CheckupView, type DeviceUse, type Extension, type HelperStep, type PreviewReply, type ScanKind, type StepOutcome, type Threat, type Tone,
 } from "@rig/core";
-import { StepCard } from "../../components/change";
+import { RecipeCard, StepCard } from "../../components/change";
 import { ReadFailed, readValue, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { useKept } from "../../nav";
-import { OpenButton, OpenCard } from "../../components/InPlace";
+import { OpenButton, OpenCard, useHeld } from "../../components/InPlace";
 import { Loading } from "../../components/Loading";
 
 type TileId = CheckupTile["id"];
@@ -82,7 +82,7 @@ export function Checkup() {
         <div id="ck-panel" className="ck-panel" role="region" aria-label={v.tiles.find((t) => t.id === open)?.label}>
           {open === "defender" && <DefenderPanel v={v} onScanned={read.again} />}
           {open === "threats" && <ThreatsPanel threats={v.threats} />}
-          {open === "autoruns" && <AutorunsPanel list={v.autoruns} />}
+          {open === "autoruns" && <AutorunsPanel list={v.autoruns} onChanged={read.again} />}
           {open === "hosts" && <HostsPanel v={v} />}
           {open === "extensions" && <ExtensionsPanel list={v.extensions} />}
           {open === "privacy" && <PrivacyPanel v={v} />}
@@ -139,25 +139,37 @@ function ThreatsPanel({ threats }: { threats: Threat[] | null }) {
   );
 }
 
-function AutorunsPanel({ list }: { list: Autorun[] | null }) {
+function AutorunsPanel({ list, onChanged }: { list: Autorun[] | null; onChanged: () => void }) {
+  const { client } = useActions();
+  const can = !!client.previewStep && !!client.applyStep && client.caps.applyChanges;
   const [all, setAll] = useState(false);
+  const [off, setOff] = useState<string | null>(null);
+  const keyOf = (a: Autorun) => `${a.kind}${a.name}${a.path}`;
+  // A task turned off isn't in the list any more: its row stays while its card is open, for Undo.
+  const shown = useHeld((list ?? []).filter((a) => all || !a.microsoft || a.flag), keyOf, off);
   if (!list) return <p className="faint ck-line">Rig couldn't read what starts by itself.</p>;
   const microsoft = list.filter((a) => a.microsoft && !a.flag).length;
-  const shown = all ? list : list.filter((a) => !a.microsoft || a.flag);
   return (
     <>
       <ul className="ck-list" aria-label="Starts by itself, what to look at first">
-        {shown.map((a) => (
-          <li key={`${a.kind}${a.name}${a.path}`} className="ck-item">
+        {shown.map((a) => {
+          const key = keyOf(a), step = can ? goneTaskStep(a) : null;
+          return (
+          <li key={key} className="ck-item">
             <span className={toneClass[a.flag ? "look" : "ok"]} aria-label={a.flag ? toneWord.look : toneWord.ok} role="img" />
             <span className="ck-main">
               <b>{a.name}</b>
-              <span className="ck-sub">{AUTORUN_KIND_WORDS[a.kind]}{a.scope === "you" ? ", for you" : ""} · {a.signer ? `Signed by ${a.signer}` : "No valid signature"}</span>
+              <span className="ck-sub">{AUTORUN_KIND_WORDS[a.kind]}{a.scope === "you" ? ", for you" : ""} · {a.own ?? (a.gone ? "Its program isn't on this PC any more, so it does nothing" : a.signer ? `Signed by ${a.signer}` : "No valid signature")}</span>
               {a.path && <span className="ck-path faint">{a.path}</span>}
             </span>
-            {a.flag && <span className="chip warn">{a.flag}</span>}
+            {step ? <OpenButton id="ck-task" open={off === key} label={`Turn off ${a.name}`} onToggle={() => setOff(off === key ? null : key)}>Turn it off…</OpenButton>
+              : a.flag && <span className="chip warn">{a.flag}</span>}
+            {step && off === key && (
+              <OpenCard id="ck-task" className="ck-card"><RecipeCard step={step} title={`Turned off ${a.name}`} why="Its program isn't on the PC any more. You chose it from Check for problems on the Safety tab." onClose={() => setOff(null)} onChanged={onChanged} /></OpenCard>
+            )}
           </li>
-        ))}
+          );
+        })}
       </ul>
       {microsoft > 0 && <button type="button" className="f-link ck-more" onClick={() => setAll(!all)}>{all ? "Hide Microsoft's" : `Show Microsoft's (${microsoft})`}</button>}
       <p className="faint ck-line">To stop one starting, open Task Manager's Startup apps, or ask Rig.</p>

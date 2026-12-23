@@ -32,7 +32,7 @@ describe("screens", () => {
     expect(sideOf(dell, lg)).toBe("right");
     expect(sideOf(lg, dell)).toBe("left");
     expect(sideOf({ ...dell, x: 3000 }, lg)).toBe("apart");
-    expect(screenNotes(lg).map((n) => n.text)).toEqual(["Runs at 60 Hz, but can do 165 Hz.", "Can show HDR, and it's off."]);
+    expect(screenNotes(lg).map((n) => n.text)).toEqual(["Runs at 60 Hz, but can do 165 Hz."]);
     expect(screenNotes({ ...dell, width: 1280, height: 720 })[0].text).toBe("Runs at 1280 × 720, but it's made for 1920 × 1080, so it looks soft.");
     const { boxes, height } = layoutBoxes([lg, dell], 560);
     expect(boxes[0].x).toBeLessThan(boxes[1].x);

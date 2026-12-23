@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  canonicalNative, changedBeforeCrashes, checkStep, cleanDrivers, cleanEvents, cleanupCount, compareVersions, crashLinkWords, driverTimeline, installedAt, makerVersion,
+  canonicalNative, changedBeforeCrashes, checkStep, cleanDrivers, cleanEvents, cleanupCount, compareVersions, deviceDriverRows, crashLinkWords, driverTimeline, installedAt, makerVersion,
   nativeRows, oldVersions, packageWords, parseCleanupLine, parseSwitchLine, rollbackTarget, switchable, unswitchableWhy, type DeviceDriver, type Step,
 } from "../src";
 import { DemoClient } from "../src/demo";
@@ -91,6 +91,35 @@ describe("the drivers read", () => {
     expect(unswitchableWhy({ ...base, shared: 12 })).toMatch(/^12 devices share this driver/);
     expect(unswitchableWhy({ ...base, class: "SCSIAdapter" })).toMatch(/Windows needs this driver to start/);
     expect(unswitchableWhy({ ...base, class: "Firmware" })).toMatch(/firmware/);
+  });
+});
+
+describe("the drivers people look for", () => {
+  // The MSI Z370-A PRO with Realtek's sound driver from April and Windows' own network one, as the helper reads it.
+  it("lists sound, network, Wi-Fi and one line for the chipset, and leaves out a graphics card's HDMI sound and virtual ones", () => {
+    const p = (inf: string, cls: string, provider: string, version: string, date: string) => ({ inf, original: `${inf.slice(0, -4)}x.inf`, version, date, provider, class: cls, inUse: true });
+    const r = cleanDrivers({
+      devices: [
+        { id: "HDAUDIO\\FUNC_01&VEN_10EC&DEV_0892\\4&1", name: "Realtek(R) Audio", class: "MEDIA", inf: "oem4.inf", installed: Date.parse("2026-04-24T18:00:00Z") },
+        { id: "HDAUDIO\\FUNC_01&VEN_10DE&DEV_009D\\5&1", name: "NVIDIA High Definition Audio", class: "MEDIA", inf: "oem5.inf" },
+        { id: "PCI\\VEN_8086&DEV_2723\\6&1", name: "Intel(R) Wi-Fi 6 AX200 160MHz", class: "Net", inf: "oem6.inf" },
+        { id: "PCI\\VEN_8086&DEV_A2A0\\3&1", name: "Intel(R) 200 Series Chipset Family SMBus", class: "System", inf: "oem7.inf" },
+        { id: "PCI\\VEN_8086&DEV_A2BA\\3&2", name: "Intel(R) Management Engine Interface", class: "System", inf: "oem8.inf" },
+        { id: "ROOT\\NET\\0000", name: "TAP-Windows Adapter V9", class: "Net", inf: "oem9.inf" },
+      ],
+      packages: [p("oem4.inf", "MEDIA", "Realtek Semiconductor Corp.", "6.0.9549.1", "2023-08-01"), p("oem5.inf", "MEDIA", "NVIDIA", "1.4.4.6", "2026-09-01"), p("oem6.inf", "Net", "Intel", "23.60.1.2", "2026-05-20"),
+        p("oem7.inf", "System", "INTEL", "10.1.1.45", "1968-07-18"), p("oem8.inf", "System", "Intel", "2406.5.5.0", "2024-02-01"), p("oem9.inf", "Net", "TAP-Windows Provider V9", "9.24", "2019-09-27")],
+      windows: [{ id: "PCI\\VEN_8086&DEV_15B8\\3&3", name: "Intel(R) Ethernet Connection (2) I219-V", class: "Net" }],
+    }, NOW);
+    const pc = { kind: "tower", parts: { motherboard: { maker: "Micro-Star International Co., Ltd.", model: "Z370-A PRO (MS-7B48)" } } } as never;
+    const rows = deviceDriverRows(r, pc, NOW);
+    expect(rows.map((x) => [x.name, x.what, x.installed ?? null])).toEqual([
+      ["Realtek Audio", "Sound driver", "6.0.9549.1"], ["Intel Wi-Fi 6 AX200 160MHz", "Wi-Fi driver", "23.60.1.2"],
+      ["Intel Ethernet Connection (2) I219-V", "Network driver", null], ["Intel chipset", "Chipset driver", "2406.5.5.0"],
+    ]);
+    expect(rows[0].note).toBe("Released Aug 1, 2023, installed Apr 24");
+    expect(rows[2].note).toMatch(/^Windows' own/);
+    expect(rows.every((x) => x.link?.label === "MSI support")).toBe(true);
   });
 });
 

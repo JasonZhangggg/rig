@@ -1,7 +1,7 @@
 // The Safety tab's check-up, judged from the helper's read: the verdict, the tiles, the hosts file's lines, what starts
 // by itself, browser extensions, camera and microphone, and the Scan now op.
 import { describe, expect, it } from "vitest";
-import { canonicalNative, checkStep, checkupView, extensionOf, nativeRows, parseHosts, privacyAppName, scanLineParts, stepsTitle, threatOf, type CheckupRaw, type Step } from "../src";
+import { canonicalNative, checkStep, checkupView, extensionOf, goneTaskStep, nativeRows, parseHosts, privacyAppName, scanLineParts, stepsTitle, threatOf, type CheckupRaw, type Step } from "../src";
 import { DemoClient } from "../src/demo";
 
 const NOW = Date.UTC(2026, 11, 21, 12);
@@ -45,8 +45,23 @@ describe("the check-up's verdict", () => {
     }, NOW);
     expect(v.verdict.tone).toBe("look");
     expect(v.verdict.head).toBe("No threats, 2 things to look at");
-    expect(v.verdict.line).toBe("2 things start by themselves that aren't signed or run from an odd place. 1 browser extension from outside the store can read every site.");
+    expect(v.verdict.line).toBe("1 thing starts by itself that isn't signed or runs from an odd place. 1 thing set to start has no program left on the PC, so it does nothing. 1 browser extension from outside the store can read every site.");
     expect(v.autoruns!.map((a) => [a.name, a.flag])).toEqual([["Gone", "Its program is gone"], ["Updater", "Not signed, and runs from a temporary or downloads folder"], ["OneDrive", null]]);
+  });
+
+  // Two of the three "not signed" items on a real PC were Rig's own, and the third was a task whose program was gone.
+  it("names Rig's own two programs as Rig's, and offers to turn off a task whose program is gone", () => {
+    const own = [{ kind: "service" as const, name: "Rig background recorder", path: "C:\\Program Files\\Rig\\Recorder\\RigRecorder.exe" }, { kind: "task" as const, name: "RigHelper-S-1-5-21-1-2-3-1001", path: "C:\\Program Files\\Rig\\Helper\\RigHelper.exe" }];
+    const v = checkupView({ ...clean, autoruns: [...clean.autoruns!, ...own, { kind: "task", name: "Microsoft\\Office\\OldUpdate", path: "C:\\Program Files\\Old\\u.exe", gone: true }] }, NOW);
+    expect(v.autoruns!.filter((a) => a.own).map((a) => [a.name, a.flag])).toEqual([["Rig background recorder", null], ["Rig's helper", null]]);
+    expect(v.verdict).toMatchObject({ head: "No threats, 1 thing to look at", line: "1 thing set to start has no program left on the PC, so it does nothing." });
+    const step = goneTaskStep(v.autoruns!.find((a) => a.gone)!)!;
+    expect(checkStep(step)).toMatchObject({ status: "allowed", tier: 2 });
+    expect(step.kind === "command" && step.cmd.undo).toContain("Enable-ScheduledTask -TaskPath '\\Microsoft\\Office\\' -TaskName 'OldUpdate'");
+    // The same names somewhere anyone can write are not Rig's, and a task that keeps Windows safe isn't offered.
+    const fake = checkupView({ ...clean, autoruns: [{ kind: "service", name: "Rig background recorder", path: "C:\\Users\\Public\\Rig\\Recorder\\RigRecorder.exe" }, { kind: "task", name: "Microsoft\\Windows\\UpdateOrchestrator\\X", path: "C:\\x.exe", gone: true }] }, NOW);
+    expect(fake.autoruns!.every((a) => a.flag && !a.own)).toBe(true);
+    expect(fake.autoruns!.map(goneTaskStep)).toEqual([null, null]);
   });
 
   it("says what wasn't read, never that it's fine", () => {

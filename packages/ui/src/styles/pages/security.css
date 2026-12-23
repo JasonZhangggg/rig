@@ -41,11 +41,12 @@ span.ck-tile { cursor: default; }
 .ck-item { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; padding: 9px 0; }
 .ck-item + .ck-item { border-top: 1px solid var(--hair); }
 .ck-item > .ck-tone { margin-top: 6px; }
-.ck-item > .chip { align-self: center; }
+.ck-item > .chip, .ck-item > .btn { align-self: center; }
+.ck-item > .ck-card { grid-column: 1 / -1; }
 @container page (max-width: 528px) {
   /* A long verdict goes under what it's about, in full. */
   .ck-item { grid-template-columns: 10px minmax(0, 1fr); }
-  .ck-item > .chip { grid-column: 2; justify-self: start; white-space: normal; }
+  .ck-item > .chip, .ck-item > .btn { grid-column: 2; justify-self: start; white-space: normal; }
 }
 .ck-main { display: grid; gap: 2px; min-width: 0; }
 .ck-main b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }

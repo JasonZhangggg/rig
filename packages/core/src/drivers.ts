@@ -77,6 +77,8 @@ export interface DriversRead {
   devices: DeviceDriver[];
   /** Every maker's package in the store. */
   packages: DriverPackage[];
+  /** Sound, network and Bluetooth hardware that runs on a driver Windows brought itself. Missing from older helpers. */
+  windows?: { device: string; name: string; class: string }[];
 }
 
 export type DriversReply =
@@ -153,7 +155,7 @@ const MAX_DEVICES = 80;
 
 /** The helper's answer, read as outside data: packages and devices Rig can't use are dropped. */
 export function cleanDrivers(raw: unknown, now: number): DriversRead {
-  const r = (raw ?? {}) as { at?: unknown; devices?: unknown; packages?: unknown; history?: unknown };
+  const r = (raw ?? {}) as { at?: unknown; devices?: unknown; packages?: unknown; history?: unknown; windows?: unknown };
   const raws = (Array.isArray(r.devices) ? r.devices : []).map((x) => (x ?? {}) as Record<string, unknown>);
   const rawPackages = Array.isArray(r.packages) ? r.packages : [], makerOf = makersFromDevices(rawPackages, raws);
   const packages = rawPackages.map((x) => cleanPackage(x, makerOf)).filter((p): p is DriverPackage => !!p);
@@ -188,7 +190,11 @@ export function cleanDrivers(raw: unknown, now: number): DriversRead {
       ...(installed != null ? { installed } : {}), ...(problem != null ? { problem } : {}), ...(read ? {} : { unread: true }),
     });
   }
-  return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices, packages };
+  const windows = Array.isArray(r.windows) ? r.windows.slice(0, MAX_DEVICES).flatMap((x) => {
+    const o = (x ?? {}) as Record<string, unknown>, device = text(o.id, 400), name = text(o.name), cls = plainClass(o.class);
+    return device && name && cls ? [{ device, name, class: cls }] : [];
+  }) : undefined;
+  return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices, packages, ...(windows ? { windows } : {}) };
 }
 
 // ----- Words -----

@@ -51,14 +51,21 @@ public static class Drivers
     public static readonly Regex InfName = new(@"^oem\d{1,5}\.inf\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     public static readonly Regex DeviceId = new(@"^[A-Za-z0-9_&.#{}\\-]{3,400}\z", RegexOptions.CultureInvariant);
 
+    static readonly HashSet<string> Looked = new(StringComparer.OrdinalIgnoreCase) { "Net", "MEDIA", "Bluetooth" };
+    /// A device on a bus of the PC's own, not one an app or Windows made up.
+    static readonly Regex Hardware = new(@"^(PCI|USB|HDAUDIO)\\", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     static string Windir => Environment.GetFolderPath(Environment.SpecialFolder.Windows);
     public static string Published(string inf) => Path.Combine(Windir, "INF", inf);
 
     public static object Read()
     {
-        var devices = Present();
+        var all = Using();
+        var devices = all.Where(u => InfName.IsMatch(u.Device.Inf)).Select(u => u.Device).ToList();
         var packages = Packages(devices);
-        return new { at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), devices, packages, history = History(devices, packages) };
+        // Sound, network and Bluetooth hardware that runs on a driver Windows brought itself: people look for these, and there's no maker's one to list.
+        var windows = all.Select(u => u.Device).Where(d => !InfName.IsMatch(d.Inf) && Looked.Contains(d.Class) && Hardware.IsMatch(d.Id)).Select(d => new { d.Id, d.Name, d.Class }).ToList();
+        return new { at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), devices, packages, history = History(devices, packages), windows };
     }
 
     // ----- Devices -----
