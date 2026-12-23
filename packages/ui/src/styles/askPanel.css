@@ -18,7 +18,7 @@
 .ask-panel .chat-main[data-fade] { mask-image: linear-gradient(to bottom, transparent, black var(--fade-top)), linear-gradient(black, black); }
 .ask-panel .chat-page.is-empty .chat-main { padding: 28px var(--page-pad) 32px; }
 .ask-panel .chat-hello :is(h1, h2) { font: var(--t-lead); }
-.ask-panel .thread { gap: 20px; padding: 20px 0; }
+.ask-panel .thread { gap: 30px; padding: 20px 0; }
 /* The bar is outside the scroller here, so a tall answer's question rests just under the scroller's top. */
 .ask-panel .thread .msg.you { scroll-margin-top: 12px; }
 .ask-panel .msg.you { max-width: 90%; }
@@ -53,6 +53,8 @@
   /* A closed panel's still copy (modal.ts) slides back down. */
   .ask-panel[data-closing] { pointer-events: none; animation: ask-down 180ms var(--ease-out) forwards; }
 }
+/* There's no room beside a page on a phone. */
+@media (max-width: 760px) { .btn.ask-beside { display: none; } }
 @keyframes ask-up { from { transform: translateY(24px); opacity: 0; } }
 @keyframes ask-down { to { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ask-panel[data-closing] { animation: none; } }

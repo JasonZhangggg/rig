@@ -248,6 +248,7 @@ describe("the AI picker", () => {
     fireEvent.click(await dialog.findByRole("button", { name: "Use my API key" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await go("chat");
+    fireEvent.click(await screen.findByRole("button", { name: "New chat" }));
     expect(await screen.findByRole("button", { name: "Answering with your API key" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: /Rig can answer/ })).toBeNull();
   });

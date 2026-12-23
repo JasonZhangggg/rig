@@ -40,7 +40,7 @@ export function Chat({ panel = false }: { panel?: boolean }) {
 function AskRig({ panel }: { panel: boolean }) {
   const { client, clearChat, openChat } = useActions();
   const pc = useStillPC();
-  const data = useData("answering", "chat", "chatId", "chats", "away", "answered");
+  const data = useData("answering", "chat", "chatId", "chats", "chatsRead", "away", "answered");
   const starters = useStarters();
   const box = useRef<HTMLTextAreaElement>(null);
   const empty = data.chat.length === 0;
@@ -107,7 +107,7 @@ function AskRig({ panel }: { panel: boolean }) {
           )}
           <Composer ref={box} big={empty} />
         </div>
-        {empty && (
+        {empty && data.chatsRead && (
           <div className="chat-start">
             {hasPast && <StarterGrid brief starters={starters} onLeave={leave} />}
             <p className="chat-rules">

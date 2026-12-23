@@ -94,7 +94,7 @@
 .starter::after { content: "›"; margin-left: auto; padding-left: 8px; color: var(--text-3); font-size: 18px; line-height: 1; }
 
 /* ---------- Thread ---------- */
-.thread { flex: 1; display: flex; flex-direction: column; gap: 24px; padding: 28px 0 24px; }
+.thread { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 28px 0 24px; }
 .msg { display: flex; gap: 14px; min-width: 0; }
 .msg.you { align-self: flex-end; max-width: min(560px, 85%); }
 /* A tall answer is shown from its question, which sits just under the bar (Chat.tsx reads this margin). */
@@ -119,7 +119,8 @@
 .btn.msg-act svg { width: 14px; height: 14px; }
 .btn.msg-act[data-said="failed"] { width: auto; padding: 0 8px; }
 .msg-time { margin-left: 6px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.msg-acts > .btn.sm:not(.msg-act) { gap: 6px; margin: 4px 6px 4px 0; }
+/* Its words line up with the answer's: the button has no box of its own to line up. */
+.msg-acts > .btn.sm:not(.msg-act) { gap: 6px; margin: 4px 6px 4px -11px; }
 .msg.you { position: relative; flex-direction: column; align-items: flex-end; gap: 6px; }
 .you-acts { position: absolute; top: 100%; right: 0; margin: 0; }
 .msg-acts, .msg-time { transition: opacity 150ms var(--ease-out); }
@@ -127,7 +128,9 @@
   .msg:not(:hover, :focus-within) > .you-acts, .msg.claude:not(.is-last, :hover, :focus-within) .msg-acts:not(:has([data-said])) { opacity: 0; }
   .msg.claude:not(:hover, :focus-within) .msg-time { opacity: 0; }
 }
-@media (max-width: 760px) { .btn.msg-act { width: 40px; min-width: 40px; height: 40px; } .msg-acts > .msg-act:first-child { margin-left: -13px; } .you-acts { position: static; margin: -6px 0 -14px; } }
+@media (max-width: 760px) { .btn.msg-act { width: 40px; min-width: 40px; height: 40px; } .msg-acts > .msg-act:first-child { margin-left: -13px; } }
+/* With no pointer to hover, a question's buttons always show, in a line of their own. */
+@media not all and (hover: hover) and (pointer: fine) { .you-acts { position: static; margin: -6px 0 -14px; } }
 /* A long question folds after about 12 lines. */
 .bubble.is-folded { max-height: 270px; overflow: hidden; mask-image: linear-gradient(to bottom, black calc(100% - 48px), transparent); }
 .you-more { font-size: 13px; }
@@ -211,6 +214,7 @@
 .step-card .proposal-head h3 { min-width: 0; overflow-wrap: anywhere; }
 .step-card .cc-first { margin-bottom: 10px; }
 .cc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cc-chips:empty { display: none; }
 .cc-place { font-size: 12px; }
 /* A card in the chat: what it does, the values now and after, then how careful to be, in one line. */
 .cc-does { margin: 0; }
@@ -314,6 +318,7 @@
 .chat-composer.slim .composer-files { order: -1; }
 .chat-composer.slim .chat-attach { order: 0; margin-left: 0; }
 .chat-composer.slim textarea { order: 1; grid-column: auto; padding-inline: 0; }
+.chat-composer.slim textarea::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-composer.slim .mode-pick { order: 2; }
 .chat-composer.slim .chat-send { order: 3; }
 /* Two hidden things don't take a cell. */

@@ -174,6 +174,8 @@ export interface Data {
   chatId: string | null;
   /** The PC's past chats, the one used most recently first. */
   chats: ChatSummary[];
+  /** Whether `chats` has been read, so the start screen waits rather than show one thing and then another. */
+  chatsRead: boolean;
   answering: boolean;
   /** The conversation Rig is still answering in while the person reads another. Saved once it's done. */
   away: { chat: ChatMessage[]; chatId: string | null } | null;
@@ -495,7 +497,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     review: null, toast: null, palette: false, slowLoud: false, runningApp: null, netCheck: false, shareReport: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, driverAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, askFrom: null, askAboutDone: null, asked: 0, recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
-  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], changesRead: "reading", changed: 0, chat: [], chatFor: null, chatId: null, chats: [], answering: false, away: null, next: null, answered: null, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {}, recoveryRestart: {} });
+  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], changesRead: "reading", changed: 0, chat: [], chatFor: null, chatId: null, chats: [], chatsRead: false, answering: false, away: null, next: null, answered: null, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {}, recoveryRestart: {} });
   const [loaded, setLoaded] = useState(false);
   /** Why the first read failed or stalled, or null while it hasn't. */
   const [failed, setFailed] = useState<string | null>(null);
@@ -541,7 +543,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     storage.set("rig.pc", ui.pcId);
     const id = ui.pcId;
     firstRead.current = null;
-    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], changesRead: "reading", chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], away: null, next: null, answered: null, recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
+    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], changesRead: "reading", chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], chatsRead: false, away: null, next: null, answered: null, recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
     setUI((u) => ({ ...u, recordingId: null }));
     const stop = client.watch(id, (next) => setData((d) => {
       const pc = keepUnchanged(d.pc?.id === next.id ? d.pc : null, next);
@@ -551,7 +553,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     }));
     const stopRecordings = client.watchRecordings(id, (recordings) => setData((d) => ({ ...d, recordings })));
     let live = true;
-    chatStore.list(id).then((chats) => { if (live) setData((d) => ({ ...d, chats })); }).catch(() => {});
+    chatStore.list(id).catch(() => []).then((chats) => { if (live) setData((d) => ({ ...d, chats, chatsRead: true })); });
     client.changes(id).then((changes) => { if (!live) return; firstRead.current = { list: changes, known: new Set(changes.map((c) => c.id)) }; setData((d) => ({ ...d, changes, changesRead: "read" })); }).catch(() => { if (live) setData((d) => ({ ...d, changesRead: "failed" })); });
     return () => { live = false; stop(); stopRecordings(); };
   }, [client, chatStore, ui.pcId]);

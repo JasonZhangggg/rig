@@ -129,3 +129,10 @@ describe("an event's source as context", () => {
     expect(cleanAskContext([{ kind: "event", label: "x", at: 1e12, eventId: 7, source: " () " }])).toEqual([]);
   });
 });
+
+describe("the page a question is about", () => {
+  it("keeps one of Rig's pages by name, and drops any other", () => {
+    expect(cleanAskContext([{ kind: "page", page: "safety", label: "Safety", extra: 1 }, { kind: "page", page: "../evil", label: "x" }, { kind: "page", page: "devices", sub: "a b<", label: "Devices" }]))
+      .toEqual([{ kind: "page", page: "safety", label: "Safety" }, { kind: "page", page: "devices", label: "Devices" }]);
+  });
+});

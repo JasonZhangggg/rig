@@ -114,7 +114,7 @@ export function CheckBack({ p, chatId }: { p: Proposal; chatId: string | null })
   const [busy, setBusy] = useState(false);
   const change = changes.find((c) => c.from?.proposalId === p.id && c.status === "applied");
   // A download alone changes nothing that could crash less.
-  const only = p.steps.every((s) => s.kind === "native" && s.op.name === "download");
+  const only = p.steps.length > 0 && p.steps.every((s) => s.kind === "native" && s.op.name === "download");
   if (!client.addWatch || only || !change || !all || all.some((w) => w.change?.id === change.id)) return null;
   const add = async () => {
     setBusy(true);
