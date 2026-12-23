@@ -20,8 +20,11 @@ export interface AppHost {
   recorder?: Pick<RecorderLink, "status" | "set" | "probes" | "approveAdmin">;
   /** The id of the PC this app runs on, so the background log and the close warning show only for it. */
   thisPC?: () => string;
-  /** Closing Rig's window. `onRequest` hears each close first and returns true to keep the window open; `close` closes it anyway. */
-  closing?: { onRequest(ask: () => boolean): () => void; close(): Promise<void> };
+  /**
+   * Closing Rig's window. `onRequest` hears first of each close that quits Rig, and of Quit Rig (`why`), and returns true
+   * to keep the window open; `close` quits anyway. `keep` is there where Rig can go on with its window closed.
+   */
+  closing?: { onRequest(ask: (why: "close" | "quit") => boolean): () => void; close(): Promise<void>; keep?: KeepWatch };
   /** Opens the folder with Rig's debug log. */
   openLogs?: () => Promise<void>;
   /** Rig's own updates: checked quietly in the background, installed only when the person picks Update. */
@@ -44,6 +47,35 @@ export interface AppHost {
  */
 export interface MakerSiteHost {
   open(href: string, domains: string[], title: string, onPdf: (url: string) => void): Promise<() => void>;
+}
+
+/** What closing Rig's window does: go on behind an icon by the clock, or quit. Null until the person has said. */
+export type KeepChoice = "watch" | "quit" | null;
+
+/** Rig going on with its window closed: readings and alerts stay on, behind an icon by the clock. */
+export interface KeepWatch {
+  get(): KeepChoice;
+  /** Whether Rig can watch now: it's reading this PC, with admin rights. While it can't, closing the window quits. */
+  able(): boolean;
+  /** Calls back when the choice changes; returns the unsubscribe. */
+  subscribe(fn: () => void): () => void;
+  set(choice: "watch" | "quit"): Promise<void>;
+  /** Hides the window behind the icon now. */
+  tuck(): Promise<void>;
+  /** Whether quitting has something to ask first, so Quit Rig on the icon shows the window for it. */
+  hold(on: boolean): void;
+  /** Shows the window, for something that needs the person. */
+  show(): void;
+  /** Quits Rig, asking first where there's something to ask. */
+  quit(): Promise<void>;
+}
+
+const noChoice = () => null;
+const never = () => () => {};
+/** What closing the window does, kept current. Null where the person hasn't said, and where Rig can't go on without it. */
+export function useKeepChoice(host: AppHost): KeepChoice {
+  const k = host.closing?.keep;
+  return useSyncExternalStore(k?.subscribe ?? never, k?.get ?? noChoice);
 }
 
 /** Where Rig's own update stands. */
@@ -575,11 +607,13 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         savedChat.current = saved.messages;
         setData((d) => (d.chatFor !== id || d.answering ? d : { ...d, chat: saved.messages, chatId: saved.id }));
         if (!uiNow.current.askPanel && location.hash !== "#chat") location.hash = "chat";
+        // Windows may have started Rig behind its icon, and the plan's next steps are the person's to approve.
+        host.closing?.keep?.show();
         return;
       }
     })();
     return () => { live = false; };
-  }, [client, chatStore, ui.pcId]);
+  }, [client, chatStore, host, ui.pcId]);
 
   // The Changes badge counts only what you haven't seen, and opening Changes clears it.
   const onChanges = ui.route === "changes";
