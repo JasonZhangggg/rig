@@ -79,12 +79,9 @@ describe("Greeting", () => {
     const [daysList, key] = week.getAllByRole("list");
     expect(within(daysList).getAllByRole("listitem")).toHaveLength(7);
     expect(key).toBe(week.getByRole("list", { name: "Games" }));
-    // Questions to ask sit under Things to look at, and one press asks.
-    const asks = within(screen.getByRole("group", { name: "Ask Rig" }));
-    expect(asks.getAllByRole("button")).toHaveLength(3);
-    fireEvent.click(asks.getByRole("button", { name: "What should I upgrade first?" }));
-    const side = within(await screen.findByRole("complementary", { name: "Ask" }));
-    expect(side.getAllByText("What should I upgrade first?").length).toBeGreaterThan(0);
+    // Questions to ask wait in Customize, so the list has the room; Ask is on the bar.
+    expect(screen.queryByRole("group", { name: "Ask Rig" })).toBeNull();
+    expect(within(screen.getByRole("group", { name: "Home" })).getByRole("button", { name: "Ask" })).toBeTruthy();
   });
 });
 

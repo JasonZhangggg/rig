@@ -2,8 +2,8 @@
 // op's rules (what it keeps, its tier, its rows), with the wake timer setting through the catalog's power.setting.
 import { describe, expect, it } from "vitest";
 import {
-  checkStep, parseDevices, parseLastWake, parseOverrides, parseRequests, parseTimers, powerSettingOf, sleepHeadline, sleepWakeView, stepsTitle, topNightWaker,
-  validateCall, wakeTimersOff, type Step,
+  checkStep, parseDevices, parseLastWake, parseOverrides, parseRequests, parseTimers, powerSettingOf, sleepHeadline, sleepWakeView, stepsTitle, timerWhen, topNightWaker,
+  validateCall, wakeDeviceName, wakeTimersOff, type Step,
 } from "../src";
 import { demoSleepWake } from "../src/demo/power";
 
@@ -120,5 +120,31 @@ describe("the wake op", () => {
     expect(validateCall(call)).toBeNull();
     expect(powerSettingOf("SUB_SLEEP", "RTCWAKE")?.choices).toEqual(["Off", "On", "Important wake timers only"]);
     expect(call).toMatchObject({ kind: "power.setting", ac: 0, dc: 0 });
+  });
+});
+
+describe("the tab's words", () => {
+  const now = new Date(2026, 11, 22, 21, 0).getTime();
+  it("says when a timer goes off the way a person would", () => {
+    expect(timerWhen("3:30:00 AM on 12/23/2026", now)).toBe("tonight at 3:30 AM");
+    expect(timerWhen("11:15:00 PM on 12/22/2026", now)).toBe("tonight at 11:15 PM");
+    expect(timerWhen("9:00:00 AM on 12/23/2026", now)).toBe("tomorrow at 9:00 AM");
+    expect(timerWhen("9:00:00 AM on 12/26/2026", now)).toBe("on Sat, Dec 26 at 9:00 AM");
+    // Tonight's small hours, seen from inside them; tomorrow night's aren't tonight yet.
+    expect(timerWhen("3:30:00 AM on 12/23/2026", new Date(2026, 11, 23, 1, 0).getTime())).toBe("tonight at 3:30 AM");
+    expect(timerWhen("3:30:00 AM on 12/24/2026", new Date(2026, 11, 23, 1, 0).getTime())).toBe("tomorrow at 3:30 AM");
+  });
+
+  it("leaves a date written another way alone, rather than guess", () => {
+    expect(timerWhen("03:30:00 on 23/12/2026", now)).toBe("at 03:30:00 on 23/12/2026");
+    expect(timerWhen("3:30:00 AM on 23/12/2026", now)).toBe("at 3:30 AM on 23/12/2026");
+    expect(timerWhen("3:30:00 AM on 5/1/2027", now)).toBe("at 3:30 AM on 5/1/2027");
+  });
+
+  it("calls a device what it is, not what its driver is called", () => {
+    expect(wakeDeviceName({ name: "HID-compliant mouse", kind: "mouse" })).toBe("A mouse");
+    expect(wakeDeviceName({ name: "HID Keyboard Device (001)", kind: "keyboard" })).toBe("A keyboard");
+    expect(wakeDeviceName({ name: "HID-compliant mouse", kind: "mouse", label: "Logitech G502 X" })).toBe("Logitech G502 X");
+    expect(wakeDeviceName({ name: "Intel(R) Ethernet Controller I225-V", kind: "network" })).toBe("Intel Ethernet Controller I225-V");
   });
 });

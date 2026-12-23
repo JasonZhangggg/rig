@@ -59,6 +59,10 @@ button:is(.dv-line, .dv-find) { cursor: pointer; }
   .dv-found li:has(> .btn) .dv-find { flex-basis: 100%; }
   .dv-found li > .btn { margin-left: 30px; }
   .dv-found li > .btn:not(.primary) { margin-left: calc(30px - var(--hang)); }
+  /* With no dot over it, a button starts under the words. */
+  .rows-card .dv-found:not(:has(.dv-dot)) li > .btn { margin-left: 10px; }
+  .rows-card .dv-found:not(:has(.dv-dot)) li > .btn:not(.primary) { margin-left: calc(10px - var(--hang, 11px)); }
+  .rows-card .dv-found li:has(> .btn) > .dv-find { flex-basis: 100%; }
   .dv-cap + .dv-found li > .btn:not(.primary) { margin-left: calc(10px - var(--hang)); }
 }
 
