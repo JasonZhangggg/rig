@@ -51,7 +51,7 @@ import { checkupView, type CheckupView } from "./checkup";
 import { crashCausesView, type CrashCausesView } from "./crashCauses";
 import { cleanScreens, type ScreensRead } from "./screens";
 import { cleanInput, type InputRead } from "./inputSettings";
-import { gameReadyScript, parseGameReady, type GameReadyRead } from "./gameReady";
+import { gameReadyScript, parseGameReady, schedulingOf, type GameReadyRead } from "./gameReady";
 import { sleepWakeView, type SleepWakeView } from "./sleepWake";
 import { cleanRunning, type RunningRead } from "./running";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
@@ -1254,7 +1254,7 @@ export class LocalClient implements RigClient {
     const read = parseGameReady(reply.printed);
     if (!read) throw new Error("The read didn't finish. Try again in a moment.");
     this.o.log("info", "games: read the Ready for games values");
-    return read;
+    return { ...read, scheduling: schedulingOf(this.inv?.gpus ?? []) };
   }
 
   /** The Sleep and wake tab's read: the helper's own, with admin rights, since Windows lists what keeps a PC awake only to an admin. */

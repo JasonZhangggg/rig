@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkStep, cleanInput, cleanScreens, directxValue, displayLine, inputLine, keyboardsLine, layoutBoxes, nativeRows, parseGameReady, placeProblem,
-  readyRows, readyVerdict, recipeCommand, removeProblem, screenNotes, sideOf, withDirectx, withDisplayChange, gameReadyScript, checkScript,
+  readyForModel, readyRows, readyVerdict, schedulingOf, recipeCommand, removeProblem, screenNotes, sideOf, withDirectx, withDisplayChange, gameReadyScript, checkScript,
   type HelperStep, type ScreenInfo,
 } from "../src/index";
 import { DemoClient } from "../src/demo";
@@ -110,13 +110,13 @@ describe("Ready for games", () => {
 
   it("lists each setting with now → suggested and its change, and counts what's ready", () => {
     const rows = readyRows({
-      read: { hags: null, dx: null, capture: 1, history: 1, policy: null, build: 26100 }, gameMode: true,
+      read: { hags: null, dx: null, capture: 1, history: 1, policy: null, build: 26100, scheduling: { supported: true, on: false } }, gameMode: true,
       plans: [{ guid: "b", name: "Balanced", active: true }, { guid: "h", name: "High performance", active: false }],
       displays: [{ name: "LG 27GP850", refreshHz: 60, maxRefreshHz: 165 }], kind: "tower",
     });
     expect(rows.map((r) => [r.name, r.now, r.suggest ?? null, r.ready])).toEqual([
       ["Game Mode", "On", null, true],
-      ["Hardware-accelerated GPU scheduling", "Not set", "On", false],
+      ["Hardware-accelerated GPU scheduling", "Off", "On", false],
       ["Optimizations for windowed games", "Not set", "On", false],
       ["Variable refresh rate", "Not set", "On", false],
       ["Game Bar captures", "Recording all the time", "Only when you ask", false],
@@ -131,6 +131,29 @@ describe("Ready for games", () => {
     const saver = readyRows({ read: { hags: 2, dx: "SwapEffectUpgradeEnable=1;VRROptimizeEnable=1;", capture: 0, history: null, policy: null, build: 19045 }, gameMode: true, plans: [{ guid: "s", name: "Power saver", active: true }, { guid: "b", name: "Balanced", active: false }], displays: [], kind: "laptop" });
     expect(saver.map((r) => r.id)).toEqual(["gameMode", "hags", "vrr", "captures", "powerPlan"]);
     expect(saver.find((r) => r.id === "powerPlan")).toMatchObject({ ready: false, suggest: "Balanced" });
+  });
+
+  // An RTX 3070 on a current driver has it on with no HwSchMode in the registry: Rig said "Not set" and suggested turning it on.
+  it("says what the graphics card does now, never off just because Windows' registry has no value", () => {
+    const row = (hags: number | null, scheduling: { supported: boolean; on: boolean } | null | undefined) => {
+      const rows = readyRows({ read: { hags, dx: null, capture: 0, history: null, policy: null, build: 26100, scheduling }, gameMode: true, plans: undefined, displays: [], kind: "tower" });
+      return { r: rows.find((x) => x.id === "hags"), v: readyVerdict(rows), said: readyForModel(rows) };
+    };
+    expect(row(null, { supported: true, on: true }).r).toMatchObject({ now: "On", ready: true });
+    expect(row(null, { supported: true, on: true }).r!.suggest).toBeUndefined();
+    expect(row(null, { supported: true, on: false }).r).toMatchObject({ now: "Off", ready: false, suggest: "On" });
+    // Asked for, and waiting for the restart it needs.
+    expect(row(2, { supported: true, on: false }).r).toMatchObject({ now: "On after a restart", ready: true });
+    expect(row(1, { supported: true, on: true }).r).toMatchObject({ now: "Off after a restart", ready: false, suggest: "On" });
+    // Windows doesn't say: no suggestion, and it isn't counted against the PC.
+    const unknown = row(null, null);
+    expect(unknown.r).toMatchObject({ now: "Rig can't tell", maybe: true });
+    expect(unknown.r!.step).toBeUndefined();
+    expect(unknown.said).toContain("Hardware-accelerated GPU scheduling: Rig can't tell;");
+    // A card that can't isn't asked to.
+    expect(row(null, { supported: false, on: false }).r).toBeUndefined();
+    expect(schedulingOf([{ integrated: true, scheduling: { supported: false, on: false } }, { integrated: false, scheduling: { supported: true, on: true } }])).toEqual({ supported: true, on: true });
+    expect(schedulingOf([{ integrated: false }])).toBeNull();
   });
 
   it("turns GPU scheduling on with a recipe that needs admin rights and a restart", () => {

@@ -68,6 +68,7 @@ public static class Program
             problems.AddRange(DiskList.SelfChecks());
             problems.AddRange(StorageMode.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
+            problems.AddRange(GpuScheduling.SelfChecks());
             problems.AddRange(Smart.SelfChecks());
             problems.AddRange(Boots.SelfChecks());
             try { all["boots"] = Json.From(Boots.ReadNow()); } catch (Exception e) { all["boots"] = new JsonObject { ["error"] = e.ToString() }; }

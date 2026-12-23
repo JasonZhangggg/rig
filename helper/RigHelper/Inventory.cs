@@ -134,6 +134,7 @@ public static class Inventory
                 problem = problem > 0 ? (int?)problem : null,
                 integrated,
                 link = integrated ? null : PciLink.Of(pnp),
+                scheduling = basic ? null : GpuScheduling.Of(pnp),
             });
         }
         return list;
