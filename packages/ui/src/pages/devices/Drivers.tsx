@@ -10,13 +10,14 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  bytesWords, changedBeforeCrashes, classWords, compareVersions, crashLinkWords, dateWords, displayDriverOf, DRIVER_WORDS, driverTimeline, installedAt, oldVersions, packageWords, rollbackTarget, sinceWords, unswitchableWhy, versionWords, whenWords,
-  type CrashLink, type DeviceDriver, type DriverPackage, type DriversRead, type DriversReply, type HelperStep, type PCEvent, type PreviewReply, type StepOutcome,
+  bytesWords, changedBeforeCrashes, classWords, compareVersions, crashLinkWords, dateWords, datedOn, displayDriverOf, DRIVER_WORDS, driverTimeline, installedAt, oldVersions, packageWords, problemWords, rollbackTarget, sinceWords, unswitchableWhy, versionWords, whenWords,
+  type CrashLink, type DeviceDriver, type Driver, type DriverPackage, type DriversRead, type DriversReply, type HelperStep, type PCEvent, type PreviewReply, type StepOutcome,
 } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Row, Rows } from "../../components/Rows";
-import { ReadFailed, readValue, useRead, type Read } from "../../reads";
+import { CheckAgain, ReadFailed, readValue, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useMachineWord, useUI } from "../../state";
+import { DriverHowTo, driverMaker, DriverNow, graphicsMaker, releasedOn } from "./DriverHowTo";
 import { useHere } from "../logs/Recorder";
 import { useCrashCauses } from "../logs/CrashCause";
 import { OpenButton, OpenCard } from "../../components/InPlace";
@@ -110,12 +111,12 @@ export function DriversSection({ drivers: { load, again, from } }: { drivers: Re
     <section className="drv-sec" aria-labelledby="drv-h" ref={sectionRef}>
       <div className="drv-top">
         {head}
-        {old.length > 0 && <span className="chip quiet">{old.length === 1 ? "1 older version" : `${old.length} older versions`} in the store, {bytesWords(oldBytes)}</span>}
+        {old.length > 0 && <span className="chip quiet">{old.length === 1 ? "1 older version" : `${old.length} older versions`} kept by Windows, {bytesWords(oldBytes)}</span>}
       </div>
       <ReadFailed read={from} what="the drivers" />
       {flagged.map((d) => (
         <div key={d.device} className={links.get(d.device) || dumps.has(d.device) ? "drv-look" : "drv-look is-done"} data-device={d.device.toUpperCase()} tabIndex={-1}>
-          <DriverPicture d={d} link={links.get(d.device)} dumps={dumps.get(d.device)} can={can} onDone={again} />
+          <DriverPicture d={d} link={links.get(d.device)} dumps={dumps.get(d.device)} can={can} onDone={again} from={from} />
         </div>
       ))}
       {read.devices.length === 0 ? <p className="faint drv-line">Every device uses a driver that comes with Windows, so there are no other versions to go back to.</p> : rest.length > 0 && (
@@ -125,9 +126,9 @@ export function DriversSection({ drivers: { load, again, from } }: { drivers: Re
             const since = installedAt(d);
             return (
               <Row key={d.device} name={d.name} title={d.name} mark="dot" markLabel="Driver:"
-                meta={<>{classWords(d.class)} · {packageWords(d.current)}{since != null && <span className="faint"> · in since {whenWords(since, now)}</span>}</>}
+                meta={<>{classWords(d.class)} driver {versionWords(d.current)}{releasedOn(d.current.date) && `, released ${releasedOn(d.current.date)}`}{since != null && <span className="faint">, installed {whenWords(since, now)}</span>}</>}
                 tag={older > 0 ? <span className="chip quiet">{older === 1 ? "1 older" : `${older} older`}</span> : null}
-                details={<DriverPicture d={d} can={can} onDone={again} bare />} />
+                details={<DriverPicture d={d} can={can} onDone={again} from={from} bare />} />
             );
           })}
         </Rows>
@@ -142,7 +143,7 @@ export function DriversSection({ drivers: { load, again, from } }: { drivers: Re
 }
 
 /** One device's driver: the version now, a line of every version in the store, and Roll back. `bare` leaves out the name, for a row that already shows it. */
-export function DriverPicture({ d, link, dumps, can, onDone, bare }: { d: DeviceDriver; link?: CrashLink | null; /** Blue screen dumps that point at this driver. */ dumps?: DumpLink; can: boolean; onDone: () => void; bare?: boolean }) {
+export function DriverPicture({ d, link, dumps, can, onDone, from, ask, bare }: { d: DeviceDriver; link?: CrashLink | null; /** Blue screen dumps that point at this driver. */ dumps?: DumpLink; can: boolean; onDone: () => void; /** The read it's from, for Check again. */ from?: Read<unknown>; ask?: ReactNode; bare?: boolean }) {
   const { openLink } = useActions();
   const [open, setOpen] = useState<DriverPackage | null>(null);
   const cardId = useId();
@@ -151,15 +152,19 @@ export function DriverPicture({ d, link, dumps, can, onDone, bare }: { d: Device
   const since = installedAt(d);
   const why = unswitchableWhy(d);
   const marks = driverTimeline(d);
+  // Older helpers don't say whether the device works, so nothing is said then.
+  const problem = (d as { problem?: number }).problem;
+  const chip = d.class.toLowerCase() === "display" ? graphicsMaker(d.current.provider) : undefined;
   const words = link ? crashLinkWords(d, link, now) : null;
+  const back = target && can && !why && (
+    <OpenButton id={cardId} className={link || dumps ? "btn primary sm" : "btn sm"} open={open?.inf === target.inf} onToggle={() => pick(target)}>{`Roll back to ${versionWords(target)}…`}</OpenButton>
+  );
   const pick = (p: DriverPackage) => setOpen(open?.inf === p.inf ? null : p);
   return (
     <section className="drv" aria-label={`${d.name} driver`}>
-      <div className="drv-now">
-        {!bare && <p className="drv-name"><span className="drv-kind">{classWords(d.class)}</span><b>{d.name}</b></p>}
-        <p className="drv-ver"><span className="drv-num">{versionWords(d.current)}</span><span className="faint">{[dateWords(d.current.date), d.current.provider].filter(Boolean).join(" · ")}</span></p>
-        <p className="drv-since faint">{since != null ? `In use since ${sinceWords(since, now)}` : "Windows' logs don't say when it went in."}</p>
-      </div>
+      {!bare && <p className="drv-name"><span className="drv-kind">{classWords(d.class)}</span><b>{d.name}</b></p>}
+      <DriverNow maker={driverMaker(d.current.provider)} version={versionWords(d.current)} released={releasedOn(d.current.date)} installed={since != null ? sinceWords(since, now) : null}
+        trouble={problem ? `It ${problemWords(problem).short}.` : null} />
       {(words || dumps) && (
         <div className="drv-alert" role="note">
           {dumps && <p className="drv-alert-head">{dumpsWords(dumps)}</p>}
@@ -169,14 +174,14 @@ export function DriverPicture({ d, link, dumps, can, onDone, bare }: { d: Device
         </div>
       )}
       {marks.length > 1 && (
-        <ol className="drv-track" aria-label="Versions in Windows' driver store, oldest first">
+        <ol className="drv-track" aria-label="Versions on this PC, oldest first">
           {marks.map((m) => (
             <li key={m.pkg.inf} className={m.current ? "drv-mark is-now" : m.older ? "drv-mark is-older" : "drv-mark is-newer"}>
               <span className="drv-dot" aria-hidden="true" />
               <span className="drv-mark-ver">{versionWords(m.pkg)}</span>
-              <span className="drv-mark-date faint">{dateWords(m.pkg.date) || "No date"}</span>
-              <span className="drv-mark-state">{m.current ? "In use" : m.older ? "Older, in store" : "Newer, in store"}</span>
-              {m.installedAt != null && <span className="drv-mark-date faint">Put in {whenWords(m.installedAt, now)}</span>}
+              <span className="drv-mark-date faint">{dateWords(m.pkg.date) ? `Released ${dateWords(m.pkg.date)}` : "No release date"}</span>
+              <span className="drv-mark-state">{m.current ? "In use" : m.older ? "Older, kept by Windows" : "Newer, kept by Windows"}</span>
+              {m.installedAt != null && <span className="drv-mark-date faint">Installed {whenWords(m.installedAt, now)}</span>}
               {can && !why && !m.current && m.pkg.inf !== target?.inf && (
                 <OpenButton id={cardId} className="f-link drv-use" open={open?.inf === m.pkg.inf} label={`Switch to ${versionWords(m.pkg)}`} onToggle={() => pick(m.pkg)}>Use this one…</OpenButton>
               )}
@@ -184,14 +189,13 @@ export function DriverPicture({ d, link, dumps, can, onDone, bare }: { d: Device
           ))}
         </ol>
       )}
-      <div className="drv-acts">
-        {target && can && !why && (
-          <OpenButton id={cardId} className={link || dumps ? "btn primary sm" : "btn sm"} open={open?.inf === target.inf} onToggle={() => pick(target)}>{`Roll back to ${versionWords(target)}…`}</OpenButton>
-        )}
-        {why && marks.length > 1 && <p className="faint drv-line">{why}</p>}
-        {!target && <p className="faint drv-line">{d.unread ? "Rig couldn't read this driver's files, so it can't show older versions. Device Manager can." : "No older version in Windows' driver store, so there's nothing to roll back to."}</p>}
-        {target && !can && <p className="faint drv-line">Rolling back works from the Rig app on the PC itself.</p>}
-      </div>
+      {chip
+        ? <GetNewer maker={chip} card={d.name} version={versionWords(d.current)} released={releasedOn(d.current.date)} from={from} ask={ask}>{back}</GetNewer>
+        : (back || ask) && <div className="drv-acts">{back}{ask}</div>}
+      {why && marks.length > 1 && <p className="faint drv-line">{why}</p>}
+      {target && !can && <p className="faint drv-line">Rolling back works from the Rig app on the PC itself.</p>}
+      {/* Only where going back is what someone would want is it worth saying that they can't. */}
+      {!target && (link || dumps) && <p className="faint drv-line">{d.unread ? "Rig couldn't read this driver's files, so it can't show older versions. Device Manager can." : "There's no older version on this PC to go back to."}</p>}
       {open && can && (
         <OpenCard id={cardId} className="drv-card">
           <DriverCard step={sw(d, open)} title={`${compareVersions(open.version, d.current.version) < 0 ? "Rolled back" : "Switched"} ${d.name} to ${versionWords(open)}`}
@@ -311,20 +315,52 @@ function DriverCard({ step, title, why, undoLine, onClose, onDone }: { step: Hel
 }
 
 /**
- * The graphics card's driver on its page, in place of the one-line version: the picture once the read has it, the line
- * (`fallback`) until then, anywhere the read can't be made, and when it doesn't list the card. `name` is what Windows
- * calls the card, whatever the person renamed it to, so another chip's driver never stands in for it. `after` is what goes under the picture: asking for a newer one.
+ * The graphics card's driver on its page: what's installed as the PC's own details have it, then, once the drivers read
+ * has it, when it was installed, its older versions and Roll back. `name` is what Windows calls the card, whatever the
+ * person renamed it to, so another chip's driver never stands in for it. `ask` is the button that asks about it.
  */
-export function GpuDriver({ name, fallback, after }: { name: string; fallback: ReactNode; after?: ReactNode }) {
+export function GpuDriver({ name, driver, maker, ask }: { name: string; driver?: Driver; maker?: string; ask?: ReactNode }) {
   const { load, again, from } = useDrivers();
   const can = useCanChange();
-  if (load.state !== "read") return <>{fallback}<ReadFailed read={from} what="when this driver went in and its older versions" /></>;
-  const d = displayDriverOf(load.read, name);
-  if (!d) return <>{fallback}</>;
+  const d = load.state === "read" ? displayDriverOf(load.read, name) : null;
+  if (d && load.state === "read") {
+    return (
+      <div className="drv-part">
+        <DriverPicture d={d} link={changedBeforeCrashes(d, load.events, Date.now())} can={can} onDone={again} from={from} ask={ask} bare />
+      </div>
+    );
+  }
+  if (!driver) return <ReadFailed read={from} what="the driver" />;
+  const released = datedOn(driver.note), version = maker ? driver.installed.replace(new RegExp(`^${maker} `), "") : driver.installed.replace(/^Driver /, "");
   return (
     <div className="drv-part">
-      <DriverPicture d={d} link={changedBeforeCrashes(d, load.events, Date.now())} can={can} onDone={again} bare />
-      {after}
+      <section className="drv" aria-label="Driver">
+        <DriverNow maker={maker} version={version} released={released} basic={driver.basic} trouble={driver.basic || released ? null : driver.note} />
+        <GetNewer maker={maker} card={name} version={version} released={released} basic={driver.basic} from={from} ask={ask} />
+        <ReadFailed read={from} what="when it was installed and its older versions" />
+      </section>
     </div>
+  );
+}
+
+/** What to do about a graphics driver: how to get a newer one, opened in place, and asking. With only Windows' basic one, installing the maker's is the thing to do, so its steps are open. */
+function GetNewer({ from, ask, children, ...how }: Omit<Parameters<typeof DriverHowTo>[0], "back"> & { from?: Read<unknown>; ask?: ReactNode; children?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId(), word = useMachineWord();
+  const steps = (
+    <DriverHowTo {...how} back={from && from.state !== "off"
+      ? <>Then come back here and press <CheckAgain read={from} />. Rig shows the new version.</>
+      : `Rig shows the new version here within about ten minutes of the ${word} being back on.`} />
+  );
+  if (how.basic) return <>{steps}{ask && <div className="drv-acts">{ask}</div>}</>;
+  return (
+    <>
+      <div className="drv-acts">
+        {children}
+        <OpenButton id={id} className="btn sm" open={open} onToggle={() => setOpen(!open)}>How to update it</OpenButton>
+        {ask}
+      </div>
+      {open && <OpenCard id={id}>{steps}</OpenCard>}
+    </>
   );
 }

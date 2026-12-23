@@ -278,6 +278,7 @@ const clockOf = (part: "cpu" | "gpu", mhz: number) => (part === "cpu" ? `${(mhz 
 export function LoadResult({ r, compact }: { r: LoadTestResult; compact?: boolean }) {
   const { openRecording } = useActions();
   const { kind, card } = useCard();
+  const inUnit = useTempText();
   const parts = r.parts.map((p) => p.part);
   const limits = Object.fromEntries(r.parts.filter((p) => p.limit).map((p) => [p.part, p.limit])) as { cpu?: number; gpu?: number };
   const marks = r.parts.filter((p) => p.throttle).map((p) => ({ part: p.part, s: p.throttle!.s, label: `${p.part === "cpu" ? "Processor" : card} slowed, ${secondsText(p.throttle!.s)}` }));
@@ -289,7 +290,7 @@ export function LoadResult({ r, compact }: { r: LoadTestResult; compact?: boolea
         {r.recordingId && !compact && <> <button type="button" className="f-link" onClick={() => openRecording(r.recordingId!)}>See it in Logs</button></>}
       </p>
       <div className="pt-parts">{r.parts.map((p) => <PartCard key={p.part} v={p} compact={compact} />)}</div>
-      {!compact && r.samples.length > 1 && <TestChart samples={r.samples} total={Math.max(r.ranFor, 10)} parts={parts} limits={limits} marks={marks} label={chartLabel(r, card)} />}
+      {!compact && r.samples.length > 1 && <TestChart samples={r.samples} total={Math.max(r.ranFor, 10)} parts={parts} limits={limits} marks={marks} label={inUnit(chartLabel(r, card))} />}
     </div>
   );
 }

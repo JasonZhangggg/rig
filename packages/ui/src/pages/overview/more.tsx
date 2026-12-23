@@ -4,7 +4,7 @@ import { useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode 
 import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, noteWords, playWeek, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type PCEvent, type RecordingInfo, type Severity, spaceText } from "@rig/core";
 import { useActions, useApp, useData, useMachineWord, useTemp } from "../../state";
 import { useEventsRead } from "../Logs";
-import { ReadFailed, readValue, useHistory, useHistoryRead, useRead } from "../../reads";
+import { ReadFailed, readValue, useHistory, useHistoryRead, useRead, type Read } from "../../reads";
 import { useManuals } from "../../manuals/useManuals";
 import { ago, hours } from "../games/words";
 import { serious } from "../logs/summary";
@@ -78,6 +78,10 @@ function RowList({ lines, fit, watch, more, onMore }: { lines: Line[]; fit: bool
     </ul>
   );
 }
+
+const isOld = (read: Read<unknown>) => read.state === "read" && !!read.failed;
+/** Under a widget's title when it couldn't be read again: what it shows is from before, and when that was. */
+const Old = ({ read, what }: { read: Read<unknown>; what: string }) => (isOld(read) ? <ReadFailed read={read} what={what} /> : null);
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -321,8 +325,9 @@ export function EventsWidget(props: WidgetProps) {
   return (
     <section className="f-list" data-style={style}>
       <Head title="Windows events" sub={events ? (problems.length ? `In ${span}` : undefined) : read.state === "failed" ? undefined : "Reading the event log"} figure={problems.length || undefined} word={problems.length === 1 ? "Problem" : "Problems"} look={problems.length > 0} />
+      <Old read={read} what="the event log" />
       {events && lines.length ? (
-        <RowList lines={lines} fit={fixed(props)} watch={`${style}${days}${installs}`} more={(n) => `${n} more`} onMore={open} />
+        <RowList lines={lines} fit={fixed(props)} watch={`${style}${days}${installs}${isOld(read)}`} more={(n) => `${n} more`} onMore={open} />
       ) : events ? (
         <EmptyNote ghost={false}>No crashes, driver resets or errors in {span}.</EmptyNote>
       ) : <ReadFailed read={read} what="the event log" />}
@@ -367,11 +372,13 @@ export function GamesWidget(props: WidgetProps) {
   return (
     <section className="f-list" data-style={style}>
       <Head title="Games" sub={lib ? (games.length ? "Hours and the hottest moment" : undefined) : read.state === "failed" ? undefined : "Reading the history"} figure={games.length ? hours(lib!.hours) : undefined} word={when === "this week" ? "This week" : "This month"} />
+      {/* Home says it over the widgets for the week, which this one shares unless it's set to the month. */}
+      {range === "30d" && <Old read={read} what="your games" />}
       {style === "top" && top && (
         <div className="f-pick-main"><b>{top.name}</b><span>Most played {when}, {hours(top.hours)}</span></div>
       )}
       {lines.length ? (
-        <RowList lines={style === "top" ? lines.slice(1) : lines} fit={fixed(props)} watch={`${style}${range}${opts.temps}${opts.fps}`} more={(n) => `${plural(n, "more game")}`} onMore={open} />
+        <RowList lines={style === "top" ? lines.slice(1) : lines} fit={fixed(props)} watch={`${style}${range}${opts.temps}${opts.fps}${isOld(read)}`} more={(n) => `${plural(n, "more game")}`} onMore={open} />
       ) : lib ? (
         <EmptyNote ghost={false}>No games {when}. Rig notes each game you play while it's open.</EmptyNote>
       ) : <ReadFailed read={read} what="your games" />}
@@ -401,8 +408,9 @@ export function UpgradeWidget(props: WidgetProps) {
     return (
       <section className="f-list" data-style={style}>
         <Head title={style === "list" ? "Upgrades" : "Next upgrade"} sub={list ? (ideas.length ? `${plural(ideas.length, "idea")} for ${pc.name}` : undefined) : read.state === "failed" ? undefined : "Looking at the parts"} />
+        <Old read={read} what="upgrade ideas" />
         {lines.length ? (
-          <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.why}${opts.price}`} more={(n) => `${n} more`} onMore={open} />
+          <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.why}${opts.price}${isOld(read)}`} more={(n) => `${n} more`} onMore={open} />
         ) : list ? (
           <EmptyNote ghost={false}>{`Nothing worth upgrading on ${pc.name} right now.`}</EmptyNote>
         ) : <ReadFailed read={read} what="upgrade ideas" />}
@@ -418,6 +426,7 @@ export function UpgradeWidget(props: WidgetProps) {
   return (
     <section className="f-list f-pick" data-style={style}>
       <Head title="Next upgrade" sub={u.part} />
+      <Old read={read} what="upgrade ideas" />
       <div className="f-pick-main">
         <b>{u.title}</b>
         <span>{u.gain}</span>
@@ -430,7 +439,7 @@ export function UpgradeWidget(props: WidgetProps) {
       {rest.length > 0 && (
         <div className="f-pick-rest">
           <h3>Other ideas</h3>
-          <RowList lines={rest} fit={fixed(props)} watch={`${style}${opts.why}${opts.price}`} more={(n) => `${n} more`} onMore={open} />
+          <RowList lines={rest} fit={fixed(props)} watch={`${style}${opts.why}${opts.price}${isOld(read)}`} more={(n) => `${n} more`} onMore={open} />
         </div>
       )}
       <div className="f-pick-links">
@@ -557,8 +566,9 @@ export function ManualsWidget(props: WidgetProps) {
   return (
     <section className="f-list" data-style={style}>
       <Head title="Manuals" sub={manuals ? (manuals.length ? "Ask Rig about any page" : undefined) : read.state === "failed" ? undefined : "Looking for manuals"} figure={manuals?.length || undefined} word={manuals?.length === 1 ? "Manual" : "Manuals"} roomy />
+      <Old read={read} what="the manuals" />
       {lines.length ? (
-        <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.pages}`} more={(n) => `${n} more`} onMore={() => go("manuals")} />
+        <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.pages}${isOld(read)}`} more={(n) => `${n} more`} onMore={() => go("manuals")} />
       ) : manuals ? (
         <EmptyNote ghost={false}>Rig looks up the manuals for your motherboard and graphics card. They show up here once found.</EmptyNote>
       ) : <ReadFailed read={read} what="the manuals" />}

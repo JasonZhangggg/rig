@@ -7,9 +7,8 @@
 // says one for another. ReadFailed is the one way a page says a read failed, with Try again.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ownHistory, type Change, type HistoryPoint, type Range, type RigClient } from "@rig/core";
+import { atWords, ownHistory, type Change, type HistoryPoint, type Range, type RigClient } from "@rig/core";
 import { keepUnchanged, useActions, useAppSelector } from "./state";
-import { ago } from "./pages/games/words";
 import { whileShown } from "./whileShown";
 
 type Shown<T> =
@@ -30,13 +29,17 @@ export type Read<T> = Shown<T> & {
 
 type Look<T> = (pcId: string, part: (value: T) => void) => Promise<T>;
 
-/** A read that hasn't come back in this long no longer holds up the next one. */
+/** A read that hasn't come back in this long is said to have failed, with a way to try again, and no longer holds up the next one. */
 const STUCK_MS = 60_000;
 /** What a failure says when the helper gave no reason. */
 const NO_REASON = "Try again in a moment.";
-/** Why a read failed, as a sentence. A TypeError is the browser's own "Failed to fetch": no connection. */
+/** What a read that hasn't come back says. The PC's own reads wait their turn behind a change Rig is making. */
+const NO_ANSWER = "There's no answer yet, so the PC may be busy. It shows here once it comes.";
+/** The browser's own words for a request that never got through, in Chrome, Safari and Firefox. */
+const OFFLINE = /^(failed to fetch|fetch failed|load failed|network ?error)/i;
+/** Why a read failed, as a sentence. Any other TypeError is a fault inside Rig, whose own words help nobody. */
 export function reason(e: unknown): string {
-  if (e instanceof TypeError) return "Check your internet connection, then try again.";
+  if (e instanceof TypeError) return OFFLINE.test(e.message) ? "Check your internet connection, then try again." : NO_REASON;
   const m = e instanceof Error ? e.message.trim() : "";
   return m ? m.replace(/^./, (c) => c.toUpperCase()).replace(/[^.!?…]$/, "$&.") : NO_REASON;
 }
@@ -45,7 +48,13 @@ export function reason(e: unknown): string {
 class Kept<T> {
   private shown: Shown<T> & { checking: boolean } = { state: "reading", checking: false };
   private listeners = new Set<() => void>();
-  private run: { at: number; changes: string | null } | null = null;
+  /** The newest read on its way. `n` counts them, so an answer can be told from an older or a newer one. */
+  private run: { n: number; at: number } | null = null;
+  private runs = 0;
+  /** Answers to reads that began before this one never show: a newer one has, or something changed since. */
+  private oldest = 1;
+  /** What was known of the PC's changes when it was last looked at. */
+  private changes: string | null = null;
   private next: (() => void) | null = null;
 
   constructor(private pcId: string) {}
@@ -62,31 +71,36 @@ class Kept<T> {
    * a fresh one: then another follows it, and the older answer never shows. `quiet` is for one that comes round by
    * itself every few seconds: it isn't "checking".
    */
-  look(read: Look<T>, changes: string | null, { fresh, quiet }: { fresh?: boolean; quiet?: boolean } = {}) {
+  look(read: Look<T>, changes: string, { fresh, quiet }: { fresh?: boolean; quiet?: boolean } = {}) {
     if (!quiet && !this.shown.checking) this.put(this.shown, true);
-    if (this.run && Date.now() - this.run.at < STUCK_MS) {
-      const changed = this.run.changes !== null && changes !== null && this.run.changes !== changes;
-      if (changed || fresh) this.next = () => this.start(read, changes);
-      return;
-    }
-    this.start(read, changes);
+    const run = this.run, waiting = !!run && Date.now() - run.at < STUCK_MS;
+    const changed = this.changes !== null && this.changes !== changes;
+    this.changes = changes;
+    if (changed || (fresh && waiting)) this.oldest = this.runs + 1;
+    if (!waiting) this.start(read);
+    else if (this.oldest > run.n) this.next = () => this.start(read);
   }
 
-  private start(read: Look<T>, changes: string | null) {
-    const run = (this.run = { at: Date.now(), changes });
+  private start(read: Look<T>) {
+    const run = (this.run = { n: ++this.runs, at: Date.now() });
     this.next = null;
-    const end = (s: () => Shown<T>) => {
-      if (this.run !== run) return;
-      this.run = null;
-      if (this.next) this.next(); else this.put(s(), false);
-    };
     const before = () => (this.shown.state === "read" ? this.shown : null);
+    const fail = (message: string) => { const old = before(); this.put(old ? { state: "read", value: old.value, at: old.at, failed: message } : { state: "failed", message }, false); };
+    const late = setTimeout(() => { if (this.run === run) fail(NO_ANSWER); }, STUCK_MS);
+    const end = (show: () => void) => {
+      clearTimeout(late);
+      const newest = this.run === run;
+      if (newest) this.run = null;
+      if (newest && this.next) { if (!this.shown.checking) this.put(this.shown, true); this.next(); return; }
+      if (run.n >= this.oldest) show();
+    };
     const part = (value: T) => { if (this.run === run && this.shown.state === "reading") this.put({ state: "reading", part: value }, true); };
     let answer: Promise<T>;
     try { answer = read(this.pcId, part); } catch (e) { answer = Promise.reject(e); }
     answer.then(
-      (value) => end(() => ({ state: "read", value: keepUnchanged(before()?.value, value), at: Date.now() })),
-      (e) => end(() => { const old = before(); return old ? { state: "read", value: old.value, at: old.at, failed: reason(e) } : { state: "failed", message: reason(e) }; }),
+      // A slow answer that lands after a newer read began still shows: it's newer than what's on screen.
+      (value) => end(() => { this.oldest = run.n; this.put({ state: "read", value: keepUnchanged(before()?.value, value), at: Date.now() }, !!this.run && this.shown.checking); }),
+      (e) => end(() => { if (!this.run) fail(reason(e)); }),
     );
   }
 }
@@ -102,9 +116,6 @@ function keptFor<T>(client: RigClient, pcId: string, key: string): Kept<T> {
   return k as Kept<T>;
 }
 
-/** The changes made and undone on the PC, as one word that's different once any is. Null until they're read. */
-const changesKey = (read: boolean, changes: Change[]) => (read ? changes.map((c) => c.id + c.status).join() : null);
-
 /**
  * A read of the PC on screen: its last answer at once if there is one, and a fresh one behind it, on opening and again
  * after any change made or undone in Rig. `read` is null where it can't be made.
@@ -119,21 +130,20 @@ export function useRead<T>(key: string, read: Look<T> | null | undefined | false
 } = {}): Read<T> {
   const { client } = useActions();
   const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const changes = useAppSelector((c) => (onChange ? changesKey(c.data.changesRead === "read", c.data.changes) : null), Object.is);
-  const now = changes === null ? null : `${changes}\n${also}`;
+  const changed = useAppSelector((c) => (onChange ? c.data.changed : 0), Object.is);
+  const now = `${changed}\n${also}`;
   const entry = useMemo(() => keptFor<T>(client, pcId, key), [client, pcId, key]);
   const shown = useSyncExternalStore(entry.subscribe, entry.get, entry.get);
   const [asked, setAsked] = useState(0);
   const latest = useRef({ read, now });
   latest.current = { read, now };
   const on = !!read;
-  const seen = useRef<{ entry: Kept<T>; now: string | null; asked: number } | null>(null);
+  const seen = useRef<{ entry: Kept<T>; now: string; asked: number } | null>(null);
   useEffect(() => {
     const was = seen.current?.entry === entry ? seen.current : null;
     seen.current = { entry, now, asked };
     if (!on) { seen.current = null; return; }
-    // The list of changes arriving isn't a change.
-    if (was && was.asked === asked && (was.now === null || was.now === now)) return;
+    if (was && was.asked === asked && was.now === now) return;
     entry.look(latest.current.read as Look<T>, now, { fresh: !!was && was.asked !== asked });
   }, [entry, on, now, asked]);
   useEffect(() => {
@@ -168,7 +178,7 @@ export function useHoldBack(...reads: Pick<Read<unknown>, "state">[]): boolean {
 /**
  * Says that a read failed, and offers to try again. The button stays where it is while Rig tries, says so, and keeps
  * the keyboard; once the answer takes its place, the keyboard goes to the section's heading. With an older answer still
- * on screen it says how old that is. Nothing shows while there's nothing to say.
+ * on screen it says when that's from. Nothing shows while there's nothing to say.
  */
 export function ReadFailed({ read, what, said, className = "", chart }: {
   read: Pick<Read<unknown>, "checking" | "again"> & Shown<unknown>;
@@ -180,9 +190,10 @@ export function ReadFailed({ read, what, said, className = "", chart }: {
   /** In a chart's or a long list's place, sized like an empty one so the page doesn't jump when the answer comes. */
   chart?: boolean;
 }) {
+  const at = useAt(read.state === "read" ? read.at : 0);
   const why = read.state === "failed" ? read.message : read.state === "read" ? read.failed : undefined;
   if (why === undefined) return null;
-  const words = read.state === "read" ? `Rig couldn't read ${what} again just now, so this is from ${ago(read.at)}.` : said ? why : `Rig couldn't read ${what}. ${why}`;
+  const words = read.state === "read" ? `Rig couldn't read ${what} again just now, so this is from ${at}.` : said ? why : `Rig couldn't read ${what}. ${why}`;
   return (
     <div className={`${chart ? "chart chart-empty lg-failed" : "read-failed"}${className ? ` ${className}` : ""}`}>
       <div className={chart ? "lg-failed-body" : "read-failed-body"} role={chart ? "alert" : undefined}>
@@ -191,6 +202,16 @@ export function ReadFailed({ read, what, said, className = "", chart }: {
       </div>
     </div>
   );
+}
+
+/** When an answer came: "2:10 PM", with the day once it isn't today. Said anew past midnight, so it stays true while it's on screen. */
+export function useAt(t: number): string {
+  const [day, setDay] = useState(() => new Date().toDateString());
+  useEffect(() => {
+    const timer = setTimeout(() => setDay(new Date().toDateString()), new Date().setHours(24, 0, 1, 0) - Date.now());
+    return () => clearTimeout(timer);
+  }, [day]);
+  return atWords(t);
 }
 
 function TryAgain({ checking, again }: { checking: boolean; again: () => void }) {

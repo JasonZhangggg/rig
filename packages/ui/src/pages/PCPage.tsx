@@ -15,6 +15,7 @@ import { TestTab } from "./test/TestTab";
 import { AppsTab } from "./apps/AppsTab";
 import { UpgradesTab } from "./upgrades/Shop";
 import { Warm } from "../components/common";
+import { hotAtLast } from "../heatWords";
 import { PartPage, limitWords } from "./PartPage";
 import { PartsEditor } from "./PartsEditor";
 import { PickContext, StageMarks, useLitPart, type HomePick } from "./overview/PCStage";
@@ -71,7 +72,7 @@ export function PCPage() {
   const inUnit = useTempText();
   // How the PC is doing, on every tab, in the same words as Home, so the tabs stay put when you switch between them.
   const paused = pausedLabel(pc);
-  const sub = `${paused ? `${paused}. ` : ""}${partsSummary(list.map(([, v]) => v), pc.name, pc.online && !paused, unit, open.map((i) => inUnit(i.title)))}`;
+  const sub = `${paused ? `${paused}. ` : ""}${partsSummary(list.map(([, v]) => v), pc.name, pc.online && !paused, unit, open.map((i) => inUnit(i.title)), hotAtLast(pc))}`;
   const openIssue = useOpenIssue();
   const markDone = useMarkDone();
   // Leaving a part (Escape, All parts) takes away what had the keyboard, so it goes back to that part's row.
@@ -241,11 +242,12 @@ function Customize({ onDone, onParts }: { onDone: () => void; onParts: () => voi
   );
 }
 
-/** One line that says what the parts list means: what needs a look, or that nothing does. `open`: the titles of what Home lists as needing a look, so this page never says all is well while Home doesn't. */
-export function partsSummary(parts: Part[], name: string, online: boolean, unit: TempUnit = "c", open: string[] = []) {
+/** One line that says what the parts list means: what needs a look, or that nothing does. `open`: the titles of what Home lists as needing a look, so this page never says all is well while Home doesn't. `wasHot`: once readings stopped, the part that was hot at the last one. */
+export function partsSummary(parts: Part[], name: string, online: boolean, unit: TempUnit = "c", open: string[] = [], wasHot?: Part) {
   if (!parts.length) return `Rig hasn't read ${name}'s parts yet. They show up here once the Rig app on ${name} sends its first reading.`;
   if (open.length === 1) return `${open[0]}.`;
   if (open.length > 1) return `${open.length} things need a look. ${open[0]}.`;
+  if (wasHot) return `${wasHot.type} was at ${formatTemp(wasHot.temp!, unit)} at the last reading, ${limitWords(wasHot.temp, wasHot.limit, unit, wasHot.limitGuess)}.`;
   // Still hot with its finding marked done: the rows below say so, so this line does too.
   const hot = parts.find((p) => p.warn && p.temp != null);
   if (hot) return hot.limit ? `${hot.type} is at ${formatTemp(hot.temp!, unit)}, ${limitWords(hot.temp, hot.limit, unit, hot.limitGuess)}.` : `${hot.type} is running warm at ${formatTemp(hot.temp!, unit)}.`;

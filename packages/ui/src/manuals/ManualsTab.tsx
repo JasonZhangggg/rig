@@ -2,7 +2,7 @@
 // Rig read, with the maker's download page.
 
 import { memo, useState } from "react";
-import { driverRows, laptopDriverNote, noteWords, type ManualKind } from "@rig/core";
+import { chipDriverPages, datedOn, driverRows, laptopDriverNote, type ManualKind } from "@rig/core";
 import { useActions, useStillPC } from "../state";
 import { AddManual } from "./AddManual";
 import { ManualCard } from "./ManualCard";
@@ -10,6 +10,8 @@ import { HitList, useManualSearch } from "./Search";
 import { useManuals } from "./useManuals";
 import { openManual } from "./viewerState";
 import { manualRows } from "./words";
+import { OpenButton, OpenCard } from "../components/InPlace";
+import { DriverHowTo } from "../pages/devices/DriverHowTo";
 import { Row, Rows } from "../components/Rows";
 import { OpensOutside } from "./ManualOutline";
 import { askAbout } from "../askAbout";
@@ -75,10 +77,11 @@ export const ManualsTab = memo(function ManualsTab() {
   );
 });
 
-/** Each driver and BIOS Rig read, whether there's newer, and where to get it. A laptop leads with its maker's support site. */
+/** Each driver and BIOS Rig read, in the words the part's own page has for it, and how to get a newer one. A laptop leads with its maker's support site. */
 function Drivers() {
   const { ask } = useActions();
   const pc = useStillPC();
+  const [open, setOpen] = useState<string | null>(null);
   const rows = driverRows(pc);
   if (!rows.length) return null;
   const note = laptopDriverNote(pc);
@@ -88,23 +91,27 @@ function Drivers() {
       <Rows>
         {rows.map((r) => {
           const newer = !!r.latest && r.latest !== r.installed;
-          // The maker's date for it, as the part's page says it, and whether Rig knows of anything newer.
-          const when = noteWords(r.note);
-          const state = r.basic ? "" : r.latest ? (newer ? "" : ", the newest Rig knows of") : r.installed ? ". Rig hasn't checked for a newer one" : "";
+          const chip = /driver$/i.test(r.what), maker = Object.keys(chipDriverPages).find((k) => chipDriverPages[k] === r.link?.href);
+          const released = datedOn(r.note), why = !released && r.note ? r.note.replace(/\.$/, "") : null;
+          const meta = r.basic ? `${r.what}: ${r.installed}${why ? `. ${why}` : ""}`
+            : [`${[r.what, r.installed].filter(Boolean).join(" ")}${chip && r.installed && !why ? ", installed and in use" : ""}`, released && `Released ${released}`, why].filter(Boolean).join(". ");
+          const id = `mt-how-${r.id}`;
           return (
-            <Row key={r.id} name={r.name} title={r.name}
-              meta={`${[r.what, r.installed].filter(Boolean).join(r.basic ? ": " : " ")}${when ? `, ${when}` : ""}${state}`}
+            <Row key={r.id} name={r.name} title={r.name} meta={meta}
               tag={newer ? <span className="chip warn">{r.latest} is out</span> : null}
               action={<>
                 {/* Unless Rig already knows a newer one is out, the first question is whether there is one, so that's always offered. */}
                 {r.ask && !newer && <button type="button" className="btn ghost sm" onClick={() => { const part = pc.parts?.[r.id]; ask(r.ask!.question, { fresh: true, ...(part ? { about: [askAbout.part(r.id, part)] } : {}) }); }}>{r.ask.label}</button>}
-                {r.link && <a className="btn ghost sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}<OpensOutside /></a>}
-              </>} />
+                {chip && maker ? <OpenButton id={id} className={r.basic ? "btn primary sm" : "btn ghost sm"} label={`${r.basic ? "How to install it" : "How to update it"}: ${r.name}`} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)}>{r.basic ? "How to install it" : "How to update it"}</OpenButton>
+                  : r.link && <a className="btn ghost sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}<OpensOutside /></a>}
+              </>}
+              card={open === r.id && <OpenCard id={id}><DriverHowTo maker={maker} card={pc.parts?.[r.id]?.detected?.name ?? r.name} version={r.installed?.replace(`${maker} `, "")} released={released} basic={r.basic}
+                back="Rig shows the new version here within about ten minutes." /></OpenCard>} />
           );
         })}
       </Rows>
       {note && <p className="faint mt-note">{note}</p>}
-      <p className="faint mt-note">Rig never installs drivers or BIOS updates by itself.</p>
+      <p className="faint mt-note">Rig doesn't look for newer versions or install drivers and BIOS updates by itself.</p>
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { coveredIssues, pausedLabel, shownAlerts, shownSummary, type HealthPart,
 import { StageSlot } from "../../components/Stage";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm, useTween } from "../../components/common";
+import { lastOnly } from "../../heatWords";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
 import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, openFreeSpace, partIcon, shortModel, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
@@ -139,7 +140,7 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
         </div>
         {!editing && <StageMarks issues={issues} heat={views.heat} card={false} onOpen={openIssue} onDone={markDone} />}
         {ids.length > 0 && (
-          <div className="f-blocks" role="group" aria-label={reads ? "Parts and their temperatures now" : "Parts"}>
+          <div className="f-blocks" role="group" aria-label={reads ? (lastOnly(pc) ? "Parts and their temperatures at the last reading" : "Parts and their temperatures now") : "Parts"}>
             {ids.map((id) => {
               const p = parts[id];
               const shows = reads && p.temp != null;

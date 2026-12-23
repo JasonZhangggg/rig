@@ -7,15 +7,15 @@ const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
 
-/** The time by the person's clock, with the day once it isn't today. */
-const clock = (t: number, now: number) => new Date(t).toLocaleString(undefined, {
-  ...(new Date(t).toDateString() === new Date(now).toDateString() ? {} : { weekday: "short" }), hour: "numeric", minute: "2-digit",
+/** The time by the person's clock, with the day once it isn't today, and its date once the day's name alone could be last week's. */
+export const atWords = (t: number, now = Date.now()) => new Date(t).toLocaleString(undefined, {
+  ...(new Date(t).toDateString() === new Date(now).toDateString() ? {} : now - t < 6 * DAY ? { weekday: "short" } : { month: "short", day: "numeric" }), hour: "numeric", minute: "2-digit",
 });
 
 /** "Readings paused since 2:02 PM" while a PC that's on has stopped sending readings, or null while they're live (or the PC is off). */
 export function pausedLabel(pc: Pick<PC, "online" | "pausedSince">, now = Date.now()): string | null {
   const t = pc.online && pc.pausedSince ? Date.parse(pc.pausedSince) : NaN;
-  return Number.isNaN(t) ? null : `Readings paused since ${clock(t, now)}`;
+  return Number.isNaN(t) ? null : `Readings paused since ${atWords(t, now)}`;
 }
 
 /** "Online", "Last seen 3 hours ago", or the PC's own words when it sent words instead of a time. */

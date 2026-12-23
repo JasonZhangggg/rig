@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { dumpForEvent, eventTitle, logTitle, type Alert, type AskContext, type PCEvent, type RecordingInfo } from "@rig/core";
 import { Close, Icon } from "../../components/common";
 import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
-import { useActions, useAppSelector, useData, useStillPC, useUI } from "../../state";
+import { useActions, useAppSelector, useData, useStillPC, useTempText, useUI } from "../../state";
 import { useEventsRead, useOpenLog } from "../Logs";
 import { useKept } from "../../nav";
 import { Counters, CountersWait, EventRow, MINOR, type EventPick } from "./Events";
@@ -145,7 +145,7 @@ export function EventLog() {
           <h2 id="lv-feed-h" className="lg-h">Log</h2>
           {pickLabel && <button type="button" className="chip no-dot lg-chip" aria-label={`Remove filter: ${pickLabel}`} onClick={() => { setPick(null); setDays(PAGE_DAYS); }}>{pickLabel}<span aria-hidden="true"><Close size={14} /></span></button>}
           {/* What keeps the list current, beside the list it's about. */}
-          {online ? <span className="lv-badge on">Live</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
+          {online ? read.state === "read" && !read.failed && <span className="lv-badge on">Live</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
         </div>
         {/* Everything arrives at once, so rows never push each other down as the log is read. */}
         {events == null ? <Loading rows={5} shape="event">Reading the logs…</Loading>
@@ -197,9 +197,10 @@ function FreshRow({ fresh, children }: { fresh: boolean; children: ReactNode }) 
 /** A problem Rig is watching that's still going on, like a part running hot. */
 function AlertRow({ a, onAsk, busy }: { a: Alert; onAsk: (q: string, opts: { about: AskContext[] }) => void; busy: boolean }) {
   const t = Date.parse(a.since);
+  const inUnit = useTempText();
   return (
-    <Row name={a.title} title={a.title} time={clock(t)} at={a.since} mark="look" markLabel="Still going"
-      meta={`Still going. ${a.detail}`}
+    <Row name={inUnit(a.title)} title={inUnit(a.title)} time={clock(t)} at={a.since} mark="look" markLabel="Still going"
+      meta={`Still going. ${inUnit(a.detail)}`}
       action={a.ask ? <button type="button" className="btn sm" disabled={busy} aria-label={`Ask about this: ${a.title}`} onClick={() => onAsk(a.ask!, { about: [askAbout.finding(a)] })}>Ask</button> : undefined} />
   );
 }
