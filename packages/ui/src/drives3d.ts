@@ -293,17 +293,16 @@ function substrateArt() {
   });
 }
 
-function ihsArt() {
-  return canvasTex("cpu-ihs", 256, 256, (g, w, h) => {
-    // Nickel plating: a cool light grey, lapped in faint rings round the middle
+function ihsArt(lines: string[]) {
+  return canvasTex(`cpu-ihs-${lines.join("|")}`, 256, 256, (g, w, h) => {
+    // Nickel plating: a cool light grey, lapped in faint rings round the middle, with the printed name in dark ink
     const grad = g.createRadialGradient(w * 0.42, h * 0.38, 0, w / 2, h / 2, w * 0.75);
     grad.addColorStop(0, "#d3d6da"); grad.addColorStop(1, "#a9adb3");
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
     const r = rng(41);
     for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(${r() < 0.5 ? "255,255,255" : "0,0,0"},${0.02 + r() * 0.03})`; g.lineWidth = 1 + r() * 2; g.beginPath(); g.arc(w / 2, h / 2, 6 + r() * w * 0.7, 0, Math.PI * 2); g.stroke(); }
-    // Lines where the maker prints the model: not its words, since the drawing is the same for every processor
-    g.fillStyle = "rgba(28,30,33,0.6)";
-    [[0.34, 0.4, 14], [0.42, 0.52, 6], [0.3, 0.58, 6], [0.38, 0.64, 6]].forEach(([n, y, t]) => g.fillRect(w * (0.5 - n / 2), h * y, w * n, t));
+    g.fillStyle = "rgba(28,30,33,0.85)"; g.textAlign = "center"; g.textBaseline = "middle";
+    lines.forEach((t, i) => { g.font = `${i === 0 ? 800 : 700} ${i === 0 ? 38 : 16}px Arial, Helvetica, sans-serif`; g.fillText(t, w / 2, h * (0.4 + i * 0.11 + (i ? 0.04 : 0))); });
     g.strokeStyle = "rgba(28,30,33,0.45)"; g.lineWidth = 3; g.strokeRect(w * 0.17, h * 0.26, w * 0.66, h * 0.52);
   });
 }
