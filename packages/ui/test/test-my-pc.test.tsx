@@ -78,6 +78,27 @@ describe("the Test tab", () => {
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
+  // It has no part's row, which is where every other test's readings open from, so its chart had nowhere to show.
+  it("opens the readings up to when the PC turned off", async () => {
+    const client = new DemoClient();
+    const at = Date.now() - 3600_000;
+    const samples = Array.from({ length: 25 }, (_, i) => ({ s: i * 5, cpuTemp: 60 + i / 2, cpuClock: 4600, gpuTemp: 55 + i / 2, gpuClock: 1900 }));
+    client.watchTests = (_id, cb) => {
+      cb({ results: [{ kind: "load", id: "t-off", at, target: "both", minutes: 5, ranFor: 125, stopped: "off", off: { at: at + 130_000, hottest: 72 }, samples, parts: [], events: [] }] });
+      return () => {};
+    };
+    await openTab(client);
+    const row = within(await screen.findByRole("list", { name: "The last load test" })).getAllByRole("listitem")[0];
+    fireEvent.click(within(row).getByRole("button", { name: /^Needs a look:.*The PC turned off/ }));
+    const sheet = within(await screen.findByRole("dialog", { name: /^The PC turned off/ }));
+    expect(sheet.getByRole("heading", { name: "Over the test" })).toBeTruthy();
+    expect(sheet.getByRole("img", { name: /^The PC turned off/ })).toBeTruthy();
+    expect(sheet.getByText(/^Nothing went over 72°C until then\./)).toBeTruthy();
+    fireEvent.click(sheet.getByRole("button", { name: "See what to do" }));
+    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+    expect(screen.queryByRole("heading", { name: "Over the test" })).toBeNull();
+  });
+
   it("shows how each part held up under load, with its figures, what to do and the readings over the test", async () => {
     await openTab();
     const row = await partRow("Processor"), gpuRow = await partRow("Graphics card");
@@ -146,6 +167,16 @@ describe("the Test tab", () => {
     expect(await partRow("Processor")).toBeTruthy();
     expect(await partRow("Graphics card")).toBeUndefined();
   }, 15_000);
+
+  it("says so before a load test when this PC has been turning off by itself, and to test one part at a time", async () => {
+    location.hash = "test";
+    render(<RigApp client={new DemoClient({ stops: true })} />);
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    const setup = within((await screen.findByRole("button", { name: "Start load test" })).closest(".pt-setup") as HTMLElement);
+    expect(setup.getByText(/turned off without shutting down \d times, and this may make it do it again, so save your work first\. Test one part at a time: the one it turns off on is where to look\.$/)).toBeTruthy();
+    fireEvent.click(setup.getByRole("button", { name: "Graphics card" }));
+    expect(setup.getByText(/so save your work first\.$/)).toBeTruthy();
+  });
 
   it("is opened from Tune and from each drive's sheet on Storage", { timeout: 20_000 }, async () => {
     location.hash = "tune";

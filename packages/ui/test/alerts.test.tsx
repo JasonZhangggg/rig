@@ -96,13 +96,13 @@ describe("alerts in Things to look at", () => {
   it("counts only the kinds left on in Home's status line", async () => {
     render(<RigApp client={demoCounting([full, hot])} />);
     await (await todo()).findByText(hot.title);
-    const health = within(screen.getByRole("heading", { level: 1 }).closest("header")!);
+    const line = screen.getByRole("heading", { level: 1 }).closest("header")!.querySelector(".f-verdict")!;
     // A part at its limit leads, by name, so the line never says "running well" beside it.
-    expect(health.getByText(/^Atlas needs a look\. Graphics card is staying at its 88°C limit\. One more thing needs a look\.$/)).toBeTruthy();
+    expect(line.textContent).toBe("Atlas needs a look. Graphics card is staying at its 88°C limit. One more thing needs a look.");
     await act(async () => { setAlertKind("too-hot", false); });
-    await waitFor(() => expect(health.getByText(/One thing needs a look\./)).toBeTruthy());
+    await waitFor(() => expect(line.textContent).toMatch(/One thing needs a look\.$/));
     await act(async () => { setAlertKind("drive-full", false); });
-    await waitFor(() => expect(health.getByText(/Nothing needs a look\./)).toBeTruthy());
+    await waitFor(() => expect(line.textContent).toMatch(/Nothing needs a look\.$/));
   });
 
   it("hides a kind that was turned off on this device", async () => {

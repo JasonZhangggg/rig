@@ -132,4 +132,14 @@ describe("the report", () => {
     expect(r.markdown).not.toContain("Alex");
     expect(r.hidden.path).toBe(1);
   });
+
+  // It named the second drive in the first one's specs and left a third out.
+  it("lists every drive the PC has among its parts", async () => {
+    const forge = (await new DemoClient({ optane: true }).machines()).find((m) => m.id === "demo-forge")!;
+    const rows = shareReport({ pc: forge, events: [], changes: [], now: Date.now() }, ["parts"]).markdown.split("\n").filter((l) => l.startsWith("| Storage"));
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatch(/Seagate FireCuda 520 1 TB \| Size: 931 GB; Type: NVMe SSD/);
+    expect(rows[1]).toBe("| Storage | Crucial MX500 | 466 GB SATA SSD, D: |");
+    expect(rows[2]).toBe("| Storage | Intel Optane Memory M10 | 13 GB NVMe SSD |");
+  });
 });

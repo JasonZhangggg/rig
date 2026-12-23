@@ -256,8 +256,11 @@ export function testTitle(req: TestRequest, pc: Pick<PC, "drives"> & { kind?: PC
   return `Load test: ${targetWords(req.target, pc.kind)}, ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}`;
 }
 
-/** What a test does to the PC, said before it starts: the lines the card shows beside its Start button. */
-export function testCost(req: TestRequest, kind?: PC["kind"]): { changes: string; uses: string; stop: string } {
+/**
+ * What a test does to the PC, said before it starts: the lines the card shows beside its Start button. `offs`: what Rig
+ * says about a PC that turns off by itself ("The PC turned off without shutting down 5 times"), which full load can bring on.
+ */
+export function testCost(req: TestRequest, kind?: PC["kind"], offs?: string): { changes: string; uses: string; stop: string } {
   if (req.kind === "disk") {
     return {
       changes: "Changes nothing: Rig writes a 1 GB file, reads it back and deletes it.",
@@ -265,9 +268,11 @@ export function testCost(req: TestRequest, kind?: PC["kind"]): { changes: string
       stop: "You can stop it any time.",
     };
   }
+  const work = `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm.`;
   return {
     changes: "Changes nothing: no setting or file.",
-    uses: `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm. Save your work first: a weak ${kind === "laptop" ? "charger or battery" : "power supply"} can turn it off.`,
+    uses: offs ? `${work} ${offs}, and this may make it do it again, so save your work first.${req.target === "both" ? " Test one part at a time: the one it turns off on is where to look." : ""}`
+      : `${work} Save your work first: a weak ${kind === "laptop" ? "charger or battery" : "power supply"} can turn it off.`,
     stop: "Stop it any time. Rig also stops it by itself if a part gets hotter than it's made for.",
   };
 }

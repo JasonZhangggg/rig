@@ -32,7 +32,7 @@ describe("Home's head", { timeout: 20_000 }, () => {
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)$/ });
     const head = h1.closest("header")!;
     expect(head.querySelector(".f-verdict")!.textContent).toBe("Atlas is running well. One thing needs a look.");
-    expect(within(head).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "Slow or loud? Check now"]);
+    expect(within(within(head).getByRole("group", { name: "Home" })).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "Slow or loud? Check now"]);
     // The words on the button say what it checks, not only "Check now".
     expect(within(head).getByRole("button", { name: "Slow or loud? Check now" }).textContent).toBe("Slow or loud?");
   });
@@ -42,6 +42,14 @@ describe("Home's head", { timeout: 20_000 }, () => {
     render(<RigApp client={new DemoClient()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
     expect(h1.closest("header")!.querySelector(".f-verdict")!.textContent).toBe("Atlas needs a look. Windows crashed twice in two weeks. One more thing needs a look.");
+  });
+
+  // On a Home someone arranged, Things to look at can sit below the first screen, or be hidden.
+  it("opens everything that needs a look from the line at the top, wherever Things to look at is", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
+    fireEvent.click(within(h1.closest("header")!).getByRole("button", { name: /^Windows crashed twice in two weeks\. One more thing needs a look$/ }));
+    expect(await screen.findByRole("dialog", { name: "Things to look at" })).toBeTruthy();
   });
 
   it("says when the PC isn't at its best, and turns the score's block the look color only then", async () => {

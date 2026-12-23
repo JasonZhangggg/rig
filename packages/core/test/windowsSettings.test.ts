@@ -1,6 +1,6 @@
 // The Windows settings page's reads: every setting read at once by short read-only scripts, and each row's value now.
 import { describe, expect, it } from "vitest";
-import { RECIPES, STORE_APPS, settingApplies, type SettingsPC, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead, readShown, settingStateWords, settingNowWords, recipeChangeWords, recipeValueWords, type TouchChange } from "../src";
+import { RECIPES, STORE_APPS, settingApplies, type SettingsPC, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead, readShown, settingStateWords, settingNowWords, recipeChangeWords, recipeValueWords, recipeSetting, settingChanged, settingUnsure, settingStepOf, type Command, type RecipeStep, type TouchChange } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const r = (id: string) => recipeOf(id)!;
@@ -61,7 +61,7 @@ describe("what a setting is now", () => {
     expect(settingNow(r("fileExtensions"), [null])).toEqual({ kind: "windows" });
     const edge = recipeWrites({ kind: "recipe", id: "edgeExtras", params: { state: "off" } });
     expect(settingNow(r("edgeExtras"), edge.map((v, i) => (i === 0 ? null : v)))).toEqual({ kind: "other", is: "Partly off" });
-    expect(settingNow(r("fileExtensions"), ["7"])).toEqual({ kind: "other", is: "7" });
+    expect(settingNow(r("fileExtensions"), ["7"])).toEqual({ kind: "other" });
   });
   it("reads a service that's there as a value, and one that isn't as missing", () => {
     expect(settingNow(r("sysMain"), ["Automatic"])).toEqual({ kind: "value", value: "on" });
@@ -75,6 +75,120 @@ describe("what a setting is now", () => {
   it("hasn't read anything before the read", () => {
     expect(settingGroups(null, { kind: "tower" })[0].rows[0].now).toEqual({ kind: "unread" });
   });
+});
+
+describe("what Windows and other apps leave behind", () => {
+  const words = (id: string, values: (string | null)[]) => settingStateWords(r(id), settingNow(r(id), values));
+  const changed = (id: string, values: (string | null)[]) => settingChanged(r(id), settingNow(r(id), values));
+
+  // Tips with one of its four values missing said "Partly on, set outside Rig" and counted as changed.
+  it("takes a missing value for what Windows does without it", () => {
+    expect(words("windowsSuggestions", ["1", "1", null, "1"])).toBe("On");
+    expect(changed("windowsSuggestions", ["1", "1", null, "1"])).toBe(false);
+    expect(words("locationTracking", ["Allow", null, "Manual"])).toBe("On");
+    expect(changed("locationTracking", ["Allow", null, "Manual"])).toBe(false);
+    // Partly turned off is still said, and still counts.
+    expect(words("windowsSuggestions", ["0", "0", null, null])).toBe("Partly off, set outside Rig");
+    expect(changed("windowsSuggestions", ["0", "0", null, null])).toBe(true);
+  });
+
+  // They read "2147483648, set outside Rig" and "58".
+  it("reads Num Lock and Sticky Keys by the bit that says it", () => {
+    for (const [v, is] of [["0", "Off"], ["2", "On"], ["2147483648", "Off"], ["2147483650", "On"]]) expect(words("numLock", [v]), v).toBe(is);
+    expect(changed("numLock", ["2147483648"])).toBe(false);
+    for (const [v, is] of [["510", "On"], ["506", "Off"], ["58", "Off"], ["62", "On"]]) expect(words("stickyKeysShortcut", [v]), v).toBe(is);
+    expect(recipeSetting({ kind: "recipe", id: "numLock", params: { state: "on" } }, "2147483648")?.now).toBe("Off");
+  });
+
+  it("never shows a bare number for a value it has no word for", () => {
+    expect(words("taskbarSearch", ["5"])).toBe("Icon and label, set outside Rig");
+    expect(words("taskbarSearch", ["4"])).toBe("Icon");
+    for (const rec of SETTING_RECIPES) {
+      if ("min" in Object.values(rec.params)[0] || !(rec.registry || rec.policy)) continue;
+      expect(settingStateWords(rec, settingNow(rec, windowsRead(rec).map(() => "987654"))), rec.id).not.toMatch(/987654/);
+      expect(recipeSetting({ kind: "recipe", id: rec.id, params: { [Object.keys(rec.params)[0]]: (Object.values(rec.params)[0] as { values: string[] }).values[0] } } as RecipeStep, "987654")?.now ?? "", rec.id).not.toMatch(/987654/);
+    }
+  });
+
+  // Windows writes these values itself on every PC, so a fresh one said several settings were changed.
+  it("doesn't count what Windows writes itself as changed", () => {
+    expect(changed("menuDelay", ["400"])).toBe(false);
+    expect(changed("menuDelay", ["200"])).toBe(true);
+    expect(changed("mouseAcceleration", ["1", "6", "10"])).toBe(false);
+    expect(changed("mouseAcceleration", ["0", "0", "0"])).toBe(true);
+    expect(changed("fastStartup", ["1"])).toBe(false);
+    // Search on the taskbar comes one way or another by the version of Windows, so Rig says neither.
+    const now = settingNow(r("taskbarSearch"), ["1"]);
+    expect(settingChanged(r("taskbarSearch"), now)).toBe(false);
+    expect(settingUnsure(r("taskbarSearch"), now)).toBe(true);
+    expect(settingUnsure(r("menuDelay"), settingNow(r("menuDelay"), ["400"]))).toBe(false);
+    // A policy is never there on its own.
+    expect(changed("edgeStartupBoost", ["0"])).toBe(true);
+  });
+});
+
+// Rig read and wrote HibernateEnabled under Session Manager\\Power, which Windows doesn't look at: with hibernation off the
+// row said "On", and Turn off changed nothing while Rig said it was off.
+describe("hibernation", () => {
+  const off = { kind: "recipe" as const, id: "hibernation", params: { state: "off" } };
+  const place = "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power";
+  const printed = (values: Record<string, string>) => {
+    const lines = settingsReadScripts().join("\n").split("\n");
+    return Object.entries(values).map(([at, v]) => `${/'(o?\d+)='/.exec(lines.find((l) => l.includes(at))!)![1]}=${v}`).join("\n");
+  };
+  const row = (id: string, values: Record<string, string>) => {
+    const x = settingGroups(parseSettingsRead(printed(values)), { kind: "tower" }).flatMap((g) => g.rows).find((y) => y.recipe.id === id)!;
+    return settingStateWords(x.recipe, x.now);
+  };
+
+  it("is read where Windows keeps it", () => {
+    expect(row("hibernation", { [`'${place}' -Name 'HibernateEnabled'`]: "0" })).toBe("Off");
+    expect(row("hibernation", { [`'${place}' -Name 'HibernateEnabled'`]: "1" })).toBe("On");
+    // Never turned on or off by hand: Windows' own default beside it says.
+    expect(row("hibernation", { [`'${place}' -Name 'HibernateEnabledDefault'`]: "0" })).toMatch(/^Off/);
+    expect(row("hibernation", { [`'${place}' -Name 'HibernateEnabledDefault'`]: "1" })).toBe("On");
+  });
+
+  it("is changed by Windows' own command, read back, and undone the same way", () => {
+    for (const [state, back, value] of [["off", "on", 0], ["on", "off", 1]] as const) {
+      const step = { ...off, params: { state } };
+      const cmd = recipeCommand(step) as Command;
+      expect(cmd.run).toContain(`powercfg /hibernate ${state}\n`);
+      expect(cmd.run).not.toMatch(/Set-ItemProperty|New-Item/);
+      // It stops with an error, so Rig never says it's done when Windows says otherwise.
+      expect(cmd.run.split("\n").at(-1)).toMatch(new RegExp(`^if \\(\\$now -ne ${value}\\) \\{ throw `));
+      expect(cmd.undo).toContain(`powercfg /hibernate ${back}\n`);
+      expect(checkStep(step)).toMatchObject({ status: "allowed", tier: 2, admin: true });
+    }
+  });
+
+  it("words the change once Windows shows it", () => {
+    const at = { touch: { kind: "registry" as const, key: place.replace(":", ""), value: "HibernateEnabled" } };
+    const file = { touch: { kind: "other" as const, name: "Hibernation file (hiberfil.sys)" }, before: null, after: null };
+    expect(recipeChangeWords(off, [{ ...at, before: "1", after: "0" }, file])).toEqual({ name: "Hibernation", before: "On", after: "Off" });
+    expect(recipeChangeWords(off, [{ ...at, before: "1", after: "1" }, file])).toBeNull();
+  });
+
+  it("says fast startup is off with it, whatever its own switch says", () => {
+    const fast = "-Name 'HiberbootEnabled'", hib = `'${place}' -Name 'HibernateEnabled'`;
+    expect(row("fastStartup", { [fast]: "1", [hib]: "1" })).toBe("On");
+    expect(row("fastStartup", { [fast]: "1", [hib]: "0" })).toBe("Off while hibernation is off");
+    expect(row("fastStartup", { [fast]: "0", [hib]: "0" })).toBe("Off");
+  });
+
+  // A change 0.3.12 made there isn't Windows' hibernation, so it isn't worded, copied to another PC or made again as if it was.
+  it("leaves an old change as the plain command it was", () => {
+    const old = "Set-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power' -Name 'HibernateEnabled' -Type DWord -Value 0";
+    expect(settingStepOf({ kind: "command", cmd: { does: "x", read: "x", run: old, touches: [] } })).toBeUndefined();
+    expect(settingStepOf({ kind: "command", cmd: recipeCommand(off) as Command })).toEqual(off);
+  });
+});
+
+// Windows reads VerboseStatus only from Policies\\System, the key with User Account Control's settings, which Rig's rules
+// guard. The row wrote it somewhere Windows doesn't look and then said "On".
+it("doesn't offer detailed sign-in messages, which it can't turn on", () => {
+  expect(recipeOf("signInDetails")).toBeUndefined();
+  expect(settingsReadScripts().join("\n")).not.toMatch(/VerboseStatus/);
 });
 
 describe("the page's rows", () => {
@@ -99,6 +213,15 @@ describe("the page's rows", () => {
     expect(settingGroups(null, old, "battery percentage")[0].rows[0].misfit).toBe("Only for laptops");
     // Nor does a set count it as still to change.
     expect(setRows(null, old).find((x) => x.set.id === "usual")!.todo.map((x) => x.id)).not.toContain("consumerFeatures");
+  });
+  it("leave out what only Windows 11 has on Windows 10", () => {
+    const rows = (os: string) => settingGroups(null, { kind: "tower", os }).flatMap((g) => g.rows).filter(settingApplies).map((x) => x.recipe.id);
+    for (const id of ["taskbarAlignment", "widgets", "endTaskOnTaskbar", "classicContextMenu", "startLayout"]) {
+      expect(rows("Windows 10 Pro"), id).not.toContain(id);
+      expect(rows("Windows 11 Pro"), id).toContain(id);
+    }
+    expect(rows("Windows 10 Pro")).toContain("fileExtensions");
+    expect(settingGroups(null, { kind: "tower", os: "Windows 10 Home" }, "taskbar alignment")[0].rows[0].misfit).toBe("Only Windows 11 has it");
   });
   // TRIM's and Hibernation's lines read "read DisableDeleteNotification first, and offer on only when it's off".
   it("never show the person what's written for the chat", () => {
@@ -296,7 +419,7 @@ describe("what the page and its dialog say", () => {
     const show = { kind: "recipe" as const, id: "fileExtensions", params: { state: "show" } };
     expect(recipeChangeWords(show, ext("1", "0"))).toEqual({ name: "File extensions", before: "Hidden", after: "Shown" });
     expect(recipeChangeWords(show, ext(null, "0"))).toEqual({ name: "File extensions", before: "Hidden", after: "Shown" });
-    expect(recipeChangeWords(show, ext("7", "0"))).toEqual({ name: "File extensions", before: "7, set outside Rig", after: "Shown" });
+    expect(recipeChangeWords(show, ext("7", "0"))).toEqual({ name: "File extensions", before: "Set outside Rig", after: "Shown" });
     // What was read doesn't show the value the step set: no words, so the card shows the raw values instead of a guess.
     expect(recipeChangeWords(show, ext("1", "1"))).toBeNull();
     expect(recipeChangeWords(show, [])).toBeNull();

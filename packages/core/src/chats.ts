@@ -65,12 +65,23 @@ export function settledMessages(messages: ChatMessage[]): ChatMessage[] {
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /**
+ * How Rig's own reasons for a failed answer began, up to 0.3.12, which kept them where the answer goes. A new reason
+ * is never added here: since then a failed answer keeps its reason apart.
+ */
+const OLD_REASONS = /^(Rig couldn't (answer|check Claude Code)|Rig can't help with that one|Rig hasn't seen this PC yet|Rig lost its connection|Something went wrong while answering|Ask a question first|This chat got too long|This version of Rig needs|Anthropic (says|is limiting|isn't answering)|Your Anthropic |Add your Anthropic API key|Claude isn't answering right now|Claude Code (isn't|has reached|took too many|stopped before|runs from)|Choose how Rig's AI runs|You picked MCP)[^\n]*$|^[^\n]*Fix it below, then send it again\.$/;
+const BROKE_OFF = "This answer broke off.";
+
+/**
  * A conversation's messages as this Rig reads them. Rig used to keep only that an answer failed, with the reason as its
- * words: those become the reason, and an answer stopped before its first word loses the line that stood in for it.
+ * words when it had written none: those become the reason, and what it had written stays the answer. An answer stopped
+ * before its first word loses the line that stood in for it.
  */
 export function readMessages(messages: ChatMessage[]): ChatMessage[] {
   return messages.map((m) => {
-    if ((m.error as unknown) === true) return { ...m, error: m.text || "Rig couldn't answer.", text: "" };
+    if ((m.error as unknown) === true) {
+      const said = m.text.trim();
+      return !said || OLD_REASONS.test(said) ? { ...m, error: said || "Rig couldn't answer.", text: "" } : { ...m, error: BROKE_OFF };
+    }
     if (m.from === "rig" && !m.stopped && m.text === OLD_STOPPED) return { ...m, stopped: true, text: "" };
     return m;
   });

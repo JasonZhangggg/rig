@@ -122,6 +122,24 @@ describe("Sleep and wake", () => {
     expect(sheet.getByText("Off")).toBeTruthy();
   }, 20_000);
 
+  // At 6 AM the nights called the one just ending "Tonight", beside a timer that "wakes it tonight at 3:30 AM", the next one.
+  it("calls the night that's ending last night by the time tonight means the next one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const nights = async (h: number) => {
+        vi.setSystemTime(new Date(2026, 11, 23, h, 0));
+        await openSleep();
+        const first = within(await screen.findByRole("list", { name: "Wakes in the last 7 nights" }, { timeout: 4000 })).getAllByRole("listitem")[0];
+        const name = first.querySelector(".sw-day")!.textContent;
+        cleanup();
+        return name;
+      };
+      expect(await nights(6)).toBe("Last night");
+      expect(await nights(2)).toBe("Tonight");
+      expect(await nights(22)).toBe("Tonight");
+    } finally { vi.useRealTimers(); }
+  }, 20_000);
+
   it("says a PC that sleeps as it should does, with nothing to stop", async () => {
     await openSleep("demo-pebble");
     expect(await screen.findByRole("heading", { level: 2, name: "Sleeps when it should" }, { timeout: 4000 })).toBeTruthy();

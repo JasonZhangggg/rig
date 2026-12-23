@@ -3,13 +3,14 @@
   "about": [
     "Rig's own recipes for common requests, read by shorthand.ts. Curated by hand, never learned from chats. A recipe step is { kind: \"recipe\", id, params }; Rig compiles it to the registry, policy or service shorthand below and checks the command it makes like any other, with the same tier and daily limit. No text from the model reaches a script.",
     "`params`: each one either `values` (a list of words) or `min` and `max` (a whole number in that range, inclusive). `does`: Rig's sentence for the card, by the value of the recipe's one param, or one sentence for a number. `takesEffect`: now, sign out, restart, or app restart (with `app`, the app to close and open again).",
-    "`registry` and `policy` entries take `value` (a map from the param's words to the value written) or `from` (the param whose number is written). `service` takes `startType` the same way.",
+    "`registry` and `policy` entries take `value` (a map from the param's words to the value written) or `from` (the param whose number is written). `service` takes `startType` the same way. For reading what a setting is now: `bit` (only that bit of the number says it), `same` (other values that mean one of the words), `names` (what other values mean), `unset` (the word a missing value means, where the recipe has no `windows`). `own` is another value to read while the recipe's own isn't set. `needs`: the recipe that must be as Windows comes for this one to do anything.",
+    "`script`: Windows changes the setting with a command of its own (shorthands/hibernate.ts, powercfg /hibernate), so Rig runs that, and `registry` is only where it reads the result.",
     "`measure`: the recipe is meant to lighten the PC, so its change gets a before-and-after on the Changes page (measure.ts).",
     "`repair`: a fixed script from shorthands/repair.ts (Windows Update, network, system files) in place of settings; such a recipe takes no params. None can be undone, so each is tier 3.",
     "`sets`: a few recipe steps that go on one card together, for a wish like fewer background apps; each step is a recipe and value from the list.",
     "`tasks`: Windows' own scheduled tasks Rig knows are fine to turn off, each with what stops; the chat checks one is on the PC before proposing a task step for it.",
     "`storeApps`: Store apps that come with Windows and that people often remove, for the Windows settings page and the chat. `package` is Windows' package name, which Get-AppxPackage -Name reads; `store` is its Microsoft Store id (checked on apps.microsoft.com), which the app shorthand uninstalls and installs again. `does` says what the app is for. Left out: the Store itself, anything Windows needs to run, and retired apps (Skype, Cortana, People, Mixed Reality Portal, 3D Viewer, Dev Home).",
-    "`group`: where the Windows settings page lists it. `caution`: the cost in one sentence, for a recipe that helps only some PCs; the card and the page show it before the change. `fits`: the PCs it is meant for (`kind` desktop or laptop, `maxMemoryGb`, or a `note` when Rig can't tell); the chat proposes it only there, and the page says why elsewhere. `labels`: how the page names a value whose word doesn't read well on its own. `windows`: the value Windows comes with. `comes`: how the page names what Windows comes with where no value's own word says it. `modelNote`: what only the chat needs to know before proposing it; the page never shows it. The caution and the fit are about the other values, so putting Windows' own value back carries neither and is offered on every PC; without `windows` they are about every value. A recipe with one value (folderDiscovery, classicContextMenu, s3Sleep) has no value that puts Windows back: Windows comes without the value, so undoing the change is the way back.", "Only settings that Windows reads from the registry as written. A setting Windows reads only at sign-in (mouse acceleration, Num Lock) takes effect once the person signs out and in; settings that take effect only through a Windows call are native ops instead (`display` for a screen's HDR, scale and mode; `input` for pointer and keyboard settings that apply at once; `directx` for one key of DirectX's shared settings text). Each recipe has a vector in vectors.json for each value."
+    "`group`: where the Windows settings page lists it. `caution`: the cost in one sentence, for a recipe that helps only some PCs; the card and the page show it before the change. `fits`: the PCs it is meant for (`kind` desktop or laptop, `maxMemoryGb`, or a `note` when Rig can't tell); the chat proposes it only there, and the page says why elsewhere. `labels`: how the page names a value whose word doesn't read well on its own. `windows`: the value Windows comes with. `comes`: how the page names what Windows comes with where no value's own word says it. `modelNote`: what only the chat needs to know before proposing it; the page never shows it. The caution and the fit are about the other values, so putting Windows' own value back carries neither and is offered on every PC; without `windows` they are about every value. A recipe with one value (folderDiscovery, classicContextMenu, s3Sleep) has no value that puts Windows back: Windows comes without the value, so undoing the change is the way back.", "Only settings that Windows reads from the registry as written. A setting Windows reads only at sign-in (mouse acceleration, Num Lock) takes effect once the person signs out and in; settings that take effect only through a Windows call are native ops instead (`display` for a screen's HDR, scale and mode; `input` for pointer and keyboard settings that apply at once; `directx` for one key of DirectX's shared settings text). Each recipe has a vector in vectors.json. Left out: detailed sign-in messages (VerboseStatus). Windows reads it only from CurrentVersion\\Policies\\System, the key that holds User Account Control's settings, which the rules guard; the policy path a recipe used before did nothing."
   ],
   "recipes": [
     {
@@ -24,7 +25,7 @@
       "params": {"state": {"values": ["show", "hide"]}},
       "does": {"show": "Shows hidden files and folders in File Explorer.", "hide": "Hides hidden files and folders in File Explorer again."},
       "takesEffect": "sign out",
-      "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Hidden", "type": "dword", "value": {"show": 1, "hide": 2}}]
+      "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Hidden", "type": "dword", "value": {"show": 1, "hide": 2}, "same": {"0": "hide"}}]
     },
     {
       "id": "explorerOpensTo", "group": "explorer", "windows": "home", "labels": {"thisPC": "Drives view"}, "title": "Where File Explorer opens", "when": "make File Explorer open to the drives view or to Home",
@@ -62,7 +63,7 @@
       "params": {"state": {"values": ["hidden", "icon", "box"]}},
       "does": {"hidden": "Hides search on the taskbar.", "icon": "Shows search on the taskbar as an icon.", "box": "Shows search on the taskbar as a box."},
       "takesEffect": "sign out",
-      "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search", "name": "SearchboxTaskbarMode", "type": "dword", "value": {"hidden": 0, "icon": 1, "box": 2}}]
+      "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search", "name": "SearchboxTaskbarMode", "type": "dword", "value": {"hidden": 0, "icon": 1, "box": 2}, "same": {"4": "icon"}, "names": {"3": "Icon and label", "5": "Icon and label"}}]
     },
     {
       "id": "taskViewButton", "group": "start", "windows": "show", "title": "Task view button", "when": "show or hide the Task view button on the taskbar",
@@ -86,11 +87,11 @@
       "policy": [{"scope": "user", "key": "Microsoft\\Windows\\Explorer", "name": "DisableSearchBoxSuggestions", "type": "dword", "value": {"on": 0, "off": 1}}]
     },
     {
-      "id": "stickyKeysShortcut", "group": "input", "title": "Sticky Keys shortcut", "when": "stop pressing Shift five times from turning on Sticky Keys, or bring that shortcut back",
+      "id": "stickyKeysShortcut", "windows": "on", "group": "input", "title": "Sticky Keys shortcut", "when": "stop pressing Shift five times from turning on Sticky Keys, or bring that shortcut back",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns the Sticky Keys shortcut back on, so pressing Shift five times asks to turn on Sticky Keys. Sticky Keys itself is left off.", "off": "Turns off the Sticky Keys shortcut, so pressing Shift five times does nothing. Sticky Keys itself is left off."},
       "takesEffect": "sign out",
-      "registry": [{"key": "HKCU\\Control Panel\\Accessibility\\StickyKeys", "name": "Flags", "type": "string", "value": {"on": "510", "off": "506"}}]
+      "registry": [{"key": "HKCU\\Control Panel\\Accessibility\\StickyKeys", "name": "Flags", "type": "string", "value": {"on": "510", "off": "506"}, "bit": 4}]
     },
     {
       "id": "menuDelay", "comes": "400 ms", "group": "look", "title": "How fast menus open", "when": "how long a menu waits before it opens when you point at it, in milliseconds (Windows' default is 400)",
@@ -130,7 +131,7 @@
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "name": "HistoricalCaptureEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "fastStartup", "group": "power", "title": "Fast startup", "when": "Windows' fast startup, which saves part of Windows at shut down; off makes every shut down a full one",
+      "id": "fastStartup", "group": "power", "windows": "on", "needs": "hibernation", "title": "Fast startup", "when": "Windows' fast startup, which saves part of Windows at shut down; off makes every shut down a full one",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns on fast startup, so shutting down saves part of Windows to start faster. It works only while hibernation is on.", "off": "Turns off fast startup, so every shut down closes Windows fully."},
       "takesEffect": "now",
@@ -236,7 +237,7 @@
       "takesEffect": "restart",
       "registry": [
         {"key": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location", "main": true, "name": "Value", "type": "string", "value": {"on": "Allow", "off": "Deny"}},
-        {"key": "HKLM\\SYSTEM\\Maps", "name": "AutoUpdateEnabled", "type": "dword", "value": {"on": 1, "off": 0}}
+        {"key": "HKLM\\SYSTEM\\Maps", "name": "AutoUpdateEnabled", "type": "dword", "value": {"on": 1, "off": 0}, "unset": "on"}
       ],
       "service": {"name": "lfsvc", "startType": {"on": "manual", "off": "disabled"}}
     },
@@ -337,6 +338,7 @@
     {
       "id": "startLayout", "group": "start", "windows": "current", "title": "Start menu layout", "when": "Windows 11's newer Start menu, or the layout before it with pinned apps on top and the recommended list below",
       "params": {"layout": {"values": ["previous", "current"]}},
+      "caution": "Newer versions of Windows 11 ignore this, so Start may stay as it is.",
       "does": {"previous": "Puts back the Start menu layout from before the latest update.", "current": "Gives Start the layout Windows chooses for this version."},
       "takesEffect": "restart",
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\3036241548", "name": "EnabledState", "type": "dword", "value": {"previous": 1, "current": 0}}]
@@ -421,13 +423,6 @@
       ]
     },
     {
-      "id": "signInDetails", "group": "look", "title": "Details while signing in", "when": "Windows saying what it's doing while it starts, signs in and shuts down, like Applying settings, which helps find what's slow",
-      "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Makes Windows say what it's doing while it starts, signs in and shuts down, set as a policy.", "off": "Makes Windows show only Welcome while it starts and signs in, set as a policy."},
-      "takesEffect": "restart",
-      "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\System", "name": "VerboseStatus", "type": "dword", "value": {"on": 1, "off": 0}}]
-    },
-    {
       "id": "batteryPercent", "group": "look", "windows": "hidden", "title": "Battery percentage on the taskbar", "when": "the battery percentage next to the battery icon on the taskbar",
       "fits": {"kind": "laptop"},
       "params": {"state": {"values": ["shown", "hidden"]}},
@@ -443,7 +438,7 @@
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Office\\16.0\\Outlook\\Preferences", "name": "UseNewOutlook", "type": "dword", "value": {"new": 1, "classic": 0}}]
     },
     {
-      "id": "mouseAcceleration", "group": "input", "title": "Mouse acceleration", "when": "Enhance pointer precision: the pointer moving further when you move the mouse fast. Many gamers turn it off so the same move always goes the same distance",
+      "id": "mouseAcceleration", "windows": "on", "group": "input", "title": "Mouse acceleration", "when": "Enhance pointer precision: the pointer moving further when you move the mouse fast. Many gamers turn it off so the same move always goes the same distance",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns on Enhance pointer precision, so the pointer goes further when you move the mouse fast.", "off": "Turns off Enhance pointer precision, so the same mouse move always moves the pointer the same distance."},
       "takesEffect": "sign out",
@@ -454,11 +449,11 @@
       ]
     },
     {
-      "id": "numLock", "group": "input", "title": "Num Lock when you sign in", "when": "Num Lock being on when you sign in, so the number keys type numbers",
+      "id": "numLock", "windows": "off", "group": "input", "title": "Num Lock when you sign in", "when": "Num Lock being on when you sign in, so the number keys type numbers",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns Num Lock on when you sign in.", "off": "Leaves Num Lock off when you sign in."},
       "takesEffect": "sign out",
-      "registry": [{"key": "HKCU\\Control Panel\\Keyboard", "name": "InitialKeyboardIndicators", "type": "string", "value": {"on": "2", "off": "0"}}]
+      "registry": [{"key": "HKCU\\Control Panel\\Keyboard", "name": "InitialKeyboardIndicators", "type": "string", "value": {"on": "2", "off": "0"}, "bit": 2}]
     },
     {
       "id": "windowSnapping", "group": "input", "windows": "on", "title": "Window snapping", "when": "windows snapping to the side or a corner of the screen when you drag them there",
@@ -495,10 +490,11 @@
       "id": "hibernation", "group": "power", "windows": "on", "title": "Hibernation", "when": "hibernation and its file (hiberfil.sys), which is usually about 40% of the memory or less. Off frees that disk space and turns off fast startup",
       "modelNote": "Read the file's size before saying how much it frees",
       "fits": {"kind": "desktop"}, "caution": "Turns off fast startup too, and Windows can't hibernate. It frees disk space, not memory, so it doesn't speed anything up.",
+      "script": "hibernation", "own": {"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power", "name": "HibernateEnabledDefault", "off": "0", "set": "on"},
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns hibernation back on, with the file it needs and fast startup.", "off": "Turns off hibernation, so Windows deletes its file (hiberfil.sys) and frees the space it took."},
-      "takesEffect": "restart",
-      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power", "name": "HibernateEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
+      "takesEffect": "now",
+      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power", "name": "HibernateEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
       "id": "sleepNetwork", "group": "power", "windows": "on", "title": "Online while asleep", "when": "a laptop with modern standby staying online while it sleeps. Off stops the battery draining in a bag",
@@ -525,7 +521,7 @@
       "params": {"mode": {"values": ["default", "preferIPv4", "noTunnels", "both"]}},
       "does": {"default": "Makes Windows use IPv6 as it comes.", "preferIPv4": "Makes Windows prefer IPv4 when a site has both IPv4 and IPv6.", "noTunnels": "Turns off IPv6 tunnels, like Teredo.", "both": "Makes Windows prefer IPv4 when a site has both, and turns off IPv6 tunnels, like Teredo."},
       "takesEffect": "restart",
-      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters", "name": "DisabledComponents", "type": "dword", "value": {"default": 0, "preferIPv4": 32, "noTunnels": 1, "both": 33}}]
+      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters", "name": "DisabledComponents", "type": "dword", "value": {"default": 0, "preferIPv4": 32, "noTunnels": 1, "both": 33}, "names": {"255": "Off"}}]
     },
     {
       "id": "svchostGrouping", "group": "performance", "windows": "split", "measure": true, "title": "Fewer service processes", "when": "Windows running its services grouped in fewer processes, as it does with little memory. Saves memory on PCs with 8 GB or less",

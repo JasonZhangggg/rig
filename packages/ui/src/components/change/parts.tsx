@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { useAppNames } from "../../reads";
 import { readShown, type FoundCommand, type Touch } from "@rig/core";
 import { clip, commandSays, lines, saidText, touchKind, touchName, touchShort, touchWhere, value } from "./words";
 
@@ -151,13 +152,14 @@ export interface BriefChange { name: string; before: string; after?: string; /**
 
 /** The values a change touches, one line each; past a few, how many more wait under Details. */
 export function BriefChanges({ changes }: { changes: BriefChange[] }) {
+  const names = useAppNames();
   if (!changes.length) return null;
   const shown = changes.slice(0, 4), more = changes.length - shown.length;
   return (
     <dl className="cc-brief">
       {shown.map((c, i) => (
         <div key={i}>
-          {c.name && <dt>{c.said ? <Claim text={c.name} max={48} /> : <span title={c.name}>{clip(c.name, 60)}</span>}</dt>}
+          {c.name && <dt>{c.said ? <Claim text={c.name} max={48} /> : <span title={c.name}>{clip(names?.get(c.name.toLowerCase()) ?? c.name, 60)}</span>}</dt>}
           <dd>
             {c.after === undefined ? <><span className="faint">Now</span> {clip(c.before, 40)}</>
               : <><span className="cc-before">{clip(c.before, 40)}</span> <span className="cc-arrow" aria-hidden="true">→</span><span className="sr-only"> changes to </span> <b>{clip(c.after, 40)}</b></>}

@@ -47,9 +47,19 @@ function base(t: number, act?: Activity, troubled = true): RunningApp[] {
 const applied = (c: Change) => c.status === "applied";
 const opOf = (a: Change["applied"][number]): AppProcessOp | null => (a.step.kind === "native" && a.step.op.name === "appProcess" ? a.step.op : null);
 
-/** The demo PC's apps now, with the demo's own changes: an app ended is gone, a priority set reads as set until undone. */
-export function demoRunning(inv: Inventory, changes: readonly Change[], t: number, act?: Activity): RunningRead {
+/** What Windows itself holds, over the apps. */
+const WINDOWS_MB = 2600;
+
+/**
+ * The demo PC's apps now, with the demo's own changes: an app ended is gone, a priority set reads as set until undone.
+ * `memPct` is what its memory sensor reads, so the apps add up to the same figure Home and Memory show.
+ */
+export function demoRunning(inv: Inventory, changes: readonly Change[], t: number, act?: Activity, memPct?: number): RunningRead {
   let apps = base(t, act, inv.machine.kind === "tower");
+  if (memPct != null) {
+    const share = Math.max(0.1, (inv.memory.totalMb * memPct) / 100 - WINDOWS_MB) / apps.reduce((s, a) => s + a.memMb, 0);
+    apps = apps.map((a) => ({ ...a, memMb: Math.round(a.memMb * share) }));
+  }
   // Changes are newest first; the oldest is applied first so the newest wins.
   for (const c of [...changes].reverse()) {
     for (const a of c.applied) {
@@ -63,7 +73,7 @@ export function demoRunning(inv: Inventory, changes: readonly Change[], t: numbe
       }
     }
   }
-  const memUsedMb = Math.min(inv.memory.totalMb * 0.92, apps.reduce((s, a) => s + a.memMb, 0) + 2600);
+  const memUsedMb = Math.min(inv.memory.totalMb * 0.92, apps.reduce((s, a) => s + a.memMb, 0) + WINDOWS_MB);
   return {
     at: t, apps,
     totals: {

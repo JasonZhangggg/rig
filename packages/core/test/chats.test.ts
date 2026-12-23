@@ -20,8 +20,18 @@ describe("saved chats", () => {
   });
 
   it("reads a chat from before Rig kept why an answer failed", () => {
-    expect(readMessages([{ id: "a", from: "rig", text: "No internet.", error: true as unknown as string }, { id: "b", from: "rig", text: "You stopped this answer." }]))
-      .toEqual([{ id: "a", from: "rig", text: "", error: "No internet." }, { id: "b", from: "rig", text: "", stopped: true }]);
+    expect(readMessages([{ id: "a", from: "rig", text: "Anthropic isn't answering right now. Try again in a minute.", error: true as unknown as string }, { id: "b", from: "rig", text: "You stopped this answer." }]))
+      .toEqual([{ id: "a", from: "rig", text: "", error: "Anthropic isn't answering right now. Try again in a minute." }, { id: "b", from: "rig", text: "", stopped: true }]);
+  });
+
+  // 0.3.12 kept the half answer where the reason goes, and it opened as one long red error with its ** and | showing.
+  it("keeps what an answer had written when it broke off in 0.3.12", () => {
+    const half = "Your **processor** is fine.\n\n| Part | Now |\n|---|---|\n| CPU | 61";
+    expect(readMessages([{ id: "a", from: "rig", text: half, error: true as unknown as string }])).toEqual([{ id: "a", from: "rig", text: half, error: "This answer broke off." }]);
+    // Every reason 0.3.12 could give instead of an answer is still one.
+    for (const why of ["Rig couldn't answer just now. Failed to fetch Check your internet connection and send it again.", "Claude Code has reached its usage limit for now. Try again later, or pick another way for Rig's AI in Settings.",
+      "Your Anthropic API key isn't working yet. Fix it below, then send it again.", "This chat got too long for Rig to answer in. Start a new chat and ask again.", "Rig can't help with that one."])
+      expect(readMessages([{ id: "a", from: "rig", text: why, error: true as unknown as string }])[0], why).toMatchObject({ text: "", error: why });
   });
 
   it("lists each PC's chats, the one used most recently first", async () => {

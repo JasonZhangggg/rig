@@ -26,7 +26,7 @@ describe("Home's next step", () => {
     await screen.findByText("Things to look at");
     const rows = list().getAllByRole("button").filter((b) => b.classList.contains("f-todo-row"));
     expect(rows[0].querySelector(".f-todo-act")!.textContent).toBe("See what to do");
-    expect(head().getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "Slow or loud? Check now"]);
+    expect(within(head().getByRole("group", { name: "Home" })).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "Slow or loud? Check now"]);
     expect(screen.queryByRole("group", { name: "Picked from Things to look at" })).toBeNull();
   });
 

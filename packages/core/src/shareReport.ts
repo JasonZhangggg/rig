@@ -200,12 +200,14 @@ export function shareReport(input: ReportInput, include: readonly ReportSection[
     const parts = Object.entries(pc.parts ?? {})
       .filter(([k, p]) => k !== "fans" && !placeholder(p))
       .sort(([a], [b]) => rank(a) - rank(b));
-    const rows = parts.map(([, p]) => {
-      const specs = p.specs.filter((sp) => !liveSpec(sp) && sp[0] !== "Slows down at" && sp[0] !== "Made for up to" && sp[0] !== "Life left" && sp[0] !== "Windows health check" && sp[0] !== "Written so far" && sp[0] !== "Drives in this PC");
+    const rows = parts.flatMap(([, p]) => {
+      // Every drive gets a row of its own, however many there are.
+      const more = p.specs.filter(([l]) => /^Drive \d+$/.test(l)).map(([, v]) => { const at = v.indexOf(", "); return [p.type, s(at < 0 ? v : v.slice(0, at)), s(at < 0 ? "" : v.slice(at + 2))]; });
+      const specs = p.specs.filter((sp) => !/^Drive \d+$/.test(sp[0]) && !liveSpec(sp) && sp[0] !== "Slows down at" && sp[0] !== "Made for up to" && sp[0] !== "Life left" && sp[0] !== "Windows health check" && sp[0] !== "Written so far" && sp[0] !== "Drives in this PC");
       const serials = specs.filter(([l]) => SERIAL_LABEL.test(l));
       if (hide.has("serial")) hidden.serial += serials.length;
       const shown = specs.filter(([l]) => !hide.has("serial") || !SERIAL_LABEL.test(l)).slice(0, 4);
-      return [p.type.replace(/ and cooler$/, ""), s(p.name), s(shown.map(([l, v]) => `${l}: ${v}`).join("; "))];
+      return [[p.type.replace(/ and cooler$/, ""), s(p.name), s(shown.map(([l, v]) => `${l}: ${v}`).join("; "))], ...more];
     });
     // The graphics chips Windows lists, when there's more than one (a laptop's or a processor's own).
     for (const g of (pc.graphics ?? []).filter((g) => !rows.some((r) => r[1] === g.name)).slice(0, 2)) rows.push([g.integrated ? "Built-in graphics" : "Graphics", s(g.name), chipDriverLine(g) ? `Driver ${chipDriverLine(g)!.installed}` : ""]);
