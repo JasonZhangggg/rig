@@ -438,6 +438,8 @@ export interface PartInput {
   limit?: number;
   /** The limit is only usual for parts like it: it counts against the part only together with a clock that fell. */
   limitGuess?: boolean;
+  /** A processor's base speed, MHz: the one its maker promises under any load. */
+  baseMhz?: number;
   laptop: boolean;
   /** Events during the test, to blame on this part. */
   events: PCEvent[];
@@ -521,6 +523,12 @@ export function partVerdict(samples: readonly LoadSample[], p: PartInput): PartV
     return { ...out, look: "warn", headline: `Slowed down at ${hot}°C after ${t}`, sub: `Its clock fell from ${clockText(start!, p.part)} to ${clockText(end!, p.part)} to keep it under its limit, so it's slower than it should be.`,
       next: coolingSteps(p.part, false, false, (dutyPeak != null && dutyPeak < 80) || (fanPeak != null && fanPeak < 900)), ask: `My ${word} throttled at ${hot}°C after ${t} in Rig's load test. How do I fix it?` };
   }
+  // A desktop processor runs past its base speed in short bursts, then settles as its power limit is built to: Intel's
+  // stock chips do after half a minute. Only one that ends under its base speed was held back.
+  if (slowed && !p.laptop && p.baseMhz && end! >= p.baseMhz) {
+    return { ...out, facts: facts.map((f) => (f.label === "Clock" ? { ...f, look: "good" as const } : f)), look: "good", headline: `Settled at ${clockText(end!, p.part)}, over its base speed`,
+      sub: `It starts at ${clockText(start!, p.part)} in a burst, then holds to its power limit, as it's built to. Its base speed is ${clockText(p.baseMhz, p.part)}. ${Math.round(peak ?? 0)}°C at most.`, next: [] };
+  }
   if (slowed) {
     return { ...out, look: "warn", headline: `Slowed to ${clockText(end!, p.part)} while still cool`, sub: `From ${clockText(start!, p.part)}, at ${Math.round(peak ?? 0)}°C: its power limit held it back, not heat.`,
       next: p.laptop
@@ -546,11 +554,11 @@ function coolingSteps(part: "cpu" | "gpu", laptop: boolean, hot: boolean, fansSl
 }
 
 /** The parts a load test loads, with what the verdict needs from the PC. */
-export function loadParts(pc: Pick<PC, "parts" | "kind">, target: LoadTarget): { part: "cpu" | "gpu"; name: string; limit?: number; limitGuess?: boolean; laptop: boolean }[] {
-  const out: { part: "cpu" | "gpu"; name: string; limit?: number; limitGuess?: boolean; laptop: boolean }[] = [];
+export function loadParts(pc: Pick<PC, "parts" | "kind">, target: LoadTarget): { part: "cpu" | "gpu"; name: string; limit?: number; limitGuess?: boolean; baseMhz?: number; laptop: boolean }[] {
+  const out: ReturnType<typeof loadParts> = [];
   const cpu = pc.parts?.cpu, gpu = pc.parts?.gpu;
   const laptop = pc.kind === "laptop";
-  if (target !== "gpu" && cpu) out.push({ part: "cpu", name: cpu.name, ...(cpu.limit ? { limit: cpu.limit } : {}), laptop: laptop || mobileChip(cpu.name) });
+  if (target !== "gpu" && cpu) out.push({ part: "cpu", name: cpu.name, ...(cpu.limit ? { limit: cpu.limit } : {}), ...(cpu.baseMhz ? { baseMhz: cpu.baseMhz } : {}), laptop: laptop || mobileChip(cpu.name) });
   if (target !== "cpu" && gpu) out.push({ part: "gpu", name: gpu.name, ...(gpu.limit ? { limit: gpu.limit } : {}), ...(gpu.limitGuess ? { limitGuess: true } : {}), laptop });
   return out;
 }

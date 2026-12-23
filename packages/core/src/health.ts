@@ -285,5 +285,7 @@ export function score(laptop: boolean, fs: Finding[], stability = fs.some((f) =>
 export function summaryLine(health: number, fs: readonly Pick<Issue, "severity">[]): string {
   const look = fs.filter((f) => f.severity === "warn" || f.severity === "bad").length;
   if (look === 0) return health >= 90 ? "Running well. Nothing needs a look." : "Running fine.";
-  return `${health >= 75 ? "Running well." : "Could be better."} ${look === 1 ? "One thing needs a look." : `${look} things need a look.`}`;
+  // A problem, like a PC that keeps turning off, is never "running well", however the rest of it scores.
+  const bad = fs.some((f) => f.severity === "bad");
+  return `${bad ? "" : health >= 75 ? "Running well. " : "Could be better. "}${look === 1 ? "One thing needs a look." : `${look} things need a look.`}`;
 }

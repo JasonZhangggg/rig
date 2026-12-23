@@ -32,7 +32,6 @@ export interface UsualRange {
   peak: { temp: number; at: number; game: string | null; /** The processor's load then, for whether it ran there as built. */ load?: number | null } | null;
 }
 
-const DAY = 864e5;
 /** An hour of ten-minute windows: less than that is a moment, not a usual range. */
 export const MIN_WINDOWS = 6;
 /**
@@ -55,13 +54,21 @@ export function usualBand(xs: readonly number[]): Band | null {
   return { low: Math.round(quantile(s, TRIM)), high: Math.round(quantile(s, 1 - TRIM)), count: xs.length };
 }
 
+/** The start of the first of the last `days` days, today being the last one: the same seven days Home and Logs call this week. */
+function daysFrom(now: number, days: number): number {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  return d.setDate(d.getDate() - (days - 1));
+}
+
 /**
- * Where the part's temperature usually sits over the last `days` days, apart
+ * Where the part's temperature usually sits over the last `days` days, today being the last, apart
  * for busy and resting time. History keeps each window's highest reading, so
  * these lean to the warm side of the moment-to-moment temperature.
  */
 export function usualRange(points: readonly HistoryPoint[], part: RangePart, now = Date.now(), days = 7): UsualRange {
-  const span = points.filter((p) => p.t > now - days * DAY && p.t <= now && p[part] != null).map(asPlayed);
+  const from = daysFrom(now, days);
+  const span = points.filter((p) => p.t >= from && p.t <= now && p[part] != null).map(asPlayed);
   const busy = span.filter((p) => p.busy);
   let peak: UsualRange["peak"] = null;
   for (const p of span) if (!peak || p[part]! > peak.temp) peak = { temp: Math.round(p[part]!), at: p.t, game: p.game ?? null, ...(part === "cpu" ? { load: cpuLoadThen(p) } : {}) };

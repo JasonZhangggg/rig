@@ -114,10 +114,10 @@ describe("Sleep and wake", () => {
     expect(within(row).getByText(/^A scheduled task set a timer\./)).toBeTruthy();
     fireEvent.click(within(row).getByRole("button", { name: "Turn off wake timers…" }));
     const sheet = within(await screen.findByRole("dialog", {}, { timeout: 4000 }));
-    expect(await sheet.findByText("Wake timers (plugged in / battery)", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await sheet.findByText("Wake timers", {}, { timeout: 4000 })).toBeTruthy();
     expect(sheet.getByRole("heading", { name: "Change wake timers?" })).toBeTruthy();
-    expect(sheet.getByText("On / same")).toBeTruthy();
-    expect(sheet.getByText("Off / same")).toBeTruthy();
+    expect(sheet.getByText("On")).toBeTruthy();
+    expect(sheet.getByText("Off")).toBeTruthy();
   }, 20_000);
 
   it("says a PC that sleeps as it should does, with nothing to stop", async () => {

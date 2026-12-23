@@ -1002,7 +1002,7 @@ export class DemoClient implements RigClient {
 
   async preview(id: string, steps: Step[]): Promise<DiffRow[]> {
     const p = this.pcs[id];
-    return fixesOnly(steps).map((s) => describeCall(s.call, p.facts, p.inv.displays, demoNow(p.inv, p.facts, s.call)));
+    return fixesOnly(steps).map((s) => describeCall(s.call, p.facts, p.inv.displays, demoNow(p.inv, p.facts, s.call), p.inv.machine.kind !== "laptop"));
   }
 
   async apply(id: string, steps: Step[], meta: ApplyMeta): Promise<Change> {
@@ -1127,7 +1127,7 @@ export class DemoClient implements RigClient {
     const p = this.pcs[id];
     const hp = p?.facts.powerPlans.find((x) => /high performance/i.test(x.name) && !x.active);
     if (!p || (p.facts.gameMode && !hp)) return null;
-    const fix = (call: ActionCall): PlanPart => ({ step: { kind: "fix", call }, rows: [describeCall(call, p.facts, p.inv.displays)] });
+    const fix = (call: ActionCall): PlanPart => ({ step: { kind: "fix", call }, rows: [describeCall(call, p.facts, p.inv.displays, undefined, p.inv.machine.kind !== "laptop")] });
     const parts: PlanPart[] = [
       ...(p.facts.gameMode ? [] : [fix({ kind: "windows.gameMode", enabled: true })]),
       ...(hp ? [fix({ kind: "power.plan", guid: hp.guid })] : []),
