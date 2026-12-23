@@ -122,6 +122,11 @@ export function problemWords(code: number): { short: string; why: string; fix: s
     : { short: `has a problem (code ${code})`, why: "Windows reports a problem with this device that Rig has no words for yet.", fix: `${RESTART} If it stays, unplug it and plug it back in, then ${DRIVER.toLowerCase()}`, known: false };
 }
 
+/** Whether a person can unplug it: a part on the board or in a slot can't be tried in another port. */
+const unplugs = (id: string) => /^(usb|hid|bth|scsi|sd|hidbth)/i.test(id);
+/** What to do about a problem, for this device. */
+const fixFor = (id: string, p: { fix: string }) => (unplugs(id) ? p.fix : p.fix.replace(REPLUG, RESTART));
+
 export const isTurnedOff = (d: Device) => d.problem === TURNED_OFF;
 const hasProblem = (d: Device) => !!d.problem && d.problem !== UNPLUGGED && d.problem !== TURNED_OFF;
 const slowPort = (d: Device) => d.usb?.best === 3 && d.usb.now === 2;
@@ -149,8 +154,8 @@ export function deviceFindings(devices: readonly Device[], { printers, drivers, 
       const p = problemWords(d.problem!), fixes = findingAction(d);
       add("problem", {
         title: `${d.name} ${p.short}`,
-        next: fixes === "restart" ? "Restarting it often clears this. If not, unplug it and try another port." : fixes === "reinstall" ? "Setting it up again usually fixes this. If not, install the maker's newest driver." : p.fix,
-        steps: `${p.why} ${p.fix} Windows reports it as problem code ${d.problem} in Device Manager.`,
+        next: fixes === "restart" ? `Restarting it often clears this. If not, ${unplugs(d.id) ? "unplug it and try another port" : "restart the PC"}.` : fixes === "reinstall" ? "Setting it up again usually fixes this. If not, install the maker's newest driver." : fixFor(d.id, p),
+        steps: `${p.why} ${fixFor(d.id, p)} Windows reports it as problem code ${d.problem} in Device Manager.`,
         ask: `My ${d.name} shows problem code ${d.problem} in Device Manager${p.known ? ` (it ${p.short})` : ""}. How do I fix it?`,
       });
     }
@@ -192,7 +197,7 @@ export function deviceFindings(devices: readonly Device[], { printers, drivers, 
     const kind = classWords(d.class).toLowerCase(), version = versionWords(d.current), back = rollbackTarget(d);
     if (d.problem && d.problem !== UNPLUGGED && d.problem !== TURNED_OFF && !devices.some((x) => x.id.toUpperCase() === d.device.toUpperCase())) {
       const p = problemWords(d.problem);
-      out.push({ id: `driver-problem:${d.device}`, device: d.device, what: "problem", title: `${tidyName(d.name)} ${p.short}`, next: p.fix, steps: `${p.why} ${p.fix} Windows reports it as problem code ${d.problem} in Device Manager.`, ask: `My ${d.name} shows problem code ${d.problem} in Device Manager. How do I fix it?` });
+      out.push({ id: `driver-problem:${d.device}`, device: d.device, what: "problem", title: `${tidyName(d.name)} ${p.short}`, next: fixFor(d.device, p), steps: `${p.why} ${fixFor(d.device, p)} Windows reports it as problem code ${d.problem} in Device Manager.`, ask: `My ${d.name} shows problem code ${d.problem} in Device Manager. How do I fix it?` });
     }
     const link = changedBeforeCrashes(d, events, now), dumps = driverDumps(d, crashes);
     if (link || dumps) {

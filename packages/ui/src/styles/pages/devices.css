@@ -24,6 +24,7 @@ button:is(.dv-line, .dv-find) { cursor: pointer; }
 .dv-all .dv-name, .dv-old .dv-name { color: var(--text-2); font-weight: 400; }
 .dv-none { margin: 0; padding: 6px 10px; color: var(--text-3); font-size: 13px; }
 .dv-card .read-failed { padding-inline: 10px; }
+.dv-card .read-failed .btn { margin-left: calc(-1 * var(--hang)); }
 .dv-finds { padding: 6px 8px; }
 .dv-found li { display: flex; align-items: center; gap: 8px; }
 .dv-found li > .btn { flex: none; margin-right: 8px; }

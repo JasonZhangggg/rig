@@ -102,7 +102,7 @@ export const DevicesTab = memo(function DevicesTab() {
     if (cut < 0) {
       if (id === "old-drivers") return got && { title: "Older driver versions", line: "Windows keeps these so you can go back.", body: <Cleanup read={got.read} onDone={drivers.again} /> };
       const list = id === "drivers" ? { title: "Drivers", lines: driverLines } : cards.find((c) => c.id === id);
-      return list ? { title: list.title, body: <Lines label={list.title} lines={list.lines} /> } : null;
+      return list ? { title: list.title, body: <div className="dv-sheet"><Lines label={list.title} lines={list.lines} /></div> } : null;
     }
     if (kind === "screen") {
       const s = layout.find((x) => x.name === of), d = devices.find((x) => x.kind === "monitor" && x.name === of);
@@ -179,7 +179,7 @@ export const DevicesTab = memo(function DevicesTab() {
       <div className="dv-grid">
         {cards.filter((c) => at || (c.id === "screens" && screens.state !== "off")).map((c) => (
           <KindCard key={c.id} {...c} none={c.id === "screens" && screens.state === "failed" ? null : c.none} onAll={() => show(c.id)}>
-            {c.id === "screens" && <ReadFailed read={screens} what="the screens" />}
+            {c.id === "screens" && <ReadFailed read={screens} what={c.lines.length ? "the screens' settings" : "the screens"} />}
             {c.id === "printers" && !printerList.some((p) => !p.builtIn) && <p className="dv-none">To add one, open Settings, Bluetooth &amp; devices, Printers &amp; scanners, and choose Add device.</p>}
           </KindCard>
         ))}
@@ -219,7 +219,7 @@ function Waiting({ name }: { name: string }) {
         <div className="dv-card dv-finds loading" aria-hidden="true">{Array.from({ length: 3 }, (_, i) => <i key={i} className="dv-find"><i className="ph ph-line" /></i>)}</div>
       </section>
       <div className="dv-grid loading" aria-hidden="true">
-        {Array.from({ length: 6 }, (_, i) => <div key={i} className="dv-card">{lines(4)}</div>)}
+        {Array.from({ length: 6 }, (_, i) => <div key={i} className="dv-card">{lines(i < 3 ? 3 : 4)}</div>)}
         <div className="dv-card is-wide">{lines(3)}</div>
       </div>
     </div>

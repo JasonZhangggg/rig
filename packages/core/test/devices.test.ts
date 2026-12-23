@@ -112,6 +112,8 @@ describe("a driver that needs a look", () => {
   it("says a card Windows can't use isn't working, once, though the devices list has no graphics cards", () => {
     const fs = deviceFindings([], { drivers: read(card({ problem: 43 })), now });
     expect(fs.map((f) => f.title)).toEqual(["NVIDIA GeForce RTX 3070 stopped after it reported a problem"]);
+    // A card in a slot can't be tried in another USB port.
+    expect(fs[0].next).toBe("Restart the PC. If it stays, install the newest driver from the maker's website, then restart.");
   });
 });
 

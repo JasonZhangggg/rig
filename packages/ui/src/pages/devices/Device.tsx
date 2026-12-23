@@ -11,7 +11,7 @@ const OWN: Record<DeviceAction | "forget", string> = {
   forget: "To do it yourself: open Settings, Bluetooth & devices, Devices, open the ⋯ menu beside the device and choose Remove device.",
 };
 const SAYS: Record<DeviceAction, [name: string, says: string, button: string]> = {
-  restart: ["Restart it", "Turns it off and on again, as unplugging it would.", "Restart…"],
+  restart: ["Restart it", "Turns it off and on again. It's gone for a few seconds.", "Restart…"],
   reinstall: ["Reinstall it", "Windows removes it and sets it up fresh. Its settings start over.", "Reinstall…"],
 };
 
