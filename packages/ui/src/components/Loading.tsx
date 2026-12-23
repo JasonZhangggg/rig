@@ -8,10 +8,10 @@ export type PlaceholderShape = "event" | "game" | "manual";
  * and only after a moment, so a quick read never flashes them.
  *
  * With `rows`, a list's wait: grey rows in the real rows' places instead, so nothing jumps when they come. The words
- * stay for a screen reader.
+ * stay for a screen reader. Every wait in the app looks like one of these two.
  */
-export function Loading({ children, rows, shape = "event" }: { children: string; rows?: number; shape?: PlaceholderShape }) {
-  if (!rows) return <p className="loading" role="status"><span className="shimmer">{children}</span></p>;
+export function Loading({ children, rows, shape = "event", className }: { children: string; rows?: number; shape?: PlaceholderShape; /** The size and room the line has where it stands. */ className?: string }) {
+  if (!rows) return <p className={className ? `loading ${className}` : "loading"} role="status"><span className="shimmer">{children}</span></p>;
   const { list, Row } = shapes[shape];
   return (
     <div className={`loading ph-list ph-${shape}`} role="status">

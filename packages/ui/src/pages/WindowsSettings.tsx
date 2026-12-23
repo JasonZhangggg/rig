@@ -12,6 +12,7 @@ import { CheckAgain, ReadFailed, useRead } from "../reads";
 import { useActions, useAppSelector, useMachineWord } from "../state";
 import { useHere } from "./logs/Recorder";
 import { KeyboardMouse, keyboardMouseShown } from "./windows/KeyboardMouse";
+import { useKept } from "../nav";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const WHY = "You chose this on the Windows settings page.";
@@ -52,7 +53,7 @@ export function WindowsSettings() {
   const from = useRead<SettingsRead>("windowsSettings", canSet && ((id, part) => client.readSettings!(id, part).catch((e: unknown) => { throw new Error(readShown(e instanceof Error ? e.message : String(e)).text); })));
   const read = from.state === "read" ? from.value : from.state === "reading" ? from.part ?? null : null;
   const reading = from.state === "reading";
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useKept("windows.search", "");
   const [open, setOpen] = useState<string | null>(null);
   const searchId = useId();
   const others = useAppSelector((c) => c.data.pcs.filter((p) => p.id !== c.pc.id).map((p) => ({ id: p.id, name: p.name })), (a, b) => JSON.stringify(a) === JSON.stringify(b));
@@ -179,7 +180,7 @@ function SettingLine({ row, reading, word, canSet, onOpen }: { row: SettingRow; 
     <Row name={r.title} title={r.title} tag={tag} meta={cap(r.when)}
       figure={row.now.kind === "unread" ? <State reading={reading} /> : <State text={settingStateWords(r, row.now, word)} tone={toneOf(row.now)} />}
       details={details}
-      action={canSet && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Change: ${r.title}`} onClick={onOpen}>Change</button>} />
+      action={canSet && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Change: ${r.title}`} onClick={onOpen}>Change…</button>} />
   );
 }
 
@@ -205,7 +206,7 @@ function StoreAppLine({ row, reading, canSet, onOpen }: { row: StoreAppRow; read
   return (
     <Row name={a.title} title={a.title} meta={cap(a.does)}
       figure={row.installed === undefined ? <State reading={reading} /> : <State text={row.installed === null ? "Not installed" : "Installed"} tone={row.installed === null ? "quiet" : undefined} />}
-      action={canSet && !!row.installed && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Remove: ${a.title}`} onClick={onOpen}>Remove</button>} />
+      action={canSet && !!row.installed && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Remove: ${a.title}`} onClick={onOpen}>Remove…</button>} />
   );
 }
 

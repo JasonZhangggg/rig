@@ -68,7 +68,7 @@ export function EventLog() {
   const causes = readValue(crashes);
   // A log that couldn't be read still lists what Rig keeps itself.
   const events = read.state === "failed" ? NONE : readValue(read);
-  const [pick, setPick] = useState<EventPick>(null);
+  const [pick, setPick] = useKept<EventPick>("events.pick", null);
   // How far the log was opened with "Show older", kept for Back from a recording or another page.
   const [days, setDays] = useKept("events.days", PAGE_DAYS);
   // What was there when the log first loaded; anything after it is new, and says so for a moment.
@@ -139,7 +139,7 @@ export function EventLog() {
       {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
       {causes && windows.some(blueScreen) && <CrashSummary view={causes} />}
       {/* More than one blue screen most likely has something to say, so its line keeps its place while the dumps are read. */}
-      {crashes.state === "reading" && windows.filter(blueScreen).length > 1 && <p className="cz is-reading faint" role="status">Reading the crash dumps Windows kept…</p>}
+      {crashes.state === "reading" && windows.filter(blueScreen).length > 1 && <Loading className="cz is-reading">Reading the crash dumps Windows kept…</Loading>}
       <section className="lv-feed" aria-labelledby="lv-feed-h">
         <div className="lg-ev-head">
           <h2 id="lv-feed-h" className="lg-h">Log</h2>

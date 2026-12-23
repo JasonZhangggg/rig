@@ -7,6 +7,7 @@ import { dateText } from "../../dateText";
 import { PartSummary, partLines, type Device } from "./PartSummary";
 import { Icon } from "../../components/common";
 import { useScrollFade } from "../../components/scrollFade";
+import { useKept } from "../../nav";
 
 type Temp = ReturnType<typeof useTemp>;
 
@@ -1048,10 +1049,10 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   /** A laptop's words and battery for the part rows. */
   device?: Device;
 }) {
-  const [picked, setPick] = useState<Pick>({ part: startPart && r.parts.some((p) => p.id === startPart) ? startPart : "all" });
-  const [query, setQuery] = useState("");
+  const [picked, setPick] = useKept<Pick>("lanes.pick", { part: startPart && r.parts.some((p) => p.id === startPart) ? startPart : "all" });
+  const [query, setQuery] = useKept("lanes.search", "");
   // Sensors ticked in the search's list, charted together in place of what the picker shows.
-  const [chosen, setChosen] = useState<ReadonlySet<number>>(() => new Set());
+  const [chosen, setChosen] = useKept<ReadonlySet<number>>("lanes.chosen", () => new Set());
   const [cursor, setCursor] = useState<number | null>(null);
   const [laneOn, setLaneOn] = useState<string | null>(null);
   const finding = query.trim();

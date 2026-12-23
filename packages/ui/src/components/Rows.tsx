@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from "react";
+import { useKept } from "../nav";
 
 /** Set around a row that arrived while its list was on screen, like a new entry in the live log, so it shows as new for a moment. */
 export const FreshCtx = createContext(false);
@@ -49,7 +50,7 @@ export interface RowProps {
 }
 
 export function Row({ time, at, mark, markLabel, title, tag, meta, figure, action, details, card, name, pick, fresh: freshProp, cited }: RowProps) {
-  const [open, setOpen] = useState(!!cited && details != null);
+  const [open, setOpen] = useKept(`row.${name}.${at ?? ""}`, !!cited && details != null);
   const fresh = useContext(FreshCtx) || freshProp || cited;
   const id = useId();
   const ref = useRef<HTMLLIElement>(null);
@@ -111,11 +112,11 @@ export function ListSection({ title, total, first = 3, head, label, empty, class
   after?: (all: boolean) => ReactNode;
   children: ReactNode[];
 }) {
-  const [all, setAll] = useState(false);
+  const id = useId();
+  const [all, setAll] = useKept(`list.${label ?? (typeof title === "string" ? title : id)}`, false);
   const box = useRef<HTMLElement>(null);
   // Folding a long list back up keeps its title in view, so the page doesn't land somewhere unrelated.
   const toggle = () => { setAll(!all); if (all && box.current && box.current.getBoundingClientRect().top < 0) box.current.scrollIntoView({ block: "start" }); };
-  const id = useId();
   const rows = children.filter(Boolean);
   const n = rows.length;
   const shown = all ? rows : rows.slice(0, first);

@@ -13,6 +13,7 @@ import { Facts, Lede, numbered } from "../../components/Lede";
 import { NewDrive, SetupDialog } from "./DiskSetup";
 import { OptaneCard } from "./Optane";
 import { DriveCare, useDriveCare } from "./DriveCare";
+import { useKept } from "../../nav";
 
 /** How each kind of drive connects, which says where to look for it in the PC. */
 const kindName: Record<DriveMap["media"], string> = { nvme: "M.2 NVMe SSD", ssd: "SATA SSD", hdd: "SATA hard drive", unknown: "Drive" };
@@ -67,7 +68,7 @@ export function DriveList() {
   const noAdmin = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "needs-admin"));
   const board = useBoardShape();
   const now = useMemo(() => new Map(drivesNow(drives ?? [], board).map((d) => [d.index, d])), [drives, board]);
-  const [own, setOwn] = useState<ReadonlySet<number>>(new Set());
+  const [own, setOwn] = useKept<ReadonlySet<number>>("drives.open", () => new Set());
   const [pointed, setPointed] = useState<number | null>(null);
   const care = useDriveCare();
   const [picked, setPicked] = useState<number | null>(null);

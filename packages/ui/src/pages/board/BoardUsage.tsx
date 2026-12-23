@@ -9,6 +9,7 @@ import { askAboutSlot, boardStage, useBoardFocused, useBoardPointed, useBoardSha
 import { describe, useBoardChecks, useBoardHeat, useUsage } from "./BoardView";
 import { heatWords, lastOnly } from "../../heatWords";
 import { useTip, type TipContent } from "../../components/Tip";
+import { useKept } from "../../nav";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
@@ -120,7 +121,7 @@ export function BoardUsage() {
   const heat = useBoardHeat(board);
   const checks = useBoardChecks(board);
   const pointed = useBoardPointed();
-  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [toggled, setToggled] = useKept<Record<string, boolean>>("board.open", {});
   useEffect(() => boardStage.onPick((sid) => {
     const g = groups.find((x) => x.slots.some((s) => s.id === sid));
     if (!g) return;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { gameLibrary, insightContext, playWeek, type Game, type HistoryPoint, type Range, type StillPC } from "@rig/core";
 import { useActions, useStillPC, useUI } from "../state";
 import { ReadFailed, readValue, useHistoryRead, useRead } from "../reads";
-import { goBack, replaceHash } from "../nav";
+import { goBack, replaceHash, useKept } from "../nav";
 import { Detail } from "./games/Detail";
 import { Library, type GameSort } from "./games/Library";
 import { RecentSessions } from "./games/Summary";
@@ -43,10 +43,10 @@ export function Games() {
   const { ask, set } = useActions();
   const pc = useStillPC();
   const ui = useUI();
-  const [range, setRange] = useState<GameRange>("7d");
+  const [range, setRange] = useKept<GameRange>("games.range", "7d");
   // The open game is in the address ("#games/cyberpunk-2077"), so Back goes to the list where it was.
   const open = ui.route === "games" ? ui.sub : null;
-  const [sort, setSort] = useState<GameSort>("played");
+  const [sort, setSort] = useKept<GameSort>("games.sort", "played");
   const read = useHistoryRead(range);
   const points = read.points, failed = read.read.state === "failed";
   const library = useLibrary(pc, points, read.range);

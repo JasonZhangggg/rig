@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { AppLink, RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
 import { aiStore, type AiLink } from "./ai/store";
-import { goBack, startNav } from "./nav";
+import { goBack, keptTab, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
 import { APP_OPENED, planActions, type PlanAct } from "./planActions";
 import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
@@ -565,10 +565,10 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   useEffect(() => {
     const on = (e: HashChangeEvent) => {
       const part = partFromHash();
-      // A part's address picks it; going from a part's address to "#pc", as Back does, goes back to the list.
+      // A part's address picks it, on the tab that was open there if this is Back to it; going from a part's address to "#pc", as Back does, goes back to the list.
       const route = routeFromHash();
       // The Ask page is the panel's chat at full size, so going there puts the panel away.
-      set({ route, sub: subFromHash(), recordingId: recordingFromHash(), ...(route === "chat" ? { askPanel: false } : {}), ...(part ? { selected: part } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
+      set({ route, sub: subFromHash(), recordingId: recordingFromHash(), ...(route === "chat" ? { askPanel: false } : {}), ...(part ? { selected: part, ...(keptTab(part) != null ? { tab: keptTab(part) } : {}) } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);

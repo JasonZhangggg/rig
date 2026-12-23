@@ -15,6 +15,7 @@ import { OpensOutside } from "./ManualOutline";
 import { askAbout } from "../askAbout";
 import { Loading, useArrive } from "../components/Loading";
 import { ReadFailed } from "../reads";
+import { useKept } from "../nav";
 
 const addable: ManualKind[] = ["monitor", "cooler", "case", "psu", "memory", "storage", "other"];
 /** A laptop has no case, cooler or power supply to add; a dock, mouse or charger goes under Other. */
@@ -25,7 +26,7 @@ export const ManualsTab = memo(function ManualsTab() {
   const pc = useStillPC();
   const state = useManuals();
   const arrive = useArrive(state.manuals == null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useKept("manuals.search", "");
   const [adding, setAdding] = useState(false);
   const { hits, error } = useManualSearch(q);
   const none = `No page mentions "${q.trim()}". Try other words, or ask Rig.`;
@@ -61,7 +62,7 @@ export const ManualsTab = memo(function ManualsTab() {
                 {adding
                   ? <AddManual kinds={laptop ? laptopAddable : addable} onDone={() => setAdding(false)}
                       intro={laptop ? "A dock, a monitor, a mouse or anything else you use with it. Tell Rig the model and it finds the maker's manual." : "A monitor, a cooler or anything else Windows can't see. Tell Rig the model and it finds the maker's manual."} />
-                  : <button type="button" className="btn ghost sm mt-add-btn" onClick={() => setAdding(true)}>Add a manual<span className="sr-only">, {addHint.toLowerCase()}</span></button>}
+                  : <button type="button" className="btn ghost sm mt-add-btn" onClick={() => setAdding(true)}>Add a manual…<span className="sr-only">, {addHint.toLowerCase()}</span></button>}
                 {!adding && <span className="mt-add-hint" aria-hidden="true">{addHint}</span>}
               </li>
             </ul>
