@@ -10,12 +10,11 @@
 
 /* Six tiles: a dot, what it is, and its state in a few words. A tile opens its list under them. */
 .ck-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px; list-style: none; margin: 0 0 12px; padding: 0; }
-.ck-tile { display: grid; grid-template-columns: 10px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; gap: 2px 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--card-well); box-shadow: inset 3px 0 0 var(--line-strong); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.ck-tile[data-tone="ok"] { box-shadow: inset 3px 0 0 var(--good-mark); }
-.ck-tile[data-tone="look"] { box-shadow: inset 3px 0 0 var(--look); }
-.ck-tile[data-tone="bad"] { box-shadow: inset 3px 0 0 var(--red); }
+.ck-tile { display: grid; grid-template-columns: 10px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; gap: 2px 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--card-well); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ck-tile[data-tone="look"] { background: var(--look-bg); }
+.ck-tile[data-tone="bad"] { background: var(--red-bg); }
 span.ck-tile { cursor: default; }
-.ck-tile[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 7%, var(--card-well)); outline: 1.5px solid var(--text-3); outline-offset: -1.5px; }
+.ck-tile[aria-pressed="true"] { outline: 1.5px solid var(--text-3); outline-offset: -1.5px; }
 .ck-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ck-tile .ck-tone { grid-row: 1; }
 .ck-tile-label { color: var(--text-3); font-size: 12px; font-weight: 500; }
@@ -65,9 +64,9 @@ span.ck-tile { cursor: default; }
 .ck-steps .ck-line { margin: 8px 0 4px; }
 
 /* ---------- Likely cause of a blue screen (Logs) ---------- */
-.cz { display: grid; gap: 4px; margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--card-well); box-shadow: inset 3px 0 0 var(--look); }
-.cz.is-reading { min-height: 69px; box-sizing: border-box; box-shadow: inset 3px 0 0 var(--line-strong); }
-.cz.is-windows { box-shadow: inset 3px 0 0 var(--line-strong); }
+.cz { display: grid; gap: 4px; margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--look-bg); }
+.cz.is-reading, .cz.is-windows { background: var(--card-well); }
+.cz.is-reading { min-height: 69px; box-sizing: border-box; }
 .cz-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font-size: 13px; }
 .cz-head span:first-child { color: var(--text-3); font-size: 12px; font-weight: 500; }
 .cz-head b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }

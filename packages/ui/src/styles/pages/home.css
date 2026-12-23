@@ -371,17 +371,15 @@
 .ev-day.today .ev-date { background: var(--game-a); color: var(--game-a-ink); }
 .ev-col { position: relative; min-height: 0; }
 .ev-s {
-  --ev-edge: var(--ev-other); --ev-wash: var(--data-wash); --ev-ink: var(--text); --ev-meta: var(--text-3);
+  --ev-wash: var(--data-wash); --ev-ink: var(--text); --ev-meta: var(--text-3);
   position: absolute; left: 3px; right: 3px; top: calc(var(--y) * 100% + 1px); height: max(4px, calc(var(--h) * 100% - 2px));
   border-radius: 7px; background: var(--ev-wash); color: var(--ev-ink);
   transition: opacity 120ms ease, transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out), background-color 180ms var(--ease-out);
 }
-/* The edge: a straight bar of the full colour, inset a little from the block's own round corners. */
-.ev-s::before { content: ""; position: absolute; left: 2px; top: min(2px, 20%); bottom: min(2px, 20%); width: 3px; border-radius: 1.5px; background: var(--ev-edge); }
-.ev-s.top { --ev-edge: var(--hi); --ev-wash: var(--hi-wash); --ev-ink: var(--hi-wash-ink); --ev-meta: var(--hi-wash-ink); }
-/* A sitting that ran hot takes the heat orange on its edge, and says so inside, or under its block where the day has room. */
-.ev-s.hot { --ev-edge: var(--hot); }
-.ev-s.background { --ev-edge: var(--data-faint); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--data-faint) 26%, transparent) 0 1.5px, transparent 1.5px 5px); }
+.ev-s.top { --ev-wash: var(--hi-wash); --ev-ink: var(--hi-wash-ink); --ev-meta: var(--hi-wash-ink); }
+/* A sitting that ran hot takes a wash of the heat orange, and says so inside, or under its block where the day has room. */
+.ev-s.hot { --ev-wash: color-mix(in srgb, var(--hot) 22%, var(--surface)); }
+.ev-s.background { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--data-faint) 26%, transparent) 0 1.5px, transparent 1.5px 5px); }
 /* The block under the pointer, or picked from the keyboard, lifts a little off the page and its wash deepens. */
 .ev-s[data-on] {
   z-index: 1; transform: translateY(-1px); background-color: color-mix(in srgb, var(--ev-ink) 7%, var(--ev-wash));

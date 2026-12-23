@@ -24,9 +24,9 @@
 .drv-sec { display: grid; gap: 10px; }
 .drv-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .drv-line { margin: 0; font-size: 13px; }
-.drv-look { padding: 12px 14px; border-radius: 12px; background: var(--card-well); box-shadow: inset 3px 0 0 var(--look); }
-/* Once rolled back it stays where it was, with a green edge, so its card and Undo don't move away. */
-.drv-look.is-done { box-shadow: inset 3px 0 0 var(--good); }
+.drv-look { padding: 12px 14px; border-radius: 12px; background: var(--look-bg); }
+/* Once rolled back it stays where it was, on a green wash, so its card and Undo don't move away. */
+.drv-look.is-done { background: var(--good-bg); }
 .drv { display: grid; gap: 10px; min-width: 0; }
 .drv-now { display: grid; gap: 2px; }
 .drv-now p { margin: 0; }
@@ -92,7 +92,7 @@
 .scr-hint { margin: -4px 0 0; font-size: 12px; }
 .scr-panel { display: grid; gap: 6px; max-width: 760px; padding: 12px 14px; border-radius: var(--r); background: var(--card-well); }
 .scr-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font: var(--t-title); font-size: 15px; font-weight: 600; }
-.scr-note { margin: 0; padding-left: 10px; border-left: 2px solid var(--look); font-size: 13px; }
+.scr-note { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--look-bg); font-size: 13px; }
 .scr-rows { display: grid; margin: 0; }
 .scr-row { display: grid; grid-template-columns: 9em minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; min-height: 40px; padding-block: 4px; }
 .scr-row + .scr-row { border-top: 1px solid var(--hair); }
@@ -124,7 +124,6 @@
 .snd-list, .prn-list, .prn-steps { list-style: none; margin: 0; padding: 0; }
 .snd-list { display: grid; gap: 8px; }
 .snd-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 10px 12px; border-radius: var(--r); background: var(--card-well); }
-.snd-tile.is-default { box-shadow: inset 3px 0 0 var(--good); }
 .snd-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface); color: var(--text-2); }
 .snd-icon svg, .prn-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .snd-tile.is-default .snd-icon { color: var(--good-text); }
@@ -145,11 +144,11 @@
 @media (prefers-reduced-motion: reduce) { .snd-meter i { transition: none; } }
 
 /* Printers: one tile each, the default marked, its state and queue as status dots, the steps to try for one that's
-   offline, and its buttons. A printer that needs a look has an amber edge; Windows' own file printers sit last and
+   offline, and its buttons. A printer that needs a look has an amber wash; Windows' own file printers sit last and
    quieter. */
 .prn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 10px; }
 .prn-tile { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 14px 16px; border-radius: 12px; background: var(--card-well); }
-.prn-tile.is-look { box-shadow: inset 3px 0 0 var(--look); }
+.prn-tile.is-look { background: var(--look-bg); }
 .prn-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .prn-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--surface); color: var(--text-2); }
 .prn-tile.is-look .prn-icon { color: var(--look-text); }
