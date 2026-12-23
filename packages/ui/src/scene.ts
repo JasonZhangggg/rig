@@ -14,7 +14,7 @@ import { createSceneLabels, type LabelPoint } from "./sceneLabels";
 import { mergeStatic } from "./merge3d";
 import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
-import { makeM2Drive, makeSataDrive } from "./drives3d";
+import { makeHardDrive, makeM2Drive, makeSataDrive } from "./drives3d";
 import { aimRig, bakeRoom, drawAsRig, lightRig, redrawOnRestore, setRig } from "./room3d";
 import { IO_CLEARANCE, makeCase, makePsu, rearFanX } from "./case3d";
 import { BOARD, LAPTOP, makeLaptopBody } from "./laptop3d";
@@ -640,7 +640,8 @@ export function createScene(
       drawnDrive(pc, d.drive, own);
       if (d.main) ssdLabel = [p.x, p.y, 0.06];
     }
-    add(mb, "motherboard", [0.4, 0, 0]);
+    // Off its tray toward the glass, but nearer it than the parts that come off the board.
+    add(mb, "motherboard", [-0.7, 0, 0]);
     add(ssd, "ssd", [-2.4, 0.25, 1.1]);
     // SATA drives lie in the bay: under the shroud at the front, or behind the board tray in a dual-chamber case.
     const bays = placed.filter((d) => d.at.kind === "bay");
@@ -654,7 +655,7 @@ export function createScene(
       let at = 0;
       for (const d of bays) {
         const s = dims(d), h = s.h * fit;
-        const drive = d.at.kind === "bay" && d.at.size === "3.5" ? roundBox(s.w, h, s.d, 0.015, M("#9b9ea3", { metal: true, rough: 0.6 })) : makeSataDrive(kit, s.w, h, s.d);
+        const drive = d.at.kind === "bay" && d.at.size === "3.5" ? makeHardDrive(kit, s.w, h, s.d) : makeSataDrive(kit, s.w, h, s.d);
         if (dual) { drive.rotation.z = Math.PI / 2; drive.position.set(at + h / 2, s.w / 2 + 0.08, 0); }
         else drive.position.set(0, BAY_FLOOR + at + h / 2, 0);
         bay.add(drive);

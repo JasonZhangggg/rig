@@ -234,6 +234,45 @@ export function makeSataDrive(kit: Kit, w = 0.7, h = 0.07, d = 1.0) {
   return g;
 }
 
+// ---------- 3.5-inch hard drive ----------
+function hddLabel() {
+  return canvasTex("hdd-label", 512, 512, (g, w, h) => {
+    g.fillStyle = "#e4e5e6"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#3f7d4e"; g.fillRect(0, 0, w, h * 0.13);
+    // Lines of small print and a barcode, no words: the drawing is the same for every hard drive.
+    g.fillStyle = "rgba(40,42,46,0.75)";
+    [0.5, 0.34, 0.42, 0.28].forEach((n, k) => g.fillRect(w * 0.08, h * (0.22 + k * 0.08), w * n, k ? 9 : 18));
+    const r = rng(12);
+    for (let x = w * 0.08; x < w * 0.72;) { const bw = 2 + Math.floor(r() * 4); g.fillRect(x, h * 0.72, bw, h * 0.16); x += bw + 2 + Math.floor(r() * 3); }
+  });
+}
+
+/**
+ * A 3.5-inch hard drive in the tower frame, centered: `w` across (X), `h` thick (Y), `d` long (Z), its connectors at the
+ * -Z end. A cast body painted black, the pressed aluminium lid set into it with the round boss over the platters' motor,
+ * its label, and screws round the edge.
+ */
+export function makeHardDrive(kit: Kit, w = 1.02, h = 0.26, d = 1.47) {
+  const g = new THREE.Group(), lie = new THREE.Group();
+  const parts = new Batch(), lidT = Math.min(0.016, h * 0.1), top = h - 0.006;
+  const cast = kit.M("#1f2023", { rough: 0.7 }), lid = kit.M("#a4a7ac", { metal: true, rough: 0.6 });
+  parts.add(chamferSlab(cutRect(w, d, 0.02), h - lidT, 0.008), cast);
+  parts.add(chamferSlab(cutRect(w - 0.05, d - 0.16, 0.07, 0, -0.045), lidT, 0.005).translate(0, 0, top - lidT), lid);
+  parts.add(new THREE.CylinderGeometry(0.13, 0.14, 0.008, 32).rotateX(Math.PI / 2).translate(0, -d * 0.16, top + 0.002), lid);
+  for (const sx of [-1, 1]) for (const y of [-d / 2 + 0.09, -0.05, d / 2 - 0.18]) parts.add(new THREE.CylinderGeometry(0.018, 0.018, 0.006, 6).rotateX(Math.PI / 2).translate(sx * (w / 2 - 0.055), y, top + 0.002), lid);
+  // The plug in the end wall, in black plastic a step in from it
+  parts.box(-w / 2 + 0.12, w / 2 - 0.2, d / 2 - 0.02, d / 2 + 0.003, 0.02, 0.09, kit.M("#0c0c0d", { rough: 0.8 }));
+  parts.build(lie);
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.62, w * 0.56), kit.M("#ffffff", { map: hddLabel(), rough: 0.7 }));
+  label.position.set(0, d * 0.19, top + 0.0012);
+  label.receiveShadow = true;
+  lie.add(label);
+  lie.rotation.x = -Math.PI / 2;
+  lie.position.y = -h / 2;
+  g.add(lie);
+  return g;
+}
+
 // ---------- processor ----------
 function substrateArt() {
   return canvasTex("cpu-substrate", 256, 256, (g, w, h) => {
