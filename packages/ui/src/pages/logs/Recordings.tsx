@@ -1,6 +1,7 @@
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { isActive, type RecordingInfo } from "@rig/core";
-import { ListSection, Row, RowFigure } from "../../components/Rows";
+import { PageRow, PageRows, PageSection } from "../../components/PageList";
+import { useKept } from "../../nav";
 import { useActions, useData, useTempText } from "../../state";
 import { useOpenLog } from "../Logs";
 import { LogsHead } from "./Head";
@@ -29,11 +30,6 @@ export function RecordingsView() {
   );
 }
 
-const Open = ({ id, name }: { id: string; name: string }) => {
-  const { openRecording } = useActions();
-  return <button type="button" className="btn sm" aria-label={`Open: ${name}`} onClick={() => openRecording(id)}>Open</button>;
-};
-
 /** A recording under way: what it's for and the time left, over a thin bar of how far along it is. */
 function Running({ r }: { r: RecordingInfo }) {
   const now = useNow(true);
@@ -50,49 +46,67 @@ function Running({ r }: { r: RecordingInfo }) {
   );
 }
 
+/** How many rows of a list show before "Show all". */
+const FIRST = 3;
+
+/** A list's card, its newest rows and "Show all" for the rest. */
+function List({ id, title, children }: { id: string; title: string; children: ReactNode[] }) {
+  const [all, setAll] = useKept(`list.${id}`, false);
+  return (
+    <PageSection id={`${id}-h`} title={title}>
+      <PageRows label={title}>{all ? children : children.slice(0, FIRST)}</PageRows>
+      {children.length > FIRST && <button type="button" className="f-link list-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${children.length}`}</button>}
+    </PageSection>
+  );
+}
+
 /** Recordings as results: what each found, then when and how long. Opening one shows its readings. */
 export function Recordings() {
   const data = useData("recordings");
+  const { openRecording } = useActions();
   const inUnit = useTempText();
   // The background recorder's logs are in Readings and Events; custom logs have their own list.
   const recordings = data.recordings.filter((r) => !r.background && !r.custom);
   // A recording started while the list is open slides in at its top; those already there when it opened stay still.
   const known = useRef<Set<string> | null>(null);
   known.current ??= new Set(recordings.map((r) => r.id));
+  if (!recordings.length) {
+    return (
+      <PageSection id="recs-h" title="Recordings">
+        <p className="muted">No recordings yet. When the log can't explain a black screen or a stutter, pick Record to catch it next time.{data.recordings.some((r) => r.background) && " Rig's own background logs are in Readings and Events."}</p>
+      </PageSection>
+    );
+  }
   return (
-    <ListSection title="Recordings" className="lg-recs"
-      empty={<p className="muted">No recordings yet. When the log can't explain a black screen or a stutter, pick Record to catch it next time.{data.recordings.some((r) => r.background) && " Rig's own background logs are in Readings and Events."}</p>}>
+    <List id="recs" title="Recordings">
       {recordings.map((r) => {
-        const title = result(r, inUnit);
         // A recording under way or waiting says so in its title, so its line under is only what it's for.
         const meta = r.state === "recording" ? <Running r={r} /> : r.state === "done" || r.state === "pending" ? r.reason : `${stateWord[r.state]}. ${r.reason}`;
         return (
-          <Row key={r.id} name={title} title={title} meta={meta} fresh={isActive(r) && !known.current!.has(r.id)}
+          <PageRow key={r.id} title={result(r, inUnit)} line={meta} wrap goes onOpen={() => openRecording(r.id)} fresh={isActive(r) && !known.current!.has(r.id)}
             tag={r.state === "recording" ? <i className="rl-dot" aria-hidden="true" /> : undefined}
-            figure={<RowFigure value={r.startedAt != null ? shortDay(r.startedAt) : "Not yet"} word={minutes(r.minutes)} />}
-            action={<Open id={r.id} name={r.reason} />} />
+            end={r.startedAt != null ? `${shortDay(r.startedAt)}, ${minutes(r.minutes)}` : minutes(r.minutes)} />
         );
       })}
-    </ListSection>
+    </List>
   );
 }
 
 /** The custom logs Rig's chat or the person set up: one thing each, read in the background. Each opens its own page. */
 export function CustomLogs() {
   const data = useData("recordings");
+  const { openRecording } = useActions();
   const custom = data.recordings.filter((r) => r.custom);
   if (!custom.length) return null;
   return (
-    <ListSection title="Custom logs" className="lg-bg">
+    <List id="custom" title="Custom logs">
       {custom.map((r) => {
         const c = r.custom!;
-        const state = customWord(c.state);
         return (
-          <Row key={r.id} name={c.spec.label} title={c.spec.label}
-            meta={`${state}, ${c.total.toLocaleString("en-US")} ${c.total === 1 ? "entry" : "entries"}. ${c.spec.by === "chat" ? "Set up in chat" : "Set up by you"} ${dateText(new Date(c.spec.createdAt), { month: "short", day: "numeric" })}`}
-            action={<Open id={r.id} name={c.spec.label} />} />
+          <PageRow key={r.id} title={c.spec.label} goes onOpen={() => openRecording(r.id)} end={customWord(c.state)}
+            line={`${c.total.toLocaleString("en-US")} ${c.total === 1 ? "entry" : "entries"}. ${c.spec.by === "chat" ? "Set up in chat" : "Set up by you"} ${dateText(new Date(c.spec.createdAt), { month: "short", day: "numeric" })}`} />
         );
       })}
-    </ListSection>
+    </List>
   );
 }

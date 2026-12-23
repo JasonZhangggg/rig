@@ -161,7 +161,9 @@ export function Cleanup({ read, onDone }: { read: DriversRead; onDone: () => voi
       <div className="drv-bar" role="meter" aria-label="Old versions picked to remove" aria-valuemin={0} aria-valuemax={total || 1} aria-valuenow={bytes} aria-valuetext={`${bytesWords(bytes)} of ${bytesWords(total)}`}>
         <i style={{ width: `${total ? Math.max(bytes ? 2 : 0, Math.round((bytes / total) * 100)) : 0}%` }} />
       </div>
-      <p className="drv-line"><b>Frees {bytesWords(bytes)}</b> <span className="faint">of {bytesWords(total)} in old versions no device uses</span></p>
+      {/* With nothing picked there's nothing to free: it says why none are, not "Frees under 1 MB". */}
+      <p className="drv-line">{chosen.length ? <><b>Frees {bytesWords(bytes)}</b> <span className="faint">of {bytesWords(total)} in old versions no device uses</span></>
+        : <><b>{bytesWords(total)}</b> <span className="faint">{old.every((o) => o.newest) ? "in all, and nothing to clear: Rig keeps the version before for each device, so Roll back works. Tick one to remove it anyway." : "in old versions no device uses. Tick the ones to remove."}</span></>}</p>
       <ul className="drv-pick" aria-label="Old versions">
         {old.map((o) => (
           <li key={o.pkg.inf}>
@@ -180,7 +182,7 @@ export function Cleanup({ read, onDone }: { read: DriversRead; onDone: () => voi
       </label>
       <div className="drv-acts">
         {!can && <p className="faint drv-line">Removing old versions works from the Rig app on the PC itself.</p>}
-        {can && <OpenButton id="drv-review" className="btn primary sm" disabled={!infs.length} open={!!review} onToggle={() => setReview(review ? null : { infs, keep })}>{infs.length === 1 ? "Remove 1 old version…" : `Remove ${infs.length} old versions…`}</OpenButton>}
+        {can && <OpenButton id="drv-review" className="btn primary sm" disabled={!infs.length} open={!!review} onToggle={() => setReview(review ? null : { infs, keep })}>{!infs.length ? "Remove old versions…" : infs.length === 1 ? "Remove 1 old version…" : `Remove ${infs.length} old versions…`}</OpenButton>}
       </div>
       {review && (
         <OpenCard id="drv-review"><DriverCard key={`${review.infs.join(",")}:${review.keep}`} step={{ kind: "native", op: { name: "driverCleanup", infs: review.infs, keep: review.keep } }}

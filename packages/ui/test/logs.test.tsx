@@ -219,11 +219,9 @@ describe("Logs", () => {
     await screen.findByText(/Things to look at/i);
     await open("recorded");
     const recs = await screen.findByRole("region", { name: "Recordings" });
-    // Each row leads with what it found, then what it watched for, with Open at its end.
+    // Each row leads with what it found, then what it watched for, and is itself the button that opens it.
     const row = within(recs).getByRole("button", { name: /Watch temperatures, load and Windows events while you play/ });
-    const item = row.closest("li")!;
-    expect(item.querySelector(".row-title")!.textContent).toMatch(/^The graphics driver stopped and recovered/);
-    expect(item.querySelector(".row-meta")!.textContent).toMatch(/^Watch temperatures/);
+    expect(row.textContent).toMatch(/^The graphics driver stopped and recovered.*\.Watch temperatures.*45 minutes$/);
     fireEvent.click(row);
     await screen.findByText("Heat most likely set it off");
   });
@@ -302,7 +300,7 @@ describe("Logs", () => {
 
     // A recording that caught nothing keeps its plain page: what Rig found, and nothing made up about a cause.
     const nothing = (await screen.findAllByText(/Nothing was recorded/))[0].closest("li")!;
-    fireEvent.click(within(nothing).getByRole("button", { name: /^Open: / }));
+    fireEvent.click(within(nothing).getByRole("button"));
     await screen.findByText("What Rig found");
     expect(screen.queryByText(/most likely/i)).toBeNull();
     expect(screen.queryByRole("region", { name: "What it ruled out" })).toBeNull();

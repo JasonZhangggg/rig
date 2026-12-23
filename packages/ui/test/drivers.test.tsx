@@ -123,6 +123,11 @@ describe("drivers on the Devices tab", () => {
     expect(panel.getByRole("meter", { name: "Old versions picked to remove" }).getAttribute("aria-valuetext")).toBe("1.4 GB of 2.8 GB");
     const keep = boxes[boxes.length - 1];
     expect(keep.checked).toBe(true);
+    // With none picked there's nothing to remove, and no "Remove 0 old versions".
+    fireEvent.click(within(items[1]).getByRole("checkbox"));
+    expect((panel.getByRole("button", { name: "Remove old versions…" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(panel.queryByText(/^Frees/)).toBeNull();
+    fireEvent.click(within(items[1]).getByRole("checkbox"));
     fireEvent.click(panel.getByRole("button", { name: "Remove 1 old version…" }));
     const card = within(await panel.findByRole("region", { name: "Removes an old driver version" }, { timeout: 4000 }));
     await card.findByText("1 in the store, 1.4 GB", {}, { timeout: 4000 });

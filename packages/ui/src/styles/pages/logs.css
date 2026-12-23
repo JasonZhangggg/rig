@@ -122,8 +122,6 @@
 .custom-rows td:first-child { white-space: nowrap; }
 @media (max-width: 760px) { .custom-rows .rec-table :is(th, td):not(:first-child) { padding-left: 6px; } }
 
-.lg-bg { display: grid; gap: 10px; }
-
 .rc-found, .rc-lead { display: flex; flex-direction: column; gap: 10px; }
 
 /* One log's own page: what happened, the key readings, then charts. */
@@ -301,10 +299,7 @@
 .lv-since { margin: 8px 0 0; font-size: 13px; }
 /* An event's Details, and a recording's Windows events, unfold with a short fade rather than appearing in one frame. */
 :is(.lv-feed, .rec-events) .row-more:not([hidden]) { animation: lg-in 180ms var(--ease-out); }
-/* A recording started with the list open slides in at its top, then is lit for a moment like any new row. */
-.lg-recs .row.row-new { animation: rl-in 200ms var(--ease-out), row-new 2.4s var(--ease-out) both; }
-@keyframes rl-in { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .lv-list, :is(.lv-feed, .rec-events) .row-more:not([hidden]), .lg-recs .row.row-new { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lv-list, :is(.lv-feed, .rec-events) .row-more:not([hidden]) { animation: none; } }
 .lv-none { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--text-2); }
 .lv-none-mark { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--good-bg); color: var(--good-text); }
 .lv-none-mark svg { width: 16px; height: 16px; stroke-width: 2; }

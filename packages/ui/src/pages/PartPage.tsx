@@ -662,7 +662,7 @@ function TooLoud() {
   return (
     <section className="part-side-sec" aria-labelledby="loud-h">
       <h2 id="loud-h" className="part-side-h">Too loud?</h2>
-      <p className="muted">Rig finds what's making {pc.name}'s fans spin up and what to do about it.</p>
+      <p className="muted">Rig finds what's making the fans spin up and what to do about it.</p>
       <button type="button" className="btn sm" onClick={() => set({ slowLoud: true })}>Find out why</button>
     </section>
   );
