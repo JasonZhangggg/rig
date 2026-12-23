@@ -69,7 +69,7 @@ import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
 import { shopFor } from "./shop";
-import { withDriveFacts } from "./smart";
+import { spotHistory, withDriveFacts, type SpotLog } from "./smart";
 import { buildPC, type DayMax, type Identity } from "./view";
 import { SLOW_LOUD_APPS } from "./slowLoud";
 import { kvChats, type ChatStore } from "./chats";
@@ -430,7 +430,7 @@ export class LocalClient implements RigClient {
       const began = performance.now();
       this.o.log("info", "start: reading this PC");
       this.identity = await this.stage("opening Rig's saved data", async () => await this.store.get<Identity>("identity") ?? {});
-      this.inv = withDriveFacts(await this.stage("reading this PC's parts", () => this.link.inventory()));
+      this.inv = await this.withSpots(withDriveFacts(await this.stage("reading this PC's parts", () => this.link.inventory())));
       this.partsAt = this.invAt = this.o.now();
       // Settings aren't needed to show the PC, so a slow read doesn't hold it up: the next tick tries again.
       this.facts = await this.stage(`reading this ${this.word}'s settings`, () => this.link.facts()).catch(() => null);
@@ -508,7 +508,7 @@ export class LocalClient implements RigClient {
   private async readParts(): Promise<boolean> {
     const now = this.o.now();
     try {
-      this.inv = withDriveFacts(await this.link.inventory());
+      this.inv = await this.withSpots(withDriveFacts(await this.link.inventory()));
       this.partsAt = this.invAt = now;
       return true;
     } catch (e) {
@@ -517,6 +517,16 @@ export class LocalClient implements RigClient {
       this.o.log("warn", `parts: couldn't read them, trying again in a minute: ${e instanceof Error ? e.message : String(e)}`);
       return false;
     }
+  }
+
+  /** Hard drives' bad spots with how many are new, against one count a day kept on this PC. Without the store, the counts alone. */
+  private async withSpots(inv: Inventory): Promise<Inventory> {
+    if (!inv.disks.some((d) => d.badSpots)) return inv;
+    try {
+      const { inv: out, log, changed } = spotHistory(inv, await this.store.get<SpotLog>("driveSpots") ?? {}, this.o.now());
+      if (changed) await this.store.set("driveSpots", log);
+      return out;
+    } catch { return inv; }
   }
 
   /** No reading has come in for a while, so what's held isn't now. */

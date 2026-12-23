@@ -16,6 +16,7 @@ import { beforeStop, stopsMatter, stopsView } from "./stops";
 import { describeChange, memoryTest, type PCChange } from "./changes";
 import { machineWord } from "./machineWord";
 import { diskKey, driveName } from "./driveName";
+import { spotLines, spotsVerdict } from "./smart";
 import { solderedMemory } from "./shop";
 import type { Inventory, Snapshot, SystemFacts } from "./telemetry";
 import { usesBasicDriver } from "./graphicsDriver";
@@ -121,7 +122,8 @@ export const DRIVE_SLOWS = { nvme: 80, ssd: 70, hdd: 60, unknown: 70 } as const;
 /** Where Rig starts to warn about a drive's heat: HOT_MARGIN before it slows itself down, as for every part. */
 export const DRIVE_WARM = { nvme: DRIVE_SLOWS.nvme - HOT_MARGIN, ssd: DRIVE_SLOWS.ssd - HOT_MARGIN, hdd: DRIVE_SLOWS.hdd - HOT_MARGIN, unknown: DRIVE_SLOWS.unknown - HOT_MARGIN } as const;
 
-function drives({ inv, snap, holding }: HealthInput, add: Add) {
+function drives(input: HealthInput, add: Add) {
+  const { inv, snap, holding } = input;
   const laptop = inv.machine.kind === "laptop";
   for (const d of inv.disks) {
     const name = d.model, key = diskKey(inv.disks, d);
@@ -132,8 +134,21 @@ function drives({ inv, snap, holding }: HealthInput, add: Add) {
         id: `disk-status-${key}`, category: "Storage", weight: bad ? 45 : 30, severity: bad ? "bad" : "warn", part: "ssd", confidence: "sure",
         title: bad ? `Windows says ${shown} is failing` : `Windows reports a problem with ${shown}`,
         body: bad ? "The drive's own self-test says it may stop working. Back up anything important now and replace it." : "The drive's self-test flagged a problem. Back up what matters and keep an eye on it.",
-        evidence: [`Windows storage health: ${d.status}`, ...(d.healthPercent != null ? [`Life left: ${d.healthPercent}%`] : [])],
-        action: "See upgrades", go: "upgrades",
+        evidence: [`Windows storage health: ${d.status}`, ...(d.healthPercent != null ? [`Life left: ${d.healthPercent}%`] : []), ...(d.badSpots ? spotLines(d.badSpots, input.now) : [])],
+        action: "See the drive", go: "pc", tab: "drives", ...(d.number != null ? { detail: `drive:${d.number}` } : {}),
+      });
+    }
+    // A hard drive's own counts. Windows often still calls such a drive healthy, so the drive is asked, not Windows.
+    const spots = spotsVerdict(d.badSpots);
+    if ((spots === "failing" || spots === "backup") && d.status !== "unhealthy" && d.status !== "warning") {
+      const bad = spots === "failing", unread = Math.max(d.badSpots!.waiting, d.badSpots!.unreadable);
+      add({
+        id: `disk-spots-${key}`, category: "Storage", weight: bad ? 45 : 30, severity: bad ? "bad" : "warn", part: "ssd", confidence: "likely",
+        title: bad ? `${shown} may be failing` : `Back up ${shown} now`,
+        body: `${unread ? `It has ${unread.toLocaleString("en-US")} ${unread === 1 ? "spot" : "spots"} it can't read, and files there may be damaged.` : "It keeps finding spots that have gone bad."} Copy anything you need off it now${bad ? ", then replace it" : ""}.`,
+        evidence: spotLines(d.badSpots!, input.now),
+        action: "See the drive", go: "pc", tab: "drives", ...(d.number != null ? { detail: `drive:${d.number}` } : {}),
+        ask: `My ${shown} reports bad spots: ${spotLines(d.badSpots!, input.now).join(", ")}. What should I do first?`,
       });
     }
     // NVMe drives report spare blocks left and the line the maker says is too few.

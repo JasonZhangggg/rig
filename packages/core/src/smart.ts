@@ -2,7 +2,8 @@
 // (Disk.smart); what each one means depends on the drive's maker, so only meanings Rig knows for sure are read, and an
 // attribute that means different things on different drives is left out rather than guessed.
 
-import type { Disk, Inventory, SmartAttribute } from "./telemetry";
+import { diskKey } from "./driveName";
+import type { BadSpots, Disk, Inventory, SmartAttribute } from "./telemetry";
 
 export interface SmartFacts {
   /** Life left in percent, from the drive's own wear attribute. */
@@ -76,12 +77,99 @@ export function smartFacts(d: Pick<Disk, "model" | "media" | "smart">): SmartFac
   return out;
 }
 
+// ----- Hard drives: spots that went bad -----
+
+/** Some makers keep two more figures in the counter's upper words, so a count past 16 bits there is read from the lowest one. */
+const count = (a: SmartAttribute | undefined) => {
+  if (!a) return 0;
+  const n = low32(a.raw);
+  return within(n > 0xffff ? n % 2 ** 16 : n, MAX_COUNT) ?? 0;
+};
+
+/**
+ * A hard drive's counts of bad spots: 5 moved, 197 waiting, 198 unreadable, 187 reads given up on. These mean the same on
+ * Seagate, WD, Toshiba and HGST drives, and are the ones Backblaze flags failing drives by
+ * (https://www.backblaze.com/blog/hard-drive-smart-stats/). SSDs use some of these numbers for other things, so they're
+ * left out. Undefined where the drive gives none of them.
+ */
+export function badSpots(d: Pick<Disk, "media" | "smart">): BadSpots | undefined {
+  if (d.media !== "hdd") return undefined;
+  const at = (id: number) => d.smart?.find((a) => a.id === id);
+  if (![5, 187, 197, 198].some((id) => at(id))) return undefined;
+  return { moved: count(at(5)), waiting: count(at(197)), unreadable: count(at(198)), failedReads: count(at(187)) };
+}
+
+/** From this many moved spots, a drive that isn't getting worse is still worth keeping an eye on. A few are normal with age. */
+export const MOVED_MANY = 50;
+/** From this many spots it can't read, a hard drive is most likely failing. One or two can clear once written over. */
+const UNREADABLE_MANY = 10;
+
+/**
+ * What a hard drive's bad spots come to: "failing" and "backup" are for now, "watch" is quiet, null is fine. Spots it
+ * can't read mean files may already be lost there. Moved ones are dealt with, so on their own they matter only once they
+ * keep coming.
+ */
+export function spotsVerdict(b: BadSpots | undefined): "failing" | "backup" | "watch" | null {
+  if (!b) return null;
+  const bad = Math.max(b.waiting, b.unreadable);
+  if (bad >= UNREADABLE_MANY || (bad > 0 && b.grew && b.grew.moved + b.grew.waiting + b.grew.failedReads > 0)) return "failing";
+  if (bad > 0 || (b.grew && b.grew.moved + b.grew.failedReads > 0)) return "backup";
+  return b.moved >= MOVED_MANY || b.failedReads > 0 ? "watch" : null;
+}
+
+const n = (x: number) => x.toLocaleString("en-US");
+const lastDays = (t: number, now: number) => { const d = Math.max(1, Math.round((now - t) / 864e5)); return d === 1 ? "in the last day" : `in the last ${d} days`; };
+const spots = (x: number) => `${n(x)} ${x === 1 ? "spot" : "spots"}`;
+
+/** The counts in plain lines, the ones that are 0 left out: "96 spots it can't read", "1,840 moved to spare room". */
+export function spotLines(b: BadSpots, now = Date.now()): string[] {
+  const bad = Math.max(b.waiting, b.unreadable);
+  return [
+    ...(bad ? [`${spots(bad)} it can't read`] : []),
+    ...(b.moved ? [`${spots(b.moved)} went bad and were moved to spare room`.replace("1 spot went bad and were", "1 spot went bad and was")] : []),
+    ...(b.failedReads ? [`${n(b.failedReads)} ${b.failedReads === 1 ? "read" : "reads"} it gave up on over its life`] : []),
+    ...(b.grew ? [`${n(b.grew.moved + b.grew.waiting + b.grew.failedReads)} new ${lastDays(b.grew.since, now)}`] : []),
+  ];
+}
+
+/** One day's counts of one drive: when, then moved, waiting and failedReads. */
+export type SpotDay = [t: number, moved: number, waiting: number, failedReads: number];
+export type SpotLog = Record<string, SpotDay[]>;
+const DAY = 864e5;
+/** How far back a count is compared, so spots that came long ago and stopped don't stay a warning. */
+const SPOT_WINDOW = 31 * DAY;
+
+/**
+ * Keeps one reading a day of each hard drive's bad spots and fills in how many are new. `log` is what was kept before.
+ * Moved spots and failed reads only ever go up, so a lower count is another drive of the same model: it starts again.
+ */
+export function spotHistory(inv: Inventory, log: SpotLog, now: number): { inv: Inventory; log: SpotLog; changed: boolean } {
+  let changed = false;
+  const next: SpotLog = { ...log };
+  const disks = inv.disks.map((d) => {
+    const b = d.badSpots;
+    if (!b) return d;
+    const key = diskKey(inv.disks, d), waiting = Math.max(b.waiting, b.unreadable);
+    let days = (next[key] ?? []).filter(([t]) => t <= now && now - t < SPOT_WINDOW);
+    if (days.some(([, moved, , failed]) => moved > b.moved || failed > b.failedReads)) days = [];
+    const last = days[days.length - 1];
+    if (!last || new Date(last[0]).toDateString() !== new Date(now).toDateString()) { days = [...days, [now, b.moved, waiting, b.failedReads]]; changed = true; }
+    next[key] = days;
+    const [t, moved, was, failed] = days[0];
+    const grew = { moved: b.moved - moved, waiting: Math.max(0, waiting - was), failedReads: b.failedReads - failed, since: t };
+    const { grew: _, ...counts } = b;
+    return { ...d, badSpots: grew.moved + grew.waiting + grew.failedReads > 0 ? { ...counts, grew } : counts };
+  });
+  return { inv: { ...inv, disks }, log: next, changed };
+}
+
 /** The drive with what its SMART attributes say filled in wherever the helper had no figure of its own. */
 export function withSmart(d: Disk): Disk {
   if (!d.smart?.length) return d;
-  const f = smartFacts(d);
+  const f = smartFacts(d), spotsNow = d.badSpots ?? badSpots(d);
   return {
     ...d,
+    ...(spotsNow ? { badSpots: spotsNow } : {}),
     ...(d.healthPercent == null && f.lifeLeft != null ? { healthPercent: f.lifeLeft } : {}),
     ...(d.writtenTb == null && f.writtenTb != null ? { writtenTb: f.writtenTb } : {}),
     ...(d.readTb == null && f.readTb != null ? { readTb: f.readTb } : {}),
