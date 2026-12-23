@@ -417,7 +417,7 @@
 .ln-find-menu { left: 0; right: 0; min-width: 0; gap: 4px; transition: none; }
 .ln-find-all, .ln-find-item { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 5px 8px; font-size: 13px; border-radius: var(--r-sm); cursor: pointer; }
 .ln-find-all { font-weight: 500; border-bottom: 1px solid var(--line); border-radius: var(--r-sm) var(--r-sm) 0 0; }
-.ln-find-all input, .ln-find-item input { width: 14px; height: 14px; margin: 0; flex: none; accent-color: var(--text); cursor: pointer; }
+.ln-find-all input, .ln-find-item input { width: 14px; height: 14px; margin: 0; flex: none; accent-color: var(--accent); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { :is(.ln-find-all, .ln-find-item):hover { background: var(--hover); } }
 .ln-find-list { display: flex; flex-direction: column; max-height: min(280px, 45vh); overflow-y: auto; }
 .ln-find-list fieldset { margin: 0; padding: 0; border: 0; }

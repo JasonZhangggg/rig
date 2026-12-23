@@ -33,7 +33,7 @@ import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage,
 import { HistoryWindow, ownHistory } from "./history";
 import { driftChanges, driftIds, driftNotice, type DriftFound } from "./drift";
 import { cardChip, mainDrive, windowsDrive, cpuTemp, gpuTemp, mainDriveTemp } from "./limits";
-import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type PC } from "./model";
+import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type Issue, type PC } from "./model";
 import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
 import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
 import { CustomLog, customRecordings, type ProbeStatus } from "./probes";
@@ -754,7 +754,10 @@ export class LocalClient implements RigClient {
     // An alert about heat or a fan is about now, so it isn't said from readings that stopped; a full or worn drive still is.
     const pc = withAlerts({ ...built, id: this.id }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
     if (paused) pc.summary = `${pc.lastSync}. The temperatures and speeds here are from then.`;
-    if (this.lastError && !this.snap) pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
+    if (this.lastError && !this.snap) {
+      pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
+      pc.issues = [sensorsOff(this.lastError), ...(pc.issues ?? [])];
+    }
     return pc;
   }
 
@@ -2148,6 +2151,13 @@ export class LocalClient implements RigClient {
     }
   }
 }
+
+/** On Home while Rig has read the parts but not one sensor, so missing temperatures say why and what to do. */
+const sensorsOff = (error: string): Issue => ({
+  id: "sensors-off", severity: "warn", part: "cpu", title: "Rig can't read the temperatures or fans",
+  body: `They come from Rig's helper, which works beside Rig, and it isn't answering. Everything else here still works. It said: ${error}`,
+  action: "See what to do", go: "chat", ask: "Rig can't read my temperatures or fan speeds. What should I try?",
+});
 
 type AppliedFix = Extract<AppliedStep, { undo: FixUndo }>;
 

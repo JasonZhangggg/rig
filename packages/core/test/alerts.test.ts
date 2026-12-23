@@ -351,4 +351,20 @@ describe("LocalClient alerts", () => {
     expect(ids(client.view().alerts ?? [])).toEqual(["drive-full:C:"]);
     client.stop();
   });
+
+  it("says on Home why there are no temperatures when the helper never gives any, and stops once it does", async () => {
+    let t = T0, broken = true;
+    const link = new SimulatedLink(atlas(), fixtures.atlas.facts, { now: () => t });
+    const client = new LocalClient({ ...link, hello: () => link.hello(), facts: () => link.facts(), apply: (c) => link.apply(c), inventory: () => link.inventory(),
+      snapshot: () => (broken ? Promise.reject(new Error("Rig's helper didn't answer in time.")) : link.snapshot()) }, new MemoryStore(), null, { tickMs: 1e9, now: () => t });
+    await client.start();
+    const off = client.view().issues!.find((i) => i.id === "sensors-off")!;
+    expect(off).toMatchObject({ severity: "warn", part: "cpu", title: "Rig can't read the temperatures or fans" });
+    expect(off.body).toContain("Rig's helper didn't answer in time.");
+    broken = false;
+    t += MIN;
+    await client.tick();
+    expect(client.view().issues!.some((i) => i.id === "sensors-off")).toBe(false);
+    client.stop();
+  });
 });

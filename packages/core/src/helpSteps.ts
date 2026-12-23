@@ -114,6 +114,11 @@ export function stepsFor(i: StepIssue, pc: StepPC): IssueStep[] {
   if (is("bios-intel-fix", "bios-am5-fix")) return [step("get", "Get the newest BIOS from the board's maker", "Rig shows which board and version you have. Its page has the file and how to put it in.", link("See your BIOS", "pc", { part: "motherboard", tab: "bios" })), step("steady", "Don't let the power go while it runs", "It takes a few minutes and mustn't be stopped partway.")];
   if (is("gpu-driver-old")) return [s.freshDriver];
   if (is("needs-admin")) return [step("again", "Close Rig and open it again", "Choose Yes when Windows asks. Windows only shares these temperatures with apps that have that permission.")];
+  if (is("sensors-off")) return [
+    step("again", "Close Rig and open it again", "Choose Yes when Windows asks. That starts the helper fresh."),
+    step("restart", `Restart the ${s.word}`, "It clears a helper that's stuck."),
+    step("install", "Run Rig's installer again", "It puts the helper back if an antivirus took it away."),
+  ];
   if (is("needs-driver")) return [step("again", "Run Rig's installer again", "It puts in PawnIO, the small signed driver the readings come through. Choose Yes when Windows asks.")];
   if (is("sleep-drain")) return [step("sleep", "See what kept it awake", "Rig lists what woke it and what stopped it sleeping.", link("See sleep and wake", "sleep"))];
   return [];

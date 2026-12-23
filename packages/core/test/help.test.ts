@@ -22,7 +22,7 @@ describe("a problem Rig finds", () => {
   // Every id the checks can give, each as it comes out of a PC with that problem.
   const ids = [
     "crashes", "app-crash-graphics", "app-crash-system", "app-crash-addon-rtss", "app-crash-module-x", "driver-resets", "whea-fatal", "whea-corrected", "mem-test-failed", "disk-errors", "disk-status-a", "disk-spare-a", "disk-hot-a", "disk-a",
-    "cpu-hot", "cpu-warm", "cpu-hot-idle", "gpu-hot", "gpu-warm", "gpu-hotspot-hot", "gpu-hotspot-gap", "gpu-vram-hot", "mem-full", "mem-slow", "mem-small", "bios-intel-fix", "bios-am5-fix", "gpu-driver-old", "needs-admin", "needs-driver", "win10",
+    "cpu-hot", "cpu-warm", "cpu-hot-idle", "gpu-hot", "gpu-warm", "gpu-hotspot-hot", "gpu-hotspot-gap", "gpu-vram-hot", "mem-full", "mem-slow", "mem-small", "bios-intel-fix", "bios-am5-fix", "gpu-driver-old", "needs-admin", "needs-driver", "sensors-off", "win10",
     "update-restart", "update-old", "antivirus-off", "defender-signatures", "antivirus-old", "firewall-off", "windows-on-hdd", "no-backup", "sleep-drain",
     "alert-too-hot:cpu", "alert-too-hot:gpu", "alert-fan-stopped:gpu", "alert-hotter-than-usual:gpu", "alert-drive-wearing:a", "alert-protection:antivirus-off",
   ];
