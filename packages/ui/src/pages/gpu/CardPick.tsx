@@ -99,7 +99,7 @@ export function CardAsk() {
 }
 
 /** The card's model on its page, with a way to pick or change it. */
-export function CardModel({ model, source }: { model: string; source: string }) {
+export function CardModel({ model, source, likely }: { model: string; source: string; likely?: boolean }) {
   const pc = useCardPC();
   const [open, setOpen] = useState(false);
   // Closing the sheet gives the keyboard back to the button that opened it.
@@ -109,11 +109,11 @@ export function CardModel({ model, source }: { model: string; source: string }) 
   if (!input) return null;
   const pickable = canPick(pc);
   const named = source === "detected" || source === "picked";
-  const how = source === "detected" ? "Windows names it" : source === "picked" ? "You picked it" : undefined;
+  const how = likely ? `Rig's guess. Windows says ${model.split(/ |'s /)[0]} made it, but not which model.` : source === "detected" ? "Windows names it" : source === "picked" ? "You picked it" : undefined;
   return (
     <div className="gp-model">
       <div className="gp-model-text">
-        <span className="label">{named ? "Model" : "Model not known"}</span>
+        <span className="label">{likely ? "Likely model" : named ? "Model" : "Model not known"}</span>
         <b>{named ? model : `Rig can't tell which ${gpuChip(input.name) ?? "card"} this is`}</b>
         {how && <span className="faint">{how}</span>}
       </div>

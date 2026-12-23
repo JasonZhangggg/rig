@@ -120,6 +120,9 @@ describe("the drivers people look for", () => {
     expect(rows[0].note).toBe("Released Aug 1, 2023, installed Apr 24");
     expect(rows[2].note).toMatch(/^Windows' own/);
     expect(rows.every((x) => x.link?.label === "MSI support")).toBe(true);
+    // With only the driver Intel dates 1968, there's no release date to show.
+    const old = deviceDriverRows({ ...r, devices: r.devices.filter((d) => /SMBus/.test(d.name)), windows: [] }, pc, NOW);
+    expect(old.map((x) => [x.name, x.installed, x.note])).toEqual([["Intel chipset", "10.1.1.45", ""]]);
   });
 });
 

@@ -266,7 +266,7 @@ export function ChangesWidget(props: WidgetProps) {
     value: c.status === "applied" ? "On" : "Undone",
     onClick: open,
   }));
-  const sub = unseenChanges ? `${plural(unseenChanges, "new change")} since you last looked` : changes.length ? "Each one can be undone" : undefined;
+  const sub = unseenChanges ? `${plural(unseenChanges, "new change")} since you last looked` : changes.length ? "Each one says whether it can be undone" : undefined;
   return (
     <section className="f-list" data-style={style}>
       <Head title="Changes" sub={sub} figure={style !== "count" && changes.length ? week : undefined} word="This week" />
@@ -276,7 +276,7 @@ export function ChangesWidget(props: WidgetProps) {
       {lines.length ? (
         <RowList lines={style === "count" ? lines.slice(0, 1) : lines} fit={fixed(props)} watch={`${style}${opts.undone}${opts.who}`} more={(n) => `${n} more`} onMore={open} />
       ) : (
-        <EmptyNote ghost={false}>{changesRead !== "read" && !changes.length ? (changesRead === "failed" ? "Rig couldn't read the changes just now." : "Reading the changes…") : changes.length ? "Every change is undone. Switch on undone changes in this widget's options to see them." : "No changes yet. When Rig changes a setting for you, it shows here with a way to undo it."}</EmptyNote>
+        <EmptyNote ghost={false}>{changesRead !== "read" && !changes.length ? (changesRead === "failed" ? "Rig couldn't read the changes just now." : "Reading the changes…") : changes.length ? "Every change is undone. Switch on undone changes in this widget's options to see them." : "No changes yet. When Rig changes a setting for you, it shows here, and says whether it can be undone."}</EmptyNote>
       )}
     </section>
   );

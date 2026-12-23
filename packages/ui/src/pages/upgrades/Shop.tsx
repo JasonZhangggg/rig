@@ -4,7 +4,7 @@
 // every price on screen says so. Photos come only from that feed.
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent } from "react";
-import { categoryState, drawWith, fixSteps, fitOf, gainOf, isTheirs, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, supplyWatts, withManual, withNamedParts, type Fit, type HardwareFacts, type NamedPart, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
+import { categoryState, drawWith, fixSteps, fitOf, gainOf, isTheirs, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, supplyWatts, withManual, withNamedParts, wantsM2Slot, type Fit, type HardwareFacts, type NamedPart, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
 import { ReadFailed, readValue, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useStillPC, useUI } from "../../state";
 import { partIcon, partOfShopCat } from "../shared";
@@ -335,7 +335,7 @@ function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere
     const shown = !onlyFits ? r : noSocket ? [] : r.filter((x) => x.fit.verdict !== "no");
     return shown.sort((a, b) => sort === "low" ? priceOf(a.i) - priceOf(b.i)
       : sort === "high" ? priceOf(b.i) - priceOf(a.i)
-      : verdictRank[a.fit.verdict] - verdictRank[b.fit.verdict] || +addsNothing(a.i, facts) - +addsNothing(b.i, facts) || priceOf(a.i) - priceOf(b.i));
+      : verdictRank[a.fit.verdict] - verdictRank[b.fit.verdict] || +wantsM2Slot(a.i, facts) - +wantsM2Slot(b.i, facts) || +addsNothing(a.i, facts) - +addsNothing(b.i, facts) || priceOf(a.i) - priceOf(b.i));
   }, [found, makers, facts, psuW, onlyFits, sort, noSocket]);
   const filtered = found.filter((i) => !makers.length || makers.includes(i.maker));
   const hidden = filtered.length - rows.length;

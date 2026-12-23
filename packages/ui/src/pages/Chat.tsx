@@ -86,7 +86,7 @@ function AskRig({ panel }: { panel: boolean }) {
           <Composer ref={box} big={empty} />
           <p className="chat-rules">
             <AiWith />
-            Rig can be wrong, so check what it says. Nothing changes without your yes. Undo anything in <a href="#changes">Changes</a>.
+            Rig can be wrong, so check what it says. Nothing changes without your yes, and each card says whether it can be undone. See them all in <a href="#changes">Changes</a>.
             {!client.caps.applyChanges && <> Fixes are made from the Rig app on {pc.name}.</>}
           </p>
         </div>

@@ -250,7 +250,10 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     const model = document.querySelector(".gp-model") as HTMLElement;
     expect(within(model).getByText("NVIDIA RTX 3070 Founders Edition")).toBeTruthy();
-    expect(within(model).getByText("Windows names it")).toBeTruthy();
+    // Windows gives only the maker's number, so the model is said as the guess it is.
+    expect(within(model).getByText("Likely model")).toBeTruthy();
+    expect(within(model).getByText("Rig's guess. Windows says NVIDIA made it, but not which model.")).toBeTruthy();
+    expect(within(model).queryByText("Windows names it")).toBeNull();
   });
 
   it("speaks of the card's fans, since its driver gives one speed for all of them", async () => {

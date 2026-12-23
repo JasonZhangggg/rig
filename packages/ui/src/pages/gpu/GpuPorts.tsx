@@ -67,7 +67,7 @@ export function GpuPorts() {
           <Screens screens={c.use.screens ?? []} />
           {p.power.length > 0 && <Power p={p} pointed={pointed} fold={fold} />}
         </ul>
-        <p className="faint bu-from">{p.power.length ? `Power plugs: ${p.from}. Rig doesn't have this card's outputs yet.` : "Rig doesn't have this card's outputs or power plugs yet."}</p>
+        <p className="faint bu-from">{p.power.length ? `Power plugs: ${p.from}.${c.shape.likely ? ` They go by Rig's guess that it's the ${c.shape.model}.` : ""} Rig doesn't have this card's outputs yet.` : "Rig doesn't have this card's outputs or power plugs yet."}</p>
       </div>
     );
   }

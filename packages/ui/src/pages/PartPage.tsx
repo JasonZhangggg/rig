@@ -552,7 +552,7 @@ function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[
     <div className="card part-specs">
       {id === "battery" && <BatteryHealth part={part} />}
       {rows.length > 0 && <dl className="spec-grid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{inUnit(v)}</dd></div>)}</dl>}
-      {id === "gpu" && card && <CardModel model={card.shape.model} source={card.shape.source} />}
+      {id === "gpu" && card && <CardModel model={card.shape.model} source={card.shape.source} likely={card.shape.likely} />}
       {id === "gpu" && <GpuDriver name={part.detected?.name ?? part.name} driver={part.driver} maker={chipMakerOf(part)} ask={part.driver && <AskDriver id={id} part={part} />} />}
       {part.soldered && <p className="part-note faint">Soldered to the board, so it can't be upgraded.</p>}
     </div>

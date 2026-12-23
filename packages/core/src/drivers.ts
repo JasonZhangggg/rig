@@ -213,9 +213,9 @@ export function makerVersion(p: Pick<DriverPackage, "version" | "provider">): st
 /** "565.90", or Windows' own "2.1.4.3": the version as the maker names it. */
 export const versionWords = (p: Pick<DriverPackage, "version" | "provider">) => makerVersion(p) ?? p.version;
 
-/** "Oct 22, 2026" for a maker's date, or "" when it has none. */
+/** "Oct 22, 2026" for a maker's date, or "" when it has none. Intel dates its chipset drivers 1968 so that others win over them, which isn't a date. */
 export function dateWords(date: string): string {
-  if (!DATE.test(date)) return "";
+  if (!DATE.test(date) || date < "1990") return "";
   const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }

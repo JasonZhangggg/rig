@@ -141,6 +141,7 @@ export * from "./deviceActions";
 export * from "./sound";
 export * from "./printers";
 export * from "./drivers";
+export * from "./deviceDriverRows";
 export * from "./slowLoud";
 export * from "./canItRun";
 export * from "./ai";

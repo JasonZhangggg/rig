@@ -229,13 +229,14 @@ export function hardwareFacts(inv: Inventory, manual?: ManualFacts | null): Hard
 
 /**
  * The facts with the board's manual laid over them. Its memory limit wins over Rig's own. Its M.2 count is used only
- * where it holds up: never above Rig's record of the board, and never below the NVMe drives Windows sees. Its slot
+ * where it holds up: never above Rig's record of the board, and never below the NVMe drives Windows sees where Rig has
+ * that record. With no record and more NVMe drives than slots, the rest are on adapter cards, so no slot is free. Its slot
  * order counts the memory slots only when Windows didn't, and that count keeps its page.
  */
 export function withManual(f: HardwareFacts, manual?: ManualFacts | null): HardwareFacts {
   if (!manual) return f;
   const listed = manual.m2Slots?.value.length;
-  const m2Slots = listed == null || listed < f.storage.nvme ? f.board.m2Slots : Math.min(listed, f.board.m2Slots ?? listed);
+  const m2Slots = listed == null || (listed < f.storage.nvme && f.board.m2Slots != null) ? f.board.m2Slots : Math.min(listed, f.board.m2Slots ?? listed);
   const order = manual.memoryOrder;
   const counted = f.memory.slotsTotal == null && order && order.value.length >= f.memory.used ? order : undefined;
   return {
@@ -399,6 +400,15 @@ export function fitOf(item: ShopItem, f: HardwareFacts, typedW?: number): Fit {
   }
 }
 
+/**
+ * A drive that needs an M.2 slot Rig doesn't know is free, on a desktop. Best fit puts these after a drive that goes on a
+ * SATA cable, since the first drive listed should be one the PC has a place for.
+ */
+export function wantsM2Slot(item: ShopItem, f: HardwareFacts): boolean {
+  if (item.category !== "storage" || !item.is.m2 || f.laptop) return false;
+  return f.board.m2Slots == null || f.board.m2Slots - f.storage.nvme <= 0;
+}
+
 /** What the part changes against what the PC has now, like "64 GB in all, up from 32 GB". */
 export function gainOf(item: ShopItem, f: HardwareFacts): string | null {
   const is = item.is;
@@ -441,7 +451,7 @@ export function categoryState(key: ShopCategory, f: HardwareFacts, typedW?: numb
     }
     case "storage": {
       const free = f.board.m2Slots != null ? f.board.m2Slots - f.storage.nvme : undefined;
-      return { key, label, open: true, have: f.storage.drive ?? `${+f.storage.totalTb.toFixed(1)} TB, as sold`, room: f.laptop ? "One M.2 slot, so a swap" : free == null ? undefined : free ? `${free} of ${f.board.m2Slots} M.2 slots free` : "Every M.2 slot in use" };
+      return { key, label, open: true, have: f.storage.drive ?? `${+f.storage.totalTb.toFixed(1)} TB, as sold`, room: f.laptop ? "One M.2 slot, so a swap" : free == null ? undefined : free > 0 ? `${free} of ${f.board.m2Slots} M.2 slots free` : "Every M.2 slot in use" };
     }
     case "gpu": return !f.gpu ? closed("Built into the processor") : f.laptop ? closed(`${f.gpu.short}, soldered`) : { key, label, open: true, have: f.gpu.short, room: f.gpu.vramGb ? `${f.gpu.vramGb} GB of video memory` : undefined };
     case "cpu": return f.laptop ? closed(`${f.cpu.short}, soldered`) : { key, label, open: true, have: f.cpu.name.replace(/^(AMD|Intel)\s+/i, ""), room: f.cpu.socket && `${f.cpu.socket} socket` };
