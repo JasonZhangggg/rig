@@ -5,6 +5,10 @@
 import { gameRuns, highest, median, ranHot, tempSubject, values, type InsightContext, type TempSubject, hotAt } from "./insights";
 import { asPlayed } from "./history";
 import type { HistoryPoint } from "./model";
+import { GRAPHICS_DLL, moduleOf } from "./diagnose";
+import { isGameExe } from "./logHistory";
+import { oneEach } from "./oneEach";
+import { appOf, type PCEvent } from "./recordings";
 
 const HOUR = 36e5;
 
@@ -68,6 +72,26 @@ export interface GameLibrary {
   games: GameStats[];
   /** Hours of every game together. */
   hours: number;
+}
+
+/** How often a game crashed or stopped responding since a moment, as Windows logged it, and how many of those were in the graphics driver. Null when it didn't. */
+export function gameCrashes(events: readonly PCEvent[], name: string, since: number): { n: number; graphics: number; last: PCEvent } | null {
+  const mine = oneEach(events).filter((e) => e.kind === "crash" && /^application (error|hang)$/i.test(e.source) && e.t >= since && !!appOf(e) && isGameExe(appOf(e)!, name));
+  return mine.length ? { n: mine.length, graphics: mine.filter((e) => GRAPHICS_DLL.test(moduleOf(e.message) ?? "")).length, last: mine[0] } : null;
+}
+
+/** What cleaning the dust out gained: the game played most on both sides of it, at the same load as before, how warm it ran then and since. */
+export interface CleanGain { game: string; part: TempSubject; before: number; after: number }
+/** Both sides need an hour of the same game, and only the month before counts as before. Null until there's enough. */
+export function cleanGain(points: readonly HistoryPoint[], cleanedAt: number, now: number, ctx: Pick<InsightContext, "kind">): CleanGain | null {
+  const DAYS = 30 * 24 * HOUR;
+  const play = points.filter((p) => p.game && p.t <= now && Math.abs(p.t - cleanedAt) <= DAYS), part = tempSubject(play, ctx.kind);
+  const all = [...new Set(play.map((p) => p.game!))].map((game) => {
+    const of = play.filter((p) => p.game === game && p[part] != null), side = (after: boolean) => of.filter((p) => (p.t > cleanedAt) === after).map((p) => p[part]!);
+    return { game, before: side(false), after: side(true) };
+  }).filter((g) => g.before.length >= COMPARE_MIN_WINDOWS && g.after.length >= COMPARE_MIN_WINDOWS).sort((a, b) => b.after.length - a.after.length);
+  const g = all[0];
+  return g ? { game: g.game, part, before: Math.round(median(g.before)!), after: Math.round(median(g.after)!) } : null;
 }
 
 /** Every game in the points, most played first. Pass the points of the range to describe; points after ctx.now are left out. */

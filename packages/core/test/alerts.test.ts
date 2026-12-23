@@ -309,7 +309,7 @@ describe("the rule table", () => {
   it("has one rule per kind, each described for Settings", () => {
     const kinds = alertRules.map((r) => r.kind);
     expect(new Set(kinds).size).toBe(kinds.length);
-    expect(kinds.sort()).toEqual(["drive-full", "drive-wearing", "fan-stopped", "hotter-than-usual", "too-hot"]);
+    expect(kinds.sort()).toEqual(["drive-failing", "drive-full", "drive-wearing", "fan-stopped", "hotter-than-usual", "protection", "stopped", "too-hot"]);
     for (const r of alertRules) { expect(r.label).toMatch(/^[A-Z][^.]+$/); expect(r.description).toMatch(/\.$/); }
   });
 });

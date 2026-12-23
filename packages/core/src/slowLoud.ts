@@ -315,8 +315,17 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
     });
   }
 
+  // Windows on a hard drive: everything it opens waits on a disk that has to turn.
+  const onDisk = issue("windows-on-hdd");
+  if (onDisk) {
+    add({
+      id: "windows-on-hdd", score: disk != null && disk >= SL_DISK_BUSY ? 88 : 51, noisy: false,
+      title: "Windows runs from a hard drive", evidence: onDisk.evidence?.[0] ?? "", why: onDisk.body, step: { kind: "issue", label: "See what to do", issue: onDisk },
+    });
+  }
+
   // The drive busy all the time, when nothing named above explains it.
-  if (disk != null && disk >= SL_DISK_BUSY && !bgTop) {
+  if (disk != null && disk >= SL_DISK_BUSY && !bgTop && !onDisk) {
     add({
       id: "disk-busy", score: 60, noisy: false,
       title: `Drive is ${pctOf(disk)} busy`,
@@ -332,7 +341,7 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
     add({
       id: `alert-${a.id}`, score: a.kind === "fan-stopped" ? 90 : a.kind === "too-hot" ? 78 : 58, noisy: a.kind !== "fan-stopped",
       title: a.title, evidence: a.detail,
-      step: a.ask ? { kind: "ask", label: "Ask what to do", ask: a.ask } : { kind: "go", label: "See the part", route: "pc", part: a.part },
+      step: a.ask ? { kind: "issue", label: "See what to do", issue: { id: `alert-${a.id}`, severity: a.severity, part: a.part, title: a.title, body: a.detail, action: "See what to do", go: "chat", ask: a.ask } } : { kind: "go", label: "See the part", route: "pc", part: a.part },
     });
   }
 

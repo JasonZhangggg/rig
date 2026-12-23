@@ -49,6 +49,21 @@ describe("the Test tab", () => {
     expect(hdd.queryByRole("list", { name: /is slow$/ })).toBeNull();
   });
 
+  it("says so when the PC turned off during the load test, how warm it was, and opens what to do", async () => {
+    const client = new DemoClient();
+    const at = Date.now() - 3600_000;
+    client.watchTests = (_id, cb) => {
+      cb({ results: [{ kind: "load", id: "t-off", at, target: "gpu", minutes: 5, ranFor: 125, stopped: "off", off: { at: at + 130_000, hottest: 71 }, samples: [], parts: [], events: [] }] });
+      return () => {};
+    };
+    await openTab(client);
+    expect(await screen.findByRole("heading", { level: 2, name: "1 thing to look at" })).toBeTruthy();
+    const off = within(screen.getByRole("region", { name: /^The PC turned off/ }));
+    expect(off.getByText(/^Nothing went over 71°C until then\. That points at power more than heat: a power supply/)).toBeTruthy();
+    fireEvent.click(off.getByRole("button", { name: "See what to do" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
   it("shows how each part held up under load, with its figures, what to do and the readings over the test", async () => {
     await openTab();
     const cpu = within(await screen.findByRole("region", { name: "Processor: Throttled at 89°C after 40 s" }));
@@ -95,7 +110,7 @@ describe("the Test tab", () => {
     fireEvent.click(within(setup).getByRole("button", { name: "Processor" }));
     fireEvent.click(within(setup).getByRole("button", { name: "10 min" }));
     expect(within(setup).getByText("Works the processor flat out and watches temperature, clock and fans.")).toBeTruthy();
-    expect(within(setup).getByText("Works your processor flat out for 10 minutes. Fans get loud and it gets warm; save your work first.")).toBeTruthy();
+    expect(within(setup).getByText("Works your processor flat out for 10 minutes. Fans get loud and it gets warm. Save your work first: a weak power supply can turn it off.")).toBeTruthy();
     fireEvent.click(within(setup).getByRole("button", { name: "Start load test" }));
     const stop = await screen.findByRole("button", { name: "Stop test" });
     expect(screen.getByText("Running")).toBeTruthy();

@@ -48,6 +48,7 @@ import type { SoundFlow, SoundTestReply } from "./sound";
 import type { DriversReply } from "./drivers";
 import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
+import type { StopReason } from "./oneEach";
 import type { Plan } from "./plan";
 import type { PcReadResult } from "./reads";
 
@@ -373,6 +374,8 @@ export interface RigClient {
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
    */
   checkNetwork?(machineId: string): Promise<NetworkCheckReply>;
+  /** Desktop and demo: what the person says a sudden shutdown was, by when Windows wrote about it (writtenAt), so it's no longer counted; null takes it back. Kept on the PC. */
+  explainStop?(machineId: string, at: number, why: StopReason | null): Promise<void>;
   /**
    * "Test my PC": the test running on the PC and the results kept there, newest first. Calls back now and as a test goes;
    * returns a stop function. Calls back with why tests can't run from here instead: on another PC, or a helper too old.

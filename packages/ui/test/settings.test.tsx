@@ -194,7 +194,7 @@ describe("Settings", () => {
     await waitFor(() => expect(location.hash).toBe("#settings"));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const section = within(await screen.findByRole("region", { name: "Notifications" }));
-    expect(section.getAllByRole("switch")).toHaveLength(6);
+    expect(section.getAllByRole("switch")).toHaveLength(9);
     // The line over the switches says what they are and where they show, in a sentence.
     expect(section.getByText("Shown on Home, and sent by the Rig app on each PC as Windows notifications.")).toBeTruthy();
     // What sets each one off is a short line on screen under its name, not a tooltip that touch can't reach.

@@ -58,7 +58,7 @@ export interface Part {
   manual: [string, string][];
   driver?: Driver;
   /** The most the graphics card lets itself draw, in watts, and what it comes with when someone changed it. Missing when the driver doesn't say. */
-  powerLimit?: { watts: number; usual?: number };
+  powerLimit?: { watts: number; usual?: number; /** The last time Rig saw it change: when, in epoch ms, and what it was. */ changed?: { at: number; from: number } };
   /** What Rig read, kept when the person renamed the part (partEdits.ts), so taking their name back shows it again. */
   detected?: { name: string; maker?: string; model?: string };
   /** A part only the person named: Rig doesn't read it. */
@@ -107,7 +107,25 @@ export interface Issue {
   figure?: IssueFigure;
   /** When it's about something that happened: when the last one was written down, so one marked done comes back when it happens again. */
   at?: number;
+  /** What the checks learned that decides which steps come first (helpSteps.ts): what crash codes point at, and what changed just before it began. */
+  hint?: { points?: "hardware" | "memory" | "graphics" | "storage" | "driver"; change?: "driver" | "update" | "app" };
 }
+
+/** Where a step's button leads: a page, a part's tab, a detail on a page, a dialog, or a change shown on Rig's card. */
+export interface HelpLink {
+  label: string;
+  go?: Route;
+  part?: string;
+  tab?: string;
+  /** A detail of the page it goes to, opened there. */
+  detail?: string;
+  dialog?: "startup" | "slowLoud" | "netCheck";
+  /** One of Rig's own changes, by its recipe. */
+  recipe?: { id: string; state: string };
+}
+
+/** One thing to do about a problem: what, why or how in a sentence or two, and the button to what Rig already has for it. */
+export interface IssueStep { id: string; title: string; detail: string; open?: HelpLink }
 
 export interface Stat { label: string; value: number; unit: string; note: string; warn?: boolean }
 
@@ -334,7 +352,7 @@ export type StillPart = Omit<Part, LivePartKey>;
 export type StillPC = Omit<PC, LivePCKey | "parts"> & { parts?: Record<string, StillPart> };
 
 /** The kinds of alert Rig raises. Each one can be turned off on a device. */
-export type AlertKind = "too-hot" | "fan-stopped" | "drive-full" | "drive-wearing" | "hotter-than-usual";
+export type AlertKind = "too-hot" | "fan-stopped" | "drive-full" | "drive-wearing" | "hotter-than-usual" | "stopped" | "drive-failing" | "protection";
 
 /** Something that went wrong and is still going on, worth telling the person about even when they aren't looking. */
 export interface Alert {
@@ -350,7 +368,7 @@ export interface Alert {
   since: string;
   /** A question to start the chat with when the alert is opened. */
   ask?: string;
-  /** Ids of issues that say the same thing, left out wherever this alert shows. */
+  /** Ids of issues that say the same thing, left out wherever this alert shows. For a crash, a failing drive or protection that's off, the issue has more to say, so its row stands in for the alert's (alertIssue). */
   covers?: string[];
   /** The reading it's about, when there is one. */
   figure?: IssueFigure;

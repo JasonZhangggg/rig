@@ -98,7 +98,7 @@ export function livePoint(pc: PC, t: number): HistoryPoint {
 }
 
 /** What else the checks can read: Windows events (the crash checks run only when these are given) and recorded history. */
-export type Evidence = Pick<HealthInput, "events" | "history" | "now" | "sleep"> & {
+export type Evidence = Pick<HealthInput, "events" | "history" | "now" | "sleep" | "cutTest" | "limitChange"> & {
   /** The helper's last folder scan, for what fills each drive. Missing: the map shows used and free only. */
   scan?: StorageScan | null;
   /** A laptop's power settings the battery savers look at, as the helper read them (SAVER_SETTINGS). */
@@ -185,7 +185,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       maker: chipMaker[dgpu.vendor], model: dgpu.name.replace(/\s*\((TM|R)\)/gi, "").replace(/^(NVIDIA|AMD|Intel)\s+/i, ""),
       temp: round(gt?.value), tempMax: gt ? round(Math.max(dayMax[gt.id] ?? 0, gt.value ?? 0)) : undefined, limit: gLim, ...(gKnown ? {} : { limitGuess: true }),
       load: round(gpuLoad(snap, chip)?.value), clock: ghz(gpuSensor(snap, "clock", /core/i, chip)?.value),
-      fan: round(cardFan), warn: runsHot("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}), ...(powerLimit ? { powerLimit } : {}),
+      fan: round(cardFan), warn: runsHot("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}), ...(powerLimit ? { powerLimit: { ...powerLimit, ...(evidence.limitChange ? { changed: evidence.limitChange } : {}) } } : {}),
       specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), gKnown ? [limitName("gpu"), `${gLim}°C`] as [string, string] : ["Usual limit", `About ${gLim}°C`] as [string, string],
         ...(dgpu.limits?.slowdownC != null ? [["Slows down at", `${dgpu.limits.slowdownC}°C`] as [string, string]] : []),
         ...(powerLimit ? [["Power limit", powerLimitWords(powerLimit)] as [string, string]] : []),

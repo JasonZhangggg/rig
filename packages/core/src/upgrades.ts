@@ -8,6 +8,8 @@ import type { Upgrade } from "./model";
 import { builtInWords, hardwareFacts, solderedMemory } from "./shop";
 import type { Inventory } from "./telemetry";
 import { BATTERY_REPLACE } from "./health";
+import { windowsDrive } from "./limits";
+import { driveName } from "./driveName";
 
 export function suggestUpgrades(inv: Inventory): Upgrade[] {
   const out: Upgrade[] = [];
@@ -35,7 +37,15 @@ export function suggestUpgrades(inv: Inventory): Upgrade[] {
   // Storage
   const total = inv.volumes.reduce((n, v) => n + v.sizeGb, 0);
   const free = inv.volumes.reduce((n, v) => n + v.freeGb, 0);
-  if (total > 0) {
+  const sys = windowsDrive(inv);
+  if (total > 0 && sys?.media === "hdd" && !sys.external) {
+    // Room isn't what this PC needs most: Windows is on a hard drive.
+    const inside = inv.disks.find((d) => d !== sys && !d.external && (d.media === "nvme" || d.media === "ssd") && d.sizeGb >= 200);
+    out.push({
+      part: "Storage", fit: "check", title: "Move Windows to an SSD", gain: "The biggest difference you can feel", price: "",
+      detail: inside ? `Windows runs from a hard drive, and ${driveName(inside)} is already inside. Back up first, then copy Windows to it.` : "Windows runs from a hard drive. Copy it to an SSD with the maker's own tool. Back up first.",
+    });
+  } else if (total > 0) {
     const gain = free / total < 0.25 ? `Only ${spaceText(free)} free now` : "More room for games and files";
     // Another NVMe drive fits only where Rig knows of a free M.2 slot, the same count Upgrades and the board use.
     const f = hardwareFacts(inv);

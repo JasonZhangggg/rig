@@ -142,7 +142,7 @@ describe("what can be asked for", () => {
   it("the helper is asked for a 1 GB file or seconds of load, and the card says what it costs", () => {
     expect(helperStart({ kind: "disk", drive: "D" })).toEqual({ kind: "disk", drive: "D", mb: 1024 });
     expect(helperStart({ kind: "load", target: "gpu", minutes: 2 })).toEqual({ kind: "load", cpu: false, gpu: true, seconds: 120 });
-    expect(testCost({ kind: "load", target: "both", minutes: 3 }).uses).toBe("Works your processor and graphics card flat out for 3 minutes. Fans get loud and it gets warm; save your work first.");
+    expect(testCost({ kind: "load", target: "both", minutes: 3 }).uses).toBe("Works your processor and graphics card flat out for 3 minutes. Fans get loud and it gets warm. Save your work first: a weak power supply can turn it off.");
     expect(testCost({ kind: "disk", drive: "C" }).changes).toMatch(/writes a 1 GB file, reads it back and deletes it/);
   });
 });

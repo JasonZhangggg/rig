@@ -5,10 +5,11 @@
 // the same change in Changes. Only in the Rig app on the PC itself: the website can't read these.
 
 import { useState } from "react";
-import { readyRows, readyVerdict, type Change, type GameReadyRead, type HelperStep, type ReadyRow, type RecipeStep, type Step } from "@rig/core";
+import { readyRows, readyVerdict, type Change, type FirmwareState, type GameReadyRead, type HelperStep, type ReadyRow, type RecipeStep, type Step } from "@rig/core";
 import { RecipeCard } from "../../components/change";
 import { ReviewButton } from "../../components/ReviewButton";
-import { ReadFailed, useRead } from "../../reads";
+import { ReadFailed, readValue, useHoldBack, useRead } from "../../reads";
+import { followLink } from "../shared";
 import { useActions, useData, useStillPC } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { OpenButton, OpenCard } from "../../components/InPlace";
@@ -23,29 +24,35 @@ function sameStep(a: Step, b: Step): boolean {
 
 /** The newest change still made that made this row ready, for its Undo. */
 function madeBy(row: ReadyRow, changes: Change[]): Change | undefined {
-  return row.ready ? changes.find((c) => c.status === "applied" && c.applied.some((a) => sameStep(a.step as Step, row.want))) : undefined;
+  return row.ready && row.want ? changes.find((c) => c.status === "applied" && c.applied.some((a) => sameStep(a.step as Step, row.want!))) : undefined;
 }
 
 /** Nothing read yet: what the rows are named and why they matter is known all the same. */
+const ASSUMED = { secureBoot: "on", tpm: "on" } as const;
 const NOT_READ: GameReadyRead = { hags: null, dx: null, capture: null, history: null, policy: null, build: null };
 
 export function GameReady() {
-  const { client, toggleChange } = useActions();
+  const { client, toggleChange, set, go } = useActions();
   const pc = useStillPC();
   const here = useHere();
   const { changes } = useData("changes");
   const [open, setOpen] = useState<string | null>(null);
   const from = useRead<GameReadyRead>("gameReady", here && client.gameReady && ((id) => client.gameReady!(id)));
-  const rowsOf = (read: GameReadyRead) => readyRows({ read, gameMode: pc.settings?.gameMode, plans: pc.settings?.powerPlans, displays: pc.displays ?? [], kind: pc.kind });
+  // Secure Boot and the security chip come from the slower firmware read; the list waits for both, so no row lands above another.
+  const fw = useRead<FirmwareState | null>("firmware", here && client.firmware && ((id) => client.firmware!(id)));
+  const wait = useHoldBack(fw), firmware = readValue(fw);
+  const rowsOf = (read: GameReadyRead) => readyRows({ read, firmware: wait ? ASSUMED : firmware, gameMode: pc.settings?.gameMode, plans: pc.settings?.powerPlans, displays: pc.displays ?? [], kind: pc.kind });
   if (from.state === "off") return null;
-  if (from.state !== "read") {
+  if (from.state !== "read" || wait) {
+    // Its own answer can be in while the firmware's isn't: that's still reading.
+    const reading = from.state !== "failed";
     return (
-      <section className={from.state === "reading" ? "card gr is-reading" : "card gr"} aria-labelledby="gr-h" aria-busy={from.checking}>
-        <h2 id="gr-h" className="gr-title">{from.state === "reading" ? "Checking the settings games care about…" : "Rig couldn't read the settings games care about"}</h2>
+      <section className={reading ? "card gr is-reading" : "card gr"} aria-labelledby="gr-h" aria-busy={reading || from.checking}>
+        <h2 id="gr-h" className="gr-title">{reading ? "Checking the settings games care about…" : "Rig couldn't read the settings games care about"}</h2>
         <ReadFailed read={from} what="them" said />
-        {from.state === "reading" && <p className="muted gr-sub">Each change shows what it is now first, and Undo puts it back.</p>}
+        {reading && <p className="muted gr-sub">Each change shows what it is now first, and Undo puts it back.</p>}
         {/* The first time, the rows' names hold their room, so the games under them don't move when the values come. */}
-        {from.state === "reading" && (
+        {reading && (
           <ul className="gr-list">
             {rowsOf(NOT_READ).map((r) => (
               <li key={r.id} className="gr-row">
@@ -64,13 +71,14 @@ export function GameReady() {
   const v = readyVerdict(rows);
   const counted = rows.filter((r) => !r.maybe);
   const todo = counted.filter((r) => !r.ready);
+  const has = (part?: string) => !part || !!pc.parts?.[part];
   const why = (r: ReadyRow) => `You chose ${r.name} from Ready for games on the Games page.`;
   return (
     <section className="card gr" aria-labelledby="gr-h">
       <div className="gr-head">
         <div className="gr-verdict">
           <h2 id="gr-h" className="gr-title">{v.headline}</h2>
-          <p className="muted gr-sub">{todo.length ? `${todo.length === 1 ? "One setting" : `${todo.length} settings`} could make games smoother. Each change shows what it is now first, and Undo puts it back.` : "Every setting Rig checks for games is set the way it suggests."}</p>
+          <p className="muted gr-sub">{todo.length ? `${todo.length === 1 ? "One setting" : `${todo.length} settings`} could help your games. Each change shows what it is now first, and Undo puts it back.` : "Every setting Rig checks for games is set the way it suggests."}</p>
         </div>
         <ol className="gr-pips" aria-label={`${v.ready} of ${v.total} ready`}>
           {counted.map((r) => <li key={r.id} className={r.ready ? "is-ready" : "is-look"} title={`${r.name}: ${r.ready ? "ready" : "worth a change"}`} />)}
@@ -101,6 +109,7 @@ export function GameReady() {
               <div className="gr-act">
                 {r.step && (r.step.kind === "fix" ? <ReviewButton steps={[r.step]} why={why(r)}>Change…</ReviewButton>
                   : <OpenButton id="gr-card" open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)}>Change…</OpenButton>)}
+                {r.open && has(r.open.part) && <button type="button" className="btn sm" onClick={() => followLink(r.open!, { set, go })}>{r.open.label}</button>}
                 {!r.step && made && <button type="button" className="btn sm" onClick={() => void toggleChange(made.id)}>Undo</button>}
               </div>
               {open === r.id && r.step && r.step.kind !== "fix" && (

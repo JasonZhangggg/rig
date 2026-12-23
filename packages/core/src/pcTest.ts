@@ -3,6 +3,7 @@
 // and the graphics chip busy for a few minutes. While a load test runs, the app reads the sensors as it always does and
 // keeps what matters here (temperature, clock, power, load, fans). Nothing on the PC changes: the drive test's file is
 // deleted when it's done, and the load stops when the time is up or the person stops it.
+import { lasted } from "./stops";
 import type { DriveMap, PC } from "./model";
 import type { PCEvent } from "./recordings";
 import type { Snapshot } from "./telemetry";
@@ -150,8 +151,10 @@ export interface LoadTestResult {
   minutes: number;
   /** Seconds it ran for. */
   ranFor: number;
-  /** Why it ended early: the person stopped it, a part got too hot, or the helper couldn't go on. */
-  stopped?: "you" | "heat" | "error";
+  /** Why it ended early: the person stopped it, a part got too hot, the helper couldn't go on, or the PC turned off or crashed. */
+  stopped?: "you" | "heat" | "error" | "off";
+  /** The PC turned off or crashed during it: when Windows wrote about that, and the hottest any part had been. */
+  off?: { at: number; crash?: true; hottest?: number };
   error?: string;
   /** The graphics chip the helper loaded. */
   gpu?: string;
@@ -264,7 +267,7 @@ export function testCost(req: TestRequest, kind?: PC["kind"]): { changes: string
   }
   return {
     changes: "Changes nothing: no setting or file.",
-    uses: `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm; save your work first.`,
+    uses: `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm. Save your work first: a weak ${kind === "laptop" ? "charger or battery" : "power supply"} can turn it off.`,
     stop: "Stop it any time. Rig also stops it by itself if a part gets hotter than it's made for.",
   };
 }
@@ -569,13 +572,18 @@ export function tooHot(samples: readonly LoadSample[], limits: { cpu?: number; g
 /** A test's verdict in one word for a list: the worst of its parts. */
 export function resultLook(r: TestResult): Look {
   if (r.kind === "disk") return r.verdict.look;
+  if (r.stopped === "off") return "bad";
   const order: Look[] = ["bad", "warn", "good", "info"];
   return order.find((l) => r.parts.some((p) => p.look === l)) ?? "info";
 }
 
+/** What happened in a load test the PC didn't come through: "The PC turned off 2 min 10 s in". */
+export const offHeadline = (r: Pick<LoadTestResult, "off" | "ranFor">) => `${r.off?.crash ? "Windows crashed" : "The PC turned off"} ${lasted(r.ranFor)} in`;
+
 /** One line on a result, for a list or the chat: "990 PRO 2 TB reads at 3,420 MB/s, about half the speed it should". */
 export function resultLine(r: TestResult): string {
   if (r.kind === "disk") return `${r.drive}: (${r.short}) reads at ${mbps(r.speeds.seqRead)}: ${r.verdict.headline.toLowerCase()}.`;
+  if (r.stopped === "off") return `${offHeadline(r)}.${r.off?.hottest != null ? ` ${r.off.hottest}°C at most until then.` : ""}`;
   const parts = r.parts.map((p) => `${p.part === "cpu" ? "Processor" : "Graphics card"}: ${p.headline.charAt(0).toLowerCase()}${p.headline.slice(1)}`);
   return `${parts.join(". ") || "No readings"}.${r.stopped === "you" ? ` Stopped after ${secondsText(r.ranFor)}.` : ""}`;
 }

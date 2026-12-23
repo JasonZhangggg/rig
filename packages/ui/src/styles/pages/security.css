@@ -211,17 +211,4 @@
 /* The driver a dump points at, on the Drivers tab. */
 .drv-dumps { margin: 0 0 6px; font-size: 13px; color: var(--text); }
 .lv-page > .cz { margin: 0 0 14px; max-width: 760px; }
-/* Sudden shutdowns, above the log: what Windows wrote and what to check, in order. */
-.lv-page > .st { gap: 6px; padding: 14px 16px; }
-.st-says { margin: 0; max-width: 70ch; font-size: 14px; }
-.st-what { margin: 10px 0 2px; font-size: 13px; font-weight: 600; }
-.st-steps { display: grid; margin: 0; padding: 0 0 6px; list-style: none; counter-reset: st; }
-.st-steps li { counter-increment: st; }
-.st-steps li + li { border-top: 1px solid var(--hair); }
-.st-step { display: grid; grid-template-columns: 22px minmax(0, 1fr) 16px; align-items: center; width: 100%; min-height: 36px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
-.st-step::before { content: counter(st); color: var(--text-3); font-variant-numeric: tabular-nums; font-weight: 400; }
-.st-step::after { content: ""; width: 7px; height: 7px; margin: -4px 0 0 4px; border: solid var(--text-3); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
-.st-step[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
-.st-steps .fold p { margin: 0 0 6px 22px; max-width: 66ch; font-size: 13px; }
-.st-steps .fold .btn { margin: 0 0 10px 10px; }
 .cz-off { margin: 0 0 14px; font-size: 13px; }

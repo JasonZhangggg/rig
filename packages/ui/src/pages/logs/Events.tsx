@@ -5,6 +5,9 @@ import { useActions, useData, useStillPC } from "../../state";
 import { isApp, needsLook, serious, type Highlight } from "./summary";
 import { clock, clockSec, dayName, kindWord, shortDay } from "./words";
 import { askAbout } from "../../askAbout";
+import { openDetail } from "../../components/DetailSheet";
+import { eventHelpId } from "../../components/FindingDetail";
+import { FINDING } from "../shared";
 
 /** What the counts can pick: one thing that went wrong (its key), the minor entries, or everything (null). */
 export type EventPick = string | null;
@@ -56,6 +59,8 @@ export function EventRow({ e, seconds, fresh, cited, caught, times, crash }: { e
   const { ask } = useActions();
   const pc = useStillPC();
   const data = useData("answering");
+  // What to try about it, where Rig has steps for its kind; asking about it is beside that.
+  const help = eventHelpId(e, pc.issues ?? []);
   const title = eventTitle(e), says = eventSays(e), note = stopNote(e);
   // The other events about the same thing, so a person who knows Event Viewer finds each of them.
   const also = [...new Set((e.also ?? []).map((a) => `${a.source} ${a.id}`))];
@@ -69,7 +74,7 @@ export function EventRow({ e, seconds, fresh, cited, caught, times, crash }: { e
         {/* Who logged it, and the exact second, are for a closer read: the row says what it was. */}
         <p className="faint ev-src">Logged by {e.source} at {clockSec(e.t)} as event {e.id}{also.length > 0 && `, and as ${also.join(" and ")}`}</p>
       </>}
-      action={<>{caught}<button type="button" className="btn sm" aria-label={`Ask about this event: ${title}`} disabled={data.answering} onClick={() => ask(eventQuestion(e, pc.name), { fresh: true, about: [eventAbout(e)] })}>Ask</button></>} />
+      action={<>{caught}{help && <button type="button" className="btn sm" aria-haspopup="dialog" aria-label={`What to do: ${title}`} onClick={() => openDetail(FINDING, help)}>What to do</button>}<button type="button" className={help ? "btn ghost sm" : "btn sm"} aria-label={`Ask about this event: ${title}`} disabled={data.answering} onClick={() => ask(eventQuestion(e, pc.name), { fresh: true, about: [eventAbout(e)] })}>Ask</button></>} />
   );
 }
 

@@ -55,7 +55,8 @@ describe("health", () => {
     const f = facts();
     f.startupApps.forEach((a) => (a.enabled = false));
     const fs = findings({ inv, snap: simulate(inv, at3am), facts: f });
-    expect(fs).toEqual([]);
+    // The demo's files have no second copy, which is worth knowing and takes nothing off the score.
+    expect(fs.map((f) => [f.id, f.severity, f.weight])).toEqual([["no-backup", "info", 0]]);
     expect(score(false, fs).health).toBe(100);
   });
 

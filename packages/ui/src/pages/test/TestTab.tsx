@@ -5,7 +5,7 @@
 
 import { memo, useState } from "react";
 import {
-  graphicsWord, TEST_MINUTES, mbps, resultLine, resultLook, secondsText, targetWords, testCost, testableDrives, testTitle,
+  graphicsWord, offHeadline, TEST_MINUTES, mbps, resultLine, resultLook, secondsText, targetWords, testCost, testableDrives, testTitle,
   type DiskSpeeds, type DiskTestResult, type DriveMap, type LoadTarget, type LoadTestResult, type Look, type PartVerdict, type RunningTest, type TestRequest, type TestResult,
 } from "@rig/core";
 import { useActions, useAppSelector, useTemp, useTempText } from "../../state";
@@ -13,6 +13,9 @@ import { Row, Rows } from "../../components/Rows";
 import { ago } from "../games/words";
 import { PART_CLASS, TestChart } from "./TestChart";
 import { useTests } from "./useTests";
+import { openDetail } from "../../components/DetailSheet";
+import { eventHelpId } from "../../components/FindingDetail";
+import { FINDING } from "../shared";
 
 const LOOK_CHIP: Record<Look, string> = { good: "ok", warn: "warn", bad: "bad", info: "info" };
 /** Each verdict's and step's class, written out so the stylesheet check finds them. */
@@ -44,7 +47,7 @@ export const TestTab = memo(function TestTab() {
   const latest: TestResult[] = [...drives.map((d) => lastDisk(d.letter)).filter((r): r is DiskTestResult => !!r), ...(lastLoad ? [lastLoad] : [])];
   const shownIds = new Set(latest.map((r) => r.id));
   const older = view.results.filter((r) => !shownIds.has(r.id));
-  const looks = latest.flatMap((r) => (r.kind === "disk" ? [r.verdict.look] : r.parts.map((p) => p.look)));
+  const looks = latest.flatMap((r) => (r.kind === "load" && r.stopped === "off" ? ["bad" as const] : r.kind === "disk" ? [r.verdict.look] : r.parts.map((p) => p.look)));
   const toLook = looks.filter((l) => l === "warn" || l === "bad").length;
   const summary = !latest.length ? "Not tested yet" : toLook ? `${toLook} ${toLook === 1 ? "thing" : "things"} to look at` : "Everything ran as it should";
   const busy = !!view.running;
@@ -277,18 +280,26 @@ const clockOf = (part: "cpu" | "gpu", mhz: number) => (part === "cpu" ? `${(mhz 
 /** A finished load test: each part's verdict as a card, then the chart of the whole test. */
 export function LoadResult({ r, compact }: { r: LoadTestResult; compact?: boolean }) {
   const { openRecording } = useActions();
+  const issues = useAppSelector((c) => c.pc.issues);
   const { kind, card } = useCard();
   const inUnit = useTempText();
-  const parts = r.parts.map((p) => p.part);
+  const parts = r.stopped === "off" ? partsOf(r.target, { cpu: true, gpu: r.target !== "cpu" }) : r.parts.map((p) => p.part);
   const limits = Object.fromEntries(r.parts.filter((p) => p.limit).map((p) => [p.part, p.limit])) as { cpu?: number; gpu?: number };
   const marks = r.parts.filter((p) => p.throttle).map((p) => ({ part: p.part, s: p.throttle!.s, label: `${p.part === "cpu" ? "Processor" : card} slowed, ${secondsText(p.throttle!.s)}` }));
   return (
     <div className="pt-result">
       <p className="pt-result-when faint">
         {testTitle({ kind: "load", target: r.target, minutes: r.minutes }, { kind })}, {ago(r.at)}
-        {r.stopped === "you" ? `. You stopped it after ${secondsText(r.ranFor)}.` : r.stopped === "heat" ? `. Rig stopped it after ${secondsText(r.ranFor)}.` : r.stopped === "error" ? `. It stopped after ${secondsText(r.ranFor)}${r.error ? `: ${r.error}` : "."}` : "."}
+        {r.stopped === "you" ? `. You stopped it after ${secondsText(r.ranFor)}.` : r.stopped === "heat" ? `. Rig stopped it after ${secondsText(r.ranFor)}.` : r.stopped === "off" ? "." : r.stopped === "error" ? `. It stopped after ${secondsText(r.ranFor)}${r.error ? `: ${r.error}` : "."}` : "."}
         {r.recordingId && !compact && <> <button type="button" className="f-link" onClick={() => openRecording(r.recordingId!)}>See it in Logs</button></>}
       </p>
+      {r.stopped === "off" && (
+        <section className={`pt-part ${LOOK_CLASS.bad}`} aria-label={offHeadline(r)}>
+          <h4 className="pt-part-head">{offHeadline(r)}</h4>
+          <p className="pt-part-sub">{inUnit(`${r.off?.hottest != null ? `Nothing went over ${r.off.hottest}°C until then. ` : ""}${r.off?.crash ? "The crash says more than the test does." : `That points at power more than heat: ${kind === "laptop" ? "a charger that can't keep up, or a worn battery" : "a power supply that can't keep up, or a loose power cable"}.`}`)}</p>
+          {!compact && <button type="button" className="btn sm pt-do" aria-haspopup="dialog" onClick={() => openDetail(FINDING, (r.events[0] && eventHelpId(r.events[0], issues ?? [])) || "shutdowns")}>See what to do</button>}
+        </section>
+      )}
       <div className="pt-parts">{r.parts.map((p) => <PartCard key={p.part} v={p} compact={compact} />)}</div>
       {!compact && r.samples.length > 1 && <TestChart samples={r.samples} total={Math.max(r.ranFor, 10)} parts={parts} limits={limits} marks={marks} label={inUnit(chartLabel(r, card))} />}
     </div>
@@ -296,6 +307,7 @@ export function LoadResult({ r, compact }: { r: LoadTestResult; compact?: boolea
 }
 
 function chartLabel(r: LoadTestResult, card: string): string {
+  if (r.stopped === "off") return offHeadline(r);
   return r.parts.map((p) => `${p.part === "cpu" ? "Processor" : card}: ${p.headline}.`).join(" ");
 }
 

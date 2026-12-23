@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Inventory } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
+import { withMeasured } from "./measured-games";
 import { AtTheLimit } from "./atTheLimit";
 import { computed } from "./cascade";
 
@@ -161,7 +162,7 @@ describe("a game's head", () => {
 describe("a game's settings to try", () => {
   // In dark both frame rate bars were the same grey, and "Worst moments" broke onto two lines.
   it("draws now and tuned in two colours, the tuned one in the highlight, with each name on one line", async () => {
-    await show("games/cyberpunk-2077");
+    await show("games/cyberpunk-2077", withMeasured());
     const card = (await screen.findByRole("heading", { name: "Settings to try" }, { timeout: 3000 })).closest(".card")!;
     const [now, tuned] = [...card.querySelectorAll(".bar i")];
     expect(computed(tuned, "background")).toBe("var(--hi)");
@@ -206,7 +207,10 @@ describe("Upgrades", () => {
 
   // Under "Atlas / Graphics card runs hotter than it used to." the pick card said it again. The line is on Parts alone now.
   it("says once why the pick is Rig's", async () => {
-    await show("upgrades");
+    // The graphics card is the one thing to look at, so the page's line is about it.
+    const client = new DemoClient(), watch = client.watch.bind(client);
+    client.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, issues: pc.issues?.filter((i) => i.id !== "crashes") }));
+    await show("upgrades", client);
     const pick = (await screen.findByRole("region", { name: "Another case fan" })) as HTMLElement;
     expect(within(pick).getByText("Graphics card runs hotter than it used to.")).toBeTruthy();
     expect(screen.getAllByText("Graphics card runs hotter than it used to.")).toHaveLength(1);

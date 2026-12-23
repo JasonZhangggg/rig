@@ -1,4 +1,4 @@
-import { fixSteps, type Alert, type Issue, type PC, type Severity } from "@rig/core";
+import { fixSteps, stepsFor, type Alert, type AlertKind, type HelpLink, type Issue, type PC, type Severity } from "@rig/core";
 import type { Ctx } from "../state";
 import { dateText } from "../dateText";
 import { askAbout } from "../askAbout";
@@ -46,8 +46,26 @@ export const shopCatOf: Record<string, string> = { ram: "memory", ssd: "storage"
 /** The part on My PC for each kind of part on the Upgrades tab; a processor is its own. */
 export const partOfShopCat = (cat: string) => Object.entries(shopCatOf).find(([, c]) => c === cat)?.[0] ?? cat;
 
+/** The page name of the sheet that says what to do about a finding (components/FindingDetail.tsx). It opens over whichever page is on screen. */
+export const FINDING = "finding";
+
+/**
+ * Whether an issue opens that sheet: one that has steps, or that had only a question for Ask to offer. One with a change
+ * of Rig's own opens the change, and one a page deals with (a full drive, a battery's replacement) opens the page.
+ */
+export const opensSheet = (i: Issue) => i.severity !== "ok" && !i.fix && !i.open && i.go !== "pc" && (i.go === "chat" || /^shutdowns/.test(i.id) || stepsFor(i, { kind: "tower" }).length > 0);
+
 /** What opening an issue does, in a few words: the label on its row and on Home's main button. */
-export const issueAction = (i: Issue) => i.action || "Open";
+export const issueAction = (i: Issue) => (opensSheet(i) ? "See what to do" : i.action || "Open");
+
+/** Goes where a step's button leads: a part's tab, a page, a detail on it, or a dialog. */
+export function followLink(l: HelpLink, ctx: Pick<Ctx, "set" | "go">) {
+  if (l.dialog) { ctx.set({ startup: { startupApps: true }, slowLoud: { slowLoud: true }, netCheck: { netCheck: true } }[l.dialog]); return; }
+  // Storage and the graphics card keep their details under names of their own.
+  if (l.detail) openDetail(l.part === "ssd" ? "storage" : l.part ?? l.go!, l.detail);
+  if (l.part) ctx.set({ selected: l.part, tab: l.tab ?? "live" });
+  if (l.go) ctx.go(l.go);
+}
 
 /** Opens Storage at one of its details: clearing leftovers, unless `detail` names another (drives/Storage.tsx). */
 export function openFreeSpace(ctx: Pick<Ctx, "set" | "go">, detail = "clear") {
@@ -62,6 +80,7 @@ export function issueGo(i: Issue, pc: PC, ctx: Pick<Ctx, "set" | "go" | "ask" | 
   if (i.open === "startup") { ctx.set({ startupApps: true }); return; }
   // A full drive opens what's safe to clear, and one in trouble its own sheet, where the PC has a storage map. It asks Rig where it doesn't.
   if (i.tab === "drives" && pc.drives?.length) { openFreeSpace(ctx, i.detail); return; }
+  if (opensSheet(i)) { openDetail(FINDING, i.id); return; }
   if (i.ask) { ctx.ask(i.ask, { fresh: true, about: [askAbout.finding(i)] }); return; }
   if (i.part && i.go === "upgrades") ctx.set({ shopCat: shopCatOf[i.part] ?? null });
   else if (i.part && i.go === "pc") ctx.set({ selected: i.part, tab: i.tab ?? (pc.parts?.[i.part]?.driver ? "drivers" : "live") });
@@ -109,14 +128,26 @@ export function sinceText(iso: string, now = new Date()): string {
   return dateText(d, { month: "short", day: "numeric" });
 }
 
-/** An alert as a row in Things to look at. Opening it asks Rig about it, except a full drive, which opens what's safe to clear (issueGo). */
+/** An alert as a row in Things to look at. Opening it says what to do, except a full drive, which opens what's safe to clear (issueGo). */
 export function alertIssue(a: Alert, now = new Date()): Issue {
-  const row = { id: `alert-${a.id}`, severity: a.severity, part: a.part, title: a.title, body: `Since ${sinceText(a.since, now)}. ${a.detail}`, figure: a.figure };
+  const since = sinceText(a.since, now);
+  // A crash or a shutdown is over: it was then, not since then.
+  const when = a.kind === "stopped" ? `${since[0].toUpperCase()}${since.slice(1)}` : `Since ${since}`;
+  const row = { id: `alert-${a.id}`, severity: a.severity, part: a.part, title: a.title, body: `${when}. ${a.detail}`, figure: a.figure };
   if (a.kind === "drive-full") {
     const other = /^drive-full:([ABD-Z]):/i.exec(a.id)?.[1].toUpperCase();
     return { ...row, go: "pc", tab: "drives", ask: a.ask, ...(other ? { action: "See what fills it", detail: `big:${other}` } : { action: "See what to clear" }) };
   }
   return { ...row, go: "chat", ask: a.ask, action: "Ask about it" };
+}
+
+/** Alerts whose finding has more to say: what happened each time, and what to do in order. */
+const TOLD_BY_FINDING: readonly AlertKind[] = ["stopped", "drive-failing", "protection"];
+
+/** The rows for the alerts on show: each one's own, or the finding it covers where that says more. One row per thing. */
+export function alertRows(alerts: readonly Alert[], issues: readonly Issue[] = [], now?: Date): Issue[] {
+  const rows = alerts.map((a) => (TOLD_BY_FINDING.includes(a.kind) ? issues.find((i) => a.covers?.includes(i.id)) : undefined) ?? alertIssue(a, now));
+  return rows.filter((r, n) => rows.findIndex((x) => x.id === r.id) === n);
 }
 
 const severityOrder: Record<Severity, number> = { bad: 0, warn: 1, info: 2, ok: 3 };

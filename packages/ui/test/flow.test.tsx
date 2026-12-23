@@ -25,7 +25,7 @@ describe("Home's next step", () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText("Things to look at");
     const rows = list().getAllByRole("button").filter((b) => b.classList.contains("f-todo-row"));
-    expect(rows[0].querySelector(".f-todo-act")!.textContent).toBe("Ask about it");
+    expect(rows[0].querySelector(".f-todo-act")!.textContent).toBe("See what to do");
     expect(head().getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "Slow or loud? Check now"]);
     expect(screen.queryByRole("group", { name: "Picked from Things to look at" })).toBeNull();
   });
@@ -259,6 +259,7 @@ describe("A finding's question", () => {
     location.hash = "overview";
     await screen.findByText("Things to look at");
     fireEvent.click(list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     const mine = await waitFor(() => {
       const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);

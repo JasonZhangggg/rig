@@ -1,0 +1,40 @@
+/* What to do about something Rig found, in the side sheet (components/FindingDetail.tsx): what it means, the steps in
+   order, what Rig saw. Hairlines between things, no boxes. */
+.fd { display: grid; gap: 24px; }
+.fd h3 { margin: 0 0 4px; font: var(--t-title); font-size: 15px; }
+.fd h3 span { color: var(--text-2); font-weight: 400; }
+.fd-says { margin: 0; color: var(--text); line-height: 1.5; }
+.fd-says + .fd-says { margin-top: -12px; }
+.fd-line.is-look::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--look); vertical-align: 1px; }
+.fd-back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 12px -4px; }
+.fd-back svg { width: 16px; height: 16px; }
+.fd-steps ol { margin: 0; padding: 0; list-style: none; counter-reset: fd; }
+.fd-steps li { position: relative; padding: 14px 0 14px 32px; border-top: 1px solid var(--hair); counter-increment: fd; }
+.fd-steps li:first-child { border-top: 0; }
+.fd-steps li::before { content: counter(fd); position: absolute; left: 0; top: 14px; width: 20px; color: var(--text-3); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fd-steps li b { font-weight: 600; }
+.fd-steps li p { margin: 2px 0 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
+.fd-steps li > .btn { margin-top: 10px; }
+.fd-steps li > .btn:not(.primary), .fd-saw > .btn { background: var(--card-well); }
+.fd-steps > .f-link { margin-top: 6px; }
+.fd-card { margin: 12px 0 0 -32px; }
+.fd-saw { padding-top: 16px; border-top: 1px solid var(--hair); }
+.fd-saw ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font-size: 14px; }
+.fd-saw .fd-says { color: var(--text-2); font-size: 14px; }
+.fd-saw .btn { margin-top: 10px; }
+.fd-why .muted { margin: 8px 0 4px; font-size: 14px; }
+.fd-why ul { margin: 0; padding: 0; list-style: none; }
+.fd-why li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-top: 1px solid var(--hair); }
+.fd-why li:first-child { border-top: 0; }
+.fd-why li b { font-weight: 500; }
+.fd-why small { display: block; color: var(--text-2); font-size: 13px; }
+.fd-pick { flex: none; max-width: 60%; height: var(--ctl-sm); padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.fd-all { margin: 0 -10px; padding: 0; list-style: none; }
+.fd-all button { display: grid; gap: 1px; width: 100%; min-height: 52px; padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.fd-all b { font-weight: 600; }
+.fd-all small { color: var(--text-2); font-size: 13px; }
+.cz-acts > .btn.st-go { background: var(--surface); }
+.st-since { margin: 0; color: var(--text-2); font-size: 14px; }
+@media (hover: hover) and (pointer: fine) { .fd-all button:hover { background: var(--hover); } }
+@media (max-width: 760px) { .fd-pick { height: 44px; } }
+.pt-do { justify-self: start; align-self: flex-start; }

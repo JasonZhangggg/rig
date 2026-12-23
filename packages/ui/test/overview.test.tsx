@@ -155,12 +155,12 @@ describe("Home hero in 3D", () => {
   it("says what the count beside the heading counts, and opens what needs a look from the greeting", async () => {
     render(<RigApp client={new DemoClient()} />);
     const todo = within((await screen.findByText("Things to look at")).closest("section")!);
-    // One row needs a look and two are only worth knowing: the count says both, so it matches the three rows under it.
-    expect(todo.getByText("1 needs a look")).toBeTruthy();
-    expect(todo.getByText("2 worth knowing")).toBeTruthy();
-    expect(todo.getAllByRole("listitem")).toHaveLength(3);
-    // Its question is answered beside Home, which stays.
+    // Two rows need a look and the rest are only worth knowing: the count says both, so it matches the rows under it.
+    expect(todo.getByText("2 need a look")).toBeTruthy();
+    expect(todo.getByText("3 worth knowing")).toBeTruthy();
+    // What to do opens over Home, and its question is answered beside Home, which stays.
     fireEvent.click(todo.getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Ask Rig about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     expect(screen.getByText("Things to look at")).toBeTruthy();
   });

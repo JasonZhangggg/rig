@@ -279,7 +279,7 @@ describe("readings that stopped", () => {
     await waitFor(() => expect(main()).toMatch(/graphics card was at 93°C at the last reading/));
     expect(main()).not.toMatch(/°C right now/);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    fireEvent.change(await screen.findByPlaceholderText(/^Search parts/), { target: { value: "graphics card" } });
+    fireEvent.change(await screen.findByPlaceholderText(/^Search, or say/), { target: { value: "graphics card" } });
     expect(await screen.findByText("Graphics card, 93°C at the last reading")).toBeTruthy();
   }, 30_000);
 

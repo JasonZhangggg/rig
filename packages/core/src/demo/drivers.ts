@@ -11,7 +11,9 @@ import type { Change } from "../client";
 import { cleanDrivers, type DriverCleanupOp, type DriversRead, type DriverVersionOp } from "../drivers";
 import type { Inventory } from "../telemetry";
 import type { DemoNativeCard } from "./cards";
-import { demoResets } from "./logs";
+import { demoGpuChangedAt } from "./logs";
+
+export { demoGpuChangedAt } from "./logs";
 
 const DAY = 864e5;
 
@@ -25,8 +27,6 @@ const NIC = "PCI\\VEN_8086&DEV_125C&SUBSYS_7D751462&REV_04\\4&1A2B3C4D&0&00E4";
 const BT = "USB\\VID_8087&PID_0033\\5&3C4D5E6F&0&14";
 const AUDIO = "USB\\VID_0BDA&PID_4014&MI_00\\7&2B3C4D5E&0&0000";
 
-/** When Atlas got 565.90: two days and a few hours before the first of its graphics driver resets. */
-export const demoGpuChangedAt = (now: number) => demoResets(now)[1] - 2 * DAY - 3 * 3_600_000;
 
 const atlas: RawPC = {
   devices: [

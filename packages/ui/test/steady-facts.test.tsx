@@ -47,11 +47,11 @@ describe("a part said to run warm", () => {
     const row = await waitFor(() => { const r = document.querySelector<HTMLElement>('.part-list [data-part="ssd"]'); if (!r) throw new Error("no row"); return r; });
     expect(row.textContent).toMatch(/Needs a look/);
     expect(row.textContent).not.toMatch(/running warm/);
-    // The line over the tabs counts what the list marks.
+    // The line over the tabs counts what the list marks, and Windows' crashes, which are no one part's.
     const marked = document.querySelectorAll(".part-list .part-look").length;
     const sub = document.querySelector(".pc-line")!.textContent!;
     expect(marked).toBeGreaterThan(1);
-    expect(sub).toMatch(new RegExp(`^${marked} things need a look\\.`));
+    expect(sub).toMatch(new RegExp(`^${marked + 1} things need a look\\.`));
   });
 });
 
