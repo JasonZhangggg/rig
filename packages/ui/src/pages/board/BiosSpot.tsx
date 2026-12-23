@@ -1,5 +1,6 @@
 // The board's BIOS tab, under the version: a line when the BIOS is old, and where its own controls are on the board.
 import { biosSpot } from "@rig/core";
+import { OpenRow, OpenRows, RowCard } from "../../components/OpenRows";
 import { useApp } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
 
@@ -13,28 +14,20 @@ export function BiosSpot() {
   const s = biosSpot(board, pc.board?.bios?.date);
   if (!s.age && !s.flash && !s.clear) return null;
   const show = (id: string) => { boardStage.focusOnOpen(id); set({ tab: "slots" }); };
+  const place = (item?: string) => (item
+    ? <button type="button" className="btn sm" onClick={() => show(item)}>Show on the board</button>
+    : <button type="button" className="btn sm" onClick={() => set({ tab: "manual" })}>Find it in the manual</button>);
   return (
-    <section className="bios-spot" aria-labelledby="bios-spot-h">
+    <section className="bios-spot" aria-label="On the board">
       {s.age && <p className="bios-age">{s.age}</p>}
-      {(s.flash || s.clear) && <>
-        <h3 id="bios-spot-h" className="bu-h">On the board</h3>
-        <ul className="bios-spots">
-          {s.flash && (
-            <li>
-              <div><b>{s.flash.name}</b><span>{s.flash.where} {s.flash.says}</span></div>
-              {s.flash.item && <button type="button" className="btn sm" onClick={() => show(s.flash!.item!)}>Show on the board</button>}
-            </li>
-          )}
-          {s.clear && (
-            <li>
-              <div><b>Reset BIOS settings <span className="faint">({s.clear.name} {s.clear.kind})</span></b><span>{s.clear.how}</span></div>
-              {s.clear.item
-                ? <button type="button" className="btn sm" onClick={() => show(s.clear!.item!)}>Show on the board</button>
-                : <button type="button" className="btn sm" onClick={() => set({ tab: "manual" })}>Find it in the manual</button>}
-            </li>
-          )}
-        </ul>
-      </>}
+      {(s.flash || s.clear) && (
+        <RowCard id="bios-spot-h" title="On the board">
+          <OpenRows label="On the board">
+            {s.flash && <OpenRow title={s.flash.name} line={`${s.flash.where} ${s.flash.says}`} action={s.flash.item && place(s.flash.item)} />}
+            {s.clear && <OpenRow title={`Reset BIOS settings (${s.clear.name} ${s.clear.kind})`} line={s.clear.how} action={place(s.clear.item)} />}
+          </OpenRows>
+        </RowCard>
+      )}
     </section>
   );
 }

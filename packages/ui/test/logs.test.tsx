@@ -74,60 +74,50 @@ describe("Logs", () => {
     await open("events");
     const counts = await screen.findByRole("group", { name: "Show only" });
     const count = (name: RegExp) => within(counts).getByRole("button", { name });
-    expect(count(/Driver resets/).textContent).toBe("2Driver resetsLast yesterday");
-    expect(count(/Unexpected shutdown/).textContent).toMatch(/^1Unexpected shutdown/);
-    expect(count(/Discord crash/).textContent).toMatch(/^1Discord crash/);
-    expect(count(/Minor/).textContent).toMatch(/^4Minor/);
+    expect(within(counts).getAllByRole("button").map((b) => b.textContent)).toEqual(["Driver resets2", "Blue screens2", "Unexpected shutdown1", "Discord crash1", "Minor4"]);
     expect(screen.queryByText("Reading the logs…")).toBeNull();
 
-    // Every event is listed straight away, one line each, the latest five days first.
+    // Every event is listed straight away, one line each, the latest five days first, and the title counts the problems.
     const list = screen.getByRole("region", { name: "Log" });
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(4);
+    within(list).getByRole("heading", { level: 2, name: "7 problems in the last 30 days" });
+    const rows = () => [...list.querySelectorAll(".ev-group li")];
+    expect(rows()).toHaveLength(5);
     within(list).getByText("Discord.exe crashed");
-    // A row's dot is its count's: red for the PC's own problems, grey for an app crashing. Every row used to be red,
-    // so Discord crashing read as red in the log and grey in its count above.
-    const red = (el: HTMLElement) => el.classList.contains("look") || el.classList.contains("mark-look");
-    const row = (title: string) => within(list).getAllByText(title)[0].closest("li")!;
-    expect(red(count(/Discord crash/))).toBe(false);
-    expect(red(row("Discord.exe crashed"))).toBe(false);
-    expect(red(count(/Driver resets/))).toBe(true);
-    expect(red(row("The graphics driver stopped and recovered"))).toBe(true);
 
     fireEvent.click(count(/Driver resets/));
     expect(count(/Driver resets/).getAttribute("aria-pressed")).toBe("true");
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(2);
+    expect(rows()).toHaveLength(2);
     expect(within(list).queryByText("Discord.exe crashed")).toBeNull();
-    expect(screen.queryByRole("region", { name: "Graphics driver reset" })).toBeNull();
 
+    // Pressed again, it shows everything.
     fireEvent.click(count(/Minor/));
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(4);
-    fireEvent.click(within(list).getByRole("button", { name: "Remove filter: Minor" }));
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(4);
+    expect(rows()).toHaveLength(4);
+    fireEvent.click(count(/Minor/));
+    expect(rows()).toHaveLength(5);
     expect(count(/Minor/).getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("shows each event once, with the recording that caught it as a link in its row, and older days on request", async () => {
+  it("shows each event once, with the recording that caught it in its sheet, and older days on request", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("events");
     const list = await screen.findByRole("region", { name: "Log" });
-    await within(list).findAllByText("The graphics driver stopped and recovered");
+    const resets = await within(list).findAllByText("The graphics driver stopped and recovered");
     // No dot timeline: the counts filter, and the list says the rest.
     expect(screen.queryByRole("group", { name: "Last 30 days" })).toBeNull();
     expect(within(list).queryByRole("group", { name: "Show" })).toBeNull();
-    // A closer look and a recording are links in the event's row, not rows of their own.
+    // A closer look and a recording are in the event's sheet, not rows of their own.
     expect(within(list).queryByText(/^Closer look/)).toBeNull();
     expect(within(list).queryByText(/^Recording, finished/)).toBeNull();
-    const reset = within(list).getAllByRole("button", { name: "Recording: The graphics driver stopped and recovered" });
-    expect(reset).toHaveLength(1);
     expect(within(list).getAllByText("Discord.exe crashed")).toHaveLength(1);
     // The latest five days with entries, then older ones on request.
     expect(within(list).getAllByRole("region")).toHaveLength(5);
     fireEvent.click(within(list).getByRole("button", { name: /^Show older/ }));
     expect(within(list).getAllByRole("region").length).toBeGreaterThan(5);
     expect(within(list).queryByRole("button", { name: /^Show older/ })).toBeNull();
-    // The link opens the recording in place.
-    fireEvent.click(reset[0]);
+    // The one a recording caught says so, and opens it in place.
+    fireEvent.click(resets[0].closest("button")!);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Open the recording" }));
     await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
   });
 
@@ -190,27 +180,23 @@ describe("Logs", () => {
     expect(await within(readings).findByText(/^Rig couldn't read what was recorded again just now, so this is from \d{1,2}:\d\d.*\.$/)).toBeTruthy();
   });
 
-  it("shows each event as a row with its time and kind, opens what Windows wrote under Details, and asks about it", async () => {
+  it("shows each event as a row with its time and kind, opens what Windows wrote in its sheet, and asks about it", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("events");
-    const details = await screen.findByRole("button", { name: "Details: Discord.exe crashed", expanded: false });
-    const row = details.closest("li")!;
-    // The row says what it was; who logged it, and the second, wait under Details.
-    const body = document.getElementById(details.getAttribute("aria-controls")!)!;
-    expect(within(row).getAllByText("Crash").length).toBeGreaterThan(0);
-    expect(row.textContent!.replace(body.textContent!, "")).not.toMatch(/logged by|\d+:\d+:\d+/i);
-    expect(body.hidden).toBe(true);
-    fireEvent.click(details);
-    expect(details.getAttribute("aria-expanded")).toBe("true");
-    expect(details.textContent).toBe("Hide");
-    expect(body.hidden).toBe(false);
-    within(body).getByText(/^Logged by Application Error at \d+:\d+:\d+ [AP]M as event 1000$/);
-    within(body).getByText(/discord_voice\.node/);
-    fireEvent.click(within(row).getByRole("button", { name: /^Ask/ }));
+    const row = (await screen.findByText("Discord.exe crashed")).closest("li")!;
+    // The row says what it was; who logged it, and the second, wait in the sheet.
+    expect(within(row).getByText("Crash")).toBeTruthy();
+    expect(row.textContent).not.toMatch(/logged by|\d+:\d+:\d+/i);
+    fireEvent.click(within(row).getByRole("button"));
+    const sheet = within(await screen.findByRole("dialog", { name: "Discord.exe crashed" }));
+    sheet.getByText(/^Logged by Application Error at \d+:\d+:\d+ [AP]M as event 1000$/);
+    sheet.getByText(/discord_voice\.node/);
+    fireEvent.click(sheet.getByRole("button", { name: "Ask Rig about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     await screen.findByText(/Windows logged "Discord\.exe crashed" on Atlas/);
     expect(location.hash).toBe("#events");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("groups events by day, with how many on each", async () => {
@@ -223,7 +209,8 @@ describe("Logs", () => {
     expect(days.length).toBeGreaterThan(1);
     for (const d of days) {
       const n = within(d).getAllByRole("listitem").length;
-      within(d).getByText(n === 1 ? "1 entry" : `${n} entries`);
+      // One entry on a day is plain to see, so only more than one is counted.
+      if (n > 1) within(d).getByText(`${n} entries`); else expect(within(d).queryByText(/entr(y|ies)$/)).toBeNull();
     }
   });
 
@@ -461,8 +448,9 @@ describe("Logs", () => {
 
       await open("events");
       const log = await screen.findByRole("region", { name: "Log" });
-      // A closer look Rig took is named so on the link, the same as on its page.
-      fireEvent.click((await within(log).findAllByRole("button", { name: "Closer look: The graphics driver stopped and recovered" }))[0]);
+      // A closer look Rig took is named so in the event's sheet, the same as on its page.
+      fireEvent.click((await within(log).findAllByText("The graphics driver stopped and recovered"))[0].closest("button")!);
+      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "See the closer look" }));
       await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
       // It answers first: whether heat had a part, from the hotter part against its limit.
       screen.getByText(/^Heat (doesn't look like the cause: the graphics card peaked at \d+°C, \d+° under its 90°C limit|may have played a part: the graphics card .+ 90°C limit)\.$/);

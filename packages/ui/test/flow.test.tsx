@@ -283,8 +283,8 @@ describe("Asking about an event in Logs", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Stop answering" })).toBeNull(), { timeout: 5000 });
 
     location.hash = "events";
-    const ask = (await screen.findAllByRole("button", { name: /^Ask about this event: / }))[0];
-    fireEvent.click(ask);
+    fireEvent.click((await screen.findAllByText("Discord.exe crashed"))[0].closest("button")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Rig about it" }));
     await screen.findByRole("complementary", { name: "Ask" });
     const mine = await waitFor(() => {
       const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);

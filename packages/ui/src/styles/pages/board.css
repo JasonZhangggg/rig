@@ -39,6 +39,8 @@
 .bu-groups { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .bu-group { display: grid; gap: 8px; margin: 0 -12px; padding: 14px 12px; border-radius: var(--r-sm); }
 .bu-group { position: relative; }
+/* Folded, a group is one line. */
+.bu-group.is-line:not(.is-open) { padding-block: 6px; }
 .bu-group + .bu-group::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1px solid var(--line); }
 .bu-group.is-lit { background-color: var(--sel); }
 /* A group's head: its name (the button that folds it, reaching across the whole head), its count, a chevron that turns. */
@@ -247,9 +249,9 @@
 .bu-note.is-warm b { color: var(--hot-text); }
 /* A screen on the card: its name, size and rate, and when it can run faster, the rate marked and a way to change it. */
 .gp-screens li { display: grid; gap: 2px; justify-items: start; color: inherit; }
-.gp-screens li.is-slow span b { font-weight: 500; color: var(--hot-text); }
+.gp-screens li.is-slow span b { font-weight: 500; }
 /* A text button, lined up with the words above it and in the accent, so it reads as the one thing to do here. */
-.gp-screen-fix { margin: 6px 0 0 -11px; color: var(--accent); }
+.gp-screen-fix { margin: 6px 0 0 -11px; }
 /* A processor core: its number, filling from the bottom as the core gets busier. */
 .cpu-core { position: relative; overflow: hidden; min-width: 40px; text-align: center; cursor: default; background: linear-gradient(to top, color-mix(in srgb, var(--in-use) 34%, transparent) var(--load, 0%), transparent var(--load, 0%)); color: var(--text); }
 .cpu-core.is-warm { box-shadow: inset 0 0 0 1.5px var(--hot); }

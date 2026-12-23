@@ -44,6 +44,7 @@ button:is(.dv-line, .dv-find) { cursor: pointer; }
 .dv-card .ph-line { --w: 62%; }
 /* The same card on the other pages (components/OpenRows.tsx): a name, its rows, and what's open under one. */
 .or-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding-right: 10px; font-size: 13px; }
+.or-head .btn:not(.primary) { margin-right: calc(-1 * var(--hang, 11px)); }
 .rows-card .dv-found li { flex-wrap: wrap; }
 .rows-card .dv-found li > .dv-find { flex: 1 1 0; }
 /* Names line up whether or not a row leads with a dot, and a button's words end where the arrows do. */

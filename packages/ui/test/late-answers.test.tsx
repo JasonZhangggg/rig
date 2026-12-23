@@ -99,7 +99,7 @@ describe("a read that never answers", () => {
     await open("events", (c) => c.slow.set("events", 70_000));
     for (let i = 0; i < 6; i++) await later(30_000);
     expect(main()).not.toContain("Reading the logs…");
-    expect(screen.getAllByRole("button", { name: /^Ask about this event/ }).length).toBeGreaterThan(0);
+    expect(document.querySelectorAll(".ev-group li button").length).toBeGreaterThan(0);
   }, 40_000);
 });
 

@@ -17,7 +17,7 @@ import { useHere } from "./Recorder";
 import { OpenButton, OpenCard } from "../../components/InPlace";
 
 /** How many background rows show before "Show all". */
-const BACKGROUND_ROWS = 8;
+const BACKGROUND_ROWS = 5;
 /** A drive bar is full at this rate: a busy SSD's everyday reading and writing, in KB/s. */
 const DRIVE_FULL_KBPS = 100 * 1024;
 

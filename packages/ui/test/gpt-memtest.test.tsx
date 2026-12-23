@@ -68,7 +68,8 @@ async function openPart(name: RegExp, client = new DemoClient()) {
 }
 
 const section = async (heading: string) => (await screen.findByRole("heading", { name: heading })).closest("section")!;
-const dialog = () => screen.getByRole("dialog");
+/** The one in front: a change's dialog opens over the sheet it was started from, which can't be reached meanwhile. */
+const dialog = () => screen.getAllByRole("dialog").at(-1)!;
 
 /** Types the red card's word, ticks its box when it has one, and presses Apply. */
 async function approve(word: string) {
@@ -90,10 +91,12 @@ describe("Converting the system disk to GPT, from the BIOS tab", () => {
     await openPart(/^Motherboard/);
     await screen.findByRole("tab", { name: "Slots" });
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
-    const boot = await section("System disk");
-    // The BIOS card's Boot mode tile above says legacy; this card doesn't say it again.
-    expect(within(boot).queryByText(/Legacy BIOS/)).toBeNull();
-    expect(within(boot).getByText("MBR disk")).toBeTruthy();
+    // The Boot mode row has the tab's one filled button, which opens the steps.
+    const how = await screen.findByRole("button", { name: "See how to switch" }, { timeout: 4000 });
+    expect(document.querySelectorAll("#main .btn.primary")).toHaveLength(1);
+    fireEvent.click(how);
+    const boot = await screen.findByRole("dialog", { name: "Switch to UEFI" });
+    expect(within(boot).getByText("System disk: MBR")).toBeTruthy();
     const steps = within(within(boot).getByRole("list", { name: "Steps to Secure Boot and Windows 11" })).getAllByRole("listitem");
     expect(steps.map((s) => [s.className, s.querySelector("b")!.textContent])).toEqual([["is-now", "Disk to GPT"], ["is-next", "BIOS to UEFI"], ["is-next", "Secure Boot on"]]);
     expect(steps[0].textContent).toContain("Disk 0, Samsung SSD 990 PRO 2TB: MBR");
@@ -118,7 +121,7 @@ describe("Converting the system disk to GPT, from the BIOS tab", () => {
     expect(within(dialog()).queryByRole("button", { name: /Undo/ })).toBeNull();
 
     fireEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(within(boot).getByText("GPT disk")).toBeTruthy());
+    await waitFor(() => expect(within(boot).getByText("System disk: GPT")).toBeTruthy());
     const after = within(within(boot).getByRole("list", { name: "Steps to Secure Boot and Windows 11" })).getAllByRole("listitem");
     expect(after.map((s) => s.className)).toEqual(["is-done", "is-now", "is-next"]);
     expect(within(boot).getByRole("heading", { name: "Next: switch the BIOS to UEFI" })).toBeTruthy();

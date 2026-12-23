@@ -84,9 +84,11 @@ describe("an event in Logs", () => {
   it("says what to try, beside asking", async () => {
     render(<RigApp client={new DemoClient()} />);
     await go("events");
-    fireEvent.click((await screen.findAllByRole("button", { name: /^What to do: Discord\.exe crashed/ }, { timeout: 5000 }))[0]);
-    const sheet = within(await screen.findByRole("dialog", { name: "Discord.exe crashed" }));
-    expect(sheet.getByText("Have its launcher check its files")).toBeTruthy();
+    fireEvent.click((await screen.findAllByText("Discord.exe crashed", {}, { timeout: 5000 }))[0].closest("button")!);
+    fireEvent.click(await screen.findByRole("button", { name: "See what to do" }));
+    expect(await screen.findByText("Have its launcher check its files")).toBeTruthy();
+    // One sheet at a time: the steps took the event's place.
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
   }, 20_000);
 });
 
