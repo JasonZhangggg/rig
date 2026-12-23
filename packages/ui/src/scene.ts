@@ -791,7 +791,8 @@ export function createScene(
       if (y != null) {
         const rear = makeFan(kit, cf, 0.25, { ...cs.fan, w: cf + 0.05, h: cf + 0.05 });
         rear.position.set(x, y, z);
-        add(rear, "fans", [0, 0, -1.0]);
+        // In toward the glass, the way it comes out of a real case: its grille is part of the back.
+        add(rear, "fans", [-2.2, 0.5, 0]);
         rearFan = rear;
       }
     }

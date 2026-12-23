@@ -233,7 +233,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
   // so they stop a hair inside those panels' outer faces: two colours in one plane flicker as the view turns.
   const lap = 0.004;
   shell.add(standing(W / 2 - t, W / 2, 0.05, H - t, -D / 2, D / 2, body, edgeR));
-  shell.add(span(-W / 2 + lap, W / 2 - lap, 0.05 + lap, 0.05 + t, -D / 2 + lap, D / 2 - lap, inner, 0.004));
+  shell.add(span(-W / 2 + lap, W / 2 - lap, 0.05 + lap, 0.05 + t, -D / 2 + t - 0.002, D / 2 - lap, inner, 0.004));
   // The power supply's place: under the shroud, or behind the board tray in a dual-chamber case.
   const psu = dual ? { x: (surf + 0.09 + W / 2 - 0.02) / 2, y: 0.55, w: 0.78, h: 0.86 } : { x: W / 2 - 0.85, y: 0.5, w: 1.5, h: 0.82 };
   // The back, with the openings a real one has: what's behind each shows through it, a clear step in from the steel.
@@ -253,7 +253,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
       const size = mm(c.fans.size), r = size * 0.47, x = rearFanX(surf, W, size), y = yTop - size / 2 - 0.08;
       wall.holes.push(new THREE.Path(new THREE.Path().absarc(x, y, r, 0, Math.PI * 2, true).getPoints(40)));
       const grille = sheet(kit, 2 * r, 2 * r, bodyColor, { key: "rear-fan", per: 12, size: 0.42 }, new THREE.CircleGeometry(r + 0.004, 40));
-      grille.position.set(x, y, -D / 2 + lap + 0.007);
+      grille.position.set(x, y, -D / 2 + 0.007);
       shell.add(grille);
     }
     const back = new THREE.Mesh(chamferSlab(wall, t - lap, 0.004, 6).translate(0, 0, -D / 2 + lap), body);
@@ -261,7 +261,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     shell.add(back);
   }
   // Motherboard tray, with rubber grommets for the cables by the board's front edge
-  shell.add(span(surf + 0.07, surf + 0.09, 0.05 + t, H - t, -D / 2 + t, D / 2 - 0.06, inner, 0.004));
+  shell.add(span(surf + 0.07, surf + 0.09, 0.05 + t, H - t, -D / 2 + t + 0.004, D / 2 - 0.06, inner, 0.004));
   if (look === "h5-flow") {
     // The H5's wide cable cover beside the board, with the NZXT mark at its foot
     const z0 = zBack + 2.57, z1 = zBack + 3.1;
@@ -278,14 +278,21 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
   // Expansion slot covers in their openings, set back a little from the steel round them
   const slotMat = kit.M(light ? "#e6e6e3" : "#2a2b2e", { rough: 0.45 });
   // (the card's own bracket stands in its slots' places)
-  for (let i = at.slots ?? 0; i <= lastSlot; i++) shell.add(span(slotX0 + 0.003, slotX1 - 0.003, slotY(i) - 0.16, slotY(i) + 0.005, -D / 2 + 0.009, -D / 2 + t - 0.002, slotMat, 0));
+  for (let i = at.slots ?? 0; i <= lastSlot; i++) shell.add(span(slotX0 + 0.003, slotX1 - 0.003, slotY(i) - 0.16, slotY(i) + 0.005, -D / 2 + 0.0065, -D / 2 + t - 0.002, slotMat, 0));
   // Power supply shroud
   let shroud = 0;
   if (!dual) {
     shroud = 0.95;
     const shroudMat = look === "h5-flow" ? body : inner;
-    const sh = span(-W / 2 + 0.03, W / 2 - t, 0.05, shroud, -D / 2 + t, D / 2 - 0.085, shroudMat, 0.018);
-    shell.add(sh);
+    // Bent from one sheet, as a real one is: a top and a side toward the glass with a rolled edge between them, open to the
+    // back, where the power supply shows through its opening, and closed at the front.
+    const x0 = -W / 2 + 0.03, x1 = W / 2 - t, z0 = -D / 2 + t, z1 = D / 2 - 0.085, r = 0.018;
+    const bend = new THREE.Shape();
+    bend.moveTo(x0, 0.05); bend.lineTo(x0 + t, 0.05); bend.lineTo(x0 + t, shroud - t); bend.lineTo(x1, shroud - t); bend.lineTo(x1, shroud);
+    bend.lineTo(x0 + r, shroud); bend.absarc(x0 + r, shroud - r, r, Math.PI / 2, Math.PI, false); bend.closePath();
+    const sh = new THREE.Mesh(new THREE.ExtrudeGeometry(bend, { depth: z1 - z0 - 0.004, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, z0 + 0.002), shroudMat);
+    sh.castShadow = sh.receiveShadow = true;
+    shell.add(sh, span(x0 + 0.004, x1 - 0.004, 0.05, shroud - 0.004, z1 - t, z1 - 0.001, shroudMat, 0));
     // The cutout with a grommet where cables come up to the card and the board's front edge.
     shell.add(grommet(kit, "y", surf - 0.17, shroud + 0.002, D / 2 - 1.15, 0.5, 0.22));
     if (look === "h5-flow" || look === "generic") {
