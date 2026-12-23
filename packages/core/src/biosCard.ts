@@ -17,6 +17,8 @@ export interface FirmwareState {
   /** The speed the memory runs at now, MT/s. */
   memorySpeed?: number;
   driveEncryption: "on" | "off" | "unknown";
+  /** Microsoft's 2023 Secure Boot certificates, which take over from the ones that began to run out in June 2026. */
+  certs?: "updated" | "going" | "waiting" | "error";
 }
 
 /** The helper's firmware read as Rig's state, or null when the text isn't that read. */
@@ -26,6 +28,7 @@ export function firmwareStateOf(text: string | null | undefined): FirmwareState 
   if (!o || typeof o !== "object" || typeof o.makerTools !== "boolean") return null;
   const pick = <T extends string>(v: unknown, map: Record<string, T>): T | "unknown" => (typeof v === "string" && Object.hasOwn(map, v) ? map[v] : "unknown");
   const mts = typeof o.memorySpeed === "string" ? Number(o.memorySpeed) : NaN;
+  const certs = pick(o.secureBootCerts, { updated: "updated", "in progress": "going", "not started": "waiting", error: "error" });
   return {
     secureBoot: pick(o.secureBoot, { on: "on", off: "off", "not supported": "legacy" }),
     tpm: pick(o.tpm, { on: "on", off: "off", "not found": "none" }),
@@ -33,10 +36,11 @@ export function firmwareStateOf(text: string | null | undefined): FirmwareState 
     bootMode: pick(o.bootMode, { UEFI: "UEFI", legacy: "legacy" }),
     ...(Number.isInteger(mts) && mts > 0 ? { memorySpeed: mts } : {}),
     driveEncryption: pick(o.driveEncryption, { on: "on", off: "off" }),
+    ...(certs === "unknown" ? {} : { certs }),
   };
 }
 
-export type BiosRowKey = "memory" | "secureBoot" | "tpm" | "virtualization" | "bootMode";
+export type BiosRowKey = "memory" | "secureBoot" | "tpm" | "virtualization" | "bootMode" | "certs";
 
 export interface BiosRow {
   key: BiosRowKey;
@@ -44,8 +48,8 @@ export interface BiosRow {
   state: "on" | "off" | "unknown";
   /** The value in a few words: "On", "Runs at 4800 MT/s, made for 6000". */
   value: string;
-  /** Its tile in the strip at the top of the card: a figure or a word, a small unit after it, and a short label. */
-  tile: { value: string; unit?: string; label: string };
+  /** Its tile in the strip at the top of the card: a figure or a word, a small unit after it, and a short label. Missing: it has only its row. */
+  tile?: { value: string; unit?: string; label: string };
   /** Why it matters, in one plain line. */
   why: string;
   /** Words to search the board's manual for this setting, the likeliest first. The first that finds a page wins. */
@@ -100,6 +104,16 @@ export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: Firm
     why: "Windows 11 needs it. It stops malware that loads before Windows.",
     find: ["Secure Boot"],
     ...(fw.secureBoot === "off" && !legacy ? { action: "Show me how" as const, ask: "Secure Boot is off on my PC. How do I turn it on in my BIOS?" } : {}),
+  });
+  // Only with Secure Boot on: off, no certificate is checked at all.
+  if (fw.certs && fw.secureBoot === "on") rows.push({
+    key: "certs", name: "Secure Boot certificates", state: fw.certs === "updated" ? "on" : fw.certs === "error" ? "off" : "unknown",
+    value: { updated: "Renewed", going: "Windows is renewing them", waiting: "Not renewed yet", error: "Windows couldn't renew them" }[fw.certs],
+    why: fw.certs === "updated" ? "The first ones began to run out in June 2026. This PC has the new ones."
+      : fw.certs === "error" ? "The first ones began to run out in June 2026. The PC still starts, but gets no new protection against malware that loads before Windows. A newer BIOS from the board's maker most often fixes it."
+        : "The first ones began to run out in June 2026. Windows renews them by itself with its updates, so keep those coming. The PC still starts either way.",
+    find: ["Secure Boot"],
+    ...(fw.certs === "error" ? { action: "Ask about it" as const, ask: "Windows couldn't put the 2023 Secure Boot certificates in my PC's firmware. What should I do?" } : {}),
   });
   const chip = amd(cpu) ? "AMD fTPM" : "Intel PTT";
   rows.push({

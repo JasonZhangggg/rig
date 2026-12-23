@@ -19,6 +19,8 @@
 import { refreshFix, type ActionCall } from "./actions";
 import type { NativeRule, Step } from "./change";
 import type { RecipeStep } from "./shorthand";
+import type { FirmwareState } from "./biosCard";
+import type { HelpLink } from "./model";
 
 // ----- The native op -----
 
@@ -120,7 +122,7 @@ export function schedulingOf(gpus: { integrated: boolean; scheduling?: { support
 
 // ----- The rows -----
 
-export type ReadyId = "gameMode" | "hags" | "windowedGames" | "vrr" | "captures" | "powerPlan" | "refresh";
+export type ReadyId = "secureBoot" | "tpm" | "gameMode" | "hags" | "windowedGames" | "vrr" | "captures" | "powerPlan" | "refresh";
 
 export interface ReadyRow {
   id: ReadyId;
@@ -133,8 +135,10 @@ export interface ReadyRow {
   ready: boolean;
   /** The change that makes it ready, when it isn't: Rig's own, through the card or review sheet that owns it. */
   step?: Step;
-  /** The kind of change that makes it ready, whether or not it is: a page finds Rig's own change by it, for Undo. */
-  want: Step;
+  /** The kind of change that makes it ready, whether or not it is: a page finds Rig's own change by it, for Undo. Missing where only the person can change it. */
+  want?: Step;
+  /** Where the person changes it, when Rig can't. */
+  open?: HelpLink;
   /** When it takes effect, when it isn't at once. */
   when?: string;
   /** Rig can't tell whether it's missing: it only does something on some screens, or Windows doesn't say what it is now. So it isn't counted. */
@@ -149,6 +153,8 @@ export interface ReadyInput {
   plans: { guid: string; name: string; active: boolean }[] | undefined;
   displays: { name: string; refreshHz: number; maxRefreshHz?: number }[];
   kind: "tower" | "laptop";
+  /** What Windows reads of the firmware. Undefined while it's read, null where it can't be. */
+  firmware?: Pick<FirmwareState, "secureBoot" | "tpm"> | null;
 }
 
 const ON_OFF = (b: boolean) => (b ? "On" : "Off");
@@ -163,7 +169,17 @@ const WINDOWS_11 = 22000;
 /** The checklist, in Rig's order: the ones that matter most for smooth games first. */
 export function readyRows(i: ReadyInput): ReadyRow[] {
   const rows: ReadyRow[] = [];
-  const { read } = i;
+  const { read, firmware: fw } = i;
+  // Some games' anti-cheat won't start at all without these two, whatever else is set.
+  const bios: HelpLink | undefined = i.kind === "laptop" ? undefined : { label: "See your BIOS", go: "pc", part: "motherboard", tab: "bios" };
+  if (fw && fw.secureBoot !== "unknown") {
+    const on = fw.secureBoot === "on";
+    rows.push({ id: "secureBoot", name: "Secure Boot", why: "Battlefield 6, Valorant and some other games won't start without it.", now: ON_OFF(on), ready: on, ...(on ? {} : { suggest: "On", ...(bios ? { open: bios } : {}), note: fw.secureBoot === "legacy" ? "Windows starts in the older BIOS mode here, which has to change first." : "It's turned on in the BIOS." }) });
+  }
+  if (fw && fw.tpm !== "unknown") {
+    const on = fw.tpm === "on";
+    rows.push({ id: "tpm", name: "Security chip (TPM)", why: "The same games look for it.", now: fw.tpm === "none" ? "Off, or not there" : ON_OFF(on), ready: on, ...(on ? {} : { suggest: "On", ...(bios ? { open: bios } : {}), note: "It's turned on in the BIOS." }) });
+  }
 
   if (i.gameMode !== undefined) {
     rows.push({

@@ -48,7 +48,7 @@ describe("the BIOS card's rows", () => {
       "Secure Boot and Windows 11 need UEFI mode.",
     ]);
     // The strip of tiles at the top of the card: one figure or word each, memory against its rated speed.
-    expect(rows.map((r) => [r.tile.label, r.tile.value, r.tile.unit ?? null])).toEqual([
+    expect(rows.map((r) => [r.tile!.label, r.tile!.value, r.tile!.unit ?? null])).toEqual([
       ["Memory (XMP)", "2133", "of 3200 MT/s"],
       ["Secure Boot", "Off", null],
       ["TPM", "Off", null],

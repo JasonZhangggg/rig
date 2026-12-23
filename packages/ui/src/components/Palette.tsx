@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { eventTitle, findChats, gameLibrary, insightContext, machineWord, type AskContext, type ChatWords, type Change, type Game, type GameStats, type PCEvent, type Route, type Upgrade } from "@rig/core";
+import { codeHelp, codeIn, problemsFor, eventTitle, findChats, gameLibrary, insightContext, machineWord, type AskContext, type ChatWords, type Change, type Game, type GameStats, type PCEvent, type Route, type Upgrade } from "@rig/core";
 import { useApp, useTemp, useUI } from "../state";
 import { lastOnly } from "../heatWords";
 import { focusSection, introOf, settingsSections } from "../pages/settings/sections";
@@ -12,12 +12,13 @@ import { useManualSearch } from "../manuals/Search";
 import { useManuals } from "../manuals/useManuals";
 import { openManual } from "../manuals/viewerState";
 import { partOf } from "../pages/upgrades/PCUpgrades";
-import { openFreeSpace, shopCatOf } from "../pages/shared";
+import { FINDING, followLink, openFreeSpace, shopCatOf } from "../pages/shared";
+import { openDetail } from "./DetailSheet";
 import { netCheckQuestion } from "./NetCheck";
 import { dateText } from "../dateText";
 import { gameSlug } from "../pages/Games";
 import { hours } from "../pages/games/words";
-import { useHomeIssues } from "../pages/overview/widgets";
+import { useHomeIssues, useOpenIssue } from "../pages/overview/widgets";
 import { useScrollFade } from "./scrollFade";
 
 /** What a page is about, so a search in a person's own words finds it. */
@@ -41,9 +42,9 @@ const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
   settings: ["Appearance, units, notifications and your account", "settings preferences options"],
 });
 
-type Kind = "check" | "pages" | "parts" | "chats" | "events" | "manuals" | "changes" | "games" | "upgrades" | "logs" | "settings";
+type Kind = "problems" | "check" | "pages" | "parts" | "chats" | "events" | "manuals" | "changes" | "games" | "upgrades" | "logs" | "settings";
 /** The order the groups show in. */
-const kinds: Kind[] = ["check", "pages", "parts", "chats", "events", "manuals", "changes", "games", "upgrades", "logs", "settings"];
+const kinds: Kind[] = ["problems", "check", "pages", "parts", "chats", "events", "manuals", "changes", "games", "upgrades", "logs", "settings"];
 /**
  * searchOnly items show once something typed matches them. `ask` is what Ctrl Enter asks Rig about the item, with the item
  * as the question's context.
@@ -70,7 +71,11 @@ const partNames = (id: string, type: string) => {
   return { alias: hits.map(([, a]) => a).join(" "), keys: hits.map(([, , k]) => k).join(" ") };
 };
 
-const wordsOf = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}°]+/u).filter(Boolean);
+/** Words that say nothing about what's meant: a search leaves them out, so "is my drive failing" looks for "drive failing". */
+const SMALL = new Set("a an and are at be been but by can cannot cant could did do does doesnt dont for from get gets getting go goes got had has have how i if im in is isnt it its just keep keeps let me my no not now of off on or our please rig should so some the their them then there these this to too up was wasnt we what when where which why will with wont work working works would you your pc computer laptop".split(" "));
+
+// "won't" is one word, and the same as "wont".
+const wordsOf = (s: string) => s.toLowerCase().replace(/n['’]t\b/g, "nt").split(/[^\p{L}\p{N}°]+/u).filter(Boolean);
 /** At most one letter added, dropped, changed or two swapped: "temprature", "setings". */
 function oneSlip(a: string, b: string) {
   if (Math.abs(a.length - b.length) > 1 || a === b) return a === b;
@@ -111,39 +116,43 @@ function fit(parts: string[], words: string[]): [number, boolean] {
   return [n, slip];
 }
 /** Things a person goes to, whose name is what they'd type; the rest are records whose titles are sentences. */
-const places = new Set<Kind>(["check", "pages", "parts", "games", "settings"]);
+const places = new Set<Kind>(["problems", "check", "pages", "parts", "games", "settings"]);
 /**
- * How well an item fits what's typed, 0 when it doesn't. Every word typed has to be in it somewhere, as it's written or
- * with one slip in a word of 5 letters or more. Another name of the thing counts most ("gpu" for the graphics card), then
+ * How well an item fits what's typed, 0 when it doesn't. Most of the words typed have to be in it somewhere, as they're
+ * written or with one slip in a word of 5 letters or more. Another name of the thing counts most ("gpu" for the graphics card), then
  * a word in a place's name, then its description and keywords. A title that is just what's typed comes first, and a short
  * place name over a long one. A fit that needs a slip comes after every fit that doesn't.
  */
-function score(i: Item, terms: string[], query: string): number {
+function score(i: Item, terms: string[], query: string, loose = false): number {
   const p = prepare(i);
   const place = places.has(i.kind);
-  let sum = 0, inTitle = true, slipped = false;
+  let sum = 0, inTitle = true, slipped = false, missed = 0;
+  // One word in three may be a stray. What's wrong is said in many ways, so when nothing else fits, half of it is enough.
+  const spare = Math.floor(terms.length / (loose ? 2 : 3));
   for (const t of terms) {
     const parts = wordsOf(t);
     const [title, alias, rest] = [p.title, p.alias, p.rest].map((words) => fit(parts, words));
     const tiers: [number, boolean][] = [[title[0] && title[0] + (place ? 2 : 0), title[1]], [alias[0] && alias[0] + 3, alias[1]], rest];
     const exact = Math.max(...tiers.map(([n, slip]) => (slip ? 0 : n)));
-    let s = exact || (p.text.includes(t) ? 1 : 0);
+    let s = exact || (i.kind !== "problems" && p.text.includes(t) ? 1 : 0);
     if (!s) {
       s = Math.max(...tiers.map(([n]) => n));
       slipped = true;
     }
-    if (!s) return 0;
+    if (!s) { if (++missed > spare) return 0; continue; }
     if (!title[0]) inTitle = false;
     sum += s;
   }
   const q = wordsOf(query).join(" ");
   const total = sum / terms.length + (p.whole === q ? 3 : 0) + (place && inTitle ? q.length / Math.max(p.whole.length, 1) : 0);
-  return slipped ? total / 10 : total;
+  // One with every word comes before any that lacks one.
+  return (slipped ? total / 10 : total) / (1 + missed * 3);
 }
 
-const kindLabel: Record<Kind, string> = { check: "Check", pages: "Pages", parts: "Parts", chats: "Chats", events: "Events", manuals: "Manuals", changes: "Changes", games: "Games", upgrades: "Upgrades", logs: "Logs", settings: "Settings" };
+const kindLabel: Record<Kind, string> = { problems: "Problems", check: "Check", pages: "Pages", parts: "Parts", chats: "Chats", events: "Events", manuals: "Manuals", changes: "Changes", games: "Games", upgrades: "Upgrades", logs: "Logs", settings: "Settings" };
 const recTone = { pending: "muted", recording: "info", done: "ok", cancelled: "muted", failed: "warn" } as const;
 const icon: Record<Kind, string> = {
+  problems: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.8 9.6a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.8-1.1 1.6M12 16.2h.01",
   check: "M3 12h4l2-5 4 10 2-5h6",
   pages: "M5 4h14v16H5zM5 9h14M9 9v11",
   parts: "M6 6h12v12H6zM9.5 9.5h5v5h-5zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3",
@@ -177,6 +186,7 @@ function OpenPalette() {
   const { ui, pc, data, set, go, ask, client, openRecording, openChat, chatWords } = ctx;
   const temp = useTemp();
   const { open: looks } = useHomeIssues();
+  const openIssue = useOpenIssue();
   const [extra, setExtra] = useState<{ games: Game[]; played: GameStats[]; upgrades: Upgrade[]; events: PCEvent[]; chats: ChatWords[] }>({ games: [], played: [], upgrades: [], events: [], chats: [] });
   useEffect(() => {
     if (!ui.palette) return;
@@ -245,6 +255,14 @@ function OpenPalette() {
       const [sub, keys] = words[route] ?? ["", ""];
       items.push({ id: `page-${route}`, kind: "pages", title: navLabel(route, word), sub, keys, searchOnly: true, run: () => open(route, route === "logs" || route === "events" ? { recordingId: null } : {}) });
     }
+    // What's wrong, as people say it, each to what Rig already found about it or the check that finds out.
+    for (const p of problemsFor(pc)) items.push({
+      id: `pr-${p.id}`, kind: "problems", title: p.say, sub: p.finding ? p.finding.title : p.sub, keys: p.words, searchOnly: true, badge: p.finding && p.finding.severity !== "info" ? { text: "Needs a look", tone: "warn" } : undefined,
+      run: () => { close(); if (p.finding) openIssue(p.finding); else followLink(p.open, { set, go }); },
+    });
+    // A code Windows showed, pasted in: what it means and what to do.
+    const code = codeIn(q), says = code && codeHelp(code, pc);
+    if (says) items.push({ id: `code-${says.code}`, kind: "problems", title: says.title, sub: says.known ? "What it means, and what to do" : "What to try, and asking Rig", hit: true, rank: 100, searchOnly: true, run: () => { close(); openDetail(FINDING, `code:${says.id}`); } });
     // Read-only checks that run on the PC and answer in a dialog.
     items.push({ id: "check-network", kind: "check", title: netCheckQuestion(word), sub: `Checks ${pc.name}'s connection, your router and the internet`, keys: "internet slow wifi wi-fi wireless network connection lag ping latency router modem dns vpn ethernet cable signal", run: () => { close(); set({ netCheck: true }); } });
     items.push({ id: "share-report", kind: "check", title: "Share a report", sub: `${pc.name}'s specs, health, crashes and drivers, to paste on a forum`, keys: "share report forum reddit post help specs export copy markdown text file send friend system info dxdiag speccy", run: () => { close(); set({ shareReport: true }); } });
@@ -317,14 +335,19 @@ function OpenPalette() {
   }, [pc, data.changes, data.recordings, extra, eventItems, temp, manuals, pages.hits, q]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const words = q.trim().toLowerCase();
-  // Every word typed has to match, in any order, so "logs folder" finds the same thing as "folder logs".
-  const terms = words.split(/\s+/).filter(Boolean);
+  // Most words typed have to match, in any order, so "logs folder" finds the same thing as "folder logs". Small words count
+  // only when there's nothing else.
+  const typed = words.split(/\s+/).filter(Boolean), telling = typed.filter((t) => !SMALL.has(wordsOf(t).join("")));
+  const terms = telling.length ? telling : typed;
   // The best fit first; equal fits in the order the groups show in. With nothing typed, everything keeps its place.
-  const matched = all.flatMap((i, at) => {
+  const fits = (loose: boolean) => all.flatMap((i, at) => {
     if (!terms.length) return i.searchOnly && !i.hit ? [] : [{ i, at, s: 0 }];
-    const s = i.rank ?? (score(i, terms, words) || (i.hit ? 1 : 0));
+    if (loose && i.kind !== "problems") return [];
+    const s = i.rank ?? (score(i, terms, words, loose) || (i.hit ? 1 : 0));
     return s ? [{ i, at, s }] : [];
-  }).sort((a, b) => b.s - a.s || kinds.indexOf(a.i.kind) - kinds.indexOf(b.i.kind) || a.at - b.at).map((m) => m.i);
+  });
+  const strict = fits(false);
+  const matched = (strict.length ? strict : fits(true)).sort((a, b) => b.s - a.s || kinds.indexOf(a.i.kind) - kinds.indexOf(b.i.kind) || a.at - b.at).map((m) => m.i);
   const counts = matched.reduce<Record<string, number>>((a, i) => ({ ...a, [i.kind]: (a[i.kind] ?? 0) + 1 }), {});
   const tabs = (["all", "parts", "chats", "events", "manuals", "changes", "games", "upgrades", "logs"] as const).filter((t) => t === "all" || t === tab || counts[t]);
   const picked = tab === "all"
@@ -365,7 +388,7 @@ function OpenPalette() {
       <div className="palette" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onKey}>
         <div className="pal-search">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M13.5 13.5 17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-          <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); restart(); setSaid(""); }} placeholder="Search parts, chats, events, manuals and logs" aria-label="Search" aria-controls="pal-list" />
+          <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); restart(); setSaid(""); }} placeholder="Search, or say what's wrong" aria-label="Search" aria-controls="pal-list" />
           <kbd>Esc</kbd>
         </div>
         {/* Only the kinds that have something for what's typed, and none at all when only All would be left. */}

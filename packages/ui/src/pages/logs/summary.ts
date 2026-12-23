@@ -1,7 +1,7 @@
-import { appOf, appWord, eventTitle, type EventKind, type PCEvent } from "@rig/core";
+import { appOf, appWord, explainedAs, eventTitle, type EventKind, type PCEvent } from "@rig/core";
 
-/** Events worth a person's attention: anything but routine Windows noise, power and sleep and updates and installs (normal use, not problems) and the warnings Windows handled on its own. Driver resets are warnings but still show on screen. */
-export const serious = (e: PCEvent) => e.kind !== "other" && e.kind !== "power" && e.kind !== "change" && (e.level !== "warning" || e.kind === "driver");
+/** Events worth a person's attention: anything but routine Windows noise, power and sleep and updates and installs (normal use, not problems) and the warnings Windows handled on its own. Driver resets are warnings but still show on screen. A shutdown the person explained is settled. */
+export const serious = (e: PCEvent) => !explainedAs(e) && e.kind !== "other" && e.kind !== "power" && e.kind !== "change" && (e.level !== "warning" || e.kind === "driver");
 
 export interface Highlight {
   key: string;

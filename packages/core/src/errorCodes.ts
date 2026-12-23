@@ -10,8 +10,8 @@ import type { HelpLink, IssueStep, PC } from "./model";
 type Group = "update" | "files" | "online" | "space" | "drive" | "access" | "busy" | "upgrade" | "app" | "activation" | "printer";
 
 const link = (label: string, go: HelpLink["go"], more: Partial<HelpLink> = {}): HelpLink => ({ label, go, ...more });
-const repair: IssueStep = { id: "repair", title: "Have Windows repair its own files", detail: "Repair the store first, then the system files. Nothing of yours changes.", open: link("Repair Windows", "safety", { detail: "repairs" }) };
-const reset: IssueStep = { id: "reset", title: "Reset Windows Update", detail: "It clears what's half downloaded and starts it fresh.", open: link("Repair Windows", "safety", { detail: "repairs" }) };
+const repair: IssueStep = { id: "repair", title: "Have Windows repair its own files", detail: "Repair the store first, then the system files. Nothing of yours changes.", open: link("Repair Windows", "safety", { detail: "repair" }) };
+const reset: IssueStep = { id: "reset", title: "Reset Windows Update", detail: "It clears what's half downloaded and starts it fresh.", open: link("Repair Windows", "safety", { detail: "repair" }) };
 const again: IssueStep = { id: "again", title: "Check for updates again", detail: "Restart first. Half the time that's enough.", open: link("See Windows Update", "safety", { detail: "updates" }) };
 const net: IssueStep = { id: "net", title: "Check the connection", detail: "Rig checks the PC, the router and the internet in turn.", open: { label: "Check now", dialog: "netCheck" } };
 const space: IssueStep = { id: "space", title: "Make room on the drive", detail: "Windows wants about 20 GB free for a big update.", open: link("Free up space", "pc", { part: "ssd", tab: "drives" }) };

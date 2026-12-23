@@ -95,7 +95,7 @@ describe("the Test tab", () => {
     fireEvent.click(within(setup).getByRole("button", { name: "Processor" }));
     fireEvent.click(within(setup).getByRole("button", { name: "10 min" }));
     expect(within(setup).getByText("Works the processor flat out and watches temperature, clock and fans.")).toBeTruthy();
-    expect(within(setup).getByText("Works your processor flat out for 10 minutes. Fans get loud and it gets warm; save your work first.")).toBeTruthy();
+    expect(within(setup).getByText("Works your processor flat out for 10 minutes. Fans get loud and it gets warm. Save your work first: a weak power supply can turn it off.")).toBeTruthy();
     fireEvent.click(within(setup).getByRole("button", { name: "Start load test" }));
     const stop = await screen.findByRole("button", { name: "Stop test" });
     expect(screen.getByText("Running")).toBeTruthy();

@@ -53,6 +53,7 @@ const READING = ["Secure Boot", "TPM", "Virtualization", "Boot mode"];
 /** A row's chip, only for the exception: what's off or not known. */
 function chipOf(r: BiosRow): string | null {
   if (r.state === "on") return null;
+  if (r.key === "certs") return r.value;
   if (r.state === "unknown") return "Not known";
   return r.key === "memory" ? "Slower than rated" : r.value;
 }
@@ -102,7 +103,7 @@ function BiosCard({ id, part, read, fw, rows, main }: { id: string; part: Part; 
       </div>
       {(rows.length > 0 || fw === undefined) && (
         <ul className="pl-stats bios-tiles" aria-label="BIOS settings at a glance">
-          {rows.map((r) => (
+          {rows.map((r) => r.tile && (
             <li key={r.key} className="pl-stat bios-tile" data-state={r.state}>
               <b>{r.tile.value}{r.tile.unit && <small> {r.tile.unit}</small>}</b>
               <span className={`chip ${DOT[r.state]}`}>{r.tile.label}</span>

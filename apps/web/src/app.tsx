@@ -28,7 +28,7 @@ if (demo) {
     // The demo answers Ask with its own replies, so a question goes out even before a way is picked.
     const ai = { ...createDemoAi({ where: params.get("ai") === "web" ? "web" : "demo" }), answersItself: true };
     // Atlas's C: is nearly full in the website's demo, so the storage map shows how Rig makes room on it.
-    root.render(<RigApp client={new DemoClient({ atlasFull: true, newDrive: params.has("newdrive"), optane: params.has("optane"), ...(params.get("net") === "dns" ? { netTrouble: "dns" as const } : {}), stutter: params.has("stutter"), stops: params.has("stops") })} host={{ ai }} />);
+    root.render(<RigApp client={new DemoClient({ atlasFull: true, newDrive: params.has("newdrive"), optane: params.has("optane"), ...(params.get("net") === "dns" ? { netTrouble: "dns" as const } : {}), stops: params.has("stops"), stutter: params.has("stutter") })} host={{ ai }} />);
   });
 } else {
   void fetch(`/api${paths.config}`).then((r) => (r.ok ? r.json() as Promise<ServerConfig> : null)).catch(() => null).then((config) => {

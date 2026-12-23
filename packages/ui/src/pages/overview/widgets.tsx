@@ -5,11 +5,12 @@ import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm, useTween } from "../../components/common";
 import { lastOnly } from "../../heatWords";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
-import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, openFreeSpace, partIcon, shortModel, shortType } from "../shared";
+import { alertRows, bySeverity, FINDING, dustIssue, issueAction, issueGo, openFreeSpace, partIcon, shortModel, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit, useLeads } from "./parts";
 import { PartByPart } from "./PartByPart";
 import { Popover } from "./Popover";
+import { openDetail } from "../../components/DetailSheet";
 import { doneUndoKey, isDone, markDone, settleDone, stayAfterDone, useDone } from "./done";
 import { StageMarks, figureLine, pickOf, pickedIssue, useFigureText, useLitPart, usePick } from "./PCStage";
 
@@ -46,7 +47,7 @@ export function useHomeIssues() {
   const dust = dustIssue(pc);
   const covered = coveredIssues(alerts);
   const found = (dust ? [...(pc.issues ?? []), dust] : pc.issues ?? []).filter((i) => !covered.has(i.id) && !(alerts.length && i.severity === "ok"));
-  const every = bySeverity([...alerts.map((a) => alertIssue(a)), ...found]);
+  const every = bySeverity([...alertRows(alerts, pc.issues), ...found]);
   // What was marked done stays off Home, its pins and its counts while it's still found.
   const done = useDone(pc.id);
   const ids = every.map((i) => i.id).join("\n");
@@ -54,8 +55,7 @@ export function useHomeIssues() {
   const issues = every.filter((i) => !isDone(done, i));
   const open = issues.filter((i) => i.severity === "warn" || i.severity === "bad");
   // The score comes from Rig's checks alone, so an alert that needs a look takes nothing off it.
-  const alertIds = new Set(alerts.map((a) => alertIssue(a).id));
-  const unscored = open.filter((i) => alertIds.has(i.id));
+  const unscored = open.filter((i) => i.id.startsWith("alert-"));
   return { issues, open, unscored, summary: shownSummary(pc, alerts) };
 }
 
@@ -78,8 +78,6 @@ export function useOpenIssue() {
   const inUnit = useTempText();
   return (i: Issue) => issueGo(i.ask ? { ...i, ask: inUnit(i.ask) } : i, ctx.pc, ctx);
 }
-
-export const checkupQuestion = (name: string) => `Give ${name} a checkup. Is anything running hotter or slower than it should?`;
 
 // ----- Your PC -----
 
@@ -317,7 +315,7 @@ export function HealthWidget({ style, opts, box, editing }: WidgetProps) {
 
 /** `asks`: whether its closing row of questions may show. Home turns it off when the Ask Rig widget is on the page. */
 export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { asks?: boolean }) {
-  const { pc, ask } = useApp();
+  const { pc, ask, go } = useApp();
   const inUnit = useTempText();
   const openIssue = useOpenIssue();
   const fig = useFigureText();
@@ -341,7 +339,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
             {issues.length > open.length && <span>{issues.length - open.length} worth knowing</span>}
           </span>
         )}
-        {on(opts, "foot") && <button type="button" className="f-link f-todo-check" onClick={() => ask(checkupQuestion(pc.name))}>Run a checkup<Go /></button>}
+        {on(opts, "foot") && <button type="button" className="f-link f-todo-check" onClick={() => go("safety")}>Run a checkup<Go /></button>}
       </div>
       {issues.length > 0 ? (
         <ul className="f-todo-list" ref={list}>
@@ -359,7 +357,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
           ))}
           {rest > 0 && (
             <li data-more="" className="f-more">
-              <button type="button" className="f-link" onClick={() => ask(`What needs a look on ${pc.name} right now?`)}>{fits ? (rest === 1 ? "One more to look at" : `${rest} more to look at`) : `See all ${rest}`}<Go /></button>
+              <button type="button" className="f-link" aria-haspopup="dialog" onClick={() => openDetail(FINDING, "all")}>{fits ? (rest === 1 ? "One more to look at" : `${rest} more to look at`) : `See all ${rest}`}<Go /></button>
             </li>
           )}
         </ul>

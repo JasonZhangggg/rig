@@ -14,7 +14,7 @@ import { HOT_MARGIN } from "./limits";
 import { HISTORY_WINDOW_MS, type HistoryPoint } from "./model";
 import { limitText } from "./limits";
 import { machineWord } from "./machineWord";
-import { oneEach, stopNote } from "./oneEach";
+import { explainedAs, oneEach, stopNote } from "./oneEach";
 import { eventTitle, type PCEvent, type RecordingInfo } from "./recordings";
 
 const MIN = 60_000;
@@ -213,7 +213,7 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
     } else if (e.kind === "crash") {
       const title = eventTitle(e).replace(/\.exe\b/i, "");
       marks.push({ t: e.t, kind: "crash", look: false, logged: true, label: title, title, detail: then || "Windows logged it.", recordingId });
-    } else if (e.kind === "shutdown") {
+    } else if (e.kind === "shutdown" && !explainedAs(e)) {
       marks.push({ t: e.t, kind: "shutdown", look: true, logged: true, label: "Turned off", title: eventTitle(e), detail: [stopNote(e), then].filter(Boolean).join(" ") || "Windows logged it when it started again.", recordingId });
     } else if (e.kind === "hardware" || e.kind === "disk") {
       marks.push({ t: e.t, kind: e.kind, look: e.level !== "warning", logged: true, label: e.kind === "disk" ? "Drive problem" : "Hardware error", title: eventTitle(e), detail: then || "Windows logged it.", recordingId });

@@ -17,6 +17,8 @@ const step = (id: string, title: string, detail: string, open?: HelpLink): Issue
 function shelf(pc: StepPC) {
   const laptop = pc.kind === "laptop", word = machineWord(pc.kind);
   const limit = pc.parts?.gpu?.powerLimit;
+  // The card's own page has its driver, with Roll back.
+  const card = !!pc.parts?.gpu, cardDriver = link("See the graphics driver", "pc", { part: "gpu", tab: "specs", detail: "driver" });
   const speeds = (pc.board?.memory ?? []).map((m) => m.mts).filter((v): v is number => !!v);
   return {
     laptop, word,
@@ -25,11 +27,11 @@ function shelf(pc: StepPC) {
     backUp: step("backup", "Back up what matters now", "Before anything else, so a copy is safe whatever happens to the drive.", link("See your backup", "safety", { detail: "backup" })),
     memoryTest: step("memory", "Test the memory", `Windows' own test takes about 20 minutes and restarts the ${word}.`, link("Open the memory test", "pc", { part: "ram", tab: "live" })),
     loadTest: (detail: string) => step("load", "Try it under load", detail, link("Open the load test", "test")),
-    driver: step("driver", "Go back to the driver before", "It takes a few minutes. If the trouble stops, the newer driver was the cause.", link("See the drivers", "devices", { detail: "drivers" })),
-    freshDriver: step("driver", "Put the graphics driver in fresh", "Get the newest one from the card maker's page and pick its clean install. If a new one just went in, go back to the one before instead.", link("See the drivers", "devices", { detail: "drivers" })),
+    driver: step("driver", "Go back to the driver before", "It takes a few minutes. If the trouble stops, the newer driver was the cause.", card ? cardDriver : link("See the drivers", "devices", { detail: "drivers" })),
+    freshDriver: step("driver", "Put the graphics driver in fresh", "Get the newest one from the card maker's page and pick its clean install. If a new one just went in, go back to the one before instead.", card ? cardDriver : link("See the drivers", "devices", { detail: "drivers" })),
     drivers: step("drivers", "Update the drivers", "Chipset, network and sound first, each from the maker's own page.", link("See the drivers", "devices", { detail: "drivers" })),
     update: step("update", "Uninstall the last update", "If it began right after a Windows update went in, taking that one out is a quick test.", link("See recent updates", "safety", { detail: "updates" })),
-    repair: step("repair", "Have Windows repair its own files", "It checks every system file and puts back the damaged ones. Nothing of yours changes.", link("Repair Windows", "safety", { detail: "repairs" })),
+    repair: step("repair", "Have Windows repair its own files", "It checks every system file and puts back the damaged ones. Nothing of yours changes.", link("Repair Windows", "safety", { detail: "repair" })),
     bios: step("bios", "Update the BIOS", `Only from the page for this ${laptop ? "laptop" : "motherboard"}, and only on steady power.`, laptop ? undefined : link("See your BIOS", "pc", { part: "motherboard", tab: "bios" })),
     slower: step("speed", "Try the memory at its standard speed", "Turn its XMP or EXPO profile off in the BIOS for a few days. If the trouble stops, the speed was the cause.", link("See your BIOS", "pc", { part: "motherboard", tab: "bios" })),
     stock: step("overclock", laptop ? "Undo any overclock or undervolt" : "Undo any overclock",
@@ -67,6 +69,7 @@ export function stepsFor(i: StepIssue, pc: StepPC): IssueStep[] {
   }
   if (is("app-crash-graphics")) return [i.hint?.change === "driver" ? s.driver : i.hint?.change === "update" ? s.update : s.freshDriver, s.stock, s.loadTest("If the card holds up here, the game or the driver is the likelier cause.")];
   if (is("app-crash-system")) return [s.memoryTest, ...(s.fast ? [s.slower] : []), s.repair];
+  if (is("app-crash")) return [step("verify", "Have its launcher check its files", "In Steam it's Properties, Installed Files. Others call it Verify or Repair."), step("app", "Update it", "A newer version often fixes this.", link("Check for app updates", "apps")), s.freshDriver, s.memoryTest];
   if (like(/^app-crash-(addon|module)-/)) return [
     step("off", "Turn the add-on off for a few days", "Most are switched off in their own app's settings. If the crashes stop, leave it off or update it.", link("See what's running", "running")),
     step("app", "Update it", "A newer version often fixes this.", link("Check for app updates", "apps")),
@@ -94,12 +97,12 @@ export function stepsFor(i: StepIssue, pc: StepPC): IssueStep[] {
 
   // Windows and its protection.
   if (is("update-restart")) return [step("restart", "Restart when it suits you", "Save your work, then open Start, Power and choose Update and restart.", link("See Windows Update", "safety", { detail: "updates" }))];
-  if (is("update-old")) return [step("check", "Check for updates now", "If they're paused, resume them first.", link("See Windows Update", "safety", { detail: "updates" })), step("repair", "Repair Windows Update", "If it finds nothing or keeps failing, Rig can reset it.", link("Repair Windows", "safety", { detail: "repairs" }))];
+  if (is("update-old")) return [step("check", "Check for updates now", "If they're paused, resume them first.", link("See Windows Update", "safety", { detail: "updates" })), step("repair", "Repair Windows Update", "If it finds nothing or keeps failing, Rig can reset it.", link("Repair Windows", "safety", { detail: "repair" }))];
   if (like(/^(protection:)?(antivirus-off|firewall-off|defender-signatures|antivirus-old)$/)) {
     const wall = id.includes("firewall"), old = id.includes("signatures") || id.includes("old");
     return [
       step("on", wall ? "Turn the firewall back on" : old ? "Update it" : "Turn it back on", wall ? "Open Windows Security, Firewall & network protection, and turn it on for each network." : old ? "Open Windows Security, Virus & threat protection, and choose Check for updates." : "Open Windows Security, Virus & threat protection, and turn on Real-time protection."),
-      step("scan", "Check for problems", "Then have Rig look at what starts by itself and what was found before.", link("Check this PC", "safety", { detail: "checkup" })),
+      step("scan", "Check for problems", "Then have Rig look at what starts by itself and what was found before.", link("Check this PC", "safety", { detail: "antivirus" })),
     ];
   }
   if (is("win10")) return [step("can", "See if it can move to Windows 11", `Windows' own PC Health Check says whether this ${s.word} can. A security chip that's off in the BIOS is the most common no.`, laptop ? undefined : link("See your BIOS", "pc", { part: "motherboard", tab: "bios" })), s.backUp];

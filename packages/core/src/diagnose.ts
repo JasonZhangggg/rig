@@ -430,7 +430,7 @@ function afterChange(c: PCChange, first: number, one: boolean) {
 }
 
 /** Driver files that belong to the graphics driver, whatever app loads them. */
-const GRAPHICS_DLL = /^(nvwgf2umx?|nvoglv(32|64)|nvd3dumx?|nvgpucomp(32|64)|nvcuda|nvapi(64)?|atiumd\w*|amdxx(32|64)|atiuxp?(64)?|amdvlk(32|64)|aticfx(32|64)|atidxx(32|64)|igd10\w*|igd12\w*|igc(32|64)|igxelpicd(32|64)|ig\d+icd(32|64)|igdusc(32|64))\.dll$/i;
+export const GRAPHICS_DLL = /^(nvwgf2umx?|nvoglv(32|64)|nvd3dumx?|nvgpucomp(32|64)|nvcuda|nvapi(64)?|atiumd\w*|amdxx(32|64)|atiuxp?(64)?|amdvlk(32|64)|aticfx(32|64)|atidxx(32|64)|igd10\w*|igd12\w*|igc(32|64)|igxelpicd(32|64)|ig\d+icd(32|64)|igdusc(32|64))\.dll$/i;
 /** Windows' own core files, which every app loads. */
 const SYSTEM_DLL = /^(ntdll|kernelbase|ucrtbase|msvcrt|combase|kernel32|user32|win32u)\.dll$/i;
 /** Add-ons that load into games to draw an overlay or capture them. */
@@ -446,7 +446,7 @@ const ADDONS: [RegExp, string][] = [
   [/^medal/i, "Medal's recorder"],
 ];
 
-const moduleOf = (m: string) => /faulting module name:?\s+([^\s,]+)/i.exec(m)?.[1];
+export const moduleOf = (m: string) => /faulting module name:?\s+([^\s,]+)/i.exec(m)?.[1];
 
 function appCrashes({ inv }: HealthInput, events: readonly PCEvent[], fortnight: readonly PCEvent[], add: Add) {
   const list = fortnight

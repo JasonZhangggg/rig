@@ -4,7 +4,7 @@
 // name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
 // ports, the drives each drive, the rest their specs.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { askAboutDriver, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
+import { cleanGain, askAboutDriver, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
 import { StageSlot, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
@@ -44,7 +44,7 @@ import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
 import { askAbout } from "../askAbout";
 import { GpuDriver } from "./devices/Drivers";
-import { ReadFailed } from "../reads";
+import { useHistory, ReadFailed } from "../reads";
 import { keepTab, keptTab } from "../nav";
 import { Loading } from "../components/Loading";
 
@@ -676,6 +676,13 @@ function TooLoud() {
 function DustClean() {
   const { pc, client, toast } = useApp();
   const days = daysSince(pc.cleanedAt);
+  // What it gained: the same game before and after, once it has been played enough since.
+  const inUnit = useTempText();
+  const at = pc.cleanedAt ? Date.parse(pc.cleanedAt) : null, since = at == null ? null : Date.now() - at;
+  const points = useHistory("30d");
+  const g = at != null && points ? cleanGain(points, at, Date.now(), pc) : null;
+  const what = g && (g.part === "gpu" ? "graphics card" : "processor"), less = g ? g.before - g.after : 0;
+  const gain = g && (less >= 2 ? `In ${g.game} the ${what} ran at ${g.before}°C before and runs at ${g.after}°C since.` : `In ${g.game} the ${what} runs about as warm as before, ${g.after}°C, so dust wasn't what kept it warm.`);
   // The date before "I cleaned it today", so Undo can put it back. Null: nothing to undo in this visit.
   const [before, setBefore] = useState<{ at: string | undefined } | null>(null);
   const save = (cleanedAt: string | undefined) => client.rename(pc.id, { cleanedAt }).catch(() => toast("Couldn't save that. Try again."));
@@ -684,6 +691,7 @@ function DustClean() {
   return (
     <div className="dust">
       <p>{days == null ? "Tell Rig when you clean the dust out and it will remind you when it's due." : days === 0 ? `Cleaned today. Rig will remind you in ${CLEAN_EVERY} days.` : `Last cleaned ${days} ${days === 1 ? "day" : "days"} ago. Rig suggests every ${CLEAN_EVERY} days.`}</p>
+      {since != null && since < 30 * 864e5 && points && <p className="dust-gain">{gain ? inUnit(gain) : `Play a game you played before for an hour, and Rig says what it gained.`}</p>}
       {days !== 0 && <button type="button" className="btn sm dust-done" onClick={cleaned}>I cleaned it today</button>}
       {days === 0 && before && <button type="button" className="f-link dust-done" onClick={undo}>Undo</button>}
     </div>

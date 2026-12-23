@@ -267,7 +267,7 @@ export function testCost(req: TestRequest, kind?: PC["kind"]): { changes: string
   }
   return {
     changes: "Changes nothing: no setting or file.",
-    uses: `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm; save your work first.`,
+    uses: `Works your ${targetWords(req.target, kind)} flat out for ${req.minutes} ${req.minutes === 1 ? "minute" : "minutes"}. Fans get loud and it gets warm. Save your work first: a weak ${kind === "laptop" ? "charger or battery" : "power supply"} can turn it off.`,
     stop: "Stop it any time. Rig also stops it by itself if a part gets hotter than it's made for.",
   };
 }

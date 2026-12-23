@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { dumpForEvent, eventTitle, logTitle, type Alert, type AskContext, type PCEvent, type RecordingInfo } from "@rig/core";
+import { dumpForEvent, explainedAs, eventTitle, logTitle, type Alert, type PCEvent, type RecordingInfo } from "@rig/core";
 import { Close, Icon } from "../../components/common";
 import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC, useTempText, useUI } from "../../state";
@@ -12,8 +12,9 @@ import { ReadFailed, readValue } from "../../reads";
 import { blueScreen, highlights, serious } from "./summary";
 import { causeMeta, CrashCause, CrashSummary, useCrashRead } from "./CrashCause";
 import { StopsSummary } from "./Stops";
+import { alertRows, issueAction } from "../shared";
+import { useOpenIssue } from "../overview/widgets";
 import { clock, dayName } from "./words";
-import { askAbout } from "../../askAbout";
 
 const DAY = 864e5;
 /** How far back the log reaches: as far as Windows keeps its events here. */
@@ -58,10 +59,10 @@ const NONE: PCEvent[] = [];
 /** Everything that went wrong on the PC in the last 30 days, newest first, with new entries added as they're written. */
 export function EventLog() {
   const opened = useOpenLog();
-  const { openRecording, ask, set } = useActions();
+  const { openRecording, set } = useActions();
   const pc = useStillPC();
   const online = useAppSelector((c) => c.pc.online);
-  const data = useData("recordings", "answering");
+  const data = useData("recordings");
   const alerts = useAppSelector((c) => c.pc.alerts ?? []);
   const read = useEventsRead(EVENTS_EVERY_MS);
   // Each blue screen's likely driver, from the crash dumps Windows kept.
@@ -87,9 +88,11 @@ export function EventLog() {
     const out: Entry[] = [];
     for (const e of windows) out.push({ key: eventKey(e), t: e.t, problem: serious(e), title: eventTitle(e), row: null, event: e, look: by.get(e) });
     for (const a of alerts) {
+      // A crash or a sudden shutdown is in the log already, as Windows wrote it.
+      if (a.kind === "stopped") continue;
       const t = Date.parse(a.since);
       if (t < since) continue;
-      out.push({ key: `a${a.id}`, t, problem: true, title: a.title, row: <AlertRow a={a} onAsk={ask} busy={data.answering} /> });
+      out.push({ key: `a${a.id}`, t, problem: true, title: a.title, row: <AlertRow a={a} /> });
     }
     for (const r of data.recordings) {
       if (used.has(r.id)) continue;
@@ -105,19 +108,19 @@ export function EventLog() {
       }
     }
     return out.sort((a, b) => b.t - a.t);
-  }, [windows, alerts, data.recordings, data.answering]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [windows, alerts, data.recordings]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => highlights(windows, pc.name), [windows, pc.name]);
   // How often each thing was logged in the stretch, for the rows of one that keeps happening.
   const repeats = useMemo(() => {
     const n = new Map<string, number>();
-    for (const e of windows) n.set(eventTitle(e), (n.get(eventTitle(e)) ?? 0) + 1);
+    for (const e of windows) if (!explainedAs(e)) n.set(eventTitle(e), (n.get(eventTitle(e)) ?? 0) + 1);
     return n;
   }, [windows]);
   const crashOf = (e: PCEvent) => {
     const d = blueScreen(e) ? dumpForEvent(e, causes) : undefined;
     return d?.cause ? { meta: causeMeta(d.cause), node: <CrashCause cause={d.cause} of={causes!.dumps.length} /> } : undefined;
   };
-  const timesOf = (e: PCEvent) => { const n = repeats.get(eventTitle(e)) ?? 1; return n > 1 ? `${n} times in ${DAYS} days` : undefined; };
+  const timesOf = (e: PCEvent) => { const n = explainedAs(e) ? 1 : repeats.get(eventTitle(e)) ?? 1; return n > 1 ? `${n} times in ${DAYS} days` : undefined; };
 
   if (events != null && !known.current) known.current = new Set(entries.map((e) => e.key));
   if (opened) return opened;
@@ -137,7 +140,7 @@ export function EventLog() {
     <div className="page lg-page lv-page">
       <LogsHead />
       {events == null && <CountersWait />}
-      {windows.length > 0 && <StopsSummary events={windows} />}
+      {windows.length > 0 && <StopsSummary />}
       {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
       {causes && windows.some(blueScreen) && <CrashSummary view={causes} />}
       {/* More than one blue screen most likely has something to say, so its line keeps its place while the dumps are read. */}
@@ -197,12 +200,15 @@ function FreshRow({ fresh, children }: { fresh: boolean; children: ReactNode }) 
 }
 
 /** A problem Rig is watching that's still going on, like a part running hot. */
-function AlertRow({ a, onAsk, busy }: { a: Alert; onAsk: (q: string, opts: { about: AskContext[] }) => void; busy: boolean }) {
+function AlertRow({ a }: { a: Alert }) {
   const t = Date.parse(a.since);
   const inUnit = useTempText();
+  const openIssue = useOpenIssue();
+  const issues = useAppSelector((c) => c.pc.issues);
+  const [row] = alertRows([a], issues);
   return (
     <Row name={inUnit(a.title)} title={inUnit(a.title)} time={clock(t)} at={a.since} mark="look" markLabel="Still going"
       meta={`Still going. ${inUnit(a.detail)}`}
-      action={a.ask ? <button type="button" className="btn sm" disabled={busy} aria-label={`Ask about this: ${a.title}`} onClick={() => onAsk(a.ask!, { about: [askAbout.finding(a)] })}>Ask</button> : undefined} />
+      action={<button type="button" className="btn sm" aria-label={`${issueAction(row)}: ${a.title}`} onClick={() => openIssue(row)}>{issueAction(row)}</button>} />
   );
 }
