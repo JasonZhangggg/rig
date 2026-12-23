@@ -14,10 +14,9 @@ import { Row, Rows } from "../../components/Rows";
 import { InlineStep } from "../../components/InlineStep";
 import { OpenButton, OpenCard, useHeld } from "../../components/InPlace";
 import { ReviewButton } from "../../components/ReviewButton";
-import { CheckAgain, ReadFailed, useRead } from "../../reads";
+import { CheckAgain, ReadFailed, useAt, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
-import { ago } from "../games/words";
 import { Loading } from "../../components/Loading";
 
 /** The title's look by its tone, written out in full so the stylesheet check sees each class. */
@@ -34,6 +33,7 @@ export const SleepWakeTab = memo(function SleepWakeTab() {
   const word = useMachineWord();
   const here = useHere();
   const read = useRead<SleepWakeView>("sleepWake", here && client.sleepWake && ((id) => client.sleepWake!(id)));
+  const at = useAt(read.state === "read" ? read.at : 0);
 
   if (read.state === "off") {
     return (
@@ -64,7 +64,7 @@ export const SleepWakeTab = memo(function SleepWakeTab() {
       <section aria-labelledby="sw-h">
         <div className="safety-top">
           <h2 id="sw-h" className={VERDICT_CLASS[head.tone]}>{head.head}</h2>
-          <span className="faint sw-age">Read {ago(read.at, Date.now())} <CheckAgain read={read} /></span>
+          <span className="faint sw-age">From {at} <CheckAgain read={read} /></span>
         </div>
         <ReadFailed read={read} what="these" />
         <p className="sw-line">{head.line}</p>
