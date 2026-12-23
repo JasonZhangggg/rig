@@ -1,0 +1,28 @@
+/* Rig's questions away from Ask (components/Waiting.tsx): in the corner, over the page and under any dialog. */
+.waiting {
+  position: fixed; z-index: 46; right: 20px; bottom: max(20px, env(safe-area-inset-bottom, 0px)); box-sizing: border-box;
+  width: min(400px, calc(100vw - 40px)); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain;
+  display: grid; border-radius: var(--r-card); background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-md);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+@starting-style { .waiting { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .waiting { transition: none; } }
+.waiting .proposal, .waiting .drive-bar { background: none; box-shadow: none; }
+.waiting .drive-bar { padding: 8px 12px 8px 18px; border-radius: 0; }
+.waiting .drive-bar p { margin-right: auto; }
+/* Under a card, a line sets the bar apart; alone it needs none. */
+.waiting > .drive-bar:not(:nth-child(2)) { border-top: 1px solid var(--line); }
+.waiting-more { margin: 0; padding: 0 18px 12px; color: var(--text-3); font-size: 12px; }
+/* The update notice waits for the question, and a toast comes up at the top, so neither covers its buttons. */
+:root:has(.waiting) .update-notice:not(.safe-mode-notice) { display: none; }
+:root:has(.waiting) .toast { top: max(24px, env(safe-area-inset-top, 0px)); bottom: auto; }
+@media (max-width: 760px) { .waiting { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); width: auto; } }
+
+/* A download on its card, in place of the buttons (components/change/DownloadProgress.tsx). */
+.dl-run { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px 12px; margin-top: 4px; padding: 10px 0 0; border-top: 1px solid var(--line); }
+.dl-words { margin: 0; font-size: 13px; }
+.dl-size { grid-column: 2; color: var(--text-2); font-size: 13px; }
+.dl-stop { grid-column: 3; grid-row: 1; }
+.dl-bar { grid-column: 1 / -1; grid-row: 2; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--hover); }
+.dl-bar i { display: block; height: 100%; border-radius: inherit; background: var(--hi); transition: width 500ms linear; }
+@media (prefers-reduced-motion: reduce) { .dl-bar i { transition: none; } }

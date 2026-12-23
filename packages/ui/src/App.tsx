@@ -12,6 +12,7 @@ import { CardAsk } from "./pages/gpu/CardPick";
 import { PartsAsk } from "./pages/PartsEditor";
 import { Sidebar } from "./components/Sidebar";
 import { AskPanel } from "./components/AskPanel";
+import { useNoStrayDrops, Waiting } from "./components/Waiting";
 import { Palette } from "./components/Palette";
 import { SlowLoudSheet } from "./components/SlowLoud";
 import { CanItRunSheet } from "./components/CanItRun";
@@ -265,6 +266,7 @@ function Root() {
   const ui = useUI();
   const word = useMachineWord();
   useEscapeFolds();
+  useNoStrayDrops();
 
   // A new page gets its own tab title, and focus moves to it so a screen reader hears the change.
   const firstRoute = useRef(true);
@@ -325,6 +327,7 @@ function Root() {
       <UpdateNotice />
       <SafeModeNotice />
       <WatchOpener />
+      <Waiting />
       {/* Over the app on first open, until a way is picked or put off. */}
       <AiPicker />
       <CloseGuard />

@@ -460,6 +460,12 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .perm-who { margin: 0 0 2px; color: var(--text-3); font: var(--t-label); }
 .perm-maker { margin: 0 0 6px; font-size: 13px; }
 
+/* An app the person said no to, with the way to change their mind. */
+.perm-no { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--text-2); font-size: 13px; }
+.perm-no li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+
+.drive-keys { color: var(--text-3); white-space: nowrap; }
+
 .drive-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 12px; border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: 13px; }
 
 .perm-grants, .perm-never { margin: 0; padding: 0; list-style: none; }

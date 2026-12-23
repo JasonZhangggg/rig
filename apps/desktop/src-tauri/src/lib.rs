@@ -13,6 +13,7 @@ pub mod mcp;
 mod progress;
 mod recorder;
 mod secrets;
+mod stop_key;
 mod store;
 
 use serde_json::Value;
@@ -175,6 +176,24 @@ fn step_progress(app: tauri::AppHandle) -> Option<Value> {
     progress::read(&dir.join("step-progress")).map(|(done, total)| serde_json::json!({ "done": done, "total": total }))
 }
 
+/// Cancel, for the download the helper is busy with. Its worker sees it, stops and keeps nothing.
+#[tauri::command]
+fn step_cancel(app: tauri::AppHandle) -> R<()> {
+    let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    progress::cancel(&dir).map_err(|e| e.to_string())
+}
+
+/// Takes the key that stops Rig from anywhere, while Rig uses an app. Its keys as the page shows them, or None when
+/// another program has them. A press comes to the page as "stop-key".
+#[tauri::command]
+fn stop_key_on(app: tauri::AppHandle, key: State<'_, stop_key::StopKey>) -> Option<&'static str> {
+    key.on(move || { let _ = app.emit("stop-key", ()); }).then_some(stop_key::KEYS)
+}
+
+/// Gives the key back.
+#[tauri::command]
+fn stop_key_off(key: State<'_, stop_key::StopKey>) { key.off() }
+
 /// The text on the clipboard, for Paste in Rig's own right-click menu
 /// (src/contextmenu.ts). The page can't read the clipboard by itself.
 #[tauri::command]
@@ -215,6 +234,7 @@ pub fn run() {
             app.manage(store::Store::open(&dir.join("rig.db"))?);
             app.manage(helper::Helper::default());
             app.manage(claude::Runs::default());
+            app.manage(stop_key::StopKey::default());
             let handle = app.handle().clone();
             let server = mcp::Server::new(move |e| {
                 let _ = handle.emit("mcp", e);
@@ -227,7 +247,7 @@ pub fn run() {
             helper_call, kv_get, kv_set, history_add, history_since, changes_list, change_put, token_get, token_set,
             ai_key_get, ai_key_set, claude_code_info, claude_code_sign_in, claude_code_install, claude_code_choose, claude_code_run, claude_code_cancel,
             mcp_launch, mcp_serve, mcp_send, mcp_add_to_claude_desktop,
-            recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, clipboard_text, step_progress,
+            recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, clipboard_text, step_progress, step_cancel, stop_key_on, stop_key_off,
             maker_site::maker_site_open, maker_site::maker_site_close
         ])
         .run(tauri::generate_context!())

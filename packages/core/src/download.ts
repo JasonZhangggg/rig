@@ -29,6 +29,8 @@ export const DOWNLOAD_WORDS = {
   tier: "Rig downloads the file from the maker's own site, checks it and keeps it. It never runs it. Undo deletes what Rig kept.",
   notSeen: "Rig can only use an address it read on a maker's page in this answer. Read the maker's page first, and use the address exactly as the page gives it.",
   before: "Not downloaded yet",
+  /** What the helper answers after Cancel (Downloader.Cancelled in helper/RigHelper/Download.cs). */
+  cancelled: "You cancelled the download. Nothing was kept.",
 } as const;
 
 const HOSTS = new Set(table.hosts);

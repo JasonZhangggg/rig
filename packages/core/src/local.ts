@@ -137,6 +137,8 @@ export interface HelperLink {
    * the desktop app itself (the helper is busy with the move). Null when nothing is copying. Missing outside the desktop app.
    */
   progress?(): Promise<StepProgress | null>;
+  /** Stops the download the helper is busy with, the same way: a small file its worker looks for. Missing outside the desktop app. */
+  cancel?(): Promise<void>;
 }
 
 /** What the app says when the helper is from before computer use. */
@@ -400,6 +402,7 @@ export class LocalClient implements RigClient {
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
     if (!link.step) for (const k of ["knownFolders", "spaceFolder", "duplicates"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.progress) (this as Partial<Record<"stepProgress", unknown>>).stepProgress = undefined;
+    if (!link.cancel) (this as Partial<Record<"cancelStep", unknown>>).cancelStep = undefined;
     if (!link.test) for (const k of ["startTest", "stopTest"] as const) (this as Partial<Record<typeof k, unknown>>)[k] = undefined;
     if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
     if (!link.read) (this as Partial<Record<"bootDisk", unknown>>).bootDisk = undefined;
@@ -1259,6 +1262,10 @@ export class LocalClient implements RigClient {
     if (!this.link.progress || !(await this.isLocal(id))) return null;
     const p = await this.link.progress().catch(() => null);
     return p && Number.isSafeInteger(p.done) && Number.isSafeInteger(p.total) && p.total > 0 && p.done >= 0 ? { done: Math.min(p.done, p.total), total: p.total } : null;
+  }
+
+  async cancelStep(id: string): Promise<void> {
+    if (this.link.cancel && (await this.isLocal(id))) await this.link.cancel();
   }
 
   /**

@@ -7,6 +7,8 @@ import {
 
 const NOW = new Date("2026-12-20T12:00:00.000Z");
 const DAY = 86_400_000;
+/** Lets the gate read its store and put a card up. */
+const tick = () => new Promise((r) => setTimeout(r, 0));
 
 const MSI: ActingApp = { image: "c:\\program files\\msi\\msi center\\msi center.exe", signer: "Micro-Star International", listed: true, trusted: true };
 const MSI_OTHER_SIGNER: ActingApp = { ...MSI, signer: "Someone Else Ltd" };
@@ -436,5 +438,120 @@ describe("change cards in Auto", () => {
     expect(await runs(t, green, "chat")).toBe(false);
     await t.store.set(PERMISSIONS_KEY, { mode: "auto", grants: [] });
     expect(await runs(t, green, "chat")).toBe(true);
+  });
+});
+
+describe("what the person sees around a step", () => {
+  const nightLight = { type: "Button", kind: "switch", name: "Night light", automationId: "nl", password: false, inDocument: false, resolved: true };
+  const flip: ScreenAction = { via: "element", treeId: "t1", node: "5", verb: "toggle" };
+  const switchIs = (state?: "on" | "off" | "mixed", asks: Classified["asks"] = []): Judge => () => ({ app: MSI, target: { ...nightLight, ...(state ? { state } : {}) }, via: "element", class: "set", clean: true, asks });
+
+  it("says Rig wants to use the app until the person lets it, and only then that it's using it", async () => {
+    const t = setup({ answer: () => null });
+    const host = t.gate.host({ chat: "c1", by: "chat" });
+    const looking = host.shot("101");
+    await tick();
+    expect(t.gate.state()).toMatchObject({ wants: "MSI Center", driving: null });
+    t.gate.answer(t.gate.state().prompts[0].id, "allow");
+    await looking;
+    expect(t.gate.state()).toMatchObject({ wants: null, driving: "MSI Center" });
+  });
+
+  it("a step on a switch says which way it goes, on the card and once it's done", async () => {
+    const t = setup({ helper: new FakeHelper(switchIs("off")) });
+    const host = t.gate.host({ chat: "c1", by: "chat" });
+    expect(await host.act("101", flip)).toMatchObject({ done: true, change: { from: "Off", to: "On" } });
+    expect(t.acts()[0].ask.change).toEqual({ from: "Off", to: "On" });
+    // Nothing is claimed about a box that's neither, or when the helper didn't say.
+    for (const state of ["mixed", undefined] as const) {
+      const u = setup({ helper: new FakeHelper(switchIs(state)) });
+      await u.gate.host({ chat: "c1", by: "chat" }).act("101", flip);
+      expect(u.acts()[0].ask.change).toBeUndefined();
+    }
+  });
+
+  it("asks whether to go on after the person took the mouse, before a step Auto would run by itself", async () => {
+    const helper = new FakeHelper(switchIs("off"), { outcome: "acted", front: "same", note: screenWords("act-mouse-moved") });
+    const t = setup({ mode: "auto", helper });
+    const host = t.gate.host({ chat: "c1", by: "chat" });
+    await host.act("101", flip);
+    expect(t.seen).toEqual([]);
+    helper.reply = { outcome: "acted", front: "same" };
+    t.setAnswer(() => "allow");
+    expect(await host.act("101", flip)).toMatchObject({ done: true });
+    expect(t.seen).toMatchObject([{ kind: "resume", app: "MSI Center" }]);
+    // Asked once: the step after that runs as Auto always does.
+    await host.act("101", flip);
+    expect(t.seen).toHaveLength(1);
+  });
+
+  it("stops the rest when they don't want it to go on, and decides again if the mode changed meanwhile", async () => {
+    const moved = { outcome: "acted", front: "same", note: screenWords("act-mouse-moved") };
+    const t = setup({ mode: "auto", helper: new FakeHelper(switchIs("off"), moved), answer: () => "deny" });
+    const host = t.gate.host({ chat: "c1", by: "chat" });
+    await host.act("101", flip);
+    expect(await host.act("101", flip)).toMatchObject({ done: false, why: "stopped" });
+    expect(await host.act("101", flip)).toMatchObject({ done: false, why: "stopped" });
+    expect(t.helper.acted).toHaveLength(1);
+
+    const u = setup({ mode: "auto", helper: new FakeHelper(switchIs("off"), moved), answer: () => null });
+    const h = u.gate.host({ chat: "c1", by: "chat" });
+    await h.act("101", flip);
+    const next = h.act("101", flip);
+    await tick();
+    await u.gate.setMode("ask");
+    u.gate.answer(u.gate.state().prompts[0].id, "allow");
+    await tick();
+    expect(u.gate.state().prompts).toMatchObject([{ kind: "act" }]);
+    u.gate.answer(u.gate.state().prompts[0].id, "deny");
+    expect(await next).toMatchObject({ done: false, why: "denied" });
+    expect(u.helper.acted).toHaveLength(1);
+  });
+
+  it("says it on the card instead when the next step asks anyway", async () => {
+    const helper = new FakeHelper(switchIs("off"), { outcome: "acted", front: "same", note: screenWords("act-mouse-moved") });
+    const t = setup({ helper });
+    const host = t.gate.host({ chat: "c1", by: "chat" });
+    await host.act("101", flip);
+    await host.act("101", flip);
+    expect(t.seen.map((p) => p.kind)).toEqual(["act", "act"]);
+    expect(t.acts().map((p) => !!p.ask.mouse)).toEqual([false, true]);
+  });
+
+  it("Ask me again only brings the card back: nothing is looked at until its own Allow", async () => {
+    const t = setup({ answer: () => "deny" });
+    const host = t.gate.host({ chat: "c1", by: "chat" });
+    await host.shot("101");
+    expect(t.gate.state().denied).toEqual([{ chatId: "c1", app: "MSI Center" }]);
+    t.setAnswer(() => null);
+    t.gate.askAgain("c1", "MSI Center");
+    await tick();
+    expect(t.gate.state().denied).toEqual([]);
+    expect(t.gate.state().prompts).toMatchObject([{ kind: "look", app: "MSI Center", chatId: "c1" }]);
+    expect(t.helper.shots).toBe(0);
+    t.gate.answer(t.gate.state().prompts[0].id, "deny");
+    await tick();
+    expect(await host.shot("101")).toMatchObject({ done: false, why: "denied" });
+    // And with a yes, this chat only.
+    t.gate.askAgain("c1", "MSI Center");
+    await tick();
+    t.gate.answer(t.gate.state().prompts[0].id, "allow");
+    await tick();
+    expect(t.gate.state().denied).toEqual([{ chatId: "c1", app: "MSI Center", now: true }]);
+    expect(await host.shot("101")).toMatchObject({ png: expect.any(String) });
+    t.setAnswer(() => "deny");
+    expect(await t.gate.host({ chat: "c2", by: "chat" }).shot("101")).toMatchObject({ why: "denied" });
+  });
+
+  it("asking again for an app nobody said no to does nothing, and Stop isn't a no to take back", async () => {
+    const t = setup({ answer: () => null });
+    t.gate.askAgain("c1", "MSI Center");
+    await tick();
+    expect(t.gate.state().prompts).toEqual([]);
+    const looking = t.gate.host({ chat: "c1", by: "chat" }).shot("101");
+    await tick();
+    t.gate.stop();
+    await looking;
+    expect(t.gate.state().denied).toEqual([]);
   });
 });

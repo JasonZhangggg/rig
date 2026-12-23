@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { arrowKeys, fitMenu, openedBy } from "../../components/modal";
-import { MODES, modeLabel, useComputer } from "../../computer";
+import { MODES, modeLabel, modeLine, useComputer } from "../../computer";
+import { useAi } from "../../ai/store";
 
 const Chevron = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 /** Beside Send: how Rig acts in apps. Ask every time, Auto or Plan only, saved on this PC. */
 export function ModePicker() {
   const { c, s } = useComputer();
+  const claudeCode = useAi().state.mode === "claude-code";
   const [open, setOpen] = useState(false);
   const [how, setHow] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -38,7 +40,7 @@ export function ModePicker() {
           ref={(el) => { fitMenu(el); el?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus(); }}>
           {MODES.map((m) => (
             <button key={m.mode} type="button" role="menuitemradio" aria-checked={s.mode === m.mode} onClick={() => pick(m.mode)}>
-              <span className="sh-text"><b>{m.label}</b><span className="muted">{m.line}</span></span>
+              <span className="sh-text"><b>{m.label}</b><span className="muted">{modeLine(m.mode, claudeCode)}</span></span>
             </button>
           ))}
         </div>

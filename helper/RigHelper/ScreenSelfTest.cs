@@ -962,10 +962,12 @@ static class ScreenSelfTest
         if (ElementOf(rig, sharpen, out var overBox) is not string box || overBox["target"]?["type"]?.ToString() != "CheckBox") { yield return $"the mouse over the checkbox was read as {overBox.ToJsonString()}"; yield break; }
         var tick = Classify(rig, window, Verb("toggle", box));
         if (tick["class"]?.ToString() != "set" || tick["clean"]?.GetValue<bool>() != true || Asks(tick).Length > 0) yield return $"ticking a checkbox was read as {tick.ToJsonString()}";
+        if (tick["target"]?["state"]?.ToString() != "off") yield return $"a clear checkbox's card says it is {tick["target"]?["state"]}";
         var ticked = Act(rig, tick);
         if (!Is(ticked, "acted") || !Until(() => Sharpen)) yield return $"ticking the checkbox answered {ticked.ToJsonString()}, and it is {(Sharpen ? "ticked" : "clear")}";
         // Ticking it again is another action: the one checked while it was clear isn't the same once it is ticked.
         var stale = Classify(rig, window, Verb("toggle", box));
+        if (stale["target"]?["state"]?.ToString() != "on") yield return $"a ticked checkbox's card says it is {stale["target"]?["state"]}";
         Win.SendMessageW(sharpen, BM_SETCHECK, 0, 0);
         var late = Act(rig, stale);
         Thread.Sleep(300);

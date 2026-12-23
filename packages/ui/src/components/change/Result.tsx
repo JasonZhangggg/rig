@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { checkStep, recipeChangeWords, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type RecipeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
+import { checkStep, DOWNLOAD_WORDS, recipeChangeWords, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type RecipeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
 import { ChangeList, nativeOf } from "./native";
 import { KeepBar, keepAsking } from "./Keep";
 import { useState } from "react";
@@ -58,6 +58,8 @@ function NativeApplied({ step, reply, looks, undone }: { step: NativeStep; reply
 }
 
 function RolledBackResult({ reply, native, word }: { reply: RolledBack; native: boolean; word: string }) {
+  // The person's own Cancel isn't something that went wrong, and there was nothing to put back.
+  if (reply.error?.includes(DOWNLOAD_WORDS.cancelled)) return <div className="cc-first" role="status"><b>{DOWNLOAD_WORDS.cancelled}</b><p>Ask Rig again when you want it.</p></div>;
   const touches = reply.result.touches;
   const saved = touches.filter((t) => snapshotted(t.touch));
   const left = reply.left ?? [];

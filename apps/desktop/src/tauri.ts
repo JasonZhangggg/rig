@@ -32,6 +32,7 @@ export const tauriLink: HelperLink = {
   step: <K extends keyof StepRpc>(method: K, params: StepRpc[K]["params"]) => call<StepRpc[K]["reply"]>(method, params),
   // Read beside the helper, which is busy with the move it reports on.
   progress: () => invoke<StepProgress | null>("step_progress"),
+  cancel: () => invoke<void>("step_cancel"),
 };
 
 /** Windows asks for permission to run a step that needs admin rights; the helper approves only the step with this hash. */
@@ -73,6 +74,14 @@ export const tauriAutostart = {
   get: () => invoke<boolean>("plugin:autostart|is_enabled"),
   set: (on: boolean) => invoke<void>(on ? "plugin:autostart|enable" : "plugin:autostart|disable"),
 };
+
+/** The key that stops Rig from anywhere while it uses an app (src-tauri/src/stop_key.rs). Null when another program has it. */
+export async function tauriStopKey(pressed: () => void): Promise<{ keys: string; off(): void } | null> {
+  const unlisten = await listen("stop-key", () => pressed());
+  const keys = await invoke<string | null>("stop_key_on").catch(() => null);
+  if (!keys) { unlisten(); return null; }
+  return { keys, off: () => { unlisten(); void invoke<void>("stop_key_off").catch(() => {}); } };
+}
 
 /** Opens the folder with Rig.log. */
 export const openLogs = () => invoke<void>("open_logs");

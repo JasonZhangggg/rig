@@ -10,6 +10,15 @@ export const MODES: { mode: Mode; label: string; line: string }[] = [
 ];
 export const modeLabel = (m: Mode) => MODES.find((x) => x.mode === m)!.label;
 
+/** The mode's line for this way of running Rig's AI: with Claude Code, Auto asks each time too (computerGate.ts), so it says so. */
+export const modeLine = (m: Mode, claudeCode: boolean) => (m === "auto" && claudeCode ? "With Claude Code, Rig still asks before each step in an app. Auto works with your own API key." : MODES.find((x) => x.mode === m)!.line);
+
+// The key that stops Rig from anywhere, while Windows gives it to Rig (components/Waiting.tsx).
+let stopKeys: string | null = null;
+const stopSubs = new Set<() => void>();
+export const setStopKeys = (keys: string | null) => { stopKeys = keys; stopSubs.forEach((f) => f()); };
+export const useStopKeys = () => useSyncExternalStore((f) => { stopSubs.add(f); return () => { stopSubs.delete(f); }; }, () => stopKeys, () => stopKeys);
+
 const noSub = () => () => {};
 
 /** The client's computer use controls and their state, or nothing where Rig can't drive apps (the website). */

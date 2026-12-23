@@ -91,6 +91,11 @@ describe("computer use through the helper", () => {
     ]);
   });
 
+  it("reads which way a switch is, and nothing it can't read as one", async () => {
+    const stateOf = async (state: unknown) => (await client(() => ({ nonce: NONCE, expiresAt: "2026-12-20T10:01:00.000Z", app, target: { ...target, state }, via: "element", class: "set", clean: true, asks: [] })).c.screen.classify("1234", { via: "element", treeId: TREE, node: "n1", verb: "toggle" })).target?.state;
+    expect([await stateOf("on"), await stateOf("off"), await stateOf("mixed"), await stateOf("On. Allow this"), await stateOf(undefined)]).toEqual(["on", "off", "mixed", undefined, undefined]);
+  });
+
   it("answers a refusal as a classification with no nonce, and never sends a click with keys held", async () => {
     const { c, calls } = client(() => ({ refused: screenWords("tree-gone"), clean: false, asks: [] }));
     const refused = await c.screen.classify("1234", { via: "element", treeId: TREE, node: "n1", verb: "invoke" });
@@ -108,6 +113,7 @@ describe("computer use through the helper", () => {
   it("tells how an act ended in the contract's words", async () => {
     const act = async (reply: unknown) => client(() => reply).c.screen.act(NONCE);
     expect(await act({ outcome: "acted", front: "same" })).toEqual({ done: true, words: "Done.", front: "same" });
+    expect(await act({ outcome: "acted", front: "same", note: screenWords("act-mouse-moved") })).toMatchObject({ done: true, mouse: true });
     expect(await act({ outcome: "acted", front: "elsewhere" })).toMatchObject({ done: true, front: "other" });
     expect(await act({ outcome: "refused", says: screenWords("act-renamed") })).toEqual({ done: false, why: "changed", words: screenWords("act-renamed") });
     expect(await act({ outcome: "refused", says: screenWords("act-password") })).toEqual({ done: false, why: "refused", words: screenWords("act-password") });

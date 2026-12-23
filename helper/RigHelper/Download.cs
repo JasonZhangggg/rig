@@ -147,12 +147,23 @@ sealed class HttpFetcher : IFetcher
 /// step starts a file only while the same signer signs it.
 public sealed record Kept(string File, long Bytes, string Sha256, bool Matched, IReadOnlyList<string> Signers, int SignedInside, int LeftInZip, IReadOnlyList<(string Path, string Sha256)> Unpacked, string? Signer = null, IReadOnlyDictionary<string, string>? SignedBy = null);
 
+/// The person's Cancel, as the Rig app leaves it: an empty file beside the progress file, since the helper answers nothing
+/// else while a step runs. All it can do is stop a download, which then keeps nothing.
+public static class StepCancel
+{
+    static string Asking => Path.Combine(Path.GetDirectoryName(FolderMover.ProgressFile)!, "step-cancel");
+    public static bool Asked() { try { return File.Exists(Asking); } catch { return false; } }
+    /// Before a download starts and once it ends, so a Cancel only ever stops the one it was pressed for.
+    public static void Clear() { try { File.Delete(Asking); } catch { } }
+}
+
 /// Fetches, checks and keeps one file under `root`. `signer` answers who validly signed a file, by its own signature or by
 /// one of the given catalogs listing it (Signature.Signer, then Signature.SignerIn).
 public sealed class Downloader(string root, IFetcher fetcher, Func<string, IReadOnlyList<string>, string?> signer, long maxBytes, TimeSpan budget)
 {
     public const string BadAddress = "Rig only downloads from the makers' own sites on its list, over https.";
     public const string NotYet = "Not downloaded yet";
+    public const string Cancelled = "You cancelled the download. Nothing was kept.";
     const string PartPrefix = "rig-part.";
     const int MaxRedirects = 5;
 
@@ -246,7 +257,7 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, IRead
     static string TooBig(long max) => $"The file is bigger than the {Size(max)} Rig keeps, so Rig stopped. Nothing was kept.";
 
     /// Copies at most `max` bytes, hashing as it goes. One more byte than that is a refusal, whatever the server said the size was.
-    static (long Bytes, string Sha256) Copy(Stream from, Stream to, long max, string tooBig, CancellationToken stop)
+    static (long Bytes, string Sha256) Copy(Stream from, Stream to, long max, string tooBig, CancellationToken stop, Action<long>? each = null)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[1 << 16];
@@ -259,6 +270,7 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, IRead
             if (total > max) throw new RigException(tooBig);
             hash.AppendData(buffer, 0, n);
             to.Write(buffer, 0, n);
+            each?.Invoke(total);
         }
         return (total, Hex(hash.GetHashAndReset()));
     }
@@ -345,8 +357,9 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, IRead
     /// Whether a file's name or first bytes say it is a program, installer, driver or catalog: those must be signed.
     static bool MustBeSigned(string file) => DownloadRules.Signed.Contains(DownloadRules.End(file)) || StartsWith(file, Starts[".exe"]);
 
-    /// Downloads, checks and keeps. Throws before anything is kept, and leaves nothing behind when it throws.
-    public Kept Fetch(MakerUrl url, string? sha256)
+    /// Downloads, checks and keeps. Throws before anything is kept, and leaves nothing behind when it throws. `told` hears
+    /// how many bytes of how many have come; `stopped` is asked twice a second whether the person pressed Cancel.
+    public Kept Fetch(MakerUrl url, string? sha256, Action<long, long>? told = null, Func<bool>? stopped = null)
     {
         var place = PlaceOf(url);
         if (File.Exists(place.File) || Directory.Exists(place.File) || (place.Folder != null && (File.Exists(place.Folder) || Directory.Exists(place.Folder))))
@@ -360,6 +373,11 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, IRead
         string? partDir = place.Folder == null ? null : Inside(place.HostDir, Path.Combine(place.HostDir, $"{PartPrefix}{id}.{Path.GetFileName(place.Folder)}"));
         bool moved = false;
         using var clock = new CancellationTokenSource(budget);
+        using var cancel = stopped == null ? null : new Timer(_ =>
+        {
+            try { if (stopped()) clock.Cancel(); }
+            catch (ObjectDisposedException) { } // it finished just then
+        }, null, 0, 500);
         try
         {
             long bytes;
@@ -368,7 +386,8 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, IRead
             {
                 if (got.Length > maxBytes) throw new RigException(TooBig(maxBytes));
                 using var o = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                (bytes, sha) = Copy(got.Body, o, maxBytes, TooBig(maxBytes), clock.Token);
+                long all = got.Length ?? 0;
+                (bytes, sha) = Copy(got.Body, o, maxBytes, TooBig(maxBytes), clock.Token, all > 0 && told != null ? done => told(done, all) : null);
             }
             if (bytes == 0) throw new RigException("The maker's site sent an empty file. Nothing was kept.");
             bool matched = sha256 != null && string.Equals(sha, sha256, StringComparison.OrdinalIgnoreCase);
@@ -409,7 +428,8 @@ public sealed class Downloader(string root, IFetcher fetcher, Func<string, IRead
         catch (Exception e) when (e is not RigException)
         {
             if (moved) Drop(place.Folder);
-            throw new RigException(e is OperationCanceledException ? $"The download didn't finish in {budget.TotalMinutes:0} minutes, so Rig stopped it. Nothing was kept."
+            throw new RigException(e is OperationCanceledException && stopped?.Invoke() == true ? Cancelled
+                : e is OperationCanceledException ? $"The download didn't finish in {budget.TotalMinutes:0} minutes, so Rig stopped it. Nothing was kept."
                 : e is HttpRequestException or IOException ? $"The download stopped part way ({e.Message.TrimEnd('.')}). Nothing was kept."
                 : $"Rig couldn't keep the download ({e.Message.TrimEnd('.')}). Nothing was kept.");
         }
@@ -554,7 +574,14 @@ sealed class DownloadStep : INativeStep
     public JsonObject Apply(JsonObject op)
     {
         var (url, sha) = Read(op);
-        return Note(new Downloader().Fetch(url, sha));
+        FolderMover.Progress? progress = null;
+        StepCancel.Clear();
+        try { return Note(new Downloader().Fetch(url, sha, (done, all) => (progress ??= new FolderMover.Progress(all)).Tick(done), StepCancel.Asked)); }
+        finally
+        {
+            progress?.Dispose();
+            StepCancel.Clear();
+        }
     }
 
     /// What Apply keeps in the change's record: what undo deletes, and who signed each file, which the installer step reads.
@@ -597,6 +624,12 @@ sealed class DownloadStep : INativeStep
             Asked.Add(url.Text);
             return Pages.TryGetValue(url.Text, out var page) ? page() : new Fetched(404, null, null, new MemoryStream());
         }
+    }
+
+    /// A maker's server that answers and then sends nothing more.
+    sealed class SilentBody(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) { await Task.Delay(Timeout.Infinite, cancellationToken); return 0; }
     }
 
     static Fetched File200(byte[] bytes, long? says = null) => new(200, null, says ?? bytes.Length, new MemoryStream(bytes));
@@ -742,8 +775,16 @@ sealed class DownloadStep : INativeStep
             web.Pages[Url("/cat-missing/pack.zip").Text] = () => File200(Zip(("x64/driver.sys", bare), ("driver.cat", Catalog(intel, inf))));
             Refuses("a driver its package's catalog doesn't list", "/cat-missing/pack.zip", "driver.sys has no valid signature");
 
+            // Cancel stops a download at once, even one whose server has gone quiet, and keeps nothing.
+            web.Pages[Url("/quiet/setup.exe").Text] = () => new Fetched(200, null, good.Length, new SilentBody(good));
+            try { rig.Fetch(Url("/quiet/setup.exe"), null, stopped: () => true); problems.Add("a cancelled download was kept"); }
+            catch (RigException e) { if (e.Message != Downloader.Cancelled) problems.Add($"a cancelled download says: {e.Message}"); }
+            if (Left() is { Length: > 0 } halves) problems.Add($"a cancelled download left {string.Join(", ", halves)}");
+
             // What passes is kept under Rig's own name, and undo deletes exactly that.
-            var kept = rig.Fetch(Url("/ok/setup.exe"), goodSha);
+            var told = new List<(long Done, long All)>();
+            var kept = rig.Fetch(Url("/ok/setup.exe"), goodSha, (done, all) => told.Add((done, all)), () => false);
+            if (told.LastOrDefault() != (good.Length, good.Length)) problems.Add($"a download's progress ended at {told.LastOrDefault()}, not {good.Length} bytes");
             if (kept.File != Path.Combine(hostDir, "setup.exe") || !File.ReadAllBytes(kept.File).SequenceEqual(good) || !kept.Matched || kept.Signers.SingleOrDefault() != intel) problems.Add("download didn't keep a signed program as it was sent");
             // The installer step starts a kept file only while the signer the record names still signs it.
             if (Note(kept)["signer"]?.ToString() != intel || Note(kept)["sha256"]?.ToString() != goodSha) problems.Add($"the download's record doesn't name who signed the file: {Note(kept).ToJsonString()}");

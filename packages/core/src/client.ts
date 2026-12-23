@@ -129,6 +129,10 @@ export interface ChatMessage {
   worked?: number;
   pending?: boolean;
   error?: boolean;
+  /** The person pressed Stop before the answer was finished. */
+  stopped?: boolean;
+  /** When it was asked, or when Rig started answering (ms). Older chats have none. */
+  at?: number;
   /**
    * The server's signed note on this answer: whether it, or an answer before it, read outside text.
    * Sent back with the history. An answer of Rig's without a valid one counts as having read outside text.
@@ -180,7 +184,8 @@ export type ChatEvent =
    * One thing Rig is doing now, in plain words, like "Looking at your drivers". `brief`: only worth showing while Rig works.
    * Apps from before this ignore it.
    */
-  | { type: "activity"; text: string; brief?: true }
+  /** `was`: how the step that said so went, in its place ("Switching “Night light”…" becomes "Switched “Night light”…, Off to On"). */
+  | { type: "activity"; text: string; brief?: true; was?: string }
   | { type: "sources"; sources: Source[] }
   /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it; at `firmwareStep` when steps before it come first. `systemRestore`: they roll back with System Restore, so the app offers to open it. `links`: makers' pages Rig read for them. `shareReport`: they post a report, so the app offers Share a report. */
   | { type: "steps"; steps: string[]; firmwareSetup?: true; firmwareStep?: number; systemRestore?: true; links?: MakerLink[]; shareReport?: true }
@@ -316,6 +321,8 @@ export interface RigClient {
    * none is copying. Read beside the running step, not through the helper, which is busy with it. Missing on the website.
    */
   stepProgress?(machineId: string): Promise<StepProgress | null>;
+  /** Desktop and demo: stops a download that's running, which then keeps nothing. A folder move goes on. Missing on the website. */
+  cancelStep?(machineId: string): Promise<void>;
   /**
    * Desktop and demo: Windows Update's list of waiting, hidden and recent updates, read by the helper on its own thread.
    * `start` begins a read ("local": what Windows found at its own last check; "online": asks Microsoft, as Check now does)
