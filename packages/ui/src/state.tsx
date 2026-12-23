@@ -799,8 +799,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         return;
       }
       ai?.dropHeld();
-      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), ...(context.length ? { context } : {}), ...(files.length ? { attachments: files } : {}) };
-      const reply: ChatMessage = { id: uid(), from: "rig", text: "", pending: true };
+      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), at: Date.now(), ...(context.length ? { context } : {}), ...(files.length ? { attachments: files } : {}) };
+      const reply: ChatMessage = { id: uid(), from: "rig", text: "", pending: true, at: Date.now() };
       const history = [...dataNow.current.chat.filter((m) => !m.error && !drop.includes(m.id)), mine];
       setData((d) => ({ ...d, chat: [...d.chat.filter((m) => !drop.includes(m.id)), mine, reply], answering: true }));
       chatAbort.current?.abort();

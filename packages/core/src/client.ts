@@ -128,6 +128,10 @@ export interface ChatMessage {
   worked?: number;
   pending?: boolean;
   error?: boolean;
+  /** The person pressed Stop before the answer was finished. */
+  stopped?: boolean;
+  /** When it was asked, or when Rig started answering (ms). Older chats have none. */
+  at?: number;
   /**
    * The server's signed note on this answer: whether it, or an answer before it, read outside text.
    * Sent back with the history. An answer of Rig's without a valid one counts as having read outside text.

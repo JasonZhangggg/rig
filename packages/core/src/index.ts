@@ -149,6 +149,7 @@ export * from "./slowLoud";
 export * from "./canItRun";
 export * from "./ai";
 export * from "./aiData";
+export * from "./chatNotes";
 export * from "./windowsSettings";
 export * from "./computer";
 export * from "./screenReplies";

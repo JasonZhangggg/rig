@@ -134,7 +134,7 @@ describe("working in app windows with your API key", () => {
     expect(of(computer.events, "text").map((e) => e.text).join("")).toBe("Done.");
 
     const plain = await driving([...Array.from({ length: 11 }, () => ({ tool: { name: "read_timeline", input: {} } })), { text: "Done." }]);
-    expect(plain.seen).toHaveLength(6);
+    expect(plain.seen).toHaveLength(10);
   });
 
   it("reads a window's controls and acts on one by its id, with plain activity lines", async () => {

@@ -16,7 +16,7 @@ export const SEAL = { clean: "device:clean", tainted: "device:tainted" } as cons
  * lost mark only makes the chat stricter.
  */
 export function historyTainted(messages: ChatRequest["messages"]): boolean {
-  return messages.some((m) => (m.from === "rig" && !!m.text?.trim() && m.seal !== SEAL.clean) || (m.from === "you" && cleanAttachments(m.attachments).length > 0));
+  return messages.some((m) => (m.from === "rig" && (!!m.text?.trim() || !!m.note) && m.seal !== SEAL.clean) || (m.from === "you" && cleanAttachments(m.attachments).length > 0));
 }
 
 /** The answer's context and turn, or why Rig can't answer about this PC, in plain words. */
