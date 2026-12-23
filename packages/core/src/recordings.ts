@@ -8,7 +8,7 @@
 import type { CustomInfo } from "./probes";
 import { describeChange, memoryTest } from "./changes";
 import { cpuTemp, gpuTemp } from "./health";
-import { gpuLoad, limitText, sameChip } from "./limits";
+import { gpuLoad, hotFrom, limitText, sameChip } from "./limits";
 import { findSensor, ramSensor, type Sensor, type Snapshot } from "./telemetry";
 import { cleanEventFacts } from "./logReads";
 
@@ -33,7 +33,11 @@ export interface RawEvent {
 }
 
 /** An event with what it means for the person. */
-export interface PCEvent extends RawEvent { kind: EventKind }
+export interface PCEvent extends RawEvent {
+  kind: EventKind;
+  /** Other events about the same thing, folded into this one (oneEach). */
+  also?: { t: number; source: string; id: number }[];
+}
 
 interface EventRule { kind: EventKind; source: RegExp; ids?: number[] }
 
@@ -66,6 +70,9 @@ const eventRules: EventRule[] = [
   { kind: "other", source: /^volsnap$/i },
   { kind: "disk", source: /^(disk|ntfs|volmgr|stornvme|storahci|nvme|microsoft-windows-ntfs)$/i },
   { kind: "power", source: /^microsoft-windows-kernel-general$/i, ids: [12, 13] },
+  // Windows' own word on sleep: going to sleep (42; 506 on PCs with Modern Standby) and waking (507, and Power-Troubleshooter 1, which says what woke it).
+  { kind: "power", source: /^(microsoft-windows-)?kernel-power$/i, ids: [42, 506, 507] },
+  { kind: "power", source: /^microsoft-windows-power-troubleshooter$/i, ids: [1] },
   { kind: "change", source: /^microsoft-windows-windowsupdateclient$/i, ids: [19, 20] },
   { kind: "change", source: /^(microsoft-windows-)?userpnp$/i, ids: [20001, 20003] },
   { kind: "change", source: /^msiinstaller$/i, ids: [11707, 1033, 1034] },
@@ -83,52 +90,101 @@ export function classifyEvent(e: Pick<RawEvent, "source" | "id"> & { message?: s
 export const MAX_EVENTS = 200;
 const MESSAGE_MAX = 300;
 
-/** Checks and labels events from the helper (or an upload): newest first, bounded, one row per repeat within a minute. */
+/** The app an event is about, by its file's name: its fact, or as Windows words the message. */
+export function appOf(e: Pick<RawEvent, "message" | "facts">): string | undefined {
+  if (e.facts?.app) return e.facts.app;
+  return /^(?:faulting application name:?|the program:?|application:)\s+(.+?\.exe|[^\s,]+)/i.exec(e.message)?.[1];
+}
+
+/** The app's name as a person knows it. Rig's own helper runs under file names nobody has seen. */
+export const appWord = (file: string) => (/^rig(helper|recorder)\w*(-[\w-]+)?\.exe$/i.test(file) ? "Rig's helper" : file);
+
+/** The service a Service Control Manager event is about: its fact, or as Windows words the message in English. */
+export const serviceOf = (e: Pick<RawEvent, "source" | "message" | "facts">): string | undefined =>
+  !/^service control manager$/i.test(e.source) ? undefined
+    : e.facts?.service ?? /^the start type of the (.+?) service was/i.exec(e.message)?.[1] ?? /service name:\s*(.+?)\s+service file name:/i.exec(e.message)?.[1] ?? /^the (.+?) service (?:terminated|failed|hung|did not)/i.exec(e.message)?.[1];
+
+/** A service's start type changed, or one was installed: Windows and apps do this all day, so it's no install of the person's. */
+export const isServiceChange = (e: Pick<RawEvent, "source" | "id">) => /^service control manager$/i.test(e.source) && (e.id === 7040 || e.id === 7045);
+
+/** What an event is about, so two apps that crash, or two services that change, in the same minute stay two. */
+const about = (e: RawEvent, kind: EventKind) => (serviceOf(e) ?? (kind === "crash" ? appOf(e) : kind === "change" ? e.message.slice(0, 160) || e.facts?.device || e.facts?.app : undefined))?.toLowerCase();
+
+/** With more than fits, what explains a problem is kept before the rest: a noisy app never pushes a shutdown out. */
+const keepFirst = (e: PCEvent) => (e.kind === "shutdown" || e.kind === "hardware" || e.kind === "disk" || e.kind === "driver" || (e.kind === "crash" && /bugcheck|systemerrorreporting/i.test(e.source)) ? 0 : e.kind === "crash" ? 1 : e.kind === "other" ? 3 : isServiceChange(e) || e.kind === "power" ? 4 : 2);
+
+/**
+ * Checks and labels events from the helper (or an upload): newest first, bounded, and each event once, however many
+ * reads or logs had it. A problem that repeats within a minute is one row; an update, an install or a service is always its own.
+ */
 export function cleanEvents(raw: unknown, max = MAX_EVENTS): PCEvent[] {
   if (!Array.isArray(raw)) return [];
   const out: PCEvent[] = [];
-  const seen = new Set<string>();
+  const at = new Map<string, { about?: string; i: number }[]>();
   const levels: EventLevel[] = ["critical", "error", "warning", "info"];
-  for (const e of [...raw].sort((a, b) => (b?.t ?? 0) - (a?.t ?? 0)) as Partial<RawEvent>[]) {
+  for (const e of [...raw].sort((a, b) => (b?.t ?? 0) - (a?.t ?? 0)) as Partial<PCEvent>[]) {
     if (!e || typeof e.t !== "number" || !Number.isFinite(e.t) || typeof e.source !== "string" || typeof e.id !== "number") continue;
-    const key = `${e.source}|${e.id}|${Math.floor(e.t / 60_000)}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
     const source = e.source.slice(0, 80);
     const facts = cleanEventFacts(e.facts);
-    out.push({
+    const kind = classifyEvent({ source, id: e.id, message: String(e.message ?? "") });
+    const also = Array.isArray(e.also) ? e.also.filter((a) => a && Number.isFinite(a.t) && Number.isFinite(a.id) && typeof a.source === "string").slice(0, 6).map((a) => ({ t: Math.round(a.t), source: a.source.slice(0, 80), id: Math.round(a.id) })) : [];
+    const one: PCEvent = {
       t: Math.round(e.t), log: e.log === "Application" ? "Application" : "System", source, id: Math.round(e.id),
       level: levels.includes(e.level as EventLevel) ? e.level as EventLevel : "error",
       message: String(e.message ?? "").replace(/\s+/g, " ").trim().slice(0, MESSAGE_MAX),
-      kind: classifyEvent({ source, id: e.id, message: String(e.message ?? "") }),
-      ...(facts && { facts }),
-    });
-    if (out.length >= max) break;
+      kind,
+      ...(facts && { facts }), ...(also.length > 0 && { also }),
+    };
+    const what = about(one, kind), key = `${e.source}|${e.id}|${Math.floor(e.t / 60_000)}`;
+    const near = at.get(key) ?? at.set(key, []).get(key)!;
+    // The very same event from another read or log, which may carry facts or words this one lacks; or a problem repeating.
+    const had = near.find((x) => (out[x.i].t === one.t ? x.about === what || !x.about || !what : kind !== "change" && x.about === what));
+    if (had) {
+      const kept = out[had.i];
+      if (kept.t === one.t) out[had.i] = { ...kept, message: kept.message || one.message, ...(kept.facts || facts ? { facts: { ...facts, ...kept.facts } } : {}) };
+      had.about ??= what;
+      continue;
+    }
+    near.push({ about: what, i: out.length });
+    out.push(one);
   }
-  return out;
+  if (out.length <= max) return out;
+  return out.map((e, i) => [keepFirst(e), i, e] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, max).map(([, , e]) => e).sort((a, b) => b.t - a.t);
 }
 
 /** A short plain-words title for an event. */
 export function eventTitle(e: PCEvent): string {
-  const app = /^(?:faulting application name|the program):?\s+([^\s,]+)/i.exec(e.message)?.[1];
+  const file = appOf(e), app = file && appWord(file);
+  // "Steam Client Service" is said without its last word, as Rig says "service" after it.
+  const named = serviceOf(e)?.replace(/\s+service$/i, "");
   switch (e.kind) {
     case "crash": return /bugcheck|systemerrorreporting/i.test(e.source) ? "Windows crashed (blue screen)" : app ? `${app} ${/hang/i.test(e.source) ? "stopped responding" : "crashed"}` : "An app crashed";
     case "driver": return "The graphics driver stopped and recovered";
     case "hardware": return e.level === "warning" ? "A hardware error was corrected" : "Hardware reported an error";
-    case "shutdown": return /^rig recorder$/i.test(e.source) ? "Windows stopped suddenly" : "Turned off without shutting down";
+    case "shutdown": return "Turned off without shutting down";
     case "disk": return "A drive reported a problem";
     case "power": return powerTitle(e);
     case "change": {
       if (/^msiinstaller$/i.test(e.source) && e.id === 1034) return "An app was removed";
       if (/windowsupdateclient/i.test(e.source) && e.id === 20) return "A Windows update didn't install";
-      if (/^service control manager$/i.test(e.source)) return e.id === 7040 ? "A service's start type changed" : "A service was installed";
+      if (isServiceChange(e)) return e.id === 7040 ? (named ? `The ${named} service's start type changed` : "A service's start type changed") : named ? `The ${named} service was installed` : "A service was installed";
       const c = describeChange(e);
       return c ? `Installed ${c.what}` : "Something was installed";
     }
     default:
+      if (named) return `The ${named} service ${[7000, 7009, 7001].includes(e.id) ? "didn't start" : [7023, 7024, 7031, 7034].includes(e.id) ? "stopped unexpectedly" : "reported a problem"}`;
       if (/^volsnap$/i.test(e.source)) return e.id === 36 || e.id === 35 ? "Restore point space ran out" : "Windows reported a restore point problem";
       return `${e.source} reported ${e.level === "warning" ? "a warning" : "an error"}`;
   }
+}
+
+/** What an event says beyond its title: Windows' own words, or, for one read without them, its values. */
+export function eventSays(e: PCEvent): string {
+  if (e.message) return e.message;
+  const f = e.facts ?? {};
+  if (f.was && f.now) return `It was set to ${f.was} and is now ${f.now}.`;
+  if (f.wakeSource) return `What woke it: ${f.wakeSource.replace(/^device\s*-\s*/i, "")}.`;
+  return f.file ? `Its program is ${f.file}.` : "";
 }
 
 function powerTitle(e: PCEvent): string {
@@ -136,6 +192,8 @@ function powerTitle(e: PCEvent): string {
     const t: Record<number, string> = { [RIG_EVENT.sleep]: "Went to sleep", [RIG_EVENT.wake]: "Woke up", [RIG_EVENT.plugged]: "Plugged in", [RIG_EVENT.battery]: "Unplugged, running on battery" };
     return t[e.id] ?? "Power changed";
   }
+  if (/power-troubleshooter$/i.test(e.source) || (/kernel-power$/i.test(e.source) && e.id === 507)) return "Woke up";
+  if (/kernel-power$/i.test(e.source)) return "Went to sleep";
   if (e.id === 12) return "Windows started";
   if (e.id === 13) return "Windows shut down";
   // User32 1074: "The process C:\...\app.exe (PC) has initiated the restart of computer PC on behalf of user ..."
@@ -398,8 +456,6 @@ export function sampleFrom(snap: Snapshot, capture: readonly CaptureKind[], top?
 
 // ----- What a recording shows -----
 
-/** A part counts as running hot within this many degrees of its safe limit. */
-export const RECORD_HOT_MARGIN = 6;
 /** Heat has to last this long to be worth a mention. */
 export const SUSTAINED_MS = 2 * 60_000;
 /** The processor or memory has to stay this full, this long. */
@@ -471,8 +527,8 @@ function around(s: RecordingSample | null, limits: Limits): string {
   for (const part of ["gpu", "cpu"] as const) {
     const t = s[part], load = s[`${part}Load`], limit = limits[part];
     if (t == null && load == null) continue;
-    const hot = t != null && limit != null && t >= limit - RECORD_HOT_MARGIN;
-    bits.push(`the ${partNames[part]} was ${[t != null ? `at ${t}°C${hot ? `, close to ${limitPhrase(limits, part)}` : ""}` : "", load != null ? `${t != null ? "and " : "at "}${load}% load` : ""].filter(Boolean).join(" ")}`);
+    const hot = t != null && t >= hotFrom(limit, limits[`${part}Guess`]);
+    bits.push(`the ${partNames[part]} was ${[t != null ? `at ${t}°C${hot ? `, ${limits[`${part}Guess`] ? "well past" : "close to"} ${limitPhrase(limits, part)}` : ""}` : "", load != null ? `${t != null ? "and " : "at "}${load}% load` : ""].filter(Boolean).join(" ")}`);
   }
   if (s.mem != null && s.mem >= PINNED_PERCENT) bits.push(`memory was ${s.mem}% full`);
   const top = s.top?.[0];
@@ -495,7 +551,7 @@ export function summarise(r: Pick<Recording, "samples" | "events" | "intervalMs"
   for (const part of ["gpu", "cpu"] as const) {
     const limit = limits[part];
     if (limit == null) continue;
-    for (const run of stretches(samples, r.intervalMs, (s) => s[part] != null && s[part]! >= limit - RECORD_HOT_MARGIN)) {
+    for (const run of stretches(samples, r.intervalMs, (s) => s[part] != null && s[part]! >= hotFrom(limit, limits[`${part}Guess`]))) {
       const from = run[0].t, to = run[run.length - 1].t;
       if (to - from < SUSTAINED_MS) continue;
       const lo = Math.min(...run.map((s) => s[part]!)), hi = Math.max(...run.map((s) => s[part]!));

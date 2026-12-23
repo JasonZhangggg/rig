@@ -8,10 +8,13 @@
 import type { Change } from "./client";
 import { describeChange } from "./changes";
 import { gameLibrary } from "./games";
-import { HOT_MARGIN, highest, median, tempSubject, values, type InsightContext, type TempSubject, type UtcOffset } from "./insights";
+import { asPlayed } from "./history";
+import { gameRuns, highest, median, playWeek, playWeekFrom, tempSubject, values, type InsightContext, type TempSubject, type UtcOffset, hotAt } from "./insights";
+import { HOT_MARGIN } from "./limits";
 import { HISTORY_WINDOW_MS, type HistoryPoint } from "./model";
 import { limitText } from "./limits";
 import { machineWord } from "./machineWord";
+import { oneEach, stopNote } from "./oneEach";
 import { eventTitle, type PCEvent, type RecordingInfo } from "./recordings";
 
 const MIN = 60_000;
@@ -68,6 +71,8 @@ export interface WeekStory {
   subject: TempSubject;
   /** The subject's safe limit and the line above which it's close to it, °C. */
   limit: number;
+  /** The limit is only usual for parts like it, so nothing counts as close to it. */
+  limitGuess?: boolean;
   hotLine: number;
   /** Local midnight that starts the week (six days before today), and now. */
   from: number;
@@ -143,13 +148,16 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
   // Figures.
   const restNow = rest(week), restBefore = rest(lastWeek);
   const games = gameLibrary(week, ctx);
-  const gamesBefore = lastWeek.length ? gameLibrary(lastWeek, { ...ctx, now: from - 1 }) : null;
+  // Hours played are counted from 6 AM, as Home and the Games page count the week's.
+  const playFrom = playWeekFrom(ctx), playBefore = playFrom - 7 * DAY;
+  const played = (pts: readonly HistoryPoint[], now: number) => gameRuns(pts.map(asPlayed), now).reduce((n, r) => n + (r.to - r.from) / HOUR, 0);
+  const playedBefore = lastWeek.length ? played(past.filter((p) => p.t >= playBefore && p.t < playFrom), playFrom) : null;
   const hottest = highest(values(week, read)), hottestBefore = highest(values(lastWeek, read));
   const risen = restNow != null && restBefore != null && restNow - restBefore >= RESTING_RISE;
   const figures = {
     resting: { now: restNow, before: restBefore, look: risen },
-    played: { now: week.length ? games.hours : null, before: gamesBefore ? gamesBefore.hours : null, look: false },
-    hottest: { now: hottest, before: hottestBefore, look: hottest != null && hottest >= hotLine },
+    played: { now: week.length ? played(playWeek(past, ctx), to) : null, before: playedBefore, look: false },
+    hottest: { now: hottest, before: hottestBefore, look: week.some((p) => hotAt(p, subject, ctx)) },
   };
 
   // Marks: hot sessions, then what Windows logged, then the changes Rig made.
@@ -163,7 +171,7 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
   const limitAt = limitText(limit, subject, ctx.limits[`${subject}Guess`]);
   const limitWords = (v: number) => (v > limit ? `${v - limit}° over ${limitAt}` : v === limit ? `right at ${limitAt}` : `${limit - v}° under ${limitAt}`);
   const recordingAt = (t: number) => input.recordings?.find((r) => !r.id.startsWith("bg-d-") && !r.custom && r.startedAt != null && r.startedAt <= t && t <= (r.finishedAt ?? r.endsAt ?? r.startedAt))?.id;
-  const events = (input.events ?? []).filter((e) => e.t >= from && e.t <= to);
+  const events = oneEach(input.events ?? []).filter((e) => e.t >= from && e.t <= to);
   const resets = (input.events ?? []).filter((e) => e.kind === "driver");
   const merged = new Set<PCEvent>();
 
@@ -206,7 +214,7 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
       const title = eventTitle(e).replace(/\.exe\b/i, "");
       marks.push({ t: e.t, kind: "crash", look: false, logged: true, label: title, title, detail: then || "Windows logged it.", recordingId });
     } else if (e.kind === "shutdown") {
-      marks.push({ t: e.t, kind: "shutdown", look: true, logged: true, label: "Turned off", title: eventTitle(e), detail: then || "Windows logged it when it started again.", recordingId });
+      marks.push({ t: e.t, kind: "shutdown", look: true, logged: true, label: "Turned off", title: eventTitle(e), detail: [stopNote(e), then].filter(Boolean).join(" ") || "Windows logged it when it started again.", recordingId });
     } else if (e.kind === "hardware" || e.kind === "disk") {
       marks.push({ t: e.t, kind: e.kind, look: e.level !== "warning", logged: true, label: e.kind === "disk" ? "Drive problem" : "Hardware error", title: eventTitle(e), detail: then || "Windows logged it.", recordingId });
     } else if (e.kind === "change") {
@@ -252,9 +260,9 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
     : { lead: since ? "Not quite normal so far:" : "Not quite a normal week:", rest: `${clauses.slice(0, 2).join(", ")}, and ${clauses.length - 2} more below` };
 
   return {
-    subject, limit, hotLine, from, to, days, headline, figures, marks, ...(since ? { since } : {}),
+    subject, limit, ...(ctx.limits[`${subject}Guess`] ? { limitGuess: true } : {}), hotLine, from, to, days, headline, figures, marks, ...(since ? { since } : {}),
     resting: days.map((d, i) => rest(week.filter((p) => p.t >= d && p.t < (days[i + 1] ?? to + 1)))),
-    points: week.map((p) => ({ t: p.t, v: read(p), game: p.game ?? null })),
+    points: week.map(asPlayed).map((p) => ({ t: p.t, v: read(p), game: p.game ?? null })),
   };
 }
 

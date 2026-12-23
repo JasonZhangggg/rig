@@ -93,7 +93,7 @@ describe("hover cards in Logs", () => {
     const parts = await screen.findByRole("region", { name: "Parts" });
     const row = within(parts).getAllByRole("button").find((b) => b.textContent!.startsWith("Graphics card"))!;
     mouse(row.querySelector(".pbp-track")!);
-    expect(text()).toMatch(/^Graphics cardNow\d+°CLowest to highest\d+°C( to \d+°C)?Usual this week\d+°C to \d+°CSlows down at\d+°C$/);
+    expect(text()).toMatch(/^Graphics cardNow\d+°CLowest to highest\d+°C( to \d+°C)?Its usual while you play\d+°C to \d+°CMade for up to\d+°C$/);
     leave(row.querySelector(".pbp-track")!);
     expect(card()).toBeNull();
   });
@@ -111,7 +111,7 @@ describe("hover cards in Logs", () => {
       const bar = table.querySelector(".ln-track > span");
       expect(bar).not.toBeNull();
       mouse(bar!);
-      expect(text()).toMatch(/^.+(Slows down at\d+°C|Range\d+°C to \d+°C)/);
+      expect(text()).toMatch(/^.+((Slows down at|Made for up to)\d+°C|Range\d+°C to \d+°C)/);
     } finally {
       window.matchMedia = mm;
     }

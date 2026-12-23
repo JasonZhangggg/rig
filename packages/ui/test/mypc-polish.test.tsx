@@ -207,22 +207,22 @@ describe("The heat line under a part's sentence", () => {
     expect(names).toEqual(expect.arrayContaining(["week's hottest", "in games", "at rest", "89°C limit"]));
   });
 
-  it("folds away on the Heat tab, which draws it big, leaving no empty room and no Tab stop", async () => {
+  it("fades on the Heat tab, which draws it big, and keeps its room, so the tabs stay under the pointer", async () => {
     await openCpu();
     fireEvent.click(screen.getByRole("tab", { name: "Heat" }));
     const line = document.querySelector(".part-lede .part-hl")!;
     expect(line.classList.contains("is-off")).toBe(true);
     expect(line.querySelector(".hl")!.getAttribute("tabindex")).toBe("-1");
-    // Folded to nothing, where it used to keep a 40 px hole above the tabs.
-    expect(ruled("pages/pc.css", ".part-hl.is-off", "grid-template-rows")).toBe("0fr");
-    expect(ruled("pages/pc.css", ".part-hl.is-off", "height")).toBeUndefined();
+    // Folded, it took 62 px with it and moved the tab row up as Heat was pressed, and down again on the next tab.
+    expect(ruled("pages/pc.css", ".part-hl.is-off", "visibility")).toBe("hidden");
+    expect(ruled("pages/pc.css", ".part-hl.is-off", "grid-template-rows")).toBeUndefined();
   });
 });
 
 describe("Renaming the PC", () => {
   it("can be pressed: Customize sits above the tab row, which is drawn after it", () => {
     // The tab row is positioned and comes after Customize (order: 1), so without a z-index it covers the button.
-    expect(ruled("pages/pc.css", ".pc-head .pc-views", "order")).toBe("1");
+    expect(ruled("pages/pc.css", ".pc-head.page-head.has-tabs > .pc-views", "order")).toBe("1");
     expect(Number(ruled("pages/pc.css", ".pc-head > .pc-customize", "z-index"))).toBeGreaterThan(0);
   });
 

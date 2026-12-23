@@ -9,6 +9,8 @@
 //! Protocol: one JSON object per line.
 //!   app → helper  {"id": 1, "method": "snapshot", "params": null}
 //!   helper → app  {"id": 1, "result": {...}}  or  {"id": 1, "error": {"message": "..."}}
+//! An answer with "leaving": true is the helper's last: it quits by itself so a fresh one can read a graphics card whose
+//! driver was updated (Sensors.cs), and the next call starts that one, never through Windows' prompt.
 //!
 //! Keeping it private: the app creates the pipe under a random name, allows
 //! one connection only, and checks that the process that connected is the
@@ -74,6 +76,8 @@ pub struct Conn<S> {
     timeouts: u32,
     /// Whether the helper has answered a call yet. One that stops before its first answer refused the app.
     pub answered: bool,
+    /// The helper said its last answer was the last one: it has quit to be started afresh.
+    pub leaving: bool,
 }
 
 /// Timed-out calls in a row before the helper counts as stuck and is started again.
@@ -84,7 +88,7 @@ const MAX_TIMEOUTS: u32 = 3;
 impl<S: AsyncRead + AsyncWrite> Conn<S> {
     pub fn new(stream: S) -> Self {
         let (r, w) = tokio::io::split(stream);
-        Self { reader: BufReader::new(r), writer: w, next_id: 1, timeouts: 0, answered: false }
+        Self { reader: BufReader::new(r), writer: w, next_id: 1, timeouts: 0, answered: false, leaving: false }
     }
 
     pub async fn call(&mut self, method: &str, params: Value) -> Result<Value, CallError> {
@@ -118,6 +122,7 @@ impl<S: AsyncRead + AsyncWrite> Conn<S> {
         };
         self.timeouts = 0;
         self.answered = true;
+        self.leaving = msg.get("leaving").and_then(Value::as_bool) == Some(true);
         if let Some(err) = msg.get("error") {
             let text = err.get("message").and_then(Value::as_str).unwrap_or("Rig's helper couldn't do that.");
             return Err(CallError::Remote(text.to_string()));
@@ -129,13 +134,16 @@ impl<S: AsyncRead + AsyncWrite> Conn<S> {
 /// The helper connection, started on first use and restarted if it breaks.
 #[derive(Default)]
 pub struct Helper {
-    /// The connection, and whether the helper on it was started by the installer's task.
+    /// The connection, whether the helper on it was started by the installer's task, and its process id.
     #[cfg(windows)]
-    conn: Mutex<Option<(Conn<tokio::net::windows::named_pipe::NamedPipeServer>, bool)>>,
+    conn: Mutex<Option<(Conn<tokio::net::windows::named_pipe::NamedPipeServer>, bool, u32)>>,
     /// Set when a helper the task started stopped before it answered (it wouldn't serve this Rig.exe): from then on,
     /// until Rig closes, the helper starts through Windows' prompt, so Rig doesn't start the task over and over.
     #[cfg(windows)]
     skip_task: std::sync::atomic::AtomicBool,
+    /// Set while the helper is being replaced by a fresh one, which nobody pressed anything for: one more than the tries so far.
+    #[cfg(windows)]
+    replacing: std::sync::atomic::AtomicU32,
     #[cfg(not(windows))]
     _conn: Mutex<()>,
 }
@@ -155,36 +163,64 @@ impl Helper {
         if guard.is_none() {
             let t = std::time::Instant::now();
             log::info!("helper: starting it");
-            let use_task = !self.skip_task.load(std::sync::atomic::Ordering::Relaxed);
-            match win::launch(use_task).await {
-                Ok((pipe, from_task)) => {
+            let replacing = self.replacing.load(std::sync::atomic::Ordering::Relaxed);
+            match win::launch(how_to_start(self.skip_task.load(std::sync::atomic::Ordering::Relaxed), replacing)).await {
+                Ok((pipe, from_task, pid)) => {
                     log::info!("helper: connected in {} ms", t.elapsed().as_millis());
-                    *guard = Some((Conn::new(pipe), from_task));
+                    *guard = Some((Conn::new(pipe), from_task, pid));
                 }
                 Err(e) => {
+                    self.still_replacing();
                     log::error!("helper: couldn't start after {} ms: {e}", t.elapsed().as_millis());
                     return Err(e);
                 }
             }
         }
         let t = std::time::Instant::now();
-        let (conn, from_task) = guard.as_mut().unwrap();
+        let (conn, from_task, pid) = guard.as_mut().unwrap();
+        if brings_forward(method) {
+            win::let_forward(*pid);
+        }
         let result = conn.call(method, params).await;
         log_call(method, waited, t.elapsed(), &result);
+        if conn.leaving {
+            log::info!("helper: it quit so a fresh one can read the graphics card, started on the next call");
+            self.replacing.store(1, std::sync::atomic::Ordering::Relaxed);
+            *guard = None;
+            return result.map_err(|e| match e { CallError::Remote(m) | CallError::Broken(m) => m });
+        }
         match result {
-            Ok(v) => Ok(v),
+            Ok(v) => {
+                // Only an answer ends the replacing: a fresh helper that stops before one mustn't bring up the prompt either.
+                self.replacing.store(0, std::sync::atomic::Ordering::Relaxed);
+                Ok(v)
+            }
             Err(CallError::Remote(m)) => Err(m),
             Err(CallError::Broken(m)) => {
                 if give_up_on_task(*from_task, conn.answered) {
                     log::warn!("helper: the task's helper stopped before answering, so Windows asks from now on");
                     self.skip_task.store(true, std::sync::atomic::Ordering::Relaxed);
                 }
+                self.still_replacing();
                 log::warn!("helper: connection dropped, it starts again on the next call");
                 *guard = None;
                 Err(m)
             }
         }
     }
+
+    /// Counts a try at replacing the helper that failed, when it's being replaced.
+    #[cfg(windows)]
+    fn still_replacing(&self) {
+        let _ = self.replacing.fetch_update(std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed, |n| (n > 0).then_some(n + 1));
+    }
+}
+
+/// Whether a call may bring the window it acts in to the front. Windows lets only the program in front do that, or one it
+/// names: Rig is in front while the person presses Allow on a step's card, so it names the helper for that one step.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn brings_forward(method: &str) -> bool {
+    method == "screen.act"
 }
 
 /// One line per helper call. Calls run every few seconds, so only slow or failed ones reach the log file;
@@ -228,6 +264,35 @@ fn give_up_on_task(from_task: bool, answered: bool) -> bool {
     from_task && !answered
 }
 
+/// How to start the helper.
+#[cfg_attr(not(windows), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Start {
+    /// The installer's task, then Windows' prompt when there's no task.
+    TaskThenPrompt,
+    /// Windows' prompt: the task's helper won't serve this Rig.
+    Prompt,
+    /// The task alone: nobody pressed anything, so a prompt would come from nowhere.
+    TaskOnly,
+    /// Without admin rights and without asking. Rig then says how to get every reading back.
+    Limited,
+}
+
+/// Tries at the task alone before the helper runs without admin rights.
+#[cfg_attr(not(windows), allow(dead_code))]
+const REPLACE_TRIES: u32 = 3;
+
+/// `replacing`: 0, or while a helper that quit by itself is being replaced, one more than the tries that failed.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn how_to_start(skip_task: bool, replacing: u32) -> Start {
+    match (replacing, skip_task) {
+        (0, false) => Start::TaskThenPrompt,
+        (0, true) => Start::Prompt,
+        (n, false) if n <= REPLACE_TRIES => Start::TaskOnly,
+        _ => Start::Limited,
+    }
+}
+
 /// Whether the process that connected to the pipe is Rig's helper: the one the app started itself, or the task's copy
 /// (only admins can put a program there).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -265,7 +330,7 @@ mod win {
     use windows_sys::Win32::UI::Shell::{
         FOLDERID_ProgramFiles, SHGetKnownFolderPath, ShellExecuteExW, KF_FLAG_DEFAULT, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, SW_HIDE};
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -341,6 +406,14 @@ mod win {
         }
     }
 
+    /// Lets the helper bring a window to the front once, until the person next types or clicks somewhere else. When Rig
+    /// isn't in front Windows ignores this, and the helper leaves the window where it is.
+    pub(crate) fn let_forward(pid: u32) {
+        unsafe {
+            AllowSetForegroundWindow(pid);
+        }
+    }
+
     /// The program a process runs, as a full path, or None when Windows won't say.
     pub(crate) fn image_of(pid: u32) -> Option<String> {
         unsafe {
@@ -384,14 +457,24 @@ mod win {
         match ran {
             Some(super::TASK_STARTED) => true,
             Some(code) => {
-                log::info!("helper: no task to start it without a prompt (answer {code}), so Windows asks");
+                log::info!("helper: no task to start it without a prompt (answer {code})");
                 false
             }
             None => {
-                log::warn!("helper: the task didn't answer, so Windows asks");
+                log::warn!("helper: the task didn't answer");
                 false
             }
         }
+    }
+
+    /// Starts the helper without admin rights: some sensors are missing then, and Rig shows a card saying how to turn them on.
+    fn start_limited(exe: &str, name: &str, parent: &str) -> Result<u32, String> {
+        Ok(std::process::Command::new(exe)
+            .args(["--pipe", name, "--parent", parent, "--limited"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("Rig couldn't start its helper. {e}"))?
+            .id())
     }
 
     /// Starts the helper through Windows' prompt, or without admin rights when the person says No. Returns its process id.
@@ -402,22 +485,15 @@ mod win {
                 log::info!("helper: running with admin rights (process {pid})");
                 Ok(pid)
             }
-            // Said No to the prompt: run without admin rights. Some sensors will be missing,
-            // and Rig shows a card explaining how to turn them on.
             None => {
                 log::warn!("helper: no admin rights (No at the prompt, or it couldn't show), so it runs limited");
-                Ok(std::process::Command::new(exe)
-                    .args(["--pipe", name, "--parent", parent, "--limited"])
-                    .creation_flags(CREATE_NO_WINDOW)
-                    .spawn()
-                    .map_err(|e| format!("Rig couldn't start its helper. {e}"))?
-                    .id())
+                start_limited(exe, name, parent)
             }
         }
     }
 
-    /// Starts the helper and waits for it on a fresh pipe. Answers the pipe and whether the task started the helper.
-    pub async fn launch(use_task: bool) -> Result<(NamedPipeServer, bool), String> {
+    /// Starts the helper and waits for it on a fresh pipe. Answers the pipe, whether the task started the helper, and its process id.
+    pub async fn launch(how: super::Start) -> Result<(NamedPipeServer, bool, u32), String> {
         let token: String = (0..32).map(|_| format!("{:x}", rand::random::<u8>() & 0xf)).collect();
         let name = format!(r"\\.\pipe\rig-helper-{token}");
         let server = ServerOptions::new()
@@ -437,11 +513,17 @@ mod win {
         let parent = std::process::id().to_string();
         let task_exe = task_exe();
 
-        // The installer's task first: admin rights with no prompt. Then Windows' prompt, as before.
+        // The installer's task first: admin rights with no prompt. Then Windows' prompt, unless nobody asked for anything.
         let mut started = None;
+        let use_task = matches!(how, super::Start::TaskThenPrompt | super::Start::TaskOnly);
         let mut from_task = use_task && task_exe.is_some() && start_task(&exe, &name, &parent).await;
         if from_task {
             log::info!("helper: started by Rig's task, with no prompt");
+        } else if how == super::Start::TaskOnly {
+            return Err("Rig's helper is starting again.".to_string());
+        } else if how == super::Start::Limited {
+            log::warn!("helper: Rig's task didn't start it again, so it runs without admin rights until Rig restarts");
+            started = Some(start_limited(&exe, &name, &parent)?);
         } else {
             started = Some(start_prompted(&exe, &name, &parent)?);
         }
@@ -449,6 +531,7 @@ mod win {
         let wait = if from_task { super::TASK_CONNECT } else { Duration::from_secs(30) };
         match tokio::time::timeout(wait, server.connect()).await {
             Ok(r) => r.map_err(|e| e.to_string())?,
+            Err(_) if how == super::Start::TaskOnly => return Err("Rig's helper is starting again.".to_string()),
             Err(_) if from_task => {
                 log::warn!("helper: the task's helper didn't connect in {} s, so Windows asks", wait.as_secs());
                 from_task = false;
@@ -468,7 +551,7 @@ mod win {
             return Err("Something other than Rig's helper connected, so Rig closed the channel.".into());
         }
         // Late to connect, the task's helper may still be the one that did.
-        Ok((server, from_task || started != Some(client)))
+        Ok((server, from_task || started != Some(client), client))
     }
 }
 
@@ -538,6 +621,14 @@ mod tests {
     }
 
     #[test]
+    fn only_an_act_brings_its_window_forward() {
+        assert!(brings_forward("screen.act"));
+        for m in ["screen.classify", "screen.shot", "screen.open", "step.apply", "snapshot"] {
+            assert!(!brings_forward(m), "{m}");
+        }
+    }
+
+    #[test]
     fn only_slow_or_failed_calls_reach_the_log_file() {
         let ms = Duration::from_millis;
         let ok: Result<Value, CallError> = Ok(Value::Null);
@@ -583,6 +674,39 @@ mod tests {
         c.call("hello", Value::Null).await.ok().unwrap();
         assert!(c.answered);
         assert!(!give_up_on_task(true, c.answered));
+    }
+
+    #[tokio::test]
+    async fn a_helper_that_leaves_says_so_with_its_last_answer() {
+        let (a, b) = duplex(4096);
+        tokio::spawn(async move {
+            let (r, mut w) = tokio::io::split(b);
+            let mut lines = BufReader::new(r).lines();
+            for extra in ["", ", \"leaving\": true"] {
+                let req: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+                w.write_all(format!("{{\"id\": {}, \"result\": {{\"at\": 1}}{extra}}}\n", req["id"]).as_bytes()).await.unwrap();
+            }
+        });
+        let mut c = Conn::new(a);
+        c.call("snapshot", Value::Null).await.ok().unwrap();
+        assert!(!c.leaving);
+        // The reading it gave as it left still counts.
+        assert_eq!(c.call("snapshot", Value::Null).await.ok().unwrap()["at"], 1);
+        assert!(c.leaving);
+    }
+
+    #[test]
+    fn replacing_the_helper_never_brings_up_windows_prompt() {
+        assert_eq!(how_to_start(false, 0), Start::TaskThenPrompt);
+        assert_eq!(how_to_start(true, 0), Start::Prompt);
+        for tries in 1..10 {
+            for skip in [false, true] {
+                assert!(matches!(how_to_start(skip, tries), Start::TaskOnly | Start::Limited), "{skip} {tries}");
+            }
+        }
+        // It doesn't wait for a task that's gone forever.
+        assert_eq!(how_to_start(false, 1), Start::TaskOnly);
+        assert_eq!(how_to_start(false, 1 + REPLACE_TRIES), Start::Limited);
     }
 
     #[tokio::test]

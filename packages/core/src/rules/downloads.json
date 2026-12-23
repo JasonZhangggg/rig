@@ -1,0 +1,55 @@
+{
+  "version": 2,
+  "about": [
+    "What Rig's download step may fetch and keep, shared by the server, the app (packages/core/src/download.ts) and the helper (helper/RigHelper/Download.cs, embedded). Nothing here comes from a chat.",
+    "`hosts`: the only host names Rig downloads from or links to, compared whole and in lower case: makers' own sites and their own download servers. A redirect is followed only to another of these. Add one only when it is the maker's own.",
+    "`signers`: the names on the signatures Rig accepts, compared whole, ignoring case. A program, installer, driver or catalog signed by anyone else is deleted.",
+    "`folder`: where every download is kept, as folder\\host\\file. Rig picks the file's name from the address; a chat never does.",
+    "`maxBytes`: the largest file kept. `kinds`: the endings a download's name may have.",
+    "`unpack`: a .zip is unpacked beside itself. At most `files` entries and `bytes` in all. A name ending in one of `signed`, or any file that starts like a Windows program, must carry a signature from `signers`. Names ending in one of `skipped` are scripts and shortcuts, which can't be checked, so they stay inside the zip.",
+    "`installers`: the runInstaller step starts a file Rig downloaded, and nothing else: a download's own file, or a file Rig unpacked from its zip, ending in one of `kinds`, still the exact bytes Rig kept (its SHA-256 in the download's record in the helper's admin-only store) and carrying its own embedded signature from `signers`, from the same signer as when Rig downloaded it. The helper copies it into a folder only admins can change, checks the copy, and starts it with no arguments (msiexec /i for a .msi) behind Windows' permission prompt, waiting at most `minutes`. It is a red card like any other, so a chat that read outside text is offered it with the reason on the card; prefer it to a command that runs the file, which Rig can't vouch for."
+  ],
+  "hosts": [
+    "www.msi.com", "download.msi.com",
+    "www.intel.com", "downloadmirror.intel.com", "downloadcenter.intel.com",
+    "www.nvidia.com", "us.download.nvidia.com", "international.download.nvidia.com",
+    "www.amd.com", "drivers.amd.com",
+    "www.asus.com", "dlcdnets.asus.com",
+    "www.gigabyte.com", "download.gigabyte.com",
+    "www.asrock.com", "download.asrock.com",
+    "support.lenovo.com", "download.lenovo.com",
+    "www.dell.com", "dl.dell.com",
+    "support.hp.com", "ftp.hp.com",
+    "www.realtek.com",
+    "www.microsoft.com", "support.microsoft.com", "download.microsoft.com", "catalog.update.microsoft.com"
+  ],
+  "signers": [
+    "Intel Corporation",
+    "Micro-Star International CO., LTD.",
+    "NVIDIA Corporation",
+    "Advanced Micro Devices, Inc.",
+    "ASUSTeK COMPUTER INC.",
+    "GIGA-BYTE TECHNOLOGY CO., LTD.",
+    "ASRock Incorporation",
+    "Realtek Semiconductor Corp.",
+    "Dell Inc",
+    "HP Inc.",
+    "Lenovo",
+    "Microsoft Corporation",
+    "Microsoft Windows",
+    "Microsoft Windows Hardware Compatibility Publisher"
+  ],
+  "folder": "C:\\Rig\\Downloads",
+  "maxBytes": 1610612736,
+  "kinds": [".zip", ".exe", ".msi", ".cab"],
+  "unpack": {
+    "files": 5000,
+    "bytes": 4294967296,
+    "signed": [".exe", ".msi", ".msp", ".sys", ".dll", ".cat", ".cab", ".scr", ".com", ".cpl", ".ocx"],
+    "skipped": [".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".hta", ".lnk", ".pif", ".reg", ".url", ".jar", ".py", ".sh"]
+  },
+  "installers": {
+    "kinds": [".exe", ".msi"],
+    "minutes": 30
+  }
+}

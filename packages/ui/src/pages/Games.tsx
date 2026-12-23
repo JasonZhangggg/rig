@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { gameLibrary, insightContext, type Game, type HistoryPoint, type StillPC } from "@rig/core";
-import { useActions, useHistoryRead, useStillPC, useUI } from "../state";
-import { goBack, replaceHash } from "../nav";
+import { gameLibrary, insightContext, playWeek, type Game, type HistoryPoint, type Range, type StillPC } from "@rig/core";
+import { useActions, useStillPC, useUI } from "../state";
+import { ReadFailed, readValue, useHistoryRead, useRead } from "../reads";
+import { goBack, replaceHash, useKept } from "../nav";
 import { Detail } from "./games/Detail";
 import { Library, type GameSort } from "./games/Library";
 import { RecentSessions } from "./games/Summary";
 import { partName } from "./games/words";
 import { LogsHead } from "./logs/Head";
-import { LoadFailed } from "./logs/LoadFailed";
 import { CAN_RUN_ASK } from "../components/CanItRun";
 import { Loading, useArrive } from "../components/Loading";
+import { GameReady } from "./games/GameReady";
 
 /** A game's name as its address has it: "Cyberpunk 2077" is "cyberpunk-2077". */
 export const gameSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "game";
@@ -18,24 +19,23 @@ type GameRange = "7d" | "30d";
 const rangeWords: Record<GameRange, string> = { "7d": "this week", "30d": "this month" };
 
 /** The games in the history, in the viewer's local time. Null while history loads. */
-function useLibrary(pc: StillPC, points: HistoryPoint[] | null) {
+function useLibrary(pc: StillPC, points: HistoryPoint[] | null, range: Range | null) {
   // The PC object is replaced on every live reading, so the memo keys on the fields the library reads.
   const { kind } = pc;
-  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name;
-  return useMemo(() => (points ? gameLibrary(points, insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu } } })) : null), [points, kind, cpu, gpu, cpuName]);
+  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name, gpuGuess = pc.parts?.gpu?.limitGuess;
+  return useMemo(() => {
+    if (!points) return null;
+    const ctx = insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu, limitGuess: gpuGuess } } });
+    // The week is the one Home and Logs count: seven days, each from 6 AM.
+    return gameLibrary(range === "7d" ? playWeek(points, ctx) : points, ctx);
+  }, [points, range, kind, cpu, gpu, cpuName, gpuGuess]);
 }
 
 /** Frame rates and settings Rig has measured, looked up by game name. */
 function useTuning() {
   const { client } = useActions();
-  const pc = useStillPC();
-  const [games, setGames] = useState<Map<string, Game>>(new Map());
-  useEffect(() => {
-    let live = true;
-    const keep = (list: Game[]) => live && setGames(new Map(list.filter((g) => g.now || g.settings.length).map((g) => [g.name.toLowerCase(), g])));
-    client.games(pc.id).then(keep).catch(() => keep([]));
-    return () => { live = false; };
-  }, [client, pc.id]);
+  const list = readValue(useRead<Game[]>("games", (id) => client.games(id), { onChange: false }));
+  const games = useMemo(() => new Map((list ?? []).filter((g) => g.now || g.settings.length).map((g) => [g.name.toLowerCase(), g])), [list]);
   return (name: string) => games.get(name.toLowerCase());
 }
 
@@ -43,13 +43,13 @@ export function Games() {
   const { ask, set } = useActions();
   const pc = useStillPC();
   const ui = useUI();
-  const [range, setRange] = useState<GameRange>("7d");
+  const [range, setRange] = useKept<GameRange>("games.range", "7d");
   // The open game is in the address ("#games/cyberpunk-2077"), so Back goes to the list where it was.
   const open = ui.route === "games" ? ui.sub : null;
-  const [sort, setSort] = useState<GameSort>("played");
+  const [sort, setSort] = useKept<GameSort>("games.sort", "played");
   const read = useHistoryRead(range);
-  const points = read.points;
-  const library = useLibrary(pc, points);
+  const points = read.points, failed = read.read.state === "failed";
+  const library = useLibrary(pc, points, read.range);
   const tuning = useTuning();
   // Until a new range arrives the last one stays on screen, under its own name, so the heading never names numbers
   // that aren't the ones shown.
@@ -71,8 +71,8 @@ export function Games() {
   // A game's address that isn't in the week, as a bookmark or a link from the month: the month is tried once, then the
   // list says Rig hasn't seen it and the address goes back to the list.
   const [widened, setWidened] = useState<string | null>(null);
-  const settled = library != null && fresh && !read.failed;
-  const arrive = useArrive(library == null && !read.failed);
+  const settled = library != null && fresh && !failed;
+  const arrive = useArrive(library == null && !failed);
   useEffect(() => {
     if (!open || !settled) return;
     if (game) { setWidened(open); return; }
@@ -94,8 +94,10 @@ export function Games() {
           {library != null && !library.games.length && seg}
         </div>
       )} />
+      <GameReady />
       {unseen && <p className="callout" role="status">{range === "30d" ? "Rig hasn't seen that game in the last 30 days." : "Rig didn't see that game this week. Month shows the last 30 days."}</p>}
-      {read.failed ? <LoadFailed what="your games" onRetry={read.retry} /> : library == null ? <Loading rows={4} shape="game">Loading your games…</Loading> : library.games.length ? (
+      {!failed && <ReadFailed read={read.read} what="your games" />}
+      {failed ? <ReadFailed read={read.read} what="your games" chart /> : library == null ? <Loading rows={4} shape="game">Loading your games…</Loading> : library.games.length ? (
         <>
           <Library className={arrive} library={library} when={when} range={seg} sort={sort} onSort={setSort} tuned={(name) => !!tuning(name)} onOpen={show}>
             <RecentSessions library={library} onOpen={show} />

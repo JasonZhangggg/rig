@@ -24,11 +24,11 @@ describe("backups and recovery", () => {
     expect(recoveryRows(sec(), drives, now).map((r) => [r.title, r.line, r.state, r.chip])).toEqual([
       ["Restore points", "Newest Dec 9. System Protection on for C:", "ok", undefined],
       ["Drive encryption", "On for C:. The recovery key is saved to your Microsoft account.", "ok", undefined],
-      ["If a drive died", "512 GB of your files on C: and 64 GB on D:", "ok", undefined],
+      ["If a drive died", "512 GB of your files on C: and 64 GB on D:", "part", undefined],
     ]);
     expect(row(sec(), "restore").why).toBe("Windows keeps 3 restore points, so a bad driver or update can be rolled back.");
     expect(row(sec(), "encryption").why).toMatch(/D: isn't encrypted\.$/);
-    expect(row(sec(), "drive").why).toBe("Windows, apps and games can be put back. OneDrive keeps Desktop, Documents and Pictures, so those come back too. Other files would be gone.");
+    expect(row(sec(), "drive").why).toBe("Windows, apps and games can be put back. OneDrive keeps Desktop, Documents and Pictures. Your other folders have no copy anywhere else.");
   });
 
   it("never says something is fine that wasn't read", () => {
@@ -79,7 +79,7 @@ describe("backups and recovery", () => {
   });
 
   it("says what a dead drive would cost with no backup, or with File History", () => {
-    expect(row(sec(recovery(), { oneDrive: [] }), "drive")).toMatchObject({ state: "none", why: "Windows, apps and games can be put back, but nothing Rig saw keeps a copy of your files, so they'd be gone." });
+    expect(row(sec(recovery(), { oneDrive: [] }), "drive")).toMatchObject({ state: "none", why: "Windows, apps and games can be put back. If this drive failed, your files would be gone. Rig didn't see File History, OneDrive or a system image." });
     expect(row(sec(recovery(), { fileHistoryAt: now - 2 * DAY, oneDrive: [] }), "drive").why).toMatch(/File History copied your files 2 days ago, so you'd lose only what changed since\./);
     // A copy from late last night is yesterday's, by the calendar, even under 24 hours ago.
     const lateLastNight = new Date(now).setHours(0, 0, 0, 0) - 30 * 60_000;
@@ -99,9 +99,10 @@ describe("backups and recovery", () => {
     const pcs = await new DemoClient().machines();
     const of = (id: string) => pcs.find((p) => p.id === id)!;
     const rows = (id: string) => recoveryRows(of(id).security, of(id).drives, Date.now(), of(id).kind);
-    expect(rows("demo-atlas").map((r) => r.state)).toEqual(["ok", "ok", "ok"]);
+    // Atlas backs nothing up, so a dead drive would take its files with it.
+    expect(rows("demo-atlas").map((r) => r.state)).toEqual(["ok", "ok", "none"]);
     expect(rows("demo-atlas")[1].line).toBe("On for C:. The recovery key is saved to your Microsoft account.");
     expect(rows("demo-pebble").map((r) => r.state)).toEqual(["ok", "ok", "ok"]);
-    expect(rows("demo-comet").map((r) => [r.state, r.chip])).toEqual([["look", "Off"], ["ok", undefined], ["ok", undefined]]);
+    expect(rows("demo-comet").map((r) => [r.state, r.chip])).toEqual([["look", "Off"], ["ok", undefined], ["part", undefined]]);
   });
 });

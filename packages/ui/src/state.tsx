@@ -2,11 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { AppLink, RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
 import { aiStore, type AiLink } from "./ai/store";
-import { goBack, startNav } from "./nav";
+import { goBack, keptTab, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState } from "@rig/core";
+import { APP_OPENED, planActions, type PlanAct } from "./planActions";
+import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
 
-export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "devices", "test", "web", "signin", "settings"];
+export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "windows", "upgrades", "games", "history", "logs", "recorded", "events", "running", "manuals", "safety", "devices", "sleep", "apps", "test", "web", "signin", "settings"];
 
 /** What the app around the screens can do beyond the client. The desktop app passes these; the website passes none. */
 export interface AppHost {
@@ -103,8 +104,12 @@ export interface UI {
   palette: boolean;
   /** The "Is it my PC or my internet?" check is open (components/NetCheck.tsx). */
   netCheck: boolean;
+  /** Share a report is open (components/ShareReport.tsx). */
+  shareReport: boolean;
   /** "Why is it slow or loud?" is open (components/SlowLoud.tsx). */
   slowLoud: boolean;
+  /** The app whose row Right now opens, by its key, when a cause in Slow or loud pointed at it. */
+  runningApp: string | null;
   /** "Can it run a game?" is open, with the game it was opened for ("" for none yet) (components/CanItRun.tsx). */
   canRun: string | null;
   /** The startup apps dialog is open. */
@@ -124,6 +129,8 @@ export interface UI {
   eventAt: { t: number; source: string; id: number } | null;
   /** The change Changes opens next. Taken once Changes opens. */
   changeAt: string | null;
+  /** The device the Drivers section on the Devices tab shows first and scrolls to, from a blue screen's likely cause. Taken once it opens. */
+  driverAt: string | null;
   /** The recording open on the Logs page. */
   recordingId: string | null;
   /** Temperatures on screen, saved on this device. */
@@ -135,6 +142,10 @@ export interface Data {
   pcs: PC[];
   pc: PC | null;
   changes: Change[];
+  /** Whether `changes` has been read, so an empty list isn't taken for a PC nothing was changed on. */
+  changesRead: "reading" | "read" | "failed";
+  /** Goes up each time a change is made or undone on the PC, whether or not the list could be read: what pages read from it is out of date. */
+  changed: number;
   chat: ChatMessage[];
   /** The PC the chat on screen is about, which a new PC's first draw can be ahead of. */
   chatFor: string | null;
@@ -153,10 +164,14 @@ export interface Data {
   claude: Record<string, Proposal>;
   /** The restart into firmware setup offered on the board's BIOS tab, kept here so leaving the tab keeps its Cancel. */
   biosRestart: RestartState;
+  /** The restart into Windows' recovery options offered on the Safety tab, kept here for the same reason. */
+  recoveryRestart: RestartState;
 }
 
 /** The key firmwareRestart takes for the BIOS tab's own restart, in place of a chat message's id. */
 export const BIOS_TAB = "bios-tab";
+/** The key firmwareRestart takes for the Safety tab's restart into recovery options: the restartToRecovery op. */
+export const RECOVERY_TAB = "recovery-tab";
 
 /** A live reading of the whole PC: its main readings as a history point, and every sensor's value by id. */
 export type LivePoint = HistoryPoint & { vals: Record<string, number> };
@@ -194,6 +209,9 @@ const browserChats = (): ChatStore => kvChats({
   // Throws when the browser is full, so a chat it couldn't keep isn't listed as kept.
   set: async (k, v) => { if (v == null) storage.remove(`rig.${k}`); else localStorage.setItem(`rig.${k}`, JSON.stringify(v)); },
 });
+
+/** The list of changes, read again after something was done. It isn't compared with the last one: a client may hand back the same objects, changed. */
+const withChanges = (d: Data, changes: Change[]): Data => ({ ...d, changes, changesRead: "read", changed: d.changed + 1 });
 
 /**
  * What you've seen of one PC's changes, kept on this device: the newest change there was when you last opened Changes,
@@ -251,7 +269,8 @@ export interface Ctx {
    * chat for it first, the way a finding does, so it isn't added to an unrelated one.
    * `about` is what the person was looking at, by Rig's own ids: it rides with the question and shows as chips over it.
    */
-  ask: (q: string, opts?: { fresh?: boolean; about?: AskContext[] }) => void;
+  /** `attachments`: pictures and files the person attached in the message box, read there once. */
+  ask: (q: string, opts?: { fresh?: boolean; about?: AskContext[]; attachments?: Attachment[] }) => void;
   /** Stops the answer Rig is writing. What it wrote so far stays, and the next question can go at once. */
   stopAnswer: () => void;
   /** Asks a failed answer's question again, in place of the question and the failed answer. Does nothing while Rig is answering. */
@@ -272,7 +291,9 @@ export interface Ctx {
   commandStep: (proposalId: string, index: number, act: "read" | "apply" | "undo" | "forceUndo") => Promise<void>;
   /** The person approved a script Rig proposed. Runs as admin only after Windows' own prompt. Never called by the chat. */
   approveScript: (messageId: string) => Promise<void>;
-  /** The button under firmware setup steps, or on the board's BIOS tab (BIOS_TAB): read, restart in a minute (after Windows' own prompt), or cancel that restart. Takes nothing from the chat. */
+  /** The one way a plan card reads, applies, checks, goes on after the restart or undoes its steps. Each change step still goes the way it would alone. */
+  plan: (messageId: string, act: PlanAct) => Promise<void>;
+  /** The button under firmware setup steps, on the board's BIOS tab (BIOS_TAB), or the Safety tab's restart into recovery options (RECOVERY_TAB): read, restart in a minute (after Windows' own prompt), or cancel that restart. Takes nothing from the chat. */
   firmwareRestart: (messageId: string, act: "read" | "apply" | "cancel" | "reset") => Promise<void>;
   declineScript: (messageId: string) => void;
   toggleChange: (id: string) => Promise<void>;
@@ -386,6 +407,8 @@ export function keepUnchanged<T>(prev: unknown, next: T): T {
     return (out.length === prev.length && out.every((x, i) => x === prev[i]) ? prev : out) as T;
   }
   if (Array.isArray(prev)) return next;
+  // A Map or a Set keeps what's in it out of reach of its keys, so two of them would always look the same.
+  if (Object.getPrototypeOf(next) !== Object.prototype) return next;
   const p = prev as Record<string, unknown>, n = next as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   let same = Object.keys(p).length === Object.keys(n).length;
@@ -417,48 +440,6 @@ export function useTempText() {
   return useCallback((text: string) => tempsInText(text, unit), [unit]);
 }
 
-/** A history read: the points, the range they're for, and whether the read failed, with a way to try again. */
-export interface HistoryRead {
-  /** Null while the PC's first range loads; empty when there is none or it couldn't be read. */
-  points: HistoryPoint[] | null;
-  /** The range the points are for, which lags the one asked for until the new one arrives. */
-  range: Range | null;
-  /** The last read failed, so an empty list means "couldn't read", not "nothing recorded". */
-  failed: boolean;
-  retry: () => void;
-}
-
-/**
- * The on-screen PC's recorded history over a range, and whether it could be read. Moving to another range keeps the
- * last one on screen until the new one arrives, so nothing blinks out; `range` says which one is showing.
- */
-export function useHistoryRead(range: Range): HistoryRead {
-  const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id);
-  const [got, setGot] = useState<{ pc: string; range: Range; points: HistoryPoint[]; failed: boolean } | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let live = true;
-    client.history(pcId, range)
-      .then((p) => live && setGot({ pc: pcId, range, points: p, failed: false }))
-      .catch(() => live && setGot({ pc: pcId, range, points: [], failed: true }));
-    return () => { live = false; };
-  }, [client, pcId, range, attempt]);
-  // Trying again shows "Loading" until the read is back.
-  const retry = useCallback(() => { setGot(null); setAttempt((n) => n + 1); }, []);
-  const mine = got?.pc === pcId ? got : null;
-  return { points: mine?.points ?? null, range: mine?.range ?? null, failed: !!mine?.failed, retry };
-}
-
-/**
- * The on-screen PC's recorded history over a range. Null while the PC's first range loads, empty when there is none or it
- * couldn't be read (useHistoryRead tells the two apart). Moving to another range keeps the last one on screen until the
- * new one arrives, so nothing blinks out.
- */
-export function useHistory(range: Range): HistoryPoint[] | null {
-  return useHistoryRead(range).points;
-}
-
 /** What shows before a PC is on screen: still reading, no PCs, or the list couldn't be read (with a way to try again). */
 export type Pending = "loading" | "empty" | "error";
 
@@ -472,10 +453,10 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     route: routeFromHash(), sub: subFromHash(), selected: partFromHash(),
     pcId: storage.get("rig.pc"),
     exploded: false, tab: "live", shopCat: null, range: "7d",
-    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, asked: 0, recordingId: recordingFromHash(),
+    review: null, toast: null, palette: false, slowLoud: false, runningApp: null, netCheck: false, shareReport: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, driverAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, asked: 0, recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
-  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {} });
+  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], changesRead: "reading", changed: 0, chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {}, recoveryRestart: {} });
   const [loaded, setLoaded] = useState(false);
   /** Why the first read failed or stalled, or null while it hasn't. */
   const [failed, setFailed] = useState<string | null>(null);
@@ -521,7 +502,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     storage.set("rig.pc", ui.pcId);
     const id = ui.pcId;
     firstRead.current = null;
-    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], recordings: [], unseenChanges: 0, live: [], biosRestart: {} }));
+    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], changesRead: "reading", chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
     setUI((u) => ({ ...u, recordingId: null }));
     const stop = client.watch(id, (next) => setData((d) => {
       const pc = keepUnchanged(d.pc?.id === next.id ? d.pc : null, next);
@@ -532,8 +513,31 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const stopRecordings = client.watchRecordings(id, (recordings) => setData((d) => ({ ...d, recordings })));
     let live = true;
     chatStore.list(id).then((chats) => { if (live) setData((d) => ({ ...d, chats })); }).catch(() => {});
-    client.changes(id).then((changes) => { if (!live) return; firstRead.current = { list: changes, known: new Set(changes.map((c) => c.id)) }; setData((d) => ({ ...d, changes })); }).catch(() => {});
+    client.changes(id).then((changes) => { if (!live) return; firstRead.current = { list: changes, known: new Set(changes.map((c) => c.id)) }; setData((d) => ({ ...d, changes, changesRead: "read" })); }).catch(() => { if (live) setData((d) => ({ ...d, changesRead: "failed" })); });
     return () => { live = false; stop(); stopRecordings(); };
+  }, [client, chatStore, ui.pcId]);
+
+  // A plan that restarted the PC goes on once Windows has started again: the chat opens at it, and the plan card goes on
+  // from where it stopped. Only the newest few chats are looked at, from the store the desktop keeps them in.
+  useEffect(() => {
+    if (!ui.pcId || !client.bootedAt || !client.caps.applyChanges) return;
+    const id = ui.pcId;
+    let live = true;
+    void (async () => {
+      const list = await chatStore.list(id).catch(() => []);
+      for (const c of list.slice(0, 5)) {
+        const saved = await chatStore.get(id, c.id).catch(() => null);
+        const waiting = saved?.messages.find((x) => x.plan?.status === "restarting")?.plan;
+        if (!saved || !waiting) continue;
+        const booted = await client.bootedAt!(id).catch(() => null);
+        if (!live || !resumeDue(waiting, booted, APP_OPENED)) return;
+        savedChat.current = saved.messages;
+        setData((d) => (d.chatFor !== id || d.answering ? d : { ...d, chat: saved.messages, chatId: saved.id }));
+        if (!uiNow.current.askPanel && location.hash !== "#chat") location.hash = "chat";
+        return;
+      }
+    })();
+    return () => { live = false; };
   }, [client, chatStore, ui.pcId]);
 
   // The Changes badge counts only what you haven't seen, and opening Changes clears it.
@@ -566,10 +570,10 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   useEffect(() => {
     const on = (e: HashChangeEvent) => {
       const part = partFromHash();
-      // A part's address picks it; going from a part's address to "#pc", as Back does, goes back to the list.
+      // A part's address picks it, on the tab that was open there if this is Back to it; going from a part's address to "#pc", as Back does, goes back to the list.
       const route = routeFromHash();
       // The Ask page is the panel's chat at full size, so going there puts the panel away.
-      set({ route, sub: subFromHash(), recordingId: recordingFromHash(), ...(route === "chat" ? { askPanel: false } : {}), ...(part ? { selected: part } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
+      set({ route, sub: subFromHash(), recordingId: recordingFromHash(), ...(route === "chat" ? { askPanel: false } : {}), ...(part ? { selected: part, ...(keptTab(part) != null ? { tab: keptTab(part) } : {}) } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
@@ -652,12 +656,19 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   // The chat on screen is saved each time it settles: after an answer, and when a card on it changes. Not while Rig is
   // still answering, and not a chat that was just opened as it was saved.
   const savedChat = useRef<ChatMessage[] | null>(null);
+  /** What was saved last, as text: a chat rebuilt with the same words and cards isn't saved again. */
+  const savedText = useRef("");
   /** Saving failed once already, so the person has been told. */
   const saveFailed = useRef(false);
   useEffect(() => {
     const { chat, chatFor, answering } = data;
     if (!chatFor || answering || !chat.length || chat === savedChat.current || chat.some((m) => m.pending)) return;
     savedChat.current = chat;
+    // A card's change made while another update is drawn can come back as a new list with the same contents on each
+    // draw; saving it again would set the list of chats again, draw again, and never settle.
+    const text = `${chatFor}|${data.chatId ?? ""}|${JSON.stringify(chat)}`;
+    if (text === savedText.current) return;
+    savedText.current = text;
     const id = data.chatId ?? chat[0].id;
     const now = new Date().toISOString();
     const summary: ChatSummary = { id, machineId: chatFor, title: chatTitle(chat), startedAt: data.chats.find((c) => c.id === id)?.startedAt ?? now, updatedAt: now };
@@ -722,9 +733,49 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const patchScript = (messageId: string, patch: Partial<NonNullable<ChatMessage["script"]>>, home = homeNow()) =>
       patchChat(home, (m) => (m.id === messageId && m.script ? { ...m, script: { ...m.script, ...patch } } : m));
 
+    /**
+     * A card from Rig's own chat makes its green steps by itself, in order, when the person picked Auto: the gate reads
+     * the mode from the store at each step and judges Rig's own verdict, never anything the AI says. It stops at the
+     * first step that asks, and when the helper's read finds a different tier than the card's.
+     */
+    const autoApply = (arrived: Proposal, messageId: string) => once(`auto:${arrived.id}`, async () => {
+      const gate = client.computer;
+      if (!gate || arrived.by !== "chat" || !client.caps.applyChanges || !client.previewStep || !client.applyStep) return;
+      const home = homeNow();
+      const now = () => proposalOf(arrived.id)?.p ?? arrived;
+      const who = { by: arrived.by, tainted: !!arrived.tainted };
+      for (const [index, asked] of arrived.steps.entries()) {
+        if (asked.kind === "fix") return;
+        const step = helperStep(asked);
+        if (typeof step === "string") return;
+        const card = checkStep(step, { tainted: who.tainted, looks: arrived.looks });
+        if (card.status === "refused" || !(await gate.changeRuns(card, who))) return;
+        let made = false;
+        await once(`command:${arrived.id}:${index}`, async () => {
+          const at = <T,>(list: (T | null | undefined)[] | undefined, v: T | null) => arrived.steps.map((_, i) => (i === index ? v : list?.[i] ?? null));
+          const free = () => now().status !== "declined" && !now().outcomes?.[index];
+          if (!free()) return;
+          try {
+            const preview = await client.previewStep!(pcId, step, who.tainted);
+            patchProposal(arrived.id, (q) => ({ previews: at(q.previews, preview), outcomes: at(q.outcomes, null) }), home);
+            if (preview.outcome !== "ready" || preview.verdict.tier !== card.tier || !(await gate.changeRuns(preview.verdict, who)) || !free()) return;
+            const apply = await client.applyStep!(pcId, preview.nonce, { title: stepHeadline(asked, preview.verdict.commands, arrived.looks, machineWord(pcOf().kind)), why: arrived.why, by: "rig", from: { proposalId: arrived.id, messageId } });
+            patchProposal(arrived.id, (q) => ({ outcomes: at(q.outcomes, { apply, auto: true }) }), home);
+            const changes = await client.changes(pcId);
+            setData((d) => withChanges(d, changes));
+            made = apply.outcome === "applied";
+          } catch (e) {
+            fail(`Rig couldn't make this change. ${e instanceof Error ? e.message : ""} Try again, and if it keeps happening, restart Rig.`.replace(/\s+/g, " ").trim());
+          }
+        });
+        if (!made) return;
+      }
+    });
+
     /** Sends a question, first taking `drop` (a failed question and its answer) out of the chat, or starting a fresh chat. */
-    const send = (q: string, drop: string[] = [], fresh = false, about?: AskContext[]) => {
-      if (!q.trim() || dataNow.current.answering) return;
+    const send = (q: string, drop: string[] = [], fresh = false, about?: AskContext[], attached?: Attachment[]) => {
+      const files = cleanAttachments(attached);
+      if ((!q.trim() && !files.length) || dataNow.current.answering) return;
       const held = heldAbout.current;
       heldAbout.current = null;
       const context = cleanAskContext(about ?? (held?.q === q.trim() ? held.about : undefined));
@@ -741,12 +792,14 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }
       // Rig's AI isn't set up, or runs in the person's Claude app: Ask shows how, with the question kept for them.
       if (ai?.askBlock()) {
+        // A question with pictures or files stays in the message box with them, for once Rig's AI is set up.
+        if (files.length) return;
         ai.hold(q.trim());
         if (context.length) heldAbout.current = { q: q.trim(), about: context };
         return;
       }
       ai?.dropHeld();
-      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), ...(context.length ? { context } : {}) };
+      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), ...(context.length ? { context } : {}), ...(files.length ? { attachments: files } : {}) };
       const reply: ChatMessage = { id: uid(), from: "rig", text: "", pending: true };
       const history = [...dataNow.current.chat.filter((m) => !m.error && !drop.includes(m.id)), mine];
       setData((d) => ({ ...d, chat: [...d.chat.filter((m) => !drop.includes(m.id)), mine, reply], answering: true }));
@@ -759,12 +812,18 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (e.type === "text") edit((m) => ({ ...m, text: m.text + e.text }));
         else if (e.type === "activity") edit((m) => ({ ...m, activity: [...(m.activity ?? []), { text: e.text, at: m.text.length, ...(e.brief ? { brief: true as const } : {}) }].slice(-30) }));
         else if (e.type === "sources") edit((m) => ({ ...m, sources: [...(m.sources ?? []), ...e.sources] }));
-        else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true, ...(e.firmwareStep ? { firmwareStep: e.firmwareStep } : {}) } : {}), ...(e.systemRestore ? { systemRestore: true } : {}) }));
-        else if (e.type === "proposal") edit((m) => ({ ...m, proposal: e.proposal }));
+        else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true, ...(e.firmwareStep ? { firmwareStep: e.firmwareStep } : {}) } : {}), ...(e.systemRestore ? { systemRestore: true } : {}), ...(e.links?.length ? { links: e.links } : {}), ...(e.shareReport ? { shareReport: true } : {}) }));
+        else if (e.type === "proposal") {
+          edit((m) => ({ ...m, proposal: e.proposal }));
+          if (!ab.signal.aborted) void autoApply(e.proposal, reply.id);
+        }
+        else if (e.type === "plan") edit((m) => ({ ...m, plan: e.plan }));
         else if (e.type === "recording") edit((m) => ({ ...m, recording: e.request }));
         else if (e.type === "test") edit((m) => ({ ...m, test: e.request }));
         else if (e.type === "probe") edit((m) => ({ ...m, probe: e.op === "add" ? { op: "add", id: e.probe.id, label: e.probe.label, error: e.error } : { op: "remove", id: e.id, error: e.error } }));
         else if (e.type === "script") edit((m) => ({ ...m, script: { probe: e.probe, status: "waiting" } }));
+        else if (e.type === "watch") edit((m) => ({ ...m, watch: { id: e.watch.id, label: e.watch.label, mode: e.watch.mode, ...(e.error ? { error: e.error } : {}) } }));
+        else if (e.type === "adminRead") edit((m) => ({ ...m, adminReads: [...(m.adminReads ?? []).filter((a) => a.id !== e.ask.id), e.ask] }));
         else if (e.type === "seal") edit((m) => ({ ...m, seal: e.seal }));
         else if (e.type === "error") edit((m) => ({ ...m, error: true, text: m.text || e.message }));
       }, ab.signal)
@@ -786,7 +845,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       go: (r) => { if (!(r === "settings" && location.hash.startsWith("#settings/"))) location.hash = r; },
       pickPC: (id) => set({ pcId: id, selected: null }),
 
-      ask: (q, opts) => send(q, [], opts?.fresh, opts?.about),
+      ask: (q, opts) => send(q, [], opts?.fresh, opts?.about, opts?.attachments),
 
       stopAnswer: () => {
         if (!dataNow.current.answering) return;
@@ -800,7 +859,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const at = chat.findIndex((m) => m.id === messageId);
         const question = chat.slice(0, at).reverse().find((m) => m.from === "you");
         if (at < 0 || !chat[at].error || !question) return;
-        send(question.text, [question.id, messageId], false, question.context);
+        send(question.text, [question.id, messageId], false, question.context, question.attachments);
       },
 
       clearChat: () => { if (!dataNow.current.answering) setData((d) => ({ ...d, chat: [], chatId: null })); },
@@ -848,7 +907,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         try {
           const from = r.proposalId ? { proposalId: r.proposalId, messageId: proposalOf(r.proposalId)?.messageId } : undefined;
           const change = await client.apply(pcId, r.steps, { title: r.title, why: r.why, by: r.by, from });
-          setData((d) => ({ ...d, changes: [change, ...d.changes.filter((c) => c.id !== change.id)] }));
+          setData((d) => ({ ...d, changes: [change, ...d.changes.filter((c) => c.id !== change.id)], changed: d.changed + 1 }));
           if (r.proposalId) patchProposal(r.proposalId, { status: "applied", changeId: change.id }, home);
           // The change is made: every sheet it came through closes, and the toast says so where the person started, with Undo.
           set({ review: null, startupApps: false });
@@ -924,7 +983,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
             keep({ ...was, undo: await client.undoStep(pcId, was.apply.undo.id, true) });
           } else return;
           const changes = await client.changes(pcId);
-          setData((d) => ({ ...d, changes }));
+          setData((d) => withChanges(d, changes));
         } catch (e) {
           const what = act === "read" ? "read the current settings" : act === "apply" ? "make this change" : "undo this";
           fail(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""} Try again, and if it keeps happening, restart Rig.`.replace(/\s+/g, " ").trim());
@@ -932,32 +991,49 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }),
 
       firmwareRestart: (messageId, act) => once(`restart:${messageId}`, async () => {
-        const tab = messageId === BIOS_TAB;
+        const recovery = messageId === RECOVERY_TAB;
+        const tab = messageId === BIOS_TAB || recovery;
         const m = tab ? null : dataNow.current.chat.find((x) => x.id === messageId);
         if (!tab && !m?.firmwareSetup) return;
-        if (!client.caps.applyChanges || !client.previewStep || !client.applyStep || !client.undoStep) { toast(`Rig can restart into BIOS setup only in the Rig app on ${pcOf().name}.`); return; }
-        const was = (tab ? dataNow.current.biosRestart : m?.restart) ?? {};
+        const into = recovery ? "recovery options" : "BIOS setup";
+        if (!client.caps.applyChanges || !client.previewStep || !client.applyStep || !client.undoStep) { toast(`Rig can restart into ${into} only in the Rig app on ${pcOf().name}.`); return; }
+        const was = (recovery ? dataNow.current.recoveryRestart : tab ? dataNow.current.biosRestart : m?.restart) ?? {};
         const home = homeNow();
-        const keep = (restart: RestartState) => tab
-          ? setData((d) => ({ ...d, biosRestart: restart }))
-          : patchChat(home, (x) => (x.id === messageId ? { ...x, restart } : x));
+        const keep = (restart: RestartState) => recovery
+          ? setData((d) => ({ ...d, recoveryRestart: restart }))
+          : tab
+            ? setData((d) => ({ ...d, biosRestart: restart }))
+            : patchChat(home, (x) => (x.id === messageId ? { ...x, restart } : x));
         const applied = was.outcome?.apply.outcome === "applied";
         try {
           if (act === "reset" && !applied) keep({});
           // The op is only its name, so nothing the chat read can reach it.
-          else if (act === "read" && !applied) keep({ preview: await client.previewStep(pcId, { kind: "native", op: { name: "restartToFirmware" } }, false) });
+          else if (act === "read" && !applied) keep({ preview: await client.previewStep(pcId, { kind: "native", op: { name: recovery ? "restartToRecovery" : "restartToFirmware" } }, false) });
           else if (act === "apply" && was.preview?.outcome === "ready" && !applied) {
             if (stale(was.preview.expiresAt)) { keep({}); return; }
-            const apply = await client.applyStep(pcId, was.preview.nonce, { title: RESTART_WORDS.title, by: "rig" });
+            const apply = await client.applyStep(pcId, was.preview.nonce, { title: recovery ? RECOVERY_WORDS.title : RESTART_WORDS.title, by: recovery ? "you" : "rig" });
             keep({ ...was, outcome: { apply }, at: new Date().toISOString() });
           } else if (act === "cancel" && was.outcome?.apply.outcome === "applied" && was.outcome.undo?.outcome !== "undone") {
             keep({ ...was, outcome: { ...was.outcome, undo: await client.undoStep(pcId, was.outcome.apply.undo.id) } });
           } else return;
-          if (act === "apply" || act === "cancel") { const changes = await client.changes(pcId); setData((d) => ({ ...d, changes })); }
+          if (act === "apply" || act === "cancel") { const changes = await client.changes(pcId); setData((d) => withChanges(d, changes)); }
         } catch (e) {
-          const what = act === "read" ? "check whether it can restart into BIOS setup" : act === "apply" ? "set the restart" : "cancel the restart";
+          const what = act === "read" ? `check whether it can restart into ${into}` : act === "apply" ? "set the restart" : "cancel the restart";
           fail(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim());
         }
+      }),
+
+      plan: (messageId, a) => once(`plan:${messageId}:${a.kind}`, async () => {
+        const home = homeNow();
+        const onScreen = () => dataNow.current.chatFor === home.pc && chatOf(dataNow.current) === home.id;
+        await planActions({
+          client, pcId,
+          planOf: (id) => (onScreen() ? dataNow.current.chat.find((x) => x.id === id)?.plan : undefined),
+          patch: (id, f) => patchChat(home, (x) => (x.id === id && x.plan ? { ...x, plan: f(x.plan) } : x)),
+          toast, fail,
+          refreshChanges: async () => { const changes = await client.changes(pcId).catch(() => null); if (changes) setData((d) => withChanges(d, changes)); },
+          pcName: () => pcOf().name, pcKind: () => pcOf().kind,
+        })(messageId, a);
       }),
 
       declineProposal: (proposalId) => {
@@ -1000,7 +1076,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
             const changes = await client.changes(pcId);
             const by = new Map(replies);
             setData((d) => ({
-              ...d, changes,
+              ...withChanges(d, changes),
               chat: d.chat.map((m) => {
                 const q = m.proposal;
                 if (!q?.outcomes?.some((o) => o?.apply.outcome === "applied" && by.has(o.apply.undo.id))) return m;
@@ -1015,7 +1091,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         }
         try {
           const next = c.status === "applied" ? await client.undo(pcId, id) : await client.redo(pcId, id);
-          setData((d) => ({ ...d, changes: d.changes.map((x) => (x.id === id ? next : x)), chat: d.chat.map((m) => (m.proposal?.changeId === id ? { ...m, proposal: { ...m.proposal, status: next.status === "applied" ? "applied" : "waiting" } } : m)) }));
+          setData((d) => ({ ...d, changed: d.changed + 1, changes: d.changes.map((x) => (x.id === id ? next : x)), chat: d.chat.map((m) => (m.proposal?.changeId === id ? { ...m, proposal: { ...m.proposal, status: next.status === "applied" ? "applied" : "waiting" } } : m)) }));
           toast(next.status === "undone" ? `Undid “${c.title}”. Your ${machineWord(pcOf().kind)} is back to how it was before.` : `Redid “${c.title}”. The change is back on.`);
         } catch (e) {
           fail(`Couldn't ${c.status === "applied" ? "undo" : "redo"} that, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim());
@@ -1024,7 +1100,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
 
       refreshChanges: async () => {
         const changes = await client.changes(pcId).catch(() => null);
-        if (changes) setData((d) => ({ ...d, changes }));
+        setData((d) => (changes ? withChanges(d, changes) : { ...d, changed: d.changed + 1 }));
       },
 
       openReverts: async () => {
@@ -1032,7 +1108,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (!client.caps.applyChanges || !client.reverts || !before.some((c) => c.status === "applied" && c.applied.some((a) => "revert" in a && a.revert))) return [];
         const open = await client.reverts(pcId).catch(() => []);
         const changes = await client.changes(pcId);
-        if (changes.some((c, i) => c.status !== before[i]?.status) || changes.length !== before.length) setData((d) => ({ ...d, changes }));
+        if (changes.some((c, i) => c.status !== before[i]?.status) || changes.length !== before.length) setData((d) => withChanges(d, changes));
         return open;
       },
     };

@@ -8,6 +8,9 @@ import type { BootTime } from "./boot";
 
 export type PCKind = "tower" | "laptop";
 
+/** What NVIDIA's driver says of its card's limits. Each is left out when the card doesn't answer. */
+export interface CardLimits { maxC?: number | null; slowdownC?: number | null; powerW?: number | null; defaultPowerW?: number | null }
+
 export interface Inventory {
   machine: {
     /** Stable id for this PC, from the Windows machine GUID (hashed). */
@@ -19,7 +22,7 @@ export interface Inventory {
     os: { name: string; version: string; build: string };
   };
   cpu: { name: string; cores: number; threads: number; maxClockMhz?: number };
-  gpus: { name: string; vendor: "nvidia" | "amd" | "intel" | "other"; /** PCI subsystem vendor and id ("1da2", "e445"): the card's maker and its exact model. Missing from older helpers. */ subsysVendor?: string; subsysId?: string; vramMb?: number; driverVersion?: string; driverDate?: string; integrated: boolean; /** Its PCI Express link. Missing from older helpers and where Windows doesn't say. */ link?: PciLink }[];
+  gpus: { name: string; vendor: "nvidia" | "amd" | "intel" | "other"; /** PCI subsystem vendor and id ("1da2", "e445"): the card's maker and its exact model. Missing from older helpers. */ subsysVendor?: string; subsysId?: string; vramMb?: number; driverVersion?: string; /** The date the maker gave the driver, not the day it was installed. */ driverDate?: string; /** Windows runs it with its own basic driver, because the maker's isn't in. The version and date are left out then. Missing from older helpers. */ basicDriver?: boolean; /** Device Manager's problem code, when Windows can't run it. Missing when it works, and from older helpers. */ problem?: number; integrated: boolean; /** Its PCI Express link. Missing from older helpers and where Windows doesn't say. */ link?: PciLink; /** Whether it can schedule its own work, and does now, as Windows' graphics kernel says (GpuScheduling.cs). Missing from older helpers and where Windows doesn't say. */ scheduling?: { supported: boolean; on: boolean } | null; /** An NVIDIA card's own limits, from NVIDIA's driver (Nvml.cs): the hottest it's made to run, where it slows itself down, °C, and its power limit now against the one it comes with, W. Missing for other cards, from older helpers and where the driver doesn't say. */ limits?: CardLimits | null }[];
   board: { manufacturer: string; product: string; biosVersion: string; biosDate?: string };
   memory: {
     totalMb: number; slotsTotal?: number;
@@ -125,6 +128,8 @@ export interface StorageScan {
   at?: number;
   /** A scan is running now. */
   running: boolean;
+  /** Every installed game by name, from the launchers' own lists. Missing from an older helper, or until the next scan. */
+  games?: string[];
   volumes: {
     letter: string;
     fills: { kind: FillKind; gb: number; /** The biggest things in it (games by name, your folders), largest first, at most five. A game names the launcher that keeps it, where the helper knows. */ top?: { name: string; gb: number; launcher?: string }[] }[];
@@ -163,6 +168,8 @@ export interface Snapshot {
   elevated: boolean;
   /** PawnIO, the driver processor temperatures and board fans are read through. Missing from helpers before 0.1.2. */
   driver?: { installed: boolean; version?: string | null };
+  /** Changes when a graphics driver does, at most half a minute after. Only ever compared with the one before. Missing from older helpers. */
+  graphics?: string;
 }
 
 /** Settings Rig can read and change, read from the PC on request. */

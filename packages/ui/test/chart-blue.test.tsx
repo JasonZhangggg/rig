@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import postcss, { type Rule } from "postcss";
 import selectorParser from "postcss-selector-parser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -166,7 +166,7 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
   });
 
   // Each sitting's mark, named by its sentence: a calendar block holds its own, a dial's are in the order of its arcs.
-  // A calendar block is a wash of its game's colour with a solid edge: the wash says which game, the edge stands off the
+  // A calendar block is a wash of its game's colour with an outline: the wash says which game, the outline stands off the
   // page (in the heat orange where it ran hot). An arc is one stroke that does both.
   type Sit = { said: string; tone: string; mark: string };
   const sittings: Record<"calendar" | "clock", (chart: Element) => Sit[]> = {
@@ -231,6 +231,10 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
     const rows = within(list).getAllByRole("listitem");
     const blue = rows.filter((r) => blueMarks(r).length > 0);
     expect(blue).toHaveLength(1);
-    expect(blue[0].textContent).toMatch(/^.{0,4}Baldur's Gate 3/);
+    // Most played comes first, and stays the blue one in another order. Which game that is depends on the day the demo's week is seen from.
+    expect(blue[0]).toBe(rows[0]);
+    const most = rows[0].dataset.game;
+    fireEvent.click(screen.getByRole("button", { name: "Hottest" }));
+    expect(within(list).getAllByRole("listitem").filter((r) => blueMarks(r).length > 0).map((r) => r.dataset.game)).toEqual([most]);
   });
 });

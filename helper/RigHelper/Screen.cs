@@ -64,6 +64,15 @@ public static class ScreenRules
         public string App { get; set; } = ""; public string Image { get; set; } = ""; public string Family { get; set; } = ""; public string? Signer { get; set; }
         public bool Is { get; set; } public bool Trusted { get; set; }
     }
+    public sealed class NoTyping { public string Says { get; set; } = ""; public string[] Images { get; set; } = []; public string[] Classes { get; set; } = []; }
+    public sealed class ActRules
+    {
+        public int Seconds { get; set; }
+        public NoTyping NoTyping { get; set; } = new();
+        public int[] Scrolls { get; set; } = [];
+        public string[] LeaveKeys { get; set; } = [];
+        public string[] PopupClasses { get; set; } = [];
+    }
     sealed class Set
     {
         public int LookMinutes { get; set; }
@@ -74,10 +83,12 @@ public static class ScreenRules
         public SettingsApp Settings { get; set; } = new();
         public Refuse[] Refuse { get; set; } = [];
         public StartRule RefuseStarts { get; set; } = new();
+        public Refuse NoLook { get; set; } = new();
         public string[] ContentHosts { get; set; } = [];
         public CommitNames Commit { get; set; } = new();
         public string[] NeverNames { get; set; } = [];
         public Dictionary<string, string> Words { get; set; } = [];
+        public ActRules Act { get; set; } = new();
         public Example[] Examples { get; set; } = [];
         public ImageExample[] ImageExamples { get; set; } = [];
     }
@@ -131,6 +142,31 @@ public static class ScreenRules
         Folders = known.Folders, Families = known.Families.Select(f => f.ToLowerInvariant()).ToArray(), Signers = known.Signers,
     };
 
+    public static ActRules Act => S.Act;
+
+    /// Why Rig won't even look at a program's window (rules `noLook`), or null. Everything there is refused for acting too.
+    public static string? LookRefused(string image) => S.NoLook.Images.Contains(Path.GetFileName(image.ToLowerInvariant())) ? S.NoLook.Says + "." : null;
+
+    /// The app a window's own program is, for screen.classify, which names a window and not an app: a listed app when the
+    /// program is one, else the program by its path. A program on the refused list throws what Rig says of it. A program
+    /// outside Program Files and Windows is still answered, and is never trusted (Is and Trusted say no to it).
+    public static ScreenApp ForWindow(string image, string? family, bool selfTest)
+    {
+        string path = image.ToLowerInvariant(), file = Path.GetFileName(path);
+        if (selfTest && path == Environment.ProcessPath!.ToLowerInvariant()) return Resolve(SelfTestApp, selfTest: true);
+        // Settings' own program is refused by name so that a look opens it only at a page on the list; a window that is
+        // that program, from its own folder and package, is the listed Settings app.
+        if (Of(S.Settings, new ScreenApp(S.Settings.Name, "", S.Settings.Image, Settings: true) { AppliesOnChange = S.Settings.AppliesOnChange }) is var settings && Is(settings, image, family)) return settings;
+        if (RefusedImage(file) is string refused) throw new RigException(refused);
+        foreach (var known in S.Apps)
+            if (Of(known, new ScreenApp(known.Name, "", known.Image)) is var listed && Is(listed, image, family)) return listed;
+        return new ScreenApp(Plain(Path.GetFileNameWithoutExtension(file)), "", path);
+    }
+
+    /// Whether typing and key presses are kept out of this program or this kind of window or control.
+    public static bool NoTypingIn(string image, params string[] classes) =>
+        S.Act.NoTyping.Images.Contains(Path.GetFileName(image.ToLowerInvariant())) || classes.Any(c => S.Act.NoTyping.Classes.Contains(c.ToLowerInvariant()));
+
     /// Whether a window's own program is the app Rig was asked for, by its full path and, for a listed app, the package it
     /// runs as (`family`, empty when it runs as none). A program on the refused list never is.
     public static bool Is(ScreenApp app, string image, string? family)
@@ -181,6 +217,78 @@ public static class Signature
             return Catalog(path) is string catalog && Valid(catalog) ? Subject(catalog) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException) { return null; }
+    }
+
+    /// The signer's name when the file carries a valid signature of its own (empty when Windows won't name the signer), else
+    /// null. Never a catalog's: the installer step starts only a file signed in itself.
+    public static string? Embedded(string path)
+    {
+        try { return Valid(path) ? Subject(path) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException) { return null; }
+    }
+
+    /// The signer's name when one of `catalogs` lists the file's hash and that catalog's own signature is valid, else null.
+    /// For a driver package's .cat files, which Windows hasn't installed, so Signer can't find them.
+    public static string? SignerIn(string path, IReadOnlyList<string> catalogs)
+    {
+        if (catalogs.Count == 0) return null;
+        try
+        {
+            foreach (string? algorithm in new[] { "SHA256", null })
+            {
+                if (!CryptCATAdminAcquireContext2(out IntPtr admin, IntPtr.Zero, algorithm, IntPtr.Zero, 0)) continue;
+                try
+                {
+                    byte[]? hash = null;
+                    using (var f = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                    {
+                        uint size = 0;
+                        CryptCATAdminCalcHashFromFileHandle2(admin, f, ref size, null, 0);
+                        if (size > 0)
+                        {
+                            hash = new byte[size];
+                            if (!CryptCATAdminCalcHashFromFileHandle2(admin, f, ref size, hash, 0)) hash = null;
+                        }
+                    }
+                    if (hash == null) continue;
+                    foreach (string catalog in catalogs) if (Member(admin, catalog, path, hash)) return Subject(catalog);
+                }
+                finally { CryptCATAdminReleaseContext(admin, 0); }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException) { }
+        return null;
+    }
+
+    /// Windows' own check that `catalog` lists this hash for `member` and is validly signed.
+    static bool Member(IntPtr admin, string catalog, string member, byte[] hash)
+    {
+        IntPtr cat = Marshal.StringToHGlobalUni(catalog), file = Marshal.StringToHGlobalUni(member), tag = Marshal.StringToHGlobalUni(Convert.ToHexString(hash));
+        IntPtr bytes = Marshal.AllocHGlobal(hash.Length), info = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_CATALOG_INFO>());
+        try
+        {
+            Marshal.Copy(hash, 0, bytes, hash.Length);
+            Marshal.StructureToPtr(new WINTRUST_CATALOG_INFO
+            {
+                cbStruct = (uint)Marshal.SizeOf<WINTRUST_CATALOG_INFO>(), pcwszCatalogFilePath = cat, pcwszMemberTag = tag, pcwszMemberFilePath = file,
+                pbCalculatedFileHash = bytes, cbCalculatedFileHash = (uint)hash.Length, hCatAdmin = admin,
+            }, info, false);
+            var data = new WINTRUST_DATA
+            {
+                cbStruct = (uint)Marshal.SizeOf<WINTRUST_DATA>(), dwUIChoice = WTD_UI_NONE, fdwRevocationChecks = WTD_REVOKE_NONE,
+                dwUnionChoice = WTD_CHOICE_CATALOG, pFile = info, dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL,
+            };
+            var action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+            return WinVerifyTrust(IntPtr.Zero, ref action, ref data) == 0;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(info);
+            Marshal.FreeHGlobal(bytes);
+            Marshal.FreeHGlobal(tag);
+            Marshal.FreeHGlobal(file);
+            Marshal.FreeHGlobal(cat);
+        }
     }
 
     static string Subject(string file)
@@ -244,9 +352,15 @@ public static class Signature
         return null;
     }
 
-    const uint WTD_UI_NONE = 2, WTD_REVOKE_NONE = 0, WTD_CHOICE_FILE = 1, WTD_CACHE_ONLY_URL_RETRIEVAL = 0x1000;
+    const uint WTD_UI_NONE = 2, WTD_REVOKE_NONE = 0, WTD_CHOICE_FILE = 1, WTD_CHOICE_CATALOG = 2, WTD_CACHE_ONLY_URL_RETRIEVAL = 0x1000;
 
     [StructLayout(LayoutKind.Sequential)] struct WINTRUST_FILE_INFO { public uint cbStruct; public IntPtr pcwszFilePath, hFile, pgKnownSubject; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct WINTRUST_CATALOG_INFO
+    {
+        public uint cbStruct, dwCatalogVersion; public IntPtr pcwszCatalogFilePath, pcwszMemberTag, pcwszMemberFilePath, hMemberFile, pbCalculatedFileHash;
+        public uint cbCalculatedFileHash; public IntPtr pcCatalogContext, hCatAdmin;
+    }
     [StructLayout(LayoutKind.Sequential)]
     struct WINTRUST_DATA
     {

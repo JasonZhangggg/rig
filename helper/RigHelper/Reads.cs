@@ -56,6 +56,9 @@ public static class Reads
             "gpu" => worker != null ? worker(Gpu.Request(req!)) : throw new RigException("Rig can't read graphics settings here."),
             "cim" => CimRead(req!),
             "firmware" => Firmware.Read(),
+            // The person's own screens and keyboard and mouse settings, read by the worker in their session.
+            "screens" => worker != null ? worker(new JsonObject { ["kind"] = "displays" }) : throw new RigException("Rig can't read the screens here."),
+            "input" => worker != null ? worker(new JsonObject { ["kind"] = "input" }) : throw new RigException("Rig can't read the keyboard and mouse settings here."),
             "log" => LogReads.Read(req!, owner),
             "cmdlet" or "script" => throw new RigException("Rig can't run PowerShell reads on this PC yet. Look with a registry or CIM read instead, or answer from what Rig already knows."),
             _ => throw new RigException("Rig's helper doesn't know that kind of read."),
@@ -137,7 +140,8 @@ public static class Reads
         {
             var values = new JsonObject();
             int hidden = 0;
-            foreach (var n in k.GetValueNames().Take(MaxValues))
+            string[] names = k.GetValueNames(), subkeys = k.GetSubKeyNames();
+            foreach (var n in names.Take(MaxValues))
             {
                 object? v = k.GetValue(n, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
                 if (SecretValue(n, v)) { hidden++; continue; }
@@ -145,7 +149,9 @@ public static class Reads
             }
             o["values"] = values;
             if (hidden > 0) o["hidden"] = $"{hidden} value{(hidden == 1 ? "" : "s")} that look like secrets left out";
-            o["subkeys"] = new JsonArray(k.GetSubKeyNames().Take(MaxValues).Select(n => (JsonNode?)JsonValue.Create(n)).ToArray());
+            o["subkeys"] = new JsonArray(subkeys.Take(MaxValues).Select(n => (JsonNode?)JsonValue.Create(n)).ToArray());
+            if (Cut(names.Length, MaxValues, "values") is string v0) o["moreValues"] = v0;
+            if (Cut(subkeys.Length, MaxValues, "subkeys") is string s0) o["moreSubkeys"] = s0;
         }
         return o.ToJsonString();
     }
@@ -180,11 +186,13 @@ public static class Reads
         using var searcher = new ManagementObjectSearcher(new ManagementScope(ns), new ObjectQuery(wql), opts);
         using var found = searcher.Get();
         var rows = new JsonArray();
+        int all = 0;
         foreach (ManagementBaseObject mo in found)
         {
             using (mo)
             {
-                if (rows.Count >= MaxRows) break;
+                all++;
+                if (rows.Count >= MaxRows) continue;
                 var row = new JsonObject();
                 foreach (var prop in mo.Properties)
                 {
@@ -196,8 +204,14 @@ public static class Reads
                 rows.Add(row);
             }
         }
-        return rows.ToJsonString();
+        // A short or empty answer says why, so nothing left out of it is taken to be missing from the PC.
+        string? note = Cut(all, MaxRows, "rows") ?? (all == 0 && where.Count > 0 ? "Nothing matched. A filter matches a whole value exactly, so part of a name finds nothing." : null);
+        return rows.ToJsonString() + (note == null ? "" : $"\n{note}");
     }
+
+    /// What an answer that stops short says after it, or null when it's whole.
+    static string? Cut(int all, int kept, string what) =>
+        all > kept ? $"Only the first {kept} of {all} {what} are here. Something that isn't among them may still be on this PC: ask for it by name." : null;
 
     /// A WQL literal: text in quotes with backslashes and quotes escaped, so a value can't add to the query.
     static string Literal(JsonValue v)
@@ -225,5 +239,8 @@ public static class Reads
         if (Fails(() => Read((JsonObject)desktop.DeepClone(), null)) == null) yield return "HKCU was read without knowing whose it is";
         if (Fails(() => Read(new JsonObject { ["kind"] = "cim", ["class"] = "Win32_Process", ["properties"] = new JsonArray("CommandLine") }, me)) == null) yield return "a process's command line was read";
         if (Fails(() => Read(new JsonObject { ["kind"] = "cim", ["class"] = "Win32_Product" }, me)) == null) yield return "Win32_Product was read";
+        if (Cut(50, 50, "rows") != null || Cut(183, 50, "rows")?.StartsWith("Only the first 50 of 183 rows are here.", StringComparison.Ordinal) != true) yield return "an answer that stops short doesn't say so";
+        var none = new JsonObject { ["kind"] = "cim", ["class"] = "Win32_Service", ["properties"] = new JsonArray("Name"), ["filter"] = new JsonArray(new JsonObject { ["property"] = "Name", ["value"] = "Rig has no such service" }) };
+        if (Read(none, me)["text"]?.ToString().StartsWith("[]\nNothing matched.", StringComparison.Ordinal) != true) yield return "a filter that matched nothing doesn't say so";
     }
 }

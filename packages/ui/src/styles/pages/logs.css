@@ -5,6 +5,7 @@
    it last happened. Picked, the card takes an ink ring. */
 /* What went wrong, counted: a ruled line of counts to filter by, not cards. The picked one is underlined, as a tab is. */
 .lg-tiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 20px; padding-top: 14px; }
+.lg-tiles.is-waiting, .rn-totals.is-waiting { visibility: hidden; }
 .lg-tiles-h { flex: 0 0 100%; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
 /* Each count is a button: a soft fill marks the one picked, as a picked row is, with the line under it. */
 .lg-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 0; margin-left: -10px; margin-right: 14px; padding: 6px 10px 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: box-shadow .15s ease, transform .16s var(--ease-out); }
@@ -102,7 +103,7 @@
 .chart-mark.strong line { stroke: var(--text); stroke-dasharray: none; }
 .chart-mark.strong text { fill: var(--text); }
 
-@media (max-width: 860px) {
+@container page (max-width: 549px) {
   .lg-tiles { column-gap: 8px; }
   .lg-tile { min-height: 0; }
   .rec-moments li { grid-template-columns: 26px minmax(0, 1fr); }
@@ -119,6 +120,8 @@
 /* Underlined tabs: plain words on the head's bottom line, the picked one in ink with a line under it. Side room so a
    tab's focus ring isn't cut off by the scrolling row; the margin gives it back. */
 .lg-views { display: flex; gap: 24px; overflow: auto hidden; scrollbar-width: none; padding: 0 4px; margin: 0 -4px; }
+/* With a pointer the row wraps when the page is too narrow for it, as nothing says it would scroll. */
+@media (min-width: 761px) { .lg-views { flex-wrap: wrap; row-gap: 0; } }
 .lg-views a { display: inline-flex; align-items: center; height: 40px; box-shadow: inset 0 -2px 0 transparent; color: var(--text-2); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: color 120ms ease; }
 @media (hover: hover) and (pointer: fine) { .lg-views a:not([aria-current="page"]):hover { color: var(--text); } }
 .lg-views a[aria-current="page"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--text); }
@@ -382,10 +385,10 @@
 .cg-checks li.look .cg-check-body b { color: var(--look-text); }
 .cg-card .rows > .row:first-child { padding-top: 4px; }
 
-@media (max-width: 1100px) {
+@container page (max-width: 789px) {
   .cg-lower { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 760px) {
+@container page (max-width: 600px) {
   .cg-lead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "summary"; gap: 6px; }
   .cg-checks { grid-template-columns: minmax(0, 1fr); }
   .cg-checks li:nth-child(2) { border-top: 1px solid var(--line); }
@@ -462,7 +465,7 @@
 .ln-menu-hint { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ln-menu-pad { width: 16px; flex: none; }
 .ln-menu .sh-check { margin-left: 0; }
-@media (max-width: 860px) {
+@container page (max-width: 549px) {
   .ln-show { flex: 1 1 100%; }
   .ln-show-btn { width: 100%; }
   .ln-show-btn .ln-chev { margin-left: auto; }
@@ -517,7 +520,6 @@
 .lg-views-row { justify-content: space-between; }
 .lg-views-row .lg-views { flex: 0 1 auto; }
 .page-head.has-tabs { row-gap: 16px; }
-.page-head.has-tabs > .lg-views { margin-right: auto; }
 
 /* A recording's or a log's state: a dot and a word, no badge. Sage done, terracotta failed, red while recording. */
 .state-word { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; font-weight: 500; white-space: nowrap; }

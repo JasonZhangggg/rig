@@ -11,12 +11,12 @@ import { formatTemp, pcBuild, placeDrives, type CaseShape, type CoolerShape, typ
 import { reducedMotion } from "./appearance";
 import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
-import { mergeStatic } from "./merge3d";
+import { mergeStatic, setBack } from "./merge3d";
 import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
-import { makeM2Drive, makeSataDrive } from "./drives3d";
-import { aimRig, bakeRoom, lightRig, redrawOnRestore, setRig } from "./room3d";
-import { makeCase, makePsu } from "./case3d";
+import { makeHardDrive, makeM2Drive, makeSataDrive } from "./drives3d";
+import { aimRig, bakeRoom, drawAsRig, lightRig, redrawOnRestore, setRig } from "./room3d";
+import { IO_CLEARANCE, makeCase, makePsu, rearFanX } from "./case3d";
 import { BOARD, LAPTOP, makeLaptopBody } from "./laptop3d";
 import { makeTable, type TableTones } from "./table3d";
 
@@ -110,10 +110,13 @@ const FLAT = new Set(["PlaneGeometry", "CircleGeometry", "RingGeometry", "ShapeG
 /** The camera's vertical field of view on a landscape stage, in degrees. */
 const BASE_FOV = 32;
 /**
- * Where the PC view's key comes from (room3d.ts aimRig): higher in front than the studio's, so the face toward the
- * camera, the glass side and what's behind the glass are lit as well as the top, the way a product shot lights a case.
+ * Where a desktop's key comes from (room3d.ts aimRig): the glass side, from a little above and in front. It lights the
+ * outside alone (case3d keeps it out of the inside). It came from high up before, through a steel top that let it by, and
+ * the gaps between a radiator's fans drew bright stripes across the board.
  */
-const PC_KEY_FROM = [6, 10, 7] as const;
+const TOWER_KEY_FROM = [10, 5, 3.4] as const;
+/** A laptop lies open to the light above it. */
+const LAPTOP_KEY_FROM = [6, 10, 7] as const;
 
 /** How far the camera sits from a part shown alone so it fills the same share of the stage whatever its size: its bounds fit the narrower side of the view with a margin. */
 export function soloDistance(radius: number, fov: number, aspect: number, margin = 1.3) {
@@ -131,17 +134,10 @@ export function fovFor(aspect: number) {
 
 interface Framing { target: THREE.Vector3; cam: THREE.Vector3; camExploded: THREE.Vector3 }
 
-/**
- * How far the rear I/O stands off the motherboard, in scene units: the ATX I/O shield opening is 44.45 mm, and the
- * board's port cover fills it. The rear fan sits beside it, as in a real case, never through it.
- */
-export const IO_CLEARANCE = 0.48;
+/** The lowest drive's underside in the bay under the shroud: just over the case's floor, its rounded edges included. */
+const BAY_FLOOR = 0.092;
 
-/** Where the rear exhaust fan's centre sits across the case: beside the rear I/O, but inside the glass. */
-export function rearFanX(surf: number, caseW: number, fan: number) {
-  const half = (fan + 0.05) / 2;
-  return Math.max(surf - IO_CLEARANCE - half, -caseW / 2 + 0.06 + half);
-}
+export { IO_CLEARANCE, rearFanX };
 
 /** How far a case's rear fan can slide down its mount's slots, as real ones do to clear a radiator over them. */
 export const REAR_FAN_SLIDE = 0.12;
@@ -180,7 +176,8 @@ export function radiatorMount(c: Pick<CaseShape, "w" | "h" | "d" | "layout">, co
   // The glass, from the board's face; the radiator's fans hang under it, 0.25 deep.
   const glassZ = cs.surf + W / 2 - 0.05;
   const topY = H - 0.06 - th - cs.yTop;
-  if (c.layout === "dual-chamber") return { where: "top", at: [Math.min(D - 0.27 - len / 2, Math.max(len / 2 - 0.05, boardW / 2 + 0.6)), topY, glassZ * 0.48], turn: 0 };
+  // Its hoses bend round behind its rear end, so it stands that far off the back.
+  if (c.layout === "dual-chamber") return { where: "top", at: [Math.min(D - 0.27 - len / 2, Math.max(len / 2 + 0.12, boardW / 2 + 0.6)), topY, glassZ * 0.48], turn: 0 };
   // Front: standing on end with its fans facing in and its hoses at the top, with room over it for them to bend.
   const frontTop = H - 0.3;
   const frontRoom = frontTop - (cs.shroud + 0.05);
@@ -210,9 +207,7 @@ export function createScene(
   renderer.debug.checkShaderErrors = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  drawAsRig(renderer);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Shadows change only when parts move, so they're drawn again only then, not on every frame of a spinning fan.
@@ -250,10 +245,17 @@ export function createScene(
   const rig = lightRig(scene);
   // The case's darker corners (LOOK.ao*) belong to this view's PC alone, so they're set only while it draws: another
   // view (a close-up of the card or the board) drawn with the same materials isn't darkened by this case.
-  const caseAo = { min: new THREE.Vector3(), max: new THREE.Vector3(), strength: 0 };
-  scene.onBeforeRender = () => {
+  const caseAo = { min: new THREE.Vector3(), max: new THREE.Vector3(), strength: 0, boxes: [new THREE.Box3(), new THREE.Box3()], parts: [] as THREE.Object3D[] };
+  scene.onBeforeRender = (_r, _s, cam) => {
+    facePanels(cam.position);
     LOOK.aoMin.value.copy(caseAo.min); LOOK.aoMax.value.copy(caseAo.max); LOOK.aoStrength.value = caseAo.strength;
+    // The card and the cooler shade what's close to them, and carry their shade along as the PC comes apart.
+    caseAo.boxes.forEach((b, i) => {
+      const o = caseAo.parts[i], here = !!o && shown(o), by = here ? _ao.copy(o.position).sub(o.userData.basePos) : _ao.set(0, -1000, 0);
+      LOOK.aoBoxMin.value[i].copy(b.min).add(by); LOOK.aoBoxMax.value[i].copy(b.max).add(by);
+    });
   };
+  const _ao = new THREE.Vector3();
   scene.onAfterRender = () => { LOOK.aoStrength.value = 0; };
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
@@ -293,10 +295,28 @@ export function createScene(
   );
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.003;
-  blob.renderOrder = -1;
+  // Under everything see-through, the case's far panels (facePanels) too.
+  blob.renderOrder = -20;
   scene.add(blob);
+  // Close under it, the shadow of its own outline: dark right at the edges and gone a few centimetres out. A round blob is
+  // faintest exactly there, at the corners, and left the case floating over the table.
+  const CONTACT = { size: 256, pad: 40 }, CONTACT_K = 2.4;
+  const contactTex = (() => {
+    const c = document.createElement("canvas"), { size, pad } = CONTACT;
+    c.width = c.height = size;
+    const g = c.getContext("2d");
+    if (g) {
+      g.fillStyle = "#000"; g.fillRect(0, 0, size, size);
+      for (const [blur, tone] of [[pad * 0.45, "#8a8a8a"], [pad * 0.12, "#fff"]] as const) {
+        g.filter = `blur(${blur}px)`; g.fillStyle = tone; g.globalCompositeOperation = "lighten";
+        g.fillRect(pad, pad, size - 2 * pad, size - 2 * pad);
+      }
+    }
+    return new THREE.CanvasTexture(c);
+  })();
   const contact = blob.clone();
   contact.material = (blob.material as THREE.MeshBasicMaterial).clone();
+  (contact.material as THREE.MeshBasicMaterial).alphaMap = contactTex;
   contact.position.y = 0.004;
   scene.add(contact);
 
@@ -334,6 +354,26 @@ export function createScene(
 
   let root = new THREE.Group();
   scene.add(root);
+
+  /** The case's panels round what's inside it: which ways each faces out, and how far out it stands with the PC shut. */
+  let panels: { obj: THREE.Object3D; faces: { out: THREE.Vector3; at: number }[]; side: number }[] = [];
+  /**
+   * Has see-through things painted from the back to the front. three.js goes by how far each one's middle is, and a wide
+   * panel's middle can be further off than a fan's just inside it: the fan's blur was then painted over the case's mesh.
+   * A panel the camera is outside of is painted after everything in the case, its own layers from the inside out; one
+   * seen from the inside, through the glass, is painted first and its layers the other way round.
+   */
+  function facePanels(eye: THREE.Vector3) {
+    for (const p of panels) {
+      const side = p.faces.some((f) => eye.dot(f.out) > f.at + p.obj.position.dot(f.out)) ? 1 : -1;
+      if (side === p.side) continue;
+      p.side = side;
+      p.obj.traverse((o) => {
+        o.userData.layer ??= o.renderOrder;
+        o.renderOrder = side * (10 + o.userData.layer);
+      });
+    }
+  }
 
   const state = {
     pc: null as PC | null,
@@ -500,12 +540,14 @@ export function createScene(
     obj.userData.offset = new THREE.Vector3(...offset);
     state.entries.push({ obj, partId, fadeWhenExploded: opts.fade });
     obj.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
+      if (o instanceof THREE.Mesh && !o.userData.shade) {
         o.userData.part = partId;
-        // Parts inside cast shadows on each other; the case's own walls and glass don't, so light still reaches inside.
+        // The case's walls cast shadows as made (case3d): its steel does, its glass and mesh don't.
         const mat = o.material as THREE.Material;
         if (partId !== "case" && !o.userData.noShadow && mat.opacity >= 0.5 && !mat.userData?.cutout) o.castShadow = true;
         o.receiveShadow = true;
+        // Nothing inside shows through the case's solid panels, not even as a dot (the case sets its own inner pieces back).
+        if (partId !== "case") setBack(mat);
         if (!opts.noPick) state.pickables.push(o);
       }
     });
@@ -546,14 +588,27 @@ export function createScene(
 
     // The case. Its glass is on the left (-x), so through the glass the front is on the right, as on a real PC.
     spinPart = "fans";
-    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame });
+    const rearIo = b.board.items.find((i) => i.kind === "io");
+    const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame }, {
+      slots: b.gpu ? Math.max(2, Math.ceil(mm(b.gpu.thick) / 0.2032)) : 0, io: rearIo && { v: mm(rearIo.v), h: mm(rearIo.h) },
+    });
     add(cs.shell, "case");
     add(cs.top, "case", [0, 1.2, 0]);
     add(cs.front, "case", [0, 0, 1.8], { noPick: true });
+    // Its print and rails are too thin to cast anything but stripes.
+    cs.glass.traverse((o) => { o.castShadow = false; });
     add(cs.glass, "case", [-2.6, 0, 0], { noPick: true, fade: true });
+    const panel = (obj: THREE.Object3D, ...faces: [Vec3, number][]) => ({ obj, faces: faces.map(([out, at]) => ({ out: new THREE.Vector3(...out), at })), side: 0 });
+    panels = [
+      panel(cs.shell, [[1, 0, 0], W / 2], [[0, 0, -1], D / 2]),
+      panel(cs.top, [[0, 1, 0], H]),
+      panel(cs.front, [[0, 0, 1], D / 2]),
+      panel(cs.glass, [[-1, 0, 0], W / 2]),
+    ];
     // The case's corners and the board's face hold back some light (LOOK.ao*): parts get darker toward their feet.
-    caseAo.min.set(-W / 2, dual ? 0.075 : cs.shroud, -D / 2 + 0.02);
-    caseAo.max.set(cs.surf, H - 0.02, D / 2 - 0.04);
+    // The box starts between the panels' faces, never along one (AO_REACH).
+    caseAo.min.set(-W / 2 + 0.027, dual ? 0.075 : cs.shroud, -D / 2 + 0.02);
+    caseAo.max.set(cs.surf, H - 0.02, D / 2 - 0.035);
     // A dark case's walls give back little of the light that gets in, so its parts are lit more from inside, and its
     // corners hold back less, or a black case's board, card and cooler sink into its walls.
     const caseBody = (b.case.look ?? "generic") === "generic" ? th.caseColor : b.case.color;
@@ -592,7 +647,8 @@ export function createScene(
       drawnDrive(pc, d.drive, own);
       if (d.main) ssdLabel = [p.x, p.y, 0.06];
     }
-    add(mb, "motherboard", [0.4, 0, 0]);
+    // Off its tray toward the glass, but nearer it than the parts that come off the board.
+    add(mb, "motherboard", [-0.7, 0, 0]);
     add(ssd, "ssd", [-2.4, 0.25, 1.1]);
     // SATA drives lie in the bay: under the shroud at the front, or behind the board tray in a dual-chamber case.
     const bays = placed.filter((d) => d.at.kind === "bay");
@@ -601,17 +657,17 @@ export function createScene(
       const dims = (d: DrivePlace) => (d.at.kind === "bay" && d.at.size === "3.5" ? { w: 1.02, h: 0.26, d: 1.47 } : { w: 0.7, h: 0.07, d: 1.0 });
       // The drives stack up under the shroud, or side by side across the narrow chamber behind the tray, standing on
       // their long edge; a full bay squeezes them a little rather than poke through the case.
-      const space = dual ? W / 2 - 0.06 - (cs.surf + 0.12) : cs.shroud - 0.12;
+      const space = dual ? W / 2 - 0.06 - (cs.surf + 0.12) : cs.shroud - 0.04 - BAY_FLOOR;
       const fit = Math.min(1, space / bays.reduce((n, d) => n + dims(d).h + 0.05, 0));
       let at = 0;
       for (const d of bays) {
         const s = dims(d), h = s.h * fit;
-        const drive = d.at.kind === "bay" && d.at.size === "3.5" ? roundBox(s.w, h, s.d, 0.015, M(th.heatsink, { metal: 0.6, rough: 0.4 })) : makeSataDrive(kit, s.w, h, s.d);
+        const drive = d.at.kind === "bay" && d.at.size === "3.5" ? makeHardDrive(kit, s.w, h, s.d) : makeSataDrive(kit, s.w, h, s.d);
         if (dual) { drive.rotation.z = Math.PI / 2; drive.position.set(at + h / 2, s.w / 2 + 0.08, 0); }
-        else drive.position.set(0, 0.08 + at + h / 2, 0);
+        else drive.position.set(0, BAY_FLOOR + at + h / 2, 0);
         bay.add(drive);
         drawnDrive(pc, d.drive, drive);
-        if (d.main) { ssdAnchor = bay; ssdLabel = dual ? [at + h / 2, s.w + 0.1, 0] : [0, 0.08 + at + h, 0]; }
+        if (d.main) { ssdAnchor = bay; ssdLabel = dual ? [at + h / 2, s.w + 0.1, 0] : [0, BAY_FLOOR + at + h, 0]; }
         at += h + 0.05 * fit;
       }
       if (dual) bay.position.set(cs.surf + 0.12, 0, D / 2 - 0.95);
@@ -660,7 +716,7 @@ export function createScene(
       stick.position.copy(mid(slot)).setZ(0.04);
       ram.add(stick);
     }
-    add(ram, "ram", [-1.4, 1.6, 0.9]);
+    add(ram, "ram", [-1.4, 1.4, 0.9]);
 
     // Graphics card in the first long slot, its bracket at the back of the case
     let gpu: THREE.Group | null = null, gpuAnchor: Vec3 = [0, 0, 0];
@@ -672,7 +728,8 @@ export function createScene(
       const card = makeGpu(kit, b.gpu);
       // The card's edge rests on top of its slot, which stands 11 mm off the board, so it clears the heatsinks under it.
       const cardZ = 0.1;
-      card.position.set(-D / 2 + 0.03 - cs.zBack, slot.y + 0.05, cardZ);
+      // Its bracket stands just inside the back, clear of the steel, and shows through its openings.
+      card.position.set(-D / 2 + 0.042 - cs.zBack, slot.y + 0.05, cardZ);
       gpu = onBoard();
       gpu.add(card);
       const L = mm(b.gpu.length), T = mm(b.gpu.thick), Hc = mm(b.gpu.height);
@@ -689,34 +746,30 @@ export function createScene(
       add(gpu, "gpu", [-2.4, -0.6, 1.2]);
     }
 
-    // Light inside the case: a white fill so the board, card, cooler and memory keep their shape and stand off the case's
-    // pale walls (lit as brightly as the studio lights the outside), and the PC's own glow
-    // A dark case takes a little more of it. Only a little: its inside is painted a step lighter (case3d) to stand its
-    // parts off, and a strong omni light greyed its black fans, card and cooler rather than showing them.
-    const lift = darkCase ? th.darkCaseFill ?? 1 : 1;
-    const fillIn = new THREE.PointLight("#ffffff", th.finish === "real" ? 12 * lift : 0, 7, 1.4);
-    fillIn.position.set(-W / 2 + 0.5, H * 0.72, 0.8);
-    root.add(fillIn);
+    // Light inside the case, beside the key that comes in through the glass: what bounces about in there. Low, so the walls
+    // keep their shade and never burn out; the parts get their shape from the key, not from this.
+    // A dark case's walls give back less of it, so its parts are lit a little more.
     if (th.finish === "real") {
-      // A soft light under the card: the card hides the board below it from the key and the fill above, and in a real
-      // case the light bouncing off the shroud and walls still shows that board's slots, heatsinks and edges.
-      const fillLow = new THREE.PointLight("#ffffff", 4 * lift, 2.8, 2);
-      fillLow.position.copy(under);
-      root.add(fillLow);
-    }
-    if (th.interior) {
-      const inner = new THREE.PointLight(accent, th.interior * (th.finish === "real" ? 0.5 : 1), 6, 1.7);
-      inner.position.set(-0.55, H * 0.7, 0.9);
-      root.add(inner);
-      const low = new THREE.PointLight(accent, th.interior * 0.6, 4, 1.7);
-      low.position.set(-0.5, 1.2, 1.4);
+      const lift = darkCase ? th.darkCaseFill ?? 1 : 1;
+      const bounce = new THREE.PointLight("#ffffff", 1.6 * lift, 9, 0.8);
+      // Just inside the glass: outside it, the pane would mirror it as a bright spot.
+      bounce.position.set(-W / 2 + 0.1, H * 0.58, 0.3);
+      root.add(bounce);
+      // And what comes up off the shroud to the board under the card, which the card hides from every other light.
+      const low = new THREE.PointLight("#ffffff", 0.5 * lift, 2.8, 1.4);
+      low.position.copy(under);
       root.add(low);
+    } else if (th.interior) {
+      for (const [k, x, y, z, far] of [[1, -0.55, H * 0.7, 0.9, 6], [0.6, -0.5, 1.2, 1.4, 4]]) {
+        const inner = new THREE.PointLight(accent, th.interior * k, far, 1.7);
+        inner.position.set(x, y, z);
+        root.add(inner);
+      }
     }
 
     // Power supply: under the shroud, or behind the board tray in a dual-chamber case
-    const psu = dual ? makePsu(kit, 0.78, 0.86, 1.6) : makePsu(kit, 1.5, 0.82, 1.6);
-    if (dual) psu.position.set((cs.surf + 0.09 + W / 2 - 0.02) / 2, 0.55, -D / 2 + 1.0);
-    else psu.position.set(W / 2 - 0.85, 0.5, -D / 2 + 0.9);
+    const psu = makePsu(kit, cs.psu.w, cs.psu.h, 1.6);
+    psu.position.set(cs.psu.x, cs.psu.y, -D / 2 + (dual ? 1.0 : 0.9));
     add(psu, "psu", [-2.6, -0.1, 0.4]);
 
     // Case fans where this case has them
@@ -747,10 +800,18 @@ export function createScene(
       if (y != null) {
         const rear = makeFan(kit, cf, 0.25, { ...cs.fan, w: cf + 0.05, h: cf + 0.05 });
         rear.position.set(x, y, z);
-        add(rear, "fans", [0, 0, -1.0]);
+        // In toward the glass, the way it comes out of a real case: its grille is part of the back.
+        add(rear, "fans", [-2.2, 0.5, 0]);
         rearFan = rear;
       }
     }
+
+    // What the card and what stands on the processor shade (LOOK.aoBox*). A radiator is shade enough under its own panel.
+    caseAo.parts = [gpu, cool].filter((o) => o != null);
+    root.updateMatrixWorld(true);
+    caseAo.boxes.forEach((b, i) => { const o = caseAo.parts[i]; if (o) b.setFromObject(o === cool ? parts.head : o).expandByScalar(-0.04); });
+    // The card's bracket reaches the back wall and shades nothing there.
+    caseAo.boxes[caseAo.parts.indexOf(gpu!)]?.min.setZ(-D / 2 + 0.25);
 
     // Labels
     if (gpu) addLabel("gpu", gpu, gpuAnchor);
@@ -870,7 +931,7 @@ export function createScene(
   }
 
   // ---------- build / theme ----------
-  const keep = new Set<THREE.Texture>([blobTex, dotTex, toonRamp]);
+  const keep = new Set<THREE.Texture>([blobTex, contactTex, dotTex, toonRamp]);
   /** Frees the GPU copies of a model's shapes, materials and its own textures. Shared painted textures stay for the next build. */
   function freeTree(obj: THREE.Object3D) {
     const textures = new Set<THREE.Texture>();
@@ -891,6 +952,7 @@ export function createScene(
     freeTree(root);
     root = new THREE.Group();
     scene.add(root);
+    panels = [];
     state.entries = []; state.rotors = []; state.pickables = []; state.labels = {}; state.pulses = []; state.drives = new Map();
     refreshLabels();
     const picked = theme();
@@ -909,6 +971,7 @@ export function createScene(
     LOOK.edgeStrength.value = th.edgeLight ?? 0;
     LOOK.blackLevel.value = th.blackLevel ?? 0;
     caseAo.strength = 0;
+    caseAo.parts = [];
     renderer.toneMappingExposure = real ? th.exposure ?? 1 : 1;
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
     framing = state.pc!.kind === "laptop" ? buildLaptop(state.pc!, th) : buildTower(state.pc!, th);
@@ -940,9 +1003,11 @@ export function createScene(
     blob.position.set(mid.x, sy, mid.z);
     (blob.material as THREE.MeshBasicMaterial).opacity = th.shadow ?? 0.3;
     blob.visible = !!th.transparent;
-    contact.scale.set(size.x * 1.2 + 0.2, size.z * 1.08 + 0.2, 1);
+    // The painted outline is the footprint itself, whatever its size.
+    const share = 1 - (2 * CONTACT.pad) / CONTACT.size;
+    contact.scale.set(size.x / share, size.z / share, 1);
     contact.position.set(mid.x, sy + 0.001, mid.z);
-    (contact.material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, (th.shadow ?? 0.3) * 1.5);
+    (contact.material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, (th.shadow ?? 0.3) * CONTACT_K);
     contact.visible = !!th.transparent;
     // Only the PC's own parts get outlines; the stage, shadows and halos stay clean. A flat sheet (a printed label, a
     // vent, the board's print) gets none either: its outline is the same sheet turned away from the camera, a draw call
@@ -998,7 +1063,7 @@ export function createScene(
     box3.getBoundingSphere(model);
     panBox.copy(box3).union(apart).expandByScalar(0.25);
     // The key's shadow covers the PC, shut or taken apart, and no more.
-    aimRig(rig, side, panBox.getBoundingSphere(new THREE.Sphere()), PC_KEY_FROM);
+    aimRig(rig, side, panBox.getBoundingSphere(new THREE.Sphere()), state.pc!.kind === "laptop" ? LAPTOP_KEY_FROM : TOWER_KEY_FROM);
   }
 
   // ---------- framing ----------
@@ -1293,7 +1358,7 @@ export function createScene(
     pedMat.opacity = standing;
     rimMat.opacity = (th.pedestalRim ?? 0.8) * standing;
     (blob.material as THREE.MeshBasicMaterial).opacity = (th.shadow ?? 0.3) * standing;
-    (contact.material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, (th.shadow ?? 0.3) * 1.5) * standing;
+    (contact.material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, (th.shadow ?? 0.3) * CONTACT_K) * standing;
     (floor.material as THREE.MeshStandardMaterial).transparent = standing < 1;
     (floor.material as THREE.MeshStandardMaterial).opacity = standing;
   }

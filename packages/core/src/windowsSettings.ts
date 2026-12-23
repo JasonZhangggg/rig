@@ -7,7 +7,7 @@ import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, policyOwner, recipeComman
 
 /** One value a recipe sets: a registry value (policies included) or how a service starts, with what each param value writes. */
 type Place =
-  | { kind: "registry"; key: string; name: string; type: "dword" | "qword" | "string"; by: (step: RecipeStep) => string | undefined }
+  | { kind: "registry"; key: string; name: string; type: "dword" | "qword" | "string"; by: (step: RecipeStep) => string | undefined; /** The one Windows' own switch sets, so it says what the setting is when the others don't match. */ main?: true }
   | { kind: "service"; name: string; by: (step: RecipeStep) => string | undefined };
 
 /** The settings the page lists: every recipe that sets something. Repairs have their own buttons. */
@@ -17,7 +17,7 @@ const START_READS: Record<string, string> = { automatic: "Automatic", automaticD
 
 function placesOf(r: Recipe): Place[] {
   const reg = (key: string, v: NonNullable<Recipe["registry"]>[number]): Place => ({
-    kind: "registry", key, name: v.name, type: v.type as "dword" | "qword" | "string",
+    kind: "registry", key, name: v.name, type: v.type as "dword" | "qword" | "string", ...(v.main ? { main: true as const } : {}),
     by: (step) => {
       const given = v.from !== undefined ? step.params[v.from] : v.value?.[String(Object.values(step.params)[0])];
       return given === undefined ? undefined : String(given);
@@ -42,9 +42,11 @@ const SCRIPT_CHARS = 8000;
  */
 export function settingsReadScripts(recipes: Recipe[] = SETTING_RECIPES, apps: StoreApp[] = STORE_APPS): string[] {
   const appLines = apps.map((a, i) => `Get-AppxPackage -Name ${quote(a.package)} | Select-Object -First 1 -ExpandProperty Version | ForEach-Object { 'a${i}=' + $_ }`);
+  // What the person set in Windows' own Settings, which applies while a recipe's policy isn't set.
+  const ownLines = recipes.flatMap((r, i) => (r.own ? [`Get-ItemProperty -LiteralPath ${quote(`${r.own.key.slice(0, 4)}:${r.own.key.slice(4)}`)} -Name ${quote(r.own.name)} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ${quote(r.own.name)} | ForEach-Object { 'o${i}=' + $_ }`] : []));
   const lines = [...recipes.flatMap(placesOf).map((p, i) => p.kind === "service"
     ? `Get-Service -Name ${quote(p.name)} -ErrorAction SilentlyContinue | ForEach-Object { '${i}=' + $_.StartType }`
-    : `Get-ItemProperty -LiteralPath ${quote(`${p.key.slice(0, 4)}:${p.key.slice(4)}`)} -Name ${quote(p.name || "(default)")} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ${quote(p.name || "(default)")} | ForEach-Object { '${i}=' + $_ }`), ...appLines];
+    : `Get-ItemProperty -LiteralPath ${quote(`${p.key.slice(0, 4)}:${p.key.slice(4)}`)} -Name ${quote(p.name || "(default)")} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ${quote(p.name || "(default)")} | ForEach-Object { '${i}=' + $_ }`), ...ownLines, ...appLines];
   const scripts: string[] = [];
   for (const line of lines) {
     const last = scripts.length - 1;
@@ -56,14 +58,15 @@ export function settingsReadScripts(recipes: Recipe[] = SETTING_RECIPES, apps: S
 
 /**
  * What each setting is now, by recipe id, from what the scripts printed: each place's value, or null where it isn't set.
- * A Store app is under `app:` and its package name, with its version, or null when it isn't installed.
+ * A Store app is under `app:` and its package name, with its version, or null when it isn't installed. What the person
+ * set in Windows' own Settings is under `own:` and the recipe's id.
  * A setting that wasn't read is missing, so the page never takes a read that didn't finish for "not set".
  */
 export type SettingsRead = Map<string, (string | null)[]>;
 
 /** What the helper prints in place of a read that ran out of time (Commands.cs). */
 const TIMED_OUT = /^The read didn't finish in \d+ seconds/;
-const VALUE_LINE = /^(a?)(\d+)=(.*)$/;
+const VALUE_LINE = /^([ao]?)(\d+)=(.*)$/;
 
 /**
  * Whether a script's output can be trusted as its whole answer: it didn't run out of time, and it isn't only an error.
@@ -88,7 +91,7 @@ function answersFor(script: string): { places: number[]; apps: number[] } {
  * leaves its settings out.
  */
 export function parseSettingsRead(printed: string | (string | null)[], recipes: Recipe[] = SETTING_RECIPES, apps: StoreApp[] = STORE_APPS): SettingsRead {
-  const got = new Map<number, string>(), gotApp = new Map<number, string>();
+  const got = new Map<number, string>(), gotApp = new Map<number, string>(), gotOwn = new Map<number, string>();
   const unread = new Set<number>(), unreadApp = new Set<number>();
   const parts = typeof printed === "string" ? [printed] : printed;
   if (typeof printed !== "string") {
@@ -101,11 +104,12 @@ export function parseSettingsRead(printed: string | (string | null)[], recipes: 
   }
   for (const line of parts.filter((x): x is string => x != null).join("\n").split(/\r?\n/)) {
     const m = VALUE_LINE.exec(line);
-    const into = m?.[1] ? gotApp : got;
+    const into = m?.[1] === "a" ? gotApp : m?.[1] === "o" ? gotOwn : got;
     if (m && !into.has(Number(m[2]))) into.set(Number(m[2]), m[3]);
   }
   const out: SettingsRead = new Map();
   apps.forEach((a, i) => { if (!unreadApp.has(i)) out.set(`app:${a.package}`, [gotApp.get(i) ?? null]); });
+  recipes.forEach((r, i) => { if (gotOwn.has(i)) out.set(`own:${r.id}`, [gotOwn.get(i)!]); });
   let n = 0;
   for (const r of recipes) {
     const first = n;
@@ -129,12 +133,28 @@ export type SettingNow =
   | { kind: "value"; value: string | number }
   /** None of its places are set, so Windows' own setting applies. */
   | { kind: "windows" }
-  /** Set, but not to any of the recipe's values: by another app, an organisation, or by hand. */
-  | { kind: "other" }
+  /** None of its places are set, and this is what the person chose in Windows' own Settings. */
+  | { kind: "own"; value: string }
+  /** Set, but not to any of the recipe's values: by another app, an organisation, or by hand. `is` is what it's set to, in a word, when that can be said. */
+  | { kind: "other"; is?: string }
   /** Its service isn't on this PC. */
   | { kind: "absent" };
 
-export function settingNow(r: Recipe, read: (string | null)[] | undefined): SettingNow {
+/** What a setting that matches none of the recipe's values is, in a word: its main switch's value, one they all lean to, or the raw value. */
+function otherIs(r: Recipe, places: Place[], read: (string | null)[]): string | undefined {
+  const [name, param] = Object.entries(r.params)[0]!;
+  const values = "values" in param ? param.values : [];
+  const wordOf = (i: number) => values.find((v) => places[i].by({ kind: "recipe", id: r.id, params: { [name]: v } }) === read[i]);
+  const main = places.findIndex((p) => p.kind === "registry" && p.main);
+  if (main >= 0 && read[main] !== null) return recipeValueWords(r, wordOf(main) ?? read[main]!);
+  const set = places.flatMap((_, i) => (read[i] === null ? [] : [i]));
+  if (places.length === 1) return read[0]!.length <= 24 ? recipeValueWords(r, wordOf(0) ?? read[0]!) : undefined;
+  const said = [...new Set(set.map((i) => wordOf(i)))];
+  return said.length === 1 && said[0] !== undefined ? `Partly ${recipeValueWords(r, said[0]).toLowerCase()}` : "Mixed";
+}
+
+/** `own` is what the person set in Windows' own Settings, for a recipe that sets a policy over it. */
+export function settingNow(r: Recipe, read: (string | null)[] | undefined, own?: string | null): SettingNow {
   if (!read) return { kind: "unread" };
   const places = placesOf(r);
   const regs = places.flatMap((p, i) => (p.kind === "registry" ? [i] : []));
@@ -142,9 +162,10 @@ export function settingNow(r: Recipe, read: (string | null)[] | undefined): Sett
   if (service >= 0 && read[service] === null) return { kind: "absent" };
   const unset = regs.filter((i) => read[i] === null).length;
   // Some of its registry values set and some not: set outside Rig, or a change that didn't finish.
-  if (unset > 0 && unset < regs.length) return { kind: "other" };
+  const other = (): SettingNow => { const is = otherIs(r, places, read); return { kind: "other", ...(is ? { is } : {}) }; };
+  if (unset > 0 && unset < regs.length) return other();
   // None set and no service to read: Windows' own setting applies.
-  if (unset === regs.length && service < 0) return { kind: "windows" };
+  if (unset === regs.length && service < 0) return r.own && own != null ? { kind: "own", value: own === r.own.off ? "off" : r.own.set } : { kind: "windows" };
   const compared = unset === regs.length ? [service] : places.map((_, i) => i);
   const [name, param] = Object.entries(r.params)[0]!;
   const candidates: (string | number)[] = "values" in param ? param.values : regs.map((i) => Number(read[i])).filter(Number.isInteger).slice(0, 1);
@@ -152,8 +173,11 @@ export function settingNow(r: Recipe, read: (string | null)[] | undefined): Sett
     const step: RecipeStep = { kind: "recipe", id: r.id, params: { [name]: value } };
     return compared.every((i) => places[i].by(step) === undefined || places[i].by(step) === read[i]);
   });
-  return match !== undefined ? { kind: "value", value: match } : { kind: "other" };
+  return match !== undefined ? { kind: "value", value: match } : other();
 }
+
+/** What a setting is now by a read of them all. */
+const nowIn = (r: Recipe, read: SettingsRead | null) => settingNow(r, read?.get(r.id), read?.get(`own:${r.id}`)?.[0]);
 
 /** One row of the page: the setting, what it is now, and whether it suits this PC. */
 export interface SettingRow {
@@ -180,7 +204,7 @@ export function settingGroups(read: SettingsRead | null, pc: { kind: "tower" | "
     rows: SETTING_RECIPES.filter((r) => r.group === group && words.every((w) => text(r).includes(w) || GROUP_TITLES[group].toLowerCase().includes(w))).map((recipe) => {
       const first = Object.entries(recipe.params)[0];
       const change: RecipeStep = { kind: "recipe", id: recipe.id, params: first ? { [first[0]]: "values" in first[1] ? first[1].values.find((v) => v !== recipe.windows) ?? first[1].values[0] : first[1].max } : {} };
-      return { recipe, now: settingNow(recipe, read?.get(recipe.id)), misfit: recipeMisfit(change, pc), caution: recipeCaution(change) };
+      return { recipe, now: nowIn(recipe, read), misfit: recipeMisfit(change, pc), caution: recipeCaution(change) };
     }),
   })).filter((g) => g.rows.length > 0);
 }
@@ -231,9 +255,9 @@ export interface SetRow {
 function holds(step: RecipeStep, read: SettingsRead): boolean {
   const r = RECIPES.find((x) => x.id === step.id);
   if (!r) return false;
-  const now = settingNow(r, read.get(r.id));
+  const now = nowIn(r, read);
   const want = Object.values(step.params)[0];
-  return now.kind === "value" ? now.value === want : now.kind === "windows" && r.windows !== undefined && r.windows === want;
+  return now.kind === "value" || now.kind === "own" ? now.value === want : now.kind === "windows" && r.windows !== undefined && r.windows === want;
 }
 
 export function setRows(read: SettingsRead | null, pc: { kind: "tower" | "laptop"; memoryGb?: number }): SetRow[] {
@@ -365,14 +389,16 @@ export function recipeChangeWords(step: RecipeStep, touches: TouchChange[]): { n
 
 /**
  * What a setting is, as its row says it in one column: the value's word (On, Off, Show), Windows default when nothing
- * is set, or that it was set outside Rig. No "now" under it: a row only ever says what it is now.
+ * is set, or what it is and that it was set outside Rig. No "now" under it: a row only ever says what it is now.
  */
 export function settingStateWords(r: Recipe, now: SettingNow, word = "PC"): string {
   switch (now.kind) {
     case "unread": return "Not read";
     case "value": return recipeValueWords(r, now.value);
-    case "windows": return "Windows default";
-    case "other": return "Set outside Rig";
+    // A policy that isn't set leaves it to the person's own setting, which can be anything: not a default.
+    case "windows": { const owner = r.windows === undefined ? policyOwner(r) : undefined; return owner ? `${owner} own setting` : "Windows default"; }
+    case "own": return `${recipeValueWords(r, now.value)}, set in Windows`;
+    case "other": return now.is ? `${now.is}, set outside Rig` : "Set outside Rig";
     case "absent": return `Not on this ${word}`;
   }
 }

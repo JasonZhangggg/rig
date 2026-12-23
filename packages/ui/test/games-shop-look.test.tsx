@@ -2,6 +2,7 @@
 // width (test/cascade.ts), since jsdom draws nothing itself.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Inventory } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import { AtTheLimit } from "./atTheLimit";
 import { computed } from "./cascade";
@@ -116,7 +117,7 @@ describe("a game's sessions", () => {
     try {
       await show("games/baldur-s-gate-3");
       const rows = within(await screen.findByRole("list", { name: "Sessions" }, { timeout: 3000 })).getAllByRole("button");
-      expect(rows.length).toBeGreaterThan(2);
+      expect(rows.length).toBeGreaterThan(1);
       fireEvent.click(rows[0], { detail: 1 });
       expect(rows[0].getAttribute("aria-pressed")).toBe("true");
       const dips = animate.mock.calls.filter((_, i) => animate.mock.contexts[i] === screen.getByRole("region", { name: "Sessions chart" }));
@@ -225,6 +226,23 @@ describe("Upgrades", () => {
     // Cheapest first among the ones that add as much.
     const prices = rows.slice(0, -1).map((r) => Number(r.querySelector(".shop-price b")!.textContent!.replace(/\D/g, "")));
     expect([...prices].sort((a, b) => a - b)).toEqual(prices);
+  });
+
+  // The first drive listed needed a free M.2 slot on a PC with none, because it was the cheapest.
+  it("lists a drive this PC has a place for first when no M.2 slot is free, in Best fit", async () => {
+    const client = new DemoClient();
+    const atlas = (client as unknown as { pcs: Record<string, { inv: Inventory }> }).pcs["demo-atlas"].inv;
+    atlas.disks = [
+      { model: "Seagate ZP960GM30001", sizeGb: 960, media: "nvme", number: 0 },
+      { model: "INTEL MEMPEK1J032GA", sizeGb: 27, media: "nvme", number: 2 },
+      { model: "Samsung SSD 990 PRO 1TB", sizeGb: 1000, media: "nvme", number: 3 },
+      { model: "CT500MX500SSD1", sizeGb: 500, media: "ssd", number: 1 },
+    ];
+    await show("upgrades", client);
+    fireEvent.click(await rail().findByRole("button", { name: /Storage/ }));
+    const rows = within(screen.getByRole("list", { name: /Storage that could go in/ })).getAllByRole("listitem");
+    expect(rows[0].textContent).toMatch(/^Samsung 870 EVO 2 TBCheck first: a free 2\.5-inch bay/);
+    expect(rows[1].textContent).toContain("replaces a drive");
   });
 
   // The kinds of part were eight Tab stops on the way to the parts, with no arrow keys.

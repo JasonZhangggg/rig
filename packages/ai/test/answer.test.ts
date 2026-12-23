@@ -38,7 +38,7 @@ async function askOnPc(rounds: FakeRound[], reply: (r: PcRead) => PcReadResult) 
 }
 
 const session = (over: Partial<ToolSession> = {}): ToolSession => ({
-  tainted: false, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), looks: [], question: "", round: 0, resumes: 0, ...over,
+  tainted: false, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(), looks: [], question: "", round: 0, resumes: 0, ...over,
 });
 
 describe("reading the PC while answering, from the Rig app on it", () => {
@@ -98,6 +98,24 @@ describe("Rig's tools for another host", () => {
     expect(await runTool("propose_change", input, ctx, s, emit, new Date())).toEqual({ content: expect.stringContaining("Shown as a card with Review and Not now") });
     expect(of(events, "proposal")[0].proposal).toMatchObject({ title: "Turn on Game Mode", status: "waiting", steps: [{ kind: "fix", call: { kind: "windows.gameMode", enabled: true } }] });
     expect(await runTool("propose_change", input, ctx, s, emit, new Date())).toEqual({ content: "Only one card per answer. Mention the other idea in words.", isError: true });
+  });
+
+  it("marks each card with who made it and whether the chat read outside text, and says when Auto may make it", async () => {
+    const input = { title: "Turn on Game Mode", why: "Smoother games.", steps: [{ fix: { kind: "windows.gameMode", enabled: true } }] };
+    const card = async (over: Partial<ChatContext>, tainted = false) => {
+      const events: ChatEvent[] = [];
+      const out = await runTool("propose_change", input, await pc(over), session({ tainted }), (e) => { events.push(e); }, new Date());
+      return { out, proposal: of(events, "proposal")[0].proposal };
+    };
+    const auto = { mode: () => "auto" } as unknown as NonNullable<ChatContext["computer"]>;
+    const mine = await card({ by: "chat", computer: auto });
+    expect(mine.proposal).toMatchObject({ by: "chat" });
+    expect(mine.proposal.tainted).toBeUndefined();
+    expect(mine.out).toMatchObject({ content: expect.stringContaining("Auto is on, so the app may make this small change on its own") });
+    const read = await card({ by: "chat", computer: auto }, true);
+    expect(read.proposal).toMatchObject({ by: "chat", tainted: true });
+    expect(read.out).toMatchObject({ content: expect.stringContaining("Nothing has changed yet.") });
+    expect((await card({ by: "claude-code", computer: auto })).out).toMatchObject({ content: expect.stringContaining("Nothing has changed yet.") });
   });
 
   it("offers a change that can't be undone once the session has read outside text, marked so its card asks for the typed word", async () => {

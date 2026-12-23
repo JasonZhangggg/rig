@@ -373,24 +373,22 @@
 .ev-s {
   --ev-edge: var(--ev-other); --ev-wash: var(--data-wash); --ev-ink: var(--text); --ev-meta: var(--text-3);
   position: absolute; left: 3px; right: 3px; top: calc(var(--y) * 100% + 1px); height: max(4px, calc(var(--h) * 100% - 2px));
-  border-radius: 7px; background: var(--ev-wash); color: var(--ev-ink);
+  border-radius: 7px; background: var(--ev-wash); box-shadow: inset 0 0 0 1px var(--ev-edge); color: var(--ev-ink);
   transition: opacity 120ms ease, transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out), background-color 180ms var(--ease-out);
 }
-/* The edge: a straight bar of the full colour, inset a little from the block's own round corners. */
-.ev-s::before { content: ""; position: absolute; left: 2px; top: min(2px, 20%); bottom: min(2px, 20%); width: 3px; border-radius: 1.5px; background: var(--ev-edge); }
 .ev-s.top { --ev-edge: var(--hi); --ev-wash: var(--hi-wash); --ev-ink: var(--hi-wash-ink); --ev-meta: var(--hi-wash-ink); }
-/* A sitting that ran hot takes the heat orange on its edge, and says so inside, or under its block where the day has room. */
+/* A sitting that ran hot takes the heat orange on its outline, and says so inside, or under its block where the day has room. */
 .ev-s.hot { --ev-edge: var(--hot); }
 .ev-s.background { --ev-edge: var(--data-faint); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--data-faint) 26%, transparent) 0 1.5px, transparent 1.5px 5px); }
 /* The block under the pointer, or picked from the keyboard, lifts a little off the page and its wash deepens. */
 .ev-s[data-on] {
   z-index: 1; transform: translateY(-1px); background-color: color-mix(in srgb, var(--ev-ink) 7%, var(--ev-wash));
-  box-shadow: var(--shadow-md); transition-duration: 0ms, 180ms, 180ms, 180ms;
+  box-shadow: inset 0 0 0 1px var(--ev-edge), var(--shadow-md); transition-duration: 0ms, 180ms, 180ms, 180ms;
 }
 .ev-s.background[data-on] { background-color: transparent; }
 /* A short block answers the pointer a little past its edges. */
 .ev-s::after { content: ""; position: absolute; inset: -3px 0; }
-.ev-in { position: absolute; inset: 0; padding: 3px 6px 3px 11px; overflow: hidden; font: 400 12px/15px var(--font); }
+.ev-in { position: absolute; inset: 0; padding: 3px 6px 3px 8px; overflow: hidden; font: 400 12px/15px var(--font); }
 .ev-line { display: block; overflow: hidden; color: var(--ev-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ev-line.name { color: var(--ev-ink); font-weight: 600; white-space: normal; }
 .ev-line.hot { color: var(--hot-text); font-weight: 500; }
@@ -503,9 +501,9 @@
 .ev-key b { color: var(--text-3); font-weight: 400; font-variant-numeric: tabular-nums; }
 .ev-key .background { color: var(--text-3); }
 .ev-key .background i { width: 4px; border-radius: 2px; background: var(--data-faint); }
-/* The calendar's key draws its swatches as small blocks, wash and edge, the way it draws its sittings. */
-.ev .ev-key i { width: 12px; background: linear-gradient(90deg, var(--hi) 0 3px, var(--hi-wash) 3px); }
-.ev .ev-key .background i { width: 12px; border-radius: 3px; background: linear-gradient(90deg, var(--data-faint) 0 3px, transparent 3px), repeating-linear-gradient(135deg, color-mix(in srgb, var(--data-faint) 45%, transparent) 0 1.5px, transparent 1.5px 4px); }
+/* The calendar's key draws its swatches as small blocks, wash and outline, the way it draws its sittings. */
+.ev .ev-key i { width: 12px; background: var(--hi-wash); box-shadow: inset 0 0 0 1px var(--hi); }
+.ev .ev-key .background i { width: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--data-faint); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--data-faint) 45%, transparent) 0 1.5px, transparent 1.5px 4px); }
 /* A short tile keeps the chart and lets the week's key go. */
 @container wbox (max-height: 300px) { .ev-key { display: none; } }
 

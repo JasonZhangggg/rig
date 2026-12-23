@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { ReadFailed, type Read } from "../../reads";
 import { useActions, type Actions } from "../../state";
 import { gameSlug } from "../Games";
 
@@ -59,6 +60,12 @@ export const CardHead = ({ title, note, figure }: { title: string; note?: string
     {figure && <div className={`pl-figure${figure.tone ? ` ${figure.tone}` : ""}`}><b>{figure.value}</b><span>{figure.label}</span></div>}
   </div>
 );
+
+/** The week's history when it couldn't be read, so a card doesn't take it for a week with nothing in it. */
+export type UnreadWeek = Extract<Read<unknown>, { state: "failed" }>;
+
+/** In a week chart's place until its readings come: its room kept, or why there are none. */
+export const WeekWait = ({ unread }: { unread?: UnreadWeek }) => (unread ? <ReadFailed read={unread} what="this week's history" /> : <div className="pl-wait" aria-hidden="true" />);
 
 /** Faint bars where a chart will be, so a tile still waiting for readings looks finished, not broken. */
 const GHOST = [42, 66, 50, 82, 58, 72, 46];

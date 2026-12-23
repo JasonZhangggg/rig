@@ -5,6 +5,7 @@ import { pinGroups } from "../../boardPins";
 import { LATE_MS, sceneIn } from "../../components/sceneIn";
 import { statusOf } from "../../appearance";
 import { heatLevel } from "../../heat";
+import { cpuHotFrom, lastOnly } from "../../heatWords";
 import { tableOf } from "../../themes";
 import { useApp, useAppearance, useTemp } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
@@ -25,8 +26,12 @@ export function useUsage(board: BoardShape) {
 /** Where the board runs warm now, from its own sensors: socket, power delivery, chipset. */
 export function useBoardHeat(board: BoardShape) {
   const { pc } = useApp();
-  const cpuLimit = pc.parts?.cpu?.limit;
-  return useMemo(() => boardHeat(board, pc.readings ?? [], cpuLimit), [board, pc.readings, cpuLimit]);
+  const cpuLimit = pc.parts?.cpu?.limit, cpuHot = cpuHotFrom(pc);
+  const last = lastOnly(pc);
+  return useMemo(() => {
+    const heat = boardHeat(board, pc.readings ?? [], cpuLimit, cpuHot);
+    return last ? heat.map((h) => ({ ...h, hot: Infinity })) : heat;
+  }, [board, pc.readings, cpuLimit, cpuHot, last]);
 }
 
 /** Whether the board's parts run at full speed: memory at its kit's speed and on both channels, the graphics card on all its lanes. */
@@ -46,12 +51,12 @@ const unknownWords: Partial<Record<BoardItem["kind"], string>> = {
 };
 
 /** What the pointer is over, in a line or two: the item, what's in it, how warm it runs, what's slowing it, how it's wired, and the pin when it's on one. */
-export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts">, pin?: number, heat: HeatSpot[] = [], checks: BoardCheck[] = [], board?: BoardShape, fmt: (c: number) => string = (c) => `${c}°C`) {
+export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts"> & Partial<Pick<PC, "online" | "pausedSince">>, pin?: number, heat: HeatSpot[] = [], checks: BoardCheck[] = [], board?: BoardShape, fmt: (c: number) => string = (c) => `${c}°C`) {
   const lines: string[] = [];
   const warm = heat.find((h) => h.items.includes(item.id));
   if (item.kind === "socket" && pc.parts?.cpu) lines.push(pc.parts.cpu.name);
   else if (use) lines.push(use.what ? use.what : use.state === "unknown" ? unknownWords[item.kind] ?? stateWords.unknown : stateWords[use.state]);
-  if (warm) lines.push(`${fmt(warm.temp)} now`);
+  if (warm) lines.push(`${fmt(warm.temp)} ${lastOnly(pc) ? "at the last reading" : "now"}`);
   // Only a slot in use carries a check's title: a free slot a check points at ("a second stick in B2") stays plainly free.
   const check = use?.state === "used" ? checks.find((c) => c.items.includes(item.id)) : undefined;
   if (check) lines.push(check.title);
@@ -75,6 +80,7 @@ export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC,
 export function BoardView({ intro = false }: { intro?: boolean }) {
   const board = useBoardShape();
   const { pc } = useApp();
+  const cpu = pc.parts?.cpu?.detected?.name ?? pc.parts?.cpu?.name;
   const usage = useUsage(board);
   const heat = useBoardHeat(board);
   const checks = useBoardChecks(board);
@@ -130,6 +136,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
           table: { top: table.split(" ")[0], edge: table.split(" ")[1] },
           intro: introRef.current,
           landmarks: false,
+          cpu,
           onHover: (h) => {
             boardStage.pointed(h?.id ?? null);
             if (!h) { setTip(null); return; }
@@ -153,7 +160,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
       if (!s) return;
       sceneRef.current = null; boardStage.attach(null); boardStage.pointed(null); s.dispose();
     };
-  }, [board, accent, hot, table]);
+  }, [board, accent, hot, table, cpu]);
 
   // Beside the pointer, flipped to its left where it would run under the pin map or off the view.
   function placeTip() {

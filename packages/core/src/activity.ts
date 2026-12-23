@@ -109,11 +109,14 @@ export function readActivity(r: PcReadSpec, word = "PC"): string {
     case "cmdlet":
     case "script": {
       const what = COMMANDS.find(([re]) => re.test(r.kind === "cmdlet" ? r.command : r.script))?.[1];
+      if (r.admin) return "Waiting for you to look with admin rights";
       return what ? `Checking ${what}` : `Running a quick check on your ${word}`;
     }
     case "gpu": return `Reading your ${vendorName(r.vendor)} driver settings${r.app ? ` for ${r.app}` : ""}`;
     case "screen": return `Looking in ${settingsPage(r.app)}`;
     case "firmware": return "Reading your BIOS settings";
+    case "screens": return "Looking at your screens";
+    case "input": return "Reading your keyboard and mouse settings";
     case "log":
       switch (r.source) {
         case "topic": return `Checking Windows' logs for ${(r.topic && TOPICS[r.topic]) ?? "what changed"}`;

@@ -80,7 +80,7 @@ describe("Changes", () => {
     const row = (await screen.findByText(card.title)).closest("li")!;
     expect(within(row).getByText(/^By you\. After a Windows update, this is back to how it was before your change\. Open it to make it again\.$/)).toBeTruthy();
     fireEvent.click(within(row).getByRole("button", { name: `Details: ${card.title}` }));
-    fireEvent.click(within(row).getByRole("button", { name: "Make it again" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Make it again…" }));
     // Nothing runs until Rig reads the settings now and the person applies.
     fireEvent.click(await within(row).findByRole("button", { name: "Read current settings" }));
     fireEvent.click(await within(row).findByRole("button", { name: "Show what runs" }));
@@ -206,7 +206,7 @@ describe("Upgrades", () => {
     expect(screen.getAllByText(/Graphics card runs hotter than it used to/).length).toBeGreaterThan(0);
     // A free change is one line under the pick, and the pick has the tab's one filled button.
     expect(screen.getByText(/runs at 60 Hz but can do 165 Hz/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Review change" }).className).not.toContain("primary");
+    expect(screen.getByRole("button", { name: "Review" }).className).not.toContain("primary");
     // The list under the pick already shows its kind, so the pick says so in place of a button that would do nothing.
     expect(screen.getByRole("heading", { level: 2, name: "Case fans" })).toBeTruthy();
     expect(screen.getByText("Showing below")).toBeTruthy();
@@ -312,7 +312,7 @@ describe("Upgrades", () => {
     await show("upgrades");
     fireEvent.click(await rail().findByRole("button", { name: /Storage/ }));
     fireEvent.change(screen.getByRole("searchbox", { name: "Search storage" }), { target: { value: "Optane 905P" } });
-    fireEvent.click(screen.getByRole("button", { name: 'Add "Optane 905P" to your list anyway' }));
+    fireEvent.click(screen.getByRole("button", { name: 'Add "Optane 905P" to your list anyway…' }));
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Optane 905P");
     fireEvent.change(screen.getByLabelText(/Price/), { target: { value: "$250" } });
     fireEvent.click(screen.getByRole("button", { name: "Add to your list" }));
@@ -506,9 +506,11 @@ describe("My PC", () => {
     const { partsSummary } = await import("../src/pages/PCPage");
     expect(partsSummary([], "Desk PC", true)).toBe("Rig hasn't read Desk PC's parts yet. They show up here once the Rig app on Desk PC sends its first reading.");
     const hot = { type: "Graphics card", name: "RTX", warn: true, temp: 90, specs: [], manual: [], modelSource: "generic" as const };
-    // In Rig's calm words, as everywhere else: it needs a look, not "has a warning".
-    expect(partsSummary([hot], "Desk PC", true)).toBe("Graphics card needs a look. Open it to see why.");
-    expect(partsSummary([hot, { ...hot, type: "Battery" }], "Desk PC", true)).toBe("2 parts need a look: graphics card, battery.");
+    // What needs a look is counted and named as Home counts it, whatever is found on the parts.
+    expect(partsSummary([hot], "Desk PC", true, "c", ["Drive C: is nearly full", "Graphics card runs hotter than it used to"])).toBe("2 things need a look. Drive C: is nearly full.");
+    expect(partsSummary([{ ...hot, warn: false }], "Desk PC", true, "c", ["Drive C: is nearly full"])).toBe("Drive C: is nearly full.");
+    // A part still hot with its finding marked done isn't called fine.
+    expect(partsSummary([hot], "Desk PC", true)).toBe("Graphics card is running warm at 90°C.");
     expect(partsSummary([{ ...hot, limit: 88 }], "Desk PC", true)).toBe("Graphics card is at 90°C, 2° over its 88°C limit.");
     // A card whose maker publishes no limit gets the usual figure for cards like it, said as that.
     expect(partsSummary([{ ...hot, limit: 88, limitGuess: true }], "Desk PC", true)).toBe("Graphics card is at 90°C, 2° over the 88°C where cards like it usually slow down.");

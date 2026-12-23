@@ -133,6 +133,19 @@ describe("the demo's approval cards", () => {
     expect((await demo.changes("demo-atlas"))[0].status).toBe("undone");
   });
 
+  it("answers a download with the maker's page as a link and a card at amber, applied and deleted again like any step", async () => {
+    const { demoDownloadCard, demoPreview } = await import("../src/demo");
+    const demo = new DemoClient();
+    const events: ChatEvent[] = [];
+    await demo.chat("demo-atlas", [{ id: "q", from: "you", text: demoDownloadCard.ask }], (e) => { events.push(e); });
+    const steps = events.find((e) => e.type === "steps");
+    expect(steps).toMatchObject({ links: [{ label: "MAG B650 TOMAHAWK WIFI drivers on msi.com", url: "https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/support" }] });
+    expect(events.find((e) => e.type === "proposal")).toMatchObject({ proposal: { tier: 2, steps: [{ kind: "native", op: { name: "download" } }] } });
+    expect(demoPreview(demoDownloadCard)).toMatchObject({ outcome: "ready", verdict: { tier: 2, admin: false }, read: "Not downloaded yet" });
+    // The card still shows after the chat read a web page, which finding the file takes.
+    expect(demoPreview(demoDownloadCard, true).outcome).toBe("ready");
+  });
+
   it("has a graphics setting, a settings file, an app window change, a firmware change and a restart into firmware setup, each brought up, applied and undone like a command", async () => {
     const { demoNativeCards, demoPreview, demoStep } = await import("../src/demo");
     const demo = new DemoClient();
@@ -255,7 +268,7 @@ describe("the demo's answers to Rig's own buttons and starters", { timeout: 20_0
     // Manuals and drivers asks this; the board's BIOS tab asks the same with the part's kind in it.
     for (const q of [row.ask!.question, row.ask!.question.replace("newer BIOS", "newer motherboard BIOS")]) {
       const a = await ask(q);
-      expect(a.text).toContain("BIOS 7D75v1H, dated Mar 2026");
+      expect(a.text).toContain("BIOS 7D75v1H, released Mar 2026");
       expect(a.text).toMatch(/MSI's support page/);
       expect(a.text).toMatch(/Rig never updates or flashes firmware itself/);
       expect(a.text).not.toMatch(/Secure Boot/);

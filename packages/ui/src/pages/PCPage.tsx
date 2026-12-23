@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit } from "@rig/core";
-import { StageSlot, getStage, hoverPart, useStageHover, useWheelScrollsPage } from "../components/Stage";
+import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit, pausedLabel } from "@rig/core";
+import { StageSlot, getStage, hoverPart, isBeside, useStageHover, useWheelScrollsPage } from "../components/Stage";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
 import { replaceHash } from "../nav";
 import { ManualsTab } from "../manuals/ManualsTab";
@@ -10,9 +10,12 @@ import { isPlaceholderName } from "./partNames";
 import { useUpgrades } from "./upgrades/PCUpgrades";
 import { SafetyTab } from "./safety/SafetyTab";
 import { DevicesTab } from "./devices/DevicesTab";
+import { SleepWakeTab } from "./sleep/SleepWakeTab";
 import { TestTab } from "./test/TestTab";
+import { AppsTab } from "./apps/AppsTab";
 import { UpgradesTab } from "./upgrades/Shop";
 import { Warm } from "../components/common";
+import { hotAtLast } from "../heatWords";
 import { PartPage, limitWords } from "./PartPage";
 import { PartsEditor } from "./PartsEditor";
 import { PickContext, StageMarks, useLitPart, type HomePick } from "./overview/PCStage";
@@ -21,7 +24,7 @@ import { ExplodeIcon, useHomeIssues, useMarkDone, useOpenIssue } from "./overvie
 export { limitWords };
 
 /** The tabs of My PC, each its own address so a link opens the right one. */
-const pcViews: [Route, string][] = [["pc", "Parts"], ["upgrades", "Upgrades"], ["manuals", "Manuals and drivers"], ["safety", "Safety"], ["devices", "Devices"], ["test", "Test"]];
+const pcViews: [Route, string][] = [["pc", "Parts"], ["upgrades", "Upgrades"], ["manuals", "Manuals and drivers"], ["safety", "Safety"], ["devices", "Devices"], ["sleep", "Sleep and wake"], ["apps", "Apps and setup"], ["test", "Test"]];
 
 export function PCPage() {
   const { ui, pc, set } = useApp();
@@ -68,7 +71,8 @@ export function PCPage() {
   const { issues, open } = useHomeIssues();
   const inUnit = useTempText();
   // How the PC is doing, on every tab, in the same words as Home, so the tabs stay put when you switch between them.
-  const sub = partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit, open.map((i) => inUnit(i.title)));
+  const paused = pausedLabel(pc);
+  const sub = `${paused ? `${paused}. ` : ""}${partsSummary(list.map(([, v]) => v), pc.name, pc.online && !paused, unit, open.map((i) => inUnit(i.title)), hotAtLast(pc))}`;
   const openIssue = useOpenIssue();
   const markDone = useMarkDone();
   // Leaving a part (Escape, All parts) takes away what had the keyboard, so it goes back to that part's row.
@@ -100,7 +104,7 @@ export function PCPage() {
         )}
         {partsOpen && <PartsEditor onClose={() => { setPartsOpen(false); customizeBtn.current?.focus(); }} />}
       </div>
-      {view === "upgrades" ? <UpgradesTab ups={ups} said={sub} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : view === "devices" ? <DevicesTab /> : view === "test" ? <TestTab /> : (
+      {view === "upgrades" ? <UpgradesTab ups={ups} said={sub} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : view === "devices" ? <DevicesTab /> : view === "sleep" ? <SleepWakeTab /> : view === "apps" ? <AppsTab /> : view === "test" ? <TestTab /> : (
       <div className="pc-view" ref={viewRef}>
         <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />
@@ -124,8 +128,6 @@ function LitPart() {
   return null;
 }
 
-/** Wide windows only: the 3D view's height is the window's, less what sits above and below it. */
-const wideQuery = "(min-width: 1101px)";
 const [STAGE_MIN, STAGE_MAX] = [420, 900];
 
 /**
@@ -135,10 +137,9 @@ const [STAGE_MIN, STAGE_MAX] = [420, 900];
 function useFitStage(view: RefObject<HTMLDivElement | null>, page: string) {
   useLayoutEffect(() => {
     const el = view.current;
-    if (!el || typeof ResizeObserver === "undefined" || typeof matchMedia !== "function") return;
-    const wide = matchMedia(wideQuery);
+    if (!el || typeof ResizeObserver === "undefined") return;
     const fit = () => {
-      if (!wide.matches) { el.style.removeProperty("--fit-h"); return; }
+      if (!isBeside(el)) { el.style.removeProperty("--fit-h"); return; }
       const main = el.closest("main");
       const shell = main?.parentElement?.parentElement;
       const padBelow = (e: Element | null | undefined) => (e ? parseFloat(getComputedStyle(e).paddingBottom) || 0 : 0);
@@ -148,13 +149,14 @@ function useFitStage(view: RefObject<HTMLDivElement | null>, page: string) {
       el.style.setProperty("--fit-h", `${h}px`);
     };
     fit();
-    // The title above can change height (a long name wraps, the sidebar folds), so watch it as well as the window.
+    // The title above can change height (a long name wraps) and the page its width (the sidebar folds, Ask opens beside
+    // it), so watch the title and the view as well as the window.
     const ro = new ResizeObserver(fit);
     const head = el.parentElement?.querySelector(".page-head");
     if (head) ro.observe(head);
+    ro.observe(el);
     window.addEventListener("resize", fit);
-    wide.addEventListener("change", fit);
-    return () => { ro.disconnect(); window.removeEventListener("resize", fit); wide.removeEventListener("change", fit); };
+    return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
   }, [view, page]);
 }
 
@@ -223,7 +225,7 @@ function Customize({ onDone, onParts }: { onDone: () => void; onParts: () => voi
       <p className="faint customize-note">The accent marks this {machineWord(pc.kind)} in your list of PCs.</p>
       <div className="field customize-parts">
         <span className="label">Parts</span>
-        <button className="btn ghost sm" type="button" onClick={() => { saveName(); onParts(); }}>Fix names or add parts</button>
+        <button className="btn ghost sm" type="button" onClick={() => { saveName(); onParts(); }}>Fix names or add parts…</button>
       </div>
       {pc.kind !== "laptop" && (
         <div className="field">
@@ -240,17 +242,15 @@ function Customize({ onDone, onParts }: { onDone: () => void; onParts: () => voi
   );
 }
 
-/** One line that says what the parts list means: what needs a look, or that nothing does. `open`: the titles of what Home lists as needing a look, so this page never says all is well while Home doesn't. */
-export function partsSummary(parts: Part[], name: string, online: boolean, unit: TempUnit = "c", open: string[] = []) {
+/** One line that says what the parts list means: what needs a look, or that nothing does. `open`: the titles of what Home lists as needing a look, so this page never says all is well while Home doesn't. `wasHot`: once readings stopped, the part that was hot at the last one. */
+export function partsSummary(parts: Part[], name: string, online: boolean, unit: TempUnit = "c", open: string[] = [], wasHot?: Part) {
   if (!parts.length) return `Rig hasn't read ${name}'s parts yet. They show up here once the Rig app on ${name} sends its first reading.`;
-  const hot = parts.filter((p) => p.warn);
-  if (hot.length === 1) {
-    const p = hot[0];
-    return p.temp != null && p.limit ? `${p.type} is at ${formatTemp(p.temp, unit)}, ${limitWords(p.temp, p.limit, unit, p.limitGuess)}.` : `${p.type} needs a look. Open it to see why.`;
-  }
-  if (hot.length > 1) return `${hot.length} parts need a look: ${hot.map((p) => p.type.toLowerCase()).join(", ")}.`;
   if (open.length === 1) return `${open[0]}.`;
   if (open.length > 1) return `${open.length} things need a look. ${open[0]}.`;
+  if (wasHot) return `${wasHot.type} was at ${formatTemp(wasHot.temp!, unit)} at the last reading, ${limitWords(wasHot.temp, wasHot.limit, unit, wasHot.limitGuess)}.`;
+  // Still hot with its finding marked done: the rows below say so, so this line does too.
+  const hot = parts.find((p) => p.warn && p.temp != null);
+  if (hot) return hot.limit ? `${hot.type} is at ${formatTemp(hot.temp!, unit)}, ${limitWords(hot.temp, hot.limit, unit, hot.limitGuess)}.` : `${hot.type} is running warm at ${formatTemp(hot.temp!, unit)}.`;
   if (parts.some((p) => p.temp != null)) return online ? "Nothing is running hot right now." : "Nothing was running hot at the last reading.";
   return "Pick one for its specs, manual and drivers.";
 }

@@ -1,5 +1,5 @@
 {
-  "version": 24,
+  "version": 27,
   "about": [
     "One table for the server, the app and the helper. The helper reads scripts with PowerShell's own parser; everything else here says how Rig's TypeScript reader sees a script, so the helper can match it. The vectors file holds examples of each rule, for scripts (`script`, `as`) and for whole steps (`cmd`).",
     "Text: a script is refused when it is empty or only spaces, longer than `maxLength` characters (UTF-16 code units), or holds any character in `disguised` (hex ranges, inclusive). Case is folded for ASCII A-Z only, and only space, tab, CR and LF count as spaces; `disguised` holds the letters that fold into ASCII in .NET (U+017F, U+0130, U+0131, U+212A), so ASCII folding can't be tricked. CR LF and lone CR read as LF.",
@@ -95,6 +95,7 @@
     {"says": "Rig never deletes, moves, renames or empties the folders that hold Windows, your programs or every account's files, or the drive they are on, and never hands one whole to a command it doesn't know", "places": ["c:\\", "c:\\windows", "c:\\windows\\system32", "c:\\windows\\syswow64", "c:\\windows\\winsxs", "c:\\windows\\system32\\config", "c:\\windows\\system32\\drivers", "c:\\program files", "c:\\program files (x86)", "c:\\programdata", "c:\\users", "c:\\system volume information", "c:\\recovery", "c:\\boot", "c:\\efi"]},
     {"says": "Rig never deletes, moves, renames or empties the folder where Windows keeps the signatures that show its own files are genuine (catroot), or anything in it", "places": ["c:\\windows\\system32\\catroot"], "inside": true},
     {"says": "Rig never changes its own folders, or a folder that holds them: they keep the protections it turns back on and the service that does it", "places": ["c:\\programdata\\rig", "c:\\program files\\rig"], "inside": true},
+    {"says": "Rig never changes, moves, copies over or unpacks the files it downloaded: only its own download step writes there, after checking each file", "places": ["c:\\rig"], "inside": true},
     {"says": "Rig never changes the folder it is installed in, or anything in it: the app and the helper that checks every change run from there", "places": ["c:\\users\\*\\appdata\\local\\rig"], "within": true},
     {"says": "Rig never deletes, moves, renames, empties or remakes the registry key that holds User Account Control's settings, or a key that holds it", "places": ["hklm\\software\\microsoft\\windows\\currentversion\\policies\\system", "hklm\\software\\wow6432node\\microsoft\\windows\\currentversion\\policies\\system"]}
   ],
@@ -120,7 +121,8 @@
       "Screen steps: setting one control in an app's window. `screen.look` names the app as a name in `apps` (started by its `aumid` when it has no window), as ms-settings: and one of `settings.pages` (always opened at that page), or as the full path of an .exe under `roots` and not under `notRoots` (folders inside Windows that any user can write to and run from), which is only used when it is already open and never started, since a look is a read and starting a program can be a change; folded like a command's name. Rig starts nothing else. Anything else is refused with `words.app`. An image whose file name is in a `refuse` entry, or starts with one of `refuseStarts.starts`, is refused with that entry's `says`, by the app's name before anything is started and again by the window's own image before anything in it is read or pressed. `examples` holds one line per rule for the app's and the helper's tests.",
       "A window's program is a listed app (`apps`, `settings`) only when its file name is the app's `image`, its full path starts with one of the app's `folders`, and it runs as one of the app's packages (`families`, which name the publisher) or, outside C:\\Program Files\\WindowsApps, unpackaged; its signer counts only when it is that package or one of the app's `signers`. A program named by its path counts by that path, and its signer only when it is validly signed and, under C:\\Windows, by one of `windowsSigners`. `imageExamples` holds a line per rule for the helper's tests.",
       "A look is clean when the window's program counts as above, its signer counts, it isn't in `contentHosts`, the control it reads and its choices are a Button, CheckBox, ComboBox, ListItem, RadioButton or Slider, and nothing on the way is under a Document control. A screen step is always tier 3, is refused when its look isn't clean, and its `to` must be one of the look's choices or a number in its range.",
-      "In Settings nothing is selected or pressed, so a walk stays on the page it was opened at. A walk selects only tabs and tree rows, which change what the window shows; it never picks a row of a list or grid, since in some apps that row is the setting itself, nor a row inside a ComboBox. On the way it presses at most one button, one whose name ends in an ellipsis (Windows' sign for a button that opens a window), and only when a window of the app's own then opens; the walk goes on in that window and closes it as it ends. Nothing under a Document control (web content) is ever selected, expanded or pressed. A control whose name holds one of `neverNames` (folded) is never walked through, set or pressed, and no step may set a value named like one. `commit` holds the button names an approved change may press after setting the control: an Apply button, or OK when the window also has a Cancel and the walk itself opened that window, since OK keeps everything changed in it. A look is refused, and a change stops before setting anything, when the window has no button on the Apply list (on or not), unless it has OK and Cancel in a window the walk opened or the app is marked `appliesOnChange`. Before setting anything the change also stops when an Apply button is already enabled (changes are waiting that the card didn't show), and before pressing one it stops when any other control Rig can read has moved. In an app not marked `appliesOnChange`, a change is reported as made only when Rig pressed a button on these lists; when there is none to press it isn't finished and is put back."
+      "In Settings nothing is selected or pressed, so a walk stays on the page it was opened at. A walk selects only tabs and tree rows, which change what the window shows; it never picks a row of a list or grid, since in some apps that row is the setting itself, nor a row inside a ComboBox. On the way it presses at most one button, one whose name ends in an ellipsis (Windows' sign for a button that opens a window), and only when a window of the app's own then opens; the walk goes on in that window and closes it as it ends. Nothing under a Document control (web content) is ever selected, expanded or pressed. A control whose name holds one of `neverNames` (folded) is never walked through, set or pressed, and no step may set a value named like one. `commit` holds the button names an approved change may press after setting the control: an Apply button, or OK when the window also has a Cancel and the walk itself opened that window, since OK keeps everything changed in it. A look is refused, and a change stops before setting anything, when the window has no button on the Apply list (on or not), unless it has OK and Cancel in a window the walk opened or the app is marked `appliesOnChange`. Before setting anything the change also stops when an Apply button is already enabled (changes are waiting that the card didn't show), and before pressing one it stops when any other control Rig can read has moved. In an app not marked `appliesOnChange`, a change is reported as made only when Rig pressed a button on these lists; when there is none to press it isn't finished and is put back.",
+      "Looking for computer use (screen.windows, screen.shot, screen.tree, helper/RigHelper/ScreenSee.cs) reads any window except those whose program is in `noLook`, Rig's own, and windows with more rights than the person; every image in `noLook` is also refused for acting. A Settings window that is `settings.image` from its own folder and package is the listed Settings app for screen.classify, though the image is on `refuse` so that a look opens it only at a page on the list. The apps screen.open may open are in rules/apps.json."
     ],
     "lookMinutes": 30,
     "roots": ["c:\\program files\\", "c:\\program files (x86)\\", "c:\\windows\\"],
@@ -141,6 +143,7 @@
       {"says": "Rig only opens Settings at a page on its list, written ms-settings: and the page's name", "images": ["systemsettings.exe", "applicationframehost.exe"]}
     ],
     "refuseStarts": {"says": "Rig doesn't drive installers or uninstallers", "starts": ["unins", "setup", "install", "update"]},
+    "noLook": {"says": "Rig doesn't look at password managers, at itself, or at Windows' security, sign-in and permission screens", "images": ["1password.exe", "keepass.exe", "keepassxc.exe", "bitwarden.exe", "lastpass.exe", "dashlane.exe", "protonpass.exe", "nordpass.exe", "keeper.exe", "keeperpasswordmanager.exe", "roboform.exe", "rig.exe", "righelper.exe", "sechealthui.exe", "consent.exe", "credentialuibroker.exe", "logonui.exe"]},
     "contentHosts": ["notepad.exe", "wordpad.exe", "write.exe", "hh.exe", "wwahost.exe", "winword.exe", "excel.exe", "powerpnt.exe", "onenote.exe", "acrobat.exe", "acrord32.exe"],
     "commit": {
       "apply": ["Apply", "Apply changes", "Save", "Save changes", "Übernehmen", "Anwenden", "Appliquer", "Aplicar", "Applica", "Toepassen", "Zastosuj", "Použít", "Alkalmaz", "Uygula", "Verkställ", "Bruk", "Anvend", "Käytä", "Применить", "Застосувати", "適用", "应用", "套用", "적용"],
@@ -163,7 +166,53 @@
       "web-content": "That part of the app is web content, and Rig only reads it, never presses anything there",
       "list-row": "That is a row in a list, and in some apps picking a row is the setting itself, so Rig doesn't pick one. Pick it yourself, then ask again",
       "waiting": "has changes waiting that Rig didn't make. Apply or cancel them there, then ask again",
-      "minimised": "is minimised. Restore its window, then ask again"
+      "minimised": "is minimised. Restore its window, then ask again",
+      "act-shape": "An action needs a window and either a control with what to do to it, or one mouse or keyboard action from Rig's list, and nothing else",
+      "act-nonce": "Rig isn't holding that action: it was already used, it ran out, or it was never checked. Check it again, then ask",
+      "act-expired": "That action was checked more than a minute ago, so Rig didn't do it. Check it again, then ask",
+      "act-stopped": "You pressed Stop, so Rig dropped every action it was holding",
+      "act-self": "Rig doesn't drive itself",
+      "act-gone": "That window has gone",
+      "act-hidden": "That window is minimised or hidden. Restore it, then ask again",
+      "act-high": "This app is running with admin rights, and Rig doesn't drive windows that have them. Close it, open it normally and ask again",
+      "act-secure": "Windows is showing its own secure screen, and Rig doesn't act there",
+      "act-other-app": "The window belongs to a different program than when you were asked, so Rig stopped",
+      "act-window-moved": "The window moved or changed size since you were asked, so Rig stopped. Ask again",
+      "act-renamed": "The control has a different name than when you were asked, so Rig stopped. Ask again",
+      "act-moved": "The control isn't where it was when you were asked, so Rig stopped. Ask again",
+      "act-changed": "The control isn't the one you were asked about any more, or it has changed, so Rig stopped. Ask again",
+      "act-front": "The window isn't in front, so Rig didn't touch it. Bring it to the front, then ask again",
+      "act-covered": "Something else is over that spot, so Rig didn't touch it",
+      "act-outside": "That spot is outside the window",
+      "act-other-program": "That control belongs to another program than the window you named, so Rig stopped",
+      "act-password": "Rig never types into a password box, or presses or sets one. It only puts the keyboard there when you say so",
+      "act-leave-keys": "Rig doesn't press the Windows key, or keys that switch to another window or program",
+      "act-key-held": "A key or mouse button is being held down, so Rig didn't type or click. Let go, then ask again",
+      "act-focus-out": "The keyboard isn't in that window, so Rig didn't type there",
+      "act-not-there": "Rig couldn't find that control in the window. Look again, then ask",
+      "act-cant": "That control can't be used that way",
+      "act-greyed": "That control is greyed out",
+      "act-mouse-moved": "The mouse moved while Rig was clicking, so check what was pressed",
+      "look-high": "This app is running with admin rights, so Rig can't look in it or use it. You can look at it yourself",
+      "shot-failed": "Windows didn't give Rig a picture of that window. Look at its controls instead, or ask again",
+      "tree-gone": "Rig's look at this window ran out, or was of another window. Look at it again, then ask",
+      "tree-node": "That isn't a control from Rig's last look at this window. Look at it again, then ask",
+      "tree-changed": "That control has changed since Rig's last look at this window. Look at it again, then ask",
+      "open-unknown": "Rig only opens the apps on its own list, by their names there",
+      "open-missing": "isn't on this PC, or isn't where Rig looks for it",
+      "open-slow": "didn't show a window in time. If Windows asked for permission, answer it, then ask again"
+    },
+    "act": {
+      "about": "screen.classify and screen.act (helper/RigHelper/ScreenAct.cs): one checked action in an app's window. Its reasons to ask are codes whose words are in packages/core/src/permissions.ts, and rules/act-vectors.json holds the cases both sides check. `popupClasses` are the window classes of menus and drop-down lists, which Windows makes as windows of their own: one of the window's own process, shown above it, counts as part of it. `seconds` is how long a checked action can still be done. An image in `noTyping.images`, a window whose class is in `noTyping.classes` and a control whose class is in them never get typed text or key presses, whatever else is allowed there; the programs on `refuse` get nothing at all. `scrolls` are the UI Automation control types the mouse wheel only scrolls; over any other it can change a value, so it asks. `leaveKeys` are key combinations that switch to another window or program, refused like any with the Windows key.",
+      "seconds": 60,
+      "noTyping": {
+        "says": "Rig doesn't type or press keys in terminals, script hosts or the Run box",
+        "images": ["cmd.exe", "powershell.exe", "powershell_ise.exe", "pwsh.exe", "windowsterminal.exe", "wt.exe", "conhost.exe", "openconsole.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe", "explorer.exe", "bash.exe", "wsl.exe", "wslhost.exe", "ubuntu.exe", "debian.exe", "ssh.exe", "mintty.exe", "putty.exe", "kitty.exe", "alacritty.exe", "wezterm.exe", "wezterm-gui.exe", "hyper.exe", "tabby.exe", "conemu.exe", "conemu64.exe", "cmder.exe", "python.exe", "pythonw.exe", "py.exe", "node.exe", "ruby.exe", "perl.exe", "php.exe", "deno.exe", "bun.exe", "git-bash.exe", "sh.exe", "zsh.exe", "fish.exe", "nu.exe"],
+        "classes": ["consolewindowclass", "cascadia_hosting_window_class", "pseudoconsolewindow", "termcontrol", "mintty", "putty", "virtualconsoleclass"]
+      },
+      "scrolls": [50033, 50008, 50007, 50023, 50024, 50028, 50029, 50036, 50030, 50020, 50032, 50026],
+      "leaveKeys": ["alt+tab", "alt+shift+tab", "alt+escape", "alt+shift+escape", "ctrl+escape", "ctrl+shift+escape", "ctrl+alt+delete", "ctrl+alt+tab"],
+      "popupClasses": ["#32768", "ComboLBox", "Xaml_WindowedPopupClass"]
     },
     "examples": [
       {"app": "NVIDIA Control Panel", "refused": false},
@@ -273,6 +322,8 @@
     {"name": "Get-ScheduledTask", "says": "lists scheduled tasks", "tier": 0, "read": [{"params": ["-taskname", "-taskpath"]}]},
     {"name": "Get-MpComputerStatus", "says": "shows Defender's status", "tier": 0, "read": [{}]},
     {"name": "Get-MpPreference", "says": "shows Defender's settings", "tier": 0, "read": [{}]},
+    {"name": "Get-MpThreatDetection", "says": "shows what Defender found and what it did about it", "tier": 0, "read": [{}]},
+    {"name": "Get-MpThreat", "says": "shows the threats Defender knows on this PC", "tier": 0, "read": [{}]},
     {"name": "Get-WinEvent", "says": "reads the Windows event log", "tier": 0, "read": [{"params": ["-logname", "-maxevents", "-filterhashtable", "-providername"]}], "when": [{"prefix": ["-comp", "-cn", "-cred"], "refused": "would read another computer"}]},
     {"name": "Get-AppxPackage", "says": "lists installed Store apps", "tier": 0, "read": [{"params": ["-name", "-allusers"]}]},
     {"name": "Get-LocalUser", "says": "lists this PC's accounts", "tier": 0, "read": [{"params": ["-name"]}]},
@@ -281,6 +332,7 @@
     {"name": "Get-TimeZone", "says": "shows the time zone", "tier": 0, "read": [{}]},
     {"name": "Get-Date", "says": "reads the clock", "tier": 0, "read": [{"params": ["-format"]}]},
     {"name": "Get-Printer", "says": "lists printers", "tier": 0, "read": [{"params": ["-name"]}]},
+    {"name": "Get-PrintJob", "says": "lists the jobs waiting at a printer", "tier": 0, "read": [{"params": ["-printername", "-id"]}]},
     {"name": "Get-Counter", "says": "reads a performance counter", "tier": 0, "read": [{"params": ["-counter", "-sampleinterval", "-maxsamples"]}]},
     {"name": "Get-NetTCPConnection", "says": "lists open network connections", "tier": 0, "read": [{"params": ["-state", "-localport"]}]},
     {"name": "Get-StorageReliabilityCounter", "says": "reads a drive's health counters, such as wear, errors and temperature", "tier": 0, "admin": true, "read": [{"params": ["-physicaldisk", "-disk"]}]},

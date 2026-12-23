@@ -149,12 +149,12 @@ export const KINDS: Record<Kind, KindMeta> = {
     ],
   },
   week: {
-    title: "This week, day by day", blurb: "What ran each evening, for how long, and how hot it got.",
+    title: "This week, day by day", blurb: "What ran each day, for how long, and how hot it got.",
     sizes: { s: [4, 4], m: [5, 5], side: [6, 6], l: [7, 5], wide: [12, 4], full: [12, 5] }, size: "full", min: [4, 4], max: [12, 7],
     styles: [["days", "Days"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
-      { key: "games", label: "Show what ran each evening", type: "toggle", value: true },
+      { key: "games", label: "Show what ran each day", type: "toggle", value: true },
       { key: "figure", label: "Show the hottest", type: "toggle", value: true },
       { key: "summary", label: "Show the hours played", type: "toggle", value: true },
     ],

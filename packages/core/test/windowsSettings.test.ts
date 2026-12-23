@@ -20,7 +20,7 @@ describe("reading every Windows setting", () => {
     for (const s of scripts) {
       expect(s.length).toBeLessThanOrEqual(8000);
       expect(checkScript(s, "read")).toMatchObject({ status: "allowed", tier: 0, admin: false });
-      for (const line of s.split("\n")) expect(line).toMatch(/^(Get-ItemProperty -LiteralPath '(HKLM|HKCU):\\[^']+' -Name '[^']+' -ErrorAction SilentlyContinue \| Select-Object -ExpandProperty '[^']+' \| ForEach-Object \{ '\d+=' \+ \$_ \}|Get-Service -Name '[A-Za-z]+' -ErrorAction SilentlyContinue \| ForEach-Object \{ '\d+=' \+ \$_\.StartType \}|Get-AppxPackage -Name '[A-Za-z0-9.]+' \| Select-Object -First 1 -ExpandProperty Version \| ForEach-Object \{ 'a\d+=' \+ \$_ \})$/);
+      for (const line of s.split("\n")) expect(line).toMatch(/^(Get-ItemProperty -LiteralPath '(HKLM|HKCU):\\[^']+' -Name '[^']+' -ErrorAction SilentlyContinue \| Select-Object -ExpandProperty '[^']+' \| ForEach-Object \{ 'o?\d+=' \+ \$_ \}|Get-Service -Name '[A-Za-z]+' -ErrorAction SilentlyContinue \| ForEach-Object \{ '\d+=' \+ \$_\.StartType \}|Get-AppxPackage -Name '[A-Za-z0-9.]+' \| Select-Object -First 1 -ExpandProperty Version \| ForEach-Object \{ 'a\d+=' \+ \$_ \})$/);
     }
     expect(vectors.some((v) => "script" in v && !!v.script?.includes("Select-Object -ExpandProperty 'HibernateEnabled' | ForEach-Object { '0=' + $_ }") && !!v.script?.includes("Get-AppxPackage -Name 'Microsoft.BingNews'"))).toBe(true);
   });
@@ -60,12 +60,12 @@ describe("what a setting is now", () => {
   it("says Windows' own setting applies when nothing is set, and set another way when only part is", () => {
     expect(settingNow(r("fileExtensions"), [null])).toEqual({ kind: "windows" });
     const edge = recipeWrites({ kind: "recipe", id: "edgeExtras", params: { state: "off" } });
-    expect(settingNow(r("edgeExtras"), edge.map((v, i) => (i === 0 ? null : v)))).toEqual({ kind: "other" });
-    expect(settingNow(r("fileExtensions"), ["7"])).toEqual({ kind: "other" });
+    expect(settingNow(r("edgeExtras"), edge.map((v, i) => (i === 0 ? null : v)))).toEqual({ kind: "other", is: "Partly off" });
+    expect(settingNow(r("fileExtensions"), ["7"])).toEqual({ kind: "other", is: "7" });
   });
   it("reads a service that's there as a value, and one that isn't as missing", () => {
     expect(settingNow(r("sysMain"), ["Automatic"])).toEqual({ kind: "value", value: "on" });
-    expect(settingNow(r("sysMain"), ["Manual"])).toEqual({ kind: "other" });
+    expect(settingNow(r("sysMain"), ["Manual"])).toEqual({ kind: "other", is: "Manual" });
     expect(settingNow(r("sysMain"), [null])).toEqual({ kind: "absent" });
     expect(settingNow(r("locationTracking"), windowsRead(r("locationTracking")))).toEqual({ kind: "value", value: "on" });
   });
@@ -211,6 +211,30 @@ describe("what the page and its dialog say", () => {
     for (const rec of SETTING_RECIPES) for (const now of [{ kind: "windows" as const }, { kind: "other" as const }]) expect(settingStateWords(rec, now)).not.toMatch(/\bnow\b/i);
   });
 
+  // A PC with location turned off in Windows' Settings said only "Set outside Rig", and Feedback set to Never there said
+  // "Windows default".
+  it("shows the value of a setting made in Windows or by another app", () => {
+    // Location's switch in Settings writes Deny and leaves the maps updates and the service alone.
+    const location = r("locationTracking"), off = settingNow(location, ["Deny", null, "Manual"]);
+    expect(settingStateWords(location, off)).toBe("Off, set outside Rig");
+    expect(settingNowWords(location, off)).toBe("Off, set outside Rig");
+    expect(settingStateWords(r("darkMode"), settingNow(r("darkMode"), ["0", "1"]))).toBe("Mixed, set outside Rig");
+
+    const at = SETTING_RECIPES.findIndex((x) => x.id === "feedbackPrompts");
+    const rows = (printed: string) => settingGroups(parseSettingsRead(printed), { kind: "tower" }).flatMap((g) => g.rows).find((x) => x.recipe.id === "feedbackPrompts")!;
+    expect(settingStateWords(r("feedbackPrompts"), rows(`o${at}=0`).now)).toBe("Off, set in Windows");
+    expect(settingStateWords(r("feedbackPrompts"), rows(`o${at}=1`).now)).toBe("On, set in Windows");
+    expect(settingStateWords(r("feedbackPrompts"), rows("").now)).toBe("Windows' own setting");
+    // Rig's policy wins over the person's own switch, as it does in Windows.
+    const place = SETTING_RECIPES.slice(0, at).reduce((n, x) => n + windowsRead(x).length, 0);
+    expect(rows(`${place}=1\no${at}=1`).now).toEqual({ kind: "value", value: "off" });
+    // It's already the way a set wants it, so the set doesn't list it.
+    const set = RECIPE_SETS.find((x) => x.steps.some((y) => y.id === "feedbackPrompts"))!;
+    const todo = (printed: string) => setRows(parseSettingsRead(printed), { kind: "tower" }).find((x) => x.set.id === set.id)!.todo.map((x) => x.id);
+    expect(todo("")).toContain("feedbackPrompts");
+    expect(todo(`o${at}=0`)).not.toContain("feedbackPrompts");
+  });
+
   // The dialog used to say "Now: Windows default." without saying whether extensions were shown or hidden.
   it("says what a setting is now in its dialog, even when nothing is set and Windows' own value applies", () => {
     const now = (id: string, values: (string | null)[]) => settingNowWords(r(id), settingNow(r(id), values));
@@ -242,13 +266,13 @@ describe("what the page and its dialog say", () => {
     const show = { kind: "recipe" as const, id: "fileExtensions", params: { state: "show" } };
     expect(recipeChangeWords(show, ext("1", "0"))).toEqual({ name: "File extensions", before: "Hidden", after: "Shown" });
     expect(recipeChangeWords(show, ext(null, "0"))).toEqual({ name: "File extensions", before: "Hidden", after: "Shown" });
-    expect(recipeChangeWords(show, ext("7", "0"))).toEqual({ name: "File extensions", before: "Set outside Rig", after: "Shown" });
+    expect(recipeChangeWords(show, ext("7", "0"))).toEqual({ name: "File extensions", before: "7, set outside Rig", after: "Shown" });
     // What was read doesn't show the value the step set: no words, so the card shows the raw values instead of a guess.
     expect(recipeChangeWords(show, ext("1", "1"))).toBeNull();
     expect(recipeChangeWords(show, [])).toBeNull();
     // A policy's place lives under Software\Policies, read back the same way.
     const pol = "HKCU\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot";
     expect(recipeChangeWords({ kind: "recipe", id: "copilot", params: { state: "off" } }, [{ touch: { kind: "registry", key: pol, value: "TurnOffWindowsCopilot" }, before: null, after: "1" }]))
-      .toEqual({ name: "Windows Copilot", before: "Windows default", after: "Off" });
+      .toEqual({ name: "Windows Copilot", before: "Windows' own setting", after: "Off" });
   });
 });

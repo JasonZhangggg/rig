@@ -1,9 +1,13 @@
 // The devices plugged into a PC, as the helper reads them when My PC's Devices tab opens (helper/RigHelper/Devices.cs),
 // grouped by kind, and what Rig finds about them in plain words: a Device Manager problem code's meaning and fix, a
 // fast drive on a slow USB port, a screen below its best refresh rate or with HDR off, a low Bluetooth battery.
-// Only the refresh rate has a fix in Rig's catalog; everything else gives steps and a question for Ask.
+// The refresh rate has a fix in Rig's catalog; a device can be restarted or reinstalled and a Bluetooth device forgotten
+// (deviceActions.ts); speakers, microphones (sound.ts) and printers (printers.ts) have their own sections. The rest gives
+// steps and a question for Ask.
 
 import type { ActionCall } from "./actions";
+import { cleanPrinters, printerNeedsLook, type PrintersRead } from "./printers";
+import { cleanSound, type Sound } from "./sound";
 
 export type DeviceKind = "monitor" | "mouse" | "keyboard" | "audio" | "camera" | "controller" | "usb" | "bluetooth" | "other";
 
@@ -24,7 +28,14 @@ export interface Device {
   hdr?: "on" | "off";
 }
 
-export interface DevicesRead { at: number; devices: Device[] }
+export interface DevicesRead {
+  at: number;
+  devices: Device[];
+  /** Speakers and microphones with Windows' defaults (sound.ts). Missing from a helper too old to read them. */
+  sound?: Sound;
+  /** Printers, their queues and the print service (printers.ts). Missing from a helper too old to read them. */
+  printers?: PrintersRead;
+}
 
 export type DevicesReply =
   | { kind: "done"; read: DevicesRead }
@@ -45,7 +56,6 @@ export interface DeviceFinding {
   ask: string;
   /** Rig's own catalog fix, when one does it: it goes through the review sheet like any other change. */
   fix?: ActionCall[];
-  fixLabel?: string;
 }
 
 const KINDS: [DeviceKind, string][] = [
@@ -140,7 +150,6 @@ export function deviceFindings(devices: readonly Device[]): DeviceFinding[] {
         steps: "Rig shows the rate now and after before anything changes, and you can undo it from Changes. Check your cable can carry the higher rate: DisplayPort, or HDMI 2.0 or newer.",
         ask: `My ${d.name} runs at ${d.refreshHz} Hz but can do ${d.maxRefreshHz} Hz. Should I change it, and does my cable allow it?`,
         fix: [{ kind: "display.refreshRate", display: d.id, hz: d.maxRefreshHz! }],
-        fixLabel: `Use ${d.maxRefreshHz} Hz`,
       });
     }
     if (slowPort(d)) {
@@ -171,9 +180,21 @@ export function deviceFindings(devices: readonly Device[]): DeviceFinding[] {
   return out.sort((a, b) => ORDER.indexOf(a.what) - ORDER.indexOf(b.what));
 }
 
-/** The tab's title: how many findings, in Safety's words. */
-export function devicesSummary(findings: readonly DeviceFinding[]): string {
-  const n = findings.length;
+/**
+ * What could be better but isn't wrong: a screen under its best rate, as Home's finding for it has it, or HDR left off,
+ * which is a matter of taste. Listed, never counted as needing a look.
+ */
+export const worthKnowing = (f: Pick<DeviceFinding, "what">) => f.what === "refresh" || f.what === "hdr";
+
+/** How many things on the tab need a look: its findings, and the printers its Printers part flags (all of them, once the print service stopped). */
+export function devicesToLook(findings: readonly DeviceFinding[], printers?: PrintersRead): number {
+  const flagged = !printers ? 0 : printers.spooler === "stopped" ? 1 : printers.list.filter(printerNeedsLook).length;
+  return findings.filter((f) => !worthKnowing(f)).length + flagged;
+}
+
+/** The tab's title, in Safety's words. */
+export function devicesSummary(findings: readonly DeviceFinding[], printers?: PrintersRead): string {
+  const n = devicesToLook(findings, printers);
   return n === 0 ? "Nothing needs a look" : n === 1 ? "One thing needs a look" : `${n} things need a look`;
 }
 
@@ -242,7 +263,7 @@ const PC_ITSELF = /^\{?0{8}-0{4}-0{4}-f{4}-f{12}\}?$/i;
 
 /** The helper's answer, read as outside data: unknown kinds, blank names and figures out of range are dropped. */
 export function cleanDevices(raw: unknown, now: number): DevicesRead {
-  const r = (raw ?? {}) as { at?: unknown; devices?: unknown };
+  const r = (raw ?? {}) as { at?: unknown; devices?: unknown; sound?: unknown; printers?: unknown };
   const devices: Device[] = [];
   // Each device's container (Windows' id for one physical thing), to name a webcam's microphone after the webcam.
   const containers = new Map<Device, string>();
@@ -275,5 +296,6 @@ export function cleanDevices(raw: unknown, now: number): DevicesRead {
     const cam = devices.find((x) => x.kind === "camera" && containers.get(x) === c);
     if (cam) d.name = `${cam.name} microphone`;
   }
-  return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices };
+  const sound = cleanSound(r.sound), printers = cleanPrinters(r.printers);
+  return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices, ...(sound ? { sound } : {}), ...(printers ? { printers } : {}) };
 }

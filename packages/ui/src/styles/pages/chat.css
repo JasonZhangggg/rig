@@ -119,6 +119,8 @@
 @media (hover: hover) and (pointer: fine) { .source-link:hover { color: var(--text); text-decoration-color: currentColor; } }
 .steps { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 0 0 22px; line-height: 1.55; }
 .steps li::marker { color: var(--text-3); font-weight: 500; }
+.step-links { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+.step-links li { display: flex; align-items: baseline; gap: 6px; }
 .answer-list { display: flex; flex-direction: column; gap: 8px; margin: -4px 0 0; padding: 0 0 0 22px; }
 .answer-list li { padding-left: 2px; }
 .answer-list li::marker { color: var(--text-3); }
@@ -214,16 +216,17 @@
 @media (max-width: 760px) { .chat-jump { width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .chat-jump, .chat-jump::after { transition: opacity 150ms ease; } .chat-jump, .chat-jump.is-shown, .chat-jump.is-shown:active { transform: translate(-50%, 0); } }
 
-/* A bordered field with soft corners and a round send button in its corner. */
+/* What's typed on its own line, and the controls in one row under it. Words, pictures and the paperclip share the left
+   edge (--box-x in); the controls share one centre line; the send button sits as far from the corner on both sides. */
 .chat-composer {
-  display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line-strong); border-radius: calc(var(--r-btn) + 6px);
+  --box-x: 14px;
+  display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 4px 8px; padding: 8px; border: 1px solid var(--line-strong); border-radius: calc(var(--r-btn) + 6px);
   background: var(--surface); box-shadow: var(--shadow-sm), var(--shadow-field);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 .chat-composer:focus-within { border-color: color-mix(in srgb, var(--text) 32%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 7%, transparent), var(--shadow-field); }
-.chat-composer textarea { flex: 1; min-width: 0; min-height: 32px; padding: 6px 0; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: var(--fs); line-height: 20px; color: var(--text); }
+.chat-composer textarea { grid-column: 1 / -1; min-width: 0; min-height: 32px; padding: 6px calc(var(--box-x) - 8px); border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: var(--fs); line-height: 20px; color: var(--text); }
 .chat-composer textarea::placeholder { color: var(--text-3); }
-.chat-composer.big { padding: 8px 8px 8px 14px; }
 .chat-composer.big textarea { min-height: 64px; }
 .chat-send { flex: none; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; border: 0; border-radius: var(--r-btn); background: var(--primary); color: var(--primary-text); cursor: pointer; transition: opacity 120ms ease, background-color 120ms ease, transform 120ms var(--ease-out); }
 .chat-send svg { width: 16px; height: 16px; }
@@ -265,8 +268,8 @@
   .chat-dock:has(textarea:focus) .followups { display: none; }
   .chat-title { display: none; }
   .chat-page.is-empty .chat-main { padding: 28px 0 32px; }
-  /* The field itself is a full finger tall, as tall as the send button beside it. */
-  .chat-composer textarea { min-height: 44px; padding: 12px 0; }
+  /* The field itself is a full finger tall. */
+  .chat-composer textarea { min-height: 44px; padding-block: 12px; }
   .chat-composer.big textarea { min-height: 64px; }
 }
 @media (max-width: 560px) {
@@ -352,3 +355,167 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 
 /* A header or slot name on the PC's board ("F_PANEL") is a link-styled button in its sentence: it shows that spot on the board. */
 .linkish.board-name { font: inherit; font-weight: 500; }
+
+/* ---------- A plan: several steps in a row, a restart and a check ----------
+   One card. A segmented meter under the title shows how far it has come, then the steps on a vertical track: each
+   node in Rig's colour for its risk (green undoes easily, amber Rig can undo, red asks first, grey only reads), a
+   tick once done. The step that's next opens its own card inside, flat, as the same card it would be alone. */
+.plan-card { display: grid; gap: 10px; }
+.plan-card > .proposal-head { padding-bottom: 0; align-items: flex-start; }
+.plan-title { display: grid; gap: 2px; min-width: 0; }
+.plan-kicker { font: var(--t-label); color: var(--text-3); }
+.plan-why { margin: 0; color: var(--text-2); }
+.plan-meter { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; height: 5px; }
+.plan-meter i { border-radius: var(--r-pill); background: var(--line); }
+.plan-meter i.m-done { background: var(--good-mark); }
+.plan-meter i.m-now { background: var(--text); }
+.plan-meter i.m-warn { background: var(--look); }
+.plan-meter i.m-bad { background: var(--red); }
+.plan-meter i.m-next { background: var(--line); }
+.plan-mode { display: inline-flex; justify-self: start; gap: 2px; padding: 2px; border-radius: var(--r-btn); background: var(--well); }
+.plan-mode button { padding: 4px 10px; border: 0; border-radius: calc(var(--r-btn) - 2px); background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.plan-mode button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+.plan-note { position: relative; margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.plan-note::before { content: ""; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--know); }
+.plan-note.is-ok::before { background: var(--good-mark); }
+.plan-note.is-warn::before { background: var(--look); }
+.plan-track { display: grid; gap: 0; margin: 2px 0 0; padding: 0; list-style: none; }
+.plan-step { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 0 0 14px; }
+.plan-step:last-child { padding-bottom: 0; }
+/* The line between nodes, green once the step above it is done. */
+.plan-step::before { content: ""; position: absolute; left: 10px; top: 24px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--line); }
+.plan-step:last-child::before { display: none; }
+.plan-step.is-done::before { background: var(--good-mark); }
+.plan-node { position: relative; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-weight: 600; background: var(--surface); color: var(--text-2); box-shadow: inset 0 0 0 2px var(--line-strong); }
+.plan-step.tone-ok .plan-node { box-shadow: inset 0 0 0 2px var(--good-mark); }
+.plan-step.tone-warn .plan-node { box-shadow: inset 0 0 0 2px var(--look); }
+.plan-step.tone-bad .plan-node { box-shadow: inset 0 0 0 2px var(--red); }
+.plan-step.tone-info .plan-node { box-shadow: inset 0 0 0 2px var(--know); }
+.plan-step.is-now .plan-node { box-shadow: inset 0 0 0 2px var(--text), 0 0 0 3px var(--hover); color: var(--text); }
+.plan-step.is-done .plan-node { background: var(--good-mark); color: var(--on-good); box-shadow: none; }
+.plan-step.is-bad .plan-node { background: var(--red); color: var(--on-red); box-shadow: none; }
+.plan-step.is-restart .plan-node { font-size: 13px; }
+.plan-step.is-undone .plan-node { color: var(--text-3); box-shadow: inset 0 0 0 2px var(--line); }
+.plan-body { display: grid; gap: 6px; min-width: 0; padding-top: 1px; }
+.plan-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.plan-line b { font-weight: 500; }
+.plan-step.is-next .plan-line b, .plan-step.is-undone .plan-line b { color: var(--text-2); font-weight: 400; }
+.plan-step.is-undone .plan-line b { text-decoration: line-through; }
+.plan-line .chip { font-size: 12px; }
+.plan-state { margin-left: auto; font: var(--t-label); color: var(--text-3); }
+.plan-state.is-next { color: var(--text); }
+.plan-step.is-done .plan-state { color: var(--ok); }
+.plan-step.is-bad .plan-state { color: var(--red-text); }
+.plan-rows { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--text-2); }
+.plan-rows li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.plan-rows li > span:first-child { color: var(--text-3); }
+.plan-rows s { color: var(--text-3); }
+.plan-rows b { font-weight: 500; color: var(--text); }
+.plan-check { display: grid; gap: 6px; padding: 8px 10px; border-radius: var(--r); background: var(--card-well); }
+.plan-check table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.plan-check :is(th, td) { padding: 3px 8px 3px 0; text-align: left; vertical-align: baseline; }
+.plan-check thead th { font: var(--t-label); color: var(--text-3); }
+.plan-check tbody th { font-weight: 500; }
+.plan-check td:nth-child(2) { color: var(--text-2); }
+.plan-check td:nth-child(3) { font-weight: 500; }
+.plan-check td:last-child { text-align: right; white-space: nowrap; }
+.plan-check .faint { margin: 0; font-size: 12px; }
+/* The next step's own card sits flat inside the plan's, under a hairline. */
+.plan-body .step-card { padding: 10px 0 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
+.plan-act { margin-top: 0; }
+.plan-together { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r); background: var(--hi-wash); }
+.plan-together .proposal-foot { border-top: 0; padding-top: 4px; }
+.plan-undo { margin-top: 0; }
+@media (max-width: 760px) {
+  .plan-mode { justify-self: stretch; }
+  .plan-mode button { flex: 1; min-height: 40px; }
+  .plan-state { margin-left: 0; }
+}
+/* ---------- Computer use: the mode beside Send, the cards in the answer, and Stop while Rig drives an app ---------- */
+.mode-pick { position: relative; grid-column: 3; }
+.mode-pick-btn { display: inline-flex; align-items: center; gap: 2px; height: var(--ctl); padding: 0 6px 0 9px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+.mode-pick-btn svg { width: 14px; height: 14px; }
+.mode-pick-btn[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.mode-menu { right: 0; left: auto; transform-origin: bottom right; min-width: 260px; }
+.mode-menu > button { white-space: normal; }
+.mode-menu .sh-text { display: grid; gap: 1px; }
+.mode-menu .sh-text b { font-weight: 500; }
+.mode-menu .sh-text .muted { color: var(--text-3); font-size: 12px; }
+.mode-menu > button[aria-checked="true"] .sh-text b { text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .mode-pick-btn:hover { background: var(--hover); color: var(--text); }
+  .mode-menu > button:hover { background: var(--hover); }
+}
+
+.perm-cards { display: grid; gap: 10px; margin-top: 10px; }
+.perm-card .muted { color: var(--text-3); }
+.perm-facts { display: grid; gap: 4px; margin: 2px 0 8px; }
+.perm-facts > div { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.perm-facts dt { min-width: 110px; color: var(--text-3); font: var(--t-label); line-height: 1.5; }
+/* The app's or the AI's own words, set apart from Rig's. */
+.perm-theirs { padding: 0 6px; border-radius: 4px; background: var(--hover); font-family: var(--mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
+.perm-crop { position: relative; max-width: 100%; margin: 4px 0 8px; border-radius: var(--r); background-color: var(--hover); background-repeat: no-repeat; box-shadow: 0 0 0 1px var(--line); }
+.perm-spot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--primary); border-radius: 50%; }
+.perm-why { margin-bottom: 2px; font-size: 13px; }
+.perm-who { margin: 0 0 2px; color: var(--text-3); font: var(--t-label); }
+.perm-maker { margin: 0 0 6px; font-size: 13px; }
+
+.drive-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 12px; border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: 13px; }
+
+.perm-grants, .perm-never { margin: 0; padding: 0; list-style: none; }
+.perm-grants > li + li, .perm-never > li + li { border-top: 1px solid var(--line); }
+.perm-mode { cursor: pointer; }
+.perm-mode input { width: 16px; height: 16px; accent-color: var(--primary); }
+
+/* Pictures and files on a question: chips with a thumbnail or a file mark, the name and what it is. In the message box
+   they sit on their own row over the words, each with a Remove; over a sent question they line up on the right. */
+.composer-files { grid-column: 1 / -1; display: grid; gap: 6px; padding: 4px calc(var(--box-x) - 8px); }
+.attach-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.attach-chip { display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 280px); padding: 4px 6px 4px 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size: 12px; line-height: 1.35; }
+.attach-thumb { flex: none; width: 36px; height: 36px; border-radius: calc(var(--r-sm) - 2px); object-fit: cover; background: var(--well); }
+.attach-thumb.is-file { display: grid; place-items: center; color: var(--text-2); }
+.attach-text { display: grid; min-width: 0; }
+.attach-text b { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-text span { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-left: 2px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
+.attach-problem { margin: 0; color: var(--warn); font-size: 12px; }
+.attach-reading { margin: 0; font-size: 12px; }
+/* Its drawing starts where the words do: the button's own padding hangs over the edge. */
+.chat-attach { flex: none; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; justify-self: start; margin-left: calc(var(--box-x) - 8px - (var(--ctl) - 18px) / 2 - 3.5px); border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+.chat-attach svg { width: 18px; height: 18px; }
+.chat-attach:disabled { opacity: .35; cursor: default; }
+.chat-composer.is-over { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow-field); }
+.msg.you.has-files { flex-direction: column; align-items: flex-end; gap: 6px; }
+.msg.you .attach-chips { justify-content: flex-end; }
+@media (hover: hover) and (pointer: fine) {
+  .attach-x:hover, .chat-attach:not(:disabled):hover { background: var(--hover); color: var(--text); }
+}
+@media (max-width: 760px) { .chat-attach, .attach-x { width: 40px; height: 40px; } }
+
+/* Look with admin rights: a small green card, what it reads with a shield, Show what runs, Not now and Look. */
+.admin-read .ar-body { display: grid; gap: 8px; padding: 2px 0 8px; }
+.admin-read .ar-line { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.admin-read .ar-line svg { flex: none; margin-top: 2px; color: var(--ok); }
+.admin-read .ar-script summary { width: fit-content; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.admin-read .ar-script .script-text { margin-top: 6px; }
+.admin-read .ar-note { margin: 0; font-size: 12px; }
+
+/* Watch for it and check back: a bar that runs to its day, when it happened, and a check's before → after. */
+.watch-card .watch-body { display: grid; gap: 10px; padding: 2px 0 8px; }
+.watch-card .watch-line { margin: 0; }
+.watch-run { display: grid; gap: 4px; }
+.watch-bar { height: 6px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.watch-bar span { display: block; min-width: 6px; height: 100%; border-radius: inherit; background: var(--good); }
+.watch-ends { display: flex; justify-content: space-between; font-size: 12px; }
+.watch-hits { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-2); }
+.watch-hits li { display: flex; align-items: center; gap: 8px; }
+.watch-hits .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+.watch-none { margin: 0; font-size: 12px; }
+.watch-compare { display: flex; align-items: flex-end; gap: 18px; }
+.watch-compare > div { display: grid; gap: 2px; }
+.watch-compare .label { font: var(--t-label); color: var(--text-3); }
+.watch-n { font: var(--t-figure); font-variant-numeric: tabular-nums; }
+.watch-n.ok, .watch-verdict.ok { color: var(--ok); }
+.watch-n.warn, .watch-verdict.warn { color: var(--warn); }
+.watch-arrow { padding-bottom: 6px; color: var(--text-3); }
+.check-back { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 14px; border: 1px dashed var(--line-strong); border-radius: var(--r-card); font-size: 13px; color: var(--text-2); }

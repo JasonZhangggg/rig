@@ -24,6 +24,14 @@ describe("what the chat knows about the PC", () => {
     expect(SYSTEM).toMatch(/unless the part has limitGuess/);
   });
 
+  it("says the readings aren't from now once they've stopped coming in", () => {
+    const live = describePC({ view: pc({ online: true }), facts: null, inventory: null, timeZone: "UTC" });
+    expect(live).toContain("The PC (read by Rig, live):");
+    const paused = describePC({ view: pc({ online: true, pausedSince: "2026-11-11T14:02:00.000Z" }), facts: null, inventory: null, timeZone: "UTC" });
+    expect(paused).not.toContain("read by Rig, live");
+    expect(paused).toMatch(/fan speeds are from [^\n]*2:02[^\n]*, when readings stopped coming in, not from now/);
+  });
+
   it("names the drive, restore point, network and power reads it can use, and each one checks as a read", () => {
     expect(SYSTEM).toMatch(/drive health and partitions, restore points, network tests and power settings/);
     for (const command of ["Get-PhysicalDisk", "Get-Partition -DiskNumber 0", "Get-PartitionSupportedSize -DriveLetter C", "Test-NetConnection example.com -Port 443", "Resolve-DnsName example.com", "ping -n 4 example.com", "tracert -d example.com", "powercfg /query", "powercfg /a", "powercfg /lastwake"]) {

@@ -93,7 +93,9 @@ describe("partByPart", () => {
 
   it("says when a part is above its usual, close to where it slows down, or past it", () => {
     const state = (gpu: number) => partByPart(tower({ gpu, gpuLoad: 99 }), week, NOW).rows[0].state;
-    expect(state(80)).toBe("above");
+    expect(state(81)).toBe("above");
+    // A degree or two past the usual is noise.
+    expect(state(80)).toBe("calm");
     expect(state(83)).toBe("hot");
     expect(state(88)).toBe("slowing");
     expect(partByPart(tower({ gpu: 80, gpuLoad: 99 }), week, NOW).busyNow).toBe(true);

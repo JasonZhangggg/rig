@@ -3,13 +3,14 @@
 // sleep used, and the few changes that would stretch it, each through the
 // usual review. Desktops have none.
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { fixSteps, perHourText, sleepCause, sleepMeta, sleepTitle, sleepWhen, type BatterySaver, type BatteryView, type ChargeOffer, type HelperStep, type Part, type PreviewReply, type SleepView, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Row, Rows } from "../../components/Rows";
 import { N } from "../../components/Lede";
 import type { PartLedeData } from "../PartPage";
 import { useActions, useApp, useAppSelector, useMachineWord } from "../../state";
+import { OpenButton, OpenCard } from "../../components/InPlace";
 
 /** The battery's lede: the charge, what it's doing and the time left, in a sentence, as every part's page says its readings. */
 export function batteryLede(b: BatteryView): PartLedeData {
@@ -148,7 +149,9 @@ function ChargeStep({ offer, step }: { offer: ChargeOffer; step: HelperStep }) {
     setOutcome(null);
     setPreview(await client.previewStep(pc.id, step, false));
   });
+  const id = useId();
   const review = () => {
+    if (open) { setOpen(false); return; }
     if (!client.caps.applyChanges || !client.previewStep || !client.applyStep) { toast(`Changes can only be made in the Rig app on ${pc.name}.`); return; }
     setOpen(true);
     void read();
@@ -156,9 +159,9 @@ function ChargeStep({ offer, step }: { offer: ChargeOffer; step: HelperStep }) {
   return (
     <>
       <Row name={offer.title} title={offer.title} meta={offer.meta}
-        action={!open && <button className="f-link" type="button" aria-label={`Review: ${offer.title}`} onClick={review}>Review</button>} />
+        action={<OpenButton id={id} className="f-link" open={open} label={open ? offer.title : `Review: ${offer.title}`} onToggle={review}>Review</OpenButton>} />
       {open && (
-        <li className="batt-card">
+        <li className="batt-card"><OpenCard id={id}>
           <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
             onRead={read}
             onApply={() => run("set the charge limit", async () => {
@@ -176,7 +179,7 @@ function ChargeStep({ offer, step }: { offer: ChargeOffer; step: HelperStep }) {
             })}
             onDecline={() => { setOpen(false); setPreview(null); setOutcome(null); }}
             onSteps={() => { setOpen(false); ask(offer.ask, { fresh: true }); }} />
-        </li>
+        </OpenCard></li>
       )}
     </>
   );

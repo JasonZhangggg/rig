@@ -19,10 +19,12 @@ describe("the Devices tab", () => {
   it("lists devices by kind", async () => {
     location.hash = "devices";
     render(<RigApp client={new DemoClient()} />);
-    expect(await screen.findByRole("heading", { level: 2, name: "4 things need a look" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "3 things need a look" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Devices" }).getAttribute("aria-current")).toBe("page");
     const kinds = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-    expect(kinds).toEqual(["Monitors", "Mice", "Keyboards", "Audio", "Game controllers", "USB", "Bluetooth"]);
+    // Speakers and microphones show under Sound, with their defaults, instead of as a plain Audio list.
+    expect(kinds).toEqual(["Monitors", "Mice", "Keyboards", "Game controllers", "USB", "Bluetooth"]);
+    expect(screen.getByRole("heading", { level: 2, name: "Sound" })).toBeTruthy();
     const monitors = within(screen.getByRole("list", { name: "Monitors" }));
     expect(monitors.getByText("LG 27GP850")).toBeTruthy();
     expect(monitors.getByText("60 of 165 Hz, HDR off")).toBeTruthy();
@@ -36,14 +38,17 @@ describe("the Devices tab", () => {
     location.hash = "devices";
     render(<RigApp client={new DemoClient()} />);
     const rows = await findings();
-    expect(rows.map(titleOf)).toEqual(["8BitDo Ultimate 2C stopped after it reported a problem", "LG 27GP850, 60 of 165 Hz", "Samsung T7 on a USB 2 port", "HDR is off on LG 27GP850"]);
-    expect(within(rows[2]).getByText(/Plug it into a USB 3 port/)).toBeTruthy();
+    expect(rows.map(titleOf)).toEqual(["8BitDo Ultimate 2C stopped after it reported a problem", "Samsung T7 on a USB 2 port"]);
+    // A screen under its best rate and HDR left off aren't wrong, so they're listed apart and not counted, as Home has the rate.
+    const know = within(screen.getByRole("list", { name: "Worth knowing" })).getAllByRole("listitem");
+    expect(know.map(titleOf)).toEqual(["LG 27GP850, 60 of 165 Hz", "HDR is off on LG 27GP850"]);
+    expect(within(rows[1]).getByText(/Plug it into a USB 3 port/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Details: 8BitDo Ultimate 2C stopped after it reported a problem" }));
     expect(screen.getByText(/problem code 43 in Device Manager/)).toBeTruthy();
     // Only the refresh rate has a fix in Rig's catalog; it opens the review sheet with the rate now and after.
     expect(within(rows[0]).queryByRole("button", { name: /^Use/ })).toBeNull();
-    expect(within(rows[2]).queryByRole("button", { name: /^Use/ })).toBeNull();
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "Use 165 Hz" }));
+    expect(within(rows[1]).queryByRole("button", { name: /^Use/ })).toBeNull();
+    fireEvent.click(within(know[0]).getByRole("button", { name: "Review: LG 27GP850, 60 of 165 Hz" }));
     const sheet = within(await screen.findByRole("dialog"));
     expect(sheet.getByText("LG 27GP850 refresh rate")).toBeTruthy();
     expect(sheet.getByText("60 Hz")).toBeTruthy();
@@ -57,7 +62,7 @@ describe("the Devices tab", () => {
     location.hash = "devices";
     render(<RigApp client={new DemoClient()} />);
     const rows = await findings();
-    fireEvent.click(within(rows[2]).getByRole("button", { name: "Ask Rig about Samsung T7 on a USB 2 port" }));
+    fireEvent.click(within(rows[1]).getByRole("button", { name: "Ask Rig about Samsung T7 on a USB 2 port" }));
     const side = await screen.findByRole("complementary", { name: "Ask" });
     expect(location.hash).toBe("#devices");
     expect((await within(side).findAllByText(/My Samsung T7 runs at USB 2 speed but can do USB 3/)).length).toBeGreaterThan(0);
@@ -68,7 +73,7 @@ describe("the Devices tab", () => {
     location.hash = "devices";
     render(<RigApp client={new DemoClient()} />);
     const rows = await findings();
-    expect(rows.map(titleOf)).toEqual(["Realtek USB GbE Family Controller has no driver", "MX Master 3S battery at 15%", "HDR is off on Built-in display"]);
+    expect(rows.map(titleOf)).toEqual(["Realtek USB GbE Family Controller has no driver", "MX Master 3S battery at 15%"]);
     expect(screen.getByRole("link", { name: "Devices" }).getAttribute("href")).toBe("#devices");
   });
 

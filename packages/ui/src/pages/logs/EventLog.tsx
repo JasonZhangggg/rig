@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { eventTitle, logTitle, type Alert, type AskContext, type PCEvent, type RecordingInfo } from "@rig/core";
+import { dumpForEvent, eventTitle, logTitle, type Alert, type AskContext, type PCEvent, type RecordingInfo } from "@rig/core";
 import { Close, Icon } from "../../components/common";
 import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
-import { useActions, useAppSelector, useData, useStillPC, useUI } from "../../state";
+import { useActions, useAppSelector, useData, useStillPC, useTempText, useUI } from "../../state";
 import { useEventsRead, useOpenLog } from "../Logs";
 import { useKept } from "../../nav";
-import { Counters, EventRow, MINOR, type EventPick } from "./Events";
+import { Counters, CountersWait, EventRow, MINOR, type EventPick } from "./Events";
 import { LogsHead } from "./Head";
 import { Loading } from "../../components/Loading";
-import { LoadFailed } from "./LoadFailed";
-import { highlights, serious } from "./summary";
+import { ReadFailed, readValue } from "../../reads";
+import { blueScreen, highlights, serious } from "./summary";
+import { causeMeta, CrashCause, CrashSummary, useCrashRead } from "./CrashCause";
+import { StopsSummary } from "./Stops";
 import { clock, dayName } from "./words";
 import { askAbout } from "../../askAbout";
 
@@ -51,6 +53,8 @@ function caughtBy(events: PCEvent[], recordings: RecordingInfo[]): { by: Map<PCE
   return { by, used };
 }
 
+const NONE: PCEvent[] = [];
+
 /** Everything that went wrong on the PC in the last 30 days, newest first, with new entries added as they're written. */
 export function EventLog() {
   const opened = useOpenLog();
@@ -60,8 +64,12 @@ export function EventLog() {
   const data = useData("recordings", "answering");
   const alerts = useAppSelector((c) => c.pc.alerts ?? []);
   const read = useEventsRead(EVENTS_EVERY_MS);
-  const events = read.events;
-  const [pick, setPick] = useState<EventPick>(null);
+  // Each blue screen's likely driver, from the crash dumps Windows kept.
+  const crashes = useCrashRead();
+  const causes = readValue(crashes);
+  // A log that couldn't be read still lists what Rig keeps itself.
+  const events = read.state === "failed" ? NONE : readValue(read);
+  const [pick, setPick] = useKept<EventPick>("events.pick", null);
   // How far the log was opened with "Show older", kept for Back from a recording or another page.
   const [days, setDays] = useKept("events.days", PAGE_DAYS);
   // What was there when the log first loaded; anything after it is new, and says so for a moment.
@@ -105,6 +113,10 @@ export function EventLog() {
     for (const e of windows) n.set(eventTitle(e), (n.get(eventTitle(e)) ?? 0) + 1);
     return n;
   }, [windows]);
+  const crashOf = (e: PCEvent) => {
+    const d = blueScreen(e) ? dumpForEvent(e, causes) : undefined;
+    return d?.cause ? { meta: causeMeta(d.cause), node: <CrashCause cause={d.cause} of={causes!.dumps.length} /> } : undefined;
+  };
   const timesOf = (e: PCEvent) => { const n = repeats.get(eventTitle(e)) ?? 1; return n > 1 ? `${n} times in ${DAYS} days` : undefined; };
 
   if (events != null && !known.current) known.current = new Set(entries.map((e) => e.key));
@@ -124,22 +136,27 @@ export function EventLog() {
   return (
     <div className="page lg-page lv-page">
       <LogsHead />
+      {events == null && <CountersWait />}
+      {windows.length > 0 && <StopsSummary events={windows} />}
       {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
+      {causes && windows.some(blueScreen) && <CrashSummary view={causes} />}
+      {/* More than one blue screen most likely has something to say, so its line keeps its place while the dumps are read. */}
+      {crashes.state === "reading" && windows.filter(blueScreen).length > 1 && <Loading className="cz is-reading">Reading the crash dumps Windows kept…</Loading>}
       <section className="lv-feed" aria-labelledby="lv-feed-h">
         <div className="lg-ev-head">
           <h2 id="lv-feed-h" className="lg-h">Log</h2>
           {pickLabel && <button type="button" className="chip no-dot lg-chip" aria-label={`Remove filter: ${pickLabel}`} onClick={() => { setPick(null); setDays(PAGE_DAYS); }}>{pickLabel}<span aria-hidden="true"><Close size={14} /></span></button>}
           {/* What keeps the list current, beside the list it's about. */}
-          {online ? <span className="lv-badge on">Live</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
+          {online ? read.state === "read" && !read.failed && <span className="lv-badge on">Live</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
         </div>
         {/* Everything arrives at once, so rows never push each other down as the log is read. */}
         {events == null ? <Loading rows={5} shape="event">Reading the logs…</Loading>
           : <>
             {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
-            {read.failed && <LoadFailed what="the event log" onRetry={read.retry} />}
+            <ReadFailed read={read} what="the event log" chart={read.state === "failed"} />
             {/* A new filter fades its list in, so the swap reads as one list changing, not the page jumping. */}
             <div key={pick ?? ""} className="lv-list">
-              {list.length === 0 ? !read.failed && (
+              {list.length === 0 ? read.state !== "failed" && (
                 // A quiet month is good news, so it reads as one: a tick, then the words.
                 <p className="lv-none"><span className="lv-none-mark"><Icon d="M5 10.5 8.5 14 15 6.5" /></span>{`Nothing logged on ${pc.name} in the last 30 days.`}</p>
               )
@@ -148,7 +165,7 @@ export function EventLog() {
                     <DayLabel day={g.day} count={g.list.length} one="entry" many="entries" />
                     <Rows timeline>
                       {g.list.map((en) => en.event
-                        ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} fresh={fresh(en.key)} cited={en.key === cited} caught={en.look && <CaughtLink look={en.look} title={eventTitle(en.event)} onOpen={openRecording} />} />
+                        ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} crash={crashOf(en.event)} fresh={fresh(en.key)} cited={en.key === cited} caught={en.look && <CaughtLink look={en.look} title={eventTitle(en.event)} onOpen={openRecording} />} />
                         : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
                     </Rows>
                   </section>
@@ -182,9 +199,10 @@ function FreshRow({ fresh, children }: { fresh: boolean; children: ReactNode }) 
 /** A problem Rig is watching that's still going on, like a part running hot. */
 function AlertRow({ a, onAsk, busy }: { a: Alert; onAsk: (q: string, opts: { about: AskContext[] }) => void; busy: boolean }) {
   const t = Date.parse(a.since);
+  const inUnit = useTempText();
   return (
-    <Row name={a.title} title={a.title} time={clock(t)} at={a.since} mark="look" markLabel="Still going"
-      meta={`Still going. ${a.detail}`}
+    <Row name={inUnit(a.title)} title={inUnit(a.title)} time={clock(t)} at={a.since} mark="look" markLabel="Still going"
+      meta={`Still going. ${inUnit(a.detail)}`}
       action={a.ask ? <button type="button" className="btn sm" disabled={busy} aria-label={`Ask about this: ${a.title}`} onClick={() => onAsk(a.ask!, { about: [askAbout.finding(a)] })}>Ask</button> : undefined} />
   );
 }

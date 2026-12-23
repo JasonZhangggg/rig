@@ -7,6 +7,17 @@ const forget = (key: string) => { try { localStorage.removeItem(key); } catch { 
 
 export const dashboardKey = (owner: string | null | undefined) => (owner ? `rig.dashboard.v1:${owner}` : "rig.dashboard.v1");
 
+const OWNER = "rig.dashboard.owner";
+/**
+ * Whose Home this is: the account's, or the PC's when signed out. The PC can be on screen before Rig has read which
+ * account is signed in (`known`), so until then it's whoever's it was last, and Home never shows another layout first.
+ */
+export function useDashboardOwner(account: string | undefined, pc: string, known: boolean): string {
+  const [last] = useState(() => read(OWNER));
+  useEffect(() => { if (known) { if (account) write(OWNER, account); else forget(OWNER); } }, [known, account]);
+  return account ?? (known ? pc : last ?? pc);
+}
+
 interface State { key: string; dash: Dashboard; dirty: boolean }
 const UNDO_DEPTH = 40;
 

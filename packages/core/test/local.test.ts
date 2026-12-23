@@ -40,6 +40,16 @@ describe("LocalClient", () => {
     expect(pc.parts?.cpu.temp).toBeGreaterThan(20);
   });
 
+  it("tells a firmware read that failed from one this helper can't make", async () => {
+    const id = fixtures.atlas.inv.machine.id;
+    const failed = setup({ read: async () => { throw new Error("The helper didn't answer in time."); } }).client;
+    await expect(failed.firmware(id)).rejects.toThrow("The helper didn't answer in time.");
+    failed.stop();
+    const old = setup({ read: async () => { throw new Error("Rig's helper doesn't know that kind of read."); } }).client;
+    expect(await old.firmware(id)).toBeNull();
+    old.stop();
+  });
+
   it("reads Windows' event log into the PC's findings", async () => {
     const at = new Date("2026-11-17T20:00:00").getTime();
     const off = (daysAgo: number) => ({ t: at - daysAgo * 864e5, log: "System" as const, source: "Microsoft-Windows-Kernel-Power", id: 41, level: "critical" as const, message: "The system has rebooted without cleanly shutting down first." });
@@ -248,6 +258,34 @@ describe("LocalClient", () => {
     await client.start();
     for (let n = 0; n < 6; n++) { advance(2 * 60_000); await client.tick(); }
     expect((await store.history(0))[0]).toMatchObject({ fan: null, game: null, busy: false });
+    client.stop();
+  });
+
+  it("shows a graphics driver installed while Rig is open right away, not at the next read of the parts", async () => {
+    // Before: Windows' basic driver. Then NVIDIA's goes in, and the helper's mark for the graphics drivers changes.
+    let mark = "before", reads = 0;
+    const gpu = () => (mark === "before" ? { name: "Microsoft Basic Display Adapter", vendor: "nvidia" as const, basicDriver: true, integrated: false } : { name: "NVIDIA GeForce GTX 1080", vendor: "nvidia" as const, driverVersion: "566.36", driverDate: "Dec 3, 2026", integrated: false });
+    let fail = false;
+    const { client, sim, advance } = setup({
+      snapshot: async () => ({ ...(await sim.snapshot()), graphics: mark }),
+      inventory: async () => { reads++; if (fail) throw new Error("busy"); return { ...fixtures.atlas.inv, gpus: [gpu()] }; },
+    });
+    await client.start();
+    const driver = async () => (await client.machines())[0].parts!.gpu.driver!.installed;
+    advance(2000); await client.tick();
+    expect(await driver()).toBe("Windows' basic driver");
+    const before = reads;
+    advance(2000); await client.tick();
+    expect(reads).toBe(before);
+    // A read that fails while Windows is still busy is tried again a minute later, not with every reading.
+    mark = "after"; fail = true;
+    advance(2000); await client.tick();
+    const tried = reads;
+    advance(2000); await client.tick();
+    expect(reads).toBe(tried);
+    fail = false;
+    advance(60_000); await client.tick();
+    expect(await driver()).toBe("NVIDIA 566.36");
     client.stop();
   });
 

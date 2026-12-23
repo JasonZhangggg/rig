@@ -6,7 +6,9 @@
 import type { ActionCall } from "./actions";
 import type { HistoryPoint, Issue, PC, Route } from "./model";
 import type { ProcessUse } from "./recordings";
+import { findApp, type RunningApp } from "./running";
 import { graphicsWord, machineWord } from "./machineWord";
+import { pausedLabel } from "./seen";
 import { ignoresDuty } from "./fanRole";
 import { fanCurve } from "./fansNow";
 import { limitText } from "./limits";
@@ -15,7 +17,8 @@ import { limitText } from "./limits";
 export type SlowLoudStep =
   | { kind: "issue"; label: string; issue: Issue }
   | { kind: "fix"; label: string; fix: ActionCall[]; why: string }
-  | { kind: "go"; label: string; route: Route; part?: string }
+  /** `app`: the app's key in Right now, whose row opens there. */
+  | { kind: "go"; label: string; route: Route; part?: string; app?: string }
   | { kind: "ask"; label: string; ask: string }
   /** Something only the person can do, like plugging in: said in place of a button. */
   | { kind: "tip"; label: string };
@@ -55,6 +58,11 @@ export interface SlowLoudInput {
   history?: readonly HistoryPoint[];
   /** The busiest apps right now. Null when they can't be read from here (the website), missing when not read. */
   processes?: readonly ProcessUse[] | null;
+  /**
+   * Every app running now, from Right now's read, when it can be read here: an app that isn't responding becomes a cause,
+   * and a cause that names an app links to its row there.
+   */
+  running?: readonly RunningApp[] | null;
   /** Milliseconds since epoch. */
   now?: number;
 }
@@ -147,14 +155,15 @@ interface Candidate extends SlowLoudCause {
   noisy: boolean;
 }
 
-export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: SlowLoudInput): SlowLoudAnswer {
+export function slowOrLoud({ pc, history = [], processes, running, now = Date.now() }: SlowLoudInput): SlowLoudAnswer {
   const parts = pc.parts ?? {};
   const cpu = parts.cpu, gpu = parts.gpu, ram = parts.ram;
   const laptop = pc.kind === "laptop";
+  const paused = pausedLabel(pc, now);
   const word = machineWord(pc.kind);
   const issues = pc.issues ?? [];
   const issue = (...ids: string[]) => issues.find((i) => ids.includes(i.id));
-  const issueStep = (i: Issue): SlowLoudStep => ({ kind: "issue", label: i.fix ? "Review change" : i.action, issue: i });
+  const issueStep = (i: Issue): SlowLoudStep => ({ kind: "issue", label: i.fix ? "Review" : i.action, issue: i });
 
   const apps = processes ?? [];
   const byCpu = [...apps].sort((a, b) => b.cpu - a.cpu);
@@ -183,6 +192,25 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
 
   const out: Candidate[] = [];
   const add = (c: Candidate) => { if (!out.some((x) => x.id === c.id)) out.push(c); };
+  /** The step that opens an app's row in Right now, when the app is in its read; else the one given. */
+  const rowOr = (p: ProcessUse | undefined, otherwise: SlowLoudStep): SlowLoudStep => {
+    const found = p && running ? findApp(running, p.name) : undefined;
+    return found ? { kind: "go", label: "Show the app", route: "running", app: found.key } : otherwise;
+  };
+
+  // An app Windows marks as not responding: the one thing a person notices first, and one Right now can end.
+  // It's listed first, beside the three likeliest causes rather than in place of one, and only heads the answer alone.
+  const frozen = (running ?? []).find((a) => a.hung && !a.service);
+  let frozenCause: Candidate | null = null;
+  if (frozen) {
+    frozenCause = ({
+      id: "not-responding", score: 92, noisy: false,
+      title: `${frozen.name} isn't responding`,
+      evidence: `Windows marks ${frozen.windows.length > 1 ? "one of its windows" : "its window"} as not responding, ${gb(frozen.memMb)} of memory`,
+      why: "An app that stops responding often comes back by itself within a minute. If it doesn't, ending it closes it; anything unsaved in it is lost.",
+      step: { kind: "go", label: "Show the app", route: "running", app: frozen.key },
+    });
+  }
 
   // The processor hot while it barely works: the cooler, not the load.
   const hotIdle = issue("cpu-hot-idle") ?? (issue("cpu-hot")?.confidence === "likely" ? issue("cpu-hot") : undefined);
@@ -226,7 +254,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
       id: "gpu-limit", score: 78, noisy: true,
       title: `Graphics card is at ${limitText(gpuLim, "gpu", gpu?.limitGuess)}`,
       evidence: `${r(gpuT)}°C${gpuLoad != null ? ` at ${pctOf(gpuLoad)} busy` : ""}`,
-      why: `At its limit it gives up some speed to stay safe, which is called throttling, and its fans run flat out. ${laptop ? "Dust in the fans or blocked vents is the usual cause." : "Dust on the card and the case's filters is the usual cause."}`,
+      why: `${gpu?.limitGuess ? "Around here cards like it usually give" : "At its limit it gives"} up some speed to stay safe, which is called throttling, and its fans run flat out. ${laptop ? "Dust in the fans or blocked vents is the usual cause." : "Dust on the card and the case's filters is the usual cause."}`,
       step: found ? issueStep(found) : { kind: "ask", label: "Ask what to do", ask: `My graphics card is at ${r(gpuT)}°C. What should I do?` },
     });
   }
@@ -269,7 +297,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
         id: "cpu-busy", score: 68 + (loud ? 8 : 0), noisy: true,
         title: who ? `${who} keeps the processor at ${pctOf(cpuLoad)}` : `Processor is ${pctOf(cpuLoad)} busy`,
         evidence: [top && `${top.name} uses ${pctOf(top.cpu)} of it`, cpuT != null && `${r(cpuT)}°C`, loud && fastest && `fans at ${rpm(fastest.rpm)}`].filter(Boolean).join(", "),
-        step: { kind: "ask", label: "Ask about it", ask: who ? `${who} keeps my processor at ${pctOf(cpuLoad)}. Is that normal, and how do I calm it down?` : `My processor is ${pctOf(cpuLoad)} busy. What's using it?` },
+        step: rowOr(top, { kind: "ask", label: "Ask about it", ask: who ? `${who} keeps my processor at ${pctOf(cpuLoad)}. Is that normal, and how do I calm it down?` : `My processor is ${pctOf(cpuLoad)} busy. What's using it?` }),
       });
     }
   }
@@ -283,7 +311,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
       title: `Memory is ${pctOf(mem)} full`,
       evidence: top ? `${appName(top)} holds the most, ${gb(top.memMb)}` : "",
       why: "When memory runs out, Windows moves things to the drive, which is much slower. Closing apps or browser tabs you aren't using frees it.",
-      step: found ? issueStep(found) : { kind: "ask", label: "Ask what's using it", ask: "My memory is almost full. What's using it?" },
+      step: found ? issueStep(found) : rowOr(top, { kind: "ask", label: "Ask what's using it", ask: "My memory is almost full. What's using it?" }),
     });
   }
 
@@ -317,7 +345,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
       title: "Power saver is holding the processor back",
       evidence: `Windows' power plan is ${plan.name}`,
       why: "It keeps the processor's speed down to save power. Balanced lets it speed up when there's work to do.",
-      step: balanced ? { kind: "fix", label: "Review change", fix: [{ kind: "power.plan", guid: balanced.guid }], why: "Power saver keeps the processor's speed down." } : { kind: "ask", label: "Ask about it", ask: `${pc.name} uses the ${plan.name} power plan. Should I change it?` },
+      step: balanced ? { kind: "fix", label: "Review", fix: [{ kind: "power.plan", guid: balanced.guid }], why: "Power saver keeps the processor's speed down." } : { kind: "ask", label: "Ask about it", ask: `${pc.name} uses the ${plan.name} power plan. Should I change it?` },
     });
   }
 
@@ -333,7 +361,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
         title: `On battery, the processor is capped at ${cap.dc}%`,
         evidence: `Unplugged${at}. Capped at ${cap.dc}% on battery, ${cap.ac}% plugged in`,
         why: `Windows' power plan holds the processor to ${cap.dc}% of its speed while the ${word} runs on battery. Lifting the cap makes it faster unplugged, and the charge runs down sooner.`,
-        step: { kind: "fix", label: "Review change", fix: [{ kind: "power.maxProcessorState", ac: cap.ac, dc: 100 }], why: `On battery the processor is capped at ${cap.dc}%.` },
+        step: { kind: "fix", label: "Review", fix: [{ kind: "power.maxProcessorState", ac: cap.ac, dc: 100 }], why: `On battery the processor is capped at ${cap.dc}%.` },
       });
     } else if (mode && (mode.saver || mode.dc === "efficiency") && !out.some((c) => c.id === "power-saver")) {
       const saver = saverName(pc.os);
@@ -365,7 +393,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
       why: set
         ? `This ${word} has two graphics chips. ${who} is already set to use the ${fast}, which takes effect the next time it starts.`
         : `This ${word} has two graphics chips. Windows ran ${who} on the built-in ${builtIn}, which saves power but is much slower than the ${fast}. Setting it to use the ${fast} takes effect the next time ${who} starts.`,
-      step: set ? { kind: "tip", label: "Reopen it" } : { kind: "fix", label: "Review change", fix: [{ kind: "display.appGpu", app: wrongChip.name, gpu: "high" }], why: `Windows ran ${who} on the built-in graphics. It uses the ${fast} the next time it starts.` },
+      step: set ? { kind: "tip", label: "Reopen it" } : { kind: "fix", label: "Review", fix: [{ kind: "display.appGpu", app: wrongChip.name, gpu: "high" }], why: `Windows ran ${who} on the built-in graphics. It uses the ${fast} the next time it starts.` },
     });
   }
 
@@ -423,8 +451,9 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
     }
   }
 
-  const causes = out.sort((a, b) => b.score - a.score).slice(0, 3);
-  const top = causes[0];
+  const likeliest = out.sort((a, b) => b.score - a.score).slice(0, 3);
+  const causes = frozenCause ? [frozenCause, ...likeliest] : likeliest;
+  const top = likeliest[0] ?? frozenCause;
 
   // What was checked, in a line each.
   const checked: string[] = [];
@@ -445,6 +474,6 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
   return {
     headline, calm: !top, loud, causes: causes.map(({ score: _s, noisy: _n, ...c }) => c), checked,
     appsNote: processes === null ? `The list of apps needs the Rig app open on ${pc.name}.` : undefined,
-    asOf: pc.online ? undefined : `From ${pc.name}'s last readings.`,
+    asOf: !pc.online ? `From ${pc.name}'s last readings.` : paused ? `${paused}, so this is from then.` : undefined,
   };
 }

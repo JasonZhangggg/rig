@@ -2,6 +2,7 @@
 // The desktop keeps them in its SQLite store; the website and the demo keep them in the browser or in memory.
 
 import type { ChatMessage } from "./client";
+import { shortName } from "./attachments";
 
 /** One saved conversation with Rig about one PC. */
 export interface SavedChat {
@@ -43,8 +44,11 @@ const WORDS_CHARS = 20_000;
 
 /** A conversation's name in the list: its first question, on one line. */
 export function chatTitle(messages: ChatMessage[]): string {
-  const q = messages.find((m) => m.from === "you")?.text.replace(/\s+/g, " ").trim() ?? "";
-  if (!q) return "New chat";
+  const first = messages.find((m) => m.from === "you");
+  const q = first?.text.replace(/\s+/g, " ").trim() ?? "";
+  // A question that was only a picture or a file is named by it.
+  const file = first?.attachments?.[0]?.name;
+  if (!q) return file ? shortName(file, TITLE_CHARS) : "New chat";
   return q.length > TITLE_CHARS ? `${q.slice(0, TITLE_CHARS - 1).trimEnd()}…` : q;
 }
 

@@ -27,10 +27,10 @@
 .ws-state .row-wait { width: 64px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--line) 0%, var(--line-strong) 50%, var(--line) 100%); background-size: 200% 100%; animation: row-wait 1.6s ease-in-out infinite; opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .ws-state .row-wait { animation: none; } }
 :root[data-motion="reduce"] .ws-state .row-wait { animation: none; }
-@media (max-width: 560px) { .ws-page .ws-state { width: auto; } }
+@container page (max-width: 528px) { .ws-page .ws-state { width: auto; } }
 /* Details and the row's button each keep a column of their own too, the same width on every row, so a row with Details
    doesn't push its state left of the rest, and a row without one leaves the slot empty. */
-@media (min-width: 861px) {
+@container page (min-width: 550px) {
   .ws-cols .rows > .row { grid-template-columns: minmax(0, 1fr) calc(16px + 10rem + 6px - var(--hang)); }
   .ws-cols .row-acts { display: grid; grid-template-columns: 5rem 5rem; justify-items: end; }
   .ws-cols .row-acts > [aria-expanded] { grid-column: 1; }
@@ -53,3 +53,45 @@
 .ws-none p, .ws-only { margin: 0; }
 .ws-note { margin: 0 0 8px; max-width: 70ch; }
 .ws-set-acts { display: inline-flex; gap: 8px; }
+
+/* Keyboard and mouse, and Easier to see, on the Windows settings page (windows/KeyboardMouse.tsx): the keyboards as chips,
+   the keys that switch them, then a slider per setting with now → picked and a preview. */
+.km { display: grid; gap: 12px; }
+/* About as tall as it is once read, so the settings under it stay put. */
+.km.is-reading { min-height: 480px; align-content: start; }
+.km-now { margin-left: 8px; vertical-align: 2px; font-size: 12px; font-weight: 500; }
+.km-line { margin: 0; font-size: 13px; }
+.km-block { display: grid; gap: 8px; }
+.km-block .label { margin: 0; }
+.km-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.km-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 12px; border-radius: var(--r-pill); background: var(--card-well); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 500; }
+.km-chip:not(:has(.km-x)) { padding-right: 12px; }
+.km-x { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-3); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .km-x:hover { background: var(--hover); color: var(--text); } }
+.km-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; font-size: 13px; }
+.km-switch b { font-weight: 600; }
+.km-warn { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--look-bg); font-size: 13px; }
+.km-h { margin: 6px 0 0; font: var(--t-title); font-weight: 600; }
+.km-sliders { display: grid; }
+/* Every row lines up on the same columns: label, value, slider, preview, buttons. */
+.km-row { display: grid; grid-template-columns: 14em minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; min-height: 44px; padding-block: 6px; }
+.km-row + .km-row { border-top: 1px solid var(--hair); }
+.km-slide { grid-template-columns: 14em minmax(8em, 1fr) 260px minmax(0, 190px) 9.5em; }
+.km-label { color: var(--text-2); font-size: 13px; font-weight: 500; }
+.km-val { min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.km-val b { font-weight: 600; }
+.km-was, .km-arrow { color: var(--text-3); margin-right: 6px; }
+.km-track { display: flex; align-items: center; gap: 8px; }
+.km-range { flex: 1; min-width: 100px; accent-color: var(--accent); }
+.km-end { font-size: 11px; }
+.km-preview { display: flex; align-items: center; min-width: 0; min-height: 28px; overflow: hidden; color: var(--text); }
+.km-text { overflow: hidden; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
+.km-cursor { display: block; fill: var(--surface); stroke: var(--text); stroke-width: 1.2; stroke-linejoin: round; }
+.km-go { display: flex; justify-content: flex-end; gap: 6px; min-width: 7.5em; }
+@container page (max-width: 728px) {
+  .km-row, .km-slide { grid-template-columns: minmax(0, 1fr) auto; }
+  .km-track, .km-preview, .km-go:not(:empty) { grid-column: 1 / -1; }
+  .km-go { justify-content: flex-start; }
+  /* A switch's row wraps what doesn't fit, so its long words never print over its name. */
+  .km-row:has(> .km-one) { display: flex; flex-wrap: wrap; justify-content: space-between; }
+}

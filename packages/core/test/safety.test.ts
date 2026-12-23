@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildPC, findings, safetyFindings, safetyRows, safetySummary, type SecurityFacts, type SystemFacts } from "../src";
+import { buildPC, checkupView, findings, safetyFindings, safetyRows, safetySummary, updatesHead, type SecurityFacts, type SystemFacts } from "../src";
 import { DemoClient, fixtures, freshSecurity } from "../src/demo";
 
 const DAY = 864e5;
@@ -34,7 +34,7 @@ describe("safe and up to date", () => {
       ["Windows updates", "Last update 3 days ago", "ok", undefined],
       ["Virus protection", "Microsoft Defender, on, updated in the last day", "ok", undefined],
       ["Firewall", "On for every network", "ok", undefined],
-      ["Backup", "OneDrive keeps Desktop and Documents", "ok", undefined],
+      ["Backup", "OneDrive keeps Desktop and Documents", "part", undefined],
     ]);
     expect(safetyFindings(fine(), now)).toEqual([]);
     expect(safetySummary(rows)).toBe("Nothing needs a look");
@@ -157,9 +157,58 @@ describe("the demo's safety readings", () => {
     const pebble = pcs.find((p) => p.id === "demo-pebble")!;
     // A restart waiting a day isn't a problem yet: the line says so, with no chip and nothing added to Home.
     expect(safetyRows(atlas.security).filter((r) => r.state === "look")).toEqual([]);
-    expect(safetyRows(atlas.security)[0].line).toBe("Last update yesterday, restart to finish it");
+    expect(safetyRows(atlas.security)[0].line).toBe("Last update yesterday, restart to finish it, 3 updates waiting");
     expect(atlas.issues?.some((i) => /restart/i.test(i.title))).toBe(false);
     expect(safetyRows(pebble.security).filter((r) => r.state === "look").map((r) => r.chip)).toEqual(["9 days old"]);
-    expect(safetyRows(pebble.security).find((r) => r.id === "backup")!.line).toBe("File History copied 2 days ago");
+    expect(safetyRows(pebble.security).find((r) => r.id === "backup")!.line).toBe("File History copied 2 days ago, and a system image");
+  });
+});
+
+describe("updates, said once", () => {
+  const waiting = [{ id: "x", kb: "5050575", title: "2026-12 Cumulative Update", kind: "security" as const, restart: true }, { id: "y", title: "Realtek - MEDIA", kind: "driver" as const, restart: false }];
+  const list = (o: object = {}) => ({ checkedAt: now, waiting, hidden: [], recent: [], ...o });
+  const updates = (u: object) => row({ ...fine(), updates: { lastInstalledAt: now - 4 * DAY, restartPending: false, ...u } }, "updates");
+
+  it("says updates are paused, as the Windows Update list does, not that they keep coming", () => {
+    const l = list({ pausedUntil: now + 12 * DAY }), r = updates({ list: l });
+    expect(r).toMatchObject({ state: "look", chip: "Paused", line: "Paused until Dec 9, 2 updates waiting", why: "Windows installs nothing until then, security fixes included." });
+    expect(updatesHead(l, now)).toEqual({ text: "Paused until Dec 9: 2 updates waiting, 1 needs a restart", tone: "look" });
+    // A pause that ended is no pause.
+    expect(updates({ list: list({ pausedUntil: now - DAY }) }).state).toBe("ok");
+    // Long without an update and paused: the row knows why.
+    expect(updates({ lastInstalledAt: now - 50 * DAY, list: l })).toMatchObject({ chip: "50 days", line: "Last update 50 days ago, paused until Dec 9, 2 updates waiting" });
+  });
+
+  it("doesn't count a driver older than the one in use as waiting, as the list under the row doesn't", () => {
+    const old = { id: "z", title: "NVIDIA - Display - 32.0.15.6094", kind: "driver" as const, restart: false, driver: { provider: "NVIDIA", now: { version: "32.0.15.6636", provider: "NVIDIA" } } };
+    const l = list({ waiting: [old] });
+    expect(updatesHead(l, now).text).toBe("Up to date");
+    expect(updates({ lastInstalledAt: now - 4 * DAY, list: l }).line).toBe("Last update 4 days ago");
+    expect(updates({ lastInstalledAt: now - 4 * DAY, list: list({ waiting: [old, ...waiting] }) }).line).toBe("Last update 4 days ago, 2 updates waiting");
+  });
+
+  it("calls Windows up to date only when nothing waits, and names a waiting security update", () => {
+    const both = updates({ restartPending: true, restartSince: now - DAY, list: list() });
+    expect(both.line).toBe("Last update 4 days ago, restart to finish it, 2 updates waiting");
+    expect(both.why).toBe("One restart finishes an update. Restart when it suits you. A security update is waiting. Windows installs it by itself, or you can start it now in Windows Update.");
+    expect(updates({ list: list({ waiting: [waiting[1]] }) })).toMatchObject({ state: "ok", line: "Last update 4 days ago, 1 update waiting", why: "The update waiting isn't a security one." });
+    expect(updates({ restartPending: true, restartSince: now - DAY, list: list({ waiting: [] }) }).why).toMatch(/^Windows is up to date apart from one restart/);
+  });
+});
+
+describe("Defender's last scan", () => {
+  it("is the later of its quick and full scans, on both halves of the tab", () => {
+    const times = { quickScanAt: now - 9 * DAY, fullScanAt: now - 2 * DAY };
+    expect(row({ ...fine(), defender: { ...fine().defender, ...times } }, "antivirus").why).toBe("Defender checks files as you open them, and last scanned the PC 2 days ago.");
+    expect(checkupView({ defender: { realTime: true, mode: "Normal", ...times } }, now).tiles[0].value).toBe("On · scanned 2 days ago");
+  });
+
+  it("reads the same in both places on the demo PCs it can check", async () => {
+    const demo = new DemoClient();
+    for (const pc of (await demo.machines()).filter((p) => p.id === "demo-atlas" || p.id === "demo-comet")) {
+      const why = safetyRows(pc.security, Date.now(), pc.kind).find((r) => r.id === "antivirus")!;
+      const tile = (await demo.securityCheckup(pc.id))!.tiles[0].value.replace(/^On · scanned /, "");
+      if (why.state === "ok") expect(why.why).toContain(`last scanned the ${pc.kind === "laptop" ? "laptop" : "PC"} ${tile}.`);
+    }
   });
 });

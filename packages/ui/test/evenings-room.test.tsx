@@ -19,7 +19,7 @@ if (!("PointerEvent" in window)) {
 }
 
 const session = (game: string | null, start: number, hours: number, kind: EveningSession["kind"] = "played"): EveningSession =>
-  ({ from: 0, to: 0, start, hours, game, kind });
+  ({ from: 0, to: 0, start, hours, game, play: game ? [{ name: game, hours }] : [], kind });
 // Short sittings packed into the first two hours, then a long one, then a last one past midnight.
 const busy = [session("Slay the Spire 2", 0.2, 0.3), session("Microsoft Flight Simulator 2024", 0.7, 0.2, "hot"), session("Counter-Strike 2", 1.1, 0.25), session("TFT", 4, 2), session("Slay the Spire 2", 6.5, 0.5)];
 // Each day from local midnight, so the card's clock reads 6 PM where a sitting starts at 6 PM.
@@ -483,7 +483,7 @@ describe("When you played as clock dials", () => {
 describe("the When you played calendar in a narrow tile", () => {
   afterEach(cleanup);
 
-  const sitting = (game: string, start: number, hours: number): EveningSession => ({ from: 0, to: 0, start, hours, game, kind: "played" });
+  const sitting = (game: string, start: number, hours: number): EveningSession => ({ from: 0, to: 0, start, hours, game, play: [{ name: game, hours }], kind: "played" });
   // Saturday to Friday, the last one today.
   const satToFri: WeekEvenings = {
     opens: 18, hours: 0,

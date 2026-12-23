@@ -8,8 +8,11 @@ import { CLEAR_TEMP_STEP, CLEAR_TEMP_WORDS, clearTempShown, copiedSet, GROUP_TIT
 import { RecipeCard, SetCards } from "../components/change";
 import { ChangeDialog } from "../components/ChangeDialog";
 import { Row, Rows } from "../components/Rows";
+import { CheckAgain, ReadFailed, useRead } from "../reads";
 import { useActions, useAppSelector, useMachineWord } from "../state";
 import { useHere } from "./logs/Recorder";
+import { KeyboardMouse, keyboardMouseShown } from "./windows/KeyboardMouse";
+import { useKept } from "../nav";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const WHY = "You chose this on the Windows settings page.";
@@ -46,10 +49,11 @@ export function WindowsSettings() {
   const word = useMachineWord();
   const pc = useAppSelector((c) => ({ id: c.pc.id, name: c.pc.name, kind: c.pc.kind, memoryGb: memoryGbOf(c.pc) }), (a, b) => JSON.stringify(a) === JSON.stringify(b));
   const canSet = here && client.caps.applyChanges && !!client.readSettings && !!client.previewStep && !!client.applyStep && !!client.undoStep;
-  const [read, setRead] = useState<SettingsRead | null>(null);
-  const [reading, setReading] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
+  // A failure says what went wrong in a short line, without PowerShell's lines about where it happened.
+  const from = useRead<SettingsRead>("windowsSettings", canSet && ((id, part) => client.readSettings!(id, part).catch((e: unknown) => { throw new Error(readShown(e instanceof Error ? e.message : String(e)).text); })));
+  const read = from.state === "read" ? from.value : from.state === "reading" ? from.part ?? null : null;
+  const reading = from.state === "reading";
+  const [search, setSearch] = useKept("windows.search", "");
   const [open, setOpen] = useState<string | null>(null);
   const searchId = useId();
   const others = useAppSelector((c) => c.data.pcs.filter((p) => p.id !== c.pc.id).map((p) => ({ id: p.id, name: p.name })), (a, b) => JSON.stringify(a) === JSON.stringify(b));
@@ -62,26 +66,18 @@ export function WindowsSettings() {
     return () => { live = false; };
   }, [canSet, client, others]);
 
-  const readAll = useCallback(async () => {
-    if (!canSet) return;
-    setReading(true);
-    setFailed(null);
-    // A failure says what went wrong in a short line, without PowerShell's lines about where it happened.
-    try { setRead(await client.readSettings!(pc.id, setRead)); } catch (e) { setFailed(readShown(e instanceof Error ? e.message : String(e)).text); } finally { setReading(false); }
-  }, [canSet, client, pc.id]);
-  useEffect(() => { void readAll(); }, [readAll]);
-
-  const groups = settingGroups(read, pc, search);
+  // With the keyboard and mouse card live, its precision switch applies at once, so the recipe that waits for a sign out stays off the list.
+  const live = canSet && !!client.inputSettings;
+  const groups = settingGroups(read, pc, search).map((g) => ({ ...g, rows: g.rows.filter((r) => !(live && r.recipe.id === "mouseAcceleration")) })).filter((g) => g.rows.length > 0);
   const apps = storeAppRows(read, search);
   const clean = clearTempShown(search);
   const sets = search.trim() ? [] : [...setRows(read, pc), ...copies.map((c) => setRow(c, read, pc)).filter((r) => r.todo.length > 0 || r.made > 0)];
   const madeBy = (row: SetRow) => changes.filter((c) => c.status === "applied" && c.why === setWhy(row.set));
   const undoSet = async (row: SetRow) => {
     for (const c of madeBy(row)) await toggleChange(c.id);
-    await readAll();
   };
   const close = useCallback(() => setOpen(null), []);
-  const changed = useCallback(() => void readAll(), [readAll]);
+  const changed = from.again;
   const openSet = sets.find((r) => `set:${r.set.id}` === open && r.todo.length > 0);
   const openRow = groups.flatMap((g) => g.rows).find((r) => r.recipe.id === open);
   const openApp = apps.find((r) => `app:${r.app.package}` === open)?.app;
@@ -92,7 +88,7 @@ export function WindowsSettings() {
           <h1>Windows settings</h1>
           <p className="sub">What Windows is set to on {pc.name}. Change one to see exactly what changes first; you can undo it.</p>
         </div>
-        {canSet && <button className="btn sm ghost" type="button" disabled={reading} onClick={() => void readAll()}>{reading ? "Reading…" : "Read again"}</button>}
+        {from.state === "read" && <CheckAgain read={from} className="btn sm ghost" />}
       </div>
       <div className="tn-main">
         <div className="ws-search">
@@ -100,9 +96,9 @@ export function WindowsSettings() {
           <input id={searchId} className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search, like dark mode or Copilot" maxLength={60} />
         </div>
         {!here && <p className="callout">Open Rig on {pc.name} to see what each one is set to and change it. You can also ask Rig to change any of them.</p>}
-        {failed && <p className="callout warn" role="status">Rig couldn't read the settings, so it doesn't show what they are now. {failed}</p>}
-        {!failed && !reading && read && (groups.some((g) => g.rows.some((r) => r.now.kind === "unread")) || apps.some((a) => a.installed === undefined)) && (
-          <p className="callout" role="status">Rig couldn't read some of these just now, so they say Not read. Read again to try once more.</p>
+        <ReadFailed read={from} what="the settings" className="callout warn" />
+        {from.state === "read" && !from.checking && read && (groups.some((g) => g.rows.some((r) => r.now.kind === "unread")) || apps.some((a) => a.installed === undefined)) && (
+          <p className="callout" role="status">Rig couldn't read some of these just now, so they say Not read. Check again to try once more.</p>
         )}
         {sets.length > 0 && (
           <section className="card tn-card" aria-labelledby="ws-sets">
@@ -115,7 +111,8 @@ export function WindowsSettings() {
             </Rows>
           </section>
         )}
-        {groups.length === 0 && apps.length === 0 && !clean && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
+        {canSet && <KeyboardMouse search={search} />}
+        {groups.length === 0 && apps.length === 0 && !clean && !(live && keyboardMouseShown(search)) && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
         {groups.map((g) => (
           <section key={g.group} className="card tn-card ws-cols" aria-labelledby={`ws-${g.group}`}>
             <div className="card-head"><h2 id={`ws-${g.group}`}>{g.title} <span className="faint num">{g.rows.length}</span></h2></div>
@@ -183,7 +180,7 @@ function SettingLine({ row, reading, word, canSet, onOpen }: { row: SettingRow; 
     <Row name={r.title} title={r.title} tag={tag} meta={cap(r.when)}
       figure={row.now.kind === "unread" ? <State reading={reading} /> : <State text={settingStateWords(r, row.now, word)} tone={toneOf(row.now)} />}
       details={details}
-      action={canSet && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Change: ${r.title}`} onClick={onOpen}>Change</button>} />
+      action={canSet && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Change: ${r.title}`} onClick={onOpen}>Change…</button>} />
   );
 }
 
@@ -209,7 +206,7 @@ function StoreAppLine({ row, reading, canSet, onOpen }: { row: StoreAppRow; read
   return (
     <Row name={a.title} title={a.title} meta={cap(a.does)}
       figure={row.installed === undefined ? <State reading={reading} /> : <State text={row.installed === null ? "Not installed" : "Installed"} tone={row.installed === null ? "quiet" : undefined} />}
-      action={canSet && !!row.installed && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Remove: ${a.title}`} onClick={onOpen}>Remove</button>} />
+      action={canSet && !!row.installed && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Remove: ${a.title}`} onClick={onOpen}>Remove…</button>} />
   );
 }
 
@@ -227,7 +224,7 @@ function nowLine(r: Recipe, now: SettingNow, word: string): string {
 function ChangeSetting({ row, word, onClose, onChanged }: { row: SettingRow; word: string; onClose: () => void; onChanged: () => void }) {
   const r = row.recipe;
   const name = Object.keys(r.params)[0];
-  const now = row.now.kind === "value" ? row.now.value : row.now.kind === "windows" ? r.windows : undefined;
+  const now = row.now.kind === "value" || row.now.kind === "own" ? row.now.value : row.now.kind === "windows" ? r.windows : undefined;
   const offered = choices(r);
   const blocked = (v: string | number) => row.misfit !== null && v !== r.windows;
   const open = offered.filter((c) => !blocked(c.value) && c.value !== now);

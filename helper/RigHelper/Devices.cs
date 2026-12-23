@@ -25,7 +25,12 @@ public static class Devices
     /// Code 45: Windows remembers the device, but it isn't plugged in.
     const int Unplugged = 45;
 
-    public static object Read() => new { at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), devices = List() };
+    /// The devices, with the speakers and microphones (Audio.cs) and the printers (Printers.cs). `owner` is the Rig app's
+    /// account, whose own settings say which printer is the default and whether Windows picks it.
+    public static object Read(string? owner = null) => new { at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), devices = List(), sound = Safe(Audio.Read), printers = Safe(() => Printers.Read(owner)) };
+
+    /// A part of the read that fails is left out, so the rest still shows.
+    static object? Safe(Func<object?> read) { try { return read(); } catch (Exception) { return null; } }
 
     static List<Device> List()
     {
@@ -255,6 +260,75 @@ public static class Devices
         return null;
     }
 
+    // ----- The devices that may wake the PC -----
+
+    const uint HARDWARE_ID = 0x80000000, PRESENT = 0x20000000;
+    /// Every "can wake the PC" capability, from device states D0 to D3 and sleep states S0 to S3.
+    const uint WAKE_CAPS = 0x000000F0 | 0x00F00000;
+    const int MaxWakers = 64;
+    [DllImport("powrprof.dll", SetLastError = true)] static extern byte DevicePowerEnumDevices(uint index, uint how, uint caps, [Out] byte[]? buffer, ref uint size);
+
+    static string? PowerDevice(uint index, uint how)
+    {
+        uint size = 0;
+        DevicePowerEnumDevices(index, how, WAKE_CAPS, null, ref size);
+        if (size is 0 or > 16_384) return null;
+        var buffer = new byte[size];
+        if (DevicePowerEnumDevices(index, how, WAKE_CAPS, buffer, ref size) == 0) return null;
+        // The first string of what may be a list.
+        string s = Encoding.Unicode.GetString(buffer);
+        int end = s.IndexOf('\0');
+        return (end < 0 ? s : s[..end]).Trim() is { Length: > 0 } text ? text : null;
+    }
+
+    /// Each device that can wake the PC, by the name powercfg lists it under, with its hardware id's device: the name it
+    /// reports for itself (from it or what it's part of), its maker and its place on USB. Windows gives a list by name and
+    /// the same list by hardware id, in the same order (powrprof's DevicePowerEnumDevices, which powercfg itself uses).
+    public static System.Text.Json.Nodes.JsonArray WakeNames()
+    {
+        var found = new List<(string Name, string Hardware)>();
+        for (uint i = 0; i < MaxWakers; i++)
+        {
+            if (PowerDevice(i, PRESENT) is not string name) break;
+            if (PowerDevice(i, PRESENT | HARDWARE_ID) is string hardware) found.Add((name, hardware));
+        }
+        var list = new System.Text.Json.Nodes.JsonArray();
+        // Only a name that says nothing by itself needs the rest looked up.
+        if (!found.Any(f => Generic(f.Name))) return list;
+        var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var o in Query("SELECT PNPDeviceID, HardwareID FROM Win32_PnPEntity WHERE PNPClass='Keyboard' OR PNPClass='Mouse' OR PNPClass='HIDClass'"))
+            using (o)
+                foreach (string h in o["HardwareID"] as string[] ?? []) ids.TryAdd(h, Str(o, "PNPDeviceID"));
+        foreach (var (name, hardware) in found.Where(f => Generic(f.Name)))
+        {
+            if (!ids.TryGetValue(hardware, out var id) || id.Length == 0) continue;
+            var o = new System.Text.Json.Nodes.JsonObject { ["name"] = name, ["id"] = id };
+            string real = BetterName(id, name);
+            if (real != name && !Generic(real)) o["real"] = real;
+            if (Maker(id) is string maker) o["maker"] = maker;
+            if (Port(id) is int port) o["port"] = port;
+            list.Add(o);
+        }
+        return list;
+    }
+
+    /// Where a USB device is plugged in, as "Port_#0003.Hub_#0001" (DEVPKEY_Device_LocationInfo).
+    static readonly DEVPROPKEY LocationKey = new() { fmtid = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), pid = 15 };
+
+    /// The USB port the device, or the thing it's part of, is plugged into. Null for one that isn't on USB.
+    static int? Port(string id)
+    {
+        if (Node(id) is not uint dev) return null;
+        for (int up = 0; up < 4; up++)
+        {
+            if (Property(dev, LocationKey, DEVPROP_TYPE_STRING) is byte[] b && PortOf(Encoding.Unicode.GetString(b)) is int port) return port;
+            if (Parent(dev) is not uint p) break;
+            dev = p;
+        }
+        return null;
+    }
+    static int? PortOf(string location) => Regex.Match(location, @"Port_#(\d{4})", RegexOptions.IgnoreCase) is { Success: true } m ? int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : null;
+
     /// The device's container id, as "{guid}", or null when Windows has none.
     static string? Container(string id) =>
         Node(id) is uint dev && Property(dev, ContainerKey, DEVPROP_TYPE_GUID) is { Length: 16 } g ? new Guid(g).ToString("B") : null;
@@ -354,6 +428,9 @@ public static class Devices
         if (Address(@"BTHENUM\{0000111E-0000-1000-8000-00805F9B34FB}_LOCALMFG&0002\7&2D3B5A8&0&A0B1C2D3E4F5_C00000000") != "A0B1C2D3E4F5"
             || Address(@"BTHLE\DEV_d4e5f6a7b8c9\7&3E4F5A6B&0&D4E5F6A7B8C9") != "D4E5F6A7B8C9" || Address(@"HID\VID_046D\1") != null)
             yield return "reading a Bluetooth device's address from its id is off";
+        if (PortOf("Port_#0003.Hub_#0001\0") != 3 || PortOf("0000.0014.0000.003.001.000") != null) yield return "reading a USB port from a device's place is off";
+        // The read on this PC: a runner may have no keyboard, but it must answer.
+        if (WakeNames().Any(w => w?["name"] is null || w["id"] is null)) yield return "a device that can wake the PC came without its name or id";
         if (CleanName("Samsung PSSD T7 SCSI Disk Device") != "Samsung PSSD T7" || CleanName("SanDisk Cruzer Blade USB Device") != "SanDisk Cruzer Blade")
             yield return "cleaning a drive's name is off";
         if (!StandIn("(Standard system devices)") || !StandIn("Microsoft") || StandIn("Logitech"))

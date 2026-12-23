@@ -1,9 +1,9 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { bytesGb, drivesNow, moveOne, roomPlan, type DriveMap, type DriveNow, spaceText } from "@rig/core";
+import { bytesGb, drivesNow, moveOne, roomPlan, type DriveMap, type DriveNow, spaceText, wearWords } from "@rig/core";
 import { MAKE_ROOM_ID } from "./MakeRoom";
 import { Row, RowFigure, Rows } from "../../components/Rows";
 import { getStage } from "../../components/Stage";
-import { heatLevel } from "../../heat";
+import { heatWords, lastOnly } from "../../heatWords";
 import { useBoardShape } from "../board/boardStage";
 import { useActions, useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { useHere } from "../logs/Recorder";
@@ -13,6 +13,7 @@ import { Facts, Lede, numbered } from "../../components/Lede";
 import { NewDrive, SetupDialog } from "./DiskSetup";
 import { OptaneCard } from "./Optane";
 import { DriveCare, useDriveCare } from "./DriveCare";
+import { useKept } from "../../nav";
 
 /** How each kind of drive connects, which says where to look for it in the PC. */
 const kindName: Record<DriveMap["media"], string> = { nvme: "M.2 NVMe SSD", ssd: "SATA SSD", hdd: "SATA hard drive", unknown: "Drive" };
@@ -30,15 +31,18 @@ const totalOf = (d: DriveMap) => d.fills.reduce((n, f) => n + f.gb, 0) || d.size
 
 /** The Storage page's verdict: free space across the drives, and whether they're healthy. "2.6 TB free of 5.6 TB, both drives healthy". */
 export function drivesLine(all: DriveMap[]) {
-  // An Optane cache module holds no files, so it's left out of the space and the count.
+  // An Optane cache module holds no files, so it's left out of the space. It's still a drive in the list, so its health counts.
   const drives = all.filter((d) => d.optane !== "module");
   // A new drive that isn't set up has no space to count yet; it's named at the end instead.
   const fresh = drives.filter((d) => d.blank).length;
   const set = drives.filter((d) => !d.blank);
   const free = set.reduce((n, d) => n + freeOf(d), 0), total = set.reduce((n, d) => n + totalOf(d), 0);
-  const sick = drives.filter((d) => d.health.sev !== "ok");
-  const health = sick.length ? `${sick.length === 1 ? sick[0].model : `${sick.length} drives`} ${sick.length === 1 ? "needs" : "need"} a look`
-    : drives.length === 1 ? "healthy" : drives.length === 2 ? "both drives healthy" : `all ${drives.length} drives healthy`;
+  const sick = all.filter((d) => d.health.sev === "warn" || d.health.sev === "bad");
+  // A drive that gives no health reading (many USB ones) isn't sick, and isn't called healthy either.
+  const unread = all.filter((d) => d.health.sev === "info").length, well = all.length - unread;
+  const health = !sick.length && unread ? (well ? `${well === 1 ? "1 drive" : `${well} drives`} healthy, ${unread} with no health reading` : "no health reading")
+    : sick.length ? `${sick.length === 1 ? sick[0].model : `${sick.length} drives`} ${sick.length === 1 ? "needs" : "need"} a look`
+    : all.length === 1 ? "healthy" : all.length === 2 ? "both drives healthy" : `all ${all.length} drives healthy`;
   return `${spaceText(free)} free of ${spaceText(total)}, ${health}${fresh ? `, ${fresh === 1 ? "a new drive" : `${fresh} new drives`} to set up` : ""}`;
 }
 
@@ -55,7 +59,7 @@ export function DriveList() {
   const noAdmin = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "needs-admin"));
   const board = useBoardShape();
   const now = useMemo(() => new Map(drivesNow(drives ?? [], board).map((d) => [d.index, d])), [drives, board]);
-  const [own, setOwn] = useState<ReadonlySet<number>>(new Set());
+  const [own, setOwn] = useKept<ReadonlySet<number>>("drives.open", () => new Set());
   const [pointed, setPointed] = useState<number | null>(null);
   const care = useDriveCare();
   const [picked, setPicked] = useState<number | null>(null);
@@ -80,7 +84,7 @@ export function DriveList() {
         {optane && !drives.some((d) => d.optane === "module") && <OptaneCard id="sm-optane" o={optane} />}
       </ul>
       {setup && <SetupDialog d={setup} onClose={() => setSetup(null)} />}
-      {guessed && <p className="bu-note sm-guess">Windows doesn't say which M.2 slot a drive is in, so Rig shows the order boards fill them in.</p>}
+      {guessed && <p className="bu-note sm-guess">Windows doesn't say which M.2 slot a drive is in, so these are Rig's guess: the drive Windows runs from in the first slot, then the order boards fill them.</p>}
     </>
   );
 }
@@ -115,6 +119,7 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
   const more = useId();
   const total = totalOf(d);
   const free = freeOf(d);
+  const wear = wearWords(d.lifeLeft);
   const used = d.usedGb ?? total - free;
   const shares = d.fills.filter((f) => f.kind !== "free");
   const unscanned = shares.length === 1 && shares[0].label === "Used";
@@ -133,10 +138,11 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
   const testable = useHere() && !!client.startTest && d.volumes.some((v) => /^[A-Z]:/i.test(v));
   // How it connects and where it sits, then its letters and its size when the name doesn't say it.
   const where = d.external ? `USB ${d.media === "hdd" ? "hard drive" : d.media === "unknown" ? "drive" : "SSD"}` : now?.slot === "Drive bay" ? `${kindName[d.media]}, in the drive bay`
-    : now?.slot && !/slot/i.test(now.slot) ? `${kindName[d.media]}, slot ${now.slot}` : kindName[d.media];
-  const warm = now?.temp != null && heatLevel(now.temp, now.limit) >= 0.5;
+    : now?.slot && !/slot/i.test(now.slot) ? now.offBoard ? `${kindName[d.media]}, ${now.slot}` : `${kindName[d.media]}, slot ${now.slot}` : kindName[d.media];
+  const last = useAppSelector((c) => lastOnly(c.pc), Object.is);
+  const warm = now?.temp != null && !last && heatWords({ temp: now.temp, limit: now.limit }).look;
   const checks = [
-    ...(warm ? [`It's at ${temp(now!.temp)}. ${d.media === "hdd" ? `Hard drives wear faster past ${temp(now!.limit)}` : `It slows itself down near ${temp(now!.limit)}`}, so more air over it helps.`] : []),
+    ...(warm ? [`It's at ${temp(now!.temp)}. ${d.media === "hdd" ? `Hard drives wear faster past ${temp(now!.limit)}` : `It slows itself down at ${temp(now!.limit)}`}, so more air over it helps.`] : []),
     ...(now?.link?.slow ? [now.link.slow.why] : []),
   ];
   return (
@@ -202,6 +208,7 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
             ))}
           </ul>
         )}
+        {wear && <p className="sm-detail"><b>Life left.</b> {wear.long}</p>}
         {(d.writtenTb != null || d.readTb != null || d.powerOnHours != null || d.powerCycles != null || d.unsafeShutdowns != null || d.temp != null || d.errors) && (
           <dl className="sm-health" role="group" aria-label={`Health of ${d.model}`}>
             {d.writtenTb != null && <div><dt>Written so far</dt><dd className="num">{d.writtenTb.toFixed(1)} TB</dd></div>}
@@ -243,7 +250,7 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
       ) : <Facts className="sm-facts" label={`${d.model}: space`} facts={[
         { key: "used", label: "Used", value: spaceText(used), tone: full && "look" },
         { key: "free", label: "Free", value: spaceText(free) },
-        ...(d.lifeLeft != null ? [{ key: "life", label: "Life left", value: `${d.lifeLeft}%`, tone: d.lifeLeft < 20 && ("look" as const) }]
+        ...(d.lifeLeft != null ? [{ key: "life", label: "Life left", value: `${d.lifeLeft}%`, tone: d.lifeLeft < 20 && ("look" as const), note: wear?.short }]
           : d.powerOnHours != null ? [{ key: "on", label: "Powered on", value: `${Math.round(d.powerOnHours / 24 / 365 * 10) / 10} yr` }] : []),
       ]} />}
     </li>
@@ -256,7 +263,7 @@ function LiveLine({ now, warm, temp }: { now: DriveNow; warm: boolean; temp: Ret
   if (now.temp != null) parts.push(warm ? <b key="t" className="num">{temp(now.temp)}</b> : temp(now.temp));
   if (now.link) {
     const s = now.link.slow;
-    if (!s) parts.push(now.link.text);
+    if (!s) parts.push(now.link.top ? `${now.link.text}, this board's fastest` : now.link.text);
     else {
       const [before, after] = now.link.text.split(s.now);
       parts.push(<span key="k">{before}<b>{s.now}</b> of {s.best}{after}</span>);

@@ -23,7 +23,8 @@ export function demoPastChats(machineId: string, name: string, now: number): Sav
         { id: "demo-past-restart-q", from: "you", text: "Why did my PC restart by itself?" },
         {
           id: "demo-past-restart-a", from: "rig", sources: [{ label: `${name}'s Windows events`, kind: "Your PC" }],
-          text: `Windows wrote down that ${name} shut off without warning and didn't save a crash report first. That usually means it lost power for a moment rather than crashed.\n\nIf it happens again, check that the power cable is pushed all the way into the back of the PC and the wall. I'll point it out if I see it twice.`,
+          text: `Windows wrote down that ${name} shut off without warning and didn't save a crash report first. That usually means it lost power for a moment rather than crashed.\n\nIf it happens again, check that the power cable is pushed all the way into the back of the PC and the wall. I'll check back in a week and tell you whether it happened again.`,
+          watch: { id: "w-demo-restart", label: "sudden shutdowns", mode: "check" },
         },
       ],
     },

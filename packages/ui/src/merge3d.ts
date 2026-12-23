@@ -66,6 +66,16 @@ export function mergeStatic(part: THREE.Object3D, moving: Set<THREE.Object3D>, p
   return joined;
 }
 
+/**
+ * Sets each face of what's inside a case back by as much as its own depth changes over a pixel. A face seen edge on is a
+ * sliver whose depth runs off steeply, and dots of it could land in front of the solid panel it's behind; set back like
+ * this it goes well behind, and a face seen square doesn't move.
+ */
+export function setBack(m: THREE.Material) {
+  if (m.polygonOffset) return;
+  m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 0;
+}
+
 /** What a piece that never moves on its own moves with: the part, or the nearest piece above it that moves by itself (a
  *  rotor, or a piece that moves aside when the part opens up). Null for a piece that can't be joined. */
 function rootOf(o: THREE.Mesh, part: THREE.Object3D, moving: Set<THREE.Object3D>, ok: Set<string>): THREE.Object3D | null {

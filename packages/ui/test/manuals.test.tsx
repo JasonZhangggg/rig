@@ -83,19 +83,34 @@ describe("Manuals", () => {
     await show("manuals");
     const drivers = within(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" }).closest("section")!);
     const gpu = within(drivers.getByText("NVIDIA GeForce RTX 4070 SUPER").closest("li, article, [role=listitem], .row") as HTMLElement);
-    // The maker's page says it opens in the browser; the row says when the driver went in and that Rig hasn't checked it.
-    expect(gpu.getByRole("link", { name: "NVIDIA downloads (opens in your browser)" })).toBeTruthy();
-    expect(gpu.getByText("Graphics card driver NVIDIA 565.90, installed Oct 22, 2026. Rig hasn't checked for a newer one")).toBeTruthy();
+    // The row says it's in and whose date it has; the maker's page comes with what to do there, and says it opens in the browser.
+    expect(gpu.getByText("Graphics card driver NVIDIA 565.90, installed and in use. Released Oct 22, 2026")).toBeTruthy();
+    fireEvent.click(gpu.getByRole("button", { name: "How to update it: NVIDIA GeForce RTX 4070 SUPER" }));
+    expect(gpu.getByRole("link", { name: "NVIDIA's driver page (opens in your browser)" }).getAttribute("href")).toBe("https://www.nvidia.com/en-us/drivers/");
+    expect(within(gpu.getByRole("list", { name: "How to update the driver" })).getAllByRole("listitem")).toHaveLength(5);
     fireEvent.click(gpu.getByRole("button", { name: "Ask if there's a newer one" }));
     expect(await screen.findByText(/Is there a newer driver for my NVIDIA GeForce RTX 4070 SUPER\? I have NVIDIA 565\.90\./)).toBeTruthy();
     // In a chat of its own, not added to the end of whatever chat was open (the demo's one about a black screen).
     expect(screen.queryByText(/black screen/i)).toBeNull();
   });
 
+  // Only the graphics and the BIOS were listed: sound, network and Wi-Fi are what people come for.
+  it("lists the sound, network and Bluetooth drivers too, each with its version, dates and what to ask", async () => {
+    await show("manuals");
+    const drivers = within(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" }).closest("section")!);
+    const nic = within((await drivers.findByText("Intel Ethernet Controller I226-V", {}, { timeout: 5000 })).closest("li")!);
+    expect(nic.getByText(/^Network driver 2\.1\.4\.3\. Released Mar 14, 2026, installed /)).toBeTruthy();
+    expect(nic.getByRole("link", { name: /^MSI support/ }).getAttribute("href")).toBe("https://www.msi.com/support");
+    expect(drivers.getByText("Realtek USB Audio").closest("li")!.textContent).toMatch(/Sound driver 6\.3\.9600\.2355/);
+    expect(drivers.getByText("Intel Wireless Bluetooth")).toBeTruthy();
+    fireEvent.click(nic.getByRole("button", { name: "Ask if there's a newer one" }));
+    expect(await screen.findByText(/Is there a newer driver for my Intel Ethernet Controller I226-V, on MSI MAG B650 TOMAHAWK WIFI\? I have 2\.1\.4\.3\./)).toBeTruthy();
+  });
+
   it("on a desktop, lists the graphics card driver and the BIOS, with no laptop maker's page", async () => {
     await show("manuals");
     const drivers = within(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" }).closest("section")!);
-    expect(drivers.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["NVIDIA GeForce RTX 4070 SUPER", "MSI MAG B650 TOMAHAWK WIFI"]);
+    expect(drivers.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent).slice(0, 2)).toEqual(["NVIDIA GeForce RTX 4070 SUPER", "MSI MAG B650 TOMAHAWK WIFI"]);
     expect(drivers.queryByRole("link", { name: /support$/ })).toBeNull();
     expect(drivers.queryByText(/safer pick/)).toBeNull();
     expect(screen.getByText("For your monitor, case, cooler or anything else")).toBeTruthy();
@@ -115,7 +130,8 @@ describe("Manuals", () => {
 
     const graphics = within(rows[1]);
     expect(graphics.getByText(/^Graphics driver Intel 32\.0\.101\.6078\b/)).toBeTruthy();
-    expect(graphics.getByRole("link", { name: /^Intel downloads/ }).getAttribute("href")).toBe("https://www.intel.com/content/www/us/en/support/detect.html");
+    fireEvent.click(graphics.getByRole("button", { name: /^How to update it/ }));
+    expect(graphics.getByRole("link", { name: /^Intel's driver page/ }).getAttribute("href")).toBe("https://www.intel.com/content/www/us/en/support/detect.html");
     expect(drivers.getByText("ASUS's own graphics driver is tested on this laptop, so it can be the safer pick than the newest one from the chip maker.")).toBeTruthy();
     expect(within(rows[2]).getByText(/^BIOS /)).toBeTruthy();
 
@@ -164,8 +180,8 @@ describe("Manuals", () => {
     act(() => closeManual());
     fireEvent.click(board.getByRole("button", { name: /^More for the/ }));
     const menu = within(board.getByRole("menu"));
-    expect(menu.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Replace with another PDF", "Remove this manual"]);
-    fireEvent.click(menu.getByRole("menuitem", { name: "Remove this manual" }));
+    expect(menu.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Replace with another PDF…", "Remove this manual…"]);
+    fireEvent.click(menu.getByRole("menuitem", { name: "Remove this manual…" }));
     expect(board.queryByRole("menu")).toBeNull();
     expect(board.getByText(/Its pages leave search and the chat/)).toBeTruthy();
   });
@@ -211,8 +227,8 @@ describe("Manuals", () => {
     fireEvent.change(gpu.getByLabelText("Model"), { target: { value: "GAMING X TRIO 4080" } });
     fireEvent.click(gpu.getByRole("button", { name: "Find manual" }));
     expect(await gpu.findByText(/Rig couldn't find this manual on .+'s site\./)).toBeTruthy();
-    expect(gpu.getByRole("button", { name: "Add a PDF you have" })).toBeTruthy();
-    expect(gpu.getByRole("button", { name: "Search again with a different model name" })).toBeTruthy();
+    expect(gpu.getByRole("button", { name: "Add a PDF you have…" })).toBeTruthy();
+    expect(gpu.getByRole("button", { name: "Search again with a different model name…" })).toBeTruthy();
   });
 
   it("offers setting up Rig's AI as the one filled button when the AI is needed to find a manual", async () => {
@@ -226,7 +242,7 @@ describe("Manuals", () => {
     fireEvent.click(laptop.getByRole("button", { name: "Find manual" }));
     const setUp = await laptop.findByRole("button", { name: "Set up Rig's AI" });
     expect(setUp.classList.contains("primary")).toBe(true);
-    const pdf = laptop.getByRole("button", { name: "Add a PDF you have" });
+    const pdf = laptop.getByRole("button", { name: "Add a PDF you have…" });
     expect(pdf.classList.contains("primary")).toBe(false);
   });
 
@@ -267,7 +283,7 @@ describe("Manuals", () => {
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noreferrer");
     // Once it's downloaded, the PDF goes in right beside it.
-    expect(found.getByRole("button", { name: "Add a PDF you have" })).toBeTruthy();
+    expect(found.getByRole("button", { name: "Add a PDF you have…" })).toBeTruthy();
   });
 
   it("finds a manual on the maker's site in Rig's own window, and keeps the PDF the person opens there", async () => {

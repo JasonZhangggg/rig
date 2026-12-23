@@ -182,7 +182,7 @@ function nativeLook(native: NonNullable<ReturnType<typeof nativeOf>>, verdict: V
     what: (ready) => <NativeWhat op={op} part={part} read={ready?.read} look={look} />,
     facts: (ready) => part.more?.(op, ready?.read, pcName, look, word),
     folds: () => null,
-    amber: { risk: <>{nativeRisk[tier]}{reasons.length > 0 && <ul className="cc-plain cc-reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>}</>, undo: part.undo?.(op) ?? nativeBack, noUndo: false, saved: !part.undo },
+    amber: { risk: <>{nativeRisk[tier]}{reasons.length > 0 && <ul className="cc-plain cc-reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>}</>, undo: part.undo?.(op) ?? (part.back && tier < 3 ? `Yes. ${part.back(op, look)}` : nativeBack), noUndo: false, saved: !part.undo },
     red: {
       kind: own?.kind ?? "lowers", reasons: verdict?.status === "allowed" ? redReasons(verdict) : [], risk: nativeRisk[3],
       undo: own?.undo ?? `${nativeBack} Until you undo it, the ${word} is less protected.`, noUndo: own?.noUndo ?? false, words: own?.words,
@@ -479,6 +479,8 @@ function resultChip(o: StepOutcome, step: HelperStep, looks?: ScreenLook[]) {
   return <span className="chip quiet">{a === "rolledBack" ? "Put back" : "Nothing changed"}</span>;
 }
 
+const AUTO_RAN = "Auto is on, so Rig made this small change without asking. To check each change first, pick Ask every time in the chat box.";
+
 function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus: boolean }) {
   const [busy, run] = useBusy();
   const a = p.outcome.apply.outcome;
@@ -486,6 +488,7 @@ function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus
     <Frame tone="plain" title={p.look.title} place={p.place} chips={resultChip(p.outcome, p.step, p.looks)} focus={p.focus}>
       <ReadBack step={p.step} recipe={p.recipe} outcome={p.outcome} looks={p.looks} />
       <div className="cc-facts">
+        {p.outcome.auto && a === "applied" && <p className="cc-note" role="status">{AUTO_RAN}</p>}
         {!p.tidy && p.look.says}
         <ResultView step={p.step} outcome={p.outcome} runs={p.look.runs} pcName={p.pcName} word={p.word} canApply={p.canApply} looks={p.looks} busy={busy} tidy={p.tidy} onUndo={(force) => run(() => p.onUndo(force))} />
       </div>

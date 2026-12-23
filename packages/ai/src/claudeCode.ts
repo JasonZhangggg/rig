@@ -3,10 +3,10 @@
 // own sign-in and keeps its own limits; Rig only reads what it writes.
 
 import {
-  AiUnavailable, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
+  AiUnavailable, cleanAttachments, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
   type ClaudeCodeRun, type Source,
 } from "@rig/core";
-import { SYSTEM, activityFor, answerSources, describePC, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
+import { SYSTEM, activityFor, answerSources, describePC, messageText, sawPage, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
 import { SEAL, chatContext } from "./context";
 import { MANUAL_RULES, manualQuestion } from "./manuals";
 import { REQUIREMENTS_RULES, checkRequirements, requirementsSchema, type RequirementsReport } from "./requirements";
@@ -24,7 +24,7 @@ const WRITTEN_WAIT_MS = 3000;
 
 const CLAUDE_CODE = `${SYSTEM}
 
-Here Rig's tools are named ${RIG_PREFIX} and the name above (${RIG_PREFIX}read_pc, ${RIG_PREFIX}propose_change and the rest). Search the web with WebSearch and read a page with WebFetch. Rig lists the pages you read under the answer itself, so don't end with a list of sources or links.`;
+Here Rig's tools are named ${RIG_PREFIX} and the name above (${RIG_PREFIX}read_pc, ${RIG_PREFIX}propose_change and the rest). Search the web with WebSearch and read a page with WebFetch. Rig lists the pages you read under the answer itself, so don't end with a list of sources or links. There's no computer tool here: for pictures and input in an app window use ${RIG_PREFIX}app_look and ${RIG_PREFIX}app_input.`;
 
 
 /** How Claude Code says it's signed in, in plain words. */
@@ -63,8 +63,8 @@ export function conversationPrompt(history: ChatRequest["messages"], timeZone?: 
   const messages = toMessages(history, timeZone);
   const question = messages.pop();
   if (!question) return null;
-  const earlier = messages.map((m) => `${m.role === "user" ? "The person" : "Rig"}: ${m.content as string}`).join("\n\n");
-  return earlier ? `The conversation so far:\n\n${earlier}\n\nThe person's new question:\n\n${question.content as string}` : (question.content as string);
+  const earlier = messages.map((m) => `${m.role === "user" ? "The person" : "Rig"}: ${messageText(m.content)}`).join("\n\n");
+  return earlier ? `The conversation so far:\n\n${earlier}\n\nThe person's new question:\n\n${messageText(question.content)}` : messageText(question.content);
 }
 
 /** Claude Code's last line: how the run ended. */
@@ -176,7 +176,7 @@ export class AnswerStream {
     this.names.set(id, { name, input });
     if (name === "WebSearch") this.doing(activityFor("web_search", input, this.ctx));
     else if (name === "WebFetch") this.doing(activityFor("web_fetch", input, this.ctx));
-    else if (name.startsWith(RIG_PREFIX)) this.doing(activityFor(name.slice(RIG_PREFIX.length), input, this.ctx));
+    else if (name.startsWith(RIG_PREFIX)) this.doing(activityFor(name.slice(RIG_PREFIX.length), input, this.ctx, this.s));
     this.written.add(id);
     this.waiting.get(id)?.();
     this.waiting.delete(id);
@@ -197,6 +197,8 @@ export class AnswerStream {
         const title = this.titles.get(url) ?? new URL(url).hostname;
         this.sources.set(url, { label: title, kind: sourceKind(url, title), url });
       }
+      // What Claude Code read from the page is what Rig saw of it: a download or a link must be an address from there.
+      if (call.name === "WebFetch") sawPage(this.s, call.input.url, typeof r.content === "string" ? r.content : Array.isArray(r.content) ? r.content.map((c: { text?: unknown }) => (typeof c?.text === "string" ? c.text : "")).join("\n") : undefined);
     }
   }
 }
@@ -231,14 +233,23 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
 
     async ask(req, onEvent, signal, read) {
       const cc = await ready(host);
-      const made = await chatContext(req, deps.data(), deps.now(), read);
+      const made = await chatContext(req, deps.data(), deps.now(), read, "claude-code");
       const prompt = typeof made === "string" ? null : conversationPrompt(req.messages, made.ctx.timeZone);
-      if (typeof made === "string" || !prompt) { onEvent({ type: "error", message: typeof made === "string" ? made : "Ask a question first." }); onEvent({ type: "done" }); return; }
+      if (typeof made === "string" || !prompt) {
+        if (typeof made !== "string") made.ctx.computer?.done();
+        onEvent({ type: "error", message: typeof made === "string" ? made : "Ask a question first." });
+        onEvent({ type: "done" });
+        return;
+      }
       const { ctx, turn } = made;
+      // The pictures on the newest question go with the prompt; earlier ones were looked at when they were asked.
+      const pictures = cleanAttachments([...req.messages].reverse().find((m) => m.from === "you")?.attachments)
+        .flatMap((a) => (a.kind === "image" ? [{ data: a.data, mediaType: a.type as "image/png" | "image/jpeg" }] : []));
       const s: ToolSession = {
-        tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), looks: [],
+        tainted: !!turn.tainted, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(turn.downloads ?? []), looks: [],
         question: [...req.messages].reverse().find((m) => m.from === "you")?.text ?? "", round: 0, resumes: 0,
       };
+      if (ctx.computerTaint) ctx.computerTaint.now = () => s.tainted;
       const stream = new AnswerStream(ctx, s, onEvent);
       // A peer with this id gets this answer's tools, so it can't be one another program could guess.
       const session = crypto.randomUUID();
@@ -247,7 +258,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       onEvent({ type: "activity", text: `Looking over the readings from ${ctx.view.name}`, brief: true });
       try {
         const { code, stderr } = await cc.run(
-          { prompt, system: `${CLAUDE_CODE}\n\n${describePC(ctx)}`, builtIn: WEB, rigTools: { session } }, (l) => stream.line(l), signal,
+          { prompt, system: `${CLAUDE_CODE}\n\n${describePC(ctx)}`, builtIn: WEB, rigTools: { session }, ...(pictures.length ? { images: pictures } : {}) }, (l) => stream.line(l), signal,
         );
         if (signal?.aborted) return;
         const r = stream.result;
@@ -259,10 +270,11 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       } finally {
         stream.end();
         runs.delete(session);
+        ctx.computer?.done();
       }
       if (problem) onEvent({ type: "error", message: problem });
       else {
-        onEvent({ type: "sources", sources: answerSources(ctx.view.name, [...s.sources.values(), ...stream.sources.values()]) });
+        onEvent({ type: "sources", sources: answerSources(ctx.view.name, [...s.sources.values(), ...stream.sources.values()], req.messages) });
       }
       onEvent({ type: "seal", seal: s.tainted ? SEAL.tainted : SEAL.clean });
       onEvent({ type: "done" });

@@ -12,6 +12,9 @@ import { FIRMWARE_SETTINGS } from "../firmware";
 import { windowsUpdateTitle, type UpdateList, type WaitingUpdate, type WindowsUpdateOp } from "../windowsUpdate";
 import { RESTORE_POINT_WORDS, OPEN_RESTORE_WORDS } from "../restorePoints";
 import { DRIVE_CARE_WORDS, TRIM_ON, type DriveCareOp } from "../driveCare";
+import { WAKE_WORDS } from "../sleepWake";
+import { FILE_HISTORY_WORDS, OPEN_BACKUP_WORDS, RECOVERY_WORDS } from "../backups";
+import { DEMO_ETHERNET, DEMO_LAUNCHER, DEMO_WIFI } from "./power";
 
 interface DemoBase {
   /** A question that brings this card up in the demo chat. */
@@ -32,17 +35,19 @@ interface DemoBase {
   drifts?: string[];
   /** Steps Rig offers when the change is refused. */
   steps?: string[];
+  /** What the result says it printed; for a native op, its own words on how it ended. */
+  output?: string;
 }
 
 export interface DemoCard extends DemoBase {
-  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | "ultimatePlan" | "trim" | `setting:${string}` | `storeApp:${string}`;
+  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | "ultimatePlan" | "trim" | `setting:${string}` | `storeApp:${string}` | `devices:${string}`;
   cmd: Command;
   /** The recipe the chat proposes; `cmd` is what it compiles to. */
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
 export interface DemoNativeCard extends DemoBase {
-  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | `driver:${string}` | `windowsUpdate:${number}`;
+  key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | "memoryTest" | "memoryTestNow" | "restart" | "convertToGpt" | "restorePoint:make" | "restorePoint:turnOn" | "openSystemRestore" | `driveCare:${string}` | "download" | "runInstaller" | "safeMode" | `driver:${string}` | `windowsUpdate:${number}` | `defenderScan:${string}` | `devices:${string}` | `wake:${string}` | `fileHistory:${string}` | "openWindowsBackup" | "restartToRecovery" | `netFix:${string}` | `appProcess:${string}` | `apps:${number}`;
   op: NativeOp;
   /** What the helper found in the app's window, for a screen step. */
   look?: ScreenLook;
@@ -218,6 +223,39 @@ export const demoClearTempCard: DemoNativeCard = {
   values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
 };
 
+/** Downloading a maker's file: Ask gives the maker's page as a link and offers the download as a card. */
+export const DEMO_DOWNLOAD_PAGE = "https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/support";
+export const demoDownloadCard: DemoNativeCard = {
+  key: "download", ask: "Download the AMD chipset driver from MSI's page for my board", asks: /download .*driver|chipset driver/,
+  says: "MSI lists the AMD chipset driver for your MAG B650 TOMAHAWK WIFI on its support page. Rig can download it from MSI, check it and keep it for you. Rig won't run it: open the folder and run the installer yourself when you're ready.",
+  title: "Download the AMD chipset driver",
+  op: { name: "download", url: "https://download.msi.com/dvr_exe/mb/amd_chipset_am5.zip", sha256: "5d2c7a9e41b08f36c1e7a4d09b3f6e2a8c5d1f07e94b3a6082d7c1e5f9a04b63", what: "AMD chipset driver for the MAG B650 TOMAHAWK WIFI" },
+  read: "Not downloaded yet",
+  values: [[null, null], [null, null]], after: "61.8 MB. Checksum matches the maker's page. 23 signed files inside, by Advanced Micro Devices, Inc. and Microsoft Windows Hardware Compatibility Publisher. SHA-256 5d2c7a9e41b0.",
+  steps: ["Review the card below, and Rig downloads and checks the driver.", "Open the folder Rig kept it in and run the installer yourself."],
+};
+
+/** Starting the installer a download kept, red like any step Rig can't undo. */
+export const demoInstallerCard: DemoNativeCard = {
+  key: "runInstaller", ask: "Run the AMD chipset installer Rig downloaded", asks: /run the .*installer|install the .*driver rig downloaded/,
+  says: "Rig can start the AMD chipset installer it downloaded, once it has checked it's still the same file and AMD signed it. Its window opens for you to click through.",
+  title: "Run the AMD chipset installer",
+  op: { name: "runInstaller", place: "C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\\AMD_Chipset_Software.exe", what: "AMD chipset driver for the MAG B650 TOMAHAWK WIFI" },
+  read: "AMD_Chipset_Software.exe in C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\n52.4 MB. Signed by Advanced Micro Devices, Inc., as when Rig downloaded it. SHA-256 9a1c44e07b2d.",
+  values: [], after: "AMD_Chipset_Software.exe in C:\\Rig\\Downloads\\download.msi.com\\amd_chipset_am5\n52.4 MB. Signed by Advanced Micro Devices, Inc., as when Rig downloaded it. SHA-256 9a1c44e07b2d.",
+  output: "The installer finished without an error (exit code 0).",
+};
+
+/** Safe Mode at the next start, before a firmware step that needs it. */
+export const demoSafeModeCard: DemoNativeCard = {
+  key: "safeMode", ask: "Turn on Safe Mode for the next start", asks: /safe mode/,
+  says: "Rig can set Windows to start in Safe Mode at the next restart. Rig won't restart it: you do, once you're ready.",
+  title: "Turn on Safe Mode at the next start",
+  op: { name: "safeMode", on: true },
+  read: "Next restart: Windows as usual\nDrive encryption on drive C: on",
+  values: [], after: "Next restart: Safe Mode (minimal)\nDrive encryption on drive C: on",
+};
+
 /** A local time as the helper writes it in a pause line: "2026-12-27 14:00". */
 const localStamp = (ms: number) => {
   const d = new Date(ms), p = (n: number) => String(n).padStart(2, "0");
@@ -290,6 +328,12 @@ export const demoBootCards: DemoNativeCard[] = [
     read: "Next restart: Starts Windows\nRestart: in 1 minute, with Cancel", values: [], after: "Next restart: Tests memory, then starts Windows",
   },
   {
+    key: "restart", ask: "", asks: /(?!)/, says: "",
+    title: "Restart the PC",
+    op: { name: "restart" },
+    read: "Restart: in 1 minute, with Cancel", values: [], after: "Restart: in 1 minute, with Cancel",
+  },
+  {
     key: "convertToGpt", ask: "", asks: /(?!)/, says: "",
     title: "Convert the system disk to GPT",
     op: { name: "convertToGpt", disk: DEMO_SYSTEM_DISK.number, serial: DEMO_SYSTEM_DISK.serial },
@@ -324,6 +368,37 @@ export const demoRestoreCards: DemoNativeCard[] = [
   {
     key: "openSystemRestore", ask: "", asks: /(?!)/, says: "", title: OPEN_RESTORE_WORDS.title, op: { name: "openSystemRestore" },
     read: "System Restore isn't open", values: [], after: "System Restore is open", byPerson: true,
+  },
+];
+
+/**
+ * Sleep and wake, from its tab: each demo device stopped from waking the PC or let again, and Atlas's game launcher
+ * ignored when it keeps the PC awake or heeded again.
+ */
+export const demoWakeCards: DemoNativeCard[] = [
+  ...[DEMO_ETHERNET, DEMO_WIFI, "HID Keyboard Device", "HID-compliant mouse", "HID-compliant touch pad"].flatMap((d): DemoNativeCard[] => [false, true].map((allow) => ({
+    key: `wake:device:${allow ? "on" : "off"}:${d}` as const, ask: "", asks: /(?!)/, says: "", title: WAKE_WORDS.deviceTitle(d, allow), op: { name: "wake", device: d, allow },
+    read: `${d}: ${allow ? "can't" : "can"} wake this PC`, values: [], after: `${d}: ${allow ? "can" : "can't"} wake this PC`,
+  }))),
+  ...[false, true].map((allow): DemoNativeCard => ({
+    key: `wake:app:${allow ? "on" : "off"}:${DEMO_LAUNCHER}` as const, ask: "", asks: /(?!)/, says: "", title: WAKE_WORDS.appTitle(DEMO_LAUNCHER, allow), op: { name: "wake", app: DEMO_LAUNCHER, allow },
+    read: `${DEMO_LAUNCHER}: ${allow ? "Windows ignores it" : "can keep this PC awake"}`, values: [], after: `${DEMO_LAUNCHER}: ${allow ? "can keep this PC awake" : "Windows ignores it"}`,
+  })),
+];
+
+/** Backups and recovery, from the Safety tab: File History to Atlas's second drive, Windows Backup, and the restart into recovery options. */
+export const demoBackupCards: DemoNativeCard[] = [
+  {
+    key: "fileHistory:D", ask: "", asks: /(?!)/, says: "", title: FILE_HISTORY_WORDS.title("D"), op: { name: "fileHistory", drive: "D" },
+    read: "File History: never set up\nD:\\ (Games): Windows can copy to it, 1,914 GB free", values: [], after: "File History: on, to D:\\ (Games)",
+  },
+  {
+    key: "openWindowsBackup", ask: "", asks: /(?!)/, says: "", title: OPEN_BACKUP_WORDS.title, op: { name: "openWindowsBackup" },
+    read: "Windows Backup isn't open", values: [], after: "Windows Backup is open",
+  },
+  {
+    key: "restartToRecovery", ask: "", asks: /(?!)/, says: "", title: RECOVERY_WORDS.button, op: { name: "restartToRecovery" },
+    read: "Windows' recovery tools are on, so recovery options can open at the next restart.\nDrive encryption on drive C: off", values: [], after: "",
   },
 ];
 
@@ -441,7 +516,7 @@ export function rememberDemoCard(c: AnyDemoCard): AnyDemoCard {
   if (madeCards.length > 200) madeCards.shift();
   return c;
 }
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoRestoreCards, ...demoDriveCareCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards(), ...updateCards.values(), ...madeCards];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoBootCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, demoDownloadCard, demoInstallerCard, demoSafeModeCard, ...demoRestoreCards, ...demoDriveCareCards, ...demoWakeCards, ...demoBackupCards, demoTrimCard, ...demoSettingCards(), ...demoStoreAppCards(), ...updateCards.values(), ...madeCards];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();
@@ -462,7 +537,7 @@ export function demoProposal(c: AnyDemoCard, id = `demo-${c.key}`): Proposal {
 }
 
 const result = (c: AnyDemoCard): RunResult => ({
-  before: c.read, after: c.after, output: "", alsoChanged: c.alsoChanged ?? [],
+  before: c.read, after: c.after, output: c.output ?? "", alsoChanged: c.alsoChanged ?? [],
   touches: touchesOf(c).map((touch, i) => ({ touch, before: c.values[i][0], after: c.values[i][1] })),
 });
 

@@ -47,9 +47,13 @@ const main: [keyof Pick<Recording["samples"][number], "cpu" | "gpu" | "cpuLoad" 
   ["fan", { id: "fan", hw: "board", hwName: "", type: "fan", name: "Fastest fan" }, "fans"],
 ];
 
+/** The id of the PC's drive's temperature sensor: the view lists it before any other drive's. */
+export const mainDriveSensor = (pc: Pick<PC, "readings">) => pc.readings?.find((r) => r.part === "ssd" && r.type === "temperature")?.id;
+
 /** The sensor that stands for a part: its main temperature, else its usage, else its first fan. */
-function leadOf(part: string, idx: number[], sensors: RecordedSensor[]): number {
+function leadOf(part: string, idx: number[], sensors: RecordedSensor[], drive?: string): number {
   const of = (type: SensorType, name?: RegExp) => idx.find((i) => sensors[i].type === type && (!name || name.test(sensors[i].name)));
+  if (part === "ssd" && drive != null) { const own = idx.find((i) => sensors[i].id === drive); if (own != null) return own; }
   if (part === "ram") return of("load", /^memory$/i) ?? of("load") ?? idx[0];
   if (part === "fans") return of("fan") ?? idx[0];
   if (part === "gpu") return of("temperature", /core|^gpu$/i) ?? of("temperature") ?? idx[0];
@@ -58,11 +62,11 @@ function leadOf(part: string, idx: number[], sensors: RecordedSensor[]): number 
 }
 
 /** Files sensors under their parts, each part led by its main reading. */
-function withParts(sensors: RecordedSensor[], points: RecordedPoint[], full: boolean, kind?: PC["kind"]): Recorded {
+function withParts(sensors: RecordedSensor[], points: RecordedPoint[], full: boolean, kind?: PC["kind"], drive?: string): Recorded {
   const parts: RecordedPart[] = [];
   for (const [id, name] of partNames(kind)) {
     const idx = sensors.map((s, i) => (s.part === id ? i : -1)).filter((i) => i >= 0);
-    if (idx.length) parts.push({ id, name, sensors: idx, lead: leadOf(id, idx, sensors) });
+    if (idx.length) parts.push({ id, name, sensors: idx, lead: leadOf(id, idx, sensors, drive) });
   }
   return { sensors, parts, points: points.sort((a, b) => a.t - b.t), full };
 }
@@ -102,8 +106,8 @@ function sensorOrder(keep: readonly Reading[]): object {
   return lastOrder.token;
 }
 
-/** A recording's readings sensor by sensor. Sensors that never read anything are left out. `chip`: the graphics card's name (PC.parts.gpu.name); `kind`: the PC's, for the parts' names. */
-export function recorded(rec: Pick<Recording, "samples" | "sensors">, chip?: string, kind?: PC["kind"]): Recorded {
+/** A recording's readings sensor by sensor. Sensors that never read anything are left out. `chip`: the graphics card's name (PC.parts.gpu.name); `kind`: the PC's, for the parts' names; `drive`: the PC's drive's temperature sensor (mainDriveSensor), which leads Storage. */
+export function recorded(rec: Pick<Recording, "samples" | "sensors">, chip?: string, kind?: PC["kind"], drive?: string): Recorded {
   const full = !!rec.sensors?.length && rec.samples.some((s) => s.all);
   let sensors: RecordedSensor[];
   let points: RecordedPoint[];
@@ -120,7 +124,7 @@ export function recorded(rec: Pick<Recording, "samples" | "sensors">, chip?: str
     sensors = keep.map(([, s, part]) => ({ ...s, part }));
     points = rec.samples.map((x) => ({ t: x.t, v: keep.map(([k]) => x[k] ?? null) }));
   }
-  return withParts(sensors, points, full, kind);
+  return withParts(sensors, points, full, kind, drive);
 }
 
 /**

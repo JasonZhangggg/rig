@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { cardLive, fixSteps, outputKindName, type CardLive, type CardUse, type GpuPorts as Ports, type OutputState, type ScreenOn, type gpuPowerOptions } from "@rig/core";
+import { cardLive, fixSteps, outputKindName, powerLimitWords, type CardLive, type CardUse, type GpuPorts as Ports, type OutputState, type ScreenOn, type gpuPowerOptions, pausedLabel } from "@rig/core";
 import { gpuStage, useCard, useGpuPointed } from "./gpuStage";
 import { CardModel, layoutName } from "./CardPick";
 import { useActions, useApp, useMachineWord, useTemp } from "../../state";
-import { heatLevel } from "../../heat";
+import { heatWords, hotNow, lastOnly } from "../../heatWords";
 import { useTip } from "../../components/Tip";
 import { Fold, revealRow } from "../board/BoardUsage";
 
@@ -67,7 +67,7 @@ export function GpuPorts() {
           <Screens screens={c.use.screens ?? []} />
           {p.power.length > 0 && <Power p={p} pointed={pointed} fold={fold} />}
         </ul>
-        <p className="faint bu-from">{p.power.length ? `Power plugs: ${p.from}. Rig doesn't have this card's outputs yet.` : "Rig doesn't have this card's outputs or power plugs yet."}</p>
+        <p className="faint bu-from">{p.power.length ? `Power plugs: ${p.from}.${c.shape.likely ? ` They go by Rig's guess that it's the ${c.shape.model}.` : ""} Rig doesn't have this card's outputs yet.` : "Rig doesn't have this card's outputs or power plugs yet."}</p>
       </div>
     );
   }
@@ -153,7 +153,7 @@ function ScreenRow({ s }: { s: ScreenOn }) {
     <li className={s.fix ? "is-slow" : undefined}>
       <b>{s.name}</b>
       <span>{where}{s.width} × {s.height} at {s.fix ? <b className="num">{s.hz} Hz</b> : `${s.hz} Hz`}{s.fix ? `. It can run at ${s.maxHz} Hz, which looks smoother in games and when scrolling.` : ""}</span>
-      {s.fix && <button type="button" className="btn sm gp-screen-fix" onClick={() => void run()} disabled={opening}>{opening ? "Opening…" : `Run at ${s.maxHz} Hz`}</button>}
+      {s.fix && <button type="button" className="btn sm gp-screen-fix" onClick={() => void run()} disabled={opening}>{opening ? "Opening…" : `Run at ${s.maxHz} Hz…`}</button>}
     </li>
   );
 }
@@ -202,46 +202,50 @@ function PowerOptions({ o, fold }: { o: ReturnType<typeof gpuPowerOptions>; fold
   );
 }
 
+/** The findings about each of the card's temperatures (health.ts, diagnose.ts). */
+const FINDINGS = { core: ["gpu-warm", "gpu-hot"], hotspot: ["gpu-hotspot-hot"], memory: ["gpu-vram-hot"] };
+
 /** The card as it runs now: temperatures, fans, power and its link, from the PC's readings. The fans spin to match on the card. */
 function useCardLive(plugs: Ports["power"] | undefined): CardLive {
   const { pc } = useApp();
-  const limit = pc.parts?.gpu?.limit;
-  const live = useMemo(() => cardLive(pc.readings ?? [], { coreLimit: limit, plugs, link: pc.board?.gpuLink }), [pc.readings, limit, plugs, pc.board?.gpuLink]);
+  const limit = pc.parts?.gpu?.limit, guess = pc.parts?.gpu?.limitGuess;
+  const maker = pc.graphics?.find((g) => !g.integrated)?.maker;
+  const live = useMemo(() => cardLive(pc.readings ?? [], { coreLimit: limit, coreGuess: guess, maker, plugs, link: pc.board?.gpuLink }), [pc.readings, limit, guess, maker, plugs, pc.board?.gpuLink]);
   const fanKey = live.fans.join(",");
   useEffect(() => { gpuStage.fans(fanKey ? fanKey.split(",").map(Number) : []); }, [fanKey]);
   useEffect(() => () => { gpuStage.fans([]); }, []);
   return live;
 }
 
-/** How near its limit a temperature runs, in a few words: calm unless it's worth a look. */
-const warmWords = (level: number) => (level >= 0.75 ? "Near its limit" : level > 0 ? "Warm, within its limit" : "Well within its limit");
 const rpm = (n: number) => n.toLocaleString("en-US");
 
 /**
  * The card's live row, first in the tab: its three temperatures, its fans and what it draws, one cell each, quiet
- * until something runs warm. Under it, a sentence each on power against what the plugs can give, and the slot's speed.
+ * until something runs near its limit. Under it, a sentence each on power against what the plugs can give, and the slot's speed.
  */
 function Live({ live, fold }: { live: CardLive; fold: FoldState }) {
   const t = useTip();
   const temp = useTemp();
-  const { temps, fans, power, link } = live;
+  const { pc } = useApp();
+  const { fans, power, link } = live, last = lastOnly(pc), cap = pc.parts?.gpu?.powerLimit;
+  const temps = live.temps.map((x) => ({ ...x, hot: hotNow(pc, x.hot, ...FINDINGS[x.key]) }));
   if (!temps.length && !fans.length && !power && !link) return null;
-  const levels = temps.map((x) => heatLevel(x.temp, x.limit));
-  const warm = temps.filter((_, i) => levels[i] >= 0.5);
+  const words = temps.map(heatWords);
+  const warm = temps.filter((_, i) => words[i].look);
   const count = warm.length
-    ? <span className="bu-count is-warm">{warm.map((x) => x.short).join(", ")} running warm</span>
-    : <span className="bu-count faint">Normal</span>;
+    ? <span className="bu-count is-warm">{warm.map((x) => x.short).join(", ")} near {warm.length > 1 ? "their limits" : "its limit"}</span>
+    : <span className="bu-count faint">{last ? pausedLabel(pc) : "Normal"}</span>;
   const turning = fans.filter((f) => f > 0);
   const share = power?.limit ? power.watts / power.limit : undefined;
   return (
-    <Fold id="gp-live" title="Now" count={count} open={fold.isOpen("live")} onToggle={() => fold.toggle("live")}
+    <Fold id="gp-live" title={last ? "Last reading" : "Now"} count={count} open={fold.isOpen("live")} onToggle={() => fold.toggle("live")}
       cells={
         <div className="bu-cells">
           {temps.map((x, i) => {
-            const tip = t.on({ title: x.label, note: warmWords(levels[i]) });
+            const tip = t.on({ title: x.label, note: words[i].text });
             return (
-              <span key={x.key} tabIndex={0} className={`bu-cell is-heat is-static${levels[i] >= 0.5 ? " is-warm" : ""}`}
-                aria-label={`${x.label}: ${temp(x.temp)}, ${warmWords(levels[i]).toLowerCase()}`}
+              <span key={x.key} tabIndex={0} className={`bu-cell is-heat is-static${words[i].look ? " is-warm" : ""}`}
+                aria-label={`${x.label}: ${temp(x.temp)}, ${words[i].text.toLowerCase()}`}
                 onPointerEnter={tip.onPointerEnter} onPointerLeave={tip.onPointerLeave} onPointerDown={tip.onPointerDown} onFocus={tip.onFocus} onBlur={tip.onBlur}>
                 {x.short} <span className="num">{temp(x.temp, { mark: "degree" })}</span>
               </span>
@@ -268,7 +272,8 @@ function Live({ live, fold }: { live: CardLive; fold: FoldState }) {
           <span style={{ width: `${Math.min(100, Math.round(share! * 100))}%` }} className={share! >= 0.9 ? "is-warm" : ""} />
         </div>
       )}
-      {power && <p className="bu-note">{power.limit ? `Drawing ${power.watts} W. Its power plugs and the slot can give ${power.limit} W together.` : `Drawing ${power.watts} W.`}</p>}
+      {power && <p className="bu-note">{power.limit ? `${last ? "It was drawing" : "Drawing"} ${power.watts} W. Its power plugs and the slot can give ${power.limit} W together.` : `${last ? "It was drawing" : "Drawing"} ${power.watts} W.`}</p>}
+      {cap && <p className="bu-note"><b>Power limit {powerLimitWords(cap)}.</b> {cap.usual == null ? "It's the most the card lets itself draw, and what it comes with." : cap.watts > cap.usual ? "Someone set it higher than the card comes with, in a tool like MSI Afterburner. The card runs a little faster, hotter and draws more from the power supply." : "Someone set it lower than the card comes with, in a tool like MSI Afterburner. The card runs a little slower, cooler and quieter."}</p>}
       {fans.length > 0 && !turning.length && <p className="bu-note">The fans are stopped. Most cards keep them off until the card warms up.</p>}
       {link && <p className={`bu-note${link.slow ? " is-warm" : ""}`}><b>Slot speed {link.words}.</b> {link.says}</p>}
     </Fold>

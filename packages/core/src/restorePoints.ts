@@ -87,13 +87,13 @@ export function protectionLine(line: string | undefined): "on" | "off" | null {
   return m ? (m[1] as "on" | "off") : null;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const clock = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+/** On the viewer's own clock: "2:02 PM", or "14:02" where that's how clocks read. */
+const clock = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const DAY = 864e5;
 /** Whole days between two moments by the local calendar. */
 const calendarDays = (t: number, now: number) => Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / DAY);
 
-/** A moment as a person reads it on a timeline: "Today 14:02", "Yesterday 14:02", "Mon 09:10", "Dec 3 14:02", "Tomorrow 14:02". */
+/** A moment as a person reads it on a timeline: "Today 2:02 PM", "Yesterday 2:02 PM", "Mon 9:10 AM", "Dec 3 2:02 PM", "Tomorrow 2:02 PM". */
 export function pointWhen(at: number, now = Date.now()): string {
   const d = new Date(at);
   const days = calendarDays(at, now);

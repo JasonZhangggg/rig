@@ -1,9 +1,11 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity, spaceText } from "@rig/core";
-import { useActions, useApp, useData, useHistory, useMachineWord, useTemp } from "../../state";
-import { useEvents } from "../Logs";
+import { useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, noteWords, playWeek, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type PCEvent, type RecordingInfo, type Severity, spaceText } from "@rig/core";
+import { useActions, useApp, useData, useMachineWord, useTemp } from "../../state";
+import { useEventsRead } from "../Logs";
+import { ReadFailed, readValue, useHistory, useHistoryRead, useRead, type Read } from "../../reads";
+import { useManuals } from "../../manuals/useManuals";
 import { ago, hours } from "../games/words";
 import { serious } from "../logs/summary";
 import { safetyHead } from "../safety/SafetyTab";
@@ -76,6 +78,10 @@ function RowList({ lines, fit, watch, more, onMore }: { lines: Line[]; fit: bool
     </ul>
   );
 }
+
+const isOld = (read: Read<unknown>) => read.state === "read" && !!read.failed;
+/** Under a widget's title when it couldn't be read again: what it shows is from before, and when that was. */
+const Old = ({ read, what }: { read: Read<unknown>; what: string }) => (isOld(read) ? <ReadFailed read={read} what={what} /> : null);
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -248,7 +254,7 @@ export function DrivesWidget(props: WidgetProps) {
 export function ChangesWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { go } = useApp();
-  const { changes, unseenChanges } = useData("changes", "unseenChanges");
+  const { changes, changesRead, unseenChanges } = useData("changes", "changesRead", "unseenChanges");
   const list = on(opts, "undone") ? changes : changes.filter((c) => c.status === "applied");
   const week = changes.filter((c) => Date.now() - Date.parse(c.at) < 7 * 864e5).length;
   const open = () => go("changes");
@@ -260,7 +266,7 @@ export function ChangesWidget(props: WidgetProps) {
     value: c.status === "applied" ? "On" : "Undone",
     onClick: open,
   }));
-  const sub = unseenChanges ? `${plural(unseenChanges, "new change")} since you last looked` : changes.length ? "Each one can be undone" : undefined;
+  const sub = unseenChanges ? `${plural(unseenChanges, "new change")} since you last looked` : changes.length ? "Each one says whether it can be undone" : undefined;
   return (
     <section className="f-list" data-style={style}>
       <Head title="Changes" sub={sub} figure={style !== "count" && changes.length ? week : undefined} word="This week" />
@@ -270,7 +276,7 @@ export function ChangesWidget(props: WidgetProps) {
       {lines.length ? (
         <RowList lines={style === "count" ? lines.slice(0, 1) : lines} fit={fixed(props)} watch={`${style}${opts.undone}${opts.who}`} more={(n) => `${n} more`} onMore={open} />
       ) : (
-        <EmptyNote ghost={false}>{changes.length ? "Every change is undone. Switch on undone changes in this widget's options to see them." : "No changes yet. When Rig changes a setting for you, it shows here with a way to undo it."}</EmptyNote>
+        <EmptyNote ghost={false}>{changesRead !== "read" && !changes.length ? (changesRead === "failed" ? "Rig couldn't read the changes just now." : "Reading the changes…") : changes.length ? "Every change is undone. Switch on undone changes in this widget's options to see them." : "No changes yet. When Rig changes a setting for you, it shows here, and says whether it can be undone."}</EmptyNote>
       )}
     </section>
   );
@@ -283,7 +289,7 @@ const KIND_ORDER = eventKinds.map((k) => k.kind);
 export function EventsWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { go } = useApp();
-  const events = useEvents();
+  const read = useEventsRead(), events = readValue(read);
   const days = Number(opts.days) || 7;
   const since = Date.now() - days * 864e5;
   const installs = opts.installs === true;
@@ -318,12 +324,13 @@ export function EventsWidget(props: WidgetProps) {
   }
   return (
     <section className="f-list" data-style={style}>
-      <Head title="Windows events" sub={events ? (problems.length ? `In ${span}` : undefined) : "Reading the event log"} figure={problems.length || undefined} word={problems.length === 1 ? "Problem" : "Problems"} look={problems.length > 0} />
+      <Head title="Windows events" sub={events ? (problems.length ? `In ${span}` : undefined) : read.state === "failed" ? undefined : "Reading the event log"} figure={problems.length || undefined} word={problems.length === 1 ? "Problem" : "Problems"} look={problems.length > 0} />
+      <Old read={read} what="the event log" />
       {events && lines.length ? (
-        <RowList lines={lines} fit={fixed(props)} watch={`${style}${days}${installs}`} more={(n) => `${n} more`} onMore={open} />
+        <RowList lines={lines} fit={fixed(props)} watch={`${style}${days}${installs}${isOld(read)}`} more={(n) => `${n} more`} onMore={open} />
       ) : events ? (
         <EmptyNote ghost={false}>No crashes, driver resets or errors in {span}.</EmptyNote>
-      ) : null}
+      ) : <ReadFailed read={read} what="the event log" />}
       {!lines.length && <a className="f-link" href="#events">Open events<Go /></a>}
     </section>
   );
@@ -334,15 +341,8 @@ export function EventsWidget(props: WidgetProps) {
 /** Frame rates Rig measured, by game name. */
 function useFrameRates(want: boolean) {
   const { client } = useActions();
-  const { pc } = useApp();
-  const [games, setGames] = useState<Map<string, Game>>(new Map());
-  useEffect(() => {
-    if (!want) return;
-    let live = true;
-    client.games(pc.id).then((list) => live && setGames(new Map(list.filter((g) => g.now).map((g) => [g.name.toLowerCase(), g])))).catch(() => undefined);
-    return () => { live = false; };
-  }, [client, pc.id, want]);
-  return games;
+  const list = readValue(useRead<Game[]>("games", want && ((id) => client.games(id)), { onChange: false }));
+  return useMemo(() => new Map((list ?? []).filter((g) => g.now).map((g) => [g.name.toLowerCase(), g])), [list]);
 }
 
 export function GamesWidget(props: WidgetProps) {
@@ -350,10 +350,14 @@ export function GamesWidget(props: WidgetProps) {
   const { pc, go } = useApp();
   const temp = useTemp();
   const range = opts.range === "30d" ? "30d" : "7d";
-  const points = useHistory(range);
+  const { points, read } = useHistoryRead(range);
   const { kind } = pc;
-  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name;
-  const lib = useMemo(() => (points ? gameLibrary(points, insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu } } })) : null), [points, kind, cpu, gpu, cpuName]);
+  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name, gpuGuess = pc.parts?.gpu?.limitGuess;
+  const lib = useMemo(() => {
+    if (!points) return null;
+    const ctx = insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu, limitGuess: gpuGuess } } });
+    return gameLibrary(range === "7d" ? playWeek(points, ctx) : points, ctx);
+  }, [points, range, kind, cpu, gpu, cpuName, gpuGuess]);
   const rates = useFrameRates(on(opts, "fps"));
   const when = range === "7d" ? "this week" : "this month";
   const open = () => go("games");
@@ -367,15 +371,17 @@ export function GamesWidget(props: WidgetProps) {
   const top = games[0];
   return (
     <section className="f-list" data-style={style}>
-      <Head title="Games" sub={lib ? (games.length ? "Hours and the hottest moment" : undefined) : "Reading the history"} figure={games.length ? hours(lib!.hours) : undefined} word={when === "this week" ? "This week" : "This month"} />
+      <Head title="Games" sub={lib ? (games.length ? "Hours and the hottest moment" : undefined) : read.state === "failed" ? undefined : "Reading the history"} figure={games.length ? hours(lib!.hours) : undefined} word={when === "this week" ? "This week" : "This month"} />
+      {/* Home says it over the widgets for the week, which this one shares unless it's set to the month. */}
+      {range === "30d" && <Old read={read} what="your games" />}
       {style === "top" && top && (
         <div className="f-pick-main"><b>{top.name}</b><span>Most played {when}, {hours(top.hours)}</span></div>
       )}
       {lines.length ? (
-        <RowList lines={style === "top" ? lines.slice(1) : lines} fit={fixed(props)} watch={`${style}${range}${opts.temps}${opts.fps}`} more={(n) => `${plural(n, "more game")}`} onMore={open} />
+        <RowList lines={style === "top" ? lines.slice(1) : lines} fit={fixed(props)} watch={`${style}${range}${opts.temps}${opts.fps}${isOld(read)}`} more={(n) => `${plural(n, "more game")}`} onMore={open} />
       ) : lib ? (
         <EmptyNote ghost={false}>No games {when}. Rig notes each game you play while it's open.</EmptyNote>
-      ) : null}
+      ) : <ReadFailed read={read} what="your games" />}
     </section>
   );
 }
@@ -387,7 +393,7 @@ const fitWords = { fits: "Fits as it is", check: "Check your model first", no: "
 export function UpgradeWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { pc, go, ask } = useApp();
-  const { list, failed, pick } = useUpgrades();
+  const { list, read, pick } = useUpgrades();
   const open = () => go("upgrades");
   const ideas = list ?? [];
   if (style === "list" || !pick) {
@@ -401,12 +407,13 @@ export function UpgradeWidget(props: WidgetProps) {
     }));
     return (
       <section className="f-list" data-style={style}>
-        <Head title={style === "list" ? "Upgrades" : "Next upgrade"} sub={list ? (ideas.length ? `${plural(ideas.length, "idea")} for ${pc.name}` : undefined) : "Looking at the parts"} />
+        <Head title={style === "list" ? "Upgrades" : "Next upgrade"} sub={list ? (ideas.length ? `${plural(ideas.length, "idea")} for ${pc.name}` : undefined) : read.state === "failed" ? undefined : "Looking at the parts"} />
+        <Old read={read} what="upgrade ideas" />
         {lines.length ? (
-          <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.why}${opts.price}`} more={(n) => `${n} more`} onMore={open} />
+          <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.why}${opts.price}${isOld(read)}`} more={(n) => `${n} more`} onMore={open} />
         ) : list ? (
-          <EmptyNote ghost={false}>{failed ? "Rig couldn't look up upgrades right now. Open Upgrades to try again." : `Nothing worth upgrading on ${pc.name} right now.`}</EmptyNote>
-        ) : null}
+          <EmptyNote ghost={false}>{`Nothing worth upgrading on ${pc.name} right now.`}</EmptyNote>
+        ) : <ReadFailed read={read} what="upgrade ideas" />}
         <a className="f-link" href="#upgrades">See upgrades<Go /></a>
       </section>
     );
@@ -419,6 +426,7 @@ export function UpgradeWidget(props: WidgetProps) {
   return (
     <section className="f-list f-pick" data-style={style}>
       <Head title="Next upgrade" sub={u.part} />
+      <Old read={read} what="upgrade ideas" />
       <div className="f-pick-main">
         <b>{u.title}</b>
         <span>{u.gain}</span>
@@ -431,7 +439,7 @@ export function UpgradeWidget(props: WidgetProps) {
       {rest.length > 0 && (
         <div className="f-pick-rest">
           <h3>Other ideas</h3>
-          <RowList lines={rest} fit={fixed(props)} watch={`${style}${opts.why}${opts.price}`} more={(n) => `${n} more`} onMore={open} />
+          <RowList lines={rest} fit={fixed(props)} watch={`${style}${opts.why}${opts.price}${isOld(read)}`} more={(n) => `${n} more`} onMore={open} />
         </div>
       )}
       <div className="f-pick-links">
@@ -454,7 +462,7 @@ export function DriversWidget(props: WidgetProps) {
     return {
       key: id,
       title: d.installed,
-      meta: [shortType(p.type), on(opts, "dates") && d.note ? d.note.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase()) : null].filter(Boolean).join(", "),
+      meta: [shortType(p.type), on(opts, "dates") || d.basic ? noteWords(d.note) : null].filter(Boolean).join(", "),
       more: newer ? `${d.latest} is out` : undefined,
       value: newer ? "Newer one out" : undefined,
       sev: newer ? "warn" : undefined,
@@ -484,7 +492,9 @@ export function SafetyWidget(props: WidgetProps) {
   // The four rows, and any recovery row that needs a look, so the count is the Safety tab's.
   const four = safetyRows(pc.security, now, pc.kind);
   const recovery = recoveryRows(pc.security, pc.drives, now, pc.kind);
-  const rows = [...four, ...recovery.filter((r) => r.state === "look")];
+  // What needs a look comes first, so it's never the row that doesn't fit.
+  const look = [...four, ...recovery].filter((r) => r.state === "look");
+  const rows = [...look, ...four.filter((r) => r.state !== "look")];
   const summary = safetySummary([...four, ...recovery]);
   const lines: Line[] = rows.map((r) => ({
     key: r.id, title: r.title, meta: r.line,
@@ -542,14 +552,8 @@ export function LogsWidget(props: WidgetProps) {
 
 export function ManualsWidget(props: WidgetProps) {
   const { style, opts } = props;
-  const { client } = useActions();
   const { pc, set, go } = useApp();
-  const [manuals, setManuals] = useState<Manual[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    client.manuals(pc.id).then((m) => live && setManuals(m)).catch(() => live && setManuals([]));
-    return () => { live = false; };
-  }, [client, pc.id]);
+  const { manuals, read } = useManuals();
   const lines: Line[] = (manuals ?? []).map((m) => {
     const part = pc.parts?.[m.part];
     return {
@@ -561,12 +565,13 @@ export function ManualsWidget(props: WidgetProps) {
   });
   return (
     <section className="f-list" data-style={style}>
-      <Head title="Manuals" sub={manuals ? (manuals.length ? "Ask Rig about any page" : undefined) : "Looking for manuals"} figure={manuals?.length || undefined} word={manuals?.length === 1 ? "Manual" : "Manuals"} roomy />
+      <Head title="Manuals" sub={manuals ? (manuals.length ? "Ask Rig about any page" : undefined) : read.state === "failed" ? undefined : "Looking for manuals"} figure={manuals?.length || undefined} word={manuals?.length === 1 ? "Manual" : "Manuals"} roomy />
+      <Old read={read} what="the manuals" />
       {lines.length ? (
-        <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.pages}`} more={(n) => `${n} more`} onMore={() => go("manuals")} />
+        <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.pages}${isOld(read)}`} more={(n) => `${n} more`} onMore={() => go("manuals")} />
       ) : manuals ? (
         <EmptyNote ghost={false}>Rig looks up the manuals for your motherboard and graphics card. They show up here once found.</EmptyNote>
-      ) : null}
+      ) : <ReadFailed read={read} what="the manuals" />}
     </section>
   );
 }

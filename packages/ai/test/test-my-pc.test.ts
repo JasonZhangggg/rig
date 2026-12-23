@@ -11,7 +11,7 @@ async function context(over: Partial<ChatContext> = {}): Promise<ChatContext> {
   const { findings: _f, ...view } = buildPC(inventory, snap, facts);
   return { view, facts, inventory, live: true, commandSteps: true, recipeSteps: true, testSteps: true, ...over } as ChatContext;
 }
-const session = (): ToolSession => ({ tainted: false, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), looks: [], question: "", round: 0, resumes: 0 });
+const session = (): ToolSession => ({ tainted: false, proposed: false, recorded: false, added: { logs: 0, scripts: 0 }, sources: new Map(), seen: new Set(), downloads: new Set(), looks: [], question: "", round: 0, resumes: 0 });
 
 async function propose(steps: unknown[], ctx?: ChatContext) {
   const events: ChatEvent[] = [];

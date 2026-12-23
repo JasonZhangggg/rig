@@ -3,12 +3,13 @@ import { graphicsWord, type DayTemps, type EveningDay, type PC, type WeekEvening
 import { useTemp } from "../../state";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
-import { CardHead, EmptyNote, hours, longWeekday, useGrowOnce, useLeads, weekday } from "./parts";
+import { hoursPlayed, weekGames } from "./sittings";
+import { CardHead, EmptyNote, hours, longWeekday, useGrowOnce, useLeads, weekday, WeekWait, type UnreadWeek } from "./parts";
 
 export interface DayByDayOptions {
   /** Days to show, the newest last. */
   days?: number;
-  /** What ran each evening, under its day. */
+  /** What ran each day, under its name. */
   games?: boolean;
   figure?: boolean;
   /** The line under the days: the hours played and the game that took most of them. */
@@ -23,27 +24,22 @@ interface Day {
   lo: number | null;
   hi: number | null;
   temps: DayTemps;
-  /** What ran most that evening and the evening's hours in all. */
+  /** What was played most that day, and the day's hours played in all. With no game, the work that kept it busy. */
   ran: { what: string; hours: number; background: boolean } | null;
   hot: boolean;
 }
 
 function ranOf(d: EveningDay | undefined): Day["ran"] {
-  const by = new Map<string, number>();
-  for (const s of d?.sessions ?? []) {
-    const what = s.game ?? (s.kind === "background" ? "Background task" : "Busy");
-    by.set(what, (by.get(what) ?? 0) + s.hours);
-  }
-  if (!by.size) return null;
-  const played = (d?.sessions ?? []).filter((s) => s.kind !== "background");
-  const [what] = [...by].filter(([w]) => !played.length || w !== "Background task").sort((a, b) => b[1] - a[1])[0];
-  const sum = (played.length ? played : d!.sessions).reduce((n, s) => n + s.hours, 0);
-  return { what, hours: sum, background: !played.length };
+  if (!d?.sessions.length) return null;
+  const [top] = weekGames([d]);
+  if (top) return { what: top.name, hours: hoursPlayed([d]), background: false };
+  const [long] = [...d.sessions].sort((a, b) => b.hours - a.hours);
+  return { what: long.kind === "background" ? "Background task" : "Busy", hours: d.sessions.reduce((n, s) => n + s.hours, 0), background: true };
 }
 
-function join(temps: WeekTemps, evenings: WeekEvenings | null, count: number): Day[] {
+function join(temps: WeekTemps, week: WeekEvenings | null, count: number): Day[] {
   return temps.days.slice(-Math.max(1, count)).map((t) => {
-    const e = evenings?.days.find((d) => d.day === t.day);
+    const e = week?.days.find((d) => d.day === t.day);
     const shown = [t.idle, t.typical, t.peak].filter((v): v is number => v != null);
     return {
       day: t.day, temps: t, ran: ranOf(e), hot: !!e?.sessions.some((s) => s.kind === "hot"),
@@ -53,27 +49,25 @@ function join(temps: WeekTemps, evenings: WeekEvenings | null, count: number): D
 }
 
 /**
- * Home's week: a row per day with what ran that evening as a bar as long as its hours, the game's name written beside
+ * Home's week: a row per day with what ran that day as a bar as long as its hours, the game's name written beside
  * it, and the hottest the graphics card (or processor) got at the row's end. A bar is one flat color: the needs-a-look
- * color for an evening that ran hot, the calm data color for the rest, grey for a background task. `temps` is null
+ * color for a day that ran hot, the calm data color for the rest, grey for a background task. `temps` is null
  * while history loads.
  */
-export function DayByDay({ temps, evenings, name, kind, days: count = 7, games = true, figure = true, summary = true, compact = false }: { temps: WeekTemps | null; evenings: WeekEvenings | null; name: string; kind?: PC["kind"] } & DayByDayOptions) {
+export function DayByDay({ unread, temps, week, name, kind, days: count = 7, games = true, figure = true, summary = true, compact = false }: { temps: WeekTemps | null; week: WeekEvenings | null; unread?: UnreadWeek; name: string; kind?: PC["kind"] } & DayByDayOptions) {
   const grow = useGrowOnce("home-daybyday");
   const temp = useTemp();
   const lead = useLeads();
-  const days = temps ? join(temps, evenings, count) : [];
+  const days = temps ? join(temps, week, count) : [];
   const read = days.filter((d) => d.hi != null);
   const max = Math.max(...read.map((d) => d.hi!));
   const top = read.find((d) => d.hi === max);
   const longest = Math.max(1, ...days.map((d) => d.ran?.hours ?? 0));
   const part = temps?.subject === "cpu" ? "processor" : graphicsWord(kind).toLowerCase();
   const last = days.length - 1;
-  const played = days.flatMap((d) => (d.ran && !d.ran.background ? [d.ran] : []));
-  const sum = played.reduce((n, r) => n + r.hours, 0);
-  const by = new Map<string, number>();
-  for (const r of played) by.set(r.what, (by.get(r.what) ?? 0) + r.hours);
-  const most = [...by].sort((a, b) => b[1] - a[1])[0]?.[0];
+  // The same hours and games the Games page and When you played give these days.
+  const shown = (week?.days ?? []).slice(-Math.max(1, count));
+  const by = weekGames(shown), sum = hoursPlayed(shown), most = by[0]?.name;
   const dayName = (d: Day, i: number) => (i === last ? "Today" : longWeekday(d.day));
   const tip = (d: Day, i: number): TipContent => ({
     title: dayName(d, i),
@@ -88,18 +82,18 @@ export function DayByDay({ temps, evenings, name, kind, days: count = 7, games =
   const said = (d: Day, i: number) => [
     `${dayName(d, i)}:`,
     d.hi == null ? "no readings." : d.lo === d.hi ? `${temp(d.hi)}.` : `from ${temp(d.lo)} at rest to ${temp(d.hi)} at its hottest.`,
-    d.ran ? `${d.ran.what}, ${hours(d.ran.hours)} hours${d.hot ? ", ran hot" : ""}.` : "Nothing ran in the evening.",
-  ].join(" ");
+    d.ran ? `${d.ran.what}, ${hours(d.ran.hours)} hours${d.hot ? ", ran hot" : ""}.` : d.hi == null ? "" : "Nothing ran.",
+  ].filter(Boolean).join(" ");
   // Each day is a row, so its card sits beside the pointer rather than over the day above. A day opens Logs on that day.
   const m = useMarks({ n: days.length, tip: (i) => tip(days[i], i), side: "beside", onPick: (i) => lead.logs(temps?.subject ?? "gpu", days[i].day) });
   return (
-    <section className={`f-pane bl-days${compact ? " compact" : ""}`} aria-busy={!temps || undefined}>
+    <section className={`f-pane bl-days${compact ? " compact" : ""}`} aria-busy={(!temps && !unread) || undefined}>
       <CardHead
         title="This week, day by day"
-        note={games && !compact ? `What ran each evening, and the hottest the ${part} got that day` : `The hottest the ${part} got each day`}
+        note={games && !compact ? `What ran each day, and the hottest the ${part} got that day` : `The hottest the ${part} got each day`}
         figure={figure && top ? { value: temp(top.hi, { mark: "degree" }), label: `Hottest, ${days.indexOf(top) === last ? "today" : longWeekday(top.day)}`, tone: top.hot ? "look" : undefined } : undefined}
       />
-      {!temps && <div className="pl-wait" aria-hidden="true" />}
+      {!temps && <WeekWait unread={unread} />}
       {temps && (read.length ? (
         <>
           <ol className={`dd${grow ? " grow" : ""}`} aria-label="Each day" {...m.groupProps}>
@@ -113,13 +107,13 @@ export function DayByDay({ temps, evenings, name, kind, days: count = 7, games =
                       <i className="dd-bar" style={{ "--w": (d.ran.hours / longest).toFixed(4) } as CSSProperties} />
                       {games && !compact && <b>{d.ran.what}</b>}
                     </>
-                  ) : <i className="dd-none">{i === last ? "Nothing yet" : "Nothing ran"}</i>}
+                  ) : <i className="dd-none">{i === last ? "Nothing yet" : d.hi == null ? "No readings" : "Nothing ran"}</i>}
                 </span>
                 <b className="dd-hi" aria-hidden="true">{d.hi != null ? <>{temp(d.hi, { mark: "degree" })}{d.hot && <Warm />}</> : "–"}</b>
               </li>
             ))}
           </ol>
-          {summary && !compact && sum > 0 && <p className="dd-sum"><b>{hours(sum)} h</b> played this week{most && by.size > 1 ? <>, most of it in {most}</> : most ? <>, all of it in {most}</> : null}.</p>}
+          {summary && !compact && sum > 0 && <p className="dd-sum"><b>{hours(sum)} h</b> played {count >= 7 ? "this week" : `in the last ${count} days`}{most && by.length > 1 ? <>, most of it in {most}</> : most ? <>, all of it in {most}</> : null}.</p>}
           {m.node}
         </>
       ) : (

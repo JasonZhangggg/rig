@@ -57,7 +57,7 @@ describe("The wheel over a 3D view", () => {
 });
 
 describe("Storage", () => {
-  it("lists the drives beside them in 3D, and what's safe to clear as one total and the top three", async () => {
+  it("lists the drives beside them in 3D, and what's safe to clear as one total, its tiles and what's left to do yourself", async () => {
     await openPart(/Storage/);
     expect(screen.getByRole("region", { name: "3D view" }).closest(".part-split")!.querySelector(".part-side [aria-label='Drives']")).toBeTruthy();
     expect(screen.getByText("2.6 TB free of 5.5 TB, both drives healthy")).toBeTruthy();
@@ -67,10 +67,9 @@ describe("Storage", () => {
     expect(screen.queryByText(/39°C/)).toBeNull();
     const section = within(await screen.findByRole("region", { name: "Free up space" }));
     // The total is a sentence with its figure set as a number.
-    expect(await section.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "You could free about 38 GB")).toBeTruthy();
-    expect(section.getAllByRole("listitem").map((li) => li.querySelector(".row-title > span")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
-    fireEvent.click(section.getByRole("button", { name: "Show all 7" }));
-    expect(within(section.getByRole("list", { name: "Safe to clear" })).getAllByRole("listitem")).toHaveLength(7);
+    expect(await section.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "Rig can free about 33 GB")).toBeTruthy();
+    expect(within(section.getByRole("list", { name: "What Rig can clear" })).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(section.getByRole("list", { name: "Clear yourself" })).getAllByRole("listitem")).toHaveLength(2);
     // What to look at first stays folded, as one line with its total.
     const more = section.getByRole("button", { name: "3 bigger things to check yourself, 321 GB" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
@@ -102,7 +101,7 @@ describe("The graphics card", () => {
     // One sentence carries the reading now, the load and the week's hottest; the bar under it marks the limit.
     expect(lede.textContent).toMatch(/^\d+°C now, (mostly resting|light work|busy|working flat out) at \d+% load\. Its hottest this week was 90°C, /);
     // Past its limit is said in words, not only by the figure's color.
-    expect(lede.textContent).toMatch(/, past the 90°C where it slows itself down\.$/);
+    expect(lede.textContent).toMatch(/, past the 90°C it's made to run up to\.$/);
     // No block of facts beside it repeating the limit, and no idle clock.
     expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
     // The small heat line names its cool end and the limit, and where it usually sits; the week's hottest is past the
@@ -120,9 +119,11 @@ describe("The graphics card", () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
-    expect(screen.getByText("NVIDIA 565.90")).toBeTruthy();
+    expect(screen.getByText("565.90", { selector: ".drv-num" })).toBeTruthy();
+    expect(screen.getByText("Installed and in use")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ask if there's a newer one" })).toBeTruthy();
-    expect(screen.getByText("Rig never installs drivers or BIOS updates by itself.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "How to update it" }));
+    expect(screen.getByText(/^Rig doesn't look for newer drivers or install them itself\./)).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Drivers" })).toBeNull();
   });
 });
@@ -260,21 +261,21 @@ describe("A part's page", () => {
   it("keeps the graphics card open when Escape closes Which card is it?, and gives the keyboard back to Change", async () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
-    const change = screen.getByRole("button", { name: "Change" });
+    const change = screen.getByRole("button", { name: "Change…" });
     fireEvent.click(change);
     expect(screen.getByRole("dialog", { name: /Which .* is it\?/ })).toBeTruthy();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: /Which .* is it\?/ })).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Specs" }).getAttribute("aria-selected")).toBe("true");
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change" })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change…" })));
   });
 
   it("names the limit one way on Specs, without the card's idle clock", async () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     const specs = document.querySelector<HTMLElement>(".part-specs")!;
-    expect(within(specs).getByText("Slows down at")).toBeTruthy();
+    expect(within(specs).getByText("Made for up to")).toBeTruthy();
     expect(within(specs).queryByText("Safe limit")).toBeNull();
     expect(within(specs).queryByText("Clock")).toBeNull();
   });
@@ -308,7 +309,7 @@ describe("A part's page", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Rig can't see your power supply" })).toBeTruthy();
     // One way to add it, and the keyboard goes to the field to fill in.
     expect(screen.queryByRole("button", { name: "Find its manual" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add its model" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add its model…" }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Maker")));
     fireEvent.change(screen.getByLabelText("Maker"), { target: { value: "Corsair" } });
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "RM750x" } });

@@ -68,6 +68,13 @@ public static class Winget
         return Packaged();
     }
 
+    /// winget for the account this process runs as (a worker, as the person): their own alias, else App Installer's package copy.
+    public static string? FindHere()
+    {
+        string alias = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\winget.exe");
+        return IsAppAlias(alias) ? alias : Packaged();
+    }
+
     const uint IO_REPARSE_TAG_APPEXECLINK = 0x8000001B, FILE_ATTRIBUTE_REPARSE_POINT = 0x400;
 
     /// An app execution alias Windows made for an installed app, not a program someone put in its place.

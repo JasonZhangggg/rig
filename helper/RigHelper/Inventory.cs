@@ -95,11 +95,14 @@ public static class Inventory
     static object Gpus(List<IHardware> lhm)
     {
         var list = new List<object>();
-        foreach (var v in Query("SELECT Name, AdapterRAM, DriverVersion, DriverDate, PNPDeviceID FROM Win32_VideoController"))
+        foreach (var v in Query("SELECT Name, AdapterRAM, DriverVersion, DriverDate, InfFilename, PNPDeviceID, ConfigManagerErrorCode FROM Win32_VideoController"))
         {
             string name = Str(v, "Name");
             string pnp = Str(v, "PNPDeviceID");
-            if (name.Length == 0 || pnp.StartsWith("ROOT", StringComparison.OrdinalIgnoreCase)) continue; // remote and virtual adapters
+            // Remote and virtual screens (ROOT\, and SWD\ for Remote Desktop's and other apps') are no part of the PC.
+            if (name.Length == 0 || pnp.StartsWith("ROOT\\", StringComparison.OrdinalIgnoreCase) || pnp.StartsWith("SWD\\", StringComparison.OrdinalIgnoreCase)) continue;
+            // Device Manager's code when Windows can't run it: turned off (22), stopped (43), waiting for a restart (14).
+            int problem = (int)Num(v, "ConfigManagerErrorCode");
             string vendor = pnp.Contains("VEN_10DE") || name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ? "nvidia"
                 : pnp.Contains("VEN_1002") || name.Contains("AMD", StringComparison.OrdinalIgnoreCase) || name.Contains("Radeon", StringComparison.OrdinalIgnoreCase) ? "amd"
                 : pnp.Contains("VEN_8086") || name.Contains("Intel", StringComparison.OrdinalIgnoreCase) ? "intel" : "other";
@@ -115,6 +118,8 @@ public static class Inventory
             double? vram = g?.Sensors.FirstOrDefault(s => s.SensorType == SensorType.SmallData && s.Name.Contains("Memory Total", StringComparison.OrdinalIgnoreCase))?.Value;
             long ram = Num(v, "AdapterRAM");
             var date = CimDate(Str(v, "DriverDate"));
+            // Until the maker's driver is in, Windows runs the card with its own: its version and date say nothing about the maker's.
+            bool basic = Drivers.Basic(Str(v, "InfFilename"), name);
             // PCI\VEN_1002&DEV_73DF&SUBSYS_E4451DA2&... : the subsystem id (E445) and its vendor (1DA2) name the exact card and its maker.
             var sub = System.Text.RegularExpressions.Regex.Match(pnp, @"SUBSYS_([0-9A-F]{4})([0-9A-F]{4})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             list.Add(new
@@ -123,17 +128,21 @@ public static class Inventory
                 subsysVendor = sub.Success ? sub.Groups[2].Value.ToLowerInvariant() : null,
                 subsysId = sub.Success ? sub.Groups[1].Value.ToLowerInvariant() : null,
                 vramMb = vram is double mb && mb > 0 ? (long?)Math.Round(mb) : ram > 0 ? ram / (1024 * 1024) : null,
-                driverVersion = DriverVersion(vendor, Str(v, "DriverVersion")),
-                driverDate = date is DateTime d ? Pretty(d, true) : null,
+                driverVersion = basic ? null : DriverVersion(vendor, Str(v, "DriverVersion")),
+                driverDate = !basic && date is DateTime d ? Pretty(d, true) : null,
+                basicDriver = basic ? (bool?)true : null,
+                problem = problem > 0 ? (int?)problem : null,
                 integrated,
                 link = integrated ? null : PciLink.Of(pnp),
+                scheduling = basic ? null : GpuScheduling.Of(pnp),
+                limits = basic || vendor != "nvidia" ? null : Nvml.Of(pnp),
             });
         }
         return list;
     }
 
     /// NVIDIA's own version (565.90) from the Windows one (32.0.15.6590).
-    static string DriverVersion(string vendor, string win)
+    public static string DriverVersion(string vendor, string win)
     {
         if (vendor != "nvidia") return win;
         string digits = win.Replace(".", "");

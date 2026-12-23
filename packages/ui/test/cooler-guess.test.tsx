@@ -84,7 +84,7 @@ describe("the cooler Rig guesses", { timeout: 20000 }, () => {
     // Back to Rig's guess: the Cooling page names the fan it went on, as the 3D view draws it.
     await client.rename("demo-atlas", { picks: { gpu: "msi-ventus2x-4070s-oc" } });
     now = await screen.findByRole("region", { name: "Fans now" });
-    expect(await within(now).findByText(/Fan 1 looks like a liquid cooler's pump, so the 3D view draws a liquid cooler\./)).toBeTruthy();
+    expect(await within(now).findByText(/Rig's guess: Fan 1 looks like a liquid cooler's pump, so the 3D view draws a liquid cooler\. If it's wrong, pick Air under Customize/)).toBeTruthy();
     expect(within(now).queryByText(/may be a pump or a fan/)).toBeNull();
     expect(drawn()).toMatchObject({ kind: "aio", source: "estimated" });
   });

@@ -6,6 +6,7 @@ import type { AskContext, DiagramKind, Manual } from "@rig/core";
 import { useActions } from "../state";
 import { openManual } from "./viewerState";
 import { groupedJumps, jumpGroups, jumpPages, manualJumps, type Jump } from "./words";
+import { useKept } from "../nav";
 
 const Chevron = ({ open }: { open?: boolean }) => (
   <svg className={`mn-chev${open ? " open" : ""}`} viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -33,7 +34,7 @@ export function ManualSections({ manual, only, prefer }: { manual: Manual; only?
   const jumps = manualJumps(manual.diagrams.filter((d) => !only || only.includes(d.kind)));
   const groups = groupedJumps(jumps);
   const first = groupOf(prefer?.find((k) => jumps.some((j) => j.kind === k))) ?? groups[0]?.[0];
-  const [open, setOpen] = useState<Set<string>>(() => new Set(first ? [first] : []));
+  const [open, setOpen] = useKept<Set<string>>(`manual.${manual.id}`, () => new Set(first ? [first] : []));
   if (!jumps.length) return null;
   const flip = (g: string) => setOpen((s) => { const n = new Set(s); if (n.has(g)) n.delete(g); else n.add(g); return n; });
   return (

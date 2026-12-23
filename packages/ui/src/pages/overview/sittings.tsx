@@ -1,4 +1,4 @@
-import type { EveningDay, EveningSession, PlayFrom } from "@rig/core";
+import { sumPlay, type EveningDay, type EveningSession, type PlayFrom } from "@rig/core";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { clockSpan, hours, longWeekday, useLeads } from "./parts";
 
@@ -29,16 +29,15 @@ export interface Evening {
   today: boolean;
   /** The day's sittings in the order they ran. */
   sittings: Sitting[];
-  /** Hours played that day, background tasks left out. */
+  /** Hours a game ran that day. */
   played: number;
+  /** What an empty day says: nothing ran, or Rig has no readings from it. */
+  empty: string;
 }
 
-/** What was played over the days shown, most played first. A busy stretch with no game counts as "Busy". */
-export function weekGames(days: readonly EveningDay[]): { name: string; hours: number }[] {
-  const by = new Map<string, number>();
-  for (const s of days.flatMap((d) => d.sessions)) if (s.kind !== "background") by.set(whatRan(s), (by.get(whatRan(s)) ?? 0) + s.hours);
-  return [...by].map(([name, h]) => ({ name, hours: h })).sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name));
-}
+/** What was played over the days shown, most played first, with the hours the Games page gives each. */
+export const weekGames = (days: readonly EveningDay[]): { name: string; hours: number }[] => sumPlay(days.flatMap((d) => d.sessions).flatMap((s) => s.play));
+export const hoursPlayed = (days: readonly EveningDay[]): number => weekGames(days).reduce((n, g) => n + g.hours, 0);
 
 function eveningOf(d: EveningDay, top: string | undefined, today: boolean, opens: PlayFrom): Evening {
   // The hours after the day opened as a moment, the same way weekEvenings counts them.
@@ -48,7 +47,7 @@ function eveningOf(d: EveningDay, top: string | undefined, today: boolean, opens
     const tone: Tone = s.kind === "background" ? "background" : name === top ? "top" : "other";
     return { s, name, tone, hot: s.kind === "hot", from: at(s.start), to: at(s.start + s.hours) };
   });
-  return { day: d.day, today, sittings, played: sittings.filter((x) => x.tone !== "background").reduce((n, x) => n + x.s.hours, 0) };
+  return { day: d.day, today, sittings, played: hoursPlayed([d]), empty: today ? "Nothing yet" : d.read === false ? "No readings" : "Nothing ran" };
 }
 
 export const dayName = (e: Evening) => (e.today ? "Today" : longWeekday(e.day));
@@ -56,7 +55,7 @@ export const dayName = (e: Evening) => (e.today ? "Today" : longWeekday(e.day));
 /** A sitting's card: the day, then what ran with its clock and hours, and the day's hours played when it had more. */
 function sittingTip(e: Evening, x: Sitting, blue: string): TipContent {
   const color = x.tone === "top" ? blue : x.tone === "background" ? "var(--data-faint)" : "var(--ev-other)";
-  const more = e.sittings.some((y) => y !== x && y.tone !== "background");
+  const more = e.played > 0 && e.sittings.some((y) => y !== x && y.tone !== "background");
   return {
     title: dayName(e),
     rows: [

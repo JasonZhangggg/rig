@@ -126,7 +126,7 @@ export interface RecipeStep { kind: "recipe"; id: string; params: RecipeParams }
 export type RecipeParam = { values: string[] } | { min: number; max: number };
 
 type Written = Record<string, number | string>;
-interface RecipeValue { key: string; name: string; type: RegistryType; value?: Written; from?: string }
+interface RecipeValue { key: string; name: string; type: RegistryType; value?: Written; from?: string; /** Windows' own switch for the setting, when the recipe sets more besides. */ main?: true }
 export interface Recipe {
   id: string;
   title: string;
@@ -140,6 +140,11 @@ export interface Recipe {
   registry?: RecipeValue[];
   policy?: (Omit<RecipeValue, "key"> & { scope: "machine" | "user"; key: string })[];
   service?: { name: string; startType: Record<string, ServiceStart> };
+  /**
+   * For a recipe that sets a policy: the value the person's own switch in Windows' Settings writes, which applies while the
+   * policy isn't set. Only read, never written. `off` is what it holds when they turned it off; anything else is `set`.
+   */
+  own?: { key: string; name: string; off: string; set: string };
   /** Meant to lighten the PC, so its change gets a before-and-after (measure.ts). */
   measure?: true;
   /** A fixed repair script from shorthands/repair.ts, in place of settings. */

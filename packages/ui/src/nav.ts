@@ -1,10 +1,11 @@
 import { useCallback, useState } from "react";
+import { closeFront } from "./components/modal";
 
 /**
  * The app's history, one step per address ("#games", "#games/cyberpunk-2077", "#settings/ai"). Each step remembers
  * where the window was scrolled, what was pressed to leave it, and anything a page asked to keep (how far Events was
  * opened). Back, from the browser or from the app's own back links, goes one step and lands where the person was, with
- * the keyboard on what they pressed; a new step starts at its top.
+ * the keyboard on what they pressed; a new step starts at its top. With a dialog open, Back closes that and stays.
  */
 interface Mark { label: string }
 interface Step { y: number; from?: Mark; kept: Record<string, unknown> }
@@ -45,6 +46,8 @@ function onHash() {
     key = s.rigKey;
     const to = stepOf(key);
     back = { hash: location.hash, y: to.y, from: to.from };
+    // A browser that couldn't hold the step (onStep, below) has moved on: the dialog goes with the page it was over.
+    closeFront();
   } else {
     // A new step: what was pressed to get here is kept on the step it left.
     if (pressed && Date.now() - pressed.at < 3000) leaving.from = pressed.mark;
@@ -54,6 +57,15 @@ function onHash() {
   }
   pressed = null;
   hash = location.hash;
+}
+
+/** The browser's own word that it's about to go somewhere (the Navigation API), where it has one. */
+interface NavigateEvent extends Event { navigationType: string; destination: { url: string } }
+
+/** Back or Forward to another address, with a dialog open: the dialog closes, as Escape would, and the page stays. */
+function onStep(e: Event) {
+  const { navigationType, destination } = e as NavigateEvent;
+  if (navigationType === "traverse" && e.cancelable && destination.url !== location.href && closeFront()) e.preventDefault();
 }
 
 /** Starts keeping the app's history. Safe to call more than once. */
@@ -67,6 +79,7 @@ export function startNav() {
   hash = location.hash;
   // Heard before the page's own listeners, so the place is read before the next page draws.
   window.addEventListener("hashchange", onHash);
+  (window as { navigation?: EventTarget }).navigation?.addEventListener("navigate", onStep);
   // Where each step was scrolled, as the person left it. The shell's own jump to a new page's top doesn't count: it
   // can land before the address changes.
   window.addEventListener("scroll", () => {
@@ -167,12 +180,22 @@ export function restore(y: number, from?: Mark, fallback?: () => void) {
 }
 
 /**
- * State a page keeps on its step of history, so Back to it finds it as it was left (how far a list was opened).
- * A new step starts from `initial`.
+ * State a page keeps on its step of history, so Back to it finds it as it was left (how far a list was opened, what was
+ * searched for, the row that was open). A new step starts from `initial`. Only for what shows more or less of a page: a
+ * card that would change the PC starts again, as it reads the PC first.
  */
-export function useKept<T>(name: string, initial: T): [T, (v: T) => void] {
-  const [mine] = useState(() => key);
-  const [v, setV] = useState<T>(() => (name in stepOf(mine).kept ? stepOf(mine).kept[name] as T : initial));
-  const put = useCallback((next: T) => { stepOf(key).kept[name] = next; setV(next); }, [name]);
+export function useKept<T>(name: string, initial: T | (() => T)): [T, (v: T | ((was: T) => T)) => void] {
+  const [v, setV] = useState<T>(() => {
+    const { kept } = stepOf(key);
+    return name in kept ? kept[name] as T : initial instanceof Function ? initial() : initial;
+  });
+  const put = useCallback((next: T | ((was: T) => T)) => {
+    const { kept } = stepOf(key);
+    setV((was) => { const to = next instanceof Function ? next(was) : next; kept[name] = to; return to; });
+  }, [name]);
   return [v, put];
 }
+
+/** A part's open tab, kept on the step of that part's address. Nothing is kept or found while the address is another's. */
+export const keepTab = (part: string, tab: string) => { if (hash === `#pc/${part}` && location.hash === hash) stepOf(key).kept.tab = tab; };
+export const keptTab = (part: string) => (hash === `#pc/${part}` ? stepOf(key).kept.tab as string | undefined : undefined);

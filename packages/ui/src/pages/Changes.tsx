@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { checkChange, driftLine, durationWords, fixSteps, measurable, measureChange, recipeDoes, settingStepOf, type AppliedStep, type ChangeCheck, type HistoryPoint, type Measure, type PCEvent, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
 import { namesLine, nativeNoUndo, recordRuns, SetCards, StepCard, StepRecord, undoReach } from "../components/change";
@@ -10,10 +10,14 @@ import { RollingNumber } from "../components/RollingNumber";
 import { useActions, useAppSelector, useLatest, useMachineWord, useUI } from "../state";
 import { Counts, type Filter } from "./changes/Counts";
 import { NoChanges } from "./changes/Empty";
+import { Loading } from "../components/Loading";
+import { ReadFailed, useChangesRead } from "../reads";
 import { bySeverity, issueGo } from "./shared";
 import { dateText } from "../dateText";
 import { whileShown } from "../whileShown";
 import { useHere } from "./logs/Recorder";
+import { useKept } from "../nav";
+import { OpenButton, OpenCard } from "../components/InPlace";
 
 type CommandApplied = Extract<AppliedStep, { step: CommandStep }>;
 
@@ -49,8 +53,9 @@ export function Changes() {
   // What this page shows changes only when a change is made or a finding comes or goes, not with every reading.
   const { changes, issues, name } = useAppSelector((c) => ({ changes: c.data.changes, issues: c.pc.issues, name: c.pc.name }));
   const data = { changes }, pc = { issues, name };
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useKept<Filter>("changes.filter", "all");
   const any = data.changes.length > 0;
+  const read = useChangesRead();
   const list = data.changes.filter((c) => filter === "all" || c.status === filter);
   // A fix you undid shows once, as Redo on its change, not again here.
   const undone = new Set(data.changes.filter((c) => c.status === "undone").map((c) => stepsKey(c.applied.map((a) => a.step))));
@@ -61,7 +66,7 @@ export function Changes() {
   const { set } = useActions();
   const [cited] = useState(ui.changeAt);
   useEffect(() => { if (cited) set({ changeAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useKept("changes.all", false);
   const logRef = useRef<HTMLElement>(null);
   const arrived = useArrived(data.changes);
   const measures = useMeasures(data.changes);
@@ -82,7 +87,8 @@ export function Changes() {
       <div className="ch-main">
         <OffForNow />
         {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} opened={opened} />}
-        {!any && <NoChanges quiet={fixes.length > 0} />}
+        {!any && (read.state === "read" ? <NoChanges quiet={fixes.length > 0} /> : read.state === "reading" ? <Loading>Reading the changes…</Loading>
+          : <section aria-label="Recent changes"><ReadFailed read={read} what="the changes" /></section>)}
         {any && (
           <section ref={logRef} className="card ch-log" aria-labelledby="ch-log-h">
             <div className="card-head">
@@ -304,12 +310,12 @@ function OffForNow() {
         {open.map((r) => (
           <Row key={r.changeId} name={r.row.name} title={`${r.row.name} is off`} meta={<Countdown dueAt={r.dueAt} kept={r.kept} />}
             action={<>
-              {!r.kept && keeping !== r.changeId && <button className="btn ghost sm" type="button" disabled={busy === r.changeId} onClick={() => setKeeping(r.changeId)}>Keep it off…</button>}
+              {(!r.kept || keeping === r.changeId) && <OpenButton id="ch-keep" className="btn ghost sm" disabled={busy === r.changeId} open={keeping === r.changeId} onToggle={() => setKeeping(keeping === r.changeId ? null : r.changeId)}>Keep it off…</OpenButton>}
               <button className="btn sm primary" type="button" disabled={busy === r.changeId} onClick={() => on(r.changeId)}>{busy === r.changeId ? "Working…" : TURN_BACK_ON}</button>
             </>} />
         ))}
       </Rows>
-      {open.filter((r) => r.changeId === keeping).map((r) => <KeepOff key={r.changeId} revert={r} onClose={() => setKeeping(null)} onDone={refresh} />)}
+      {open.filter((r) => r.changeId === keeping).map((r) => <OpenCard key={r.changeId} id="ch-keep"><KeepOff revert={r} onClose={() => setKeeping(null)} onDone={refresh} /></OpenCard>)}
     </section>
   );
 }
@@ -387,22 +393,14 @@ function AgainCard({ step, place, title, onOpen }: { step: CommandStep; place?: 
   const [preview, setPreview] = useState<PreviewReply | null>(null);
   const [outcome, setOutcome] = useState<StepOutcome | null>(null);
   const [open, setOpen] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const was = useRef(false);
-  // Opening the card moves focus to it, and closing it puts focus back on the button that opened it.
-  useEffect(() => {
-    if (open) box.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
-    else if (was.current) opener.current?.focus({ preventScroll: true });
-    was.current = open;
-  }, [open]);
+  const id = useId();
   const run = async (what: string, f: () => Promise<void>) => {
     try { await f(); } catch (e) { toast(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim()); }
   };
-  if (!open) return <button ref={opener} type="button" className="btn sm" onClick={() => { setOpen(true); onOpen(); }}>Make it again</button>;
   return (
-    <div ref={box}>
-      <StepCard step={step} preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
+    <>
+      <OpenButton id={id} open={open} onToggle={() => { if (!open) onOpen(); setOpen(!open); }}>Make it again…</OpenButton>
+      {open && <OpenCard id={id}><StepCard step={step} preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
         onRead={() => run("read the current settings", async () => { setOutcome(null); setPreview(await client.previewStep!(pc.id, step, false)); })}
         onApply={() => run("make this change", async () => {
           if (preview?.outcome !== "ready") return;
@@ -414,8 +412,8 @@ function AgainCard({ step, place, title, onOpen }: { step: CommandStep; place?: 
           setOutcome({ ...outcome, undo: await client.undoStep!(pc.id, outcome.apply.undo.id, force) });
           await refreshChanges();
         })}
-        onDecline={() => setOpen(false)} onSteps={() => setOpen(false)} />
-    </div>
+        onDecline={() => setOpen(false)} onSteps={() => setOpen(false)} /></OpenCard>}
+    </>
   );
 }
 
@@ -467,7 +465,7 @@ function Entry({ c, fresh, cited, measure, check }: { c: Change; fresh: boolean;
       mark={c.status === "undone" ? "hollow" : "dot"} tag={c.status === "undone" && <StatusChip status="undone" />}
       action={<>
         {client.caps.applyChanges && canToggle && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
-        {redo && <button className="btn sm ghost" type="button" aria-haspopup="dialog" aria-label={`Redo: ${c.title}`} onClick={() => setRedoing(redo)}>Redo</button>}
+        {redo && <button className="btn sm ghost" type="button" aria-haspopup="dialog" aria-label={`Redo: ${c.title}`} onClick={() => setRedoing(redo)}>Redo…</button>}
         {redoing && (
           <ChangeDialog label="Redo" title={c.title} sub="Rig reads what it's set to now. Nothing changes until you approve it." onClose={closeRedo}>
             <SetCards steps={redoing} label={c.title} why="You chose Redo in Changes." titleOf={(st) => (redoing.length === 1 ? c.title : recipeDoes(st).replace(/\.$/, ""))} tidy onClose={closeRedo} />

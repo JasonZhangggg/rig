@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { fanTrend, insightContext, weekEvenings, weekTemps, type HistoryPoint, type PC } from "@rig/core";
 import { reducedMotion } from "../appearance";
 import { getStage } from "../components/Stage";
-import { useApp, useAppearance, useHistory, useMachineWord } from "../state";
+import { ReadFailed, useHistoryRead } from "../reads";
+import { useApp, useAppearance, useMachineWord } from "../state";
+import { lastOnly } from "../heatWords";
 import { FansCard, type FansStyle } from "./overview/FansCard";
 import { Grid, type Mode } from "./overview/Grid";
 import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, showsSmall, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
@@ -11,7 +13,7 @@ import { DashOptions, ResetConfirm, WidgetOptions, type Place } from "./overview
 import { DayByDay } from "./overview/DayByDay";
 import { Popover } from "./overview/Popover";
 import { TempsCard, type TempsStyle } from "./overview/TempsCard";
-import { dashboardKey, useDashboard } from "./overview/useDashboard";
+import { dashboardKey, useDashboard, useDashboardOwner } from "./overview/useDashboard";
 import { WeekCard, type PlayStyle } from "./overview/WeekCard";
 import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, LogsWidget, ManualsWidget, SafetyWidget, TrendWidget, UpgradeWidget } from "./overview/more";
 import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, type TileBox } from "./overview/widgets";
@@ -46,13 +48,13 @@ function useHeroViews() {
 function useWeekInsights(pc: PC, points: HistoryPoint[] | null) {
   // The PC object is replaced on every live reading, so the memo keys on the fields the charts read.
   const { kind } = pc;
-  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name;
+  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name, gpuGuess = pc.parts?.gpu?.limitGuess;
   return useMemo(() => {
     if (!points) return null;
-    const ctx = insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu } } });
+    const ctx = insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu, limitGuess: gpuGuess } } });
     // The play widget counts the whole day from 6 AM, or only the evenings from 6 PM, as the person picks.
     return { recorded: points.length > 0, temps: weekTemps(points, ctx), evenings: weekEvenings(points, ctx), days: weekEvenings(points, ctx, 6), fans: fanTrend(points, ctx, 28) };
-  }, [points, kind, cpu, gpu, cpuName]);
+  }, [points, kind, cpu, gpu, cpuName, gpuGuess]);
 }
 
 /**
@@ -97,6 +99,9 @@ function saidFor(w: Widget, patch: Partial<Widget>, ctx: Parameters<typeof sourc
   return `${meta.title}: ${name} ${after.includes(id ?? "") ? "hidden" : "shown"}.`;
 }
 
+/** The widgets drawn from the week's history. */
+const ON_WEEK = new Set<string>(["pc", "week", "temps", "fans", "evenings", "games"]);
+
 export function Overview() {
   const { pc, data, go, set } = useApp();
   const look = useAppearance();
@@ -105,9 +110,11 @@ export function Overview() {
   // What's picked on the 3D PC, shared by its pins, its card, its ruler and the Things to look at list.
   const [pick, setPick] = useState<HomePick>({ issue: null, part: null, lit: false });
   const picked = useMemo(() => ({ pick, setPick }), [pick]);
-  const points = useHistory("7d");
+  const { points, read } = useHistoryRead("7d");
+  // The week couldn't be read, which isn't a PC Rig is still learning: the cards that show it say so.
+  const unread = read.state === "failed" ? read : undefined;
   const week = useWeekInsights(pc, points);
-  const board = useDashboard(dashboardKey(data.account?.id ?? pc.id));
+  const board = useDashboard(dashboardKey(useDashboardOwner(data.account?.id, pc.id, data.pcs.length > 0)));
   const { dash } = board;
   const [editing, setEditing] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
@@ -161,7 +168,7 @@ export function Overview() {
     const o = w.opts;
     switch (w.kind as Kind) {
       case "model": return <ModelWidget {...props} views={views} />;
-      case "pc": return <PCWidget {...props} points={points} />;
+      case "pc": return <PCWidget {...props} points={points} unread={!!unread} />;
       case "health": return <HealthWidget {...props} />;
       case "todo": return <TodoWidget {...props} asks={!asksShown} />;
       case "asks": return <AsksWidget {...props} />;
@@ -179,34 +186,34 @@ export function Overview() {
       case "manuals": return <ManualsWidget {...props} />;
       case "safety": return <SafetyWidget {...props} />;
       case "week": return (
-        <DayByDay
-          temps={week?.temps ?? null} evenings={week?.evenings ?? null} name={pc.name} kind={pc.kind} days={Number(o.days)} compact={compact}
+        <DayByDay unread={unread}
+          temps={week?.temps ?? null} week={week?.days ?? null} name={pc.name} kind={pc.kind} days={Number(o.days)} compact={compact}
           games={o.games !== false} figure={o.figure !== false} summary={o.summary !== false}
         />
       );
       case "temps": return (
-        <TempsCard
+        <TempsCard unread={unread}
           temps={week?.temps ?? null} name={pc.name} kind={pc.kind} style={w.style as TempsStyle} days={Number(o.days)} compact={compact}
-          limits={{ cpu: pc.parts?.cpu?.limit, gpu: pc.parts?.gpu?.limit }}
+          limits={{ cpu: pc.parts?.cpu?.limit, gpu: pc.parts?.gpu?.limit }} limitGuess={pc.parts?.gpu?.limitGuess}
           show={{ idle: o.idle !== false, typical: o.typical !== false, peak: o.peak !== false }} figure={o.figure !== false} names={o.legend !== false}
           narrow={box.px < NARROW_TEMPS}
         />
       );
       case "fans": return (
-        <FansCard
+        <FansCard unread={unread}
           fans={pc.fans} trend={week?.fans ?? null} style={w.style as FansStyle} days={Number(o.span)} compact={compact}
-          live={o.live !== false} top={o.legend !== false} off={Array.isArray(o.off) ? o.off : []} word={word}
+          live={o.live !== false} last={lastOnly(pc)} top={o.legend !== false} off={Array.isArray(o.off) ? o.off : []} word={word}
         />
       );
       case "evenings": return (
-        <WeekCard
+        <WeekCard unread={unread}
           week={(o.hours === "evening" ? week?.evenings : week?.days) ?? null} recorded={week?.recorded ?? false} name={pc.name}
           style={w.style as PlayStyle} days={Number(o.days)} compact={compact}
           background={o.background !== false} total={o.total !== false}
         />
       );
     }
-  }, [editing, views, week, points, pc.name, pc.fans, asksShown]);
+  }, [editing, views, week, points, unread, pc.name, pc.fans, pc.pausedSince, pc.online, asksShown]);
 
   // While a widget is held over the grid it shows where it would land, and the others make room, before anything is saved.
   const view = useMemo(() => {
@@ -368,7 +375,7 @@ export function Overview() {
               <button type="button" ref={barLayout} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "dash"} onClick={(e) => toggle("dash", e.currentTarget)}>Layout</button>
               {/* Undo stays here after the note has gone, for touch, where there's no Ctrl Z. */}
               <button type="button" className="dbtn" disabled={!board.canUndo} onClick={undo}>Undo</button>
-              <button type="button" ref={barReset} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "reset"} onClick={(e) => toggle("reset", e.currentTarget)}>Reset</button>
+              <button type="button" ref={barReset} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "reset"} onClick={(e) => toggle("reset", e.currentTarget)}>Reset…</button>
             </div>
             <button type="button" className="dbtn primary" onClick={() => done()}>Done</button>
           </div>
@@ -385,6 +392,8 @@ export function Overview() {
         </div>
       </header>
 
+      {/* The widgets go on showing the week as it was last read, so it's said once, over all of them. */}
+      {read.state === "read" && shown.some((w) => ON_WEEK.has(w.kind)) && <ReadFailed read={read} what="this week's history" />}
       {shown.length ? (
         <Grid
           widgets={view.widgets} cells={view.cells} phone={phone} incoming={incoming?.id} editing={editing} compact={look.density === "compact"} gap={GAPS[dash.spacing]}

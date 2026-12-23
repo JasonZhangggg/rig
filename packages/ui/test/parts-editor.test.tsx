@@ -39,7 +39,7 @@ async function openEditor(client = demo()) {
   location.hash = "pc";
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: "Customize" }, { timeout: 10000 }));
-  fireEvent.click(screen.getByRole("button", { name: "Fix names or add parts" }));
+  fireEvent.click(screen.getByRole("button", { name: "Fix names or add parts…" }));
   return within(await screen.findByRole("dialog", { name: "Your parts" }));
 }
 
@@ -59,7 +59,7 @@ describe("Your parts on My PC", () => {
     await waitFor(() => expect(listed().some((t) => t.includes("Graphics card") && t.includes("MSI RTX 4070 SUPER Ventus 2X"))).toBe(true));
 
     fireEvent.click(screen.getByRole("button", { name: "Customize" }));
-    fireEvent.click(screen.getByRole("button", { name: "Fix names or add parts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fix names or add parts…" }));
     sheet = within(await screen.findByRole("dialog", { name: "Your parts" }));
     fireEvent.click(sheet.getByRole("button", { name: "Reset Graphics card to Rig's guess" }));
     await waitFor(() => expect((sheet.getByLabelText("Graphics card") as HTMLInputElement).value).toBe("NVIDIA GeForce RTX 4070 SUPER"));
@@ -126,7 +126,7 @@ describe("Parts Windows can't see, named once", () => {
     location.hash = "pc";
     render(<RigApp client={demo()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Power supply/ }, { timeout: 10000 }));
-    fireEvent.click(await screen.findByRole("button", { name: "Add its model" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add its model…" }));
     fireEvent.change(await screen.findByLabelText("Maker"), { target: { value: "Corsair" } });
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "RM850x" } });
     fireEvent.click(screen.getByRole("button", { name: /^(Find manual|Save the model)$/ }));
@@ -136,7 +136,7 @@ describe("Parts Windows can't see, named once", () => {
     fireEvent.click(screen.getByRole("button", { name: "All parts" }));
     await waitFor(() => expect(listed().some((t) => t.includes("Power supply") && t.includes("Corsair RM850x"))).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "Customize" }));
-    fireEvent.click(screen.getByRole("button", { name: "Fix names or add parts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fix names or add parts…" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Your parts" }));
     expect((sheet.getByLabelText("Power supply") as HTMLInputElement).value).toBe("Corsair RM850x");
   });
@@ -145,12 +145,12 @@ describe("Parts Windows can't see, named once", () => {
     location.hash = "pc";
     render(<RigApp client={demo()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Power supply/ }, { timeout: 10000 }));
-    fireEvent.click(await screen.findByRole("button", { name: "Add its model" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add its model…" }));
     fireEvent.change(await screen.findByLabelText("Maker"), { target: { value: "Fractal" } });
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "Ion Gold 750" } });
     fireEvent.click(screen.getByRole("button", { name: /^(Find manual|Save the model)$/ }));
     fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change…" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Your parts" }));
     expect((sheet.getByLabelText("Power supply") as HTMLInputElement).value).toBe("Fractal Ion Gold 750");
   });

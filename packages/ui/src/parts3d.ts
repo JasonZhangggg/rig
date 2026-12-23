@@ -12,8 +12,14 @@ import type { CoolerShape, GpuShape, MemoryShape } from "@rig/core";
 
 export interface MatOpts {
   op?: number; emissive?: string; ei?: number;
-  /** Physical finish: 0 plastic to 1 bare metal, and 0 mirror to 1 matte. */
-  metal?: number; rough?: number;
+  /**
+   * Bare metal: plated screws and heatpipes, aluminium fins, connector shells, a machined plate. Left out for everything
+   * else, painted and anodised metal too: paint is what the light meets there. Nothing is part metal, because a plastic
+   * or a circuit board drawn a little metallic mirrors the room and reads as polished steel.
+   */
+  metal?: boolean;
+  /** 0 mirror to 1 matte. */
+  rough?: number;
   map?: THREE.Texture; alphaMap?: THREE.Texture; roughMap?: THREE.Texture; bump?: THREE.Texture; bumpScale?: number;
   /** The map's colors also glow (lit logos). */
   emap?: boolean;
@@ -53,10 +59,18 @@ export const LOOK = {
    * view while it draws. A real case
    * is darker in its corners and close to the board than at the glass, and a part darker at its foot than at its top:
    * this stands in for that occlusion, from where a point is, at the cost of a few sums per pixel. The board's face is
-   * at aoMax.x.
+   * at aoMax.x. aoMin and aoMax are the faces of the walls seen from inside; AO_REACH is how far past them it goes.
    */
   aoMin: { value: new THREE.Vector3() }, aoMax: { value: new THREE.Vector3() }, aoStrength: { value: 0 },
+  /** The big parts standing off the board, as boxes (two corners each): what lies close to one is in its shade. Empty: none. */
+  aoBoxMin: { value: [new THREE.Vector3(), new THREE.Vector3()] }, aoBoxMax: { value: [new THREE.Vector3(), new THREE.Vector3()] },
 };
+/**
+ * How far into a wall the case's shading reaches, so the wall's inner face is always in it and its outer face never is:
+ * half the 2 mm steel. At the steel's own thickness the outside of the top and back lay right on its edge, where rounding
+ * put one pixel in the shade and the next out of it.
+ */
+export const AO_REACH = 0.01;
 /**
  * Draws `m` with LOOK: near-black parts are lifted off black so the light has something to catch, and a dark part's
  * rounded edges and silhouette catch the edge light where they turn nearly edge-on to the camera (not a face seen at a
@@ -66,13 +80,13 @@ export function lookShader(m: THREE.Material) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LOOK);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 edgeColor;\nuniform float edgeStrength;\nuniform float blackLevel;\nuniform vec3 aoMin;\nuniform vec3 aoMax;\nuniform float aoStrength;")
+      .replace("#include <common>", "#include <common>\nuniform vec3 edgeColor;\nuniform float edgeStrength;\nuniform float blackLevel;\nuniform vec3 aoMin;\nuniform vec3 aoMax;\nuniform float aoStrength;\nuniform vec3 aoBoxMin[2];\nuniform vec3 aoBoxMax[2];")
       .replace("#include <aomap_fragment>", `#include <aomap_fragment>
       #ifdef RIG_CASE_AO
       if (aoStrength > 0.0) {
         vec3 wp = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
         vec3 lo = wp - aoMin, hi = aoMax - wp;
-        if (min(min(lo.x, lo.y), min(lo.z, min(hi.x, min(hi.y, hi.z)))) > -0.02) {
+        if (min(min(lo.x, lo.y), min(lo.z, min(hi.x, min(hi.y, hi.z)))) > -${AO_REACH}) {
           // A wall hides the room from what faces it and half of it from what stands across it, but nothing from a
           // face lying on it: so the floor darkens toward the corners, not all over, and a part toward its foot.
           vec3 wn = (vec4(normal, 0.0) * viewMatrix).xyz;
@@ -81,6 +95,13 @@ export function lookShader(m: THREE.Material) {
             * (1.0 - aoStrength * (1.0 - smoothstep(0.0, 0.7, hi.y)) * 0.5 * (1.0 + wn.y))
             * (1.0 - aoStrength * (1.0 - smoothstep(0.0, 0.8, lo.z)) * 0.5 * (1.0 - wn.z))
             * (1.0 - aoStrength * (1.0 - smoothstep(0.0, 0.6, hi.z)) * 0.5 * (1.0 + wn.z));
+          for (int i = 0; i < 2; i++) {
+            // Toward the nearest point of the box: a face turned to it takes its whole shade, one square to the way there half,
+            // and one turned away none, so the part itself keeps its light.
+            vec3 off = clamp(wp, aoBoxMin[i], aoBoxMax[i]) - wp;
+            float d = length(off);
+            if (d > 0.0 && d < 0.6) ao *= 1.0 - aoStrength * 0.75 * (1.0 - smoothstep(0.0, 0.6, d)) * (0.5 + 0.5 * dot(wn, off / d));
+          }
           reflectedLight.indirectDiffuse *= ao;
           reflectedLight.indirectSpecular *= ao;
           reflectedLight.directDiffuse *= mix(1.0, ao, 0.7);
@@ -90,10 +111,16 @@ export function lookShader(m: THREE.Material) {
       // White paint reflects nearly all the light, but not quite: near-white is eased down a little (to about 0.9), so a
       // white case's lit faces keep a trace of shading without going grey.
       .replace("#include <color_fragment>", "#include <color_fragment>\n#ifndef USE_MAP\ndiffuseColor.rgb = mix(vec3(blackLevel), vec3(1.0), diffuseColor.rgb);\ndiffuseColor.rgb = min(diffuseColor.rgb, 0.04 + 0.92 * diffuseColor.rgb);\n#endif")
+      // Plastic, paint and solder mask have a fine texture that breaks up the sheen a perfectly smooth face would show: they
+      // take half the reflections, or a black board mirrors the lights and reads as dark metal. Bare metal keeps all its own.
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n#ifdef STANDARD\nmaterial.specularColor *= mix(0.5, 1.0, metalnessFactor);\n#endif")
       .replace("#include <opaque_fragment>", `{
         float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float facing = saturate(dot(normal, normalize(vViewPosition)));
-        outgoingLight += edgeColor * edgeStrength * smoothstep(0.8, 1.0, 1.0 - facing) * (1.0 - smoothstep(0.04, 0.3, lum));
+        // Only where the surface turns away: a flat side seen edge on is thinner than a pixel, and lit it was a row of bright
+        // dashes along every blade and frame.
+        float turn = fwidth(facing), curve = smoothstep(0.004, 0.03, turn) * (1.0 - smoothstep(0.2, 0.5, turn));
+        outgoingLight += edgeColor * edgeStrength * curve * smoothstep(0.8, 1.0, 1.0 - facing) * (1.0 - smoothstep(0.04, 0.3, lum));
       }
       #include <opaque_fragment>`);
   };
@@ -107,12 +134,12 @@ export function realMaterial(color: THREE.ColorRepresentation, o: MatOpts = {}):
   const op = o.op ?? 1;
   const m = o.glass ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
   m.color.set(color);
-  m.metalness = (o.metal ?? 0) * MATTE.metal;
+  const bare = !!o.metal;
+  m.metalness = bare ? MATTE.metal : 0;
   m.roughness = matteRough(o.rough ?? 0.6);
   m.envMapIntensity = MATTE.env;
   // Bare metal (aluminium trim, fins, heatpipes) is satin, not matte: a little smoother and a little more of the room,
   // so its chamfers carry a soft line of light. Plastic and paint stay matte.
-  const bare = (o.metal ?? 0) > 0.6;
   if (bare) { m.roughness = MATTE.metalMinRough + (1 - MATTE.metalMinRough) * (o.rough ?? 0.6); m.envMapIntensity = MATTE.metalEnv; }
   m.opacity = op;
   m.transparent = op < 1 || !!o.cutout;
@@ -261,9 +288,9 @@ export function textTex(text: string, o: TextOpts = {}) {
 }
 
 /** Printed text as a flat plate facing +Z, `height` tall (the text's cap area is about 70% of it). */
-export function decal(kit: Kit, text: string, height: number, o: TextOpts & { metal?: number; rough?: number; lit?: number } = {}) {
+export function decal(kit: Kit, text: string, height: number, o: TextOpts & { rough?: number; lit?: number } = {}) {
   const { tex, aspect } = textTex(text, o);
-  const m = kit.M("#ffffff", { map: tex, cutout: true, metal: o.metal ?? 0.2, rough: o.rough ?? 0.5, ...(o.lit ? { emissive: "#ffffff", ei: o.lit, emap: true } : {}) });
+  const m = kit.M("#ffffff", { map: tex, cutout: true, rough: o.rough ?? 0.6, ...(o.lit ? { emissive: "#ffffff", ei: o.lit, emap: true } : {}) });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(height * aspect, height), m);
   mesh.renderOrder = 2;
   return mesh;
@@ -601,10 +628,10 @@ function fanFrameGeometry(fw: number, fh: number, R: number, thick: number, size
  * so its faces have something to catch the light with; satin, not matte. Its color comes from its shape (vertexColors).
  */
 function frameMaterial(kit: Kit, color: string) {
-  const c = new THREE.Color(color), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, floor = 0.042;
+  const c = new THREE.Color(color), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, floor = 0.032;
   if (lum < 1e-4) c.setRGB(floor, floor, floor);
   else if (lum < floor) c.multiplyScalar(floor / lum);
-  const m = kit.M(c, { rough: 0.22, metal: 0.05 });
+  const m = kit.M(c, { rough: 0.22 });
   m.vertexColors = true;
   return { m, light: lum > 0.3 };
 }
@@ -759,8 +786,8 @@ export function fanHitArea(radius: number) {
 // slots and output openings. Fine detail (panel lines, slats, printed names) is painted once and shared, not modelled.
 // Pieces that never move are joined into one shape per material, so a card draws in a handful of calls.
 
-/** A finish: color, how metal (0 to 1) and how rough (0 to 1). */
-type Finish = [color: string, metal: number, rough: number];
+/** A finish: color, bare metal or not, and how rough (0 to 1). */
+type Finish = [color: string, metal: boolean, rough: number];
 
 interface GpuDesign {
   /** The shroud's body, the maker's accent plates, the fan rims, the backplate and the bracket. */
@@ -783,31 +810,31 @@ interface GpuDesign {
 
 const gpuDesigns: Record<string, GpuDesign> = {
   tuf: {
-    shroud: ["#383b41", 0.35, 0.5], trim: ["#7a8089", 0.9, 0.34], rim: ["#a2a8b0", 0.95, 0.3], back: ["#33363b", 0.7, 0.45], bracket: ["#4a4d52", 0.85, 0.4],
+    shroud: ["#383b41", false, 0.6], trim: ["#6b7078", false, 0.5], rim: ["#7d828a", false, 0.5], back: ["#33363b", false, 0.6], bracket: ["#4a4d52", false, 0.5],
     fins: "#959ba2", depth: 0.3, wall: 0.56, rimW: 0.03,
     fan: { blades: 11, blade: "#1a1b1e", ring: true, hub: "#1a1b1e", sticker: { text: "TUF", bg: "#1a1b1e", color: "#c8ccd2" }, sweep: -0.5, fill: 0.86 },
     edge: "TUF GAMING", edgeColor: "#e4e6ea", edgeLit: 0.5, backText: "TUF GAMING", flow: true,
   },
   strix: {
-    shroud: ["#1d1e22", 0.3, 0.48], trim: ["#b3b8bf", 0.95, 0.3], rim: ["#4a4d53", 0.8, 0.36], back: ["#232428", 0.75, 0.42], bracket: ["#26272b", 0.8, 0.42],
+    shroud: ["#1d1e22", false, 0.6], trim: ["#9a9ea5", true, 0.5], rim: ["#4a4d53", false, 0.5], back: ["#232428", false, 0.6], bracket: ["#26272b", false, 0.5],
     fins: "#959ba2", depth: 0.3, wall: 0.6, rimW: 0.032,
     fan: { blades: 11, blade: "#121315", ring: true, hub: "#121315", sticker: { text: "ROG", bg: "#121315", color: "#e04a4a" }, sweep: -0.55, fill: 0.86 },
     edge: "ROG STRIX", edgeColor: "#f2f2f2", edgeLight: "rgb", backText: "REPUBLIC OF GAMERS", flow: true,
   },
   ventus: {
-    shroud: ["#222326", 0.05, 0.68], trim: ["#7d8187", 0.5, 0.42], rim: ["#2b2c30", 0.15, 0.55], back: ["#2a2b2f", 0.7, 0.45], bracket: ["#b9bcc0", 0.9, 0.35],
+    shroud: ["#222326", false, 0.68], trim: ["#7d8187", false, 0.5], rim: ["#2b2c30", false, 0.6], back: ["#2a2b2f", false, 0.6], bracket: ["#b9bcc0", true, 0.5],
     fins: "#959ba2", depth: 0.33, wall: 0.48, rimW: 0.022,
     fan: { blades: 9, blade: "#18191b", pairs: true, hub: "#18191b", sticker: { text: "MSI", bg: "#18191b", color: "#d0d2d6" }, sweep: -0.6, fill: 0.78 },
     edge: "VENTUS", edgeColor: "#a4a7ac", backText: "MSI", flow: false,
   },
   fe: {
-    shroud: ["#141517", 0.25, 0.55], trim: ["#8d9299", 0.95, 0.3], rim: ["#8d9299", 0.95, 0.3], back: ["#8d9299", 0.95, 0.3], bracket: ["#9a9ea4", 0.9, 0.35],
+    shroud: ["#141517", false, 0.6], trim: ["#8d9299", true, 0.45], rim: ["#8d9299", true, 0.45], back: ["#8d9299", true, 0.45], bracket: ["#9a9ea4", true, 0.5],
     fins: "#232528", depth: 0.08, wall: 0.2, rimW: 0.026,
     fan: { blades: 7, blade: "#131416", ring: true, hub: "#131416", sweep: -0.7, fill: 0.9 },
     edge: "GEFORCE RTX", edgeColor: "#f4f6f8", edgeLit: 1.4, backText: "", flow: true,
   },
   generic: {
-    shroud: ["#2c2d31", 0.12, 0.58], trim: ["#62656b", 0.6, 0.4], rim: ["#38393e", 0.3, 0.5], back: ["#3a3b3f", 0.7, 0.45], bracket: ["#b9bcc0", 0.9, 0.35],
+    shroud: ["#232427", false, 0.62], trim: ["#62656b", false, 0.5], rim: ["#38393e", false, 0.6], back: ["#3a3b3f", false, 0.6], bracket: ["#b9bcc0", true, 0.5],
     fins: "#959ba2", depth: 0.32, wall: 0.45, rimW: 0.018,
     fan: { blades: 9, blade: "#1b1c1e", hub: "#1b1c1e", sweep: -0.55, fill: 0.8 },
     flow: false,
@@ -1139,7 +1166,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     P.add(backMat, setUV(plate, (x, _y, z) => [x / L, 1 - z / Hc]));
     if (d.flow) {
       // The vented end: a perforated sheet over the fins
-      const vent = new THREE.Mesh(new THREE.PlaneGeometry(w1 - w0, wz1 - wz0), kit.M(d.back[0], { metal: 0.75, rough: 0.45, alphaMap: slots(look, [Math.round((w1 - w0) * 30), Math.round((wz1 - wz0) * 14)]), side: THREE.DoubleSide }));
+      const vent = new THREE.Mesh(new THREE.PlaneGeometry(w1 - w0, wz1 - wz0), kit.M(d.back[0], { rough: d.back[2], alphaMap: slots(look, [Math.round((w1 - w0) * 30), Math.round((wz1 - wz0) * 14)]), side: THREE.DoubleSide }));
       vent.rotation.x = -Math.PI / 2;
       vent.position.set((w0 + w1) / 2, -0.011, (wz0 + wz1) / 2);
       card.add(vent);
@@ -1152,7 +1179,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   P.add(kit.M("#121314", { rough: 0.7 }), boxAt(0.015, pcbEnd, -bp - 0.016, -bp, -0.01, Hc - 0.05));
   const pitch = 0.01, f0 = 0.42, notch = f0 + 0.115;
   const fingers = [boxAt(f0, notch, -bp - 0.015, -bp - 0.001, -0.07, -0.01), boxAt(notch + 0.019, 1.31, -bp - 0.015, -bp - 0.001, -0.07, -0.01)];
-  const goldMat = kit.M("#ffffff", { metal: 0.6, rough: 0.35, map: fingerTex() });
+  const goldMat = kit.M("#ffffff", { metal: true, rough: 0.45, map: fingerTex() });
   for (const g of fingers) P.add(goldMat, setUV(g, (x, _y, z) => [(x - f0) / pitch, (z + 0.07) / 0.06]));
 
   // ---------- fin stack and heatpipes ----------
@@ -1161,7 +1188,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   // the eye, and the pointer, passing through the card between the fins.
   const finTop = -bp - 0.03, finBottom = -T + (fe ? 0.16 : 0.165);
   const fz0 = 0.04, fz1 = Hc - 0.04, pitchF = 0.019;
-  const finMat = kit.M(d.fins, { metal: fe ? 0.3 : 0.6, rough: 0.45, map: finStripes() });
+  const finMat = kit.M(d.fins, { metal: !fe, rough: 0.6, map: finStripes() });
   const finUV = (g: THREE.BufferGeometry) => setUV(g, (x) => [x / pitchF, 0.5]);
   if (fe) {
     // On a Founders Edition the far fan sits in the fins; they stop short of it.
@@ -1179,12 +1206,12 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     const zone0 = spineEnd + 0.16, zone1 = L - 0.36;
     const step = Math.min(0.12, (zone1 - zone0) / Math.max(1, nPipes - 1));
     const mid = (zone0 + zone1) / 2;
-    const pipeMat = fin(["#b8bcc1", 1, 0.3]);
+    const pipeMat = fin(["#8d9197", true, 0.6]);
     const pipeA = finTop - 0.02, pipeB = Math.max(finBottom + 0.02, finTop - 0.2);
     for (let i = 0; i < nPipes; i++) {
       const x = mid + (i - (nPipes - 1) / 2) * step;
       const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(x, pipeA, Hc - 0.16), new THREE.Vector3(x, pipeA, Hc - 0.06), new THREE.Vector3(x, (pipeA + pipeB) / 2, Hc - 0.035), new THREE.Vector3(x, pipeB, Hc - 0.06), new THREE.Vector3(x, pipeB, Hc - 0.16)], false, "centripetal");
-      P.add(pipeMat, new THREE.TubeGeometry(curve, 14, 0.028, 8, false));
+      P.add(pipeMat, new THREE.TubeGeometry(curve, 14, 0.02, 8, false));
     }
   }
 
@@ -1220,7 +1247,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     if (lip) {
       const t = -T + 0.002, b = -T + Math.min(0.05, wallH * 0.16);
       P.add(trimMat, faceUV(edgeSlab([[0.02, t], [spineEnd + 0.14, t], [spineEnd + 0.14 - (b - t) * 0.8, b], [0.02, b]], Hc - 0.03, 0.03, 0.006)));
-      P.add(trimMat, faceUV(edgeSlab([[L - 0.42 + (b - t) * 0.8, b], [L - 0.42, t], [L - 0.012, t], [L - 0.012, b]], Hc - 0.03, 0.03, 0.006)));
+      P.add(trimMat, faceUV(edgeSlab([[L - 0.42 + (b - t) * 0.8, b], [L - 0.42, t], [L - 0.011, t], [L - 0.011, b]], Hc - 0.03, 0.03, 0.006)));
     }
     P.add(shroudMat, setUV(edgeSlab([[0.05, lo], [L - 0.1, lo], [L - 0.16, -T + T * 0.34], [0.09, -T + T * 0.34]], 0.012, 0.03, 0.008), () => [0.002, 0.002]));
     P.add(shroudMat, setUV(endSlab(yz(cutRect(lo, d.flow ? -bp - 0.02 : -T + wallH, 0.05, Hc - 0.05, 0.02)), L - 0.032, 0.02, 0.006), () => [0.002, 0.002]));
@@ -1273,7 +1300,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
       screws.push(new THREE.Vector3(x0 + sx * 0.06, -T, Hc - 0.12), new THREE.Vector3(x0 + sx * 0.06, -T, 0.12));
     }
   } else if (look === "strix") {
-    const armor = fin(["#2b2d32", 0.45, 0.42], { roughMap: brushed([3, 1]) });
+    const armor = fin(["#2b2d32", false, 0.55], { roughMap: brushed([3, 1]) });
     wedges(0.21, 0.2, 0.04, trimMat, armor);
     // Armor along both long edges, between the wedges and the corner pieces: strips that fall away from a gunmetal rail
     // over the fans toward the edge, running on into the body's chamfer, so each edge reads as a sculpted bevel.
@@ -1293,7 +1320,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     card.add(lit);
   } else if (look === "ventus") {
     // Folded grey and black armor between the fans, and an angled grey plate at the far end that leans toward it
-    wedges(0.12, 0.2, 0.06, trimMat, fin(["#2a2b2f", 0.2, 0.5]));
+    wedges(0.12, 0.2, 0.06, trimMat, fin(["#2a2b2f", false, 0.6]));
     const e = centers[centers.length - 1] + hr + rimW + 0.015;
     if (L - 0.03 - e > 0.04) {
       const pts: [number, number][] = [[e + 0.03, 0.035], [L - 0.035, 0.035], [L - 0.035, Hc - 0.035], [e, Hc - 0.035]];
@@ -1367,7 +1394,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   if (screws.length) {
     const head = new THREE.CylinderGeometry(0.016, 0.017, 0.008, 6);
     const at = screws.map((p) => new THREE.Vector3(p.x, p.y < -0.1 ? -T + 0.004 : 0.002, p.z));
-    card.add(instanced(head, kit.M("#c9ccd1", { metal: 1, rough: 0.32 }), at));
+    card.add(instanced(head, kit.M("#c9ccd1", { metal: true, rough: 0.32 }), at));
   }
 
   P.into(card);
@@ -1447,13 +1474,13 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
   const at: THREE.Vector3[] = [];
   const pitch = 0.026;
   for (const tx of sp.towers) for (let z = sp.z0; z <= sp.z1; z += pitch) at.push(new THREE.Vector3(tx, 0, z));
-  g.add(instanced(fin, kit.M(sp.fin, { metal: 0.85, rough: 0.3 }), at));
+  g.add(instanced(fin, kit.M(sp.fin, { metal: true, rough: 0.3 }), at));
   // In the gaps between fins, the stack's shadowed inside: each fin's edge then stands out as a bright line against it.
-  const inside = kit.M("#2e3034", { metal: 0.5, rough: 0.72 });
+  const inside = kit.M("#2e3034", { rough: 0.72 });
   for (const tx of sp.towers) g.add(span(tx - sp.tw / 2 + 0.035, tx + sp.tw / 2 - 0.035, -sp.fw / 2 + 0.035, sp.fw / 2 - 0.035, sp.z0, sp.z1, inside, 0));
   // A slightly thicker top fin, cut like the rest and pressed from the same sheet: brushed across, with a stamped step round its
   // edge, and the maker's name pressed into it
-  const topMat = kit.M(sp.fin, { metal: 0.85, rough: 0.3, roughMap: brushed([1, 2]), map: topFinArt() });
+  const topMat = kit.M(sp.fin, { metal: true, rough: 0.3, roughMap: brushed([1, 2]), map: topFinArt() });
   const topGeo = new THREE.ExtrudeGeometry(finShape(sp.tw - 0.004, sp.fw - 0.004, sp.saw), { depth: 0.012, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 1 });
   setUV(topGeo, (x, y) => [x / sp.tw + 0.5, y / sp.fw + 0.5]);
   for (const tx of sp.towers) {
@@ -1462,7 +1489,7 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
     top.castShadow = true; top.receiveShadow = true;
     g.add(top);
     if (sp.logo) {
-      const name = decal(kit, sp.logo, Math.min(0.09, sp.tw * 0.18), { color: "#9a9ea4", weight: 700, metal: 0.8, rough: 0.45 });
+      const name = decal(kit, sp.logo, Math.min(0.09, sp.tw * 0.18), { color: "#80848a", weight: 700, rough: 0.6 });
       name.rotation.z = Math.PI / 2;
       name.position.set(tx, 0, sp.z1 + 0.0215);
       g.add(name);
@@ -1479,7 +1506,7 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
       new THREE.Vector3(tb - dx, yt, sp.z0 + 0.05), new THREE.Vector3(tb - dx, yt, sp.z1 + 0.03),
     ]);
   }
-  const pipeMat = kit.M(sp.tip, { metal: 1, rough: 0.42 });
+  const pipeMat = kit.M(sp.tip, { metal: true, rough: 0.42 });
   g.add(pipes(paths, 0.03, pipeMat, false));
   // Each pipe's end above the top fin: the fin's punched collar round it, the plated tube, and the crimped, domed cap
   // that seals it, so it reads as a sealed tube and not a bead.
@@ -1493,11 +1520,11 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
   g.add(capMesh);
   // Base: the nickel cold plate, the block the pipes are soldered into, its cover, and the mounting bar with its two
   // spring-loaded screws
-  const nickel = kit.M("#d0d3d7", { metal: 1, rough: 0.22 });
+  const nickel = kit.M("#d0d3d7", { metal: true, rough: 0.22 });
   g.add(cbox(0.44, 0.44, 0.05, 0.008, nickel, 0, 0, 0.045));
   g.add(cbox(0.4, 0.34, 0.06, 0.01, nickel, 0, 0, 0.1));
   g.add(cbox(0.34, 0.28, 0.025, 0.006, topMat, 0, 0, 0.1425));
-  const bar = kit.M("#b7babf", { metal: 0.9, rough: 0.35 });
+  const bar = kit.M("#b7babf", { metal: true, rough: 0.35 });
   g.add(cbox(0.9, 0.12, 0.03, 0.006, bar, 0, 0, 0.135));
   for (const sx of [-0.38, 0.38]) {
     const screw = turn([[0, 0.15], [0.022, 0.15], [0.022, 0.19], [0.032, 0.19], [0.034, 0.2], [0.03, 0.208], [0, 0.208]], 14, nickel);
@@ -1508,7 +1535,7 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
   // Shown alone, the fans lift clear of the fins.
   const fanW = sp.fanW ?? sp.fanSize, fanH = sp.fanH ?? sp.fanSize;
   const lift = sp.z1 + 0.1 - sp.fanZ + fanH / 2;
-  const clip = kit.M("#c5c8cc", { metal: 1, rough: 0.3 });
+  const clip = kit.M("#c5c8cc", { metal: true, rough: 0.3 });
   for (const fx of sp.fanAt) {
     // A fan and the wire clips holding it to the fins lift off together.
     const unit = new THREE.Group();
@@ -1544,25 +1571,18 @@ function fittingGeo(x: number, y0: number, y1: number, z: number, r: number) {
   return out;
 }
 
-/** A pump cap's printed face: a dark disc with a soft sheen, a fine ring and the maker's name. */
-function capFace(text: string) {
-  return canvasTex(`pump-face-${text}`, 256, 256, (g) => {
-    const grad = g.createRadialGradient(100, 90, 10, 128, 128, 128);
-    grad.addColorStop(0, "#26282c"); grad.addColorStop(1, "#0d0e10");
-    g.fillStyle = grad; g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = "rgba(200,204,210,0.25)"; g.lineWidth = 3; g.beginPath(); g.arc(128, 128, 104, 0, Math.PI * 2); g.stroke();
-    if (text) {
-      g.fillStyle = "#c9ccd1"; g.textAlign = "center"; g.textBaseline = "middle";
-      g.font = `700 ${Math.min(52, 330 / Math.max(3, text.length))}px Arial, Helvetica, sans-serif`;
-      g.fillText(text, 128, 130);
-    }
-  });
-}
+/** A pump cap's face: smooth dark plastic with a soft sheen across it and a fine printed ring. No words: Rig rarely knows whose pump it is. */
+const capFace = () => canvasTex("pump-face", 256, 256, (g) => {
+  const grad = g.createLinearGradient(40, 20, 216, 236);
+  grad.addColorStop(0, "#2b2d31"); grad.addColorStop(0.55, "#1a1b1e"); grad.addColorStop(1, "#141518");
+  g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = "rgba(200,204,210,0.16)"; g.lineWidth = 2; g.beginPath(); g.arc(128, 128, 96, 0, Math.PI * 2); g.stroke();
+});
 
 /** Arctic Liquid Freezer III pump head, in the board frame on the socket. */
 function lf3Pump(kit: Kit) {
   const g = new THREE.Group();
-  const body = kit.M("#1c1d20", { rough: 0.5, metal: 0.1 });
+  const body = kit.M("#1c1d20", { rough: 0.5 });
   // Rounded body with a chamfered top edge, on its cold plate
   const b = 0.02;
   const bodyGeo = new THREE.ExtrudeGeometry(roundRect(0.82 - 2 * b, 0.74 - 2 * b, 0.08), { depth: 0.4 - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 1, curveSegments: 6 });
@@ -1570,12 +1590,12 @@ function lf3Pump(kit: Kit) {
   const bm = new THREE.Mesh(bodyGeo, body);
   bm.castShadow = true; bm.receiveShadow = true;
   g.add(bm);
-  g.add(cbox(0.6, 0.56, 0.05, 0.008, kit.M("#b9bcc0", { metal: 0.9, rough: 0.35 }), 0.04, 0, 0.03));
+  g.add(cbox(0.6, 0.56, 0.05, 0.008, kit.M("#b9bcc0", { metal: true, rough: 0.35 }), 0.04, 0, 0.03));
   // Cover, set on the body with a bevel that catches the light, its vent for the small VRM fan, and the name
   const cb = 0.012;
   const coverGeo = new THREE.ExtrudeGeometry(roundRect(0.72 - 2 * cb, 0.62 - 2 * cb, 0.06), { depth: 0.03 - 2 * cb, bevelEnabled: true, bevelSize: cb, bevelThickness: cb, bevelSegments: 1, curveSegments: 6 });
   coverGeo.translate(0.04, 0, 0.44 + cb);
-  g.add(new THREE.Mesh(coverGeo, kit.M("#26272b", { rough: 0.3, metal: 0.3 })));
+  g.add(new THREE.Mesh(coverGeo, kit.M("#26272b", { rough: 0.3 })));
   const ventTex = canvasTex("lf3-vent", 256, 64, (c, _w, h) => {
     c.fillStyle = "#08090a";
     for (let i = 0; i < 9; i++) { c.beginPath(); c.roundRect(8 + i * 27.5, 8, 18, h - 16, 9); c.fill(); }
@@ -1587,49 +1607,50 @@ function lf3Pump(kit: Kit) {
   name.position.set(0.04, 0.1, 0.4705);
   g.add(name);
   // Hose fittings, pointing up out of the top edge
-  const fit = new THREE.Mesh(joined([-0.12, 0.12].map((dx) => fittingGeo(0.3 + dx, 0.36, 0.48, 0.3, 0.052))), kit.M("#141518", { rough: 0.35, metal: 0.5 }));
+  const fit = new THREE.Mesh(joined([-0.12, 0.12].map((dx) => fittingGeo(0.3 + dx, 0.36, 0.48, 0.3, 0.052))), kit.M("#141518", { rough: 0.35 }));
   fit.castShadow = true;
   g.add(fit);
   return { head: g, hoses: [-0.12, 0.12].map((dx) => new THREE.Vector3(0.3 + dx, 0.48, 0.3)) };
 }
 
 /**
- * A liquid cooler's pump block, in the board frame on the socket: a square cold plate under a round cap with a bevelled
- * top ring and the maker's name on its face, a ring inside the bevel lit in the PC's light, the bracket's arms and
- * thumb screws, and two hose fittings on a block on the side toward the top of the case.
+ * A liquid cooler's pump block, in the board frame on the socket: a round cap in black plastic with softly rounded
+ * edges and a plain dark face, a thin ring of the PC's light let into the edge of the face, the black bracket's arms and
+ * steel thumb screws round its foot, the edge of its copper plate under it, and two hose fittings on a block on the side
+ * toward the top of the case.
  */
 function pumpBlock(kit: Kit, c: CoolerShape) {
   const g = new THREE.Group();
-  const body = kit.M(c.color, { rough: 0.45, metal: 0.15 });
-  const steel = kit.M("#b9bcc0", { metal: 0.9, rough: 0.35 });
-  g.add(cbox(0.66, 0.66, 0.1, 0.012, steel, 0, 0, 0.05));
+  const body = kit.M(c.color, { rough: 0.55 });
+  g.add(cbox(0.5, 0.5, 0.04, 0.006, kit.M("#b06f45", { metal: true, rough: 0.5 }), 0, 0, 0.03));
   // Bracket arms across the corners, each held by a thumb screw
-  const bracket = kit.M("#2a2b2f", { metal: 0.6, rough: 0.45 });
+  const bracket = kit.M("#232427", { rough: 0.6 });
   for (const a of [Math.PI / 4, -Math.PI / 4]) {
-    const arm = cbox(0.8, 0.09, 0.03, 0.008, bracket, 0, 0, 0.115);
+    const arm = cbox(0.86, 0.11, 0.03, 0.008, bracket, 0, 0, 0.095);
     arm.rotation.z = a;
     g.add(arm);
   }
   const screws: THREE.BufferGeometry[] = [];
   for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-    const s = turned([[0, 0.13], [0.036, 0.13], [0.036, 0.165], [0.03, 0.172], [0, 0.172]], 10);
-    s.translate(sx * 0.27, sy * 0.27, 0);
+    const s = turned([[0, 0.11], [0.036, 0.11], [0.036, 0.15], [0.03, 0.157], [0, 0.157]], 14);
+    s.translate(sx * 0.272, sy * 0.272, 0);
     screws.push(s);
   }
-  g.add(new THREE.Mesh(joined(screws), steel));
-  // The round cap: a flared foot, the body, and a bevelled ring round the top
-  g.add(turn([[0, 0.1], [0.325, 0.1], [0.325, 0.125], [0.302, 0.15], [0.3, 0.41], [0, 0.41]], 48, body));
-  g.add(turn([[0.3, 0.41], [0.312, 0.422], [0.31, 0.438], [0.28, 0.466], [0.262, 0.466], [0.256, 0.458], [0, 0.458]], 48, kit.M("#3a3c41", { metal: 0.7, rough: 0.3, roughMap: brushed([4, 1]) })));
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.255, 40), kit.M("#ffffff", { map: capFace((c.model.split(" ")[0] ?? "").toUpperCase().slice(0, 8)), rough: 0.25, metal: 0.2 }));
-  face.position.z = 0.459;
+  g.add(new THREE.Mesh(joined(screws), kit.M("#8f9298", { metal: true, rough: 0.55 })));
+  // The cap, one moulding: a flared foot, the straight side, and a rounded edge that rolls over onto the face's rim
+  const r = 0.3, e = 0.05, z1 = 0.46;
+  const roll: [number, number][] = [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => { const a = (k * Math.PI) / 2; return [r - e + e * Math.cos(a), z1 - e + e * Math.sin(a)]; });
+  g.add(turn([[0, 0.05], [0.325, 0.05], [0.325, 0.125], [0.31, 0.15], [r, 0.165], ...roll, [0.242, z1], [0.238, z1 - 0.006], [0, z1 - 0.006]], 56, body));
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.232, 48), kit.M("#ffffff", { map: capFace(), rough: 0.35 }));
+  face.position.z = z1 - 0.004;
   g.add(face);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.259, 0.007, 6, 64), kit.M(kit.accent, { emissive: kit.accent, ei: 1.4, rough: 0.3 }));
-  ring.position.z = 0.46;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.236, 0.005, 6, 64), kit.M(kit.accent, { emissive: kit.accent, ei: 0.5, rough: 0.8 }));
+  ring.position.z = z1 - 0.004;
   g.add(ring);
   // Fittings on their block, pointing up toward the radiator
   g.add(cbox(0.36, 0.12, 0.16, 0.02, body, 0, 0.29, 0.3));
   const hoses: THREE.Vector3[] = [];
-  const fit = new THREE.Mesh(joined([-0.11, 0.11].map((dx) => fittingGeo(dx, 0.34, 0.38, 0.3, 0.048))), kit.M("#141518", { rough: 0.35, metal: 0.5 }));
+  const fit = new THREE.Mesh(joined([-0.11, 0.11].map((dx) => fittingGeo(dx, 0.34, 0.38, 0.3, 0.048))), kit.M("#141518", { rough: 0.35 }));
   fit.castShadow = true;
   g.add(fit);
   for (const dx of [-0.11, 0.11]) hoses.push(new THREE.Vector3(dx, 0.38, 0.3));
@@ -1727,14 +1748,15 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   // The core: tubes and folded fins, painted rather than built, between the side rails
   const coreLen = len - 0.4;
   const rep: [number, number] = [Math.round(coreLen / RAD_PITCH), Math.round(wid / RAD_PITCH)];
-  const core = withNormals(kit.M("#ffffff", { map: repeated(radColor(), rep), rough: 0.55, metal: 0.4 }), repeated(radNormal(), rep), 0.8);
-  g.add(span(-coreLen / 2, coreLen / 2, 0.004, top - 0.004, -wid / 2, wid / 2, core, 0));
+  const core = withNormals(kit.M("#ffffff", { map: repeated(radColor(), rep), rough: 0.55 }), repeated(radNormal(), rep), 0.3);
+  // Its ends run on into the tanks, past where the rails stop.
+  g.add(span(-coreLen / 2 - 0.01, coreLen / 2 + 0.01, 0.004, top - 0.004, -wid / 2, wid / 2, core, 0));
   // Side rails, in painted steel a shade lighter than the tanks and satin, so their edges catch the light: a wall down
   // each long side pressed with a channel along its middle, and a flange over the core, top and bottom, drilled for the
   // fan screws.
   const base = new THREE.Color(c.color);
-  const rail = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.32), { rough: 0.3, metal: 0.5 });
-  const channel = kit.M(base.clone().multiplyScalar(0.7), { rough: 0.55, metal: 0.3 });
+  const rail = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.03), { rough: 0.55 });
+  const channel = kit.M(base.clone().multiplyScalar(0.7), { rough: 0.55 });
   const fl = 0.115, ft = 0.012, ch0 = top * 0.34, ch1 = top * 0.66;
   for (const s of [-1, 1]) {
     const zo = s * (wid / 2 + ft / 2);
@@ -1766,11 +1788,11 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
     return d;
   }));
   g.add(new THREE.Mesh(placed(() => new THREE.CircleGeometry(0.016, 10)), kit.M("#030304", { rough: 0.9 })));
-  g.add(new THREE.Mesh(placed(() => new THREE.RingGeometry(0.016, 0.024, 10, 1)), kit.M("#6a6d73", { metal: 0.6, rough: 0.35 })));
+  g.add(new THREE.Mesh(placed(() => new THREE.RingGeometry(0.016, 0.024, 10, 1)), kit.M("#6a6d73", { rough: 0.35 })));
   // End tanks: moulded blocks, wider and taller than the core, with broad chamfers all round that catch the light, and a
   // dark seam where each one's cap meets it
   const tw = wid + 0.04, seam = kit.M("#0b0c0d", { rough: 0.8 });
-  const tank = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.16), { rough: 0.3, metal: 0.2 });
+  const tank = kit.M(base.clone(), { rough: 0.6 });
   for (const s of [-1, 1]) {
     const xo = s * len / 2;
     g.add(cbox(0.065, th, tw, 0.02, tank, xo - s * 0.0325, th / 2, 0));
@@ -1796,7 +1818,7 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
     one.translate(-len / 2, th * 0.55, dz);
     fitGeos.push(one);
   }
-  const fits = new THREE.Mesh(joined(fitGeos), kit.M("#18191c", { metal: 0.6, rough: 0.32 }));
+  const fits = new THREE.Mesh(joined(fitGeos), kit.M("#18191c", { rough: 0.32 }));
   fits.castShadow = true;
   g.add(fits);
   const fanLook: FanLook = arctic
@@ -1858,19 +1880,19 @@ export function sleevedHose(kit: Kit, path: THREE.Vector3[], r: number) {
     f.translate(p.x, p.y, p.z);
     fer.push(f);
   }
-  const ferrules = new THREE.Mesh(joined(fer), kit.M("#1d1e21", { metal: 0.55, rough: 0.35 }));
+  const ferrules = new THREE.Mesh(joined(fer), kit.M("#1d1e21", { rough: 0.35 }));
   ferrules.castShadow = true;
   g.add(ferrules);
   return g;
 }
 
 /** AMD Wraith Prism: a round shroud with a lit ring over a round heatsink. */
-function wraith(kit: Kit, h: number) {
+function wraith(kit: Kit, h: number, amd: boolean) {
   const g = new THREE.Group();
   const finAt: THREE.Vector3[] = [], rot: THREE.Euler[] = [];
   for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2; finAt.push(new THREE.Vector3(Math.cos(a) * 0.32, Math.sin(a) * 0.32, h * 0.33)); rot.push(new THREE.Euler(0, 0, a)); }
-  g.add(instanced(new THREE.BoxGeometry(0.3, 0.008, h * 0.5), kit.M("#b8bcc1", { metal: 0.85, rough: 0.4 }), finAt, rot));
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, h * 0.55, 24), kit.M("#c27a4a", { metal: 1, rough: 0.3 }));
+  g.add(instanced(new THREE.BoxGeometry(0.3, 0.008, h * 0.5), kit.M("#b8bcc1", { metal: true, rough: 0.4 }), finAt, rot));
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, h * 0.55, 24), kit.M("#c27a4a", { metal: true, rough: 0.3 }));
   core.rotation.x = Math.PI / 2; core.position.z = h * 0.3;
   g.add(core);
   // The shroud: a turned wall with a rolled lip at the top
@@ -1879,7 +1901,7 @@ function wraith(kit: Kit, h: number) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.025, 10, 96), kit.M("#ffffff", { map: rgbStrip(), emissive: "#ffffff", ei: 1.5, emap: true }));
   ring.position.z = h * 0.93;
   g.add(opensBy(ring, 0, 0, h * 0.75));
-  const f = makeFan(kit, 0.98, 0.2, { blades: 7, blade: "#2a2b2e", bladeOp: 0.85, hub: "#141416", sticker: { text: "AMD", bg: "#141416", color: "#e8e8e8" }, sweep: -0.7, fill: 0.85 });
+  const f = makeFan(kit, 0.98, 0.2, { blades: 7, blade: "#2a2b2e", bladeOp: 0.85, hub: "#141416", sticker: amd ? { text: "AMD", bg: "#141416", color: "#e8e8e8" } : undefined, sweep: -0.7, fill: 0.85 });
   f.position.z = h * 0.8;
   g.add(opensBy(f, 0, 0, h * 0.75));
   return g;
@@ -1899,7 +1921,7 @@ export function makeCooler(kit: Kit, c: CoolerShape, fallbackFan: FanLook, clear
     const pump = c.look === "lf3" ? lf3Pump(kit) : pumpBlock(kit, c);
     return { ...pump, radiator: makeRadiator(kit, c, fallbackFan) };
   }
-  if (c.kind === "low-profile") return { head: wraith(kit, h) };
+  if (c.kind === "low-profile") return { head: wraith(kit, h, /\bamd\b|wraith/i.test(c.model)) };
   if (c.look === "nh-d15") {
     return { head: towerCooler(kit, {
       towers: [-0.375, 0.375], tw: 0.5, fw: 1.5, z0: 0.36, z1: h - 0.08, fin: "#cdd1d6", tip: "#d6d8dc", saw: true, logo: "noctua",
@@ -1960,7 +1982,7 @@ export function makeRam(kit: Kit, m: MemoryShape) {
   // The art covers the board's bottom 9.6 mm; above that the board is under the heatspreader, so its top row repeats.
   pcbGeo.applyMatrix4(YZX);
   pcbGeo.translate(-0.004, 0, 0);
-  const pcb = new THREE.Mesh(pcbGeo, kit.M("#ffffff", { map: ramBoardArt(), rough: 0.5, metal: 0.25 }));
+  const pcb = new THREE.Mesh(pcbGeo, kit.M("#ffffff", { map: ramBoardArt(), rough: 0.5 }));
   pcb.castShadow = true;
   g.add(pcb);
 
@@ -1977,7 +1999,7 @@ export function makeRam(kit: Kit, m: MemoryShape) {
   };
   const shape = (p: [number, number][]) => new THREE.Shape(p.map(([y, z]) => new THREE.Vector2(y, z)));
   const color = look === "dominator" ? "#2b2d31" : m.color;
-  const spreader = kit.M(color, { metal: look === "generic" ? 0.2 : 0.7, rough: look === "dominator" ? 0.45 : 0.5, roughMap: look === "generic" ? undefined : brushed([1, 4]) });
+  const spreader = kit.M(color, { rough: look === "generic" ? 0.65 : 0.5, roughMap: look === "generic" ? undefined : brushed([1, 4]) });
   // Each plate is thinner than the old flat slab by what its raised panels add, so the stick keeps its outer size.
   const generic = look === "generic", gap = 0.008, plate = generic ? 0.026 : 0.023, c = generic ? 0.004 : 0.008;
   const face = gap + plate;
@@ -2028,12 +2050,12 @@ export function makeRam(kit: Kit, m: MemoryShape) {
   join(sides, spreader);
   if (panels.length) {
     // The panels take a finer, lighter finish than the plate, so their chamfers read as separate planes
-    join(panels, look === "dominator" ? kit.M("#3b3e43", { metal: 0.8, rough: 0.38, roughMap: brushed([1, 6]) }) : kit.M("#36383d", { metal: 0.7, rough: 0.46, roughMap: brushed([1, 4]) }));
+    join(panels, look === "dominator" ? kit.M("#3b3e43", { rough: 0.5, roughMap: brushed([1, 6]) }) : kit.M("#36383d", { rough: 0.5, roughMap: brushed([1, 4]) }));
   }
   if (look === "dominator") {
     // Brushed aluminium: the stepped band with fine ribs along it, and the top bar over both plates, its ends cut at an
     // angle, framing the light. Grain and ribs run along the stick, so its whole length catches the light.
-    const silver = kit.M("#aeb3b9", { metal: 0.9, rough: 0.42, roughMap: brushed([1, 8]), bump: ramRibs(), bumpScale: 0.8, envI: 0.45 });
+    const silver = kit.M("#aeb3b9", { metal: true, rough: 0.42, roughMap: brushed([1, 8]), bump: ramRibs(), bumpScale: 0.8, envI: 0.45 });
     const rail = shape([[y0, H - 0.042], [y1, H - 0.042], [y1, H - 0.028], [y1 - 0.03, H], [y0 + 0.03, H], [y0, H - 0.028]]);
     const crown = plate + 0.0085;
     for (const side of [-1, 1]) bright.push(pressed(rail, crown, 0.008).translate(side > 0 ? gap : -gap - crown, 0, 0));

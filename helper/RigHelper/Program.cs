@@ -53,6 +53,8 @@ public static class Program
                 ("events", new JsonObject { ["sinceMs"] = weekAgo }), ("processes", new JsonObject { ["top"] = 8 }),
                 // Answers at once with the last scan (none yet on a fresh runner) and starts one in the background.
                 ("storage", null),
+                // The Devices tab's read, with the speakers and microphones and the printers, for the record.
+                ("devices", null),
             };
             foreach (var (m, p) in calls)
             {
@@ -66,6 +68,8 @@ public static class Program
             problems.AddRange(DiskList.SelfChecks());
             problems.AddRange(StorageMode.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
+            problems.AddRange(GpuScheduling.SelfChecks());
+            problems.AddRange(Nvml.SelfChecks());
             problems.AddRange(Smart.SelfChecks());
             problems.AddRange(Boots.SelfChecks());
             try { all["boots"] = Json.From(Boots.ReadNow()); } catch (Exception e) { all["boots"] = new JsonObject { ["error"] = e.ToString() }; }
@@ -81,6 +85,10 @@ public static class Program
             problems.AddRange(Security.SelfChecks());
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
+            problems.AddRange(AppUpdateStep.SelfChecks());
+            problems.AddRange(DevSetup.SelfChecks());
+            problems.AddRange(FolderAccessStep.SelfChecks());
+            problems.AddRange(Space.SelfChecks());
             problems.AddRange(MoveFolderStep.SelfChecks());
             all["moveFolder"] = MoveFolderStep.WholeNote;
             problems.AddRange(WindowsUpdateStep.SelfChecks());
@@ -92,6 +100,30 @@ public static class Program
             problems.AddRange(bootProblems);
             problems.AddRange(RestorePointStep.SelfChecks());
             problems.AddRange(DriveCareStep.SelfChecks());
+            problems.AddRange(Checkup.SelfChecks());
+            problems.AddRange(Minidump.SelfChecks());
+            try { var c = Checkup.Read(null); all["checkup"] = new JsonObject { ["parts"] = new JsonArray(c.Select(kv => (JsonNode)$"{kv.Key}: {(kv.Value is JsonArray a ? a.Count.ToString() : kv.Value is JsonValue ? "read" : "object")}").ToArray()), ["defender"] = c["defender"]?.DeepClone() }; }
+            catch (Exception e) { all["checkup"] = new JsonObject { ["error"] = e.ToString() }; }
+            try { all["minidumps"] = Minidump.OnThisPc(problems); } catch (Exception e) { all["minidumps"] = new JsonObject { ["error"] = e.ToString() }; }
+            problems.AddRange(DisplayStep.SelfChecks());
+            problems.AddRange(InputStep.SelfChecks());
+            problems.AddRange(DirectxStep.SelfChecks());
+            problems.AddRange(Audio.SelfChecks());
+            problems.AddRange(BluetoothForgetStep.SelfChecks());
+            problems.AddRange(Printers.SelfChecks());
+            problems.AddRange(Power.SelfChecks());
+            problems.AddRange(Backup.SelfChecks());
+            try { all["power"] = Power.Read(); } catch (Exception e) { all["power"] = new JsonObject { ["error"] = e.ToString() }; }
+            problems.AddRange(NetFixStep.SelfChecks());
+            problems.AddRange(Running.SelfChecks());
+            problems.AddRange(AppProcessStep.SelfChecks());
+            problems.AddRange(DownloadStep.SelfChecks());
+            var (installerChecks, installerProblems) = InstallerSelfTest.Run();
+            all["installers"] = installerChecks;
+            problems.AddRange(installerProblems);
+            // The app asks this over the pipe as it starts, for its notice when Windows is still set to start in Safe Mode.
+            try { if (h.Handle("safeMode.state", null) is not JsonObject { } safe || safe["now"] == null) problems.Add("safeMode.state didn't answer over the pipe"); }
+            catch (Exception e) { problems.Add($"safeMode.state over the pipe: {e.Message}"); }
             problems.AddRange(NetworkCheck.SelfChecks(all));
             // Test my PC: a small drive test and a few seconds of load, before the checks that count on timing.
             var (testChecks, testProblems) = PcTest.SelfTest();
@@ -119,6 +151,8 @@ public static class Program
             // The general command runner last: it runs PowerShell many times, and the checks above count on timing.
             var (commandChecks, commandProblems) = CommandSelfTest.Run();
             all["commands"] = commandChecks;
+            // How long looking at a window takes (ScreenSelfTest.SeeBench), for the record; it fails nothing.
+            all["screen"] = new JsonObject { ["bench"] = ScreenSelfTest.Bench.DeepClone() };
             problems.AddRange(commandProblems);
             // Protections that come back on by themselves, through a service installed for the test.
             var (revertChecks, revertProblems) = RevertSelfTest.Run();
@@ -172,6 +206,9 @@ public static class Program
         return await Serve(pipe, parent, null);
     }
 
+    /// What the app asks for by itself while nobody does anything.
+    static readonly HashSet<string> Regular = new(StringComparer.Ordinal) { "hello", "snapshot", "facts", "fix.read", "inventory", "events", "processes", "storage" };
+
     /// Connects to the Rig app's pipe and answers its calls until the app closes. Started by the app (through Windows'
     /// prompt, or limited) the app's process id is enough; started by the task, `appExe` is the Rig.exe the installer
     /// named, and the app must be that program, running as this account.
@@ -196,6 +233,7 @@ public static class Program
 
         using var hw = new Sensors();
         var rig = new Handler(hw, parent);
+        long worked = Environment.TickCount64;
         var reader = new StreamReader(client, new UTF8Encoding(false));
         var writer = new StreamWriter(client, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
 
@@ -207,24 +245,65 @@ public static class Program
                 if (line == null) break;
                 JsonNode? id = null;
                 JsonObject reply;
+                string called = "";
                 try
                 {
                     var req = JsonNode.Parse(line)!.AsObject();
                     id = req["id"]?.DeepClone();
-                    string method = req["method"]?.GetValue<string>() ?? "";
-                    JsonNode? result = rig.Handle(method, req["params"]);
+                    called = req["method"]?.GetValue<string>() ?? "";
+                    JsonNode? result = rig.Handle(called, req["params"]);
                     reply = new JsonObject { ["id"] = id, ["result"] = result };
                 }
                 catch (Exception e)
                 {
                     reply = new JsonObject { ["id"] = id, ["error"] = new JsonObject { ["message"] = e is RigException ? e.Message : $"Rig's helper hit a problem: {e.Message}" } };
                 }
+                // Only a fresh helper can read a card whose driver was updated while this one ran (Sensors.cs). The app starts it
+                // again on its next call. Never when that would bring up Windows' prompt (only the task starts one without it),
+                // nor within five minutes of anything but the regular readings (a card may be open), nor while a test or a
+                // Windows Update install runs. Its last answer says it's leaving, so the app starts the next one and no call fails.
+                bool regular = Regular.Contains(called);
+                if (!regular) worked = Environment.TickCount64;
+                bool leaving = regular && hw.NeedsFreshStart && appExe != null && Environment.TickCount64 - worked > 300_000 && !PcTest.Busy && !WindowsUpdateStep.Working;
+                if (leaving) reply["leaving"] = true;
                 await writer.WriteLineAsync(reply.ToJsonString(Json.Options));
+                if (leaving) break;
             }
         }
         catch (OperationCanceledException) { }
         catch (IOException) { }
         return 0;
+    }
+
+    /// Waiting for a card to read again after its driver changed: on a PC with one chip, and beside a chip built into the processor.
+    static IEnumerable<string> CardChecks()
+    {
+        static SensorDto T(string chip, double? v) => new($"/{chip}/temperature/0", "gpu", "A chip", "temperature", "GPU Core", v, null, null);
+        var one = new CardTemps();
+        one.Saw([T("gpu-nvidia/0", null)]);
+        one.DriverChanged();
+        if (one.Any || one.Missing) yield return "a card with no reading before its first driver was waited for";
+        one.Saw([T("gpu-nvidia/0", 40)]);
+        one.DriverChanged();
+        if (!one.Missing) yield return "a card that stopped reading after its driver changed wasn't missed";
+        // The old driver out, then the new one in.
+        one.DriverChanged();
+        if (!one.Missing) yield return "a card was forgotten when its driver changed twice";
+        one.Saw([T("gpu-nvidia/0", 41)]);
+        if (one.Missing) yield return "a card that reads again was still missed";
+        var two = new CardTemps();
+        two.Saw([T("gpu-amd/0", 45), T("gpu-nvidia/0", 50)]);
+        two.DriverChanged();
+        two.Saw([T("gpu-amd/0", 45), T("gpu-nvidia/0", null)]);
+        if (!two.Missing) yield return "a processor's own graphics stood in for the card that stopped reading";
+        two.Saw([T("gpu-nvidia/0", 50)]);
+        two.Saw([T("gpu-amd/0", 45), T("gpu-nvidia/0", 0)]);
+        if (two.Missing) yield return "a laptop's card that went back to sleep was missed";
+        var pair = new CardTemps();
+        pair.Saw([T("gpu-amd/0", 45), T("gpu-amd/1", 60)]);
+        pair.DriverChanged();
+        pair.Saw([T("gpu-amd/0", 45)]);
+        if (!pair.Missing) yield return "one of two chips by the same maker stood in for the other";
     }
 
     /// What the self-test holds the read-only log calls to: bounded lists, sane values, nothing older than asked for.
@@ -261,8 +340,16 @@ public static class Program
             yield return "reading the graphics chip from a counter is off";
         if (Processes.GpuPid("pid_1234_luid_0x00000000_0x0000D1B5_phys_0_eng_0_engtype_3D") != 1234 || Processes.GpuPid("pid__x") != -1 || Processes.GpuPid("luid_1_engtype_3D") != -1 || Processes.GpuPid("pid_99999999999_x") != -1)
             yield return "reading the process id from a graphics counter is off";
+        // A graphics driver put in while Rig is open counts once, and only once Windows has finished writing it.
+        var looks = new Queue<string?>(["a", "a", "b", null, "c", "c", "c", "a", "a"]);
+        foreach (string problem in CardChecks()) yield return problem;
+        var driverWatch = new GraphicsWatch(looks.Dequeue);
+        string changes = string.Concat(Enumerable.Range(0, 9).Select(_ => driverWatch.Changed() ? "1" : "0"));
+        if (changes != "000001001" || driverWatch.Known != "a") yield return $"a graphics driver change was noticed as {changes}";
+        if (GraphicsWatch.Drivers() is string drivers && drivers != GraphicsWatch.Drivers()) yield return "the graphics drivers read differently twice in a row";
         if (EventLogs.Clean("a\r\n  b\tc", 4) != "a b ") yield return "event message clean-up is off";
-        if (EventLogs.Queries(DateTime.UnixEpoch).Count() != 7) yield return "event queries are off";
+        if (EventLogs.Queries(DateTime.UnixEpoch).Count() != 10) yield return "event queries are off";
+        if (EventLogs.Queries(DateTime.UnixEpoch).Sum(q => q.cap) > EventLogs.MaxEvents) yield return "an event a query read can be left out after it";
         foreach (var p in RecorderChecks()) yield return p;
         foreach (var p in ProbeChecks()) yield return p;
         foreach (var p in Steps.SelfChecks()) yield return p;
@@ -510,6 +597,9 @@ public class Handler(Sensors hw, int? appPid = null)
     /// Reads of HKCU go to the hive of the account the Rig app runs as, which isn't this process's own when someone else typed the admin password.
     readonly string? owner = appPid is int pid ? Native.ProcessUserSid(pid) : null;
 
+    /// The endpoint a sound test names: a speaker's or microphone's id, checked again where it's used.
+    static string Endpoint(JsonNode? p) => p?["endpoint"] is JsonValue v && v.TryGetValue(out string? id) && Audio.FlowOf(id) != null ? id : throw new RigException("That isn't a speaker's or microphone's id.");
+
     public static JsonNode? Hello() => Json.From(new { version = typeof(Handler).Assembly.GetName().Version?.ToString() ?? "0", elevated = Native.IsAdmin(), driver = Sensors.Driver() });
 
     public JsonNode? Handle(string method, JsonNode? p) => method switch
@@ -520,11 +610,14 @@ public class Handler(Sensors hw, int? appPid = null)
         "snapshot" => Json.From(hw.Snapshot()),
         "events" => Json.From(EventLogs.Read((long)Json.Num(p?["sinceMs"], 0), (int)Json.Num(p?["max"], EventLogs.MaxEvents))),
         "processes" => Json.From(Processes.Top((int)Json.Num(p?["top"], 8))),
+        "running" => Json.From(Running.Read()),
         "storage" => StorageScan.Read(p?["fresh"] is JsonValue fresh && fresh.TryGetValue(out bool f) && f),
         "cleanup.sizes" => Cleanup.Sizes(owner),
         "network" => NetworkCheck.Read(p?["start"] is JsonValue start && start.TryGetValue(out bool s) && s),
         "updates" => WindowsUpdates.Read(p?["start"] is JsonValue go && go.TryGetValue(out bool g) && g, p?["online"] is JsonValue on && on.TryGetValue(out bool o) && o),
-        "devices" => Json.From(Devices.Read()),
+        "devices" => Json.From(Devices.Read(owner)),
+        "audio.play" => Audio.Play(Endpoint(p)),
+        "audio.listen" => Audio.Listen(Endpoint(p)),
         "test.start" => PcTest.Start(p),
         "test.state" => PcTest.State(),
         "test.stop" => PcTest.Stop(),
@@ -535,7 +628,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "recorder.record" => RecordAsk.Edit(p),
         "read" => Reads.Read(p?["read"] as JsonObject, owner, commands.Value.WorkerRead),
         "protection.reverts" => Protections.Reverts(),
-        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "firmware.after" or "step.drift" or "step.folders" => commands.Value.Handle(method, p),
+        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "read.admin.preview" or "read.admin.run" or "screen.look" or "screen.classify" or "screen.act" or "screen.windows" or "screen.shot" or "screen.tree" or "screen.open" or "firmware.after" or "step.drift" or "step.folders" or "step.checkup" or "step.crashes" or "step.displays" or "step.input" or "step.keep" or "step.space" or "step.dupes" or "step.power" or "safeMode.state" or "step.appUpdates" or "step.devSetup" => commands.Value.Handle(method, p),
         _ => throw new RigException($"Rig's helper doesn't know \"{method}\"."),
     };
 }

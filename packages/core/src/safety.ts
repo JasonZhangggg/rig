@@ -8,7 +8,9 @@ import type { Finding } from "./diagnose";
 import type { PC } from "./model";
 import { machineWord } from "./machineWord";
 import type { RecoveryFacts } from "./recovery";
-import type { UpdateList } from "./windowsUpdate";
+import { dayWords as dateWords, pausedUntil, type UpdateList, waitingNow } from "./windowsUpdate";
+import { backupView, type FileHistoryFacts, type SystemImage } from "./backups";
+import { dayAgo, lastScanAt } from "./checkup";
 
 /** One antivirus Windows Security Center knows about. `upToDate` is missing when Security Center didn't say. */
 export interface AntivirusProduct { name: string; enabled: boolean; upToDate?: boolean }
@@ -24,6 +26,8 @@ export interface DefenderStatus {
   signatureUpdatedAt?: number;
   /** When its last quick scan finished, in milliseconds. Missing from older helpers. */
   quickScanAt?: number;
+  /** When its last full scan finished, in milliseconds. Missing from older helpers, or when it never ran one. */
+  fullScanAt?: number;
   /** "Normal" when it's the antivirus in charge; "Passive Mode" and the like when another one is. */
   mode?: string;
 }
@@ -52,6 +56,10 @@ export interface BackupStatus {
   fileHistoryAt?: number;
   /** The folders OneDrive keeps a copy of ("Desktop", "Documents", "Pictures"). Empty: none. Missing: couldn't be read. */
   oneDrive?: string[];
+  /** File History's own state and drive, read as the person (backups.ts). Missing: couldn't be read, or an older helper. */
+  fileHistory?: FileHistoryFacts;
+  /** System images Windows Backup and Restore made, newest per drive. Empty: none found. Missing: not read. */
+  images?: SystemImage[];
 }
 
 /**
@@ -72,8 +80,8 @@ export interface SecurityFacts {
 }
 
 export type SafetyId = "updates" | "antivirus" | "firewall" | "backup";
-/** ok: read and fine. look: something needs a look. none: read, and there's nothing set up. unknown: not read. */
-export type SafetyState = "ok" | "look" | "none" | "unknown";
+/** ok: read and fine. look: something needs a look. part: set up, but it doesn't cover everything. none: read, and there's nothing set up. unknown: not read. */
+export type SafetyState = "ok" | "look" | "part" | "none" | "unknown";
 
 export interface SafetyRow {
   id: SafetyId;
@@ -140,11 +148,14 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
       },
     };
   }
+  // What the Windows Update list lower on the tab says, in the same words.
+  const paused = pausedUntil(u.list, now), waiting = u.list ? waitingNow(u.list) : [];
+  const more = waiting.length ? `${waiting.length} update${waiting.length === 1 ? "" : "s"} waiting` : "";
   if (last != null && last >= UPDATE_LOOK_DAYS) {
     return {
-      state: "look", chip: `${last} days`, line: lastLine,
-      why: `Windows usually installs an update at least once a month. The last one here was ${last} days ago, so updates may be paused or failing.`,
-      steps: "Open Settings, Windows Update, and choose Check for updates. If updates are paused, choose Resume updates.",
+      state: "look", chip: `${last} days`, line: [lastLine, paused ? `paused until ${dateWords(paused, now)}` : "", more].filter(Boolean).join(", "),
+      why: `Windows usually installs an update at least once a month. The last one here was ${last} days ago${paused ? `, and updates are paused until ${dateWords(paused, now)}` : ", so updates may be paused or failing"}.`,
+      steps: `Open Settings, Windows Update, and choose ${paused ? "Resume updates" : "Check for updates. If updates are paused, choose Resume updates"}.`,
       action: "Ask what to do", ask: `Windows hasn't installed an update on my ${w} in ${last} days. How do I get it updating again?`,
       finding: {
         id: "update-old", weight: 15, severity: "warn", part: "windows", confidence: "sure", evidence: [`Last update installed ${last} days ago`],
@@ -153,10 +164,21 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
       },
     };
   }
-  const pending = u.restartPending ? ", restart to finish it" : "";
+  if (paused) {
+    return {
+      state: "look", chip: "Paused", line: [`Paused until ${dateWords(paused, now)}`, more].filter(Boolean).join(", "),
+      why: "Windows installs nothing until then, security fixes included.",
+      steps: "To get them now, open Settings, Windows Update, and choose Resume updates.",
+      action, ask: `Windows updates are paused on my ${w} until ${dateWords(paused, now)}. Should I resume them now?`,
+    };
+  }
+  const security = waiting.filter((x) => x.kind === "security").length;
+  const restart = u.restartPending ? "One restart finishes an update. Restart when it suits you." : "";
+  const left = !more ? "" : security ? `${security === 1 ? "A security update is" : `${security} security updates are`} waiting. Windows installs ${security === 1 ? "it" : "them"} by itself, or you can start ${security === 1 ? "it" : "them"} now in Windows Update.`
+    : waiting.length === 1 ? "The update waiting isn't a security one." : "None of the updates waiting is a security one.";
   return {
-    state: last != null ? "ok" : "unknown", line: `${lastLine}${pending}`,
-    why: u.restartPending ? "Windows is up to date apart from one restart to finish an update. Restart when it suits you." : "Windows installs updates by itself. Rig checks that they keep coming.",
+    state: last != null ? "ok" : "unknown", line: [lastLine, u.restartPending ? "restart to finish it" : "", more].filter(Boolean).join(", "),
+    why: restart && !left && u.list ? "Windows is up to date apart from one restart to finish an update. Restart when it suits you." : [restart, left].filter(Boolean).join(" ") || "Windows installs updates by itself. Rig checks that they keep coming.",
     action, ask: `Is my ${w} up to date with Windows updates?`,
   };
 }
@@ -204,7 +226,8 @@ function antivirus(products: AntivirusProduct[] | undefined, d: DefenderStatus |
         },
       };
     }
-    const scan = defenderWhen(d?.quickScanAt, d?.quickScanAgeDays, now);
+    const scanned = d && lastScanAt(d);
+    const scan = scanned != null ? dayAgo(scanned, now) : defenderWhen(undefined, d?.quickScanAgeDays, now);
     return {
       state: "ok", line: updated ? `Microsoft Defender, on, updated ${updated}` : "Microsoft Defender, on",
       why: `Defender checks files as you open them${scan ? `, and last scanned the ${w} ${scan}` : ""}.`,
@@ -262,29 +285,24 @@ function firewall(f: FirewallStatus | undefined, w: string): Check {
   };
 }
 
-function backup(b: BackupStatus | undefined, now: number): Check {
+/** The backup row says what the backup card lower on the tab does: both come from backupView. */
+function backup(s: SecurityFacts | undefined, now: number): Check {
+  const v = backupView(s, now);
   const action = "Ask about backup";
-  if (!b || (b.oneDrive == null && b.fileHistoryAt == null)) {
-    return { state: "unknown", line: "Rig couldn't tell", why: "Rig looks for File History and OneDrive's folder backup, and couldn't read either.", action, ask: "What's the easiest way to back up my files on Windows?" };
+  if (v.verdict === "unknown") {
+    return { state: "unknown", line: v.kept || "Rig couldn't tell", why: v.line, action, ask: "What's the easiest way to back up my files on Windows?" };
   }
-  const parts: string[] = [];
-  if (b.oneDrive?.length) parts.push(`OneDrive keeps ${list(b.oneDrive)}`);
-  if (b.fileHistoryAt != null) parts.push(`File History copied ${dayWords(b.fileHistoryAt, now)}`);
-  if (parts.length) {
-    return { state: "ok", line: parts.join(", and "), why: "A copy of your files lives somewhere else, so a failed drive doesn't take them with it.", action, ask: "Is my backup enough if my drive fails?" };
+  if (v.verdict === "not") {
+    return { state: "none", line: v.kept || "No File History or OneDrive folder backup", why: `${v.kept ? v.line.replace(`${v.kept}. `, "") : v.line} Another backup app may still be keeping a copy.`, action, ask: "What's the easiest way to back up my files on Windows?" };
   }
-  return {
-    state: "none", line: "No File History or OneDrive folder backup",
-    why: "Rig didn't see File History or OneDrive keeping a copy of your folders. Another backup app may still be doing it.",
-    action, ask: "What's the easiest way to back up my files on Windows?",
-  };
+  return { state: v.verdict === "backedUp" ? "ok" : "part", line: v.kept, why: v.line, action, ask: "Is my backup enough if my drive fails?" };
 }
 
 const TITLES: Record<SafetyId, string> = { updates: "Windows updates", antivirus: "Virus protection", firewall: "Firewall", backup: "Backup" };
 
 function checks(s: SecurityFacts | undefined, now: number, kind?: PC["kind"]): [SafetyId, Check][] {
   const w = machineWord(kind);
-  return [["updates", updates(s?.updates, now, w)], ["antivirus", antivirus(s?.antivirus, s?.defender, w, now)], ["firewall", firewall(s?.firewall, w)], ["backup", backup(s?.backup, now)]];
+  return [["updates", updates(s?.updates, now, w)], ["antivirus", antivirus(s?.antivirus, s?.defender, w, now)], ["firewall", firewall(s?.firewall, w)], ["backup", backup(s, now)]];
 }
 
 /** The four rows, in order. With nothing read, all four say so. */

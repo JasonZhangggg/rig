@@ -46,7 +46,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
  * Opens the card on My PC. picked: the demo's owner told Rig it's MSI's Ventus. detected: Windows' ids name it.
  * unknown: neither, so Rig asks which card it is first. An RX 6700 XT from XFX that Windows doesn't name the model of.
  */
-async function openCard(how: "picked" | "detected" | "unknown" | "xfx" | "fe" = "picked") {
+async function openCard(how: "picked" | "detected" | "unknown" | "xfx" | "fe" = "picked", limits?: object) {
   location.hash = "pc";
   const client = new DemoClient();
   const atlas = (client as unknown as DemoPCs).pcs["demo-atlas"];
@@ -54,7 +54,7 @@ async function openCard(how: "picked" | "detected" | "unknown" | "xfx" | "fe" = 
   if (how === "detected") Object.assign(atlas.inv.gpus[0], { subsysVendor: "1462", subsysId: "0001" });
   // NVIDIA's own RTX 3070: Windows' subsystem vendor is NVIDIA itself, 10DE.
   if (how === "fe") {
-    Object.assign(atlas.inv.gpus[0], { name: "NVIDIA GeForce RTX 3070", subsysVendor: "10DE", subsysId: "146B" });
+    Object.assign(atlas.inv.gpus[0], { name: "NVIDIA GeForce RTX 3070", subsysVendor: "10DE", subsysId: "146B", ...(limits && { limits }) });
     atlas.inv.displays.forEach((d) => { d.gpu = "NVIDIA GeForce RTX 3070"; });
   }
   if (how === "xfx") {
@@ -104,7 +104,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     const model = document.querySelector(".gp-model")!;
     expect(within(model as HTMLElement).getByText("MSI RTX 4070 SUPER Ventus 2X OC")).toBeTruthy();
     expect(within(model as HTMLElement).getByText("You picked it")).toBeTruthy();
-    expect(within(model as HTMLElement).getByRole("button", { name: "Change" })).toBeTruthy();
+    expect(within(model as HTMLElement).getByRole("button", { name: "Change…" })).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Ports" }));
     expect(within(group("Power")).getByText("1 plug")).toBeTruthy();
     expect(within(group("Power")).getByText("From the power supply. The card won't start without it. Push the 16-pin plug in until it clicks and no gap shows.")).toBeTruthy();
@@ -116,7 +116,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(within(group("HDMI")).getByText("1 of 1 in use")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     expect(screen.getByText("Windows names it")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change…" })).toBeNull();
   });
 
   it("asks once which card it is, and shows no outputs or plugs after \"I'm not sure\", only the screens and the plugs such cards come with", async () => {
@@ -145,7 +145,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     const { rename } = await openCard("unknown");
     fireEvent.click(within(await screen.findByRole("dialog", {}, { timeout: 5000 })).getByRole("button", { name: "I'm not sure" }));
     await openPorts();
-    fireEvent.click(screen.getByRole("button", { name: "Pick your card" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pick your card…" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^ASUS TUF RTX 4070 SUPER OC/ }));
     expect(rename).toHaveBeenLastCalledWith("demo-atlas", { picks: { gpu: "asus-tuf-4070s-oc" } });
     expect(await screen.findByRole("heading", { name: "HDMI (2)" })).toBeTruthy();
@@ -192,7 +192,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(within(hdmi).queryByRole("button", { name: /^Run at/ })).toBeNull();
     expect(within(hdmi).getByRole("button", { name: /^HDMI: in use/ }).classList.contains("is-slow")).toBe(false);
     // Nothing changes until the change is approved.
-    fireEvent.click(within(dp).getByRole("button", { name: "Run at 165 Hz" }));
+    fireEvent.click(within(dp).getByRole("button", { name: "Run at 165 Hz…" }));
     fireEvent.click(await screen.findByRole("button", { name: "Apply" }, { timeout: 5000 }));
     await waitFor(() => expect(screenLine(group("DisplayPort (3)"), "LG 27GP850")).toBe("2560 × 1440 at 165 Hz"), { timeout: 5000 });
     expect(within(group("DisplayPort (3)")).queryByRole("button", { name: /^Run at/ })).toBeNull();
@@ -207,6 +207,12 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(document.querySelector(".board-tip-pin")?.textContent).toBe("Power pin (+12V or ground)");
     act(() => card.point!(null));
     expect(document.querySelector(".board-tip")).toBeNull();
+  });
+
+  // A card set to 231 W in place of its own 220 W: nothing in Rig said so.
+  it("says when the card's power limit was changed, beside what it draws", async () => {
+    await openCard("fe", { maxC: 93, slowdownC: 95, powerW: 231, defaultPowerW: 220 });
+    expect(group("Now").textContent).toContain("Power limit 231 W, raised from 220 W. Someone set it higher than the card comes with");
   });
 
   it("puts Reset view back to the whole card", async () => {
@@ -244,7 +250,10 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     const model = document.querySelector(".gp-model") as HTMLElement;
     expect(within(model).getByText("NVIDIA RTX 3070 Founders Edition")).toBeTruthy();
-    expect(within(model).getByText("Windows names it")).toBeTruthy();
+    // Windows gives only the maker's number, so the model is said as the guess it is.
+    expect(within(model).getByText("Likely model")).toBeTruthy();
+    expect(within(model).getByText("Rig's guess. Windows says NVIDIA made it, but not which model.")).toBeTruthy();
+    expect(within(model).queryByText("Windows names it")).toBeNull();
   });
 
   it("speaks of the card's fans, since its driver gives one speed for all of them", async () => {

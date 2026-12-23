@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, recorded, summarise, type HistoryPoint, type PC, type PCEvent, type Recording, type RecordingInfo, type RecordingSummary } from "@rig/core";
+import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, mainDriveSensor, recorded, summarise, type HistoryPoint, type PC, type Recording, type RecordingInfo, type RecordingSummary, HOT_MARGIN, runsHot, type Limits } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
-import { useActions, useData, useHistory, useMachineWord, useStillPC, useTemp, useTempText, useUI } from "../../state";
+import { useActions, useAppSelector, useData, useMachineWord, useStillPC, useTemp, useTempText, useUI } from "../../state";
+import { useHistory } from "../../reads";
+import { useEvents } from "../Logs";
 import { CaughtChart, CaughtChecks, CaughtLead, CaughtTodo } from "./Caught";
 import { backTo, CustomLogDetail } from "./CustomLog";
 import { Rows } from "../../components/Rows";
@@ -42,18 +44,13 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   }, [client, pc.id, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const limits = limitsOf(pc);
-  const sum = useMemo(() => (rec ? summarise(rec, limits) : null), [rec, limits.cpu, limits.gpu]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sum = useMemo(() => (rec ? summarise(rec, limits) : null), [rec, limits.cpu, limits.gpu, limits.gpuGuess]); // eslint-disable-line react-hooks/exhaustive-deps
   const active = isActive(info);
   // The game's usual temperatures and the times Windows logged the same thing before, for a recording that caught a problem.
   const history = useHistory("30d");
-  const [events, setEvents] = useState<PCEvent[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    client.events(pc.id).then((e) => live && setEvents(e)).catch(() => live && setEvents([]));
-    return () => { live = false; };
-  }, [client, pc.id]);
+  const events = useEvents();
   const caught = useMemo(() => (rec && sum && !active && !info.background ? caughtProblem(rec, sum, { limits, history: history ?? undefined, events: events ?? undefined, kind: pc.kind }) : null),
-    [rec, sum, active, info.background, history, events, limits.cpu, limits.gpu, pc.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+    [rec, sum, active, info.background, history, events, limits.cpu, limits.gpu, limits.gpuGuess, pc.kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const temps: HistoryPoint[] = (rec?.samples ?? []).map((s) => ({ t: s.t, cpu: s.cpu ?? null, gpu: s.gpu ?? null, busy: false }));
   const marks = (sum?.moments ?? []).map((m, i) => ({ t: m.t, until: m.until, n: i + 1, strong: m.severity === "bad" }));
   const hasGpu = temps.some((p) => p.gpu != null);
@@ -66,7 +63,8 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   const [allOpen, setAllOpen] = useState(false);
   const stop = () => { setStopping(true); void stopRecording(info.id).finally(() => setStopping(false)); };
   const chip = pc.parts?.gpu?.chip;
-  const all = useMemo(() => (rec?.sensors?.length ? recorded(rec, chip, pc.kind) : null), [rec, chip, pc.kind]);
+  const drive = useAppSelector((c) => mainDriveSensor(c.pc));
+  const all = useMemo(() => (rec?.sensors?.length ? recorded(rec, chip, pc.kind, drive) : null), [rec, chip, pc.kind, drive]);
   const start = info.startedAt, end = info.finishedAt ?? info.endsAt ?? info.startedAt;
   const kind = info.id.startsWith("bg-a-") ? "Closer look" : info.background ? "Background log" : info.by === "rig" ? "Recording Rig started" : "Recording you started";
   // Under way, the page is named for what it's doing; what it's for goes under, when Rig wrote it.
@@ -81,7 +79,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
       const st = stat(k);
       if (!st) continue;
       const limit = limits[k];
-      figs.push({ label: k === "gpu" ? graphicsWord(pc.kind) : "Processor", v: temp(st.max), note: limit != null ? `limit ${temp(limit)}` : `at ${clock(st.maxAt)}`, look: limit != null && st.max >= limit - 6, near: st.max - (limit ?? 100) });
+      figs.push({ label: k === "gpu" ? graphicsWord(pc.kind) : "Processor", v: temp(st.max), note: limit != null ? `limit ${limits[`${k}Guess`] ? "about " : ""}${temp(limit)}` : `at ${clock(st.maxAt)}`, look: runsHot(st.max, limit, { guess: limits[`${k}Guess`] }), near: st.max - (limit ?? 100) });
     }
     // Three figures: the hottest part against its limit, the busiest app and the events. The other part is in the chart.
     if (figs.length > 1) figs.splice(0, figs.length, figs.reduce((a, b) => (temperOf(a) >= temperOf(b) ? a : b)));
@@ -101,10 +99,10 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
         <div className="legend">
           {hasGpu && <span><i className="lg-cpu" />Processor</span>}
           <span><i className="lg-gpu" />{hasGpu ? graphicsWord(pc.kind) : "Processor"}</span>
-          {mainLimit != null && <span><i className="lg-limit" />Slows down</span>}
+          {mainLimit != null && <span><i className="lg-limit" />Limit</span>}
         </div>
       </div>
-      <LineChart points={temps} series={series} limit={mainLimit != null ? { v: mainLimit, label: `${temp(mainLimit)} limit` } : undefined} h={240} marks={marks} label="Temperatures during the recording" />
+      <LineChart points={temps} series={series} limit={mainLimit != null ? { v: mainLimit, label: limits[hasGpu ? "gpuGuess" : "cpuGuess"] ? `Usual limit, about ${temp(mainLimit)}` : `${temp(mainLimit)} limit` } : undefined} h={240} marks={marks} label="Temperatures during the recording" />
     </section>
   );
   // The one moment Rig found is often the thing the page is named for; then the list would only repeat the title.
@@ -138,7 +136,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
       {rec === undefined || (caught && history === null) ? <Loading>Loading the recording…</Loading> : !rec || !sum ? <p className="muted">Rig couldn't load this recording. Go back to Logs and open it again.</p> : caught ? (
         <>
           <CaughtLead caught={caught} />
-          <CaughtChart samples={rec.samples} caught={caught} limit={limits[caught.part]} minutes={sum.minutes} kind={pc.kind} />
+          <CaughtChart samples={rec.samples} caught={caught} limit={limits[caught.part]} guess={limits[`${caught.part}Guess`]} minutes={sum.minutes} kind={pc.kind} />
           <div className="cg-lower">
             <CaughtChecks caught={caught} />
             <CaughtTodo caught={caught} info={info} />
@@ -198,7 +196,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
  * Whether heat had a part in what a closer look caught, in one sentence: the hotter part's peak against its limit.
  * Null when no part has a limit to measure against.
  */
-export function heatVerdict(sum: RecordingSummary, limits: { cpu?: number; gpu?: number }, kind: PC["kind"], temp: ReturnType<typeof useTemp>): string | null {
+export function heatVerdict(sum: RecordingSummary, limits: Limits, kind: PC["kind"], temp: ReturnType<typeof useTemp>): string | null {
   const near = (["gpu", "cpu"] as const).flatMap((k) => {
     const st = sum.stats[k], limit = limits[k];
     return st && limit != null ? [{ k, max: st.max, limit }] : [];
@@ -208,10 +206,11 @@ export function heatVerdict(sum: RecordingSummary, limits: { cpu?: number; gpu?:
   const part = p.k === "cpu" ? "processor" : kind === "laptop" ? "graphics chip" : "graphics card";
   const by = (d: number) => temp(Math.abs(d), { delta: true, mark: "degree" });
   const under = Math.round(p.limit - p.max);
-  if (under > 6) return `Heat doesn't look like the cause: the ${part} peaked at ${temp(p.max)}, ${by(under)} under its ${temp(p.limit)} limit.`;
-  if (under > 0) return `Heat may have played a part: the ${part} got within ${by(under)} of its ${temp(p.limit)} limit.`;
-  if (under === 0) return `Heat may have played a part: the ${part} reached its ${temp(p.limit)} limit.`;
-  return `Heat may have played a part: the ${part} went ${by(under)} past its ${temp(p.limit)} limit.`;
+  const its = limits[`${p.k}Guess`] ? `the ${temp(p.limit)} where cards like it usually slow down` : `its ${temp(p.limit)} limit`;
+  if (under > HOT_MARGIN) return `Heat doesn't look like the cause: the ${part} peaked at ${temp(p.max)}, ${by(under)} under ${its}.`;
+  if (under > 0) return `Heat may have played a part: the ${part} got within ${by(under)} of ${its}.`;
+  if (under === 0) return `Heat may have played a part: the ${part} reached ${its}.`;
+  return `Heat may have played a part: the ${part} went ${by(under)} past ${its}.`;
 }
 
 /** An app's file name, free to break before its ".exe" on a narrow screen. */

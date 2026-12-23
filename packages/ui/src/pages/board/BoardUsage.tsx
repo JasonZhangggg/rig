@@ -4,11 +4,12 @@ import { reducedMotion } from "../../appearance";
 import { Close } from "../../components/common";
 import { useManuals } from "../../manuals/useManuals";
 import { openManual } from "../../manuals/viewerState";
-import { useActions, useApp, useData, useStillPC, useTemp } from "../../state";
+import { useActions, useApp, useData, useStillPC, useTemp, useAppSelector } from "../../state";
 import { askAboutSlot, boardStage, useBoardFocused, useBoardPointed, useBoardShape } from "./boardStage";
 import { describe, useBoardChecks, useBoardHeat, useUsage } from "./BoardView";
-import { heatLevel } from "../../heat";
+import { heatWords, lastOnly } from "../../heatWords";
 import { useTip, type TipContent } from "../../components/Tip";
+import { useKept } from "../../nav";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
@@ -120,7 +121,7 @@ export function BoardUsage() {
   const heat = useBoardHeat(board);
   const checks = useBoardChecks(board);
   const pointed = useBoardPointed();
-  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [toggled, setToggled] = useKept<Record<string, boolean>>("board.open", {});
   useEffect(() => boardStage.onPick((sid) => {
     const g = groups.find((x) => x.slots.some((s) => s.id === sid));
     if (!g) return;
@@ -220,8 +221,8 @@ function DriveRows({ g, board, pointed, focused }: { g: UsageGroup; board: Board
     const on = tip ? t.on(tip) : null;
     const isPicked = !!d.id && d.id === focused;
     const words = <><span className="bu-drive-name">{d.name}</span><span className="bu-drive-size num">{d.size}</span>{d.slot && <span className="bu-drive-slot">{d.slot}</span>}</>;
-    // With no slot or port on record to light, the row only reads.
-    if (!lights.length) return <li key={`drive-${i}`}><div className="bu-drive is-static">{words}</div></li>;
+    // With no slot or port on record to light, the row only reads. So does a drive past the board's slots, which isn't on it.
+    if (!lights.length || (g.bySlot && !d.id)) return <li key={`drive-${i}`}><div className="bu-drive is-static">{words}</div></li>;
     return (
       <li key={`${d.id ?? "drive"}-${i}`}>
         <button type="button" className={`bu-drive${d.id && pointed === d.id ? " is-lit" : ""}${isPicked ? " is-picked" : ""}`}
@@ -306,35 +307,30 @@ function SlotCard({ item, use, brief = false }: { item: BoardItem; use: SlotUse;
   );
 }
 
-/** How near its limit a spot runs, in a few words: calm unless it's worth a look. */
-function warmWords(level: number) {
-  return level >= 0.75 ? "Near its limit" : level > 0 ? "Warm, within its limit" : "Well within its limit";
-}
-
 /**
  * The board's warm spots as one row of cells: the socket, the power delivery and the chipset with their temperatures
- * now. Pointing at a cell lights its heatsink on the board, where a warm one glows. The count stays quiet until one runs warm.
+ * now. Pointing at a cell lights its heatsink on the board, where a warm one glows. The count stays quiet until one runs near its limit.
  */
 function Heat({ heat, pointed }: { heat: HeatSpot[]; pointed: string | null }) {
   const t = useTip();
   const temp = useTemp();
   const ids = heat.flatMap((h) => h.items);
-  const levels = heat.map((h) => heatLevel(h.temp, h.limit));
-  const warm = heat.filter((_, i) => levels[i] >= 0.5);
+  const words = heat.map(heatWords), last = useAppSelector((c) => lastOnly(c.pc), Object.is);
+  const warm = heat.filter((_, i) => words[i].look);
   const count = warm.length
-    ? <span className="bu-count is-warm">{warm.map((h) => h.short).join(", ")} running warm</span>
-    : <span className="bu-count faint">Normal</span>;
+    ? <span className="bu-count is-warm">{warm.map((h) => h.short).join(", ")} near {warm.length > 1 ? "their limits" : "its limit"}</span>
+    : <span className="bu-count faint">{last ? "At the last reading" : "Normal"}</span>;
   return (
     <Fold id="bu-heat" title="Heat" count={count} lit={pointed != null && ids.includes(pointed)}
       onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
       cells={
         <div className="bu-cells">
           {heat.map((h, i) => {
-            const tip = t.on({ title: h.label, note: warmWords(levels[i]) });
+            const tip = t.on({ title: h.label, note: words[i].text });
             const show = h.items.length > 0;
             return (
-              <button key={h.key} type="button" className={`bu-cell is-heat${levels[i] >= 0.5 ? " is-warm" : ""}${show && h.items.includes(pointed ?? "") ? " is-lit" : ""}`}
-                aria-label={`${h.label}: ${temp(h.temp)}, ${warmWords(levels[i]).toLowerCase()}.${show ? " Show on the board" : ""}`}
+              <button key={h.key} type="button" className={`bu-cell is-heat${words[i].look ? " is-warm" : ""}${show && h.items.includes(pointed ?? "") ? " is-lit" : ""}`}
+                aria-label={`${h.label}: ${temp(h.temp)}, ${words[i].text.toLowerCase()}.${show ? " Show on the board" : ""}`}
                 onPointerEnter={(e) => { boardStage.hover(h.items); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
                 onPointerDown={tip.onPointerDown}
                 onFocus={(e) => { boardStage.hover(h.items); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}

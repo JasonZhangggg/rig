@@ -20,16 +20,31 @@ namespace Rig.Helper;
 
 public static class DriverDll
 {
-    /// A maker's driver DLL: its file name in System32, the names its signature may carry, and the maker in plain words.
-    public sealed record Maker(string File, string[] Signers, string Who);
+    /// A maker's driver DLL: its file name in System32, the names its signature may carry, the maker in plain words, and its PCI maker id.
+    public sealed record Maker(string File, string[] Signers, string Who, string Pci = "");
 
-    public static readonly Maker Nvidia = new("nvapi64.dll", ["NVIDIA Corporation"], "NVIDIA");
-    public static readonly Maker Amd = new("amdadlx64.dll", ["Advanced Micro Devices, Inc.", "Advanced Micro Devices Inc."], "AMD");
-    public static readonly Maker Intel = new("ControlLib.dll", ["Intel Corporation", "Intel(R) pGFX"], "Intel");
+    public static readonly Maker Nvidia = new("nvapi64.dll", ["NVIDIA Corporation"], "NVIDIA", "10DE");
+    public static readonly Maker Amd = new("amdadlx64.dll", ["Advanced Micro Devices, Inc.", "Advanced Micro Devices Inc."], "AMD", "1002");
+    public static readonly Maker Intel = new("ControlLib.dll", ["Intel Corporation", "Intel(R) pGFX"], "Intel", "8086");
 
     public static string PathOf(Maker m) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), m.File);
 
-    public static string Missing(Maker m) => $"{m.Who}'s graphics driver isn't on this PC, so there are no {m.Who} settings to read or change.";
+    /// Why there's no DLL to read settings through. A missing file says nothing about the driver: only what Windows uses for
+    /// the card does, so that is what this says.
+    public static string Missing(Maker m) => MissingWords(m, Drivers.Using());
+
+    public static string MissingWords(Maker m, IReadOnlyList<Drivers.InUseNow> all) =>
+        all.Count == 0 ? $"Rig couldn't read {m.Who}'s graphics settings on this PC, or which graphics driver it uses."
+        : Drivers.Graphics(all, m.Pci) is not Drivers.Device d ? $"Windows shows no {m.Who} graphics on this PC, so there are no {m.Who} settings to read or change."
+        : Drivers.Basic(d.Inf, d.Name) ? $"Windows runs this PC's {m.Who} graphics with Windows' own basic driver, because {m.Who}'s isn't in yet. There are no {m.Who} settings to read or change until it is."
+        : d.Problem is int code ? $"{m.Who}'s graphics driver is installed (version {Version(m, d)}), but {(code == 22 ? "the card is turned off in Device Manager" : code == 14 ? "Windows needs a restart before it uses the card" : $"Windows reports a problem with the card (code {code} in Device Manager)")}, so there are no {m.Who} settings to read or change until that's fixed."
+        : $"{m.Who}'s graphics driver is installed (version {Version(m, d)}), but Rig can't read its settings: {m.File}, the driver file it reads them through, isn't in Windows' System32 folder.";
+
+    static string Version(Maker m, Drivers.Device d) => m == Nvidia ? Inventory.DriverVersion("nvidia", d.Version) : d.Version;
+
+    /// Said after why Rig won't use a driver's file: the driver itself is there all the same.
+    static string StillInstalled(Maker m) =>
+        Drivers.Graphics(Drivers.Using(), m.Pci) is Drivers.Device d && !Drivers.Basic(d.Inf, d.Name) ? $" {m.Who}'s graphics driver itself is installed (version {Version(m, d)})." : "";
 
     /// Checks a maker's DLL in System32 without loading it: throws a RigException in plain words when it isn't there or
     /// isn't the maker's. Gives back the file held open so nobody can change it while the caller loads it.
@@ -38,7 +53,7 @@ public static class DriverDll
         string path = PathOf(m);
         if (!File.Exists(path)) throw new RigException(Missing(m));
         var hold = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (Problem(hold.SafeFileHandle, path, m) is string problem) { hold.Dispose(); throw new RigException(problem); }
+        if (Problem(hold.SafeFileHandle, path, m) is string problem) { hold.Dispose(); throw new RigException(problem + StillInstalled(m)); }
         return hold;
     }
 

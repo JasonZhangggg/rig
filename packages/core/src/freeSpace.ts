@@ -4,20 +4,23 @@
 // scan, and when each was last played from the recorded history. Pure, so the
 // desktop, the demo and the tests agree.
 //
-// Rig clears none of these from here. Its shared rules make deleting files a change
-// with no undo (Remove-Item is tier 3 in rules/commands.json), and they only take
-// targets written out in full, never a folder's contents by pattern or by pipe, so
-// there's no command Rig could check that empties these folders. The one exception
-// is the person's own temp folder, which the helper's own `clearTemp` op clears from
-// the Windows settings page (change.ts); this list's temp row also counts Windows' own. Recipes (rules/recipes.json)
-// only set registry values, policies and services. So each cleanup is steps the person
-// follows in Windows' own tools, and the one change Rig offers is the Storage Sense
-// recipe: a registry value it snapshots and puts back on undo.
+// Most of Windows' own places Rig clears itself, as tiles the person ticks
+// (cleanTiles): Windows' own Disk Cleanup does it through Rig's `cleanup` op, and the
+// Recycle Bin is emptied with Windows' own call through the `recycle` op
+// (clearSpace.ts). Those are Windows' caches, which it makes again, on one amber card;
+// the previous Windows and the Recycle Bin can't come back, so each is a red card of
+// its own. What's left is steps the person follows: the update downloads Windows is
+// still using, picture previews Explorer holds open, games (uninstalled from their
+// launcher) and old downloads (the person's own files, which the drill-down and
+// duplicates send to the Recycle Bin one by one). Storage Sense is still offered as
+// a recipe: a registry value Rig snapshots and puts back on undo.
 
 import { spaceText } from "./space";
 import type { DriveMap, HistoryPoint } from "./model";
 import { gamesOn } from "./driveGames";
 import type { RecipeStep } from "./shorthand";
+import type { HelperStep } from "./change";
+import { CLEAN_WORDS, type CleanPlace } from "./clearSpace";
 
 /** The places the helper sizes. */
 export type SpotKind = "recycleBin" | "userTemp" | "windowsTemp" | "updateCache" | "deliveryOptimization" | "windowsOld" | "thumbnails" | "crashDumps" | "oldDownloads";
@@ -127,7 +130,7 @@ const KINDS: Record<Exclude<SpotKind, "userTemp" | "windowsTemp"> | "temp", Omit
   },
   updateCache: {
     title: "Windows Update files",
-    what: "Updates Windows already downloaded. It fetches them again if it needs them.",
+    what: "Updates Windows already downloaded. It empties these itself once they're installed.",
     safety: "safe",
     how: { kind: "steps", steps: ["Open Settings > Windows Update and finish any update that's waiting, restarting if it asks. Windows empties most of this once updates are in.", settingsTemp, tick("Windows Update Cleanup")] },
   },
@@ -295,4 +298,96 @@ export function freeSpaceWords(plan: FreeSpacePlan): { headline: string; detail:
   const more = plan.lookGb >= 1 ? ` ${which} ${spaceText(plan.lookGb)} more.` : "";
   if (plan.safeGb < 1) return { headline: "Not much to clear", detail: `Windows' own leftovers take less than 1 GB.${more}` };
   return { headline: `You could free about ${spaceText(Math.round(plan.safeGb))}`, detail: `From files Windows makes again or no longer needs.${more}` };
+}
+
+
+// ----- The tiles Rig clears itself -----
+
+/** How a tile is cleared: one of Windows' places through Disk Cleanup, or the Recycle Bin. */
+export type CleanTap = { kind: "cleanup"; place: CleanPlace } | { kind: "recycleBin" };
+
+/** One place Rig clears itself, as a tile with a tick. */
+export interface CleanTile {
+  id: CleanPlace | "recycleBin";
+  title: string;
+  what: string;
+  /** Gigabytes; null for old versions of updates, whose size Windows works out as it runs. */
+  gb: number | null;
+  /** How much of it is on the drive Windows is on. */
+  systemGb: number;
+  where?: string;
+  partial?: true;
+  tap: CleanTap;
+  /** It can't come back, so it's a red card of its own. */
+  red: boolean;
+  /** Ticked when the section opens: Windows' caches are, what can't come back isn't. */
+  ticked: boolean;
+}
+
+/** The spot kinds each tile adds up. */
+const TILE_SPOTS: Record<CleanTile["id"], SpotKind[]> = {
+  temp: ["userTemp", "windowsTemp"], deliveryOptimization: ["deliveryOptimization"], crashDumps: ["crashDumps"], updateCleanup: [], windowsOld: ["windowsOld"], recycleBin: ["recycleBin"],
+};
+const RED_WHY: Record<"windowsOld" | "recycleBin", string> = {
+  windowsOld: "Can't come back: you won't be able to go back to the previous Windows.",
+  recycleBin: "Can't come back: emptied files are gone for good.",
+};
+/** The plan rows the tiles stand for, so the steps list leaves them out. */
+export const TILE_ROWS = new Set(["temp", "deliveryOptimization", "crashDumps", "windowsOld", "recycleBin"]);
+
+/**
+ * The places Rig clears itself, from the helper's sizes: Windows' caches first, biggest first, then old versions of
+ * updates (sized by Windows as it runs), then the two that can't come back. `system` is the letter of Windows' drive.
+ */
+export function cleanTiles(sizes: CleanupSizes, system = "C:"): CleanTile[] {
+  const sys = system.toUpperCase();
+  const out: CleanTile[] = [];
+  for (const id of Object.keys(TILE_SPOTS) as CleanTile["id"][]) {
+    const spots = sizes.spots.filter((s) => TILE_SPOTS[id].includes(s.kind));
+    const red = id === "windowsOld" || id === "recycleBin";
+    if (id === "updateCleanup") {
+      out.push({ id, title: CLEAN_WORDS.updateCleanup.title, what: CLEAN_WORDS.updateCleanup.what, gb: null, systemGb: 0, where: sys, tap: { kind: "cleanup", place: id }, red: false, ticked: true });
+      continue;
+    }
+    const gb = round1(spots.reduce((n, s) => n + s.gb, 0));
+    if (gb < MIN_GB) continue;
+    const drives = [...new Set(spots.map((s) => s.drive?.toUpperCase()).filter((d): d is string => !!d))].sort();
+    out.push({
+      id, gb, systemGb: round1(spots.filter((s) => (s.drive?.toUpperCase() ?? sys) === sys).reduce((n, s) => n + s.gb, 0)),
+      title: id === "recycleBin" ? "Recycle Bin" : CLEAN_WORDS[id].title,
+      what: id === "recycleBin" ? "Files you deleted. They still take space until the bin is emptied." : CLEAN_WORDS[id].what,
+      ...(drives.length ? { where: joinDrives(drives) } : {}),
+      ...(spots.some((s) => s.partial) ? { partial: true as const } : {}),
+      tap: id === "recycleBin" ? { kind: "recycleBin" } : { kind: "cleanup", place: id }, red, ticked: !red,
+    });
+  }
+  const rank = (t: CleanTile) => (t.red ? 2 : t.gb == null ? 1 : 0);
+  return out.sort((a, b) => rank(a) - rank(b) || (b.gb ?? 0) - (a.gb ?? 0));
+}
+
+/** The line under a red tile: why it gets a card of its own. */
+export const redWhy = (t: CleanTile): string | null => (t.id === "windowsOld" || t.id === "recycleBin" ? RED_WHY[t.id] : null);
+
+/** The cards for the ticked tiles: Windows' caches on one amber card, and each that can't come back on a red one of its own. */
+export function clearSteps(tiles: CleanTile[], ticked: ReadonlySet<string>): { amber: HelperStep | null; red: { id: CleanTile["id"]; step: HelperStep }[] } {
+  const on = tiles.filter((t) => ticked.has(t.id));
+  const places = on.filter((t) => !t.red && t.tap.kind === "cleanup").map((t) => (t.tap as { place: CleanPlace }).place);
+  return {
+    amber: places.length ? { kind: "native", op: { name: "cleanup", places } } : null,
+    red: on.filter((t) => t.red).map((t) => ({ id: t.id, step: t.tap.kind === "recycleBin" ? { kind: "native", op: { name: "recycle", action: "empty" } } : { kind: "native", op: { name: "cleanup", places: ["windowsOld"] } } })),
+  };
+}
+
+/**
+ * The section's verdict: what Rig can free in all, and free space on Windows' drive now and once the ticked tiles are
+ * cleared. "About", since files come and go, and old versions of updates aren't counted until Windows sizes them.
+ */
+export function clearWords(tiles: CleanTile[], ticked: ReadonlySet<string>, system: { letter: string; freeGb: number } | null): { headline: string; detail: string; tickedGb: number; afterGb: number | null } {
+  const all = round1(tiles.reduce((n, t) => n + (t.gb ?? 0), 0));
+  const on = tiles.filter((t) => ticked.has(t.id));
+  const tickedGb = round1(on.reduce((n, t) => n + (t.gb ?? 0), 0));
+  const afterGb = system ? round1(system.freeGb + on.reduce((n, t) => n + t.systemGb, 0)) : null;
+  const free = system ? `${system.letter} has ${spaceText(system.freeGb)} free.` : "";
+  if (all < 1) return { headline: "Not much to clear", detail: `${free} Windows' own leftovers take less than 1 GB.`.trim(), tickedGb, afterGb };
+  return { headline: `Rig can free about ${spaceText(Math.round(all))}`, detail: free, tickedGb, afterGb };
 }

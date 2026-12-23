@@ -21,6 +21,7 @@
 
 import type { NativeRule } from "./change";
 import { COMPARED, troubleAround } from "./changeCheck";
+import { classWords, compareVersions, versionWords } from "./drivers";
 import { incidents } from "./incidents";
 import type { PCEvent } from "./recordings";
 
@@ -33,6 +34,17 @@ export type UpdateKind = "security" | "quality" | "driver" | "feature" | "defini
 export const KIND_LABEL: Record<UpdateKind, string> = {
   security: "Security", quality: "Fix", driver: "Driver", feature: "Feature", definition: "Definitions", optional: "Optional",
 };
+
+/** What an offered driver is for, and the driver its device uses now. */
+export interface DriverOffer {
+  /** Windows' device class, like "Display". */
+  class: string;
+  provider: string;
+  /** The date its maker gave it, "2026-08-27", or "" when Windows doesn't say. */
+  date: string;
+  /** The driver the device uses now, whichever way it went in. Missing when no device here matches. */
+  now?: { provider: string; version: string; date: string };
+}
 
 /** One update Windows Update offers and hasn't installed. */
 export interface WaitingUpdate {
@@ -51,6 +63,8 @@ export interface WaitingUpdate {
   downloaded?: boolean;
   /** It asks for licence terms or answers while it installs, so Rig leaves it to Settings. */
   settingsOnly?: boolean;
+  /** For a driver, what it compares with. Missing from older helpers. */
+  driver?: DriverOffer;
 }
 
 /** One update Windows installed recently, from its update history. */
@@ -72,7 +86,7 @@ export interface UpdateList {
   checkedAt: number;
   /** True when that read asked Microsoft for anything new; false when it was what Windows found at its own last check. */
   online?: boolean;
-  /** Offered and not installed, newest first as Windows lists them. */
+  /** Offered and not installed, newest first as Windows lists them. A driver can be older than the one in use: count with waitingNow. */
   waiting: WaitingUpdate[];
   /** Hidden by someone, so Windows doesn't offer them. */
   hidden: WaitingUpdate[];
@@ -94,6 +108,42 @@ export interface UpdatesCheck {
   error?: string;
 }
 
+// ----- Drivers Windows offers that the PC is already past -----
+//
+// Windows Update marks a driver as not installed unless it put that very one in. Someone who installed the maker's own,
+// newer driver keeps being offered the older one, so an offer counts as waiting only when it's newer than what's in use.
+
+const makerWord = (provider: string) => /nvidia|intel|advanced micro|\bamd\b|realtek|qualcomm|broadcom|mediatek/i.exec(provider)?.[0].toLowerCase().replace("advanced micro", "amd") ?? provider.trim().toLowerCase();
+
+/** The driver version at the end of an offer's title: "NVIDIA - Display - 32.0.15.6094", or the newer "Logitech Driver Update (123.331.1.0)". */
+const titleVersion = (title: string) => { const m = / (?:- (\d{1,5}(?:\.\d{1,5}){1,3})|\((\d{1,5}(?:\.\d{1,5}){1,3})\))$/.exec(title.trim()); return m?.[1] ?? m?.[2]; };
+
+/**
+ * Whether the driver in use is the one an offer would replace. An extension or a component goes in beside the device's own
+ * driver and is numbered apart from it; and Windows' own driver never stands in for the maker's, however new its date.
+ */
+const replaces = (d: DriverOffer) => !/^(extension|softwarecomponent)s?$/i.test(d.class) && !(/^microsoft/i.test(d.now?.provider ?? "") && !/^microsoft/i.test(d.provider));
+/** Some makers date every driver of a kind 1968 so that others win over it: a date like that says nothing about which is newer. */
+const realDate = (d: string) => d >= "1990";
+
+/** "same" or "newer" when the device already uses this driver or a newer one, else null. */
+export function alreadyHave(u: WaitingUpdate): "same" | "newer" | null {
+  const d = u.driver, now = d?.now;
+  if (u.kind !== "driver" || !d || !now || !replaces(d)) return null;
+  const offered = titleVersion(u.title);
+  // Two makers number their drivers their own way, so only the same maker's versions compare; otherwise the dates do.
+  if (offered && now.version && makerWord(d.provider) === makerWord(now.provider)) {
+    const by = compareVersions(now.version, offered);
+    return by > 0 ? "newer" : by === 0 ? "same" : null;
+  }
+  return realDate(d.date) && realDate(now.date) ? (now.date > d.date ? "newer" : now.date === d.date ? "same" : null) : null;
+}
+
+/** The updates that really wait: everything offered but drivers the PC already has, or has newer. */
+export const waitingNow = (list: UpdateList): WaitingUpdate[] => list.waiting.filter((u) => !alreadyHave(u));
+/** The drivers Windows still offers though the PC has the same or a newer one. */
+export const alreadyPast = (list: UpdateList): WaitingUpdate[] => list.waiting.filter(alreadyHave);
+
 const MB = 1024 * 1024;
 
 /** "642 MB", "1.2 GB", "under 1 MB". */
@@ -110,15 +160,19 @@ export const updateName = (u: { kb?: string; title: string }) => (u.kb ? `KB${u.
 /** Whether Rig preselects it: security updates and fixes yes; drivers, optional ones and feature updates are a choice. */
 export const preselected = (u: WaitingUpdate) => !u.settingsOnly && (u.kind === "security" || u.kind === "quality" || u.kind === "definition");
 
-/** The status line: "2 updates waiting, 1 needs a restart", "Up to date", "Paused until Dec 27". */
+/**
+ * The status line: "2 updates waiting, 1 needs a restart", "Up to date", "Paused until Dec 27". Only a pause needs a look:
+ * a waiting update is one Windows installs by itself, so the Windows updates row over it (safety.ts) says it's fine too.
+ */
 export function updatesHead(list: UpdateList | undefined, now = Date.now()): { text: string; tone: "ok" | "look" | "quiet" } {
   if (!list) return { text: "Not checked yet", tone: "quiet" };
-  const n = list.waiting.length;
-  const restart = list.waiting.filter((u) => u.restart).length;
+  const offers = waitingNow(list);
+  const n = offers.length;
+  const restart = offers.filter((u) => u.restart).length;
   const paused = pausedUntil(list, now);
   const waiting = n === 0 ? "Up to date" : `${n} update${n === 1 ? "" : "s"} waiting${restart ? `, ${restart} need${restart === 1 ? "s" : ""} a restart` : ""}`;
   if (paused) return { text: `Paused until ${dayWords(paused, now)}${n ? `: ${waiting}` : ""}`, tone: "look" };
-  return { text: waiting, tone: n === 0 ? "ok" : list.waiting.some((u) => u.kind === "security") ? "look" : "quiet" };
+  return { text: waiting, tone: n === 0 ? "ok" : "quiet" };
 }
 
 /** Until when updates are paused, or null when they aren't (a pause that ended reads as none). */
@@ -140,7 +194,8 @@ export function agoWords(at: number, now = Date.now()): string {
   return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? `${days} days ago` : dayWords(at, now);
 }
 
-const clock = (h: number) => `${String(((h % 24) + 24) % 24).padStart(2, "0")}:00`;
+/** An hour of the day on the viewer's own clock: "5:00 PM", or "17:00" where that's how clocks read. */
+const clock = (h: number) => new Date(2000, 0, 1, ((h % 24) + 24) % 24).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** When Windows restarts for an update by itself: "Windows restarts for it outside your active hours (after 17:00)". */
 export function restartWhen(list: UpdateList | undefined): string {
@@ -360,13 +415,28 @@ export function installOutcome(op: WindowsUpdateOp, after: string | undefined): 
 
 // ----- For Ask -----
 
+/** Makers whose name the model may see as Rig's own word; any other name was written by someone else. */
+const KNOWN_MAKER: Record<string, string> = { nvidia: "NVIDIA", amd: "AMD", intel: "Intel", realtek: "Realtek" };
+
+/** What a driver offer is for, in Rig's own words and version numbers, with the one in use beside it. */
+function offerForModel(u: WaitingUpdate) {
+  const d = u.driver;
+  if (u.kind !== "driver" || !d) return {};
+  const maker = KNOWN_MAKER[makerWord(d.provider)], offered = titleVersion(u.title);
+  const words = (version: string, provider: string) => (/^\d+(\.\d+){1,3}$/.test(version) ? versionWords({ version, provider }) : undefined);
+  const version = offered && words(offered, d.provider), inUse = d.now && replaces(d) && words(d.now.version, d.now.provider);
+  return { for: classWords(d.class), ...(maker ? { maker } : {}), ...(version ? { version } : {}), ...(inUse ? { inUseNow: inUse } : {}) };
+}
+
 /** The list as the model sees it: ids, KB numbers, kinds and sizes, never the titles other people wrote. */
 export function updatesForModel(list: UpdateList | undefined, now = Date.now()) {
   if (!list) return undefined;
-  const one = (u: WaitingUpdate) => ({ id: u.id, ...(u.kb ? { kb: u.kb } : {}), kind: u.kind, ...(u.bytes ? { mb: Math.round(u.bytes / MB) } : {}), restart: u.restart, ...(u.settingsOnly ? { settingsOnly: true } : {}) });
+  const one = (u: WaitingUpdate) => ({ id: u.id, ...(u.kb ? { kb: u.kb } : {}), kind: u.kind, ...(u.bytes ? { mb: Math.round(u.bytes / MB) } : {}), restart: u.restart, ...(u.settingsOnly ? { settingsOnly: true } : {}), ...offerForModel(u) });
+  const past = alreadyPast(list);
   return {
     checked: new Date(list.checkedAt).toISOString(),
-    waiting: list.waiting.slice(0, 20).map(one),
+    waiting: waitingNow(list).slice(0, 20).map(one),
+    ...(past.length ? { alreadyHaveSameOrNewer: past.slice(0, 10).map(one) } : {}),
     hidden: list.hidden.slice(0, 10).map(one),
     recent: list.recent.slice(0, 12).map((u) => ({ ...(u.kb ? { kb: u.kb } : {}), kind: u.kind, at: new Date(u.at).toISOString(), ok: u.ok, ...(u.removed ? { removed: u.removed } : {}), canUninstall: canUninstall(u, now) })),
     pausedUntil: pausedUntil(list, now) ? new Date(list.pausedUntil!).toISOString() : null,

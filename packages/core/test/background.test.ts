@@ -47,7 +47,7 @@ describe("Background log", () => {
       { k: "e", t: T0 + 5 * MIN, log: "Application", source: "Application Error", id: 1000, level: "error", message: "Faulting application name: game.exe, version 1.0" },
     ]);
     const { problems, info } = log.cleanEvents();
-    expect(problems.map((e) => [e.kind, eventTitle(e)])).toEqual([["shutdown", "Windows stopped suddenly"], ["crash", "game.exe crashed"]]);
+    expect(problems.map((e) => [e.kind, eventTitle(e)])).toEqual([["shutdown", "Turned off without shutting down"], ["crash", "game.exe crashed"]]);
     expect(problems[0].t).toBe(T0 + 10 * MIN);
     expect(problems[0].message).toMatch(/lost power, froze or crashed/);
     expect(info.map(eventTitle)).toEqual(["Windows started", "Woke up", "Went to sleep", "Plugged in"]);

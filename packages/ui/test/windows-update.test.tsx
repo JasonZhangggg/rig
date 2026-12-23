@@ -34,14 +34,17 @@ let pace = 1;
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; pace = DemoClient.pace; DemoClient.pace = 0; });
 afterEach(() => { cleanup(); DemoClient.pace = pace; });
 
+/** An hour as this clock writes it. */
+const clock = (h: number) => new Date(2026, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }).replace(/\s/g, " ");
+
 describe("Windows Update on the Safety tab", () => {
   it("says how many wait and need a restart, tags each by kind, and ticks the security update and the fix to begin with", async () => {
     await openSafety();
     const s = await section();
-    expect(s.getByText("3 updates waiting, 1 needs a restart").className).toBe("chip warn");
+    expect(s.getByText("3 updates waiting, 1 needs a restart").className).toBe("chip quiet");
     // An update installed yesterday waits for a restart, and Windows does it outside the active hours.
     expect(s.getByText(/^Restart to finish$/)).toBeTruthy();
-    expect(s.getByText(/after 17:00 and before 08:00, or restart when it suits you\.$/)).toBeTruthy();
+    expect(s.getByText((_, el) => el?.tagName === "SPAN" && el.textContent!.replace(/\s/g, " ").endsWith(`after ${clock(17)} and before ${clock(8)}, or restart when it suits you.`))).toBeTruthy();
     const rows = await waitingRows();
     expect(rows.map((r) => r.querySelector(".wu-title")?.textContent)).toEqual(["2026-12 Cumulative Update", "2026-12 Cumulative Update for .NET Framework 3.5 and 4.8.1", "Realtek Semiconductor Corp. - MEDIA - 6.0.9739.1"]);
     expect(rows.map((r) => r.querySelector(".wu-tag")?.textContent)).toEqual(["Security", "Fix", "Driver"]);
@@ -49,18 +52,18 @@ describe("Windows Update on the Safety tab", () => {
     expect(within(rows[0]).getByText("672 MB")).toBeTruthy();
     expect(within(rows[0]).getByText("Restart")).toBeTruthy();
     expect(rows.map((r) => (r.querySelector("input[type=checkbox]") as HTMLInputElement).checked)).toEqual([true, true, false]);
-    const install = s.getByRole("button", { name: "Install 2 updates" });
+    const install = s.getByRole("button", { name: "Install 2 updates…" });
     expect(install.className).toContain("primary");
     // Ticking the driver too adds it.
     fireEvent.click(within(rows[2]).getByRole("checkbox", { name: "Install Realtek Semiconductor Corp. - MEDIA - 6.0.9739.1" }));
-    expect(s.getByRole("button", { name: "Install 3 updates" })).toBeTruthy();
+    expect(s.getByRole("button", { name: "Install 3 updates…" })).toBeTruthy();
   }, 20_000);
 
   it("installs the ticked updates on Rig's card, then says what came of each and which can be uninstalled", async () => {
     const client = await openSafety();
     const before = (await client.changes("demo-atlas")).length;
     const s = await section();
-    fireEvent.click(s.getByRole("button", { name: "Install 2 updates" }));
+    fireEvent.click(s.getByRole("button", { name: "Install 2 updates…" }));
     expect(s.getByRole("button", { name: "Close" }).getAttribute("aria-expanded")).toBe("true");
     const region = await screen.findByRole("region", { name: "Installs 2 Windows updates" }, { timeout: 4000 });
     const card = within(region);
@@ -165,7 +168,7 @@ describe("Windows Update on the Safety tab", () => {
     await openSafety("demo-comet");
     const s = await section();
     expect(s.getByText(/^Paused until [A-Z][a-z]{2} \d{1,2}: 2 updates waiting, 2 need a restart$/)).toBeTruthy();
-    expect(s.getByRole("button", { name: "Resume now" })).toBeTruthy();
+    expect(s.getByRole("button", { name: "Resume now…" })).toBeTruthy();
     // Pausing again isn't offered while it's paused.
     expect(s.queryByRole("button", { name: "Pause…" })).toBeNull();
     const feature = (await waitingRows()).find((r) => r.textContent?.includes("Windows 11, version 25H2"))!;
@@ -186,5 +189,27 @@ describe("Windows Update on the Safety tab", () => {
     expect(s.queryByRole("button", { name: /^Hide/ })).toBeNull();
     expect(s.queryByRole("button", { name: /^Uninstall/ })).toBeNull();
     expect(s.getByText("Installing, pausing and uninstalling work from the Rig app on Atlas.")).toBeTruthy();
+  }, 20_000);
+
+  it("doesn't count a graphics driver older than the one the person installed, and says they have a newer one", async () => {
+    const client = new DemoClient();
+    const real = client.machines.bind(client);
+    client.machines = async () => (await real()).map((p) => {
+      const u = p.security?.updates;
+      if (p.id !== "demo-atlas" || !u?.list) return p;
+      const older = { id: "11111111-2222-4333-8444-555555555555", title: "NVIDIA - Display - 32.0.15.6094", kind: "driver" as const, restart: true, driver: { class: "Display", provider: "NVIDIA", date: "2026-08-27", now: { provider: "NVIDIA", version: "32.0.15.6590", date: "2026-10-22" } } };
+      return { ...p, security: { ...p.security!, updates: { ...u, list: { ...u.list, waiting: [...u.list.waiting, older] } } } };
+    });
+    client.watch = () => () => {};
+    await openSafety("demo-atlas", client);
+    const s = await section();
+    expect(s.getByText("3 updates waiting, 1 needs a restart")).toBeTruthy();
+    expect(await waitingRows()).toHaveLength(3);
+    const past = within(s.getByRole("list", { name: "Offered, and already on this PC" }));
+    expect(past.getByText("NVIDIA - Display - 32.0.15.6094")).toBeTruthy();
+    expect(past.getByText("You have a newer one")).toBeTruthy();
+    expect(past.queryByRole("checkbox")).toBeNull();
+    // It can still be hidden, so Windows stops offering it.
+    expect(past.getByRole("button", { name: "Hide NVIDIA - Display - 32.0.15.6094" })).toBeTruthy();
   }, 20_000);
 });

@@ -6,6 +6,7 @@ import { ManualCard } from "./ManualCard";
 import { AskManual, ManualSections, OpenManualIcon } from "./ManualOutline";
 import { openManual } from "./viewerState";
 import { useManuals } from "./useManuals";
+import { ReadFailed } from "../reads";
 import { helpsWith, manualRows } from "./words";
 import { askAbout } from "../askAbout";
 import { Loading } from "../components/Loading";
@@ -23,6 +24,7 @@ export function PartManual({ id, about }: { id: string; about: string }) {
   const pc = useStillPC();
   const state = useManuals();
   const [adding, setAdding] = useState(false);
+  if (state.manuals == null && state.loadError) return <section aria-label="Manual"><ReadFailed read={state.read} what="the manuals" /></section>;
   if (state.manuals == null) return <Loading>Loading manuals…</Loading>;
   // A laptop's parts are built in and covered by the laptop's own manual, all but a drive that can be swapped.
   const laptop = pc.kind === "laptop";
@@ -57,7 +59,7 @@ export function PartManual({ id, about }: { id: string; about: string }) {
           <ManualSections manual={related} only={helpsWith[id]} prefer={helpsWith[id]} />
         </section>
       )}
-      {kind && !row && !add && <button type="button" className="linkish mn-add-own" onClick={() => setAdding(true)}>Add this {name}'s own manual</button>}
+      {kind && !row && !add && <button type="button" className="linkish mn-add-own" onClick={() => setAdding(true)}>Add this {name}'s own manual…</button>}
       {!row && !related && !kind && <p className="muted">Rig doesn't keep a manual for this part.</p>}
       </div>
       <section className="mn-part-ask" aria-labelledby="mn-ask-h">

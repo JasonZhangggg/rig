@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { eventTitle, type PCEvent } from "@rig/core";
+import { eventSays, eventTitle, stopNote, type PCEvent } from "@rig/core";
 import { Row } from "../../components/Rows";
 import { useActions, useData, useStillPC } from "../../state";
 import { isApp, needsLook, serious, type Highlight } from "./summary";
@@ -33,6 +33,14 @@ export function Counters({ groups, events, pick, onPick, all = true }: { groups:
   );
 }
 
+/** The counts' room while the log is read for the first time, so the log under them doesn't move when they come. */
+export const CountersWait = () => (
+  <div className="lg-tiles is-waiting" aria-hidden="true">
+    <span className="lg-tiles-h">Show only</span>
+    <span className="lg-tile"><span className="lg-tile-n num">0</span><span className="lg-tile-label">Minor</span><span className="lg-tile-when">Last today</span></span>
+  </div>
+);
+
 /** "today", "yesterday" or "Nov 10": when a kind of event last happened. */
 const lastWhen = (t: number) => { const d = dayName(t); return d === "Today" || d === "Yesterday" ? d.toLowerCase() : shortDay(t); };
 
@@ -44,19 +52,22 @@ export const eventQuestion = (e: PCEvent, pcName: string) =>
 export const eventAbout = (e: PCEvent) => askAbout.event(e, `${shortDay(e.t)}, ${clock(e.t)}`);
 
 /** One Windows event: when and what, with what Windows wrote behind Details and a button that asks about it. */
-export function EventRow({ e, seconds, fresh, cited, caught, times }: { e: PCEvent; seconds?: boolean; fresh?: boolean; /** A source in Ask pointed at it. */ cited?: boolean; /** A link to the recording that caught it. */ caught?: ReactNode; /** How often the same thing was logged in the list's stretch, as "3 times in 30 days". */ times?: string }) {
+export function EventRow({ e, seconds, fresh, cited, caught, times, crash }: { e: PCEvent; seconds?: boolean; fresh?: boolean; /** A source in Ask pointed at it. */ cited?: boolean; /** A link to the recording that caught it. */ caught?: ReactNode; /** How often the same thing was logged in the list's stretch, as "3 times in 30 days". */ times?: string; /** A blue screen's likely driver: a few words for the row, and what opening it shows. */ crash?: { meta: string; node: ReactNode } }) {
   const { ask } = useActions();
   const pc = useStillPC();
   const data = useData("answering");
-  const title = eventTitle(e);
+  const title = eventTitle(e), says = eventSays(e), note = stopNote(e);
+  // The other events about the same thing, so a person who knows Event Viewer finds each of them.
+  const also = [...new Set((e.also ?? []).map((a) => `${a.source} ${a.id}`))];
   return (
     <Row fresh={fresh} cited={cited} name={title} title={title} time={seconds ? clockSec(e.t) : clock(e.t)} at={new Date(e.t).toISOString()}
       mark={needsLook(e) ? "look" : "dot"} markLabel={kindWord(e.kind)}
-      meta={times ? `${kindWord(e.kind)}, ${times}` : kindWord(e.kind)}
+      meta={crash ? <>{times ? `${kindWord(e.kind)}, ${times}` : kindWord(e.kind)} · <span className="cz-meta">{crash.meta}</span></> : `${times ? `${kindWord(e.kind)}, ${times}` : kindWord(e.kind)}${note ? `. ${note}` : ""}`}
       details={<>
-        {e.message && <p className="muted">{e.message}</p>}
+        {crash?.node}
+        {says && <p className="muted">{says}</p>}
         {/* Who logged it, and the exact second, are for a closer read: the row says what it was. */}
-        <p className="faint ev-src">Logged by {e.source} at {clockSec(e.t)} as event {e.id}</p>
+        <p className="faint ev-src">Logged by {e.source} at {clockSec(e.t)} as event {e.id}{also.length > 0 && `, and as ${also.join(" and ")}`}</p>
       </>}
       action={<>{caught}<button type="button" className="btn sm" aria-label={`Ask about this event: ${title}`} disabled={data.answering} onClick={() => ask(eventQuestion(e, pc.name), { fresh: true, about: [eventAbout(e)] })}>Ask</button></>} />
   );

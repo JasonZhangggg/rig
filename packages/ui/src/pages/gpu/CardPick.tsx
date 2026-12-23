@@ -2,6 +2,7 @@
 // with the models it knows for the card's chip (only its maker's, where Windows names the maker), and the answer
 // can be changed on the card's page. The pick is the person's word, so the card's power plugs then come from it.
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cardMakers, gpuChip, gpuModels, gpuPick, resolveBuild, type PC, type PlugKind } from "@rig/core";
 import { isInert, useModal } from "../../components/modal";
 import { useActions, useAppSelector, useUI } from "../../state";
@@ -54,7 +55,7 @@ export function CardPicker({ pc, first, onClose }: { pc: CardPC; first?: boolean
     return () => document.removeEventListener("keydown", esc, true);
   });
   useModal(box, true);
-  return (
+  return createPortal(
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) dismiss(); }}>
       <div className="sheet gp-pick" role="dialog" aria-modal="true" aria-labelledby="gp-pick-title">
         <div className="sheet-head">
@@ -81,7 +82,8 @@ export function CardPicker({ pc, first, onClose }: { pc: CardPC; first?: boolean
           <button className="btn ghost" type="button" autoFocus onClick={unsure}>I'm not sure</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -97,7 +99,7 @@ export function CardAsk() {
 }
 
 /** The card's model on its page, with a way to pick or change it. */
-export function CardModel({ model, source }: { model: string; source: string }) {
+export function CardModel({ model, source, likely }: { model: string; source: string; likely?: boolean }) {
   const pc = useCardPC();
   const [open, setOpen] = useState(false);
   // Closing the sheet gives the keyboard back to the button that opened it.
@@ -107,15 +109,15 @@ export function CardModel({ model, source }: { model: string; source: string }) 
   if (!input) return null;
   const pickable = canPick(pc);
   const named = source === "detected" || source === "picked";
-  const how = source === "detected" ? "Windows names it" : source === "picked" ? "You picked it" : undefined;
+  const how = likely ? `Rig's guess. Windows says ${model.split(/ |'s /)[0]} made it, but not which model.` : source === "detected" ? "Windows names it" : source === "picked" ? "You picked it" : undefined;
   return (
     <div className="gp-model">
       <div className="gp-model-text">
-        <span className="label">{named ? "Model" : "Model not known"}</span>
+        <span className="label">{likely ? "Likely model" : named ? "Model" : "Model not known"}</span>
         <b>{named ? model : `Rig can't tell which ${gpuChip(input.name) ?? "card"} this is`}</b>
         {how && <span className="faint">{how}</span>}
       </div>
-      {pickable && <button ref={btn} className="f-link" type="button" onClick={() => setOpen(true)}>{source === "picked" ? "Change" : "Pick your card"}</button>}
+      {pickable && <button ref={btn} className="f-link" type="button" onClick={() => setOpen(true)}>{source === "picked" ? "Change…" : "Pick your card…"}</button>}
       {open && <CardPicker pc={pc} onClose={close} />}
     </div>
   );

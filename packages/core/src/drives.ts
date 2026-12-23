@@ -9,7 +9,7 @@ import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { driveTemp } from "./limits";
 import { driveName } from "./driveName";
 import { diskSpaceGb } from "./space";
-import { isOptaneModule, isOptanePair, optaneModuleName, optanePairName } from "./optane";
+import { isOptaneModule, isOptanePair } from "./optane";
 
 export const fillLabel: Record<DriveFill["kind"], string> = {
   windows: "Windows", apps: "Apps", games: "Games", files: "Your files", system: "Page and sleep files", other: "Other", free: "Free",
@@ -84,6 +84,15 @@ export function driveHealth(d: Disk | null): { sev: Severity; text: string } {
   return { sev: "info", text: "No health reading" };
 }
 
+/**
+ * What an SSD's life left means, for one that has worn some but isn't near Rig's line for wearing out: why 55% sits beside
+ * "Healthy". Null when there's nothing to explain.
+ */
+export function wearWords(lifeLeft: number | undefined): { short: string; long: string } | null {
+  if (lifeLeft == null || lifeLeft >= 80 || lifeLeft < WEAR_LOW) return null;
+  return { short: "Normal wear", long: `${lifeLeft}% of the writing it's rated for is left. That's wear from use, not a fault. Rig says so when it drops under ${WEAR_LOW}%.` };
+}
+
 /** What Windows didn't tell Rig about a drive, in plain words. */
 function unknownOf(d: Disk): string[] {
   const out: string[] = [];
@@ -107,7 +116,7 @@ export function driveMaps(inv: Pick<Inventory, "disks" | "volumes">, scan: Stora
     const hasVol = volumes.length > 0;
     const winGb = fills.find((f) => f.kind === "windows")?.gb ?? 0;
     return {
-      model: !disk ? "Other drives" : isOptaneModule(disk.model) ? optaneModuleName(disk.model) : isOptanePair(disk.model) ? optanePairName(disk.model) : driveName(disk),
+      model: disk ? driveName(disk) : "Other drives",
       media: disk?.media ?? "unknown",
       sizeGb: Math.round(disk ? diskSpaceGb(disk.sizeGb) : volumes.reduce((n, v) => n + v.sizeGb, 0)),
       ...(disk ? { soldGb: disk.sizeGb } : {}),

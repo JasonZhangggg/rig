@@ -104,7 +104,7 @@ export function Dials({ days, opens, grow }: { days: EveningDay[]; opens: PlayFr
       <ul className="evd-dials" aria-label={label} {...marks.groupProps}>
         {evenings.map((e, i) => {
           const hot = e.sittings.some((x) => x.hot && x.tone !== "background");
-          const played = e.sittings.some((x) => x.tone !== "background");
+          const played = e.played > 0;
           return (
             <li key={e.day} className={`evd-dial${e.today ? " today" : ""}${e.sittings.length ? "" : " none"}${i ? "" : " named"}`} style={{ "--i": i } as CSSProperties}>
               <span className="evd-face">
@@ -131,7 +131,7 @@ export function Dials({ days, opens, grow }: { days: EveningDay[]; opens: PlayFr
               <span className="evd-day">{e.today ? "Today" : weekday(e.day)}</span>
               {played && <span className="evd-sum" aria-hidden="true">{ranFor(e.played)}</span>}
               {e.sittings.length > 0 && <What e={e} />}
-              <span className="evd-note">{e.sittings.length ? (hot ? <span className="evd-hot"><WarmMark />ran hot</span> : null) : (e.today ? "Nothing yet" : "Nothing ran")}</span>
+              <span className="evd-note">{e.sittings.length ? (hot ? <span className="evd-hot"><WarmMark />ran hot</span> : null) : e.empty}</span>
             </li>
           );
         })}

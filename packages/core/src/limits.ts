@@ -3,7 +3,9 @@
 // limit that's too low warns about a healthy PC, and the wrong sensor (an
 // offset Tctl, a hot spot) reads 10 to 20 degrees off.
 
+import { isOptaneModule } from "./optane";
 import type { Inventory, PCKind, Sensor, Snapshot } from "./telemetry";
+import { isSetting } from "./sensors";
 
 /**
  * The first sensor of this hardware and type whose name matches a pattern, trying the patterns in order. With `chip`,
@@ -71,9 +73,20 @@ export function cardChip(inv: Pick<Inventory, "gpus" | "machine">): string | und
   return inv.gpus.length > 1 ? graphicsCard(inv)?.name : undefined;
 }
 
-/** The drive Rig shows as the PC's drive, on Home, its own page and in Logs: its first NVMe drive, or its first drive. */
-export function mainDrive<D extends Inventory["disks"][number]>(inv: { disks: readonly D[] }): D | undefined {
-  return inv.disks.find((d) => d.media === "nvme") ?? inv.disks[0];
+/** The drive Windows runs from, when Windows says which drive C: is on. */
+export function windowsDrive<D extends Inventory["disks"][number]>(inv: { disks: readonly D[]; volumes: Inventory["volumes"] }): D | undefined {
+  const on = inv.volumes.find((v) => /^c/i.test(v.letter))?.disk;
+  return on == null ? undefined : inv.disks.find((d) => d.number === on);
+}
+
+/**
+ * The drive Rig shows as the PC's drive, on Home, its own page and in Logs: the one Windows runs from. Where Windows
+ * doesn't say which that is, the first NVMe drive inside the PC, else the first drive. An Optane Memory module is a
+ * cache Windows lists as an NVMe drive, so it's never picked while there's another drive.
+ */
+export function mainDrive<D extends Inventory["disks"][number]>(inv: { disks: readonly D[]; volumes: Inventory["volumes"] }): D | undefined {
+  const drives = inv.disks.filter((d) => !isOptaneModule(d.model));
+  return windowsDrive(inv) ?? drives.find((d) => d.media === "nvme" && !d.external) ?? drives[0] ?? inv.disks[0];
 }
 
 /**
@@ -82,7 +95,7 @@ export function mainDrive<D extends Inventory["disks"][number]>(inv: { disks: re
  */
 export function driveTemp(s: Snapshot | null | undefined, model: string, number?: number): Sensor | undefined {
   const key = model.trim().toLowerCase();
-  let mine = (s?.sensors ?? []).filter((x) => x.hw === "storage" && x.type === "temperature" && x.value != null && x.hwName.trim().toLowerCase() === key);
+  let mine = (s?.sensors ?? []).filter((x) => x.hw === "storage" && x.type === "temperature" && x.value != null && !isSetting(x) && x.hwName.trim().toLowerCase() === key);
   // Two drives of the same model share a name, so each takes the sensors under its own disk number ("/nvme/1/temperature/0"), never the other's.
   const numbers = new Set(mine.map(diskNumber).filter((n) => n != null));
   if (numbers.size > 1) mine = number == null ? [] : mine.filter((x) => diskNumber(x) === number);
@@ -97,12 +110,17 @@ function diskNumber(x: Pick<Sensor, "id">): number | undefined {
 
 /**
  * The one temperature Rig gives the PC's drive, everywhere it gives one: Home, the drive's own page, Logs and the
- * recorded history. `model` is mainDrive's; when its sensors go by another name, the first drive that reports one.
+ * recorded history. `model` is mainDrive's. When its sensors go by another name, the ones under its disk number are its
+ * own; with no number to tell by, the first drive that reports one. Never a reading known to be another drive's.
  */
 export function mainDriveTemp(s: Snapshot | null | undefined, model: string | undefined, number?: number): Sensor | undefined {
   const own = model ? driveTemp(s, model, number) : undefined;
   if (own) return own;
-  const first = s?.sensors.find((x) => x.hw === "storage" && x.type === "temperature" && x.value != null);
+  const first = s?.sensors.find((x) => {
+    if (x.hw !== "storage" || x.type !== "temperature" || x.value == null || isSetting(x)) return false;
+    const on = diskNumber(x);
+    return number == null || on == null || on === number;
+  });
   return first && driveTemp(s, first.hwName, diskNumber(first));
 }
 
@@ -195,21 +213,70 @@ export function cpuLimit(name: string, snap?: Snapshot | null): number {
 export function nvidiaMaxTemp(name: string): number | undefined {
   if (/laptop|mobile|max-q/i.test(name)) return undefined;
   const m = /RTX\s*(50|40|30)(\d0)\b(\s*Ti)?/i.exec(name);
-  if (!m) return undefined;
+  if (!m) return olderMaxTemp(name);
   const [series, tier, ti] = [m[1], m[2], !!m[3]];
   if (series === "50") return ({ "90": 90, "80": 88, "70": ti ? 88 : 85, "60": ti ? 87 : 89, "50": 87 } as Record<string, number>)[tier];
   if (series === "40") return 90;
   return tier === "90" && ti ? 92 : 93;
 }
 
+/** The same figure for RTX 20, GTX 16 and GTX 10 cards. The GTX 1650 is left out: NVIDIA gives it 90 to 94°C, "varies by model". */
+const OLDER_MAX: Record<string, number> = {
+  "2080 ti": 89, "2080 super": 89, "2080": 88, "2070 super": 88, "2070": 89, "2060 super": 89, "2060": 88,
+  "1660 ti": 95, "1660 super": 93, "1660": 95, "1650 super": 90,
+  "1080 ti": 91, "1080": 94, "1070 ti": 94, "1070": 94, "1060": 94, "1050 ti": 97, "1050": 97, "1030": 97,
+};
+function olderMaxTemp(name: string): number | undefined {
+  const m = /\b(?:RTX|GTX|GT)\s*(20[678]0|16[56]0|10[3-8]0)\b(?:\s*(Ti|SUPER)\b)?/i.exec(name);
+  return m ? OLDER_MAX[[m[1], m[2]?.toLowerCase()].filter(Boolean).join(" ")] : undefined;
+}
+
+/** The maker's published figure for this chip in this machine. A GTX or RTX 20 chip in a laptop can carry its desktop card's exact name, so a laptop's never counts. */
+const publishedMax = (vendor: string, name: string, kind?: PCKind) => (vendor === "nvidia" && kind !== "laptop" ? nvidiaMaxTemp(name) : undefined);
+
 /**
  * The graphics core's limit, in °C. NVIDIA's own published figure for the chip where Rig has it (nvidiaMaxTemp);
  * otherwise a cautious figure for the maker's cards: AMD's edge reading and Intel Arc cards run to about 100 and 95°C,
  * and NVIDIA's other cards to somewhere from 88°C up. gpuLimitKnown says which it is.
  */
-export function gpuLimit(vendor: string, name = ""): number {
-  return (vendor === "nvidia" ? nvidiaMaxTemp(name) : undefined) ?? (vendor === "amd" ? 100 : vendor === "intel" ? 95 : 88);
+export function gpuLimit(vendor: string, name = "", kind?: PCKind): number {
+  return publishedMax(vendor, name, kind) ?? (vendor === "amd" ? 100 : vendor === "intel" ? 95 : 88);
 }
+
+// ----- Near its limit -----
+
+/** A part within this many °C of its limit is near it: that's what "near its limit", "running hot", "ran hot" and every amber temperature mean, on every page. */
+export const HOT_MARGIN = 6;
+
+/**
+ * Where a card is too hot whatever its own limit, in °C, from the usual figure for its maker's cards (gpuLimit): 100 for
+ * NVIDIA's, a little over the highest maximum it publishes for a GeForce card (97 in the table above, 98 on some older
+ * ones), and 105 for AMD's and Intel's. No maker's figure: it's Rig's line between a card that runs warm and a fault.
+ */
+const pastAny = (usual: number): number => (usual >= 95 ? 105 : 100);
+
+/**
+ * The temperature a part counts as hot from, in °C. A limit that's only usual for parts like it (`guess`) doesn't make a
+ * part hot by itself, as plenty of healthy cards run past it: that takes a temperature no card like it should reach.
+ */
+export const hotFrom = (limit: number | undefined, guess?: boolean): number => (limit == null ? Infinity : guess ? pastAny(limit) : limit - HOT_MARGIN);
+
+/** Where a part is at its limit: its own, or for a limit that's only usual for parts like it, where any of them is too hot. */
+export const tooHotFrom = (limit: number, guess?: boolean): number => (guess ? hotFrom(limit, true) : limit);
+
+/**
+ * What a part's limit is called beside its figure. NVIDIA's figure for a card is the hottest it's made to run, a little under
+ * where the card slows itself down to protect itself; a processor's is where it slows down.
+ */
+export const limitName = (part: string | undefined, guess?: boolean): string => (part === "gpu" && !guess ? "Made for up to" : "Slows down at");
+
+/** A card's power limit now, against the one it comes with: "231 W, raised from 220 W". Null when the driver doesn't say. */
+export function powerLimitOf(l: { powerW?: number | null; defaultPowerW?: number | null } | null | undefined): { watts: number; usual?: number } | null {
+  if (typeof l?.powerW !== "number") return null;
+  const watts = Math.round(l.powerW), usual = typeof l.defaultPowerW === "number" ? Math.round(l.defaultPowerW) : undefined;
+  return { watts, ...(usual != null && usual !== watts ? { usual } : {}) };
+}
+export const powerLimitWords = (p: { watts: number; usual?: number }): string => (p.usual == null ? `${p.watts} W` : `${p.watts} W, ${p.watts > p.usual ? "raised" : "lowered"} from ${p.usual} W`);
 
 /** A part's limit inside a sentence: "its 88°C limit", or "the 88°C where cards like it usually slow down" when the figure is only usual for parts like it. */
 export function limitText(limit: number, part: "cpu" | "gpu", guess?: boolean): string {
@@ -217,8 +284,8 @@ export function limitText(limit: number, part: "cpu" | "gpu", guess?: boolean): 
 }
 
 /** True when gpuLimit is the chip maker's published figure for this chip, not a cautious figure for its maker's cards. */
-export function gpuLimitKnown(vendor: string, name = ""): boolean {
-  return vendor === "nvidia" && nvidiaMaxTemp(name) !== undefined;
+export function gpuLimitKnown(vendor: string, name = "", kind?: PCKind): boolean {
+  return publishedMax(vendor, name, kind) !== undefined;
 }
 
 /** The hot spot's limit: AMD and Intel cards slow down at 110°C, NVIDIA's at about 105°C. */
@@ -275,3 +342,11 @@ export function throttlingHard(s: Snapshot | null | undefined): { now: number; t
   const sp = cpuSpeed(s);
   return sp && sp.now < sp.top * THROTTLE_SHARE ? sp : null;
 }
+
+/**
+ * How far under the line that started it a finding about a live reading has to fall before it ends (°C, or percent of
+ * memory), so one that sits near its line doesn't come and go. `holding` in HealthInput says which are showing.
+ */
+export const EASE = 3;
+/** At or over `on`, or over EASE under it for a finding that's already showing. */
+export const reached = (v: number, on: number, holding: boolean | undefined) => v >= (holding ? on - EASE : on);

@@ -2,7 +2,7 @@
   "machine": { "id": "demo-comet", "hostname": "Comet", "manufacturer": "ASUSTeK COMPUTER INC.", "model": "ROG Zephyrus G14 GA403UV", "kind": "laptop", "os": { "name": "Windows 11 Home", "version": "24H2", "build": "26100.2314" } },
   "cpu": { "name": "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics", "cores": 8, "threads": 16, "maxClockMhz": 4000 },
   "gpus": [
-    { "name": "AMD Radeon(TM) 780M Graphics", "vendor": "amd", "vramMb": 512, "driverVersion": "32.0.21025.1024", "driverDate": "Aug 2026", "integrated": true },
+    { "name": "AMD Radeon(TM) 780M Graphics", "vendor": "amd", "vramMb": 512, "driverVersion": "32.0.21025.1024", "driverDate": "Aug 14, 2026", "integrated": true },
     { "name": "NVIDIA GeForce RTX 4060 Laptop GPU", "vendor": "nvidia", "subsysVendor": "1043", "subsysId": "3ab3", "vramMb": 8188, "driverVersion": "581.42", "driverDate": "Oct 2, 2026", "integrated": false }
   ],
   "board": { "manufacturer": "ASUSTeK COMPUTER INC.", "product": "GA403UV", "biosVersion": "GA403UV.317", "biosDate": "Jul 2026" },

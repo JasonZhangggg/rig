@@ -95,5 +95,7 @@ describe("The fans page", { timeout: 15000 }, () => {
     const now = await openFans("demo-atlas", new Stopped());
     expect(within(now).getAllByText("Stopped").length).toBeGreaterThan(3);
     expect(screen.queryByText("No fan speeds reported")).toBeNull();
+    // Fan 2 read Stopped, then 249 rpm later, with nothing to say that's normal.
+    expect(within(now).getByText(/Some fans are stopped right now\. Many fans stop while the PC is cool and start again as it warms\./)).toBeTruthy();
   });
 });

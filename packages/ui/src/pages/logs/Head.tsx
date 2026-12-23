@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import type { Route } from "@rig/core";
-import { useUI } from "../../state";
+import { useActions, useUI } from "../../state";
 import { RecordMenu } from "./Recorder";
 
 /** The views of the Logs page, each its own address so a link opens the right one. The older "#history" opens Readings. */
-export const logViews: [Route, string][] = [["logs", "Readings"], ["events", "Events"], ["recorded", "Recordings"], ["games", "Games"]];
+export const logViews: [Route, string][] = [["logs", "Readings"], ["running", "Right now"], ["events", "Events"], ["recorded", "Recordings"], ["games", "Games"]];
 const viewOf = (r: Route): Route => (r === "history" ? "logs" : r);
 export const isLogView = (r: Route) => logViews.some(([v]) => v === viewOf(r));
 
@@ -18,11 +18,15 @@ const REASON = "Started from Logs.";
  */
 export function LogsHead({ right }: { right?: ReactNode }) {
   const ui = useUI();
+  const { set } = useActions();
   return (
     <div className="lg-head">
       <div className="page-head">
         <div><h1>Logs</h1></div>
-        {right}
+        <span className="lg-head-acts">
+          {right}
+          <button type="button" className="btn sm ghost lg-share" onClick={() => set({ shareReport: true })}>Share a report…</button>
+        </span>
       </div>
       <div className="lg-views-row">
         <nav className="lg-views" aria-label="Logs">

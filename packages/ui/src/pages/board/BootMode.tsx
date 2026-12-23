@@ -2,10 +2,11 @@
 // and Windows 11. The BIOS card's Boot mode tile already says UEFI or legacy, so this card doesn't, and it shows nothing
 // once the PC starts the modern way from a GPT disk. When Windows starts the older way from an MBR disk, Rig converts
 // the disk to GPT on its red card, and gives the BIOS steps for the rest with the board manual's page.
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { bootDiskLine, bootState, UEFI_MANUAL_WORDS, UEFI_STEPS, type BootDiskRead, type BootState, type HelperStep } from "@rig/core";
 import { RecipeCard } from "../../components/change";
 import { PageLink } from "../../manuals/manualFacts";
+import { readValue, useRead } from "../../reads";
 import { useActions, useApp, useMachineWord } from "../../state";
 import { ChangeDialog } from "../../components/ChangeDialog";
 
@@ -40,22 +41,16 @@ export function BootMode() {
   const { client, ask } = useActions();
   const { pc } = useApp();
   const word = useMachineWord();
-  const [read, setRead] = useState<BootDiskRead | null | undefined>(undefined);
+  const from = useRead<BootDiskRead | null>("bootDisk", client.bootDisk && ((id) => client.bootDisk!(id)));
+  const read = readValue(from);
   const [open, setOpen] = useState(false);
   const page = useUefiPage();
-  const load = useCallback(() => {
-    let live = true;
-    if (!client.bootDisk) { setRead(null); return; }
-    client.bootDisk(pc.id).then((r) => live && setRead(r), () => live && setRead(null));
-    return () => { live = false; };
-  }, [client, pc.id]);
-  useEffect(load, [load]);
   const state = bootState(read);
-  if (read === undefined || state === "unknown" || state === "ready") return null;
-  const disk = read!.disk!;
-  const legacy = read!.bootMode === "legacy";
+  if (!read || state === "unknown" || state === "ready") return null;
+  const disk = read.disk!;
+  const legacy = read.bootMode === "legacy";
   const step: HelperStep = { kind: "native", op: { name: "convertToGpt", disk: disk.number, serial: disk.serial } };
-  const sealed = read!.encryption === "on" || read!.encryption === "not known";
+  const sealed = read.encryption === "on" || read.encryption === "not known";
   const canApply = client.caps.applyChanges && !!client.previewStep;
   const [m1, m2, m3] = TRACK[state];
   return (
@@ -68,12 +63,12 @@ export function BootMode() {
       <ol className="gm-track" aria-label="Steps to Secure Boot and Windows 11">
         <li className={m1}><b>Disk to GPT</b><span>{state === "convert" || state === "blocked" ? `Disk ${disk.number}${disk.name ? `, ${disk.name}` : ""}: MBR` : "GPT"}</span><span className="faint">Rig, with Windows' converter</span></li>
         <li className={m2}><b>BIOS to UEFI</b><span>{legacy ? "Legacy now" : "UEFI"}</span><span className="faint">You, in the BIOS</span></li>
-        <li className={m3}><b>Secure Boot on</b><span>{legacy ? "After UEFI" : read!.secureBoot === "on" ? "On" : "Off now"}</span><span className="faint">You, in the BIOS</span></li>
+        <li className={m3}><b>Secure Boot on</b><span>{legacy ? "After UEFI" : read.secureBoot === "on" ? "On" : "Off now"}</span><span className="faint">You, in the BIOS</span></li>
       </ol>
       {state === "convert" && (
         <>
-          {read!.gptCheck
-            ? <p className="gm-check is-ok"><b>{read!.gptCheck.says}</b> Nothing is erased: files, apps and Windows stay.</p>
+          {read.gptCheck
+            ? <p className="gm-check is-ok"><b>{read.gptCheck.says}</b> Nothing is erased: files, apps and Windows stay.</p>
             : <p className="gm-check"><b>Rig checks the disk with Windows' own converter before it changes anything.</b> Nothing is erased.</p>}
           {sealed && <p className="gm-alert" role="note"><b>Drive encryption (BitLocker) is on or not known.</b> Suspend it first, and have your recovery key ready: Rig won't convert while it's on.</p>}
           <div className="detail-actions">
@@ -86,9 +81,9 @@ export function BootMode() {
       )}
       {state === "blocked" && (
         <>
-          <p className="gm-check is-bad"><b>{read!.gptCheck!.says}</b></p>
+          <p className="gm-check is-bad"><b>{read.gptCheck!.says}</b></p>
           <div className="detail-actions">
-            <button type="button" className="btn sm" onClick={() => ask(`Windows' check says my system disk can't be converted to GPT: "${read!.gptCheck!.says}" How do I get my ${word} to UEFI for Secure Boot and Windows 11?`, { fresh: true })}>Ask what to do</button>
+            <button type="button" className="btn sm" onClick={() => ask(`Windows' check says my system disk can't be converted to GPT: "${read.gptCheck!.says}" How do I get my ${word} to UEFI for Secure Boot and Windows 11?`, { fresh: true })}>Ask what to do</button>
           </div>
         </>
       )}
@@ -109,7 +104,7 @@ export function BootMode() {
       )}
       {open && (
         <ChangeDialog label="Boot mode" title="Convert the system disk to GPT" sub="Step 1 of 3 toward Secure Boot and Windows 11. Steps 2 and 3 are yours, in the BIOS." onClose={() => setOpen(false)}>
-          <RecipeCard step={step} title="Converted the system disk to GPT" why="You chose Convert to GPT on the motherboard's BIOS tab." place={`On ${pc.name}, disk ${disk.number}`} onClose={() => setOpen(false)} onChanged={load} />
+          <RecipeCard step={step} title="Converted the system disk to GPT" why="You chose Convert to GPT on the motherboard's BIOS tab." place={`On ${pc.name}, disk ${disk.number}`} onClose={() => setOpen(false)} onChanged={from.again} />
         </ChangeDialog>
       )}
     </section>

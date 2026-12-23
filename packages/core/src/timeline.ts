@@ -5,9 +5,10 @@
 import { changeLogCheck, type LogCheck } from "./changeCheck";
 import type { Change } from "./client";
 import { stopCode } from "./diagnose";
-import { incidentKinds, incidents, type Incident, type IncidentKind, type LeadUp } from "./incidents";
+import { isBlueScreen } from "./oneEach";
+import { incidents, type Incident, type IncidentKind, type LeadUp } from "./incidents";
 import { LOG_RULES } from "./logReads";
-import { eventKinds, eventTitle, type EventKind, type EventLevel, type PCEvent } from "./recordings";
+import { eventKinds, eventTitle, isServiceChange, type EventKind, type EventLevel, type PCEvent } from "./recordings";
 
 const H = 3_600_000, D = 24 * H;
 
@@ -26,6 +27,8 @@ export interface EventEntry {
   /** What it means, in plain words: the facts table's line for it, or Rig's own title. */
   what: string;
   facts?: Record<string, string>;
+  /** What else Windows or Rig wrote about the same thing, like "EventLog 6008". */
+  also?: string[];
   /** Only when asked for. */
   message?: string;
 }
@@ -96,11 +99,10 @@ export function logSummary(events: readonly PCEvent[], now: number): LogSummary 
       for (const i of found) if (i.start >= from) counts[i.kind] = (counts[i.kind] ?? 0) + 1;
       return counts;
     }),
-    installsAndUpdates: perSpan(now, (from) => events.filter((e) => e.kind === "change" && e.t >= from).length),
+    installsAndUpdates: perSpan(now, (from) => events.filter((e) => e.kind === "change" && !isServiceChange(e) && e.t >= from).length),
   };
 }
 
-const isBlueScreen = incidentKinds.find((k) => k.kind === "blueScreen")!.is;
 const factLine = (e: PCEvent) => LOG_RULES.facts.find((f) => f.provider.toLowerCase() === e.source.toLowerCase() && f.ids.includes(e.id))?.says;
 
 export function eventEntry(e: PCEvent, text = false): EventEntry {
@@ -111,6 +113,7 @@ export function eventEntry(e: PCEvent, text = false): EventEntry {
     // Rig's titles can take an app's name from the message, so without text they're worked out without it.
     what: factLine(e) ?? eventTitle(text ? e : { ...e, message: "" }),
     ...(Object.keys(facts).length > 0 && { facts }),
+    ...(e.also?.length && { also: [...new Set(e.also.map((a) => `${a.source} ${a.id}`))] }),
     ...(text && !!e.message && { message: e.message }),
   };
 }

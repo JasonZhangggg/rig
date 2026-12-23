@@ -65,12 +65,12 @@ describe("a part at its safe limit", () => {
     expect(last[0].detail).toMatch(/^It's at 91°C/);
   });
 
-  it("calls a card's limit what cards like it usually reach when its maker publishes none", () => {
+  it("says nothing about a card at a limit Rig only guessed", () => {
     const inv = atlas();
     const card = inv.gpus.find((g) => !g.integrated)!;
     Object.assign(card, { vendor: "amd", name: "AMD Radeon RX 7800 XT" });
     const { last } = run(inv, steady(T0, 3 * MIN, snap({ gpu: 101 })));
-    expect(last[0].title).toBe("Graphics card is staying at the 100°C where cards like it usually slow down");
+    expect(ids(last)).toEqual([]);
   });
 
   it("uses the processor's own limit", () => {
@@ -161,7 +161,7 @@ describe("drives", () => {
   it("alerts at once when a drive is nearly full, covering the matching issue", () => {
     const { last } = run(withVolume(80), [{ at: T0, snap: snap() }]);
     expect(last).toEqual([expect.objectContaining({ id: "drive-full:C:", part: "ssd", severity: "warn", title: "Drive C: is nearly full", covers: ["vol-C:"] })]);
-    expect(last[0].detail).toBe("80 GB free of 932 GB. Windows slows down and updates can fail when a drive is this full.");
+    expect(last[0].detail).toBe("80 GB free of 932 GB. Windows slows down and updates can fail below 10% free.");
   });
 
   it("is serious when almost nothing is left, and quiet with room to spare", () => {

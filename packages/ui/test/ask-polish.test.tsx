@@ -539,7 +539,9 @@ describe("My PC's Safety tab", () => {
     location.hash = "safety";
     render(<RigApp client={new DemoClient()} />);
     const rows = within(await screen.findByRole("list", { name: "Safe and up to date" })).getAllByRole("listitem");
-    expect(rows.map((r) => r.className)).toEqual(["row", "row", "row", "row"]);
+    // Atlas backs nothing up: the Backup row was read and has nothing set up, so its dot is a ring.
+    expect(rows.map((r) => r.className)).toEqual(["row", "row", "row", "row mark-hollow"]);
+    expect(within(rows[3]).getByText("Nothing set up:")).toBeTruthy();
     // Every row looked the same: now each draws a dot, green when fine, terracotta for a look, a ring when not read.
     expect(at("pages/manuals.css", ".safety .rows > .row::before").background).toBe("var(--good-mark)");
     expect(at("pages/manuals.css", ".safety .rows > .row.mark-look::before").background).toBe("var(--look)");
@@ -585,6 +587,24 @@ describe("copying an answer", () => {
     expect(copy.getAttribute("aria-label")).toBeNull();
     expect(copy.textContent).toBe("Copied");
     expect(copy.querySelector(".copy-tick")).toBeTruthy();
+  });
+
+  it("copies the steps and each maker's link with its address, and shows the maker's site beside each link", async () => {
+    const support = "https://www.msi.com/Motherboard/Z370-A-PRO/support";
+    const c = new DemoClient();
+    c.chat = async (_pc, _h, on) => {
+      on({ type: "text", text: "MSI lists the driver on its support page." });
+      on({ type: "steps", steps: ["Open MSI's page.", "Download the Intel RST driver."], links: [{ label: "Z370-A PRO drivers", url: support }, { label: "Elsewhere", url: "https://evil.example/x.zip" }] });
+      on({ type: "done" });
+    };
+    await openAsk(c);
+    await send("Where's the RST driver?");
+    const link = await screen.findByRole("link", { name: /Z370-A PRO drivers/ });
+    expect(link.closest("li")!.textContent).toContain("www.msi.com");
+    expect(screen.queryByRole("link", { name: /Elsewhere/ })).toBeNull();
+    const last = [...document.querySelectorAll<HTMLElement>(".thread .msg.claude")].pop()!;
+    await act(async () => { fireEvent.click(within(last).getByRole("button", { name: "Copy Rig's answer" })); });
+    expect(writeText).toHaveBeenCalledWith(`MSI lists the driver on its support page.\n\n1. Open MSI's page.\n2. Download the Intel RST driver.\n\nZ370-A PRO drivers: ${support}`);
   });
 
   it("is faint until the answer is pointed at, only where there's a pointer, and never on the newest", () => {
