@@ -119,7 +119,7 @@ describe("navigation", () => {
     // Rig's own log file, asked for in plain words, leads to where its folder opens.
     fireEvent.change(search, { target: { value: "open logs folder" } });
     fireEvent.click(palette.getByRole("button", { name: /^About In Settings/ }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Appearance" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "About" })).toBeTruthy();
   });
 
   it("opens a part's own page when it's picked in Home's 3D view", async () => {

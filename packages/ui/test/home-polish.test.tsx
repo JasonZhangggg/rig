@@ -61,7 +61,7 @@ describe("Home's panels", () => {
     expect(panel.queryByRole("group", { name: "Density" })).toBeNull();
     expect(panel.getByRole("group", { name: "Space between widgets" })).toBeTruthy();
     fireEvent.click(panel.getByRole("button", { name: "Open Appearance settings" }));
-    await waitFor(() => expect(location.hash).toBe("#settings"));
+    await waitFor(() => expect(location.hash).toBe("#settings/appearance"));
     expect(await screen.findByRole("group", { name: "Corners" })).toBeTruthy();
   });
 
