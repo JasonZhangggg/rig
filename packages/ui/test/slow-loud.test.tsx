@@ -1,7 +1,8 @@
-// "Why is it slow or loud?": one tap on Home or in Ctrl K, answered from Rig's own readings with a step for each cause.
+// "Why is it slow or loud?": from Ctrl K, Tune or the fans page, answered from Rig's own readings with a step for each cause.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import { openSlowLoud } from "./open-slow-loud";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -10,7 +11,7 @@ const { RigApp } = await import("../src/App");
 
 const openFromHome = async (client = new DemoClient()) => {
   render(<RigApp client={client} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Slow or loud? Check now" }));
+  await openSlowLoud();
   return screen.getByRole("dialog", { name: /./ });
 };
 
@@ -27,7 +28,7 @@ describe("why is it slow or loud", () => {
     expect(await dialog.findByRole("heading", { name: "The fans are loud. Here's why." })).toBeTruthy();
   });
 
-  it("opens from Home and names what keeps the PC busy, with a step for each cause", async () => {
+  it("names what keeps the PC busy, with a step for each cause", async () => {
     const dialog = within(await openFromHome());
     // The demo desktop is in a game with a Windows Security scan beside it whenever it's checked.
     expect(await dialog.findByRole("heading", { name: "The fans are loud. Here's why." })).toBeTruthy();
@@ -65,7 +66,7 @@ describe("why is it slow or loud", () => {
 
   it("opens from Ctrl K", async () => {
     render(<RigApp client={new DemoClient()} />);
-    await screen.findByRole("button", { name: "Slow or loud? Check now" });
+    await screen.findByRole("button", { name: "What's wrong?" });
     fireEvent.keyDown(document, { key: "k", ctrlKey: true });
     fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "noisy" } });
     fireEvent.click(screen.getByRole("button", { name: /Why is Atlas slow or loud\?/ }));
@@ -99,7 +100,7 @@ describe("why is it slow or loud", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Set bg3\.exe/ })).toBeNull(), { timeout: 5000 });
 
     // Checked again, the game is set: it moves the next time it starts.
-    fireEvent.click(await screen.findByRole("button", { name: "Slow or loud? Check now" }));
+    await openSlowLoud();
     const again = within(await screen.findByRole("list", { name: "What Rig found" }));
     expect(await again.findByText("Reopen it")).toBeTruthy();
     expect(again.queryByRole("button", { name: "Review" })).toBeNull();

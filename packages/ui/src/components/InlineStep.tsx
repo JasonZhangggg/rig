@@ -2,12 +2,12 @@
 // tab's backups): it reads as it opens, then waits for the person, and Undo works from the card and from Changes.
 
 import { useEffect, useRef, useState } from "react";
-import { helperStep, type HelperStep, type PreviewReply, type StepOutcome } from "@rig/core";
+import { helperStep, type HelperStep, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { StepCard } from "./change";
 import { useActions, useAppSelector, useMachineWord } from "../state";
 
 export function InlineStep({ step, title, why, own, rigBuilt, onClose, onDone }: {
-  step: HelperStep;
+  step: HelperStep | RecipeStep;
   /** The changes log's title. */
   title: string;
   /** Why, as the changes log keeps it. */

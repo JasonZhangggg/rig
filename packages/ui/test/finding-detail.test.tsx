@@ -99,13 +99,15 @@ describe("search", () => {
     fireEvent.change(box, { target: { value: q } });
     return () => [...document.querySelectorAll<HTMLElement>(".pal-item")];
   };
-  it.each([["no sound", "There's no sound", "#devices"], ["my printer won't print", "The printer doesn't print", "#devices"], ["is my drive failing", "Is a drive failing?", "#pc"], ["games stutter", "Games stutter or run slowly", "#games"], ["why does my pc overheat", "It gets too hot", "#pc"]])('finds "%s"', async (q, title, hash) => {
+  it.each([["no sound", "There's no sound", "There's no sound"], ["my printer won't print", "The printer doesn't print", "A device doesn't work"], ["is my drive failing", "Is a drive failing?", "#pc"], ["games stutter", "Games stutter or run slowly", "A game stutters or won't start"], ["why does my pc overheat", "It gets too hot", "It gets hot"]])('finds "%s"', async (q, title, to) => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText("Things to look at", {}, { timeout: 5000 });
     const items = await search(q);
     await waitFor(() => expect(items()[0].textContent).toContain(title));
     fireEvent.click(items()[0]);
-    await waitFor(() => expect(location.hash).toContain(hash));
+    // Its page, or the guided check that starts from it.
+    if (to.startsWith("#")) await waitFor(() => expect(location.hash).toContain(to));
+    else expect(await screen.findByRole("dialog", { name: to })).toBeTruthy();
   }, 20_000);
   it("opens what Rig already found about it, and reads a pasted code", async () => {
     render(<RigApp client={new DemoClient()} />);

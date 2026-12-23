@@ -21,16 +21,16 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => cleanup());
 
 describe("Home's next step", () => {
-  it("leaves the next step to Things to look at: the head holds Ask, Customize and the quick check, and the top finding's row says what it does", async () => {
+  it("leaves the next step to Things to look at: the head holds Ask, Customize and What's wrong?, and the top finding's row says what it does", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText("Things to look at");
     const rows = list().getAllByRole("button").filter((b) => b.classList.contains("f-todo-row"));
     expect(rows[0].querySelector(".f-todo-act")!.textContent).toBe("See what to do");
-    expect(head().getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "Slow or loud? Check now"]);
+    expect(head().getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "What's wrong?"]);
     expect(screen.queryByRole("group", { name: "Picked from Things to look at" })).toBeNull();
   });
 
-  it("keeps the views and the Slow or loud? check plain, with no fill", () => {
+  it("keeps the views plain, with no fill", () => {
     const root = postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/home.css"), "utf8"));
     const fill = (selector: string) => {
       let out = "";
