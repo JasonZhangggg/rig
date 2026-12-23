@@ -64,6 +64,7 @@ function Tests({ view, error, start, stop, pc }: { view: TestView; error?: strin
   const summary = !latest.length ? "Not tested yet" : toLook ? (toLook === 1 ? "One thing needs a look" : `${toLook} things need a look`) : "Everything ran as it should";
   const running = view.running, busy = !!running;
   const partName = (p: "cpu" | "gpu") => (p === "cpu" ? "Processor" : card);
+  const whatToDo = () => openDetail(FINDING, (lastLoad?.events[0] && eventHelpId(lastLoad.events[0], issues ?? [])) || "shutdowns");
   const again = (req: TestRequest) => { setOpen(null); void start(req); };
 
   // ----- What's open -----
@@ -101,7 +102,8 @@ function Tests({ view, error, start, stop, pc }: { view: TestView; error?: strin
           <OpenRows label="The last load test">
             {lastLoad.stopped === "off" && (
               <OpenRow bad title={offHeadline(lastLoad)} line={inUnit(offLine(lastLoad, pc.kind))}
-                action={<button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => openDetail(FINDING, (lastLoad.events[0] && eventHelpId(lastLoad.events[0], issues ?? [])) || "shutdowns")}>See what to do</button>} />
+                onOpen={lastLoad.samples.length > 1 ? () => setOpen("load:off") : undefined}
+                action={<button type="button" className="btn sm" aria-haspopup="dialog" onClick={whatToDo}>See what to do</button>} />
             )}
             {lastLoad.parts.map((p) => (
               <OpenRow key={p.part} title={partName(p.part)} line={`${inUnit(p.headline)}. ${stoppedLine(lastLoad)}`.trim()} look={p.look === "warn"} bad={p.look === "bad"} onOpen={() => setOpen(`load:${p.part}`)} />
@@ -150,6 +152,15 @@ function Tests({ view, error, start, stop, pc }: { view: TestView; error?: strin
             <button type="button" className="btn" disabled={busy} onClick={() => again({ kind: "load", target: lastLoad.target, minutes: lastLoad.minutes })}>Test again</button>
           </>}>
           <div className="pt-sheet"><PartCard v={part} /><LoadReadings r={lastLoad} /></div>
+        </DetailSheet>
+      )}
+      {open === "load:off" && lastLoad?.stopped === "off" && (
+        <DetailSheet title={offHeadline(lastLoad)} line={`Tested ${ago(lastLoad.at)}`} onClose={() => setOpen(null)}
+          actions={<button type="button" className="btn" aria-haspopup="dialog" onClick={() => { setOpen(null); whatToDo(); }}>See what to do</button>}>
+          <div className="pt-sheet">
+            <p className={`pt-says ${LOOK_CLASS.bad}`}>{inUnit(offLine(lastLoad, pc.kind))}</p>
+            <LoadReadings r={lastLoad} parts={partsOf(lastLoad.target, pc)} limits={{ cpu: pc.cpu?.limit, gpu: pc.gpu?.limit }} />
+          </div>
         </DetailSheet>
       )}
       {open === "older" && older.length > 0 && (
@@ -346,18 +357,18 @@ export function LoadResult({ r }: { r: LoadTestResult }) {
   );
 }
 
-/** The whole test's readings, both parts on one time line. */
-function LoadReadings({ r }: { r: LoadTestResult }) {
+/** The whole test's readings, both parts on one time line. A test the PC turned off in has no verdicts, so the parts and their limits come from the PC. */
+function LoadReadings({ r, ...off }: { r: LoadTestResult; parts?: ("cpu" | "gpu")[]; limits?: { cpu?: number; gpu?: number } }) {
   const { openRecording } = useActions();
   const { card } = useCard();
   const inUnit = useTempText();
   if (r.samples.length < 2) return null;
-  const limits = Object.fromEntries(r.parts.filter((p) => p.limit).map((p) => [p.part, p.limit])) as { cpu?: number; gpu?: number };
+  const limits = off.limits ?? Object.fromEntries(r.parts.filter((p) => p.limit).map((p) => [p.part, p.limit])) as { cpu?: number; gpu?: number };
   const marks = r.parts.filter((p) => p.throttle).map((p) => ({ part: p.part, s: p.throttle!.s, label: `${p.part === "cpu" ? "Processor" : card} slowed, ${secondsText(p.throttle!.s)}` }));
   return (
     <section aria-labelledby="pt-read-h">
       <h3 id="pt-read-h">Over the test</h3>
-      <TestChart samples={r.samples} total={Math.max(r.ranFor, 10)} parts={r.parts.map((p) => p.part)} limits={limits} marks={marks} label={inUnit(chartLabel(r, card))} />
+      <TestChart samples={r.samples} total={Math.max(r.ranFor, 10)} parts={off.parts ?? r.parts.map((p) => p.part)} limits={limits} marks={marks} label={inUnit(chartLabel(r, card))} />
       {r.recordingId && <button type="button" className="f-link" onClick={() => openRecording(r.recordingId!)}>See it in Logs</button>}
     </section>
   );
