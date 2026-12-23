@@ -153,7 +153,7 @@ export function DriverPicture({ d, link, dumps, can, onDone, from, ask, bare }: 
   const why = unswitchableWhy(d);
   const marks = driverTimeline(d);
   // Older helpers don't say whether the device works, so nothing is said then.
-  const problem = (d as { problem?: number }).problem;
+  const problem = d.problem;
   const chip = d.class.toLowerCase() === "display" ? graphicsMaker(d.current.provider) : undefined;
   const words = link ? crashLinkWords(d, link, now) : null;
   const back = target && can && !why && (
