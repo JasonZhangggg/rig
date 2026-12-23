@@ -203,8 +203,8 @@ export function rearFanX(surf: number, caseW: number, fan: number) {
   return Math.max(surf - IO_CLEARANCE - half, -caseW / 2 + 0.06 + half);
 }
 
-/** What shows at the back: how many slots the graphics card's bracket fills, and the rear ports' top and height down the board. */
-export interface AtTheBack { slots?: number; io?: { v: number; h: number } }
+/** What shows at the back: how many slots the graphics card's bracket fills and how far down from the board's top edge it ends, and the rear ports' top and height down the board. */
+export interface AtTheBack { slots?: number; bracketTo?: number; io?: { v: number; h: number } }
 
 export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack = {}): CaseParts {
   const W = mm(c.w), H = mm(c.h), D = mm(c.d);
@@ -221,7 +221,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
   // The darker the case, the more: a black one most, a graphite one (the night theme's) a little.
   // A pale case goes the other way: less light gets in than falls on the outside, so in a photo a white case's inside is a
   // light grey with every edge in it showing, and only its outer panels are white.
-  const innerColor = "#" + new THREE.Color(bodyColor).lerp(INNER_LIFT, 0.45 * THREE.MathUtils.clamp((0.28 - lightness) / 0.16, 0, 1)).multiplyScalar(light ? 0.66 : 1).getHexString();
+  const innerColor = "#" + new THREE.Color(bodyColor).lerp(INNER_LIFT, 0.45 * THREE.MathUtils.clamp((0.28 - lightness) / 0.16, 0, 1)).multiplyScalar(light ? 0.88 : 1).getHexString();
   const inner = kit.M(innerColor, { rough: 0.58 });
   // Outer panels' edges are rolled, as bent steel is: wide enough to catch a line of light.
   const edgeR = t / 2 - 0.0005;
@@ -245,16 +245,37 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     // Seen from the front, x runs the same way as the case's.
     const hole = (x0: number, x1: number, ya: number, yb: number) => wall.holes.push(new THREE.Path(roundRect(x1 - x0, yb - ya, 0.012, (x0 + x1) / 2, (ya + yb) / 2).getPoints(3)));
     const io = at.io ?? { v: 0.08, h: 1.5 };
-    // One opening a slot, a bar of steel between each and the next, as they're stamped
-    for (let i = 0; i <= lastSlot; i++) hole(slotX0, slotX1, slotY(i) - 0.163, slotY(i) + 0.008);
-    hole(surf - 0.36, surf - 0.004, Math.max(yTop - io.v - io.h - 0.02, slotY(0) + 0.038), Math.min(yTop - io.v + 0.02, H - t - 0.05));
+    // One opening a slot, a bar of steel between each and the next, as they're stamped. The card's last one ends behind the
+    // foot of its bracket, and the ports' stops at their cover: past either, a bright slit of the page showed through.
+    for (let i = 0; i <= lastSlot; i++) {
+      const y = slotY(i) - 0.163, foot = i === (at.slots ?? 0) - 1 && at.bracketTo != null ? yTop + at.bracketTo + 0.015 : y;
+      hole(slotX0, slotX1, Math.min(Math.max(y, foot), slotY(i) - 0.04), slotY(i) + 0.008);
+    }
+    const io0 = Math.max(yTop - io.v - io.h, slotY(0) + 0.038), io1 = Math.min(yTop - io.v, H - t - 0.05);
+    hole(surf - 0.3, surf - 0.004, io0, io1);
+    // Lined in to the board's edge, as the ports' cover fills it on a real one: seen past the cover, the page showed through.
+    const lining = kit.M(RUBBER, { rough: 0.85 }), z0 = -D / 2 + t - 0.002;
+    shell.add(span(surf - 0.31, surf - 0.298, io0 - 0.01, io1 + 0.01, z0, zBack, lining, 0));
+    for (const y of [io0 - 0.003, io1 + 0.003]) shell.add(span(surf - 0.3, surf, y - 0.006, y + 0.006, z0, zBack, lining, 0));
     hole(psu.x - psu.w / 2 + 0.05, psu.x + psu.w / 2 - 0.05, psu.y - psu.h / 2 + 0.05, psu.y + psu.h / 2 - 0.05);
     if (c.fans.rear) {
       // The rear fan's grille: a round opening with punched steel across it
       const size = mm(c.fans.size), r = size * 0.47, x = rearFanX(surf, W, size), y = yTop - size / 2 - 0.08;
       wall.holes.push(new THREE.Path(new THREE.Path().absarc(x, y, r, 0, Math.PI * 2, true).getPoints(40)));
-      const grille = sheet(kit, 2 * r, 2 * r, bodyColor, { key: "rear-fan", per: 12, size: 0.42 }, new THREE.CircleGeometry(r + 0.004, 40));
+      const grille = sheet(kit, 2 * r, 2 * r, bodyColor, { key: "rear-fan", per: 9, size: 0.34 }, new THREE.CircleGeometry(r + 0.004, 40));
       grille.position.set(x, y, -D / 2 + 0.007);
+      // Behind its holes, the dark of what's there. With no fan on it (a radiator took the room) the page showed through and
+      // the opening was a blank white disc.
+      // One sheet for each side it's seen from, on the far side of the steel and painted before it (scene.ts facePanels).
+      grille.renderOrder = 1;
+      const film = kit.M("#26282b", { op: 0.8, rough: 1, envI: 0.3 });
+      for (const [z, turn, layer] of [[0.002, 0, 2], [0.013, Math.PI, 0]]) {
+        const dark = new THREE.Mesh(new THREE.CircleGeometry(r + 0.02, 40), film);
+        dark.position.set(x, y, -D / 2 + z);
+        dark.rotation.y = turn;
+        dark.renderOrder = layer;
+        shell.add(dark);
+      }
       shell.add(grille);
     }
     const back = new THREE.Mesh(chamferSlab(wall, t - lap, 0.004, 6).translate(0, 0, -D / 2 + lap), body);
@@ -276,10 +297,11 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
     // The cutout above the board for the processor's power cable, and the one behind the processor
     shell.add(grommet(kit, "-x", surf + 0.066, yTop + 0.13, zBack + 0.35, 0.42, 0.11));
   }
-  // Expansion slot covers in their openings, set back a little from the steel round them
-  const slotMat = kit.M(light ? "#e6e6e3" : "#2a2b2e", { rough: 0.45 });
+  // Expansion slot covers, behind their openings and lapping over the steel round them, as real ones lie: fitted inside the
+  // openings they left a hair of page all round.
+  const slotMat = kit.M(light ? "#ececec" : "#2a2b2e", { rough: 0.45 });
   // (the card's own bracket stands in its slots' places)
-  for (let i = at.slots ?? 0; i <= lastSlot; i++) shell.add(span(slotX0 + 0.003, slotX1 - 0.003, slotY(i) - 0.16, slotY(i) + 0.005, -D / 2 + 0.0065, -D / 2 + t - 0.002, slotMat, 0));
+  for (let i = at.slots ?? 0; i <= lastSlot; i++) shell.add(span(slotX0 - 0.006, slotX1 + 0.006, slotY(i) - 0.17, slotY(i) + 0.015, -D / 2 + t - 0.0005, -D / 2 + t + 0.0045, slotMat, 0));
   // Power supply shroud
   let shroud = 0;
   if (!dual) {
@@ -410,7 +432,8 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors, at: AtTheBack 
       name.position.set(0, 0.2, D / 2 + 0.012);
       front.add(name);
     } else {
-      front.add(span(W / 2 - 0.15, W / 2 - 0.1, H * 0.09, H * 0.91, D / 2 + 0.01, D / 2 + 0.03, kit.M(kit.accent, { emissive: kit.accent, ei: 1.3 }), 0.004));
+      // A frosted trim strip, unlit: nothing says a typical case's front has lights, and lit it was the brightest thing here.
+      front.add(span(W / 2 - 0.15, W / 2 - 0.1, H * 0.09, H * 0.91, D / 2 + 0.01, D / 2 + 0.03, kit.M(light ? "#c9cbce" : "#6a6d73", { rough: 0.7 }), 0.004));
     }
   }
 

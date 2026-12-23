@@ -12,7 +12,7 @@ import { reducedMotion } from "./appearance";
 import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
 import { mergeStatic, setBack } from "./merge3d";
-import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, opensBy, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
+import { FAN_FPS, fanHitArea, fanSpeed, gpuBracket, gpuSlots, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, opensBy, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
 import { makeHardDrive, makeM2Drive, makeSataDrive } from "./drives3d";
 import { aimRig, bakeRoom, drawAsRig, lightRig, redrawOnRestore, setRig } from "./room3d";
@@ -49,6 +49,8 @@ export interface SceneTheme {
    * lighter, lighter parts less and white not at all, so the light has something to catch and their shading shows.
    */
   blackLevel?: number;
+  /** The same in a black case, whose panels would turn grey with it (blackLevel if left out). */
+  darkCaseBlack?: number;
   /** Let the page show through behind the model; only a soft shadow stays on the floor. */
   transparent?: boolean;
   /** Strength of the soft shadow under the PC (0 to 1). */
@@ -133,6 +135,9 @@ export function fovFor(aspect: number) {
 }
 
 interface Framing { target: THREE.Vector3; cam: THREE.Vector3; camExploded: THREE.Vector3 }
+
+/** Where the first long slot is on a board that doesn't say, in mm, and how far over its middle a card's backplate lies. */
+const PCIE1 = { u: 42, v: 156, w: 89, h: 7 }, CARD_UP = 0.05;
 
 /** The lowest drive's underside in the bay under the shroud: just over the case's floor, its rounded edges included. */
 const BAY_FLOOR = 0.092;
@@ -609,9 +614,11 @@ export function createScene(
 
     // The case. Its glass is on the left (-x), so through the glass the front is on the right, as on a real PC.
     spinPart = "fans";
+    const at = (id: string) => b.board.items.find((i) => i.id === id);
+    const mid = (i: { u: number; v: number; w: number; h: number }) => new THREE.Vector3(mm(i.u + i.w / 2), -mm(i.v + i.h / 2), 0);
     const rearIo = b.board.items.find((i) => i.kind === "io");
     const cs = makeCase(kit, b.case, { caseColor: th.caseColor, glass: th.glass, glassOpacity: th.glassOpacity, trim: th.trim, fanFrame: th.fanFrame }, {
-      slots: b.gpu ? Math.max(2, Math.ceil(mm(b.gpu.thick) / 0.2032)) : 0, io: rearIo && { v: mm(rearIo.v), h: mm(rearIo.h) },
+      slots: b.gpu ? gpuSlots(b.gpu) : 0, bracketTo: b.gpu && mid(at("pcie1") ?? PCIE1).y + CARD_UP + gpuBracket(b.gpu).y0, io: rearIo && { v: mm(rearIo.v), h: mm(rearIo.h) },
     });
     add(cs.shell, "case");
     add(cs.top, "case", [0, 1.2, 0]);
@@ -629,12 +636,15 @@ export function createScene(
     // The case's corners and the board's face hold back some light (LOOK.ao*): parts get darker toward their feet.
     // The box starts between the panels' faces, never along one (AO_REACH).
     caseAo.min.set(-W / 2 + 0.027, dual ? 0.075 : cs.shroud, -D / 2 + 0.02);
-    caseAo.max.set(cs.surf, H - 0.02, D / 2 - 0.035);
+    // Its far side is the tray's face, not the board's (7 mm nearer): stopped at the board, it left the tray and the strip of
+    // wall and floor beside it out, one flat grey with a bright line round it.
+    caseAo.max.set(cs.surf + 0.07, H - 0.02, D / 2 - 0.035);
     // A dark case's walls give back little of the light that gets in, so its parts are lit more from inside, and its
     // corners hold back less, or a black case's board, card and cooler sink into its walls.
     const caseBody = (b.case.look ?? "generic") === "generic" ? th.caseColor : b.case.color;
     const darkCase = new THREE.Color(caseBody).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35;
-    caseAo.strength = th.finish === "real" ? (darkCase ? 0.6 : 0.85) : 0;
+    if (darkCase) LOOK.blackLevel.value = th.darkCaseBlack ?? th.blackLevel ?? 0;
+    caseAo.strength = th.finish === "real" ? (darkCase ? 0.5 : 0.52) : 0;
 
     // Everything on the motherboard is placed in the board's own frame (parts3d.ts), turned to face the glass.
     const onBoard = () => {
@@ -644,8 +654,6 @@ export function createScene(
       return g;
     };
     const BW = mm(b.board.w), BH = mm(b.board.h);
-    const at = (id: string) => b.board.items.find((i) => i.id === id);
-    const mid = (i: { u: number; v: number; w: number; h: number }) => new THREE.Vector3(mm(i.u + i.w / 2), -mm(i.v + i.h / 2), 0);
 
     const board = makeBoard(kit, { ...b.board, color: b.board.source === "generic" ? th.board : b.board.color }, { ppm: 4 });
     // Every drive inside: NVMe drives in the M.2 slots, SATA drives in the drive bay (core placeDrives). A slot's
@@ -745,12 +753,12 @@ export function createScene(
     const under = new THREE.Vector3(cs.surf - 0.7, cs.yTop - BH * 0.72, cs.zBack + BW * 0.5);
     if (b.gpu) {
       spinPart = "gpu";
-      const slot = mid(at("pcie1") ?? { u: 42, v: 156, w: 89, h: 7 });
+      const slot = mid(at("pcie1") ?? PCIE1);
       const card = makeGpu(kit, b.gpu);
       // The card's edge rests on top of its slot, which stands 11 mm off the board, so it clears the heatsinks under it.
       const cardZ = 0.1;
       // Its bracket stands just inside the back, clear of the steel, and shows through its openings.
-      card.position.set(-D / 2 + 0.042 - cs.zBack, slot.y + 0.05, cardZ);
+      card.position.set(-D / 2 + 0.042 - cs.zBack, slot.y + CARD_UP, cardZ);
       gpu = onBoard();
       gpu.add(card);
       const L = mm(b.gpu.length), T = mm(b.gpu.thick), Hc = mm(b.gpu.height);
@@ -772,7 +780,7 @@ export function createScene(
     // A dark case's walls give back less of it, so its parts are lit a little more.
     if (th.finish === "real") {
       const lift = darkCase ? th.darkCaseFill ?? 1 : 1;
-      const bounce = new THREE.PointLight("#ffffff", 1.6 * lift, 9, 0.8);
+      const bounce = new THREE.PointLight("#ffffff", 1.9 * lift, 9, 0.8);
       // Just inside the glass: outside it, the pane would mirror it as a bright spot.
       bounce.position.set(-W / 2 + 0.1, H * 0.58, 0.3);
       root.add(bounce);
