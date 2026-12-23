@@ -179,7 +179,7 @@ describe("a test from Ask", () => {
 
   it("is a card that says what it costs, and runs only once Start is pressed", async () => {
     render(<RigApp client={new DemoClient()} />);
-    await screen.findByText(/things need a look/i);
+    await screen.findByText(/Things to look at/i);
     await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const box = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "Is my SSD as fast as it should be?" } });
@@ -197,7 +197,7 @@ describe("a test from Ask", () => {
 
   it("Not now leaves it unrun", async () => {
     render(<RigApp client={new DemoClient()} />);
-    await screen.findByText(/things need a look/i);
+    await screen.findByText(/Things to look at/i);
     await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const box = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "Is my processor throttling?" } });

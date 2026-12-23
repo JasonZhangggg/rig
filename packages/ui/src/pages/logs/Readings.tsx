@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, mainDriveSensor, partByPart, recorded, type Range as HistoryRange, type Recorded, type RecordedPoint, type Recording, type RecordingInfo, pausedLabel } from "@rig/core";
+import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, mainDriveSensor, partByPart, recorded, type Range as HistoryRange, type Recorded, type RecordedPoint, type Recording, type RecordingInfo, pausedLabel, weekFrom } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
 import { ReadFailed, reason, useHistory, useHistoryRead, type Read } from "../../reads";
@@ -34,8 +34,6 @@ export type Span = "5m" | "1h" | "night" | "day" | "week" | "month" | "stretch";
 /** The stretches after Now. */
 export const spanWords: [Span, string][] = [["1h", "Hour"], ["night", "Last night"], ["day", "Day"], ["week", "Week"], ["month", "Month"]];
 const spanMs: Record<Exclude<Span, "day" | "week" | "stretch">, number> = { "5m": 5 * MIN, "1h": HOUR, night: 13 * HOUR, month: 30 * DAY };
-/** The week's seven days, today being the last: the ones the week's story and Home show, so its hottest is theirs too. */
-const weekFrom = (now: number) => { const d = new Date(startOfDay(now)); return d.setDate(d.getDate() - 6); };
 const isLive = (s: Span) => s === "5m" || s === "1h";
 const historyRange = (s: Span, from: number, now: number): HistoryRange =>
   s === "month" || (s === "stretch" && now - from > 7 * DAY) ? "30d" : s === "week" || s === "night" || (s === "stretch" && now - from > DAY) ? "7d" : "24h";

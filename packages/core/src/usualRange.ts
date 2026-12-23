@@ -55,7 +55,7 @@ export function usualBand(xs: readonly number[]): Band | null {
 }
 
 /** The start of the first of the last `days` days, today being the last one: the same seven days Home and Logs call this week. */
-function daysFrom(now: number, days: number): number {
+export function weekFrom(now: number, days = 7): number {
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
   return d.setDate(d.getDate() - (days - 1));
@@ -67,7 +67,7 @@ function daysFrom(now: number, days: number): number {
  * these lean to the warm side of the moment-to-moment temperature.
  */
 export function usualRange(points: readonly HistoryPoint[], part: RangePart, now = Date.now(), days = 7): UsualRange {
-  const from = daysFrom(now, days);
+  const from = weekFrom(now, days);
   const span = points.filter((p) => p.t >= from && p.t <= now && p[part] != null).map(asPlayed);
   const busy = span.filter((p) => p.busy);
   let peak: UsualRange["peak"] = null;
