@@ -30,6 +30,7 @@
 .page-head.f-head > .f-title { display: grid; justify-items: start; min-width: 0; }
 .f-head h1 { font-size: 48px; line-height: 1.05; }
 .f-verdict { margin-top: 4px; color: var(--text); font: 400 19px/1.35 var(--font); letter-spacing: -.012em; }
+.f-verdict .linkish { font: inherit; letter-spacing: inherit; text-align: left; }
 .f-title.off .f-verdict { color: var(--text-2); }
 .f-head-tools { display: flex; align-items: center; }
 .f-head-tools .btn { color: var(--text-2); }
