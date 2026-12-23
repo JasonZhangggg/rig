@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { APP_UPDATE_WORDS, appOutcomes, DEV_WORDS, FEATURES, featureLine, featureRestarts, folderLine, pathFolders, type AppUpdateOp, type FolderAccessOp, type UserPathOp, type WindowsFeatureOp, type WslOp, SCAN_WORDS, scanLineParts, type DefenderScanOp, FORGET_WORDS, jobsLine, pairedName, PRINTER_WORDS, soundLine, type AudioDefaultOp, type BluetoothForgetOp, type PrinterAdminOp, type PrinterOp, addressState, dnsOwner, dnsState, NET_FIX_WORDS, type NetFixOp, atLabel, KNOWN_FOLDERS, moveLetter, moveRead, MOVE_WORDS, type MoveFolderOp, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, bytesWords, bytesGb, canonicalNative, downloadPlace, type DownloadOp, installerFile, INSTALLER_WORDS, INSTALLERS, type RunInstallerOp, SAFE_MODE_WORDS, type SafeModeOp, cleanupCount, DRIVER_WORDS, packageWords, parseCleanupLine, parseSwitchLine, type DriverCleanupOp, type DriverVersionOp, DISK_SETUP_WORDS, diskLine, diskStateWords, doneWords, FS_NAME, FS_WHY, plannedWords, spaceText, type DiskSetupOp, GPT_WORDS, MEMORY_TEST_WORDS, gptRows, memoryTestRows, type ConvertToGptOp, type MemoryTestOp, newestLine, OPEN_RESTORE_WORDS, pointWhen, RESTORE_POINT_WORDS, type OpenSystemRestoreOp, type RestorePointOp, DRIVE_CARE_WORDS, fragmentation, scanNext, scanState, scanWords, type DriveCareOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp, type RestartOp, RESTART_PC_WORDS } from "@rig/core";
 import { APP_PROCESS_WORDS, appLine, appTitle, findApp, type AppProcessOp, type RunningApp } from "@rig/core";
+import { useAppNames } from "../../reads";
 import { useActions, useAppSelector } from "../../state";
 import { driveOf as fhDrive, fileHistoryLine, FILE_HISTORY_WORDS, OPEN_BACKUP_WORDS, RECOVERY_WORDS, WAKE_WORDS, type FileHistoryOp, type OpenWindowsBackupOp, type RestartRecoveryOp, type WakeOp } from "@rig/core";
 import { CLEAN_WORDS, CLEANUP_WORDS, cleanupFreed, RECYCLE_WORDS, recycleRead, type CleanupOp, type RecycleOp } from "@rig/core";
@@ -66,7 +67,7 @@ interface NativePart<O extends NativeOp> {
  * A tier 3 card's lead and its answer to "Can it be undone". `kind` picks Rig's usual words; `words` replaces them, and a
  * part with its own words also says what Undo can reach once the change ran.
  */
-export interface NativeRed { kind: RedKind; undo: string; noUndo: boolean; words?: { head: string; chip: string; word: string } }
+export interface NativeRed { kind: RedKind; undo: string; noUndo: boolean; words?: { head: string; chip: string; word: string }; /** The rule's reasons in shorter words, for what `words.head` says already. */ instead?: Readonly<Record<string, string | null>> }
 
 const fileName = (path: string) => path.split("\\").filter(Boolean).pop() ?? path;
 
@@ -759,7 +760,8 @@ const runInstaller: NativePart<RunInstallerOp> = {
       {read && <Printed label={`The file Rig checked (on ${pcName})`} text={read} />}
     </>
   ),
-  red: () => ({ kind: "none", words: { head: "This runs an installer, and Rig can't undo what it does.", chip: "Runs an installer", word: "install" }, undo: INSTALLER_WORDS.undo, noUndo: true }),
+  red: () => ({ kind: "none", words: { head: "This runs an installer, and Rig can't undo what it does.", chip: "Runs an installer", word: "install" }, undo: INSTALLER_WORDS.undo, noUndo: true,
+    instead: { [INSTALLER_WORDS.tier]: null } }),
   done: (op, result) => <p className="cc-note" role="status">Rig started {installerFile(op)}. {result.output.trim()}</p>,
   button: "none",
 };
@@ -792,12 +794,13 @@ const safeMode: NativePart<SafeModeOp> = {
 const appsWord = (n: number) => (n === 1 ? "1 app" : `${n} apps`);
 
 const appUpdate: NativePart<AppUpdateOp> = {
-  does: (op) => `Updates ${appsWord(op.apps.length)} with winget, one at a time, as you. ${APP_UPDATE_WORDS.undo}`,
+  does: (op) => `Updates ${op.apps.length === 1 ? "1 app" : `${op.apps.length} apps, one at a time,`} with winget.`,
   title: (op) => `Updates ${appsWord(op.apps.length)}`,
   where: () => [{ label: "With", value: "winget, as you", note: "Windows' App Installer" }],
   changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
-  more: () => <p className="cc-note">Each app's own installer runs and accepts its licence for you. One that needs admin rights asks with Windows' own prompt. An app that's open may not update: close it first. It can take a few minutes per app, and the card shows which one it's on.</p>,
-  red: (op) => ({ kind: "unsure", words: { head: `This runs ${op.apps.length === 1 ? "an app's own installer" : `${op.apps.length} apps' own installers`}, and Rig can't promise to put the old versions back.`, chip: "Runs app installers", word: "update" }, undo: `Not for sure. ${APP_UPDATE_WORDS.undo}`, noUndo: false }),
+  more: () => <p className="cc-note">An app that's open may not update: close it first. It can take a few minutes per app, and the card shows which one it's on.</p>,
+  red: (op) => ({ kind: "unsure", words: { head: `This runs ${op.apps.length === 1 ? "an app's own installer" : `${op.apps.length} apps' own installers`}, and Rig can't promise to put the old versions back.`, chip: "Runs app installers", word: "update" }, undo: `Not for sure. ${APP_UPDATE_WORDS.undo}`, noUndo: false,
+    instead: { [APP_UPDATE_WORDS.tier]: `${op.apps.length === 1 ? "It accepts the app's licence" : "They accept each app's licence"} for you.`, [APP_UPDATE_WORDS.person]: "One that needs admin rights asks with Windows' own prompt." } }),
   done: (op, result, _look, undone) => {
     if (undone) return <p className="cc-note" role="status">Rig put back the old versions it could.</p>;
     const each = appOutcomes(op, result.after, result.output);
@@ -809,7 +812,7 @@ const appUpdate: NativePart<AppUpdateOp> = {
           {each.map((e) => (
             <li key={e.item.id} data-ok={e.outcome === "updated" || undefined}>
               <span className="ap-done-dot" aria-hidden="true" />
-              <b>{e.item.id}</b> {e.outcome === "updated" ? `${e.item.from} → ${e.now ?? e.item.to}` : e.outcome === "notStarted" ? `not started${e.why ? `: ${e.why}` : ""}` : `didn't update${e.why ? `: ${e.why}` : ""}`}
+              <b><AppName id={e.item.id} /></b> {e.outcome === "updated" ? `${e.item.from} → ${e.now ?? e.item.to}` : e.outcome === "notStarted" ? `not started${e.why ? `: ${e.why}` : ""}` : `didn't update${e.why ? `: ${e.why}` : ""}`}
             </li>
           ))}
         </ul>
@@ -1172,13 +1175,20 @@ export const nativeDoes = (raw: unknown): string => {
   return typeof does === "string" ? does : "";
 };
 
+/** An app by the name Windows shows for it, where Rig has read it, with its id on hover. */
+function AppName({ id }: { id: string }) {
+  const name = useAppNames()?.get(id.toLowerCase());
+  return name ? <span title={id}>{name}</span> : <>{id}</>;
+}
+
 /** Each value as "place: before → after". */
 export function ChangeList({ changes, label = "What changes" }: { changes: NativeChange[]; label?: string }) {
+  const names = useAppNames();
   return (
     <ul className="cc-list" aria-label={label}>
       {changes.map((c) => (
         <li key={c.place} className="cc-edit">
-          <Claim text={`${c.place}:`} max={64} />
+          {names?.has(c.place.toLowerCase()) ? <span><AppName id={c.place} />:</span> : <Claim text={`${c.place}:`} max={64} />}
           <span className="cc-values">
             <span className="cc-before" title={clip(c.before, 40) !== c.before ? c.before : undefined}>{clip(c.before, 40)}</span>
             <span className="cc-arrow" aria-hidden="true">→</span><span className="sr-only"> changed to </span>

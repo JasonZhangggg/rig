@@ -7,7 +7,7 @@ import { BriefChanges, ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, P
 import { ReadBack, ResultView, TechFold } from "./Result";
 import { showAboveDock } from "./Settle";
 import { DownloadProgress, isDownload } from "./DownloadProgress";
-import { headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, saidText, touchName, touchShort, undoPlan, value, type RedKind } from "./words";
+import { headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, saidOnce, saidText, touchName, touchShort, undoPlan, value, type RedKind } from "./words";
 import { useHoldSheet } from "../sheetHold";
 
 export interface StepCardProps {
@@ -142,7 +142,7 @@ interface Look {
   folds: (open?: boolean) => ReactNode;
   /** `saved`: Rig keeps a copy of everything it changes, so Undo puts all of it back. */
   amber: { risk: ReactNode; undo: ReactNode; noUndo: boolean; saved: boolean };
-  red: { kind: RedKind; reasons: string[]; risk: string; undo: ReactNode; noUndo: boolean; words?: { head: string; chip: string; word: string } };
+  red: { kind: RedKind; reasons: string[]; instead?: Readonly<Record<string, string | null>>; risk: string; undo: ReactNode; noUndo: boolean; words?: { head: string; chip: string; word: string } };
   /** What the person ticks before Apply, from Rig's read, or null. */
   confirm: (ready?: Ready) => string | null;
   /** What Rig checked before the card could be approved, shown with the risk and undo, not under Technical details. */
@@ -213,7 +213,7 @@ function nativeLook(native: NonNullable<ReturnType<typeof nativeOf>>, verdict: V
     amber: { risk: <>{nativeRisk[tier]}{reasons.length > 0 && <ul className="cc-plain cc-reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>}</>, undo: part.undo?.(op) ?? (part.back && tier < 3 ? `Yes. ${part.back(op, look)}` : nativeBack), noUndo: false, saved: !part.undo },
     red: {
       kind: own?.kind ?? "lowers", reasons: verdict?.status === "allowed" ? redReasons(verdict) : [], risk: nativeRisk[3],
-      undo: own?.undo ?? `${nativeBack} Until you undo it, the ${word} is less protected.`, noUndo: own?.noUndo ?? false, words: own?.words,
+      undo: own?.undo ?? `${nativeBack} Until you undo it, the ${word} is less protected.`, noUndo: own?.noUndo ?? false, words: own?.words, instead: own?.instead,
     },
     exact: `This is exactly what changes on ${pcName}.`,
     confirm: (ready) => part.confirm?.(op, ready?.read) ?? null,
@@ -483,7 +483,8 @@ function RedCard(p: TierProps) {
   const [ticked, setTicked] = useState(false);
   const [busy, run] = useBusy();
   const id = useId();
-  const { kind, reasons } = p.look.red;
+  const { kind } = p.look.red;
+  const reasons = saidOnce(p.look.red.reasons, kind, p.look.title, p.look.does, p.look.red.instead);
   const words = p.look.red.words ?? redWords(kind, p.word);
   const tick = p.look.confirm(p.ready);
   const ok = typed.trim().toLowerCase() === words.word && (!tick || ticked);

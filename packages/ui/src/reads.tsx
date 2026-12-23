@@ -116,6 +116,17 @@ function keptFor<T>(client: RigClient, pcId: string, key: string): Kept<T> {
   return k as Kept<T>;
 }
 
+const appNames = new WeakMap<RigClient, Map<string, string>>();
+/** Remembers what Windows calls each app with an update, by its id, so a card can name it once it's off the list too. */
+export function keepAppNames(client: RigClient, apps: readonly { id: string; name: string }[]) {
+  const names = appNames.get(client) ?? new Map<string, string>();
+  for (const a of apps) if (a.name) names.set(a.id.toLowerCase(), a.name);
+  appNames.set(client, names);
+}
+/** Those names, by id in lower case. Undefined until an app list was read, and for a card shown outside the app. */
+export const useAppNames = () => appNames.get((useActions() as { client: RigClient } | null)?.client ?? NOBODY);
+const NOBODY = {} as RigClient;
+
 /**
  * A read of the PC on screen: its last answer at once if there is one, and a fresh one behind it, on opening and again
  * after any change made or undone in Rig. `read` is null where it can't be made.

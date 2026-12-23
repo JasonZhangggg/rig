@@ -145,6 +145,22 @@ export function redBack(k: RedKind, plan: UndoPlan, w = "PC"): string {
 /** The checker's reasons a red card is red, without the plain second-look one. */
 export const redReasons = (v: Allowed) => [...new Set(v.reasons)].filter((r) => r !== secondLook);
 
+const bare = (s: string) => s.trim().replace(/\.$/, "").toLowerCase();
+/** What a command's reason ends with, which the card's own head says over it. */
+const NO_PROMISE = /\s*Rig can't promise to put this back\.$/;
+/**
+ * A red card's reasons as it lists them under its head: what the head, the title or the card's own sentence says already
+ * isn't said again. `instead` is a card's own shorter words for a reason (null leaves it out).
+ */
+export function saidOnce(reasons: string[], kind: RedKind, title: string, does: string, instead: Readonly<Record<string, string | null>> = {}): string[] {
+  return reasons.flatMap((r) => {
+    const own = Object.hasOwn(instead, r) ? instead[r] : r;
+    if (!own) return [];
+    const short = kind === "lowers" ? own : own.replace(NO_PROMISE, "");
+    return [title, does].some((x) => bare(x) === bare(short) || bare(x) === bare(short.replace(/^[\w-]+: /, ""))) ? [] : [short];
+  });
+}
+
 const when = (iso: string) => dateText(new Date(iso), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 export const restoreLine = (r: RestorePoint) => `As a last resort, Windows has a restore point from ${when(r.at)} called "${r.name}".`;
 
