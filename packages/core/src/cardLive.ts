@@ -14,7 +14,7 @@ export interface CardTemp {
   temp: number;
   /** °C where it's as hot as it should get. */
   limit: number;
-  /** °C it counts as hot from: where Rig's own checks warn. Infinity when the limit is only a guess. */
+  /** °C it counts as hot from: where Rig's own checks warn. Past the limit when that's only a guess, and Infinity with no limit. */
   hot: number;
 }
 

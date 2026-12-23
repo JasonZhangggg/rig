@@ -72,6 +72,11 @@ describe("the graphics card's close-up", { timeout: 20000 }, () => {
     expect(core.getAttribute("aria-label")).toBe("Core: 89°C, warm");
     expect(group.getByText("Normal")).toBeTruthy();
   });
+
+  it("does at a temperature no card like it should reach", async () => {
+    const { core } = await now(cardAt(101, { limit: 88, limitGuess: true }));
+    expect(core.getAttribute("aria-label")).toBe("Core: 101°C, hotter than it should be");
+  });
 });
 
 describe("a card whose limit Rig only guessed", { timeout: 20000 }, () => {
