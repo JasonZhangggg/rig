@@ -1,4 +1,4 @@
-// The sections of Settings, in order, the ones people change most first, all on one page. A new
+// The sections of Settings, in order, the ones people change most first, shown one at a time. A new
 // section is one entry here: the page, its side list and the Ctrl K search all read this list.
 
 import type { ComponentType } from "react";
@@ -16,7 +16,7 @@ import { UnitsSection } from "./UnitsSection";
 import { UpdatesSection } from "./UpdatesSection";
 
 export { SettingRow, SettingsGroup, sectionAnchor } from "./parts";
-export { focusSection, onFocusSection, onSectionInView, peekFocusSection, sectionInView, setSectionInView, takeFocusSection } from "./focus";
+export { focusSection, openSection } from "./focus";
 
 export interface SettingsSectionDef {
   id: string;
@@ -24,7 +24,7 @@ export interface SettingsSectionDef {
   /** One line about the section, for Ctrl K search and a folded section's row. A function gets the machine's noun
    * ("PC" or "laptop"). */
   intro: string | ((word: string) => string);
-  /** Shows the line under the section's heading too: only where it says something the settings under it don't. A
+  /** Shows the line under the section's name too: only where it says something the settings under it don't. A
    * function gives a line of its own for the page, in place of the intro. */
   lineOnPage?: true | ((ctx: Actions) => string);
   /** Extra words that find this section in Ctrl K search. */

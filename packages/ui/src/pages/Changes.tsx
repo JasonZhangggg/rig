@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { checkChange, driftLine, durationWords, fixSteps, measurable, measureChange, recipeDoes, settingStepOf, type AppliedStep, type ChangeCheck, type HistoryPoint, type Measure, type PCEvent, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
 import { namesLine, nativeNoUndo, recordRuns, SetCards, StepCard, StepRecord, undoReach } from "../components/change";
-import { ChangeDialog } from "../components/ChangeDialog";
+import { DetailSheet, useDetail } from "../components/DetailSheet";
+import { PageRow, PageRows, PageSection } from "../components/PageList";
 import { TURN_BACK_ON } from "../components/change/native";
 import { Countdown } from "../components/change/Revert";
-import { DayLabel, Row, Rows } from "../components/Rows";
 import { RollingNumber } from "../components/RollingNumber";
 import { useActions, useAppSelector, useLatest, useMachineWord, useUI } from "../state";
 import { Counts, type Filter } from "./changes/Counts";
@@ -39,16 +39,6 @@ export function dayLabel(iso: string, now = new Date()) {
   return dateText(new Date(iso), { weekday: "long", month: "long", day: "numeric" });
 }
 
-/** Newest day first, each day's changes newest first. */
-function byDay(list: Change[]) {
-  const days = new Map<number, Change[]>();
-  for (const c of [...list].sort((a, b) => b.at.localeCompare(a.at))) {
-    const k = midnight(new Date(c.at));
-    days.set(k, [...(days.get(k) ?? []), c]);
-  }
-  return [...days.entries()];
-}
-
 export function Changes() {
   // What this page shows changes only when a change is made or a finding comes or goes, not with every reading.
   const { changes, issues, name } = useAppSelector((c) => ({ changes: c.data.changes, issues: c.pc.issues, name: c.pc.name }));
@@ -71,7 +61,12 @@ export function Changes() {
   const arrived = useArrived(data.changes);
   const measures = useMeasures(data.changes);
   const checks = useChecks(data.changes);
-  const opened = useBackFromSheet();
+  const back = useBackFromSheet();
+  // A change or a waiting fix, open in its sheet by its id.
+  const [open, setOpen] = useDetail("changes");
+  useEffect(() => { if (cited) setOpen(cited); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const { reading, review } = useReview(back);
+  const openFix = fixes.find((i) => `fix:${i.id}` === open), openChange = data.changes.find((c) => c.id === open);
   // The newest few, then the rest on request.
   const sorted = [...list].sort((a, b) => b.at.localeCompare(a.at));
   const shown = all ? sorted : sorted.slice(0, FIRST);
@@ -86,18 +81,17 @@ export function Changes() {
       </div>
       <div className="ch-main">
         <OffForNow />
-        {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} opened={opened} />}
+        {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} reading={reading} onReview={review} onOpen={(i) => setOpen(`fix:${i.id}`)} />}
         {!any && (read.state === "read" ? <NoChanges quiet={fixes.length > 0} /> : read.state === "reading" ? <Loading>Reading the changes…</Loading>
           : <section aria-label="Recent changes"><ReadFailed read={read} what="the changes" /></section>)}
         {any && (
-          <section ref={logRef} className="card ch-log" aria-labelledby="ch-log-h">
-            <div className="card-head">
-              <h2 id="ch-log-h">{filter === "applied" ? "Applied" : filter === "undone" ? "Undone" : "Recent changes"}</h2>
+          <section ref={logRef} className="lr-sec ch-log" aria-labelledby="ch-log-h">
+            <div className="lr-top">
+              <h2 id="ch-log-h" className="mt-h">{filter === "applied" ? "Applied" : filter === "undone" ? "Undone" : "Recent changes"}</h2>
               {/* A short list needs no filter. */}
               {data.changes.length >= FILTER_AT && <Counts changes={data.changes} filter={filter} onFilter={(f) => { setFilter(f); setAll(false); }} />}
             </div>
-            {/* Keyed by the date, so an entry moving in or out of a day doesn't close what's open in it. */}
-            {byDay(shown).map(([date, day]) => <Day key={date} changes={day} arrived={arrived} cited={cited} measures={measures} checks={checks} />)}
+            <PageRows label="Changes">{shown.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id) || c.id === cited} check={checks.get(c.id)} onOpen={() => setOpen(c.id)} />)}</PageRows>
             {sorted.length > FIRST && (
               <button type="button" className="f-link list-all ch-all" aria-expanded={all}
                 onClick={() => { setAll(!all); if (all && logRef.current && logRef.current.getBoundingClientRect().top < 0) logRef.current.scrollIntoView({ block: "start" }); }}>
@@ -107,6 +101,8 @@ export function Changes() {
           </section>
         )}
       </div>
+      {openFix && <FixSheet i={openFix} rows={rows[openFix.id]} onReview={() => { setOpen(null); review(openFix); }} onClose={() => setOpen(null)} />}
+      {openChange && <ChangeSheet key={openChange.id} c={openChange} measure={measures.get(openChange.id)} check={checks.get(openChange.id)} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -125,8 +121,8 @@ function useBackFromSheet() {
     const a = document.activeElement;
     if (a && a !== document.body && a.tagName !== "MAIN") return;
     const page = document.querySelector(".ch-page");
-    const back = [...(page?.querySelectorAll<HTMLButtonElement>(".row-acts .btn") ?? [])].find((b) => b.getAttribute("aria-label") === `Review: ${title}`)
-      ?? page?.querySelector<HTMLButtonElement>(".ch-log .row-acts .btn[aria-label^='Undo: ']");
+    const back = [...(page?.querySelectorAll<HTMLButtonElement>(".lr-act .btn") ?? [])].find((b) => b.getAttribute("aria-label") === `Review: ${title}`)
+      ?? page?.querySelector<HTMLButtonElement>(".ch-log .lr-act .btn[aria-label^='Undo: ']");
     back?.focus({ preventScroll: true });
   }, [reviewing]);
   return opened;
@@ -239,18 +235,8 @@ function useArrived(changes: Change[]): ReadonlySet<string> {
   return fresh.current;
 }
 
-function Day({ changes, arrived, cited, measures, checks }: { changes: Change[]; arrived: ReadonlySet<string>; cited: string | null; measures: ReadonlyMap<string, Measure>; checks: ReadonlyMap<string, ChangeCheck> }) {
-  const label = dayLabel(changes[0].at);
-  return (
-    <section className="ch-day" aria-label={label}>
-      <DayLabel day={label} count={changes.length} one="change" many="changes" />
-      <Rows timeline>{changes.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id)} cited={c.id === cited} measure={measures.get(c.id)} check={checks.get(c.id)} />)}</Rows>
-    </section>
-  );
-}
-
-/** Fixes Rig found but hasn't made. Each opens the review sheet; the before and after wait behind Details. */
-function Waiting({ fixes, rows, opened }: { fixes: Issue[]; rows: Record<string, DiffRow[]>; opened: { current: string | null } }) {
+/** Opens a waiting fix in the review sheet, and says while its settings are read. */
+function useReview(opened: { current: string | null }) {
   const { set, go, ask, review } = useActions();
   const latest = useLatest();
   const [reading, setReading] = useState<string | null>(null);
@@ -259,27 +245,35 @@ function Waiting({ fixes, rows, opened }: { fixes: Issue[]; rows: Record<string,
     if (!i.fix) { issueGo(i, latest().pc, { set, go, ask, review }); return; }
     setReading(i.id);
     opened.current = i.title;
-    const steps = fixSteps(i.fix);
-    void review(steps, { by: "you", why: i.title }).finally(() => {
+    void review(fixSteps(i.fix), { by: "you", why: i.title }).finally(() => {
       setReading(null);
       if (!latest().ui.review) opened.current = null;
     });
   };
+  return { reading, review: open };
+}
+
+/** Fixes Rig found but hasn't made. Review opens the review sheet; the row opens what Rig found and the before and after. */
+function Waiting({ fixes, rows, reading, onReview, onOpen }: { fixes: Issue[]; rows: Record<string, DiffRow[]>; reading: string | null; onReview: (i: Issue) => void; onOpen: (i: Issue) => void }) {
   return (
-    <section className="card ch-next" aria-labelledby="ch-next-h">
-      <div className="card-head"><h2 id="ch-next-h">Waiting for review <span className="faint num">{fixes.length}</span></h2></div>
-      <Rows timeline>
-        {/* Red only when what's behind the change needs a look, as on Home; otherwise it's worth knowing. */}
-        {fixes.map((i) => (
-          <Row key={i.id} name={i.title} title={i.title} meta={rows[i.id]?.length ? namesLine(rows[i.id].map((r) => r[0])) : undefined} mark={i.severity === "warn" || i.severity === "bad" ? "look" : "dot"} markLabel="Waiting for your review."
-            action={<button className="btn sm primary" type="button" aria-label={`Review: ${i.title}`} aria-disabled={reading === i.id || undefined} onClick={() => open(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>}
-            details={<>
-              <p className="muted">{i.body}</p>
-              {rows[i.id]?.length ? <div className="diff-wrap"><DiffTable rows={rows[i.id]} /></div> : null}
-            </>} />
+    <PageSection id="ch-next-h" title={fixes.length === 1 ? "1 change waiting for you" : `${fixes.length} changes waiting for you`}>
+      <PageRows label="Waiting for you">
+        {/* A dot only when what's behind the change needs a look, as on Home; otherwise it's worth knowing. */}
+        {fixes.map((i, n) => (
+          <PageRow key={i.id} title={i.title} line={rows[i.id]?.length ? namesLine(rows[i.id].map((r) => r[0])) : "\u00a0"} look={i.severity === "warn" || i.severity === "bad"} onOpen={() => onOpen(i)}
+            action={<button className={n ? "btn sm" : "btn sm primary"} type="button" aria-label={`Review: ${i.title}`} aria-disabled={reading === i.id || undefined} onClick={() => onReview(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>} />
         ))}
-      </Rows>
-    </section>
+      </PageRows>
+    </PageSection>
+  );
+}
+
+function FixSheet({ i, rows, onReview, onClose }: { i: Issue; rows?: DiffRow[]; onReview: () => void; onClose: () => void }) {
+  return (
+    <DetailSheet title={i.title} line="Nothing changes until you review it and say yes" onClose={onClose} actions={<button className="btn primary" type="button" onClick={onReview}>Review</button>}>
+      <p className="ch-say">{i.body}</p>
+      {rows?.length ? <div className="diff-wrap"><DiffTable rows={rows} /></div> : null}
+    </DetailSheet>
   );
 }
 
@@ -304,19 +298,18 @@ function OffForNow() {
   const refresh = () => openReverts().then(setOpen);
   const on = (id: string) => { setBusy(id); setKeeping(null); void toggleChange(id).then(refresh).finally(() => setBusy(null)); };
   return (
-    <section className="card ch-next" aria-labelledby="ch-off-h">
-      <div className="card-head"><h2 id="ch-off-h">Off for now <span className="faint num">{open.length}</span></h2></div>
-      <Rows>
-        {open.map((r) => (
-          <Row key={r.changeId} name={r.row.name} title={`${r.row.name} is off`} meta={<Countdown dueAt={r.dueAt} kept={r.kept} />}
+    <PageSection id="ch-off-h" title="Off for now">
+      <PageRows label="Off for now">
+        {open.map((r, n) => (
+          <PageRow key={r.changeId} title={`${r.row.name} is off`} line={<Countdown dueAt={r.dueAt} kept={r.kept} />} wrap
             action={<>
               {(!r.kept || keeping === r.changeId) && <OpenButton id="ch-keep" className="btn ghost sm" disabled={busy === r.changeId} open={keeping === r.changeId} onToggle={() => setKeeping(keeping === r.changeId ? null : r.changeId)}>Keep it off…</OpenButton>}
-              <button className="btn sm primary" type="button" disabled={busy === r.changeId} onClick={() => on(r.changeId)}>{busy === r.changeId ? "Working…" : TURN_BACK_ON}</button>
+              <button className={n ? "btn sm" : "btn sm primary"} type="button" disabled={busy === r.changeId} onClick={() => on(r.changeId)}>{busy === r.changeId ? "Working…" : TURN_BACK_ON}</button>
             </>} />
         ))}
-      </Rows>
+      </PageRows>
       {open.filter((r) => r.changeId === keeping).map((r) => <OpenCard key={r.changeId} id="ch-keep"><KeepOff revert={r} onClose={() => setKeeping(null)} onDone={refresh} /></OpenCard>)}
-    </section>
+    </PageSection>
   );
 }
 
@@ -440,14 +433,11 @@ function settingsToRedo(c: Change, changes: readonly Change[]): RecipeStep[] | n
 
 const protectionOf = (c: Change) => c.applied.flatMap((a) => (a.step.kind === "native" && (a.step.op.name === "protection" || a.step.op.name === "protectionKeep") ? [a.step.op.name] : []))[0];
 
-function Entry({ c, fresh, cited, measure, check }: { c: Change; fresh: boolean; cited: boolean; measure?: Measure; check?: ChangeCheck }) {
-  const { toggleChange, client } = useActions();
-  const [busy, setBusy] = useState(false);
-  const toggle = () => { setBusy(true); void toggleChange(c.id).finally(() => setBusy(false)); };
+/** Who made a change and when, and anything about it that isn't as usual. */
+function useEntry(c: Change) {
+  const { client } = useActions();
   const commands = c.applied.filter((a): a is CommandApplied => a.step.kind === "command");
-  const word = c.status === "applied" ? (busy ? "Undoing…" : "Undo") : busy ? "Redoing…" : "Redo";
-  const protection = protectionOf(c);
-  const canToggle = canUndoOrRedo(c);
+  const protection = protectionOf(c), canToggle = canUndoOrRedo(c);
   const drifted = c.status === "applied" && c.drift ? c.drift : undefined;
   const all = useAppSelector((s) => s.data.changes);
   const can = useCanAgain();
@@ -455,30 +445,59 @@ function Entry({ c, fresh, cited, measure, check }: { c: Change; fresh: boolean;
   const again = drifted ? madeAgain(c, all) : undefined;
   const left = drifted ? drifted.steps.filter((d) => !again!.has(d.undoId)).length : 0;
   const redo = can && client.caps.applyChanges && !canToggle ? settingsToRedo(c, all) : null;
-  const [redoing, setRedoing] = useState<RecipeStep[] | null>(null);
-  const closeRedo = useCallback(() => setRedoing(null), []);
   const driftState = !drifted ? "" : !left ? "You made it again after the update." : `${driftLine(drifted)} ${can ? "Open it to make it again." : `You can make it again from Rig on that ${machine}.`}`;
-  const state = drifted ? driftState : protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "" : "Old values put back.";
-  const meta = `By ${c.by === "you" ? "you" : "Rig, after you said yes"}. ${state}`.trim();
+  const state = drifted ? driftState : protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.")
+    : c.status === "applied" ? (canToggle ? "" : "No undo.") : commands.length ? "Undone." : "Undone, and the old values are back.";
+  const by = `${dayLabel(c.at)}, ${clock(c.at)}. By ${c.by === "you" ? "you" : "Rig, after you said yes"}.`;
+  return { commands, drifted, canToggle: client.caps.applyChanges && canToggle, redo, line: `${by} ${state}`.trim(), by, state };
+}
+
+/** Undo, or Redo for one that's undone: from its row, and at the foot of its sheet. */
+function UndoRedo({ c, canToggle, redo, onRedo, size = "btn sm ghost" }: { c: Change; canToggle: boolean; redo: RecipeStep[] | null; onRedo: () => void; size?: string }) {
+  const { toggleChange } = useActions();
+  const [busy, setBusy] = useState(false);
+  const word = c.status === "applied" ? (busy ? "Undoing…" : "Undo") : busy ? "Redoing…" : "Redo";
+  if (canToggle) return <button className={size} type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={() => { setBusy(true); void toggleChange(c.id).finally(() => setBusy(false)); }}>{word}</button>;
+  return redo ? <button className={size} type="button" aria-haspopup="dialog" aria-label={`Redo: ${c.title}`} onClick={onRedo}>Redo…</button> : null;
+}
+
+function Entry({ c, fresh, check, onOpen }: { c: Change; fresh: boolean; check?: ChangeCheck; onOpen: () => void }) {
+  const e = useEntry(c);
+  const [redoing, setRedoing] = useState<RecipeStep[] | null>(null);
   return (
-    <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at} fresh={fresh} cited={cited}
-      mark={c.status === "undone" ? "hollow" : "dot"} tag={c.status === "undone" && <StatusChip status="undone" />}
-      action={<>
-        {client.caps.applyChanges && canToggle && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
-        {redo && <button className="btn sm ghost" type="button" aria-haspopup="dialog" aria-label={`Redo: ${c.title}`} onClick={() => setRedoing(redo)}>Redo…</button>}
-        {redoing && (
-          <ChangeDialog label="Redo" title={c.title} sub="Rig reads what it's set to now. Nothing changes until you approve it." onClose={closeRedo}>
-            <SetCards steps={redoing} label={c.title} why="You chose Redo in Changes." titleOf={(st) => (redoing.length === 1 ? c.title : recipeDoes(st).replace(/\.$/, ""))} tidy onClose={closeRedo} />
-          </ChangeDialog>
-        )}
-      </>}
-      details={<>
-        {(c.why || c.result) && <p className="muted">{[c.why, c.result].filter(Boolean).join(" ")}</p>}
-        {drifted && <MakeAgain c={c} />}
+    <>
+      <PageRow title={c.title} line={<time dateTime={c.at}>{e.line}{check?.status === "trouble" ? " Windows logged trouble after it." : ""}</time>} wrap={!!e.drifted} fresh={fresh} tag={c.status === "undone" && <StatusChip status="undone" />} onOpen={onOpen}
+        action={(e.canToggle || e.redo) && <UndoRedo c={c} canToggle={e.canToggle} redo={e.redo} onRedo={() => setRedoing(e.redo)} />} />
+      {redoing && <RedoSheet c={c} steps={redoing} onClose={() => setRedoing(null)} />}
+    </>
+  );
+}
+
+/** A setting put back, made again on a card of its own, read and approved like the first time. */
+function RedoSheet({ c, steps, onClose }: { c: Change; steps: RecipeStep[]; onClose: () => void }) {
+  return (
+    <DetailSheet title={c.title} line="Rig reads what it's set to now. Nothing changes until you approve it." onClose={onClose}>
+      <SetCards steps={steps} label={c.title} why="You chose Redo in Changes." titleOf={(st) => (steps.length === 1 ? c.title : recipeDoes(st).replace(/\.$/, ""))} tidy onClose={onClose} />
+    </DetailSheet>
+  );
+}
+
+/** One change: why, what it did, what came of it, and what Undo can put back. */
+function ChangeSheet({ c, measure, check, onClose }: { c: Change; measure?: Measure; check?: ChangeCheck; onClose: () => void }) {
+  const e = useEntry(c);
+  const [redoing, setRedoing] = useState<RecipeStep[] | null>(null);
+  if (redoing) return <RedoSheet c={c} steps={redoing} onClose={onClose} />;
+  return (
+    <DetailSheet title={c.title} line={e.drifted ? e.by : e.line} onClose={onClose}
+      actions={e.canToggle || e.redo ? <UndoRedo c={c} canToggle={e.canToggle} redo={e.redo} onRedo={() => setRedoing(e.redo)} size="btn" /> : undefined}>
+      <div className="ch-sheet">
+        {(c.why || c.result) && <p className="ch-say">{[c.why, c.result].filter(Boolean).join(" ")}</p>}
+        {e.drifted && <MakeAgain c={c} />}
         {measure && <BeforeAfter m={measure} />}
         {check && <LogCheck check={check} />}
         {c.diff.length > 0 && <div className="diff-wrap"><DiffTable rows={c.diff} done={c.status} /></div>}
-        {commands.map((a, i) => <StepRecord key={i} applied={a} />)}
-      </>} />
+        {e.commands.map((a, i) => <StepRecord key={i} applied={a} />)}
+      </div>
+    </DetailSheet>
   );
 }

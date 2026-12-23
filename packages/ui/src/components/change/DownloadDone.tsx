@@ -25,6 +25,11 @@ function shortLine(after: string): string | null {
   return size && by ? `${size}, signed by ${by}` : null;
 }
 
+/** A BIOS or other firmware: Rig never installs those, so its card offers the steps. Told from the address, the name and what it's for. */
+const isFirmware = (op: DownloadOp) => /bios|uefi|firmware|\/bos_exe\//i.test(`${op.url} ${op.what}`);
+/** The helper found signed programs in the .zip, as in a driver's. */
+const hasPrograms = (after: string) => /\d signed files? inside/.test(after);
+
 export function DownloadDone({ kept, canApply, busy, onDelete }: { kept: Kept; canApply: boolean; busy: boolean; onDelete: () => void }) {
   const app = useActions() as Actions | null;
   const openFolder = app?.host.openDownload;
@@ -33,7 +38,10 @@ export function DownloadDone({ kept, canApply, busy, onDelete }: { kept: Kept; c
   // The file itself when it's an installer; one inside a .zip is Rig's AI to find, and it comes back as the same red card.
   const own = installerPlace(place);
   const gone = undo?.outcome === "undone";
-  const run = () => (typeof own === "string" ? setRunning(true) : app?.ask(`Run the installer from ${file}, which you downloaded.`));
+  const next: { label: string; go: () => void; main?: boolean } = isFirmware(op) ? { label: "Show me the steps", main: true, go: () => app?.ask(`Show me the steps to install the BIOS or firmware in ${file}, which you downloaded.`) }
+    : typeof own === "string" ? { label: "Run the installer…", main: true, go: () => setRunning(true) }
+      : hasPrograms(after) ? { label: "Run the installer…", main: true, go: () => app?.ask(`Run the installer from ${file}, which you downloaded.`) }
+        : { label: "Ask what's in it", go: () => app?.ask(`What's in ${file}, which you downloaded, and what do I do with it?`) };
   return (
     <>
       <p className="cc-does">{gone ? undoneLine(undo) : shortLine(after) ?? after}</p>
@@ -50,7 +58,7 @@ export function DownloadDone({ kept, canApply, busy, onDelete }: { kept: Kept; c
         <div className="proposal-foot dl-foot">
           <button type="button" className="btn ghost sm" disabled={busy} onClick={onDelete}>{busy ? "Deleting…" : "Delete the download"}</button>
           {openFolder && <button type="button" className="btn sm" onClick={() => void openFolder(op.url).catch(() => app.toast("Rig couldn't open that folder. The file may have been moved."))}>Open folder</button>}
-          <button type="button" className="btn primary sm" onClick={run}>Run the installer…</button>
+          <button type="button" className={next.main ? "btn primary sm" : "btn sm"} onClick={next.go}>{next.label}</button>
         </div>
       )}
       {running && typeof own === "string" && (

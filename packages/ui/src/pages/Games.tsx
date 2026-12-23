@@ -94,7 +94,6 @@ export function Games() {
           {library != null && !library.games.length && seg}
         </div>
       )} />
-      <GameReady />
       {unseen && <p className="callout" role="status">{range === "30d" ? "Rig hasn't seen that game in the last 30 days." : "Rig didn't see that game this week. Month shows the last 30 days."}</p>}
       {!failed && <ReadFailed read={read.read} what="your games" />}
       {failed ? <ReadFailed read={read.read} what="your games" chart /> : library == null ? <Loading rows={4} shape="game">Loading your games…</Loading> : library.games.length ? (
@@ -127,6 +126,7 @@ export function Games() {
         </section>
       )}
       {library != null && <p className="faint pg-note">Rig reads temperatures only. It never touches the game, so anti-cheat has nothing to flag.</p>}
+      <GameReady />
     </div>
   );
 }

@@ -18,7 +18,14 @@ async function openSleep(pc = "demo-atlas", client = new DemoClient()) {
   return client;
 }
 
-const sectionOf = async (name: string) => within((await screen.findByRole("heading", { level: 2, name }, { timeout: 4000 })).closest("section")!);
+/** The things that wake it or keep it awake, under the title. */
+const causes = async () => within(await screen.findByRole("list", { name: "What wakes it or keeps it awake" }, { timeout: 4000 }));
+const rowOf = (list: { getAllByRole: (role: string) => HTMLElement[] }, name: RegExp) => list.getAllByRole("listitem").find((li) => name.test(li.querySelector("b")?.textContent ?? ""))!;
+/** Opens a line of what can wake it and gives its sheet. */
+const sheetFor = async (name: RegExp) => {
+  fireEvent.click(within(await screen.findByRole("list", { name: "Can wake it" }, { timeout: 4000 })).getByRole("button", { name }));
+  return within(await screen.findByRole("dialog", {}, { timeout: 4000 }));
+};
 
 /** Opens Show what runs, waits for Apply to wake up, and presses it. */
 async function apply(where: ReturnType<typeof within>) {
@@ -35,8 +42,7 @@ afterEach(() => { cleanup(); DemoClient.pace = pace; });
 describe("Sleep and wake", () => {
   it("leads with the nights it woke on its own, on seven small tracks, and names what woke it most", async () => {
     await openSleep();
-    const head = await screen.findByRole("heading", { level: 2, name: /^Woke up \d+ times at night this week$/ }, { timeout: 4000 });
-    expect(head.className).toContain("is-look");
+    expect(await screen.findByRole("heading", { level: 2, name: /^Woke up \d+ times at night this week$/ }, { timeout: 4000 })).toBeTruthy();
     expect(screen.getByText(/^Mostly Intel Ethernet Controller I225-V \(\d times?\)\. Nobody was using it/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Sleep and wake" }).getAttribute("aria-current")).toBe("page");
     const nights = within(screen.getByRole("list", { name: "Wakes in the last 7 nights" })).getAllByRole("listitem");
@@ -51,15 +57,12 @@ describe("Sleep and wake", () => {
 
   it("stops the network card waking it on Rig's card, Yes to No, then lets it again with Undo", async () => {
     const client = await openSleep();
-    const s = await sectionOf("Devices that can wake it");
-    const list = within(s.getByRole("list", { name: "Devices that can wake it" }));
-    // The one that woke it most at night comes first, marked, with the section's filled button.
-    const first = list.getAllByRole("listitem")[0];
-    expect(within(first).getByText("Intel(R) Ethernet Controller I225-V")).toBeTruthy();
-    expect(within(first).getByText("Woke it most at night")).toBeTruthy();
-    const stop = within(first).getByRole("button", { name: "Stop it waking the PC…" });
+    // The one that woke it most at night comes first, with the page's filled button.
+    const list = await causes(), first = list.getAllByRole("listitem")[0];
+    expect(first.querySelector("b")!.textContent).toMatch(/^Intel Ethernet Controller I225-V woke it \d times$/);
+    const stop = within(first).getByRole("button", { name: /^Stop it waking the PC: / });
     expect(stop.className).toContain("primary");
-    expect(within(list.getAllByRole("listitem")[2]).getByText(/A key press wakes the PC\. Stop it and you'd wake it with the power button\./)).toBeTruthy();
+    expect(document.querySelectorAll("#main .btn.primary")).toHaveLength(1);
     fireEvent.click(stop);
     const card = within(await screen.findByRole("region", { name: "Stop Intel(R) Ethernet Controller I225-V waking the PC" }, { timeout: 4000 }));
     await waitFor(() => expect(card.getByText("Can wake the PC:")).toBeTruthy());
@@ -71,53 +74,60 @@ describe("Sleep and wake", () => {
     const done = within(await within(first).findByRole("region", { name: "Stop Intel(R) Ethernet Controller I225-V waking the PC" }));
     fireEvent.click(await done.findByRole("button", { name: /^Undo/ }, { timeout: 4000 }));
     await waitFor(async () => expect((await client.changes("demo-atlas"))[0].status).toBe("undone"), { timeout: 4000 });
-    fireEvent.click(within(first).getByRole("button", { name: "Close" }));
+    fireEvent.click(within(first).getByRole("button", { name: /^Close/ }));
     // Undone, so it's still on the list once the card is closed.
-    await waitFor(() => expect(list.getByText("Intel(R) Ethernet Controller I225-V")).toBeTruthy());
+    await waitFor(() => expect(rowOf(list, /^Intel Ethernet Controller I225-V/)).toBeTruthy());
+  }, 20_000);
+
+  it("names a mouse and keyboard as what they are, with Windows' name, what stopping one costs and its card in the sheet", async () => {
+    await openSleep();
+    const sheet = await sheetFor(/^A keyboard/);
+    expect(sheet.getByText(/A key press wakes the PC\. Stop it and you'd wake it with the power button\. Windows calls it HID Keyboard Device/)).toBeTruthy();
+    fireEvent.click(sheet.getByRole("button", { name: "Stop it waking the PC…" }));
+    expect(await sheet.findByRole("region", { name: /^Stop HID Keyboard Device.* waking the PC$/ }, { timeout: 4000 })).toBeTruthy();
   }, 20_000);
 
   it("has Windows ignore the launcher that keeps it awake, and says so under the list", async () => {
     const client = await openSleep();
-    const s = await sectionOf("Stopping sleep now");
-    const rows = within(s.getByRole("list", { name: "Stopping sleep now" })).getAllByRole("listitem");
-    expect(rows.map((r) => r.querySelector(".row-title > span")?.textContent)).toEqual(["Realtek High Definition Audio", "PlayHubLauncher.exe"]);
-    expect(within(rows[0]).getByText(/Something is playing sound\. Close the app that plays it/)).toBeTruthy();
+    const list = await causes(), audio = rowOf(list, /^Realtek/), launcher = rowOf(list, /^PlayHubLauncher/);
+    expect(audio.querySelector("b")!.textContent).toBe("Realtek High Definition Audio keeps it awake");
+    expect(within(audio).getByText(/Something is playing sound\. Close the app that plays it/)).toBeTruthy();
+    // Windows' own words for it say the same thing, so they're left out.
+    expect(within(audio).queryByText(/audio stream/)).toBeNull();
     // A driver has no button: only an app's own requests can be ignored.
-    expect(within(rows[0]).queryByRole("button")).toBeNull();
-    expect(within(rows[1]).getByText("Finishing a task: Downloading game updates")).toBeTruthy();
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "Stop it keeping the PC awake…" }));
+    expect(within(audio).queryByRole("button")).toBeNull();
+    expect(within(launcher).getByText(/^Downloading game updates\. Close it or let it finish/)).toBeTruthy();
+    fireEvent.click(within(launcher).getByRole("button", { name: /^Stop it keeping the PC awake: / }));
     const card = within(await screen.findByRole("region", { name: "Stop PlayHubLauncher.exe keeping the PC awake" }, { timeout: 4000 }));
     await waitFor(() => expect(card.getByText("Keeps the PC awake:")).toBeTruthy());
     expect(card.getByText(/may stop once the PC sleeps\. Undo lets it keep the PC awake again\./)).toBeTruthy();
     await apply(card);
-    expect(await s.findByText("Windows ignores PlayHubLauncher.exe when it asks to keep the PC awake. Undo that from Changes.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText("Windows ignores PlayHubLauncher.exe when it asks to keep the PC awake. Undo that from Changes.", {}, { timeout: 4000 })).toBeTruthy();
     // Its row stays with the card until that's closed, then the list is what Windows says now.
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "Close" }));
-    expect(within(s.getByRole("list", { name: "Stopping sleep now" })).getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(within(launcher).getByRole("button", { name: /^Close/ }));
+    expect(rowOf(list, /^PlayHubLauncher/)).toBeUndefined();
     expect((await client.changes("demo-atlas"))[0].tier).toBe(2);
   }, 20_000);
 
   it("lists the launcher's wake timer and turns wake timers off in the usual review, On to Off", async () => {
     await openSleep();
-    const s = await sectionOf("Wake timers");
-    expect(s.getByText("Wake timers on").className).toContain("warn");
-    const row = within(s.getByRole("list", { name: "Wake timers" })).getAllByRole("listitem")[0];
-    expect(within(row).getByText("PlayHub Nightly Update")).toBeTruthy();
-    expect(within(row).getByText("Scheduled task")).toBeTruthy();
-    expect(within(row).getByText(/^Next: 3:30 AM on \d{1,2}\/\d{1,2}\/\d{4}$/)).toBeTruthy();
-    fireEvent.click(s.getByRole("button", { name: "Turn off wake timers…" }));
+    const row = rowOf(await causes(), /^PlayHub Nightly Update wakes it/);
+    expect(row.querySelector("b")!.textContent).toMatch(/^PlayHub Nightly Update wakes it (tonight|today|tomorrow) at 3:30 AM$/);
+    expect(within(row).getByText(/^A scheduled task set a timer\./)).toBeTruthy();
+    fireEvent.click(within(row).getByRole("button", { name: "Turn off wake timers…" }));
     const sheet = within(await screen.findByRole("dialog", {}, { timeout: 4000 }));
-    expect(await sheet.findByText("Wake timers (plugged in / battery)", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await sheet.findByText("Wake timers", {}, { timeout: 4000 })).toBeTruthy();
     expect(sheet.getByRole("heading", { name: "Change wake timers?" })).toBeTruthy();
-    expect(sheet.getByText("On / same")).toBeTruthy();
-    expect(sheet.getByText("Off / same")).toBeTruthy();
+    expect(sheet.getByText("On")).toBeTruthy();
+    expect(sheet.getByText("Off")).toBeTruthy();
   }, 20_000);
 
   it("says a PC that sleeps as it should does, with nothing to stop", async () => {
     await openSleep("demo-pebble");
-    const head = await screen.findByRole("heading", { level: 2, name: "Sleeps when it should" }, { timeout: 4000 });
-    expect(head.className).toContain("is-ok");
-    expect(screen.getByText("Nothing. The laptop can go to sleep on time.")).toBeTruthy();
-    expect(screen.getByText("No app or task has set a timer to wake the laptop.")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Sleeps when it should" }, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByText(/^Nothing is keeping it awake/)).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "What wakes it or keeps it awake" })).toBeNull();
+    const timers = await sheetFor(/^Wake timers/);
+    expect(timers.getByText("None is set now.")).toBeTruthy();
   }, 20_000);
 });

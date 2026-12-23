@@ -33,8 +33,6 @@
 .fd-all button { display: grid; gap: 1px; width: 100%; min-height: 52px; padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .fd-all b { font-weight: 600; }
 .fd-all small { color: var(--text-2); font-size: 13px; }
-.cz-acts > .btn.st-go { background: var(--surface); }
-.st-since { margin: 0; color: var(--text-2); font-size: 14px; }
 @media (hover: hover) and (pointer: fine) { .fd-all button:hover { background: var(--hover); } }
 @media (max-width: 760px) { .fd-pick { height: 44px; } }
 .pt-do { justify-self: start; align-self: flex-start; }

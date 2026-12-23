@@ -2,7 +2,7 @@
 // Rig read, with the maker's download page.
 
 import { memo, useState } from "react";
-import { chipDriverPages, datedOn, deviceDriverRows, driverRows, laptopDriverNote, type ManualKind } from "@rig/core";
+import { chipDriverPages, datedOn, deviceDriverRows, driverRows, laptopDriverNote, type DriverRow, type ManualKind } from "@rig/core";
 import { useActions, useStillPC } from "../state";
 import { AddManual } from "./AddManual";
 import { ManualCard } from "./ManualCard";
@@ -10,10 +10,10 @@ import { HitList, useManualSearch } from "./Search";
 import { useManuals } from "./useManuals";
 import { openManual } from "./viewerState";
 import { manualRows } from "./words";
-import { OpenButton, OpenCard } from "../components/InPlace";
+import { DetailSheet, useDetail } from "../components/DetailSheet";
+import { PageRow, PageRows, PageSection } from "../components/PageList";
 import { DriverHowTo } from "../pages/devices/DriverHowTo";
 import { useDrivers } from "../pages/devices/Drivers";
-import { Row, Rows } from "../components/Rows";
 import { OpensOutside } from "./ManualOutline";
 import { askAbout } from "../askAbout";
 import { Loading, useArrive } from "../components/Loading";
@@ -78,46 +78,59 @@ export const ManualsTab = memo(function ManualsTab() {
   );
 });
 
-/** Each driver and BIOS Rig read, in the words the part's own page has for it, and how to get a newer one. A laptop leads with its maker's support site. */
+/** What a driver's row says under its name: which driver, its version and its date, and anything wrong with it. */
+function about(r: DriverRow): { line: string; released: string | null | undefined; chip: boolean; maker?: string } {
+  const chip = /driver$/i.test(r.what), maker = Object.keys(chipDriverPages).find((k) => chipDriverPages[k] === r.link?.href);
+  const released = datedOn(r.note), why = !released && r.note ? r.note.replace(/\.$/, "") : null;
+  const line = r.basic ? `${r.what}: ${r.installed}${why ? `. ${why}` : ""}`
+    : [[r.what, r.installed].filter(Boolean).join(" "), released && `Released ${released}`, why].filter(Boolean).join(". ");
+  return { line, released, chip, maker };
+}
+
+/** Each driver and BIOS Rig read, in the words the part's own page has for it. A row opens how to get a newer one. A laptop leads with its maker's support site. */
 function Drivers() {
-  const { ask } = useActions();
   const pc = useStillPC();
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useDetail("manuals");
   // Sound, network, Wi-Fi and chipset come from the drivers read, which takes a moment: they go after the rows already there.
   const { load, from } = useDrivers();
   const own = driverRows(pc);
   const rows = [...own, ...(load.state === "read" ? deviceDriverRows(load.read, pc, Date.now()) : [])];
   if (!rows.length) return null;
-  const note = laptopDriverNote(pc);
+  const shown = rows.find((r) => r.id === open);
   return (
-    <section aria-labelledby="mt-drv-h">
-      <h2 id="mt-drv-h" className="mt-h">Drivers and BIOS</h2>
-      <Rows>
+    <PageSection id="mt-drv-h" title="Drivers and BIOS" line={laptopDriverNote(pc) ?? "Rig doesn't look for newer ones by itself. Open one to check."}>
+      <PageRows label="Drivers and BIOS">
         {rows.map((r) => {
           const newer = !!r.latest && r.latest !== r.installed;
-          const chip = /driver$/i.test(r.what), maker = Object.keys(chipDriverPages).find((k) => chipDriverPages[k] === r.link?.href);
-          const released = datedOn(r.note), why = !released && r.note ? r.note.replace(/\.$/, "") : null;
-          const meta = r.basic ? `${r.what}: ${r.installed}${why ? `. ${why}` : ""}`
-            : [`${[r.what, r.installed].filter(Boolean).join(" ")}${chip && r.installed && !why ? ", installed and in use" : ""}`, released && `Released ${released}`, why].filter(Boolean).join(". ");
-          const id = `mt-how-${r.id}`;
-          return (
-            <Row key={r.id} name={r.name} title={r.name} meta={meta}
-              tag={newer ? <span className="chip warn">{r.latest} is out</span> : null}
-              action={<>
-                {/* Unless Rig already knows a newer one is out, the first question is whether there is one, so that's always offered. */}
-                {r.ask && !newer && <button type="button" className="btn ghost sm" onClick={() => { const part = pc.parts?.[r.id]; ask(r.ask!.question, { fresh: true, ...(part ? { about: [askAbout.part(r.id, part)] } : {}) }); }}>{r.ask.label}</button>}
-                {chip && maker ? <OpenButton id={id} className={r.basic ? "btn primary sm" : "btn ghost sm"} label={`${r.basic ? "How to install it" : "How to update it"}: ${r.name}`} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)}>{r.basic ? "How to install it" : "How to update it"}</OpenButton>
-                  : r.link && <a className="btn ghost sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}<OpensOutside /></a>}
-              </>}
-              card={open === r.id && <OpenCard id={id}><DriverHowTo maker={maker} card={pc.parts?.[r.id]?.detected?.name ?? r.name} version={r.installed?.replace(`${maker} `, "")} released={released} basic={r.basic}
-                back="Rig shows the new version here within about ten minutes." /></OpenCard>} />
-          );
+          return <PageRow key={r.id} title={r.name} line={about(r).line} wrap={r.basic} look={newer || r.basic} end={r.basic ? "Install it" : newer ? `${r.latest} is out` : undefined} onOpen={() => setOpen(r.id)} />;
         })}
-      </Rows>
-      {load.state === "reading" && <Loading className="faint mt-note">Reading the sound, network and chipset drivers…</Loading>}
-      <ReadFailed read={from} what="the sound, network and chipset drivers" />
-      {note && <p className="faint mt-note">{note}</p>}
-      <p className="faint mt-note">Rig doesn't look for newer versions or install drivers and BIOS updates by itself.</p>
-    </section>
+        {load.state === "reading" && <li className="lr-say"><Loading>Reading the sound, network and chipset drivers…</Loading></li>}
+        {load.state === "failed" && <li className="lr-say"><ReadFailed read={from} what="the sound, network and chipset drivers" /></li>}
+      </PageRows>
+      {shown && <DriverSheet r={shown} onClose={() => setOpen(null)} />}
+    </PageSection>
+  );
+}
+
+function DriverSheet({ r, onClose }: { r: DriverRow; onClose: () => void }) {
+  const { ask } = useActions();
+  const pc = useStillPC();
+  const model = pc.kind === "laptop" ? pc.parts?.chassis?.model : pc.parts?.motherboard?.name;
+  const { line, released, chip, maker } = about(r);
+  const part = pc.parts?.[r.id];
+  const what = r.what === "BIOS" ? "a newer BIOS" : /^Drivers/.test(r.what) ? "its drivers, BIOS and manual" : "a newer driver";
+  return (
+    <DetailSheet title={r.name} line={line} onClose={onClose}
+      actions={r.ask && <button type="button" className="btn" onClick={() => { onClose(); ask(r.ask!.question, { fresh: true, ...(part ? { about: [askAbout.part(r.id, part)] } : {}) }); }}>{r.ask.label}</button>}>
+      {r.latest && r.latest !== r.installed && <p className="mt-say"><b>{r.latest} is out.</b> You have {r.installed}.</p>}
+      {chip && maker
+        ? <DriverHowTo maker={maker} card={part?.detected?.name ?? r.name} version={r.installed?.replace(`${maker} `, "")} released={released} basic={r.basic} back="Rig shows the new version here within about ten minutes." />
+        : r.link
+          ? <>
+            <p className="mt-say">Get {what} from the maker's own site.{model ? <> Search there for <b>{model}</b>.</> : null}</p>
+            <a className="btn sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}<OpensOutside /></a>
+          </>
+          : <p className="mt-say">{r.installed ? "Windows Update usually brings newer ones. Rig can look for one if you ask." : "Windows Update keeps it up to date."}</p>}
+    </DetailSheet>
   );
 }

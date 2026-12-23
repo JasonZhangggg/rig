@@ -130,7 +130,7 @@
 .f-todo { min-height: 0; display: flex; flex-direction: column; }
 .f-todo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 28px; }
 .f-todo-head h2, .f-asks h2 { font: var(--t-title); }
-.f-count { display: inline-flex; flex-wrap: wrap; align-items: center; margin-left: 4px; color: var(--text-3); font: var(--t-label); font-variant-numeric: tabular-nums; }
+.f-count { display: inline-flex; flex-wrap: wrap; align-items: center; color: var(--text-3); font: var(--t-label); font-variant-numeric: tabular-nums; }
 .f-count > * { white-space: nowrap; }
 .f-todo-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 12px -8px 0; padding: 0; list-style: none; }
 /* The row that says how many more there are, when the tile shows only some. */
@@ -146,10 +146,7 @@
 @media (hover: hover) and (pointer: fine) { .f-todo-done:hover { background: var(--hover); color: var(--good); transition-duration: 0s; } }
 @media (pointer: coarse) { .f-todo-done { top: 0; right: 0; width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .f-todo-done { transition: none; } .f-todo-done:active { transform: none; } }
-.f-todo-check { margin-left: auto; padding-block: 0; min-height: 28px; }
-@container wbox (max-width: 420px) {
-  .f-todo-check { display: none; }
-}
+.f-todo-check { flex: none; align-self: flex-start; margin-top: auto; }
 /* A row, as in any list: the mark in its own column, the title, the why in grey beside it, and the way in on the right. */
 .f-todo-row { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 40px; margin: 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
 .f-todo-row:active { background: var(--sel); }
@@ -164,9 +161,9 @@
 .f-todo-row.bad .f-todo-ico { color: var(--red); }
 .f-todo-row > span { flex: 1; min-width: 0; display: grid; gap: 1px; }
 /* A title wraps to a second line rather than lose its end (often the figure it's about), and stops there. */
-.f-todo-row b { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 500; line-height: 20px; text-wrap: pretty; }
+.f-todo-row b { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-weight: 500; line-height: 20px; text-wrap: pretty; }
 .f-todo-row small { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.f-todo-row small.f-todo-fig { font-variant-numeric: tabular-nums; }
+.f-todo-row small.f-todo-fig { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) {
   .f-todo-row:hover { background: var(--hover); transition-duration: 0s; }
 }
@@ -1111,11 +1108,11 @@
   .dw[data-kind="health"][data-frame="tile"] .f-health p { -webkit-line-clamp: 1; }
 }
 
-/* Things to look at ends after its last row: the card hugs what it holds, and the room left in its cell sits under it,
-   not inside it. While Home is being arranged it fills its cell, so the size being picked shows. */
-.f-home:not([data-editing]) .dash:not([data-cols="1"]) .dw[data-kind="todo"] { height: auto; max-height: 100%; }
+/* Things to look at, open on the page, ends after its last row: it hugs what it holds, and the room left in its cell sits
+   under it. On a tile it fills its cell like the tiles beside it. While Home is being arranged it fills its cell, so the size being picked shows. */
+.f-home:not([data-editing]) .dash:not([data-cols="1"]) .dw[data-kind="todo"][data-frame="open"] { height: auto; max-height: 100%; }
 /* It still stops at its cell: past that the list gives way, and drops the rows that no longer fit whole. */
-.f-home:not([data-editing]) .dash:not([data-cols="1"]) .dw[data-kind="todo"] :is(.dw-body, .dw-body > .f-todo) { flex: 0 1 auto; }
+.f-home:not([data-editing]) .dash:not([data-cols="1"]) .dw[data-kind="todo"][data-frame="open"] :is(.dw-body, .dw-body > .f-todo) { flex: 0 1 auto; }
 /* A size container has no height of its own, so here the body measures only its width, and the cell its height. */
 .f-home:not([data-editing]) .dash:not([data-cols="1"]) .dw[data-kind="todo"] .dw-body { container-type: inline-size; }
 .f-home:not([data-editing]) .dash-grid > .dg:has(> .dw[data-kind="todo"]) { container: cell / size; }

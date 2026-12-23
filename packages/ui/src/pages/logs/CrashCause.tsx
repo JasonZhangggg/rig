@@ -7,6 +7,7 @@ import { BY_WORDS, causeFacts, causeLine, chipMakerOf, type CrashCause as Cause,
 import { readValue, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector } from "../../state";
 import { openDetail } from "../../components/DetailSheet";
+import { OpenRow } from "../../components/OpenRows";
 import { openCardDriver } from "../devices/Drivers";
 import { useHere } from "./Recorder";
 
@@ -30,43 +31,31 @@ function useOpenDriver() {
   };
 }
 
-/** The row's short line: "Likely cause: nvlddmkm.sys". */
-export const causeMeta = (c: Cause) => `Likely cause: ${c.file}`;
+/** The row's short line: "Likely cause: NVIDIA's graphics driver". Its file is in the sheet. */
+export const causeMeta = (c: Cause) => `Likely cause: ${c.what}`;
 
-/** Under an opened blue screen row: the driver, what it is, the facts, and the link to Roll back. */
+/** In a blue screen's sheet: the driver, what it is, the facts, and the link to Roll back. */
 export function CrashCause({ cause, of }: { cause: Cause; of: number }) {
   const openDriver = useOpenDriver();
   const facts = causeFacts(cause, of);
   return (
-    <div className={cause.windows ? "cz is-windows" : "cz"} role="group" aria-label="Likely cause">
-      <p className="cz-head"><span>Likely cause</span><b>{causeLine(cause)}</b></p>
-      {facts.length > 0 && <ul className="cz-facts">{facts.map((f) => <li key={f}>{f}</li>)}</ul>}
-      <p className="faint cz-head">From the crash dump Windows kept: {BY_WORDS[cause.by]}.</p>
+    <div className="cz" role="group" aria-label="Likely cause">
+      <p><span className="faint">Likely cause</span><b>{causeLine(cause)}</b></p>
+      {facts.map((f) => <p key={f}>{f}</p>)}
+      <p className="faint">From the crash dump Windows kept: {BY_WORDS[cause.by]}.</p>
       {cause.devices.length > 0 && !cause.windows && (
-        <div className="cz-acts">
-          <button type="button" className="btn sm" onClick={() => openDriver(cause)}>See the driver</button>
-          <span className="faint">Roll back is there.</span>
-        </div>
+        <button type="button" className="f-link" onClick={() => openDriver(cause)}>See the driver, and roll it back</button>
       )}
     </div>
   );
 }
 
-/** Above the log: one driver that several dumps point at. */
-export function CrashSummary({ view }: { view: CrashCausesView }) {
+/** On the card over the log: one driver that several dumps point at. */
+export function CrashRow({ top, main }: { top: NonNullable<CrashCausesView["top"]>; /** The page's filled button. */ main: boolean }) {
   const openDriver = useOpenDriver();
-  const top = view.top;
-  if (!top) return view.dumpsOff ? <p className="faint cz-off">Windows keeps no crash dump at a blue screen, so Rig can't tell which driver caused one.</p> : null;
-  const all = top.count === top.of;
   return (
-    <div className="cz" role="note">
-      <p className="cz-head"><span>Blue screens</span><b>{all ? (top.of === 2 ? "Both" : `All ${top.of}`) : `${top.count} of ${top.of}`} crash dumps point at {top.file}, {top.what}</b></p>
-      {top.devices.length > 0 && (
-        <div className="cz-acts">
-          <button type="button" className="btn primary sm" onClick={() => openDriver(top)}>See the driver</button>
-          <span className="faint">If it changed lately, Roll back there.</span>
-        </div>
-      )}
-    </div>
+    <OpenRow look title={`${top.count < top.of ? `${top.count} of ${top.of}` : top.of === 2 ? "Both" : `All ${top.of}`} blue screens point at ${top.what}`}
+      line={top.devices.length > 0 ? "If it changed lately, going back to the one before is a quick way to check." : `The crash dumps name ${top.file}.`}
+      action={top.devices.length > 0 && <button type="button" className={main ? "btn primary sm" : "btn sm"} onClick={() => openDriver(top)}>See the driver</button>} />
   );
 }

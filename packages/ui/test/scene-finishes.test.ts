@@ -24,6 +24,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const THREE = await import("three");
 const { createScene } = await import("../src/scene");
+const { LOOK } = await import("../src/parts3d");
 const { resolveBuild } = await import("@rig/core");
 const { DemoClient } = await import("@rig/core/demo");
 const { sceneTheme } = await import("../src/themes");
@@ -120,6 +121,26 @@ describe("the 3D PC's light", () => {
     });
   }
 
+  it("draws no lights Rig doesn't know are there: no white line round each fan, the pump or the front", async () => {
+    await draw(LIQUID, (_s, parts) => {
+      expect(parts.filter((p) => { const e = matOf(p).emissive; return e.r + e.g + e.b > 0; }).map((p) => p.userData.part)).toEqual([]);
+    });
+  });
+
+  it("shades the tray the board stands on, not only the board, so a white wall darkens softly into its corners", async () => {
+    await draw(LIQUID, (scene, parts) => {
+      const cam = new THREE.PerspectiveCamera();
+      cam.position.set(-9, 4, 9);
+      // As the renderer does before each frame.
+      scene.onBeforeRender(null as never, scene, cam, null as never, null as never, null as never);
+      const ray = new THREE.Raycaster(new THREE.Vector3(-0.5, 2.6, 1.4), new THREE.Vector3(1, 0, 0));
+      const wall = ray.intersectObjects(parts, false)[0];
+      expect(wall.object.userData.part).toBe("case");
+      expect(LOOK.aoMax.value.x).toBeGreaterThan(wall.point.x - 0.001);
+      scene.onAfterRender(null as never, scene, cam, null as never, null as never, null as never);
+    });
+  });
+
   it("eases bright whites instead of cutting them off, so a white case keeps its shading", async () => {
     await draw(LIQUID, () => {});
     expect((seen.renderer as ThreeModule.WebGLRenderer).toneMapping).toBe(THREE.CustomToneMapping);
@@ -129,6 +150,30 @@ describe("the 3D PC's light", () => {
 });
 
 describe("the back of the 3D PC", () => {
+  for (const [name, input] of [["a radiator over the rear fan's place", LIQUID], ["an air cooler", { ...LIQUID, cooler: undefined }], ["a Lian Li O11", { ...LIQUID, picks: { case: "lianli-o11-evo" } }]] as const) {
+    it(`lets no bright slit or disc of the page through, seen through the glass, with ${name}`, async () => {
+      await draw(input, (_s, parts, shape) => {
+        const W = shape.case.w / 100, H = shape.case.h / 100, D = shape.case.d / 100, ray = new THREE.Raycaster(), to = new THREE.Vector3();
+        // The card's bracket has vents of its own that do show the page.
+        const card = new THREE.Box3(); for (const p of parts) if (p.userData.part === "gpu") card.expandByObject(p);
+        // The pane itself doesn't hide what's behind it, and the grille's steel is mostly holes. What's by the back hides most
+        // of it, so the rest is asked only where that doesn't.
+        const hides = parts.filter((p) => !(matOf(p) instanceof THREE.MeshPhysicalMaterial) && !matOf(p).alphaMap);
+        const byBack = hides.filter((p) => new THREE.Box3().setFromObject(p).min.z < -D / 2 + 0.3);
+        const through: string[] = [];
+        for (const eye of [new THREE.Vector3(-9, 4.5, 10), new THREE.Vector3(-11.5, 2.8, 0.8), new THREE.Vector3(-11, 1.5, 4)]) {
+          for (let x = -W / 2 + 0.1; x < W / 2 - 0.1; x += 0.05) for (let y = 1.05; y < H - 0.1; y += 0.04) {
+            if (y > card.min.y && y < card.max.y) continue;
+            to.set(x, y, -D / 2 + 0.01).sub(eye).normalize();
+            ray.set(eye, to);
+            if (!ray.intersectObjects(byBack, false).length && !ray.intersectObjects(hides, false).length) through.push(`${x.toFixed(2)}, ${y.toFixed(2)}`);
+          }
+        }
+        expect(through).toEqual([]);
+      });
+    });
+  }
+
   it("shows the rear ports, the card's bracket, the rear fan and the power supply through their openings", async () => {
     await draw({ ...LIQUID, cooler: undefined }, (_s, parts, shape) => {
       const D = shape.case.d / 100, ray = new THREE.Raycaster();

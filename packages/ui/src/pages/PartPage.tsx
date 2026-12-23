@@ -8,7 +8,7 @@ import { cleanGain, askAboutDriver, chipMakerOf, datedOn, formatTemp, limitName,
 import { StageSlot, StageTools, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
-import { reducedMotion } from "../appearance";
+import { pageZoom, reducedMotion } from "../appearance";
 import { PartManual } from "../manuals/PartManual";
 import { FromManual, useManualFacts } from "../manuals/manualFacts";
 import { useApp, useAppSelector, useTemp, useTempText, useTempUnit } from "../state";
@@ -23,7 +23,6 @@ import { BoardView, useUsage } from "./board/BoardView";
 import { BoardUsage, Fold } from "./board/BoardUsage";
 import { BoardCables } from "./board/BoardCables";
 import { BiosSpot } from "./board/BiosSpot";
-import { BootMode } from "./board/BootMode";
 import { AfterBios, BiosSettings } from "./board/BiosCard";
 import { boardStage, useBoardShape } from "./board/boardStage";
 import { GpuView } from "./gpu/GpuView";
@@ -448,7 +447,7 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} part={part} /> : null;
     case "bios": case "drivers": {
       const under = tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>;
-      if (tab === "bios" && id === "motherboard") return <><BiosSettings id={id} part={part} /><AfterBios><BootMode /><BiosSpot />{under}</AfterBios></>;
+      if (tab === "bios" && id === "motherboard") return <><BiosSettings id={id} part={part} /><AfterBios><BiosSpot />{under}</AfterBios></>;
       return <><Driver id={id} part={part} />{under}</>;
     }
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
@@ -488,7 +487,7 @@ function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; la
       if (!isBeside(split)) { el.style.removeProperty("height"); return; }
       // From the split, which scrolls away with the page: the view itself sticks, so its own top would be the scroll's.
       const top = split.getBoundingClientRect().top + window.scrollY;
-      el.style.height = `${Math.round(Math.min(760, Math.max(420, window.innerHeight - top - 28)))}px`;
+      el.style.height = `${Math.round(Math.min(760, Math.max(420, (window.innerHeight - top) / pageZoom() - 28)))}px`;
     };
     fit();
     // The page changes width without the window doing so (Ask opens beside it, the sidebar folds).
@@ -659,11 +658,11 @@ function FansBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["
 
 /** The way to quieter fans: Slow or loud? finds what's making them spin up. */
 function TooLoud() {
-  const { pc, set } = useApp();
+  const { set } = useApp();
   return (
     <section className="part-side-sec" aria-labelledby="loud-h">
       <h2 id="loud-h" className="part-side-h">Too loud?</h2>
-      <p className="muted">Rig finds what's making {pc.name}'s fans spin up and what to do about it.</p>
+      <p className="muted">Rig finds what's making the fans spin up and what to do about it.</p>
       <button type="button" className="btn sm" onClick={() => set({ slowLoud: true })}>Find out why</button>
     </section>
   );

@@ -34,7 +34,7 @@ export function PartManual({ id, about }: { id: string; about: string }) {
   const main = state.manuals.find((m) => m.indexed && (m.part === "motherboard" || m.part === "chassis") && m.part !== key);
   const related = main && helpsWith[id] && main.diagrams.some((d) => helpsWith[id].includes(d.kind)) ? main : null;
   const kind = laptop && id !== "ssd" ? undefined : ownKind[id];
-  const name = id === "cpu" ? "cooler" : part?.type.toLowerCase() ?? "part";
+  const name = id === "cpu" ? "cooler" : id === "ssd" ? "drive" : part?.type.toLowerCase() ?? "part";
   const add = kind && !row && (askFirst.has(id) || adding)
     ? <AddManual key={id} part={key} kind={kind} maker={part?.maker} model={part?.model} onDone={adding ? () => setAdding(false) : undefined}
       intro={askFirst.has(id) ? `Windows can't see which ${name} this is. Tell Rig the model and it finds the maker's manual.` : `Tell Rig the model of the ${name} and it finds the maker's manual.`} />
@@ -60,7 +60,9 @@ export function PartManual({ id, about }: { id: string; about: string }) {
         </section>
       )}
       {kind && !row && !add && <button type="button" className="linkish mn-add-own" onClick={() => setAdding(true)}>Add this {name}'s own manual…</button>}
-      {!row && !related && !kind && <p className="muted">Rig doesn't keep a manual for this part.</p>}
+      {!row && !related && !kind && (id === "fans"
+        ? <p className="muted">Your motherboard's manual shows where each fan plugs in. Once Rig has it, those pages show here. <a className="linkish" href="#manuals">Find it in Manuals and drivers</a></p>
+        : <p className="muted">Rig doesn't keep a manual for this part.</p>)}
       </div>
       <section className="mn-part-ask" aria-labelledby="mn-ask-h">
         <h2 id="mn-ask-h" className="mn-ask-h">Ask Rig</h2>

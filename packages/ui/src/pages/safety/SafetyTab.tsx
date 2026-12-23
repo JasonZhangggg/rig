@@ -93,7 +93,7 @@ export const SafetyTab = memo(function SafetyTab() {
         </div>
         </>}
       </section>
-      {open && open in SAFETY_LABEL && <Sheet topic={open as SafetyTopic} view={view} checkup={checkup} onClose={() => setOpen(null)} />}
+      {open && Object.hasOwn(SAFETY_LABEL, open) && <Sheet topic={open as SafetyTopic} view={view} checkup={checkup} onClose={() => setOpen(null)} />}
     </div>
   );
 });

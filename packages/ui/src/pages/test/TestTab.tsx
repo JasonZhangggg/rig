@@ -1,21 +1,22 @@
 // The Test tab of My PC, "Test my PC": how fast each drive reads and writes against what a drive like it should, and
-// how the processor and graphics card hold up under minutes of full load, each as a picture first: bars against the
-// speed a part should reach, a status dot and a headline, then the cause and what to do. Rig's helper does the work
+// how the processor and graphics card hold up under minutes of full load. The page is a line for each, with its verdict;
+// pressing one opens its sheet, with the bars or the readings, the cause and what to do. Rig's helper does the work
 // (packages/core/src/pcTest.ts); nothing on the PC changes, and the person starts and can stop every test.
 
 import { memo, useState } from "react";
 import {
-  graphicsWord, offHeadline, TEST_MINUTES, mbps, resultLine, resultLook, secondsText, targetWords, testCost, testableDrives, testTitle,
-  type DiskSpeeds, type DiskTestResult, type DriveMap, type LoadTarget, type LoadTestResult, type Look, type PartVerdict, type RunningTest, type TestRequest, type TestResult,
+  graphicsWord, offHeadline, TEST_MINUTES, mbps, resultLine, resultLook, secondsText, testCost, testableDrives, testTitle,
+  type DiskSpeeds, type DiskTestResult, type DriveMap, type LoadTarget, type LoadTestResult, type Look, type PartVerdict, type PC, type RunningTest, type TestRequest, type TestResult, type TestView,
 } from "@rig/core";
 import { useActions, useAppSelector, useTemp, useTempText } from "../../state";
 import { Row, Rows } from "../../components/Rows";
 import { ago } from "../games/words";
 import { PART_CLASS, TestChart } from "./TestChart";
 import { useTests } from "./useTests";
-import { openDetail } from "../../components/DetailSheet";
+import { DetailSheet, openDetail, useDetail } from "../../components/DetailSheet";
+import { OpenRow, OpenRows, RowCard } from "../../components/OpenRows";
 import { eventHelpId } from "../../components/FindingDetail";
-import { FINDING } from "../shared";
+import { FINDING, openFreeSpace } from "../shared";
 
 const LOOK_CHIP: Record<Look, string> = { good: "ok", warn: "warn", bad: "bad", info: "info" };
 /** Each verdict's and step's class, written out so the stylesheet check finds them. */
@@ -41,56 +42,140 @@ export const TestTab = memo(function TestTab() {
     );
   }
 
+  return <Tests view={view} error={error} start={start} stop={stop} pc={pc} />;
+});
+
+type TestsPc = { name: string; kind: PC["kind"]; drives?: DriveMap[]; cpu?: { limit?: number }; gpu?: { limit?: number } };
+
+function Tests({ view, error, start, stop, pc }: { view: TestView; error?: string | false | null; start: (r: TestRequest) => Promise<void>; stop: () => void; pc: TestsPc }) {
+  const actions = useActions(), { ask, openLink } = actions;
+  const inUnit = useTempText();
+  const { card } = useCard();
+  const [open, setOpen] = useDetail("test");
+  const issues = useAppSelector((c) => c.pc.issues);
   const drives = testableDrives({ drives: pc.drives });
   const lastDisk = (letter: string) => view.results.find((r): r is DiskTestResult => r.kind === "disk" && r.drive === letter);
   const lastLoad = view.results.find((r): r is LoadTestResult => r.kind === "load");
   const latest: TestResult[] = [...drives.map((d) => lastDisk(d.letter)).filter((r): r is DiskTestResult => !!r), ...(lastLoad ? [lastLoad] : [])];
   const shownIds = new Set(latest.map((r) => r.id));
-  const older = view.results.filter((r) => !shownIds.has(r.id));
+  const older = view.results.filter((r) => !shownIds.has(r.id)).slice(0, 8);
   const looks = latest.flatMap((r) => (r.kind === "load" && r.stopped === "off" ? ["bad" as const] : r.kind === "disk" ? [r.verdict.look] : r.parts.map((p) => p.look)));
   const toLook = looks.filter((l) => l === "warn" || l === "bad").length;
-  const summary = !latest.length ? "Not tested yet" : toLook ? `${toLook} ${toLook === 1 ? "thing" : "things"} to look at` : "Everything ran as it should";
-  const busy = !!view.running;
+  const summary = !latest.length ? "Not tested yet" : toLook ? (toLook === 1 ? "One thing needs a look" : `${toLook} things need a look`) : "Everything ran as it should";
+  const running = view.running, busy = !!running;
+  const partName = (p: "cpu" | "gpu") => (p === "cpu" ? "Processor" : card);
+  const again = (req: TestRequest) => { setOpen(null); void start(req); };
 
+  // ----- What's open -----
+  const drive = open?.startsWith("drive:") ? drives.find((d) => d.letter === open.slice(6)) : undefined;
+  const result = drive && lastDisk(drive.letter);
+  const part = open?.startsWith("load:") ? lastLoad?.parts.find((p) => p.part === open.slice(5)) : undefined;
   return (
     <div className="mt pt">
-      <section aria-labelledby="pt-h" className="pt-intro">
-        <h2 id="pt-h" className={`mt-h pt-verdict${!latest.length ? "" : toLook ? " is-look" : " is-fine"}`}>{summary}</h2>
-        <p className="muted">Each test measures a part and sets it against what a part like it should do. Nothing on the PC changes; tests only work it hard for a short while.</p>
+      <section aria-labelledby="pt-h">
+        <h2 id="pt-h" className="mt-h">{summary}</h2>
         {error && <p className="pt-error" role="alert">{error}</p>}
       </section>
 
-      <section aria-labelledby="pt-drives-h">
-        <h3 id="pt-drives-h" className="pt-h">Drive speed</h3>
+      <RowCard id="pt-drives-h" title="Drive speed">
         {drives.length ? (
-          <ul className="pt-drives" aria-label="Drives to test">
-            {drives.map(({ drive, letter }) => (
-              <DriveCard key={letter} drive={drive} letter={letter} result={lastDisk(letter)} running={view.running?.req.kind === "disk" && view.running.req.drive === letter ? view.running : undefined}
-                busy={busy} onStart={() => void start({ kind: "disk", drive: letter })} onStop={stop} />
-            ))}
-          </ul>
-        ) : <p className="muted">Rig hasn't found a drive with a letter to test.</p>}
-      </section>
+          <OpenRows label="Drives to test">
+            {drives.map(({ drive: d, letter }) => {
+              const r = lastDisk(letter), run = running?.req.kind === "disk" && running.req.drive === letter ? running : undefined;
+              const name = r?.short ?? d.model, warn = r?.verdict.look === "warn" || r?.verdict.look === "bad";
+              return (
+                <OpenRow key={letter} title={`${name} (${letter}:)`} look={warn && !run} onOpen={r && !run ? () => setOpen(`drive:${letter}`) : undefined}
+                  line={run ? "Testing now." : r ? `${r.verdict.headline}. ${warn && r.verdict.causes[0] ? inUnit(r.verdict.causes[0].text) : `Reads at ${mbps(r.speeds.seqRead)}.`}` : "Not tested yet."}
+                  action={run
+                    ? <button type="button" className="btn sm" disabled={run.stopping} onClick={stop}>{run.stopping ? "Stopping…" : "Stop"}</button>
+                    : <button type="button" className="btn sm" disabled={busy} onClick={() => void start({ kind: "disk", drive: letter })} aria-label={`${r ? "Test again" : "Test speed"}: ${letter}: ${name}`}>{r ? "Test again" : "Test speed"}</button>}
+                  card={run && <DiskSteps run={run} />} />
+              );
+            })}
+          </OpenRows>
+        ) : <p className="dv-none">Rig hasn't found a drive with a letter to test.</p>}
+      </RowCard>
 
-      <section aria-labelledby="pt-load-h">
-        <h3 id="pt-load-h" className="pt-h">Under load</h3>
-        {view.running?.req.kind === "load"
-          ? <LoadRunning run={view.running} parts={partsOf(view.running.req.target, pc)} limits={{ cpu: pc.cpu?.limit, gpu: pc.gpu?.limit }} onStop={stop} />
+      <RowCard id="pt-load-h" title="Under load" note={lastLoad && running?.req.kind !== "load" && <span className="faint">Tested {ago(lastLoad.at)}</span>}>
+        {lastLoad && running?.req.kind !== "load" && (
+          <OpenRows label="The last load test">
+            {lastLoad.stopped === "off" && (
+              <OpenRow bad title={offHeadline(lastLoad)} line={inUnit(offLine(lastLoad, pc.kind))}
+                action={<button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => openDetail(FINDING, (lastLoad.events[0] && eventHelpId(lastLoad.events[0], issues ?? [])) || "shutdowns")}>See what to do</button>} />
+            )}
+            {lastLoad.parts.map((p) => (
+              <OpenRow key={p.part} title={partName(p.part)} line={`${inUnit(p.headline)}. ${stoppedLine(lastLoad)}`.trim()} look={p.look === "warn"} bad={p.look === "bad"} onOpen={() => setOpen(`load:${p.part}`)} />
+            ))}
+          </OpenRows>
+        )}
+        {running?.req.kind === "load"
+          ? <LoadRunning run={running} parts={partsOf(running.req.target, pc)} limits={{ cpu: pc.cpu?.limit, gpu: pc.gpu?.limit }} onStop={stop} />
           : <LoadSetup hasGpu={!!pc.gpu} busy={busy} onStart={(req) => void start(req)} />}
-        {lastLoad && view.running?.req.kind !== "load" && <LoadResult r={lastLoad} />}
-      </section>
+      </RowCard>
 
       {older.length > 0 && (
-        <section aria-labelledby="pt-older-h">
-          <h3 id="pt-older-h" className="pt-h">Earlier tests</h3>
-          <Rows label="Earlier tests">
-            {older.slice(0, 8).map((r) => <OlderRow key={r.id} r={r} drives={pc.drives} />)}
-          </Rows>
-        </section>
+        <section className="dv-card rows-card"><OpenRows label="Earlier"><OpenRow title="Earlier tests" state={`${older.length}`} onOpen={() => setOpen("older")} /></OpenRows></section>
+      )}
+
+      {drive && result && (
+        <DetailSheet title={`${result.short} (${drive.letter}:)`} line={<DriveLine drive={drive.drive} r={result} />} onClose={() => setOpen(null)}
+          actions={<>
+            {result.verdict.look === "warn" && <button type="button" className="btn ghost" onClick={() => { setOpen(null); ask(`Rig's speed test says ${result.short} (${drive.letter}:) reads at ${mbps(result.speeds.seqRead)}: ${result.verdict.headline.toLowerCase()}. What should I do?`, { fresh: true }); }}>Ask Rig about it</button>}
+            <button type="button" className="btn" disabled={busy} onClick={() => again({ kind: "disk", drive: drive.letter })}>Test again</button>
+          </>}>
+          <div className="pt-sheet">
+            <p className={`pt-says ${LOOK_CLASS[result.verdict.look]}`}>{result.verdict.headline}.</p>
+            <SpeedBars r={result} />
+            {result.verdict.causes.length > 0 && (
+              <section aria-labelledby="pt-why-h">
+                <h3 id="pt-why-h">{result.verdict.look === "warn" ? "Why, and what to do" : "Worth knowing"}</h3>
+                <ol className="pt-causes" aria-label={result.verdict.look === "warn" ? `Why ${result.short} is slow` : undefined}>
+                  {result.verdict.causes.map((c) => (
+                    <li key={c.id}>
+                      <b>{inUnit(c.text)}</b> {c.next}
+                      {SLOT_CAUSES.has(c.id) && <button type="button" className="f-link" onClick={() => openLink({ kind: "part", part: "motherboard", tab: "live" })}>See your board's slots</button>}
+                      {c.id === "full" && <button type="button" className="f-link" onClick={() => openFreeSpace(actions)}>See what to clear</button>}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+          </div>
+        </DetailSheet>
+      )}
+      {part && lastLoad && (
+        <DetailSheet title={partName(part.part)} line={`${part.name}, tested ${ago(lastLoad.at)}`} onClose={() => setOpen(null)}
+          actions={<>
+            {part.ask && <button type="button" className="btn ghost" onClick={() => { setOpen(null); ask(inUnit(part.ask!), { fresh: true }); }}>Ask Rig about it</button>}
+            <button type="button" className="btn" disabled={busy} onClick={() => again({ kind: "load", target: lastLoad.target, minutes: lastLoad.minutes })}>Test again</button>
+          </>}>
+          <div className="pt-sheet"><PartCard v={part} /><LoadReadings r={lastLoad} /></div>
+        </DetailSheet>
+      )}
+      {open === "older" && older.length > 0 && (
+        <DetailSheet title="Earlier tests" onClose={() => setOpen(null)}>
+          <Rows label="Earlier tests">{older.map((r) => <OlderRow key={r.id} r={r} drives={pc.drives} />)}</Rows>
+        </DetailSheet>
       )}
     </div>
   );
-});
+}
+
+/** The causes that come down to which slot a drive is in. */
+const SLOT_CAUSES = new Set(["lanes", "gen"]);
+
+/** What a test the PC didn't come through points at. */
+const offLine = (r: LoadTestResult, kind: PC["kind"]) => `${r.off?.hottest != null ? `Nothing went over ${r.off.hottest}°C until then. ` : ""}${r.off?.crash ? "The crash says more than the test does." : `That points at power more than heat: ${kind === "laptop" ? "a charger that can't keep up, or a worn battery" : "a power supply that can't keep up, or a loose power cable"}.`}`;
+
+/** How a test that didn't run its whole length ended. */
+const stoppedLine = (r: LoadTestResult) => (r.stopped === "you" ? `You stopped it after ${secondsText(r.ranFor)}.` : r.stopped === "heat" ? `Rig stopped it after ${secondsText(r.ranFor)}.` : r.stopped === "error" ? `It stopped after ${secondsText(r.ranFor)}${r.error ? `: ${r.error}` : "."}` : "");
+
+/** What kind of drive it is, how it's connected and when it was tested. */
+function DriveLine({ drive, r }: { drive: DriveMap; r: DiskTestResult }) {
+  const link = drive.link ? `PCIe ${drive.link.gen ? `${drive.link.gen}.0 ` : ""}x${drive.link.lanes}${drive.link.lanes < drive.link.maxLanes ? ` of x${drive.link.maxLanes}` : ""}` : null;
+  const kind = drive.external ? "USB drive" : drive.media === "nvme" ? "NVMe SSD" : drive.media === "ssd" ? "SATA SSD" : drive.media === "hdd" ? "Hard drive" : "Drive";
+  return <>{[kind, link, `tested ${ago(r.at)}`].filter(Boolean).join(", ")}</>;
+}
 
 export function partsOf(target: LoadTarget, pc: { cpu?: unknown; gpu?: unknown }): ("cpu" | "gpu")[] {
   return [...(target !== "gpu" && pc.cpu ? ["cpu" as const] : []), ...(target !== "cpu" && pc.gpu ? ["gpu" as const] : [])];
@@ -112,41 +197,6 @@ const STEPS: { phase: string; label: string; key: keyof DiskSpeeds }[] = [
   { phase: "random-read", label: "Small reads", key: "rndRead" },
   { phase: "random-write", label: "Small writes", key: "rndWrite" },
 ];
-
-function DriveCard({ drive, letter, result, running, busy, onStart, onStop }: { drive: DriveMap; letter: string; result?: DiskTestResult; running?: RunningTest; busy: boolean; onStart: () => void; onStop: () => void }) {
-  const { ask } = useActions();
-  const inUnit = useTempText();
-  const v = result?.verdict;
-  const link = drive.link ? `PCIe ${drive.link.gen ? `${drive.link.gen}.0 ` : ""}x${drive.link.lanes}${drive.link.lanes < drive.link.maxLanes ? ` of x${drive.link.maxLanes}` : ""}` : null;
-  const kind = drive.external ? "USB drive" : drive.media === "nvme" ? "NVMe SSD" : drive.media === "ssd" ? "SATA SSD" : drive.media === "hdd" ? "Hard drive" : "Drive";
-  const name = result?.short ?? drive.model;
-  return (
-    <li className={`pt-drive${v ? ` ${LOOK_CLASS[v.look]}` : ""}`} aria-labelledby={`pt-d-${letter}`}>
-      <div className="pt-drive-head">
-        <div>
-          <h4 id={`pt-d-${letter}`}>{name}</h4>
-          <p className="pt-cap">{[`${letter}:`, kind, link].filter(Boolean).join(" · ")}</p>
-        </div>
-        {v && !running && <span className={`chip ${LOOK_CHIP[v.look]}`}>{v.headline}</span>}
-      </div>
-      {running ? <DiskSteps run={running} />
-        : result ? <SpeedBars r={result} />
-          : <p className="pt-none faint">Not tested yet.</p>}
-      {!running && v && v.causes.length > 0 && (
-        <ol className="pt-causes" aria-label={`Why ${name} is slow`}>
-          {v.causes.map((c) => <li key={c.id}><b>{inUnit(c.text)}</b> {c.next}</li>)}
-        </ol>
-      )}
-      <div className="pt-acts">
-        {running
-          ? <button type="button" className="btn sm" disabled={running.stopping} onClick={onStop}>{running.stopping ? "Stopping…" : "Stop"}</button>
-          : <button type="button" className={`btn sm${result ? "" : " primary"}`} disabled={busy} onClick={onStart} aria-label={`${result ? "Test again" : "Test speed"}: ${letter}: ${name}`}>{result ? "Test again" : "Test speed"}</button>}
-        {!running && v?.look === "warn" && <button type="button" className="btn ghost sm" onClick={() => ask(`Rig's speed test says ${name} (${letter}:) reads at ${mbps(result!.speeds.seqRead)}: ${v.headline.toLowerCase()}. What should I do?`, { fresh: true })}>Ask about it</button>}
-        {result && !running && <span className="faint pt-when">Tested {ago(result.at)}</span>}
-      </div>
-    </li>
-  );
-}
 
 /** The drive's speeds as bars against the speed a drive like it should reach, and the most its slot carries when that's less. */
 export function SpeedBars({ r }: { r: DiskTestResult }) {
@@ -221,26 +271,24 @@ function LoadSetup({ hasGpu, busy, onStart }: { hasGpu: boolean; busy: boolean; 
           <div className="seg" role="group" aria-labelledby="pt-long">{TEST_MINUTES.map((m) => <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m} min</button>)}</div>
         </div>
       </div>
-      <TestGlance req={req} />
+      <p className="pt-uses">{cost.uses}</p>
       <div className="pt-acts">
         <button type="button" className="btn primary sm" disabled={busy} onClick={() => onStart(req)}>Start load test</button>
-        {busy && <span className="faint">Another test is running.</span>}
-        <span className="faint pt-when">{cost.stop}</span>
+        <span className="faint pt-when">{busy ? "Another test is running." : `${cost.stop} ${cost.changes}`}</span>
       </div>
     </div>
   );
 }
 
-/** What a test does before it starts, in the shape of a change card's glance: what it does, how risky, what it costs. */
-export function TestGlance({ req }: { req: TestRequest }) {
+/** What a test does, on its card in the chat, laid out as the other cards there: a sentence or two, then how careful to be. */
+export function TestAsk({ req }: { req: TestRequest }) {
   const { kind } = useCard();
   const cost = testCost(req, kind);
   return (
-    <dl className="cc-glance pt-glance">
-      <div><dt>What it does</dt><dd>{req.kind === "disk" ? "Measures how fast the drive reads and writes." : `Works the ${targetWords(req.target, kind)} flat out and watches temperature, clock and fans.`}</dd></div>
-      <div><dt>How risky</dt><dd><span className="chip ok">Low</span> {cost.changes}</dd></div>
-      <div><dt>What it uses</dt><dd>{cost.uses}</dd></div>
-    </dl>
+    <>
+      <p className="cc-does">{req.kind === "disk" ? `Measures how fast the drive reads and writes. ${cost.uses}` : `${cost.uses} Rig watches temperature, clock and fans.`}</p>
+      <p className="cc-tags"><span className="chip ok">Low risk</span><span>{cost.changes}</span></p>
+    </>
   );
 }
 
@@ -277,32 +325,38 @@ export function LoadRunning({ run, parts, limits, onStop, compact }: { run: Runn
 
 const clockOf = (part: "cpu" | "gpu", mhz: number) => (part === "cpu" ? `${(mhz / 1000).toFixed(2)} GHz` : `${Math.round(mhz).toLocaleString("en-US")} MHz`);
 
-/** A finished load test: each part's verdict as a card, then the chart of the whole test. */
-export function LoadResult({ r, compact }: { r: LoadTestResult; compact?: boolean }) {
-  const { openRecording } = useActions();
-  const issues = useAppSelector((c) => c.pc.issues);
-  const { kind, card } = useCard();
+/** A finished load test on Ask's card: each part's verdict and figures. The readings and the steps are on the Test tab. */
+export function LoadResult({ r }: { r: LoadTestResult }) {
+  const { kind } = useCard();
   const inUnit = useTempText();
-  const parts = r.stopped === "off" ? partsOf(r.target, { cpu: true, gpu: r.target !== "cpu" }) : r.parts.map((p) => p.part);
-  const limits = Object.fromEntries(r.parts.filter((p) => p.limit).map((p) => [p.part, p.limit])) as { cpu?: number; gpu?: number };
-  const marks = r.parts.filter((p) => p.throttle).map((p) => ({ part: p.part, s: p.throttle!.s, label: `${p.part === "cpu" ? "Processor" : card} slowed, ${secondsText(p.throttle!.s)}` }));
   return (
     <div className="pt-result">
-      <p className="pt-result-when faint">
-        {testTitle({ kind: "load", target: r.target, minutes: r.minutes }, { kind })}, {ago(r.at)}
-        {r.stopped === "you" ? `. You stopped it after ${secondsText(r.ranFor)}.` : r.stopped === "heat" ? `. Rig stopped it after ${secondsText(r.ranFor)}.` : r.stopped === "off" ? "." : r.stopped === "error" ? `. It stopped after ${secondsText(r.ranFor)}${r.error ? `: ${r.error}` : "."}` : "."}
-        {r.recordingId && !compact && <> <button type="button" className="f-link" onClick={() => openRecording(r.recordingId!)}>See it in Logs</button></>}
-      </p>
+      <p className="pt-result-when faint">{testTitle({ kind: "load", target: r.target, minutes: r.minutes }, { kind })}, {ago(r.at)}. {stoppedLine(r)}</p>
       {r.stopped === "off" && (
         <section className={`pt-part ${LOOK_CLASS.bad}`} aria-label={offHeadline(r)}>
           <h4 className="pt-part-head">{offHeadline(r)}</h4>
-          <p className="pt-part-sub">{inUnit(`${r.off?.hottest != null ? `Nothing went over ${r.off.hottest}°C until then. ` : ""}${r.off?.crash ? "The crash says more than the test does." : `That points at power more than heat: ${kind === "laptop" ? "a charger that can't keep up, or a worn battery" : "a power supply that can't keep up, or a loose power cable"}.`}`)}</p>
-          {!compact && <button type="button" className="btn sm pt-do" aria-haspopup="dialog" onClick={() => openDetail(FINDING, (r.events[0] && eventHelpId(r.events[0], issues ?? [])) || "shutdowns")}>See what to do</button>}
+          <p className="pt-part-sub">{inUnit(offLine(r, kind))}</p>
         </section>
       )}
-      <div className="pt-parts">{r.parts.map((p) => <PartCard key={p.part} v={p} compact={compact} />)}</div>
-      {!compact && r.samples.length > 1 && <TestChart samples={r.samples} total={Math.max(r.ranFor, 10)} parts={parts} limits={limits} marks={marks} label={inUnit(chartLabel(r, card))} />}
+      <div className="pt-parts">{r.parts.map((p) => <PartCard key={p.part} v={p} compact />)}</div>
     </div>
+  );
+}
+
+/** The whole test's readings, both parts on one time line. */
+function LoadReadings({ r }: { r: LoadTestResult }) {
+  const { openRecording } = useActions();
+  const { card } = useCard();
+  const inUnit = useTempText();
+  if (r.samples.length < 2) return null;
+  const limits = Object.fromEntries(r.parts.filter((p) => p.limit).map((p) => [p.part, p.limit])) as { cpu?: number; gpu?: number };
+  const marks = r.parts.filter((p) => p.throttle).map((p) => ({ part: p.part, s: p.throttle!.s, label: `${p.part === "cpu" ? "Processor" : card} slowed, ${secondsText(p.throttle!.s)}` }));
+  return (
+    <section aria-labelledby="pt-read-h">
+      <h3 id="pt-read-h">Over the test</h3>
+      <TestChart samples={r.samples} total={Math.max(r.ranFor, 10)} parts={r.parts.map((p) => p.part)} limits={limits} marks={marks} label={inUnit(chartLabel(r, card))} />
+      {r.recordingId && <button type="button" className="f-link" onClick={() => openRecording(r.recordingId!)}>See it in Logs</button>}
+    </section>
   );
 }
 
@@ -312,12 +366,12 @@ function chartLabel(r: LoadTestResult, card: string): string {
 }
 
 function PartCard({ v, compact }: { v: PartVerdict; compact?: boolean }) {
-  const { ask } = useActions();
   const { card } = useCard();
   const inUnit = useTempText();
+  const name = v.part === "cpu" ? "Processor" : card;
   return (
-    <section className={`pt-part ${LOOK_CLASS[v.look]}`} aria-label={`${v.part === "cpu" ? "Processor" : card}: ${inUnit(v.headline)}`}>
-      <p className="pt-part-name"><span className={`chip ${LOOK_CHIP[v.look]}`}>{v.part === "cpu" ? "Processor" : card}</span> <span className="faint">{v.name}</span></p>
+    <section className={`pt-part ${LOOK_CLASS[v.look]}`} aria-label={`${name}: ${inUnit(v.headline)}`}>
+      {compact && <p className="pt-part-name"><span className={`chip ${LOOK_CHIP[v.look]}`}>{name}</span> <span className="faint">{v.name}</span></p>}
       <h4 className="pt-part-head">{inUnit(v.headline)}</h4>
       <p className="pt-part-sub">{inUnit(v.sub)}</p>
       {v.facts.length > 0 && (
@@ -325,9 +379,7 @@ function PartCard({ v, compact }: { v: PartVerdict; compact?: boolean }) {
           {v.facts.map((f) => <div key={f.label} className={f.look ? LOOK_CLASS[f.look] : undefined}><dt>{f.label}</dt><dd className="num">{inUnit(f.value)}</dd>{f.sub && <dd className="pt-fact-sub">{inUnit(f.sub)}</dd>}</div>)}
         </dl>
       )}
-      {!compact && v.next.length > 0 && <ol className="pt-next" aria-label="What to do">{v.next.map((n) => <li key={n}>{n}</li>)}</ol>}
-      {!compact && v.ask && <button type="button" className="btn ghost sm pt-ask" onClick={() => ask(inUnit(v.ask!), { fresh: true })}>Ask about it</button>}
+      {!compact && v.next.length > 0 && <><h3 className="pt-do">What to do</h3><ol className="pt-next" aria-label="What to do">{v.next.map((n) => <li key={n}>{n}</li>)}</ol></>}
     </section>
   );
 }
-

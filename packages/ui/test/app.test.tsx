@@ -100,7 +100,7 @@ describe("Rig app on demo data", () => {
     const apply = vi.spyOn(client, "apply");
     render(<RigApp client={client} />);
     await open("changes");
-    const waiting = await screen.findByRole("region", { name: /^Waiting for review/ });
+    const waiting = await screen.findByRole("region", { name: /waiting for you$/ });
     fireEvent.click(within(waiting).getAllByRole("button", { name: /^Review:/ })[0]);
 
     const sheet = await screen.findByRole("dialog");

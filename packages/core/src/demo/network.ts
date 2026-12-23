@@ -38,7 +38,7 @@ export function demoNetwork(inv: Inventory, now: number, state: DemoNetState = {
   const failing = state.trouble === "dns" && !state.resolver;
   return {
     at: now,
-    adapter: { kind: "ethernet", name: "Ethernet", description: "Realtek Gaming 2.5GbE Family Controller", linkMbps: 2500, driverDate: "2025-06-03", driverVersion: "10.72.603.2025", address: "ok", dhcp: true, dnsServers: servers, dnsByHand: byHand },
+    adapter: { kind: "ethernet", name: "Ethernet", description: "Intel(R) Ethernet Controller I225-V", linkMbps: 2500, driverDate: "2025-06-03", driverVersion: "10.72.603.2025", address: "ok", dhcp: true, dnsServers: servers, dnsByHand: byHand },
     gateway: { target: ROUTER, sent: 5, received: 5, avgMs: wobble(1.2, 0.4) },
     internet: { target: "1.1.1.1", sent: 5, received: 5, avgMs: wobble(14, 3) },
     dns: { name: "www.microsoft.com", ms: failing ? null : wobble(state.resolver ? 12 : 21, 6) },

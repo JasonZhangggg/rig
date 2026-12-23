@@ -22,19 +22,18 @@ describe("blue screens and their likely driver", () => {
     location.hash = "events";
     render(<RigApp client={new DemoClient()} />);
     // Above the log: both dumps point at the same driver.
-    const note = await screen.findByText("Both crash dumps point at nvlddmkm.sys, NVIDIA's graphics driver", {}, { timeout: 4000 });
+    const note = await screen.findByText("Both blue screens point at NVIDIA's graphics driver", {}, { timeout: 4000 });
     expect(note).toBeTruthy();
     // Each blue screen's row says its likely cause without opening it. The count shows only blue screens.
     fireEvent.click(within(screen.getByRole("group", { name: "Show only" })).getByRole("button", { name: /Blue screens/ }));
-    expect((await screen.findAllByText("Likely cause: nvlddmkm.sys", {}, { timeout: 4000 }))).toHaveLength(2);
-    const details = screen.getAllByRole("button", { name: "Details: Windows crashed (blue screen)" })[0];
-    fireEvent.click(details);
+    expect((await screen.findAllByText(/Likely cause: NVIDIA's graphics driver$/, {}, { timeout: 4000 }))).toHaveLength(2);
+    fireEvent.click(screen.getAllByText("Windows crashed (blue screen)")[0].closest("button")!);
     const cause = within(await screen.findByRole("group", { name: "Likely cause" }));
     expect(cause.getByText("nvlddmkm.sys, NVIDIA's graphics driver")).toBeTruthy();
     expect(cause.getByText("NVIDIA, version 32.0.15.6590")).toBeTruthy();
     expect(cause.getByText("In 2 of 2 crash dumps")).toBeTruthy();
     expect(cause.getByText("From the crash dump Windows kept: the crash happened inside this driver.")).toBeTruthy();
-    fireEvent.click(cause.getByRole("button", { name: "See the driver" }));
+    fireEvent.click(cause.getByRole("button", { name: "See the driver, and roll it back" }));
     await waitFor(() => expect(location.hash).toBe("#pc/gpu"));
     const gpu = within(await screen.findByRole("region", { name: "NVIDIA GeForce RTX 4070 SUPER driver" }, { timeout: 4000 }));
     expect(await gpu.findByText("Both blue screen crash dumps point at nvlddmkm.sys, this driver", {}, { timeout: 4000 })).toBeTruthy();
@@ -45,9 +44,9 @@ describe("blue screens and their likely driver", () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     location.hash = "events";
     render(<RigApp client={new DemoClient()} />);
-    await screen.findByRole("heading", { level: 2, name: "Log" }, { timeout: 4000 });
+    await screen.findByRole("heading", { level: 2, name: "Nothing went wrong in the last 30 days" }, { timeout: 4000 });
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText(/Likely cause/)).toBeNull();
-    expect(screen.queryByText(/crash dumps point at/)).toBeNull();
+    expect(screen.queryByText(/blue screens point at/)).toBeNull();
   }, 20_000);
 });

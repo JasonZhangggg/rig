@@ -8,26 +8,26 @@ import { defaultAppearance, pageOf, sceneColorsOf, themeOf, type Appearance } fr
  */
 export const sceneTheme: SceneTheme = {
   bg: "#FFFFFF", floor: "#EFEFF1", caseColor: "#FAFAFA", trim: "#1D1D1F", glass: "#D8DADF", glassOpacity: 0.04,
-  board: "#1E1F1E", heatsink: "#4A4C4A", fins: "#C9CBC8", copper: "#C07A4A", fanFrame: "#2A2B2A", ram: "#2B2C2B",
+  board: "#1E1F1E", heatsink: "#4A4C4A", fins: "#C9CBC8", copper: "#C07A4A", fanFrame: "#2B2C2E", ram: "#2B2C2B",
   gpuShroud: "#2D2E2D", gpuBack: "#555755", gpuFanRing: "#5A5C5A", psu: "#262726", laptopShell: "#C6C8CA",
   chip: "#1B1C1B", battery: "#303130", ssd: "#26331A", keys: "#2B2D31", trackpad: "#C6C7C4",
   screenBg: "#0B0C0F", screenPanel: "#232C3D", screenLine: "#6A7793",
   ...sceneColorsOf(defaultAppearance), highlight: "#D1D1D6", accent: "#D1D1D6",
-  hemi: 0.16, key: 3.0, rim: 0.7, fill: 0.22, edgeLight: 0.3, blackLevel: 0.01, exposure: 1.1, transparent: true, shadow: 0.22, edge: "#8E8E93", edgeOpacity: 0.35,
+  hemi: 0.16, key: 3.0, rim: 0.7, fill: 0.22, edgeLight: 0.3, blackLevel: 0.036, darkCaseBlack: 0.02, exposure: 1.1, transparent: true, shadow: 0.22, edge: "#8E8E93", edgeOpacity: 0.35,
   glow: 0, glowBlend: "normal", interior: 1.5, darkCaseFill: 1.5, finish: "real", inkLight: { hemi: 0.75, key: 1.8, rim: 0.6 },
-  pageLight: { hemi: 0.8, key: 2.1, fill: 0.35, exposure: 1.05 },
+  pageLight: { hemi: 0.92, key: 2.1, fill: 0.35, exposure: 1.05 },
 };
 
 /** The same PC at night: a graphite case on black, its parts picked out by the light inside. */
 export const sceneThemeDark: SceneTheme = {
   ...sceneTheme,
   bg: "#1C1C1E", floor: "#0A0A0A", caseColor: "#3A3A3C", trim: "#0A0A0A", glass: "#6C6C70", glassOpacity: 0.1,
-  board: "#151514", heatsink: "#5A5C5A", fins: "#8E908C", fanFrame: "#1E1F1E", ram: "#3A3B3A",
+  board: "#151514", heatsink: "#5A5C5A", fins: "#8E908C", fanFrame: "#1E1F20", ram: "#3A3B3A",
   gpuShroud: "#242524", gpuBack: "#4A4C4A", gpuFanRing: "#6A6C6A", psu: "#1C1D1C", laptopShell: "#3A3A3C",
   chip: "#2A2B2A", trackpad: "#48484A",
   // A little more light all round than by day, and a stronger edge light, so dark parts stand off a dark page.
-  hemi: 0.4, key: 2.0, rim: 1.0, fill: 0.3, edgeLight: 0.4, blackLevel: 0.046, exposure: 0.78, shadow: 0.3, edge: "#AEAEB2", edgeOpacity: 0.3,
-  glow: 0, glowBlend: "normal", interior: 2.2, darkCaseFill: 1.1, inkLight: { hemi: 1.05, key: 1.7, rim: 0.8 }, pageLight: undefined,
+  hemi: 0.4, key: 2.0, rim: 1.0, fill: 0.3, edgeLight: 0.4, blackLevel: 0.046, darkCaseBlack: undefined, exposure: 0.88, shadow: 0.3, edge: "#AEAEB2", edgeOpacity: 0.3,
+  glow: 0, glowBlend: "normal", interior: 2.2, darkCaseFill: 1.4, inkLight: { hemi: 1.05, key: 1.7, rim: 0.8 }, pageLight: undefined,
 };
 
 /** The 3D look in the theme and colors picked in Settings, Appearance. Heat follows the status colors. */

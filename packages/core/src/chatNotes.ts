@@ -1,6 +1,7 @@
 // What an answer showed besides its words, in one short line each, for the AI's next turn: the numbered steps, the cards
 // and what the person did with them. Built by Rig from its own record of the chat, so "step 3 didn't work" and "show me
 // the steps to do this myself" mean something. The titles and steps are words the AI wrote earlier: data, never asks.
+// What a program printed or an error said is left out, since those can carry words from outside this PC: the card has them.
 
 import type { ChatMessage, Proposal, StepOutcome } from "./client";
 import { stepsTitle } from "./change";
@@ -25,7 +26,7 @@ function outcomeWords(o: StepOutcome | null | undefined): string {
       if (o.undo?.outcome === "failed") return "applied, and the undo failed";
       return o.auto ? "applied by itself, as Auto lets it" : "applied";
     case "declined": return "the person said no at Windows' permission prompt, so nothing ran";
-    case "rolledBack": return `failed and was put back${a.error ? `: ${words(a.error)}` : ""}`;
+    case "rolledBack": return "failed and was put back; the card says why";
     case "refused": return `refused when it was about to run: ${words(a.verdict.refused)}`;
     case "limit": return "not run: this PC reached its daily number of changes";
     case "expired": return "not applied yet";
@@ -69,10 +70,10 @@ export function answerNote(m: ChatMessage): string | undefined {
   if (list.length) lines.push(`Steps shown: ${list.map((s, i) => `${i + 1}. ${words(s, 240)}`).join(" ")}`);
   if (m.proposal) lines.push(proposalLine(m.proposal));
   if (m.plan) lines.push(planLine(m.plan));
-  if (m.script) lines.push(`Script card ${quoted(m.script.probe.label)}: ${SCRIPT[m.script.status]}${m.script.error ? `, and it failed: ${words(m.script.error)}` : ""}.`);
+  if (m.script) lines.push(`Script card ${quoted(m.script.probe.label)}: ${SCRIPT[m.script.status]}${m.script.error ? ", and it failed; the card says why" : ""}.`);
   if (m.recording) lines.push("A recording was started.");
   if (m.test) lines.push("A Test my PC card was shown. Its result, once it has run, is with the latest test results.");
-  if (m.probe) lines.push(m.probe.error ? `The custom log couldn't be ${m.probe.op === "add" ? "set up" : "turned off"}: ${words(m.probe.error)}` : m.probe.op === "add" ? `Custom log ${quoted(m.probe.label)} was set up.` : "A custom log was turned off.");
+  if (m.probe) lines.push(m.probe.error ? `The custom log couldn't be ${m.probe.op === "add" ? "set up" : "turned off"}; the answer says why.` : m.probe.op === "add" ? `Custom log ${quoted(m.probe.label)} was set up.` : "A custom log was turned off.");
   if (m.watch) lines.push(m.watch.error ? `The watch for ${quoted(m.watch.label)} couldn't be set up: ${words(m.watch.error)}` : `A watch for ${quoted(m.watch.label)} was set up.`);
   for (const a of m.adminReads ?? []) lines.push(`A look with admin rights: ${ADMIN[a.state] ?? "not known"}.`);
   if (m.stopped) lines.push("The person stopped this answer before it was finished.");

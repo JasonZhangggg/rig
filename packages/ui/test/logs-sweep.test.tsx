@@ -187,13 +187,13 @@ describe("Logs, a recording under way", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "15 minutes" }));
     const list = await screen.findByRole("region", { name: "Recordings" });
     const row = (await within(list).findByText("Recording now.")).closest("li")!;
-    expect(row.querySelector(".row-meta")!.textContent).toBe("Started from Logs. 15 min left.");
+    within(row).getByText("Started from Logs. 15 min left.");
     within(row).getByRole("progressbar", { name: "Recording progress" });
     // Started with the list open, it arrives as new; the ones already there stay as they were.
     expect(row.classList.contains("row-new")).toBe(true);
     expect(within(list).getAllByRole("listitem").filter((li) => li !== row && li.classList.contains("row-new"))).toEqual([]);
 
-    fireEvent.click(within(row).getByRole("button", { name: /^Open: / }));
+    fireEvent.click(within(row).getByRole("button"));
     await screen.findByRole("heading", { level: 1, name: "Recording now" });
     const chart = await screen.findByRole("img", { name: "Temperatures during the recording" }, { timeout: 10000 });
     const found = screen.getByRole("heading", { name: "What Rig found" });

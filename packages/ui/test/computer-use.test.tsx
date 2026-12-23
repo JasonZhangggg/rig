@@ -180,8 +180,9 @@ describe("Settings > Permissions", () => {
     const section = await settingsSection("Permissions");
     fireEvent.click(within(section).getByRole("radio", { name: /Plan only/ }));
     await waitFor(() => expect(client.computer.state().mode).toBe("plan"));
-    const never = within(section).getByRole("list", { name: "Apps Rig never touches" });
-    expect(never.textContent).toMatch(/password managers/);
+    fireEvent.click(within(section).getByRole("button", { name: /^Apps Rig never touches/ }));
+    const never = screen.getByRole("dialog", { name: "Apps Rig never touches" });
+    expect(never.textContent).toMatch(/Password managers/);
     expect(never.textContent).toMatch(/keepass\.exe/);
   });
 });

@@ -77,7 +77,7 @@ export const demoCards: DemoCard[] = [
     read: "ShowSecondsInSystemClock : 0", values: [["0", "1"]], after: "ShowSecondsInSystemClock : 1",
   },
   {
-    key: "firewall", ask: "Open a port for my Minecraft server", asks: /firewall|minecraft|game server|open a port/,
+    key: "firewall", ask: "Open a port for my Minecraft server", asks: /minecraft|game server|open a port|(rule|port|blocks?|through|allow).{0,30}firewall|firewall.{0,30}(rule|port|block|allow)/,
     says: "Friends can't join because Windows' firewall blocks the port Minecraft listens on. This adds one rule that lets that port in, and nothing else. Undo turns the rule off; it stays in the firewall's list.",
     title: "Let Minecraft's port through the firewall",
     cmd: {

@@ -1,12 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { pageZoom } from "../../appearance";
 import { useScrollFade } from "../../components/scrollFade";
 
 const MARGIN = 12;
 const focusable = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** The page's CSS zoom from Settings > Text size: rects come back zoomed, while the panel's own top and left are zoomed again. */
-const zoomOf = (el: Element) => (el as Element & { currentCSSZoom?: number }).currentCSSZoom ?? (parseFloat(getComputedStyle(document.documentElement).zoom) || 1);
 
 /**
  * A panel beside the control that opened it, on the body so no tile clips it, following the control as it moves.
@@ -22,7 +20,7 @@ export function Popover({ anchor, label, onClose, children, width = 360 }: { anc
   useLayoutEffect(() => {
     let last = "", frame = 0;
     const place = () => {
-      const z = zoomOf(document.body);
+      const z = pageZoom();
       const vw = window.innerWidth / z, vh = window.innerHeight / z;
       if (vw < 560) {
         if (last !== "sheet") { last = "sheet"; setSheet(true); setPos(null); }
@@ -32,7 +30,9 @@ export function Popover({ anchor, label, onClose, children, width = 360 }: { anc
       const r = anchor.getBoundingClientRect();
       const a = { top: r.top / z, bottom: r.bottom / z, right: r.right / z };
       const h = ref.current?.offsetHeight ?? 400;
-      const left = Math.min(Math.max(MARGIN, a.right - width), vw - width - MARGIN);
+      // From the page's own left edge on, so it never covers the sidebar.
+      const edge = Math.max(MARGIN, (document.getElementById("main")?.getBoundingClientRect().left ?? 0) / z + MARGIN);
+      const left = Math.min(Math.max(edge, a.right - width), vw - width - MARGIN);
       const below = vh - a.bottom - MARGIN * 2, above = a.top - MARGIN * 2;
       const down = below >= Math.min(h, 420) || below >= above;
       const maxHeight = Math.max(240, down ? below : above);

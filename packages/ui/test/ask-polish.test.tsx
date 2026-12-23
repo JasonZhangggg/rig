@@ -483,12 +483,12 @@ describe("Changes as a change comes in", { timeout: 20000 }, () => {
     render(<RigApp client={new DemoClient()} />);
     const name = "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz";
     await screen.findByRole("button", { name });
-    expect(document.querySelectorAll(".ch-log .row").length).toBeGreaterThan(0);
+    expect(document.querySelectorAll(".ch-log .lr-row").length).toBeGreaterThan(0);
     expect(document.querySelectorAll(".ch-log .row-new")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name }));
     fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
-    expect([...document.querySelectorAll(".ch-log .row-new")]).toEqual([undo.closest(".row")]);
+    expect([...document.querySelectorAll(".ch-log .row-new")]).toEqual([undo.closest("li")]);
   });
 
   it("eases Details open and shut, and fills or empties a row's dot on Undo and Redo", () => {

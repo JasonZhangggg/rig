@@ -93,6 +93,34 @@ describe("safe and up to date", () => {
     expect(title()).toBe("4 things to do");
   }, 20_000);
 
+  it("leaves the backup off Home too once the person says another app keeps one", async () => {
+    show("demo-atlas");
+    const onHome = async () => {
+      await act(async () => { location.hash = "overview"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+      await screen.findByText(/Things to look at/i, {}, { timeout: 4000 });
+      act(() => openDetail("finding", "all"));
+      const all = await screen.findByRole("dialog");
+      const said = !!within(all).queryByText("Your files aren't backed up");
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      return said;
+    };
+    await tile("Backup");
+    expect(await onHome()).toBe(true);
+    await act(async () => { location.hash = "safety"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    fireEvent.click((await openSheet("Backup")).getByRole("button", { name: "I back up another way" }));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(await onHome()).toBe(false);
+  }, 20_000);
+
+  it("opens the page, not an empty sheet, for a link to a detail it doesn't have", async () => {
+    show("demo-atlas");
+    await tile("Backup");
+    act(() => openDetail("safety", "constructor"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    act(() => openDetail("safety", "backup"));
+    expect(await screen.findByRole("dialog", { name: "Backup" })).toBeTruthy();
+  }, 20_000);
+
   it("keeps what a slow check-up found in the row that said it was checking, until it's asked for", async () => {
     const client = new DemoClient(), read = client.securityCheckup.bind(client);
     let answer = () => {};

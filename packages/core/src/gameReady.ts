@@ -204,7 +204,7 @@ export function readyRows(i: ReadyInput): ReadyRow[] {
     const w = directxValue(read.dx, "windowedGames");
     rows.push({
       id: "windowedGames", name: "Optimizations for windowed games", why: "Games in a window or borderless show frames as soon as in full screen.",
-      now: w === null ? "Not set" : ON_OFF(w), ready: w === true, want: directxStep("windowedGames"),
+      now: w === null ? "Off or not chosen" : ON_OFF(w), ready: w === true, want: directxStep("windowedGames"),
       ...(w === true ? {} : { suggest: "On", step: directxStep("windowedGames"), when: "the next time a game starts" }),
     });
   }
@@ -212,7 +212,7 @@ export function readyRows(i: ReadyInput): ReadyRow[] {
   const v = directxValue(read.dx, "vrr");
   rows.push({
     id: "vrr", name: "Variable refresh rate", why: "A G-SYNC or FreeSync screen keeps older games smooth too.",
-    now: v === null ? "Not set" : ON_OFF(v), ready: v === true, want: directxStep("vrr"),
+    now: v === null ? "Off or not chosen" : ON_OFF(v), ready: v === true, want: directxStep("vrr"),
     ...(v === true ? {} : { suggest: "On", step: directxStep("vrr"), when: "the next time a game starts", maybe: true, note: "Only does something on a screen with G-SYNC or FreeSync." }),
   });
 

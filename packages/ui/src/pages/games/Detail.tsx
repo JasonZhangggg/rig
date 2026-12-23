@@ -11,6 +11,7 @@ import { headroomWords, sessionCount } from "./Library";
 import { Tuning } from "./Tuning";
 import { useEvents } from "../Logs";
 import { openDetail } from "../../components/DetailSheet";
+import { OpenRow, OpenRows } from "../../components/OpenRows";
 import { eventHelpId } from "../../components/FindingDetail";
 import { FINDING } from "../shared";
 import { ago, cap, clock, day, hours, longDay, noteText, partName, temp, timeRange } from "./words";
@@ -81,12 +82,12 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
       </div>
 
       {crashed && (
-        <div className="cz gm-crashed">
-          <p className="cz-head"><b>{`Crashed ${crashed.n === 1 ? "once" : crashed.n === 2 ? "twice" : `${crashed.n} times`} ${when}${crashed.graphics ? `, ${crashed.graphics === crashed.n ? (crashed.n === 1 ? "in the graphics driver" : "each time in the graphics driver") : `${crashed.graphics} in the graphics driver`}` : ""}`}</b></p>
-          <div className="cz-acts">
-            {help && <button type="button" className="btn sm st-go" aria-haspopup="dialog" onClick={() => openDetail(FINDING, help)}>See what to do</button>}
-            <button type="button" className="f-link" onClick={() => { set({ eventAt: { t: crashed.last.t, source: crashed.last.source, id: crashed.last.id } }); go("events"); }}>See it in Events</button>
-          </div>
+        <div className="dv-card rows-card gm-crashed">
+          <OpenRows label="Crashes">
+            <OpenRow look title={`Crashed ${crashed.n === 1 ? "once" : crashed.n === 2 ? "twice" : `${crashed.n} times`} ${when}${crashed.graphics ? `, ${crashed.graphics === crashed.n ? (crashed.n === 1 ? "in the graphics driver" : "each time in the graphics driver") : `${crashed.graphics} in the graphics driver`}` : ""}`} line="See it in Events"
+              onOpen={() => { set({ eventAt: { t: crashed.last.t, source: crashed.last.source, id: crashed.last.id } }); go("events"); }}
+              action={help && <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => openDetail(FINDING, help)}>See what to do</button>} />
+          </OpenRows>
         </div>
       )}
 

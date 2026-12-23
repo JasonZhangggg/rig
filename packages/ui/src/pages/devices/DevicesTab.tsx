@@ -143,14 +143,13 @@ export const DevicesTab = memo(function DevicesTab() {
     const a = f.what === "problem" ? findingAction(devices.find((d) => d.id === f.device)) : null;
     return a && <button type="button" className={cls} aria-haspopup="dialog" onClick={() => openFinding(f, a)}>{findingLabel(a)}…</button>;
   };
-  const rows = (label: string, list: DeviceFinding[], look: boolean) => list.length > 0 && (
+  const rows = (label: string, list: DeviceFinding[]) => list.length > 0 && (
     <ul className="dv-found" aria-label={label}>
       {list.map((f) => {
         const does = button(f);
         return (
           <li key={f.id}>
             <button type="button" className="dv-find" aria-haspopup="dialog" onClick={() => openFinding(f)}>
-              {look && <i className="dv-dot" role="img" aria-label="Needs a look:" />}
               <span className="dv-find-text"><b>{f.title}</b><span>{f.next}</span></span>
               {!does && <Chevron />}
             </button>
@@ -169,10 +168,10 @@ export const DevicesTab = memo(function DevicesTab() {
         </div>
         <ReadFailed read={read} what="the devices" said={!at} />
         {found.length > 0 && (
-          <div className="dv-card dv-finds">
-            {rows("Needs a look", needs, true)}
+          <div className="dv-card todo-card">
+            {rows("Needs a look", needs)}
             {know.length > 0 && <p className="dv-cap">Worth knowing</p>}
-            {rows("Worth knowing", know, false)}
+            {rows("Worth knowing", know)}
           </div>
         )}
       </section>
@@ -216,7 +215,7 @@ function Waiting({ name }: { name: string }) {
       <section aria-labelledby="devices-h">
         <div className="dv-top"><h2 id="devices-h" className="mt-h">Reading devices…</h2></div>
         <p className="sr-only" role="status">Rig is asking Windows what's plugged into {name}.</p>
-        <div className="dv-card dv-finds loading" aria-hidden="true">{Array.from({ length: 3 }, (_, i) => <i key={i} className="dv-find"><i className="ph ph-line" /></i>)}</div>
+        <div className="dv-card todo-card loading" aria-hidden="true">{Array.from({ length: 3 }, (_, i) => <i key={i} className="dv-find"><i className="ph ph-line" /></i>)}</div>
       </section>
       <div className="dv-grid loading" aria-hidden="true">
         {Array.from({ length: 6 }, (_, i) => <div key={i} className="dv-card">{lines(i < 3 ? 3 : 4)}</div>)}

@@ -100,7 +100,7 @@ describe("a read that never answers", () => {
     await open("events", (c) => c.slow.set("events", 70_000));
     for (let i = 0; i < 6; i++) await later(30_000);
     expect(main()).not.toContain("Reading the logs…");
-    expect(screen.getAllByRole("button", { name: /^Ask about this event/ }).length).toBeGreaterThan(0);
+    expect(document.querySelectorAll(".ev-group li button").length).toBeGreaterThan(0);
   }, 40_000);
 });
 
@@ -124,7 +124,7 @@ describe("a change Rig just made", () => {
 
   it("isn't hidden by a read that began before it, and before the list of changes was there", async () => {
     const client = await open("sleep", (c) => { c.held.add("sleepWake"); c.slow.set("changes", 300); });
-    await screen.findByText("Reading what keeps it awake and what woke it…");
+    await screen.findByText("Rig is asking Windows what woke it and what keeps it awake.");
     await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
     let reads = 0;
     const real = client.sleepWake!.bind(client);
@@ -282,7 +282,7 @@ describe("readings that stopped", () => {
   }, 30_000);
 
   it("Settings and Ctrl K don't call them now", async () => {
-    await open("settings", (c) => { c.as = hot(false); });
+    await open("settings/units", (c) => { c.as = hot(false); });
     await waitFor(() => expect(main()).toMatch(/graphics card was at 93°C at the last reading/));
     expect(main()).not.toMatch(/°C right now/);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });

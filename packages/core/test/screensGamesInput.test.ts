@@ -117,8 +117,8 @@ describe("Ready for games", () => {
     expect(rows.map((r) => [r.name, r.now, r.suggest ?? null, r.ready])).toEqual([
       ["Game Mode", "On", null, true],
       ["Hardware-accelerated GPU scheduling", "Off", "On", false],
-      ["Optimizations for windowed games", "Not set", "On", false],
-      ["Variable refresh rate", "Not set", "On", false],
+      ["Optimizations for windowed games", "Off or not chosen", "On", false],
+      ["Variable refresh rate", "Off or not chosen", "On", false],
       ["Game Bar captures", "Recording all the time", "Only when you ask", false],
       ["Power plan", "Balanced", null, true],
       ["Refresh rate", "60 Hz", "165 Hz", false],

@@ -16,7 +16,11 @@ export function DownloadProgress() {
   const asked = useRef(false);
   const row = useRef<HTMLDivElement>(null);
   // Taller than the buttons it takes the place of: the bar comes up into view, not behind Ask's message box.
-  useEffect(() => { showAboveDock(row.current); }, []);
+  useEffect(() => {
+    showAboveDock(row.current);
+    // The button that started it is gone, so the keyboard waits here: Tab goes to Cancel.
+    if (!document.activeElement || document.activeElement === document.body) row.current?.focus({ preventScroll: true });
+  }, []);
   useEffect(() => {
     let live = true;
     const tick = async () => {
@@ -34,7 +38,7 @@ export function DownloadProgress() {
   const pct = p ? Math.floor((p.done / p.total) * 100) : null;
   const all = !!p && p.done >= p.total;
   return (
-    <div className="dl-now" ref={row}>
+    <div className="dl-now" ref={row} tabIndex={-1} role="group" aria-label="Downloading">
       <p className="dl-words" role="status">{stopping ? "Cancelling…" : all ? "Checking the file…" : p ? "Downloading" : "Starting the download…"}</p>
       {p && !all && !stopping && <span className="dl-size num">{size(p.done)} of {size(p.total)}</span>}
       <div className="dl-bar" role="progressbar" aria-label="Download" aria-valuemin={0} aria-valuemax={100} {...(pct != null ? { "aria-valuenow": pct } : {})}><i style={{ width: `${pct ?? 0}%` }} /></div>

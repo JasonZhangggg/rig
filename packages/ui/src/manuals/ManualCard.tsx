@@ -153,7 +153,7 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
     } else {
       actions = (canOpen || !m.indexed) && (
         <>
-          {canOpen && <button type="button" className="btn primary sm" onClick={() => openManual(m.id)}>Open manual</button>}
+          {canOpen && <button type="button" className="btn ghost sm" onClick={() => openManual(m.id)}>Open manual</button>}
           {!m.indexed && !fileElsewhere && <button type="button" className="btn ghost sm" onClick={() => void store.read(m)}>Read it</button>}
         </>
       );

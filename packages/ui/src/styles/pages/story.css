@@ -45,13 +45,14 @@
 .ws-flag.look circle { fill: var(--look); }
 .ws-flag.look text { fill: var(--look-text); }
 
-.ws .rows { border-top: 1px solid var(--line); }
+/* What happened, newest first, in one white card like the rows on every other page. */
+.ws .rows { padding: 0; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.ws .row { min-height: 60px; box-sizing: border-box; padding: 10px 20px; }
+.ws .rows > .row + .row { border-top-color: var(--hair); }
+.ws .row-title { font-weight: 600; }
 .ws .row-time { display: flex; flex-direction: column; width: 108px; color: var(--text); font-weight: 500; }
 .ws .row-time span { color: var(--text-3); font-weight: 400; }
 .ws-look { color: var(--text); }
-/* A row's way in goes to another screen, so it reads as a link. */
-.ws .row-acts .f-link { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
-@media (hover: hover) and (pointer: fine) { .ws .row-acts .f-link:hover { text-decoration-color: currentColor; } }
 
 @container page (max-width: 600px) {
   .ws-headline { max-width: none; }

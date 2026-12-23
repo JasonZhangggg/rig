@@ -81,6 +81,8 @@ async function openBoard(named?: { manufacturer: string; product: string }, twea
   return client;
 }
 const group = (title: string) => screen.getByRole("heading", { name: title }).closest("li")!;
+/** A group past memory and drives is one line until it's pressed. */
+const unfold = (title: string) => { const g = group(title); fireEvent.click(within(g).getByRole("button", { name: title, expanded: false })); return g; };
 
 describe("The motherboard on My PC", () => {
   it("draws MSI's Tomahawk from its own layout when Windows adds MSI's MS-7D75 code to its name", async () => {
@@ -116,8 +118,8 @@ describe("The motherboard on My PC", () => {
     expect(within(group("M.2 drives")).getByRole("button", { name: "Samsung 990 PRO, 2 TB, in M2_1. Show on the board" })).toBeTruthy();
     expect(within(group("M.2 drives")).getByRole("button", { name: /\(M2_2\): free/ })).toBeTruthy();
     // The headers say what each is for before the code printed on the board, and that Windows can't see into them.
-    const headers = within(group("Front panel, USB, audio and lighting"));
-    expect(headers.getByText("Windows can't see these")).toBeTruthy();
+    expect(within(group("Front panel, USB, audio and lighting")).getByText("Windows can't see these")).toBeTruthy();
+    const headers = within(unfold("Front panel, USB, audio and lighting"));
     expect(headers.getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["Front USB (JUSB3)", "Audio (JAUD1)", "Lights (JRGB1)", "Power button (JFP1)"]));
     // Where the positions came from, in plain words, not a note about how they were made.
     expect(screen.getByText(/Positions on the drawing are close, not exact\./)).toBeTruthy();
@@ -224,6 +226,7 @@ describe("The motherboard on My PC", () => {
     vi.stubGlobal("scrollBy", scrolled);
     // Scrolled down the list: the board is well above the screen.
     stage.getBoundingClientRect = () => ({ top: -1380, bottom: -900 } as DOMRect);
+    unfold("Front panel, USB, audio and lighting");
     const jfp1 = () => within(group("Front panel, USB, audio and lighting")).getByRole("button", { name: /^Front panel header \(JFP1\)/ });
     // On a wide screen the board sits beside the list, so the page stays where it is.
     fireEvent.click(jfp1());
@@ -353,6 +356,7 @@ describe("The motherboard on My PC", () => {
     await openBoard();
     const rear = group("Back panel");
     expect(within(rear).getByRole("button", { name: "Back panel" }).getAttribute("aria-expanded")).toBe("false");
+    unfold("Back panel");
     expect(within(rear).getAllByRole("button", { name: /Show on the board$/ }).map((b) => b.textContent)).toEqual([
       "HDMI", "DisplayPort", "USB-C 20Gbps", "USB 10Gbps ×3", "USB 5Gbps ×4", "USB 2.0 ×2", "2.5G LAN", "Audio",
     ]);
@@ -443,7 +447,7 @@ describe("The motherboard on My PC", () => {
   it("says where the BIOS's own controls are on its tab, turns the board to the Flash BIOS button, and says when the BIOS is old", async () => {
     await openBoard(undefined, (inv) => { inv.board.biosDate = "Nov 2024"; });
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
-    const spot = (await screen.findByRole("heading", { name: "On the board" })).closest("section")!;
+    const spot = (await screen.findByRole("heading", { name: "On the board" })).closest<HTMLElement>(".bios-spot")!;
     expect(spot.querySelector(".bios-age")!.textContent).toMatch(/^It's from November 2024, over 2 years ago\. .*a newer one is likely out\.$/);
     const rows = [...spot.querySelectorAll("li")].map((li) => li.querySelector("b")!.textContent);
     expect(rows).toEqual(["Flash BIOS button", "Reset BIOS settings (JBAT1 jumper)"]);
@@ -501,32 +505,21 @@ describe("The motherboard on My PC", () => {
     expect(await screen.findByRole("dialog", { name: "Drive encryption" })).toBeTruthy();
   });
 
-  it("shows the BIOS settings at a glance as tiles, then a short row each with why, its own manual page, and Show me how where it's off", async () => {
+  it("shows each BIOS setting as one row: why it matters, its own manual page, its value at the end, and Show me how where it's off", async () => {
     const client = await openBoard();
     vi.spyOn(client, "firmware").mockResolvedValue({ secureBoot: "off", tpm: "on", virtualization: "on", bootMode: "UEFI", memorySpeed: 6000, driveEncryption: "on" });
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
-    const card = await screen.findByRole("region", { name: "BIOS" });
-    // The version and its Ask sit on the heading's line.
-    expect(card.querySelector(".bios-ver")!.textContent).toBe("7D75v1H, from Mar 2026");
-    // The strip of tiles: a figure or word each, with a dot in its state's colour. Memory reads against its rated speed.
-    const tiles = await within(card).findByRole("list", { name: "BIOS settings at a glance" });
-    await waitFor(() => expect(tiles.querySelector('[data-state="reading"]')).toBeNull(), { timeout: 4000 });
-    expect([...tiles.querySelectorAll("li")].map((li) => [li.querySelector(".chip")!.textContent, li.querySelector("b")!.textContent, li.querySelector(".chip")!.className])).toEqual([
-      ["Memory (EXPO)", "6000 of 6000 MT/s", "chip ok"],
-      ["Secure Boot", "Off", "chip warn"],
-      ["TPM", "On", "chip ok"],
-      ["Virtualization", "On", "chip ok"],
-      ["Boot mode", "UEFI", "chip ok"],
-    ]);
-    // Under it, a short row each: a chip only for what's off, and why it matters.
-    const list = card.querySelector(".bios-rows")!;
+    const card = await screen.findByRole("region", { name: "BIOS settings" });
+    const list = await within(card).findByRole("list", { name: "BIOS settings" });
+    await waitFor(() => expect(within(list).queryByText("Reading…")).toBeNull(), { timeout: 4000 });
     const row = (name: string) => within([...list.querySelectorAll("li")].find((li) => li.querySelector("b")!.textContent === name)!);
-    expect([...list.querySelectorAll("li")].map((li) => [li.querySelector("b")!.textContent, li.querySelector(".chip")?.textContent ?? null])).toEqual([
-      ["Memory speed (EXPO)", null],
-      ["Secure Boot", "Off"],
-      ["Security chip (TPM)", null],
-      ["Virtualization", null],
-      ["Boot mode", null],
+    // Each once, with its value; memory reads against its rated speed, and only what's off has a dot.
+    expect([...list.querySelectorAll("li")].map((li) => [li.querySelector("b")!.textContent, li.querySelector(".dv-state")!.textContent, !!li.querySelector(".dv-dot")])).toEqual([
+      ["Memory speed (EXPO)", "6000 of 6000 MT/s", false],
+      ["Secure Boot", "Off", true],
+      ["Security chip (TPM)", "On", false],
+      ["Virtualization", "On", false],
+      ["Boot mode", "UEFI", false],
     ]);
     expect(row("Secure Boot").getByText("Windows 11 needs it. It stops malware that loads before Windows.", { exact: false })).toBeTruthy();
     // The tab's one main action is Show me how on the setting that's off, as the filled button; the rest are text buttons.
@@ -566,19 +559,19 @@ describe("The motherboard on My PC", () => {
     const client = await openBoard();
     vi.spyOn(client, "firmware").mockResolvedValue({ secureBoot: "on", tpm: "on", virtualization: "on", bootMode: "UEFI", memorySpeed: 6000, driveEncryption: "off" });
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
-    const card = await screen.findByRole("region", { name: "BIOS" });
+    const card = await screen.findByRole("region", { name: "BIOS settings" });
     await within(card).findByText("Rig only reads these. It never changes BIOS settings or installs BIOS updates by itself.", undefined, { timeout: 4000 });
     expect(within(card).queryByRole("button", { name: /^Show me how/ })).toBeNull();
-    expect([...card.querySelectorAll(".bios-tile .chip")].map((c) => c.className)).toEqual(["chip ok", "chip ok", "chip ok", "chip ok", "chip ok"]);
+    expect(card.querySelector(".dv-dot")).toBeNull();
     expect(screen.getByRole("button", { name: "Restart into BIOS…" }).className).toBe("btn primary sm");
   });
 
   it("gives the BIOS's own date on its tab, not an install date", async () => {
     await openBoard();
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
-    const bios = await screen.findByRole("region", { name: "BIOS" });
-    // The BIOS card carries the version and its date, once: the date the BIOS was built, not when it was installed.
-    expect(bios.querySelector(".bios-ver")!.textContent).toBe("7D75v1H, from Mar 2026");
+    const bios = await screen.findByRole("region", { name: "BIOS settings" });
+    // The line under the board's name carries the version and its date, once: the date the BIOS was built, not when it was installed.
+    expect(document.querySelector(".part-status")!.textContent).toMatch(/^BIOS 7D75v1H \(Mar 2026\)/);
     expect(within(bios).queryByText("Installed")).toBeNull();
     expect(within(bios).queryByText("Dated")).toBeNull();
   });
@@ -641,7 +634,7 @@ describe("Header names that show on the board", () => {
 
   it("a slot opens its manual page", async () => {
     await openBoard();
-    fireEvent.click(within(group("Fan headers")).getByRole("button", { name: /\(CPU_FAN1\)/ }));
+    fireEvent.click(within(unfold("Fan headers")).getByRole("button", { name: /\(CPU_FAN1\)/ }));
     expect(lastHighlight()).toEqual({ id: "cpu-fan" });
     const slot = within(screen.getByRole("region", { name: "Processor fan (CPU_FAN1)" }));
     fireEvent.click(await slot.findByRole("button", { name: "Manual page 10: Fan headers" }));
@@ -688,7 +681,7 @@ describe("Header names that show on the board", () => {
 
   it("opens on the whole board again after leaving My PC", async () => {
     await openBoard();
-    fireEvent.click(within(group("Fan headers")).getByRole("button", { name: /\(CPU_FAN1\)/ }));
+    fireEvent.click(within(unfold("Fan headers")).getByRole("button", { name: /\(CPU_FAN1\)/ }));
     fireEvent.click(screen.getByRole("button", { name: "All parts" }));
     await screen.findByRole("list", { name: "Parts" });
     board.calls = [];

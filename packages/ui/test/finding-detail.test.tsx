@@ -30,6 +30,22 @@ class With extends DemoClient {
   watch(id: string, cb: (pc: PC) => void) { return super.watch(id, (pc) => cb({ ...pc, issues: [...this.more, ...(pc.issues ?? [])] })); }
 }
 
+describe("without admin rights", () => {
+  const admin = { id: "needs-admin", severity: "info" as const, part: "cpu", title: "Rig can't read every temperature yet", body: "Restart Rig and choose Yes when Windows asks.", action: "How this works", go: "chat" as const };
+
+  it("the sidebar's setup step says how to allow the readings, with no AI set up, and the processor's page says why it has none", async () => {
+    render(<RigApp client={new With([admin])} />);
+    fireEvent.click(await screen.findByRole("button", { name: "See how" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Rig can't read every temperature yet" }));
+    expect(sheet.getAllByRole("listitem")[0].textContent).toMatch(/^Close Rig and open it again/);
+    expect(location.hash).not.toBe("#chat");
+    fireEvent.click(sheet.getByRole("button", { name: "Close" }));
+    await go("pc/cpu");
+    fireEvent.click(await screen.findByRole("button", { name: "See what to do" }));
+    expect(await screen.findByRole("dialog", { name: "Rig can't read every temperature yet" })).toBeTruthy();
+  }, 20_000);
+});
+
 describe("a finding on Home", () => {
   it("opens what to do, in order, with asking Rig second", async () => {
     render(<RigApp client={new DemoClient()} />);
@@ -84,9 +100,11 @@ describe("an event in Logs", () => {
   it("says what to try, beside asking", async () => {
     render(<RigApp client={new DemoClient()} />);
     await go("events");
-    fireEvent.click((await screen.findAllByRole("button", { name: /^What to do: Discord\.exe crashed/ }, { timeout: 5000 }))[0]);
-    const sheet = within(await screen.findByRole("dialog", { name: "Discord.exe crashed" }));
-    expect(sheet.getByText("Have its launcher check its files")).toBeTruthy();
+    fireEvent.click((await screen.findAllByText("Discord.exe crashed", {}, { timeout: 5000 }))[0].closest("button")!);
+    fireEvent.click(await screen.findByRole("button", { name: "See what to do" }));
+    expect(await screen.findByText("Have its launcher check its files")).toBeTruthy();
+    // One sheet at a time: the steps took the event's place.
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
   }, 20_000);
 });
 

@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { RECIPES, type Change } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
-import { computed } from "./cascade";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -19,18 +18,26 @@ afterEach(() => cleanup());
 function fast() { const pace = DemoClient.pace; DemoClient.pace = 0; onTestFinished(() => { DemoClient.pace = pace; }); }
 const changesOf = (c: DemoClient, pc = "demo-atlas") => (c as unknown as { pcs: Record<string, { changes: Change[] }> }).pcs[pc].changes;
 
-async function show(client = new DemoClient(), pc = "demo-atlas") {
+const TITLES: Record<string, string> = { windows: "Windows settings", "windows/privacy": "Privacy and ads", "windows/explorer": "File Explorer", "windows/power": "Sleep and power", "windows/performance": "Performance", "windows/system": "System", "windows/updates": "Windows Update", "windows/look": "How Windows looks", "windows/apps": "Apps that come with Windows" };
+async function go(to: string) {
+  await act(async () => { location.hash = to; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  await screen.findByRole("heading", { level: 1, name: TITLES[to] });
+}
+/** Opens the page, or one of its groups. */
+async function show(client = new DemoClient(), pc = "demo-atlas", to = "windows/explorer") {
   localStorage.setItem("rig.pc", pc);
-  location.hash = "windows";
+  location.hash = to;
   render(<RigApp client={client} />);
-  await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-  await screen.findByRole("heading", { level: 1, name: "Windows settings" });
+  await go(to);
   return client;
 }
-const group = (name: string) => within(screen.getByRole("region", { name: new RegExp(`^${name}`) }));
-const rowOf = (title: string) => within(screen.getByText(title, { selector: ".row-title span" }).closest("li")!);
+const rowEl = (title: string) => screen.getByText(title, { selector: ".lr-what b" }).closest("li")!;
+const rowOf = (title: string) => within(rowEl(title));
+/** The row is the button: it opens the setting's sheet. */
+const press = (title: string) => { const b = rowEl(title).querySelector("button")!; b.focus(); fireEvent.click(b); return b; };
+const search = (value: string) => fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value } });
 const dialog = (name: string) => within(screen.getByRole("dialog", { name }));
-const stateOf = (title: string) => screen.getByText(title, { selector: ".row-title span" }).closest("li")!.querySelector(".ws-state")!;
+const stateOf = (title: string) => rowEl(title).querySelector(".lr-end")!;
 const PS_MISSING = [
   "Get-ItemPropertyValue : Property HideFileExt does not exist at path",
   "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced.",
@@ -49,43 +56,56 @@ describe("Windows settings", () => {
     expect(within(fix as HTMLElement).getByRole("link", { name: /^Windows settings/ }).getAttribute("href")).toBe("#windows");
   });
 
-  it("lists the settings by group, each with a plain state in one column and no 'now'", async () => {
+  // It was one page of 70 settings, 12 screens long, and most of them said only "Windows default".
+  it("opens on a tile for each group, and a group says what each of its settings is now", async () => {
     fast();
-    await show();
-    expect(group("Privacy and ads").getByText("Windows Copilot")).toBeTruthy();
-    expect(group("File Explorer").getByText("File extensions")).toBeTruthy();
-    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Windows default"));
-    expect(stateOf("Hibernation").textContent).toBe("Windows default");
-    expect(stateOf("SysMain (Superfetch)").textContent).toBe("On");
-    // Every row has its state in the same column, and none of them repeats "now" or the old "as Windows comes".
-    const rows = [...document.querySelectorAll(".ws-page section:not([aria-labelledby='ws-sets']):not([aria-labelledby='ws-clean']) .rows > li")];
-    expect(rows.length).toBeGreaterThan(20);
-    for (const li of rows) expect(li.querySelectorAll(".ws-state")).toHaveLength(1);
-    expect(screen.queryAllByText(/^now$/)).toHaveLength(0);
-    for (const li of rows) expect(li.querySelector(".ws-state")!.textContent).not.toMatch(/now|as Windows comes|Set another way/i);
+    await show(new DemoClient(), "demo-atlas", "windows");
+    const tiles = within(screen.getByRole("list", { name: "Every setting" })).getAllByRole("button");
+    expect(tiles.map((t) => t.querySelector("b")!.textContent)).toEqual(["Privacy and ads", "Start and taskbar", "File Explorer", "How Windows looks", "Mouse and keyboard", "System", "Sleep and power", "Network", "Performance", "Browsers", "Windows Update", "Apps that come with Windows"]);
+    expect(tiles[2].textContent).toContain("6 settings");
+    expect(screen.queryByText("File extensions")).toBeNull();
+    fireEvent.click(tiles[2]);
+    await go("windows/explorer");
+    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Hidden"));
+    expect(stateOf("Full right-click menu").textContent).toBe("Short menu");
+    expect(screen.queryByText("Windows Copilot")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Windows settings" }));
+    await waitFor(() => expect(location.hash).toBe("#windows"));
   });
 
-  // A row with Details used to take a wider button column than one without, which pushed its state left, so the states,
-  // Details and Change sat at different places down the card.
-  it("keeps the state, Details and Change in the same columns on every row, with or without Details", async () => {
+  it("says On, Off or who decides on every row, never only that it's the default", async () => {
     fast();
-    await show();
-    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Windows default"));
-    const rows = [...document.querySelectorAll(".ws-cols .rows > li")];
-    const details = (li: Element) => li.querySelector(".row-acts > [aria-expanded]");
-    const withDetails = rows.filter(details);
-    const without = rows.filter((li) => !details(li));
-    expect(withDetails.length).toBeGreaterThan(0);
-    expect(without.length).toBeGreaterThan(0);
-    const track = computed(rows[0], "grid-template-columns");
-    expect(track).not.toMatch(/auto/);
-    for (const li of rows) {
-      expect(computed(li, "grid-template-columns")).toBe(track);
-      const change = li.querySelector(".row-acts > :not([aria-expanded])");
-      if (change) expect(computed(change, "grid-column")).toBe("2");
+    await show(new DemoClient(), "demo-atlas", "windows/performance");
+    await waitFor(() => expect(stateOf("SysMain (Superfetch)").textContent).toBe("On"));
+    for (const to of ["windows/privacy", "windows/power", "windows/look"]) {
+      await go(to);
+      const rows = [...document.querySelectorAll(".lr-rows > li")];
+      expect(rows.length).toBeGreaterThan(1);
+      for (const li of rows) expect(li.querySelector(".lr-end")!.textContent).not.toMatch(/default|own setting|\bnow\b/i);
     }
-    for (const li of withDetails) expect(computed(details(li)!, "grid-column")).toBe("1");
-    expect(computed(rows[0].querySelector(".row-acts")!, "grid-template-columns")).toBe("5rem 5rem");
+    await go("windows/privacy");
+    expect(stateOf("Windows Copilot").textContent).toBe("Windows decides");
+  });
+
+  // Laptop-only settings, Recall and policies Windows Pro ignores each had a Change button on a desktop.
+  it("leaves out what can't do anything on this PC, and still finds it by searching, with why", async () => {
+    fast();
+    await show(new DemoClient(), "demo-atlas", "windows/look");
+    await waitFor(() => expect(stateOf("Dark mode").textContent).toBeTruthy());
+    expect(screen.queryByText("Battery percentage on the taskbar")).toBeNull();
+    expect(screen.queryByText("Lock screen")).toBeNull();
+    await go("windows");
+    search("battery percentage");
+    expect(stateOf("Battery percentage on the taskbar").textContent).toBe("Only for laptops");
+    press("Battery percentage on the taskbar");
+    expect((dialog("Battery percentage on the taskbar").getByRole("radio", { name: /^Shown/ }) as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it("never shows the person what's written for the chat", async () => {
+    await show(new DemoClient(), "demo-atlas", "windows/system");
+    press("TRIM for SSDs");
+    expect(dialog("TRIM for SSDs").getByText("Windows telling SSDs which space is free (TRIM), so they stay fast and wear evenly.")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/DisableDeleteNotification first|offer on only/);
   });
 
   it("says a setting changed outside Rig in plain words", async () => {
@@ -97,11 +117,10 @@ describe("Windows settings", () => {
     await waitFor(() => expect(stateOf("File extensions").textContent).toBe("7, set outside Rig"));
   });
 
-  it("opens a change in its own dialog: what it does, the risk and the undo first, the technical part closed", async () => {
+  it("opens a change in its own sheet: what it does, the risk and the undo first, the technical part closed", async () => {
     fast();
     await show();
-    const opener = rowOf("File extensions").getByRole("button", { name: "Change: File extensions" });
-    fireEvent.click(opener);
+    const opener = press("File extensions");
     expect(screen.queryByRole("group", { name: /Change File extensions/ })).toBeNull();
     const box = dialog("File extensions");
     // What it is now, not just whose setting applies: the dialog used to say only "Now: Windows default."
@@ -131,7 +150,7 @@ describe("Windows settings", () => {
     const preview = client.previewStep.bind(client);
     Object.assign(client, { previewStep: async (...a: Parameters<DemoClient["previewStep"]>) => ({ ...(await preview(...a)), read: PS_MISSING }) });
     await show(client);
-    fireEvent.click(rowOf("File extensions").getByRole("button", { name: "Change: File extensions" }));
+    press("File extensions");
     const box = dialog("File extensions");
     await box.findByRole("button", { name: "Apply" });
     expect(box.getByText("Not there")).toBeTruthy();
@@ -143,7 +162,7 @@ describe("Windows settings", () => {
     const client = await show();
     const applied = vi.spyOn(client, "applyStep");
     const before = changesOf(client).length;
-    fireEvent.click(rowOf("File extensions").getByRole("button", { name: "Change: File extensions" }));
+    press("File extensions");
     const box = dialog("File extensions");
     fireEvent.click(box.getByRole("radio", { name: /^Show/ }));
     const cardEl = within(box.getByRole("region", { name: "File extensions" }));
@@ -158,14 +177,14 @@ describe("Windows settings", () => {
     const undo = await dialog("File extensions").findByRole("button", { name: "Undo" });
     fireEvent.click(undo);
     await waitFor(() => expect(changesOf(client)[0].status).toBe("undone"));
-    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Windows default"));
+    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Hidden"));
   });
 
   // After Apply the first line read "HideFileExt 1 → 0", and after Undo the card had two Technical details.
   it("says what changed in the setting's own words, keeps the registry under Technical details, and has one Technical details after Undo", async () => {
     fast();
     await show();
-    fireEvent.click(rowOf("File extensions").getByRole("button", { name: "Change: File extensions" }));
+    press("File extensions");
     // The card is drawn again once applied and once undone, so it's found afresh each time.
     const cardOf = () => dialog("File extensions").getByRole("region", { name: "File extensions" });
     const apply = await within(cardOf()).findByRole("button", { name: "Apply" }) as HTMLButtonElement;
@@ -189,7 +208,7 @@ describe("Windows settings", () => {
   it("redoes an undone setting from Changes on a card that reads it again and waits for approval", async () => {
     fast();
     const client = await show();
-    fireEvent.click(rowOf("File extensions").getByRole("button", { name: "Change: File extensions" }));
+    press("File extensions");
     const cardOf = () => dialog("File extensions").getByRole("region", { name: "File extensions" });
     const apply = await within(cardOf()).findByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
@@ -220,23 +239,26 @@ describe("Windows settings", () => {
 
   it("says what a change costs before it, and keeps a change that doesn't suit this laptop out of reach", async () => {
     fast();
-    await show(new DemoClient(), "demo-pebble");
-    const hib = rowOf("Hibernation");
-    expect(hib.getByText("Not for laptops")).toBeTruthy();
-    fireEvent.click(hib.getByRole("button", { name: "Change: Hibernation" }));
+    await show(new DemoClient(), "demo-pebble", "windows");
+    search("hibernation");
+    expect(stateOf("Hibernation").textContent).toBe("Not for laptops");
+    press("Hibernation");
     const change = dialog("Hibernation");
     expect((change.getByRole("radio", { name: /^Off/ }) as HTMLInputElement).disabled).toBe(true);
-    expect(change.getByText(/Not for laptops\./)).toBeTruthy();
-    expect(rowOf("Update timing").getByText("Read first")).toBeTruthy();
+    expect(change.getByText(/^Not for laptops, so Rig doesn't offer the change on this laptop\./)).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await go("windows/updates");
+    press("Update timing");
+    expect((await dialog("Update timing").findAllByText(/driver/i)).length).toBeGreaterThan(0);
   });
 
-  it("finds settings by any word in them", async () => {
+  it("finds settings by any word in them, in every group", async () => {
     fast();
-    await show();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "copilot" } });
+    await show(new DemoClient(), "demo-atlas", "windows");
+    search("copilot");
     expect(screen.getByText("Windows Copilot")).toBeTruthy();
     expect(screen.queryByText("File extensions")).toBeNull();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "zzzz" } });
+    search("zzzz");
     expect(screen.getByText(/No setting matches/)).toBeTruthy();
   });
 
@@ -244,8 +266,10 @@ describe("Windows settings", () => {
     const client = new DemoClient();
     Object.assign(client, { readSettings: undefined });
     await show(client);
-    expect(rowOf("File extensions").queryByRole("button", { name: /^Change/ })).toBeNull();
     expect(rowOf("File extensions").getByText("Not read")).toBeTruthy();
+    press("File extensions");
+    expect(dialog("File extensions").queryByRole("radio")).toBeNull();
+    expect(dialog("File extensions").queryByRole("button", { name: /Apply|Turn/ })).toBeNull();
   });
 
   it("fills in each group as its part is read, with a quiet bar and no Reading now while the rest waits", async () => {
@@ -255,11 +279,11 @@ describe("Windows settings", () => {
     const privacyOnly = new Map([...full].filter(([id]) => RECIPES.find((r) => r.id === id)?.group === "privacy"));
     Object.assign(client, { readSettings: (_id: string, onPart?: (r: typeof full) => void) => { onPart?.(privacyOnly); return new Promise(() => {}); } });
     await show(client);
-    await waitFor(() => expect(stateOf("Windows Copilot").textContent).not.toMatch(/Reading|Not read/));
     const waiting = rowOf("File extensions");
     expect(waiting.queryByText("Reading…")).toBeNull();
     expect(waiting.getByText("Reading").className).toBe("sr-only");
-    expect(screen.queryAllByText(/^now$/)).toHaveLength(0);
+    await go("windows/privacy");
+    expect(stateOf("Windows Copilot").textContent).toBe("Windows decides");
   });
 
   it("says Not read quietly, with one line about it, for settings a finished read couldn't get", async () => {
@@ -271,19 +295,19 @@ describe("Windows settings", () => {
     await show(client);
     await waitFor(() => expect(rowOf("File extensions").getByText("Not read")).toBeTruthy());
     expect(screen.getByText(/couldn't read some of these just now/)).toBeTruthy();
+    await go("windows/privacy");
     expect(stateOf("Windows Copilot").textContent).not.toBe("Not read");
   });
 
   it("lists the Store apps that come with Windows, offers Remove only for one that's installed, and removes it only once approved", async () => {
     fast();
-    const client = await show();
-    const apps = group("Store apps that come with Windows");
-    expect(apps.getByText(/strongest check/)).toBeTruthy();
+    const client = await show(new DemoClient(), "demo-atlas", "windows/apps");
+    expect(screen.getByText(/^Remove one you don't use\. Undo installs a fresh copy from the Store/)).toBeTruthy();
     await waitFor(() => expect(rowOf("Microsoft Clipchamp").getByText("Installed")).toBeTruthy());
     expect(rowOf("Microsoft Copilot").getByText("Not installed")).toBeTruthy();
-    expect(rowOf("Microsoft Copilot").queryByRole("button", { name: /Remove/ })).toBeNull();
+    expect(rowOf("Microsoft Copilot").queryByRole("button")).toBeNull();
     const before = changesOf(client).length;
-    fireEvent.click(rowOf("Microsoft Clipchamp").getByRole("button", { name: "Remove: Microsoft Clipchamp" }));
+    press("Microsoft Clipchamp");
     const remove = dialog("Remove Microsoft Clipchamp");
     expect(await remove.findByText(/Undo tries: it installs a fresh copy from the Store/)).toBeTruthy();
     expect(remove.getByText("What it does")).toBeTruthy();
@@ -301,18 +325,15 @@ describe("Windows settings", () => {
     await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
     expect(changesOf(client)[0].why).toBe("You chose this on the Windows settings page.");
     await waitFor(() => expect(rowOf("Microsoft Clipchamp").getByText("Not installed")).toBeTruthy());
-    expect(rowOf("Microsoft Clipchamp").queryByRole("button", { name: /Remove/ })).toBeNull();
+    expect(rowOf("Microsoft Clipchamp").queryByRole("button")).toBeNull();
   });
 
   it("offers to clear temp files with how much would go first, the strongest check, and no undo", async () => {
     fast();
-    const client = await show();
-    const clean = group("Clean up");
-    const row = rowOf("Your temp files");
-    expect(row.getByText("No undo")).toBeTruthy();
-    expect(clean.getByText(/haven't changed since before yesterday/)).toBeTruthy();
+    const client = await show(new DemoClient(), "demo-atlas", "windows/system");
+    expect(rowOf("Your temp files").getByText(/haven't changed since before yesterday/)).toBeTruthy();
     const before = changesOf(client).length;
-    fireEvent.click(row.getByRole("button", { name: "Review: Your temp files" }));
+    press("Your temp files");
     const card = dialog("Clear your temp files");
     expect(await card.findByText(/2\.31 GB in 4,812 files from before/)).toBeTruthy();
     expect(card.getByText("This deletes files, and Rig can't bring them back.")).toBeTruthy();
@@ -330,24 +351,21 @@ describe("Windows settings", () => {
   });
 
   it("finds the temp files cleaner by searching, and hides it for other words", async () => {
-    await show();
-    const box = screen.getByRole("searchbox", { name: "Search settings" });
-    fireEvent.change(box, { target: { value: "temp" } });
-    expect(screen.getByRole("region", { name: /^Clean up/ })).toBeTruthy();
-    fireEvent.change(box, { target: { value: "dark mode" } });
-    expect(screen.queryByRole("region", { name: /^Clean up/ })).toBeNull();
+    await show(new DemoClient(), "demo-atlas", "windows");
+    search("temp");
+    expect(rowOf("Your temp files")).toBeTruthy();
+    search("dark mode");
+    expect(screen.queryByText("Your temp files")).toBeNull();
   });
 
   it("offers a set as the steps this computer still needs, each on its own card, and undoes the set's changes together", async () => {
     fast();
-    const client = await show();
-    const sets = group("A few at once");
-    const usual = within(sets.getByText("The usual changes", { selector: ".row-title span" }).closest("li")!);
-    await waitFor(() => expect(usual.getByText(/^\d still to change: /)).toBeTruthy());
-    const count = Number(usual.getByRole("button", { name: "Review: The usual changes" }).textContent!.replace("Review ", ""));
+    const client = await show(new DemoClient(), "demo-atlas", "windows");
+    await waitFor(() => expect(stateOf("The usual changes").textContent).toMatch(/^\d to change$/));
+    const count = Number(stateOf("The usual changes").textContent!.charAt(0));
     expect(count).toBeGreaterThan(1);
     const before = changesOf(client).length;
-    fireEvent.click(usual.getByRole("button", { name: "Review: The usual changes" }));
+    press("The usual changes");
     const cards = within(dialog("The usual changes").getByRole("group", { name: "The usual changes" }));
     expect(cards.getAllByText(new RegExp(`^1 of ${count}$`)).length).toBe(1);
     expect(changesOf(client)).toHaveLength(before);
@@ -356,16 +374,16 @@ describe("Windows settings", () => {
     fireEvent.click(apply);
     await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
     expect(changesOf(client)[0].why).toBe("You chose “The usual changes” on the Windows settings page.");
-    fireEvent.click(dialog("The usual changes").getByRole("button", { name: "Close" }));
-    const undo = await usual.findByRole("button", { name: "Undo The usual changes" });
-    fireEvent.click(undo);
+    // The set says one fewer is left, and its sheet undoes what it made.
+    await waitFor(() => expect(stateOf("The usual changes").textContent).toBe(`${count - 1} to change`));
+    fireEvent.click(await dialog("The usual changes").findByRole("button", { name: "Undo The usual changes" }));
     await waitFor(() => expect(changesOf(client)[0].status).toBe("undone"));
   });
 
   it("offers the settings made on another of your computers, as a set to make here", async () => {
     fast();
     const client = await show();
-    fireEvent.click(rowOf("File extensions").getByRole("button", { name: "Change: File extensions" }));
+    press("File extensions");
     const change = dialog("File extensions");
     fireEvent.click(change.getByRole("radio", { name: /^Show/ }));
     const apply = await within(change.getByRole("region", { name: "File extensions" })).findByRole("button", { name: "Apply" }) as HTMLButtonElement;
@@ -373,12 +391,12 @@ describe("Windows settings", () => {
     fireEvent.click(apply);
     await waitFor(() => expect(changesOf(client)[0].why).toBe("You chose this on the Windows settings page."));
     cleanup();
-    await show(client, "demo-pebble");
+    await show(client, "demo-pebble", "windows");
     const name = (await client.machines()).find((p) => p.id === "demo-atlas")!.name;
-    const copy = await screen.findByText(`Your settings from ${name}`, { selector: ".row-title span" });
-    const row = within(copy.closest("li")!);
-    await waitFor(() => expect(row.getByText(/still to change: .*File extensions/)).toBeTruthy());
-    fireEvent.click(row.getByRole("button", { name: `Review: Your settings from ${name}` }));
+    await screen.findByText(`Your settings from ${name}`, { selector: ".lr-what b" });
+    await waitFor(() => expect(rowOf(`Your settings from ${name}`).getByText(/^\d to change$/)).toBeTruthy());
+    expect(rowOf(`Your settings from ${name}`).getByText(/\bFile extensions\b/)).toBeTruthy();
+    press(`Your settings from ${name}`);
     const cards = dialog(`Your settings from ${name}`);
     expect(await cards.findByText(/Shows file extensions/)).toBeTruthy();
     expect(changesOf(client, "demo-pebble").some((c) => c.why.includes("Your settings from"))).toBe(false);

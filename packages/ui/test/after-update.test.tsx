@@ -37,8 +37,10 @@ function putBack(client: DemoClient, keys: string[]) {
   } as unknown as Change);
 }
 
-const keptRow = async () => (await screen.findAllByText("Kept change")).map((e) => e.closest("li")!).find((li) => within(li).queryByRole("button", { name: "Details: Kept change" }) && li.textContent!.includes("Windows update") || li.textContent!.includes("made it again"))!;
-const meta = (row: HTMLElement) => within(row).getByText(/^By you\./).textContent;
+const keptRow = async () => (await screen.findAllByText("Kept change", { selector: ".lr-row b" })).map((e) => e.closest("li")!).find((li) => li.textContent!.includes("Windows update"))!;
+/** Opens its sheet, where it can be made again. */
+const opened = (row: HTMLElement) => { fireEvent.click(row.querySelector(".lr-row")!); return screen.getByRole("dialog", { name: "Kept change" }); };
+const meta = (row: HTMLElement) => within(row).getByText(/ By you\./).textContent!.replace(/^.*? (?=By you)/, "");
 
 async function makeAgain(row: HTMLElement, idx = 0) {
   fireEvent.click(within(row).getAllByRole("button", { name: "Make it again…" })[idx]);
@@ -57,11 +59,11 @@ describe("a change an update put back", () => {
     await show("changes", client);
     const row = await keptRow();
     expect(meta(row)).toBe("By you. After a Windows update, this is back to how it was before your change. Open it to make it again.");
-    fireEvent.click(within(row).getByRole("button", { name: "Details: Kept change" }));
-    await makeAgain(row);
+    const sheet = opened(row);
+    await makeAgain(sheet);
     await waitFor(() => expect(meta(row)).toBe("By you. You made it again after the update."));
-    expect(within(row).queryByRole("button", { name: "Apply" })).toBeNull();
-    expect(within(row).getByRole("region", { name: "Changes a registry value" })).toBeTruthy();
+    expect(within(sheet).queryByRole("button", { name: "Apply" })).toBeNull();
+    expect(within(sheet).getByRole("region", { name: "Changes a registry value" })).toBeTruthy();
     expect(document.activeElement).not.toBe(document.body);
   });
 
@@ -71,12 +73,12 @@ describe("a change an update put back", () => {
     putBack(client, ["registry", "recipe"]);
     await show("changes", client);
     const row = await keptRow();
-    fireEvent.click(within(row).getByRole("button", { name: "Details: Kept change" }));
-    await makeAgain(row, 0);
-    await within(row).findByRole("region", { name: "Changes a registry value" });
+    const sheet = opened(row);
+    await makeAgain(sheet, 0);
+    await within(sheet).findByRole("region", { name: "Changes a registry value" });
     await waitFor(() => expect(pcsOf(client)["demo-atlas"].changes.filter((c) => c.title === "Kept change")).toHaveLength(2));
     await new Promise((r) => setTimeout(r, 50));
-    expect(within(row).getAllByRole("button", { name: "Make it again…" })).toHaveLength(1);
+    expect(within(sheet).getAllByRole("button", { name: "Make it again…" })).toHaveLength(1);
     expect(meta(row)).toMatch(/Open it to make it again\.$/);
   });
 
@@ -87,8 +89,8 @@ describe("a change an update put back", () => {
     await show("changes", client);
     const row = await keptRow();
     expect(meta(row)).toBe("By you. After a Windows update, this is back to how it was before your change. You can make it again from Rig on that PC.");
-    fireEvent.click(within(row).getByRole("button", { name: "Details: Kept change" }));
-    expect(within(row).queryAllByRole("button", { name: "Make it again…" })).toHaveLength(0);
+    const sheet = opened(row);
+    expect(within(sheet).queryAllByRole("button", { name: "Make it again…" })).toHaveLength(0);
   });
 
   it("keeps focus on its button while the card opens under it, and gives it back on Not now", async () => {
@@ -96,14 +98,14 @@ describe("a change an update put back", () => {
     putBack(client, ["registry"]);
     await show("changes", client);
     const row = await keptRow();
-    fireEvent.click(within(row).getByRole("button", { name: "Details: Kept change" }));
-    const again = within(row).getByRole("button", { name: "Make it again…" });
+    const sheet = opened(row);
+    const again = within(sheet).getByRole("button", { name: "Make it again…" });
     again.focus();
     fireEvent.click(again);
-    await within(row).findByRole("button", { name: "Read current settings" });
+    await within(sheet).findByRole("button", { name: "Read current settings" });
     expect(document.activeElement).toBe(again);
     expect(again.textContent).toBe("Close");
-    fireEvent.click(within(row).getByRole("button", { name: "Not now" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Not now" }));
     await waitFor(() => expect(document.activeElement?.textContent).toBe("Make it again…"));
   });
 });
@@ -142,9 +144,8 @@ describe("before and after", () => {
       applied: [{ step: { kind: "fix", call: { kind: "startup.app", name: "Spotify", enabled: false } }, undo: { kind: "fix", call: { kind: "startup.app", name: "Spotify", enabled: true } }, rows: [] }],
     } as unknown as Change);
     await show("changes", client, "demo-pebble");
-    const row = (await screen.findByText("Turned off Spotify at startup")).closest("li")!;
-    fireEvent.click(within(row).getByRole("button", { name: /^Details:/ }));
-    const g = await within(row).findByRole("group", { name: "Before and after" });
+    fireEvent.click((await screen.findByText("Turned off Spotify at startup")).closest("button")!);
+    const g = await within(screen.getByRole("dialog")).findByRole("group", { name: "Before and after" });
     expect(g.textContent).toContain("laptop");
     expect(g.textContent).not.toMatch(/\bPC\b/);
   });

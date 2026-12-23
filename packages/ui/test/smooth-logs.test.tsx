@@ -8,7 +8,6 @@ vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => (
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { dayLabel } = await import("../src/pages/Changes");
 const { checkProbe } = await import("@rig/core");
 
 /** The one quiet recorder line at the foot of the sidebar. */
@@ -54,8 +53,6 @@ if (typeof window.PointerEvent === "undefined") {
   (window as unknown as { PointerEvent: unknown }).PointerEvent = PointerEvent;
 }
 
-const fiveDaysAgo = () => dayLabel(new Date(Date.now() - 5 * 864e5).toISOString());
-
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
 afterEach(() => cleanup());
 
@@ -63,46 +60,30 @@ describe("Changes", () => {
   it("says Undoing… on the button until the undo finishes", async () => {
     const client = await start();
     await go("changes");
-    const day = await screen.findByRole("region", { name: fiveDaysAgo() });
+    const row = within((await screen.findByText("Turned off NVIDIA Broadcast at startup", { selector: ".lr-row b" })).closest("li")!);
     const g = slow(client, "undo");
-    fireEvent.click(within(day).getByRole("button", { name: /^Undo: / }));
-    const busy = within(day).getByRole("button", { name: "Undoing…" }) as HTMLButtonElement;
+    fireEvent.click(row.getByRole("button", { name: /^Undo: / }));
+    const busy = row.getByRole("button", { name: "Undoing…" }) as HTMLButtonElement;
     expect(busy.disabled).toBe(true);
     await g.open();
-    const redo = await within(day).findByRole("button", { name: /^Redo: / }) as HTMLButtonElement;
+    const redo = await row.findByRole("button", { name: /^Redo: / }) as HTMLButtonElement;
     expect(redo.disabled).toBe(false);
   });
 
-  it("keeps a change's details open when another change that day is undone", async () => {
-    const client = new DemoClient();
-    const changes = client.changes.bind(client);
-    // A second change earlier the same day, so undoing the newest one changes which entry leads the day.
-    client.changes = async (id) => {
-      const list = await changes(id);
-      const first = list.find((c) => c.status === "applied")!;
-      const earlier = { ...first, id: "earlier", title: "Turned off Xbox Game Bar at startup", at: new Date(new Date(first.at).getTime() - 60_000).toISOString() };
-      // Older changes on other days, enough for the filter to show.
-      const older = Array.from({ length: 4 }, (_, i) => ({ ...first, id: `older${i}`, title: `Older change ${i + 1}`, at: new Date(new Date(first.at).getTime() - (i + 2) * 864e5).toISOString() }));
-      return [...list, earlier, ...older];
-    };
-    await start(client);
+  it("undoes a change from its sheet, which stays open to say so", async () => {
+    await start();
     await go("changes");
-    const day = await screen.findByRole("region", { name: fiveDaysAgo() });
-    fireEvent.click(within(screen.getByRole("group", { name: "Show only" })).getByRole("button", { name: /Applied/ }));
-    const details = within(day).getByRole("button", { name: "Details: Turned off Xbox Game Bar at startup" });
-    fireEvent.click(details);
-    expect(details.getAttribute("aria-expanded")).toBe("true");
-
-    const undo = within(day).getAllByRole("button", { name: /^Undo: / })[0];
-    fireEvent.click(undo);
-    await waitFor(() => expect(within(day).queryByText("Turned off NVIDIA Broadcast at startup")).toBeNull());
-    expect(within(day).getByRole("button", { name: "Details: Turned off Xbox Game Bar at startup" }).getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click((await screen.findByText("Turned off NVIDIA Broadcast at startup", { selector: ".lr-row b" })).closest("button")!);
+    const sheet = within(screen.getByRole("dialog", { name: "Turned off NVIDIA Broadcast at startup" }));
+    fireEvent.click(sheet.getByRole("button", { name: /^Undo: / }));
+    expect(await sheet.findByRole("button", { name: /^Redo: / })).toBeTruthy();
+    expect(sheet.getByText(/Undone, and the old values are back\.$/)).toBeTruthy();
   });
 
   it("says it's reading the settings while a waiting fix opens for review", async () => {
     const client = await start();
     await go("changes");
-    const waiting = await screen.findByRole("region", { name: /^Waiting for review/ });
+    const waiting = await screen.findByRole("region", { name: /waiting for you$/ });
     const g = slow(client, "preview");
     const review = within(waiting).getAllByRole("button", { name: /^Review:/ })[0] as HTMLButtonElement;
     fireEvent.click(review);

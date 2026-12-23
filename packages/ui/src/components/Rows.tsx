@@ -43,13 +43,15 @@ export interface RowProps {
   name: string;
   /** A row that shows its item somewhere else on the page, like on a chart: pressing it picks it. */
   pick?: { pressed: boolean; onPick: () => void };
+  /** The rest about it is in the side sheet: the whole line is the button that opens it. */
+  onOpen?: () => void;
   /** It just arrived in a list that's on screen. */
   fresh?: boolean;
   /** A source in Ask pointed here: it comes into view lit up, with its Details open. */
   cited?: boolean;
 }
 
-export function Row({ time, at, mark, markLabel, title, tag, meta, figure, action, details, card, name, pick, fresh: freshProp, cited }: RowProps) {
+export function Row({ time, at, mark, markLabel, title, tag, meta, figure, action, details, card, name, pick, onOpen, fresh: freshProp, cited }: RowProps) {
   const [open, setOpen] = useKept(`row.${name}.${at ?? ""}`, !!cited && details != null);
   const fresh = useContext(FreshCtx) || freshProp || cited;
   const id = useId();
@@ -68,7 +70,8 @@ export function Row({ time, at, mark, markLabel, title, tag, meta, figure, actio
   return (
     <li ref={ref} className={`row${mark ? markClass[mark] : ""}${time != null ? " has-time" : ""}${open ? " open" : ""}${fresh ? " row-new" : ""}`}>
       {mark && markLabel && <span className="sr-only">{markLabel}</span>}
-      {pick
+      {onOpen ? <button type="button" className="row-main row-pick" aria-haspopup="dialog" onClick={onOpen}>{main}<svg className="dv-more" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg></button>
+        : pick
         ? <button type="button" className="row-main row-pick" aria-pressed={pick.pressed} onClick={pick.onPick}>{main}</button>
         : <div className="row-main">{main}</div>}
       {(details != null || action) && (

@@ -99,7 +99,7 @@ export interface RigLevels { hemi: number; key: number; rim: number; fill?: numb
 /** The light rig, added to `scene`. Its strengths come from a theme (setRig). */
 export function lightRig(scene: THREE.Scene): Rig {
   const hemi = new THREE.HemisphereLight(0xffffff, 0x5c5f66, 0.4);
-  const key = new THREE.DirectionalLight(0xfffaf2, 2);
+  const key = new THREE.DirectionalLight(0xfffcf7, 2);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.bias = -0.0004;

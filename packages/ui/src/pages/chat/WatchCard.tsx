@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { checkWatch, verdictWords, countWords, watchLine, type ChatMessage, type Proposal, type Watch } from "@rig/core";
+import { checkWatch, cleanAskContext, verdictWords, countWords, watchLine, type ChatMessage, type Proposal, type Watch } from "@rig/core";
 import { useActions, useAppSelector, useData } from "../../state";
 import { dateText } from "../../dateText";
 
@@ -102,20 +102,25 @@ function Result({ w }: { w: Watch }) {
   );
 }
 
+/** Something that crashes, freezes, restarts or turns off, in the person's words. */
+const TROUBLE = /crash|blue ?screen|bsod|black screen|(goes?|going|went) black|freez|froze|hang|hung|stutter|restart|reboot|shut(s|ting)? ?(down|off)|(turn|switch|power)(s|ed|ing)? (itself )?off|stop code|0x[0-9a-f]{2,}/i;
+
 /**
- * Under a change applied from the chat: Check back in 7 days, which counts crashes and shutdowns since it against the
+ * Under a change applied from the chat, when the chat is about crashes or shutdowns: Check back in 7 days, which counts crashes and shutdowns since it against the
  * week before. Gone once a watch checks that change.
  */
 export function CheckBack({ p, chatId }: { p: Proposal; chatId: string | null }) {
   const { client } = useActions();
   const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const { changes } = useData("changes");
+  const { changes, chat } = useData("changes", "chat");
   const all = useWatches();
   const [busy, setBusy] = useState(false);
+  // Counting crashes says nothing about a port opened for a game or a clock that shows seconds.
+  const about = chat.some((m) => m.from === "you" && [m.text, ...cleanAskContext(m.context).map((c) => c.label ?? "")].some((t) => TROUBLE.test(t)));
   const change = changes.find((c) => c.from?.proposalId === p.id && c.status === "applied");
   // A download alone changes nothing that could crash less.
   const only = p.steps.length > 0 && p.steps.every((s) => s.kind === "native" && s.op.name === "download");
-  if (!client.addWatch || only || !change || !all || all.some((w) => w.change?.id === change.id)) return null;
+  if (!client.addWatch || only || !about || !change || !all || all.some((w) => w.change?.id === change.id)) return null;
   const add = async () => {
     setBusy(true);
     const w = checkWatch({ what: "problems", mode: "check", days: 7, change_id: change.id }, { id: `w-${Math.random().toString(36).slice(2, 10)}`, machineId: pcId, ...(chatId ? { chatId } : {}), now: Date.now(), changes });

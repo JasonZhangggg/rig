@@ -76,13 +76,10 @@ describe("Sources open their place in Rig", { timeout: 25000 }, () => {
     fireEvent.click(sources.getByRole("button", { name: /^The graphics driver stopped and recovered, / }));
     expect(location.hash).toBe("#events");
     await follow();
-    const details = await screen.findAllByRole("button", { name: "Details: The graphics driver stopped and recovered" });
-    // Of the two driver resets, the one the answer cited opens and lights up.
-    const open = details.filter((b) => b.getAttribute("aria-expanded") === "true");
-    expect(open).toHaveLength(1);
-    const row = open[0].closest("li")!;
-    expect(row.className).toContain("row-new");
-    expect(within(row).getByText(/Logged by Display at .* as event 4101/)).toBeTruthy();
+    // Of the two driver resets, the one the answer cited lights up, with its sheet open.
+    const sheet = within(await screen.findByRole("dialog", { name: "The graphics driver stopped and recovered" }));
+    expect(sheet.getByText(/Logged by Display at .* as event 4101/)).toBeTruthy();
+    expect(document.querySelectorAll(".row-new")).toHaveLength(1);
   });
 
   it("a recording source opens the recording", async () => {
@@ -99,8 +96,8 @@ describe("Sources open their place in Rig", { timeout: 25000 }, () => {
     fireEvent.click(sources.getByRole("button", { name: "Change: Turn on Game Mode" }));
     expect(location.hash).toBe("#changes");
     await follow();
-    const details = await screen.findByRole("button", { name: "Details: Turn on Game Mode" });
-    expect(details.getAttribute("aria-expanded")).toBe("true");
-    expect(details.closest("li")!.className).toContain("row-new");
+    expect(await screen.findByRole("dialog", { name: "Turn on Game Mode" })).toBeTruthy();
+    // Its row is lit, for when the sheet is closed.
+    expect(screen.getByText("Turn on Game Mode", { selector: ".lr-row b" }).closest("li")!.className).toContain("row-new");
   });
 });

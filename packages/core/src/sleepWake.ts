@@ -258,7 +258,6 @@ export function sleepWakeView(raw: SleepWakeRaw, now = Date.now()): SleepWakeVie
 // ----- Words -----
 
 export const WAKE_KIND_LABEL: Record<WakeKind, string> = { wifi: "Wi-Fi", network: "Network card", device: "Keyboard, mouse or USB", timer: "Timer", you: "You", other: "Other", unknown: "Windows didn't say" };
-export const AWAKE_LABEL: Record<AwakeWhat, string> = { screen: "Keeps the screen on", system: "Keeps the PC awake", away: "Away mode", running: "Finishing a task" };
 export const TIMER_SETTING_LABEL: Record<TimerSetting, string> = { off: "Off", on: "On", important: "Important ones only" };
 
 /** Wakes on their own: not the person pressing a key, the power button or opening the lid. One Windows named nothing for is most often the button, so it isn't called one. */
@@ -301,6 +300,33 @@ export function deviceWhy(d: WakeDevice, word = "PC"): string {
     case "mouse": return `Moving the mouse wakes the ${word}, which a bumped desk can do. Stop it and a key or the power button still wakes it.`;
     default: return `This device can wake the ${word}.`;
   }
+}
+
+/** A device by what a person would call it: the one Rig matched, or its kind when Windows only has a driver's name for it ("HID-compliant mouse"). */
+export function wakeDeviceName(d: WakeDevice): string {
+  if (d.label) return d.label;
+  if (/^(HID|USB|PS\/2)\b/i.test(d.name) && (d.kind === "mouse" || d.kind === "keyboard")) return d.kind === "mouse" ? "A mouse" : "A keyboard";
+  return d.name.replace(/\((r|tm|c)\)/gi, "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * When a wake timer goes off, in words: "tonight at 3:30 AM". Windows writes the date the way the PC's region does, so
+ * only the US order is read, and anything else stays as it was written.
+ */
+export function timerWhen(at: string, now = Date.now()): string {
+  const plain = at.replace(/:00 (AM|PM)/, " $1");
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})? (AM|PM) on (\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(at);
+  if (!m) return `at ${plain}`;
+  const hour = (Number(m[1]) % 12) + (m[3] === "PM" ? 12 : 0), when = new Date(Number(m[6]), Number(m[4]) - 1, Number(m[5]), hour, Number(m[2]));
+  // A date that isn't one, or one long gone or far off, is a region that writes the day first.
+  if (when.getMonth() !== Number(m[4]) - 1 || when.getTime() < now - 864e5 || when.getTime() > now + 60 * 864e5) return `at ${plain}`;
+  const clock = `${m[1]}:${m[2]} ${m[3]}`, today = new Date(now).setHours(0, 0, 0, 0), day = new Date(when).setHours(0, 0, 0, 0);
+  const days = Math.round((day - today) / 864e5), small = hour < 6;
+  // The small hours belong to the night before them.
+  if ((days === 0 && (small || hour >= 18)) || (days === 1 && small && new Date(now).getHours() >= 5)) return `tonight at ${clock}`;
+  if (days === 0) return `today at ${clock}`;
+  if (days === 1) return `tomorrow at ${clock}`;
+  return `on ${when.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} at ${clock}`;
 }
 
 /** The wake timer setting as a power.setting call: off for plugged in and battery alike. */

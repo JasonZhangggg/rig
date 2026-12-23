@@ -37,7 +37,7 @@ export function OpenCard({ id, className, children }: { id: string; className?: 
     const opener = document.querySelector<HTMLElement>(`[aria-controls="${id}"]`), row = ref.current!.closest("li");
     return () => queueMicrotask(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
-      (opener?.isConnected ? opener : row?.isConnected ? row.querySelector<HTMLElement>(".row-acts button") : null)?.focus({ preventScroll: true });
+      (opener?.isConnected ? opener : row?.isConnected ? row.querySelector<HTMLElement>(".row-acts button, :scope > button") : null)?.focus({ preventScroll: true });
     });
   }, [id]);
   return <div id={id} ref={ref} className={className}>{children}</div>;

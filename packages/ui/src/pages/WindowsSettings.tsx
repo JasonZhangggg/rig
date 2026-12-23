@@ -1,62 +1,64 @@
-// Windows settings: every Windows setting Rig knows, grouped, with what each is set to now. The page only shows.
-// Change opens the setting in a dialog of its own: what it does, the risk and the undo first, in plain words, then the
-// same card the chat shows, read first, made only once approved, and undone from the card or from Changes. The paths and
-// scripts wait under Technical details. Ask can make every one of them too.
+// Windows settings: every Windows setting Rig knows that can do something on this PC. The page opens on a search, the
+// changes people make together, and a tile for each group ("#windows/privacy"); a group shows its settings and what
+// each is set to now. The page only shows. A row opens the setting's sheet: what it is, the values to pick, and the same
+// card the chat shows, read first, made only once approved, and undone from the card or from Changes. Another page
+// opens one with openDetail("windows", recipe id). Ask can make every one of them too.
 
-import { useCallback, useEffect, useId, useState } from "react";
-import { CLEAR_TEMP_STEP, CLEAR_TEMP_WORDS, clearTempShown, copiedSet, GROUP_TITLES, memoryGbOf, readShown, recipeDoes, recipeOf, recipeValueWords, settingGroups, settingNowWords, settingStateWords, setRow, setRows, setWhy, type RecipeSet, storeAppRows, storeAppStep, type SetRow, type Recipe, type RecipeStep, type SettingNow, type SettingRow, type SettingsRead, type StoreAppRow } from "@rig/core";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  CLEAR_TEMP_STEP, CLEAR_TEMP_WORDS, clearTempShown, copiedSet, GROUP_TITLES, memoryGbOf, readShown, recipeDoes, recipeOf, recipeValueWords, settingApplies, settingChanged, settingGroups, settingNowWords, settingStateWords, setRow, setRows, setWhy, storeAppRows, storeAppStep,
+  type Change, type Recipe, type RecipeSet, type RecipeStep, type SetRow, type SettingNow, type SettingRow, type SettingsPC, type SettingsRead, type StoreAppRow,
+} from "@rig/core";
 import { RecipeCard, SetCards } from "../components/change";
-import { ChangeDialog } from "../components/ChangeDialog";
-import { Row, Rows } from "../components/Rows";
-import { CheckAgain, ReadFailed, useRead } from "../reads";
-import { useActions, useAppSelector, useMachineWord } from "../state";
+import { DetailSheet, useDetail } from "../components/DetailSheet";
+import { PageRow, PageRows, PageSection, PageTiles, type PageTile } from "../components/PageList";
+import { CheckAgain, ReadFailed, useRead, type Read } from "../reads";
+import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
 import { useHere } from "./logs/Recorder";
 import { KeyboardMouse, keyboardMouseShown } from "./windows/KeyboardMouse";
-import { useKept } from "../nav";
+import { goBack, useKept } from "../nav";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const WHY = "You chose this on the Windows settings page.";
+const APPS = "apps";
+const APPS_TITLE = "Apps that come with Windows";
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** A recipe value as a person reads it: its word, or a number with its unit. */
-const valueWords = recipeValueWords;
-
-/**
- * A row's state, in the one column every row lines up on: a faint bar while the read goes on, a quiet "Not read" once
- * it's over without the value, or the state itself, like On, Off or Windows default.
- */
-function State({ text, reading, tone }: { text?: string; reading?: boolean; tone?: "quiet" | "look" }) {
-  if (text === undefined) {
-    return reading
-      ? <span className="row-fig ws-state"><span className="row-wait" /><span className="sr-only">Reading</span></span>
-      : <span className="row-fig ws-state quiet">Not read</span>;
-  }
-  return <span className={`row-fig ws-state${tone ? ` ${tone}` : ""}`}>{text}</span>;
+/** Everything the page's two views share: what was read, the PC, and what can be changed from here. */
+interface Settings {
+  from: Read<SettingsRead>;
+  read: SettingsRead | null;
+  pc: SettingsPC & { name: string };
+  canSet: boolean;
+  here: boolean;
+  /** The keyboard and mouse switches that apply at once, in the Rig app on the PC itself. */
+  live: boolean;
+  copies: RecipeSet[];
 }
 
-const toneOf = (now: SettingNow) => (now.kind === "other" ? "look" : now.kind === "windows" || now.kind === "absent" ? "quiet" : undefined);
+/** What a setting is now, at the end of its row: a faint bar while the read goes on, quiet when it's as Windows comes. */
+function state(row: SettingRow, reading: boolean, word: string): { end: ReactNode; quiet: boolean } {
+  if (row.now.kind === "unread") return reading ? { end: <Waiting />, quiet: true } : { end: "Not read", quiet: true };
+  return { end: settingStateWords(row.recipe, row.now, word), quiet: !settingChanged(row.recipe, row.now) };
+}
+const Waiting = () => <><span className="row-wait" /><span className="sr-only">Reading</span></>;
 
-/** The values a person can pick, each with Rig's sentence for it. A number setting offers a few. */
-function choices(r: Recipe): { value: string | number; does: string }[] {
-  const [name, p] = Object.entries(r.params)[0];
-  const values: (string | number)[] = "values" in p ? p.values : [p.min, 200, 400].filter((v) => v >= p.min && v <= p.max);
-  return values.map((value) => ({ value, does: recipeDoes({ kind: "recipe", id: r.id, params: { [name]: value } }) }));
+/** The values a person can pick. A number setting offers a few. */
+function choices(r: Recipe): (string | number)[] {
+  const p = Object.values(r.params)[0];
+  return "values" in p ? p.values : [p.min, 200, 400].filter((v) => v >= p.min && v <= p.max);
 }
 
 export function WindowsSettings() {
-  const { client, toggleChange } = useActions();
-  const changes = useAppSelector((c) => c.data.changes, Object.is);
+  const { client } = useActions();
   const here = useHere();
-  const word = useMachineWord();
-  const pc = useAppSelector((c) => ({ id: c.pc.id, name: c.pc.name, kind: c.pc.kind, memoryGb: memoryGbOf(c.pc) }), (a, b) => JSON.stringify(a) === JSON.stringify(b));
+  const { sub } = useUI();
+  const pc = useAppSelector((c) => ({ name: c.pc.name, kind: c.pc.kind, memoryGb: memoryGbOf(c.pc), os: c.pc.os, cpu: c.pc.parts?.cpu?.name }), same);
   const canSet = here && client.caps.applyChanges && !!client.readSettings && !!client.previewStep && !!client.applyStep && !!client.undoStep;
   // A failure says what went wrong in a short line, without PowerShell's lines about where it happened.
   const from = useRead<SettingsRead>("windowsSettings", canSet && ((id, part) => client.readSettings!(id, part).catch((e: unknown) => { throw new Error(readShown(e instanceof Error ? e.message : String(e)).text); })));
   const read = from.state === "read" ? from.value : from.state === "reading" ? from.part ?? null : null;
-  const reading = from.state === "reading";
-  const [search, setSearch] = useKept("windows.search", "");
-  const [open, setOpen] = useState<string | null>(null);
-  const searchId = useId();
-  const others = useAppSelector((c) => c.data.pcs.filter((p) => p.id !== c.pc.id).map((p) => ({ id: p.id, name: p.name })), (a, b) => JSON.stringify(a) === JSON.stringify(b));
+  const others = useAppSelector((c) => c.data.pcs.filter((p) => p.id !== c.pc.id).map((p) => ({ id: p.id, name: p.name })), same);
   const [copies, setCopies] = useState<RecipeSet[]>([]);
   // Rig's settings on the person's other computers, to make here too. Only Rig's own settings, read from Changes.
   useEffect(() => {
@@ -65,192 +67,264 @@ export function WindowsSettings() {
     void Promise.all(others.map(async (o) => copiedSet(o, await client.changes(o.id).catch(() => [])))).then((sets) => { if (live) setCopies(sets.filter((x): x is RecipeSet => x !== null)); });
     return () => { live = false; };
   }, [canSet, client, others]);
-
-  // With the keyboard and mouse card live, its precision switch applies at once, so the recipe that waits for a sign out stays off the list.
-  const live = canSet && !!client.inputSettings;
-  const groups = settingGroups(read, pc, search).map((g) => ({ ...g, rows: g.rows.filter((r) => !(live && r.recipe.id === "mouseAcceleration")) })).filter((g) => g.rows.length > 0);
-  const apps = storeAppRows(read, search);
-  const clean = clearTempShown(search);
-  const sets = search.trim() ? [] : [...setRows(read, pc), ...copies.map((c) => setRow(c, read, pc)).filter((r) => r.todo.length > 0 || r.made > 0)];
-  const madeBy = (row: SetRow) => changes.filter((c) => c.status === "applied" && c.why === setWhy(row.set));
-  const undoSet = async (row: SetRow) => {
-    for (const c of madeBy(row)) await toggleChange(c.id);
-  };
-  const close = useCallback(() => setOpen(null), []);
-  const changed = from.again;
-  const openSet = sets.find((r) => `set:${r.set.id}` === open && r.todo.length > 0);
-  const openRow = groups.flatMap((g) => g.rows).find((r) => r.recipe.id === open);
-  const openApp = apps.find((r) => `app:${r.app.package}` === open)?.app;
+  const all: Settings = { from, read, pc, canSet, here, copies, live: canSet && !!client.inputSettings };
+  const group = sub && (sub === APPS || Object.hasOwn(GROUP_TITLES, sub)) ? sub : null;
   return (
     <div className="page pg-focus tn-page ws-page">
+      {group ? <Group key={group} id={group} s={all} /> : <Every s={all} />}
+    </div>
+  );
+}
+
+/** With the keyboard and mouse switches live, precision applies at once there, so the recipe that waits for a sign out stays off the list. */
+const rowsIn = (s: Settings, search = "") => settingGroups(s.read, s.pc, search).map((g) => ({ ...g, rows: g.rows.filter((r) => !(s.live && r.recipe.id === "mouseAcceleration")) }));
+
+/** What's said over either view: where to go when it can't be read from here, and a read that failed or came back short. */
+function Notes({ s }: { s: Settings }) {
+  const short = s.from.state === "read" && !s.from.checking && !!s.read && (rowsIn(s).some((g) => g.rows.some((r) => r.now.kind === "unread")) || storeAppRows(s.read).some((a) => a.installed === undefined));
+  return (
+    <>
+      {!s.here && <p className="callout">Open Rig on {s.pc.name} to see what each one is set to and change it. You can also ask Rig to change any of them.</p>}
+      <ReadFailed read={s.from} what="the settings" className="callout warn" />
+      {short && <p className="callout" role="status">Rig couldn't read some of these just now, so they say Not read. Check again to try once more.</p>}
+    </>
+  );
+}
+
+// ----- The first view: search, a few at once, every group -----
+
+function Every({ s }: { s: Settings }) {
+  const [search, setSearch] = useKept("windows.search", "");
+  const [open, setOpen] = useDetail("windows");
+  const searchId = useId();
+  const word = useMachineWord();
+  const changes = useAppSelector((c) => c.data.changes, Object.is);
+  const go = (id: string) => { location.hash = `windows/${id}`; };
+  const typed = search.trim() !== "";
+  const sets = [...setRows(s.read, s.pc), ...s.copies.map((c) => setRow(c, s.read, s.pc)).filter((r) => r.todo.length > 0 || r.made > 0)];
+  const reading = s.from.state === "reading";
+  const tiles: PageTile[] = [
+    ...rowsIn(s).map((g): PageTile => {
+      const rows = g.rows.filter(settingApplies), changed = rows.filter((r) => settingChanged(r.recipe, r.now)).length;
+      const n = rows.length + (g.group === "system" ? 1 : 0);
+      return { id: g.group, label: g.title, value: g.group === "input" && s.live ? "Pointer, keys and text size" : `${n} setting${n === 1 ? "" : "s"}${changed ? `, ${changed} changed` : ""}`, onOpen: () => go(g.group), goes: true };
+    }),
+    { id: APPS, label: APPS_TITLE, value: appsLine(storeAppRows(s.read)), onOpen: () => go(APPS), goes: true },
+  ];
+  return (
+    <>
       <div className="page-head">
         <div>
           <h1>Windows settings</h1>
-          <p className="sub">What Windows is set to on {pc.name}. Change one to see exactly what changes first; you can undo it.</p>
+          <p className="sub">Every change is shown to you before it's made.</p>
         </div>
-        {from.state === "read" && <CheckAgain read={from} className="btn sm ghost" />}
+        {s.from.state === "read" && <CheckAgain read={s.from} className="btn sm ghost" />}
       </div>
       <div className="tn-main">
         <div className="ws-search">
           <label className="sr-only" htmlFor={searchId}>Search settings</label>
           <input id={searchId} className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search, like dark mode or Copilot" maxLength={60} />
         </div>
-        {!here && <p className="callout">Open Rig on {pc.name} to see what each one is set to and change it. You can also ask Rig to change any of them.</p>}
-        <ReadFailed read={from} what="the settings" className="callout warn" />
-        {from.state === "read" && !from.checking && read && (groups.some((g) => g.rows.some((r) => r.now.kind === "unread")) || apps.some((a) => a.installed === undefined)) && (
-          <p className="callout" role="status">Rig couldn't read some of these just now, so they say Not read. Check again to try once more.</p>
+        <Notes s={s} />
+        {typed ? <Found search={search} s={s} onOpen={setOpen} go={go} /> : (
+          <>
+            <PageSection id="ws-all" title="Every setting"><PageTiles label="Every setting" tiles={tiles} /></PageSection>
+            <PageSection id="ws-sets" title="A few at once">
+              <PageRows label="A few at once">
+                {sets.map((row) => (
+                  <PageRow key={row.set.id} title={row.set.title} line={row.todo.length ? row.todo.map((x) => recipeOf(x.id)!.title).join(", ") : "Everything in it is set."}
+                    end={reading ? <Waiting /> : !s.read ? undefined : row.todo.length ? `${row.todo.length} to change` : "All set"} quiet={!row.todo.length} onOpen={() => setOpen(`set:${row.set.id}`)} />
+                ))}
+              </PageRows>
+            </PageSection>
+          </>
         )}
-        {sets.length > 0 && (
-          <section className="card tn-card" aria-labelledby="ws-sets">
-            <div className="card-head"><h2 id="ws-sets">A few at once</h2></div>
-            <Rows>
-              {sets.map((row) => (
-                <SetLine key={row.set.id} row={row} read={!!read} canSet={canSet} word={word} undoable={madeBy(row).length}
-                  onOpen={() => setOpen(`set:${row.set.id}`)} onUndo={() => void undoSet(row)} />
-              ))}
-            </Rows>
-          </section>
-        )}
-        {canSet && <KeyboardMouse search={search} />}
-        {groups.length === 0 && apps.length === 0 && !clean && !(live && keyboardMouseShown(search)) && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
-        {groups.map((g) => (
-          <section key={g.group} className="card tn-card ws-cols" aria-labelledby={`ws-${g.group}`}>
-            <div className="card-head"><h2 id={`ws-${g.group}`}>{g.title} <span className="faint num">{g.rows.length}</span></h2></div>
-            <Rows>
-              {g.rows.map((row) => (
-                <SettingLine key={row.recipe.id} row={row} reading={reading} word={word} canSet={canSet} onOpen={() => setOpen(row.recipe.id)} />
-              ))}
-            </Rows>
-          </section>
-        ))}
-        {apps.length > 0 && (
-          <section className="card tn-card ws-cols" aria-labelledby="ws-store-apps">
-            <div className="card-head"><h2 id="ws-store-apps">Store apps that come with Windows <span className="faint num">{apps.length}</span></h2></div>
-            <p className="muted ws-note">Removing one takes Rig's strongest check. Undo installs a fresh copy from the Store, without the app's own data and settings.</p>
-            <Rows>
-              {apps.map((row) => (
-                <StoreAppLine key={row.app.package} row={row} reading={reading} canSet={canSet} onOpen={() => setOpen(`app:${row.app.package}`)} />
-              ))}
-            </Rows>
-          </section>
-        )}
-        {clean && (
-          <section className="card tn-card" aria-labelledby="ws-clean">
-            <div className="card-head"><h2 id="ws-clean">Clean up</h2></div>
-            <Rows>
-              <Row name={CLEAR_TEMP_WORDS.place} title={CLEAR_TEMP_WORDS.place} meta={CLEAR_TEMP_WORDS.does} tag={<span className="chip warn">No undo</span>}
-                details={<p className="muted">The card shows how much would go before you say yes. Deleted files can't come back, so it takes Rig's strongest check.</p>}
-                action={canSet && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Review: ${CLEAR_TEMP_WORDS.place}`} onClick={() => setOpen("clearTemp")}>Review</button>} />
-            </Rows>
-          </section>
-        )}
-        <p className="tn-foot muted">You see every change first and say yes. Each one says whether it can be undone.</p>
       </div>
-      {openRow && <ChangeSetting key={open} row={openRow} word={word} onClose={close} onChanged={changed} />}
-      {openSet && (
-        <ChangeDialog key={open} label="A few at once" title={openSet.set.title} sub={`${openSet.todo.length} ${openSet.todo.length === 1 ? "setting" : "settings"} to change, each on its own. Not now skips just that one.`} onClose={close}>
-          <SetCards steps={openSet.todo} label={openSet.set.title} why={setWhy(openSet.set)} titleOf={(st) => recipeDoes(st).replace(/\.$/, "")} tidy onClose={close} onChanged={changed} />
-        </ChangeDialog>
-      )}
-      {openApp && (
-        <ChangeDialog key={open} label="Store apps that come with Windows" title={`Remove ${openApp.title}`} sub={cap(openApp.does)} onClose={close}>
-          <RecipeCard step={storeAppStep(openApp)} title={`Remove ${openApp.title}`} why={WHY} tidy onClose={close} onChanged={changed} />
-        </ChangeDialog>
-      )}
-      {open === "clearTemp" && clean && (
-        <ChangeDialog key={open} label="Clean up" title="Clear your temp files" sub={CLEAR_TEMP_WORDS.does} onClose={close}>
-          <RecipeCard step={CLEAR_TEMP_STEP} title="Clear your temp files" why={WHY} tidy onClose={close} onChanged={() => undefined} />
-        </ChangeDialog>
-      )}
-    </div>
-  );
-}
-
-function SettingLine({ row, reading, word, canSet, onOpen }: { row: SettingRow; reading: boolean; word: string; canSet: boolean; onOpen: () => void }) {
-  const r = row.recipe;
-  const tag = row.misfit ? <span className="chip">{row.misfit}</span> : row.caution ? <span className="chip warn">Read first</span> : null;
-  const details = (row.caution || r.fits?.note || row.misfit) ? (
-    <>
-      {row.caution && <p className="muted">{row.caution}</p>}
-      {r.fits?.note && <p className="muted">{cap(r.fits.note)}.</p>}
-      {row.misfit && <p className="muted">{row.misfit}, so Rig doesn't offer the change on this {word}. Putting Windows' own setting back is always open.</p>}
+      <Sheet open={open} s={s} sets={sets} changes={changes} word={word} onClose={() => setOpen(null)} />
     </>
-  ) : undefined;
-  return (
-    <Row name={r.title} title={r.title} tag={tag} meta={cap(r.when)}
-      figure={row.now.kind === "unread" ? <State reading={reading} /> : <State text={settingStateWords(r, row.now, word)} tone={toneOf(row.now)} />}
-      details={details}
-      action={canSet && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Change: ${r.title}`} onClick={onOpen}>Change…</button>} />
   );
 }
 
-function SetLine({ row, read, canSet, word, undoable, onOpen, onUndo }: { row: SetRow; read: boolean; canSet: boolean; word: string; undoable: number; onOpen: () => void; onUndo: () => void }) {
-  const names = row.todo.map((s) => recipeOf(s.id)!.title).join(", ");
-  const meta = !read ? `${row.todo.length} settings: ${names}.`
-    : row.todo.length ? `${row.todo.length} still to change: ${names}.${row.made ? ` ${row.made} already set.` : ""}`
-      : "All set on this " + word + ".";
-  const left = row.unfit ? ` ${row.unfit} ${row.unfit === 1 ? "isn't" : "aren't"} meant for this ${word}, so ${row.unfit === 1 ? "it's" : "they're"} left out.` : "";
+const appsLine = (rows: StoreAppRow[]) => {
+  const n = rows.filter((r) => r.installed).length;
+  return rows.some((r) => r.installed === undefined) ? "Remove the ones you don't use" : n ? `${n} installed` : "None installed";
+};
+
+/** What a search finds, in every group at once. One that can't change on this PC is still found, and says why. */
+function Found({ search, s, onOpen, go }: { search: string; s: Settings; onOpen: (id: string) => void; go: (id: string) => void }) {
+  const groups = rowsIn(s, search).filter((g) => g.rows.length > 0);
+  const apps = storeAppRows(s.read, search), temp = clearTempShown(search), keys = s.live && keyboardMouseShown(search);
+  const n = groups.reduce((t, g) => t + g.rows.length, 0) + apps.length + Number(temp) + Number(keys);
+  if (!n) return <p className="muted tn-empty" role="status">No setting matches “{search}”. Try another word, or ask Rig.</p>;
   return (
-    <Row name={row.set.title} title={row.set.title} meta={meta + left}
-      action={canSet && (
-        <span className="ws-set-acts">
-          {undoable > 0 && <button className="btn sm ghost" type="button" aria-label={`Undo ${row.set.title}`} onClick={onUndo}>Undo {undoable === 1 ? "it" : `all ${undoable}`}</button>}
-          {read && row.todo.length > 0 && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Review: ${row.set.title}`} onClick={onOpen}>{`Review ${row.todo.length}`}</button>}
-        </span>
-      )} />
+    <PageSection id="ws-found" title={`${n} match${n === 1 ? "es" : ""}`}>
+      <PageRows label="Settings found">
+        {keys && <PageRow title="Pointer, keys and text size" line="Keyboards, pointer speed, how held keys repeat, and how big text and the pointer are." goes onOpen={() => go("input")} />}
+        {groups.flatMap((g) => g.rows.map((row) => <SettingLine key={row.recipe.id} row={row} s={s} onOpen={onOpen} />))}
+        {apps.map((row) => <StoreAppLine key={row.app.package} row={row} s={s} onOpen={onOpen} />)}
+        {temp && <TempLine onOpen={onOpen} />}
+      </PageRows>
+    </PageSection>
   );
 }
 
-function StoreAppLine({ row, reading, canSet, onOpen }: { row: StoreAppRow; reading: boolean; canSet: boolean; onOpen: () => void }) {
-  const a = row.app;
+// ----- One group -----
+
+function Group({ id, s }: { id: string; s: Settings }) {
+  const [open, setOpen] = useDetail("windows");
+  const word = useMachineWord();
+  const h = useRef<HTMLHeadingElement>(null);
+  // Picking a tile takes it off the page, so the keyboard goes to the group's name.
+  useEffect(() => { if (!document.activeElement || document.activeElement === document.body) h.current?.focus({ preventScroll: true }); }, []);
+  const isApps = id === APPS;
+  const rows = isApps ? [] : rowsIn(s).find((g) => g.group === id)!.rows.filter(settingApplies);
+  const changed = rows.filter((r) => settingChanged(r.recipe, r.now)).length;
+  const title = isApps ? APPS_TITLE : GROUP_TITLES[id as keyof typeof GROUP_TITLES];
+  const keys = id === "input" && s.live;
+  const list = (
+    <PageRows label={keys ? "More" : title}>
+      {rows.map((row) => <SettingLine key={row.recipe.id} row={row} s={s} onOpen={setOpen} />)}
+      {id === "system" && <TempLine onOpen={setOpen} />}
+      {isApps && storeAppRows(s.read).map((row) => <StoreAppLine key={row.app.package} row={row} s={s} onOpen={setOpen} />)}
+    </PageRows>
+  );
   return (
-    <Row name={a.title} title={a.title} meta={cap(a.does)}
-      figure={row.installed === undefined ? <State reading={reading} /> : <State text={row.installed === null ? "Not installed" : "Installed"} tone={row.installed === null ? "quiet" : undefined} />}
-      action={canSet && !!row.installed && <button className="btn sm" type="button" aria-haspopup="dialog" aria-label={`Remove: ${a.title}`} onClick={onOpen}>Remove…</button>} />
+    <>
+      <div className="page-head">
+        <div>
+          <button type="button" className="lr-back" onClick={() => goBack("windows")}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Windows settings
+          </button>
+          <h1 ref={h} tabIndex={-1}>{title}</h1>
+          <p className="sub">{isApps ? "Remove one you don't use. Undo installs a fresh copy from the Store, without its own data and settings."
+            : keys ? "The pointer, keys and sizes change at once, with no signing out."
+              : changed ? `${changed} changed from how Windows comes. The rest are as Windows sets them.` : s.read ? "All as Windows sets them." : `What Windows is set to on ${s.pc.name}.`}</p>
+        </div>
+        {s.from.state === "read" && <CheckAgain read={s.from} className="btn sm ghost" />}
+      </div>
+      <div className="tn-main">
+        <Notes s={s} />
+        {keys && <KeyboardMouse />}
+        {keys ? <PageSection id="ws-more" title="More">{list}</PageSection> : list}
+      </div>
+      <Sheet open={open} s={s} sets={[]} changes={[]} word={word} onClose={() => setOpen(null)} />
+    </>
   );
 }
 
-/** What a setting is now, for its dialog: the value itself, saying when it's the one Windows comes with. */
-function nowLine(r: Recipe, now: SettingNow, word: string): string {
-  if (now.kind === "unread") return "Rig hasn't read what it's set to yet.";
-  return `Now: ${settingNowWords(r, now, word)}.`;
+function SettingLine({ row, s, onOpen }: { row: SettingRow; s: Settings; onOpen: (id: string) => void }) {
+  const word = useMachineWord();
+  const now = state(row, s.from.state === "reading", word);
+  // In a search, one this PC can't use says so in place of its value.
+  const no = row.misfit && !settingApplies(row);
+  return <PageRow title={row.recipe.title} line={cap(row.recipe.when)} end={no ? row.misfit : now.end} quiet={!!no || now.quiet} onOpen={() => onOpen(row.recipe.id)} />;
 }
+
+function StoreAppLine({ row, s, onOpen }: { row: StoreAppRow; s: Settings; onOpen: (id: string) => void }) {
+  const end = row.installed === undefined ? (s.from.state === "reading" ? <Waiting /> : "Not read") : row.installed === null ? "Not installed" : "Installed";
+  return <PageRow title={row.app.title} line={cap(row.app.does)} end={end} quiet={!row.installed} onOpen={s.canSet && row.installed ? () => onOpen(`app:${row.app.package}`) : undefined} />;
+}
+
+const TempLine = ({ onOpen }: { onOpen: (id: string) => void }) => <PageRow title={CLEAR_TEMP_WORDS.place} line={CLEAR_TEMP_WORDS.does} end="Clear" quiet onOpen={() => onOpen("temp")} />;
+
+// ----- The sheets -----
+
+function Sheet({ open, s, sets, changes, word, onClose }: { open: string | null; s: Settings; sets: SetRow[]; changes: Change[]; word: string; onClose: () => void }) {
+  // As it was opened, so the steps left to make don't go from under the card as each is made.
+  const held = useRef<{ id: string; row: SetRow } | null>(null);
+  if (!open) { held.current = null; return null; }
+  if (open === "temp") {
+    return (
+      <DetailSheet title="Clear your temp files" line={CLEAR_TEMP_WORDS.does} onClose={onClose}>
+        {s.canSet ? <RecipeCard step={CLEAR_TEMP_STEP} title="Clear your temp files" why={WHY} tidy onClose={onClose} onChanged={() => undefined} /> : <Elsewhere s={s} />}
+      </DetailSheet>
+    );
+  }
+  if (open.startsWith("set:")) {
+    const row = sets.find((r) => `set:${r.set.id}` === open);
+    if (!row) return null;
+    if (held.current?.id !== open && s.read) held.current = { id: open, row };
+    return <SetSheet key={open} row={row} first={held.current?.row ?? row} made={changes.filter((c) => c.status === "applied" && c.why === setWhy(row.set))} s={s} word={word} onClose={onClose} />;
+  }
+  if (open.startsWith("app:")) {
+    const app = storeAppRows(s.read).find((r) => `app:${r.app.package}` === open)?.app;
+    return app && s.canSet ? (
+      <DetailSheet title={`Remove ${app.title}`} line={cap(app.does)} onClose={onClose}>
+        <RecipeCard step={storeAppStep(app)} title={`Remove ${app.title}`} why={WHY} tidy onClose={onClose} onChanged={s.from.again} />
+      </DetailSheet>
+    ) : null;
+  }
+  const row = settingGroups(s.read, s.pc).flatMap((g) => g.rows).find((r) => r.recipe.id === open);
+  return row ? <SettingSheet key={open} row={row} s={s} word={word} onClose={onClose} /> : null;
+}
+
+const Elsewhere = ({ s }: { s: Settings }) => <p className="muted">Open Rig on {s.pc.name} to change it, or ask Rig.</p>;
+
+/** Rig's set: what's left to make, each on its own card, and Undo for what it made. */
+function SetSheet({ row, first, made, s, word, onClose }: { row: SetRow; first: SetRow; made: Change[]; s: Settings; word: string; onClose: () => void }) {
+  const { toggleChange } = useActions();
+  const [busy, setBusy] = useState(false);
+  const undo = async () => { setBusy(true); try { for (const c of made) await toggleChange(c.id); } finally { setBusy(false); } };
+  const left = first.unfit ? ` ${first.unfit} ${first.unfit === 1 ? "does" : "do"} nothing on this ${word}, so ${first.unfit === 1 ? "it's" : "they're"} left out.` : "";
+  return (
+    <DetailSheet title={row.set.title} onClose={onClose}
+      line={!s.read ? undefined : `${first.todo.length ? `${first.todo.length} to change, each on its own. Not now skips just that one.` : `Everything in it is set on this ${word}.`}${left}`}
+      actions={made.length > 0 && s.canSet ? <button type="button" className="btn" aria-label={busy ? undefined : `Undo ${row.set.title}`} disabled={busy} onClick={() => void undo()}>{busy ? "Undoing…" : made.length === 1 ? "Undo it" : `Undo all ${made.length}`}</button> : undefined}>
+      {!s.canSet ? <><ul className="ws-names">{first.todo.map((x) => <li key={x.id}>{recipeDoes(x)}</li>)}</ul><Elsewhere s={s} /></>
+        : !s.read ? <p className="muted">Rig reads what they're set to now first.{s.from.state === "failed" ? " That didn't work this time, so close this and try again." : ""}</p>
+        : first.todo.length > 0 && <SetCards steps={first.todo} label={row.set.title} why={setWhy(row.set)} titleOf={(st) => recipeDoes(st).replace(/\.$/, "")} tidy onClose={onClose} onChanged={s.from.again} />}
+    </DetailSheet>
+  );
+}
+
+/** What a setting is now, for its sheet: the value itself, saying when it's the one Windows comes with. */
+const nowLine = (r: Recipe, now: SettingNow, word: string) => (now.kind === "unread" ? "Rig hasn't read what it's set to yet." : `Now: ${settingNowWords(r, now, word)}.`);
 
 /**
- * One setting in its dialog. The value to change to is picked already where there's an obvious one (the one it isn't
- * now), so what it does, the risk and the undo show at once; the other values are a click away. A value that doesn't
- * suit this PC can't be picked, with why.
+ * One setting. The value to change to is picked already where there's an obvious one (the one it isn't now), so what it
+ * does, the risk and the undo show at once; the other values are a click away. A value that does nothing on this PC
+ * can't be picked, with why.
  */
-function ChangeSetting({ row, word, onClose, onChanged }: { row: SettingRow; word: string; onClose: () => void; onChanged: () => void }) {
+function SettingSheet({ row, s, word, onClose }: { row: SettingRow; s: Settings; word: string; onClose: () => void }) {
   const r = row.recipe;
   const name = Object.keys(r.params)[0];
   const now = row.now.kind === "value" || row.now.kind === "own" ? row.now.value : row.now.kind === "windows" ? r.windows : undefined;
   const offered = choices(r);
   const blocked = (v: string | number) => row.misfit !== null && v !== r.windows;
-  const open = offered.filter((c) => !blocked(c.value) && c.value !== now);
-  const first = open.find((c) => c.value !== r.windows) ?? open[0];
-  const [picked, setPicked] = useState<RecipeStep | null>(first ? { kind: "recipe", id: r.id, params: { [name]: first.value } } : null);
+  const free = offered.filter((v) => !blocked(v) && v !== now);
+  // Where Rig can't say what it is now, turning it off is what people come for.
+  const first = (now === undefined ? free.find((v) => v === "off") : undefined) ?? free.find((v) => v !== r.windows) ?? free[0];
+  const [picked, setPicked] = useState<RecipeStep | null>(first !== undefined ? { kind: "recipe", id: r.id, params: { [name]: first } } : null);
   return (
-    <ChangeDialog label={GROUP_TITLES[r.group as keyof typeof GROUP_TITLES] ?? "Windows settings"} title={r.title} sub={nowLine(r, row.now, word)} onClose={onClose}>
-      {offered.length > 1 && (
-        <fieldset className="ws-values">
-          <legend>Change it to</legend>
-          {offered.map((c) => (
-            <label key={String(c.value)} className={`ws-value${blocked(c.value) ? " off" : ""}`}>
-              <input type="radio" name={`ws-${r.id}`} value={String(c.value)} disabled={blocked(c.value) || c.value === now}
-                checked={picked?.params[name] === c.value} onChange={() => setPicked({ kind: "recipe", id: r.id, params: { [name]: c.value } })} />
-              <span>
-                <b>{valueWords(r, c.value)}</b>{c.value === now && <span className="faint"> · now</span>}{c.value === r.windows && c.value !== now && <span className="faint"> · Windows default</span>}
-                {blocked(c.value) && <span className="muted"> {row.misfit}.</span>}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {offered.length === 1 && <p className="muted ws-only">Windows comes without this. To go back, undo the change here or from Changes.</p>}
-      {picked
-        ? <RecipeCard key={JSON.stringify(picked)} step={picked} title={`${r.title}: ${valueWords(r, picked.params[name])}`} why={WHY} tidy onClose={onClose} onChanged={onChanged} />
-        : <div className="ws-none"><p className="muted">{row.misfit ? `${row.misfit}, so Rig doesn't offer the change on this ${word}.` : "There's nothing else to change it to."}</p></div>}
-    </ChangeDialog>
+    <DetailSheet title={r.title} line={nowLine(r, row.now, word)} onClose={onClose}>
+      <div className="ws-setting">
+        <p>{cap(r.when)}.</p>
+        {r.fits?.note && <p>{cap(r.fits.note)}.</p>}
+        {row.misfit && <p>{row.misfit}, so Rig doesn't offer the change on this {word}. Putting Windows' own setting back is always open.</p>}
+        {(!s.canSet || !picked) && row.caution && <p>{row.caution}</p>}
+        {!s.canSet ? <Elsewhere s={s} /> : (
+          <>
+            {offered.length > 1 && (
+              <fieldset className="ws-values">
+                <legend>Change it to</legend>
+                {offered.map((v) => (
+                  <label key={String(v)} className={`ws-value${blocked(v) ? " off" : ""}`}>
+                    <input type="radio" name={`ws-${r.id}`} value={String(v)} disabled={blocked(v) || v === now}
+                      checked={picked?.params[name] === v} onChange={() => setPicked({ kind: "recipe", id: r.id, params: { [name]: v } })} />
+                    <span>
+                      <b>{recipeValueWords(r, v)}</b>{v === now && <span className="faint"> · now</span>}{v === r.windows && v !== now && <span className="faint"> · Windows default</span>}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {picked
+              ? <RecipeCard key={JSON.stringify(picked)} step={picked} title={`${r.title}: ${recipeValueWords(r, picked.params[name])}`} why={WHY} tidy onClose={onClose} onChanged={s.from.again} />
+              : !row.misfit && <p>There's nothing else to change it to.{offered.length === 1 ? " To go back, undo the change from Changes." : ""}</p>}
+          </>
+        )}
+      </div>
+    </DetailSheet>
   );
 }

@@ -59,12 +59,12 @@ beforeEach(() => {
 afterEach(() => { host.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 /** Where the part shown alone is drawn on the card once the camera has arrived, in px. */
-function drawnAt(part: string, pc = atlas) {
+function drawnAt(part: string, pc = atlas, first: string[] = []) {
   const view = createScene(host);
   view.setPC(pc, sceneTheme);
   advance(200);
-  view.select(part);
-  advance(3000);
+  // The page frames it once more as its card takes its size, before the camera has moved.
+  for (const p of [...first, part]) { view.select(p); view.resetView(); advance(3000); }
   const { scene, camera } = gl.last as { scene: ThreeModule.Scene; camera: ThreeModule.PerspectiveCamera };
   const shown = (o: ThreeModule.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   let ink = 0;
@@ -86,8 +86,9 @@ function drawnAt(part: string, pc = atlas) {
     }
     ink = Math.max(ink, (r - l) * (b - t));
   });
+  const from = camera.position.clone().sub(new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(10).add(camera.position));
   view.dispose();
-  return { x0, y0, x1, y1, /** The biggest piece's own size on the card, in px squared. */ ink };
+  return { x0, y0, x1, y1, /** Which way round the part it's seen from, in degrees. */ side: Math.atan2(from.x, from.z) * 180 / Math.PI, /** The biggest piece's own size on the card, in px squared. */ ink };
 }
 
 describe("a part shown alone", () => {
@@ -106,6 +107,16 @@ describe("a part shown alone", () => {
       expect(Math.abs((o.y0 + o.y1) / 2 - H / 2)).toBeLessThan(H * 0.05);
     });
   }
+});
+
+describe("a part picked straight from the motherboard's page", () => {
+  // The board is seen face on, and the next part was looked at from there: memory showed as two thin edges.
+  it("is seen from the side the PC is, as from any other part", () => {
+    const board = drawnAt("motherboard").side, straight = drawnAt("ram"), after = drawnAt("ram", atlas, ["motherboard"]);
+    expect(Math.abs(board - straight.side)).toBeGreaterThan(20);
+    expect(after.side).toBeCloseTo(straight.side, 0);
+    expect(after.ink / straight.ink).toBeCloseTo(1, 1);
+  });
 });
 
 describe("the drives of a PC shown alone", () => {

@@ -260,7 +260,7 @@
   transform-origin: top right; animation: dpop-in .18s var(--ease-out);
 }
 .dpop[data-up] { transform-origin: bottom right; animation-name: dpop-in-up; }
-.dpop.sheet { left: 0; right: 0; bottom: 0; max-height: 82vh; border-radius: var(--r-dialog) var(--r-dialog) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); animation: dpop-up .26s var(--ease-drawer); }
+.dpop.sheet { left: 0; right: 0; bottom: 0; max-height: calc(82vh / var(--z)); border-radius: var(--r-dialog) var(--r-dialog) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); animation: dpop-up .26s var(--ease-drawer); }
 @keyframes dpop-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
 @keyframes dpop-in-up { from { opacity: 0; transform: translateY(4px) scale(.97); } }
 @keyframes dpop-up { from { transform: translateY(24px); opacity: 0; } }
@@ -307,7 +307,7 @@
 /* ----- Add widget: every widget not on Home, drawn as it would look there, in a few shelves ----- */
 .dgal-scrim { position: fixed; inset: 0; z-index: 69; background: var(--scrim); animation: dgal-fade .18s var(--ease-out); transition: opacity .18s var(--ease-out); }
 .dgal {
-  position: fixed; z-index: 70; top: 50%; left: 50%; width: min(1080px, calc(100vw - 48px)); max-height: min(860px, calc(100vh - 48px));
+  position: fixed; z-index: 70; top: 50%; left: 50%; width: min(1080px, calc(100vw / var(--z) - 48px)); max-height: min(860px, calc(100vh / var(--z) - 48px));
   display: flex; flex-direction: column; overflow: hidden; border-radius: var(--r-dialog);
   background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg), 0 0 0 1px var(--line); font-family: var(--font);
   transform: translate(-50%, -50%); animation: dgal-in .22s var(--ease-out); transition: opacity .18s var(--ease-out), transform .18s var(--ease-out);
@@ -363,7 +363,7 @@
 .dg[data-fresh] > .dw { animation: dw-fresh 1.5s var(--ease-out) both; }
 @keyframes dw-fresh { 0%, 30% { box-shadow: 0 0 0 3px var(--focus); } 100% { box-shadow: 0 0 0 3px transparent; } }
 @media (max-width: 760px) {
-  .dgal { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 92vh; max-height: 92dvh; border-radius: var(--r-dialog) var(--r-dialog) 0 0; transform: none; padding-bottom: env(safe-area-inset-bottom, 0px); animation: dpop-up .26s var(--ease-drawer); }
+  .dgal { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: calc(92vh / var(--z)); max-height: calc(92dvh / var(--z)); border-radius: var(--r-dialog) var(--r-dialog) 0 0; transform: none; padding-bottom: env(safe-area-inset-bottom, 0px); animation: dpop-up .26s var(--ease-drawer); }
   .dgal[data-away] { transform: translateY(12px); }
   .dgal-head { padding: 18px 12px 14px 20px; }
   .dgal-find { max-width: none; }

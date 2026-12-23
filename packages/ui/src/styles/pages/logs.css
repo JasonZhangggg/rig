@@ -1,39 +1,11 @@
 .lg-page { --lg-gap: 32px; gap: var(--lg-gap); }
 
-/* The glance: one big number per thing that went wrong and when it last happened. Each is a filter. */
-/* Each is a card as on Home: what it is, small and quiet with a dot in its status color, one big thin count, and when
-   it last happened. Picked, the card takes an ink ring. */
-/* What went wrong, counted: a ruled line of counts to filter by, not cards. The picked one is underlined, as a tab is. */
-.lg-tiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 20px; padding-top: 14px; }
-.lg-tiles.is-waiting, .rn-totals.is-waiting { visibility: hidden; }
-.lg-tiles-h { flex: 0 0 100%; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
-/* Each count is a button: a soft fill marks the one picked, as a picked row is, with the line under it. */
-.lg-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 0; margin-left: -10px; margin-right: 14px; padding: 6px 10px 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: box-shadow .15s ease, transform .16s var(--ease-out); }
-.lg-tile:active { transform: scale(.98); }
-.lg-tile[aria-pressed="true"] { background: var(--sel); box-shadow: inset 0 -2px 0 var(--text); }
-.lg-tile.look .lg-tile-n { color: var(--look-text); }
-.lg-tile.quiet .lg-tile-n { color: var(--text-2); }
-.lg-tile-label { order: -1; display: flex; align-items: center; gap: 6px; color: var(--text-3); font: var(--t-cap); }
-.lg-tile-label::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--text-3); }
-.lg-tile.look .lg-tile-label::before { background: var(--look); }
-.lg-tile-n { margin: 6px 0 6px; font: 600 semi-condensed 40px/1 var(--font); letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
-.lg-tile-when { color: var(--text-2); font-size: 13px; }
+.rn-totals.is-waiting { visibility: hidden; }
 .lg-h { font: var(--t-title); letter-spacing: -.01em; }
 
 /* Used by a recording's page: its one-line finding. */
 
-
-/* The list's head: its count, the filters in force and what the picked count means. */
-.lg-ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 28px; }
-.lg-ev-head .num { margin-left: 2px; font-weight: 500; }
-/* A filter in force: its word and a small ×, plain text, no badge. */
-.lg-chip.chip { gap: 4px; height: 28px; padding: 0 2px 0 0; border: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; animation: lg-in .18s var(--ease-out); }
-.lg-chip span { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: var(--text-3); font-size: 14px; line-height: 1; }
-@media (hover: hover) and (pointer: fine) { .lg-chip:hover span { background: var(--line); color: var(--text); } }
 @keyframes lg-in { from { opacity: 0; translate: 0 -3px; } to { opacity: 1; translate: 0 0; } }
-
-
-
 
 /* Used by a recording's page: a fold for its readings, apps and events. */
 .lg-all { display: flex; flex-direction: column; gap: 10px; }
@@ -42,7 +14,6 @@
 .lg-all-toggle svg { width: 18px; height: 18px; color: var(--text-3); transition: rotate .15s var(--ease-out); }
 .lg-all-toggle[aria-expanded="true"] svg { rotate: 90deg; }
 .lg-all-toggle .num { font-weight: 500; }
-
 
 /* Each event is a row (rows.css): its time, what happened, and Details for what Windows wrote. */
 .ev-group:last-child { padding-bottom: 16px; }
@@ -60,13 +31,12 @@
 .bar.rl-bar { display: block; width: min(240px, 100%); height: 3px; margin-top: 8px; background: var(--s-track); }
 .rl-bar i { background: var(--s-a); transition: transform 1s linear; }
 @keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-@media (hover: hover) and (pointer: fine) { .lg-tile:not([aria-pressed="true"]):hover { box-shadow: inset 0 -2px 0 var(--line-strong); } }
 /* All and Problems: underlined text tabs, as in the page's head. */
 
 @media (prefers-reduced-motion: reduce) {
-  .rec-live::before, .lg-chip.chip, .rl-dot { animation: none; }
+  .rec-live::before, .rl-dot { animation: none; }
   .rl-bar i { transition: none; }
-  .lg-all-toggle svg, .lg-tile { transition: none; }
+  .lg-all-toggle svg { transition: none; }
 }
 
 .rec-found { color: var(--text); font-weight: 500; }
@@ -104,8 +74,6 @@
 .chart-mark.strong text { fill: var(--text); }
 
 @container page (max-width: 549px) {
-  .lg-tiles { column-gap: 8px; }
-  .lg-tile { min-height: 0; }
   .rec-moments li { grid-template-columns: 26px minmax(0, 1fr); }
   .rec-moments li .ev-text { grid-column: 2; }
 }
@@ -127,7 +95,6 @@
 .lg-views a[aria-current="page"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--text); }
 .lg-views a:focus-visible { outline-offset: -3px; border-radius: var(--r-sm); }
 .lg-head + .card { border-top: 0; margin-top: -8px; }
-.lg-head + .lv-feed { border-top: 0; }
 /* On a phone the bar scrolls away with the page and the tabs sit closer, so My PC's four fit across a 390px screen
    without scrolling. */
 @media (max-width: 760px) {
@@ -154,8 +121,6 @@
 .custom-rows tbody .custom-day:first-child th { padding-top: 10px; }
 .custom-rows td:first-child { white-space: nowrap; }
 @media (max-width: 760px) { .custom-rows .rec-table :is(th, td):not(:first-child) { padding-left: 6px; } }
-
-.lg-bg { display: grid; gap: 10px; }
 
 .rc-found, .rc-lead { display: flex; flex-direction: column; gap: 10px; }
 
@@ -300,18 +265,41 @@
 .lv-badge { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 13px; font-weight: 500; }
 .lv-badge.on { color: var(--text-2); }
 .lv-badge.on::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--good); }
-.lg-ev-head .lv-badge { margin-left: auto; font-weight: 400; }
-.lv-feed { display: flex; flex-direction: column; gap: 10px; }
-.lv-feed { padding-top: 18px; border-top: 1px solid var(--line); }
-.lv-more { align-self: flex-start; }
+.lv-feed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.lv-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.lv-feed .mt-h { margin: 0; }
+/* What the log holds, by kind: small filters in one line. */
+.ev-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.ev-pick { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); color: var(--text); font: 500 13px/1 var(--font); cursor: pointer; }
+.ev-pick .num { color: var(--text-3); font-weight: 400; }
+.ev-pick[aria-pressed="true"] { background: var(--text); box-shadow: none; color: var(--bg); }
+.ev-pick[aria-pressed="true"] .num { color: inherit; }
+.ev-pick:active { transform: scale(.98); }
+@media (hover: hover) and (pointer: fine) { .ev-pick:not([aria-pressed="true"]):hover { background: var(--hover); } }
+@media (pointer: coarse) { .ev-pick { min-height: 40px; } }
+.lv-off { margin: 0; font-size: 13px; }
+/* The log on one card: the day at the left, its entries beside it, a hairline between days. */
+.lv-card { min-width: 0; padding: 6px 18px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.lv-list { animation: ln-in 120ms var(--ease-out); }
+.lv-list .ev-group { display: grid; grid-template-columns: 148px minmax(0, 1fr); padding: 0; }
+.lv-list .ev-group + .ev-group { border-top: 1px solid var(--hair); }
+.lv-list .rows-day { flex-direction: column; gap: 2px; padding: 12px 0 0; font-weight: 500; }
+.lv-list .rows-day span { font-weight: 400; }
+.lv-list .rows > .row { padding: 10px 0; }
+.lv-list .rows > .row + .row { border-top-color: var(--hair); }
+.lv-list .row-time { padding-left: 14px; }
+.lv-list .row-main { align-items: center; }
+.lv-list .row-time { align-self: flex-start; }
+.lv-list .row.mark-look .row-time::before { content: ""; position: absolute; top: 17px; left: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--look); }
+.lv-more { margin: 8px 0; }
+@container page (max-width: 700px) {
+  .lv-list .ev-group { grid-template-columns: minmax(0, 1fr); padding-bottom: 6px; }
+  .lv-list .rows-day { flex-direction: row; gap: 10px; }
+}
 .lv-since { margin: 8px 0 0; font-size: 13px; }
-.lv-list { display: flex; flex-direction: column; gap: 10px; animation: ln-in 120ms var(--ease-out); }
 /* An event's Details, and a recording's Windows events, unfold with a short fade rather than appearing in one frame. */
 :is(.lv-feed, .rec-events) .row-more:not([hidden]) { animation: lg-in 180ms var(--ease-out); }
-/* A recording started with the list open slides in at its top, then is lit for a moment like any new row. */
-.lg-recs .row.row-new { animation: rl-in 200ms var(--ease-out), row-new 2.4s var(--ease-out) both; }
-@keyframes rl-in { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .lv-list, :is(.lv-feed, .rec-events) .row-more:not([hidden]), .lg-recs .row.row-new { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lv-list, :is(.lv-feed, .rec-events) .row-more:not([hidden]) { animation: none; } }
 .lv-none { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--text-2); }
 .lv-none-mark { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--good-bg); color: var(--good-text); }
 .lv-none-mark svg { width: 16px; height: 16px; stroke-width: 2; }
@@ -429,9 +417,9 @@
 .ln-find-menu { left: 0; right: 0; min-width: 0; gap: 4px; transition: none; }
 .ln-find-all, .ln-find-item { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 5px 8px; font-size: 13px; border-radius: var(--r-sm); cursor: pointer; }
 .ln-find-all { font-weight: 500; border-bottom: 1px solid var(--line); border-radius: var(--r-sm) var(--r-sm) 0 0; }
-.ln-find-all input, .ln-find-item input { width: 14px; height: 14px; margin: 0; flex: none; accent-color: var(--text); cursor: pointer; }
+.ln-find-all input, .ln-find-item input { width: 14px; height: 14px; margin: 0; flex: none; accent-color: var(--accent); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { :is(.ln-find-all, .ln-find-item):hover { background: var(--hover); } }
-.ln-find-list { display: flex; flex-direction: column; max-height: min(280px, 45vh); overflow-y: auto; }
+.ln-find-list { display: flex; flex-direction: column; max-height: min(280px, calc(45vh / var(--z))); overflow-y: auto; }
 .ln-find-list fieldset { margin: 0; padding: 0; border: 0; }
 .ln-find-list legend { padding: 8px 8px 2px; color: var(--text-3); font-size: 12px; font-weight: 500; }
 .ln-find-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -453,7 +441,7 @@
 .ln-menu { left: 0; right: auto; width: 300px; gap: 6px; transform-origin: top left; }
 .ln-sides { display: flex; }
 .ln-sides button { flex: 1; }
-.ln-menu-list { display: flex; flex-direction: column; max-height: min(360px, 60vh); overflow-y: auto; }
+.ln-menu-list { display: flex; flex-direction: column; max-height: min(360px, calc(60vh / var(--z))); overflow-y: auto; }
 .ln-menu-list > button {
   display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 5px 8px; border: 0; border-radius: var(--r-sm);
   background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
@@ -530,7 +518,6 @@
 .state-word:is(.warn, .bad) { color: var(--look-text); }
 .state-word:is(.warn, .bad)::before { background: var(--look); }
 .state-word.rec::before { background: var(--rec); }
-.lv-more { margin-top: 4px; }
 
 /* Back to Logs: a plain text button at the head's top left, its words in line with the title. */
 .rc-log .gm-back { justify-self: start; }

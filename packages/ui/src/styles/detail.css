@@ -1,6 +1,6 @@
 /* The side sheet (components/DetailSheet.tsx): the one way a page shows more about something. */
 .detail-scrim { z-index: 48; padding: 0; place-items: stretch end; } /* Under a review sheet or a dialog opened from it (50). */
-.detail { display: flex; flex-direction: column; width: min(520px, calc(100vw - 64px)); height: 100dvh; background: var(--surface); box-shadow: var(--shadow-dialog); }
+.detail { display: flex; flex-direction: column; width: min(520px, calc(100vw / var(--z) - 64px)); height: calc(100dvh / var(--z)); background: var(--surface); box-shadow: var(--shadow-dialog); }
 /* A press on its words lands here, so the keyboard stays in the sheet. */
 .detail:focus { outline: 0; }
 .detail-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 16px 12px 24px; }
@@ -19,7 +19,7 @@
    front of it puts the note back at the top (components.css), clear of that dialog. */
 @media (min-width: 761px) {
   body:has(.detail-scrim:not([data-closing])):not(:has(.scrim:not(.detail-scrim, [data-closing]))) .toast {
-    --beside: calc(100vw - min(520px, 100vw - 64px));
+    --beside: calc(100vw / var(--z) - min(520px, calc(100vw / var(--z)) - 64px));
     top: auto; bottom: max(24px, env(safe-area-inset-bottom, 0px)); left: calc(var(--beside) / 2); max-width: min(560px, var(--beside) - 32px);
   }
 }
@@ -35,7 +35,7 @@
 }
 @media (max-width: 760px) {
   .detail-scrim { place-items: end stretch; }
-  .detail { width: 100%; height: auto; max-height: 82dvh; border-radius: 16px 16px 0 0; }
+  .detail { width: 100%; height: auto; max-height: calc(82dvh / var(--z)); border-radius: 16px 16px 0 0; }
   .detail-head { padding: 16px 12px 8px 16px; }
   .detail-body { padding-inline: 16px; }
   .detail-foot { margin-inline: 16px; }

@@ -1002,7 +1002,7 @@ export class DemoClient implements RigClient {
 
   async preview(id: string, steps: Step[]): Promise<DiffRow[]> {
     const p = this.pcs[id];
-    return fixesOnly(steps).map((s) => describeCall(s.call, p.facts, p.inv.displays, demoNow(p.inv, p.facts, s.call)));
+    return fixesOnly(steps).map((s) => describeCall(s.call, p.facts, p.inv.displays, demoNow(p.inv, p.facts, s.call), p.inv.machine.kind !== "laptop"));
   }
 
   async apply(id: string, steps: Step[], meta: ApplyMeta): Promise<Change> {
@@ -1127,7 +1127,7 @@ export class DemoClient implements RigClient {
     const p = this.pcs[id];
     const hp = p?.facts.powerPlans.find((x) => /high performance/i.test(x.name) && !x.active);
     if (!p || (p.facts.gameMode && !hp)) return null;
-    const fix = (call: ActionCall): PlanPart => ({ step: { kind: "fix", call }, rows: [describeCall(call, p.facts, p.inv.displays)] });
+    const fix = (call: ActionCall): PlanPart => ({ step: { kind: "fix", call }, rows: [describeCall(call, p.facts, p.inv.displays, undefined, p.inv.machine.kind !== "laptop")] });
     const parts: PlanPart[] = [
       ...(p.facts.gameMode ? [] : [fix({ kind: "windows.gameMode", enabled: true })]),
       ...(hp ? [fix({ kind: "power.plan", guid: hp.guid })] : []),
@@ -1668,7 +1668,7 @@ export class DemoClient implements RigClient {
       await this.shelf.answer(id, p.id.name ?? "your PC", q, say, onEvent);
       // Where the case's cables go, the board view shows it too.
       if (/front panel|f_panel/.test(q) && this.view(id).board && p.inv.machine.kind !== "laptop") onEvent({ type: "sources", sources: [{ label: "Your board, Cables", kind: "Your PC", url: appLink({ kind: "part", part: "motherboard", tab: "cables" }) }] });
-    } else if (/crash|black|freez|restart|blue ?screen|reboot|shut ?down|flicker/.test(q)) {
+    } else if (/crash|black|freez|restart|blue ?screen|reboot|shut(s|ting)? ?down|turn(s|ed|ing)? (itself )?off (by|on|during|random)|(keeps?|kept) turning off|flicker/.test(q)) {
       await p.recorder.load();
       if (p.recorder.active()) {
         await say("I'm already recording. Check back when it finishes and I'll go through what it caught.");

@@ -75,7 +75,7 @@ describe("coming back to a page", () => {
     await go("web");
     fireEvent.click(await screen.findByRole("button", { name: /Pebble/ }));
     await go("sleep");
-    await screen.findByText("Reading what keeps it awake and what woke it…");
+    await screen.findByText("Rig is asking Windows what woke it and what keeps it awake.");
     expect(screen.queryByRole("heading", { name: /^Woke up/ })).toBeNull();
     await act(async () => { client.letGo(); });
     await heading("Sleeps when it should");
@@ -115,8 +115,8 @@ describe("Try again", () => {
     ["devices", "drivers", "Drivers"],
     ["devices", "screens", "Screens"],
     ["games", "gameReady", "Rig couldn't read the settings games care about"],
-    ["windows", "inputSettings", /^Keyboard and mouse/],
-    ["apps", "devSetup", "Rig couldn't read WSL, features and your PATH"],
+    ["windows/input", "inputSettings", "Keyboards"],
+    ["apps", "devSetup", "For setting up Windows"],
     ["manuals", "manuals", "Manuals"],
   ] as const)("on %s says it's trying, stays put and keeps the keyboard (%s)", async (page, read, title) => {
     const client = await open(page, (c) => c.failing.add(read));
@@ -198,7 +198,7 @@ describe("while a page reads, and after a read failed", () => {
     expect(await screen.findByText(/^Rig couldn't read the changes\./)).toBeTruthy();
     expect(main()).not.toContain("Nothing has changed");
     await go("tune");
-    expect(main()).not.toContain("Nothing kept yet");
+    expect(main()).not.toContain("Nothing yet. After a change");
     client.failing.clear();
     await go("changes");
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));

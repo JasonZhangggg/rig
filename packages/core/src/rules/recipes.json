@@ -9,7 +9,7 @@
     "`sets`: a few recipe steps that go on one card together, for a wish like fewer background apps; each step is a recipe and value from the list.",
     "`tasks`: Windows' own scheduled tasks Rig knows are fine to turn off, each with what stops; the chat checks one is on the PC before proposing a task step for it.",
     "`storeApps`: Store apps that come with Windows and that people often remove, for the Windows settings page and the chat. `package` is Windows' package name, which Get-AppxPackage -Name reads; `store` is its Microsoft Store id (checked on apps.microsoft.com), which the app shorthand uninstalls and installs again. `does` says what the app is for. Left out: the Store itself, anything Windows needs to run, and retired apps (Skype, Cortana, People, Mixed Reality Portal, 3D Viewer, Dev Home).",
-    "`group`: where the Windows settings page lists it. `caution`: the cost in one sentence, for a recipe that helps only some PCs; the card and the page show it before the change. `fits`: the PCs it is meant for (`kind` desktop or laptop, `maxMemoryGb`, or a `note` when Rig can't tell); the chat proposes it only there, and the page says why elsewhere. `labels`: how the page names a value whose word doesn't read well on its own. `windows`: the value Windows comes with. The caution and the fit are about the other values, so putting Windows' own value back carries neither and is offered on every PC; without `windows` they are about every value. A recipe with one value (folderDiscovery, classicContextMenu, s3Sleep) has no value that puts Windows back: Windows comes without the value, so undoing the change is the way back.", "Only settings that Windows reads from the registry as written. A setting Windows reads only at sign-in (mouse acceleration, Num Lock) takes effect once the person signs out and in; settings that take effect only through a Windows call are native ops instead (`display` for a screen's HDR, scale and mode; `input` for pointer and keyboard settings that apply at once; `directx` for one key of DirectX's shared settings text). Each recipe has a vector in vectors.json for each value."
+    "`group`: where the Windows settings page lists it. `caution`: the cost in one sentence, for a recipe that helps only some PCs; the card and the page show it before the change. `fits`: the PCs it is meant for (`kind` desktop or laptop, `maxMemoryGb`, or a `note` when Rig can't tell); the chat proposes it only there, and the page says why elsewhere. `labels`: how the page names a value whose word doesn't read well on its own. `windows`: the value Windows comes with. `comes`: how the page names what Windows comes with where no value's own word says it. `modelNote`: what only the chat needs to know before proposing it; the page never shows it. The caution and the fit are about the other values, so putting Windows' own value back carries neither and is offered on every PC; without `windows` they are about every value. A recipe with one value (folderDiscovery, classicContextMenu, s3Sleep) has no value that puts Windows back: Windows comes without the value, so undoing the change is the way back.", "Only settings that Windows reads from the registry as written. A setting Windows reads only at sign-in (mouse acceleration, Num Lock) takes effect once the person signs out and in; settings that take effect only through a Windows call are native ops instead (`display` for a screen's HDR, scale and mode; `input` for pointer and keyboard settings that apply at once; `directx` for one key of DirectX's shared settings text). Each recipe has a vector in vectors.json for each value."
   ],
   "recipes": [
     {
@@ -93,7 +93,7 @@
       "registry": [{"key": "HKCU\\Control Panel\\Accessibility\\StickyKeys", "name": "Flags", "type": "string", "value": {"on": "510", "off": "506"}}]
     },
     {
-      "id": "menuDelay", "group": "look", "title": "How fast menus open", "when": "how long a menu waits before it opens when you point at it, in milliseconds (Windows' default is 400)",
+      "id": "menuDelay", "comes": "400 ms", "group": "look", "title": "How fast menus open", "when": "how long a menu waits before it opens when you point at it, in milliseconds (Windows' default is 400)",
       "params": {"ms": {"min": 0, "max": 4000}},
       "does": "Changes how long menus wait before they open when you point at them.",
       "takesEffect": "sign out",
@@ -241,7 +241,7 @@
       "service": {"name": "lfsvc", "startType": {"on": "manual", "off": "disabled"}}
     },
     {
-      "id": "consumerFeatures", "group": "privacy", "title": "Suggested apps installed by Windows", "when": "Windows installing suggested apps and games, like Candy Crush, by itself. Windows honours this policy only on Enterprise and Education; Home and Pro ignore it",
+      "id": "consumerFeatures", "windows": "on", "group": "privacy", "title": "Suggested apps installed by Windows", "when": "Windows installing suggested apps and games, like Candy Crush, by itself. Windows follows this policy only on Enterprise and Education; Home and Pro ignore it",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets Windows install suggested apps by itself again.", "off": "Stops Windows from installing suggested apps and games by itself, set as a policy. Only Enterprise and Education editions follow it."},
       "takesEffect": "restart",
@@ -262,7 +262,7 @@
       "service": {"name": "WerSvc", "startType": {"on": "manual", "off": "disabled"}}
     },
     {
-      "id": "inkingTyping", "group": "privacy", "title": "Inking and typing personalisation", "when": "Windows learning from what you type and write with a pen, and your contacts, to improve suggestions",
+      "id": "inkingTyping", "group": "privacy", "title": "Inking and typing personalization", "when": "Windows learning from what you type and write with a pen, and your contacts, to improve suggestions",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets Windows learn from your typing, handwriting and contacts again to improve suggestions.", "off": "Stops Windows learning from your typing, handwriting and contacts."},
       "takesEffect": "sign out",
@@ -328,9 +328,9 @@
       "policy": [{"scope": "user", "key": "Microsoft\\Windows\\WindowsCopilot", "name": "TurnOffWindowsCopilot", "type": "dword", "value": {"on": 0, "off": 1}}]
     },
     {
-      "id": "notepadAi", "group": "privacy", "title": "AI features in Notepad", "when": "Notepad's AI features, like rewriting and summarising text with Copilot",
+      "id": "notepadAi", "group": "privacy", "title": "AI features in Notepad", "when": "Notepad's AI features, like rewriting and summarizing text with Copilot",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Allows Notepad's AI features again, set as a policy.", "off": "Turns off Notepad's AI features, like rewriting and summarising text, set as a policy."},
+      "does": {"on": "Allows Notepad's AI features again, set as a policy.", "off": "Turns off Notepad's AI features, like rewriting and summarizing text, set as a policy."},
       "takesEffect": "app restart", "app": "Notepad",
       "policy": [{"scope": "machine", "key": "WindowsNotepad", "name": "DisableAIFeatures", "type": "dword", "value": {"on": 0, "off": 1}}]
     },
@@ -376,14 +376,14 @@
       ]
     },
     {
-      "id": "folderDiscovery", "group": "explorer", "labels": {"general": "Same view in every folder"}, "title": "Folder type guessing", "when": "File Explorer guessing each folder's type (pictures, music) from what's in it, which makes big folders slow to open. Undo the change to turn guessing back on",
+      "id": "folderDiscovery", "comes": "On", "group": "explorer", "labels": {"general": "Same view in every folder"}, "title": "Folder type guessing", "when": "File Explorer guessing each folder's type (pictures, music) from what's in it, which makes big folders slow to open. Undo the change to turn guessing back on",
       "params": {"folders": {"values": ["general"]}},
       "does": {"general": "Makes File Explorer show every folder as general items instead of guessing its type, so big folders open faster."},
       "takesEffect": "app restart", "app": "File Explorer",
       "registry": [{"key": "HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell", "name": "FolderType", "type": "string", "value": {"general": "NotSpecified"}}]
     },
     {
-      "id": "classicContextMenu", "group": "explorer", "labels": {"full": "Full menu"}, "title": "Full right-click menu", "when": "File Explorer's right-click menu showing every item at once, as in Windows 10, instead of Show more options. Undo the change to go back to the short menu",
+      "id": "classicContextMenu", "comes": "Short menu", "group": "explorer", "labels": {"full": "Full menu"}, "title": "Full right-click menu", "when": "File Explorer's right-click menu showing every item at once, as in Windows 10, instead of Show more options. Undo the change to go back to the short menu",
       "params": {"menu": {"values": ["full"]}},
       "does": {"full": "Makes File Explorer's right-click menu show every item at once, as in Windows 10, without Show more options."},
       "takesEffect": "app restart", "app": "File Explorer",
@@ -404,7 +404,7 @@
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\System", "name": "DisableAcrylicBackgroundOnLogon", "type": "dword", "value": {"on": 0, "off": 1}}]
     },
     {
-      "id": "lockScreen", "group": "look", "title": "Lock screen", "when": "the lock screen picture Windows shows before the sign-in box. Windows honours turning it off only on Enterprise and Education",
+      "id": "lockScreen", "windows": "shown", "group": "look", "title": "Lock screen", "when": "the lock screen picture Windows shows before the sign-in box. Windows follows turning it off only on Enterprise and Education",
       "params": {"state": {"values": ["shown", "skipped"]}},
       "does": {"shown": "Shows the lock screen before the sign-in box again.", "skipped": "Goes straight to the sign-in box without the lock screen, set as a policy. Only Enterprise and Education editions follow it."},
       "takesEffect": "restart",
@@ -475,7 +475,8 @@
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem", "name": "LongPathsEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "trim", "group": "system", "windows": "on", "title": "TRIM for SSDs", "when": "Windows telling SSDs which space is free (TRIM), so they stay fast and wear evenly. Windows comes with it on; read DisableDeleteNotification first, and offer on only when it's off",
+      "id": "trim", "group": "system", "windows": "on", "title": "TRIM for SSDs", "when": "Windows telling SSDs which space is free (TRIM), so they stay fast and wear evenly",
+      "modelNote": "Windows comes with it on; read DisableDeleteNotification first, and offer on only when it's off",
       "caution": "Without TRIM an SSD slows down as it fills and wears faster. Turn it off only if the SSD's maker says to.",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns TRIM back on, so Windows tells your SSDs which space is free and they stay fast.", "off": "Turns TRIM off, so Windows stops telling your SSDs which space is free."},
@@ -491,7 +492,8 @@
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation", "name": "RealTimeIsUniversal", "type": "qword", "value": {"utc": 1, "local": 0}}]
     },
     {
-      "id": "hibernation", "group": "power", "windows": "on", "title": "Hibernation", "when": "hibernation and its file (hiberfil.sys), which is usually about 40% of the memory or less (read its size before saying how much it frees). Off frees that disk space and turns off fast startup",
+      "id": "hibernation", "group": "power", "windows": "on", "title": "Hibernation", "when": "hibernation and its file (hiberfil.sys), which is usually about 40% of the memory or less. Off frees that disk space and turns off fast startup",
+      "modelNote": "Read the file's size before saying how much it frees",
       "fits": {"kind": "desktop"}, "caution": "Turns off fast startup too, and Windows can't hibernate. It frees disk space, not memory, so it doesn't speed anything up.",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns hibernation back on, with the file it needs and fast startup.", "off": "Turns off hibernation, so Windows deletes its file (hiberfil.sys) and frees the space it took."},
@@ -510,7 +512,7 @@
       ]
     },
     {
-      "id": "s3Sleep", "group": "power", "labels": {"s3": "Old-style sleep"}, "title": "Old-style sleep", "when": "using the old sleep (S3), which fully pauses the computer, instead of modern standby. Undo the change to go back to modern standby",
+      "id": "s3Sleep", "comes": "Off", "group": "power", "labels": {"s3": "Old-style sleep"}, "title": "Old-style sleep", "when": "using the old sleep (S3), which fully pauses the computer, instead of modern standby. Undo the change to go back to modern standby",
       "fits": {"kind": "laptop"}, "caution": "Works only if the firmware still has the old sleep. If it doesn't, Windows can't sleep until you undo this.",
       "params": {"sleep": {"values": ["s3"]}},
       "does": {"s3": "Makes Windows use the old sleep, which pauses the computer fully, instead of modern standby."},
@@ -518,7 +520,7 @@
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power", "name": "PlatformAoAcOverride", "type": "dword", "value": {"s3": 0}}]
     },
     {
-      "id": "ipv6Preference", "group": "network", "labels": {"preferIPv4": "Prefer IPv4", "noTunnels": "No IPv6 tunnels", "both": "Prefer IPv4, no tunnels"}, "windows": "default", "title": "IPv6", "when": "how Windows uses IPv6: as Windows comes, preferring IPv4 when a site has both, or without IPv6 tunnels like Teredo",
+      "id": "ipv6Preference", "comes": "On", "group": "network", "labels": {"preferIPv4": "Prefer IPv4", "noTunnels": "No IPv6 tunnels", "both": "Prefer IPv4, no tunnels"}, "windows": "default", "title": "IPv6", "when": "how Windows uses IPv6: as Windows comes, preferring IPv4 when a site has both, or without IPv6 tunnels like Teredo",
       "caution": "A fix for a network that misbehaves with IPv6, not a speed-up. Turning tunnels off breaks Xbox party chat and some games' online play.",
       "params": {"mode": {"values": ["default", "preferIPv4", "noTunnels", "both"]}},
       "does": {"default": "Makes Windows use IPv6 as it comes.", "preferIPv4": "Makes Windows prefer IPv4 when a site has both IPv4 and IPv6.", "noTunnels": "Turns off IPv6 tunnels, like Teredo.", "both": "Makes Windows prefer IPv4 when a site has both, and turns off IPv6 tunnels, like Teredo."},
@@ -535,7 +537,7 @@
     },
     {
       "id": "edgeExtras", "group": "browsers", "title": "Edge extras", "when": "Edge's shopping helper, Rewards, sidebar, collections, recommendations, feedback prompts and offers to be the default browser",
-      "caution": "Edge then says it's managed by your organisation, because these are set as policies.",
+      "caution": "Edge then says it's managed by your organization, because these are set as policies.",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns Edge's shopping helper, Rewards, sidebar, collections, recommendations and offers back on.", "off": "Turns off Edge's shopping helper, Rewards, sidebar, collections, recommendations, feedback prompts and offers, set as policies."},
       "takesEffect": "app restart", "app": "Microsoft Edge",
@@ -553,7 +555,7 @@
     },
     {
       "id": "braveExtras", "group": "browsers", "title": "Brave extras", "when": "Brave's Rewards, Wallet, VPN, Leo AI, News and Talk, and the usage pings it sends",
-      "caution": "Brave then says it's managed by your organisation, because these are set as policies.",
+      "caution": "Brave then says it's managed by your organization, because these are set as policies.",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns Brave's Rewards, Wallet, VPN, Leo AI, News, Talk and usage pings back on.", "off": "Turns off Brave's Rewards, Wallet, VPN, Leo AI, News, Talk and usage pings, set as policies."},
       "takesEffect": "app restart", "app": "Brave",

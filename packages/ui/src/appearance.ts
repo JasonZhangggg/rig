@@ -167,6 +167,12 @@ export const textSizes = [
   { id: "larger", name: "Largest", zoom: 1.2 },
 ] as const;
 
+/**
+ * How much Settings, Text size zooms the page. What's measured on screen (getBoundingClientRect, a pointer's place, the
+ * window's size) comes zoomed, and a length set in a style is zoomed again: divide the one by this to get the other.
+ */
+export const pageZoom = () => textSizes.find((t) => t.id === document.documentElement.dataset.text)?.zoom ?? 1;
+
 export const motions = [
   { id: "system", name: "Follow system" },
   { id: "reduce", name: "Reduce" },

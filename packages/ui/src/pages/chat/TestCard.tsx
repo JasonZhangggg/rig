@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { testTitle, type TestRequest, type TestResult } from "@rig/core";
 import { useActions, useAppSelector, useData } from "../../state";
-import { DiskSteps, LoadResult, LoadRunning, SpeedBars, TestGlance, partsOf } from "../test/TestTab";
+import { DiskSteps, LoadResult, LoadRunning, SpeedBars, TestAsk, partsOf } from "../test/TestTab";
 import { useTests } from "../test/useTests";
 
 const same = (a: TestRequest, b: TestRequest) => a.kind === b.kind && (a.kind === "disk" ? b.kind === "disk" && a.drive === b.drive : b.kind === "load" && a.target === b.target && a.minutes === b.minutes);
@@ -25,12 +25,12 @@ export function TestCard({ req }: { req: TestRequest }) {
   return (
     <section className="proposal test-card" aria-label={title}>
       <div className="proposal-head"><h3>{result ? `${title}: done` : title}</h3></div>
-      {!result && !running && <TestGlance req={req} />}
+      {!result && !running && <TestAsk req={req} />}
       {running && (running.req.kind === "disk"
         ? <DiskSteps run={running} />
         : <LoadRunning run={running} compact parts={partsOf(running.req.target, pc)} limits={{ cpu: pc.cpu?.limit, gpu: pc.gpu?.limit }} onStop={stop} />)}
       {result?.kind === "disk" && <div className="pt-drive"><p className="pt-part-name"><span className={`chip ${result.verdict.look === "good" ? "ok" : "warn"}`}>{result.verdict.headline}</span></p><SpeedBars r={result} /></div>}
-      {result?.kind === "load" && <LoadResult r={result} compact />}
+      {result?.kind === "load" && <LoadResult r={result} />}
       {error && pressed != null && !running && !result && <p className="pt-error" role="alert">{error}</p>}
       <div className="proposal-foot">
         {!here ? <span className="faint">Tests run in the Rig app on {pc.name}. Open Rig there and use My PC, Test.</span>

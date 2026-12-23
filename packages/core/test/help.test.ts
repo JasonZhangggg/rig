@@ -22,7 +22,7 @@ describe("a problem Rig finds", () => {
   // Every id the checks can give, each as it comes out of a PC with that problem.
   const ids = [
     "crashes", "app-crash-graphics", "app-crash-system", "app-crash-addon-rtss", "app-crash-module-x", "driver-resets", "whea-fatal", "whea-corrected", "mem-test-failed", "disk-errors", "disk-status-a", "disk-spare-a", "disk-hot-a", "disk-a",
-    "cpu-hot", "cpu-warm", "cpu-hot-idle", "gpu-hot", "gpu-warm", "gpu-hotspot-hot", "gpu-hotspot-gap", "gpu-vram-hot", "mem-full", "mem-slow", "mem-small", "bios-intel-fix", "bios-am5-fix", "gpu-driver-old", "needs-admin", "needs-driver", "win10",
+    "cpu-hot", "cpu-warm", "cpu-hot-idle", "gpu-hot", "gpu-warm", "gpu-hotspot-hot", "gpu-hotspot-gap", "gpu-vram-hot", "mem-full", "mem-slow", "mem-small", "bios-intel-fix", "bios-am5-fix", "gpu-driver-old", "needs-admin", "needs-driver", "sensors-off", "win10",
     "update-restart", "update-old", "antivirus-off", "defender-signatures", "antivirus-old", "firewall-off", "windows-on-hdd", "no-backup", "sleep-drain",
     "alert-too-hot:cpu", "alert-too-hot:gpu", "alert-fan-stopped:gpu", "alert-hotter-than-usual:gpu", "alert-drive-wearing:a", "alert-protection:antivirus-off",
   ];
@@ -160,6 +160,18 @@ describe("the new alerts", () => {
     expect(again.alerts.map((a) => a.id)).toEqual(alerts.map((a) => a.id));
     expect(step({ events: withExplained(events, { [writtenAt(events[0])]: "power" }) }).alerts).toEqual([]);
     expect(step({ events, now: NOW + DAY }).alerts).toEqual([]);
+  });
+  it("take a shutdown's alert away the moment the person says what it was, and bring it back when they take that back", () => {
+    const events = stopsAt(NOW - 10 * MIN), first = step({ events });
+    const told = step({ events: withExplained(events, { [writtenAt(events[0])]: "power" }), now: NOW + 1000 }, first.state);
+    expect(told.alerts).toEqual([]);
+    expect(step({ events, now: NOW + 2000 }, told.state).alerts.map((a) => a.id)).toEqual(first.alerts.map((a) => a.id));
+    // Events that couldn't be read for a moment say nothing about it, so it stays.
+    expect(step({ now: NOW + 1000 }, first.state).alerts).toHaveLength(1);
+  });
+  it("don't say it turned off by itself when Windows says the power button was held in", () => {
+    const [e] = stopsAt(NOW - 10 * MIN);
+    expect(step({ events: [{ ...e, facts: { ...e.facts, powerButton: String(e.t) } }] }).alerts).toEqual([]);
   });
   it("say a blue screen, a failing drive and protection that has been off for a while", () => {
     expect(step({ events: oneEach(cleanEvents([ev(NOW - MIN, "Microsoft-Windows-WER-SystemErrorReporting", 1001, "error", "The bugcheck was: 0x00000124 (0x0).")])) }).alerts[0].title).toBe("Windows crashed");

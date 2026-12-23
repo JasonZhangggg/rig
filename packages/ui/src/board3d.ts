@@ -80,7 +80,7 @@ export function mountHoles(board: BoardShape): [number, number][] {
 }
 
 /** How light the solder mask's black is drawn, as a share of white (linear), like LOOK.blackLevel for plain colors. */
-const PCB_LIFT = 0.012;
+const PCB_LIFT = 0.026;
 
 function pcbTexture(board: BoardShape, ppm: number) {
   return canvasTex(`pcb-${board.model}-${ppm}`, Math.round(board.w * ppm), Math.round(board.h * ppm), (g, W, H) => {
@@ -96,7 +96,7 @@ function pcbTexture(board: BoardShape, ppm: number) {
     const clear = (u: number, v: number, pad = 1.5) => !board.items.some((it) => inside(it, u, v, pad)) && u > 2 && v > 2 && u < board.w - 2 && v < board.h - 2;
 
     // Copper traces under the solder mask: bundles between the big parts, short runs elsewhere
-    g.strokeStyle = "rgba(255,255,255,0.055)"; g.lineWidth = P(0.25); g.lineCap = "round";
+    g.strokeStyle = "rgba(200,212,220,0.15)"; g.lineWidth = P(0.3); g.lineCap = "round";
     const at = (id: string) => board.items.find((i) => i.id === id);
     const bundle = (u0: number, v0: number, u1: number, v1: number, n: number, gap: number, vertical: boolean) => {
       for (let k = 0; k < n; k++) {
@@ -121,7 +121,7 @@ function pcbTexture(board: BoardShape, ppm: number) {
       if (horiz) { u += l1 * dir; g.lineTo(P(u), P(v)); u += j * dir; v += j * dir2; } else { v += l1 * dir; g.lineTo(P(u), P(v)); v += j * dir; u += j * dir2; }
       g.lineTo(P(u), P(v));
       if (horiz) u += (3 + r() * 10) * dir; else v += (3 + r() * 10) * dir;
-      if (clear(u, v, 1)) { g.lineTo(P(u), P(v)); g.stroke(); g.fillStyle = "rgba(255,255,255,0.08)"; g.beginPath(); g.arc(P(u), P(v), P(0.45), 0, Math.PI * 2); g.fill(); }
+      if (clear(u, v, 1)) { g.lineTo(P(u), P(v)); g.stroke(); g.fillStyle = "rgba(200,212,220,0.2)"; g.beginPath(); g.arc(P(u), P(v), P(0.5), 0, Math.PI * 2); g.fill(); }
     }
     // Small surface-mounted parts in the open areas
     for (let i = 0; i < 900; i++) {
@@ -227,7 +227,7 @@ function grooveArt() {
 /** The chipset heatsink's top: dark brushed metal with the maker's diagonal bands. */
 function chipsetArt() {
   return canvasTex("chipset-body", 512, 460, (g, w, h) => {
-    g.fillStyle = "#3a3d42"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#4e5259"; g.fillRect(0, 0, w, h);
     const r = rng(9);
     for (let i = 0; i < 600; i++) { const v = 110 + r() * 80; g.fillStyle = `rgba(${v},${v},${v},${r() * 0.1})`; g.fillRect(0, r() * h, w, 1); }
     g.fillStyle = "#222428";
@@ -388,13 +388,13 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
     const mats: THREE.Material[] = [];
     const M = (c: THREE.ColorRepresentation, op?: MatOpts) => { const m = kit.M(c, op); mats.push(m); return m; };
     const node: BoardNode = { item: it, group: g, mats, pins: null, pinAt: [], top: 0.05 };
-    const black = () => M("#141517", { rough: 0.6 });
+    const black = () => M("#33363b", { rough: 0.5 });
     switch (it.kind) {
       case "io": {
         // The shroud over the rear ports: a chamfered gunmetal body, a satin plate with the board's name on top
         const slant = Math.min(0.12, H * 0.2);
         const shape = pts([[-W / 2, -H / 2], [W / 2, -H / 2 + slant], [W / 2, H / 2], [-W / 2, H / 2]]);
-        const cover = new THREE.Mesh(chamferSlab(shape, 0.3, 0.022), M("#2c2e32", { rough: 0.6 }));
+        const cover = new THREE.Mesh(chamferSlab(shape, 0.3, 0.022), M("#3e4147", { rough: 0.6 }));
         cover.castShadow = true;
         g.add(cover);
         const px0 = -W / 2 + 0.03, px1 = W / 2 - 0.022, py0 = -H / 2 + slant * 0.9, py1 = H / 2 - 0.035;
@@ -424,9 +424,9 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         // A power stage heatsink: a fin comb over a chamfered base, a faceted cover along the board's edge, a trim strip
         // and two screws. Built lying along X with its cover toward +Y, then turned for the one beside the ports.
         const along = W >= H, L = along ? W : H, T = along ? H : W;
-        const body = M("#2e3136", { rough: 0.6 });
+        const body = M("#4b4f56", { rough: 0.6 });
         const grooves = grooveArt();
-        const cap = M("#767b83", { rough: 0.6, map: grooves, bump: grooves, bumpScale: 2 });
+        const cap = M("#a4a9b1", { rough: 0.6, map: grooves, bump: grooves, bumpScale: 2 });
         const trim = satin(M("#9a9fa6", { metal: true, rough: 0.55 }));
         const b = new Batch(), turn = along ? null : new THREE.Matrix4().makeRotationZ(Math.PI / 2);
         const put = (geo: THREE.BufferGeometry, mat: THREE.Material) => b.add(turn ? geo.applyMatrix4(turn) : geo, mat);

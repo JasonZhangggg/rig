@@ -4,17 +4,14 @@
 .safety-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .safety-age { font-size: 13px; }
 /* Sleep and wake's rows: what was found, then what it means under it. */
-.safety-meta { display: grid; gap: 2px; }
-.safety-meta > span:first-child { color: var(--text); }
-.safety-why { color: var(--text-3); }
 .safety { gap: 28px; }
 .safety .mt-h { margin-bottom: 12px; }
 :is(.safety-do, .safety-tiles, .safety-running) { list-style: none; margin: 0; padding: 0; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.safety-do > li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 71px; box-sizing: border-box; padding: 12px 16px 12px 20px; }
+.safety-do > li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 60px; box-sizing: border-box; padding: 10px 16px 10px 20px; }
 .safety-do > li + li { border-top: 1px solid var(--hair); }
-.safety-do-what { display: grid; gap: 2px; min-width: 0; }
-.safety-do-what b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-.safety-do-what span { max-width: 80ch; color: var(--text-2); font-size: 14px; }
+.safety-do-what { display: grid; gap: 1px; min-width: 0; }
+.safety-do-what b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.safety-do-what span { max-width: 80ch; color: var(--text-2); font-size: 13px; }
 [data-bad] > .safety-do-what b { color: var(--red-text); }
 /* The whole row is its button's: the words can be pressed as well. */
 .safety-do .btn { flex: none; }
@@ -114,7 +111,7 @@
 .wu-past { grid-template-columns: minmax(0, 1fr) auto; }
 :is(.wu-item, .wu-past) + :is(.wu-item, .wu-past) { border-top: 1px solid var(--hair); }
 .wu-tick, .wu-tick-gap { width: 16px; height: 16px; margin: 3px 0 0; }
-.wu-tick { accent-color: var(--text); cursor: pointer; }
+.wu-tick { accent-color: var(--accent); cursor: pointer; }
 .wu-main { display: grid; justify-items: start; gap: 3px; min-width: 0; }
 .wu-title { font-weight: 500; overflow-wrap: anywhere; }
 .wu-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -197,18 +194,10 @@
 .rp-note { margin: 8px 0 0; font-size: 13px; }
 
 /* ---------- Likely cause of a blue screen (Logs) ---------- */
-.cz { display: grid; gap: 4px; margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--look-bg); }
-.cz.is-reading, .cz.is-windows { background: var(--card-well); }
-.cz.is-reading { min-height: 69px; box-sizing: border-box; }
-.cz-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font-size: 13px; }
-.cz-head span:first-child { color: var(--text-3); font-size: 12px; font-weight: 500; }
-.cz-head b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.cz-facts { display: flex; flex-wrap: wrap; gap: 2px 12px; list-style: none; margin: 0; padding: 0; color: var(--text-2); font-size: 12px; }
-.cz-facts li + li::before { content: "·"; margin-right: 12px; color: var(--text-3); }
-.cz-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.cz-meta { color: var(--text); }
-.cz-meta b { font-weight: 600; }
+.cz { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: 13px; }
+.cz > p { color: var(--text-2); }
+.cz > p:first-child { display: grid; gap: 2px; }
+.cz b { color: var(--text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.cz .f-link { justify-self: start; margin-top: 4px; }
 /* The driver a dump points at, on the Drivers tab. */
 .drv-dumps { margin: 0 0 6px; font-size: 13px; color: var(--text); }
-.lv-page > .cz { margin: 0 0 14px; max-width: 760px; }
-.cz-off { margin: 0 0 14px; font-size: 13px; }

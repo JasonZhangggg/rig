@@ -25,9 +25,9 @@ export function MemoryTest() {
     return () => { live = false; };
   }, [client, pc.id]);
   useEffect(read, [read]);
-  if (!events) return null;
-  const last = lastMemoryTest(events);
-  const crashes = memoryCrashes(events, Date.now());
+  // Its place is held while Windows' log is read, so what's under it doesn't move.
+  const last = lastMemoryTest(events ?? []);
+  const crashes = memoryCrashes(events ?? [], Date.now());
   const chip = last && memoryTestChip(last);
   const failed = last?.verdict === "failed";
   // The test leads only when something points at memory: recent memory crashes, or a test that found errors.
@@ -40,7 +40,7 @@ export function MemoryTest() {
         <h3 id="gm-memtest-h" className="bu-h">Memory test</h3>
         {set ? <span className="chip info">Set for the next restart</span>
           : chip ? <span className={chip.tone === "ok" ? "chip ok" : "chip bad"}>{chip.text}</span>
-          : <span className="chip info">Not tested yet</span>}
+          : <span className="chip info">{events ? "Not tested yet" : "Checking…"}</span>}
       </div>
       <p className="bu-note">
         {set ? "Windows' memory test runs the next time you restart, before Windows starts. It takes 15 to 30 minutes."

@@ -53,6 +53,23 @@ it("brings Rig's question to another page, counts it on Ask, and carries on from
   expect(await screen.findByText(/Switched "Night light" in Settings, Off to On/)).toBeTruthy();
 }, 40_000);
 
+it("comes into a sheet that's open, where it can be answered, and back to the corner when the sheet closes", async () => {
+  const { box } = await start();
+  ask(box, "Turn on night light");
+  await screen.findByRole("region", { name: "Let Rig look at Settings?" }, LONG);
+  await go("safety");
+  fireEvent.click(await screen.findByRole("button", { name: /^Virus protection/ }, LONG));
+  const sheet = await screen.findByRole("dialog");
+  // Behind the sheet it took no press; in it, it does.
+  expect(sheet.contains(corner())).toBe(true);
+  expect(corner()!.closest("[inert]")).toBeNull();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Allow" }));
+  expect(await within(sheet).findByRole("region", { name: "Change a switch in Settings" }, LONG)).toBeTruthy();
+  fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(corner()).not.toBeNull();
+}, 40_000);
+
 it("Stop from another page stops Rig and the answer", async () => {
   const { box } = await start();
   ask(box, "Turn on night light");

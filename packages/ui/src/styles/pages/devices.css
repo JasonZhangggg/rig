@@ -21,16 +21,26 @@ button:is(.dv-line, .dv-find) { cursor: pointer; }
 .dv-state { flex: none; max-width: 60%; overflow: hidden; color: var(--text-3); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .dv-more { flex: none; width: 14px; height: 14px; margin-right: -4px; fill: none; stroke: var(--text-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
 .dv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); }
+.dv-dot.is-bad { background: var(--red); }
 .dv-all .dv-name, .dv-old .dv-name { color: var(--text-2); font-weight: 400; }
 .dv-none { margin: 0; padding: 6px 10px; color: var(--text-3); font-size: 13px; }
 .dv-card .read-failed { padding-inline: 10px; }
 .dv-card .read-failed .btn { margin-left: calc(-1 * var(--hang)); }
-.dv-finds { padding: 6px 8px; }
+/* What to do on a page, as one card with no name over it (Devices, Sleep and wake, Events): the same rows as Safety's
+   and list.css's, with their hairlines out to the card's edges. */
+.dv-card.todo-card { padding: 0; overflow: hidden; }
+.dv-card.todo-card .dv-find { min-height: 60px; padding: 10px 14px 10px 20px; border-radius: 0; }
+.dv-card.todo-card .dv-find:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.dv-card.todo-card .dv-found li + li::before { right: 0; left: 0; }
+.dv-card.todo-card .dv-found li > .btn { margin-right: 16px; }
+.dv-card.todo-card .dv-found li > .btn:not(.primary) { margin-right: calc(16px - var(--hang, 11px)); }
+.dv-card.todo-card .dv-cap { padding: 12px 20px 0; }
+.dv-card.todo-card .or-card { padding: 4px 20px 16px; }
 .dv-found li { display: flex; align-items: center; gap: 8px; }
 .dv-found li > .btn { flex: none; margin-right: 8px; }
 .dv-find { flex: 1; min-width: 0; gap: 12px; min-height: 56px; padding-block: 6px; }
 .dv-find-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13px; color: var(--text-2); text-wrap: pretty; }
-.dv-find-text b { color: var(--text); font: var(--t-title); }
+.dv-find-text b { color: var(--text); font: var(--t-title); font-weight: 600; }
 .dv-cap { margin: 0; padding: 12px 10px 0; border-top: 1px solid var(--hair); color: var(--text-3); font: var(--t-cap); }
 /* Drivers go in two columns, so their list is half as tall. */
 .is-wide > .dv-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
@@ -41,6 +51,15 @@ button:is(.dv-line, .dv-find) { cursor: pointer; }
 .dv-foot svg, .detail-foot .btn svg { width: 16px; height: 16px; }
 .dv-card > i { display: flex; }
 .dv-card .ph-line { --w: 62%; }
+/* The same card on the other pages (components/OpenRows.tsx): a name, its rows, and what's open under one. */
+.or-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding-right: 10px; font-size: 13px; }
+.or-head .btn:not(.primary) { margin-right: calc(-1 * var(--hang, 11px)); }
+.rows-card .dv-found li { flex-wrap: wrap; }
+.rows-card .dv-found li > .dv-find { flex: 1 1 0; }
+/* Names line up whether or not a row leads with a dot, and a button's words end where the arrows do. */
+.rows-card .dv-found:has(.dv-dot) .dv-find:not(:has(.dv-dot))::before { content: ""; flex: none; width: 8px; }
+.rows-card .dv-found li > .btn:not(.primary) { margin-right: calc(10px - var(--hang, 11px)); }
+.or-card { flex: 1 0 100%; min-width: 0; padding: 4px 10px 14px; }
 @container page (max-width: 760px) { .dv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container page (max-width: 520px) {
   .dv-grid { grid-template-columns: minmax(0, 1fr); }
@@ -50,7 +69,21 @@ button:is(.dv-line, .dv-find) { cursor: pointer; }
   .dv-found li:has(> .btn) .dv-find { flex-basis: 100%; }
   .dv-found li > .btn { margin-left: 30px; }
   .dv-found li > .btn:not(.primary) { margin-left: calc(30px - var(--hang)); }
+  /* With no dot over it, a button starts under the words. */
+  .rows-card .dv-found:not(:has(.dv-dot)) li > .btn { margin-left: 10px; }
+  .rows-card .dv-found:not(:has(.dv-dot)) li > .btn:not(.primary) { margin-left: calc(10px - var(--hang, 11px)); }
+  .rows-card .dv-found li:has(> .btn) > .dv-find { flex-basis: 100%; }
+  /* A value goes under its words, which keep the card's width. */
+  .rows-card div.dv-find:has(.dv-state) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .rows-card .dv-found:has(.dv-dot) div.dv-find:has(.dv-state) { grid-template-columns: 8px minmax(0, 1fr); column-gap: 12px; }
+  .rows-card .dv-found:has(.dv-dot) div.dv-find .dv-state { grid-column: 2; }
+  .rows-card div.dv-find .dv-state { max-width: none; white-space: normal; }
   .dv-cap + .dv-found li > .btn:not(.primary) { margin-left: calc(10px - var(--hang)); }
+  .dv-card.todo-card .dv-find { padding-left: 16px; }
+  .dv-card.todo-card .dv-found:not(:has(.dv-dot)) li > .btn { margin-left: 16px; }
+  .dv-card.todo-card .dv-found:not(:has(.dv-dot)) li > .btn:not(.primary) { margin-left: calc(16px - var(--hang, 11px)); }
+  .dv-card.todo-card .dv-found:has(.dv-dot) li > .btn { margin-left: 36px; }
+  .dv-card.todo-card .dv-found:has(.dv-dot) li > .btn:not(.primary) { margin-left: calc(36px - var(--hang, 11px)); }
 }
 
 /* A side sheet's parts: what's wrong, what to try, and the things to do, each with its card under it. */

@@ -5,6 +5,7 @@ import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm, useTween } from "../../components/common";
 import { lastOnly } from "../../heatWords";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
+import { useBackedUpElsewhere } from "../safety/useSafety";
 import { alertRows, bySeverity, FINDING, dustIssue, issueAction, issueGo, openFreeSpace, partIcon, shortModel, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit, useLeads } from "./parts";
@@ -45,8 +46,10 @@ export function useHomeIssues() {
   const off = useAlertKindsOff();
   const alerts = shownAlerts(pc.alerts, off);
   const dust = dustIssue(pc);
+  // Said on Safety: something Rig can't see keeps a copy.
+  const [backedUp] = useBackedUpElsewhere(pc.id);
   const covered = coveredIssues(alerts);
-  const found = (dust ? [...(pc.issues ?? []), dust] : pc.issues ?? []).filter((i) => !covered.has(i.id) && !(alerts.length && i.severity === "ok"));
+  const found = (dust ? [...(pc.issues ?? []), dust] : pc.issues ?? []).filter((i) => !covered.has(i.id) && !(backedUp && i.id === "no-backup") && !(alerts.length && i.severity === "ok"));
   const every = bySeverity([...alertRows(alerts, pc.issues), ...found]);
   // What was marked done stays off Home, its pins and its counts while it's still found.
   const done = useDone(pc.id);
@@ -329,7 +332,6 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
   const rest = issues.length - fits;
   return (
     <section className="f-todo" data-style={style}>
-      {/* The checkup link sits on the title's line, so the rows below get all the tile's height and none goes to a footer. */}
       <div className="f-todo-head">
         <h2>Things to look at</h2>
         {/* The count says what it counts, so one thing to fix over three rows doesn't read as a mistake. */}
@@ -339,7 +341,6 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
             {issues.length > open.length && <span>{issues.length - open.length} worth knowing</span>}
           </span>
         )}
-        {on(opts, "foot") && <button type="button" className="f-link f-todo-check" onClick={() => go("safety")}>Run a checkup<Go /></button>}
       </div>
       {issues.length > 0 ? (
         <ul className="f-todo-list" ref={list}>
@@ -364,6 +365,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
       ) : (
         <div className="f-todo-empty"><i className="f-todo-ico"><Status sev="ok" /></i><p>Nothing to look at. Rig keeps watching while you use {pc.name}.</p></div>
       )}
+      {on(opts, "foot") && <button type="button" className="f-link f-todo-check" onClick={() => go("safety")}>Check safety<Go /></button>}
       {/* A few questions close the tile, so the next step after reading the list is one press away. */}
       {asks && on(opts, "asks") && style !== "compact" && (
         <div className="f-todo-asks" role="group" aria-labelledby="f-todo-asks">
