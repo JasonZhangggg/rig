@@ -81,12 +81,9 @@ export function LedeBlock({ children, facts, factsLabel, className }: { children
 /** A figure with a unit: "47°C", "2.6 TB", "6%", "12 h", "751 rpm". A bare number like a model's "4070" isn't one. */
 const MEASURE = /(\d[\d,]*(?:\.\d+)?\s?(?:°C|°F|°|%|TB|GB|MB|rpm|GHz|MHz|MT\/s|W|h|min|yr)(?![\w]))/;
 
-/**
- * A plain sentence with each measured figure in it set as a number. With `bare`, counts set off by "about" are too
- * ("Room for about 4 more big games").
- */
-export function numbered(text: string, opts: { tone?: Tone | false | null; bare?: boolean } = {}): ReactNode {
-  const re = opts.bare ? new RegExp(`${MEASURE.source}|(?<=about )(\\d+)`, "g") : new RegExp(MEASURE.source, "g");
+/** A plain sentence with each measured figure in it set as a number. */
+export function numbered(text: string, opts: { tone?: Tone | false | null } = {}): ReactNode {
+  const re = new RegExp(MEASURE.source, "g");
   const out: ReactNode[] = [];
   let last = 0;
   for (const m of text.matchAll(re)) {

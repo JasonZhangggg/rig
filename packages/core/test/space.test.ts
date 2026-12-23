@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPC, driveMaps, roomWords, spaceText, type Disk, type Volume } from "../src";
+import { buildPC, driveMaps, spaceText, type Disk, type Volume } from "../src";
 import { fixtures } from "../src/demo";
 
 // A drive sold as 2 TB holds 2,000,000,000,000 bytes. Windows counts 1024³ bytes to a gigabyte, so File Explorer
@@ -25,7 +25,6 @@ describe("drive space, the way File Explorer shows it", () => {
 
   it("writes small amounts of free space to a tenth, so a nearly full drive doesn't read as 1 GB", () => {
     expect(spaceText(0.6)).toBe("0.6 GB");
-    expect(roomWords({ count: 0, freeGb: 0.6, spareGb: 0.6, big: true, ref: { name: "Cyberpunk 2077", gb: 70 } }).detail).toMatch(/^0\.6 GB free/);
   });
 
   it("switches to terabytes where Windows does, with no four-digit gigabytes", () => {
