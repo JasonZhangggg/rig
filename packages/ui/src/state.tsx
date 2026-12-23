@@ -210,11 +210,8 @@ const browserChats = (): ChatStore => kvChats({
   set: async (k, v) => { if (v == null) storage.remove(`rig.${k}`); else localStorage.setItem(`rig.${k}`, JSON.stringify(v)); },
 });
 
-/** The list of changes read again after something was done: a change on the PC, unless the list says the same as before. */
-const withChanges = (d: Data, changes: Change[]): Data => {
-  const same = d.changesRead === "read" && changes.length === d.changes.length && changes.every((c, i) => c.id === d.changes[i].id && c.status === d.changes[i].status);
-  return { ...d, changes, changesRead: "read", changed: d.changed + (same ? 0 : 1) };
-};
+/** The list of changes, read again after something was done. It isn't compared with the last one: a client may hand back the same objects, changed. */
+const withChanges = (d: Data, changes: Change[]): Data => ({ ...d, changes, changesRead: "read", changed: d.changed + 1 });
 
 /**
  * What you've seen of one PC's changes, kept on this device: the newest change there was when you last opened Changes,
