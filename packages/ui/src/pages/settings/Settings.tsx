@@ -18,8 +18,8 @@ export function useOpenSection(): SettingsSectionDef {
 
 /**
  * Settings shows one section at a time, picked in the sidebar, which turns into the list of sections while Settings is
- * open. On a phone that list is behind the menu, so a picker over the section goes to the others. Each section is a
- * step of its own, as My PC's tabs are.
+ * open. On a phone that list is behind the menu, so a picker over the section goes to the others. Going from
+ * one section to another isn't a step, so Back leaves Settings in one go.
  */
 export function Settings() {
   const word = useMachineWord();

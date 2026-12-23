@@ -43,12 +43,12 @@ export function KeyboardMouse() {
   const switchPrimary = slips && !waiting.length;
   return (
     <div className={from.state === "reading" ? "km is-reading" : "km"} aria-busy={from.checking}>
-      {from.state === "reading" && <Loading className="km-line">Reading your keyboards and pointer…</Loading>}
-      <ReadFailed read={from} what="your keyboards and pointer" className="callout warn" />
-      {r && (
-        <>
-          <PageSection id="km-keys" title="Keyboards">
-            <div className="km-card">
+      <PageSection id="km-keys" title="Keyboards">
+        <div className="km-card">
+          {from.state === "reading" && <Loading className="km-line">Reading your keyboards and pointer…</Loading>}
+          <ReadFailed read={from} what="your keyboards and pointer" />
+          {r && (
+            <>
               <ul className="km-chips" aria-label="Keyboards Windows switches between">
                 {r.keyboards.map((k) => (
                   <li key={k.id} className="km-chip">
@@ -75,9 +75,12 @@ export function KeyboardMouse() {
                     : <button type="button" className="btn sm" onClick={() => setOpen({ step: step({ name: "input", set: "hotkey", key: "altShift" }), title: "Let Left Alt + Shift switch keyboards", sub: "Windows' own way to switch keyboards from the keys." })}>Use Left Alt + Shift…</button>}
                 </div>
               )}
-            </div>
-          </PageSection>
-
+            </>
+          )}
+        </div>
+      </PageSection>
+      {r && (
+        <>
           <PageSection id="km-point" title="Pointer and keys">
             <div className="km-card km-sliders">
               <Slider {...slide("Pointer speed")} min={1} max={20} now={r.pointerSpeed} words={(v) => `${v} of 20`} usual={POINTER_DEFAULT}

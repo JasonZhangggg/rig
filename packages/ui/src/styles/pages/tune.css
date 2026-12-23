@@ -14,7 +14,7 @@
 .tn-plans > li > .btn { margin-right: -11px; }
 .tn-plans > li > div { flex-basis: 100%; }
 /* On a phone a row's buttons are a full finger tall. */
-@media (max-width: 760px) { .tn-page .pl-act .btn.sm { min-height: 44px; } }
+@media (max-width: 760px) { .tn-page .lr-act .btn.sm { min-height: 44px; } }
 
 /* ---------- Windows settings ----------
    A search, a tile for each group and the changes made together; a group is one card of rows (list.css). */

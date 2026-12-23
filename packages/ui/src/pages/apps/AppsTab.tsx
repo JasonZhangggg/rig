@@ -77,7 +77,7 @@ export const AppsTab = memo(function AppsTab() {
           <h2 id="ap-h" className="mt-h">Rig couldn't read your apps and setup</h2>
           <ReadFailed read={{ ...apps, checking: apps.checking || dev.checking, again: () => { apps.again(); dev.again(); } }} what="them" said />
         </section>
-        {!hold && <More dev={dev} read={null} can={can} onOpen={setOpen} />}
+        {!hold && <More said dev={dev} read={null} can={can} onOpen={setOpen} />}
         {open === "access" && <DevSheet id="access" read={null} can={can} onClose={() => setOpen(null)} />}
       </div>
     );
@@ -90,7 +90,7 @@ export const AppsTab = memo(function AppsTab() {
       {devRead && <RestartToFinish read={devRead} can={can} />}
       <More dev={dev} read={devRead} can={can} onOpen={setOpen} />
       {devReply?.kind === "unsupported" ? <p className="muted ap-line">Update Rig to see WSL, Windows features and your PATH. Settings, Updates has the newest version.</p>
-        : <ReadFailed read={dev} what="WSL, Windows features and your PATH" />}
+        : null}
       {isDev(open) && <DevSheet key={open} id={open} read={devRead} can={can} onClose={() => setOpen(null)} />}
     </div>
   );
@@ -102,7 +102,7 @@ const DEV = { wsl: "Linux (WSL)", features: "Windows features", path: "Your PATH
 type DevId = keyof typeof DEV;
 const isDev = (id: string | null): id is DevId => !!id && id in DEV;
 
-function More({ dev, read, can, onOpen }: { dev: Read<DevSetupReply>; read: DevSetupRead | null; can: boolean; onOpen: (id: DevId) => void }) {
+function More({ said, dev, read, can, onOpen }: { /** That it couldn't be read is said over it already. */ said?: boolean; dev: Read<DevSetupReply>; read: DevSetupRead | null; can: boolean; onOpen: (id: DevId) => void }) {
   const none = dev.state === "reading" ? "Reading…" : "Not read";
   const on = read?.features?.filter((f) => f.state === "on" || f.state === "onAfterRestart").length ?? 0;
   const restart = read?.features?.some((f) => featureRestarts(f.state)) ?? false;
@@ -116,6 +116,7 @@ function More({ dev, read, can, onOpen }: { dev: Read<DevSetupReply>; read: DevS
         tile("path", !read?.path ? none : `${folders} folder${folders === 1 ? "" : "s"}${missing ? `, ${missing} not there` : ""}`),
         ...(can ? [tile("access", "Get back into it")] : []),
       ]} />
+      {!said && <ReadFailed read={dev} what="WSL, Windows features and your PATH" className="ap-dev-failed" />}
     </PageSection>
   );
 }
@@ -148,7 +149,7 @@ function RestartToFinish({ read, can }: { read: DevSetupRead; can: boolean }) {
     <section className="ap-restart" aria-label="Restart to finish">
       {restart.length > 0 && (
         <div className="ap-restart-row" role="status">
-          <span className="pl-what"><b>Restart to finish</b><span>{restart.map((f) => `${FEATURES[f.id].name} turns ${f.state === "onAfterRestart" ? "on" : "off"}`).join(", ")}. Rig never restarts your PC by itself.</span></span>
+          <span className="lr-what"><b>Restart to finish</b><span>{restart.map((f) => `${FEATURES[f.id].name} turns ${f.state === "onAfterRestart" ? "on" : "off"}`).join(", ")}. Rig never restarts your PC by itself.</span></span>
           {can && <OpenButton id="ap-restart-card" open={!!open} onToggle={() => toggle("restart", { kind: "command", cmd: RESTART }, { title: "Restart this PC" })}>Restart now…</OpenButton>}
         </div>
       )}
@@ -254,11 +255,11 @@ function AppUpdates({ from, read, can }: { from: Read<AppUpdatesReply>; read: Ap
   const others = apps.length - ready.length;
   return (
     <section className="ap-updates" data-waited={waited.current || undefined} aria-labelledby="ap-updates-h">
-      <div className="pl-top">
+      <div className="lr-top">
         <h2 id="ap-updates-h" className="mt-h">{from.state === "reading" ? "Checking your apps for updates…" : from.state === "failed" ? "Rig couldn't check your apps for updates" : !read ? "App updates" : ready.length ? `${ready.length} app${ready.length === 1 ? "" : "s"} to update` : others ? "Nothing Rig can update" : "Your apps are up to date"}</h2>
         {read && <CheckAgain read={from} onPress={() => { setPicked(null); close(); }} />}
       </div>
-      {(from.state === "reading" || big.length > 0) && <p className="pl-line" role={from.state === "reading" ? "status" : undefined}>{big.length > 0 ? `${big.length === 1 ? "1 is a big jump, so it isn't" : `${big.length} are big jumps, so they aren't`} ticked. The app may look or work differently after.` : "Windows' App Installer is asking each app's maker. It can take a minute."}</p>}
+      {(from.state === "reading" || big.length > 0) && <p className="lr-line" role={from.state === "reading" ? "status" : undefined}>{big.length > 0 ? `${big.length === 1 ? "1 is a big jump, so it isn't" : `${big.length} are big jumps, so they aren't`} ticked. The app may look or work differently after.` : "Windows' App Installer is asking each app's maker. It can take a minute."}</p>}
       {from.state === "reading" && <div className="ap-list ap-room" aria-hidden="true">{Array.from({ length: FIRST }, (_, i) => <i key={i} className="ph-line" />)}</div>}
       <ReadFailed read={from} what="the app updates" said />
       {from.state === "read" && from.value.kind === "unsupported" && <p className="muted ap-line">Update Rig to see app updates here. Settings, Updates has the newest version.</p>}
@@ -355,7 +356,7 @@ function Features({ read, can }: { read: DevSetupRead; can: boolean }) {
             const key = `feature:${id}`;
             return (
               <li key={id} className="ap-feat" data-state={state}>
-                <span className="pl-what">
+                <span className="lr-what">
                   <b>{info.name}</b>
                   <span>{info.does}{info.caution && !on ? ` ${info.caution}` : ""}</span>
                   {info.virtualization && virtOff && !on && <span className="ap-feat-note">Needs virtualization, which is off in the BIOS. The BIOS tab shows where it is.</span>}
@@ -401,7 +402,7 @@ function Wsl({ read, can }: { read: DevSetupRead; can: boolean }) {
               {w.distros.map((d) => {
                 return (
                   <li key={d.name} className="ap-distro">
-                    <span className="pl-what">
+                    <span className="lr-what">
                       <b>{d.name}</b><span>{d.default ? "The default. " : ""}{d.state}, WSL {d.version}</span>
                     </span>
                     {can && (

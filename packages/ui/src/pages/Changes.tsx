@@ -85,13 +85,13 @@ export function Changes() {
         {!any && (read.state === "read" ? <NoChanges quiet={fixes.length > 0} /> : read.state === "reading" ? <Loading>Reading the changes…</Loading>
           : <section aria-label="Recent changes"><ReadFailed read={read} what="the changes" /></section>)}
         {any && (
-          <section ref={logRef} className="pl-sec ch-log" aria-labelledby="ch-log-h">
-            <div className="pl-top">
+          <section ref={logRef} className="lr-sec ch-log" aria-labelledby="ch-log-h">
+            <div className="lr-top">
               <h2 id="ch-log-h" className="mt-h">{filter === "applied" ? "Applied" : filter === "undone" ? "Undone" : "Recent changes"}</h2>
               {/* A short list needs no filter. */}
               {data.changes.length >= FILTER_AT && <Counts changes={data.changes} filter={filter} onFilter={(f) => { setFilter(f); setAll(false); }} />}
             </div>
-            <PageRows label="Changes">{shown.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id)} check={checks.get(c.id)} onOpen={() => setOpen(c.id)} />)}</PageRows>
+            <PageRows label="Changes">{shown.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id) || c.id === cited} check={checks.get(c.id)} onOpen={() => setOpen(c.id)} />)}</PageRows>
             {sorted.length > FIRST && (
               <button type="button" className="f-link list-all ch-all" aria-expanded={all}
                 onClick={() => { setAll(!all); if (all && logRef.current && logRef.current.getBoundingClientRect().top < 0) logRef.current.scrollIntoView({ block: "start" }); }}>
@@ -121,8 +121,8 @@ function useBackFromSheet() {
     const a = document.activeElement;
     if (a && a !== document.body && a.tagName !== "MAIN") return;
     const page = document.querySelector(".ch-page");
-    const back = [...(page?.querySelectorAll<HTMLButtonElement>(".pl-act .btn") ?? [])].find((b) => b.getAttribute("aria-label") === `Review: ${title}`)
-      ?? page?.querySelector<HTMLButtonElement>(".ch-log .pl-act .btn[aria-label^='Undo: ']");
+    const back = [...(page?.querySelectorAll<HTMLButtonElement>(".lr-act .btn") ?? [])].find((b) => b.getAttribute("aria-label") === `Review: ${title}`)
+      ?? page?.querySelector<HTMLButtonElement>(".ch-log .lr-act .btn[aria-label^='Undo: ']");
     back?.focus({ preventScroll: true });
   }, [reviewing]);
   return opened;

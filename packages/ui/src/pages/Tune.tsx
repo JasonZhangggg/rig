@@ -97,9 +97,9 @@ function Kept({ kept, gb, onOpen }: { kept: KeptTune[]; gb?: number; onOpen: (id
     <PageSection id="tn-kept-h" title="Kept, and what it gained">
       <PageRows label="Kept, and what it gained">
         {kept.length ? kept.map((k) => <PageRow key={k.change.id} title={k.change.title} line={<Gained k={k} gb={gb} />} wrap look={k.verdict === "heavier"} onOpen={() => onOpen(k.change.id)} action={<UndoIt k={k} />} />)
-          : read.state === "reading" ? <li className="pl-say"><Loading>Reading what you've changed…</Loading></li>
-          : read.state === "failed" ? <li className="pl-say"><ReadFailed read={read} what="the changes" /></li>
-          : <li className="pl-say">Nothing yet. After a change above, Rig compares the week before it with the time since, and says here what your {word} gained.</li>}
+          : read.state === "reading" ? <li className="lr-say"><Loading>Reading what you've changed…</Loading></li>
+          : read.state === "failed" ? <li className="lr-say"><ReadFailed read={read} what="the changes" /></li>
+          : <li className="lr-say">Nothing yet. After a change above, Rig compares the week before it with the time since, and says here what your {word} gained.</li>}
       </PageRows>
     </PageSection>
   );
@@ -151,14 +151,14 @@ function PowerPlans({ plans, tower, onClose }: { plans: PowerPlanRow[]; tower: b
       <ul className="tn-plans">
         {plans.map((p) => (
           <li key={p.guid}>
-            <span className="pl-what"><b>{p.name}</b>{p.hint && <span>{p.hint}</span>}</span>
-            {p.active ? <span className="pl-end">In use</span>
+            <span className="lr-what"><b>{p.name}</b>{p.hint && <span>{p.hint}</span>}</span>
+            {p.active ? <span className="lr-end">In use</span>
               : <button className="btn sm" type="button" aria-label={`Switch to ${p.name}`} aria-disabled={reading === p.guid || undefined} onClick={() => reading == null && pick(p)}>{reading === p.guid ? "Reading settings…" : "Switch…"}</button>}
           </li>
         ))}
         {offerUltimate && (
           <li>
-            <span className="pl-what"><b>{ultimate.title}</b><span>Hidden in Windows. {ultimate.caution}</span></span>
+            <span className="lr-what"><b>{ultimate.title}</b><span>Hidden in Windows. {ultimate.caution}</span></span>
             <OpenButton id="tn-plan" open={adding} label={`Add the ${ultimate.title}`} onToggle={() => setAdding(!adding)}>Add…</OpenButton>
             {adding && <OpenCard id="tn-plan"><RecipeCard step={ULTIMATE} title={`Add the ${ultimate.title}`} why="You chose to add this plan on Tune." onClose={() => setAdding(false)} /></OpenCard>}
           </li>

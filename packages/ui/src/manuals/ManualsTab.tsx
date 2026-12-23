@@ -104,8 +104,8 @@ function Drivers() {
           const newer = !!r.latest && r.latest !== r.installed;
           return <PageRow key={r.id} title={r.name} line={about(r).line} wrap={r.basic} look={newer || r.basic} end={r.basic ? "Install it" : newer ? `${r.latest} is out` : undefined} onOpen={() => setOpen(r.id)} />;
         })}
-        {load.state === "reading" && <li className="pl-say"><Loading>Reading the sound, network and chipset drivers…</Loading></li>}
-        {load.state === "failed" && <li className="pl-say"><ReadFailed read={from} what="the sound, network and chipset drivers" /></li>}
+        {load.state === "reading" && <li className="lr-say"><Loading>Reading the sound, network and chipset drivers…</Loading></li>}
+        {load.state === "failed" && <li className="lr-say"><ReadFailed read={from} what="the sound, network and chipset drivers" /></li>}
       </PageRows>
       {shown && <DriverSheet r={shown} onClose={() => setOpen(null)} />}
     </PageSection>

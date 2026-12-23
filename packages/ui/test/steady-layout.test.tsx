@@ -47,7 +47,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); DemoClient.pace = pace; });
 
 describe("A page beside Ask", () => {
   it("folds Keyboard and mouse's rows, so their buttons stay on the page, and keeps them on one line where there's room", async () => {
-    await open("windows");
+    await open("windows/input");
     const slider = (await screen.findByRole("slider", { name: "Pointer speed" })).closest(".km-row")!;
     expect(computed(slider, "grid-template-columns", wide)).toMatch(/260px/);
     expect(computed(slider, "grid-template-columns", besideAsk)).toBe("minmax(0, 1fr) auto");
@@ -125,11 +125,12 @@ describe("Back", () => {
     await open("windows");
     fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "dark" } });
     await go("changes");
-    const details = (await screen.findAllByRole("button", { name: /^Details: / }))[0], name = details.getAttribute("aria-label")!;
-    fireEvent.click(details);
+    fireEvent.click((await screen.findByText("Widgets off", { selector: ".lr-row b" })).closest("button")!);
     await go("logs");
     await back("#changes");
-    await waitFor(() => expect(screen.getAllByRole("button", { name })[0].getAttribute("aria-expanded")).toBe("true"));
+    expect(await screen.findByRole("dialog", { name: "Widgets off" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await back("#windows");
     expect((await screen.findByRole("searchbox") as HTMLInputElement).value).toBe("dark");
     await go("logs");
@@ -141,7 +142,7 @@ describe("Back", () => {
     await open("changes");
     await screen.findByRole("heading", { level: 1, name: "Changes" });
     await go("tune");
-    fireEvent.click(await screen.findByRole("button", { name: "Choose apps…" }));
+    fireEvent.click((await screen.findByText("Startup apps", { selector: ".lr-row b" })).closest("button")!);
     await screen.findByRole("dialog", { name: /Startup apps|start with Windows/i });
     expect(await back("#changes")).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -154,7 +155,7 @@ describe("Back", () => {
     await open("games");
     await screen.findByRole("list", { name: "Games" });
     await go("tune");
-    fireEvent.click(await screen.findByRole("button", { name: "Choose apps…" }));
+    fireEvent.click((await screen.findByText("Startup apps", { selector: ".lr-row b" })).closest("button")!);
     await screen.findByRole("dialog");
     await act(async () => { history.back(); await new Promise((r) => setTimeout(r, 30)); });
     expect(location.hash).toBe("#games");

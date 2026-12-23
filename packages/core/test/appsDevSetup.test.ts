@@ -36,8 +36,16 @@ describe("updating apps on one card", () => {
     const r = cleanAppUpdates({ apps: [{ id: "Git.Git", name: "Git\u0007", version: "2.47.0", available: "2.47.1", source: "winget" }, { id: "x", source: "choco", version: "1", available: "2" }, { id: "Git.Git", source: "winget", version: "1", available: "2" }], skipped: ["Battle.net"] }, 5);
     expect(r).toEqual({ kind: "done", read: { at: 5, apps: [{ id: "Git.Git", name: "Git", version: "2.47.0", available: "2.47.1", source: "winget" }], skipped: ["Battle.net"] } });
     expect(cleanAppUpdates({ error: "x", missing: true }, 0)).toMatchObject({ kind: "failed", message: expect.stringMatching(/App Installer/) });
-    expect(appsHead({ at: 0, apps: [app(), app()] }).text).toBe("2 apps have updates");
-    expect(appsHead({ at: 0, apps: [] }).tone).toBe("ok");
+  });
+
+  // Every update was ticked, two that change how an app works among them.
+  it("tells a big jump from an app that counts up every few weeks", () => {
+    expect(bigJump({ version: "20.18.0", available: "22.12.0" })).toBe(true);
+    expect(bigJump({ version: "30.2.3", available: "31.0.0" })).toBe(true);
+    expect(bigJump({ version: "2023.3", available: "2024.1" })).toBe(true);
+    expect(bigJump({ version: "1.95.3", available: "1.96.2" })).toBe(false);
+    // A browser's next version is its ordinary update, and often its security one.
+    expect(bigJump({ version: "131.0.6778.86", available: "132.0.6834.83" })).toBe(false);
   });
 });
 
@@ -84,7 +92,6 @@ describe("WSL, Windows features, PATH and folder access", () => {
     const r = cleanDevSetup({ wsl: { installed: true, version: "2.3.26.0", distros: [{ name: "Ubuntu", state: "Running", version: 2, default: true }, { name: "bad name!", version: 2 }], online: [{ name: "Debian", friendly: "Debian GNU/Linux" }] }, features: [{ id: "wsl", state: "on" }, { id: "telnet", state: "on" }, { id: "vmp", state: "maybe" }], path: { user: [{ folder: "C:\\x", exists: false }], machine: [] }, virtualization: true }, 9);
     expect(r.wsl?.distros.map((d) => d.name)).toEqual(["Ubuntu"]);
     expect(r.features).toEqual([{ id: "wsl", state: "on" }]);
-    expect(devHead(r)).toBe("WSL with 1 Linux · 1 of 5 features on");
     expect(devSetupForModel(r)).toMatchObject({ wsl: { installed: true, distros: [{ name: "Ubuntu", version: 2, default: true }], online: ["Debian"] }, features: { wsl: "on" }, userPath: [{ folder: "C:\\x", exists: false }] });
   });
 });

@@ -99,8 +99,8 @@ describe("Sources open their place in Rig", { timeout: 25000 }, () => {
     fireEvent.click(sources.getByRole("button", { name: "Change: Turn on Game Mode" }));
     expect(location.hash).toBe("#changes");
     await follow();
-    const details = await screen.findByRole("button", { name: "Details: Turn on Game Mode" });
-    expect(details.getAttribute("aria-expanded")).toBe("true");
-    expect(details.closest("li")!.className).toContain("row-new");
+    expect(await screen.findByRole("dialog", { name: "Turn on Game Mode" })).toBeTruthy();
+    // Its row is lit, for when the sheet is closed.
+    expect(screen.getByText("Turn on Game Mode", { selector: ".lr-row b" }).closest("li")!.className).toContain("row-new");
   });
 });

@@ -192,7 +192,7 @@ function Group({ id, s }: { id: string; s: Settings }) {
     <>
       <div className="page-head">
         <div>
-          <button type="button" className="pl-back" onClick={() => goBack("windows")}>
+          <button type="button" className="lr-back" onClick={() => goBack("windows")}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Windows settings
           </button>

@@ -33,12 +33,14 @@ describe("Changes", () => {
 
   it("puts what waits for review first, naming what each changes, then the changes, with no line restating how a change goes", async () => {
     await show("changes");
-    const waiting = await screen.findByRole("region", { name: /^Waiting for review/ });
+    const waiting = await screen.findByRole("region", { name: /waiting for you$/ });
     const row = within(waiting).getByText(/runs at 60 Hz but can do 165 Hz/).closest("li")!;
-    expect(within(row).getByText("Waiting for your review.")).toBeTruthy();
-    // Its grey line names the setting it changes, the first one in the before and after behind Details.
-    await waitFor(() => expect(row.querySelector("tbody tr td")).toBeTruthy());
-    expect(row.querySelector(".row-meta")!.textContent).toBe(row.querySelector("tbody tr td")!.textContent);
+    // Its grey line names the setting it changes, the first one in the before and after in its sheet.
+    await waitFor(() => expect(row.querySelector(".lr-cut")!.textContent!.trim()).toBeTruthy());
+    fireEvent.click(row.querySelector(".lr-row")!);
+    expect(row.querySelector(".lr-cut")!.textContent).toBe(screen.getByRole("dialog").querySelector("tbody tr td")!.textContent);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(within(row).getByRole("button", { name: /^Review:/ }).className).toMatch(/primary/);
     const log = await screen.findByRole("region", { name: "Recent changes" });
     expect(waiting.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

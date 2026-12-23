@@ -4,21 +4,21 @@
 
 import type { ReactNode } from "react";
 
-const Chevron = () => <svg className="pl-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const Chevron = () => <svg className="lr-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 /** A part of a page: its title, what goes at the title's right end, and its card. */
 export function PageSection({ id, title, line, end, children }: { id: string; title: ReactNode; /** One line under the title, only for what the rows don't say. */ line?: ReactNode; end?: ReactNode; children: ReactNode }) {
   return (
-    <section className="pl-sec" aria-labelledby={id}>
-      <div className="pl-top"><h2 id={id} className="mt-h">{title}</h2>{end}</div>
-      {line && <p className="pl-line">{line}</p>}
+    <section className="lr-sec" aria-labelledby={id}>
+      <div className="lr-top"><h2 id={id} className="mt-h">{title}</h2>{end}</div>
+      {line && <p className="lr-line">{line}</p>}
       {children}
     </section>
   );
 }
 
 export function PageRows({ label, children }: { label: string; children: ReactNode }) {
-  return <ul className="pl-rows" aria-label={label}>{children}</ul>;
+  return <ul className="lr-rows" aria-label={label}>{children}</ul>;
 }
 
 export interface PageRowProps {
@@ -47,19 +47,19 @@ export interface PageRowProps {
 export function PageRow({ title, line, end, quiet, look, onOpen, goes, action, wrap, tag, fresh }: PageRowProps) {
   const words = (
     <>
-      <span className="pl-what">
+      <span className="lr-what">
         <b>{look && <i className="sf-dot" role="img" aria-label="Needs a look:" />}{title}{tag}</b>
-        {line != null && line !== "" && <span className={wrap ? undefined : "pl-cut"}>{line}</span>}
+        {line != null && line !== "" && <span className={wrap ? undefined : "lr-cut"}>{line}</span>}
       </span>
-      {end != null && <span className={quiet ? "pl-end is-quiet" : "pl-end"}>{end}</span>}
+      {end != null && <span className={quiet ? "lr-end is-quiet" : "lr-end"}>{end}</span>}
       {/* With a button of its own beside it, the button takes the chevron's place. */}
       {onOpen && !action && <Chevron />}
     </>
   );
   return (
     <li className={fresh ? "row-new" : undefined}>
-      {onOpen ? <button type="button" className="pl-row" aria-haspopup={goes ? undefined : "dialog"} onClick={onOpen}>{words}</button> : <div className="pl-row">{words}</div>}
-      {action && <span className="pl-act">{action}</span>}
+      {onOpen ? <button type="button" className="lr-row" aria-haspopup={goes ? undefined : "dialog"} onClick={onOpen}>{words}</button> : <div className="lr-row">{words}</div>}
+      {action && <span className="lr-act">{action}</span>}
     </li>
   );
 }

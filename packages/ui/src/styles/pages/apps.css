@@ -11,6 +11,7 @@
 .ap-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
 .ap-acts .btn.primary, .ap-acts .btn:last-child { margin-left: auto; }
 .ap-card { margin-top: 12px; }
+.ap-dev-failed { margin-top: 12px; }
 .ap-sheet { display: grid; gap: 14px; }
 .ap-sheet .ap-card { margin-top: 0; }
 
@@ -57,10 +58,10 @@
 .ap-feats, .ap-distros { display: grid; margin: 0; padding: 0; list-style: none; }
 .ap-feat, .ap-distro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 0; }
 :is(.ap-feat, .ap-distro) + li { border-top: 1px solid var(--hair); }
-:is(.ap-feat, .ap-distro) > .pl-what { flex: 1 1 200px; }
+:is(.ap-feat, .ap-distro) > .lr-what { flex: 1 1 200px; }
 :is(.ap-feat, .ap-distro) > .ap-card { flex-basis: 100%; }
 .ap-feat[data-state="absent"] { color: var(--text-3); }
-.pl-what > .ap-feat-note { color: var(--look-text); }
+.lr-what > .ap-feat-note { color: var(--look-text); }
 .ap-feat-state { font-size: 13px; }
 .ap-feat-state.is-quiet { color: var(--text-3); }
 .ap-sheet .btn:not(.primary), .ap-restart .btn:not(.primary) { border-color: transparent; background: transparent; box-shadow: none; }

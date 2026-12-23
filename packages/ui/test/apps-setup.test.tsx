@@ -18,6 +18,13 @@ async function openApps(pc = "demo-atlas", client = new DemoClient()) {
   return client;
 }
 
+/** Opens a tile's sheet. */
+async function sheet(name: string) {
+  const b = (await screen.findByText(name, { selector: ".safety-tiles b" }, { timeout: 4000 })).closest("button")!;
+  await waitFor(() => expect(b.textContent).not.toMatch(/Reading/), { timeout: 4000 });
+  fireEvent.click(b);
+  return within(await screen.findByRole("dialog", { name }));
+}
 const sec = async (name: string | RegExp) => within((await screen.findByRole("heading", { level: 2, name }, { timeout: 4000 })).closest("section")!);
 const card = async (name: string | RegExp) => within(await screen.findByRole("region", { name }, { timeout: 4000 }));
 
@@ -36,29 +43,33 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => { cleanup(); DemoClient.pace = pace; });
 
 describe("Apps and setup", () => {
-  it("opens as a tab of My PC with a verdict and four tiles", async () => {
+  // It had four numbers for one thing (14, 13, 14, 13), and the parts for developers took two screens.
+  it("opens as a tab of My PC with one count of updates, and a tile for each part of the setup", async () => {
     await openApps();
-    expect(await screen.findByRole("heading", { level: 2, name: "14 apps have updates" }, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "13 apps to update" }, { timeout: 4000 })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Apps and setup" }).getAttribute("aria-current")).toBe("page");
-    const tiles = within(screen.getByRole("list", { name: "At a glance" }));
-    await waitFor(() => expect(tiles.getAllByRole("listitem").map((t) => t.querySelector(".ap-tile-fig")?.textContent)).toEqual(["13", "2", "2/5", "6"]));
-    expect(tiles.getByText("1 not there")).toBeTruthy();
+    const tiles = within(screen.getByRole("list", { name: "For setting up Windows" }));
+    await waitFor(() => expect(tiles.getAllByRole("button").map((t) => t.lastElementChild!.textContent)).toEqual(["2 installed", "2 of 5 on", "6 folders, 1 not there", "Get back into it"]));
   }, 20_000);
 
-  it("ticks every app it can update, says why one has no tick, and puts them all on one red card with one typed word", async () => {
+  it("ticks every ordinary update, leaves big jumps to the person, says why one has no tick, and puts them all on one red card with one typed word", async () => {
     const client = await openApps();
-    const s = await sec("App updates");
+    const s = await sec("13 apps to update");
     const rows = within(await s.findByRole("list", { name: "Apps with updates" }, { timeout: 4000 })).getAllByRole("listitem");
-    expect(rows).toHaveLength(8);
-    fireEvent.click(s.getByRole("button", { name: "Show all 14" }));
+    expect(rows).toHaveLength(6);
+    fireEvent.click(s.getByRole("button", { name: "Show 8 more" }));
     const all = within(s.getByRole("list", { name: "Apps with updates" })).getAllByRole("listitem");
     const anydesk = all.find((r) => r.textContent?.includes("AnyDesk"))!;
     expect(within(anydesk).queryByRole("checkbox")).toBeNull();
     expect(within(anydesk).getByText("Rig never updates remote-control or password tools")).toBeTruthy();
     const node = all.find((r) => r.textContent?.includes("Node.js"))!;
     expect(within(node).getByLabelText("20.18.0 to 22.12.0")).toBeTruthy();
-    expect(within(node).getByText("Major")).toBeTruthy();
-    // Unticking one leaves 12.
+    expect(within(node).getByText("Big jump")).toBeTruthy();
+    expect((within(node).getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    expect(s.getByText("2 are big jumps, so they aren't ticked. The app may look or work differently after.")).toBeTruthy();
+    expect(s.getByRole("button", { name: "Update 11 apps…" })).toBeTruthy();
+    // Ticking all 13 and unticking one leaves 12.
+    fireEvent.click(s.getByRole("button", { name: "Tick all" }));
     fireEvent.click(within(all.find((r) => r.textContent?.includes("Docker"))!).getByRole("checkbox"));
     fireEvent.click(s.getByRole("button", { name: "Update 12 apps…" }));
     const c = await card("Updates 12 apps");
@@ -72,38 +83,41 @@ describe("Apps and setup", () => {
     expect(each.getByText("1.0.9170 → 1.0.9175")).toBeTruthy();
     expect((await client.changes("demo-atlas"))[0]).toMatchObject({ title: "Updated 12 apps", tier: 3 });
     // The list reads again: Spotify, Docker and AnyDesk are left.
-    await waitFor(async () => expect((await sec("App updates")).getByText("3 with updates")).toBeTruthy(), { timeout: 6000 });
+    await waitFor(async () => expect(await screen.findByRole("heading", { level: 2, name: "2 apps to update" })).toBeTruthy(), { timeout: 6000 });
   }, 30_000);
 
   it("turns on Windows Sandbox on an amber card, then asks for a restart, which is Rig's own red card", async () => {
     const client = await openApps();
-    const s = await sec("Windows features");
+    const s = await sheet("Windows features");
     const feats = within(await s.findByRole("list", { name: "Windows features" }, { timeout: 4000 }));
     const sandbox = feats.getAllByRole("listitem").find((l) => l.textContent?.includes("Windows Sandbox"))!;
     expect(within(sandbox).getByText("Off")).toBeTruthy();
-    fireEvent.click(within(sandbox).getByRole("button", { name: "Turn on…" }));
+    fireEvent.click(within(sandbox).getByRole("button", { name: "Turn on Windows Sandbox" }));
     const c = await card("Turns on Windows Sandbox");
     expect(await c.findByText("On after a restart", {}, { timeout: 4000 })).toBeTruthy();
     await apply(c);
     expect(await s.findByText("Windows Sandbox is on once you restart. Rig didn't restart your PC.", {}, { timeout: 6000 })).toBeTruthy();
     expect((await client.changes("demo-atlas"))[0]).toMatchObject({ title: "Turned on Windows Sandbox", tier: 2 });
-    const restart = await s.findByText(/^Restart to finish$/, {}, { timeout: 4000 });
-    expect(restart.closest(".ap-restart")?.textContent).toContain("Windows Sandbox on");
-    fireEvent.click(s.getByRole("button", { name: "Restart now…" }));
+    // What's left to do is on the tab itself, not only in the sheet.
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const restart = within(await screen.findByRole("region", { name: "Restart to finish" }, { timeout: 4000 }));
+    expect(restart.getByText(/^Windows Sandbox turns on\. Rig never restarts your PC by itself\.$/)).toBeTruthy();
+    fireEvent.click(restart.getByRole("button", { name: "Restart now…" }));
     const r = await card("Restart this PC");
     expect(await r.findByText("This can't be undone.", {}, { timeout: 4000 })).toBeTruthy();
     expect(r.getByText("shutdown.exe /r")).toBeTruthy();
     // Applied with its typed word, the demo restarts: the feature is on and nothing waits for a restart.
     await apply(r, "permanent");
-    await waitFor(async () => expect(within((await sec("Windows features")).getByRole("list", { name: "Windows features" })).getAllByRole("listitem").find((l) => l.textContent?.includes("Windows Sandbox"))!.textContent).toContain("On"), { timeout: 6000 });
-    expect(screen.queryByText(/^Restart to finish$/)).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Restart to finish" })).toBeNull(), { timeout: 6000 });
+    expect((await screen.findByText("Windows features", { selector: ".safety-tiles b" })).nextElementSibling!.textContent).toBe("3 of 5 on");
   }, 30_000);
 
   it("lists WSL's Linux, makes one the default with Undo, and removing one is red", async () => {
     await openApps();
-    const s = await sec("Linux (WSL)");
+    const s = await sheet("Linux (WSL)");
     const list = within(await s.findByRole("list", { name: "Linux distributions" }, { timeout: 4000 }));
-    expect(list.getByText("★ Default").closest("li")?.textContent).toContain("Ubuntu-24.04");
+    expect(list.getByText(/^The default\./).closest("li")?.textContent).toContain("Ubuntu-24.04");
     fireEvent.click(list.getByRole("button", { name: "Make default…" }));
     const c = await card("Makes docker-desktop the default Linux");
     await apply(c);
@@ -119,7 +133,7 @@ describe("Apps and setup", () => {
 
   it("adds a folder to the end of your PATH on a green card, and says when a folder is already there", async () => {
     const client = await openApps();
-    const s = await sec("Your PATH");
+    const s = await sheet("Your PATH");
     const list = within(await s.findByRole("list", { name: "Your PATH" }, { timeout: 4000 }));
     expect(list.getByText("C:\\Tools\\old-sdk\\bin").closest("li")?.textContent).toContain("Not there");
     const input = s.getByRole("textbox", { name: "Add a folder to the end" });
@@ -133,12 +147,12 @@ describe("Apps and setup", () => {
     await apply(c);
     expect(await s.findByText(/Programs you open from now on find what's in C:\\Tools\\ffmpeg\\bin/, {}, { timeout: 6000 })).toBeTruthy();
     expect((await client.changes("demo-atlas"))[0]).toMatchObject({ title: "Added C:\\Tools\\ffmpeg\\bin to your PATH", tier: 1 });
-    await waitFor(async () => expect(within((await sec("Your PATH")).getByRole("list", { name: "Your PATH" })).getByText("C:\\Tools\\ffmpeg\\bin")).toBeTruthy(), { timeout: 6000 });
+    await waitFor(async () => expect(within(s.getByRole("list", { name: "Your PATH" })).getByText("C:\\Tools\\ffmpeg\\bin")).toBeTruthy(), { timeout: 6000 });
   }, 30_000);
 
   it("gives your account access to D:\\Photos from an old PC, and refuses Windows' own folders before asking", async () => {
     const client = await openApps();
-    const s = await sec("\"Access denied\" on a folder?");
+    const s = await sheet("\"Access denied\" on a folder");
     const input = s.getByRole("textbox", { name: "Folder" });
     fireEvent.change(input, { target: { value: "C:\\Program Files\\Steam" } });
     expect(s.getByText(/Rig never changes permissions in C:\\Program Files/)).toBeTruthy();
@@ -154,10 +168,11 @@ describe("Apps and setup", () => {
 
   it("shows Pebble the steps to set up WSL, and no Hyper-V on Windows Home", async () => {
     await openApps("demo-pebble");
-    const s = await sec("Linux (WSL)");
+    const s = await sheet("Linux (WSL)");
     const plan = within(await s.findByRole("list", { name: "Set up WSL" }, { timeout: 4000 }));
     expect(plan.getAllByRole("listitem").map((l) => l.getAttribute("data-state"))).toEqual(["done", "todo", "todo", "todo"]);
-    const feats = within((await sec("Windows features")).getByRole("list", { name: "Windows features" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    const feats = within((await sheet("Windows features")).getByRole("list", { name: "Windows features" }));
     const hv = feats.getAllByRole("listitem").find((l) => l.textContent?.includes("Hyper-V"))!;
     expect(within(hv).getByText("Not in this Windows")).toBeTruthy();
     expect(within(hv).queryByRole("button")).toBeNull();

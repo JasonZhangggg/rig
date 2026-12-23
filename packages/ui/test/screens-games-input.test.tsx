@@ -163,41 +163,41 @@ describe("Screens on the Devices tab", () => {
   }, 20_000);
 });
 
-describe("Keyboard and mouse on the Windows settings page", () => {
+describe("Mouse and keyboard, in Windows settings", () => {
   it("lists the keyboards Windows switches between and the keys that switch, and warns about the slip", async () => {
-    await open("windows");
-    const km = within(await screen.findByRole("region", { name: /^Keyboard and mouse/ }, { timeout: 4000 }));
+    await open("windows/input");
+    const km = within(await screen.findByRole("main"));
     await km.findByText("English (United States) · US", {}, { timeout: 4000 });
     expect(km.getByText("English (United Kingdom)")).toBeTruthy();
     expect(km.getByRole("button", { name: "Remove English (United Kingdom)" })).toBeTruthy();
-    expect(km.getByText(/A slip of Left Alt \+ Shift switches to another keyboard/)).toBeTruthy();
+    expect(km.getByText("Pressing Left Alt + Shift by accident is the usual reason a keyboard types the wrong characters.")).toBeTruthy();
     expect(km.getByRole("button", { name: "Stop Left Alt + Shift switching…" }).className).toBe("btn primary sm");
     expect(km.getByRole("slider", { name: "Pointer speed" })).toBeTruthy();
     expect(km.getByRole("slider", { name: "Text size" })).toBeTruthy();
     // The precision switch here applies at once, so the recipe that waits for a sign out isn't listed twice.
-    expect(screen.queryByText("Mouse acceleration", { selector: ".row-title span" })).toBeNull();
+    expect(screen.queryByText("Mouse acceleration", { selector: ".lr-what b" })).toBeNull();
   }, 20_000);
 
   it("stops Left Alt + Shift switching on Rig's card, applied at once, and the line says so", async () => {
-    await open("windows");
-    const km = within(await screen.findByRole("region", { name: /^Keyboard and mouse/ }, { timeout: 4000 }));
+    await open("windows/input");
+    const km = within(await screen.findByRole("main"));
     fireEvent.click(await km.findByRole("button", { name: "Stop Left Alt + Shift switching…" }, { timeout: 4000 }));
     const dialog = within(await screen.findByRole("dialog", { name: "Stop Left Alt + Shift switching the keyboard" }));
     expect(await dialog.findByText("Left Alt + Shift", {}, { timeout: 4000 })).toBeTruthy();
     await apply(dialog);
     fireEvent.click(await dialog.findByRole("button", { name: /Close/ }, { timeout: 4000 }));
-    expect(await km.findByText(/only\. No other keys switch\./, {}, { timeout: 4000 })).toBeTruthy();
+    expect(await km.findByText((_, el) => el?.tagName === "SPAN" && el.textContent === "Switch with Windows key + Space only", {}, { timeout: 4000 })).toBeTruthy();
     expect(km.getByRole("button", { name: "Use Left Alt + Shift…" })).toBeTruthy();
-    expect(km.queryByText(/A slip of/)).toBeNull();
+    expect(km.queryByText(/by accident/)).toBeNull();
   }, 20_000);
 
   it("moves pointer speed on a slider, shows now → picked, and Review opens the card", async () => {
-    await open("windows");
-    const km = within(await screen.findByRole("region", { name: /^Keyboard and mouse/ }, { timeout: 4000 }));
+    await open("windows/input");
+    const km = within(await screen.findByRole("main"));
     const slider = await km.findByRole("slider", { name: "Pointer speed" }, { timeout: 4000 });
     fireEvent.change(slider, { target: { value: "14" } });
     const row = within(slider.closest(".km-row") as HTMLElement);
-    expect(row.getByText("10 of 20 (Windows' own)")).toBeTruthy();
+    expect(row.getByText("10 of 20")).toBeTruthy();
     expect(row.getByText("14 of 20")).toBeTruthy();
     fireEvent.click(row.getByRole("button", { name: "Review" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Pointer speed 14 of 20" }));
@@ -205,8 +205,8 @@ describe("Keyboard and mouse on the Windows settings page", () => {
   }, 20_000);
 
   it("keeps one main action when two sliders wait for Review: the last one moved", async () => {
-    await open("windows");
-    const km = within(await screen.findByRole("region", { name: /^Keyboard and mouse/ }, { timeout: 4000 }));
+    await open("windows/input");
+    const km = within(await screen.findByRole("main"));
     const text = await km.findByRole("slider", { name: "Text size" }, { timeout: 4000 });
     const pointer = km.getByRole("slider", { name: "Pointer size" });
     const review = (s: HTMLElement) => within(s.closest(".km-row") as HTMLElement).getByRole("button", { name: "Review" });

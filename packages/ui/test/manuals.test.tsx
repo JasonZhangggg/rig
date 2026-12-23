@@ -51,6 +51,11 @@ async function partTab(type: string, client = demo()) {
   fireEvent.click(await screen.findByRole("tab", { name: "Manual" }));
 }
 
+/** Opens a driver's row, which is itself the button, and returns its sheet. */
+const driver = async (name: string) => {
+  fireEvent.click((await screen.findByText(name, { selector: ".lr-row b" }, { timeout: 5000 })).closest("button")!);
+  return within(screen.getByRole("dialog", { name }));
+};
 const card = async (name: RegExp) => within(await screen.findByRole("article", { name }));
 /** Opens every folded group of a manual's sections. */
 const openGroups = (c: ReturnType<typeof within>) => c.queryAllByRole("button", { expanded: false }).filter((b: HTMLElement) => b.classList.contains("mn-og-head")).forEach((b: HTMLElement) => fireEvent.click(b));
@@ -67,7 +72,7 @@ describe("Manuals", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Atlas" })).toBeTruthy();
     expect(location.hash).toBe("#manuals");
     const board = await card(/^Motherboard:/);
-    expect(board.getByText("Motherboard, 12 pages, from Sample made by Rig")).toBeTruthy();
+    expect(board.getByText("Motherboard, 12 pages, from a sample made by Rig")).toBeTruthy();
     expect(board.getByRole("button", { name: "Open manual" })).toBeTruthy();
     expect(board.queryByRole("list")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" })).toBeTruthy();
@@ -81,14 +86,14 @@ describe("Manuals", () => {
 
   it("asks whether a driver is current even when the maker's download page is there too", async () => {
     await show("manuals");
-    const drivers = within(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" }).closest("section")!);
-    const gpu = within(drivers.getByText("NVIDIA GeForce RTX 4070 SUPER").closest("li, article, [role=listitem], .row") as HTMLElement);
-    // The row says it's in and whose date it has; the maker's page comes with what to do there, and says it opens in the browser.
-    expect(gpu.getByText("Graphics card driver NVIDIA 565.90, installed and in use. Released Oct 22, 2026")).toBeTruthy();
-    fireEvent.click(gpu.getByRole("button", { name: "How to update it: NVIDIA GeForce RTX 4070 SUPER" }));
+    // The row says whose date it has; its sheet has the maker's page with what to do there, and says it opens in the browser.
+    const gpu = await driver("NVIDIA GeForce RTX 4070 SUPER");
+    expect(gpu.getByText("Graphics card driver NVIDIA 565.90. Released Oct 22, 2026")).toBeTruthy();
     expect(gpu.getByRole("link", { name: "NVIDIA's driver page (opens in your browser)" }).getAttribute("href")).toBe("https://www.nvidia.com/en-us/drivers/");
     expect(within(gpu.getByRole("list", { name: "How to update the driver" })).getAllByRole("listitem")).toHaveLength(5);
     fireEvent.click(gpu.getByRole("button", { name: "Ask if there's a newer one" }));
+    // The answer comes beside the page, so the sheet makes way for it.
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeNull());
     expect(await screen.findByText(/Is there a newer driver for my NVIDIA GeForce RTX 4070 SUPER\? I have NVIDIA 565\.90\./)).toBeTruthy();
     // In a chat of its own, not added to the end of whatever chat was open (the demo's one about a black screen).
     expect(screen.queryByText(/black screen/i)).toBeNull();
@@ -100,17 +105,18 @@ describe("Manuals", () => {
     const drivers = within(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" }).closest("section")!);
     const nic = within((await drivers.findByText("Intel Ethernet Controller I226-V", {}, { timeout: 5000 })).closest("li")!);
     expect(nic.getByText(/^Network driver 2\.1\.4\.3\. Released Mar 14, 2026, installed /)).toBeTruthy();
-    expect(nic.getByRole("link", { name: /^MSI support/ }).getAttribute("href")).toBe("https://www.msi.com/support");
     expect(drivers.getByText("Realtek USB Audio").closest("li")!.textContent).toMatch(/Sound driver 6\.3\.9600\.2355/);
     expect(drivers.getByText("Intel Wireless Bluetooth")).toBeTruthy();
-    fireEvent.click(nic.getByRole("button", { name: "Ask if there's a newer one" }));
+    const sheet = await driver("Intel Ethernet Controller I226-V");
+    expect(sheet.getByRole("link", { name: /^MSI support/ }).getAttribute("href")).toBe("https://www.msi.com/support");
+    fireEvent.click(sheet.getByRole("button", { name: "Ask if there's a newer one" }));
     expect(await screen.findByText(/Is there a newer driver for my Intel Ethernet Controller I226-V, on MSI MAG B650 TOMAHAWK WIFI\? I have 2\.1\.4\.3\./)).toBeTruthy();
   });
 
   it("on a desktop, lists the graphics card driver and the BIOS, with no laptop maker's page", async () => {
     await show("manuals");
     const drivers = within(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" }).closest("section")!);
-    expect(drivers.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent).slice(0, 2)).toEqual(["NVIDIA GeForce RTX 4070 SUPER", "MSI MAG B650 TOMAHAWK WIFI"]);
+    expect(drivers.getAllByRole("listitem").map((li) => li.querySelector("b")?.textContent).slice(0, 2)).toEqual(["NVIDIA GeForce RTX 4070 SUPER", "MSI MAG B650 TOMAHAWK WIFI"]);
     expect(drivers.queryByRole("link", { name: /support$/ })).toBeNull();
     expect(drivers.queryByText(/safer pick/)).toBeNull();
     expect(screen.getByText("For your monitor, case, cooler or anything else")).toBeTruthy();
@@ -122,19 +128,18 @@ describe("Manuals", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Pebble" })).toBeTruthy();
     const drivers = within(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" }).closest("section")!);
     const rows = drivers.getAllByRole("listitem");
-    expect(rows.map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["ASUS Zenbook 14 OLED UX3405MA", "Intel Arc Graphics", "ASUS UX3405MA"]);
+    expect(rows.map((li) => li.querySelector("b")?.textContent)).toEqual(["ASUS Zenbook 14 OLED UX3405MA", "Intel Arc Graphics", "ASUS UX3405MA"]);
 
-    const laptop = within(rows[0]);
-    expect(laptop.getByText("Drivers, BIOS and manual")).toBeTruthy();
-    expect(laptop.getByRole("link", { name: /^ASUS support/ }).getAttribute("href")).toBe("https://www.asus.com/support/download-center/");
-
-    const graphics = within(rows[1]);
-    expect(graphics.getByText(/^Graphics driver Intel 32\.0\.101\.6078\b/)).toBeTruthy();
-    fireEvent.click(graphics.getByRole("button", { name: /^How to update it/ }));
-    expect(graphics.getByRole("link", { name: /^Intel's driver page/ }).getAttribute("href")).toBe("https://www.intel.com/content/www/us/en/support/detect.html");
     expect(drivers.getByText("ASUS's own graphics driver is tested on this laptop, so it can be the safer pick than the newest one from the chip maker.")).toBeTruthy();
+    expect(within(rows[0]).getByText("Drivers, BIOS and manual")).toBeTruthy();
     expect(within(rows[2]).getByText(/^BIOS /)).toBeTruthy();
+    const laptop = await driver("ASUS Zenbook 14 OLED UX3405MA");
+    expect(laptop.getByRole("link", { name: /^ASUS support/ }).getAttribute("href")).toBe("https://www.asus.com/support/download-center/");
+    fireEvent.keyDown(document, { key: "Escape" });
 
+    const graphics = await driver("Intel Arc Graphics");
+    expect(graphics.getByText(/^Graphics driver Intel 32\.0\.101\.6078\b/)).toBeTruthy();
+    expect(graphics.getByRole("link", { name: /^Intel's driver page/ }).getAttribute("href")).toBe("https://www.intel.com/content/www/us/en/support/detect.html");
     fireEvent.click(graphics.getByRole("button", { name: "Ask if there's a newer one" }));
     expect(await screen.findByText(/Is there a newer driver for my Intel Arc Graphics\? I have Intel 32\.0\.101\.6078\./)).toBeTruthy();
   });
@@ -156,9 +161,9 @@ describe("Manuals", () => {
     const list = within(await screen.findByRole("region", { name: "Manuals" }));
     const board = await card(/^Motherboard:/);
     expect(board.getByRole("heading", { level: 3 }).textContent).toBe("MSI MAG B650 TOMAHAWK WIFI");
-    expect(board.getByText("Motherboard, 12 pages, from Sample made by Rig")).toBeTruthy();
+    expect(board.getByText("Motherboard, 12 pages, from a sample made by Rig")).toBeTruthy();
     expect(board.queryByText("Ready")).toBeNull();
-    expect(board.getByRole("button", { name: "Open manual" }).className).toContain("primary");
+    expect(board.getByRole("button", { name: "Open manual" })).toBeTruthy();
     // Atlas's owner picked the card on its page, so its row is that card and Rig doesn't ask for the model again.
     const gpu = await card(/^Graphics card:/);
     expect(gpu.getByRole("heading", { level: 3 }).textContent).toBe("MSI RTX 4070 SUPER Ventus 2X OC");
@@ -170,7 +175,7 @@ describe("Manuals", () => {
   it("opens Atlas's board manual from its name or the icon beside it, with Replace and Remove under the dots", async () => {
     await partTab("Motherboard");
     const board = await card(/^Motherboard:/);
-    expect(board.getByText("12 pages, from Sample made by Rig")).toBeTruthy();
+    expect(board.getByText("12 pages, from a sample made by Rig")).toBeTruthy();
     expect(board.queryByRole("button", { name: "Open manual" })).toBeNull();
     expect(board.queryByRole("button", { name: "Replace" })).toBeNull();
     expect(board.queryByRole("button", { name: "Remove" })).toBeNull();
@@ -396,7 +401,7 @@ describe("Manuals", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Motherboard/ }));
     fireEvent.click(await screen.findByRole("tab", { name: "Manual" }));
     const part = await card(/^Motherboard:/);
-    expect(part.getByText("12 pages, from Sample made by Rig")).toBeTruthy();
+    expect(part.getByText("12 pages, from a sample made by Rig")).toBeTruthy();
     fireEvent.click(part.getByRole("button", { name: /^Fitting parts/ }));
     fireEvent.click(part.getByRole("button", { name: "Memory slot order, page 7" }));
     const v = await viewer();
