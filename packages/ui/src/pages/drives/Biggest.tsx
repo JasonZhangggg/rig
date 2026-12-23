@@ -4,9 +4,9 @@
 // three places, newest kept. Everything is read by the helper's worker as the person, so it shows only what they could
 // open; Windows', apps' and other accounts' folders are there to see but never ticked.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { bytesText, dupeWaste, parentPath, pathCrumbs, RECYCLE_MAX, type DupeGroup, type DupeRead, type HelperStep, type SpaceEntry, type SpaceFolder } from "@rig/core";
-import { ReadFailed, readValue, useRead } from "../../reads";
+import { ReadFailed, readValue, useAt, useRead } from "../../reads";
 import { useActions, useAppSelector } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { ClearCard } from "./ClearCard";
@@ -90,11 +90,15 @@ export function Biggest() {
 
   if (!can || !letters.length) return null;
   const go = (to: string) => { setPath(to); setCard(null); };
-  const flip = (e: SpaceEntry) => setPicked((m) => {
-    const n = new Map(m);
-    if (n.has(e.path)) n.delete(e.path); else if (n.size < RECYCLE_MAX) n.set(e.path, e.bytes);
-    return n;
-  });
+  const flip = (e: SpaceEntry) => {
+    // An open card is for the picks it was opened with.
+    setCard(null);
+    setPicked((m) => {
+      const n = new Map(m);
+      if (n.has(e.path)) n.delete(e.path); else if (n.size < RECYCLE_MAX) n.set(e.path, e.bytes);
+      return n;
+    });
+  };
   const read = readValue(from);
   const pickedBytes = [...picked.values()].reduce((n, b) => n + b, 0);
   return (
@@ -211,6 +215,19 @@ function EntryRow({ e, most, on, canSend, full, onOpen, onFlip }: { e: SpaceEntr
   );
 }
 
+/** Copies the person unticked, for as long as the window is open: coming back to the page doesn't tick them again. */
+const spared = new Set<string>();
+
+/**
+ * The copies ticked: every one but the newest of each set, none of a set Rig only sampled, and then as the person chose.
+ * The newest copy is never among them, whatever was ticked before it became the newest.
+ */
+function pickCopies(read: DupeRead | null, chosen: ReadonlyMap<string, boolean>): Set<string> {
+  const copies = (read?.groups ?? []).flatMap((g) => g.files.slice(1).map((f) => ({ path: f.path, tick: !g.sampled })));
+  const ticked = new Set(copies.filter((c) => c.tick).slice(0, RECYCLE_MAX).map((c) => c.path));
+  return new Set(copies.filter((c) => chosen.get(c.path) ?? ticked.has(c.path)).slice(0, RECYCLE_MAX).map((c) => c.path));
+}
+
 /** The same file in two or three places: the newest copy kept, the others ticked (never one Rig only sampled). */
 function Duplicates() {
   const { client } = useActions();
@@ -218,14 +235,20 @@ function Duplicates() {
   const [asked, setAsked] = useState(false);
   const from = useRead<DupeRead>("duplicates", asked && ((id) => client.duplicates!(id)), { onChange: false });
   const read = readValue(from);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Every tick the person gave or took away, by file. A fresh answer is ticked anew, but never over their own choice.
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map([...spared].map((p) => [p, false])));
   const [card, setCard] = useState<HelperStep | null>(null);
-  useEffect(() => {
-    if (read) setPicked(new Set(read.groups.filter((g) => !g.sampled).flatMap((g) => g.files.slice(1).map((f) => f.path)).slice(0, RECYCLE_MAX)));
-  }, [read]);
+  const picked = useMemo(() => pickCopies(read, chosen), [read, chosen]);
+  const at = useAt(from.state === "read" ? from.at : 0);
   const sizeOf = (p: string) => read?.groups.find((g) => g.files.some((f) => f.path === p))?.bytes ?? 0;
   const pickedBytes = [...picked].reduce((n, p) => n + sizeOf(p), 0);
-  const flip = (p: string) => setPicked((s) => { const n = new Set(s); if (n.has(p)) n.delete(p); else if (n.size < RECYCLE_MAX) n.add(p); return n; });
+  const flip = (p: string) => {
+    if (!picked.has(p) && picked.size >= RECYCLE_MAX) return;
+    // An open card is for the copies it was opened with.
+    setCard(null);
+    if (picked.has(p)) spared.add(p); else spared.delete(p);
+    setChosen((m) => new Map(m).set(p, !picked.has(p)));
+  };
   return (
     <div className="dp" role="group" aria-labelledby="dp-h">
       <div className="dp-head">
@@ -237,6 +260,7 @@ function Duplicates() {
           <button className="btn sm" type="button" onClick={() => setAsked(true)}>Find duplicates</button></p>
       )}
       {from.state === "reading" && <Loading className="fs-tip">Comparing your files… this takes up to half a minute.</Loading>}
+      {from.state === "read" && from.checking && <Loading className="fs-tip">{`Comparing your files again… this list is from ${at}.`}</Loading>}
       <ReadFailed read={from} what="your files to compare them" />
       {read && read.groups.length === 0 && <p className="muted fs-tip">{`No duplicates of 20 MB or more in ${read.looked.join(" and ") || "your folders"}.`}</p>}
       {read && read.groups.length > 0 && (
