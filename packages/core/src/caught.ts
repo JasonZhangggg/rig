@@ -180,7 +180,7 @@ export function caughtProblem(rec: Pick<Recording, "samples" | "events" | "inter
   const summary = cause === "heat"
     ? (measure === "usual"
       ? `The ${name} had been above your normal for ${game} ${event.t - during!.from >= MIN ? `for ${mins(event.t - during!.from)}` : "for under a minute"} and was at ${at}°C when ${what}.`
-      : `The ${name} had been within ${HOT_MARGIN}° of ${limitPhrase(opts.limits ?? {}, part)} ${event.t - during!.from >= MIN ? `for ${mins(event.t - during!.from)}` : "for under a minute"} and was at ${at}°C when ${what}.`)
+      : `The ${name} had been ${opts.limits?.[`${part}Guess`] ? "well past" : `within ${HOT_MARGIN}° of`} ${limitPhrase(opts.limits ?? {}, part)} ${event.t - during!.from >= MIN ? `for ${mins(event.t - during!.from)}` : "for under a minute"} and was at ${at}°C when ${what}.`)
     + (checks.every((c) => c.ok) ? "" : ` ${checks.filter((c) => !c.ok).map((c) => c.title).join(". ")}.`)
     : [
       at != null ? `The ${name} was at ${at}°C${!usualAt ? "" : at > usualAt.hi ? `, above your normal of ${usualAt.lo} to ${usualAt.hi}°C for ${game},` : at < usualAt.lo ? `, below your normal of ${usualAt.lo} to ${usualAt.hi}°C for ${game},` : `, inside your normal for ${game},`} when ${what}${unsure ? `, close to ${limitPhrase(opts.limits!, part)}` : ""}.` : `Rig has no ${name} reading from just before ${what}.`,

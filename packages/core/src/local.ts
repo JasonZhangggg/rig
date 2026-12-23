@@ -16,7 +16,7 @@ import { openRevert, protectionRow, revertResult, type OpenRevert } from "./prot
 import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StepRpc, type StoredChange, taintedReason, type UndoReply } from "./change";
 import { checkScript, rulesVersion } from "./check";
 import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
-import { emptySteady, stepSteady, type Steady } from "./steady";
+import { emptySteady, loadLately, READING_GAP_MS, stepSteady, type Steady } from "./steady";
 import { believable } from "./sensors";
 import { boardTemp, coolestPart, unplugged } from "./boardTemp";
 import { coolerDevice } from "./coolerGuess";
@@ -27,7 +27,7 @@ import type { RigAi } from "./ai";
 import { askAi, chatRequest, lookUp, type AiData } from "./aiData";
 import { makeExport, type DataExport } from "./export";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type Log, type Range, type RigClient, type StepProgress } from "./client";
-import { HistoryWindow } from "./history";
+import { HistoryWindow, ownHistory } from "./history";
 import { driftChanges, driftIds, driftNotice, type DriftFound } from "./drift";
 import { cardChip, mainDrive, windowsDrive, cpuTemp, gpuTemp, mainDriveTemp } from "./limits";
 import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type PC } from "./model";
@@ -210,7 +210,7 @@ type SyncPart = (typeof syncParts)[number];
 const UNSYNCED_MAX = 720;
 const BACKGROUND_PAGES = 30;
 const EVENTS_EVERY_MS = 5 * 60_000;
-/** With no reading for this long, what's shown is called paused, not live. Reading while hidden is every 10 seconds. */
+/** With no reading for this long, what's shown is called paused, not live. While the window is hidden, readings can come a minute apart (READING_GAP_MS). */
 const PAUSED_MS = 15_000;
 /** The parts are read again when Rig's window comes to the front and they're older than this, or this long after a read that failed. */
 const PARTS_FRESH_MS = 60_000;
@@ -486,9 +486,9 @@ export class LocalClient implements RigClient {
 
   /** The next tick reads the parts again. */
   private partsDue() { this.invAt = -Infinity; }
-  /** The same, only when they were read over a minute ago. */
+  /** The same, only when they were read, or couldn't be, over a minute ago. */
   private partsIfOld(): boolean {
-    const old = this.o.now() - this.partsAt > PARTS_FRESH_MS;
+    const old = this.o.now() - Math.max(this.partsAt, this.partsFailedAt) > PARTS_FRESH_MS;
     if (old) this.partsDue();
     return old;
   }
@@ -509,7 +509,11 @@ export class LocalClient implements RigClient {
   }
 
   /** No reading has come in for a while, so what's held isn't now. */
-  private pausedNow() { return !!this.snap && this.o.now() - this.snapAt > PAUSED_MS; }
+  private pausedNow() {
+    const age = this.o.now() - this.snapAt;
+    // A reading from the future: the clock was set back, and nothing has come in since.
+    return !!this.snap && (age > (this.quiet ? READING_GAP_MS : PAUSED_MS) || age < -1000);
+  }
 
   /** The clock was set back (a flat board battery, or another system on this PC): everything timed from the old clock is due now. */
   private clockBack(now: number) {
@@ -536,7 +540,7 @@ export class LocalClient implements RigClient {
 
   /** Today's highs from what was logged before Rig was closed, by the sensor that stands for each part. */
   private seedDayMax() {
-    const s = this.snap, today = this.recent.filter((p) => dayKey(p.t) === this.day);
+    const s = this.snap, today = ownHistory(this.recent, this.driveKept?.from).filter((p) => dayKey(p.t) === this.day);
     if (!s || !today.length) return;
     const seed = (id: string | undefined, key: "cpu" | "gpu" | "drive" | "board") => {
       const top = Math.max(0, ...today.map((p) => p[key] ?? 0));
@@ -601,7 +605,7 @@ export class LocalClient implements RigClient {
       await this.followGraphics();
       if (this.lastError) this.o.log("info", "sensors: reading again");
       this.lastError = null;
-      if (dayKey(now) !== this.day) { const opened = !this.day; this.day = dayKey(now); this.dayMax = {}; if (opened) this.seedDayMax(); }
+      if (dayKey(now) !== this.day) { const opened = !this.day; this.day = dayKey(now); this.dayMax = {}; if (opened) { await this.followDrive(now); this.seedDayMax(); } }
       for (const s of this.snap.sensors) if (s.type === "temperature" && s.value != null) this.dayMax[s.id] = Math.max(this.dayMax[s.id] ?? 0, s.value);
       await this.record(now);
       await this.watchAlerts(now);
@@ -675,12 +679,12 @@ export class LocalClient implements RigClient {
   /** Moves the alerts on by this reading, and keeps them on disk when one starts or ends so a restart carries on where it left off. */
   private async watchAlerts(now: number) {
     if (!this.inv) return;
-    const { state, alerts } = stepAlerts(this.alertState, { inv: this.inv, snap: this.snap, history: this.recent, now });
+    this.steady = stepSteady(this.steady, { inv: this.inv, snap: this.snap, facts: this.facts, history: this.recent, now }, now);
+    const { state, alerts } = stepAlerts(this.alertState, { inv: this.inv, snap: this.snap, history: this.recent, now, loadLately: loadLately(this.steady) });
     this.alertState = state;
     const ids = (xs: Alert[]) => xs.map((a) => `${a.id}@${a.since}`).sort().join();
     const changed = ids(alerts) !== ids(this.alerts);
     this.alerts = alerts;
-    this.steady = stepSteady(this.steady, { inv: this.inv, snap: this.snap, facts: this.facts, history: this.recent, now }, now);
     if (changed) await this.store.set("alerts", state);
   }
 

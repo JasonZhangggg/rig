@@ -3,7 +3,7 @@
 
 import { HISTORY_WINDOW_MS, type HealthPart, type Issue, type Severity } from "./model";
 import { diagnose, STABILITY, WEAR_CRITICAL, WEAR_LOW, type Finding, type HealthInput } from "./diagnose";
-import { boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuLimitKnown, gpuTemp, limitText, mobileChip, reached, throttlingHard, hotFrom } from "./limits";
+import { boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuLimitKnown, gpuTemp, limitText, mobileChip, reached, throttlingHard, hotFrom, tooHotFrom } from "./limits";
 import { safetyFindings } from "./safety";
 import { batteryHolds } from "./battery";
 import { fullMeans, isRecoveryVolume, spaceText } from "./space";
@@ -70,6 +70,11 @@ export function memoryFull({ snap, history, now: at, holding }: HealthInput): { 
   return { now: Math.round(now), windows: recent.map((p) => Math.round(p.mem!)) };
 }
 
+/** A card past what any card like it should reach, when its own limit isn't known. The finding and the alert say it alike. */
+export const hotterThanAny = (temp: number) => `Graphics card is at ${Math.round(temp)}°C, hotter than cards like it should run`;
+/** What usually makes a graphics card that hot. */
+export const GPU_HEAT_CAUSE = (laptop: boolean) => (laptop ? "Dust in the fans or blocked vents is the usual cause. Keep it on a hard, flat surface." : "Dust on the intake filters is the usual cause.");
+
 export function findings(input: HealthInput): Finding[] {
   const { inv, snap, facts } = input;
   const out: Finding[] = [];
@@ -123,12 +128,14 @@ export function findings(input: HealthInput): Finding[] {
   }
   const gpu = inv.gpus.find((g) => !g.integrated);
   const gt = gpuTemp(snap, cardChip(inv));
-  // A figure Rig guessed for the card says nothing about this one, so only the maker's own limit raises a finding (its hot spot and memory have theirs).
-  if (gpu && gt?.value != null && gpuLimitKnown(gpu.vendor, gpu.name, inv.machine.kind)) {
-    const lim = gpuLimit(gpu.vendor, gpu.name, inv.machine.kind);
+  if (gpu && gt?.value != null) {
+    const lim = gpuLimit(gpu.vendor, gpu.name, inv.machine.kind), guess = !gpuLimitKnown(gpu.vendor, gpu.name, inv.machine.kind);
     const evidence = [`${gt.name} ${Math.round(gt.value)}°C, limit ${lim}°C`];
     const hot = input.holding?.has("gpu-hot"), warm = hot || input.holding?.has("gpu-warm");
-    if (reached(gt.value, lim, hot)) add({ id: "gpu-hot", category: "Temperatures", weight: 35, severity: "bad", confidence: "sure", evidence, title: `Graphics card is at ${limitText(lim, "gpu")}`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `It's at ${Math.round(gt.value)}°C and will lower its speed to cool off, which is called throttling. ${laptop ? "Dust in the fans or blocked vents is the usual cause. Keep it on a hard, flat surface." : "Dust on the intake filters is the usual cause."}`, action: "Ask what to do", part: "gpu", go: "chat", ask: `My graphics card is at ${Math.round(gt.value)}°C. What should I do?` });
+    // A figure Rig guessed for the card says nothing about this one until it's past what any card like it should reach.
+    if (guess) {
+      if (reached(gt.value, tooHotFrom(lim, true), hot)) add({ id: "gpu-hot", category: "Temperatures", weight: 35, severity: "bad", confidence: "sure", evidence: [`${gt.name} ${Math.round(gt.value)}°C, cards like it usually slow down near ${lim}°C`], title: hotterThanAny(gt.value), figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "usual limit", value: lim } }, body: `It's at ${Math.round(gt.value)}°C. Cards like it usually slow themselves down near ${lim}°C to stay safe. ${GPU_HEAT_CAUSE(laptop)} If that doesn't help, stop heavy games until it's fixed.`, action: "Ask what to do", part: "gpu", go: "chat", ask: `My graphics card is at ${Math.round(gt.value)}°C. What should I do?` });
+    } else if (reached(gt.value, lim, hot)) add({ id: "gpu-hot", category: "Temperatures", weight: 35, severity: "bad", confidence: "sure", evidence, title: `Graphics card is at ${limitText(lim, "gpu")}`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `It's at ${Math.round(gt.value)}°C and will lower its speed to cool off, which is called throttling. ${GPU_HEAT_CAUSE(laptop)}`, action: "Ask what to do", part: "gpu", go: "chat", ask: `My graphics card is at ${Math.round(gt.value)}°C. What should I do?` });
     else if (reached(gt.value, hotFrom(lim), warm)) add({ id: "gpu-warm", category: "Temperatures", weight: 12, severity: "warn", confidence: "sure", evidence, title: `Graphics card is near its limit at ${Math.round(gt.value)}°C`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `${Math.round(lim - gt.value)}° under its limit. If it's warmer than it used to be at the same settings, dust is the usual cause.`, action: "Ask about it", part: "gpu", go: "chat", ask: `My graphics card runs at ${Math.round(gt.value)}°C while gaming. Is that okay?` });
   }
 

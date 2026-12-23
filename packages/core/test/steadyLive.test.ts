@@ -114,6 +114,55 @@ describe("a temperature near a line", () => {
   });
 });
 
+describe("a problem that one odd reading interrupts", () => {
+  const laptop = () => inv({ machine: { ...inv().machine, kind: "laptop" }, cpu: { ...inv().cpu, name: "Intel(R) Core(TM) i7-12700H" } });
+  /** The share of readings, after the first two minutes, that show it. */
+  const share = async (r: ReturnType<typeof rig>, shows: (pc: PC) => boolean, step = 2000) => {
+    let n = 0, all = 0; await r.client.start(); await r.run(2 * MIN + 4000, step); await r.run(20 * MIN, step, (pc) => { all++; if (shows(pc)) n++; }); r.client.stop(); return n / all;
+  };
+
+  it("a laptop at its limit doing nothing (a dead fan) is said, though something small runs every 20 seconds", async () => {
+    let n = 0; const read = () => ({ cpu: 100, load: ++n % 10 === 0 ? 36 : 8, clock: 3000 });
+    expect(await share(rig({ read, inventory: laptop }), (pc) => pc.issues!.some((i) => /barely working/.test(i.title)))).toBeGreaterThan(0.95);
+    n = 0;
+    expect(await share(rig({ read, inventory: laptop }), (pc) => titles(pc).some((t) => /^Processor is staying at/.test(t)))).toBeGreaterThan(0.95);
+  });
+
+  it("a hot spot far over the core is said, though the game's load dips for a moment every 20 seconds", async () => {
+    let n = 0; const spot = { id: "/gpu-nvidia/0/temperature/2", hw: "gpu" as const, hwName: "NVIDIA GeForce GTX 1080", type: "temperature" as const, name: "GPU Hot Spot", value: 101, min: 101, max: 101 };
+    const r = rig({ read: () => ({ gpu: 68, gpuLoad: ++n % 10 === 0 ? 62 : 97, extra: [spot], game: "Hades II" }) });
+    expect(await share(r, (pc) => ids(pc).includes("gpu-hotspot-gap"))).toBeGreaterThan(0.95);
+  });
+
+  it("a laptop working hard at its limit stays as built, though its load drops for a moment", async () => {
+    let n = 0; const r = rig({ read: () => ({ cpu: 100, load: ++n % 10 === 0 ? 20 : 95, clock: 4300 }), inventory: laptop });
+    expect(await share(r, (pc) => ids(pc).includes("cpu-hot") || titles(pc).length > 0)).toBe(0);
+  });
+});
+
+describe("readings a minute apart, as when Rig is minimised for long", () => {
+  it("still finds what's hot, and uploads it as live", async () => {
+    const r = rig({ read: () => ({ cpu: 100, load: 95, clock: 1500 }) });
+    await r.client.start(); r.client.setQuiet(true);
+    let hot = 0, all = 0; await r.run(HOUR, MIN, (pc) => { all++; if (ids(pc).includes("cpu-hot")) hot++; });
+    expect(hot).toBeGreaterThanOrEqual(all - 2);
+    r.c.t += 50_000; const pc = r.client.view();
+    expect(pc.pausedSince).toBeUndefined();
+    expect(titles(pc).join()).toMatch(/staying at/);
+    // Opening Rig again doesn't start the wait over: it's there from the first reading.
+    r.client.setQuiet(false); await new Promise((ok) => setTimeout(ok, 20)); await r.client.tick();
+    expect(ids(r.client.view())).toContain("cpu-hot");
+    r.client.stop();
+  });
+
+  it("goes once it has cooled", async () => {
+    let cpu = 100; const r = rig({ read: () => ({ cpu, load: 95, clock: 1500 }) });
+    await r.client.start(); r.client.setQuiet(true); await r.run(10 * MIN, MIN); cpu = 60; await r.run(3 * MIN, MIN);
+    expect(ids(r.client.view())).not.toContain("cpu-hot");
+    r.client.stop();
+  });
+});
+
 describe("readings that can't be true", () => {
   it("one absurd reading is no peak, no warning and no history", async () => {
     let n = 0; const r = rig({ read: () => (n++ === 5 ? { cpu: 255, gpu: 255, load: 5 } : { load: 5 }) }); await r.client.start();
@@ -203,6 +252,14 @@ describe("after something changes", () => {
     r.client.stop();
   });
 
+  it("doesn't read the parts again at every look while that read keeps failing", async () => {
+    let bad = false; const r = rig({ inventory: () => { if (bad) throw new Error("x"); return inv(); } });
+    await r.client.start(); bad = true; r.calls.length = 0; r.c.t += 61_000;
+    for (let i = 0; i < 50; i++) { r.c.t += 1000; await r.client.cameToFront(); }
+    expect(r.calls.filter((x) => x === "inventory").length).toBeLessThanOrEqual(2); // was 50
+    r.client.stop();
+  });
+
   it("says when measuring the drives fails, and stops saying it's measuring", async () => {
     let bad = false; const r = rig({ link: { storage: async () => { if (bad) throw new Error("Rig's helper didn't answer in time."); return { running: true, volumes: [] } as never; } } });
     await r.client.start(); await r.run(4000); expect(r.client.view().drives!.some((d) => d.scanning)).toBe(true);
@@ -214,6 +271,17 @@ describe("after something changes", () => {
 });
 
 describe("opening Rig again", () => {
+  it("doesn't take another drive's hottest today for the main drive's", async () => {
+    // Older Rig logged the Optane module's temperature; the main drive is the NVMe at 41°.
+    const r = rig({ read: () => ({ optane: 58, nvme: 41 }) });
+    for (let i = 0; i < 12; i++) await r.store.addHistory({ t: r.c.t - 3 * HOUR + i * 10 * MIN, cpu: 50, gpu: 45, drive: 58, busy: false });
+    await r.client.start(); await r.run(MIN);
+    expect(r.client.view().parts!.ssd).toMatchObject({ temp: 41, tempMax: 41 });
+    // The processor's and the card's own are still remembered.
+    expect(r.client.view().parts!.cpu.tempMax).toBe(50);
+    r.client.stop();
+  });
+
   it("says it's ready once a start works, even after one that failed, so alert notifications go on", async () => {
     let bad = true; const r = rig({ inventory: () => { if (bad) throw new Error("Rig's helper didn't answer in time."); return inv(); } });
     let on = 0; void r.client.whenReady().then(() => { on++; });
@@ -247,6 +315,18 @@ describe("opening Rig again", () => {
 });
 
 describe("the clock set back", () => {
+  it("doesn't call readings live while the call it was set back during still hangs", async () => {
+    let hold = false; let free = () => {};
+    const r = rig({ link: { snapshot: async () => { if (hold) await new Promise<void>((ok) => { free = ok; }); return snap(r.c.t, {}); } } });
+    await r.client.start(); await r.run(10_000);
+    hold = true; const waiting = r.client.tick(); r.c.t -= 2 * HOUR;
+    for (let i = 0; i < 12; i++) { r.c.t += 5000; await r.client.tick(); }
+    expect(r.client.view().lastSync).toMatch(/^Readings paused/);
+    hold = false; free(); await waiting; await r.run(4000);
+    expect(r.client.view().lastSync).toBe("Live on this PC");
+    r.client.stop();
+  });
+
   it("goes on reading, logging and ending alerts right away", async () => {
     let hot = true; const r = rig({ read: () => (hot ? { cpu: 100, load: 90 } : { cpu: 45 }) }); await r.client.start(); await r.run(5 * MIN);
     expect(titles(r.client.view()).length).toBe(1);

@@ -585,7 +585,7 @@ function stability(input: HealthInput, now: number, add: Add) {
       add({
         id: "shutdowns-hot", category: STABILITY, weight: 35, severity: "bad", part: part === "graphics card" ? "gpu" : "cpu", confidence: "likely",
         title: `The ${word} shut off suddenly while running hot`,
-        body: `${hot.length === offs.length ? "Each time" : `${hot.length} of ${offs.length} times`}, the ${part} was near its limit just before. That's what a ${word} does to protect itself from heat. Clean the dust out and check that every fan spins.`,
+        body: `${hot.length === offs.length ? "Each time" : `${hot.length} of ${offs.length} times`}, the ${part} was ${gpuGuess && part === "graphics card" ? "hotter than cards like it should run" : "near its limit"} just before. That's what a ${word} does to protect itself from heat. Clean the dust out and check that every fan spins.`,
         evidence: [`${offs.length} sudden shutdown${offs.length === 1 ? "" : "s"} in 14 days`, `${hot.length} came within half an hour of the ${part} reaching ${part === "graphics card" ? from.gpu : from.cpu}°C or more`],
         action: "Ask what to do", go: "chat", ask: `My ${word} shut off suddenly while it was running hot. What should I do?`,
       });

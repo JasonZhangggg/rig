@@ -249,10 +249,20 @@ export function gpuLimit(vendor: string, name = "", kind?: PCKind): number {
 export const HOT_MARGIN = 6;
 
 /**
- * The temperature a part counts as hot from, in °C. A limit that's only usual for parts like it (`guess`), or none at
- * all, never makes a part hot by itself: plenty of healthy cards run past the figure Rig guesses.
+ * Where a card is too hot whatever its own limit, in °C, from the usual figure for its maker's cards (gpuLimit): 100 for
+ * NVIDIA's, a little over the highest maximum it publishes for a GeForce card (97 in the table above, 98 on some older
+ * ones), and 105 for AMD's and Intel's. No maker's figure: it's Rig's line between a card that runs warm and a fault.
  */
-export const hotFrom = (limit: number | undefined, guess?: boolean): number => (limit == null || guess ? Infinity : limit - HOT_MARGIN);
+const pastAny = (usual: number): number => (usual >= 95 ? 105 : 100);
+
+/**
+ * The temperature a part counts as hot from, in °C. A limit that's only usual for parts like it (`guess`) doesn't make a
+ * part hot by itself, as plenty of healthy cards run past it: that takes a temperature no card like it should reach.
+ */
+export const hotFrom = (limit: number | undefined, guess?: boolean): number => (limit == null ? Infinity : guess ? pastAny(limit) : limit - HOT_MARGIN);
+
+/** Where a part is at its limit: its own, or for a limit that's only usual for parts like it, where any of them is too hot. */
+export const tooHotFrom = (limit: number, guess?: boolean): number => (guess ? hotFrom(limit, true) : limit);
 
 /** A part's limit inside a sentence: "its 88°C limit", or "the 88°C where cards like it usually slow down" when the figure is only usual for parts like it. */
 export function limitText(limit: number, part: "cpu" | "gpu", guess?: boolean): string {

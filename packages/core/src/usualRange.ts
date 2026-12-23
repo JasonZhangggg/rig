@@ -3,7 +3,7 @@
 // page draws this as one ribbon from cool to the limit. Pure functions, so the
 // desktop, the website and the demo agree.
 
-import { HOT_MARGIN } from "./limits";
+import { HOT_MARGIN, hotFrom } from "./limits";
 import { asPlayed } from "./history";
 import { cpuLoadThen } from "./insights";
 import type { HistoryPoint, ReadingUnit } from "./model";
@@ -153,10 +153,11 @@ export function againstUsual(v: number, usual: { lo: number; hi: number }, unit:
   return v > usual.hi + slackOf(unit, usual.hi) ? "above" : v < usual.lo - slackOf(unit, usual.lo) ? "below" : "usual";
 }
 
-/** `guess`: the limit is only usual for parts like it, so being near it says nothing about this one and its usual range decides. */
+/** `guess`: the limit is only usual for parts like it, so being near it says nothing about this one and its usual range decides, until it's past what any part like it should reach. */
 export function standing(temp: number, limit: number, range: UsualRange | null, guess?: boolean): Standing {
   const z = zoneOf(temp, limit);
   if (!guess && (z === "over" || z === "near")) return z;
+  if (guess && temp >= hotFrom(limit, true)) return "over";
   const b = range?.busy, r = range?.resting;
   if (b && temp > b.high + SLACK) return "above";
   if (b && temp >= b.low - SLACK) return "busy";

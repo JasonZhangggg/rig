@@ -12,8 +12,8 @@
 
 import { fullMeans, isRecoveryVolume, spaceText } from "./space";
 import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
-import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, limitByDesign, summaryLine } from "./health";
-import { cardChip, chipSensorName, gpuLimitKnown, limitText, reached, throttlingHard } from "./limits";
+import { cpuLimit, cpuTemp, GPU_HEAT_CAUSE, gpuLimit, gpuTemp, hotterThanAny, limitByDesign, summaryLine } from "./health";
+import { cardChip, chipSensorName, gpuLimitKnown, limitText, reached, throttlingHard, tooHotFrom } from "./limits";
 import { diskKey, driveName } from "./driveName";
 import { tempsInText, type TempUnit } from "./units";
 import { HISTORY_WINDOW_MS, type Alert, type AlertKind, type HistoryPoint, type PC, type Severity } from "./model";
@@ -32,6 +32,8 @@ export interface AlertInput {
   now: number;
   /** Ids of alerts that are showing or waiting out their hold, so a rule keeps them on until the reading has clearly recovered. */
   holding: ReadonlySet<string>;
+  /** The processor's load over the last half minute (steady.ts), in percent, so one busy moment doesn't make a resting PC look hard at work. */
+  loadLately?: number;
 }
 
 /** What a rule finds: an alert without its kind and start time. A rule that can tell from history when the problem began gives since, in milliseconds. */
@@ -66,26 +68,27 @@ const tooHot: AlertRule = {
   label: "A part stays at its safe limit",
   description: "Processor or graphics card at its limit for 2 minutes.",
   holdMs: 2 * MIN,
-  check: ({ inv, snap, holding }) => watched(inv, snap).flatMap((p): AlertFinding[] => {
+  check: ({ inv, snap, holding, loadLately }) => watched(inv, snap).flatMap((p): AlertFinding[] => {
     const id = `too-hot:${p.key}`;
     const t = p.temp?.value;
-    // A guessed limit isn't this card's, so reaching it is no alert.
-    if (t == null || p.guess || !reached(t, p.limit, holding.has(id))) return [];
+    // A guessed limit isn't this card's, so an alert waits for a temperature no card like it should reach.
+    if (t == null || !reached(t, tooHotFrom(p.limit, p.guess), holding.has(id))) return [];
     // A processor built to run at its limit under load (every laptop's) is only worth an alert once it loses real speed there.
     const slow = p.key === "cpu" ? throttlingHard(snap) : null;
-    if (p.key === "cpu" && !slow && limitByDesign(inv, findSensor(snap, "cpu", "load", /total/i)?.value)) return [];
+    if (p.key === "cpu" && !slow && limitByDesign(inv, loadLately ?? findSensor(snap, "cpu", "load", /total/i)?.value)) return [];
     const laptop = inv.machine.kind === "laptop";
     const cause = p.key === "gpu"
-      ? "Dust on the intake filters is the usual cause."
+      ? GPU_HEAT_CAUSE(laptop)
       : laptop ? "Keep the vents clear and use it on a hard, flat surface." : "Check that the cooler's fan spins and the vents aren't blocked.";
     const speed = slow ? ` It's down to ${(slow.now / 1000).toFixed(1)} GHz, from ${(slow.top / 1000).toFixed(1)} GHz.` : "";
     return [{
       id, part: p.key, severity: "bad",
-      title: `${p.name} is staying at ${limitText(p.limit, p.key)}`,
-      detail: `It's at ${round(t)}°C, so it slows itself down to cool off, which is called throttling.${speed} ${cause}`,
+      title: p.guess ? hotterThanAny(t) : `${p.name} is staying at ${limitText(p.limit, p.key)}`,
+      detail: p.guess ? `It has been that hot for over 2 minutes. Cards like it usually slow themselves down near ${p.limit}°C to stay safe. ${cause}`
+        : `It's at ${round(t)}°C, so it slows itself down to cool off, which is called throttling.${speed} ${cause}`,
       ask: `My ${p.name.toLowerCase()} has been at ${round(t)}°C for a while. What should I do?`,
       covers: [`${p.key}-hot`, `${p.key}-warm`],
-      figure: { value: round(t), unit: "°C", at: "now", than: { label: "limit", value: p.limit } },
+      figure: { value: round(t), unit: "°C", at: "now", than: { label: p.guess ? "usual limit" : "limit", value: p.limit } },
     }];
   }),
 };
@@ -314,6 +317,8 @@ export interface AlertTiming {
   clearMs: number;
   /** An alert that ended and comes back within this long is the same problem: it keeps its start time and isn't new. */
   cooldownMs: number;
+  /** A problem still waiting out its hold may go unreported this long without starting over. None for alerts: a real dip starts them over. */
+  missMs?: number;
 }
 
 export const alertTiming: AlertTiming = { clearMs: 2 * MIN, cooldownMs: 30 * MIN };
@@ -356,6 +361,7 @@ export function track<T extends { id: string }>(before: Record<string, Track<T>>
     if (reported.has(id)) continue;
     if (t.alert && now - t.last < timing.clearMs) tracks[id] = t;
     else if (t.alert) tracks[id] = { last: t.last, ended: t.last, endedSince: t.alert.since };
+    else if (t.pending != null && now - t.last < (timing.missMs ?? 0)) tracks[id] = t;
     else if (t.ended != null && now - t.ended < timing.cooldownMs) tracks[id] = { last: t.last, ended: t.ended, endedSince: t.endedSince };
   }
 

@@ -470,7 +470,7 @@ function around(s: RecordingSample | null, limits: Limits): string {
     const t = s[part], load = s[`${part}Load`], limit = limits[part];
     if (t == null && load == null) continue;
     const hot = t != null && t >= hotFrom(limit, limits[`${part}Guess`]);
-    bits.push(`the ${partNames[part]} was ${[t != null ? `at ${t}°C${hot ? `, close to ${limitPhrase(limits, part)}` : ""}` : "", load != null ? `${t != null ? "and " : "at "}${load}% load` : ""].filter(Boolean).join(" ")}`);
+    bits.push(`the ${partNames[part]} was ${[t != null ? `at ${t}°C${hot ? `, ${limits[`${part}Guess`] ? "well past" : "close to"} ${limitPhrase(limits, part)}` : ""}` : "", load != null ? `${t != null ? "and " : "at "}${load}% load` : ""].filter(Boolean).join(" ")}`);
   }
   if (s.mem != null && s.mem >= PINNED_PERCENT) bits.push(`memory was ${s.mem}% full`);
   const top = s.top?.[0];
@@ -501,7 +501,7 @@ export function summarise(r: Pick<Recording, "samples" | "events" | "intervalMs"
       moments.push({
         t: from, until: to, kind: "heat", severity: hi >= limit ? "bad" : "warn",
         title: `${cap(partNames[part])} ran hot for ${mins(to - from)}`,
-        detail: `It stayed between ${lo}°C and ${hi}°C. Its safe limit is ${limit}°C.${run[0].game ? ` ${run[0].game} was in front.` : ""}`,
+        detail: `It stayed between ${lo}°C and ${hi}°C. ${limits[`${part}Guess`] ? `${cap(likeIt[part])} usually slow down near ${limit}°C.` : `Its safe limit is ${limit}°C.`}${run[0].game ? ` ${run[0].game} was in front.` : ""}`,
       });
     }
   }

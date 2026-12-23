@@ -76,7 +76,7 @@ describe("the close-ups' line", () => {
   it("is where Rig's own findings warn", () => {
     const at = (o: Parameters<typeof cardLive>[1]) => Object.fromEntries(cardLive([r("GPU Core", 80), r("GPU Hot Spot", 91), r("GPU Memory Junction", 92)], o).temps.map((t) => [t.key, t.hot]));
     expect(at({ coreLimit: 88, maker: "NVIDIA" })).toEqual({ core: 82, hotspot: 102, memory: 100 });
-    expect(at({ coreLimit: 88, coreGuess: true, maker: "AMD" })).toEqual({ core: Infinity, hotspot: 107, memory: 100 });
+    expect(at({ coreLimit: 88, coreGuess: true, maker: "AMD" })).toEqual({ core: 100, hotspot: 107, memory: 100 });
   });
 });
 
