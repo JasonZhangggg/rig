@@ -24,7 +24,7 @@ import type { PCEvent } from "./recordings";
 export interface DriverPackage {
   /** The published name: "oem45.inf". */
   inf: string;
-  /** The maker's own file name, the same for every version of one driver: "nv_dispi.inf". */
+  /** The maker's own file name: "nv_dispi.inf". Usually the same for every version, but not always (fits). */
   original: string;
   /** Windows' version of it: "32.0.15.6590". */
   version: string;
@@ -37,6 +37,11 @@ export interface DriverPackage {
   bytes?: number;
   /** A device, plugged in or remembered, uses it. */
   inUse: boolean;
+  /**
+   * The packages in use whose device Windows would also take this one for, though the maker named the file differently:
+   * NVIDIA's own installer and Windows Update don't name theirs alike. Missing when there's none, and from older helpers.
+   */
+  fits?: string[];
 }
 
 /** One time Windows set a device up with a driver, from its own logs. */
@@ -96,7 +101,12 @@ export function compareVersions(a: string, b: string): number {
 }
 
 const newestFirst = (a: DriverPackage, b: DriverPackage) => compareVersions(b.version, a.version) || b.date.localeCompare(a.date);
-const sameDriver = (a: DriverPackage, b: DriverPackage) => a.original === b.original && a.class.toLowerCase() === b.class.toLowerCase() && a.provider.toLowerCase() === b.provider.toLowerCase();
+/** "Intel Corporation" and "Intel" are one maker: the first word of the name. */
+const makerWord = (provider: string) => /[a-z0-9]+/i.exec(provider)?.[0].toLowerCase() ?? "";
+/** Two versions of one driver: the same file name from the same maker, or another name that Windows takes for the same device. */
+const sameDriver = (a: DriverPackage, b: DriverPackage) => a.class.toLowerCase() === b.class.toLowerCase()
+  && ((a.original === b.original && a.provider.toLowerCase() === b.provider.toLowerCase())
+    || (makerWord(a.provider) === makerWord(b.provider) && !!(a.fits?.includes(b.inf) || b.fits?.includes(a.inf))));
 
 /** What an .inf calls its maker by a name it gives elsewhere in the file: "%NVIDIA%". A helper that couldn't look the name up sent it as it is. */
 const TOKEN = /%[^%]*%/;
@@ -127,7 +137,8 @@ function cleanPackage(x: unknown, makerOf: (o: Record<string, unknown>) => strin
   const inf = infOf(o.inf), original = text(o.original, 80).toLowerCase(), version = text(o.version, 30), date = text(o.date, 10);
   if (!inf || !/^[\w.-]+\.inf$/.test(original) || !VERSION.test(version)) return null;
   const bytes = typeof o.bytes === "number" && Number.isFinite(o.bytes) && o.bytes >= 0 ? Math.round(o.bytes) : undefined;
-  return { inf, original, version, date: DATE.test(date) ? date : "", provider: makerOf(o), class: plainClass(o.class) || "Other", ...(bytes != null ? { bytes } : {}), inUse: o.inUse === true };
+  const fits = (Array.isArray(o.fits) ? o.fits : []).map(infOf).filter(Boolean).slice(0, 20);
+  return { inf, original, version, date: DATE.test(date) ? date : "", provider: makerOf(o), class: plainClass(o.class) || "Other", ...(bytes != null ? { bytes } : {}), inUse: o.inUse === true, ...(fits.length ? { fits } : {}) };
 }
 
 /** The driver as Windows says it of the device itself, for one whose package Rig couldn't read: it's in use all the same. */

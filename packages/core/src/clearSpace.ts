@@ -139,21 +139,63 @@ export const RECYCLE_WORDS = {
 
 const LETTER_PATH = /^[A-Za-z]:\\/;
 /** Names Windows keeps at the top of every drive, and its own files there. Rig never sends these or anything in them. */
-const ROOT_KEPT = new Set(["windows", "program files", "program files (x86)", "programdata", "$recycle.bin", "system volume information", "recovery", "boot", "config.msi", "perflogs", "$winreagent", "$sysreset", "$windows.~bt", "$windows.~ws", "windows.old", "documents and settings", "msocache", "onedrivetemp"]);
-const ROOT_FILES = new Set(["pagefile.sys", "hiberfil.sys", "swapfile.sys", "bootmgr", "bootnxt", "dumpstack.log", "dumpstack.log.tmp"]);
+const ROOT_KEPT = new Set(["windows", "program files", "program files (x86)", "programdata", "$recycle.bin", "system volume information", "recovery", "boot", "config.msi", "perflogs", "$winreagent", "$sysreset", "$windows.~bt", "$windows.~ws", "windows.old", "documents and settings", "msocache", "onedrivetemp", "program files (arm)", "windowsapps", "wpsystem", "wudownloadcache", "deliveryoptimization"]);
+const ROOT_FILES = new Set(["pagefile.sys", "hiberfil.sys", "swapfile.sys", "bootmgr", "bootnxt", "dumpstack.log", "dumpstack.log.tmp", ".gamingroot"]);
+/** The backups Windows itself makes at the top of a drive: a system image, and File History. */
+const ROOT_BACKUPS = new Set(["windowsimagebackup", "filehistory"]);
+/** Launchers' folders of installed games at the top of a drive. A game goes from its launcher, never by its folder. */
+const GAME_ROOTS = new Set(["xboxgames", "steamlibrary", "epic games", "riot games", "gog games", "ea games", "origin games"]);
+/** A person's own folders, which Windows and apps look for by place: what's inside can go, the folder itself stays. */
+const OWN_FOLDERS = new Set(["desktop", "documents", "downloads", "pictures", "music", "videos", "favorites", "links", "contacts", "searches", "saved games", "3d objects"]);
+/** In AppData, folders that hold every app's settings and data. The Store's, Microsoft's and installed programs keep all they hold. */
+const APPDATA_WHOLE = new Set(["local\\packages", "local\\microsoft", "local\\programs", "roaming\\microsoft"]);
+
+/** What each reason says, and in a few words for a row. The helper gives the same whole reasons (Space.cs Blocked). */
+const KEPT = {
+  windows: (name: string) => ({ whole: `${name} at the top of a drive is Windows' or your apps' own, so Rig never sends anything there to the Recycle Bin.`, short: "Windows' or an app's: Rig leaves it" }),
+  inetpub: { whole: "Keep inetpub, even when it's empty. It's part of a Windows security fix from April 2025, and Microsoft says not to delete it.", short: "Part of a Windows security fix, so it stays" },
+  games: (name: string) => ({ whole: `${name} holds installed games. Uninstall a game from its launcher instead, so it goes cleanly and you can install it again.`, short: "Installed games: uninstall them from their launcher" }),
+  backup: (name: string) => ({ whole: `${name} holds the backups Windows made. Remove old ones in Windows' backup settings, so the ones left still work.`, short: "Windows' backups, so they stay" }),
+  file: (name: string) => ({ whole: `${name} is Windows' own file, so Rig leaves it.`, short: "Windows' own file" }),
+  account: { whole: "Rig never sends a whole account's folder, or the Users folder, to the Recycle Bin.", short: "Holds whole accounts: open it to pick inside" },
+  accountFile: (name: string) => ({ whole: `${name} holds an account's Windows settings, so Rig leaves it.`, short: "An account's Windows settings" }),
+  own: (name: string) => ({ whole: `Windows and your apps save to ${name}, so Rig keeps the folder. Open it to pick what's inside.`, short: "Open it to pick inside" }),
+  oneDrive: { whole: "Sending the whole OneDrive folder away would delete your files online too. Open it to pick what's inside.", short: "Your files online too: open it to pick inside" },
+  appData: { whole: "Your apps keep their settings and data here, so Rig leaves it. Uninstall an app to remove what it keeps.", short: "Your apps' settings and data" },
+  drive: { whole: "Rig never sends a whole drive to the Recycle Bin.", short: "A whole drive" },
+};
 /** Names Windows keeps for devices, which a path can't hold. */
 const DEVICE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 
-/** Why one path can't go to the Recycle Bin by Rig's rule, or null. The helper holds every path to the same rule (Space.cs Blocked). */
-export function recycleBlock(path: string): string | null {
-  if (typeof path !== "string" || !LETTER_PATH.test(path) || path.length > 400 || /[\x00-\x1f*?"<>|/]/.test(path) || path.indexOf(":", 2) >= 0) return RECYCLE_WORDS.path;
+/** Why one path can't go to the Recycle Bin by Rig's rule, whole and in a few words, or null. */
+function keptBy(path: string): { whole: string; short: string } | null {
+  const bad = { whole: RECYCLE_WORDS.path, short: "Rig can't pick this one" };
+  if (typeof path !== "string" || !LETTER_PATH.test(path) || path.length > 400 || /[\x00-\x1f*?"<>|/]/.test(path) || path.indexOf(":", 2) >= 0) return bad;
   const parts = path.slice(3).split("\\");
-  if (parts.length === 0 || parts.some((p) => p === "" || p === "." || p === ".." || /[ .]$/.test(p) || DEVICE.test(p))) return path.length <= 3 ? "Rig never sends a whole drive to the Recycle Bin." : RECYCLE_WORDS.path;
-  const top = parts[0].toLowerCase();
-  if (ROOT_KEPT.has(top)) return `${parts[0]} at the top of a drive is Windows' or your apps' own, so Rig never sends anything there to the Recycle Bin.`;
-  if (parts.length === 1 && ROOT_FILES.has(top)) return `${parts[0]} is Windows' own file, so Rig leaves it.`;
-  if (top === "users" && parts.length <= 2) return "Rig never sends a whole account's folder, or the Users folder, to the Recycle Bin.";
+  if (parts.length === 0 || parts.some((p) => p === "" || p === "." || p === ".." || /[ .]$/.test(p) || DEVICE.test(p))) return path.length <= 3 ? KEPT.drive : bad;
+  const low = parts.map((p) => p.toLowerCase());
+  const [top, account, own] = low;
+  if (top === "inetpub") return KEPT.inetpub;
+  if (ROOT_KEPT.has(top)) return KEPT.windows(parts[0]);
+  if (ROOT_BACKUPS.has(top)) return KEPT.backup(parts[0]);
+  if (GAME_ROOTS.has(top) || low.includes("steamapps")) return KEPT.games(GAME_ROOTS.has(top) ? parts[0] : "A steamapps folder");
+  if (low.length === 1 && ROOT_FILES.has(top)) return KEPT.file(parts[0]);
+  if (top !== "users") return null;
+  if (low.length <= 2 || account === "all users" || account === "default" || account === "default user") return KEPT.account;
+  if (low.length === 3 && /^ntuser\./.test(own)) return KEPT.accountFile(parts[2]);
+  if (low.length === 3 && OWN_FOLDERS.has(own)) return KEPT.own(parts[2]);
+  if (low.length === 3 && /^onedrive( - .+)?$/.test(own)) return KEPT.oneDrive;
+  if (own === "appdata" && (low.length <= 4 || APPDATA_WHOLE.has(`${low[3]}\\${low[4]}`))) return KEPT.appData;
   return null;
+}
+
+/** Why one path can't go to the Recycle Bin by Rig's rule, or null. The helper holds every path to the same rule (Space.cs Blocked). */
+export const recycleBlock = (path: string): string | null => keptBy(path)?.whole ?? null;
+
+/** Why something in a folder has no tick, in a few words for its row; the whole reason is `kept`. */
+export function keptShort(e: SpaceEntry): string {
+  if (e.kind === "link") return "Points to another place";
+  return keptBy(e.path)?.short ?? (/installed games/.test(e.kept ?? "") ? KEPT.games("").short : "Windows' or an app's: Rig leaves it");
 }
 
 /** The op as the helper keeps it, or what is wrong with it. */

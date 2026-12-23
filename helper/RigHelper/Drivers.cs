@@ -40,6 +40,9 @@ public static class Drivers
     public sealed record InUseNow(Device Device, string[] Ids);
     public record Package(string Inf, string Original, string Version, string Date, string Provider, string Class, long Bytes, bool InUse)
     {
+        /// The packages in use (oemNN.inf) whose device Windows would also take this one for. The same maker's driver can have another
+        /// file name when it came another way: NVIDIA's own installer and Windows Update don't name theirs alike.
+        public string[] Fits { get; init; } = [];
         /// The package's folder in the store, kept out of the answer.
         [System.Text.Json.Serialization.JsonIgnore] public string Folder { get; init; } = "";
     }
@@ -53,8 +56,8 @@ public static class Drivers
 
     public static object Read()
     {
-        var packages = Packages();
         var devices = Present();
+        var packages = Packages(devices);
         return new { at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), devices, packages, history = History(devices, packages) };
     }
 
@@ -127,7 +130,7 @@ public static class Drivers
     // ----- Packages in the store -----
 
     /// Every maker's package Windows published from its driver store, with whether a device, plugged in or remembered, uses it.
-    public static List<Package> Packages()
+    public static List<Package> Packages(IReadOnlyList<Device>? devices = null)
     {
         var used = InUse();
         var list = new List<Package>();
@@ -143,7 +146,24 @@ public static class Drivers
             string folder = Path.GetDirectoryName(stored) ?? "";
             list.Add(new Package(inf, Path.GetFileName(stored).ToLowerInvariant(), parsed.Version, parsed.Date, Clean(parsed.Provider, 60), parsed.Class, FolderBytes(folder), used.Contains(inf)) { Folder = folder });
         }
-        return list;
+        return WithFits(list, devices ?? Present(), Fits);
+    }
+
+    /// Classes whose packages add to a device's driver, so one never takes another's place.
+    static readonly HashSet<string> AddsOn = new(StringComparer.OrdinalIgnoreCase) { "Extension", "SoftwareComponent" };
+
+    /// Each package with the ones in use it could stand in for: the same maker and class under another file name, that Windows
+    /// itself lists as a driver for the device. Only those few are asked about, since each question reads the package's .inf.
+    public static List<Package> WithFits(IReadOnlyList<Package> all, IReadOnlyList<Device> devices, Func<string, string, bool> fits)
+    {
+        int asked = 0;
+        return all.Select(p =>
+        {
+            if (AddsOn.Contains(p.Class)) return p;
+            var found = devices.Where(d => all.FirstOrDefault(u => u.Inf == d.Inf) is Package u && u.Inf != p.Inf && SameMaker(u, p) && !u.Original.Equals(p.Original, StringComparison.OrdinalIgnoreCase))
+                .DistinctBy(d => d.Inf).Where(d => asked++ < 40 && fits(d.Id, p.Inf)).Select(d => d.Inf).ToArray();
+            return found.Length > 0 ? p with { Fits = found } : p;
+        }).ToList();
     }
 
     /// The package's .inf in the store, from its published name, or null when Windows has no such package.
@@ -155,7 +175,8 @@ public static class Drivers
 
     static long FolderBytes(string folder)
     {
-        try { return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length); }
+        // One folder that can't be opened leaves only itself out of the count.
+        try { return Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }).Sum(f => new FileInfo(f).Length); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
     }
 
@@ -281,8 +302,15 @@ public static class Drivers
         return 0;
     }
 
+    /// "Intel Corporation" and "Intel" are one maker: the first word of the name.
+    static string Maker(string provider) => Regex.Match(provider, "[A-Za-z0-9]+").Value;
+    static bool SameMaker(Package a, Package b) =>
+        a.Class.Equals(b.Class, StringComparison.OrdinalIgnoreCase) && Maker(a.Provider).Length > 0 && Maker(a.Provider).Equals(Maker(b.Provider), StringComparison.OrdinalIgnoreCase);
+
+    /// Two versions of one driver: the same file name from the same maker, or another name that Windows takes for the same device.
     static bool SameDriver(Package a, Package b) =>
-        a.Original.Equals(b.Original, StringComparison.OrdinalIgnoreCase) && a.Class.Equals(b.Class, StringComparison.OrdinalIgnoreCase) && a.Provider.Equals(b.Provider, StringComparison.OrdinalIgnoreCase);
+        (a.Original.Equals(b.Original, StringComparison.OrdinalIgnoreCase) && a.Class.Equals(b.Class, StringComparison.OrdinalIgnoreCase) && a.Provider.Equals(b.Provider, StringComparison.OrdinalIgnoreCase))
+        || (SameMaker(a, b) && (a.Fits.Contains(b.Inf) || b.Fits.Contains(a.Inf)));
 
     /// Why this package isn't an old version Rig may remove, or null when it is: no device uses it, and a device uses a
     /// newer version of the same driver. oldVersions in drivers.ts holds the same rule.
@@ -571,6 +599,12 @@ public static class Drivers
             if (NotOld("oem50.inf", store) == null) problems.Add("a newer version than the one in use was counted as old");
             if (NotOld("oem9.inf", store) == null) problems.Add("a driver no device uses at all was counted as an old version");
             if (NotOld("oem77.inf", store) is not string gone || !gone.Contains("isn't in Windows' driver store")) problems.Add("a package that isn't in the store wasn't said to be missing");
+
+            // NVIDIA's installer over Windows Update's driver: two file names, one card. Another card's driver isn't its older version.
+            var twoNames = WithFits([P("oem45.inf", "32.0.16.2147", true), P("oem31.inf", "32.0.16.1088", false, "nv_dispig.inf"), P("oem9.inf", "31.0.15.3623", false, "nv_other.inf")],
+                [new Device(@"PCI\VEN_10DE&DEV_2484\1", "NVIDIA GeForce RTX 3070", "Display", "oem45.inf")], (_, i) => i == "oem31.inf");
+            if (NotOld("oem31.inf", twoNames) != null) problems.Add("an older driver Windows Update put in under another name wasn't counted as old");
+            if (NotOld("oem9.inf", twoNames) == null) problems.Add("another card's driver was counted as an old version");
 
             string gpu = @"PCI\VEN_10DE&DEV_2783&SUBSYS_51741462&REV_A1\4&2283F625&0&0019";
             // Which driver runs a card is what Windows uses for it, never an app or a file.

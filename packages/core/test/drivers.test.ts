@@ -34,6 +34,23 @@ describe("the drivers read", () => {
     expect(rollbackTarget(d)?.inf).toBe("oem31.inf");
   });
 
+  it("finds the older driver Windows Update put in under another file name, and counts its size", () => {
+    // An RTX 3070 with 621.47 from NVIDIA's installer over 610.88 from Windows Update, as the helper reads it.
+    const r = cleanDrivers({
+      at: NOW,
+      devices: [{ id: GPU, name: "NVIDIA GeForce RTX 3070", class: "Display", inf: "oem45.inf" }, { id: "USB\\1", name: "Bluetooth", class: "Bluetooth", inf: "oem7.inf" }],
+      packages: [
+        pkg("oem45.inf", "32.0.16.2147", "2026-11-28", { inUse: true }), pkg("oem31.inf", "32.0.16.1088", "2026-07-14", { original: "nv_dispig.inf", bytes: 2_700_000_000, fits: ["oem45.inf"] }),
+        pkg("oem7.inf", "2.0", "2026-01-01", { original: "bt.inf", class: "Bluetooth", provider: "Intel", inUse: true }), pkg("oem6.inf", "1.0", "2025-01-01", { original: "bt.inf", class: "Bluetooth", provider: "Intel", bytes: 38_000_000 }),
+        // Another card's driver: Windows doesn't take it for this one, so it's no older version of its driver.
+        pkg("oem9.inf", "31.0.15.3623", "2023-01-01", { original: "nv_other.inf" }),
+      ],
+    }, NOW);
+    expect(rollbackTarget(r.devices[0])?.inf).toBe("oem31.inf");
+    expect(oldVersions(r).map((o) => [o.pkg.inf, o.of])).toEqual([["oem31.inf", "NVIDIA GeForce RTX 3070"], ["oem6.inf", "Bluetooth"]]);
+    expect(oldVersions(r).reduce((n, o) => n + o.pkg.bytes!, 0)).toBe(2_738_000_000);
+  });
+
   it("is read as outside data: a package that isn't a store name, a version that isn't one and a device with no package are dropped", () => {
     const r = cleanDrivers({
       devices: [{ id: GPU, name: "GPU", inf: "C:\\evil.inf" }, { id: "X\\1", name: "", inf: "oem1.inf" }],
