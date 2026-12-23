@@ -165,11 +165,30 @@ public sealed class Sensors : IDisposable
         {
             FollowGraphics();
             foreach (var h in pc.Hardware)
-                if (h.HardwareType != HardwareType.Storage || keepDrive == null || keepDrive(h)) Read(h, null, list);
+                if (h.HardwareType != HardwareType.Storage || keepDrive == null || keepDrive(h)) Read(h, null, list, Resting(h));
             cards.Saw(list);
             if (!cards.Missing) NeedsFreshStart = false;
         }
         return list;
+    }
+
+    /// A hard drive Windows has turned off is left to rest: only its first reading ever wakes it.
+    readonly HashSet<string> drivesRead = new();
+    bool Resting(IHardware h) =>
+        h.HardwareType == HardwareType.Storage && h.Identifier.ToString() is var id && id.StartsWith("/hdd/", StringComparison.Ordinal)
+        && !drivesRead.Add(id) && DiskList.LhmNumber(id) is int n && Native.DiskAsleep(n);
+
+    /// What the drives' sleep handling must hold, on this PC's own drives.
+    public IEnumerable<string> RestChecks()
+    {
+        if (Native.DiskAsleep(9999)) yield return "a disk that isn't there counted as asleep";
+        foreach (var h in Hardware.Where(x => x.HardwareType == HardwareType.Storage))
+        {
+            List<SensorDto> awake = [], asleep = [];
+            lock (gate) { Read(h, null, awake); Read(h, null, asleep, resting: true); }
+            if (!awake.Select(s => s.Id).SequenceEqual(asleep.Select(s => s.Id))) yield return $"{h.Name} asleep gave other sensors than awake";
+            if (asleep.Any(s => s.Type is "temperature" or "throughput" && s.Value != null)) yield return $"{h.Name} asleep still gave its old temperature or speed";
+        }
     }
 
     /// Sensors that would keep their own history of readings in memory. Rig wants none.
@@ -190,9 +209,10 @@ public sealed class Sensors : IDisposable
     static readonly ConditionalWeakTable<ISensor, string> ids = new();
     static string IdOf(ISensor s) => ids.GetValue(s, x => x.Identifier.ToString());
 
-    static void Read(IHardware h, IHardware? parent, List<SensorDto> list)
+    /// `resting`: a drive that's asleep isn't asked anything. What it counts stays as it was; what it measures isn't known.
+    static void Read(IHardware h, IHardware? parent, List<SensorDto> list, bool resting = false)
     {
-        h.Update();
+        if (!resting) h.Update();
         string kind = Kind(parent?.HardwareType ?? h.HardwareType);
         foreach (var s in h.Sensors)
         {
@@ -201,7 +221,8 @@ public sealed class Sensors : IDisposable
             if (s.ValuesTimeWindow != TimeSpan.Zero) s.ValuesTimeWindow = TimeSpan.Zero;
             string? type = Type(s.SensorType);
             if (type == null) continue;
-            list.Add(new SensorDto(IdOf(s), kind, parent?.Name ?? h.Name, type, s.Name, Round(s.Value), Round(s.Min), Round(s.Max)));
+            bool known = !resting || type == "data" || type == "level";
+            list.Add(new SensorDto(IdOf(s), kind, parent?.Name ?? h.Name, type, s.Name, known ? Round(s.Value) : null, Round(s.Min), Round(s.Max)));
         }
         foreach (var sub in h.SubHardware) Read(sub, parent ?? h, list);
     }
