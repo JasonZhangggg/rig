@@ -37,3 +37,4 @@
 .st-since { margin: 0; color: var(--text-2); font-size: 14px; }
 @media (hover: hover) and (pointer: fine) { .fd-all button:hover { background: var(--hover); } }
 @media (max-width: 760px) { .fd-pick { height: 44px; } }
+.pt-do { justify-self: start; align-self: flex-start; }

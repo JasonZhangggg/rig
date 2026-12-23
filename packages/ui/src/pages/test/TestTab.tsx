@@ -297,7 +297,7 @@ export function LoadResult({ r, compact }: { r: LoadTestResult; compact?: boolea
         <section className={`pt-part ${LOOK_CLASS.bad}`} aria-label={offHeadline(r)}>
           <h4 className="pt-part-head">{offHeadline(r)}</h4>
           <p className="pt-part-sub">{inUnit(`${r.off?.hottest != null ? `Nothing went over ${r.off.hottest}°C until then. ` : ""}${r.off?.crash ? "The crash says more than the test does." : `That points at power more than heat: ${kind === "laptop" ? "a charger that can't keep up, or a worn battery" : "a power supply that can't keep up, or a loose power cable"}.`}`)}</p>
-          {!compact && <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => openDetail(FINDING, (r.events[0] && eventHelpId(r.events[0], issues ?? [])) || "shutdowns")}>See what to do</button>}
+          {!compact && <button type="button" className="btn sm pt-do" aria-haspopup="dialog" onClick={() => openDetail(FINDING, (r.events[0] && eventHelpId(r.events[0], issues ?? [])) || "shutdowns")}>See what to do</button>}
         </section>
       )}
       <div className="pt-parts">{r.parts.map((p) => <PartCard key={p.part} v={p} compact={compact} />)}</div>

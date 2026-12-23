@@ -53,7 +53,7 @@ describe("the Test tab", () => {
     const client = new DemoClient();
     const at = Date.now() - 3600_000;
     client.watchTests = (_id, cb) => {
-      cb({ running: null, results: [{ kind: "load", id: "t-off", at, target: "gpu", minutes: 5, ranFor: 125, stopped: "off", off: { at: at + 130_000, hottest: 71 }, samples: [], parts: [], events: [] }] } as Parameters<typeof cb>[0]);
+      cb({ results: [{ kind: "load", id: "t-off", at, target: "gpu", minutes: 5, ranFor: 125, stopped: "off", off: { at: at + 130_000, hottest: 71 }, samples: [], parts: [], events: [] }] });
       return () => {};
     };
     await openTab(client);

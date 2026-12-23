@@ -136,7 +136,7 @@ describe("Ready for games", () => {
   it("starts with what some games won't start without: Secure Boot and the security chip, and where to turn them on", () => {
     const rows = (secureBoot: "on" | "off" | "legacy" | "unknown", tpm: "on" | "off" | "none" | "unknown", kind: "tower" | "laptop" = "tower") => readyRows({
       read: { hags: null, dx: null, capture: 0, history: null, policy: null, build: 26100 }, gameMode: true, displays: [], plans: undefined, kind,
-      firmware: { secureBoot, tpm, virtualization: "on", bootMode: "UEFI", driveEncryption: "off" },
+      firmware: { secureBoot, tpm },
     });
     const off = rows("off", "none");
     expect(off.slice(0, 2)).toMatchObject([
