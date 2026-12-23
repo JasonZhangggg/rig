@@ -73,7 +73,7 @@ function sheet(kit: Kit, w: number, h: number, color: string, holes: { key: stri
 function meshFront(kit: Kit, w: number, h: number, color: string, holes: Parameters<typeof sheet>[4]) {
   const g = new THREE.Group();
   // The case's own colour, much darker, so its holes read darker than the steel round them in any theme.
-  const filter = new THREE.Mesh(new THREE.PlaneGeometry(w, h), kit.M(new THREE.Color(color).multiplyScalar(0.12), { op: 0.8, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
+  const filter = new THREE.Mesh(new THREE.PlaneGeometry(w, h), kit.M(new THREE.Color(color).multiplyScalar(0.3), { op: 0.8, side: THREE.DoubleSide, rough: 1, envI: 0.3 }));
   filter.position.z = -0.012;
   // Little light gets in through mesh and filter: without this the gaps round the front fans drew stripes on the board.
   filter.castShadow = true;
