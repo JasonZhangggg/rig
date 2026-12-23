@@ -166,7 +166,7 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
   });
 
   // Each sitting's mark, named by its sentence: a calendar block holds its own, a dial's are in the order of its arcs.
-  // A calendar block is a wash of its game's colour with a solid edge: the wash says which game, the edge stands off the
+  // A calendar block is a wash of its game's colour with an outline: the wash says which game, the outline stands off the
   // page (in the heat orange where it ran hot). An arc is one stroke that does both.
   type Sit = { said: string; tone: string; mark: string };
   const sittings: Record<"calendar" | "clock", (chart: Element) => Sit[]> = {
