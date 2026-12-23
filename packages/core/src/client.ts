@@ -127,7 +127,12 @@ export interface ChatMessage {
   /** How long Rig worked on this answer, in milliseconds, from the question going out to the end. Older answers have none. */
   worked?: number;
   pending?: boolean;
-  error?: boolean;
+  /** Why Rig couldn't answer, or couldn't finish, in plain words. What it wrote before that stays in `text`. */
+  error?: string;
+  /** The person stopped this answer. */
+  stopped?: boolean;
+  /** When it was said, in ms. Chats from before Rig kept it have none. */
+  at?: number;
   /**
    * The server's signed note on this answer: whether it, or an answer before it, read outside text.
    * Sent back with the history. An answer of Rig's without a valid one counts as having read outside text.

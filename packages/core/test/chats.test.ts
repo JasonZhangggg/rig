@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHATS_KEEP, chatTitle, findChats, kvChats, memoryKV, type ChatKV, type SavedChat } from "../src/chats";
+import { CHATS_KEEP, chatTitle, findChats, kvChats, memoryKV, readMessages, type ChatKV, type SavedChat } from "../src/chats";
 import { chatRequest } from "../src/aiData";
 import { cleanAskContext } from "../src/askContext";
 
@@ -9,6 +9,21 @@ const chat = (id: string, minute: number, over: Partial<SavedChat> = {}): SavedC
 };
 
 describe("saved chats", () => {
+  it("keeps the name the person gave a chat, with its place in the list", async () => {
+    const store = kvChats(memoryKV());
+    const save = (id: string, t: string) => store.save({ id, machineId: "m", title: id, startedAt: t, updatedAt: t, messages: [{ id: `${id}q`, from: "you", text: id }] });
+    await save("old", "2026-12-01T00:00:00.000Z");
+    await save("new", "2026-12-02T00:00:00.000Z");
+    await store.rename!("m", "old", "  The loud fan ");
+    expect((await store.list("m")).map((c) => [c.title, c.named])).toEqual([["new", undefined], ["The loud fan", true]]);
+    expect((await store.get("m", "old"))!.title).toBe("The loud fan");
+  });
+
+  it("reads a chat from before Rig kept why an answer failed", () => {
+    expect(readMessages([{ id: "a", from: "rig", text: "No internet.", error: true as unknown as string }, { id: "b", from: "rig", text: "You stopped this answer." }]))
+      .toEqual([{ id: "a", from: "rig", text: "", error: "No internet." }, { id: "b", from: "rig", text: "", stopped: true }]);
+  });
+
   it("lists each PC's chats, the one used most recently first", async () => {
     const s = kvChats(memoryKV());
     await s.save(chat("a", 1));

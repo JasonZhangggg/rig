@@ -1,6 +1,7 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { cleanAdminReads, cleanAskContext, cleanAttachments, makerLinks, makerUrl, type ChatMessage, type MakerLink } from "@rig/core";
-import { useActions, useData, useStillPC, useTempText } from "../state";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { CHAT_TURNS, chatTitle, cleanAdminReads, cleanAskContext, cleanAttachments, makerLinks, makerUrl, type Attachment, type ChatMessage, type MakerLink } from "@rig/core";
+import { useActions, useAppSelector, useData, useStillPC, useTempText } from "../state";
+import { dateText } from "../dateText";
 import { RecordingCard } from "./logs/RecordingCard";
 import { TestCard } from "./chat/TestCard";
 import { ChatBar } from "./chat/ChatBar";
@@ -9,9 +10,11 @@ import { SystemRestoreOpen } from "./chat/SystemRestoreOpen";
 import { ShareReportOffer } from "./chat/ShareReportOffer";
 import { ProbeNote, ScriptCard } from "./chat/ScriptCard";
 import { Composer } from "./chat/Composer";
-import { FollowUps, notAsked, StarterGrid, useStarters } from "./chat/starters";
+import { StarterGrid, useStarters } from "./chat/starters";
+import { PastChats, Pencil, RecentChats } from "./chat/PastChats";
+import { ErrorWords, ReadCtx } from "./chat/links";
 import { Sources } from "./chat/Sources";
-import { Answer, plainAnswer } from "./chat/Answer";
+import { Answer, Line, pagesOf, plainAnswer } from "./chat/Answer";
 import { CopyButton } from "../components/Copy";
 import { useBoardLinks, type BoardLinks } from "./board/boardStage";
 import { Activity, Thinking } from "./chat/Activity";
@@ -35,9 +38,9 @@ export function Chat({ panel = false }: { panel?: boolean }) {
 }
 
 function AskRig({ panel }: { panel: boolean }) {
-  const { client, clearChat } = useActions();
+  const { client, clearChat, openChat } = useActions();
   const pc = useStillPC();
-  const data = useData("answering", "chat", "chatId");
+  const data = useData("answering", "chat", "chatId", "chats", "away", "answered");
   const starters = useStarters();
   const box = useRef<HTMLTextAreaElement>(null);
   const empty = data.chat.length === 0;
@@ -47,21 +50,29 @@ function AskRig({ panel }: { panel: boolean }) {
   const fade = useScrollFade(scroller);
   const arrived = useArrivals(data.chat);
   const board = useBoardLinks();
-  // While Rig's AI can't answer, a question asked waits in the box: a follow-up pressed then would take its place.
-  const { store, state } = useAi();
-  const blocked = !!store?.askBlock(state);
-  const next = data.answering || blocked ? [] : notAsked(starters, data.chat);
+  const [past, setPast] = useState(false);
   const chatId = data.chat.find((m) => m.from === "you")?.id;
   const watchIds = data.chat.flatMap((m) => (m.watch ? [m.watch.id] : [])).join(" ");
   const shownWatches = useMemo(() => new Set(watchIds.split(" ").filter(Boolean)), [watchIds]);
-  const startOver = () => { if (chatId) client.computer?.forget(chatId); clearChat(); box.current?.focus(); };
+  // Leaving a chat Rig is still answering in keeps what it was allowed there: it isn't done.
+  const startOver = () => { if (chatId && !data.answering) client.computer?.forget(chatId); clearChat(); box.current?.focus(); };
+  const closePast = useCallback(() => setPast(false), []);
+  const openAll = () => setPast(true);
+  // When this chat was, over its first message, unless it's from today.
+  const began = data.chat[0]?.at ?? (Date.parse(data.chats.find((c) => c.id === data.chatId)?.startedAt ?? "") || undefined);
+  const days = useMemo(() => dayLines(data.chat, began), [data.chat, began]);
+  // What the AI is sent with the next question: that one and the turns before it.
+  const reads = data.chat.length - (CHAT_TURNS - 1);
+  const other = data.away ? { title: chatTitle(data.away.chat), words: "Rig is still answering", id: data.away.chatId ?? data.away.chat[0].id } : data.answered && !empty && data.answered.id !== (data.chatId ?? chatId) ? { ...data.answered, words: "Rig answered" } : null;
   const [leaving, setLeaving, glide] = useHandOff(empty);
+  const leave = (on: boolean) => { if (on) glide(); setLeaving(on); };
+  const hasPast = data.chats.length > 0;
   // Beside a page, the page keeps its own title as the one top heading.
   const Title = panel ? "h2" : "h1";
   const Part = panel ? "h3" : "h2";
   return (
     <div className={`page chat-page${empty ? " is-empty" : ""}${leaving ? " is-leaving" : ""}`}>
-      <ChatBar onNew={startOver} panel={panel} />
+      <ChatBar onNew={startOver} onPast={openAll} panel={panel} listed={empty} />
       <div className="chat-main" ref={fade}>
         {empty ? (
           <div className="chat-hello">
@@ -73,28 +84,60 @@ function AskRig({ panel }: { panel: boolean }) {
             <Title className="sr-only">Ask Rig about {pc.name}</Title>
             <Part className="sr-only">Conversation</Part>
             <div className="thread">
-              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} board={board} chatId={data.chatId ?? data.chat[0]?.id ?? null} shown={shownWatches} />)}
+              {data.chat.map((m, i) => (
+                <Fragment key={m.id}>
+                  {days.get(m.id) && <p className="chat-line"><span>{days.get(m.id)}</span></p>}
+                  {reads > 0 && i === reads && <p className="chat-line"><span>In a chat this long, Rig reads only from here down</span></p>}
+                  <Message m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} board={board} chatId={data.chatId ?? data.chat[0]?.id ?? null} shown={shownWatches} />
+                </Fragment>
+              ))}
               <ComputerCards chat={chatId ?? ""} />
             </div>
           </>
         )}
         <div className="chat-dock">
           {!empty && <JumpToLatest {...latest} />}
-          {!empty && <FollowUps starters={next} />}
           <AiFix />
           <DrivingBar />
+          {other && (
+            <p className="other-chat" role="status">
+              <span>{other.words} “{other.title}”.</span>
+              <button type="button" className="f-link" onClick={() => void openChat(other.id)}>Open it</button>
+            </p>
+          )}
           <Composer ref={box} big={empty} />
-          <p className="chat-rules">
-            <AiWith />
-            Rig can be wrong, so check what it says. Nothing changes without your yes, and each card says whether it can be undone. See them all in <a href="#changes">Changes</a>.
-            {!client.caps.applyChanges && <> Fixes are made from the Rig app on {pc.name}.</>}
-          </p>
         </div>
-        {empty && <StarterGrid starters={starters} onLeave={(on) => { if (on) glide(); setLeaving(on); }} />}
+        {empty && (
+          <div className="chat-start">
+            {hasPast && <StarterGrid brief starters={starters} onLeave={leave} />}
+            <p className="chat-rules">
+              <AiWith />
+              Rig can be wrong, so check what it says. Nothing changes without your yes.
+              {!client.caps.applyChanges && <> Fixes are made from the Rig app on {pc.name}.</>}
+            </p>
+            {hasPast ? <RecentChats onAll={openAll} /> : <StarterGrid starters={starters} onLeave={leave} />}
+          </div>
+        )}
         <AnswerStatus chat={data.chat} answering={data.answering} />
       </div>
+      {past && <PastChats onClose={closePast} />}
     </div>
   );
+}
+
+const dayOf = (t: number) => new Date(t).toDateString();
+/** The day over the first message said on it, by message id. A chat all from today needs none. */
+function dayLines(chat: ChatMessage[], began?: number): ReadonlyMap<string, string> {
+  const out = new Map<string, string>();
+  const now = Date.now(), today = dayOf(now), yesterday = dayOf(now - 864e5);
+  let was = today;
+  chat.forEach((m, i) => {
+    const t = m.at ?? (i ? undefined : began);
+    if (!t || dayOf(t) === was) return;
+    was = dayOf(t);
+    out.set(m.id, was === today ? "Today" : was === yesterday ? "Yesterday" : dateText(t, { weekday: "long", month: "short", day: "numeric", ...(new Date(t).getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }) }));
+  });
+  return out;
 }
 
 /**
@@ -202,7 +245,7 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean, area: RefObje
       }
     }
     el.scrollTop = el.scrollHeight;
-  }, [chat.length, last?.text, last?.activity?.length, last?.steps, last?.sources, last?.proposal, last?.script, last?.restart, answering]);
+  }, [chat.length, last?.text, last?.activity?.length, last?.steps, last?.sources, last?.error, last?.proposal, last?.script, last?.restart, answering]);
   const jump = (byKeys: boolean) => {
     stick.current = true;
     // Going down is the person's choice: the question isn't brought back up under them after it.
@@ -230,36 +273,29 @@ const Message = memo(function Message({ m, last, fresh, board, chatId, shown }: 
   if (m.from === "you") {
     const about = cleanAskContext(m.context).filter((c) => c.label);
     const files = cleanAttachments(m.attachments);
-    return (
-      <>
-        <span className="sr-only">You asked:</span>
-        <div className={`msg you${isNew}${files.length ? " has-files" : ""}`}>
-          {about.length > 0 && <ul className="msg-about" aria-label="About">{about.map((c, i) => <li key={i} className="about-chip">{inUnit(c.label)}</li>)}</ul>}
-          {files.length > 0 && <AttachmentChips files={files} label="You attached" />}
-          {m.text.trim() && <div className="bubble">{m.text}</div>}
-        </div>
-      </>
-    );
+    return <Yours m={m} about={about.map((c) => inUnit(c.label))} files={files} isNew={isNew} />;
   }
   const text = inUnit(m.text);
   // The restart into firmware setup sits at the step done there when steps before it come first (a backup, an install USB), so it isn't pressed too soon.
   const at = m.firmwareSetup && m.firmwareStep && m.steps && m.firmwareStep <= m.steps.length ? m.firmwareStep : undefined;
-  const done = !m.pending && !m.error && !!text.trim();
+  const done = !m.pending;
+  const read = [...(m.sources ?? []).map((x) => x.url), ...(m.links ?? []).map((l) => l.url)];
+  const pages = pagesOf(m.sources);
   // Words fade in only in an answer watched arriving: one already under way when Ask opens shows as it stands.
   return (
-    <div className={`msg claude${m.error ? " error" : ""}${last ? " is-last" : ""}${isNew}`}>
+    <div className={`msg claude${last ? " is-last" : ""}${isNew}`}>
       <span className="sr-only">Rig said:</span>
+      <ReadCtx.Provider value={read}>
       <div className="body">
         {/* Words that are only spaces don't count as written yet: Thinking's clock and steps carry on. */}
         <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} worked={m.worked} />
-        {text.trim() ? <Answer text={text} board={board} live={m.pending && fresh} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
-        {m.steps && <ol className="steps">{m.steps.map((s, i) => <li key={s}>{inUnit(s)}{at === i + 1 && <FirmwareRestart m={m} step={at} />}</li>)}</ol>}
+        {text.trim() ? <Answer text={text} board={board} pages={pages} live={m.pending && fresh} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
+        {m.steps && <ol className="answer-list steps">{m.steps.map((s, i) => <li key={s}><Line text={inUnit(s)} board={board} pages={pages} />{at === i + 1 && <FirmwareRestart m={m} step={at} />}</li>)}</ol>}
         {m.links && <StepLinks links={m.links} />}
         {m.steps && m.firmwareSetup && !at && <FirmwareRestart m={m} />}
         {m.steps && m.systemRestore && <SystemRestoreOpen />}
         {m.steps && m.shareReport && <ShareReportOffer />}
         {m.sources && <Sources sources={m.sources} />}
-        {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit), m.links && makerLinks(m.links))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
         {cleanAdminReads(m.adminReads).map((a) => <AdminReadCard key={a.id} a={a} live={!!m.pending} />)}
         {m.proposal && <ProposalCard p={m.proposal} />}
         {m.proposal && !m.pending && <><CheckBackCards p={m.proposal} skip={shown} /><CheckBack p={m.proposal} chatId={chatId} /></>}
@@ -269,14 +305,17 @@ const Message = memo(function Message({ m, last, fresh, board, chatId, shown }: 
         {m.test && <TestCard req={m.test} />}
         {m.probe && <ProbeNote m={m} />}
         {m.script && <ScriptCard m={m} />}
-        {m.error && !m.pending && last && <Retry id={m.id} />}
+        {m.error && done && <p className="msg-failed" role="note"><Warn /><span><ErrorWords text={m.error} /></span></p>}
+        {m.stopped && done && <p className="msg-stopped">You stopped this answer.</p>}
+        {done && <Acts m={m} last={last} copy={text.trim() || m.steps ? copyText(text, m.steps?.map(inUnit), m.links && makerLinks(m.links)) : null} />}
       </div>
+      </ReadCtx.Provider>
     </div>
   );
 });
 
 /**
- * The makers' pages and files an answer's steps use, as buttons that open in the browser. Each address is checked again
+ * The makers' pages and files an answer's steps use, as links that open in the browser. Each address is checked again
  * here against Rig's own list of makers' sites, so a stored answer can never show a link to anywhere else.
  */
 function StepLinks({ links }: { links: NonNullable<ChatMessage["links"]> }) {
@@ -286,8 +325,8 @@ function StepLinks({ links }: { links: NonNullable<ChatMessage["links"]> }) {
     <ul className="step-links" aria-label="Links">
       {safe.map((l) => (
         <li key={l.url}>
-          <a className="btn ghost sm" href={l.url} target="_blank" rel="noreferrer" title={l.url}>{l.label}<OpensOutside /></a>
-          <span className="faint">{makerUrl(l.url)!.host}</span>
+          <a className="web-link" href={l.url} target="_blank" rel="noreferrer" title={l.url}>{l.label}<OpensOutside /></a>
+          <span className="faint">{makerUrl(l.url)!.host.replace(/^www\./, "")}</span>
         </li>
       ))}
     </ul>
@@ -315,23 +354,84 @@ function AnswerStatus({ chat, answering }: { chat: ChatMessage[]; answering: boo
     was.current = answering;
     if (answering) { setSaid("Rig is answering."); return; }
     if (!last || last.from !== "rig") { setSaid(""); return; }
-    setSaid(last.error ? "Rig couldn't answer. Retry is under the message."
+    setSaid(last.error ? "Rig couldn't answer. Try again is under the message."
       : last.proposal || last.script || last.restart ? "Rig answered and suggests a change. Review it before anything changes."
       : "Rig answered.");
   }, [answering, last]);
   return <p className="sr-only" role="status">{said}</p>;
 }
 
-/** Under the newest answer when it failed: asks the same question again. */
-function Retry({ id }: { id: string }) {
+const Warn = () => <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2.2 14.4 13.4H1.6zM8 6.6v3M8 11.4v.1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const Again = () => <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const time = (t: number) => dateText(t, { hour: "numeric", minute: "2-digit" });
+
+/** A change on this answer was made: asking again would take its card, and its Undo, off the chat. */
+const changed = (m: ChatMessage) => m.proposal?.status === "applied" || !!m.proposal?.changeId || !!m.proposal?.outcomes?.some((o) => o?.apply.outcome === "applied") || (!!m.plan && m.plan.status !== "waiting" && m.plan.status !== "declined") || m.script?.status === "approved";
+
+/** Under an answer: Copy, Try again on the newest, and when it was. A failed or stopped one leads with Try again in words. */
+function Acts({ m, last, copy }: { m: ChatMessage; last: boolean; copy: string | null }) {
   const { retry } = useActions();
+  const { answering } = useData("answering");
+  const again = last && !answering && !changed(m);
+  if (!copy && !again) return null;
   return (
-    <div className="msg-retry">
-      <button type="button" className="btn sm" onClick={() => retry(id)}>
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        Retry
-      </button>
+    <div className="msg-acts">
+      {again && (m.error || m.stopped) && <button type="button" className="btn sm" onClick={() => retry(m.id)}><Again />Try again</button>}
+      {copy && <CopyButton icon text={copy} what="Rig's answer" className="btn ghost sm msg-act" />}
+      {again && !m.error && !m.stopped && <button type="button" className="btn ghost sm msg-act" aria-label="Try again" title="Try again" onClick={() => retry(m.id)}><Again /></button>}
+      {m.at && <time className="msg-time" dateTime={new Date(m.at).toISOString()}>{time(m.at)}</time>}
     </div>
+  );
+}
+
+/** A question longer than about this many lines folds, with Show more. */
+const FOLD_LINES = 12;
+const LINE_CHARS = 70;
+const tooLong = (t: string) => t.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / LINE_CHARS)), 0) > FOLD_LINES;
+
+/** What the person asked, with what it was about and what they attached. It can be copied, or changed and sent again. */
+function Yours({ m, about, files, isNew }: { m: ChatMessage; about: string[]; files: Attachment[]; isNew: string }) {
+  const { resend } = useActions();
+  const { answering } = useData("answering");
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const pencil = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const long = tooLong(m.text);
+  const editing = draft !== null;
+  useEffect(() => { const t = field.current; if (editing && t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, [editing]);
+  const close = () => { setDraft(null); requestAnimationFrame(() => pencil.current?.focus()); };
+  const send = () => { if (!draft?.trim() || answering) return; setDraft(null); resend(m.id, draft); };
+  const made = useAppSelector((c) => editing && c.data.chat.slice(c.data.chat.findIndex((x) => x.id === m.id) + 1).some(changed), Object.is);
+  return (
+    <>
+      <span className="sr-only">You asked:</span>
+      <div className={`msg you${isNew}${files.length ? " has-files" : ""}${editing ? " is-editing" : ""}`}>
+        {about.length > 0 && <ul className="msg-about" aria-label="About">{about.map((c, i) => <li key={i} className="about-chip">{c}</li>)}</ul>}
+        {files.length > 0 && <AttachmentChips files={files} label="You attached" />}
+        {editing ? (
+          <form className="you-edit" onSubmit={(e) => { e.preventDefault(); send(); }}
+            onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}>
+            <textarea ref={field} className="input" value={draft} rows={Math.min(10, Math.max(2, Math.ceil(draft.length / LINE_CHARS)))} onChange={(e) => setDraft(e.target.value)} aria-label="Your question" />
+            <p className="faint">{made ? "This replaces what came after it in this chat. Changes already made stay made, in Changes." : "This replaces what came after it in this chat."}</p>
+            <button type="button" className="btn sm ghost" onClick={close}>Cancel</button>
+            <button type="submit" className="btn sm primary" disabled={!draft.trim() || answering}>Send</button>
+          </form>
+        ) : (
+          <>
+            {m.text.trim() && <div className={`bubble${long && !open ? " is-folded" : ""}`}>{m.text}</div>}
+            {long && <button type="button" className="f-link you-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show less" : "Show more"}</button>}
+            {m.text.trim() && (
+              <div className="msg-acts you-acts">
+                {m.at && <time className="msg-time" dateTime={new Date(m.at).toISOString()}>{time(m.at)}</time>}
+                <button ref={pencil} type="button" className="btn ghost sm msg-act" aria-label="Change your question" title="Change and send again" disabled={answering} onClick={() => setDraft(m.text)}><Pencil /></button>
+                <CopyButton icon text={m.text} what="your question" className="btn ghost sm msg-act" />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </>
   );
 }
 

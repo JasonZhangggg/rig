@@ -298,8 +298,8 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
   const { set } = useActions();
   const ui = useUI();
   // Only what the sidebar shows, so a new reading doesn't draw it (or the page inside it) again.
-  const { id, name, nickname, changes } = useAppSelector((c) => ({
-    id: c.pc.id, name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges,
+  const { id, name, nickname, changes, ready } = useAppSelector((c) => ({
+    id: c.pc.id, name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges, ready: !!c.data.answered,
   }));
   const [open, setOpen] = useState(false);
   const [how, setHow] = useState("");
@@ -348,7 +348,8 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
     return () => clearTimeout(t);
   }, [id]);
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
-    : r === "changes" && changes > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(unseen))}>{changes}</em> : null;
+    : r === "changes" && changes > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(unseen))}>{changes}</em>
+    : r === "chat" && ready ? <em className="fp-ready"><span className="sr-only">Rig answered</span></em> : null;
   return (
     <div ref={slide.shell} className={`shell-fpanel${mini ? " mini" : ""}`} data-reveal={reveal ? "" : undefined} data-swap={swap ? "" : undefined}
       onAnimationEnd={(e) => { if (e.animationName === "shell-in") setReveal(false); if (e.animationName === "pc-swap") setSwap(false); }}>

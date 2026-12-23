@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type KeyboardEvent as KeyEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent } from "react";
 import { dateText } from "../../dateText";
-import { useActions, useData, useMachineWord } from "../../state";
-import { useScrollFade } from "../../components/scrollFade";
+import { findChats, type ChatSummary, type ChatWords } from "@rig/core";
+import { chatKey, useActions, useData, useMachineWord } from "../../state";
+import { DetailSheet } from "../../components/DetailSheet";
 
 const DAY = 864e5;
 const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return +d; };
@@ -17,112 +18,165 @@ export function chatWhen(iso: string, now = Date.now()): string {
   return dateText(t, new Date(t).getFullYear() === new Date(now).getFullYear() ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
 }
 
-const Clock = () => (
-  <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10 6.2V10l2.6 1.7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-);
+/** The groups of the full list: today, yesterday, this week, then by month. */
+function groupOf(iso: string, now: number): string {
+  const t = Date.parse(iso), days = Math.round((startOfDay(now) - startOfDay(t)) / DAY);
+  if (!Number.isFinite(days)) return "Older";
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return "This week";
+  return dateText(t, new Date(t).getFullYear() === new Date(now).getFullYear() ? { month: "long" } : { month: "long", year: "numeric" });
+}
+
 const Bin = () => (
   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 6h11M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
+export const Pencil = () => (
+  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.8 4.7l2.5 2.5M4.5 15.5l.7-3.2 8.3-8.3a1.2 1.2 0 0 1 1.7 0l.8.8a1.2 1.2 0 0 1 0 1.7l-8.3 8.3z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+
+/** Where past chats are kept, for the line under their title. */
+const useWhere = () => {
+  const { client } = useActions();
+  const word = useMachineWord();
+  return client.kind === "web" ? "Kept in this browser" : `Kept on this ${word}`;
+};
+
+type Act = { id: string; what: "delete" | "rename" };
 
 /**
- * The past chats about this PC, from a button in the chat's top bar: open one to read it or go on, or delete it.
- * Deleting asks once, in the row. A click outside or Escape closes the list.
+ * Past chats as rows: a press opens one, and its name or the chat itself can be changed or deleted from the two
+ * buttons at the row's end. Deleting asks once, in the row. `found` is what a search matched in each.
  */
-export function PastChats() {
-  const fade = useScrollFade<HTMLUListElement>();
-  const { client, openChat, deleteChat } = useActions();
-  const { chats, chatId, answering } = useData("chats", "chatId", "answering");
-  const word = useMachineWord();
-  const [open, setOpen] = useState(false);
-  const [asking, setAsking] = useState<string | null>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const btn = useRef<HTMLButtonElement>(null);
-  const close = (focus = true) => { setOpen(false); setAsking(null); if (focus) btn.current?.focus(); };
+function ChatRows({ chats, found, onOpen, label, cur, setCur }: { chats: ChatSummary[]; found?: ReadonlyMap<string, string>; onOpen: (id: string) => void; label?: string; cur: string | null; setCur: (id: string) => void }) {
+  const { deleteChat, renameChat } = useActions();
+  const data = useData("chats", "chat", "chatId", "answering", "away");
+  const [act, setAct] = useState<Act | null>(null);
+  const box = useRef<HTMLUListElement>(null);
+  const here = chatKey(data);
+  // The chat Rig is answering in can't be deleted under it.
+  const busy = data.answering ? (data.away ? chatKey(data.away) : here) : null;
   useEffect(() => {
-    if (!open) return;
-    // A button the click took away, like Delete, still counts as inside.
-    const click = (e: MouseEvent) => { const t = e.target as Node; if (t.isConnected && !box.current?.contains(t)) close(false); };
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      e.preventDefault();
-      close();
-    };
-    document.addEventListener("click", click);
-    document.addEventListener("keydown", key, true);
-    return () => { document.removeEventListener("click", click); document.removeEventListener("keydown", key, true); };
-  }, [open]);
-  useEffect(() => { if (open && !chats.length) close(false); }, [open, chats.length]);
-  // Focus goes to the newest chat when the list opens, and to Keep when a delete asks.
-  useEffect(() => { if (open) box.current?.querySelector<HTMLElement>(".past-open")?.focus(); else setCur(null); }, [open]);
-  useEffect(() => { if (asking) box.current?.querySelector<HTMLElement>(".past-ask .f-link")?.focus(); }, [asking]);
-  // After Keep, focus goes back to that row's bin; after Delete, to the next row, or to the message box when none is left.
-  const focusAfter = useRef<{ id: string | null; part: "past-open" | "past-del" } | null>(null);
-  useEffect(() => {
-    const f = focusAfter.current;
-    if (!f || (f.id && !chats.some((c) => c.id === f.id))) return;
-    focusAfter.current = null;
-    const row = [...(box.current?.querySelectorAll<HTMLElement>("li[data-id]") ?? [])].find((li) => li.dataset.id === f.id);
-    const el = f.id ? row?.querySelector<HTMLElement>(`.${f.part}`) : document.querySelector<HTMLElement>(".chat-composer textarea");
+    if (!act) return;
+    const el = box.current?.querySelector<HTMLElement>(act.what === "delete" ? ".past-ask .f-link" : ".past-name");
     el?.focus();
-  }, [asking, chats]);
-  const keep = (id: string) => { focusAfter.current = { id, part: "past-del" }; setAsking(null); };
+    if (el instanceof HTMLInputElement) el.select();
+  }, [act]);
+  // Afterwards the keyboard is back on the row's own button; after Delete, on the next chat.
+  const after = useRef<{ id: string; part: "past-open" | "past-del" | "past-edit" } | null>(null);
+  useEffect(() => {
+    const f = after.current;
+    if (!f || act) return;
+    const row = [...(box.current?.closest("[data-chats]")?.querySelectorAll<HTMLElement>("li[data-id]") ?? [])].find((li) => li.dataset.id === f.id);
+    if (!row) return;
+    after.current = null;
+    row.querySelector<HTMLElement>(`.${f.part}`)?.focus();
+  }, [act, chats]);
+  const done = (id: string, part: "past-open" | "past-del" | "past-edit") => { after.current = { id, part }; setAct(null); };
   const remove = (id: string) => {
-    const at = chats.findIndex((c) => c.id === id);
-    const next = chats[at + 1] ?? chats[at - 1];
-    focusAfter.current = { id: next?.id ?? null, part: "past-open" };
-    setAsking(null);
+    const at = data.chats.findIndex((c) => c.id === id), next = data.chats[at + 1] ?? data.chats[at - 1];
+    if (next) after.current = { id: next.id, part: "past-open" };
+    setAct(null);
     void deleteChat(id);
   };
-  // One row at a time takes Tab, its chat then its bin; the arrow keys move between rows, and Delete asks as the bin does.
-  const [cur, setCur] = useState<string | null>(null);
-  const tabRow = chats.some((c) => c.id === cur) ? cur : (chats.find((c) => c.id === chatId) ?? chats[0])?.id;
+  // One row at a time takes Tab, its chat then its buttons; the arrow keys move between rows, and Delete asks as the bin does.
+  const tabRow = chats.some((c) => c.id === cur) ? cur : null;
   const onKey = (e: KeyEvent<HTMLUListElement>) => {
     const el = e.target as HTMLElement;
     const li = el.closest<HTMLElement>("li[data-id]");
-    if (!li || el.closest(".past-ask")) return;
-    const rows = [...e.currentTarget.querySelectorAll<HTMLElement>(".past-open:not(:disabled)")];
+    if (!li || el.closest(".past-ask, .past-rename")) return;
+    const rows = [...(e.currentTarget.closest("[data-chats]")?.querySelectorAll<HTMLElement>(".past-open") ?? [])];
     const at = rows.findIndex((r) => li.contains(r));
     const to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : null;
     if (to != null && rows.length) { e.preventDefault(); rows[(to + rows.length) % rows.length].focus(); return; }
-    if (e.key === "ArrowRight" && el.classList.contains("past-open")) { e.preventDefault(); li.querySelector<HTMLElement>(".past-del:not(:disabled)")?.focus(); }
-    else if (e.key === "ArrowLeft" && el.classList.contains("past-del")) { e.preventDefault(); li.querySelector<HTMLElement>(".past-open")?.focus(); }
-    else if ((e.key === "Delete" || e.key === "Backspace") && !li.querySelector(".past-del:disabled")) { e.preventDefault(); setAsking(li.dataset.id!); }
+    const acts = [...li.querySelectorAll<HTMLElement>(".past-open, .past-edit, .past-del:not(:disabled)")];
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (step) { e.preventDefault(); acts[acts.indexOf(el) + step]?.focus(); }
+    else if ((e.key === "Delete" || e.key === "Backspace") && li.dataset.id !== busy) { e.preventDefault(); setAct({ id: li.dataset.id!, what: "delete" }); }
   };
-  if (!chats.length) return null;
-  const where = client.kind === "web" ? "in this browser" : `on this ${word}`;
   return (
-    <div className="past-chats" ref={box}>
-      <button ref={btn} type="button" className="btn ghost sm chat-past" aria-haspopup="dialog" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}>
-        <Clock />
-        Past chats
-      </button>
-      {open && (
-        <div className="sh-menu past-list" role="dialog" aria-label="Past chats">
-          <p className="past-head">Kept {where}</p>
-          <ul ref={fade} onKeyDown={onKey}>
-            {chats.map((c) => (
-              <li key={c.id} data-id={c.id} className={c.id === chatId ? "is-open" : undefined} onFocus={() => setCur(c.id)}>
-                {asking === c.id ? (
-                  <div className="past-ask" role="group" aria-label={`Delete “${c.title}”?`}>
-                    <span>Delete this chat?</span>
-                    <button type="button" className="btn sm danger" onClick={() => remove(c.id)}>Delete</button>
-                    <button type="button" className="f-link" onClick={() => keep(c.id)}>Keep</button>
-                  </div>
-                ) : (
-                  <>
-                    <button type="button" className="past-open" disabled={answering} aria-current={c.id === chatId ? "true" : undefined} tabIndex={c.id === tabRow ? 0 : -1}
-                      onClick={() => { close(false); if (c.id !== chatId) void openChat(c.id); }}>
-                      <b>{c.title}</b>
-                      <span>{c.id === chatId ? "Open now" : chatWhen(c.updatedAt)}</span>
-                    </button>
-                    <button type="button" className="past-del" aria-label={`Delete “${c.title}”`} title="Delete" tabIndex={c.id === tabRow ? 0 : -1} disabled={answering && c.id === chatId} onClick={() => setAsking(c.id)}><Bin /></button>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
+    <ul className="past-rows" ref={box} aria-label={label} onKeyDown={onKey}>
+      {chats.map((c) => (
+        <li key={c.id} data-id={c.id} className={c.id === here ? "is-open" : undefined} onFocus={() => setCur(c.id)}>
+          {act?.id === c.id && act.what === "delete" ? (
+            <div className="past-ask" role="group" aria-label={`Delete “${c.title}”?`} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(c.id, "past-del"); } }}>
+              <span>Delete this chat?</span>
+              <button type="button" className="btn sm danger" onClick={() => remove(c.id)}>Delete</button>
+              <button type="button" className="f-link" onClick={() => done(c.id, "past-del")}>Keep</button>
+            </div>
+          ) : act?.id === c.id ? (
+            <form className="past-rename" onSubmit={(e) => { e.preventDefault(); void renameChat(c.id, new FormData(e.currentTarget).get("name") as string); done(c.id, "past-edit"); }}
+              onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(c.id, "past-edit"); } }}>
+              <input className="input past-name" name="name" defaultValue={c.title} maxLength={80} aria-label="Name of this chat" autoComplete="off" />
+              <button type="submit" className="btn sm">Save</button>
+            </form>
+          ) : (
+            <>
+              <button type="button" className="past-open" aria-current={c.id === here ? "true" : undefined} tabIndex={c.id === tabRow || (!cur && c === chats[0]) ? 0 : -1} onClick={() => onOpen(c.id)}>
+                <b>{c.title}</b>
+                {found?.get(c.id) && <span className="past-found">{found.get(c.id)}</span>}
+                <span className="past-when">{c.id === here ? "Open now" : chatWhen(c.updatedAt)}</span>
+              </button>
+              <span className="past-acts">
+                <button type="button" className="past-edit" aria-label={`Rename “${c.title}”`} title="Rename" tabIndex={c.id === tabRow ? 0 : -1} onClick={() => setAct({ id: c.id, what: "rename" })}><Pencil /></button>
+                <button type="button" className="past-del" aria-label={`Delete “${c.title}”`} title="Delete" tabIndex={c.id === tabRow ? 0 : -1} disabled={c.id === busy} onClick={() => setAct({ id: c.id, what: "delete" })}><Bin /></button>
+              </span>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** On the start screen: the chats used last, and See all. */
+const RECENT = 5;
+export function RecentChats({ onAll }: { onAll: () => void }) {
+  const { openChat } = useActions();
+  const { chats } = useData("chats");
+  const [cur, setCur] = useState<string | null>(null);
+  if (!chats.length) return null;
+  return (
+    <section className="recent-chats" aria-labelledby="recent-h" data-chats>
+      <div className="recent-head">
+        <h2 id="recent-h">Past chats</h2>
+        <button type="button" className="f-link" aria-haspopup="dialog" onClick={onAll}>See all</button>
+      </div>
+      <ChatRows chats={chats.slice(0, RECENT)} onOpen={(id) => void openChat(id)} label="Past chats" cur={cur} setCur={setCur} />
+    </section>
+  );
+}
+
+/** Every past chat about this PC, by day, with a search over what was said in them. */
+export function PastChats({ onClose }: { onClose: () => void }) {
+  const { openChat, chatWords } = useActions();
+  const { chats } = useData("chats");
+  const where = useWhere();
+  const [q, setQ] = useState("");
+  const [cur, setCur] = useState<string | null>(null);
+  const [words, setWords] = useState<ChatWords[] | null>(null);
+  useEffect(() => { let live = true; chatWords().then((w) => live && setWords(w), () => {}); return () => { live = false; }; }, [chatWords, chats]);
+  // The last one deleted leaves nothing to list.
+  useEffect(() => { if (!chats.length) onClose(); }, [chats.length, onClose]);
+  const now = Date.now();
+  const hits = useMemo(() => (q.trim() && words ? findChats(words, q, chats.length) : null), [q, words, chats.length]);
+  const found = hits && new Map(hits.map((h) => [h.chat.id, h.snippet]));
+  const shown = found ? chats.filter((c) => found.has(c.id)) : chats;
+  const groups = new Map<string, ChatSummary[]>();
+  for (const c of shown) { const g = groupOf(c.updatedAt, now); groups.set(g, [...(groups.get(g) ?? []), c]); }
+  const open = (id: string) => { onClose(); void openChat(id); };
+  return (
+    <DetailSheet title="Past chats" line={where} onClose={onClose}>
+      <div data-chats>
+        <input className="input past-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search what was said" aria-label="Search past chats" autoComplete="off" spellCheck={false} />
+        {[...groups].map(([g, list], i) => (
+          <section key={g} className="past-group" aria-label={g}>
+            <h3>{g}</h3>
+            <ChatRows chats={list} found={found ?? undefined} onOpen={open} cur={cur ?? (i ? "" : null)} setCur={setCur} />
+          </section>
+        ))}
+        {found && !shown.length && <p className="muted past-none" role="status">No chat has those words.</p>}
+      </div>
+    </DetailSheet>
   );
 }

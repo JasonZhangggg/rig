@@ -16,7 +16,8 @@
 .ask-panel .chat-main { min-height: 0; max-width: none; padding: 0 var(--page-pad); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 /* Only its top fades: the message box sits at its foot and already has its own soft edge above it. */
 .ask-panel .chat-main[data-fade] { mask-image: linear-gradient(to bottom, transparent, black var(--fade-top)), linear-gradient(black, black); }
-.ask-panel .chat-page.is-empty .chat-main { padding: 32px var(--page-pad) 40px; }
+.ask-panel .chat-page.is-empty .chat-main { padding: 28px var(--page-pad) 32px; }
+.ask-panel .chat-hello :is(h1, h2) { font: var(--t-lead); }
 .ask-panel .thread { gap: 20px; padding: 20px 0; }
 /* The bar is outside the scroller here, so a tall answer's question rests just under the scroller's top. */
 .ask-panel .thread .msg.you { scroll-margin-top: 12px; }
@@ -25,7 +26,8 @@
 .ask-panel .chat-dock { padding-bottom: 14px; }
 .ask-panel .chat-acts { gap: 0; }
 .ask-panel .chat-acts > .btn:last-child { margin-inline-end: 0; }
-.ask-icon { width: var(--ctl-sm); padding: 0; }
+/* Two classes, to win over a small button's own padding: with it the icon had 4px to draw in. */
+.btn.ask-icon { width: var(--ctl-sm); min-width: var(--ctl-sm); padding: 0; justify-content: center; }
 .ask-icon svg { width: 16px; height: 16px; }
 
 /* It comes in from the right edge; it goes at once, and the page takes its room back. */

@@ -211,7 +211,7 @@ describe("messages arriving in Ask", () => {
     await screen.findByText("Answer to: Why is it loud?");
     const fresh = [...document.querySelectorAll(".msg.is-new")];
     expect(fresh.map((m) => m.classList.contains("you") ? "you" : "rig")).toEqual(["you", "rig"]);
-    expect(fresh[0].textContent).toBe("Why is it loud?");
+    expect(fresh[0].querySelector(".bubble")!.textContent).toBe("Why is it loud?");
     // Back on Ask later, the same messages are read, not watched arriving.
     await go("overview");
     await go("chat");
@@ -219,15 +219,12 @@ describe("messages arriving in Ask", () => {
     expect(document.querySelectorAll(".msg.is-new")).toHaveLength(0);
   });
 
-  it("fades each new paragraph in as Rig writes it, then brings the next questions in one after another", async () => {
+  it("fades each word in as Rig writes it", async () => {
     const c = new DemoClient();
     c.chat = async (_pc, history, on) => { on({ type: "text", text: `Answer to: ${history[history.length - 1].text}` }); on({ type: "done" }); };
     await openAsk(c);
     await send("Why is it loud?");
     await screen.findByText("Answer to: Why is it loud?");
-    const next = within(screen.getByLabelText("Ask next")).getAllByRole("button");
-    expect(next.map((b) => b.style.getPropertyValue("--i"))).toEqual(next.map((_, i) => String(i)));
-    expect(at("pages/chat.css", ".followups button").animation).toBe("msg-in 200ms var(--ease-out) calc(var(--i, 0) * 40ms) backwards");
     // Words are read as they come, so a word only fades, out of a slight blur, with no rise.
     expect(at("pages/chat.css", ".msg.claude .body .word").animation).toBe("word-in 240ms var(--ease-out)");
     expect(at("pages/chat.css", ".msg.claude .body .word", "(prefers-reduced-motion: reduce)")["animation-name"]).toBe("card-swap");
@@ -237,7 +234,7 @@ describe("messages arriving in Ask", () => {
     expect(at("pages/chat.css", ".thread > .msg.is-new").animation).toMatch(/^msg-in \d+ms var\(--ease-out\) backwards$/);
     expect(at("pages/chat.css", ".thread > .msg.you.is-new")["transform-origin"]).toBe("bottom right");
     expect(at("pages/chat.css", ".msg.is-new .body > :is(.proposal, .step-cards, .settle)").animation).toMatch(/^msg-in/);
-    const reduce = at("pages/chat.css", ".thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle), .followups button", "(prefers-reduced-motion: reduce)");
+    const reduce = at("pages/chat.css", ".thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle)", "(prefers-reduced-motion: reduce)");
     expect(reduce["animation-name"]).toBe("card-swap");
   });
 });
@@ -420,7 +417,7 @@ describe("from the empty page to a conversation", () => {
     c.chat = async (_pc, history, on) => { asked.push(history[history.length - 1].text); on({ type: "text", text: "Here's why." }); on({ type: "done" }); };
     await openAsk(c);
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
-    const starter = within(screen.getByRole("list", { name: "Questions to start with" })).getByRole("button", { name: /Why is Atlas loud\?/ });
+    const starter = within(screen.getByRole("list", { name: "Questions to start with" })).getByRole("button", { name: /Which of my startup apps/ });
     return { asked, starter };
   }
 
@@ -432,16 +429,16 @@ describe("from the empty page to a conversation", () => {
     expect(asked).toEqual([]);
     await wait(160);
     await screen.findByText("Here's why.");
-    expect(asked).toEqual(["Why is Atlas loud?"]);
+    expect(asked).toEqual(["Which of my startup apps can I safely turn off?"]);
     expect(document.querySelector(".chat-page")!.classList.contains("is-leaving")).toBe(false);
-    expect(at("pages/chat.css", ".chat-page.is-leaving :is(.chat-hello, .starters)").opacity).toBe("0");
+    expect(at("pages/chat.css", ".chat-page.is-leaving :is(.chat-hello, .chat-start)").opacity).toBe("0");
   });
 
   it("asks at once from the keyboard", async () => {
     const { asked, starter } = await emptyAsk();
     fireEvent.click(starter, { detail: 0 });
     await screen.findByText("Here's why.");
-    expect(asked).toEqual(["Why is Atlas loud?"]);
+    expect(asked).toEqual(["Which of my startup apps can I safely turn off?"]);
   });
 
   it("gives under the press", () => {
@@ -455,7 +452,7 @@ describe("Past chats from the keyboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Past chats" }));
     const list = within(screen.getByRole("dialog", { name: "Past chats" }));
     const rows = () => list.getAllByRole("button").filter((b) => b.classList.contains("past-open"));
-    expect(document.activeElement).toBe(rows()[0]);
+    act(() => rows()[0].focus());
     const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
     press("ArrowDown");
     expect(document.activeElement).toBe(rows()[1]);
@@ -465,11 +462,13 @@ describe("Past chats from the keyboard", () => {
     expect(document.activeElement).toBe(rows()[0]);
     press("ArrowUp");
     expect(document.activeElement).toBe(rows()[3]);
-    // Tab reaches only the chat in focus and its bin, not every bin in the list.
-    const tabbable = list.getAllByRole("button").filter((b) => b.tabIndex === 0);
-    expect(tabbable).toEqual([rows()[3], rows()[3].nextElementSibling]);
+    // Tab reaches only the chat in focus and its two buttons, not every button in the list.
+    const tabbable = list.getAllByRole("button").filter((b) => b.tabIndex === 0 && b.closest("li"));
+    expect(tabbable).toEqual([rows()[3], ...rows()[3].nextElementSibling!.children]);
+    press("ArrowRight");
     press("ArrowRight");
     expect(document.activeElement).toBe(list.getByRole("button", { name: "Delete “Windows says a hardware error was corrected. Should I worry?”" }));
+    press("ArrowLeft");
     press("ArrowLeft");
     expect(document.activeElement).toBe(rows()[3]);
     press("Delete");
@@ -570,7 +569,7 @@ describe("copying an answer", () => {
       on({ type: "done" });
     };
     await openAsk(c);
-    const copies = () => document.querySelectorAll(".thread .msg-copy").length;
+    const copies = () => document.querySelectorAll(".thread .msg.claude [aria-label=\"Copy Rig's answer\"]").length;
     const before = copies();
     await send("Is it loud?");
     await waitFor(() => expect([...document.querySelectorAll(".thread .msg.claude")].pop()!.textContent).toMatch(/Your fans are quiet/));
@@ -600,17 +599,17 @@ describe("copying an answer", () => {
     await openAsk(c);
     await send("Where's the RST driver?");
     const link = await screen.findByRole("link", { name: /Z370-A PRO drivers/ });
-    expect(link.closest("li")!.textContent).toContain("www.msi.com");
+    expect(link.closest("li")!.textContent).toContain("msi.com");
     expect(screen.queryByRole("link", { name: /Elsewhere/ })).toBeNull();
     const last = [...document.querySelectorAll<HTMLElement>(".thread .msg.claude")].pop()!;
     await act(async () => { fireEvent.click(within(last).getByRole("button", { name: "Copy Rig's answer" })); });
     expect(writeText).toHaveBeenCalledWith(`MSI lists the driver on its support page.\n\n1. Open MSI's page.\n2. Download the Intel RST driver.\n\nZ370-A PRO drivers: ${support}`);
   });
 
-  it("is faint until the answer is pointed at, only where there's a pointer, and never on the newest", () => {
+  it("is out of sight until the answer is pointed at, only where there's a pointer, and never on the newest", () => {
     const hover = "(hover: hover) and (pointer: fine)";
-    expect(at("pages/chat.css", ".msg.claude:not(.is-last, :hover, :focus-within) .msg-copy:not([data-said])", hover).opacity).toBe(".4");
-    expect(rules("pages/chat.css").some((r) => r.sel.includes(".msg-copy") && r.decls.opacity && r.at !== hover)).toBe(false);
+    expect(at("pages/chat.css", ".msg:not(:hover, :focus-within) > .you-acts, .msg.claude:not(.is-last, :hover, :focus-within) .msg-acts:not(:has([data-said]))", hover).opacity).toBe("0");
+    expect(rules("pages/chat.css").some((r) => r.sel.includes(".msg-acts") && r.decls.opacity && r.at !== hover)).toBe(false);
     // The tick cross-fades with the copy icon, without the scale with less motion asked for.
     expect(at("pages/ai.css", '.copy-icon[data-said="copied"] .copy-icons > .copy-tick').opacity).toBe("1");
     expect(at("pages/ai.css", ".copy-icons > svg, .copy-icon .copy-icons > svg", "(prefers-reduced-motion: reduce)").scale).toBe("1");

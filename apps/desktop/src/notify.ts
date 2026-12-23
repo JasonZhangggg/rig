@@ -50,6 +50,14 @@ export function notifyRecording(n: { title: string; body: string }) {
   })().catch(() => {});
 }
 
+/** The notification for an answer that took a while, when Rig's window isn't in front. */
+export function notifyAnswered(n: { title: string; body: string }) {
+  void (async () => {
+    if (await focused()) return;
+    if (await allowed()) sendNotification(n);
+  })().catch(() => {});
+}
+
 /** The notification for something Rig watches for (a crash again, a check back that's due), while Rig's window isn't in front. Pressing it brings Rig forward, where the chat opens on it. */
 export function notifyWatch(n: { title: string; body: string }) {
   void (async () => {

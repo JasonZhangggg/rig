@@ -55,6 +55,7 @@ export * from "./client";
 export * from "./chats";
 export * from "./askContext";
 export * from "./attachments";
+export * from "./webLink";
 export * from "./adminRead";
 export * from "./watches";
 export * from "./health";

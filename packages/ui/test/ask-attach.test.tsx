@@ -77,7 +77,7 @@ describe("show Ask a screenshot or a file", () => {
     const form = document.querySelector("form.chat-composer")!;
     const file = new File([PNG], "bluescreen.png", { type: "image/png" });
     fireEvent.dragOver(form, { dataTransfer: { types: ["Files"], files: [file], dropEffect: "none" } });
-    expect(form.className).toContain("is-over");
+    expect(document.querySelector(".chat-page")!.classList.contains("is-over")).toBe(true);
     fireEvent.drop(form, { dataTransfer: { types: ["Files"], files: [file] } });
     await waitFor(() => composerChips());
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -90,7 +90,7 @@ describe("show Ask a screenshot or a file", () => {
   it("says plainly why it won't take a program, and takes at most four", async () => {
     await openAsk();
     pick([new File(["MZ"], "setup.exe", { type: "application/x-msdownload" })]);
-    expect((await screen.findByRole("alert")).textContent).toBe("Rig can read pictures and text files such as logs and settings files. setup.exe is neither.");
+    expect((await screen.findByRole("alert")).textContent).toBe("Rig can read pictures and text files, like logs and settings files. setup.exe is neither.");
     pick(Array.from({ length: 5 }, (_, i) => new File([`line ${i}`], `log${i}.txt`, { type: "text/plain" })));
     await waitFor(() => expect(composerChips().getAllByRole("listitem")).toHaveLength(4));
     expect(screen.getByRole("alert").textContent).toBe("A question takes up to 4 pictures or files, so Rig took the first 4.");

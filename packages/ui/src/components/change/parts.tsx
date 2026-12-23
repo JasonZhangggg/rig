@@ -146,6 +146,29 @@ export function TouchGlance({ touches }: Pick<GlanceProps, "touches">) {
   );
 }
 
+/** One value on a chat card's face: as it is, and as it will be where Rig knows it. */
+export interface BriefChange { name: string; before: string; after?: string; /** The name is the AI's, so it shows as code, never as Rig's own words. */ said?: true }
+
+/** The values a change touches, one line each; past a few, how many more wait under Details. */
+export function BriefChanges({ changes }: { changes: BriefChange[] }) {
+  if (!changes.length) return null;
+  const shown = changes.slice(0, 4), more = changes.length - shown.length;
+  return (
+    <dl className="cc-brief">
+      {shown.map((c, i) => (
+        <div key={i}>
+          {c.name && <dt>{c.said ? <Claim text={c.name} max={48} /> : <span title={c.name}>{clip(c.name, 60)}</span>}</dt>}
+          <dd>
+            {c.after === undefined ? <><span className="faint">Now</span> {clip(c.before, 40)}</>
+              : <><span className="cc-before">{clip(c.before, 40)}</span> <span className="cc-arrow" aria-hidden="true">→</span><span className="sr-only"> changes to </span> <b>{clip(c.after, 40)}</b></>}
+          </dd>
+        </div>
+      ))}
+      {more > 0 && <div><dt className="faint">and {more} more, under Details</dt></div>}
+    </dl>
+  );
+}
+
 /** The three things to know first: what changes, how risky Rig found it, and whether it can be undone. */
 export function GlanceFrame({ label, what, risk, undo, noUndo }: Omit<GlanceProps, "touches"> & { label: string; what: ReactNode }) {
   return (

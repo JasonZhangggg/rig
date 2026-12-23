@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { parseAppLink, parseManualLink, type Source } from "@rig/core";
+import { parseAppLink, parseManualLink, shortTitle, webUrl, type Source } from "@rig/core";
 import { openManualLink } from "../../manuals/viewerState";
 import { useActions, type Actions } from "../../state";
 
@@ -51,9 +51,11 @@ function OtherItem({ source: s }: { source: Source }): ReactNode {
   const app = useActions() as Actions | null;
   const link = parseAppLink(s.url);
   if (link) return app ? <button type="button" className="source-link" onClick={() => app.openLink(link)}>{s.label}</button> : s.label;
-  return s.url && /^https?:\/\//i.test(s.url)
-    ? <a className="source-link" href={s.url} target="_blank" rel="noreferrer">{s.label}</a>
-    : s.label;
+  const at = webUrl(s.url);
+  if (!at) return s.label;
+  // A page's title can run to two lines of slogan: what it's about, then whose site it is.
+  const words = shortTitle(s.label), site = at.host.replace(/^www\./, "");
+  return <><a className="source-link" href={at.url} target="_blank" rel="noreferrer" title={s.label === words ? at.url : s.label}>{words}</a>{!words.toLowerCase().includes(site) && <span className="source-host"> {site}</span>}</>;
 }
 
 /**
