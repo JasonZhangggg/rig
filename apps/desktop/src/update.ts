@@ -64,7 +64,17 @@ export const tauriUpdates: UpdatesHost = {
   install: installNow,
 };
 
+/** The person paused Rig from its icon by the clock, and whether a check came due meanwhile. */
+let paused = false, missed = false;
+const due = () => { if (paused) missed = true; else void checkNow(); };
+
+/** Pause readings, from the icon: no check by itself until they go on, and then the one that was missed. */
+export function pauseUpdateChecks(on: boolean) {
+  paused = on;
+  if (!on && missed) { missed = false; void checkNow(); }
+}
+
 export function watchForUpdates() {
-  setTimeout(() => void checkNow(), FIRST_MS);
-  setInterval(() => void checkNow(), EVERY_MS);
+  setTimeout(due, FIRST_MS);
+  setInterval(due, EVERY_MS);
 }

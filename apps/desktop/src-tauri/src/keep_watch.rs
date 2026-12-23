@@ -35,7 +35,7 @@ pub struct KeepWatch {
     paused: AtomicBool,
     /// Whether the last readings came in, as the page says.
     reading: AtomicBool,
-    /// Quitting would pause a recording the app keeps, so the page asks first.
+    /// Quitting would cut off a change being made or pause a recording the app keeps, so the page asks first.
     hold: AtomicBool,
     pause: Mutex<Option<MenuItem<Wry>>>,
 }

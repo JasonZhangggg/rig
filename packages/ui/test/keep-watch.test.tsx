@@ -2,8 +2,8 @@
 // Settings changes it. The window's own side is apps/desktop/test/closing.test.ts.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DemoClient } from "@rig/core/demo";
-import type { RecordingInfo } from "@rig/core";
+import { DemoClient, DemoScreen, demoNativeCards, demoProposal } from "@rig/core/demo";
+import { ComputerGate, MemoryStore, PERMISSIONS_KEY, type RecordingInfo } from "@rig/core";
 import type { KeepChoice } from "../src";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
@@ -18,16 +18,21 @@ const TITLE = "Keep watching for heat and crashes when Rig is closed?";
 
 /** The desktop app's window: `press` is its X, and `at` where it ended up. */
 function fakeWindow(choice: KeepChoice, o: { able?: boolean; starts?: boolean } = {}) {
-  let ask: ((why: "close" | "quit") => boolean) | null = null;
+  let ask: ((why: "close" | "hide" | "quit") => boolean) | null = null;
   const fans = new Set<() => void>();
   const w = {
     at: "open" as "open" | "by the clock" | "gone", choice, starts: o.starts ?? false, holds: false,
-    async press() { await waitFor(() => expect(ask).not.toBeNull()); await act(async () => { if (!ask!("close")) w.at = "gone"; }); },
+    async press() {
+      await waitFor(() => expect(ask).not.toBeNull());
+      // As apps/desktop/src/closing.ts does: with Keep watching on, the X hides the window.
+      const hides = w.choice === "watch" && (o.able ?? true);
+      await act(async () => { if (!ask!(hides ? "hide" : "close")) w.at = hides ? "by the clock" : "gone"; });
+    },
     host: {
       thisPC: () => "demo-atlas",
       autostart: { get: async () => w.starts, set: async (on: boolean) => { w.starts = on; } },
       closing: {
-        onRequest(fn: (why: "close" | "quit") => boolean) { ask = fn; return () => { ask = null; }; },
+        onRequest(fn: (why: "close" | "hide" | "quit") => boolean) { ask = fn; return () => { ask = null; }; },
         close: async () => { w.at = "gone"; },
         keep: {
           get: () => w.choice, able: () => o.able ?? true,
@@ -46,6 +51,24 @@ function fakeWindow(choice: KeepChoice, o: { able?: boolean; starts?: boolean } 
 async function start(w: ReturnType<typeof fakeWindow>, client = new DemoClient()) {
   render(<RigApp client={client} host={w.host} />);
   await screen.findByText(/Things to look at/i);
+}
+
+/** Asks Rig to use an app, and waits for its first question. */
+async function useApp() {
+  await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  const box = await screen.findByRole("textbox", { name: "Message" });
+  fireEvent.change(box, { target: { value: "Turn on night light" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await screen.findByRole("region", { name: "Let Rig look at Settings?" }, { timeout: 10_000 });
+}
+
+/** A PC on which Rig is making a change until `done`. */
+function changing() {
+  const client = new DemoClient();
+  let on = true;
+  const fans = new Set<() => void>();
+  Object.assign(client, { making: { get: () => on, subscribe(fn: () => void) { fans.add(fn); return () => { fans.delete(fn); }; } } });
+  return { client, done: () => act(async () => { on = false; fans.forEach((f) => f()); }) };
 }
 
 /** A recording the app keeps itself, which pauses when Rig quits. */
@@ -138,6 +161,124 @@ describe("Closing Rig's window", () => {
     expect(w.at).toBe("by the clock");
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Your recording will pause" })).getByRole("button", { name: "Close anyway" }));
     await waitFor(() => expect(w.at).toBe("gone"));
+  });
+});
+
+describe("Closing Rig's window while it's at work", () => {
+  it("asks before an answer or Rig using an app would stop, and nothing goes on behind the icon", async () => {
+    const w = fakeWindow("watch"), client = new DemoClient();
+    await start(w, client);
+    await useApp();
+    await w.press();
+    const box = await screen.findByRole("dialog", { name: "Rig is waiting for your answer" });
+    expect(w.at).toBe("open");
+    fireEvent.click(within(box).getByRole("button", { name: "Stop and close" }));
+    await waitFor(() => expect(w.at).toBe("by the clock"));
+    expect(client.computer!.state()).toMatchObject({ prompts: [], driving: null });
+    expect(screen.queryByRole("button", { name: "Stop answering" })).toBeNull();
+    // With nothing going on, the next close asks nothing.
+    w.at = "open";
+    await w.press();
+    expect(w.at).toBe("by the clock");
+  }, 40_000);
+
+  it("Keep Rig open leaves the answer going", async () => {
+    const w = fakeWindow("watch"), client = new DemoClient();
+    await start(w, client);
+    await useApp();
+    await w.press();
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Rig is waiting for your answer" })).getByRole("button", { name: "Keep Rig open" }));
+    expect(w.at).toBe("open");
+    expect(client.computer!.state().prompts).toHaveLength(1);
+  }, 40_000);
+
+  it("says in the first question that the answer stops, and stops it", async () => {
+    const w = fakeWindow(null), client = new DemoClient();
+    await start(w, client);
+    await useApp();
+    await w.press();
+    const box = await screen.findByRole("dialog", { name: TITLE });
+    expect(box.textContent).toContain("Rig stops what it's doing in Ask.");
+    fireEvent.click(within(box).getByRole("button", { name: "Keep watching" }));
+    await waitFor(() => expect(w.at).toBe("by the clock"));
+    expect(client.computer!.state().prompts).toHaveLength(0);
+  }, 40_000);
+
+  it("lets a step Auto has started finish, and makes none of the ones after it", async () => {
+    const store = new MemoryStore();
+    await store.set(PERMISSIONS_KEY, { mode: "auto", grants: [] });
+    const client = Object.assign(new DemoClient(), { computer: new ComputerGate({ helper: new DemoScreen(), store }) });
+    const card = { ...demoProposal(demoNativeCards.find((c) => c.key === "gpu")!), by: "chat" as const };
+    client.chat = async (_id, _history, tell) => { tell({ type: "proposal", proposal: { ...card, steps: [card.steps[0], card.steps[0]] } }); };
+    let finish = () => {};
+    const real = client.applyStep.bind(client);
+    const apply = vi.spyOn(client, "applyStep").mockImplementationOnce(async (...a) => { await new Promise<void>((r) => { finish = r; }); return real(...a); });
+    const w = fakeWindow("watch");
+    await start(w, client);
+    await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "Low latency, please" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(apply).toHaveBeenCalledTimes(1), { timeout: 10_000 });
+    await w.press();
+    expect(w.at).toBe("by the clock");
+    await act(async () => { finish(); await new Promise((r) => setTimeout(r, 300)); });
+    expect(apply).toHaveBeenCalledTimes(1);
+  }, 40_000);
+
+  it("warns before Quit while a change is being made, and lets the window hide", async () => {
+    const w = fakeWindow("watch"), pc = changing();
+    await start(w, pc.client);
+    // Quit Rig on the icon has to bring the window back for the question.
+    await waitFor(() => expect(w.holds).toBe(true));
+    await w.press();
+    expect(w.at).toBe("by the clock");
+    await act(async () => { await w.host.closing.keep.quit(); });
+    expect(w.at).toBe("by the clock");
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Rig is still making a change" })).getByRole("button", { name: "Quit anyway" }));
+    await waitFor(() => expect(w.at).toBe("gone"));
+  });
+
+  it("warns where closing quits too, and the warning goes once the change is made", async () => {
+    const w = fakeWindow("quit"), pc = changing();
+    await start(w, pc.client);
+    await w.press();
+    await screen.findByRole("dialog", { name: "Rig is still making a change" });
+    expect(w.at).toBe("open");
+    await pc.done();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await w.press();
+    expect(w.at).toBe("gone");
+  });
+
+  it("warns after Quit in the first question too", async () => {
+    const w = fakeWindow(null), pc = changing();
+    await start(w, pc.client);
+    await w.press();
+    fireEvent.click(within(await screen.findByRole("dialog", { name: TITLE })).getByRole("button", { name: "Quit" }));
+    await screen.findByRole("dialog", { name: "Rig is still making a change" });
+    expect(w.at).toBe("open");
+  });
+});
+
+describe("Someone signed in", () => {
+  const SENDS = "sends readings to your account every half hour";
+  it("is told in the question and in Settings that Rig goes on sending readings to their account", async () => {
+    const w = fakeWindow(null);
+    await start(w);
+    await w.press();
+    expect((await screen.findByRole("dialog", { name: TITLE })).textContent).toContain(SENDS);
+    fireEvent.click(screen.getByRole("button", { name: "Keep watching" }));
+    await act(async () => { location.hash = "settings/app"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    await screen.findByRole("switch", { name: "Keep watching when Rig is closed" });
+    expect(screen.getByText(/Closing Rig leaves a small icon/).textContent).toContain(SENDS);
+  });
+
+  it("isn't told that when signed out", async () => {
+    const w = fakeWindow(null), client = Object.assign(new DemoClient(), { account: async () => null });
+    await start(w, client);
+    await w.press();
+    expect((await screen.findByRole("dialog", { name: TITLE })).textContent).not.toContain("account");
   });
 });
 

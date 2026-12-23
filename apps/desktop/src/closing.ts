@@ -5,9 +5,10 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { AppHost, KeepChoice } from "@rig/ui";
+import type { AppHost, CloseWhy, KeepChoice } from "@rig/ui";
 import type { LocalClient } from "@rig/core";
 import { tauriAutostart, tauriStore } from "./tauri";
+import { pauseUpdateChecks } from "./update";
 import { log } from "./log";
 
 /** The store's key, read by keep_watch.rs too when Windows starts Rig. */
@@ -18,7 +19,7 @@ const CHECK_MS = 60_000;
 /** `hidden` is told each time the window went behind the icon, which Windows doesn't always say. */
 export function closeGuard(client: Pick<LocalClient, "canWatch" | "reading" | "pauseReadings">, hidden: () => void): NonNullable<AppHost["closing"]> {
   const win = getCurrentWindow();
-  let ask: ((why: "close" | "quit") => boolean) | null = null;
+  let ask: ((why: CloseWhy) => boolean) | null = null;
   let leaving = false;
   // Undefined until the store has answered: closing before that is a plain close, since nobody could be asked yet.
   let choice: KeepChoice | undefined;
@@ -43,10 +44,10 @@ export function closeGuard(client: Pick<LocalClient, "canWatch" | "reading" | "p
     // Tauri closes the window itself once this returns without preventDefault.
     if (leaving) return;
     // Rig that couldn't start, or has no admin rights, isn't watching anything: closing it and opening it again is how both are put right.
-    if (choice === "watch" && client.canWatch) { e.preventDefault(); void tuck(); return; }
+    if (choice === "watch" && client.canWatch) { e.preventDefault(); if (!ask?.("hide")) void tuck(); return; }
     if (ask?.("close")) e.preventDefault();
   });
-  void listen<boolean>("keep-watch-paused", ({ payload }) => client.pauseReadings(payload));
+  void listen<boolean>("keep-watch-paused", ({ payload }) => { client.pauseReadings(payload); pauseUpdateChecks(payload); });
   void listen("keep-watch-quit", () => void quit());
   setInterval(() => void invoke<void>("watch_reading", { ok: client.reading }).catch(() => {}), CHECK_MS);
 

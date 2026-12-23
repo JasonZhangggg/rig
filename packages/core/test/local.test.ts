@@ -714,6 +714,25 @@ describe("LocalClient", () => {
       client.stop();
     });
 
+    it("says while a change or its undo is being made, until it's in Changes", async () => {
+      const { client } = withCommands();
+      await client.start();
+      await client.previewStep(client.id, { kind: "command", cmd: menuDelay }, false);
+      const said: boolean[] = [];
+      client.making.subscribe(() => { said.push(client.making.get()); });
+      expect(client.making.get()).toBe(false);
+      const applied = client.applyStep(client.id, "n1", meta);
+      expect(client.making.get()).toBe(true);
+      await applied;
+      expect(client.making.get()).toBe(false);
+      await client.undoStep(client.id, "u1");
+      expect(said).toEqual([true, false, true, false]);
+      // One that fails is over too.
+      await expect(client.undo(client.id, "nothing")).rejects.toThrow();
+      expect(client.making.get()).toBe(false);
+      client.stop();
+    });
+
     it("takes a native step through the same preview, apply and undo, as the helper stores it", async () => {
       const { client, helper, approve } = withCommands();
       await client.start();

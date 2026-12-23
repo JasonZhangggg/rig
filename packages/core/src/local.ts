@@ -345,6 +345,19 @@ export class LocalClient implements RigClient {
   /** The looks the helper answered for the chat, by id, so a screen step is checked here against the look it names. */
   private looks = new Map<string, ScreenLook>();
 
+  /** Changes being made or undone now. What the helper did is only in Changes once it has answered. */
+  private changesNow = 0;
+  private makingListeners = new Set<() => void>();
+  readonly making = {
+    get: () => this.changesNow > 0,
+    subscribe: (fn: () => void) => { this.makingListeners.add(fn); return () => { this.makingListeners.delete(fn); }; },
+  };
+  private async whileMaking<T>(work: () => Promise<T>): Promise<T> {
+    this.changesNow++;
+    this.makingListeners.forEach((f) => f());
+    try { return await work(); } finally { this.changesNow--; this.makingListeners.forEach((f) => f()); }
+  }
+
   /** Computer use's calls to the helper, for the app's gate. */
   readonly screen: ScreenHelper = {
     windows: async () => windowsReply(await this.screenCall("screen.windows", {})),
@@ -1604,7 +1617,8 @@ export class LocalClient implements RigClient {
     }
   }
 
-  async apply(id: string, steps: Step[], meta: ApplyMeta): Promise<Change> {
+  apply(id: string, steps: Step[], meta: ApplyMeta): Promise<Change> { return this.whileMaking(() => this.applyFixes(id, steps, meta)); }
+  private async applyFixes(id: string, steps: Step[], meta: ApplyMeta): Promise<Change> {
     const rows = await this.preview(id, steps);
     const tier = cardTier(steps);
     if (tier === "refused") throw new Error("Rig won't make this change.");
@@ -1626,7 +1640,8 @@ export class LocalClient implements RigClient {
     return c;
   }
 
-  async undo(id: string, changeId: string): Promise<Change> {
+  undo(id: string, changeId: string): Promise<Change> { return this.whileMaking(() => this.undoChange(id, changeId)); }
+  private async undoChange(id: string, changeId: string): Promise<Change> {
     const c = await this.change(id, changeId);
     if (c.status !== "applied") return c;
     for (const a of [...c.applied].reverse()) {
@@ -1641,7 +1656,8 @@ export class LocalClient implements RigClient {
     return next;
   }
 
-  async redo(id: string, changeId: string): Promise<Change> {
+  redo(id: string, changeId: string): Promise<Change> { return this.whileMaking(() => this.redoChange(id, changeId)); }
+  private async redoChange(id: string, changeId: string): Promise<Change> {
     const c = await this.change(id, changeId);
     if (c.status === "applied") return c;
     if (c.applied.some((a) => a.step.kind !== "fix")) throw new Error("Rig makes a command change again only from a new card. Ask Rig in the chat.");
@@ -1766,7 +1782,8 @@ export class LocalClient implements RigClient {
     return shown;
   }
 
-  async applyStep(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
+  applyStep(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> { return this.whileMaking(() => this.applyHeld(id, nonce, meta)); }
+  private async applyHeld(id: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply> {
     await this.local(id);
     const helper = this.stepLink();
     const held = this.previewed.get(nonce);
@@ -1807,7 +1824,8 @@ export class LocalClient implements RigClient {
     return reply;
   }
 
-  async undoStep(id: string, undoId: string, force?: boolean): Promise<UndoReply> {
+  undoStep(id: string, undoId: string, force?: boolean): Promise<UndoReply> { return this.whileMaking(() => this.undoHeld(id, undoId, force)); }
+  private async undoHeld(id: string, undoId: string, force?: boolean): Promise<UndoReply> {
     await this.local(id);
     const c = (await this.store.changes()).map(changeOf).find((x) => x.applied.some((a) => a.undo.kind !== "fix" && a.undo.id === undoId));
     if (!c || c.status !== "applied") return { outcome: "unknown" };

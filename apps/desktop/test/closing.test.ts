@@ -19,7 +19,10 @@ vi.mock("@tauri-apps/api/core", () => ({ Channel: class {}, invoke: async (cmd: 
   if (cmd === "plugin:autostart|enable") { pc.autostart = true; pc.autostartWrites++; }
 } }));
 vi.mock("@tauri-apps/plugin-log", () => ({ info: async () => {}, warn: async () => {}, error: async () => {} }));
+const updates = { checks: 0 };
+vi.mock("@tauri-apps/plugin-updater", () => ({ check: async () => { updates.checks++; return null; } }));
 const { closeGuard } = await import("../src/closing");
+const { watchForUpdates } = await import("../src/update");
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 /** The X on the window. Tauri closes it itself unless the page stops that. */
@@ -50,6 +53,39 @@ describe("closing Rig's window", () => {
     await x();
     expect(pc).toMatchObject({ open: true, shown: false });
     expect(hidden).toHaveBeenCalledOnce();
+  });
+
+  it("stays open when the screens have something to ask before it hides", async () => {
+    kv.set("closing", "watch");
+    const { closing } = rig();
+    await settle();
+    const off = closing.onRequest((why) => why === "hide");
+    await x();
+    expect(pc).toMatchObject({ open: true, shown: true });
+    off();
+    await x();
+    expect(pc).toMatchObject({ open: true, shown: false });
+  });
+
+  it("looks for no update while the readings are paused, and once when they go on", async () => {
+    vi.useFakeTimers();
+    try {
+      rig();
+      watchForUpdates();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(updates.checks).toBe(1);
+      heard["keep-watch-paused"]({ payload: true });
+      await vi.advanceTimersByTimeAsync(24 * 60 * 60_000);
+      expect(updates.checks).toBe(1);
+      heard["keep-watch-paused"]({ payload: false });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(updates.checks).toBe(2);
+      // A short pause that missed no check asks for none.
+      heard["keep-watch-paused"]({ payload: true });
+      heard["keep-watch-paused"]({ payload: false });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(updates.checks).toBe(2);
+    } finally { vi.useRealTimers(); }
   });
 
   it("really closes while nothing is being watched, or when the icon can't go up", async () => {

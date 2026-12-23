@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { probeWhen, type ProbeStatus, type RecorderStatus } from "@rig/core";
 import { useActions, useKeepChoice, useMachineWord } from "../../state";
+import { useSends } from "../../components/CloseGuard";
 import { SettingRow, SettingsGroup } from "./parts";
 import { dateText } from "../../dateText";
 import { recorderStore } from "../logs/Recorder";
@@ -72,12 +73,13 @@ function KeepWatching({ auto }: { auto: boolean | null }) {
   const { host, toast } = useActions();
   const keep = host.closing?.keep;
   const on = useKeepChoice(host) === "watch";
+  const sends = useSends();
   if (!keep) return null;
   const able = keep.able();
   const flip = () => void keep.set(on ? "quit" : "watch").catch((e: unknown) => toast(`Couldn't change that. ${e instanceof Error ? e.message : ""} Try again.`.replace(/\s+/g, " ").trim()));
   const body = !able ? "Rig needs its admin rights to watch, so for now closing it quits. Restart Rig and choose Yes when Windows asks."
-    : !on ? "Rig stays as a small icon by the clock and tells you about heat, crashes and failing drives. Off, closing Rig quits it."
-    : `Closing Rig leaves a small icon by the clock. Right-click it to pause or quit.${auto === false ? " To watch after a restart too, turn on Start Rig with Windows." : ""}`;
+    : !on ? `Rig stays as a small icon by the clock and tells you about heat, crashes and failing drives.${sends} Off, closing Rig quits it.`
+    : `Closing Rig leaves a small icon by the clock. Right-click it to pause or quit.${auto === false ? " To watch after a restart too, turn on Start Rig with Windows." : ""}${sends}`;
   return (
     <SettingRow id="app-keep" title="Keep watching when Rig is closed" body={body}>
       {on && <button type="button" className="btn ghost sm" onClick={() => void keep.quit()}>Quit Rig</button>}
