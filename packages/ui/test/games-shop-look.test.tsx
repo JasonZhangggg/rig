@@ -204,15 +204,12 @@ describe("Upgrades", () => {
     expect(mine.textContent).not.toMatch(/Needs about/);
   });
 
-  // Under "Atlas / Graphics card runs hotter than it used to." the pick card said "Graphics card runs hotter than it
-  // used to." again.
-  it("doesn't repeat the page's title line in Rig's pick, and says what the idea does", async () => {
+  // Under "Atlas / Graphics card runs hotter than it used to." the pick card said it again. The line is on Parts alone now.
+  it("says once why the pick is Rig's", async () => {
     await show("upgrades");
     const pick = (await screen.findByRole("region", { name: "Another case fan" })) as HTMLElement;
-    const said = document.querySelector(".pc-head .sub")!.textContent;
-    expect(said).toBe("Graphics card runs hotter than it used to.");
-    expect(within(pick).queryByText(said!)).toBeNull();
-    expect(within(pick).getByText("More intake usually cools the graphics card by a few degrees.")).toBeTruthy();
+    expect(within(pick).getByText("Graphics card runs hotter than it used to.")).toBeTruthy();
+    expect(screen.getAllByText("Graphics card runs hotter than it used to.")).toHaveLength(1);
   });
 
   // Best fit put the RTX 5070 first, with the same 12 GB of video memory as Atlas's card, because it was cheapest.

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canonicalNative, canUninstall, checkStep, installOutcome, nativeRows, pausedUntil, preselected, restartWhen, sizeWords, stepHash, stepsTitle, troubleAfter, troubleMarks,
-  updatesForModel, updatesHead, updateShortTitle, type PastUpdate, type PCEvent, type Step, type UpdateList, type WaitingUpdate, type WindowsUpdateOp,
+  updatesForModel, updatesHead, updatePlainTitle, updateShortTitle, type PastUpdate, type PCEvent, type Step, type UpdateKind, type UpdateList, type WaitingUpdate, type WindowsUpdateOp,
 } from "../src";
 import { DemoClient, fixtures } from "../src/demo";
 
@@ -211,5 +211,19 @@ describe("the demo PCs' Windows Update", () => {
     const l = fixtures.comet.facts.security!.updates!.list!;
     expect(l.pausedUntil).toBeGreaterThan(l.checkedAt);
     expect(l.waiting.find((u) => u.kind === "feature")?.settingsOnly).toBe(true);
+  });
+});
+
+describe("an update's name as people say it", () => {
+  it("names what it is and its month, and keeps the title of one Rig doesn't know", () => {
+    const say = (title: string, kind: UpdateKind) => updatePlainTitle({ title, kind });
+    expect(say("2026-12 Cumulative Update for Windows 11 Version 24H2 for x64-based Systems (KB5050575)", "security")).toBe("December security update");
+    expect(say("2026-12 Update for Windows 11 Version 24H2 for x64-based Systems (KB5049622)", "quality")).toBe("December update");
+    expect(say("2026-11 Cumulative Update Preview for Windows 11 Version 24H2 for x64-based Systems (KB5046740)", "optional")).toBe("November preview update");
+    expect(say("2026-12 Cumulative Update for .NET Framework 3.5 and 4.8.1 for Windows 11 (KB5050187)", "quality")).toBe("December .NET update");
+    expect(say("Realtek Semiconductor Corp. - MEDIA - 6.0.9739.1", "driver")).toBe("Realtek sound driver");
+    expect(say("NVIDIA - Display - 32.0.15.6094", "driver")).toBe("NVIDIA graphics driver");
+    expect(say("Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.421.552.0)", "definition")).toBe("Defender's virus list");
+    expect(say("Windows 11, version 25H2", "feature")).toBe("Windows 11, version 25H2");
   });
 });

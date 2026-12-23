@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import type { Change } from "@rig/core";
 import { DemoClient, demoApply, demoCards } from "@rig/core/demo";
 
+import { openSheet } from "./safety-sheet";
+
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
@@ -107,13 +109,13 @@ describe("a change an update put back", () => {
 });
 
 describe("repairs on Safety", () => {
-  const section = async () => (await screen.findByRole("heading", { level: 2, name: "Fix a Windows problem" })).closest("section")!;
+  const section = async () => { await openSheet("Repair Windows"); return screen.getByRole("dialog", { name: "Repair Windows" }); };
 
   it("reads in the demo, and focus stays on the button that opened the card", async () => {
     fast();
     await show("safety", new DemoClient());
     const s = await section();
-    const see = within(s).getByRole("button", { name: "See what it does: Reset Windows Update" });
+    const see = within(s).getByRole("button", { name: "Reset Windows Update" });
     see.focus();
     fireEvent.click(see);
     const read = await within(s).findByRole("button", { name: "Read current settings" });
@@ -121,13 +123,14 @@ describe("repairs on Safety", () => {
     fireEvent.click(read);
     expect(await within(s).findByRole("textbox", { name: /type/i })).toBeTruthy();
     fireEvent.click(within(s).getByRole("button", { name: "Not now" }));
-    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("See what it does: Reset Windows Update"));
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Reset Windows Update"));
   });
 
   it("shows only for the PC this Rig app runs on", async () => {
     await show("safety", new DemoClient(), "demo-pebble", { thisPC: () => "demo-atlas" });
-    await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("heading", { level: 2, name: "Fix a Windows problem" })).toBeNull();
+    const tiles = within(await screen.findByRole("list", { name: "Everything Rig checks" }));
+    expect(tiles.getByRole("button", { name: /^Windows updates/ })).toBeTruthy();
+    expect(tiles.queryByRole("button", { name: /^Repair Windows/ })).toBeNull();
   });
 });
 

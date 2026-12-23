@@ -59,6 +59,7 @@ export * from "./adminRead";
 export * from "./watches";
 export * from "./health";
 export * from "./safety";
+export * from "./safetyTab";
 export * from "./recovery";
 export * from "./restorePoints";
 export * from "./limits";

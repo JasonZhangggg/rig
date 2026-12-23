@@ -6,7 +6,8 @@
 // driver, which went in a day before the first. Pebble, the laptop: everything clean, and no dumps.
 
 import { SCAN_WORDS, type CheckupRaw, type DefenderScanOp } from "../checkup";
-import type { DemoNativeCard } from "./cards";
+import type { HelperStep } from "../change";
+import type { DemoCard, DemoNativeCard } from "./cards";
 import type { CauseBy, CrashCausesRaw } from "../crashCauses";
 import type { Inventory } from "../telemetry";
 import { DEMO_GPU_DEVICE } from "./drivers";
@@ -78,6 +79,15 @@ export function demoCheckup(inv: Inventory, scans: DemoScans, now: number): Chec
       { what: "microphone", app: "MSTeams_8wekyb3d8bbwe", packaged: true, lastUsedAt: now - 1 * DAY - 2 * HOUR },
     ],
   };
+}
+
+/** The card that turns off a scheduled task the check-up flagged, or null for any other command. */
+export function demoTaskCard(step: HelperStep, raw: CheckupRaw): DemoCard | null {
+  if (step.kind !== "command") return null;
+  const task = step.cmd.touches.find((t) => t.kind === "task"), a = raw.autoruns?.find((x) => x.kind === "task" && task?.kind === "task" && task.name === `\\${x.name}`);
+  if (!a) return null;
+  const read = (state: string) => `TaskPath : \\\nTaskName : ${a.name}\nState    : ${state}`;
+  return { key: `devices:task:${a.name}`, ask: "", asks: /(?!)/, says: "", title: `Turned off ${a.name}`, cmd: step.cmd, read: read("Ready"), values: [["Ready", "Disabled"]], after: read("Disabled") };
 }
 
 /** Atlas's two small dumps, both pointing at NVIDIA's driver; the other demo PCs have none and keep an automatic dump. */

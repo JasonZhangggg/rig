@@ -1,7 +1,7 @@
-// The Safety tab's check-up, judged from the helper's read: the verdict, the tiles, the hosts file's lines, what starts
+// The Safety tab's check-up, judged from the helper's read: what's on its list and its tiles, the hosts file's lines, what starts
 // by itself, browser extensions, camera and microphone, and the Scan now op.
 import { describe, expect, it } from "vitest";
-import { canonicalNative, checkStep, checkupView, extensionOf, goneTaskStep, nativeRows, parseHosts, privacyAppName, scanLineParts, stepsTitle, threatOf, type CheckupRaw, type Step } from "../src";
+import { canonicalNative, checkStep, checkupView, extensionOf, flaggedTaskStep, nativeRows, parseHosts, privacyAppName, safetyView, scanLineParts, stepsTitle, threatOf, type CheckupRaw, type Step } from "../src";
 import { DemoClient } from "../src/demo";
 
 const NOW = Date.UTC(2026, 11, 21, 12);
@@ -12,41 +12,49 @@ const clean: CheckupRaw = {
   hosts: "# Copyright (c) 1993-2009 Microsoft Corp.\r\n#\t127.0.0.1       localhost\r\n", extensions: [], privacy: [],
 };
 
-describe("the check-up's verdict", () => {
-  it("says nothing was found when Defender is on and nothing needs a look", () => {
-    const v = checkupView(clean, NOW);
-    expect(v.verdict).toEqual({ tone: "ok", head: "Nothing found", line: "Defender is on, last scan 2 days ago." });
-    expect(v.tiles.map((t) => [t.label, t.value, t.tone])).toEqual([
-      ["Virus protection", "On · scanned 2 days ago", "ok"], ["Found before", "Nothing", "ok"], ["Starts by itself", "0 apps", "ok"],
-      ["Hosts file", "Windows' own", "ok"], ["Browser extensions", "0", "ok"], ["Camera and microphone", "No app used them", "ok"],
+/** The tab from the check-up alone: nothing else was read. */
+const tab = (raw: CheckupRaw) => safetyView(undefined, undefined, checkupView(raw, NOW), { now: NOW });
+const tile = (raw: CheckupRaw, topic: string) => tab(raw).tiles.find((t) => t.topic === topic)!;
+
+describe("what the check-up puts on the Safety tab", () => {
+  it("has nothing to do when nothing needs a look, and says each part's state", () => {
+    const v = tab(clean);
+    expect(v.todos).toEqual([]);
+    expect(v.tiles.slice(6).map((t) => [t.label, t.value, t.look])).toEqual([
+      ["Starts by itself", "0 programs", false], ["Browser extensions", "None", false], ["Threats found", "None", false],
+      ["Camera and microphone", "Not used", false], ["Website redirects", "None", false],
     ]);
   });
 
-  it("puts a threat Defender couldn't deal with first, in red", () => {
-    const v = checkupView({ ...clean, threats: [{ name: "Trojan:Win32/Bad", severity: 5, status: 103, at: NOW - DAY }] }, NOW);
-    expect(v.verdict.tone).toBe("bad");
-    expect(v.verdict.head).toBe("Defender found a threat it hasn't dealt with");
-    expect(v.tiles[1]).toMatchObject({ value: "1 threat not dealt with", tone: "bad" });
-    expect(v.threats![0]).toMatchObject({ did: "Couldn't remove it", severity: "Severe", tone: "bad" });
+  it("puts a threat Defender couldn't deal with first, as a problem", () => {
+    const raw = { ...clean, threats: [{ name: "Trojan:Win32/Bad", severity: 5, status: 103, at: NOW - DAY }], extensions: [{ browser: "Chrome", id: "x", name: "Deals", permissions: ["<all_urls>"], store: false }] };
+    expect(tab(raw).todos.map((t) => [t.title, t.bad])).toEqual([["Defender found a threat it hasn't dealt with", true], ["Deals can read every site you open", false]]);
+    expect(tile(raw, "threats").value).toBe("1 not dealt with");
+    expect(checkupView(raw, NOW).threats![0]).toMatchObject({ did: "Couldn't remove it", severity: "Severe", tone: "bad" });
   });
 
-  it("says real-time protection is off, and an antivirus in charge isn't a problem", () => {
-    expect(checkupView({ ...clean, defender: { realTime: false, mode: "Normal" } }, NOW).verdict).toMatchObject({ tone: "bad", head: "Defender's real-time protection is off" });
-    const passive = checkupView({ ...clean, defender: { realTime: false, mode: "Passive Mode" } }, NOW);
-    expect(passive.verdict.tone).toBe("ok");
-    expect(passive.tiles[0].value).toBe("Another antivirus is in charge");
+  it("doesn't ask about a threat the person allowed themselves, or an app on a call", () => {
+    const v = tab({ ...clean, threats: [{ name: "PUA:Win32/X", status: 5, at: NOW - DAY }], privacy: [{ what: "microphone", app: "C:#a#Discord.exe", inUse: true }] });
+    expect(v.todos).toEqual([]);
+    expect(v.tiles.slice(8, 10).map((t) => t.value)).toEqual(["1 allowed by you", "Discord, right now"]);
   });
 
-  it("counts unsigned programs that start by themselves and outside extensions as things to look at", () => {
-    const v = checkupView({
-      ...clean,
-      autoruns: [...clean.autoruns!, { kind: "task", name: "Updater", path: "C:\\Users\\A\\AppData\\Local\\Temp\\u.exe" }, { kind: "service", name: "Gone", path: "C:\\Old\\svc.exe", gone: true }],
-      extensions: [{ browser: "Chrome", id: "x", name: "Deals", permissions: ["<all_urls>", "cookies"], store: false }],
-    }, NOW);
-    expect(v.verdict.tone).toBe("look");
-    expect(v.verdict.head).toBe("No threats, 2 things to look at");
-    expect(v.verdict.line).toBe("1 thing starts by itself that isn't signed or runs from an odd place. 1 thing set to start has no program left on the PC, so it does nothing. 1 browser extension from outside the store can read every site.");
-    expect(v.autoruns!.map((a) => [a.name, a.flag])).toEqual([["Gone", "Its program is gone"], ["Updater", "Not signed, and runs from a temporary or downloads folder"], ["OneDrive", null]]);
+  it("asks for a scan when Defender is in charge and hasn't scanned for weeks, not when another antivirus is", () => {
+    const facts = { readAt: NOW, antivirus: [{ name: "Microsoft Defender", enabled: true }], defender: { realTime: true, signatureAgeDays: 0 } };
+    const of = (defender: CheckupRaw["defender"]) => safetyView(facts, undefined, checkupView({ ...clean, defender }, NOW), { now: NOW }).todos.map((t) => [t.title, t.action]);
+    expect(of({ realTime: true, mode: "Normal", quickScanAt: NOW - 20 * DAY })).toContainEqual([expect.stringMatching(/^Defender last scanned on /), "Run a scan"]);
+    expect(of({ realTime: true, mode: "Normal" })).toContainEqual(["Defender hasn't scanned this PC yet", "Run a scan"]);
+    expect(of({ realTime: false, mode: "Normal" })).toContainEqual(["Defender's real-time protection is off", "See how"]);
+    expect(of({ realTime: false, mode: "Passive Mode" }).filter(([t]) => /Defender/.test(t))).toEqual([]);
+  });
+
+  it("puts what starts by itself on the list once, by name when it's one", () => {
+    const temp = { kind: "task" as const, name: "Updater", path: "C:\\Users\\A\\AppData\\Local\\Temp\\u.exe" }, gone = { kind: "service" as const, name: "Gone", path: "C:\\Old\\svc.exe", gone: true };
+    const of = (...more: NonNullable<CheckupRaw["autoruns"]>) => tab({ ...clean, autoruns: [...clean.autoruns!, ...more] }).todos.map((t) => [t.title, t.line]);
+    expect(of(temp)).toEqual([["Updater starts by itself", "It isn't signed, and runs from a temporary or downloads folder."]]);
+    expect(of(gone)).toEqual([["A leftover still starts by itself", "Gone's program is gone, so it does nothing. You can turn it off."]]);
+    expect(of(temp, gone)).toEqual([["2 programs that start by themselves need a look", "Updater and Gone."]]);
+    expect(checkupView({ ...clean, autoruns: [...clean.autoruns!, temp, gone] }, NOW).autoruns!.map((a) => [a.name, a.flag])).toEqual([["Gone", "Its program is gone"], ["Updater", "Not signed, and runs from a temporary or downloads folder"], ["OneDrive", null]]);
   });
 
   // Two of the three "not signed" items on a real PC were Rig's own, and the third was a task whose program was gone.
@@ -54,21 +62,19 @@ describe("the check-up's verdict", () => {
     const own = [{ kind: "service" as const, name: "Rig background recorder", path: "C:\\Program Files\\Rig\\Recorder\\RigRecorder.exe" }, { kind: "task" as const, name: "RigHelper-S-1-5-21-1-2-3-1001", path: "C:\\Program Files\\Rig\\Helper\\RigHelper.exe" }];
     const v = checkupView({ ...clean, autoruns: [...clean.autoruns!, ...own, { kind: "task", name: "Microsoft\\Office\\OldUpdate", path: "C:\\Program Files\\Old\\u.exe", gone: true }] }, NOW);
     expect(v.autoruns!.filter((a) => a.own).map((a) => [a.name, a.flag])).toEqual([["Rig background recorder", null], ["Rig's helper", null]]);
-    expect(v.verdict).toMatchObject({ head: "No threats, 1 thing to look at", line: "1 thing set to start has no program left on the PC, so it does nothing." });
-    const step = goneTaskStep(v.autoruns!.find((a) => a.gone)!)!;
+    const step = flaggedTaskStep(v.autoruns!.find((a) => a.gone)!)!;
     expect(checkStep(step)).toMatchObject({ status: "allowed", tier: 2 });
     expect(step.kind === "command" && step.cmd.undo).toContain("Enable-ScheduledTask -TaskPath '\\Microsoft\\Office\\' -TaskName 'OldUpdate'");
     // The same names somewhere anyone can write are not Rig's, and a task that keeps Windows safe isn't offered.
     const fake = checkupView({ ...clean, autoruns: [{ kind: "service", name: "Rig background recorder", path: "C:\\Users\\Public\\Rig\\Recorder\\RigRecorder.exe" }, { kind: "task", name: "Microsoft\\Windows\\UpdateOrchestrator\\X", path: "C:\\x.exe", gone: true }] }, NOW);
     expect(fake.autoruns!.every((a) => a.flag && !a.own)).toBe(true);
-    expect(fake.autoruns!.map(goneTaskStep)).toEqual([null, null]);
+    expect(fake.autoruns!.map(flaggedTaskStep)).toEqual([null, null]);
   });
 
   it("says what wasn't read, never that it's fine", () => {
-    const v = checkupView({}, NOW);
-    expect(v.tiles.every((t) => t.tone === "quiet" && t.value.startsWith("Not read") || t.id === "defender")).toBe(true);
-    expect(v.verdict).toMatchObject({ tone: "quiet", head: "Rig couldn't read Defender" });
-    expect(v.hosts.state).toBe("unread");
+    expect(tab({}).tiles.every((t) => t.value === "Not read" && !t.look)).toBe(true);
+    expect(tab({}).title).toBe("Not read yet");
+    expect(checkupView({}, NOW).hosts.state).toBe("unread");
   });
 });
 
@@ -86,8 +92,8 @@ describe("the hosts file", () => {
       ["blocks", "look", "Blocks a site Windows or your apps may need"],
       ["sends", "look", "Sends this name to another address"],
     ]);
-    const v = checkupView({ ...clean, hosts: "203.0.113.9 www.paypal.com\n" }, NOW);
-    expect(v.verdict).toMatchObject({ tone: "bad", head: "The hosts file sends a well-known site somewhere else" });
+    expect(tab({ ...clean, hosts: "203.0.113.9 www.paypal.com\n" }).todos).toMatchObject([{ topic: "hosts", bad: true, title: "www.paypal.com is sent somewhere else" }]);
+    expect(tile({ ...clean, hosts: "0.0.0.0 ads.example.net\n0.0.0.0 b.example.net\n10.0.0.5 nas.home\n" }, "hosts")).toMatchObject({ value: "2 sites blocked, 1 sent elsewhere", look: false });
   });
 });
 
@@ -107,13 +113,12 @@ describe("threats, extensions and camera use", () => {
 
   it("names apps the way people know them, and puts the one using it now first", () => {
     expect(privacyAppName("Microsoft.WindowsCamera_8wekyb3d8bbwe", true)).toBe("Windows Camera");
-    expect(privacyAppName("C:#Program Files#Zoom#bin#Zoom.exe", false)).toBe("Zoom.exe");
+    expect(privacyAppName("C:#Program Files#Zoom#bin#Zoom.exe", false)).toBe("Zoom");
     const v = checkupView({ ...clean, privacy: [
       { what: "microphone", app: "C:#a#old.exe", lastUsedAt: NOW - DAY },
       { what: "microphone", app: "C:#a#live.exe", lastUsedAt: NOW - 5 * DAY, inUse: true },
     ] }, NOW);
-    expect(v.privacy!.microphone.map((u) => u.app)).toEqual(["live.exe", "old.exe"]);
-    expect(v.tiles[5]).toMatchObject({ value: "In use now by live.exe", tone: "look" });
+    expect(v.privacy!.microphone.map((u) => u.app)).toEqual(["live", "old"]);
   });
 });
 
@@ -137,11 +142,11 @@ describe("Scan now", () => {
   it("reads the demo's last scan again once a scan ran there", async () => {
     DemoClient.pace = 0;
     const c = new DemoClient();
-    expect((await c.securityCheckup!("demo-atlas")).tiles[0].value).toMatch(/^On · scanned \d days ago$/);
+    expect((await c.securityCheckup!("demo-atlas")).defender.quickScanAt).toBeLessThan(Date.now() - 2 * DAY);
     const p = await c.previewStep!("demo-atlas", scan("quick") as never, false);
     if (p.outcome !== "ready") throw new Error("not ready");
     expect((await c.applyStep!("demo-atlas", p.nonce, { title: "t", by: "you", why: "w" })).outcome).toBe("applied");
-    expect((await c.securityCheckup!("demo-atlas")).tiles[0].value).toBe("On · scanned today");
+    expect((await c.securityCheckup!("demo-atlas")).defender.quickScanAt).toBeGreaterThan(Date.now() - 60_000);
     DemoClient.pace = 1;
   });
 });

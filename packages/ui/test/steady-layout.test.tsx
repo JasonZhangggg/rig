@@ -76,12 +76,14 @@ describe("A page beside Ask", () => {
     expect(computed(add.closest(".shop-item")!.querySelector(".shop-name b")!, "white-space", besideAsk)).toBe("normal");
   });
 
-  it("wraps Safety's long verdict under what it's about on a phone", async () => {
+  it("puts Safety's buttons under what they're about on a phone, and its tiles two across", async () => {
     await open("safety");
-    const chip = await screen.findByText(/^Not signed, and runs from/);
-    expect(computed(chip, "white-space", wide)).toBe("nowrap");
-    expect(computed(chip, "white-space", phone)).toBe("normal");
-    expect(computed(chip.closest(".ck-item")!, "grid-template-columns", phone)).toBe("10px minmax(0, 1fr)");
+    const row = (await screen.findByText("UpdaterSvc starts by itself")).closest("li")!;
+    expect(computed(row, "flex-direction", phone)).toBe("column");
+    expect(computed(row, "flex-direction", wide)).toBeUndefined();
+    const tiles = document.querySelector(".safety-tiles")!;
+    expect(computed(tiles, "grid-template-columns", wide)).toBe("repeat(4, minmax(0, 1fr))");
+    expect(computed(tiles, "grid-template-columns", phone)).toBe("repeat(2, minmax(0, 1fr))");
   });
 });
 

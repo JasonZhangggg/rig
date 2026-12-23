@@ -1257,7 +1257,7 @@ export class LocalClient implements RigClient {
     const raw = await this.stepLink()("step.checkup", {});
     const view = checkupView(raw && typeof raw === "object" ? raw : {}, this.o.now());
     const n = (x: unknown[] | null) => (x ? String(x.length) : "not read");
-    this.o.log("info", `checkup: ${view.verdict.head}; defender ${view.defender.state}, ${n(view.threats)} threats, ${n(view.autoruns)} start by themselves, hosts ${view.hosts.state}, ${n(view.extensions)} extensions`);
+    this.o.log("info", `checkup: defender ${view.defender.state}, ${n(view.threats)} threats, ${n(view.autoruns)} start by themselves, hosts ${view.hosts.state}, ${n(view.extensions)} extensions`);
     return view;
   }
 

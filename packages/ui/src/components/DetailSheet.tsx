@@ -45,9 +45,15 @@ export function DetailSheet({ title, line, actions, busy, onClose, children }: {
   // The title takes focus, so a screen reader starts with what this is and the first Tab lands on its first control.
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
   const shut = () => { if (!busy) onClose(); };
+  // Heard on the page, not only inside: a button that goes dead as it's pressed (Applying…) drops the keyboard out of the
+  // sheet. Not while a dialog opened from it is in front, which takes its own Escape.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !box.current?.inert) { e.preventDefault(); shut(); } };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  });
   return createPortal(
-    <div className="scrim detail-scrim" ref={box} onMouseDown={(e) => { if (e.target === e.currentTarget) shut(); }}
-      onKeyDown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); shut(); } }}>
+    <div className="scrim detail-scrim" ref={box} onMouseDown={(e) => { if (e.target === e.currentTarget) shut(); }}>
       <div className="detail" role="dialog" aria-modal="true" aria-labelledby="detail-h">
         <div className="detail-head">
           <div className="detail-title">

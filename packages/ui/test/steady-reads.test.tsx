@@ -108,7 +108,7 @@ describe("coming back to a page", () => {
 
 describe("Try again", () => {
   it.each([
-    ["safety", "securityCheckup", "Check for problems"],
+    ["safety", "securityCheckup", /things to do$/],
     ["sleep", "sleepWake", "Rig couldn't read sleep and wake"],
     ["devices", "devices", "Rig couldn't read the devices"],
     ["devices", "drivers", "Drivers"],
@@ -210,41 +210,27 @@ describe("while a page reads, and after a read failed", () => {
     expect(screen.queryByText("Live, every 2 seconds")).toBeNull();
   }, 20_000);
 
-  it("counts Check for problems in the Safety tab's title, and calls nothing fine before it has checked", async () => {
+  it("counts the check-up in the Safety tab's title, and calls nothing done before it has checked", async () => {
     const client = await open("safety", (c) => c.held.add("securityCheckup"));
-    const title = () => document.getElementById("safety-h")!;
-    await waitFor(() => expect(title().textContent).toBe("Nothing needs a look so far"));
-    expect(title().className).not.toContain("is-fine");
+    const title = () => document.getElementById("safety-h")!.textContent;
+    await waitFor(() => expect(title()).toMatch(/ so far$/));
     await act(async () => { client.letGo(); });
-    const found = () => document.querySelectorAll('.ck-tile[data-tone="look"], .ck-tile[data-tone="bad"]').length;
-    await waitFor(() => expect(found()).toBeGreaterThan(1));
-    expect(title().textContent).toBe(`${found()} things need a look`);
-    expect(title().className).toContain("is-look");
-  }, 20_000);
-
-  // A backup is the person's choice and isn't counted, so the title said "Nothing on this tab needs a look", in green, over "Your files are not backed up".
-  it("doesn't call the Safety tab all clear over files with no backup", async () => {
-    await open("safety", (c) => {
-      const read = c.securityCheckup.bind(c);
-      Object.assign(c, { securityCheckup: async (id: string) => { const v = await read(id); return { ...v, tiles: v.tiles.map((t) => ({ ...t, tone: "ok" as const })) }; } });
-    });
-    await waitFor(() => expect(main()).toContain("Your files are not backed up"));
-    const title = document.getElementById("safety-h")!;
-    await waitFor(() => expect(title.textContent).toBe("Nothing needs a look, but Rig sees no backup of your files"));
-    expect(title.className).not.toContain("is-fine");
+    await waitFor(() => expect(title()).toBe(`${document.querySelectorAll(".safety-tiles [data-look]").length} things to do`));
+    expect(document.querySelectorAll(".safety-do > li")).toHaveLength(document.querySelectorAll(".safety-tiles [data-look]").length);
   }, 20_000);
 });
 
 describe("the first time a page opens", () => {
   it("holds back what's under a part still being read, so it isn't pushed down, but not for more than a few seconds", async () => {
     const client = await open("safety", (c) => c.held.add("securityCheckup"));
-    await heading("Check for problems");
-    expect(screen.queryByRole("heading", { name: "Windows Update" })).toBeNull();
-    await screen.findByRole("heading", { name: "Windows Update" }, { timeout: 7000 });
-    // Its tiles keep their place meanwhile, named, with nothing said of them yet.
-    expect([...document.querySelectorAll(".ck-tile-value")].map((t) => t.textContent)).toEqual(Array(6).fill("…"));
+    await heading(/ so far$/);
+    // The tiles keep their room, unseen.
+    expect(document.querySelector(".safety-all")!.hasAttribute("data-wait")).toBe(true);
+    await waitFor(() => expect(document.querySelector(".safety-all")!.hasAttribute("data-wait")).toBe(false), { timeout: 7000 });
+    // What isn't known yet says so on its tile, and the row that says it's checking stays.
+    expect([...document.querySelectorAll(".safety-tiles span")].filter((t) => t.textContent === "Checking…")).toHaveLength(5);
     await act(async () => { client.letGo(); });
-    await waitFor(() => expect(document.querySelector(".ck-verdict")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(".safety-do .loading")).toBeNull());
   }, 20_000);
 });
 

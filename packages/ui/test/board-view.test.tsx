@@ -497,6 +497,8 @@ describe("The motherboard on My PC", () => {
     expect(within(card).queryByRole("button", { name: "Restart in 1 minute" })).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Check your recovery key" }));
     await waitFor(() => expect(location.hash).toBe("#safety"));
+    // At the recovery key itself, not the top of a page that has it somewhere.
+    expect(await screen.findByRole("dialog", { name: "Drive encryption" })).toBeTruthy();
   });
 
   it("shows the BIOS settings at a glance as tiles, then a short row each with why, its own manual page, and Show me how where it's off", async () => {

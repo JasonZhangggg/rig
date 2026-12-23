@@ -1,9 +1,8 @@
-// Windows Update, on the Safety tab under "Safe and up to date": a status line ("2 updates waiting, 1 needs a restart"),
-// then three groups (packages/core/src/windowsUpdate.ts):
-//   Waiting   each update on one line with a tick box, a coloured tag for its kind, its size and whether it needs a
-//             restart. Install now installs the ticked ones on Rig's usual card (a restore point first, never a
-//             restart), and Pause for 1 to 5 weeks pauses Windows Update the way Settings does. Hide on a row stops
-//             Windows offering it; hidden ones fold away under Hidden, each with Show again.
+// Windows updates, in their sheet on the Safety tab (packages/core/src/windowsUpdate.ts):
+//   Waiting   each update by what it is ("December security update"), with a tick box, its kind and size. Install now
+//             installs the ticked ones on Rig's usual card (a restore point first, never a restart), and Pause for 1 to 5
+//             weeks pauses Windows Update the way Settings does. Skip on a row stops Windows offering it; skipped ones
+//             fold away, each with Show again.
 //   Recent    a 30-day strip with each update and each serious crash on it, so an update right before trouble stands
 //             out, then the updates themselves, newest first. One that came right before trouble (the same check the
 //             Changes page makes after a change) says so in amber, and Uninstall… opens the red card with the reason.
@@ -12,10 +11,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  agoWords, alreadyHave, alreadyPast, canUninstall, dayWords, KIND_LABEL, pausedUntil, preselected, restartWhen, updateShortTitle, sizeWords, troubleAfter, troubleMarks, updateName, updatesHead, waitingNow,
-  windowsUpdateTitle, type PastUpdate, type PCEvent, type PreviewReply, type StepOutcome, type UpdateList, type UpdatesCheck, type WaitingUpdate, type WindowsUpdateOp,
+  agoWords, alreadyHave, alreadyPast, canUninstall, dayWords, KIND_LABEL, pausedUntil, preselected, restartWhen, updatePlainTitle, sizeWords, troubleAfter, troubleMarks, updateName, waitingNow,
+  windowsUpdateTitle, type PastUpdate, type PCEvent, type UpdateList, type UpdatesCheck, type WaitingUpdate, type WindowsUpdateOp,
 } from "@rig/core";
-import { StepCard } from "../../components/change";
 import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
@@ -23,6 +21,7 @@ import { useEvents } from "../Logs";
 import { ago } from "../games/words";
 import { useKept } from "../../nav";
 import { OpenButton, OpenCard } from "../../components/InPlace";
+import { SafetyStep, useOpenJob } from "./run";
 
 /** How many updates and recent installs show before "Show all". */
 const FIRST = 6;
@@ -68,8 +67,6 @@ function useUpdateList() {
   return { list, restart, running: !!check?.running, error: check?.error, read, can: !!client.windowsUpdates };
 }
 
-type Open = { key: string; op: WindowsUpdateOp } | null;
-
 export function WindowsUpdate() {
   const { list, restart, running, error, read, can: canRead } = useUpdateList();
   const name = useAppSelector((c) => c.pc.name, Object.is);
@@ -77,7 +74,10 @@ export function WindowsUpdate() {
   const { client } = useActions();
   const here = useHere();
   const events = useEvents();
-  const [open, setOpen] = useState<Open>(null);
+  // One card at a time: which, and what it would do. A job that ran on after the sheet was closed brings its card back.
+  const [key, setKey, job] = useOpenJob("updates");
+  const [op, setOp] = useState<WindowsUpdateOp | null>(() => (job?.step.kind === "native" && job.step.op.name === "windowsUpdate" ? job.step.op : null));
+  const open = key && op ? { key, op } : null;
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [allWaiting, setAllWaiting] = useKept("updates.waiting", false);
   const [showHidden, setShowHidden] = useKept("updates.hidden", false);
@@ -86,13 +86,12 @@ export function WindowsUpdate() {
   const can = here && !!client.previewStep && !!client.applyStep;
   // In the app on the PC, read the list once when the facts don't have one yet (an older reading, or the first start).
   useEffect(() => {
-    if (started.current || !here || !canRead || list) return;
+    if (started.current || !here || !canRead || (list && !job)) return;
     started.current = true;
     void read("local");
   });
   const now = Date.now();
   if (!list && !running && !(here && canRead)) return null;
-  const head = updatesHead(list, now);
   const paused = pausedUntil(list, now);
   const waiting = list ? waitingNow(list) : [];
   // Drivers the PC has already, or has newer: Windows keeps offering them, so they show, but nothing waits.
@@ -102,26 +101,22 @@ export function WindowsUpdate() {
   const ticked = installable.filter((u) => chosen.has(u.id));
   const shown = allWaiting ? waiting : waiting.slice(0, FIRST);
   const toggle = (id: string) => setPicked(new Set(chosen.has(id) ? [...chosen].filter((x) => x !== id) : [...chosen, id]));
-  const openCard = (key: string, op: WindowsUpdateOp) => setOpen(open?.key === key ? null : { key, op });
-  const card = (key: string) => open?.key === key && can && (
-    <OpenCard id="wu-card" className="wu-card"><UpdateCard op={open.op} onClose={() => setOpen(null)} onDone={() => { setPicked(null); void read("local"); }} /></OpenCard>
+  const openCard = (k: string, next: WindowsUpdateOp) => { setKey(key === k ? null : k); setOp(next); };
+  const card = (k: string, installing?: WaitingUpdate[]) => open?.key === k && can && (
+    <OpenCard id="wu-card" className="wu-card"><UpdateCard key={k} id={k} op={open.op} installing={installing} onClose={() => setKey(null)} onDone={() => { setPicked(null); void read("local"); }} /></OpenCard>
   );
   return (
-    <section className="wu" aria-labelledby="wu-h">
-      <div className="wu-top">
-        <h2 id="wu-h" className="mt-h">Windows Update</h2>
-        {list && <span className={head.tone === "ok" ? "chip ok" : head.tone === "look" ? "chip warn" : "chip quiet"}>{head.text}</span>}
-      </div>
+    <div className="wu">
       <p className="wu-checked faint">
         {running && !(here && canRead) ? "Checking…" : list ? `Checked ${ago(list.checkedAt, now)}${list.online ? " with Microsoft" : ""}` : "Not checked yet"}
         {here && canRead && <> · <button type="button" className="f-link" aria-disabled={running || undefined} onClick={() => { if (!running) void read("online"); }}>{running ? "Checking…" : error ? "Try again" : list ? "Check again" : "Check now"}</button></>}
       </p>
       {error && !running && <p className="wu-line wu-error" role="status">{error}</p>}
       {restart.pending && (
-        <p className="wu-restart"><Icon d={RESTART} /><span><b>Restart to finish</b> an update installed {restart.since ? agoWords(restart.since, now).toLowerCase() : "lately"}. {restartWhen(list)}</span></p>
+        <p className="wu-say"><Icon d={RESTART} /><span><b>Restart to finish</b> an update installed {restart.since ? agoWords(restart.since, now).toLowerCase() : "lately"}. {restartWhen(list)}</span></p>
       )}
       {paused && (
-        <div className="wu-paused">
+        <div className="wu-say">
           <Icon d={PAUSE} />
           <span><b>Paused until {dayWords(paused, now)}.</b> <span className="faint">Windows installs nothing until then, security fixes included.</span></span>
           {can && !list?.managed && <OpenButton id="wu-card" open={open?.key === "resume"} onToggle={() => openCard("resume", { name: "windowsUpdate", action: "resume" })}>Resume now…</OpenButton>}
@@ -131,7 +126,7 @@ export function WindowsUpdate() {
 
       {list && (
         <>
-          <h3 className="safety-sub wu-sub">Waiting <span className="wu-count">{waiting.length}</span></h3>
+          <h3 className="safety-sub">Waiting</h3>
           {waiting.length === 0 ? <p className="faint wu-line">{past.length > 0 ? `Nothing this ${word} needs is waiting.` : `Nothing waiting. Windows has every update it offers this ${word}.`}</p> : (
             <ul className="wu-list" aria-label="Waiting updates">
               {shown.map((u) => (
@@ -169,13 +164,13 @@ export function WindowsUpdate() {
               )}
             </div>
           )}
-          {open?.key === "install" && <OpenCard id="wu-card" className="wu-card"><UpdateCard op={open.op} installing={ticked} onClose={() => setOpen(null)} onDone={() => { setPicked(null); void read("local"); }} /></OpenCard>}
+          {card("install", ticked)}
           {card("pause")}
           {list.hidden.length > 0 && (
             <div className="wu-hidden">
-              <button type="button" className="f-link" aria-expanded={showHidden} onClick={() => setShowHidden(!showHidden)}>{showHidden ? "Hide the hidden ones" : `Hidden: ${list.hidden.length}`}</button>
+              <button type="button" className="f-link" aria-expanded={showHidden} onClick={() => setShowHidden(!showHidden)}>{showHidden ? "Hide the skipped ones" : `Skipped: ${list.hidden.length}`}</button>
               {showHidden && (
-                <ul className="wu-list" aria-label="Hidden updates">
+                <ul className="wu-list" aria-label="Skipped updates">
                   {list.hidden.map((u) => (
                     <WaitingRow key={u.id} u={u} can={can} hidden hiding={open?.key === `unhide:${u.id}`}
                       onHide={() => openCard(`unhide:${u.id}`, { name: "windowsUpdate", action: "unhide", ids: [u.id] })} card={card(`unhide:${u.id}`)} />
@@ -189,7 +184,7 @@ export function WindowsUpdate() {
         </>
       )}
       {!can && list && <p className="faint wu-note">Installing, pausing and uninstalling work from the Rig app on {name}.</p>}
-    </section>
+    </div>
   );
 }
 
@@ -200,24 +195,24 @@ function WaitingRow({ u, can, checked, onTick, hidden, past, hiding, onHide, car
     <li className="wu-item" data-kind={u.kind}>
       {!hidden && !past && can && !u.settingsOnly ? <input type="checkbox" className="wu-tick" checked={!!checked} onChange={onTick} aria-label={`Install ${label}`} /> : <span className="wu-tick-gap" aria-hidden="true" />}
       <div className="wu-main">
-        <span className="wu-title" title={u.title}>{updateShortTitle(u.title)}</span>
+        <span className="wu-title" title={u.title}>{updatePlainTitle(u)}</span>
         <span className="wu-meta">
-          <span className="wu-tag" data-kind={u.kind}>{KIND_LABEL[u.kind]}</span>
-          {u.kb && <span>KB{u.kb}</span>}
+          <span>{KIND_LABEL[u.kind]}</span>
           {past && <span>{alreadyHave(u) === "same" ? "You have this one" : "You have a newer one"}</span>}
           {!past && sizeWords(u.bytes) && <span>{sizeWords(u.bytes)}</span>}
-          {!past && u.restart && <span className="wu-needs"><Icon d={RESTART} />Restart</span>}
-          {!past && u.settingsOnly && <span className="wu-own">Install from Settings</span>}
+          {!past && u.restart && <span>Needs a restart</span>}
+          {!past && u.settingsOnly && <span>Install it from Settings</span>}
+          {u.kb && <span>KB{u.kb}</span>}
         </span>
       </div>
-      {can && <OpenButton id="wu-card" className="btn sm wu-hide" open={hiding} label={`${hidden ? "Show again" : "Hide"} ${label}`} onToggle={onHide}>{hidden ? "Show again…" : "Hide…"}</OpenButton>}
+      {can && <OpenButton id="wu-card" className="btn sm wu-hide" open={hiding} label={`${hidden ? "Show again" : "Skip"} ${label}`} onToggle={onHide}>{hidden ? "Show again…" : "Skip…"}</OpenButton>}
       {card}
     </li>
   );
 }
 
 /** Recent updates: the strip of the last 30 days, then each update, newest first, the one before trouble marked. */
-function Recent({ list, events, now, can, open, openCard, card }: { list: UpdateList; events: PCEvent[] | null; now: number; can: boolean; open: Open; openCard: (key: string, op: WindowsUpdateOp) => void; card: (key: string) => ReactNode }) {
+function Recent({ list, events, now, can, open, openCard, card }: { list: UpdateList; events: PCEvent[] | null; now: number; can: boolean; open: { key: string } | null; openCard: (key: string, op: WindowsUpdateOp) => void; card: (key: string) => ReactNode }) {
   const [all, setAll] = useKept("updates.done", false);
   const recent = list.recent;
   if (recent.length === 0) return null;
@@ -225,7 +220,7 @@ function Recent({ list, events, now, can, open, openCard, card }: { list: Update
   const shown = all ? recent : recent.slice(0, FIRST);
   return (
     <>
-      <h3 className="safety-sub wu-sub">Recent updates</h3>
+      <h3 className="safety-sub">Recent updates</h3>
       <Strip recent={recent} trouble={trouble} events={events} now={now} />
       <ol className="wu-recent" aria-label="Recent updates, newest first">
         {shown.map((u) => {
@@ -234,15 +229,15 @@ function Recent({ list, events, now, can, open, openCard, card }: { list: Update
           const removable = can && canUninstall(u, now);
           return (
             <li key={`${u.at}:${u.title}`} className="wu-past" data-trouble={lines.length > 0 || undefined} data-ok={u.ok}>
-              <span className="wu-when">{agoWords(u.at, now)}</span>
               <div className="wu-main">
-                <span className="wu-title" title={u.title}>{updateShortTitle(u.title)}</span>
+                <span className="wu-title" title={u.title}>{updatePlainTitle(u)}</span>
                 <span className="wu-meta">
-                  <span className="wu-tag" data-kind={u.kind}>{KIND_LABEL[u.kind]}</span>
+                  <span className="wu-when">{agoWords(u.at, now)}</span>
+                  <span>{KIND_LABEL[u.kind]}</span>
                   {u.kb && <span>KB{u.kb}</span>}
                   {!u.ok && <span className="chip bad">Failed</span>}
                   {u.removed && <span className="chip quiet">{u.removed === "restart" ? "Uninstalled, restart to finish" : "Uninstalled"}</span>}
-                  {lines.length > 0 && <span className="chip warn">Before trouble</span>}
+                  {lines.length > 0 && <span className="chip warn">Trouble came after it</span>}
                 </span>
                 {lines.length > 0 && <ul className="wu-trouble" aria-label={`After ${updateName(u)}`}>{lines.map((l) => <li key={l}>{l}</li>)}</ul>}
               </div>
@@ -309,65 +304,21 @@ const WHY: Record<WindowsUpdateOp["action"], string> = {
   pause: "pause Windows updates", resume: "resume Windows updates", uninstall: "uninstall a Windows update",
 };
 
-/** Rig's card for a Windows Update step: it reads as it opens, then waits for the person. */
-function UpdateCard({ op, installing, onClose, onDone }: { op: WindowsUpdateOp; installing?: WaitingUpdate[]; onClose: () => void; onDone: () => void }) {
-  const { client, toast, refreshChanges } = useActions();
-  const pc = useAppSelector((s) => ({ id: s.pc.id, name: s.pc.name }));
-  const word = useMachineWord();
-  const step = { kind: "native" as const, op };
-  const [preview, setPreview] = useState<PreviewReply | null>(null);
-  const [outcome, setOutcome] = useState<StepOutcome | null>(null);
-  const [since, setSince] = useState<number | null>(null);
-  const run = async (what: string, f: () => Promise<void>) => {
-    try { await f(); } catch (e) { toast(`Rig couldn't ${what}, so nothing changed. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim()); }
-  };
-  const look = () => run("read it", async () => {
-    setOutcome(null);
-    setPreview(await client.previewStep!(pc.id, step, false));
-  });
-  const started = useRef(false);
-  useEffect(() => { if (!started.current) { started.current = true; void look(); } });
-  const why = `You chose to ${WHY[op.action]} from the Safety tab.`;
+/** Rig's card for a Windows Update step. */
+function UpdateCard({ id, op, installing = [], onClose, onDone }: { id: string; op: WindowsUpdateOp; installing?: WaitingUpdate[]; onClose: () => void; onDone: () => void }) {
+  const n = op.ids?.length ?? 0;
+  const slow = op.action === "install" || op.action === "uninstall";
+  // Named as it opened: once some are installed the list is shorter.
+  const [updates] = useState(installing);
   return (
-    <>
-      <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
-        onRead={look}
-        onApply={() => run(op.action === "install" ? "install them" : "do it", async () => {
-          if (preview?.outcome !== "ready" || !client.applyStep) return;
-          setSince(Date.now());
-          try {
-            setOutcome({ apply: await client.applyStep(pc.id, preview.nonce, { title: windowsUpdateTitle(op), by: "you", why }) });
-          } finally { setSince(null); }
-          await refreshChanges();
-          onDone();
-        })}
-        onUndo={(force) => run("undo this", async () => {
-          if (outcome?.apply.outcome !== "applied" || !client.undoStep) return;
-          setOutcome({ ...outcome, undo: await client.undoStep(pc.id, outcome.apply.undo.id, force) });
-          await refreshChanges();
-          onDone();
-        })}
-        onDecline={onClose} onSteps={onClose} />
-      {since != null && <Working op={op} updates={installing ?? []} since={since} />}
-    </>
-  );
-}
-
-/** While Windows works: an install's updates with a moving bar and the minutes so far, since Windows gives no share done. */
-function Working({ op, updates, since }: { op: WindowsUpdateOp; updates: WaitingUpdate[]; since: number }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(t); }, []);
-  const min = Math.floor((now - since) / 60_000);
-  const what = op.action === "install" ? `Downloading and installing ${updates.length === 1 ? "1 update" : `${updates.length} updates`}` : op.action === "uninstall" ? `Removing KB${op.kb}` : "Working";
-  return (
-    <div className="wu-working" role="status" aria-live="polite">
-      <div className="wu-working-bar" aria-hidden="true"><i /></div>
-      <p className="wu-line"><b>{what}…</b> <span className="faint">{min < 1 ? "Just started" : `${min} min so far`}. {op.action === "install" ? "It can take 10 to 30 minutes. Keep Rig open; you can keep working." : "Keep Rig open."}</span></p>
-      {op.action === "install" && updates.length > 0 && (
+    <SafetyStep id={id} topic="updates" step={{ kind: "native", op }} title={windowsUpdateTitle(op)} why={`You chose to ${WHY[op.action]} from the Safety tab.`}
+      doing={op.action === "install" ? `Installing ${n === 1 ? "1 update" : `${n} updates`}` : op.action === "uninstall" ? `Removing KB${op.kb}` : "Changing Windows Update"}
+      takes={slow ? (op.action === "install" ? "It can take 10 to 30 minutes." : "It takes a few minutes.") : undefined}
+      list={updates.length > 0 && (
         <ul className="wu-going" aria-label="Updates being installed">
-          {updates.map((u) => <li key={u.id}><span className="wu-tag" data-kind={u.kind}>{KIND_LABEL[u.kind]}</span> {updateName(u)} <span className="faint">{sizeWords(u.bytes)}</span></li>)}
+          {updates.map((u) => <li key={u.id}>{updatePlainTitle(u)} <span className="faint">{sizeWords(u.bytes)}</span></li>)}
         </ul>
       )}
-    </div>
+      onClose={onClose} onDone={onDone} />
   );
 }

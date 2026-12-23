@@ -535,17 +535,13 @@ describe("an applied change card", () => {
 });
 
 describe("My PC's Safety tab", () => {
-  it("marks each row with its state's dot, and asks about all four with the chat's mark, in ink", async () => {
+  it("marks only what needs a look with a dot, and asks about it all with the chat's mark, in ink", async () => {
     location.hash = "safety";
     render(<RigApp client={new DemoClient()} />);
-    const rows = within(await screen.findByRole("list", { name: "Safe and up to date" })).getAllByRole("listitem");
-    // Atlas backs nothing up: the Backup row was read and has nothing set up, so its dot is a ring.
-    expect(rows.map((r) => r.className)).toEqual(["row", "row", "row", "row mark-hollow"]);
-    expect(within(rows[3]).getByText("Nothing set up:")).toBeTruthy();
-    // Every row looked the same: now each draws a dot, green when fine, terracotta for a look, a ring when not read.
-    expect(at("pages/manuals.css", ".safety .rows > .row::before").background).toBe("var(--good-mark)");
-    expect(at("pages/manuals.css", ".safety .rows > .row.mark-look::before").background).toBe("var(--look)");
-    expect(at("pages/manuals.css", ".safety .rows > .row.mark-hollow::before").border).toBe("1.5px solid var(--text-3)");
+    await screen.findByRole("heading", { name: "4 things to do" }, { timeout: 4000 });
+    expect(document.querySelectorAll(".safety-tiles .sf-dot")).toHaveLength(4);
+    expect(at("pages/security.css", ".sf-dot").background).toBe("var(--look)");
+    expect(at("pages/security.css", ".sf-dot.is-bad").background).toBe("var(--red)");
     const ask = screen.getByRole("button", { name: "Ask Rig about these" });
     expect(ask.className).toBe("btn sm safety-ask");
     expect(ask.querySelector("svg")).toBeTruthy();

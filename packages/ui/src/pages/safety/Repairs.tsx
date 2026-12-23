@@ -1,78 +1,49 @@
-// Fix a Windows problem: Windows' own repair tools, one button each, for when Windows Update is stuck, the internet
-// won't work or Windows' files are damaged. Each is one of Rig's recipes (packages/core/src/shorthands/repair.ts), so
-// the card is the same one the chat shows: it reads first, says it can't be undone, and runs only once the word is
-// typed. Self-contained, so another page can show it too.
+// Repair Windows, in its sheet on the Safety tab: Windows' own repair tools, one button each, for when Windows Update is
+// stuck, the internet won't work or Windows' files are damaged. Each is one of Rig's recipes (packages/core/src/
+// shorthands/repair.ts), so the card is the same one the chat shows: it reads first, says it can't be undone, and runs
+// only once the word is typed. Under them, for when Windows won't start right, the red restart into recovery options
+// with a minute to Cancel.
 
-import { useState } from "react";
-import { helperStep, recipeOf, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
-import { StepCard } from "../../components/change";
-import { useActions, useAppSelector, useMachineWord } from "../../state";
-import { useHere } from "../logs/Recorder";
+import { recipeOf } from "@rig/core";
 import { OpenButton, OpenCard } from "../../components/InPlace";
+import { useMachineWord } from "../../state";
+import { RecoveryRestart } from "../chat/FirmwareRestart";
+import { SafetyStep, useOpenJob } from "./run";
 
 /** The repair recipes in the order a person would try them, each with when to reach for it, in a few words. `word` is PC or laptop. */
-export const REPAIR_BUTTONS: readonly { id: string; when: (word: string) => string }[] = [
-  { id: "resetWindowsUpdate", when: () => "Updates fail with an error or won't download." },
-  { id: "resetNetwork", when: (word) => `The internet won't work after restarting the router and the ${word}.` },
-  { id: "repairWindowsStore", when: () => "Windows says files are damaged. Run this before Repair system files." },
-  { id: "repairSystemFiles", when: () => "Parts of Windows crash or won't open." },
+export const REPAIR_BUTTONS: readonly { id: string; button: string; when: (word: string) => string; takes: string }[] = [
+  { id: "resetWindowsUpdate", button: "Reset…", when: () => "Updates fail with an error or won't download.", takes: "It takes a minute or two." },
+  { id: "resetNetwork", button: "Reset…", when: (word) => `The internet won't work after restarting the router and the ${word}.`, takes: "It takes a minute or two." },
+  { id: "repairWindowsStore", button: "Repair…", when: () => "Windows says files are damaged. Run this before Repair system files.", takes: "It can take 10 to 30 minutes." },
+  { id: "repairSystemFiles", button: "Repair…", when: () => "Parts of Windows crash or won't open.", takes: "It can take 10 to 30 minutes." },
 ];
 
 export function Repairs() {
-  const { client } = useActions();
   const word = useMachineWord();
-  const here = useHere();
-  const [open, setOpen] = useState<string | null>(null);
-  // Only from the Rig app on the PC itself: the website and other PCs on the account can't run these.
-  if (!here || !client.previewStep || !client.applyStep) return null;
+  const [open, setOpen] = useOpenJob("repair");
   return (
-    <section className="repairs" aria-labelledby="repairs-h">
-      <h2 id="repairs-h" className="mt-h">Fix a Windows problem</h2>
-      <p className="faint repairs-note">Windows' own repair tools. Use one only for the problem it fixes: none of them can be undone.</p>
-      <ul className="repairs-list">
+    <>
+      <p className="sf-say">Use one only for the problem it fixes: none of them can be undone.</p>
+      <ul className="sf-list">
         {REPAIR_BUTTONS.map((r) => {
           const title = recipeOf(r.id)!.title;
           return (
-            <li key={r.id} className="repairs-item">
-              <span className="repairs-what"><b>{title}</b><span className="faint">{r.when(word)}</span></span>
-              <OpenButton id="repairs-card" open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} label={open === r.id ? title : `See what it does: ${title}`}>See what it does</OpenButton>
-              {open === r.id && <OpenCard id="repairs-card" className="repairs-card"><RepairCard id={r.id} title={title} onClose={() => setOpen(null)} /></OpenCard>}
+            <li key={r.id} className="sf-row">
+              <span className="sf-what"><b>{title}</b><span className="faint">{r.when(word)}</span></span>
+              <OpenButton id="repairs-card" open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} label={title}>{r.button}</OpenButton>
+              {open === r.id && (
+                <OpenCard id="repairs-card" className="sf-card">
+                  <SafetyStep id={r.id} topic="repair" step={{ kind: "recipe", id: r.id, params: {} }} title={title} doing={title} takes={r.takes} waits
+                    why="You chose to run one of Windows' own repair tools." onClose={() => setOpen(null)} />
+                </OpenCard>
+              )}
             </li>
           );
         })}
       </ul>
-    </section>
-  );
-}
-
-function RepairCard({ id, title, onClose }: { id: string; title: string; onClose: () => void }) {
-  const { client, toast, refreshChanges } = useActions();
-  const pc = useAppSelector((s) => ({ id: s.pc.id, name: s.pc.name }));
-  const word = useMachineWord();
-  const [preview, setPreview] = useState<PreviewReply | null>(null);
-  const [outcome, setOutcome] = useState<StepOutcome | null>(null);
-  const step: RecipeStep = { kind: "recipe", id, params: {} };
-  const built = helperStep(step);
-  const run = async (what: string, f: () => Promise<void>) => {
-    try { await f(); } catch (e) { toast(`Rig couldn't ${what}, so nothing changed. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim()); }
-  };
-  return (
-    <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
-      onRead={() => run("read what this repair looks at", async () => {
-        if (typeof built === "string") return;
-        setOutcome(null);
-        setPreview(await client.previewStep!(pc.id, built, false));
-      })}
-      onApply={() => run("run this repair", async () => {
-        if (preview?.outcome !== "ready") return;
-        setOutcome({ apply: await client.applyStep!(pc.id, preview.nonce, { title, by: "you", why: "You chose to run one of Windows' own repair tools." }) });
-        await refreshChanges();
-      })}
-      onUndo={(force) => run("undo this", async () => {
-        if (outcome?.apply.outcome !== "applied" || !client.undoStep) return;
-        setOutcome({ ...outcome, undo: await client.undoStep(pc.id, outcome.apply.undo.id, force) });
-        await refreshChanges();
-      })}
-      onDecline={onClose} onSteps={onClose} />
+      <h3 className="safety-sub">If Windows won't start right</h3>
+      <RecoveryRestart />
+      <p className="faint sf-note">It has Startup Repair, System Restore and Safe Mode, from outside Windows. The {word} restarts into it once; the next restart starts Windows as usual.</p>
+    </>
   );
 }

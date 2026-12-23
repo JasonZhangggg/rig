@@ -66,7 +66,7 @@ import type { BootDiskRead } from "../bootDisk";
 import type { DriveCareRead } from "../driveCare";
 import { checkupView, type CheckupView } from "../checkup";
 import { crashCausesView, type CrashCausesView } from "../crashCauses";
-import { demoCheckup, demoCrashes, demoScanCard, type DemoScans } from "./security";
+import { demoCheckup, demoCrashes, demoScanCard, demoTaskCard, type DemoScans } from "./security";
 import { sleepWakeView, type SleepWakeView } from "../sleepWake";
 import type { FileHistoryFacts } from "../backups";
 import { demoSleepWake } from "./power";
@@ -650,7 +650,10 @@ export class DemoClient implements RigClient {
     const p = this.pcs[machineId];
     if (!p) throw new Error("Open Rig on that PC to check it for problems.");
     await sleep(350 * DemoClient.pace);
-    return checkupView(demoCheckup(p.inv, this.scans.get(machineId) ?? {}, Date.now()));
+    // What was turned off here doesn't start by itself any more: a task on its card, a startup app on Rig's review.
+    const off = new Set(p.changes.filter((c) => c.status === "applied").flatMap((c) => c.applied.flatMap((a) => (a.step.kind === "command" ? a.step.cmd.touches.flatMap((t) => (t.kind === "task" ? [t.name.replace(/^\\/, "")] : [])) : a.step.kind === "fix" && a.step.call.kind === "startup.app" && !a.step.call.enabled ? [a.step.call.name] : []))));
+    const raw = demoCheckup(p.inv, this.scans.get(machineId) ?? {}, Date.now());
+    return checkupView({ ...raw, autoruns: raw.autoruns?.filter((a) => a.kind === "service" || !off.has(a.name)) });
   }
 
   /** Each blue screen's likely driver on a demo PC: Atlas's two point at NVIDIA's driver. */
@@ -1194,11 +1197,11 @@ export class DemoClient implements RigClient {
       return demoPreview(card, tainted);
     }
     // A driver op's card is made from what the demo PC reads now, so its Now and After match the picture.
-    const made = p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op)
+    const made = (p && demoTaskCard(step, demoCheckup(p.inv, {}, Date.now()))) ?? (p && (op?.name === "driverVersion" || op?.name === "driverCleanup") ? demoDriverCard(demoDrivers(p.inv, p.changes, Date.now()), op)
       // The Devices tab's steps are made from what the demo PC reads now, so Now and After match the picture.
       : p && (step.kind === "command" || op?.name === "audioDefault" || op?.name === "bluetoothForget" || op?.name === "printer" || op?.name === "printerAdmin") ? demoDeviceCard(demoDevices(p.inv, Date.now(), p.changes), step)
       : p && op?.name === "defenderScan" ? demoScanCard(op, demoCheckup(p.inv, this.scans.get(id) ?? {}, Date.now()), Date.now())
-      : null;
+      : null);
     const card = made ? rememberDemoCard(made) : demoCardByStep(step);
     if (!p || !card) throw new Error("The demo can only read its own example changes.");
     await sleep(300 * DemoClient.pace);

@@ -1,14 +1,15 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
 import { useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, noteWords, playWeek, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type PCEvent, type RecordingInfo, type Severity, spaceText } from "@rig/core";
+import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, noteWords, playWeek, type DriveMap, type Game, type HistoryPoint, type PCEvent, type RecordingInfo, type SafetyTopic, type Severity, spaceText } from "@rig/core";
 import { useActions, useApp, useData, useMachineWord, useTemp } from "../../state";
 import { useEventsRead } from "../Logs";
 import { ReadFailed, readValue, useHistory, useHistoryRead, useRead, type Read } from "../../reads";
 import { useManuals } from "../../manuals/useManuals";
 import { ago, hours } from "../games/words";
 import { serious } from "../logs/summary";
-import { safetyHead } from "../safety/SafetyTab";
+import { openDetail } from "../../components/DetailSheet";
+import { useSafety } from "../safety/useSafety";
 import { stateWord, whenRan } from "../logs/words";
 import { shortType } from "../shared";
 import { partOf, useUpgrades } from "../upgrades/PCUpgrades";
@@ -488,22 +489,17 @@ export function DriversWidget(props: WidgetProps) {
 export function SafetyWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { pc, go } = useApp();
-  const now = Date.now();
-  // The four rows, and any recovery row that needs a look, so the count is the Safety tab's.
-  const four = safetyRows(pc.security, now, pc.kind);
-  const recovery = recoveryRows(pc.security, pc.drives, now, pc.kind);
-  // What needs a look comes first, so it's never the row that doesn't fit.
-  const look = [...four, ...recovery].filter((r) => r.state === "look");
-  const rows = [...look, ...four.filter((r) => r.state !== "look")];
-  const summary = safetySummary([...four, ...recovery]);
-  const lines: Line[] = rows.map((r) => ({
-    key: r.id, title: r.title, meta: r.line,
-    sev: r.state === "look" ? "warn" : undefined,
-    onClick: () => go("safety"),
-  }));
+  const { view } = useSafety();
+  // What to do comes first, as the Safety tab lists it, so it's never the row that doesn't fit; then what the rest say.
+  const open = (topic: SafetyTopic) => { openDetail("safety", topic); go("safety"); };
+  const lines: Line[] = [
+    ...view.todos.map((t) => ({ key: t.topic, title: t.title, meta: t.line, sev: t.bad ? "bad" as const : "warn" as const, onClick: () => open(t.topic) })),
+    ...view.tiles.filter((t) => !t.look).map((t) => ({ key: t.topic, title: t.label, meta: t.value, onClick: () => open(t.topic) })),
+  ];
+  const at = pc.security?.readAt;
   return (
     <section className="f-list" data-style={style}>
-      <Head title="Safe and up to date" sub={on(opts, "age") ? safetyHead(pc.security?.readAt, summary, now) : summary} />
+      <Head title="Safe and up to date" sub={at != null && on(opts, "age") ? `${view.title}, checked ${ago(at, Date.now())}` : view.title} />
       <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.age}`} more={(n) => `${n} more`} onMore={() => go("safety")} />
     </section>
   );

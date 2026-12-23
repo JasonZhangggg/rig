@@ -70,7 +70,8 @@ export function PCPage() {
   const shared = useMemo(() => ({ pick, setPick }), [pick]);
   const { issues, open } = useHomeIssues();
   const inUnit = useTempText();
-  // How the PC is doing, on every tab, in the same words as Home, so the tabs stay put when you switch between them.
+  // How the PC is doing, in the same words as Home. On Parts alone: every other tab has a title of its own, which counts
+  // what's on it. That readings stopped is said on each.
   const paused = pausedLabel(pc);
   const sub = `${paused ? `${paused}. ` : ""}${partsSummary(list.map(([, v]) => v), pc.name, pc.online && !paused, unit, open.map((i) => inUnit(i.title)), hotAtLast(pc))}`;
   const openIssue = useOpenIssue();
@@ -90,7 +91,7 @@ export function PCPage() {
     <LitPart />
     <div className="page pc-page">
       <div className="page-head pc-head has-tabs">
-        <div><PcTitle /><p className="sub">{sub}</p></div>
+        <div><PcTitle />{(view === "pc" || paused) && <p className="sub">{view === "pc" ? sub : `${paused}.`}</p>}</div>
         {/* The tabs come before Customize for the keyboard, as they're read; the CSS puts Customize at the tab row's right end. */}
         <nav className="lg-views pc-views" aria-label={`My ${machineWord(pc.kind)}`}>
           {pcViews.map(([r, label]) => <a key={r} href={`#${r}`} aria-current={view === r ? "page" : undefined}>{label}</a>)}
@@ -104,7 +105,7 @@ export function PCPage() {
         )}
         {partsOpen && <PartsEditor onClose={() => { setPartsOpen(false); customizeBtn.current?.focus(); }} />}
       </div>
-      {view === "upgrades" ? <UpgradesTab ups={ups} said={sub} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : view === "devices" ? <DevicesTab /> : view === "sleep" ? <SleepWakeTab /> : view === "apps" ? <AppsTab /> : view === "test" ? <TestTab /> : (
+      {view === "upgrades" ? <UpgradesTab ups={ups} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : view === "devices" ? <DevicesTab /> : view === "sleep" ? <SleepWakeTab /> : view === "apps" ? <AppsTab /> : view === "test" ? <TestTab /> : (
       <div className="pc-view" ref={viewRef}>
         <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />

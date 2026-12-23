@@ -8,7 +8,7 @@ import type { Finding } from "./diagnose";
 import type { PC } from "./model";
 import { machineWord } from "./machineWord";
 import type { RecoveryFacts } from "./recovery";
-import { dayWords as dateWords, pausedUntil, type UpdateList, waitingNow } from "./windowsUpdate";
+import { dayWords as dateWords, pausedUntil, restartSoon, type UpdateList, waitingNow } from "./windowsUpdate";
 import { backupView, type FileHistoryFacts, type SystemImage } from "./backups";
 import { dayAgo, lastScanAt } from "./checkup";
 
@@ -91,6 +91,10 @@ export interface SafetyRow {
   line: string;
   /** A short chip, only when something needs a look. */
   chip?: string;
+  /** Its state in two or three words, for its tile on the Safety tab. */
+  short: string;
+  /** What to do about it, when there's something to do: a title, and the button that opens it. Its line is `why` unless given (safetyTab.ts). */
+  todo?: { title: string; line?: string; action: string; bad?: true };
   /** What Details says: why it matters, and what Rig read. */
   why: string;
   /** What to do in Windows, when there's something to do. */
@@ -129,7 +133,7 @@ type Check = Omit<SafetyRow, "id" | "title"> & { finding?: Omit<Finding, "catego
 function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
   const action = "Ask about updates";
   if (!u || (u.lastInstalledAt == null && u.restartPending == null)) {
-    return { state: "unknown", line: "Rig couldn't read Windows Update", why: "Windows didn't say when it last installed an update.", action, ask: `How do I check that Windows Update is working on my ${w}?` };
+    return { state: "unknown", short: "Not read", line: "Rig couldn't read Windows Update", why: "Windows didn't say when it last installed an update.", action, ask: `How do I check that Windows Update is working on my ${w}?` };
   }
   const last = u.lastInstalledAt != null ? daysSince(u.lastInstalledAt, now) : null;
   const lastLine = last != null ? `Last update ${dayWords(u.lastInstalledAt!, now)}` : "Rig couldn't tell when the last update was";
@@ -137,7 +141,8 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
   if (u.restartPending && waited != null && waited >= RESTART_LOOK_DAYS) {
     const since = `${waited} days`;
     return {
-      state: "look", chip: "Restart waiting", line: `${lastLine}, waiting ${since} for a restart`,
+      state: "look", chip: "Restart waiting", short: "Restart waiting", line: `${lastLine}, waiting ${since} for a restart`,
+      todo: { title: "Restart to finish an update", line: `It has waited ${since}, and isn't protecting this ${w} until then.`, action: "See updates" },
       why: `An update installed ${since} ago and waits for a restart to finish. Until then it isn't protecting this ${w}.`,
       steps: "Save your work, then open Start, Power and choose Update and restart.",
       action: "Ask about it", ask: `A Windows update has waited ${since} for a restart. Is it safe to restart now, and what does it fix?`,
@@ -153,7 +158,7 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
   const more = waiting.length ? `${waiting.length} update${waiting.length === 1 ? "" : "s"} waiting` : "";
   if (last != null && last >= UPDATE_LOOK_DAYS) {
     return {
-      state: "look", chip: `${last} days`, line: [lastLine, paused ? `paused until ${dateWords(paused, now)}` : "", more].filter(Boolean).join(", "),
+      state: "look", chip: `${last} days`, short: `Last one ${last} days ago`, todo: { title: `No Windows update in ${last} days`, action: "See updates" }, line: [lastLine, paused ? `paused until ${dateWords(paused, now)}` : "", more].filter(Boolean).join(", "),
       why: `Windows usually installs an update at least once a month. The last one here was ${last} days ago${paused ? `, and updates are paused until ${dateWords(paused, now)}` : ", so updates may be paused or failing"}.`,
       steps: `Open Settings, Windows Update, and choose ${paused ? "Resume updates" : "Check for updates. If updates are paused, choose Resume updates"}.`,
       action: "Ask what to do", ask: `Windows hasn't installed an update on my ${w} in ${last} days. How do I get it updating again?`,
@@ -166,7 +171,7 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
   }
   if (paused) {
     return {
-      state: "look", chip: "Paused", line: [`Paused until ${dateWords(paused, now)}`, more].filter(Boolean).join(", "),
+      state: "look", chip: "Paused", short: `Paused until ${dateWords(paused, now)}`, todo: { title: `Updates are paused until ${dateWords(paused, now)}`, action: "See updates" }, line: [`Paused until ${dateWords(paused, now)}`, more].filter(Boolean).join(", "),
       why: "Windows installs nothing until then, security fixes included.",
       steps: "To get them now, open Settings, Windows Update, and choose Resume updates.",
       action, ask: `Windows updates are paused on my ${w} until ${dateWords(paused, now)}. Should I resume them now?`,
@@ -176,8 +181,15 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
   const restart = u.restartPending ? "One restart finishes an update. Restart when it suits you." : "";
   const left = !more ? "" : security ? `${security === 1 ? "A security update is" : `${security} security updates are`} waiting. Windows installs ${security === 1 ? "it" : "them"} by itself, or you can start ${security === 1 ? "it" : "them"} now in Windows Update.`
     : waiting.length === 1 ? "The update waiting isn't a security one." : "None of the updates waiting is a security one.";
+  // A restart Windows makes by itself soon isn't a problem, but it's the one thing left to do.
+  const todo = u.restartPending ? {
+    title: "Restart to finish an update", action: "See updates",
+    line: [waiting.length ? `${waiting.length} more ${waiting.length === 1 ? "is" : "are"} waiting${security ? `, ${security === waiting.length ? "" : `${security} `}for security` : ""}.` : "", restartSoon(u.list)].filter(Boolean).join(" "),
+  } : undefined;
   return {
-    state: last != null ? "ok" : "unknown", line: [lastLine, u.restartPending ? "restart to finish it" : "", more].filter(Boolean).join(", "),
+    state: last != null ? "ok" : "unknown", ...(todo ? { todo } : {}),
+    short: u.restartPending ? "Restart waiting" : more ? `${waiting.length} waiting` : last == null ? "Not read" : u.list ? "Up to date" : lastLine,
+    line: [lastLine, u.restartPending ? "restart to finish it" : "", more].filter(Boolean).join(", "),
     why: restart && !left && u.list ? "Windows is up to date apart from one restart to finish an update. Restart when it suits you." : [restart, left].filter(Boolean).join(" ") || "Windows installs updates by itself. Rig checks that they keep coming.",
     action, ask: `Is my ${w} up to date with Windows updates?`,
   };
@@ -186,7 +198,7 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
 function antivirus(products: AntivirusProduct[] | undefined, d: DefenderStatus | undefined, w: string, now: number): Check {
   const action = "Ask about it";
   if (!products && !d) {
-    return { state: "unknown", line: "Rig couldn't read virus protection", why: "Windows Security didn't answer, so Rig can't say which antivirus is on.", action, ask: "How do I check that virus protection is on in Windows?" };
+    return { state: "unknown", short: "Not read", line: "Rig couldn't read virus protection", why: "Windows Security didn't answer, so Rig can't say which antivirus is on.", action, ask: "How do I check that virus protection is on in Windows?" };
   }
   const on = (products ?? []).filter((p) => p.enabled);
   // Defender in charge: Security Center says so, or with no Security Center (Windows Server) Defender itself says it's on.
@@ -197,7 +209,7 @@ function antivirus(products: AntivirusProduct[] | undefined, d: DefenderStatus |
     if (products || d?.realTime === false) {
       const named = products?.[0]?.name ?? "Microsoft Defender";
       return {
-        state: "look", chip: "Off", line: products?.length ? `${named} is off` : products ? "No antivirus found" : "Microsoft Defender is off",
+        state: "look", chip: "Off", short: "Off", todo: { title: "No virus protection is on", action: "See how", bad: true }, line: products?.length ? `${named} is off` : products ? "No antivirus found" : "Microsoft Defender is off",
         why: "Nothing is checking the files you open, download or install for viruses.",
         steps: "Open Windows Security, Virus & threat protection, and turn on Real-time protection.",
         action: "Ask what to do", ask: "Windows says no virus protection is on. How do I turn it back on?",
@@ -208,15 +220,16 @@ function antivirus(products: AntivirusProduct[] | undefined, d: DefenderStatus |
         },
       };
     }
-    return { state: "unknown", line: "Rig couldn't tell if virus protection is on", why: "Microsoft Defender answered without saying whether it's on.", action, ask: "How do I check that virus protection is on in Windows?" };
+    return { state: "unknown", short: "Not read", line: "Rig couldn't tell if virus protection is on", why: "Microsoft Defender answered without saying whether it's on.", action, ask: "How do I check that virus protection is on in Windows?" };
   }
   if (defenderOn) {
     const age = d?.signatureUpdatedAt != null ? daysSince(d.signatureUpdatedAt, now) : d?.signatureAgeDays;
     const updated = defenderWhen(d?.signatureUpdatedAt, d?.signatureAgeDays, now);
     if (age != null && age > SIGNATURES_LOOK_DAYS) {
       return {
-        state: "look", chip: `${age} days old`, line: `Microsoft Defender, on, updated ${updated}`,
+        state: "look", chip: `${age} days old`, short: "Out of date", line: `Microsoft Defender, on, updated ${updated}`,
         why: `Defender checks files against a list of known viruses that it updates every day. Its list is ${age} days old, so it can miss new ones.`,
+        todo: { title: "Virus protection is out of date", line: `Its list of known viruses is ${age} days old, so it can miss new ones.`, action: "See how" },
         steps: "Open Windows Security, Virus & threat protection, and under Protection updates choose Check for updates.",
         action: "Ask what to do", ask: `Microsoft Defender's virus definitions are ${age} days old. How do I get them updating again?`,
         finding: {
@@ -229,7 +242,7 @@ function antivirus(products: AntivirusProduct[] | undefined, d: DefenderStatus |
     const scanned = d && lastScanAt(d);
     const scan = scanned != null ? dayAgo(scanned, now) : defenderWhen(undefined, d?.quickScanAgeDays, now);
     return {
-      state: "ok", line: updated ? `Microsoft Defender, on, updated ${updated}` : "Microsoft Defender, on",
+      state: "ok", short: scan ? `On, scanned ${scan}` : "On", line: updated ? `Microsoft Defender, on, updated ${updated}` : "Microsoft Defender, on",
       why: `Defender checks files as you open them${scan ? `, and last scanned the ${w} ${scan}` : ""}.`,
       action, ask: `Is Microsoft Defender enough protection for my ${w}?`,
     };
@@ -237,7 +250,7 @@ function antivirus(products: AntivirusProduct[] | undefined, d: DefenderStatus |
   const p = on[0];
   if (p.upToDate === false) {
     return {
-      state: "look", chip: "Out of date", line: `${p.name}, on, out of date`,
+      state: "look", chip: "Out of date", short: "Out of date", todo: { title: `${p.name} is out of date`, line: "Its virus list is behind, so it can miss new viruses.", action: "See how" }, line: `${p.name}, on, out of date`,
       why: `${p.name} tells Windows its virus list is out of date, so it can miss new viruses.`,
       steps: `Open ${p.name} and run its update.`,
       action: "Ask what to do", ask: `${p.name} says it's out of date. How do I update it?`,
@@ -248,7 +261,7 @@ function antivirus(products: AntivirusProduct[] | undefined, d: DefenderStatus |
       },
     };
   }
-  return { state: "ok", line: `${p.name}, on`, why: `${p.name} checks files as you open them, and tells Windows it's up to date.`, action, ask: `Is ${p.name} enough protection for my ${w}?` };
+  return { state: "ok", short: `${p.name} is on`, line: `${p.name}, on`, why: `${p.name} checks files as you open them, and tells Windows it's up to date.`, action, ask: `Is ${p.name} enough protection for my ${w}?` };
 }
 
 const PROFILES = [["domain", "work domain"], ["private", "private"], ["public", "public"]] as const;
@@ -257,23 +270,23 @@ function firewall(f: FirewallStatus | undefined, w: string): Check {
   const action = "Ask about it";
   const read = PROFILES.filter(([k]) => f?.[k] != null);
   if (!f || !read.length) {
-    return { state: "unknown", line: "Rig couldn't read the firewall", why: "Windows Firewall didn't answer, so Rig can't say whether it's on.", action, ask: "How do I check that Windows Firewall is on?" };
+    return { state: "unknown", short: "Not read", line: "Rig couldn't read the firewall", why: "Windows Firewall didn't answer, so Rig can't say whether it's on.", action, ask: "How do I check that Windows Firewall is on?" };
   }
   const off = read.filter(([k]) => f[k] === false).map(([, w]) => w);
   const other = f.products?.find((p) => p.enabled && !/windows|defender/i.test(p.name));
   if (!off.length) {
     return {
-      state: "ok", line: read.length === 3 ? "On for every network" : `On for ${list(read.map(([, w]) => w))} networks`,
+      state: "ok", short: "On", line: read.length === 3 ? "On for every network" : `On for ${list(read.map(([, w]) => w))} networks`,
       why: `Windows Firewall keeps other devices on your networks from reaching this ${w} uninvited.`,
       action, ask: `Is Windows Firewall set up well on my ${w}?`,
     };
   }
   const where = `${list(off)} networks`;
   if (other) {
-    return { state: "ok", line: `${other.name}, on`, why: `Windows Firewall is off on ${where}, and ${other.name} looks after those instead.`, action, ask: `Is ${other.name} protecting my ${w} instead of Windows Firewall?` };
+    return { state: "ok", short: `${other.name} is on`, line: `${other.name}, on`, why: `Windows Firewall is off on ${where}, and ${other.name} looks after those instead.`, action, ask: `Is ${other.name} protecting my ${w} instead of Windows Firewall?` };
   }
   return {
-    state: "look", chip: "Off", line: `Off on ${where}`,
+    state: "look", chip: "Off", short: `Off on ${where}`, todo: { title: `The firewall is off on ${where}`, line: `Other devices there can reach this ${w}.`, action: "See how", bad: true }, line: `Off on ${where}`,
     why: `Other devices on ${where} can reach this ${w} while the firewall is off there.`,
     steps: `Open Windows Security, Firewall & network protection, and turn it on for ${where}.`,
     action: "Ask what to do", ask: `Windows Firewall is off on ${where}. Should I turn it back on?`,
@@ -290,12 +303,17 @@ function backup(s: SecurityFacts | undefined, now: number): Check {
   const v = backupView(s, now);
   const action = "Ask about backup";
   if (v.verdict === "unknown") {
-    return { state: "unknown", line: v.kept || "Rig couldn't tell", why: v.line, action, ask: "What's the easiest way to back up my files on Windows?" };
+    return { state: "unknown", short: "Not read", line: v.kept || "Rig couldn't tell", why: v.line, action, ask: "What's the easiest way to back up my files on Windows?" };
   }
   if (v.verdict === "not") {
-    return { state: "none", line: v.kept || "No File History or OneDrive folder backup", why: `${v.kept ? v.line.replace(`${v.kept}. `, "") : v.line} Another backup app may still be keeping a copy.`, action, ask: "What's the easiest way to back up my files on Windows?" };
+    return { state: "none", short: v.kept ? "Stopped" : "Nothing set up", todo: { title: "Your files aren't backed up", line: v.kept ? `${v.kept}. If a drive failed, what you changed since would be gone.` : "If a drive failed, the files on it would be gone.", action: "Set up a backup" }, line: v.kept || "No File History or OneDrive folder backup", why: `${v.kept ? v.line.replace(`${v.kept}. `, "") : v.line} Another backup app may still be keeping a copy.`, action, ask: "What's the easiest way to back up my files on Windows?" };
   }
-  return { state: v.verdict === "backedUp" ? "ok" : "part", line: v.kept, why: v.line, action, ask: "Is my backup enough if my drive fails?" };
+  const at = s?.backup?.fileHistoryAt;
+  return {
+    state: v.verdict === "backedUp" ? "ok" : "part", short: v.verdict === "backedUp" ? (at != null ? `Copied ${dayWords(at, now)}` : "Backed up") : v.stale ? "Out of date" : v.rows.slice(0, 4).some((r) => r.state === "yes") ? "Some of your files" : "No recent copy",
+    ...(v.stale ? { todo: { title: "Your backup is out of date", line: `File History last copied ${dayWords(at!, now)}. Plug in its drive so it catches up.`, action: "See backup" } } : {}),
+    line: v.kept, why: v.line, action, ask: "Is my backup enough if my drive fails?",
+  };
 }
 
 const TITLES: Record<SafetyId, string> = { updates: "Windows updates", antivirus: "Virus protection", firewall: "Firewall", backup: "Backup" };

@@ -212,19 +212,18 @@ describe("nothing old is called live or fine", () => {
     expect(screen.queryByText("Live")).toBeNull();
   }, 30_000);
 
-  it("Safety doesn't stay green over a check that just failed", async () => {
+  it("Safety doesn't say all is done over a check that just failed", async () => {
     const client = await open("safety", (c) => {
       const real = c.securityCheckup!.bind(c);
-      c.securityCheckup = async (id) => { const v = await real(id); return { ...v, tiles: v.tiles.map((t) => ({ ...t, tone: "ok" as const })) }; };
-      c.as = (pc) => ({ ...pc, security: { ...pc.security!, backup: { oneDrive: ["Documents", "Pictures", "Desktop"], fileHistoryAt: Date.now() - 36e5, fileHistory: { state: "on", drive: "D:" } } } } as PC);
+      c.securityCheckup = async (id) => { const v = await real(id); return { ...v, autoruns: [], extensions: [] }; };
+      c.as = (pc) => ({ ...pc, security: { ...pc.security!, updates: { lastInstalledAt: Date.now() - 864e5, restartPending: false }, backup: { oneDrive: ["Documents", "Pictures", "Desktop"], fileHistoryAt: Date.now() - 36e5, fileHistory: { state: "on", drive: "D:" } } } } as PC);
     });
-    const title = await screen.findByRole("heading", { name: "Nothing on this tab needs a look" });
-    expect(title.className).toContain("is-fine");
+    await screen.findByRole("heading", { name: "Nothing needs doing" });
     await go("settings");
     client.failing.add("securityCheckup");
     await go("safety");
-    const now = await screen.findByRole("heading", { name: "Nothing needs a look in what Rig could read" });
-    expect(now.className).not.toContain("is-fine");
+    expect(await screen.findByRole("heading", { name: "Nothing needs doing in what Rig could read" })).toBeTruthy();
+    expect(screen.getByText(/^Rig couldn't read what starts by itself, your browsers and Defender's history again just now/)).toBeTruthy();
   }, 30_000);
 
   it("Home says once that its week is from before, when it couldn't be read again", async () => {
