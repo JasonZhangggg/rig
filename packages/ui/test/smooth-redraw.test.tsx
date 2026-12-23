@@ -97,4 +97,12 @@ describe("keepUnchanged", () => {
     expect(next.c).not.toBe(prev.c);
     expect(keepUnchanged(prev, structuredClone(prev))).toBe(prev);
   });
+
+  // Windows settings are read into a Map. Two Maps have no keys of their own, so a changed one was taken for the old
+  // one, and the page kept saying "Windows default" after a change it had just made.
+  it("takes a new Map or Set for what it is", () => {
+    const read = (v: string) => ({ at: 1, values: new Map([["HideFileExt", [v]]]) });
+    expect(keepUnchanged(read("1"), read("0")).values.get("HideFileExt")).toEqual(["0"]);
+    expect([...keepUnchanged(new Set([1]), new Set([2]))]).toEqual([2]);
+  });
 });

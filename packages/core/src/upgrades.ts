@@ -2,6 +2,8 @@
 // shop feed, and a made-up price is worse than none.
 
 import { transferRate } from "./diagnose";
+import { spaceText } from "./space";
+import { batteryHolds } from "./battery";
 import type { Upgrade } from "./model";
 import { builtInWords, hardwareFacts, solderedMemory } from "./shop";
 import type { Inventory } from "./telemetry";
@@ -34,7 +36,7 @@ export function suggestUpgrades(inv: Inventory): Upgrade[] {
   const total = inv.volumes.reduce((n, v) => n + v.sizeGb, 0);
   const free = inv.volumes.reduce((n, v) => n + v.freeGb, 0);
   if (total > 0) {
-    const gain = free / total < 0.25 ? `Only ${Math.round(free)} GB free now` : "More room for games and files";
+    const gain = free / total < 0.25 ? `Only ${spaceText(free)} free now` : "More room for games and files";
     // Another NVMe drive fits only where Rig knows of a free M.2 slot, the same count Upgrades and the board use.
     const f = hardwareFacts(inv);
     const freeM2 = f.board.m2Slots != null ? f.board.m2Slots - f.storage.nvme : undefined;
@@ -54,8 +56,8 @@ export function suggestUpgrades(inv: Inventory): Upgrade[] {
 
   // Battery
   const b = inv.battery;
-  if (b?.designWh && b.fullWh) {
-    const wear = Math.min(100, Math.round((b.fullWh / b.designWh) * 100));
+  const wear = batteryHolds(b);
+  if (wear != null) {
     out.push(wear < BATTERY_REPLACE
       ? { part: "Battery", fit: "fits", title: "Replace the battery", detail: `It holds ${wear}% of its original charge.`, gain: "Back to full battery life", price: "" }
       : { part: "Battery", fit: "later", title: "Battery replacement", detail: `Most people replace it below ${BATTERY_REPLACE}%.`, gain: "", price: "" });

@@ -284,6 +284,11 @@ export class DemoClient implements RigClient {
   private disks = new Map<string, DiskSetupOp>();
   /** When Scan now last ran on each demo PC. */
   private scans = new Map<string, DemoScans>();
+  /** Defender's scan times in the demo PC's settings, the ones its Check for problems reads. */
+  private scanned(facts: SystemFacts, inv: Inventory, scans: DemoScans) {
+    const { quickScanAt, fullScanAt } = demoCheckup(inv, scans, Date.now()).defender ?? {};
+    if (facts.security?.defender) facts.security = { ...facts.security, defender: { ...facts.security.defender, quickScanAt, fullScanAt } };
+  }
 
   /**
    * `newDrive` fits Atlas with a second NVMe SSD that isn't set up yet (the website's ?demo&newdrive). `optane` adds Forge,
@@ -312,7 +317,9 @@ export class DemoClient implements RigClient {
         source: { events: async (since) => demoEvents(inv.machine.kind, Date.now(), since), processes: async () => demoProcesses(inv, Date.now()) },
         onChange: () => { const p = this.pcs[inv.machine.id]; if (p) recListeners.forEach((cb) => cb(this.recordingList(p))); },
       });
-      return { inv: structuredClone(inv), facts: freshSecurity(structuredClone(facts), Date.now()), id, dust, dayMax: {}, changes: [], alerts: emptyAlertState(), recorder, recListeners, scan: demoScan(inv, Date.now() - 3 * 36e5, false, full), moves: [], bootAt: Date.now() - 5 * 36e5, ...(full ? { full } : {}) };
+      const fresh = freshSecurity(structuredClone(facts), Date.now());
+      this.scanned(fresh, inv, {});
+      return { inv: structuredClone(inv), facts: fresh, id, dust, dayMax: {}, changes: [], alerts: emptyAlertState(), recorder, recListeners, scan: demoScan(inv, Date.now() - 3 * 36e5, false, full), moves: [], bootAt: Date.now() - 5 * 36e5, ...(full ? { full } : {}) };
     };
     this.pcs = {
       // Atlas's owner already told Rig which graphics card it is, since Windows' ids don't name it, and which cooler: a
@@ -752,16 +759,20 @@ export class DemoClient implements RigClient {
 
   async stopTest(machineId: string): Promise<void> { await this.testRunners.get(machineId)?.stop(); }
 
-  /** Each demo PC's devices, after a short pause like the helper's read. */
-  /** The demo PCs' firmware as Windows would read it: Secure Boot off, so the BIOS tab has one to show how; the rest on. */
+  /**
+   * The demo PCs' firmware as Windows would read it: Atlas in the older BIOS mode, as its boot disk is read (bootDisk),
+   * so with no Secure Boot; the others with Secure Boot off, so the BIOS tab has one to show how. The rest is on.
+   */
   async firmware(machineId: string): Promise<FirmwareState | null> {
     const p = this.pcs[machineId];
     if (!p) return null;
     await sleep(300 * DemoClient.pace);
     const speeds = p.inv.memory.modules.map((m) => m.speedMhz).filter((v): v is number => !!v);
-    return { secureBoot: "off", tpm: "on", virtualization: "on", bootMode: "UEFI", ...(speeds.length ? { memorySpeed: Math.min(...speeds) } : {}), driveEncryption: "on" };
+    const older = machineId === "demo-atlas";
+    return { secureBoot: older ? "legacy" : "off", tpm: "on", virtualization: "on", bootMode: older ? "legacy" : "UEFI", ...(speeds.length ? { memorySpeed: Math.min(...speeds) } : {}), driveEncryption: "on" };
   }
 
+  /** Each demo PC's devices, after a short pause like the helper's read. */
   async devices(machineId: string): Promise<DevicesReply> {
     const p = this.pcs[machineId];
     if (!p) return { kind: "unsupported", reason: "elsewhere" };
@@ -904,7 +915,7 @@ export class DemoClient implements RigClient {
     const made = (name: string, when?: string) => p.changes.some((c) => c.status === "applied" && c.applied.some((a) => a.step.kind === "native" && a.step.op.name === name && (!when || (a.step.op as { when?: string }).when === when)));
     // A restart to test memory has, in the demo, already happened: only a test for the next restart still waits.
     const memoryTest = made("memoryTest", "nextRestart") ? "set" as const : "not set" as const;
-    if (machineId !== "demo-atlas") return { bootMode: "uefi", disk: { number: 0, style: "gpt", serial: "", name: p.inv.disks[0]?.model }, encryption: "off", memoryTest, secureBoot: "on" };
+    if (machineId !== "demo-atlas") return { bootMode: "uefi", disk: { number: 0, style: "gpt", serial: "", name: p.inv.disks[0]?.model }, encryption: "off", memoryTest, secureBoot: "off" };
     const converted = made("convertToGpt");
     return {
       bootMode: "legacy", disk: { ...DEMO_SYSTEM_DISK, style: converted ? "gpt" : "mbr" }, encryption: "off", memoryTest, secureBoot: "not supported",
@@ -1238,7 +1249,11 @@ export class DemoClient implements RigClient {
     demoRestoreApplied(p.facts, card.key, now);
     if (card.key === "restorePoint:make") reply.result = { ...reply.result, before, after: newestLine(points()) };
     if (step.kind === "native" && step.op.name === "windowsUpdate") this.updateApplied(p, step.op, reply.undo.id);
-    if (step.kind === "native" && step.op.name === "defenderScan") this.scans.set(id, { ...this.scans.get(id), [step.op.scan]: now });
+    if (step.kind === "native" && step.op.name === "defenderScan") {
+      const scans = { ...this.scans.get(id), [step.op.scan]: now };
+      this.scans.set(id, scans);
+      this.scanned(p.facts, p.inv, scans);
+    }
     const fhOp = step.kind === "native" && step.op.name === "fileHistory" ? step.op : null;
     if (fhOp) this.fileHistoryNow(id, { state: "on", target: `${fhOp.drive}:\\`, targetName: p.inv.volumes.find((v) => v.letter === `${fhOp.drive}:`)?.label });
     // The restart happens once its minute is up, unless Cancel stops it.

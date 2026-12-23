@@ -15,7 +15,11 @@ export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "windows" 
 /** One row of a before and after table: [setting, now, after]. */
 export type DiffRow = [string, string, string];
 
-export interface Driver { installed: string; latest?: string; note: string; url?: string }
+export interface Driver {
+  installed: string; latest?: string; note: string; url?: string;
+  /** Windows runs the card with its own basic driver, because the maker's isn't in (graphicsDriver.ts). */
+  basic?: true;
+}
 
 export interface Part {
   name: string;
@@ -30,6 +34,8 @@ export interface Part {
   temp?: number;
   /** Highest temperature seen today. */
   tempMax?: number;
+  /** Recorded history from before this moment (epoch ms) is another part's: the PC's drive changed then. See ownHistory. */
+  recordedFrom?: number;
   /** The maker's safe limit, when known. */
   limit?: number;
   /** The limit is a cautious figure for parts like this one, not the maker's figure for this part. */
@@ -43,8 +49,11 @@ export interface Part {
   asleep?: boolean;
   /** The graphics card on a PC with more than one graphics chip: its name, to match its readings by (cardChip). */
   chip?: string;
+  /** Its temperature, as shown, is hot enough to need a look. Never set for anything else found on the part. */
   warn?: boolean;
   soldered?: boolean;
+  /** Memory most likely soldered to the board, though the modules don't say so (solderedMemory). */
+  builtIn?: true;
   specs: [string, string][];
   manual: [string, string][];
   driver?: Driver;
@@ -200,8 +209,12 @@ export interface PC {
   nickname: string;
   os: string;
   health: number;
+  /** The game in front at the last reading, by history's own rule (gameInFront). Missing: none. */
+  game?: string;
   /** ISO time of the last reading or sync. */
   seenAt?: string;
+  /** Set while the readings have stopped coming in: when the last one was taken (ISO). What's shown is from then, not now. */
+  pausedSince?: string;
   lastSync: string;
   online: boolean;
   summary: string;
@@ -254,6 +267,12 @@ export interface GraphicsChip {
   maker?: string;
   /** The driver version Windows reports, like "32.0.101.6078". */
   driver?: string;
+  /** The date the maker gave that driver, "Oct 22, 2026". Not the day it was installed. */
+  driverDate?: string;
+  /** Windows runs it with its own basic driver: the maker's isn't in, so there is no `driver`. */
+  basic?: true;
+  /** Device Manager's problem code, when Windows can't run the chip (chipProblem). */
+  problem?: number;
   /** Built into the processor. */
   integrated: boolean;
 }
@@ -292,7 +311,7 @@ export interface BoardFacts {
 }
 
 /** What a PC reads moment to moment: these change with nearly every reading. */
-export type LivePCKey = "health" | "seenAt" | "lastSync" | "online" | "stats" | "breakdown" | "fans" | "alerts" | "readings" | "drives" | "battery";
+export type LivePCKey = "health" | "game" | "seenAt" | "pausedSince" | "lastSync" | "online" | "stats" | "breakdown" | "fans" | "alerts" | "readings" | "drives" | "battery";
 export type LivePartKey = "temp" | "tempMax" | "load" | "clock" | "fan" | "warn";
 /** A row of a part's specs that is a live reading (memory in use, power drawn, a fan's speed), not a fact about the part. */
 export const liveSpec = ([label, value]: [string, string]) => label === "In use" || label === "Drawing now" || / rpm$/.test(value);
@@ -375,7 +394,7 @@ export interface HistoryPoint {
   gpuLoad?: number | null;
   /** Memory in use, averaged over the window, in percent. */
   mem?: number | null;
-  /** The warmest drive, in °C. */
+  /** The temperature of the PC's drive (mainDrive), in °C. Points from before Part.recordedFrom are another drive's. */
   drive?: number | null;
   /** The motherboard, in °C. */
   board?: number | null;

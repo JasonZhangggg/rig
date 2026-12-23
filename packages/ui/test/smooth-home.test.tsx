@@ -86,7 +86,7 @@ describe("customizing Home smoothly", () => {
 
   it("shuts the bar's panels when their button is pressed again, and says which is open", async () => {
     const bar = await customize();
-    for (const [button, dialog] of [["Add widget", "Add widget"], ["Layout", "Home layout"], ["Reset", "Reset Home?"]]) {
+    for (const [button, dialog] of [["Add widget", "Add widget"], ["Layout", "Home layout"], ["Reset…", "Reset Home?"]]) {
       const b = bar.getByRole("button", { name: new RegExp(`^${button}`) });
       expect(b.getAttribute("aria-expanded")).toBe("false");
       fireEvent.pointerDown(b);

@@ -11,7 +11,6 @@
 .sw-note { margin: 6px 0 0; font-size: 13px; }
 .sw-none { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; }
 .sw-ok { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--good-mark); }
-.sw-card { margin-top: 10px; }
 .sw-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; font-size: 13px; }
 .sw .rows > .row { padding-left: 20px; }
 .sw .rows > .row::before { content: ""; position: absolute; top: 20px; left: 0; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: var(--good-mark); }
@@ -43,6 +42,7 @@
 .sw-device { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; padding: 10px 0; }
 .sw-device + .sw-device { border-top: 1px solid var(--hair); }
 .sw-icon { width: 20px; height: 20px; margin-top: 2px; fill: none; stroke: var(--text-2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sw-card { grid-column: 1 / -1; padding-top: 6px; }
 .sw-device.is-top .sw-icon { stroke: var(--hot); }
 .sw-dev-main { display: grid; justify-items: start; gap: 3px; min-width: 0; font-size: 13px; }
 .sw-dev-main b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
@@ -82,7 +82,7 @@
 .bk-card { margin: 4px 0 8px; }
 .bk-recovery { margin-top: 8px; }
 .bk-note { margin: 8px 0 0; font-size: 13px; }
-@media (max-width: 760px) {
+@container page (max-width: 549px) {
   .sw-axis, .sw-night { grid-template-columns: 5.5em minmax(0, 1fr) 2em; gap: 8px; }
   .sw-device { grid-template-columns: 24px minmax(0, 1fr); }
   .sw-device > .btn { grid-column: 2; justify-self: start; }

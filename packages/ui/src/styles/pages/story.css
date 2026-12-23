@@ -53,10 +53,10 @@
 .ws .row-acts .f-link { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .ws .row-acts .f-link:hover { text-decoration-color: currentColor; } }
 
-@media (max-width: 760px) {
+@container page (max-width: 600px) {
   .ws-headline { max-width: none; }
   .ws-top { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 560px) {
+@container page (max-width: 528px) {
   .ws .row-time { flex-direction: row; gap: 6px; width: 100%; }
 }

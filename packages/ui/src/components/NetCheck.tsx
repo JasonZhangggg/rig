@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { helperStep, networkAnswer, networkChain, networkFixes, networkTools, type ChainNode, type HelperStep, type NetFixOffer, type NetworkAnswer, type NetworkCheckReply, type NetworkReading, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
+import { OpenButton, OpenCard } from "./InPlace";
 import { useModal } from "./modal";
 import { Row, Rows } from "./Rows";
 import { StepCard } from "./change";
@@ -150,13 +151,11 @@ function Fixes({ reading, word }: { reading: NetworkReading; word: string }) {
                 <span className="faint">{f.why}</span>
               </span>
               {items === shownFixes && <span className="chip quiet nc-fix-for">{label(f)}</span>}
-              <button type="button" className="btn sm" aria-expanded={open === f.id} aria-label={`${f.title}: ${f.kind === "steps" ? "show the steps" : "see what it does"}`} onClick={() => setOpen(open === f.id ? null : f.id)}>
-                {open === f.id ? "Close" : f.kind === "steps" ? "Show steps" : "See what it does"}
-              </button>
+              <OpenButton id="nc-card" open={open === f.id} label={open === f.id ? f.title : `${f.kind === "steps" ? "Show steps" : "See what it does"}: ${f.title}`} onToggle={() => setOpen(open === f.id ? null : f.id)}>{f.kind === "steps" ? "Show steps" : "See what it does"}</OpenButton>
             </div>
-            {open === f.id && (f.kind === "steps"
+            {open === f.id && <OpenCard id="nc-card">{f.kind === "steps"
               ? <ol className="cc-steps nc-steps" aria-label={`Steps: ${f.title}`}>{f.steps.map((s) => <li key={s}>{s}</li>)}</ol>
-              : <div className="nc-card"><FixCard step={f.kind === "op" ? { kind: "native", op: f.op } : { kind: "recipe", id: f.recipe, params: {} }} title={f.title} onClose={() => setOpen(null)} /></div>)}
+              : <div className="nc-card"><FixCard step={f.kind === "op" ? { kind: "native", op: f.op } : { kind: "recipe", id: f.recipe, params: {} }} title={f.title} onClose={() => setOpen(null)} /></div>}</OpenCard>}
           </li>
         );
       })}

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { eventTitle, findChats, gameLibrary, insightContext, machineWord, type AskContext, type ChatWords, type Change, type Game, type GameStats, type PCEvent, type Route, type Upgrade } from "@rig/core";
 import { useApp, useTemp, useUI } from "../state";
+import { lastOnly } from "../heatWords";
 import { focusSection, introOf, settingsSections } from "../pages/settings/sections";
 import { clock, customWord, kindWord, minutes, shortDay, stateWord, whenRan } from "../pages/logs/words";
 import { eventAbout, eventQuestion } from "../pages/logs/Events";
@@ -16,6 +17,7 @@ import { netCheckQuestion } from "./NetCheck";
 import { dateText } from "../dateText";
 import { gameSlug } from "../pages/Games";
 import { hours } from "../pages/games/words";
+import { useHomeIssues } from "../pages/overview/widgets";
 import { useScrollFade } from "./scrollFade";
 
 /** What a page is about, so a search in a person's own words finds it. */
@@ -174,6 +176,7 @@ function OpenPalette() {
   const ctx = useApp();
   const { ui, pc, data, set, go, ask, client, openRecording, openChat, chatWords } = ctx;
   const temp = useTemp();
+  const { open: looks } = useHomeIssues();
   const [extra, setExtra] = useState<{ games: Game[]; played: GameStats[]; upgrades: Upgrade[]; events: PCEvent[]; chats: ChatWords[] }>({ games: [], played: [], upgrades: [], events: [], chats: [] });
   useEffect(() => {
     if (!ui.palette) return;
@@ -254,9 +257,9 @@ function OpenPalette() {
     if (pc.drives?.length) items.push({ id: "free-space", kind: "pages", title: "Free up space", sub: `See what fills ${pc.name}'s drives and what's safe to clear`, keys: "disk space storage full drive full low on space clean up cleanup clear delete junk temp files big files", searchOnly: true, run: () => { openFreeSpace({ set, go }); close(); } });
     for (const [id, p] of Object.entries(pc.parts ?? {})) {
       items.push({
-        id: `p-${id}`, kind: "parts", title: p.name, ...partNames(id, p.type), sub: [p.type, p.temp !== undefined ? `${temp(p.temp)} now` : p.sub].filter(Boolean).join(", "),
-        // A warned part may be hot, worn or draining: the word says only that it needs a look, as its page says why.
-        badge: p.warn ? { text: "Needs a look", tone: "warn" } : undefined,
+        id: `p-${id}`, kind: "parts", title: p.name, ...partNames(id, p.type), sub: [p.type, p.temp !== undefined ? `${temp(p.temp)} ${lastOnly(pc) ? "at the last reading" : "now"}` : p.sub].filter(Boolean).join(", "),
+        // Said when Home lists something on it as needing a look, whatever that is, as its page says why.
+        badge: looks.some((i) => i.part === id) ? { text: "Needs a look", tone: "warn" } : undefined,
         ask: { q: `How is ${pc.name}'s ${p.type.toLowerCase()} doing?`, about: askAbout.part(id, p) },
         run: () => open("pc", { selected: id, tab: "live" }),
       });

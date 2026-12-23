@@ -4,6 +4,7 @@
 
 import { appLink } from "../appLink";
 import type { Source } from "../client";
+import { noteWords } from "../graphicsDriver";
 import { laptopSupportPages } from "../manualParts";
 import type { PC } from "../model";
 import { limitsOf } from "../recordings";
@@ -27,7 +28,7 @@ function bios(pc: PC): DemoAnswer {
     return { doing: ["Reading your BIOS version"], text: `Rig hasn't read ${pc.name}'s BIOS version yet. Once it has, it shows on the board's BIOS tab, and the maker's support page for your exact board lists any newer one. Rig never updates firmware itself.` };
   }
   const version = d.installed.replace(/^BIOS\s*/, "");
-  const when = d.note ? `, ${d.note.replace(/\.$/, "").replace(/^From /, "dated ").replace(/^Installed /, "installed ")}` : "";
+  const when = noteWords(d.note) ? `, ${noteWords(d.note)}` : "";
   const maker = Object.keys(laptopSupportPages).find((m) => part.name.toLowerCase().startsWith(m.toLowerCase()));
   const where = maker ? `${maker}'s support page` : "the maker's support page";
   return {

@@ -27,9 +27,14 @@
 }
 .skip-link:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* --stick is where a page's own sticky parts rest: just under its bar. */
+/* How wide the page has it, not the window: with the sidebar and Ask beside it a page can be half the window, so what
+   folds in a narrow page asks `@container page`. The Ask panel and a dialog's scrim are named the same (askPanel.css,
+   components.css), so a card folds by the room it's in, wherever it's shown. Only what's about the device, like a
+   finger's 44px, stays on `@media`. */
 /* Inside the page, the quiet fill is a step off the ground; inside a card it is a step off the card (components.css). */
 .fp-main {
   --bg: var(--ground); --surface-2: var(--well); --stick: 12px;
+  container: page / inline-size;
   position: relative; min-width: 0; margin: 0; padding: 0 28px 56px 18px; overflow-x: clip;
 }
 

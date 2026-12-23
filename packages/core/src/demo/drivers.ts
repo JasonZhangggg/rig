@@ -1,6 +1,7 @@
 // The demo PCs' drivers. Atlas, the tower: its RTX 4070 SUPER got NVIDIA's 565.90 two days before the first of its two
 // graphics driver resets, and 560.94 and 556.12 are still in the driver store; its network and Bluetooth drivers each
-// have one older version there too. Pebble: Intel graphics with one older version. Comet: nothing older.
+// have one older version there too. Pebble: Intel graphics with one older version. Comet: its Radeon and its RTX 4060,
+// nothing older. The versions and dates are the ones each PC's inventory gives (fixtures).
 //
 // The read is made as the helper would answer, then cleaned like the real one, with the demo's own driver changes
 // (switched or removed here, and not undone) played over it. Each change Rig can make here gets a card made from the
@@ -66,10 +67,21 @@ const pebble: RawPC = {
   history: (now) => [{ device: IGPU, at: now - 70 * DAY, version: "32.0.101.6078", inf: "oem33.inf" }],
 };
 
+const RADEON = "PCI\\VEN_1002&DEV_15BF&SUBSYS_1F531043&REV_C4\\4&2D3E4F5A&0&0041";
+const RTX4060 = "PCI\\VEN_10DE&DEV_28E0&SUBSYS_3AB31043&REV_A1\\4&1B2C3D4E&0&0008";
 const comet: RawPC = {
-  devices: [{ id: "PCI\\VEN_1002&DEV_15BF&SUBSYS_1F531043&REV_C4\\4&2D3E4F5A&0&0041", name: "AMD Radeon 780M Graphics", class: "Display", inf: "oem14.inf" }],
-  packages: [{ inf: "oem14.inf", original: "u0412345.inf", version: "32.0.12011.1036", date: "2026-07-02", provider: "Advanced Micro Devices, Inc.", class: "Display", bytes: 960_000_000 }],
-  history: (now) => [{ device: "PCI\\VEN_1002&DEV_15BF&SUBSYS_1F531043&REV_C4\\4&2D3E4F5A&0&0041", at: now - 40 * DAY, version: "32.0.12011.1036", inf: "oem14.inf" }],
+  devices: [
+    { id: RADEON, name: "AMD Radeon(TM) 780M Graphics", class: "Display", inf: "oem14.inf" },
+    { id: RTX4060, name: "NVIDIA GeForce RTX 4060 Laptop GPU", class: "Display", inf: "oem17.inf" },
+  ],
+  packages: [
+    { inf: "oem14.inf", original: "u0412345.inf", version: "32.0.21025.1024", date: "2026-08-14", provider: "Advanced Micro Devices, Inc.", class: "Display", bytes: 960_000_000 },
+    { inf: "oem17.inf", original: "nvami.inf", version: "32.0.15.8142", date: "2026-10-02", provider: "NVIDIA", class: "Display", bytes: 1_390_000_000 },
+  ],
+  history: (now) => [
+    { device: RADEON, at: now - 40 * DAY, version: "32.0.21025.1024", inf: "oem14.inf" },
+    { device: RTX4060, at: now - 33 * DAY, version: "32.0.15.8142", inf: "oem17.inf" },
+  ],
 };
 
 const pcOf = (inv: Inventory): RawPC => (inv.machine.kind !== "laptop" ? atlas : inv.machine.id === "demo-comet" ? comet : pebble);
@@ -89,7 +101,9 @@ function made(changes: readonly Change[]): { at: number; op: DriverVersionOp | D
 /** A demo PC's drivers, as the helper would read them with this demo's own changes made. */
 export function demoDrivers(inv: Inventory, changes: readonly Change[], now: number): DriversRead {
   const pc = pcOf(inv);
-  const devices = pc.devices.map((d) => ({ ...d }));
+  // Forge, the other desktop, has Atlas's drivers on its own card.
+  const card = inv.gpus.find((g) => !g.integrated)?.name;
+  const devices = pc.devices.map((d) => ({ ...d, ...(pc === atlas && d.id === GPU && card ? { name: card } : {}) }));
   let packages = pc.packages.map((p) => ({ ...p }));
   const history = pc.history(now);
   for (const { at, op } of made(changes)) {

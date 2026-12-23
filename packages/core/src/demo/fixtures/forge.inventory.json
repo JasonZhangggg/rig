@@ -22,8 +22,8 @@
       "name": "NVIDIA GeForce GTX 1080",
       "vendor": "nvidia",
       "vramMb": 8192,
-      "driverVersion": "566.36",
-      "driverDate": "Dec 5, 2026",
+      "driverVersion": "565.90",
+      "driverDate": "Oct 22, 2026",
       "integrated": false,
       "link": {
         "lanes": 16,

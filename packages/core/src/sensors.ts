@@ -4,13 +4,31 @@
 // LibreHardwareMonitor gives its sensors.
 
 import type { Reading } from "./model";
-import type { SensorType } from "./telemetry";
+import type { SensorType, Snapshot } from "./telemetry";
 
 /**
  * A setting a sensor chip reports beside its readings, not a reading: a memory stick's alarm limits and the step its
- * thermometer reads in ("Thermal Sensor High Limit", "Temperature Sensor Resolution"). They never move, so they're left out.
+ * thermometer reads in ("Thermal Sensor High Limit", "Temperature Sensor Resolution"), and an NVMe drive's own lines
+ * ("Warning Temperature", "Critical Temperature"). They never move, so they're left out.
  */
-export const isSetting = (s: { type: SensorType; name: string }) => s.type === "temperature" && /\b(?:limit|resolution|threshold)\b/i.test(s.name);
+export const isSetting = (s: { type: SensorType; name: string }) => s.type === "temperature" && /\b(?:limit|resolution|threshold)\b|^(?:warning|critical) temperature$/i.test(s.name);
+
+/** Outside these no part of a running PC is: a chip that answers with nothing reads 0, and a misread 127 or 255. */
+const real = (v: number) => v > 0 && v < 127;
+
+/**
+ * A snapshot whose part temperatures can all be true: one that can't is no reading, before anything takes it for today's
+ * peak, a drive at 0°C or a part at its limit. The board's inputs keep their own test (boardTemp.ts unplugged), and a
+ * distance to a limit really is 0 at the limit.
+ */
+export function believable(s: Snapshot): Snapshot {
+  return { ...s, sensors: s.sensors.map((x) => {
+    if (x.type !== "temperature" || x.hw === "board" || /distance/i.test(x.name)) return x;
+    const keep = (v: number | null | undefined) => (v != null && real(v) ? v : null);
+    const value = keep(x.value), min = keep(x.min), max = keep(x.max);
+    return value === x.value && min === x.min && max === x.max ? x : { ...x, value, min, max };
+  }) };
+}
 
 /**
  * A sensor's name, told apart from a twin on other hardware: Windows' virtual memory reports "Memory", "Memory Used"

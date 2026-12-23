@@ -3,7 +3,7 @@
    speed a drive like it should reach (a tick in ink) and the most its slot carries (a dashed tick), the bar green when
    it's as fast as it should be and amber when it isn't. Under load: what to load and for how long, then each part's
    verdict as a box with its figures, and the readings over the whole test. Processor grey, graphics card blue. */
-.pt { gap: 34px; }
+.pt { grid-template-columns: minmax(0, 1fr); gap: 34px; }
 .pt-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; }
 .pt-verdict.is-fine::before, .pt-verdict.is-look::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-3px); }
 .pt-verdict.is-fine::before { background: var(--good); }
@@ -20,7 +20,7 @@
 .pt-drives { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .pt-drive { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); }
 .pt-drive.is-warn { border-color: color-mix(in srgb, var(--look) 45%, var(--line)); }
-.pt-drive-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pt-drive-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
 .pt-drive-head h4 { margin: 0; font: var(--t-title); }
 .pt-drive-head .chip { flex: none; margin-top: 1px; font-weight: 500; }
 .pt-cap { margin: 2px 0 0; color: var(--text-3); font-size: 13px; }
@@ -77,7 +77,7 @@
 .pt-tile-sub { color: var(--text-2); font-size: 13px; }
 
 /* A finished load test: one box per part, then the chart. */
-.pt-result { display: grid; gap: 14px; margin-top: 16px; }
+.pt-result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 16px; }
 .pt-result-when { margin: 0; font-size: 13px; }
 .pt-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
 .pt-part { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); }
@@ -130,7 +130,7 @@
 .test-card .pt-part-head { font: var(--t-title); font-size: 15px; }
 .test-card .pt-drive { border: 0; padding: 0; }
 
-@media (max-width: 760px) {
+@container page (max-width: 600px) {
   .pt-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pt-glance { grid-template-columns: minmax(0, 1fr); }
 }

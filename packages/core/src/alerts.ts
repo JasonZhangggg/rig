@@ -10,10 +10,10 @@
 // and a difference between two as a bare "5°", so tempsInText (alertInUnit)
 // can show it in °F with differences scaled but not offset.
 
-import { spaceText } from "./space";
+import { fullMeans, isRecoveryVolume, spaceText } from "./space";
 import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
-import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, limitByDesign, summaryLine } from "./health";
-import { cardChip, chipSensorName, gpuLimitKnown, limitText, throttlingHard } from "./limits";
+import { cpuLimit, cpuTemp, GPU_HEAT_CAUSE, gpuLimit, gpuTemp, hotterThanAny, limitByDesign, summaryLine } from "./health";
+import { cardChip, chipSensorName, gpuLimitKnown, limitText, reached, throttlingHard, tooHotFrom } from "./limits";
 import { diskKey, driveName } from "./driveName";
 import { tempsInText, type TempUnit } from "./units";
 import { HISTORY_WINDOW_MS, type Alert, type AlertKind, type HistoryPoint, type PC, type Severity } from "./model";
@@ -32,6 +32,8 @@ export interface AlertInput {
   now: number;
   /** Ids of alerts that are showing or waiting out their hold, so a rule keeps them on until the reading has clearly recovered. */
   holding: ReadonlySet<string>;
+  /** The processor's load over the last half minute (steady.ts), in percent, so one busy moment doesn't make a resting PC look hard at work. */
+  loadLately?: number;
 }
 
 /** What a rule finds: an alert without its kind and start time. A rule that can tell from history when the problem began gives since, in milliseconds. */
@@ -51,46 +53,42 @@ export interface AlertRule {
 
 const round = Math.round;
 
-/** At or above `on`, or above `off` while already holding: a problem starts at one line and ends below a lower one. */
-const over = (v: number, on: number, off: number, holding: boolean) => v >= (holding ? off : on);
-
 interface Watched { key: "cpu" | "gpu"; name: string; limit: number; temp: Sensor | undefined; guess?: boolean }
 
 /** The parts with a known safe limit: the processor, and the graphics card when it isn't built into the processor. */
 function watched(inv: Inventory, snap: Snapshot | null): Watched[] {
   const out: Watched[] = [{ key: "cpu", name: "Processor", limit: cpuLimit(inv.cpu.name, snap), temp: cpuTemp(snap) }];
   const gpu = inv.gpus.find((g) => !g.integrated);
-  if (gpu) out.push({ key: "gpu", name: "Graphics card", limit: gpuLimit(gpu.vendor, gpu.name), temp: gpuTemp(snap, cardChip(inv)), guess: !gpuLimitKnown(gpu.vendor, gpu.name) });
+  if (gpu) out.push({ key: "gpu", name: "Graphics card", limit: gpuLimit(gpu.vendor, gpu.name, inv.machine.kind), temp: gpuTemp(snap, cardChip(inv)), guess: !gpuLimitKnown(gpu.vendor, gpu.name, inv.machine.kind) });
   return out;
 }
-
-/** °C under the safe limit a part has to cool to before a too-hot alert ends. */
-export const LIMIT_MARGIN = 3;
 
 const tooHot: AlertRule = {
   kind: "too-hot",
   label: "A part stays at its safe limit",
   description: "Processor or graphics card at its limit for 2 minutes.",
   holdMs: 2 * MIN,
-  check: ({ inv, snap, holding }) => watched(inv, snap).flatMap((p): AlertFinding[] => {
+  check: ({ inv, snap, holding, loadLately }) => watched(inv, snap).flatMap((p): AlertFinding[] => {
     const id = `too-hot:${p.key}`;
     const t = p.temp?.value;
-    if (t == null || !over(t, p.limit, p.limit - LIMIT_MARGIN, holding.has(id))) return [];
+    // A guessed limit isn't this card's, so an alert waits for a temperature no card like it should reach.
+    if (t == null || !reached(t, tooHotFrom(p.limit, p.guess), holding.has(id))) return [];
     // A processor built to run at its limit under load (every laptop's) is only worth an alert once it loses real speed there.
     const slow = p.key === "cpu" ? throttlingHard(snap) : null;
-    if (p.key === "cpu" && !slow && limitByDesign(inv, findSensor(snap, "cpu", "load", /total/i)?.value)) return [];
+    if (p.key === "cpu" && !slow && limitByDesign(inv, loadLately ?? findSensor(snap, "cpu", "load", /total/i)?.value)) return [];
     const laptop = inv.machine.kind === "laptop";
     const cause = p.key === "gpu"
-      ? laptop ? "Dust in the fans or blocked vents is the usual cause." : "Dust on the intake filters is the usual cause."
+      ? GPU_HEAT_CAUSE(laptop)
       : laptop ? "Keep the vents clear and use it on a hard, flat surface." : "Check that the cooler's fan spins and the vents aren't blocked.";
     const speed = slow ? ` It's down to ${(slow.now / 1000).toFixed(1)} GHz, from ${(slow.top / 1000).toFixed(1)} GHz.` : "";
     return [{
       id, part: p.key, severity: "bad",
-      title: `${p.name} is staying at ${limitText(p.limit, p.key, p.guess)}`,
-      detail: `It's at ${round(t)}°C, so it slows itself down to cool off, which is called throttling.${speed} ${cause}`,
+      title: p.guess ? hotterThanAny(t) : `${p.name} is staying at ${limitText(p.limit, p.key)}`,
+      detail: p.guess ? `It has been that hot for over 2 minutes. Cards like it usually slow themselves down near ${p.limit}°C to stay safe. ${cause}`
+        : `It's at ${round(t)}°C, so it slows itself down to cool off, which is called throttling.${speed} ${cause}`,
       ask: `My ${p.name.toLowerCase()} has been at ${round(t)}°C for a while. What should I do?`,
       covers: [`${p.key}-hot`, `${p.key}-warm`],
-      figure: { value: round(t), unit: "°C", at: "now", than: { label: "limit", value: p.limit } },
+      figure: { value: round(t), unit: "°C", at: "now", than: { label: p.guess ? "usual limit" : "limit", value: p.limit } },
     }];
   }),
 };
@@ -127,7 +125,7 @@ const fanStopped: AlertRule = {
       const stopped = fans[p.key].find((s) => s.value === 0 && (s.max ?? 0) > 0);
       // Capped at FAN_HOT_MAX: a chip with a high limit (Intel's laptop chips run to 110°C) still needs its fan well before then.
       const hot = Math.min(FAN_HOT_MAX, Math.max(FAN_HOT_MIN, p.limit - FAN_HOT_MARGIN));
-      if (t == null || !stopped || !over(t, hot, hot - LIMIT_MARGIN, holding.has(id))) return [];
+      if (t == null || !stopped || !reached(t, hot, holding.has(id))) return [];
       // Boards name most headers by number, and which number the cooler is on varies by board, so only a header named for the CPU is called the processor's.
       const fan = p.key === "gpu" ? "Graphics card fan" : laptop ? "A laptop fan" : /cpu/i.test(stopped.name) || stopped.hw === "cooler" ? "Processor fan" : `A fan on the motherboard (${stopped.name})`;
       const what = p.key === "gpu" ? "card" : "processor";
@@ -158,15 +156,15 @@ const driveFull: AlertRule = {
   description: "Less than a tenth of it is free.",
   holdMs: 0,
   check: ({ inv, holding }) => inv.volumes.flatMap((v): AlertFinding[] => {
-    if (v.sizeGb <= 0) return [];
+    if (v.sizeGb <= 0 || isRecoveryVolume(v)) return [];
     const id = `drive-full:${v.letter}`;
     const free = v.freeGb / v.sizeGb;
     if (free >= (holding.has(id) ? DRIVE_CLEAR : DRIVE_FULL)) return [];
     return [{
       id, part: "ssd", severity: free < DRIVE_CRITICAL ? "bad" : "warn",
       title: `Drive ${v.letter} is nearly full`,
-      detail: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. Windows slows down and updates can fail when a drive is this full.`,
-      ask: `Drive ${v.letter} only has ${round(v.freeGb)} GB free. What can I safely remove?`,
+      detail: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. ${fullMeans(v.letter)}`,
+      ask: `Drive ${v.letter} only has ${spaceText(v.freeGb)} free. What can I safely remove?`,
       covers: [`vol-${v.letter}`],
       figure: { value: round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: round(v.sizeGb) } },
     }];
@@ -295,17 +293,19 @@ export const alertRules: readonly AlertRule[] = [tooHot, fanStopped, hotterThanU
 
 // ----- Tracking -----
 
-export interface AlertTrack {
+export interface Track<T> {
   /** When a rule last reported this problem. */
   last: number;
   /** Set while the problem waits out its rule's hold: when this stretch of it began. */
   pending?: number;
-  /** Set while the alert shows. */
-  alert?: Alert;
+  /** Set while the problem shows. */
+  alert?: T & { since: string };
   /** When it last stopped showing, and the start time it had, so the same problem back within the cooldown carries on as the same alert. */
   ended?: number;
   endedSince?: string;
 }
+
+export type AlertTrack = Track<Omit<Alert, "since">>;
 
 /** What trackAlerts remembers between readings. Plain JSON, so it can be kept on disk. */
 export interface AlertState { tracks: Record<string, AlertTrack> }
@@ -317,6 +317,8 @@ export interface AlertTiming {
   clearMs: number;
   /** An alert that ended and comes back within this long is the same problem: it keeps its start time and isn't new. */
   cooldownMs: number;
+  /** A problem still waiting out its hold may go unreported this long without starting over. None for alerts: a real dip starts them over. */
+  missMs?: number;
 }
 
 export const alertTiming: AlertTiming = { clearMs: 2 * MIN, cooldownMs: 30 * MIN };
@@ -325,7 +327,7 @@ export const alertTiming: AlertTiming = { clearMs: 2 * MIN, cooldownMs: 30 * MIN
 export type RuleFinding = AlertFinding & Pick<AlertRule, "kind" | "holdMs">;
 
 /** Ids that are showing or waiting out their hold. */
-export function holdingIds(state: AlertState): Set<string> {
+export function holdingIds(state: { tracks: Record<string, Track<unknown>> }): Set<string> {
   return new Set(Object.entries(state.tracks).filter(([, t]) => t.alert || t.pending != null).map(([id]) => id));
 }
 
@@ -341,34 +343,50 @@ export function sortAlerts(alerts: readonly Alert[]): Alert[] {
   return [...alerts].sort((a, b) => severityRank[a.severity] - severityRank[b.severity] || b.since.localeCompare(a.since));
 }
 
-/** Moves the alerts on by one reading's findings. */
-export function trackAlerts(state: AlertState, found: readonly RuleFinding[], now: number, timing: AlertTiming = alertTiming): { state: AlertState; alerts: Alert[] } {
-  const tracks: Record<string, AlertTrack> = {};
-  const reported = new Set(found.map((f) => f.id));
+/** A time this side of now: one kept from before the clock was set back would otherwise hold a problem on until the clock catches up. */
+const past = (t: number | undefined, now: number) => (t == null ? undefined : Math.min(t, now));
 
-  for (const [id, t] of Object.entries(state.tracks)) {
+/**
+ * The one way a problem starts and stops showing, for the alerts and for the findings about heat (steady.ts): it shows
+ * once it has lasted its hold, stays through a brief recovery, and is the same problem when it's back soon after.
+ */
+export function track<T extends { id: string }>(before: Record<string, Track<T>>, found: readonly (T & { holdMs: number; since?: number })[], now: number, timing: AlertTiming): Record<string, Track<T>> {
+  const tracks: Record<string, Track<T>> = {};
+  const reported = new Set(found.map((f) => f.id));
+  const held = Object.fromEntries(Object.entries(before).map(([id, t]) => [id, {
+    ...t, last: past(t.last, now)!, ...(t.pending != null ? { pending: past(t.pending, now) } : {}), ...(t.ended != null ? { ended: past(t.ended, now) } : {}),
+  } as Track<T>]));
+
+  for (const [id, t] of Object.entries(held)) {
     if (reported.has(id)) continue;
     if (t.alert && now - t.last < timing.clearMs) tracks[id] = t;
     else if (t.alert) tracks[id] = { last: t.last, ended: t.last, endedSince: t.alert.since };
+    else if (t.pending != null && now - t.last < (timing.missMs ?? 0)) tracks[id] = t;
     else if (t.ended != null && now - t.ended < timing.cooldownMs) tracks[id] = { last: t.last, ended: t.ended, endedSince: t.endedSince };
   }
 
-  for (const { since, holdMs, kind, ...f } of found) {
-    let old: AlertTrack | undefined = state.tracks[f.id];
-    // Not seen for a while (the app was closed, or the helper stopped answering): it ended when it was last seen.
-    if (old?.alert && now - old.last >= timing.clearMs) old = { last: old.last, ended: old.last, endedSince: old.alert.since };
-    if (old?.alert) { tracks[f.id] = { last: now, alert: { ...f, kind, since: old.alert.since } }; continue; }
+  for (const { since, holdMs, ...rest } of found) {
+    const f = rest as unknown as T;
+    let old: Track<T> | undefined = held[f.id];
+    // Not seen for a while (the app was closed, the PC slept, or the helper stopped answering): it ended when it was
+    // last seen, and one that was still waiting starts its wait again.
+    if (old && now - old.last >= timing.clearMs) old = old.alert ? { last: old.last, ended: old.last, endedSince: old.alert.since } : { ...old, pending: undefined };
+    if (old?.alert) { tracks[f.id] = { last: now, alert: { ...f, since: old.alert.since } }; continue; }
     const pending = old?.pending ?? now;
     const resumed = old?.ended != null && now - old.ended < timing.cooldownMs ? old.endedSince : undefined;
     if (now - pending >= holdMs) {
-      tracks[f.id] = { last: now, alert: { ...f, kind, since: resumed ?? new Date(since ?? pending).toISOString() } };
+      tracks[f.id] = { last: now, alert: { ...f, since: resumed ?? new Date(since ?? pending).toISOString() } };
     } else {
       tracks[f.id] = { last: now, pending, ...(resumed ? { ended: old!.ended, endedSince: resumed } : {}) };
     }
   }
+  return tracks;
+}
 
-  const next = { tracks };
-  return { state: next, alerts: sortAlerts(Object.values(tracks).flatMap((t) => (t.alert ? [t.alert] : []))) };
+/** Moves the alerts on by one reading's findings. */
+export function trackAlerts(state: AlertState, found: readonly RuleFinding[], now: number, timing: AlertTiming = alertTiming): { state: AlertState; alerts: Alert[] } {
+  const tracks = track<Omit<Alert, "since">>(state.tracks, found, now, timing);
+  return { state: { tracks }, alerts: sortAlerts(Object.values(tracks).flatMap((t) => (t.alert ? [t.alert] : []))) };
 }
 
 /** One reading: runs the rules against what's held from before, then tracks the result. */

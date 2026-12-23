@@ -29,3 +29,7 @@ DemoClient.pace = 0;
 
 // The first screen of a test file waits on the demo PC's data, which takes well over the default second on a busy CI runner.
 configure({ asyncUtilTimeout: 10000 });
+
+// A new test opens its page as a visit of its own: what the last one searched for and opened is kept for Back on its step.
+let visits = 0;
+afterEach(() => { location.hash = `#left-${visits++}`; window.dispatchEvent(new HashChangeEvent("hashchange")); });

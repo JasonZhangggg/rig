@@ -55,7 +55,8 @@ describe("Evenings with a real week's data", () => {
     const c = card();
     expect(c.textContent).not.toMatch(/LockApp/);
     // 2.5 h of TFT, 1 + 1.2 + 3 h of Slay the Spire 2, 4 h of Cyberpunk.
-    expect(within(c).getByText("Played").parentElement!.textContent).toBe("11.7 hPlayed");
+    // The breaks inside Monday's sitting are part of its block, not of the hours played, as on the Games page.
+    expect(within(c).getByText("Played").parentElement!.textContent).toBe("10.8 hPlayed");
     expect(heard(days(c)[2])).toEqual(["Slay the Spire 2, 7:10 PM to 8:20 PM, 1.2 h"]);
   });
 
@@ -75,7 +76,7 @@ describe("Evenings with a real week's data", () => {
 
   it("names each game in full in a line under the chart, with its week's hours, most played first", () => {
     const key = within(card()).getByRole("list", { name: "Games" });
-    expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Slay the Spire 2 5.2 h", "Cyberpunk 2077 4 h", "TFT 2.5 h", "Background tasks 40 min"]);
+    expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Slay the Spire 2 4.3 h", "Cyberpunk 2077 4 h", "TFT 2.5 h", "Background tasks 40 min"]);
   });
 
   // Every grey game had the same grey swatch in the key, which told them apart from nothing.
@@ -124,7 +125,7 @@ describe("When you played, the whole day of a real week", () => {
   it("shows an afternoon's play on the calendar, with the clock starting at its hour", () => {
     const c = whole();
     expect(heard(days(c)[4])).toEqual(["Hades II, 2 PM to 3:30 PM, 1.5 h"]);
-    expect(within(c).getByText("Played").parentElement!.textContent).toBe("13.2 hPlayed");
+    expect(within(c).getByText("Played").parentElement!.textContent).toBe("12.3 hPlayed");
     const hours = [...c.querySelectorAll(".ev-hours > li")].map((l) => l.textContent!.replace(/\s/g, " "));
     expect(hours[0]).toBe("2 PM");
     // Every hour says its AM or PM, never a bare number.

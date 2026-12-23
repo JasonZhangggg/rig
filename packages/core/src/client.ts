@@ -383,7 +383,7 @@ export interface RigClient {
   startTest?(machineId: string, req: TestRequest): Promise<void>;
   /** Stops the running test. What it measured so far is kept. */
   stopTest?(machineId: string): Promise<void>;
-  /** What Windows reads of the PC's firmware (Secure Boot, the security chip, virtualization, boot mode, memory speed), for the board's BIOS tab. Only in the Rig app on that PC; null when it can't be read. */
+  /** What Windows reads of the PC's firmware (Secure Boot, the security chip, virtualization, boot mode, memory speed), for the board's BIOS tab. Only in the Rig app on that PC; null when this Rig can't read it, and it throws when a read failed. */
   firmware?(machineId: string): Promise<FirmwareState | null>;
   /** The devices plugged into the PC, read when My PC's Devices tab opens. Only reads. Only the desktop app and the demo have it. */
   devices?(machineId: string): Promise<DevicesReply>;

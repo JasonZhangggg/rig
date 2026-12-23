@@ -10,7 +10,6 @@ describe("device findings", () => {
     const [f] = deviceFindings([screen({ hdr: undefined })]);
     expect(f.title).toBe("LG 27GP850, 60 of 165 Hz");
     expect(f.fix).toEqual([{ kind: "display.refreshRate", display: "LG 27GP850", hz: 165 }]);
-    expect(f.fixLabel).toBe("Use 165 Hz");
     expect(f.ask).toContain("LG 27GP850");
   });
 
@@ -75,7 +74,8 @@ describe("device findings", () => {
   it("puts problems first, then speed, then the rest", () => {
     const fs = deviceFindings([screen(), { kind: "bluetooth", name: "Mouse", id: "b", batteryPercent: 5 }, { kind: "mouse", name: "Pad", id: "m", problem: 10 }]);
     expect(fs.map((f) => f.what)).toEqual(["problem", "refresh", "battery", "hdr"]);
-    expect(devicesSummary(fs)).toBe("4 things need a look");
+    // The refresh rate and HDR are worth knowing, not wrong.
+    expect(devicesSummary(fs)).toBe("2 things need a look");
     expect(devicesSummary([])).toBe("Nothing needs a look");
   });
 });

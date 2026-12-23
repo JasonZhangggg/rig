@@ -10,8 +10,9 @@
 //
 // Read with the other settings ("facts", every half minute), but kept for two
 // minutes, and the list of installed updates for half an hour, since a WMI
-// query can take a few seconds. A facts request waits a moment for a fresh
-// read and otherwise answers with the last one.
+// query can take a few seconds. A facts request waits a moment for the first
+// read; after that it answers at once with the last one while a fresh one
+// runs, so the temperatures, which come over the same pipe, aren't held up.
 
 using System.Globalization;
 using System.Management;
@@ -26,7 +27,7 @@ public static class Security
 {
     static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(5);
     const long KeepMs = 2 * 60_000, KeepUpdatesMs = 30 * 60_000, Day = 86_400_000;
-    /// How long a facts request waits for a fresh read before answering with the last one.
+    /// How long a facts request waits for the first read.
     static readonly TimeSpan WaitFor = TimeSpan.FromSeconds(3);
 
     static readonly object gate = new();
@@ -38,7 +39,7 @@ public static class Security
 
     static long Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-    /// The last read, fresh enough, or null before the first one finishes. `owner` is the SID of the account the Rig app
+    /// The last read, with a fresh one started when it's old, or null before the first one finishes. `owner` is the SID of the account the Rig app
     /// runs as, whose File History and OneDrive are read; without it, this process's own account.
     public static object? Read(string? owner)
     {
@@ -47,6 +48,7 @@ public static class Security
         {
             if (last != null && Now() - lastAt < KeepMs) return last;
             running ??= Task.Run(() => Refresh(owner));
+            if (last != null) return last;
             t = running;
         }
         try { t.Wait(WaitFor); } catch { }
@@ -143,6 +145,8 @@ public static class Security
             // The times themselves: the ages above are whole days since, so yesterday afternoon reads as 0, "today".
             signatureUpdatedAt = CimTime(Text(o, "AntivirusSignatureLastUpdated")),
             quickScanAt = CimTime(Text(o, "QuickScanEndTime")),
+            // The Safety tab says when it last scanned, quick or full, whichever was later, as Check for problems does.
+            fullScanAt = CimTime(Text(o, "FullScanEndTime")),
             mode = mode.Length > 0 ? mode : null,
         };
     }

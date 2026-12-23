@@ -36,7 +36,7 @@ const first = (step: number) => (step === 2 ? "Do step 1 first." : step === 3 ? 
  * first. It takes nothing from the chat: Rig reads first, Windows asks, and the restart waits a minute with Cancel.
  */
 export function FirmwareRestart({ m, step }: { m: ChatMessage; step?: number }) {
-  return <RestartCard r={m.restart ?? {}} id={m.id} step={step} offer={(name) => step && step > 1 ? `${first(step)} Then Rig can restart ${name} into BIOS setup.` : `Rig can restart ${name} into BIOS setup for you.`} button="Restart into BIOS" />;
+  return <RestartCard r={m.restart ?? {}} id={m.id} step={step} offer={(name) => step && step > 1 ? `${first(step)} Then Rig can restart ${name} into BIOS setup.` : `Rig can restart ${name} into BIOS setup for you.`} button="Restart into BIOS…" />;
 }
 
 /**
@@ -51,7 +51,7 @@ export function BiosRestart({ main = false }: { main?: boolean }) {
   return (
     <section className="bios-restart" aria-label="Restart into BIOS">
       {last && <AfterRestart at={last.at} says={last.says} />}
-      <RestartCard r={r} id={BIOS_TAB} offer={(name) => `BIOS settings are changed in its setup screen. Rig can restart ${name} into it for you.`} button="Restart into BIOS" main={main} />
+      <RestartCard r={r} id={BIOS_TAB} offer={(name) => `BIOS settings are changed in its setup screen. Rig can restart ${name} into it for you.`} button="Restart into BIOS…" main={main} />
     </section>
   );
 }
@@ -76,7 +76,7 @@ function AfterRestart({ at, says }: { at: string; says: string }) {
  */
 export function RecoveryRestart() {
   const r = useAppSelector((c) => c.data.recoveryRestart, Object.is);
-  return <RestartCard kind="recovery" r={r} id={RECOVERY_TAB} offer={(name) => `Rig can restart ${name} into Windows' recovery options for you. ${RECOVERY_WORDS.when}`} button={RECOVERY_WORDS.button} />;
+  return <RestartCard kind="recovery" r={r} id={RECOVERY_TAB} offer={(name) => `Rig can restart ${name} into Windows' recovery options for you. ${RECOVERY_WORDS.when}`} button={`${RECOVERY_WORDS.button}…`} />;
 }
 
 /** `step`: the card sits at the one step done in firmware setup, inside the list of steps. */

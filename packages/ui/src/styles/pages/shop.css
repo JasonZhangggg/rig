@@ -166,7 +166,7 @@
 .shop-wait-rows li { height: 52px; border-radius: var(--r-sm); }
 @keyframes shop-pop { from { transform: scale(.96); } }
 @keyframes shop-swap { from { opacity: 0; } }
-@media (max-width: 900px) {
+@container page (max-width: 660px) {
   .shop-grid { grid-template-columns: 1fr; }
   /* The kinds wrap onto as many lines as they need, so none is cut off at the screen's edge. */
   .shop-rail { position: static; display: flex; flex-wrap: wrap; gap: 2px; margin-left: -10px; }

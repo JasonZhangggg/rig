@@ -15,7 +15,9 @@
 // code calling Windows, loading nothing of anyone else's, taking from the op only a device id and store names.
 //
 // When each device got each driver comes from Windows' own logs: Kernel-PnP's "device was configured" events (400),
-// which name the package and its version, and setupapi.dev.log's device installs, for what that log still holds.
+// which name the package and its version, and setupapi.dev.log's device installs, for what that log still holds. Both
+// logs roll over, so each device's own install date comes along too: Windows sets it each time it installs or updates
+// the device's driver (DEVPKEY_Device_InstallDate).
 
 using System.Diagnostics;
 using System.Diagnostics.Eventing.Reader;
@@ -30,7 +32,12 @@ namespace Rig.Helper;
 
 public static class Drivers
 {
-    public record Device(string Id, string Name, string Class, string Inf);
+    /// A device and the driver Windows uses for it. The version, date and maker are what Windows says of the device itself,
+    /// so they're known even when its package can't be read. Installed is when Windows last installed a driver for it, and
+    /// Problem is Device Manager's code when Windows can't run it; both are null when Windows doesn't say.
+    public record Device(string Id, string Name, string Class, string Inf, string Version = "", string Date = "", string Provider = "", long? Installed = null, int? Problem = null);
+    /// The same with every hardware id the device answers to, as a driver offered for it names one.
+    public sealed record InUseNow(Device Device, string[] Ids);
     public record Package(string Inf, string Original, string Version, string Date, string Provider, string Class, long Bytes, bool InUse)
     {
         /// The package's folder in the store, kept out of the answer.
@@ -54,9 +61,12 @@ public static class Drivers
     // ----- Devices -----
 
     /// Every device plugged in now that uses a maker's driver.
-    public static List<Device> Present()
+    public static List<Device> Present() => Using().Where(u => InfName.IsMatch(u.Device.Inf)).Select(u => u.Device).ToList();
+
+    /// Every device plugged in now that has a driver, a maker's or Windows' own.
+    public static List<InUseNow> Using()
     {
-        var list = new List<Device>();
+        var list = new List<InUseNow>();
         IntPtr set = SetupDiGetClassDevsW(IntPtr.Zero, null, IntPtr.Zero, DIGCF_PRESENT | DIGCF_ALLCLASSES);
         if (set == Invalid) return list;
         try
@@ -65,15 +75,29 @@ public static class Drivers
             for (uint i = 0; i < 4000 && SetupDiEnumDeviceInfo(set, i, ref dev); i++)
             {
                 string? inf = Prop(set, ref dev, DriverInfPath);
-                if (inf == null || !InfName.IsMatch(inf) || InstanceId(set, ref dev) is not string id) continue;
+                if (inf == null || InstanceId(set, ref dev) is not string id) continue;
                 string name = Prop(set, ref dev, FriendlyName) ?? Prop(set, ref dev, DeviceDesc) ?? "";
                 if (name.Length == 0) continue;
-                list.Add(new Device(id, Clean(name, 120), Prop(set, ref dev, ClassName) ?? "", inf.ToLowerInvariant()));
+                // The name as Windows writes it, (R) and all; a card's one line cleans it for itself.
+                var device = new Device(id, name, Prop(set, ref dev, ClassName) ?? "", inf.ToLowerInvariant(),
+                    Prop(set, ref dev, DriverVersion) ?? "", DateText(set, ref dev), Clean(Prop(set, ref dev, DriverProvider) ?? "", 60),
+                    Millis(FileTimeProp(set, ref dev, InstallDate)), ProblemOf(set, ref dev));
+                list.Add(new InUseNow(device, [.. Texts(set, ref dev, HardwareIds), .. Texts(set, ref dev, CompatibleIds)]));
             }
         }
         finally { SetupDiDestroyDeviceInfoList(set); }
         return list;
     }
+
+    /// Windows' own basic display driver, which runs any card until its maker's is in. Its name is translated, its .inf isn't.
+    public static bool Basic(string inf, string name) =>
+        inf.Equals("display.inf", StringComparison.OrdinalIgnoreCase) || name.Contains("Microsoft Basic Display", StringComparison.OrdinalIgnoreCase);
+
+    /// The graphics chip with this PCI maker id among `all`, and the driver Windows uses for it, or null when there's none.
+    /// One with its maker's driver comes first.
+    public static Device? Graphics(IEnumerable<InUseNow> all, string pciMaker) =>
+        all.Select(u => u.Device).Where(d => d.Class.Equals("Display", StringComparison.OrdinalIgnoreCase) && d.Id.Contains($"VEN_{pciMaker}", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(d => Basic(d.Inf, d.Name)).FirstOrDefault();
 
     /// What Windows says about one device now: its name, class, package, version, date and maker. Null when it isn't there.
     public sealed record Now(string Name, string Class, string Inf, string Version, string Date, string Provider);
@@ -87,9 +111,8 @@ public static class Drivers
             var dev = NewDevInfo();
             if (!SetupDiOpenDeviceInfoW(set, id, IntPtr.Zero, 0, ref dev)) return null;
             string name = Prop(set, ref dev, FriendlyName) ?? Prop(set, ref dev, DeviceDesc) ?? id;
-            string date = FileTimeProp(set, ref dev, DriverDate) is DateTime d ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
             return new Now(Clean(name, 120), Prop(set, ref dev, ClassName) ?? "", (Prop(set, ref dev, DriverInfPath) ?? "").ToLowerInvariant(),
-                Prop(set, ref dev, DriverVersion) ?? "", date, Clean(Prop(set, ref dev, DriverProvider) ?? "", 60));
+                Prop(set, ref dev, DriverVersion) ?? "", DateText(set, ref dev), Clean(Prop(set, ref dev, DriverProvider) ?? "", 60));
         }
         finally { SetupDiDestroyDeviceInfoList(set); }
     }
@@ -115,7 +138,7 @@ public static class Drivers
         {
             string inf = Path.GetFileName(published).ToLowerInvariant();
             if (!InfName.IsMatch(inf) || StoreLocation(published) is not string stored) continue;
-            var parsed = ParseInf(ReadText(stored));
+            var parsed = ReadInf(stored);
             if (parsed == null) continue;
             string folder = Path.GetDirectoryName(stored) ?? "";
             list.Add(new Package(inf, Path.GetFileName(stored).ToLowerInvariant(), parsed.Version, parsed.Date, Clean(parsed.Provider, 60), parsed.Class, FolderBytes(folder), used.Contains(inf)) { Folder = folder });
@@ -165,49 +188,72 @@ public static class Drivers
 
     public sealed record InfFacts(string Version, string Date, string Provider, string Class);
 
-    static string ReadText(string path)
+    /// What the .inf at `path` says about itself, or null when it can't be read or names no version. Read a line at a time and
+    /// only as far as needed: a graphics driver's .inf is several MB, and its names are usually the last thing in it.
+    static InfFacts? ReadInf(string path)
     {
         try
         {
-            using var r = new StreamReader(path, Encoding.Latin1, detectEncodingFromByteOrderMarks: true);
-            var buf = new char[256 * 1024];
-            int n = r.ReadBlock(buf, 0, buf.Length);
-            return new string(buf, 0, n);
+            using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024);
+            return ReadInf(s);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    /// The [Version] section of an .inf: DriverVer's version and date, the provider and the class, with %strings% filled in.
-    public static InfFacts? ParseInf(string text)
+    /// The same from a stream that can seek. An .inf is UTF-16 or ANSI; Latin-1 stands in for ANSI, so plain letters always read right.
+    public static InfFacts? ReadInf(Stream s)
     {
-        var sections = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        var head = new byte[8];
+        int n = s.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+        var (enc, mark, unit) = LogParse.Bom(head.AsSpan(0, n));
+        s.Position = mark;
+        using var r = new StreamReader(s, mark == 0 && unit == 1 ? Encoding.Latin1 : enc, detectEncodingFromByteOrderMarks: false);
+        return ParseInf(r);
+    }
+
+    public static InfFacts? ParseInf(string text) => ParseInf(new StringReader(text));
+
+    static readonly Regex Token = new("%([^%]*)%", RegexOptions.CultureInvariant);
+
+    /// The [Version] section of an .inf: DriverVer's version and date, the provider and the class, with %strings% filled in.
+    /// A name the file never gives comes back empty, never as its %token%.
+    public static InfFacts? ParseInf(TextReader text)
+    {
+        var version = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // [Strings] is the one every language falls back to; a [Strings.0409] speaks only when that has no such name.
+        var strings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var other = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, string>? at = null;
-        foreach (string raw in text.Split('\n'))
+        bool Known(string key) => !version.TryGetValue(key, out var v) || Token.Matches(v).All(m => m.Groups[1].Length == 0 || strings.ContainsKey(m.Groups[1].Value));
+        while (text.ReadLine() is string raw)
         {
+            // Most of a big .inf is lines of other sections: skipped without a copy.
+            var start = raw.AsSpan().TrimStart();
+            if (start.Length == 0 || (at == null && start[0] != '[')) continue;
             string line = StripComment(raw).Trim();
-            if (line.Length == 0) continue;
             if (line.StartsWith('[') && line.EndsWith(']'))
             {
+                if (version.ContainsKey("DriverVer") && Known("DriverVer") && Known("Provider") && Known("Class")) break;
                 string name = line[1..^1].Trim();
-                at = sections.TryGetValue(name, out var s) ? s : sections[name] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                at = name.Equals("Version", StringComparison.OrdinalIgnoreCase) ? version
+                    : name.Equals("Strings", StringComparison.OrdinalIgnoreCase) ? strings
+                    : name.StartsWith("Strings.", StringComparison.OrdinalIgnoreCase) ? other : null;
                 continue;
             }
             int eq = line.IndexOf('=');
             if (at == null || eq <= 0) continue;
-            string key = line[..eq].Trim(), value = line[(eq + 1)..].Trim();
-            at.TryAdd(key, value);
+            at.TryAdd(line[..eq].Trim(), line[(eq + 1)..].Trim());
         }
-        if (!sections.TryGetValue("Version", out var version) || !version.TryGetValue("DriverVer", out var ver)) return null;
-        sections.TryGetValue("Strings", out var strings);
-        string Fill(string v)
+        string Fill(string key)
         {
-            v = Regex.Replace(v, @"%([^%]+)%", m => strings != null && strings.TryGetValue(m.Groups[1].Value, out var s) ? s : m.Value);
+            if (!version.TryGetValue(key, out var v)) return "";
+            v = Token.Replace(v, m => m.Groups[1].Length == 0 ? "%" : strings.GetValueOrDefault(m.Groups[1].Value) ?? other.GetValueOrDefault(m.Groups[1].Value) ?? "");
             return v.Trim().Trim('"').Trim();
         }
-        var m = Regex.Match(Fill(ver), @"^(\d{1,2})/(\d{1,2})/(\d{4})\s*(?:,\s*([\d.]+))?");
+        var m = Regex.Match(Fill("DriverVer"), @"^(\d{1,2})/(\d{1,2})/(\d{4})\s*(?:,\s*([\d.]+))?");
         if (!m.Success || !m.Groups[4].Success) return null;
         string date = $"{m.Groups[3].Value}-{int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture):00}-{int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture):00}";
-        return new InfFacts(m.Groups[4].Value.Trim('.'), date, version.TryGetValue("Provider", out var p) ? Fill(p) : "", version.TryGetValue("Class", out var c) ? Fill(c) : "");
+        return new InfFacts(m.Groups[4].Value.Trim('.'), date, Fill("Provider"), Fill("Class"));
     }
 
     /// A line without its ; comment, leaving a ; inside quotes.
@@ -293,7 +339,12 @@ public static class Drivers
         return Installs(LogParse.Lines(r.ReadToEnd(), cut), ids, packages);
     }
 
-    /// The device installs in setupapi lines that worked, each with the package Windows selected.
+    static readonly Regex UpdateStart = new(@"\{Update Device Driver - (?!exit\()(.+)\}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly Regex UpdateEnd = new(@"\{Update Device Driver - exit\((?:0x)?([0-9a-f]+)\)\}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// The device installs in setupapi lines that worked, each with the package Windows selected. A section is one device's,
+    /// named in its title, or a maker's installer's (DiInstallDriver, UpdateDriverForPlugAndPlayDevices): its title has the
+    /// .inf or a hardware id, and each device it set up is in an "Update Device Driver" part of its own.
     public static List<Change> Installs(IEnumerable<string> lines, HashSet<string> ids, IReadOnlyList<Package> packages)
     {
         var found = new List<Change>();
@@ -301,23 +352,37 @@ public static class Drivers
         {
             if (!sec.Title.StartsWith("Device Install", StringComparison.OrdinalIgnoreCase) || sec.Start is not DateTime start || sec.Status?.StartsWith("SUCCESS", StringComparison.OrdinalIgnoreCase) != true) continue;
             int dash = sec.Title.LastIndexOf(" - ", StringComparison.Ordinal);
-            string id = dash > 0 ? sec.Title[(dash + 3)..].Trim() : "";
-            if (!ids.Contains(id)) continue;
-            int sel = sec.Text.IndexOf("Selected Driver", StringComparison.OrdinalIgnoreCase);
-            if (sel < 0) continue;
-            string after = sec.Text[sel..];
-            var infMatch = Regex.Match(after, @"(?:InfFile|Inf ?Name|Driver INF)\s*-\s*([^\r\n]+?\.inf)\b", RegexOptions.IgnoreCase);
-            if (!infMatch.Success) continue;
-            string named = infMatch.Groups[1].Value.Trim();
-            string file = Path.GetFileName(named).ToLowerInvariant();
-            var pkg = InfName.IsMatch(file)
-                ? packages.FirstOrDefault(p => p.Inf == file)
-                : packages.FirstOrDefault(p => p.Folder.Length > 0 && named.StartsWith(p.Folder, StringComparison.OrdinalIgnoreCase));
-            string? ver = pkg?.Version ?? (Regex.Match(after, @"(?:Driver Version|Version)\s*-\s*(?:\d{1,2}/\d{1,2}/\d{4}\s*,\s*)?(\d{1,5}(?:\.\d{1,5}){1,3})", RegexOptions.IgnoreCase) is { Success: true } vm ? vm.Groups[1].Value : null);
-            if (ver == null) continue;
-            found.Add(new Change(id, new DateTimeOffset(start).ToUnixTimeMilliseconds(), ver, pkg?.Inf ?? (InfName.IsMatch(file) ? file : null)));
+            string titled = dash > 0 ? sec.Title[(dash + 3)..].Trim() : "";
+            if (ids.Contains(titled)) { if (Picked(titled, start, sec.Text, packages) is Change c) found.Add(c); continue; }
+            for (var m = UpdateStart.Match(sec.Text); m.Success; m = m.NextMatch())
+            {
+                string id = m.Groups[1].Value.Trim();
+                if (!ids.Contains(id)) continue;
+                var end = UpdateEnd.Match(sec.Text, m.Index + m.Length);
+                // Anything but 0 means Windows left the device as it was, as when it already had a better driver.
+                if (!end.Success || end.Groups[1].Value.Trim('0').Length > 0) continue;
+                if (Picked(id, start, sec.Text[m.Index..end.Index], packages) is Change c) found.Add(c);
+            }
         }
         return found;
+    }
+
+    /// The package Windows selected for the device in this part of the log, or null when it doesn't say.
+    static Change? Picked(string id, DateTime start, string text, IReadOnlyList<Package> packages)
+    {
+        int sel = text.IndexOf("Selected Driver", StringComparison.OrdinalIgnoreCase);
+        if (sel < 0) return null;
+        string after = text[sel..];
+        var infMatch = Regex.Match(after, @"(?:InfFile|Inf ?Name|Driver INF)\s*-\s*([^\r\n]+?\.inf)\b", RegexOptions.IgnoreCase);
+        if (!infMatch.Success) return null;
+        string named = infMatch.Groups[1].Value.Trim();
+        string file = Path.GetFileName(named).ToLowerInvariant();
+        var pkg = InfName.IsMatch(file)
+            ? packages.FirstOrDefault(p => p.Inf == file)
+            : packages.FirstOrDefault(p => p.Folder.Length > 0 && named.StartsWith(p.Folder, StringComparison.OrdinalIgnoreCase));
+        // The version the log gives comes first: Windows gives a removed package's oemNN.inf name to a later one.
+        string? ver = Regex.Match(after, @"(?:Driver Version|Version)\s*-\s*(?:\d{1,2}/\d{1,2}/\d{4}\s*,\s*)?(\d{1,5}(?:\.\d{1,5}){1,3})", RegexOptions.IgnoreCase) is { Success: true } vm ? vm.Groups[1].Value : pkg?.Version;
+        return ver == null ? null : new Change(id, new DateTimeOffset(start).ToUnixTimeMilliseconds(), ver, pkg?.Inf ?? (InfName.IsMatch(file) ? file : null));
     }
 
     // ----- Switching a device's driver -----
@@ -380,7 +445,7 @@ public static class Drivers
 
     static readonly IntPtr Invalid = new(-1);
     const uint DIGCF_PRESENT = 0x2, DIGCF_ALLCLASSES = 0x4, SPDIT_COMPATDRIVER = 2, DI_ENUMSINGLEINF = 0x00010000, DI_FLAGSEX_ALLOWEXCLUDEDDRVS = 0x00000800, DIIDFLAG_NOFINISHINSTALLUI = 2;
-    const uint DEVPROP_TYPE_STRING = 0x12, DEVPROP_TYPE_FILETIME = 0x10;
+    const uint DEVPROP_TYPE_STRING = 0x12, DEVPROP_TYPE_FILETIME = 0x10, DEVPROP_TYPE_STRING_LIST = 0x2012, DEVPROP_TYPE_UINT32 = 0x7;
 
     [StructLayout(LayoutKind.Sequential)] public struct DEVPROPKEY { public Guid fmtid; public uint pid; }
     [StructLayout(LayoutKind.Sequential)] public struct SP_DEVINFO_DATA { public uint cbSize; public Guid ClassGuid; public uint DevInst; public IntPtr Reserved; }
@@ -412,7 +477,11 @@ public static class Drivers
 
     static readonly Guid DriverKeys = new("A8B865DD-2E3D-4094-AD97-E593A70C75D6"), DeviceKeys = new("A45C254E-DF1C-4EFD-8020-67D146A850E0");
     static readonly DEVPROPKEY DriverDate = new() { fmtid = DriverKeys, pid = 2 }, DriverVersion = new() { fmtid = DriverKeys, pid = 3 }, DriverInfPath = new() { fmtid = DriverKeys, pid = 5 }, DriverProvider = new() { fmtid = DriverKeys, pid = 9 };
-    static readonly DEVPROPKEY DeviceDesc = new() { fmtid = DeviceKeys, pid = 2 }, ClassName = new() { fmtid = DeviceKeys, pid = 9 }, FriendlyName = new() { fmtid = DeviceKeys, pid = 14 };
+    static readonly DEVPROPKEY DeviceDesc = new() { fmtid = DeviceKeys, pid = 2 }, HardwareIds = new() { fmtid = DeviceKeys, pid = 3 }, CompatibleIds = new() { fmtid = DeviceKeys, pid = 4 }, ClassName = new() { fmtid = DeviceKeys, pid = 9 }, FriendlyName = new() { fmtid = DeviceKeys, pid = 14 };
+
+    // 100 is when Windows last installed or updated the device's driver. 101, beside it, is when the device was first set up
+    // here, and 102 when it was last plugged in: neither says when this driver went in.
+    static readonly DEVPROPKEY InstallDate = new() { fmtid = new("83DA6326-97A6-4088-9453-A1923F573B29"), pid = 100 }, ProblemCode = new() { fmtid = new("4340A6C5-93FA-4706-972C-7B648008A5A7"), pid = 3 };
 
     [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr SetupDiGetClassDevsW(IntPtr classGuid, string? enumerator, IntPtr hwnd, uint flags);
     [DllImport("setupapi.dll", SetLastError = true)] static extern IntPtr SetupDiCreateDeviceInfoList(IntPtr classGuid, IntPtr hwnd);
@@ -448,10 +517,28 @@ public static class Drivers
     static string? Prop(IntPtr set, ref SP_DEVINFO_DATA dev, DEVPROPKEY key) =>
         Raw(set, ref dev, key, DEVPROP_TYPE_STRING) is byte[] b && Encoding.Unicode.GetString(b).TrimEnd('\0').Trim() is { Length: > 0 } s ? s : null;
 
+    static string[] Texts(IntPtr set, ref SP_DEVINFO_DATA dev, DEVPROPKEY key) =>
+        Raw(set, ref dev, key, DEVPROP_TYPE_STRING_LIST) is byte[] b ? Encoding.Unicode.GetString(b).Split('\0', StringSplitOptions.RemoveEmptyEntries) : [];
+
+    /// The date the maker gave the driver, "2026-10-22", or nothing.
+    static string DateText(IntPtr set, ref SP_DEVINFO_DATA dev) =>
+        FileTimeProp(set, ref dev, DriverDate) is DateTime d ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
+
     static DateTime? FileTimeProp(IntPtr set, ref SP_DEVINFO_DATA dev, DEVPROPKEY key) =>
         Raw(set, ref dev, key, DEVPROP_TYPE_FILETIME) is { Length: 8 } b ? DateTime.FromFileTimeUtc(BitConverter.ToInt64(b, 0)) : null;
 
+    static long? Millis(DateTime? utc) => utc is DateTime d && d.Year > 2000 ? new DateTimeOffset(d).ToUnixTimeMilliseconds() : null;
+
+    /// Device Manager's problem code, or null when the device works.
+    static int? ProblemOf(IntPtr set, ref SP_DEVINFO_DATA dev) =>
+        Raw(set, ref dev, ProblemCode, DEVPROP_TYPE_UINT32) is { Length: 4 } b && BitConverter.ToInt32(b, 0) is > 0 and int code ? code : null;
+
     // ----- For --selftest -----
+
+    /// A graphics driver's .inf in size and order: its [Version] first, 300 KB and more of other sections, then its names.
+    static string BigInf(string strings) =>
+        "; big\r\n[Version]\r\nSignature = \"$Windows NT$\"\r\nProvider = %NVIDIA%\r\nClass = Display\r\nDriverVer = 11/28/2026, 32.0.16.2147\r\n[Manufacturer]\r\n%NVIDIA_A% = NVIDIA_Devices,NTamd64.10.0...22000\r\n[NVIDIA_Devices.NTamd64.10.0...22000]\r\n"
+        + string.Concat(Enumerable.Range(0, 6000).Select(i => $"%NVIDIA_DEV.{i:X4}% = Section{i:000}, PCI\\VEN_10DE&DEV_{i:X4} ; a card\r\n")) + strings;
 
     /// The rules against stand-ins like real .inf files and logs, then a real read of this PC.
     public static IEnumerable<string> SelfChecks()
@@ -464,6 +551,16 @@ public static class Drivers
             if (f is not { Version: "32.0.15.6590", Date: "2026-10-22", Provider: "NVIDIA", Class: "Display" }) problems.Add($"an .inf's version section read as {f}");
             if (ParseInf("[Version]\nDriverVer=1/2/2025,1.1.4.43\nProvider=Intel\nClass=Net\n") is not { Date: "2025-01-02", Version: "1.1.4.43" }) problems.Add("an .inf with a one-digit month and day read wrong");
             if (ParseInf("[Version]\nProvider=X\n") != null || ParseInf("[Strings]\nDriverVer=1/1/2025,1.0\n") != null) problems.Add("an .inf with no version read as if it had one");
+            const string named = "[Strings]\r\nNVIDIA_DEV.0001 = \"NVIDIA GeForce\"\r\nNVIDIA = \"NVIDIA\"\r\n";
+            foreach (var (what, enc, bom) in new[] { ("ANSI", Encoding.Latin1, false), ("UTF-16", Encoding.Unicode, true), ("UTF-16 with no mark", Encoding.Unicode, false) })
+            {
+                byte[] bytes = (bom ? enc.GetPreamble() : Array.Empty<byte>()).Concat(enc.GetBytes(BigInf(named))).ToArray();
+                if (bytes.Length < 300 * 1024) problems.Add("the big .inf for the self-test isn't big");
+                if (ReadInf(new MemoryStream(bytes)) is not { Version: "32.0.16.2147", Date: "2026-11-28", Provider: "NVIDIA", Class: "Display" }) problems.Add($"a big {what} .inf with its names at the end read as {ReadInf(new MemoryStream(bytes))}");
+            }
+            if (ParseInf(BigInf("[Strings.0407]\r\nNVIDIA = \"NVIDIA\"\r\n"))?.Provider != "NVIDIA") problems.Add("an .inf with names in one language only lost its maker");
+            if (ParseInf(BigInf("[Strings]\r\nX = \"Y\"\r\n"))?.Provider != "") problems.Add("an .inf that never gives its maker's name let the %token% out");
+            if (ParseInf("[Strings]\nV = \"1/2/2025,3.4\"\nMfg = \"A maker\"\n[Version]\nProvider=%mfg%\nDriverVer=%V%\n") is not { Version: "3.4", Provider: "A maker" }) problems.Add("an .inf with its names first read wrong");
             if (Compare("32.0.15.6094", "32.0.15.6590") >= 0 || Compare("10.1", "9.9.9") <= 0 || Compare("1.0", "1.0.0.0") != 0) problems.Add("comparing driver versions is off");
             if (Clean("Intel(R) Ethernet; Controller\r\n(I226-V)", 120) != "Intel R Ethernet Controller I226-V") problems.Add("cleaning a name for the card's line is off");
 
@@ -476,6 +573,22 @@ public static class Drivers
             if (NotOld("oem77.inf", store) is not string gone || !gone.Contains("isn't in Windows' driver store")) problems.Add("a package that isn't in the store wasn't said to be missing");
 
             string gpu = @"PCI\VEN_10DE&DEV_2783&SUBSYS_51741462&REV_A1\4&2283F625&0&0019";
+            // Which driver runs a card is what Windows uses for it, never an app or a file.
+            InUseNow U(string dev, string name, string i, string v) => new(new Device(dev, name, "Display", i, v, "2026-10-22", "NVIDIA"), []);
+            var own = U(gpu, "NVIDIA GeForce RTX 4070 SUPER", "oem45.inf", "32.0.15.6590");
+            var basic = U(gpu, "Carte vid\u00e9o de base Microsoft", "display.inf", "10.0.26100.1");
+            var iris = U(@"PCI\VEN_8086&DEV_3E92\3&1", "Intel R UHD Graphics 630", "oem3.inf", "31.0.101.2130");
+            if (Graphics([iris, basic, own], "10DE") != own.Device || Graphics([iris], "10DE") != null || Graphics([iris, own], "8086") != iris.Device) problems.Add("finding a graphics chip's own driver is off");
+            foreach (var m in new[] { DriverDll.Nvidia, DriverDll.Amd, DriverDll.Intel })
+            {
+                InUseNow Card(string i) => U($@"PCI\VEN_{m.Pci}&DEV_1234\1", "A card", i, "32.0.15.6590");
+                string there = DriverDll.MissingWords(m, [Card("oem45.inf")]), notYet = DriverDll.MissingWords(m, [Card("display.inf")]);
+                if (!there.StartsWith($"{m.Who}'s graphics driver is installed (version {(m == DriverDll.Nvidia ? "565.90" : "32.0.15.6590")})", StringComparison.Ordinal)) problems.Add($"with {m.Who}'s driver in use Rig said: {there}");
+                if (!notYet.Contains("Windows' own basic", StringComparison.Ordinal)) problems.Add($"with Windows' basic driver on {m.Who}'s card Rig said: {notYet}");
+                var stopped = Card("oem45.inf") with { Device = Card("oem45.inf").Device with { Problem = 43 } };
+                if (!DriverDll.MissingWords(m, [stopped]).Contains("Windows reports a problem with the card (code 43", StringComparison.Ordinal)) problems.Add($"with {m.Who}'s card stopped Rig said: {DriverDll.MissingWords(m, [stopped])}");
+                if (DriverDll.MissingWords(m, []).Contains("no ", StringComparison.Ordinal)) problems.Add($"with nothing read Rig said there's no {m.Who} card or driver");
+            }
             var pkgs = new List<Package> { P("oem45.inf", "32.0.15.6590", true) with { Folder = @"C:\Windows\System32\DriverStore\FileRepository\nv_dispi.inf_amd64_9b3f1c3fbb6e3a0d" } };
             var installs = Installs([
                 $">>>  [Device Install (DiInstallDevice) - {gpu}]",
@@ -494,6 +607,25 @@ public static class Drivers
             ], new HashSet<string>([gpu], StringComparer.OrdinalIgnoreCase), pkgs);
             if (installs.Count != 1 || installs[0] is not { Version: "32.0.15.6590", Inf: "oem45.inf" }) problems.Add($"setupapi's device installs read as {string.Join(", ", installs)}");
 
+            // NVIDIA's own installer: the title has the .inf's path, and the card is named inside.
+            string hd = @"HDAUDIO\FUNC_01&VEN_10DE&DEV_00A5\5&1";
+            var direct = Installs([
+                @">>>  [Device Install (DiInstallDriver) - C:\NVIDIA\DisplayDriver\621.47\Display.Driver\nv_dispi.inf]",
+                ">>>  Section start 2026/12/02 19:04:11.402",
+                $"     ndv: {{Update Device Driver - {gpu}}}",
+                "     dvi:                Selected Driver:",
+                "     dvi:                     Description - NVIDIA GeForce RTX 4070 SUPER",
+                @"     dvi:                     InfFile     - c:\windows\system32\driverstore\filerepository\nv_dispi.inf_amd64_9b3f1c3fbb6e3a0d\nv_dispi.inf",
+                "     ndv: {Update Device Driver - exit(0x00000000)}",
+                $"     ndv: {{Update Device Driver - {hd}}}",
+                "     dvi:                Selected Driver:",
+                @"     dvi:                     InfFile     - c:\windows\system32\driverstore\filerepository\nv_dispi.inf_amd64_9b3f1c3fbb6e3a0d\nv_dispi.inf",
+                "     ndv: {Update Device Driver - exit(0x00000103)}",
+                "<<<  Section end 2026/12/02 19:05:02.118",
+                "<<<  [Exit status: SUCCESS]",
+            ], new HashSet<string>([gpu, hd], StringComparer.OrdinalIgnoreCase), pkgs);
+            if (direct.Count != 1 || direct[0].Device != gpu || direct[0] is not { Version: "32.0.15.6590", Inf: "oem45.inf" }) problems.Add($"an install by the maker's own installer read as {string.Join(", ", direct)}");
+
             if (SwitchLine("NVIDIA GeForce RTX 4070 SUPER", new Now("", "", "oem45.inf", "32.0.15.6590", "2026-10-22", "NVIDIA"), "oem31.inf", new InfFacts("32.0.15.6094", "2026-08-27", "NVIDIA", "Display"))
                 != "NVIDIA GeForce RTX 4070 SUPER: driver 32.0.15.6590 (2026-10-22, oem45.inf, NVIDIA); oem31.inf is 32.0.15.6094 (2026-08-27, NVIDIA)") problems.Add("a driver switch's line isn't the one drivers.ts reads");
 
@@ -509,6 +641,12 @@ public static class Drivers
             var read = Packages();
             var present = Present();
             History(present, read);
+            if (present.Any(d => d.Version.Length == 0)) problems.Add("a device with a maker's driver has no driver version");
+            if (read.Any(p => Token.IsMatch(p.Provider) || Token.IsMatch(p.Class))) problems.Add("a package's maker or class is still a %token%");
+            var all = Using();
+            if (all.All(u => u.Ids.Length == 0)) problems.Add("no device gave its hardware ids");
+            if (all.All(u => u.Device.Installed == null)) problems.Add("no device gave the date its driver was installed");
+            if (all.Any(u => u.Device.Installed > DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeMilliseconds())) problems.Add("a device's install date is in the future");
             if (started.ElapsedMilliseconds > 20_000) problems.Add($"the drivers read took {started.ElapsedMilliseconds} ms");
             if (present.Any(d => !InfName.IsMatch(d.Inf)) || read.Any(p => !InfName.IsMatch(p.Inf))) problems.Add("the drivers read kept a package that isn't a store name");
         }
@@ -521,7 +659,7 @@ public static class Drivers
         $"{Clean(device, 120)}: driver {now.Version} ({now.Date}, {now.Inf}, {Clean(now.Provider, 60)})" + (to == null ? "" : $"; {inf} is {to.Version} ({to.Date}, {Clean(to.Provider, 60)})");
 
     /// What one store package says about itself, or null when it isn't there.
-    public static InfFacts? Facts(string inf) => StoreLocation(Published(inf)) is string stored ? ParseInf(ReadText(stored)) : null;
+    public static InfFacts? Facts(string inf) => StoreLocation(Published(inf)) is string stored ? ReadInf(stored) : null;
 }
 
 /// Switches one device to a driver package already in the driver store: the native op `driverVersion`.

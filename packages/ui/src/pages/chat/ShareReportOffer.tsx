@@ -8,7 +8,7 @@ export function ShareReportOffer() {
   return (
     <div className="proposal-foot restart-offer">
       <span className="faint">Rig puts {pc.name}'s specs, health, crashes and drivers in one piece of text, with personal details left out.</span>
-      <button className="btn sm" type="button" onClick={() => set({ shareReport: true })}>Share a report</button>
+      <button className="btn sm" type="button" onClick={() => set({ shareReport: true })}>Share a report…</button>
     </div>
   );
 }

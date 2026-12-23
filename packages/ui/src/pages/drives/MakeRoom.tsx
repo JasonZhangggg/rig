@@ -11,29 +11,13 @@ import {
 } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { numbered } from "../../components/Lede";
+import { ReadFailed, readValue, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { useHere } from "../logs/Recorder";
+import { OpenButton, OpenCard } from "../../components/InPlace";
+import { Loading } from "../../components/Loading";
 
 export const MAKE_ROOM_ID = "make-room";
-
-type FolderLoad = { state: "reading" } | { state: "read"; read: KnownFolderRead } | { state: "none" };
-
-/** Where the person's folders are, read once when the panel shows and again after a move. Null where it can't be read. */
-function useFolders(on: boolean): { load: FolderLoad; again: () => void } {
-  const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const [load, setLoad] = useState<FolderLoad>({ state: on && client.knownFolders ? "reading" : "none" });
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    if (!on || !client.knownFolders) return;
-    let live = true;
-    client.knownFolders(pcId)
-      .then((read) => live && setLoad({ state: "read", read }))
-      .catch(() => live && setLoad({ state: "none" }));
-    return () => { live = false; };
-  }, [on, client, pcId, tries]);
-  return { load, again: () => setTries((n) => n + 1) };
-}
 
 /**
  * One panel for each nearly full drive that has somewhere to move things. It stays while a card in it is open, even
@@ -44,10 +28,11 @@ export function MakeRoom() {
   const { client } = useActions();
   const here = useHere();
   const canMove = here && !!client.knownFolders && !!client.previewStep && !!client.applyStep && client.caps.applyChanges;
-  const folders = useFolders(canMove);
+  // Where the person's folders are. Where it can't be read, the plan has the games and apps alone.
+  const folders = useRead<KnownFolderRead>("knownFolders", canMove && ((id) => client.knownFolders!(id)));
   const [busy, setBusy] = useState<string | null>(null);
   if (!drives?.length) return null;
-  const read = folders.load.state === "read" ? folders.load.read : null;
+  const read = readValue(folders);
   const plans: RoomPlan[] = [];
   for (const d of drives) {
     const letter = d.volumes[0]?.match(/^([A-Z]):/i)?.[1].toUpperCase();
@@ -57,8 +42,9 @@ export function MakeRoom() {
   if (!plans.length) return null;
   return (
     <>
+      <ReadFailed read={folders} what="where your folders are" />
       {plans.map((plan) => (
-        <RoomPanel key={plan.letter} plan={plan} canMove={canMove} reading={folders.load.state === "reading"}
+        <RoomPanel key={plan.letter} plan={plan} canMove={canMove} reading={folders.state === "reading"}
           onBusy={(on) => setBusy(on ? plan.letter : null)} onMoved={folders.again} />
       ))}
     </>
@@ -96,7 +82,7 @@ function RoomPanel({ plan, canMove, reading, onBusy, onMoved }: { plan: RoomPlan
         )}
       </div>
       <FullBar plan={plan} movable={movable} />
-      {reading && <p className="faint fs-tip" aria-live="polite">Reading where your folders are…</p>}
+      {reading && <Loading className="fs-tip">Reading where your folders are…</Loading>}
       {rows.length === 0 ? (
         <p className="muted fs-tip">Nothing big on {plan.letter}: can move. Free up space below shows what's safe to clear.</p>
       ) : (
@@ -182,16 +168,16 @@ function Item({ item, plan, most, target, canMove, open, here, onPick, onOpen, o
           ) : <span className="mr-arrow">to <b>{target.letter}:</b></span>}
         </span>
         <span className="mr-act">
-          {(target || blocked) && !open && <button type="button" className={`btn sm${rigMoves ? " primary" : ""}`} onClick={() => onOpen(target?.letter ?? "")}>{blocked ? "How to move" : label}</button>}
+          {(target || blocked || open) && <OpenButton id="mr-card" open={!!open} onToggle={() => (open ? onClose() : onOpen(target?.letter ?? ""))}>{blocked ? "How to move" : label}</OpenButton>}
         </span>
       </div>
       {open && (
-        <div className="mr-open">
+        <OpenCard id="mr-card" className="mr-open">
           {target && !blocked && here && <Shift plan={plan} target={plan.targets.find((t) => t.letter === open.to) ?? target} gb={item.gb} />}
-          {blocked ? <Steps title={`Move ${item.name} in OneDrive`} lead={blocked.why} onClose={onClose} />
+          {blocked ? <Steps title={`Move ${item.name} in OneDrive`} lead={blocked.why} />
             : rigMoves ? <FolderCard item={item as Extract<RoomItem, { kind: "folder" }>} to={open.to} onClose={onClose} onMoved={onMoved} />
-            : <OwnSteps item={item} to={`${open.to}:`} onClose={onClose} />}
-        </div>
+            : <OwnSteps item={item} to={`${open.to}:`} />}
+        </OpenCard>
       )}
     </li>
   );
@@ -230,26 +216,25 @@ function DriveShift({ label, sizeGb, freeGb, gb, dir }: { label: string; sizeGb:
 }
 
 /** Steps the person follows themselves, numbered, with a line above and a tip under when there is one. */
-function Steps({ title, lead, steps, tip, onClose }: { title: string; lead?: string; steps?: string[]; tip?: string; onClose: () => void }) {
+function Steps({ title, lead, steps, tip }: { title: string; lead?: string; steps?: string[]; tip?: string }) {
   return (
     <div className="mr-steps">
       <p className="mr-steps-head">{title}</p>
       {lead && <p className="muted">{lead}</p>}
       {steps && <ol className="fs-steps" aria-label={title}>{steps.map((s) => <li key={s}>{s}</li>)}</ol>}
       {tip && <p className="faint">{tip}</p>}
-      <button className="f-link" type="button" onClick={onClose}>Close</button>
     </div>
   );
 }
 
 /** The launcher's own Move for a game, Windows' Location tab for a folder Rig can't move from here, or cut and paste. */
-function OwnSteps({ item, to, onClose }: { item: RoomItem; to: string; onClose: () => void }) {
+function OwnSteps({ item, to }: { item: RoomItem; to: string }) {
   if (item.kind === "game") {
     const how = launcherSteps(item.launcher, item.name, to);
-    return <Steps title={`Move ${item.name} with ${how.name}`} lead={`Rig doesn't move games itself: the launcher has to know where the game is, or it won't start.`} steps={how.steps} tip={how.tip} onClose={onClose} />;
+    return <Steps title={`Move ${item.name} with ${how.name}`} lead={`Rig doesn't move games itself: the launcher has to know where the game is, or it won't start.`} steps={how.steps} tip={how.tip} />;
   }
-  if (item.kind === "folder") return <Steps title={`Move ${item.name} with Windows`} steps={locationSteps(item.name, to)} tip="Rig can move it for you in the Rig app on this PC." onClose={onClose} />;
-  return <Steps title={`Move ${item.name} yourself`} steps={folderSteps(item.name, to)} onClose={onClose} />;
+  if (item.kind === "folder") return <Steps title={`Move ${item.name} with Windows`} steps={locationSteps(item.name, to)} tip="Rig can move it for you in the Rig app on this PC." />;
+  return <Steps title={`Move ${item.name} yourself`} steps={folderSteps(item.name, to)} />;
 }
 
 /** The folder move's card: it reads as it opens, shows how far the copy has come while it runs, then the result and Undo. */
@@ -286,7 +271,7 @@ function FolderCard({ item, to, onClose, onMoved }: { item: Extract<RoomItem, { 
   });
   const started = useRef(false);
   useEffect(() => { if (!started.current) { started.current = true; void read(); } });
-  if (steps) return <Steps title={`Move ${item.name} with Windows`} steps={locationSteps(item.name, `${to}:`)} onClose={onClose} />;
+  if (steps) return <Steps title={`Move ${item.name} with Windows`} steps={locationSteps(item.name, `${to}:`)} />;
   return (
     <>
       {copying && <Copying name={item.name} what={copying.what} p={copying.p} to={copying.what === "move" ? `${to}:` : null} />}

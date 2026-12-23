@@ -33,6 +33,14 @@ export function Counters({ groups, events, pick, onPick, all = true }: { groups:
   );
 }
 
+/** The counts' room while the log is read for the first time, so the log under them doesn't move when they come. */
+export const CountersWait = () => (
+  <div className="lg-tiles is-waiting" aria-hidden="true">
+    <span className="lg-tiles-h">Show only</span>
+    <span className="lg-tile"><span className="lg-tile-n num">0</span><span className="lg-tile-label">Minor</span><span className="lg-tile-when">Last today</span></span>
+  </div>
+);
+
 /** "today", "yesterday" or "Nov 10": when a kind of event last happened. */
 const lastWhen = (t: number) => { const d = dayName(t); return d === "Today" || d === "Yesterday" ? d.toLowerCase() : shortDay(t); };
 

@@ -37,7 +37,7 @@ export function SafeModeNotice() {
       {!open && (
         <div className="update-notice-actions">
           <button className="btn ghost sm" type="button" onClick={() => setHidden(true)}>Not now</button>
-          <button className="btn sm primary" type="button" onClick={() => setOpen(true)}>Turn it off</button>
+          <button className="btn sm primary" type="button" onClick={() => setOpen(true)}>Turn it off…</button>
         </div>
       )}
     </section>

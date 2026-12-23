@@ -66,7 +66,7 @@ function PCMenu({ onPick, how }: { onPick: () => void; how: string }) {
         </button>
       ))}
       <hr />
-      <button type="button" role="menuitem" onClick={() => { onPick(); set({ shareReport: true }); }}><MenuIcon d={SHARE} /><span className="sh-text">Share a report<small>Specs, health and crashes, for a forum post</small></span></button>
+      <button type="button" role="menuitem" onClick={() => { onPick(); set({ shareReport: true }); }}><MenuIcon d={SHARE} /><span className="sh-text">Share a report…<small>Specs, health and crashes, for a forum post</small></span></button>
       <a href="#web" role="menuitem" onClick={onPick}><MenuIcon d={ALL_PCS} /><span className="sh-text">All your PCs</span></a>
       <button type="button" role="menuitem" onClick={() => { onPick(); toast(client.kind === "web" ? "Install Rig on the PC and sign in with this account. It shows up here on its own." : "Install Rig on the other PC and sign in with the same account."); }}><MenuIcon d="M10 4.5v11M4.5 10h11" /><span className="sh-text">Add a PC</span></button>
     </div>

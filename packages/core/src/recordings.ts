@@ -8,7 +8,7 @@
 import type { CustomInfo } from "./probes";
 import { describeChange, memoryTest } from "./changes";
 import { cpuTemp, gpuTemp } from "./health";
-import { gpuLoad, limitText, sameChip } from "./limits";
+import { gpuLoad, hotFrom, limitText, sameChip } from "./limits";
 import { findSensor, ramSensor, type Sensor, type Snapshot } from "./telemetry";
 import { cleanEventFacts } from "./logReads";
 
@@ -398,8 +398,6 @@ export function sampleFrom(snap: Snapshot, capture: readonly CaptureKind[], top?
 
 // ----- What a recording shows -----
 
-/** A part counts as running hot within this many degrees of its safe limit. */
-export const RECORD_HOT_MARGIN = 6;
 /** Heat has to last this long to be worth a mention. */
 export const SUSTAINED_MS = 2 * 60_000;
 /** The processor or memory has to stay this full, this long. */
@@ -471,8 +469,8 @@ function around(s: RecordingSample | null, limits: Limits): string {
   for (const part of ["gpu", "cpu"] as const) {
     const t = s[part], load = s[`${part}Load`], limit = limits[part];
     if (t == null && load == null) continue;
-    const hot = t != null && limit != null && t >= limit - RECORD_HOT_MARGIN;
-    bits.push(`the ${partNames[part]} was ${[t != null ? `at ${t}°C${hot ? `, close to ${limitPhrase(limits, part)}` : ""}` : "", load != null ? `${t != null ? "and " : "at "}${load}% load` : ""].filter(Boolean).join(" ")}`);
+    const hot = t != null && t >= hotFrom(limit, limits[`${part}Guess`]);
+    bits.push(`the ${partNames[part]} was ${[t != null ? `at ${t}°C${hot ? `, ${limits[`${part}Guess`] ? "well past" : "close to"} ${limitPhrase(limits, part)}` : ""}` : "", load != null ? `${t != null ? "and " : "at "}${load}% load` : ""].filter(Boolean).join(" ")}`);
   }
   if (s.mem != null && s.mem >= PINNED_PERCENT) bits.push(`memory was ${s.mem}% full`);
   const top = s.top?.[0];
@@ -495,7 +493,7 @@ export function summarise(r: Pick<Recording, "samples" | "events" | "intervalMs"
   for (const part of ["gpu", "cpu"] as const) {
     const limit = limits[part];
     if (limit == null) continue;
-    for (const run of stretches(samples, r.intervalMs, (s) => s[part] != null && s[part]! >= limit - RECORD_HOT_MARGIN)) {
+    for (const run of stretches(samples, r.intervalMs, (s) => s[part] != null && s[part]! >= hotFrom(limit, limits[`${part}Guess`]))) {
       const from = run[0].t, to = run[run.length - 1].t;
       if (to - from < SUSTAINED_MS) continue;
       const lo = Math.min(...run.map((s) => s[part]!)), hi = Math.max(...run.map((s) => s[part]!));

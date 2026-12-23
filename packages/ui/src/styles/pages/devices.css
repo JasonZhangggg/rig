@@ -10,6 +10,7 @@
 .devices .rows > .row { padding-left: 20px; }
 .devices .rows > .row::before { content: ""; position: absolute; top: 20px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--good-mark); }
 .devices .rows > .row.mark-look::before { background: var(--look); }
+.devices .rows > .row.mark-hollow::before { border: 1.5px solid var(--text-3); background: transparent; }
 .devices-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .devices-foot p { margin: 0; font-size: 13px; }
 .devices-foot .btn { margin-left: calc(-1 * var(--hang)); }
@@ -31,9 +32,14 @@
 .drv-now p { margin: 0; }
 .drv-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .drv-kind { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: var(--r-pill); background: var(--sel); color: var(--text-2); font-size: 12px; font-weight: 500; }
-.drv-ver { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.drv-ver { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .drv-num { font-size: 22px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .drv-since { font-size: 13px; }
+.drv-label { font-size: 13px; }
+.drv-how { display: grid; gap: 8px; max-width: 72ch; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
+.drv-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.45; }
+.drv-steps .f-link { min-height: 0; padding: 0; font: inherit; font-weight: 600; }
+.drv-steps li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
 .drv-alert { display: grid; justify-items: start; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--look-bg); }
 .drv-alert-head { position: relative; margin: 0; padding-left: 16px; color: var(--look-text); font-weight: 600; }
 .drv-alert-head::before { content: ""; position: absolute; top: 7px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--look); }
@@ -50,6 +56,7 @@
 .drv-mark.is-now .drv-mark-state { color: var(--accent); font-weight: 600; }
 .drv-use { font-size: 12px; }
 .drv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.drv-acts > .btn:not(.primary):first-child { margin-left: calc(-1 * var(--hang)); }
 .drv-card { display: grid; gap: 6px; }
 .drv-clean-open { justify-self: start; }
 .drv-clean { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
@@ -96,7 +103,7 @@
 .scr-act .seg { margin-inline: 0; }
 .scr-pick { max-width: 16em; height: var(--ctl-sm); padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
 .scr-card { max-width: 760px; }
-@media (max-width: 760px) {
+@container page (max-width: 600px) {
   .scr-row { grid-template-columns: minmax(0, 1fr) auto; }
   .scr-row dt { grid-column: 1 / -1; }
 }

@@ -109,6 +109,15 @@ if (typeof document !== "undefined") {
  */
 const dialogs: HTMLElement[] = [];
 let madeInert: HTMLElement[] = [];
+/**
+ * Closes the dialog in front, the way Escape does there, so one that's in the middle of a change stays. False with none
+ * open.
+ */
+export function closeFront(): boolean {
+  const front = dialogs[dialogs.length - 1];
+  front?.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  return !!front;
+}
 function inertAllButFront() {
   madeInert.forEach((s) => { s.inert = false; });
   madeInert = [];
@@ -207,15 +216,17 @@ export function arrowKeys(role: "menuitem" | "tab" | "radio") {
  * The underline is one line under the whole row that slides to the word picked next, rather than one per word that
  * blinks from word to word. Every such row gets it, wherever it's drawn: the page sets aria-selected, aria-pressed or
  * aria-current on the picked word as it always has, and this measures that word and puts the row's line under it
- * (`--ink-x`, `--ink-w` and `data-ink` on the row; the line itself is drawn in components.css). It slides for a click
+ * (`--ink-x`, `--ink-w`, `--ink-up` and `data-ink` on the row; the line itself is drawn in components.css). It slides for a click
  * or a tap; a pick made with the keys, a row's first drawing and a resize put it in place at once. A page's views are
  * drawn again as the page changes (Logs and its Games and Events), so the line slides on from where it was in the
  * last row of the same name.
  */
 const INK_ROWS = ".tabs, .seg, .lg-views";
 const PICKED = ':scope > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"])';
-const inkWas = new Map<string, [number, number]>();
+const inkWas = new Map<string, [number, number, number]>();
 let keyed = false;
+/** Room left past a word a row scrolled to, so the next one shows. */
+const INK_ROOM = 24;
 
 function placeInk(row: HTMLElement, slide: boolean) {
   const on = row.querySelector<HTMLElement>(PICKED);
@@ -223,11 +234,17 @@ function placeInk(row: HTMLElement, slide: boolean) {
   // Not on screen (a closed panel): measured again when it shows, as its size changes then.
   if (!on.offsetWidth) return;
   // Already there: a resize that moved nothing leaves a slide that's under way alone.
-  if (row.dataset.ink !== undefined && row.style.getPropertyValue("--ink-x") === String(on.offsetLeft) && row.style.getPropertyValue("--ink-w") === String(on.offsetWidth)) return;
-  const at = (x: number, w: number) => { row.style.setProperty("--ink-x", String(x)); row.style.setProperty("--ink-w", String(w)); };
+  // How far above the row's last line the word is, in a row that wrapped onto two.
+  const up = (row.lastElementChild as HTMLElement).offsetTop - on.offsetTop;
+  if (row.dataset.ink !== undefined && row.style.getPropertyValue("--ink-x") === String(on.offsetLeft) && row.style.getPropertyValue("--ink-w") === String(on.offsetWidth) && row.style.getPropertyValue("--ink-up") === String(up)) return;
+  const at = (x: number, w: number, above: number) => { row.style.setProperty("--ink-x", String(x)); row.style.setProperty("--ink-w", String(w)); row.style.setProperty("--ink-up", String(above)); };
+  // A row that scrolls sideways (a phone's) brings the picked word into view, so the page you're on is never off its end.
+  const past = on.offsetLeft + on.offsetWidth - (row.scrollLeft + row.clientWidth);
+  if (past > 0) row.scrollLeft += past + INK_ROOM;
+  else if (on.offsetLeft < row.scrollLeft) row.scrollLeft = on.offsetLeft - INK_ROOM;
   const name = row.tagName === "NAV" ? row.getAttribute("aria-label") : null;
   const was = name ? inkWas.get(name) : undefined;
-  if (name) inkWas.set(name, [on.offsetLeft, on.offsetWidth]);
+  if (name) inkWas.set(name, [on.offsetLeft, on.offsetWidth, up]);
   if (row.dataset.ink === undefined && was && !keyed) {
     // A row drawn anew starts where the last one of its name left off, then slides.
     at(...was);
@@ -237,11 +254,11 @@ function placeInk(row: HTMLElement, slide: boolean) {
   } else if (!slide || keyed || row.dataset.ink !== "on") {
     // In place at once, and from the next frame on, ready to slide.
     row.dataset.ink = "";
-    at(on.offsetLeft, on.offsetWidth);
+    at(on.offsetLeft, on.offsetWidth, up);
     requestAnimationFrame(() => { if (row.dataset.ink === "") row.dataset.ink = "on"; });
     return;
   }
-  at(on.offsetLeft, on.offsetWidth);
+  at(on.offsetLeft, on.offsetWidth, up);
 }
 
 if (typeof document !== "undefined" && typeof ResizeObserver !== "undefined" && typeof MutationObserver !== "undefined") {

@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { coveredIssues, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat, spaceText } from "@rig/core";
+import { coveredIssues, pausedLabel, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat, spaceText } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm, useTween } from "../../components/common";
+import { lastOnly } from "../../heatWords";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
 import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, openFreeSpace, partIcon, shortModel, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit, useLeads } from "./parts";
 import { PartByPart } from "./PartByPart";
 import { Popover } from "./Popover";
-import { doneUndoKey, markDone, settleDone, useDone } from "./done";
+import { doneUndoKey, markDone, settleDone, stayAfterDone, useDone } from "./done";
 import { StageMarks, figureLine, pickOf, pickedIssue, useFigureText, useLitPart, usePick } from "./PCStage";
 
 export const Go = () => <svg className="f-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -84,8 +85,8 @@ export const checkupQuestion = (name: string) => `Give ${name} a checkup. Is any
 
 export interface HeroViews { heat: boolean; exploded: boolean; toggleHeat: () => void; toggleExploded: () => void }
 
-export function PCWidget({ opts, box, points }: WidgetProps & { points: HistoryPoint[] | null }) {
-  return <PartByPart points={points} names={on(opts, "specs")} box={box} />;
+export function PCWidget({ opts, box, points, unread }: WidgetProps & { points: HistoryPoint[] | null; unread: boolean }) {
+  return <PartByPart points={points} unread={unread} names={on(opts, "specs")} box={box} />;
 }
 
 /** A live temperature that eases to each new reading. */
@@ -139,7 +140,7 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
         </div>
         {!editing && <StageMarks issues={issues} heat={views.heat} card={false} onOpen={openIssue} onDone={markDone} />}
         {ids.length > 0 && (
-          <div className="f-blocks" role="group" aria-label={reads ? "Parts and their temperatures now" : "Parts"}>
+          <div className="f-blocks" role="group" aria-label={reads ? (lastOnly(pc) ? "Parts and their temperatures at the last reading" : "Parts and their temperatures now") : "Parts"}>
             {ids.map((id) => {
               const p = parts[id];
               const shows = reads && p.temp != null;
@@ -353,7 +354,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
                 <i className="f-todo-ico"><Status sev={i.severity} /></i>
                 <span><b>{inUnit(i.title)}</b>{style !== "compact" && i.figure && <small className="f-todo-fig">{figureLine(i.figure, fig)}</small>}{style !== "compact" && <small className="f-todo-act">{issueAction(i)}</small>}</span>
               </button>
-              <button type="button" className="f-todo-done" aria-label={`Mark done: ${inUnit(i.title)}`} title="Mark done" onClick={() => markDone(i)}><Check /></button>
+              <button type="button" className="f-todo-done" aria-label={`Mark done: ${inUnit(i.title)}`} title="Mark done" onClick={(e) => { stayAfterDone(e.currentTarget); markDone(i); }}><Check /></button>
             </li>
           ))}
           {rest > 0 && (
@@ -504,16 +505,17 @@ export function LiveWidget({ style, opts, box }: WidgetProps) {
   const t = useTip();
   const meterTip = (s: Stat): TipContent => {
     const limit = s.unit === "°C" ? limits[s.label as "CPU" | "GPU"] : undefined;
+    const guess = s.label === "GPU" && pc.parts?.gpu?.limitGuess;
     if (limit == null) return { title: s.label, rows: [{ name: "Now", value: value(s) }], note: s.note || undefined };
     return {
       title: s.label,
-      rows: [{ name: "Now", value: value(s) }, { name: "Slows down at", value: temp(limit, { mark: "degree" }) }],
-      note: s.value >= limit ? "At its limit" : s.note || undefined,
+      rows: [{ name: "Now", value: value(s) }, { name: "Slows down at", value: `${guess ? "about " : ""}${temp(limit, { mark: "degree" })}` }],
+      note: s.value >= limit && !guess ? "At its limit" : s.note || undefined,
     };
   };
   return (
     <section className="f-live" data-style={style}>
-      <div className="pl-head"><div><h2>Right now</h2><span className="f-faint">{pc.online ? "Live from " + pc.name : "Last readings from " + pc.name}</span></div></div>
+      <div className="pl-head"><div><h2>{pausedLabel(pc) ? "Last readings" : "Right now"}</h2><span className="f-faint">{pausedLabel(pc) ?? (pc.online ? "Live from " + pc.name : "Last readings from " + pc.name)}</span></div></div>
       {stats.length ? (
         <ul className="f-live-list" ref={list}>
           {stats.map((s) => {

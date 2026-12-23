@@ -8,10 +8,13 @@ import { RecipeCard, SetCards } from "../components/change";
 import { Row, Rows } from "../components/Rows";
 import { RollingNumber } from "../components/RollingNumber";
 import { netCheckQuestion } from "../components/NetCheck";
+import { ReadFailed, useChangesRead } from "../reads";
 import { useActions, useAppSelector, useMachineWord } from "../state";
 import { BeforeAfter, canUndoOrRedo, useMeasures } from "./Changes";
 import { useHere } from "./logs/Recorder";
 import { openFreeSpace } from "./shared";
+import { OpenButton, OpenCard } from "../components/InPlace";
+import { Loading } from "../components/Loading";
 
 /** Only what Tune reads, so the page draws again when one of these changes, not with every reading. */
 function useTunePC(): { name: string; pc: TuneInput["pc"]; memoryGb?: number; boot?: BootSummary } {
@@ -51,10 +54,13 @@ export function Tune() {
 
 function Kept({ kept, gb }: { kept: KeptTune[]; gb?: number }) {
   const word = useMachineWord();
+  const read = useChangesRead();
   return (
     <section className="card tn-card" aria-labelledby="tn-kept-h">
       <div className="card-head"><h2 id="tn-kept-h">Kept and what it gained {kept.length > 0 && <span className="faint num">{kept.length}</span>}</h2></div>
       {kept.length ? <Rows>{kept.map((k) => <KeptRow key={k.change.id} k={k} gb={gb} />)}</Rows>
+        : read.state === "reading" ? <Loading className="tn-empty">Reading what you've changed…</Loading>
+        : read.state === "failed" ? <div className="tn-empty"><ReadFailed read={read} what="the changes" /></div>
         : <p className="muted tn-empty">Nothing kept yet. Once you make a change below, Rig compares the week before it with the time since and shows here what it gained for your {word}.</p>}
     </section>
   );
@@ -91,10 +97,10 @@ function Trying({ trying, name }: { trying: TryTune[]; name: string }) {
   const [open, setOpen] = useState<RecipeStep[] | null>(null);
   const canSet = here && client.caps.applyChanges && !!client.previewStep && !!client.applyStep && !!client.undoStep;
   const action = (t: TryTune) => {
-    if (t.tool === "startupApps") return <button className="btn sm" type="button" onClick={() => set({ startupApps: true })}>Choose apps</button>;
+    if (t.tool === "startupApps") return <button className="btn sm" type="button" onClick={() => set({ startupApps: true })}>Choose apps…</button>;
     if (t.tool === "freeSpace") return <button className="btn sm" type="button" onClick={() => openFreeSpace({ set, go })}>See what to clear</button>;
     if (!canSet) return null;
-    return <button className="btn sm" type="button" aria-expanded={!!open} onClick={() => setOpen(open ? null : t.steps!)}>{open ? "Close" : "See what it changes"}</button>;
+    return <OpenButton id="tn-try" open={!!open} onToggle={() => setOpen(open ? null : t.steps!)}>See what it changes</OpenButton>;
   };
   const meta = (t: TryTune) => (t.tool === "backgroundApps" && !canSet ? `${t.meta} You can do this from Rig on ${name}.` : t.meta);
   return (
@@ -111,7 +117,7 @@ function Trying({ trying, name }: { trying: TryTune[]; name: string }) {
             action={<button className="btn sm" type="button" onClick={() => go("test")}>Test my {word}</button>} />
         )}
       </Rows>
-      {open && <SetCards steps={open} label="Stop background apps" why="You chose to stop apps running in the background." titleOf={(s) => `${recipeOf(s.id)!.title} off`} onClose={() => setOpen(null)} />}
+      {open && <OpenCard id="tn-try"><SetCards steps={open} label="Stop background apps" why="You chose to stop apps running in the background." titleOf={(s) => `${recipeOf(s.id)!.title} off`} onClose={() => setOpen(null)} /></OpenCard>}
     </section>
   );
 }
@@ -138,18 +144,18 @@ function PowerPlans({ plans, tower }: { plans: PowerPlanRow[]; tower: boolean })
       <Rows>
         {plans.map((p) => (
           <Row key={p.guid} name={p.name} title={p.name} meta={p.hint} tag={p.active && <span className="chip ok">In use</span>}
-            action={!p.active && <button className="btn sm" type="button" aria-label={`Switch to ${p.name}`} aria-disabled={reading === p.guid || undefined} onClick={() => reading == null && pick(p)}>{reading === p.guid ? "Reading settings…" : "Switch"}</button>} />
+            action={!p.active && <button className="btn sm" type="button" aria-label={`Switch to ${p.name}`} aria-disabled={reading === p.guid || undefined} onClick={() => reading == null && pick(p)}>{reading === p.guid ? "Reading settings…" : "Switch…"}</button>} />
         ))}
         {offerUltimate && (
           <Row name={ultimate.title} title={ultimate.title} meta={`Hidden in Windows. ${ultimate.caution}`} tag={<span className="chip warn">Read first</span>}
-            action={<button className="btn sm" type="button" aria-expanded={adding} aria-label={`Add the ${ultimate.title}`} onClick={() => setAdding(!adding)}>{adding ? "Close" : "Add"}</button>} />
+            action={<OpenButton id="tn-plan" open={adding} label={`Add the ${ultimate.title}`} onToggle={() => setAdding(!adding)}>Add…</OpenButton>} />
         )}
       </Rows>
       {plans.length === 1 && !offerUltimate && <p className="muted tn-empty">It's the only plan on this {word}.</p>}
       {offerUltimate && adding && (
-        <div className="tn-set" role="group" aria-label={`Add the ${ultimate.title}`}>
+        <OpenCard id="tn-plan"><div className="tn-set" role="group" aria-label={`Add the ${ultimate.title}`}>
           <RecipeCard step={ULTIMATE} title={`Add the ${ultimate.title}`} why="You chose to add this plan on Tune." onClose={() => setAdding(false)} />
-        </div>
+        </div></OpenCard>
       )}
     </section>
   );

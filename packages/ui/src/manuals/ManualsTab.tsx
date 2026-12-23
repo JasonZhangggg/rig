@@ -2,7 +2,7 @@
 // Rig read, with the maker's download page.
 
 import { memo, useState } from "react";
-import { driverRows, laptopDriverNote, type ManualKind } from "@rig/core";
+import { chipDriverPages, datedOn, driverRows, laptopDriverNote, type ManualKind } from "@rig/core";
 import { useActions, useStillPC } from "../state";
 import { AddManual } from "./AddManual";
 import { ManualCard } from "./ManualCard";
@@ -10,10 +10,14 @@ import { HitList, useManualSearch } from "./Search";
 import { useManuals } from "./useManuals";
 import { openManual } from "./viewerState";
 import { manualRows } from "./words";
+import { OpenButton, OpenCard } from "../components/InPlace";
+import { DriverHowTo } from "../pages/devices/DriverHowTo";
 import { Row, Rows } from "../components/Rows";
 import { OpensOutside } from "./ManualOutline";
 import { askAbout } from "../askAbout";
 import { Loading, useArrive } from "../components/Loading";
+import { ReadFailed } from "../reads";
+import { useKept } from "../nav";
 
 const addable: ManualKind[] = ["monitor", "cooler", "case", "psu", "memory", "storage", "other"];
 /** A laptop has no case, cooler or power supply to add; a dock, mouse or charger goes under Other. */
@@ -24,7 +28,7 @@ export const ManualsTab = memo(function ManualsTab() {
   const pc = useStillPC();
   const state = useManuals();
   const arrive = useArrive(state.manuals == null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useKept("manuals.search", "");
   const [adding, setAdding] = useState(false);
   const { hits, error } = useManualSearch(q);
   const none = `No page mentions "${q.trim()}". Try other words, or ask Rig.`;
@@ -51,16 +55,16 @@ export const ManualsTab = memo(function ManualsTab() {
               : <p className="muted">{none}</p>}
           </div>
         )}
-        {state.manuals == null ? <Loading rows={3} shape="manual">Loading manuals…</Loading> : (
+        <ReadFailed read={state.read} what="the manuals" />
+        {state.manuals == null ? !state.loadError && <Loading rows={3} shape="manual">Loading manuals…</Loading> : (
           <>
-            {state.loadError && <p className="callout warn mt-error">{state.loadError}</p>}
             <ul className={`mt-list${arrive ? ` ${arrive}` : ""}`}>
               {rows.map((r) => <ManualCard key={r.target.part} row={r} store={state.store} />)}
               <li className="mn-row mt-add">
                 {adding
                   ? <AddManual kinds={laptop ? laptopAddable : addable} onDone={() => setAdding(false)}
                       intro={laptop ? "A dock, a monitor, a mouse or anything else you use with it. Tell Rig the model and it finds the maker's manual." : "A monitor, a cooler or anything else Windows can't see. Tell Rig the model and it finds the maker's manual."} />
-                  : <button type="button" className="btn ghost sm mt-add-btn" onClick={() => setAdding(true)}>Add a manual<span className="sr-only">, {addHint.toLowerCase()}</span></button>}
+                  : <button type="button" className="btn ghost sm mt-add-btn" onClick={() => setAdding(true)}>Add a manual…<span className="sr-only">, {addHint.toLowerCase()}</span></button>}
                 {!adding && <span className="mt-add-hint" aria-hidden="true">{addHint}</span>}
               </li>
             </ul>
@@ -73,10 +77,11 @@ export const ManualsTab = memo(function ManualsTab() {
   );
 });
 
-/** Each driver and BIOS Rig read, whether there's newer, and where to get it. A laptop leads with its maker's support site. */
+/** Each driver and BIOS Rig read, in the words the part's own page has for it, and how to get a newer one. A laptop leads with its maker's support site. */
 function Drivers() {
   const { ask } = useActions();
   const pc = useStillPC();
+  const [open, setOpen] = useState<string | null>(null);
   const rows = driverRows(pc);
   if (!rows.length) return null;
   const note = laptopDriverNote(pc);
@@ -86,24 +91,27 @@ function Drivers() {
       <Rows>
         {rows.map((r) => {
           const newer = !!r.latest && r.latest !== r.installed;
-          // When it went in, as the part's page says it, and whether Rig knows of anything newer.
-          const note = pc.parts?.[r.id]?.driver?.note;
-          const when = note ? note.replace(/\.$/, "").replace(/^Installed /, "installed ").replace(/^From /, "dated ") : null;
-          const state = r.latest ? (newer ? "" : ", the newest Rig knows of") : r.installed ? ". Rig hasn't checked for a newer one" : "";
+          const chip = /driver$/i.test(r.what), maker = Object.keys(chipDriverPages).find((k) => chipDriverPages[k] === r.link?.href);
+          const released = datedOn(r.note), why = !released && r.note ? r.note.replace(/\.$/, "") : null;
+          const meta = r.basic ? `${r.what}: ${r.installed}${why ? `. ${why}` : ""}`
+            : [`${[r.what, r.installed].filter(Boolean).join(" ")}${chip && r.installed && !why ? ", installed and in use" : ""}`, released && `Released ${released}`, why].filter(Boolean).join(". ");
+          const id = `mt-how-${r.id}`;
           return (
-            <Row key={r.id} name={r.name} title={r.name}
-              meta={`${[r.what, r.installed].filter(Boolean).join(" ")}${when ? `, ${when}` : ""}${state}`}
+            <Row key={r.id} name={r.name} title={r.name} meta={meta}
               tag={newer ? <span className="chip warn">{r.latest} is out</span> : null}
               action={<>
                 {/* Unless Rig already knows a newer one is out, the first question is whether there is one, so that's always offered. */}
                 {r.ask && !newer && <button type="button" className="btn ghost sm" onClick={() => { const part = pc.parts?.[r.id]; ask(r.ask!.question, { fresh: true, ...(part ? { about: [askAbout.part(r.id, part)] } : {}) }); }}>{r.ask.label}</button>}
-                {r.link && <a className="btn ghost sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}<OpensOutside /></a>}
-              </>} />
+                {chip && maker ? <OpenButton id={id} className={r.basic ? "btn primary sm" : "btn ghost sm"} label={`${r.basic ? "How to install it" : "How to update it"}: ${r.name}`} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)}>{r.basic ? "How to install it" : "How to update it"}</OpenButton>
+                  : r.link && <a className="btn ghost sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}<OpensOutside /></a>}
+              </>}
+              card={open === r.id && <OpenCard id={id}><DriverHowTo maker={maker} card={pc.parts?.[r.id]?.detected?.name ?? r.name} version={r.installed?.replace(`${maker} `, "")} released={released} basic={r.basic}
+                back="Rig shows the new version here within about ten minutes." /></OpenCard>} />
           );
         })}
       </Rows>
       {note && <p className="faint mt-note">{note}</p>}
-      <p className="faint mt-note">Rig never installs drivers or BIOS updates by itself.</p>
+      <p className="faint mt-note">Rig doesn't look for newer versions or install drivers and BIOS updates by itself.</p>
     </section>
   );
 }

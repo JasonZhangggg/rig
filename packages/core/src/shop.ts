@@ -441,7 +441,7 @@ export function categoryState(key: ShopCategory, f: HardwareFacts, typedW?: numb
     }
     case "storage": {
       const free = f.board.m2Slots != null ? f.board.m2Slots - f.storage.nvme : undefined;
-      return { key, label, open: true, have: f.storage.drive ?? `${+f.storage.totalTb.toFixed(1)} TB`, room: f.laptop ? "One M.2 slot, so a swap" : free == null ? undefined : free ? `${free} of ${f.board.m2Slots} M.2 slots free` : "Every M.2 slot in use" };
+      return { key, label, open: true, have: f.storage.drive ?? `${+f.storage.totalTb.toFixed(1)} TB, as sold`, room: f.laptop ? "One M.2 slot, so a swap" : free == null ? undefined : free ? `${free} of ${f.board.m2Slots} M.2 slots free` : "Every M.2 slot in use" };
     }
     case "gpu": return !f.gpu ? closed("Built into the processor") : f.laptop ? closed(`${f.gpu.short}, soldered`) : { key, label, open: true, have: f.gpu.short, room: f.gpu.vramGb ? `${f.gpu.vramGb} GB of video memory` : undefined };
     case "cpu": return f.laptop ? closed(`${f.cpu.short}, soldered`) : { key, label, open: true, have: f.cpu.name.replace(/^(AMD|Intel)\s+/i, ""), room: f.cpu.socket && `${f.cpu.socket} socket` };

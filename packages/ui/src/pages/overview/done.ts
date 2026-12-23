@@ -36,6 +36,20 @@ export function markDone(pcId: string, id: string, now = Date.now()) {
   const all = read();
   write({ ...all, [pcId]: { ...all[pcId], [id]: now } });
 }
+/**
+ * Keeps the keyboard where it was once a finding marked done with `button` goes: on the same button of the next one, or
+ * the one before, or else on the first thing left in its section. Only when it went with it.
+ */
+export function stayAfterDone(button: HTMLElement) {
+  const area = button.closest<HTMLElement>("section, [role='dialog']") ?? document.getElementById("main");
+  const all = [...(area?.querySelectorAll<HTMLElement>(`.${button.classList[0]}`) ?? [])], at = all.indexOf(button);
+  const near = [...all.slice(at + 1), ...all.slice(0, at).reverse()];
+  setTimeout(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const to = near.find((b) => b.isConnected) ?? area?.querySelector<HTMLElement>("button:not([disabled]), a[href]") ?? document.getElementById("main");
+    to?.focus({ preventScroll: true });
+  });
+}
 export function undoDone(pcId: string, id: string) {
   const all = read();
   const mine = { ...all[pcId] };

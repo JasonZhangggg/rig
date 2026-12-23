@@ -204,6 +204,9 @@ public static class Program
         return await Serve(pipe, parent, null);
     }
 
+    /// What the app asks for by itself while nobody does anything.
+    static readonly HashSet<string> Regular = new(StringComparer.Ordinal) { "hello", "snapshot", "facts", "fix.read", "inventory", "events", "processes", "storage" };
+
     /// Connects to the Rig app's pipe and answers its calls until the app closes. Started by the app (through Windows'
     /// prompt, or limited) the app's process id is enough; started by the task, `appExe` is the Rig.exe the installer
     /// named, and the app must be that program, running as this account.
@@ -228,6 +231,7 @@ public static class Program
 
         using var hw = new Sensors();
         var rig = new Handler(hw, parent);
+        long worked = Environment.TickCount64;
         var reader = new StreamReader(client, new UTF8Encoding(false));
         var writer = new StreamWriter(client, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
 
@@ -239,24 +243,65 @@ public static class Program
                 if (line == null) break;
                 JsonNode? id = null;
                 JsonObject reply;
+                string called = "";
                 try
                 {
                     var req = JsonNode.Parse(line)!.AsObject();
                     id = req["id"]?.DeepClone();
-                    string method = req["method"]?.GetValue<string>() ?? "";
-                    JsonNode? result = rig.Handle(method, req["params"]);
+                    called = req["method"]?.GetValue<string>() ?? "";
+                    JsonNode? result = rig.Handle(called, req["params"]);
                     reply = new JsonObject { ["id"] = id, ["result"] = result };
                 }
                 catch (Exception e)
                 {
                     reply = new JsonObject { ["id"] = id, ["error"] = new JsonObject { ["message"] = e is RigException ? e.Message : $"Rig's helper hit a problem: {e.Message}" } };
                 }
+                // Only a fresh helper can read a card whose driver was updated while this one ran (Sensors.cs). The app starts it
+                // again on its next call. Never when that would bring up Windows' prompt (only the task starts one without it),
+                // nor within five minutes of anything but the regular readings (a card may be open), nor while a test or a
+                // Windows Update install runs. Its last answer says it's leaving, so the app starts the next one and no call fails.
+                bool regular = Regular.Contains(called);
+                if (!regular) worked = Environment.TickCount64;
+                bool leaving = regular && hw.NeedsFreshStart && appExe != null && Environment.TickCount64 - worked > 300_000 && !PcTest.Busy && !WindowsUpdateStep.Working;
+                if (leaving) reply["leaving"] = true;
                 await writer.WriteLineAsync(reply.ToJsonString(Json.Options));
+                if (leaving) break;
             }
         }
         catch (OperationCanceledException) { }
         catch (IOException) { }
         return 0;
+    }
+
+    /// Waiting for a card to read again after its driver changed: on a PC with one chip, and beside a chip built into the processor.
+    static IEnumerable<string> CardChecks()
+    {
+        static SensorDto T(string chip, double? v) => new($"/{chip}/temperature/0", "gpu", "A chip", "temperature", "GPU Core", v, null, null);
+        var one = new CardTemps();
+        one.Saw([T("gpu-nvidia/0", null)]);
+        one.DriverChanged();
+        if (one.Any || one.Missing) yield return "a card with no reading before its first driver was waited for";
+        one.Saw([T("gpu-nvidia/0", 40)]);
+        one.DriverChanged();
+        if (!one.Missing) yield return "a card that stopped reading after its driver changed wasn't missed";
+        // The old driver out, then the new one in.
+        one.DriverChanged();
+        if (!one.Missing) yield return "a card was forgotten when its driver changed twice";
+        one.Saw([T("gpu-nvidia/0", 41)]);
+        if (one.Missing) yield return "a card that reads again was still missed";
+        var two = new CardTemps();
+        two.Saw([T("gpu-amd/0", 45), T("gpu-nvidia/0", 50)]);
+        two.DriverChanged();
+        two.Saw([T("gpu-amd/0", 45), T("gpu-nvidia/0", null)]);
+        if (!two.Missing) yield return "a processor's own graphics stood in for the card that stopped reading";
+        two.Saw([T("gpu-nvidia/0", 50)]);
+        two.Saw([T("gpu-amd/0", 45), T("gpu-nvidia/0", 0)]);
+        if (two.Missing) yield return "a laptop's card that went back to sleep was missed";
+        var pair = new CardTemps();
+        pair.Saw([T("gpu-amd/0", 45), T("gpu-amd/1", 60)]);
+        pair.DriverChanged();
+        pair.Saw([T("gpu-amd/0", 45)]);
+        if (!pair.Missing) yield return "one of two chips by the same maker stood in for the other";
     }
 
     /// What the self-test holds the read-only log calls to: bounded lists, sane values, nothing older than asked for.
@@ -293,6 +338,13 @@ public static class Program
             yield return "reading the graphics chip from a counter is off";
         if (Processes.GpuPid("pid_1234_luid_0x00000000_0x0000D1B5_phys_0_eng_0_engtype_3D") != 1234 || Processes.GpuPid("pid__x") != -1 || Processes.GpuPid("luid_1_engtype_3D") != -1 || Processes.GpuPid("pid_99999999999_x") != -1)
             yield return "reading the process id from a graphics counter is off";
+        // A graphics driver put in while Rig is open counts once, and only once Windows has finished writing it.
+        var looks = new Queue<string?>(["a", "a", "b", null, "c", "c", "c", "a", "a"]);
+        foreach (string problem in CardChecks()) yield return problem;
+        var driverWatch = new GraphicsWatch(looks.Dequeue);
+        string changes = string.Concat(Enumerable.Range(0, 9).Select(_ => driverWatch.Changed() ? "1" : "0"));
+        if (changes != "000001001" || driverWatch.Known != "a") yield return $"a graphics driver change was noticed as {changes}";
+        if (GraphicsWatch.Drivers() is string drivers && drivers != GraphicsWatch.Drivers()) yield return "the graphics drivers read differently twice in a row";
         if (EventLogs.Clean("a\r\n  b\tc", 4) != "a b ") yield return "event message clean-up is off";
         if (EventLogs.Queries(DateTime.UnixEpoch).Count() != 7) yield return "event queries are off";
         foreach (var p in RecorderChecks()) yield return p;

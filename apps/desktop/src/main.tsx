@@ -48,7 +48,8 @@ function start() {
     const recorder = inTauri && link === tauriLink ? tauriRecorder : null;
     const client = new LocalClient(link, inTauri ? tauriStore : new MemoryStore(), cloud, inTauri ? { notify: notifyRecording, notifyWatch, recorder, log, ai: ai.ai, ...(link === tauriLink ? { approveStep } : {}) } : { log, ai: ai.ai });
     root.render(<RigApp client={client} host={inTauri ? { autostart: tauriAutostart, server: api, openLogs, updates: tauriUpdates, thisPC: () => client.id, closing: closeGuard(), ai, makerSite: tauriMakerSite, ...(recorder ? { recorder } : {}) } : { ai }} />);
-    if (inTauri) { quietWhenHidden(client); client.start().then(() => notifyAlerts(client), () => {}); }
+    // Alerts notify from the first start that works: one that failed is tried again from the screen.
+    if (inTauri) { quietWhenHidden(client); void client.whenReady().then(() => notifyAlerts(client)); client.start().catch(() => {}); }
   }).catch((e: unknown) => {
     // Trying again starts the helper afresh, with the Windows prompt again, so there's no need to quit Rig first.
     root.render(

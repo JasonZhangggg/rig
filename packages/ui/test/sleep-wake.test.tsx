@@ -66,12 +66,14 @@ describe("Sleep and wake", () => {
     expect(card.getAllByText("Yes").length).toBeGreaterThan(0);
     await apply(card);
     await waitFor(async () => expect((await client.changes("demo-atlas"))[0].title).toBe("Stopped Intel(R) Ethernet Controller I225-V waking the PC"));
-    // The tab reads again: the card stays, and the device has left the list.
-    await waitFor(() => expect(list.queryByText("Intel(R) Ethernet Controller I225-V")).toBeNull());
-    // Once it ran, the card shows what happened, with its Undo.
-    const done = within(await screen.findByRole("region", { name: "Stop Intel(R) Ethernet Controller I225-V waking the PC" }));
+    // The tab reads again, and the device no longer wakes the PC. Its row stays while its card is open, and once it ran
+    // the card shows what happened, with its Undo.
+    const done = within(await within(first).findByRole("region", { name: "Stop Intel(R) Ethernet Controller I225-V waking the PC" }));
     fireEvent.click(await done.findByRole("button", { name: /^Undo/ }, { timeout: 4000 }));
-    await waitFor(() => expect(list.getByText("Intel(R) Ethernet Controller I225-V")).toBeTruthy(), { timeout: 4000 });
+    await waitFor(async () => expect((await client.changes("demo-atlas"))[0].status).toBe("undone"), { timeout: 4000 });
+    fireEvent.click(within(first).getByRole("button", { name: "Close" }));
+    // Undone, so it's still on the list once the card is closed.
+    await waitFor(() => expect(list.getByText("Intel(R) Ethernet Controller I225-V")).toBeTruthy());
   }, 20_000);
 
   it("has Windows ignore the launcher that keeps it awake, and says so under the list", async () => {
@@ -89,6 +91,8 @@ describe("Sleep and wake", () => {
     expect(card.getByText(/may stop once the PC sleeps\. Undo lets it keep the PC awake again\./)).toBeTruthy();
     await apply(card);
     expect(await s.findByText("Windows ignores PlayHubLauncher.exe when it asks to keep the PC awake. Undo that from Changes.", {}, { timeout: 4000 })).toBeTruthy();
+    // Its row stays with the card until that's closed, then the list is what Windows says now.
+    fireEvent.click(within(rows[1]).getByRole("button", { name: "Close" }));
     expect(within(s.getByRole("list", { name: "Stopping sleep now" })).getAllByRole("listitem")).toHaveLength(1);
     expect((await client.changes("demo-atlas"))[0].tier).toBe(2);
   }, 20_000);

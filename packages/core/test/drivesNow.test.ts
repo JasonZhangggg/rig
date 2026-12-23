@@ -49,7 +49,7 @@ describe("drivesNow, honest about what it can't know", () => {
 
   it("doesn't call a PCIe 5.0 drive slow in a slot that only runs PCIe 4.0", () => {
     const [d] = drivesNow([drive({ model: "Crucial T705 2TB", system: true, link: { lanes: 4, maxLanes: 4, gen: 4, maxGen: 5 } })], gen4);
-    expect(d.link).toEqual({ text: "PCIe 4.0 x4" });
+    expect(d.link).toEqual({ text: "PCIe 4.0 x4", top: true });
   });
 
   it("names both the generation and the lanes when it's short of both, and gives no figure for how much slower", () => {

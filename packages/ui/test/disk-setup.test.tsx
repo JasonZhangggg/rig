@@ -42,7 +42,7 @@ describe("Setting up a new drive", () => {
     expect(within(group).getByText("New drive, not set up yet")).toBeTruthy();
     expect(within(group).getByRole("img", { name: "932 GB, not set up" })).toBeTruthy();
     expect(within(group).getByText(/has no drive letter, so File Explorer doesn't show it/)).toBeTruthy();
-    const go = within(group).getByRole("button", { name: "Set up this drive" });
+    const go = within(group).getByRole("button", { name: "Set up this drive…" });
     expect(go.className).toBe("btn primary sm");
     // No space bar, no room in games and no What's on it: there's nothing on it yet.
     expect(row.queryByRole("button", { name: "What's on it" })).toBeNull();
@@ -57,7 +57,7 @@ describe("Setting up a new drive", () => {
   it("takes the letter, name and file system first, with the drive as File Explorer will show it", async () => {
     await openStorage();
     const { group } = await newDrive();
-    fireEvent.click(within(group).getByRole("button", { name: "Set up this drive" }));
+    fireEvent.click(within(group).getByRole("button", { name: "Set up this drive…" }));
     const dialog = within(await screen.findByRole("dialog", { name: /^Set up Samsung/ }));
     const letter = dialog.getByLabelText("Drive letter") as HTMLSelectElement;
     // C: and D: are in use on Atlas, so E: is first.
@@ -86,7 +86,7 @@ describe("Setting up a new drive", () => {
   it("shows Rig's red card for those choices, with what it checked, and sets the drive up once approved", async () => {
     const client = await openStorage();
     const { group } = await newDrive();
-    fireEvent.click(within(group).getByRole("button", { name: "Set up this drive" }));
+    fireEvent.click(within(group).getByRole("button", { name: "Set up this drive…" }));
     const dialogEl = await screen.findByRole("dialog", { name: /^Set up Samsung/ });
     const dialog = within(dialogEl);
     fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Games" } });
@@ -132,7 +132,7 @@ describe("Setting up a new drive", () => {
   it("goes back to the choices from the card, and the card follows them", async () => {
     await openStorage();
     const { group } = await newDrive();
-    fireEvent.click(within(group).getByRole("button", { name: "Set up this drive" }));
+    fireEvent.click(within(group).getByRole("button", { name: "Set up this drive…" }));
     const dialog = within(await screen.findByRole("dialog", { name: /^Set up Samsung/ }));
     fireEvent.click(dialog.getByRole("button", { name: "Review" }));
     await dialog.findByRole("region", { name: "Sets up Disk 2 as a new drive" });
@@ -151,6 +151,6 @@ describe("Setting up a new drive", () => {
     await openStorage(client);
     const { group } = await newDrive();
     expect(within(group).getByText("Set it up in the Rig app on Atlas.")).toBeTruthy();
-    expect(within(group).queryByRole("button", { name: "Set up this drive" })).toBeNull();
+    expect(within(group).queryByRole("button", { name: "Set up this drive…" })).toBeNull();
   }, 20_000);
 });

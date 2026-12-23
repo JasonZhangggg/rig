@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
-import { graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView } from "@rig/core";
+import { batteryWord, graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView, pausedLabel } from "@rig/core";
 import { useApp, useTemp } from "../../state";
+import { lastOnly } from "../../heatWords";
 import { useTip, type TipContent } from "../../components/Tip";
 import { shortType } from "../shared";
 import { isPlaceholderName } from "../partNames";
@@ -23,7 +24,6 @@ const PLAIN: Record<string, { label: string }> = {
 };
 
 /** What a battery is doing, in a word or two. */
-export const batteryWord: Record<NonNullable<BatteryView["state"]>, string> = { discharging: "On battery", charging: "Charging", plugged: "Plugged in" };
 
 /** A model without the chip maker's brand words, which the kind of part already says: "RTX 4070 SUPER", "Ryzen 7 7800X3D". */
 const shortModel = (name: string) => name.replace(/\((R|TM)\)/gi, "").replace(/^(NVIDIA|AMD|Intel)\s+/i, "").replace(/^GeForce\s+/i, "").replace(/\s+/g, " ").trim();
@@ -49,21 +49,35 @@ function useFormat() {
   return { said, parts, range };
 }
 
+/** What a usual band covers, in words, from the view's usualWhen. A battery's is always the whole week's. */
+export const usualName = (when: PartsView["usualWhen"], id?: string) => (when === "any" || id === "battery" ? "Its usual this week" : when === "busy" ? "Its usual when busy" : "Its usual while you play");
+
+/** A limit's name and figure for a track's card: a hard drive wears past its own, and one Rig only guessed is "about". */
+export const limitRow = (r: Pick<PartRow, "limitKind" | "limitGuess">, value: string) => ({ name: r.limitKind === "wears" ? "Wears faster past" : "Slows down at", value: r.limitGuess ? `about ${value}` : value });
+
 /** A laptop's graphics chip switched off to save power: no reading now, but nothing wrong. */
 export const ASLEEP = "Asleep to save power";
 
-/** How the part is doing now, in a word or two, and rust only when it needs a look. */
-function stateOf(r: PartRow, asleep: boolean, battery?: BatteryView): { text: string; look?: boolean } {
+/**
+ * A reading against its limit and its usual, in a word or two, and rust only when it needs a look. With `last` it's the
+ * last reading before they paused or the PC went off, so it says how it was, and nothing needs a look for it.
+ */
+export function readingWords(state: Exclude<PartRow["state"], "unread">, unit: PartRow["unit"], last: boolean): { text: string; look?: boolean } {
+  const was = (text: string) => (last ? `Was ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text);
+  switch (state) {
+    case "slowing": return { text: was("Slowing itself down"), look: !last };
+    case "hot": return { text: was("Running hot"), look: !last };
+    case "design": return { text: was("At its limit, as built") };
+    case "above": return { text: was(unit === "percent" ? "Fuller than usual" : unit === "rpm" ? "Faster than usual" : "Warmer than usual") };
+    default: return { text: was("Calm") };
+  }
+}
+
+/** How the part is doing now. */
+function stateOf(r: PartRow, asleep: boolean, last: boolean, battery?: BatteryView): { text: string; look?: boolean } {
   if (asleep) return { text: ASLEEP };
   if (r.id === "battery" && r.state !== "unread") return { text: battery?.state ? batteryWord[battery.state] : "Charge left" };
-  switch (r.state) {
-    case "unread": return { text: "Rig can't read it" };
-    case "slowing": return { text: "Slowing itself down", look: true };
-    case "hot": return { text: "Running hot", look: true };
-    case "design": return { text: "At its limit, as built" };
-    case "above": return { text: r.unit === "percent" ? "Fuller than usual" : r.unit === "rpm" ? "Faster than usual" : "Warmer than usual" };
-    default: return { text: "Calm" };
-  }
+  return r.state === "unread" ? { text: "Rig can't read it" } : readingWords(r.state, r.unit, last);
 }
 
 /** What the week says about the part: its highest, in rust only when that came close to where it slows down. */
@@ -87,7 +101,7 @@ function weekOf(r: PartRow, learning: boolean, said: (r: PartRow, v: number) => 
 const steady = (r: PartRow) => r.usual != null && r.now != null && r.usual.lo === r.usual.hi && Math.round(r.usual.hi) === Math.round(r.now);
 
 /** The sentence over the list: how the PC is now, then what the week held. */
-function headline(view: PartsView, name: string, online: boolean, laptop: boolean) {
+function headline(view: PartsView, name: string, online: boolean, laptop: boolean, paused: string | null) {
   const label = (r: PartRow) => PLAIN[r.id]?.label.toLowerCase() ?? r.id;
   const slowing = view.rows.filter((r) => r.state === "slowing"), hot = view.rows.filter((r) => r.state === "hot" || r.state === "slowing");
   const above = view.rows.filter((r) => r.state === "above");
@@ -96,12 +110,13 @@ function headline(view: PartsView, name: string, online: boolean, laptop: boolea
   const doing = view.busyNow == null ? null : view.busyNow ? "working hard" : "resting";
   let title: string;
   if (!online) title = `${name} is offline, so these are its last readings`;
+  else if (paused) title = `${paused}, so these are ${name}'s last ones`;
   else if (hot.length) title = `Right now the ${and(hot.map(label))} ${hot.length > 1 ? "are" : "is"} ${slowing.length === hot.length ? "slowing down to stay safe" : "running hot"}`;
   // Only a processor runs at its limit by design, so there's one at most.
   else if (design.length && !above.length) title = `Right now ${name} is ${doing ?? "on"}, and the ${label(design[0])} is at its limit, as built`;
-  else if (above.length) title = `Right now ${name} is ${doing ?? "on"}, and the ${and(above.map(label))} ${above.length > 1 ? "are" : "is"} above usual`;
+  else if (above.length) title = `Right now ${name} is ${doing ?? "on"}, and the ${and(above.map(label))} ${above.length > 1 || above[0].id === "fans" ? "are" : "is"} above usual`;
   else title = doing ? `Right now ${name} is ${doing}, and every part is calm` : `Right now every part of ${name} is calm`;
-  const now = !online ? "" : view.busyNow === false ? "Nothing heavy is running." : view.busyNow ? "A game or something heavy is running." : "";
+  const now = !online || paused ? "" : view.busyNow === false ? "Nothing heavy is running." : view.busyNow ? "A game or something heavy is running." : "";
   let week: { text: string; look?: boolean };
   if (!view.usualWhen) week = { text: `Rig learns each part's usual from a few days of using ${laptop ? "the laptop" : name}.` };
   else if (ranHot.length === 1) {
@@ -128,14 +143,14 @@ const dayWord = (t: number) => (new Date(t).toDateString() === new Date().toDate
 /** Whether an element took focus from the keyboard, not a press, as the browser judges it for its focus ring. */
 const byKeys = (el: Element) => { try { return el.matches(":focus-visible"); } catch { return false; } };
 
-function trackTip(r: PartRow, label: string, { said, range }: ReturnType<typeof useFormat>): TipContent | null {
+function trackTip(r: PartRow, label: string, last: boolean, { said, range }: ReturnType<typeof useFormat>): TipContent | null {
   const mark = r.id === "battery" ? r.low && { name: "Lowest this week", value: r.low.value, at: r.low.at, game: null } : r.high && { name: "Highest this week", ...r.high };
   const rows = [
     // The reading now and its usual lead, as the row's dot and band do; the week's extreme and the limit follow.
-    ...(r.now != null ? [{ name: "Now", value: said(r, r.now) }] : []),
+    ...(r.now != null ? [{ name: last ? "Last" : "Now", value: said(r, r.now) }] : []),
     ...(r.usual ? [{ name: "Usual", value: range(r, r.usual.lo, r.usual.hi) }] : []),
     ...(mark ? [{ name: mark.name, value: said(r, mark.value), color: r.id === "battery" ? undefined : r.ranHot ? "var(--hot-text)" : "var(--s-mark-a)" }] : []),
-    ...(r.limit != null && r.limit < r.scale.max ? [{ name: "Slows down at", value: said(r, r.limit) }] : []),
+    ...(r.limit != null && r.limit < r.scale.max ? [limitRow(r, said(r, r.limit))] : []),
   ];
   if (!rows.length) return null;
   return { title: label, rows, note: mark ? `${dayWord(mark.at)}${mark.game ? `, in ${mark.game}` : ""}` : undefined };
@@ -162,14 +177,16 @@ function Now({ r, parts }: { r: PartRow; parts: (r: PartRow, v: number) => [stri
 }
 
 /** Home's PC widget as a calm list: one row per part, with its reading now against its own usual and its limit. */
-export function PartByPart({ points, names, box }: { points: HistoryPoint[] | null; names: boolean; box: TileBox }) {
+/** `points` is null while the week is read, and when it couldn't be (`unread`). */
+export function PartByPart({ points, unread: noWeek, names, box }: { points: HistoryPoint[] | null; unread?: boolean; names: boolean; box: TileBox }) {
   const { pc, set, go, ask } = useApp();
   const fmt = useFormat();
   const t = useTip();
   const view = partByPart(pc, points ?? []);
   const loading = points == null;
   const laptop = pc.kind === "laptop";
-  const head = headline(view, pc.name, pc.online, laptop);
+  const paused = pausedLabel(pc), last = lastOnly(pc);
+  const head = headline(view, pc.name, pc.online, laptop, paused);
   // Parts with nothing to read (and not just asleep) don't take a row each: they close the list in one quiet line.
   const blind = (r: PartRow) => r.state === "unread" && !pc.parts?.[r.id]?.asleep;
   const rows = view.rows.filter((r) => !blind(r));
@@ -178,17 +195,16 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
   const [list, fits] = useFit<HTMLUListElement>(rows.length, { on: box.cols > 1, reserve: 36, watch: `${names}${loading}` });
   const rest = rows.length - fits;
   const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
-  const usualWord = view.usualWhen === "any" ? "Its usual this week" : view.usualWhen === "busy" ? "Its usual when busy" : "Its usual while you play";
   return (
     <section className="f-pbp" aria-labelledby="f-pbp-title">
       <div className="pbp-head">
         <div className="pbp-top">
-          <div className="f-kicker">{pc.name}, part by part{pc.online && !loading && <span className="pbp-live"><i aria-hidden="true" />Live</span>}</div>
+          <div className="f-kicker">{pc.name}, part by part{pc.online && !paused && !loading && <span className="pbp-live"><i aria-hidden="true" />Live</span>}</div>
           <button type="button" className="f-link" onClick={() => ask(`What's normal for each part of ${pc.name}, and how close does it get to its limits?`)}>What's normal?<Go /></button>
         </div>
         <div className="pbp-says">
           <h2 id="f-pbp-title">{head.title}</h2><span aria-hidden="true">. </span>
-          <p>{head.now && <>{head.now} </>}{!loading && <span className={head.week.look ? "look" : undefined}>{head.week.text}</span>}</p>
+          <p>{head.now && <>{head.now} </>}{noWeek ? <span>Rig couldn't read its week just now.</span> : !loading && <span className={head.week.look ? "look" : undefined}>{head.week.text}</span>}</p>
         </div>
       </div>
       <ul className="pbp-list" ref={list} aria-label="Parts">
@@ -198,8 +214,8 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
           const model = names && !isPlaceholderName(p.name) ? shortModel(p.model ?? p.name) : null;
           // Asleep, the part keeps its week: the usual band and highest from when it last worked.
           const asleep = r.now == null && !!p.asleep;
-          const state = stateOf(r, asleep, pc.battery), week = loading && (r.state !== "unread" || asleep) ? null : weekOf(r, !view.usualWhen, fmt.said, asleep);
-          const tip = loading ? null : trackTip(r, r.id === "gpu" ? graphicsWord(pc.kind) : plain.label, fmt);
+          const state = stateOf(r, asleep, last, pc.battery), week = loading && (r.state !== "unread" || asleep) ? null : weekOf(r, !view.usualWhen, fmt.said, asleep);
+          const tip = loading ? null : trackTip(r, r.id === "gpu" ? graphicsWord(pc.kind) : plain.label, last, fmt);
           return (
             <li key={r.id}>
               {/* A row reached by the keyboard shows its track's card too, so the usual and the limit aren't for the pointer only. */}
@@ -218,7 +234,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
                 </span>
                 {/* The first row names its dot and band, once, so the list needs no key at its foot. */}
                 {i === 0 && r.now != null && (
-                  <span className="pbp-label" aria-hidden="true"><span><i className="k-now" />Now</span>{r.usual && view.usualWhen && <span><i className="k-band" />{usualWord}</span>}</span>
+                  <span className="pbp-label" aria-hidden="true"><span><i className="k-now" />{last ? "Last" : "Now"}</span>{r.usual && view.usualWhen && <span><i className="k-band" />{usualName(view.usualWhen, r.id)}</span>}</span>
                 )}
                 <span className="pbp-state">
                   <b className={state.look ? "look" : undefined}>{state.text}</b>

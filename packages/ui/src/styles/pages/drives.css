@@ -14,7 +14,7 @@
 .sm-main { display: grid; gap: 12px; min-width: 0; }
 .sm-facts { margin-top: -9px; border-top: 0; }
 .sm-facts .fact:last-child { border-bottom: 0; }
-@media (max-width: 900px) { .sm-drive { grid-template-columns: minmax(0, 1fr); } }
+@container page (max-width: 589px) { .sm-drive { grid-template-columns: minmax(0, 1fr); } }
 
 .sm-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .sm-title h3 { margin: 0; font: var(--t-title); overflow-wrap: anywhere; }
@@ -108,7 +108,7 @@
 .dc-card .cc-glance dt { margin: 0; }
 .dc-card :is(.cc-touch, .cc-edit) { grid-template-columns: minmax(0, 1fr); }
 .dc-card .cc-values { grid-column: 1; }
-@media (max-width: 560px) { .dc-card .cc-glance > div { grid-template-columns: minmax(0, 1fr); } }
+@container page (max-width: 528px) { .dc-card .cc-glance > div { grid-template-columns: minmax(0, 1fr); } }
 .dc-own { display: grid; gap: 6px; font-size: 13px; }
 
 
@@ -171,7 +171,7 @@
 .mr-pick select { min-height: 30px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--surface); color: var(--text); font: inherit; }
 .mr-act { justify-self: end; }
 .mr-open { display: grid; gap: 12px; padding: 2px 0 14px; }
-@media (max-width: 760px) {
+@container page (max-width: 600px) {
   .mr-line { grid-template-columns: minmax(0, 1fr) auto; }
   .mr-size { grid-column: 1 / -1; grid-row: 2; }
   .mr-to { grid-row: 3; }
@@ -223,7 +223,7 @@
 .ds-fs-text { display: grid; gap: 3px; font-size: 13px; line-height: 1.4; }
 .ds-fs-text b { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
 .ds-fs-text .chip { font-weight: 400; }
-@media (max-width: 560px) { .ds-fields, .ds-fs { grid-template-columns: minmax(0, 1fr); } }
+@container page (max-width: 528px) { .ds-fields, .ds-fs { grid-template-columns: minmax(0, 1fr); } }
 .ds-tile { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r); background: var(--surface-2); }
 .ds-tile-icon { flex: none; color: var(--text-2); }
 .ds-tile-text { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
@@ -342,7 +342,6 @@
 .cl-cards .step-card { margin: 0; }
 .cl-own { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .cl-own-head { margin: 0; font-size: 13px; color: var(--text-2); }
-.cl-done { justify-self: start; }
 .cl-sub { margin: 14px 0 0; color: var(--text-3); font: var(--t-cap); }
 
 /* Biggest on this drive: the drive's chips and the way back up, a map of what fills the folder (each block sized to what
@@ -379,7 +378,7 @@
 .bg-size .cl-bar i { background: color-mix(in srgb, var(--data) 55%, var(--surface)); }
 .bg-gb { min-width: 4.5em; text-align: right; font-weight: 500; }
 .bg-go { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 6px 0 2px; font-size: 13px; }
-@media (max-width: 760px) { .bg-row { grid-template-columns: 22px minmax(0, 1fr) auto; } .bg-size .cl-bar { display: none; } }
+@container page (max-width: 600px) { .bg-row { grid-template-columns: 22px minmax(0, 1fr) auto; } .bg-size .cl-bar { display: none; } }
 
 /* Duplicates: each set as the file's name, its size and how many copies, then each copy's folder with Keep on the newest. */
 .dp { display: grid; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }

@@ -14,13 +14,14 @@
 .ck-tile[data-tone="ok"] { box-shadow: inset 3px 0 0 var(--good-mark); }
 .ck-tile[data-tone="look"] { box-shadow: inset 3px 0 0 var(--look); }
 .ck-tile[data-tone="bad"] { box-shadow: inset 3px 0 0 var(--red); }
+span.ck-tile { cursor: default; }
 .ck-tile[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 7%, var(--card-well)); outline: 1.5px solid var(--text-3); outline-offset: -1.5px; }
 .ck-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ck-tile .ck-tone { grid-row: 1; }
 .ck-tile-label { color: var(--text-3); font-size: 12px; font-weight: 500; }
 .ck-tile-value { grid-column: 2; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 @media (hover: hover) and (pointer: fine) {
-  .ck-tile:hover { background: color-mix(in srgb, var(--text) 4%, var(--card-well)); }
+  button.ck-tile:hover { background: color-mix(in srgb, var(--text) 4%, var(--card-well)); }
 }
 
 .ck-tone { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
@@ -41,6 +42,11 @@
 .ck-item + .ck-item { border-top: 1px solid var(--hair); }
 .ck-item > .ck-tone { margin-top: 6px; }
 .ck-item > .chip { align-self: center; }
+@container page (max-width: 528px) {
+  /* A long verdict goes under what it's about, in full. */
+  .ck-item { grid-template-columns: 10px minmax(0, 1fr); }
+  .ck-item > .chip { grid-column: 2; justify-self: start; white-space: normal; }
+}
 .ck-main { display: grid; gap: 2px; min-width: 0; }
 .ck-main b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .ck-sub { color: var(--text-2); font-size: 13px; }
@@ -59,6 +65,7 @@
 
 /* ---------- Likely cause of a blue screen (Logs) ---------- */
 .cz { display: grid; gap: 4px; margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--card-well); box-shadow: inset 3px 0 0 var(--look); }
+.cz.is-reading { min-height: 69px; box-sizing: border-box; box-shadow: inset 3px 0 0 var(--line-strong); }
 .cz.is-windows { box-shadow: inset 3px 0 0 var(--line-strong); }
 .cz-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font-size: 13px; }
 .cz-head span:first-child { color: var(--text-3); font-size: 12px; font-weight: 500; }

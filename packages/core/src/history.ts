@@ -44,12 +44,24 @@ export const GAME_GPU_LOAD = 10;
 /** Whether a window named as a game is one: not one of Windows' own screens, and the card worked while it was in front (when Rig could read the card). */
 const played = (game: string | null | undefined, gpu: number | null | undefined) => !!gameOf({ game }) && (gpu == null || gpu >= GAME_GPU_LOAD);
 
+/** The game being played in this reading: a real game in front, with the card at work on it (when Rig could read the card). */
+export const gameInFront = (s: Snapshot | null | undefined, chip?: string): string | null =>
+  s && played(s.game, gpuLoad(s, chip)?.value) ? gameOf(s) : null;
+
 /**
  * A history window as play. One recorded with a Windows screen, or a full-screen window that left the graphics card
  * idle, as its game names no game and counts as busy only when the processor or graphics card averaged above 70%.
  */
 export function asPlayed(p: HistoryPoint): HistoryPoint {
   return p.game && !played(p.game, p.gpuLoad) ? { ...p, game: null, busy: (p.cpuLoad ?? 0) > 70 || (p.gpuLoad ?? 0) > 70 } : p;
+}
+
+/**
+ * The history with only what belongs to the PC's parts as they are: the drive's temperature is left out of points
+ * recorded when another drive was the PC's drive, so its usual and its week are never another drive's.
+ */
+export function ownHistory(points: HistoryPoint[], driveFrom: number | undefined): HistoryPoint[] {
+  return driveFrom && points.some((p) => p.t < driveFrom && p.drive != null) ? points.map((p) => (p.t < driveFrom ? { ...p, drive: null } : p)) : points;
 }
 
 /**

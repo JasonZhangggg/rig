@@ -56,7 +56,7 @@ export function MemoryTest() {
       )}
       <div className="detail-actions">
         {canTest
-          ? <button type="button" className={lead ? "btn primary sm" : "btn sm"} aria-haspopup="dialog" onClick={() => { setMade(false); setOpen(true); }}>{failed ? "Test again" : "Test memory"}</button>
+          ? <button type="button" className={lead ? "btn primary sm" : "btn sm"} aria-haspopup="dialog" onClick={() => { setMade(false); setOpen(true); }}>{failed ? "Test again…" : "Test memory…"}</button>
           : <span className="faint">Testing memory works from the Rig app on {pc.name}.</span>}
       </div>
       {open && (

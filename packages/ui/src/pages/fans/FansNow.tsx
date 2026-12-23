@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { coolerLine, fanCurve, fansNow, ignoresDuty, type FanCurve } from "@rig/core";
-import { useApp, useHistory, useTemp } from "../../state";
+import { lastOnly } from "../../heatWords";
+import { useHistory } from "../../reads";
+import { useApp, useTemp } from "../../state";
 import { useBoardShape } from "../board/boardStage";
 
 const rpm = (n: number) => `${n.toLocaleString("en-US")} rpm`;
@@ -26,7 +28,7 @@ export function FansNow() {
   // A fan running fast while set low isn't following the board: a pump, or a header that gives it full power.
   const fixed = fans.filter((f) => f !== pump && !f.card && ignoresDuty(f, pc.kind === "laptop" ? "laptop" : "tower"));
   return (
-    <section className="fan-now" aria-label="Fans now">
+    <section className="fan-now" aria-label={lastOnly(pc) ? "Fans at the last reading" : "Fans now"}>
       <ul className="bu-items fan-list" aria-label="Fans">
         {fans.map((f, i) => (
           <li key={`${f.label}-${i}`} className={f.rpm === 0 ? "is-off" : undefined}>

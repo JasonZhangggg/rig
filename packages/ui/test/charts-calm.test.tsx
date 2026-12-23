@@ -92,7 +92,7 @@ const DAY = 86_400_000;
 /** A graphics card's week, Wednesday at 90° against a limit of 88°. */
 const temps = (peaks = [78, 78, 78, 50, 74, 90, 51]): WeekTemps => ({
   subject: "gpu",
-  days: peaks.map((peak, i): DayTemps => ({ day: Date.UTC(2026, 11, 4) + i * DAY, idle: 46, typical: Math.min(peak, 69), peak })),
+  days: peaks.map((peak, i): DayTemps => ({ day: Date.UTC(2026, 11, 4) + i * DAY, idle: 46, typical: Math.min(peak, 69), peak, hot: peak >= 84 })),
   peak: Math.max(...peaks),
 });
 const tempsCard = (style: "rows" | "caps" | "big", peaks?: number[]) =>
@@ -127,7 +127,7 @@ describe("Temperatures this week", () => {
   });
 
   it("leaves each evening's hours to its bar's length and its card in Day by day", () => {
-    const c = render(<DayByDay temps={temps()} evenings={weekEvenings(evenings, ctx)} name="Atlas" />).container;
+    const c = render(<DayByDay temps={temps()} week={weekEvenings(evenings, ctx, 6)} name="Atlas" />).container;
     const sun = [...c.querySelectorAll<HTMLElement>(".dd-day")].find((d) => d.textContent!.includes("Counter-Strike 2"))!;
     const seen = [...sun.querySelectorAll<HTMLElement>(":scope > :not(.sr-only)")].map((e) => e.textContent).join(" ");
     expect(seen).toBe("Sun Counter-Strike 2 78°");

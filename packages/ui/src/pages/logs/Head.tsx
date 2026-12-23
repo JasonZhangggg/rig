@@ -25,7 +25,7 @@ export function LogsHead({ right }: { right?: ReactNode }) {
         <div><h1>Logs</h1></div>
         <span className="lg-head-acts">
           {right}
-          <button type="button" className="btn sm ghost lg-share" onClick={() => set({ shareReport: true })}>Share a report</button>
+          <button type="button" className="btn sm ghost lg-share" onClick={() => set({ shareReport: true })}>Share a report…</button>
         </span>
       </div>
       <div className="lg-views-row">

@@ -26,6 +26,7 @@
 @media (hover: hover) and (pointer: fine) { .row-acts .btn:not(.primary, :disabled):hover { background: var(--surface-2); } }
 .row-more { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 10px; }
 .row.has-time .row-more { padding-left: 92px; }
+.row-card { grid-column: 1 / -1; padding-top: 10px; }
 .row-more[hidden] { display: none; }
 /* Details opens to its height and closes back where the browser can size to auto, and at once where it can't. The
    closed rows leave the page and the accessibility tree at once (hidden); only the picture eases shut. */
@@ -54,14 +55,14 @@
 .rows.timeline > .row::before { transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out); }
 .rows.timeline > .row .row-title { transition: color 160ms var(--ease-out); }
 
-@media (max-width: 860px) {
+@container page (max-width: 549px) {
   .row { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
   .row-acts { margin-left: 0; }
   .row-acts:has(> .btn:not(.primary):first-child) { margin-left: calc(-1 * var(--hang)); }
   .row-acts:has(> .btn:not(.primary):last-child) { margin-right: 0; }
   .row.has-time .row-more { padding-left: 0; }
 }
-@media (max-width: 560px) {
+@container page (max-width: 528px) {
   .row-main { flex-wrap: wrap; row-gap: 2px; }
   .row-time { width: 100%; padding: 0; }
 }

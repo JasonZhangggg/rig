@@ -8,6 +8,7 @@ import type { HistoryPoint, Issue, PC, Route } from "./model";
 import type { ProcessUse } from "./recordings";
 import { findApp, type RunningApp } from "./running";
 import { graphicsWord, machineWord } from "./machineWord";
+import { pausedLabel } from "./seen";
 import { ignoresDuty } from "./fanRole";
 import { fanCurve } from "./fansNow";
 import { limitText } from "./limits";
@@ -158,10 +159,11 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
   const parts = pc.parts ?? {};
   const cpu = parts.cpu, gpu = parts.gpu, ram = parts.ram;
   const laptop = pc.kind === "laptop";
+  const paused = pausedLabel(pc, now);
   const word = machineWord(pc.kind);
   const issues = pc.issues ?? [];
   const issue = (...ids: string[]) => issues.find((i) => ids.includes(i.id));
-  const issueStep = (i: Issue): SlowLoudStep => ({ kind: "issue", label: i.fix ? "Review change" : i.action, issue: i });
+  const issueStep = (i: Issue): SlowLoudStep => ({ kind: "issue", label: i.fix ? "Review" : i.action, issue: i });
 
   const apps = processes ?? [];
   const byCpu = [...apps].sort((a, b) => b.cpu - a.cpu);
@@ -252,7 +254,7 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
       id: "gpu-limit", score: 78, noisy: true,
       title: `Graphics card is at ${limitText(gpuLim, "gpu", gpu?.limitGuess)}`,
       evidence: `${r(gpuT)}°C${gpuLoad != null ? ` at ${pctOf(gpuLoad)} busy` : ""}`,
-      why: `At its limit it gives up some speed to stay safe, which is called throttling, and its fans run flat out. ${laptop ? "Dust in the fans or blocked vents is the usual cause." : "Dust on the card and the case's filters is the usual cause."}`,
+      why: `${gpu?.limitGuess ? "Around here cards like it usually give" : "At its limit it gives"} up some speed to stay safe, which is called throttling, and its fans run flat out. ${laptop ? "Dust in the fans or blocked vents is the usual cause." : "Dust on the card and the case's filters is the usual cause."}`,
       step: found ? issueStep(found) : { kind: "ask", label: "Ask what to do", ask: `My graphics card is at ${r(gpuT)}°C. What should I do?` },
     });
   }
@@ -343,7 +345,7 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
       title: "Power saver is holding the processor back",
       evidence: `Windows' power plan is ${plan.name}`,
       why: "It keeps the processor's speed down to save power. Balanced lets it speed up when there's work to do.",
-      step: balanced ? { kind: "fix", label: "Review change", fix: [{ kind: "power.plan", guid: balanced.guid }], why: "Power saver keeps the processor's speed down." } : { kind: "ask", label: "Ask about it", ask: `${pc.name} uses the ${plan.name} power plan. Should I change it?` },
+      step: balanced ? { kind: "fix", label: "Review", fix: [{ kind: "power.plan", guid: balanced.guid }], why: "Power saver keeps the processor's speed down." } : { kind: "ask", label: "Ask about it", ask: `${pc.name} uses the ${plan.name} power plan. Should I change it?` },
     });
   }
 
@@ -359,7 +361,7 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
         title: `On battery, the processor is capped at ${cap.dc}%`,
         evidence: `Unplugged${at}. Capped at ${cap.dc}% on battery, ${cap.ac}% plugged in`,
         why: `Windows' power plan holds the processor to ${cap.dc}% of its speed while the ${word} runs on battery. Lifting the cap makes it faster unplugged, and the charge runs down sooner.`,
-        step: { kind: "fix", label: "Review change", fix: [{ kind: "power.maxProcessorState", ac: cap.ac, dc: 100 }], why: `On battery the processor is capped at ${cap.dc}%.` },
+        step: { kind: "fix", label: "Review", fix: [{ kind: "power.maxProcessorState", ac: cap.ac, dc: 100 }], why: `On battery the processor is capped at ${cap.dc}%.` },
       });
     } else if (mode && (mode.saver || mode.dc === "efficiency") && !out.some((c) => c.id === "power-saver")) {
       const saver = saverName(pc.os);
@@ -391,7 +393,7 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
       why: set
         ? `This ${word} has two graphics chips. ${who} is already set to use the ${fast}, which takes effect the next time it starts.`
         : `This ${word} has two graphics chips. Windows ran ${who} on the built-in ${builtIn}, which saves power but is much slower than the ${fast}. Setting it to use the ${fast} takes effect the next time ${who} starts.`,
-      step: set ? { kind: "tip", label: "Reopen it" } : { kind: "fix", label: "Review change", fix: [{ kind: "display.appGpu", app: wrongChip.name, gpu: "high" }], why: `Windows ran ${who} on the built-in graphics. It uses the ${fast} the next time it starts.` },
+      step: set ? { kind: "tip", label: "Reopen it" } : { kind: "fix", label: "Review", fix: [{ kind: "display.appGpu", app: wrongChip.name, gpu: "high" }], why: `Windows ran ${who} on the built-in graphics. It uses the ${fast} the next time it starts.` },
     });
   }
 
@@ -472,6 +474,6 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
   return {
     headline, calm: !top, loud, causes: causes.map(({ score: _s, noisy: _n, ...c }) => c), checked,
     appsNote: processes === null ? `The list of apps needs the Rig app open on ${pc.name}.` : undefined,
-    asOf: pc.online ? undefined : `From ${pc.name}'s last readings.`,
+    asOf: !pc.online ? `From ${pc.name}'s last readings.` : paused ? `${paused}, so this is from then.` : undefined,
   };
 }

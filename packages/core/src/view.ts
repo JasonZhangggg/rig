@@ -5,15 +5,16 @@
 import { transferRate } from "./diagnose";
 import { diskSpaceGb, spaceText } from "./space";
 import type { FanReading, HistoryPoint, Issue, Part, PC, Reading, Stat, StorageSlice } from "./model";
-import { cpuLimit, cpuTemp, findings, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
+import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
 import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
+import { chipDriverLine, chipMaker, graphicsChips, usesBasicDriver } from "./graphicsDriver";
 import { cardChip, chipSensorName, gpuAsleep, gpuLimitKnown, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
-import { driveName } from "./driveName";
+import { diskKey, driveName } from "./driveName";
 import { optaneOf } from "./optane";
 import { withDriveFacts } from "./smart";
 import { memoryMaker, partNumberOf } from "./memoryMaker";
-import { batteryView, type PowerNow } from "./battery";
+import { batteryHolds, batteryView, batteryWord, type PowerNow } from "./battery";
 import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
 import { solderedMemory } from "./shop";
@@ -24,6 +25,9 @@ import { cpuFanOf, dutyOf, fanSeen } from "./fanRole";
 import { bootSummary, cleanBoots } from "./boot";
 import { graphicsWord, machineWord } from "./machineWord";
 import { makerName } from "./manualParts";
+import { gameInFront } from "./history";
+import { isLive, steadied, type Steady } from "./steady";
+import { pausedLabel } from "./seen";
 import { boardTemp as boardTempOf, coolestPart, unplugged } from "./boardTemp";
 
 const mediaText: Record<Disk["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
@@ -44,7 +48,6 @@ export type DayMax = Record<string, number>;
 
 export const defaultAccent = "#EA5A72";
 
-const chipMaker: Record<Inventory["gpus"][number]["vendor"], string | undefined> = { nvidia: "NVIDIA", amd: "AMD", intel: "Intel", other: undefined };
 
 const round = (v: number | null | undefined) => (v == null ? undefined : Math.round(v));
 const gb = (mb: number) => Math.round(mb / 1024);
@@ -104,6 +107,12 @@ export type Evidence = Pick<HealthInput, "events" | "history" | "now" | "sleep">
   charge?: ChargeRead | null;
   /** The devices Windows lists, from the last time Rig read them (devices.ts), for a liquid cooler's USB controller. */
   devices?: readonly { name: string; id?: string }[];
+  /** When the recorded drive temperature began to be the shown drive's, in epoch ms (LocalClient.followDrive). */
+  driveFrom?: number;
+  /** What's held between readings, so a finding near its line doesn't come and go (steady.ts). Missing: judged on this reading alone. */
+  steady?: Steady;
+  /** The readings have stopped coming in, so `snap` is from some time ago: nothing about heat now is said from it. */
+  paused?: boolean;
 };
 
 /** A board or laptop by its maker as people write it: "ASUS GA403UV", not "ASUSTeK COMPUTER INC. GA403UV". */
@@ -129,10 +138,15 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   inv = withDriveFacts(inv);
   const laptop = inv.machine.kind === "laptop";
   const parts: Record<string, Part> = {};
-  const { scan, power, charge, devices, ...evidence } = more;
-  const fs = findings({ inv, snap, facts, ...evidence });
+  const { scan, power, charge, devices, driveFrom, steady, paused, ...evidence } = more;
+  const all = steadied({ inv, snap, facts, ...evidence }, steady);
+  const fs = paused ? all.filter((f) => !isLive(f.id)) : all;
+  const pausedSince = paused && snap ? new Date(snap.at).toISOString() : undefined;
   const cpuLim = cpuLimit(inv.cpu.name, snap);
-  const warnPart = new Set(fs.filter((f) => f.severity === "warn" || f.severity === "bad").map((f) => f.part).filter(Boolean));
+  // A part's `warn` is about the temperature shown beside it. Anything else found on it (a full drive, a crashing driver) says so itself.
+  const shownDrive = mainDrive(inv);
+  const aboutItsHeat: Record<string, readonly string[]> = { cpu: ["cpu-hot", "cpu-warm"], gpu: ["gpu-hot", "gpu-warm"], ssd: shownDrive ? [`disk-hot-${diskKey(inv.disks, shownDrive)}`] : [] };
+  const runsHot = (part: string) => fs.some((f) => (f.severity === "warn" || f.severity === "bad") && aboutItsHeat[part].includes(f.id));
 
   // Processor
   const ct = cpuTemp(snap);
@@ -146,33 +160,35 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     name: inv.cpu.name, type: laptop ? "Processor" : "Processor and cooler", modelSource: "generic",
     temp: round(ct?.value), tempMax: ct ? round(Math.max(dayMax[ct.id] ?? 0, ct.value ?? 0)) : undefined, limit: cpuLim,
     load: round(cpuLoad?.value), clock: ghz(cpuClock), ...(inv.cpu.maxClockMhz ? { baseMhz: inv.cpu.maxClockMhz } : {}), fan: laptop ? undefined : round(cpuFan?.value),
-    warn: warnPart.has("cpu"),
+    warn: runsHot("cpu"),
     specs: [["Cores", `${inv.cpu.cores} cores, ${inv.cpu.threads} threads`], // Windows' MaxClockSpeed is the rated (base) clock, not the boost the chip reaches under load.
       ...(inv.cpu.maxClockMhz ? [["Base speed", ghz(inv.cpu.maxClockMhz)!] as [string, string]] : []), ["Slows down at", `${cpuLim}°C`]],
     manual: [],
   };
 
   // Graphics
-  const dgpu = graphicsCard(inv), chip = cardChip(inv);
+  const dgpu = graphicsCard(inv), chip = cardChip(inv), game = gameInFront(snap, chip);
   if (dgpu) {
     // Its own readings only: on a laptop with two graphics chips, the built-in one's are not the card's.
     const gt = gpuTemp(snap, chip);
     const asleep = laptop && chip != null && !gt && gpuAsleep(snap, chip);
+    // The fastest of its fans, the figure its Ports tab, Fans and Home give.
+    const cardFan = maxOf(snap, (s) => s.hw === "gpu" && s.type === "fan" && (chip == null || s.hwName === chipSensorName(snap?.sensors, chip)));
     // NVIDIA's published limit for this chip where Rig has it; otherwise a cautious figure for its maker's cards, said as one.
-    const gLim = gpuLimit(dgpu.vendor, dgpu.name), gKnown = gpuLimitKnown(dgpu.vendor, dgpu.name);
+    const gLim = gpuLimit(dgpu.vendor, dgpu.name, inv.machine.kind), gKnown = gpuLimitKnown(dgpu.vendor, dgpu.name, inv.machine.kind);
     // The processor's own graphics, which Windows lists only while it's turned on, said beside the card it isn't.
-    const builtIn = !dgpu.integrated ? inv.gpus.find((g) => g.integrated && !/microsoft basic/i.test(g.name)) : undefined;
+    const builtIn = !dgpu.integrated ? inv.gpus.find((g) => g.integrated && !usesBasicDriver(g)) : undefined;
     parts.gpu = {
       name: dgpu.name, type: graphicsWord(inv.machine.kind), modelSource: "generic",
       // Windows names the chip, not the exact card; the card's own maker isn't known yet.
       maker: chipMaker[dgpu.vendor], model: dgpu.name.replace(/\s*\((TM|R)\)/gi, "").replace(/^(NVIDIA|AMD|Intel)\s+/i, ""),
       temp: round(gt?.value), tempMax: gt ? round(Math.max(dayMax[gt.id] ?? 0, gt.value ?? 0)) : undefined, limit: gLim, ...(gKnown ? {} : { limitGuess: true }),
       load: round(gpuLoad(snap, chip)?.value), clock: ghz(gpuSensor(snap, "clock", /core/i, chip)?.value),
-      fan: round(gpuSensor(snap, "fan", undefined, chip)?.value), warn: warnPart.has("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}),
+      fan: round(cardFan), warn: runsHot("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}),
       specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), gKnown ? ["Slows down at", `${gLim}°C`] as [string, string] : ["Usual limit", `About ${gLim}°C`] as [string, string],
         ...(builtIn ? [["Built-in graphics", builtIn.name.replace(/\((TM|R)\)|[®™]/gi, "").replace(/\s+/g, " ").trim()] as [string, string]] : [])],
       manual: [],
-      driver: dgpu.driverVersion ? { installed: `${dgpu.vendor === "nvidia" ? "NVIDIA" : dgpu.vendor === "amd" ? "AMD" : "Driver"} ${dgpu.driverVersion}`, note: dgpu.driverDate ? `Installed ${dgpu.driverDate}.` : "" } : undefined,
+      driver: chipDriverLine(graphicsChips([dgpu])[0]),
     };
   }
 
@@ -209,7 +225,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${memoryMaker(m.modules[0]) ? ` ${memoryMaker(m.modules[0])}` : ""}`
       : `${gb(m.totalMb)} GB`,
     type: "Memory", modelSource: "generic", temp: round(memTemp?.value), load: round(memLoad?.value),
-    ...(onBoard === "reported" ? { soldered: true } : {}),
+    ...(onBoard === "reported" ? { soldered: true } : onBoard ? { builtIn: true as const } : {}),
     specs: [
       ["Total", `${gb(m.totalMb)} GB`],
       ...(speed ? [["Speed", `${speed} MT/s`] as [string, string]] : []),
@@ -221,7 +237,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   };
 
   // Storage: the system drive
-  const disk = mainDrive(inv);
+  const disk = shownDrive;
   // The drive shown, not whichever drive reported first, and its own temperature: the figure Home, Logs and history give it.
   const st = mainDriveTemp(snap, disk?.model, disk?.number);
   if (disk) {
@@ -229,14 +245,14 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     const others = inv.disks.filter((d) => d !== disk);
     parts.ssd = {
       name: driveName(disk), type: "Storage", modelSource: "generic", temp: round(st?.value), tempMax: st ? round(Math.max(dayMax[st.id] ?? 0, st.value ?? 0)) : undefined,
-      warn: warnPart.has("ssd"),
+      warn: runsHot("ssd"), ...(driveFrom ? { recordedFrom: driveFrom } : {}),
       specs: [
         ["Size", spaceText(diskSpaceGb(disk.sizeGb))],
         ["Type", mediaText[disk.media]],
         ...(disk.healthPercent != null ? [["Life left", `${disk.healthPercent}%`] as [string, string]] : []),
         ...(disk.status ? [["Windows health check", { healthy: "Healthy", warning: "Warning", unhealthy: "Failing" }[disk.status]] as [string, string]] : []),
         ...(disk.writtenTb != null ? [["Written so far", `${disk.writtenTb.toFixed(1)} TB`] as [string, string]] : []),
-        ...(sys ? [["Free", `${Math.round(sys.freeGb)} GB on ${sys.letter}`] as [string, string]] : []),
+        ...(sys ? [["Free", `${spaceText(sys.freeGb)} on ${sys.letter}`] as [string, string]] : []),
         // The part is the main drive, so the rest each get a line here; the Drives tab has each one in full.
         ...(others.length ? [["Drives in this PC", `${others.length + 1}`] as [string, string]] : []),
         ...others.map((d, i) => [`Drive ${i + 2}`, `${driveName(d, { size: false })}, ${spaceText(diskSpaceGb(d.sizeGb))} ${mediaText[d.media].replace(/^Hard drive$|^Drive$/, (m) => m.toLowerCase())}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
@@ -272,9 +288,9 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     parts.chassis = { name: madeBy(inv.machine.manufacturer, inv.machine.model), type: "Laptop", modelSource: "generic", maker: inv.machine.manufacturer || undefined, model: inv.machine.model || undefined, specs: [["Maker", makerName(inv.machine.manufacturer) || inv.machine.manufacturer], ["Model", inv.machine.model]], manual: [] };
     const b = inv.battery;
     if (b) {
-      const wear = b.designWh && b.fullWh ? Math.round((b.fullWh / b.designWh) * 100) : undefined;
+      const wear = batteryHolds(b);
       parts.battery = {
-        name: b.designWh ? `${Math.round(b.designWh)} Wh battery` : "Battery", type: "Battery", modelSource: "generic", warn: warnPart.has("battery"),
+        name: b.designWh ? `${Math.round(b.designWh)} Wh battery` : "Battery", type: "Battery", modelSource: "generic",
         specs: [...(wear != null ? [["Capacity now", `${b.fullWh!.toFixed(1)} Wh of ${Math.round(b.designWh! * 10) / 10} Wh (${wear}%)`] as [string, string]] : []), ...(b.cycles != null ? [["Cycles", String(b.cycles)] as [string, string]] : [])],
         manual: [],
       };
@@ -288,8 +304,10 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   // Tiles
   const stats: Stat[] = [];
   if (parts.cpu.temp != null) stats.push({ label: "CPU", value: parts.cpu.temp, unit: "°C", note: parts.cpu.load != null ? `${parts.cpu.load}% busy` : "", warn: parts.cpu.warn });
-  if (laptop && inv.battery?.designWh && inv.battery.fullWh) stats.push({ label: "Battery", value: Math.round((inv.battery.fullWh / inv.battery.designWh) * 100), unit: "%", note: "of original capacity" });
-  else if (parts.gpu?.temp != null) stats.push({ label: "GPU", value: parts.gpu.temp, unit: "°C", note: snap?.game ? `in ${snap.game}` : parts.gpu.load != null ? `${parts.gpu.load}% busy` : "", warn: parts.gpu.warn });
+  // The charge now, beside the other live readings. How worn it is has its place on the battery's own page.
+  const battery = batteryView(inv, snap, facts, { history: evidence.history, power, now: evidence.now, sleep: evidence.sleep, charge });
+  if (laptop && battery?.level != null) stats.push({ label: "Battery", value: Math.round(battery.level), unit: "%", note: battery.state ? batteryWord[battery.state] : "charged" });
+  else if (parts.gpu?.temp != null) stats.push({ label: "GPU", value: parts.gpu.temp, unit: "°C", note: game ? `in ${game}` : parts.gpu.load != null ? `${parts.gpu.load}% busy` : "", warn: parts.gpu.warn });
   const totalGb = inv.volumes.reduce((n, v) => n + v.sizeGb, 0);
   const freeGb = inv.volumes.reduce((n, v) => n + v.freeGb, 0);
   if (totalGb > 0) stats.push({ label: "Storage", value: Math.round(((totalGb - freeGb) / totalGb) * 100), unit: "%", note: `${spaceText(totalGb - freeGb)} of ${spaceText(totalGb)} used` });
@@ -313,8 +331,9 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   });
 
   const { health, breakdown } = score(laptop, fs, more.events != null);
-  const battery = batteryView(inv, snap, facts, { history: evidence.history, power, now: evidence.now, sleep: evidence.sleep, charge });
-  const issues: Issue[] = fs.length ? fs : [{ id: "all-good", severity: "ok", title: "Nothing needs a look", body: allGoodBody(snap, inv, facts), action: "Ask Rig anything", go: "chat" }];
+  const pausedWords = pausedLabel({ online: true, pausedSince }, evidence.now);
+  for (const b of breakdown) if (pausedWords && b.label === "Temperatures" && b.sev === "ok") b.note = pausedWords.replace("Readings paused", "Not read");
+  const issues: Issue[] = fs.length ? fs : [{ id: "all-good", severity: "ok", title: "Nothing needs a look", body: allGoodBody(paused ? null : snap, inv, facts), action: "Ask Rig anything", go: "chat" }];
 
   const optane = optaneOf(inv, (d) => driveName(d));
   // The maker the short way, as on its own site: "ASUS", not "ASUSTeK COMPUTER INC.".
@@ -328,8 +347,10 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     nickname: !laptop ? "Desktop" : maker ? `${maker} laptop` : "Laptop",
     os: `${inv.machine.os.name} ${inv.machine.os.version}`.trim(),
     health, breakdown,
+    ...(game ? { game } : {}),
     seenAt: snap ? new Date(snap.at).toISOString() : undefined,
-    lastSync: `Live on this ${machineWord(inv.machine.kind)}`,
+    ...(pausedSince ? { pausedSince } : {}),
+    lastSync: pausedWords ?? `Live on this ${machineWord(inv.machine.kind)}`,
     online: true,
     summary: summaryLine(health, fs),
     stats, issues, fans,
@@ -355,7 +376,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       ...(inv.board.biosVersion ? { bios: { version: inv.board.biosVersion, ...(inv.board.biosDate ? { date: inv.board.biosDate } : {}) } } : {}),
     },
     gpuSubsys: dgpu && !dgpu.integrated && dgpu.subsysVendor ? { vendor: dgpu.subsysVendor, id: dgpu.subsysId } : undefined,
-    graphics: inv.gpus.map((g) => ({ name: g.name, maker: chipMaker[g.vendor], driver: g.driverVersion, integrated: g.integrated })),
+    graphics: graphicsChips(inv.gpus),
     displays: inv.displays.map((d) => ({
       name: d.name, width: d.width, height: d.height, refreshHz: d.refreshHz, maxRefreshHz: d.maxRefreshHz, connection: d.connection,
       onCard: d.gpu && dgpu && !dgpu.integrated ? d.gpu === dgpu.name : undefined,

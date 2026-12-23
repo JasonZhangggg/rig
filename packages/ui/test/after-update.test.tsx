@@ -39,7 +39,7 @@ const keptRow = async () => (await screen.findAllByText("Kept change")).map((e) 
 const meta = (row: HTMLElement) => within(row).getByText(/^By you\./).textContent;
 
 async function makeAgain(row: HTMLElement, idx = 0) {
-  fireEvent.click(within(row).getAllByRole("button", { name: "Make it again" })[idx]);
+  fireEvent.click(within(row).getAllByRole("button", { name: "Make it again…" })[idx]);
   fireEvent.click(await within(row).findByRole("button", { name: "Read current settings" }));
   fireEvent.click(await within(row).findByRole("button", { name: "Show what runs" }));
   const apply = within(row).getByRole("button", { name: "Apply" }) as HTMLButtonElement;
@@ -74,7 +74,7 @@ describe("a change an update put back", () => {
     await within(row).findByRole("region", { name: "Changes a registry value" });
     await waitFor(() => expect(pcsOf(client)["demo-atlas"].changes.filter((c) => c.title === "Kept change")).toHaveLength(2));
     await new Promise((r) => setTimeout(r, 50));
-    expect(within(row).getAllByRole("button", { name: "Make it again" })).toHaveLength(1);
+    expect(within(row).getAllByRole("button", { name: "Make it again…" })).toHaveLength(1);
     expect(meta(row)).toMatch(/Open it to make it again\.$/);
   });
 
@@ -86,37 +86,42 @@ describe("a change an update put back", () => {
     const row = await keptRow();
     expect(meta(row)).toBe("By you. After a Windows update, this is back to how it was before your change. You can make it again from Rig on that PC.");
     fireEvent.click(within(row).getByRole("button", { name: "Details: Kept change" }));
-    expect(within(row).queryAllByRole("button", { name: "Make it again" })).toHaveLength(0);
+    expect(within(row).queryAllByRole("button", { name: "Make it again…" })).toHaveLength(0);
   });
 
-  it("moves focus into the card and back to its button on Not now", async () => {
+  it("keeps focus on its button while the card opens under it, and gives it back on Not now", async () => {
     const client = new DemoClient();
     putBack(client, ["registry"]);
     await show("changes", client);
     const row = await keptRow();
     fireEvent.click(within(row).getByRole("button", { name: "Details: Kept change" }));
-    fireEvent.click(within(row).getByRole("button", { name: "Make it again" }));
+    const again = within(row).getByRole("button", { name: "Make it again…" });
+    again.focus();
+    fireEvent.click(again);
     await within(row).findByRole("button", { name: "Read current settings" });
-    expect(row.contains(document.activeElement) && document.activeElement?.tagName).toBe("BUTTON");
+    expect(document.activeElement).toBe(again);
+    expect(again.textContent).toBe("Close");
     fireEvent.click(within(row).getByRole("button", { name: "Not now" }));
-    await waitFor(() => expect(document.activeElement?.textContent).toBe("Make it again"));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Make it again…"));
   });
 });
 
 describe("repairs on Safety", () => {
   const section = async () => (await screen.findByRole("heading", { level: 2, name: "Fix a Windows problem" })).closest("section")!;
 
-  it("reads in the demo, and hands focus to the card and back", async () => {
+  it("reads in the demo, and focus stays on the button that opened the card", async () => {
     fast();
     await show("safety", new DemoClient());
     const s = await section();
-    fireEvent.click(within(s).getByRole("button", { name: "Reset Windows Update: see what it does" }));
+    const see = within(s).getByRole("button", { name: "See what it does: Reset Windows Update" });
+    see.focus();
+    fireEvent.click(see);
     const read = await within(s).findByRole("button", { name: "Read current settings" });
-    expect(s.contains(document.activeElement) && document.activeElement !== document.body).toBe(true);
+    expect(document.activeElement).toBe(see);
     fireEvent.click(read);
     expect(await within(s).findByRole("textbox", { name: /type/i })).toBeTruthy();
     fireEvent.click(within(s).getByRole("button", { name: "Not now" }));
-    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Reset Windows Update: see what it does"));
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("See what it does: Reset Windows Update"));
   });
 
   it("shows only for the PC this Rig app runs on", async () => {

@@ -2,9 +2,9 @@
 // drew, one small chart each, stacked on the same time line. The processor is the quiet grey and the graphics card the
 // chart's blue, as everywhere in Rig. The moment a part reached its limit and slowed is marked across all three.
 import { useId, useMemo, useState, type PointerEvent } from "react";
-import { clockText, secondsText, type LoadSample } from "@rig/core";
+import { clockText, graphicsWord, secondsText, type LoadSample } from "@rig/core";
 import { useWidth } from "../logs/Lanes";
-import { useTemp } from "../../state";
+import { useAppSelector, useTemp } from "../../state";
 
 type Key = keyof Omit<LoadSample, "s">;
 interface Series { part: "cpu" | "gpu"; key: Key; name: string }
@@ -28,6 +28,7 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
   label: string;
 }) {
   const temp = useTemp();
+  const card = useAppSelector((c) => graphicsWord(c.pc.kind));
   const [ref, w] = useWidth<HTMLDivElement>(640);
   const [at, setAt] = useState<number | null>(null);
   const clip = useId();
@@ -35,11 +36,11 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
     const has = (k: Key) => samples.some((x) => typeof x[k] === "number");
     const pick = (keys: [("cpu" | "gpu"), Key, string][]) => keys.filter(([p, k]) => parts.includes(p) && has(k)).map(([part, key, name]) => ({ part, key, name }));
     return [
-      { title: "Temperature", unit: "temp" as const, series: pick([["cpu", "cpuTemp", "Processor"], ["gpu", "gpuTemp", "Graphics card"]]) },
-      { title: "Clock", unit: "clock" as const, own: true, series: pick([["cpu", "cpuClock", "Processor"], ["gpu", "gpuClock", "Graphics card"]]) },
-      { title: "Power", unit: "power" as const, series: pick([["cpu", "cpuPower", "Processor"], ["gpu", "gpuPower", "Graphics card"]]) },
+      { title: "Temperature", unit: "temp" as const, series: pick([["cpu", "cpuTemp", "Processor"], ["gpu", "gpuTemp", card]]) },
+      { title: "Clock", unit: "clock" as const, own: true, series: pick([["cpu", "cpuClock", "Processor"], ["gpu", "gpuClock", card]]) },
+      { title: "Power", unit: "power" as const, series: pick([["cpu", "cpuPower", "Processor"], ["gpu", "gpuPower", card]]) },
     ].filter((l) => l.series.length);
-  }, [samples, parts]);
+  }, [samples, parts, card]);
   const plotW = Math.max(120, w - LEFT - RIGHT);
   const x = (s: number) => LEFT + (Math.min(s, total) / Math.max(1, total)) * plotW;
   const height = lanes.length * (H + GAP);
@@ -57,7 +58,7 @@ export function TestChart({ samples, total, parts, limits, marks = [], label }: 
     <div className="tc" ref={ref}>
       <div className="tc-key" aria-hidden="true">
         {parts.includes("cpu") && <span className="tc-key-cpu"><i />Processor</span>}
-        {parts.includes("gpu") && <span className="tc-key-gpu"><i />Graphics card</span>}
+        {parts.includes("gpu") && <span className="tc-key-gpu"><i />{card}</span>}
       </div>
       <svg className="tc-svg" width={w} height={height + 18} role="img" aria-label={label} onPointerMove={onMove} onPointerLeave={() => setAt(null)}>
         <defs><clipPath id={clip}><rect x={LEFT} y={0} width={plotW} height={height} /></clipPath></defs>

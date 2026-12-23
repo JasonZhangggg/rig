@@ -15,7 +15,7 @@ let wide = true;
 beforeEach(() => {
   location.hash = "";
   localStorage.clear();
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("min-width: 1101px") ? wide : false, media: q, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
   vi.stubGlobal("innerHeight", 880);
   // The 3D view starts 154px down the window, under the part's name, figures and tabs.
@@ -26,7 +26,11 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+/** The one rule the page reads from its stylesheet: whether the page is wide enough to have the list beside the view (pc.css). */
+const sheet = document.head.appendChild(document.createElement("style"));
+
 async function openBoard() {
+  sheet.textContent = wide ? ".part-split { --beside: 1; }" : "";
   location.hash = "pc";
   render(<RigApp client={new DemoClient()} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }, { timeout: 10000 }));

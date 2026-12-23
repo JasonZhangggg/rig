@@ -90,7 +90,7 @@ describe("why is it slow or loud", () => {
     expect(found.getByText(/while the laptop runs on battery\. Plugging in brings back full speed\.$/)).toBeTruthy();
 
     // The game's step is the usual review: Windows' own words before and after, then the change, which can be undone.
-    fireEvent.click(found.getByRole("button", { name: "Review change" }));
+    fireEvent.click(found.getByRole("button", { name: "Review" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Set bg3.exe to use the graphics card?" }));
     expect(sheet.getByText("Graphics for bg3.exe, from its next start")).toBeTruthy();
     expect(sheet.getByText("Let Windows decide")).toBeTruthy();
@@ -102,6 +102,6 @@ describe("why is it slow or loud", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Slow or loud? Check now" }));
     const again = within(await screen.findByRole("list", { name: "What Rig found" }));
     expect(await again.findByText("Reopen it")).toBeTruthy();
-    expect(again.queryByRole("button", { name: "Review change" })).toBeNull();
+    expect(again.queryByRole("button", { name: "Review" })).toBeNull();
   });
 });

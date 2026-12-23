@@ -6,7 +6,8 @@
 
 import type { Change } from "./client";
 import { stopCode, stopCodes } from "./diagnose";
-import type { DriversRead } from "./drivers";
+import { installedAt, versionWords, type DriversRead } from "./drivers";
+import { BASIC_DRIVER, chipDriverLine } from "./graphicsDriver";
 import { liveSpec, type PC } from "./model";
 import { eventTitle, type PCEvent } from "./recordings";
 
@@ -207,7 +208,7 @@ export function shareReport(input: ReportInput, include: readonly ReportSection[
       return [p.type.replace(/ and cooler$/, ""), s(p.name), s(shown.map(([l, v]) => `${l}: ${v}`).join("; "))];
     });
     // The graphics chips Windows lists, when there's more than one (a laptop's or a processor's own).
-    for (const g of (pc.graphics ?? []).filter((g) => !rows.some((r) => r[1] === g.name)).slice(0, 2)) rows.push([g.integrated ? "Built-in graphics" : "Graphics", s(g.name), g.driver ? `Driver ${g.driver}` : ""]);
+    for (const g of (pc.graphics ?? []).filter((g) => !rows.some((r) => r[1] === g.name)).slice(0, 2)) rows.push([g.integrated ? "Built-in graphics" : "Graphics", s(g.name), chipDriverLine(g) ? `Driver ${chipDriverLine(g)!.installed}` : ""]);
     for (const d of (pc.displays ?? []).slice(0, 3)) rows.push(["Screen", s(d.name), `${d.width}×${d.height}, ${d.refreshHz} Hz${d.maxRefreshHz && d.maxRefreshHz > d.refreshHz ? ` (can do ${d.maxRefreshHz} Hz)` : ""}${d.connection ? `, ${PLUGS[d.connection] ?? d.connection}` : ""}`]);
     counts.parts = rows.length;
     out.push("", "### Parts", "", rows.length ? table(["Part", "Model", "Specs"], rows) : "_Rig hasn't read the parts yet._");
@@ -216,7 +217,7 @@ export function shareReport(input: ReportInput, include: readonly ReportSection[
   if (on("health")) {
     const temps = Object.entries(pc.parts ?? {}).filter(([, p]) => p.temp != null || p.load != null).map(([, p]) => [
       p.type.replace(/ and cooler$/, ""), p.temp != null ? `${Math.round(p.temp)}°C` : "—", p.tempMax != null ? `${Math.round(p.tempMax)}°C` : "—",
-      p.limit != null ? `${p.limit}°C` : "—", p.load != null ? `${Math.round(p.load)}%` : "—",
+      p.limit != null ? `${p.limitGuess ? "about " : ""}${p.limit}°C` : "—", p.load != null ? `${Math.round(p.load)}%` : "—",
     ]);
     const drives = (pc.drives ?? []).map((d) => [
       s(d.model), d.health.text, d.lifeLeft != null ? `${d.lifeLeft}%` : "—", d.temp != null ? `${Math.round(d.temp)}°C` : "—",
@@ -248,7 +249,11 @@ export function shareReport(input: ReportInput, include: readonly ReportSection[
   if (on("drivers")) {
     const changed = (t?: number) => (t != null && t >= since ? `Changed ${day(t)}` : "");
     const rows = input.drivers?.devices.length
-      ? input.drivers.devices.slice(0, 15).map((d) => [s(d.name), d.current.provider, d.current.version, d.current.date, changed(d.history[0]?.at)])
+      ? [
+        ...input.drivers.devices.slice(0, 15).map((d) => [s(d.name), d.current.provider, versionWords(d.current), d.current.date, changed(installedAt(d))]),
+        // The read lists only makers' drivers, so a card still on Windows' own would be missing without a word.
+        ...(pc.graphics ?? []).filter((g) => g.basic).map((g) => [s(g.name), "Windows", `${BASIC_DRIVER}${g.maker ? `; ${g.maker}'s isn't in yet` : ""}`, "", ""]),
+      ]
       : Object.values(pc.parts ?? {}).filter((p) => p.driver && !/^BIOS /.test(p.driver.installed)).map((p) => [s(p.name), "", s(p.driver!.installed), "", ""]);
     counts.drivers = rows.length;
     out.push("", "### Drivers", "", rows.length ? table(["Device", "Maker", "Version", "Date", "Lately"], rows) : "_Rig hasn't read the drivers on this PC. Open the Rig app on it to include them._");

@@ -268,7 +268,7 @@ describe("the demo's answers to Rig's own buttons and starters", { timeout: 20_0
     // Manuals and drivers asks this; the board's BIOS tab asks the same with the part's kind in it.
     for (const q of [row.ask!.question, row.ask!.question.replace("newer BIOS", "newer motherboard BIOS")]) {
       const a = await ask(q);
-      expect(a.text).toContain("BIOS 7D75v1H, dated Mar 2026");
+      expect(a.text).toContain("BIOS 7D75v1H, released Mar 2026");
       expect(a.text).toMatch(/MSI's support page/);
       expect(a.text).toMatch(/Rig never updates or flashes firmware itself/);
       expect(a.text).not.toMatch(/Secure Boot/);

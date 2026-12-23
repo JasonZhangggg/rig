@@ -258,7 +258,7 @@ describe("The picked word's underline", () => {
 
   it("draws the line only once it is measured, and hides each word's own line then", () => {
     const c = rules("components.css");
-    expect(c.find((r) => r.sel === ":is(.tabs, .seg, .lg-views)[data-ink]::after")?.decls.transform).toMatch(/translateX\(.*var\(--ink-x\).*\) scaleX\(.*var\(--ink-w\)/);
+    expect(c.find((r) => r.sel === ":is(.tabs, .seg, .lg-views)[data-ink]::after")?.decls.transform).toMatch(/translate\(.*var\(--ink-x\).*\) scaleX\(.*var\(--ink-w\)/);
     expect(c.find((r) => r.sel === ':is(.tabs, .seg, .lg-views)[data-ink="on"]::after')?.decls.transition).toBe("transform 220ms var(--ease-drawer)");
     expect(c.find((r) => r.sel === ".seg[data-ink] button::after")?.decls.content).toBe("none");
     expect(c.find((r) => r.sel === '.tabs[data-ink] button[aria-selected="true"]')?.decls["border-bottom-color"]).toBe("transparent");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixedOffset, insightContext, fanTrend, weekEvenings, weekTemps, type HistoryPoint, type InsightContext, type UtcOffset } from "../src";
+import { fixedOffset, gameLibrary, insightContext, fanTrend, playWeek, sumPlay, weekEvenings, weekStory, weekTemps, type HistoryPoint, type InsightContext, type UtcOffset } from "../src";
 
 // New York in November: five hours behind UTC.
 const ny = fixedOffset(-300);
@@ -36,13 +36,13 @@ describe("weekTemps", () => {
     const w = weekTemps(week, ctx());
     expect(w.subject).toBe("gpu");
     expect(w.days).toEqual([
-      { day: days[0], idle: 36, typical: 85, peak: 85 },
-      { day: days[1], idle: 36, typical: 72, peak: 72 },
-      { day: days[2], idle: null, typical: null, peak: null },
-      { day: days[3], idle: 36, typical: 76, peak: 76 },
-      { day: days[4], idle: 36, typical: 76, peak: 76 },
-      { day: days[5], idle: 36, typical: 55, peak: 55 },
-      { day: days[6], idle: 36, typical: 74, peak: 74 },
+      { day: days[0], idle: 36, typical: 85, peak: 85, hot: true },
+      { day: days[1], idle: 36, typical: 72, peak: 72, hot: false },
+      { day: days[2], idle: null, typical: null, peak: null, hot: false },
+      { day: days[3], idle: 36, typical: 76, peak: 76, hot: false },
+      { day: days[4], idle: 36, typical: 76, peak: 76, hot: false },
+      { day: days[5], idle: 36, typical: 55, peak: 55, hot: false },
+      { day: days[6], idle: 36, typical: 74, peak: 74, hot: false },
     ]);
     expect(w.peak).toBe(85);
   });
@@ -60,7 +60,7 @@ describe("weekTemps", () => {
   it("shows only today for a PC Rig met an hour ago", () => {
     const w = weekTemps(windows("2026-11-17T19:30", "2026-11-17T20:30", { cpu: 50, gpu: 41 }), ctx());
     expect(w.days.slice(0, 6).every((d) => d.idle === null && d.typical === null && d.peak === null)).toBe(true);
-    expect(w.days[6]).toEqual({ day: days[6], idle: 41, typical: null, peak: 41 });
+    expect(w.days[6]).toEqual({ day: days[6], idle: 41, typical: null, peak: 41, hot: false });
   });
 
   it("describes the processor on a laptop without a graphics card reading", () => {
@@ -133,7 +133,28 @@ describe("weekEvenings", () => {
     ];
     const e = weekEvenings(pts, ctx());
     expect(e.days[5].sessions.map((s) => [s.start, s.hours, s.game, s.kind])).toEqual([[1, 2, "Slay the Spire 2", "played"], [4, 0.5, "Slay the Spire 2", "played"]]);
-    expect(e.hours).toBe(2.5);
+    // The bars are as long as the sittings; the hours played leave the half-hour break out, as the Games page does.
+    expect(e.hours).toBeCloseTo(2, 10);
+    expect(e.days[5].sessions[0].play).toEqual([{ name: "Slay the Spire 2", hours: 1.5 }]);
+  });
+
+  it("gives one figure for hours played this week to Home, the Games page and Logs", () => {
+    const pts = [
+      ...week,
+      // Before the week began at 6 AM on Wednesday: last week's, on every page.
+      ...windows("2026-11-10T21:00", "2026-11-10T23:00", game("Balatro", 50)), ...windows("2026-11-11T01:00", "2026-11-11T03:00", game("Balatro", 50)),
+      // An afternoon, a break, two games back to back, and heavy work with no game that ran hot.
+      ...windows("2026-11-15T14:00", "2026-11-15T15:00", game("Balatro", 50)), ...windows("2026-11-15T15:30", "2026-11-15T16:30", game("Balatro", 50)),
+      ...windows("2026-11-15T16:30", "2026-11-15T17:10", game("Counter-Strike 2", 72)), ...windows("2026-11-14T10:00", "2026-11-14T11:00", { busy: true, cpu: 95, gpu: 40 }),
+    ].sort((a, b) => a.t - b.t).filter((p, i, all) => all[i + 1]?.t !== p.t);
+    const c = ctx();
+    const games = gameLibrary(playWeek(pts, c), c), days = weekEvenings(pts, c, 6);
+    expect(games.hours).toBeCloseTo(3 + 2 + 4.5 + 1.5 + 2 + 2 / 3, 10);
+    expect(days.hours).toBeCloseTo(games.hours, 10);
+    expect(weekStory({ points: pts }, c).figures.played.now).toBeCloseTo(games.hours, 10);
+    // Game by game too.
+    const byGame = sumPlay(days.days.flatMap((d) => d.sessions).flatMap((s) => s.play));
+    for (const g of games.games) expect(byGame.find((x) => x.name === g.name)!.hours).toBeCloseTo(g.hours, 10);
   });
 
   it("doesn't call a session hot for a processor built to run at its limit, working as built", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  actionForProblem, bluetoothAddress, canonicalNative, checkStep, cleanDevices, cleanPrinters, cleanSound, cleanSoundTest, deviceActionCommand, deviceActions,
+  actionForProblem, bluetoothAddress, canonicalNative, checkStep, cleanDevices, cleanPrinters, cleanSound, cleanSoundTest, deviceActionCommand, deviceActions, deviceFindings, devicesSummary,
   findingAction, nativeRows, printerFacts, printerName, printersVerdict, soundLine, stepsTitle, type Device, type Printer, type PrintersRead,
 } from "../src";
 import { DemoClient } from "../src/demo";
@@ -235,5 +235,29 @@ describe("the demo", () => {
     const heard = await c.soundTest!("demo-atlas", "capture", after.read.sound!.inputs[0].id);
     expect(heard.kind === "heard" && heard.levels.length).toBe(10);
     DemoClient.pace = 1;
+  });
+});
+
+describe("the Devices tab's title counts its printers", () => {
+  it("counts each printer that needs a look with the findings, and a stopped print service once", () => {
+    const off = printer("HP OfficeJet", { state: "offline" }), ok = printer("Brother HL"), pdf = printer("Microsoft Print to PDF", { builtIn: true });
+    expect(devicesSummary([], read([ok, pdf]))).toBe("Nothing needs a look");
+    expect(devicesSummary([], read([off, ok]))).toBe("One thing needs a look");
+    expect(devicesSummary([], read([off, printer("Canon", { state: "error" })], { spooler: "stopped" }))).toBe("One thing needs a look");
+    const pad: Device = { id: "u", kind: "usb", name: "Pad", problem: 43 };
+    const found = deviceFindings([pad]);
+    expect(found).toHaveLength(1);
+    expect(devicesSummary(found, read([off]))).toBe("2 things need a look");
+  });
+});
+
+describe("the demo PCs' firmware", () => {
+  it("reads the same boot mode and Secure Boot wherever Rig asks", async () => {
+    const c = new DemoClient();
+    for (const id of ["demo-atlas", "demo-pebble", "demo-comet"]) {
+      const f = await c.firmware(id), b = await c.bootDisk(id);
+      expect([id, f?.bootMode.toLowerCase()]).toEqual([id, b?.bootMode]);
+      expect([id, f?.secureBoot === "legacy" ? "not supported" : f?.secureBoot]).toEqual([id, b?.secureBoot]);
+    }
   });
 });

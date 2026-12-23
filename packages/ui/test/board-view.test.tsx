@@ -460,7 +460,7 @@ describe("The motherboard on My PC", () => {
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     const card = await screen.findByRole("region", { name: "Restart into BIOS" });
     expect(within(card).getByText("BIOS settings are changed in its setup screen. Rig can restart Atlas into it for you.")).toBeTruthy();
-    fireEvent.click(within(card).getByRole("button", { name: "Restart into BIOS" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Restart into BIOS…" }));
     // The same op as the chat's button, its name alone.
     expect(preview).toHaveBeenCalledWith("demo-atlas", { kind: "native", op: { name: "restartToFirmware" } }, false);
     fireEvent.click(await within(card).findByRole("button", { name: "Restart in 1 minute" }, { timeout: 4000 }));
@@ -482,7 +482,7 @@ describe("The motherboard on My PC", () => {
     const card = await screen.findByRole("region", { name: "Restart into BIOS" });
     const after = await within(card).findByRole("status");
     expect(after.textContent).toBe(`After the restart into setup on Dec 3${says}`);
-    expect(within(card).getByRole("button", { name: "Restart into BIOS" })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Restart into BIOS…" })).toBeTruthy();
   });
 
   it("says why the BIOS tab won't restart while drive encryption is on, and points to the recovery key", async () => {
@@ -491,7 +491,7 @@ describe("The motherboard on My PC", () => {
     vi.spyOn(client, "previewStep").mockResolvedValue({ outcome: "refused", verdict: { status: "refused", why: "refused", refused, commands: [], rulesVersion: 1 } } as never);
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     const card = await screen.findByRole("region", { name: "Restart into BIOS" });
-    fireEvent.click(within(card).getByRole("button", { name: "Restart into BIOS" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Restart into BIOS…" }));
     expect(await within(card).findByText(refused)).toBeTruthy();
     expect(within(card).getByText("Nothing changed")).toBeTruthy();
     expect(within(card).queryByRole("button", { name: "Restart in 1 minute" })).toBeNull();
@@ -500,7 +500,8 @@ describe("The motherboard on My PC", () => {
   });
 
   it("shows the BIOS settings at a glance as tiles, then a short row each with why, its own manual page, and Show me how where it's off", async () => {
-    await openBoard();
+    const client = await openBoard();
+    vi.spyOn(client, "firmware").mockResolvedValue({ secureBoot: "off", tpm: "on", virtualization: "on", bootMode: "UEFI", memorySpeed: 6000, driveEncryption: "on" });
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     const card = await screen.findByRole("region", { name: "BIOS" });
     // The version and its Ask sit on the heading's line.
@@ -530,7 +531,7 @@ describe("The motherboard on My PC", () => {
     const how = within(card).getAllByRole("button", { name: /^Show me how/ });
     expect(how.map((b) => [b.getAttribute("aria-label"), b.className])).toEqual([["Show me how: Secure Boot", "btn primary sm"]]);
     expect(within(card).getByRole("button", { name: "Ask if there's a newer one" }).className).toBe("btn sm");
-    expect(screen.getByRole("button", { name: "Restart into BIOS" }).className).toBe("btn sm");
+    expect(screen.getByRole("button", { name: "Restart into BIOS…" }).className).toBe("btn sm");
     // The board's manual has been read: each setting links to the page that says where it is, found by its own words.
     const pages = await waitFor(() => {
       const found = [...list.querySelectorAll(".bios-page")].map((b) => b.getAttribute("aria-label"));
@@ -553,7 +554,7 @@ describe("The motherboard on My PC", () => {
     const answer = within(step.closest(".msg")! as HTMLElement);
     expect(answer.getByText(/Your board's manual puts it under Settings, Security \(page 2\)\./)).toBeTruthy();
     expect(answer.getByText("Set Secure Boot to Enabled.")).toBeTruthy();
-    expect(await answer.findByRole("button", { name: "Restart into BIOS" }, { timeout: 4000 })).toBeTruthy();
+    expect(await answer.findByRole("button", { name: "Restart into BIOS…" }, { timeout: 4000 })).toBeTruthy();
     expect(answer.queryByText(/firmware setup/i)).toBeNull();
   });
 
@@ -565,7 +566,7 @@ describe("The motherboard on My PC", () => {
     await within(card).findByText("Rig only reads these. It never changes BIOS settings or installs BIOS updates by itself.", undefined, { timeout: 4000 });
     expect(within(card).queryByRole("button", { name: /^Show me how/ })).toBeNull();
     expect([...card.querySelectorAll(".bios-tile .chip")].map((c) => c.className)).toEqual(["chip ok", "chip ok", "chip ok", "chip ok", "chip ok"]);
-    expect(screen.getByRole("button", { name: "Restart into BIOS" }).className).toBe("btn primary sm");
+    expect(screen.getByRole("button", { name: "Restart into BIOS…" }).className).toBe("btn primary sm");
   });
 
   it("gives the BIOS's own date on its tab, not an install date", async () => {

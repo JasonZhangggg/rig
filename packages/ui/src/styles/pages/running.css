@@ -71,7 +71,7 @@
 .cc-app { display: grid; gap: 6px; }
 .cc-app-windows { display: grid; gap: 2px; margin: 0; padding: 0 0 0 16px; font-size: 13px; }
 
-@media (max-width: 760px) {
+@container page (max-width: 600px) {
   /* The measures' names stay over their columns, so each figure says what it is. */
   .rn-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 10px; padding: 0 10px; }
   .rn-col-app { display: none; }

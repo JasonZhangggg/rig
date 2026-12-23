@@ -40,7 +40,7 @@
 .parts-h { padding: 2px 0 6px; color: var(--text); font: var(--t-title); }
 .part-list { display: flex; flex-direction: column; margin: 0 0 16px; padding: 0; list-style: none; }
 /* Beside the 3D view the list runs the view's height, its rows sharing the room, so the two end on one line. */
-@media (min-width: 981px) {
+@container page (min-width: 790px) {
   .pc-page:not(.is-part) .pc-side { min-height: var(--stage-h); }
   .pc-page:not(.is-part) .parts { flex: 1; display: flex; flex-direction: column; }
   .pc-page:not(.is-part) .part-list { flex: 1; margin-bottom: 0; }
@@ -111,21 +111,26 @@
   .part-list button:hover { background: var(--hover); color: var(--text); }
 }
 
+@media (min-width: 761px) { .fp-main:has(.pc-view) { padding-bottom: 26px; } }
 /* On a wide window the 3D view is as tall as the space left under the title (--fit-h, worked out in PCPage),
    so the page fits the window and only scrolls when the side column really is longer. */
-@media (min-width: 1101px) {
-  .fp-main:has(.pc-view) { padding-bottom: 26px; }
+@container page (min-width: 790px) {
   .pc-view[style*="--fit-h"] .stage-card { height: var(--fit-h); }
+  /* PCPage.tsx and PartPage.tsx size the 3D view to the window only while its list is beside it. */
+  .pc-view, .part-split { --beside: 1; }
 }
 
-@media (max-width: 1100px) {
+@container page (max-width: 789px) {
   .pc-view { grid-template-columns: 1fr; }
   .pc-view { --stage-h: clamp(360px, 60dvh, 620px); gap: 28px; }
 }
 
 /* ---------- My PC tabs ---------- */
 /* My PC's head: its name with how it's doing under it, Customize at the right, then the tabs on the head's line. */
-.pc-head .pc-views { order: 1; flex: 1 1 100%; margin: 2px 0 0; padding: 0; box-shadow: inset 0 -1px 0 var(--line); }
+/* The tabs end before Customize's place on every tab, so it never prints over them and they stay put as it comes and
+   goes; the head draws the line, right across. */
+.pc-head { box-shadow: inset 0 -1px 0 var(--line); }
+.pc-head.page-head.has-tabs > .pc-views { order: 1; flex: 1 1 100%; margin: 2px 100px 0 0; padding: 0; }
 /* Customize sits at the right end of the tab row, centred on its 40px, as Record does on Logs. It is taken out of the
    flow, so the head keeps its height and the 3D view under it doesn't move. Its pressed fill ends at the content's
    edge, where its panel's does. */
@@ -142,6 +147,7 @@
 .pc-title-input { width: 100%; max-width: 16ch; field-sizing: content; min-width: 4ch; margin: 0; padding: 0 2px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; box-shadow: inset 0 -2px 0 var(--accent); outline: none; }
 /* On a phone it sits at the end of the name's line, so it doesn't take a row of its own above the 3D view. */
 @media (max-width: 760px) {
+  .pc-head.page-head.has-tabs > .pc-views { margin-right: 0; }
   .pc-head > .pc-customize { top: 16px; bottom: auto; display: flex; align-items: center; height: 35px; }
   .pc-head .pc-title { padding-right: 104px; }
 }
@@ -257,17 +263,12 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-hl-limit { padding-right: 2px; }
 /* A mark's name sits centred under it: the week's hottest under its tick, where it usually sits under its band. */
 .part-hl-mark { transform: translateX(-50%); }
-/* On the Heat tab, which draws the same line big, it folds away and the tabs come up under the sentence. Its inner box
-   keeps a little room at the sides for the focus ring while it clips what folds. */
-.part-hl { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 200ms var(--ease-out), opacity 150ms ease; }
-.part-hl-in { min-height: 0; overflow: hidden; margin: 0 -8px; padding: 0 8px; }
-.part-hl.is-off { grid-template-rows: 0fr; opacity: 0; }
-/* The room above the line folds with it: the sentence's block spaces its rows by margin, and the line carries its own
-   inside what folds. */
+/* On the Heat tab, which draws the same line big, it fades and keeps its room, so the tabs under it stay where they
+   were pressed. */
+.part-hl { transition: opacity 150ms ease; }
+.part-hl.is-off { visibility: hidden; opacity: 0; transition: opacity 150ms ease, visibility 0s 150ms; }
 .part-lede .lede-main { gap: 0; }
 .part-lede .lede-main > * + * { margin-top: 22px; }
-.part-lede .lede-main > .part-hl { margin-top: 0; }
-.part-lede .part-hl-in::before { content: ""; display: block; height: 22px; }
 @media (prefers-reduced-motion: reduce) { .part-hl { transition: none; } }
 /* Memory: what's in use as a pill along all of it, as Home's evenings are drawn, the figure after it; on a phone the
    figure sits over the bar so the bar keeps the width. The track's length doesn't follow the figure's, so 9.9 to
@@ -289,7 +290,7 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .batt-health-said { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.4; }
 .batt-health-said > b { color: var(--text); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .mem-bar-track > i { transition: none; } }
-@media (max-width: 760px) {
+@container page (max-width: 449px) {
   .mem-bar { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
   .mem-bar-said { order: -1; }
 }
@@ -367,7 +368,7 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .batt-wear { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
 .batt-wear > b { color: var(--text); font-weight: 600; }
 
-@media (max-width: 1100px) {
+@container page (max-width: 789px) {
   /* Stacked, the twelve columns' gaps alone would be wider than a small phone. */
   .part-split { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .part-split > .part-stage, .part-split > .part-side { grid-column: auto; }
@@ -441,9 +442,9 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .bios-page { margin-left: 4px; font-size: 13px; white-space: nowrap; }
 .bios-acts { display: flex; flex: none; align-items: center; gap: 12px; }
 .bios-note { margin: 4px 0 0; font-size: 13px; }
-@media (max-width: 560px) { .bios-rows li { flex-direction: column; align-items: flex-start; gap: 8px; } }
+@container page (max-width: 528px) { .bios-rows li { flex-direction: column; align-items: flex-start; gap: 8px; } }
 .bios-restart { display: grid; gap: 8px; max-width: 880px; margin-top: 16px; }
-@media (max-width: 560px) { .bios-spots li { flex-direction: column; align-items: flex-start; gap: 8px; } }
+@container page (max-width: 528px) { .bios-spots li { flex-direction: column; align-items: flex-start; gap: 8px; } }
 
 /* Your parts (PartsEditor.tsx): one tight row per part, its kind in a narrow column, its name in a field, and its few
    links on the right, so the whole PC fits without scrolling on a laptop's screen. */
@@ -498,4 +499,4 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .gm-sub { margin: 0; font-size: 14px; font-weight: 500; }
 .gm-steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
 .gm-when { margin-bottom: 12px; }
-@media (max-width: 760px) { .gm-track { grid-template-columns: 1fr; gap: 10px; } .gm-track li::after { display: none; } }
+@container page (max-width: 600px) { .gm-track { grid-template-columns: 1fr; gap: 10px; } .gm-track li::after { display: none; } }

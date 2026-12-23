@@ -2,6 +2,7 @@
 // so the demo runs through exactly the same code as a real PC.
 
 import type { Inventory, Sensor, Snapshot } from "../telemetry";
+import { mainDrive } from "../limits";
 import { activityAt, weekFor, type Activity } from "./schedule";
 import { demoBattery, type DemoBattery } from "./battery";
 
@@ -163,7 +164,7 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
   add("memory", "Total Memory", "data", "Memory Used", usedGb);
   add("memory", "Total Memory", "data", "Memory Available", totalGb - usedGb);
 
-  const disk = inv.disks[0];
+  const disk = mainDrive(inv);
   if (disk) {
     const busyDisk = load * 30 + Math.max(0, wobble(t, 1700, 12));
     add("storage", disk.model, "temperature", "Temperature", 38 + load * 14);

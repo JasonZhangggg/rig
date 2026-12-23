@@ -4,49 +4,45 @@
 // it reads first, runs once approved, and then asks "Keep these settings? Going back in 15 s", so a screen that goes
 // black comes back by itself. Only in the Rig app on the PC itself: the website can't read or change screens.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   belowBestResolution, bestMode, fastestHere, layoutBoxes, modeWords, placeProblem, resolutionWords, screenNotes, sideOf, SIDE_WORDS, SIDES,
   type DisplayOp, type HelperStep, type ScreenInfo, type ScreensRead, type Side,
 } from "@rig/core";
 import { RecipeCard } from "../../components/change";
-import { useActions, useAppSelector, useData } from "../../state";
+import { ReadFailed, readValue, useRead, type Read } from "../../reads";
+import { useActions } from "../../state";
 import { useHere } from "../logs/Recorder";
-
-type Load = { state: "reading" } | { state: "read"; read: ScreensRead } | { state: "failed" };
+import { OpenButton, OpenCard } from "../../components/InPlace";
+import { Loading } from "../../components/Loading";
 
 const op = (o: Omit<DisplayOp, "name"> & { set: DisplayOp["set"] }): HelperStep => ({ kind: "native", op: { name: "display", ...o } as DisplayOp });
 
-export function ScreensSection() {
+/** The screens as Windows has them. Off where they can't be read or changed from here. */
+export function useScreens(): Read<ScreensRead> {
   const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id, Object.is);
   const here = useHere();
-  const { changes } = useData("changes");
-  const [load, setLoad] = useState<Load>({ state: "reading" });
-  const [tries, setTries] = useState(0);
+  return useRead<ScreensRead>("screens", here && !!client.previewStep && !!client.applyStep && client.screens && ((id) => client.screens!(id)));
+}
+
+export function ScreensSection({ read }: { read: Read<ScreensRead> }) {
   const [pick, setPick] = useState<string | null>(null);
   const [open, setOpen] = useState<{ step: HelperStep; title: string } | null>(null);
-  const can = here && !!client.screens && !!client.previewStep && !!client.applyStep;
-  useEffect(() => {
-    if (!can) return;
-    let live = true;
-    client.screens!(pcId).then((read) => live && setLoad({ state: "read", read })).catch(() => live && setLoad({ state: "failed" }));
-    return () => { live = false; };
-  }, [can, client, pcId, tries, changes]);
-  if (!can) return null;
-  if (load.state !== "read" || !load.read.screens.length) {
+  if (read.state === "off") return null;
+  const screens = readValue(read)?.screens;
+  if (!screens?.length) {
     return (
-      <section className="scr" aria-labelledby="scr-h" aria-busy={load.state === "reading"}>
+      <section className="scr" aria-labelledby="scr-h" aria-busy={read.checking}>
         <h2 id="scr-h" className="mt-h">Screens</h2>
-        <p className="muted">{load.state === "reading" ? "Reading where your screens sit and what they can do…" : load.state === "failed" ? "Rig couldn't read the screens." : "Windows doesn't show a screen right now."}</p>
-        {load.state === "failed" && <button type="button" className="btn sm" onClick={() => { setLoad({ state: "reading" }); setTries((n) => n + 1); }}>Try again</button>}
+        {read.state !== "failed" && (screens ? <p className="muted">Windows doesn't show a screen right now.</p> : <Loading>Reading where your screens sit and what they can do…</Loading>)}
+        <ReadFailed read={read} what="the screens" />
       </section>
     );
   }
-  const screens = load.read.screens;
   const main = screens.find((s) => s.primary) ?? screens[0];
   const s = screens.find((d) => d.name === pick) ?? main;
   const choose = (step: HelperStep, title: string) => setOpen({ step, title });
+  const setting = open?.step.kind === "native" && open.step.op.name === "display" ? open.step.op.set : null;
   const many = screens.length > 1;
   return (
     <section className="scr" aria-labelledby="scr-h">
@@ -54,6 +50,7 @@ export function ScreensSection() {
         <h2 id="scr-h" className="mt-h">Screens</h2>
         <span className="chip info no-dot">{many ? `${screens.length} screens · main: ${main.name}` : main.name}</span>
       </div>
+      <ReadFailed read={read} what="the screens" />
       <Map screens={screens} picked={s.name} onPick={(n) => { setPick(n); setOpen(null); }} />
       {many && <p className="faint scr-hint">Drawn to scale, where Windows has them. Pick a screen to change it.</p>}
       <div className="scr-panel" role="group" aria-label={`${s.name} settings`}>
@@ -66,23 +63,23 @@ export function ScreensSection() {
           <div className="scr-row">
             <dt>HDR</dt>
             <dd>{s.hdr ? <b>{s.hdr === "on" ? "On" : "Off"}</b> : <span className="faint">This screen can't show HDR</span>}</dd>
-            <dd className="scr-act">{s.hdr && <button type="button" className={s.hdr === "off" ? "btn primary sm" : "btn sm"} onClick={() => choose(op({ screen: s.name, set: "hdr", hdr: s.hdr === "on" ? "off" : "on" } as DisplayOp), `HDR ${s.hdr === "on" ? "off" : "on"} on ${s.name}`)}>{s.hdr === "on" ? "Turn off" : "Turn on"}</button>}</dd>
+            <dd className="scr-act">{s.hdr && <OpenButton id="scr-card" open={setting === "hdr"} onToggle={() => (setting === "hdr" ? setOpen(null) : choose(op({ screen: s.name, set: "hdr", hdr: s.hdr === "on" ? "off" : "on" } as DisplayOp), `HDR ${s.hdr === "on" ? "off" : "on"} on ${s.name}`))}>{s.hdr === "on" ? "Turn off…" : "Turn on…"}</OpenButton>}</dd>
           </div>
           {many && (
             <div className="scr-row">
               <dt>Main screen</dt>
               <dd>{s.primary ? <b>Yes</b> : <span>No, {main.name} is</span>}</dd>
-              <dd className="scr-act">{!s.primary && <button type="button" className="btn sm" onClick={() => choose(op({ screen: s.name, set: "main" } as DisplayOp), `${s.name} as the main screen`)}>Make main</button>}</dd>
+              <dd className="scr-act">{(!s.primary || setting === "main") && <OpenButton id="scr-card" open={setting === "main"} onToggle={() => (setting === "main" ? setOpen(null) : choose(op({ screen: s.name, set: "main" } as DisplayOp), `${s.name} as the main screen`))}>Make main…</OpenButton>}</dd>
             </div>
           )}
           {many && <Place s={s} screens={screens} onChoose={choose} />}
         </dl>
       </div>
       {open && (
-        <div className="scr-card">
+        <OpenCard id="scr-card" className="scr-card">
           <RecipeCard key={JSON.stringify(open.step)} step={open.step} title={open.title} why="You chose it on the Devices tab's Screens."
-            onClose={() => setOpen(null)} onChanged={() => setTries((n) => n + 1)} />
-        </div>
+            onClose={() => setOpen(null)} onChanged={read.again} />
+        </OpenCard>
       )}
     </section>
   );

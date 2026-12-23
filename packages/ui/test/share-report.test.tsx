@@ -38,7 +38,7 @@ describe("Share a report", () => {
     expect(text).toContain("### Crashes and errors (last 30 days)");
     expect(text).toContain("| Dec");
     expect(text).toContain("### Drivers");
-    expect(text).toContain("NVIDIA GeForce RTX 4070 SUPER | NVIDIA | 32.0.15.6590");
+    expect(text).toContain("NVIDIA GeForce RTX 4070 SUPER | NVIDIA | 565.90");
     expect(text).toContain("Turned off NVIDIA Broadcast at startup");
     expect(text).not.toContain("Atlas");
     const include = within(within(dialog).getByRole("group", { name: "Include" }));
@@ -83,7 +83,7 @@ describe("Share a report", () => {
   it("opens from Logs and from Ctrl K", { timeout: 20000 }, async () => {
     await start();
     await act(async () => { location.hash = "events"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("button", { name: "Share a report" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Share a report…" }));
     expect(screen.getByRole("dialog", { name: "Share a report" })).toBeTruthy();
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -99,7 +99,7 @@ describe("Share a report", () => {
     const box = await screen.findByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "I want to post on Reddit for help with my crashes" } });
     fireEvent.keyDown(box, { key: "Enter" });
-    const offer = await screen.findByRole("button", { name: "Share a report" }, { timeout: 4000 });
+    const offer = await screen.findByRole("button", { name: "Share a report…" }, { timeout: 4000 });
     expect(screen.getByText("Press Share a report below.")).toBeTruthy();
     fireEvent.click(offer);
     expect(await preview(screen.getByRole("dialog", { name: "Share a report" }))).toContain("### Parts");

@@ -172,9 +172,8 @@ describe("what a recording shows", () => {
     const s = summarise(r, guess);
     const text = describeRecording(r, s, { timeZone: "UTC", limits: guess });
     expect(text).toContain("Safe limits: processor 89°C, graphics card about 88°C (usual for cards like it, not the maker's figure)");
-    const hot = s.moments.find((m) => m.kind === "heat" && /graphics card/i.test(m.title))!;
-    expect(hot.detail).toContain("Cards like it usually slow down near 88°C.");
-    expect(hot.detail).not.toContain("safe limit");
+    // A guess is no reason to say the card ran hot.
+    expect(s.moments.filter((m) => m.kind === "heat")).toEqual([]);
     // The maker's own figure still reads as fact.
     expect(summarise(r, limits).moments.find((m) => m.kind === "heat")!.detail).toContain("Its safe limit is 88°C.");
   });

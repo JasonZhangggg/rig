@@ -3,8 +3,10 @@
 
 import { HISTORY_WINDOW_MS, type HealthPart, type Issue, type Severity } from "./model";
 import { diagnose, STABILITY, WEAR_CRITICAL, WEAR_LOW, type Finding, type HealthInput } from "./diagnose";
-import { boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuLimitKnown, gpuTemp, limitText, mobileChip, throttlingHard } from "./limits";
+import { boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuLimitKnown, gpuTemp, limitText, mobileChip, reached, throttlingHard, hotFrom, tooHotFrom } from "./limits";
 import { safetyFindings } from "./safety";
+import { batteryHolds } from "./battery";
+import { fullMeans, isRecoveryVolume, spaceText } from "./space";
 import { machineWord } from "./machineWord";
 import { findSensor, ramSensor, type Inventory, type PCKind } from "./telemetry";
 import { suggestedOff } from "./startup";
@@ -16,7 +18,6 @@ import { clearlyHeavy, perHourText, sleepCause, sleepsOf, sleepWhenSaid } from "
 export type { Finding, HealthInput } from "./diagnose";
 export { cpuLimit, cpuTemp, gpuLimit, gpuTemp } from "./limits";
 
-const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 
 /** Processor load at or under this, in percent, counts as at rest; at or over BUSY_LOAD as working hard. */
 export const REST_LOAD = 30;
@@ -40,6 +41,14 @@ export function cpuLimitByDesign(cpu: string, kind: PCKind | undefined, load: nu
   return kind === "laptop" || mobileChip(cpu) ? load > REST_LOAD : load >= BUSY_LOAD;
 }
 
+/**
+ * A part is running hot: near its limit (hotFrom), and not a processor working hard that's built to run there. With
+ * `cpu`, the processor's name, a `load` that's normal for its limit is as built (cpuLimitByDesign).
+ */
+export function runsHot(temp: number | null | undefined, limit: number | undefined, o: { guess?: boolean; cpu?: string; kind?: PCKind; load?: number | null } = {}): boolean {
+  return temp != null && temp >= hotFrom(limit, o.guess) && !(o.cpu && cpuLimitByDesign(o.cpu, o.kind, o.load));
+}
+
 const ghz = (mhz: number) => `${(mhz / 1000).toFixed(1)} GHz`;
 
 /** Memory in use, in percent, at or over this counts as full. */
@@ -51,15 +60,20 @@ export const MEM_FULL_WINDOWS = 3;
  * Memory full now and through the last half hour of history: the latest MEM_FULL_WINDOWS ten-minute windows each
  * averaged MEM_FULL or more. Null when it isn't, including when use has just fallen, so the finding goes by itself.
  */
-export function memoryFull({ snap, history, now: at }: HealthInput): { now: number; windows: number[] } | null {
+export function memoryFull({ snap, history, now: at, holding }: HealthInput): { now: number; windows: number[] } | null {
   const now = ramSensor(snap, "load", /^memory$/i)?.value;
-  if (now == null || now < MEM_FULL || !history?.length) return null;
+  if (now == null || !reached(now, MEM_FULL, holding?.has("mem-full")) || !history?.length) return null;
   const t = at ?? snap?.at ?? Date.now();
   // A window is logged when it ends, so the newest is at most two windows old.
   const recent = history.filter((p) => p.mem != null && p.t <= t && t - p.t <= (MEM_FULL_WINDOWS + 1) * HISTORY_WINDOW_MS).sort((a, b) => a.t - b.t).slice(-MEM_FULL_WINDOWS);
   if (recent.length < MEM_FULL_WINDOWS || recent.some((p) => p.mem! < MEM_FULL)) return null;
   return { now: Math.round(now), windows: recent.map((p) => Math.round(p.mem!)) };
 }
+
+/** A card past what any card like it should reach, when its own limit isn't known. The finding and the alert say it alike. */
+export const hotterThanAny = (temp: number) => `Graphics card is at ${Math.round(temp)}°C, hotter than cards like it should run`;
+/** What usually makes a graphics card that hot. */
+export const GPU_HEAT_CAUSE = (laptop: boolean) => (laptop ? "Dust in the fans or blocked vents is the usual cause. Keep it on a hard, flat surface." : "Dust on the intake filters is the usual cause.");
 
 export function findings(input: HealthInput): Finding[] {
   const { inv, snap, facts } = input;
@@ -83,12 +97,16 @@ export function findings(input: HealthInput): Finding[] {
     const load = findSensor(snap, "cpu", "load", /total/i)?.value;
     const l = load == null ? null : Math.round(load);
     const seen = [`${ct.name} ${t}°C, limit ${lim}°C`, ...(l != null ? [`Processor load ${l}%`] : [])];
-    const byDesign = limitByDesign(inv, l);
+    // Judged by the busiest it has just been: heat takes some seconds to leave after the load does.
+    const lately = l == null ? null : Math.max(l, Math.round(input.loadLately ?? 0));
+    const byDesign = limitByDesign(inv, lately);
     // Laptops: dust in the fan and vents blocked by a bed or a lap. Desktops: the cooler itself.
     const airCheck = laptop ? "Keep the vents clear and use it on a hard, flat surface." : "Check that the cooler's fan spins and the vents aren't blocked.";
-    if (ct.value >= lim) {
-      const slow = throttlingHard(snap);
-      if (l != null && l <= REST_LOAD) add({ id: "cpu-hot", category: "Temperatures", weight: 40, severity: "bad", part: "cpu", confidence: "likely", evidence: seen, title: `Processor is at its ${lim}°C limit while barely working`,
+    const hot = input.holding?.has("cpu-hot"), warm = hot || input.holding?.has("cpu-warm");
+    if (reached(ct.value, lim, hot)) {
+      // A processor with nothing left to do slows down by itself, which isn't the heat's doing.
+      const slow = l != null && l <= REST_LOAD ? null : throttlingHard(snap);
+      if (lately != null && lately <= REST_LOAD) add({ id: "cpu-hot", category: "Temperatures", weight: 40, severity: "bad", part: "cpu", confidence: "likely", evidence: seen, title: `Processor is at its ${lim}°C limit while barely working`,
         body: laptop
           ? `It's at ${t}°C with only ${l}% load. That points at the cooling: dust in the fan, vents blocked by a soft surface, or a fan that stopped. Check that the fan spins and the vents are clear.`
           : `It's at ${t}°C with only ${l}% load. That points at the cooler: a fan or pump that stopped, a cooler that came loose, or dried-out paste. Check that the cooler's fan spins.`,
@@ -100,10 +118,10 @@ export function findings(input: HealthInput): Finding[] {
       // A laptop at its limit under load, still at speed, is working as built: nothing to look at.
       else if (byDesign && !laptop) add({ id: "cpu-hot", category: "Temperatures", weight: 10, severity: "warn", part: "cpu", confidence: "sure", evidence: seen, title: `Processor reached its ${lim}°C limit under heavy load`, body: "This processor is built to run up to its limit when working flat out, and gives up a little speed to stay there. That's safe. A stronger cooler would keep more of the speed.", action: "Ask about it", go: "chat", ask: `My processor hits ${t}°C under heavy load. Is that normal for it?` });
       else if (!byDesign) add({ id: "cpu-hot", category: "Temperatures", weight: 40, severity: "bad", part: "cpu", confidence: "sure", evidence: seen, title: `Processor is at its ${lim}°C limit`, body: `It's at ${t}°C and will slow itself down to cool off, which is called throttling. ${airCheck}`, action: "Ask what to do", go: "chat", ask: `My processor is at ${t}°C. What should I do?` });
-    } else if (ct.value >= lim - 8 && !byDesign) {
+    } else if (reached(ct.value, hotFrom(lim), warm) && !byDesign) {
       add({ id: "cpu-warm", category: "Temperatures", weight: 15, severity: "warn", part: "cpu", confidence: "sure", evidence: seen,
-        title: `Processor runs warm at ${t}°C`, figure: { value: t, unit: "°C", at: "now", than: { label: "limit", value: lim } },
-        body: l != null && l <= REST_LOAD ? `That's ${Math.round(lim - ct.value)}° under its ${lim}°C limit with only ${l}% load, which is warm for a processor at rest. ${laptop ? "Check that the vents are clear and the fan spins." : "Check the cooler and the vents."}` : `That's ${Math.round(lim - ct.value)}° under its ${lim}°C limit. Fine for short bursts, but worth a look if it stays there.`,
+        title: `Processor is near its limit at ${t}°C`, figure: { value: t, unit: "°C", at: "now", than: { label: "limit", value: lim } },
+        body: lately != null && lately <= REST_LOAD ? `That's ${Math.round(lim - ct.value)}° under its ${lim}°C limit with only ${l}% load, which is warm for a processor at rest. ${laptop ? "Check that the vents are clear and the fan spins." : "Check the cooler and the vents."}` : `That's ${Math.round(lim - ct.value)}° under its ${lim}°C limit. Fine for short bursts, but worth a look if it stays there.`,
         action: "Ask about it", go: "chat", ask: `My processor runs at ${t}°C. Is that okay?`,
         fix: laptop && facts && facts.maxProcessorState.ac === 100 ? [{ kind: "power.maxProcessorState", ac: 99, dc: 99 }] : undefined });
     }
@@ -111,18 +129,23 @@ export function findings(input: HealthInput): Finding[] {
   const gpu = inv.gpus.find((g) => !g.integrated);
   const gt = gpuTemp(snap, cardChip(inv));
   if (gpu && gt?.value != null) {
-    const lim = gpuLimit(gpu.vendor, gpu.name), guess = !gpuLimitKnown(gpu.vendor, gpu.name);
+    const lim = gpuLimit(gpu.vendor, gpu.name, inv.machine.kind), guess = !gpuLimitKnown(gpu.vendor, gpu.name, inv.machine.kind);
     const evidence = [`${gt.name} ${Math.round(gt.value)}°C, limit ${lim}°C`];
-    if (gt.value >= lim) add({ id: "gpu-hot", category: "Temperatures", weight: 35, severity: "bad", confidence: "sure", evidence, title: `Graphics card is at ${limitText(lim, "gpu", guess)}`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `It's at ${Math.round(gt.value)}°C and will lower its speed to cool off, which is called throttling. ${laptop ? "Dust in the fans or blocked vents is the usual cause. Keep it on a hard, flat surface." : "Dust on the intake filters is the usual cause."}`, action: "Ask what to do", part: "gpu", go: "chat", ask: `My graphics card is at ${Math.round(gt.value)}°C. What should I do?` });
-    else if (gt.value >= lim - 6) add({ id: "gpu-warm", category: "Temperatures", weight: 12, severity: "warn", confidence: "sure", evidence, title: `Graphics card runs warm at ${Math.round(gt.value)}°C`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `${Math.round(lim - gt.value)}° under ${guess ? "where cards like it usually slow down" : "its limit"}. If it's warmer than it used to be at the same settings, dust is the usual cause.`, action: "Ask about it", part: "gpu", go: "chat", ask: `My graphics card runs at ${Math.round(gt.value)}°C while gaming. Is that okay?` });
+    const hot = input.holding?.has("gpu-hot"), warm = hot || input.holding?.has("gpu-warm");
+    // A figure Rig guessed for the card says nothing about this one until it's past what any card like it should reach.
+    if (guess) {
+      if (reached(gt.value, tooHotFrom(lim, true), hot)) add({ id: "gpu-hot", category: "Temperatures", weight: 35, severity: "bad", confidence: "sure", evidence: [`${gt.name} ${Math.round(gt.value)}°C, cards like it usually slow down near ${lim}°C`], title: hotterThanAny(gt.value), figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "usual limit", value: lim } }, body: `It's at ${Math.round(gt.value)}°C. Cards like it usually slow themselves down near ${lim}°C to stay safe. ${GPU_HEAT_CAUSE(laptop)} If that doesn't help, stop heavy games until it's fixed.`, action: "Ask what to do", part: "gpu", go: "chat", ask: `My graphics card is at ${Math.round(gt.value)}°C. What should I do?` });
+    } else if (reached(gt.value, lim, hot)) add({ id: "gpu-hot", category: "Temperatures", weight: 35, severity: "bad", confidence: "sure", evidence, title: `Graphics card is at ${limitText(lim, "gpu")}`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `It's at ${Math.round(gt.value)}°C and will lower its speed to cool off, which is called throttling. ${GPU_HEAT_CAUSE(laptop)}`, action: "Ask what to do", part: "gpu", go: "chat", ask: `My graphics card is at ${Math.round(gt.value)}°C. What should I do?` });
+    else if (reached(gt.value, hotFrom(lim), warm)) add({ id: "gpu-warm", category: "Temperatures", weight: 12, severity: "warn", confidence: "sure", evidence, title: `Graphics card is near its limit at ${Math.round(gt.value)}°C`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `${Math.round(lim - gt.value)}° under its limit. If it's warmer than it used to be at the same settings, dust is the usual cause.`, action: "Ask about it", part: "gpu", go: "chat", ask: `My graphics card runs at ${Math.round(gt.value)}°C while gaming. Is that okay?` });
   }
 
   // Storage: each opens the storage map's Free up space list.
   for (const v of inv.volumes) {
+    if (isRecoveryVolume(v)) continue;
     // Unrounded, so 9.6% free is "nearly full" here as in the alert.
     const free = v.sizeGb > 0 ? (v.freeGb / v.sizeGb) * 100 : 100;
-    if (free < 10) add({ id: `vol-${v.letter}`, category: "Storage", weight: 25, severity: "warn", title: `Drive ${v.letter} is nearly full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${Math.round(v.freeGb)} GB free of ${Math.round(v.sizeGb)} GB. Windows slows down and updates can fail below 10% free.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `Drive ${v.letter} only has ${Math.round(v.freeGb)} GB free. What can I safely remove?` });
-    else if (free < 15) add({ id: `vol-${v.letter}`, category: "Storage", weight: 8, severity: "info", title: `Drive ${v.letter} is getting full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${Math.round(v.freeGb)} GB free of ${Math.round(v.sizeGb)} GB.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `How can I free up space on drive ${v.letter}?` });
+    if (free < 10) add({ id: `vol-${v.letter}`, category: "Storage", weight: 25, severity: "warn", title: `Drive ${v.letter} is nearly full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. ${fullMeans(v.letter)}`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `Drive ${v.letter} only has ${spaceText(v.freeGb)} free. What can I safely remove?` });
+    else if (free < 15) add({ id: `vol-${v.letter}`, category: "Storage", weight: 8, severity: "info", title: `Drive ${v.letter} is getting full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `How can I free up space on drive ${v.letter}?` });
   }
   // Life left as the drive reports it. 80% left still means years of use, so only the last fifth counts.
   for (const d of inv.disks) {
@@ -157,13 +180,13 @@ export function findings(input: HealthInput): Finding[] {
   // Screens below their best refresh rate
   for (const d of inv.displays) {
     const fix = refreshFix(d);
-    if (fix) add({ id: `hz-${d.name}`, category: "Startup and speed", weight: 6, severity: "info", title: `${d.name} runs at ${d.refreshHz} Hz but can do ${d.maxRefreshHz} Hz`, body: "Games and scrolling look smoother at the higher rate. Nothing else changes.", action: "Review change", go: "overview", fix: [fix] });
+    if (fix) add({ id: `hz-${d.name}`, category: "Startup and speed", weight: 6, severity: "info", title: `${d.name} runs at ${d.refreshHz} Hz but can do ${d.maxRefreshHz} Hz`, body: "Games and scrolling look smoother at the higher rate. Nothing else changes.", action: "Review", go: "overview", fix: [fix] });
   }
 
   // Battery wear
   const b = inv.battery;
-  if (b?.designWh && b.fullWh) {
-    const wear = Math.min(100, pct(b.fullWh, b.designWh));
+  const wear = batteryHolds(b);
+  if (b && wear != null) {
     // The replacement is on the battery's own Upgrade tab: the Upgrades page lists parts to buy, and a laptop's are only storage.
     if (wear < BATTERY_REPLACE) add({ id: "battery", category: "Battery", weight: 30, severity: "warn", confidence: "sure", evidence: [`Holds ${b.fullWh} Wh of its original ${b.designWh} Wh${b.cycles ? ` after ${b.cycles} charge cycles` : ""}`], title: `Battery holds ${wear}% of its original charge`, figure: { value: wear, unit: "%", at: "of its first charge" }, body: "Most people replace it around this point. Rig can find the right part for your model.", action: "See replacement", part: "battery", go: "pc", tab: "upgrade" });
   }

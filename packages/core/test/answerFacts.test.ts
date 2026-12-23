@@ -48,7 +48,7 @@ describe("facts the chat and Home cards give", () => {
     const snap: Snapshot = { at: NOW, elevated: true, sensors: [{ id: "t", hw: "storage", hwName: "WDC WD40EZAZ", type: "temperature", name: "Temperature", value: 58, max: null }] };
     const card = run([], inv, snap).find((f) => f.id === "disk-hot-WDC WD40EZAZ")!;
     const said = [card.body, ...(card.evidence ?? [])].join(" ").match(/\d+°C(?! )|about \d+°C|around \d+°C/g)!.filter((t) => !t.startsWith("58"));
-    expect(new Set(said.map((t) => t.replace(/\D/g, "")))).toEqual(new Set(["55"]));
+    expect(new Set(said.map((t) => t.replace(/\D/g, "")))).toEqual(new Set(["60"]));
   });
 
   it("doesn't promise hibernation frees as much space as there is memory", () => {

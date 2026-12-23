@@ -3,6 +3,7 @@
 // Each part can also get its manual: a link to the maker's PDF, or a PDF from the person's files.
 // Opened from Customize on My PC, and once by itself when Rig first opens on a PC (PartsAsk).
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   addedKey, addedKinds, caseIdFor, coolerIdFor, coolers, editKind, makerAndModel, makerName, type AddedKind, type ManualKind,
   type ManualTarget, type PartEdits, type PC, type Picks,
@@ -117,7 +118,7 @@ export function PartsEditor({ first, onClose }: { first?: boolean; onClose: () =
   const rows = editRows(pc);
   const [manualFor, setManualFor] = useState<string | null>(null);
   const desktop = pc.kind !== "laptop";
-  return (
+  return createPortal(
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sheet pe-sheet" role="dialog" aria-modal="true" aria-labelledby="pe-title">
         <div className="sheet-head">
@@ -138,7 +139,8 @@ export function PartsEditor({ first, onClose }: { first?: boolean; onClose: () =
           <button className="btn primary" type="button" autoFocus={first} onClick={onClose}>{first ? "Looks right" : "Done"}</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

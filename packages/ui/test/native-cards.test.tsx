@@ -433,7 +433,7 @@ describe("applying a native step through the app", () => {
     const box = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: card("restartToFirmware").ask } });
     fireEvent.keyDown(box, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("button", { name: "Restart into BIOS" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Restart into BIOS…" }, { timeout: 4000 }));
     expect(preview).toHaveBeenCalledWith("demo-atlas", { kind: "native", op: { name: "restartToFirmware" } }, false);
     const restart = await screen.findByRole("button", { name: "Restart in 1 minute" }, { timeout: 4000 });
     expect(screen.getByText("This restarts your PC in one minute.")).toBeTruthy();
@@ -503,7 +503,7 @@ describe("the notice when Windows is still set to start in Safe Mode", () => {
     const preview = vi.spyOn(client, "previewStep");
     render(<RigApp client={client} />);
     const notice = await screen.findByRole("region", { name: "Windows is set to start in Safe Mode at the next restart." }, { timeout: 4000 });
-    fireEvent.click(within(notice).getByRole("button", { name: "Turn it off" }));
+    fireEvent.click(within(notice).getByRole("button", { name: "Turn it off…" }));
     expect(await within(notice).findByRole("heading", { name: "Turns off Safe Mode at the next start" }, { timeout: 4000 })).toBeTruthy();
     expect(preview).toHaveBeenCalledWith("demo-atlas", { kind: "native", op: { name: "safeMode", on: false } }, false);
     expect(within(notice).getByText("This makes Windows start as usual again.")).toBeTruthy();

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { AppLink, RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
 import { aiStore, type AiLink } from "./ai/store";
-import { goBack, startNav } from "./nav";
+import { goBack, keptTab, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
 import { APP_OPENED, planActions, type PlanAct } from "./planActions";
 import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
@@ -142,6 +142,10 @@ export interface Data {
   pcs: PC[];
   pc: PC | null;
   changes: Change[];
+  /** Whether `changes` has been read, so an empty list isn't taken for a PC nothing was changed on. */
+  changesRead: "reading" | "read" | "failed";
+  /** Goes up each time a change is made or undone on the PC, whether or not the list could be read: what pages read from it is out of date. */
+  changed: number;
   chat: ChatMessage[];
   /** The PC the chat on screen is about, which a new PC's first draw can be ahead of. */
   chatFor: string | null;
@@ -205,6 +209,9 @@ const browserChats = (): ChatStore => kvChats({
   // Throws when the browser is full, so a chat it couldn't keep isn't listed as kept.
   set: async (k, v) => { if (v == null) storage.remove(`rig.${k}`); else localStorage.setItem(`rig.${k}`, JSON.stringify(v)); },
 });
+
+/** The list of changes, read again after something was done. It isn't compared with the last one: a client may hand back the same objects, changed. */
+const withChanges = (d: Data, changes: Change[]): Data => ({ ...d, changes, changesRead: "read", changed: d.changed + 1 });
 
 /**
  * What you've seen of one PC's changes, kept on this device: the newest change there was when you last opened Changes,
@@ -400,6 +407,8 @@ export function keepUnchanged<T>(prev: unknown, next: T): T {
     return (out.length === prev.length && out.every((x, i) => x === prev[i]) ? prev : out) as T;
   }
   if (Array.isArray(prev)) return next;
+  // A Map or a Set keeps what's in it out of reach of its keys, so two of them would always look the same.
+  if (Object.getPrototypeOf(next) !== Object.prototype) return next;
   const p = prev as Record<string, unknown>, n = next as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   let same = Object.keys(p).length === Object.keys(n).length;
@@ -431,48 +440,6 @@ export function useTempText() {
   return useCallback((text: string) => tempsInText(text, unit), [unit]);
 }
 
-/** A history read: the points, the range they're for, and whether the read failed, with a way to try again. */
-export interface HistoryRead {
-  /** Null while the PC's first range loads; empty when there is none or it couldn't be read. */
-  points: HistoryPoint[] | null;
-  /** The range the points are for, which lags the one asked for until the new one arrives. */
-  range: Range | null;
-  /** The last read failed, so an empty list means "couldn't read", not "nothing recorded". */
-  failed: boolean;
-  retry: () => void;
-}
-
-/**
- * The on-screen PC's recorded history over a range, and whether it could be read. Moving to another range keeps the
- * last one on screen until the new one arrives, so nothing blinks out; `range` says which one is showing.
- */
-export function useHistoryRead(range: Range): HistoryRead {
-  const { client } = useActions();
-  const pcId = useAppSelector((c) => c.pc.id);
-  const [got, setGot] = useState<{ pc: string; range: Range; points: HistoryPoint[]; failed: boolean } | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let live = true;
-    client.history(pcId, range)
-      .then((p) => live && setGot({ pc: pcId, range, points: p, failed: false }))
-      .catch(() => live && setGot({ pc: pcId, range, points: [], failed: true }));
-    return () => { live = false; };
-  }, [client, pcId, range, attempt]);
-  // Trying again shows "Loading" until the read is back.
-  const retry = useCallback(() => { setGot(null); setAttempt((n) => n + 1); }, []);
-  const mine = got?.pc === pcId ? got : null;
-  return { points: mine?.points ?? null, range: mine?.range ?? null, failed: !!mine?.failed, retry };
-}
-
-/**
- * The on-screen PC's recorded history over a range. Null while the PC's first range loads, empty when there is none or it
- * couldn't be read (useHistoryRead tells the two apart). Moving to another range keeps the last one on screen until the
- * new one arrives, so nothing blinks out.
- */
-export function useHistory(range: Range): HistoryPoint[] | null {
-  return useHistoryRead(range).points;
-}
-
 /** What shows before a PC is on screen: still reading, no PCs, or the list couldn't be read (with a way to try again). */
 export type Pending = "loading" | "empty" | "error";
 
@@ -489,7 +456,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     review: null, toast: null, palette: false, slowLoud: false, runningApp: null, netCheck: false, shareReport: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, driverAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, asked: 0, recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
-  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {}, recoveryRestart: {} });
+  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], changesRead: "reading", changed: 0, chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {}, biosRestart: {}, recoveryRestart: {} });
   const [loaded, setLoaded] = useState(false);
   /** Why the first read failed or stalled, or null while it hasn't. */
   const [failed, setFailed] = useState<string | null>(null);
@@ -535,7 +502,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     storage.set("rig.pc", ui.pcId);
     const id = ui.pcId;
     firstRead.current = null;
-    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
+    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], changesRead: "reading", chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], recordings: [], unseenChanges: 0, live: [], biosRestart: {}, recoveryRestart: {} }));
     setUI((u) => ({ ...u, recordingId: null }));
     const stop = client.watch(id, (next) => setData((d) => {
       const pc = keepUnchanged(d.pc?.id === next.id ? d.pc : null, next);
@@ -546,7 +513,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const stopRecordings = client.watchRecordings(id, (recordings) => setData((d) => ({ ...d, recordings })));
     let live = true;
     chatStore.list(id).then((chats) => { if (live) setData((d) => ({ ...d, chats })); }).catch(() => {});
-    client.changes(id).then((changes) => { if (!live) return; firstRead.current = { list: changes, known: new Set(changes.map((c) => c.id)) }; setData((d) => ({ ...d, changes })); }).catch(() => {});
+    client.changes(id).then((changes) => { if (!live) return; firstRead.current = { list: changes, known: new Set(changes.map((c) => c.id)) }; setData((d) => ({ ...d, changes, changesRead: "read" })); }).catch(() => { if (live) setData((d) => ({ ...d, changesRead: "failed" })); });
     return () => { live = false; stop(); stopRecordings(); };
   }, [client, chatStore, ui.pcId]);
 
@@ -603,10 +570,10 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   useEffect(() => {
     const on = (e: HashChangeEvent) => {
       const part = partFromHash();
-      // A part's address picks it; going from a part's address to "#pc", as Back does, goes back to the list.
+      // A part's address picks it, on the tab that was open there if this is Back to it; going from a part's address to "#pc", as Back does, goes back to the list.
       const route = routeFromHash();
       // The Ask page is the panel's chat at full size, so going there puts the panel away.
-      set({ route, sub: subFromHash(), recordingId: recordingFromHash(), ...(route === "chat" ? { askPanel: false } : {}), ...(part ? { selected: part } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
+      set({ route, sub: subFromHash(), recordingId: recordingFromHash(), ...(route === "chat" ? { askPanel: false } : {}), ...(part ? { selected: part, ...(keptTab(part) != null ? { tab: keptTab(part) } : {}) } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
@@ -795,7 +762,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
             const apply = await client.applyStep!(pcId, preview.nonce, { title: stepHeadline(asked, preview.verdict.commands, arrived.looks, machineWord(pcOf().kind)), why: arrived.why, by: "rig", from: { proposalId: arrived.id, messageId } });
             patchProposal(arrived.id, (q) => ({ outcomes: at(q.outcomes, { apply, auto: true }) }), home);
             const changes = await client.changes(pcId);
-            setData((d) => ({ ...d, changes }));
+            setData((d) => withChanges(d, changes));
             made = apply.outcome === "applied";
           } catch (e) {
             fail(`Rig couldn't make this change. ${e instanceof Error ? e.message : ""} Try again, and if it keeps happening, restart Rig.`.replace(/\s+/g, " ").trim());
@@ -940,7 +907,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         try {
           const from = r.proposalId ? { proposalId: r.proposalId, messageId: proposalOf(r.proposalId)?.messageId } : undefined;
           const change = await client.apply(pcId, r.steps, { title: r.title, why: r.why, by: r.by, from });
-          setData((d) => ({ ...d, changes: [change, ...d.changes.filter((c) => c.id !== change.id)] }));
+          setData((d) => ({ ...d, changes: [change, ...d.changes.filter((c) => c.id !== change.id)], changed: d.changed + 1 }));
           if (r.proposalId) patchProposal(r.proposalId, { status: "applied", changeId: change.id }, home);
           // The change is made: every sheet it came through closes, and the toast says so where the person started, with Undo.
           set({ review: null, startupApps: false });
@@ -1016,7 +983,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
             keep({ ...was, undo: await client.undoStep(pcId, was.apply.undo.id, true) });
           } else return;
           const changes = await client.changes(pcId);
-          setData((d) => ({ ...d, changes }));
+          setData((d) => withChanges(d, changes));
         } catch (e) {
           const what = act === "read" ? "read the current settings" : act === "apply" ? "make this change" : "undo this";
           fail(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""} Try again, and if it keeps happening, restart Rig.`.replace(/\s+/g, " ").trim());
@@ -1049,7 +1016,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           } else if (act === "cancel" && was.outcome?.apply.outcome === "applied" && was.outcome.undo?.outcome !== "undone") {
             keep({ ...was, outcome: { ...was.outcome, undo: await client.undoStep(pcId, was.outcome.apply.undo.id) } });
           } else return;
-          if (act === "apply" || act === "cancel") { const changes = await client.changes(pcId); setData((d) => ({ ...d, changes })); }
+          if (act === "apply" || act === "cancel") { const changes = await client.changes(pcId); setData((d) => withChanges(d, changes)); }
         } catch (e) {
           const what = act === "read" ? `check whether it can restart into ${into}` : act === "apply" ? "set the restart" : "cancel the restart";
           fail(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim());
@@ -1064,7 +1031,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           planOf: (id) => (onScreen() ? dataNow.current.chat.find((x) => x.id === id)?.plan : undefined),
           patch: (id, f) => patchChat(home, (x) => (x.id === id && x.plan ? { ...x, plan: f(x.plan) } : x)),
           toast, fail,
-          refreshChanges: async () => { const changes = await client.changes(pcId).catch(() => null); if (changes) setData((d) => ({ ...d, changes })); },
+          refreshChanges: async () => { const changes = await client.changes(pcId).catch(() => null); if (changes) setData((d) => withChanges(d, changes)); },
           pcName: () => pcOf().name, pcKind: () => pcOf().kind,
         })(messageId, a);
       }),
@@ -1109,7 +1076,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
             const changes = await client.changes(pcId);
             const by = new Map(replies);
             setData((d) => ({
-              ...d, changes,
+              ...withChanges(d, changes),
               chat: d.chat.map((m) => {
                 const q = m.proposal;
                 if (!q?.outcomes?.some((o) => o?.apply.outcome === "applied" && by.has(o.apply.undo.id))) return m;
@@ -1124,7 +1091,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         }
         try {
           const next = c.status === "applied" ? await client.undo(pcId, id) : await client.redo(pcId, id);
-          setData((d) => ({ ...d, changes: d.changes.map((x) => (x.id === id ? next : x)), chat: d.chat.map((m) => (m.proposal?.changeId === id ? { ...m, proposal: { ...m.proposal, status: next.status === "applied" ? "applied" : "waiting" } } : m)) }));
+          setData((d) => ({ ...d, changed: d.changed + 1, changes: d.changes.map((x) => (x.id === id ? next : x)), chat: d.chat.map((m) => (m.proposal?.changeId === id ? { ...m, proposal: { ...m.proposal, status: next.status === "applied" ? "applied" : "waiting" } } : m)) }));
           toast(next.status === "undone" ? `Undid “${c.title}”. Your ${machineWord(pcOf().kind)} is back to how it was before.` : `Redid “${c.title}”. The change is back on.`);
         } catch (e) {
           fail(`Couldn't ${c.status === "applied" ? "undo" : "redo"} that, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim());
@@ -1133,7 +1100,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
 
       refreshChanges: async () => {
         const changes = await client.changes(pcId).catch(() => null);
-        if (changes) setData((d) => ({ ...d, changes }));
+        setData((d) => (changes ? withChanges(d, changes) : { ...d, changed: d.changed + 1 }));
       },
 
       openReverts: async () => {
@@ -1141,7 +1108,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (!client.caps.applyChanges || !client.reverts || !before.some((c) => c.status === "applied" && c.applied.some((a) => "revert" in a && a.revert))) return [];
         const open = await client.reverts(pcId).catch(() => []);
         const changes = await client.changes(pcId);
-        if (changes.some((c, i) => c.status !== before[i]?.status) || changes.length !== before.length) setData((d) => ({ ...d, changes }));
+        if (changes.some((c, i) => c.status !== before[i]?.status) || changes.length !== before.length) setData((d) => withChanges(d, changes));
         return open;
       },
     };

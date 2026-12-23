@@ -57,6 +57,9 @@ public static class PcTest
     static readonly object gate = new();
     static Run? run;
 
+    /// Whether a test is running now.
+    public static bool Busy { get { lock (gate) return run is { Running: true }; } }
+
     public static JsonObject Start(JsonNode? p)
     {
         lock (gate)

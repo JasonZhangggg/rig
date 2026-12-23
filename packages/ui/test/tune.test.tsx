@@ -106,7 +106,7 @@ describe("Tune", () => {
     (low as unknown as { pcs: Record<string, { inv: { volumes: { freeGb: number }[] } }> }).pcs["demo-atlas"].inv.volumes[0].freeGb = 200;
     await show(low);
     const trying = card("Worth trying");
-    fireEvent.click(within(rowOf(trying, "Startup apps")).getByRole("button", { name: "Choose apps" }));
+    fireEvent.click(within(rowOf(trying, "Startup apps")).getByRole("button", { name: "Choose apps…" }));
     expect(await screen.findByRole("dialog", { name: "Startup apps" })).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Startup apps" })).toBeNull());

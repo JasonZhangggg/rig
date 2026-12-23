@@ -4,15 +4,15 @@
 // name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
 // ports, the drives each drive, the rest their specs.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { HOT_MARGIN, chipDriverPages, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText } from "@rig/core";
-import { StageSlot, getStage, useWheelScrollsPage } from "../components/Stage";
+import { askAboutDriver, chipMakerOf, datedOn, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
+import { StageSlot, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
 import { reducedMotion } from "../appearance";
 import { PartManual } from "../manuals/PartManual";
-import { OpensOutside } from "../manuals/ManualOutline";
 import { FromManual, useManualFacts } from "../manuals/manualFacts";
 import { useApp, useAppSelector, useTemp, useTempText, useTempUnit } from "../state";
+import { lastOnly } from "../heatWords";
 import { CLEAN_EVERY, daysSince, issueAction, partOfShopCat, shopCatOf } from "./shared";
 import { PartUpgrade, partOf, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { PsuWatts } from "./upgrades/Shop";
@@ -24,7 +24,7 @@ import { BoardUsage, Fold } from "./board/BoardUsage";
 import { BoardCables } from "./board/BoardCables";
 import { BiosSpot } from "./board/BiosSpot";
 import { BootMode } from "./board/BootMode";
-import { BiosSettings } from "./board/BiosCard";
+import { AfterBios, BiosSettings } from "./board/BiosCard";
 import { boardStage, useBoardShape } from "./board/boardStage";
 import { GpuView } from "./gpu/GpuView";
 import { GpuPorts } from "./gpu/GpuPorts";
@@ -44,6 +44,9 @@ import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
 import { askAbout } from "../askAbout";
 import { GpuDriver } from "./devices/Drivers";
+import { ReadFailed } from "../reads";
+import { keepTab, keptTab } from "../nav";
+import { Loading } from "../components/Loading";
 
 /**
  * What a part's page leads with: one sentence carrying its readings. Every part says them in the sentence, with no
@@ -60,7 +63,7 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
     <LedeBlock className="part-lede">
       <div className="lede-main">
         <Lede>{say}</Lede>
-        {/* The Heat tab draws the same line with its scale and key, so the small one folds away while it's open. */}
+        {/* The Heat tab draws the same line with its scale and key, so the small one fades while it's open. */}
         <PartHeatLine id={id} part={part} off={tab === "heat"} />
         {id === "ram" && <MemoryBar part={part} />}
         {id === "battery" && battery && <ChargeBar battery={battery} part={part} />}
@@ -73,12 +76,13 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
  * Under the sentence, the part's temperature on one thin line from cool to past its limit: where it usually sits at
  * rest and when busy, the week's hottest as a tick, and the reading now riding along it. Its cool end, its limit and
  * each mark are named under it, so the line reads without the Heat tab. On the Heat tab, which draws the same line big,
- * it folds away.
+ * it fades but keeps its room, so the tabs under it don't move.
  */
 function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean }) {
   const unit = useTempUnit();
-  const read = useTempRange(rangePart(id), part.temp, part.limit);
+  const read = useTempRange(rangePart(id), part.temp, part.limit, part.limitGuess);
   const width = useWidth<HTMLDivElement>();
+  const last = useAppSelector((c) => lastOnly(c.pc), Object.is);
   if (part.temp === undefined || !part.limit) return null;
   const range = read?.range ?? null, peak = range?.peak;
   // From a little under the coolest thing on it to a little past the limit, as the Heat tab's ribbon runs.
@@ -94,24 +98,22 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
   // The marks' names, each centred under its mark, the first ones first where two would touch.
   const marks = markNames(width.px, [
     { at: 0, text: t(lo), align: "start" },
-    { at, text: `${t(part.limit)} limit`, align: "end" },
+    { at, text: part.limitGuess ? `about ${t(part.limit)}` : `${t(part.limit)} limit`, align: "end" },
     ...(peak ? [{ at: pct(peak.temp), text: "week's hottest" }] : []),
     ...(range?.busy ? [{ at: (pct(range.busy.low) + pct(range.busy.high)) / 2, text: range.gaming ? "in games" : "when busy" }] : []),
     ...(range?.resting ? [{ at: (pct(range.resting.low) + pct(range.resting.high)) / 2, text: "at rest" }] : []),
   ]);
   return (
     <div ref={width.ref} className={`part-hl${off ? " is-off" : ""}`} aria-hidden={off || undefined}>
-      <div className="part-hl-in">
-        <HeatLine
-          now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
-          text={`${t(part.temp)} now, on a line up to its ${t(part.limit)} limit.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
-        />
-        <div className="part-hl-ends" aria-hidden="true">
-          {marks.map((m) => (
-            <span key={m.text} className={m.align === "end" ? "part-hl-limit" : m.align === "start" ? undefined : "part-hl-mark"}
-              style={m.align === "end" ? { right: `${100 - m.at}%` } : m.align === "start" ? undefined : { left: `${m.at}%` }}>{m.text}</span>
-          ))}
-        </div>
+      <HeatLine
+        now={part.temp} nowName={last ? "At the last reading" : "Now"} limit={part.limit} guess={part.limitGuess} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
+        text={`${t(part.temp)} ${last ? "at the last reading" : "now"}, on a line up to ${part.limitGuess ? `about ${t(part.limit)}, where cards like it usually slow down` : `its ${t(part.limit)} limit`}.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
+      />
+      <div className="part-hl-ends" aria-hidden="true">
+        {marks.map((m) => (
+          <span key={m.text} className={m.align === "end" ? "part-hl-limit" : m.align === "start" ? undefined : "part-hl-mark"}
+            style={m.align === "end" ? { right: `${100 - m.at}%` } : m.align === "start" ? undefined : { left: `${m.at}%` }}>{m.text}</span>
+        ))}
       </div>
     </div>
   );
@@ -226,13 +228,15 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   const tabs = tabsFor(id, part, pc, ideas.length);
   // Moving to another part (a link, the address) starts it on its own first tab, unless the same move asked for a tab.
   const seen = useRef({ id, tab: ui.tab });
-  const carried = seen.current.id !== id && seen.current.tab === ui.tab;
+  const carried = seen.current.id !== id && seen.current.tab === ui.tab && keptTab(id) !== ui.tab;
   useEffect(() => {
     const moved = seen.current.id !== id;
     seen.current = { id, tab: moved && carried ? "" : ui.tab };
     if (moved && carried && ui.tab) set({ tab: "" });
   });
   const tab = pickTab(carried ? "" : ui.tab, id, tabs);
+  // Back to this part opens it here.
+  useEffect(() => keepTab(id, tab));
   const tabRow = useRef<HTMLDivElement>(null);
   const pickTabBy = (t: string) => {
     set({ tab: t });
@@ -318,7 +322,7 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
   const temp = useTemp();
   const unit = useTempUnit();
   const inUnit = useTempText();
-  const read = useTempRange(rangePart(id), part.temp, part.limit);
+  const read = useTempRange(rangePart(id), part.temp, part.limit, part.limitGuess);
   const issue = issues.find((i) => i.part === id && i.severity !== "ok" && !saysHere(i));
   if (issue) {
     const look = issue.severity === "warn" || issue.severity === "bad";
@@ -330,7 +334,7 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
       </div>
     );
   }
-  if (part.warn && part.temp !== undefined) {
+  if (part.warn && part.temp !== undefined && !lastOnly(pc)) {
     return (
       <div className="part-status is-look" role="status">
         <p>{`${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit, part.limitGuess)}`}</p>
@@ -338,7 +342,10 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
       </div>
     );
   }
-  const line = statusLine(id, part, pc, read?.room ? roomText(read.room, unit) : null, part.temp !== undefined ? temp(part.temp) : undefined);
+  // Its readings are in the lines around this one, so it says when they're from while none come in.
+  const paused = part.temp !== undefined || part.load !== undefined || part.fan !== undefined ? pausedLabel(pc) ?? (pc.online ? null : seenLabel(pc)) : null;
+  if (paused) return <p className="part-status">{paused}</p>;
+  const line = statusLine(id, part, pc, read?.room ? roomText(read.room, unit, part.limitGuess) : null, part.temp !== undefined ? temp(part.temp) : undefined);
   return line ? <p className={`part-status${read && read.room.degrees < 0 ? " is-look" : ""}`}>{line}</p> : null;
 }
 
@@ -371,9 +378,9 @@ function statusLine(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"],
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Each fan's speed, from the part's rows ("Fan 1", "773 rpm"). */
+/** Each fan's speed, from the part's rows ("Fan 1", "773 rpm"), the graphics card's ("Graphics 1") included, as the list under it has them. */
 function fanFigures(part: Part) {
-  return part.specs.filter(([k, v]) => /rpm/.test(v) && /fan/i.test(k)).map(([k, v]) => ({ name: k, rpm: Number(v.replace(/[^\d]/g, "")) || 0, text: v }));
+  return part.specs.filter(([, v]) => /rpm/.test(v)).map(([k, v]) => ({ name: k, rpm: Number(v.replace(/[^\d]/g, "")) || 0, text: v }));
 }
 
 const lowerFirst = (t: string) => (/^(Yesterday|Today|Earlier|Last)\b/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
@@ -383,7 +390,7 @@ function usePartLede(id: string, part: Part): PartLedeData {
   const { pc } = useApp();
   const temp = useTemp();
   const unit = useTempUnit();
-  const read = useTempRange(rangePart(id), part.temp, part.limit);
+  const read = useTempRange(rangePart(id), part.temp, part.limit, part.limitGuess);
   const none: PartLedeData = { say: null };
   if (id === "battery" && pc.battery) return batteryLede(pc.battery);
   // A board's temperature says little on its own: it sits under the name with the BIOS, so the Slots view comes up sooner.
@@ -417,15 +424,15 @@ function usePartLede(id: string, part: Part): PartLedeData {
   if (id === "cpu" || id === "gpu") {
     const peak = read?.range?.peak;
     const at = peak && (read!.room.from === "week" && read!.room.at ? whenText(read!.room.at, read!.room.game ?? undefined) : peak.at ? whenText(peak.at) : undefined);
-    const hot = !!peak && !!part.limit && peak.temp >= part.limit - HOT_MARGIN;
+    const hot = !!peak && runsHot(peak.temp, part.limit, { guess: part.limitGuess, ...(id === "cpu" ? { cpu: part.name, kind: pc.kind, load: peak.load } : {}) });
     // Past or close to the limit is said in words, not only by the number's color.
-    const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} where ${part.limitGuess ? "cards like it usually slow down" : "it slows itself down"}` : "";
+    const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} where it slows itself down` : "";
     // The limit is the bar's to mark, and the sentence says it once the part runs near it.
-    return { say: <>{now} now{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</> };
+    return { say: <>{now} {lastOnly(pc) ? "at the last reading" : "now"}{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</> };
   }
   // A part with no week of history: the reading against its limit, where it has one, and its hottest today.
   return {
-    say: <>{now} now{loadBit}{runs}{part.limit ? `, ${limitWords(part.temp, part.limit, unit, part.limitGuess)}` : ""}.{part.tempMax !== undefined && part.tempMax > part.temp && <> Its hottest today was <N>{temp(part.tempMax)}</N>.</>}</>,
+    say: <>{now} {lastOnly(pc) ? "at the last reading" : "now"}{loadBit}{runs}{part.limit ? `, ${limitWords(part.temp, part.limit, unit, part.limitGuess)}` : ""}.{part.tempMax !== undefined && part.tempMax > part.temp && <> Its hottest today was <N>{temp(part.tempMax)}</N>.</>}</>,
   };
 }
 
@@ -441,10 +448,14 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "manual": return <PartManual id={id} about={part.name} />;
     case "drives": return <><Split stage="part" label="Drives"><DriveList /><ManualFacts part="storage" /></Split><MakeRoom /><FreeSpace /><Biggest /></>;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} part={part} /> : null;
-    case "bios": case "drivers": return <>{tab === "bios" && id === "motherboard" ? <><BiosSettings id={id} part={part} /><BootMode /><BiosSpot /></> : <Driver id={id} part={part} />}{tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>}</>;
+    case "bios": case "drivers": {
+      const under = tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>;
+      if (tab === "bios" && id === "motherboard") return <><BiosSettings id={id} part={part} /><AfterBios><BootMode /><BiosSpot />{under}</AfterBios></>;
+      return <><Driver id={id} part={part} />{under}</>;
+    }
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
-      if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;
+      if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} ups={ups} /></Split>;
       // The page itself is "Fans", so its side says what's in it.
       if (id === "fans") return <Split stage="part" label="Each fan"><FansBody part={part} ideas={ideas} /></Split>;
       if (id === "cpu") return <Split stage="part" label="Cores and specs"><div className="bu"><CpuNow part={part} /><PartTable label="Specs" rows={specRows(part, id, inUnit)} />{part.soldered && <p className="bu-note">Soldered to the board, so it can't be upgraded.</p>}</div></Split>;
@@ -473,17 +484,19 @@ function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; la
   // view, as tall, while a longer list beside it scrolls.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || typeof matchMedia !== "function") return;
-    const wide = matchMedia("(min-width: 1101px)");
+    const split = el?.parentElement;
+    if (!el || !split || typeof ResizeObserver === "undefined") return;
     const fit = () => {
-      if (!wide.matches) { el.style.removeProperty("height"); return; }
+      if (!isBeside(split)) { el.style.removeProperty("height"); return; }
       const top = el.getBoundingClientRect().top + window.scrollY;
       el.style.height = `${Math.round(Math.min(760, Math.max(420, window.innerHeight - top - 28)))}px`;
     };
     fit();
+    // The page changes width without the window doing so (Ask opens beside it, the sidebar folds).
+    const ro = new ResizeObserver(fit);
+    ro.observe(split);
     window.addEventListener("resize", fit);
-    wide.addEventListener?.("change", fit);
-    return () => { window.removeEventListener("resize", fit); wide.removeEventListener?.("change", fit); };
+    return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
   }, []);
   return (
     <div className="part-split">
@@ -540,41 +553,48 @@ function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[
       {id === "battery" && <BatteryHealth part={part} />}
       {rows.length > 0 && <dl className="spec-grid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{inUnit(v)}</dd></div>)}</dl>}
       {id === "gpu" && card && <CardModel model={card.shape.model} source={card.shape.source} />}
-      {id === "gpu" && <GpuDriver partName={part.name} fallback={part.driver ? <Driver id={id} part={part} /> : null} after={part.driver ? <Driver id={id} part={part} actionsOnly /> : null} />}
+      {id === "gpu" && <GpuDriver name={part.detected?.name ?? part.name} driver={part.driver} maker={chipMakerOf(part)} ask={part.driver && <AskDriver id={id} part={part} />} />}
       {part.soldered && <p className="part-note faint">Soldered to the board, so it can't be upgraded.</p>}
     </div>
   );
 }
 
-/** The driver or BIOS installed, and a way to ask whether there's a newer one. Rig never installs either itself. */
-function Driver({ id, part, actionsOnly }: { id: string; part: Part; actionsOnly?: boolean }) {
+/** Asks whether there's a newer driver, or how to get the maker's first one. */
+function AskDriver({ id, part }: { id: string; part: Part }) {
+  const { ask } = useApp();
+  const asked = askAboutDriver(part.driver!, part.name, chipMakerOf(part));
+  return <button className="btn ghost sm" type="button" onClick={() => ask(asked.question, { fresh: true, about: [askAbout.part(id, part)] })}>{asked.label}</button>;
+}
+
+/** The BIOS a laptop or an older board's part runs, or a part's driver, and a way to ask whether there's a newer one. */
+function Driver({ id, part }: { id: string; part: Part }) {
   const { ask } = useApp();
   const d = part.driver;
   if (!d) return null;
   const bios = d.installed.startsWith("BIOS");
-  const maker = Object.keys(chipDriverPages).find((k) => d.installed.startsWith(k) || part.name.includes(k));
+  const released = datedOn(d.note);
   return (
-    <section className="part-driver" aria-label={actionsOnly ? "Newer drivers" : bios ? "BIOS" : "Driver"}>
-      {!actionsOnly && (
-        <dl className="spec-grid">
-          <div><dt>{bios ? "BIOS" : "Driver"}</dt><dd>{d.installed.replace(/^BIOS /, "")}</dd></div>
-          {d.latest && <div><dt>Latest</dt><dd>{d.latest}</dd></div>}
-          {d.note && <div><dt>{d.note.startsWith("From ") ? "Dated" : "Installed"}</dt><dd>{d.note.replace(/^(Installed|From) /, "").replace(/\.$/, "")}</dd></div>}
-        </dl>
-      )}
+    <section className="part-driver" aria-label={bios ? "BIOS" : "Driver"}>
+      <dl className="spec-grid">
+        <div><dt>{bios ? "BIOS version" : "Driver"}</dt><dd>{d.installed.replace(/^BIOS /, "")}</dd></div>
+        {d.latest && <div><dt>Latest</dt><dd>{d.latest}</dd></div>}
+        {released && <div><dt>Released</dt><dd>{released}</dd></div>}
+      </dl>
       <div className="detail-actions">
-        <button className="btn primary sm" type="button" onClick={() => ask(`Is there a newer ${part.type.toLowerCase()} ${bios ? "BIOS" : "driver"} for my ${part.name}? I have ${d.installed}.`, { fresh: true, about: [askAbout.part(id, part)] })}>Ask if there's a newer one</button>
-        {maker && <a className="f-link opens-link" href={chipDriverPages[maker]} target="_blank" rel="noreferrer">{maker} downloads<OpensOutside /></a>}
+        {bios ? <button className="btn primary sm" type="button" onClick={() => ask(`Is there a newer ${part.type.toLowerCase()} BIOS for my ${part.name}? I have ${d.installed}.`, { fresh: true, about: [askAbout.part(id, part)] })}>Ask if there's a newer one</button>
+          : <AskDriver id={id} part={part} />}
       </div>
-      <p className="faint detail-note">Rig never installs drivers or BIOS updates by itself.</p>
+      <p className="faint detail-note">Rig never installs {bios ? "BIOS updates" : "drivers"} by itself.</p>
     </section>
   );
 }
 
 /** Memory: which slots hold a stick, its specs, then the upgrade worth making. */
-function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["list"]> }) {
+function MemoryBody({ part, ideas, ups }: { part: Part; ideas: NonNullable<PCUpgrades["list"]>; ups: PCUpgrades }) {
+  const { pc } = useApp();
   const board = useBoardShape();
   const inUnit = useTempText();
+  const sticks = spec(part, "Slots used");
   const mem = useUsage(board).find((g) => g.key === "memory");
   const used = mem?.slots.filter((s) => s.state === "used").length ?? 0;
   const slots: TableRow = mem && !part.soldered
@@ -587,7 +607,8 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
           {mem.note && <p className="bu-note">{mem.note}</p>}
         </>
       ) }
-    : { key: "slots", name: "Slots", under: <p className="bu-note">{part.soldered ? "Soldered to the board, so it can't be upgraded." : "Rig shows which slots hold a stick once the Rig app sends the board's details."}</p> };
+    : { key: "slots", name: "Slots", under: <p className="bu-note">{part.soldered ? "Soldered to the board, so it can't be upgraded." : part.builtIn ? "Most likely built into the board. Its manual says for sure."
+      : pc.kind === "laptop" ? (sticks ? `${sticks} slots hold a stick.` : "Rig couldn't read how many slots it has.") : "Rig shows which slots hold a stick once the Rig app sends the board's details."}</p> };
   return (
     <div className="bu">
       {/* How much is in use leads the page as its sentence and bar, and the slots filled sit under the name and in the
@@ -595,7 +616,7 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
       <PartTable label="Memory" rows={[slots, ...specRows(part, "ram", inUnit, ["In use", "Slots used"])]} />
       <MemoryTest />
       {!part.soldered && <ManualFacts part="memory" />}
-      <SideUpgrade ideas={ideas} cat="memory" none={part.soldered ? "Nothing to add: it's built in." : "Nothing worth adding for what you run now."} />
+      <SideUpgrade ideas={ideas} cat="memory" none={part.soldered ? "Nothing to add: it's built in." : ups.read.state === "reading" ? "Looking for an upgrade worth making…" : ups.read.state === "failed" ? <ReadFailed read={ups.read} what="upgrade ideas" /> : "Nothing worth adding for what you run now."} />
     </div>
   );
 }
@@ -607,12 +628,12 @@ function ManualFacts({ part }: { part: Parameters<typeof manualLines>[0] }) {
 }
 
 /** Under a part's table: the one upgrade worth making, opened by a quiet label. */
-function SideUpgrade({ ideas, cat, none }: { ideas: NonNullable<PCUpgrades["list"]>; cat: string; none?: string }) {
+function SideUpgrade({ ideas, cat, none }: { ideas: NonNullable<PCUpgrades["list"]>; cat: string; none?: ReactNode }) {
   if (!ideas.length && !none) return null;
   return (
     <section className="part-side-sec" aria-labelledby={`${cat}-up-h`}>
       <h2 id={`${cat}-up-h`} className="part-side-h">Upgrade</h2>
-      {ideas.length ? <UpgradeIdea u={ideas[0]} cat={cat} /> : <p className="muted">{none}</p>}
+      {ideas.length ? <UpgradeIdea u={ideas[0]} cat={cat} /> : typeof none === "string" ? <p className="muted">{none}</p> : none}
     </section>
   );
 }
@@ -704,7 +725,7 @@ function ModelBody({ id, part, onTab }: { id: string; part: Part; onTab: (t: str
         <section className="part-named" aria-labelledby="part-named-h">
           <span className="label">Model</span>
           <h2 id="part-named-h">{named}</h2>
-          <p className="faint">You added it. <button ref={changeBtn} type="button" className="f-link" onClick={() => setRenaming(true)}>Change</button></p>
+          <p className="faint">You added it. <button ref={changeBtn} type="button" className="f-link" onClick={() => setRenaming(true)}>Change…</button></p>
         </section>
         {/* Changed where every name is changed, so it is the same name everywhere. */}
         {renaming && <PartsEditor onClose={() => { setRenaming(false); requestAnimationFrame(() => changeBtn.current?.focus({ preventScroll: true })); }} />}
@@ -717,7 +738,7 @@ function ModelBody({ id, part, onTab }: { id: string; part: Part; onTab: (t: str
       <h2 id="part-empty-h">Rig can't see your {name}</h2>
       <p className="muted">Windows doesn't report it. Tell Rig the model and it finds the manual.{id === "psu" ? " Add the wattage and Rig checks what it can power." : ""}</p>
       <div className="part-empty-acts">
-        <button type="button" className="btn primary" onClick={addModel}>Add its model</button>
+        <button type="button" className="btn primary" onClick={addModel}>Add its model…</button>
       </div>
       {watts}
     </section>
@@ -745,7 +766,7 @@ function Space() {
   const { pc } = useApp();
   const st = pc.storage;
   const t = useTip();
-  if (!st) return <p className="muted">Reading drives…</p>;
+  if (!st) return <Loading>Reading drives…</Loading>;
   return (
     <div className="space">
       <div className="space-head"><span className="label">Space</span><span className="faint">{spaceText(st.totalGb)}</span></div>

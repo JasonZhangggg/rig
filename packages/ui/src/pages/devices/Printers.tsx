@@ -10,6 +10,7 @@ import { InlineStep } from "../../components/InlineStep";
 import { MoreMenu } from "../../components/MoreMenu";
 import { useActions } from "../../state";
 import { useHere } from "../logs/Recorder";
+import { OpenButton, OpenCard } from "../../components/InPlace";
 
 const PRINTER = "M6 7V3h8v4M6 14H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2M6 11h8v6H6z";
 const chipClass = { ok: "chip ok", look: "chip warn", quiet: "chip quiet" } as const;
@@ -35,6 +36,7 @@ export function PrintersSection({ read }: { read: PrintersRead }) {
   const list = [...read.list].sort((a, b) => Number(a.builtIn) - Number(b.builtIn) || Number(b.isDefault) - Number(a.isDefault));
 
   const start = (a: Action, p: Printer) => {
+    if (open?.key === `${a}:${p.name}`) { setOpen(null); return; }
     const op = a === "default" || a === "testPage" ? { name: "printer" as const, printer: p.name, action: a } : { name: "printerAdmin" as const, printer: p.name, action: a };
     setOpen({ key: `${a}:${p.name}`, step: { kind: "native", op }, title: PRINTER_WORDS[a].done, why: `You chose this from ${p.name} on the Devices tab.`, own: OWN[a] });
   };
@@ -51,7 +53,7 @@ export function PrintersSection({ read }: { read: PrintersRead }) {
         </ul>
       )}
       {!read.list.some((p) => !p.builtIn) && <p className="faint prn-line">To add one, open Settings, Bluetooth &amp; devices, Printers &amp; scanners, and choose Add device.</p>}
-      {open && <div className="prn-card"><InlineStep key={open.key} step={open.step} title={open.title} why={open.why} own={open.own} onClose={() => setOpen(null)} /></div>}
+      {open && <OpenCard id="prn-card" className="prn-card"><InlineStep key={open.key} step={open.step} title={open.title} why={open.why} own={open.own} onClose={() => setOpen(null)} /></OpenCard>}
     </section>
   );
 }
@@ -59,6 +61,8 @@ export function PrintersSection({ read }: { read: PrintersRead }) {
 function Tile({ p, can, open, onStart }: { p: Printer; can: boolean; open: Action | null; onStart: (a: Action) => void }) {
   const look = printerNeedsLook(p);
   const steps = printerSteps(p);
+  // What's open stays as Close, even once it did what it says (no more jobs, or it's the default now).
+  const act = (a: Action, words: string, main?: boolean) => <OpenButton id="prn-card" open={open === a} className={main ? "btn sm primary" : "btn sm"} onToggle={() => onStart(a)}>{words}</OpenButton>;
   return (
     <li className={`prn-tile${look ? " is-look" : ""}${p.builtIn ? " is-quiet" : ""}`}>
       <div className="prn-head">
@@ -74,10 +78,11 @@ function Tile({ p, can, open, onStart }: { p: Printer; can: boolean; open: Actio
       )}
       {can && (
         <div className="prn-acts">
-          {p.jobs > 0 && <button type="button" className={`btn sm${p.stuck ? " primary" : ""}`} aria-expanded={open === "clearJobs"} onClick={() => onStart("clearJobs")}>{p.stuck ? "Clear stuck jobs" : "Cancel waiting jobs"}</button>}
-          {!p.isDefault && <button type="button" className="btn sm" aria-expanded={open === "default"} onClick={() => onStart("default")}>Make default</button>}
-          {!p.builtIn && <button type="button" className="btn sm" aria-expanded={open === "testPage"} onClick={() => onStart("testPage")}>Print a test page</button>}
-          {!p.builtIn && !p.shared && <MoreMenu label={`More for ${p.name}`} items={[{ label: "Remove this printer…", run: () => onStart("remove"), danger: true }]} />}
+          {(p.jobs > 0 || open === "clearJobs") && act("clearJobs", p.stuck ? "Clear stuck jobs…" : "Cancel waiting jobs…", !!p.stuck)}
+          {(!p.isDefault || open === "default") && act("default", "Make default…")}
+          {!p.builtIn && act("testPage", "Print a test page…")}
+          {open === "remove" ? <OpenButton id="prn-card" focus open onToggle={() => onStart("remove")}>Close</OpenButton>
+            : !p.builtIn && !p.shared && <MoreMenu label={`More for ${p.name}`} items={[{ label: "Remove this printer…", run: () => onStart("remove"), danger: true }]} />}
         </div>
       )}
     </li>

@@ -57,8 +57,8 @@ describe("a laptop with built-in and dedicated graphics", () => {
     expect(findings({ inv: comet(), snap: hot, facts: null }).map((f) => f.id)).not.toContain("gpu-warm");
     expect(findings({ inv: comet(), snap: hot, facts: null }).map((f) => f.id)).not.toContain("gpu-hot");
     expect(runRules({ inv: comet(), snap: hot, history: [], now: 0, holding: new Set() }).map((f) => f.id)).not.toContain("too-hot:gpu");
-    // The RTX's own heat still counts.
-    expect(findings({ inv: comet(), snap: snap({ temp: 88, load: 99 }), facts: null }).map((f) => f.id)).toContain("gpu-hot");
+    // The RTX's own heat still counts: its hot spot, whose limit Rig knows.
+    expect(findings({ inv: comet(), snap: snap({ temp: 95, load: 99 }), facts: null }).map((f) => f.id)).toContain("gpu-hotspot-hot");
   });
 
   it("logs the dedicated chip's temperature and load in history and recordings", () => {
