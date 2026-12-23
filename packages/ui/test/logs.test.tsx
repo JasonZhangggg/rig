@@ -74,12 +74,15 @@ describe("Logs", () => {
     await open("events");
     const counts = await screen.findByRole("group", { name: "Show only" });
     const count = (name: RegExp) => within(counts).getByRole("button", { name });
-    expect(within(counts).getAllByRole("button").map((b) => b.textContent)).toEqual(["Driver resets2", "Blue screens2", "Unexpected shutdown1", "Discord crash1", "Minor4"]);
+    expect(within(counts).getAllByRole("button").map((b) => b.textContent)).toEqual(["Driver resets2", "Blue screens2", "Unexpected shutdown1", "Discord crash1", expect.stringMatching(/^Seen by Rig[1-3]$/), "Minor4"]);
     expect(screen.queryByText("Reading the logs…")).toBeNull();
 
     // Every event is listed straight away, one line each, the latest five days first, and the title counts the problems.
     const list = screen.getByRole("region", { name: "Log" });
     within(list).getByRole("heading", { level: 2, name: /^[5-9] problems in the last 30 days$/ });
+    // The counts but Minor add up to the title's.
+    const sum = [...counts.querySelectorAll(".ev-pick")].filter((b) => !/^Minor/.test(b.textContent!)).reduce((n, b) => n + Number(b.querySelector(".num")!.textContent), 0);
+    expect(list.querySelector("h2")!.textContent).toBe(`${sum} problems in the last 30 days`);
     const rows = () => [...list.querySelectorAll(".ev-group li")];
     const every = rows().length;
     within(list).getByText("Discord.exe crashed");
@@ -88,6 +91,8 @@ describe("Logs", () => {
     expect(count(/Driver resets/).getAttribute("aria-pressed")).toBe("true");
     expect(rows()).toHaveLength(2);
     expect(within(list).queryByText("Discord.exe crashed")).toBeNull();
+    fireEvent.click(count(/Seen by Rig/));
+    expect(rows().length).toBe(Number(count(/Seen by Rig/).querySelector(".num")!.textContent));
 
     // Pressed again, it shows everything.
     fireEvent.click(count(/Minor/));
