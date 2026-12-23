@@ -116,7 +116,7 @@ export function CheckBack({ p, chatId }: { p: Proposal; chatId: string | null })
   const all = useWatches();
   const [busy, setBusy] = useState(false);
   // Counting crashes says nothing about a port opened for a game or a clock that shows seconds.
-  const about = [p.title, p.why ?? "", ...chat.flatMap((m) => (m.from === "you" ? [m.text, ...cleanAskContext(m.context).map((c) => c.label ?? "")] : []))].some((t) => TROUBLE.test(t));
+  const about = chat.some((m) => m.from === "you" && [m.text, ...cleanAskContext(m.context).map((c) => c.label ?? "")].some((t) => TROUBLE.test(t)));
   const change = changes.find((c) => c.from?.proposalId === p.id && c.status === "applied");
   // A download alone changes nothing that could crash less.
   const only = p.steps.length > 0 && p.steps.every((s) => s.kind === "native" && s.op.name === "download");
