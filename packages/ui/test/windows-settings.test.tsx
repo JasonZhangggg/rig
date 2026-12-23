@@ -252,6 +252,21 @@ describe("Windows settings", () => {
     expect((await dialog("Update timing").findAllByText(/driver/i)).length).toBeGreaterThan(0);
   });
 
+  // Fast startup needs hibernation, so with it off its own switch says On and does nothing.
+  it("turns hibernation off, says how it goes back, and then says fast startup is off with it", async () => {
+    fast();
+    await show(undefined, undefined, "windows/power");
+    press("Hibernation");
+    const box = dialog("Hibernation");
+    const card = await box.findByRole("region", { name: "Hibernation" });
+    const off = await within(card).findByRole("button", { name: "Turn off" }) as HTMLButtonElement;
+    await waitFor(() => expect(off.disabled).toBe(false));
+    fireEvent.click(off);
+    expect(within(card).getByText("Yes. Undo turns hibernation back on, the way Windows does it.")).toBeTruthy();
+    await waitFor(() => expect(stateOf("Hibernation").textContent).toBe("Off"));
+    expect(stateOf("Fast startup").textContent).toBe("Off while hibernation is off");
+  });
+
   it("finds settings by any word in them, in every group", async () => {
     fast();
     await show(new DemoClient(), "demo-atlas", "windows");

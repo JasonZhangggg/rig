@@ -187,7 +187,7 @@ function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string,
       </>
     ),
     folds: (open) => <Scripts cmd={cmd} open={open} />,
-    amber: { risk: riskLine(runs, admin), undo: <>{plan.line}<Untied names={plan.untied} /></>, noUndo: plan.kind === "none", saved: plan.kind === "saved" && !plan.untied.length },
+    amber: { risk: riskLine(runs, admin), undo: own?.script ? `Yes. Undo turns ${own.title.toLowerCase()} back ${recipe!.params.state === "on" ? "off" : "on"}, the way Windows does it.` : <>{plan.line}<Untied names={plan.untied} /></>, noUndo: plan.kind === "none", saved: plan.kind === "saved" && !plan.untied.length },
     red: {
       kind, reasons: verdict?.status === "allowed" ? redReasons(verdict) : [], risk: `High. Read it slowly.${admin ? " Needs admin, so Windows asks first." : ""}`,
       undo: <>{redBack(kind, plan, word)}{kind !== "none" && <Untied names={plan.untied} />}</>, noUndo: words.word === "permanent",
