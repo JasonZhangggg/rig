@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { type ApplyReply, type HelperStep, type PreviewReply, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
+import { Shown, useRunning } from "./StaySheet";
 
 export interface ClearCardProps {
   step: HelperStep;
@@ -28,6 +29,7 @@ export function ClearCard({ step, why, steps, onDone, onClose }: ClearCardProps)
   const run = async (what: string, f: () => Promise<void>) => {
     try { await f(); } catch (e) { toast(`Rig couldn't ${what}, so nothing changed. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim()); }
   };
+  const running = useRunning();
   const read = () => run("read what this changes", async () => {
     if (!client.previewStep) return;
     setOutcome(null);
@@ -45,23 +47,23 @@ export function ClearCard({ step, why, steps, onDone, onClose }: ClearCardProps)
     );
   }
   return (
-    <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
+    <Shown at={outcome ?? preview}><StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
       onRead={read}
-      onApply={() => run("make this change", async () => {
+      onApply={() => run("make this change", () => running(async () => {
         if (preview?.outcome !== "ready" || !client.applyStep) return;
         const apply = await client.applyStep(pc.id, preview.nonce, { by: "you", why });
         setOutcome({ apply });
         await refreshChanges();
         onDone(apply);
-      })}
-      onUndo={(force) => run("put it back", async () => {
+      }))}
+      onUndo={(force) => run("put it back", () => running(async () => {
         if (outcome?.apply.outcome !== "applied" || !client.undoStep) return;
         const undo = await client.undoStep(pc.id, outcome.apply.undo.id, force);
         setOutcome({ ...outcome, undo });
         await refreshChanges();
         onDone(outcome.apply);
-      })}
+      }))}
       onDecline={onClose}
-      onSteps={() => setOwn(true)} />
+      onSteps={() => setOwn(true)} /></Shown>
   );
 }

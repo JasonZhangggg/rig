@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit, pausedLabel } from "@rig/core";
-import { StageSlot, getStage, hoverPart, isBeside, useStageHover, useWheelScrollsPage } from "../components/Stage";
+import { StageSlot, StageTools, getStage, hoverPart, isBeside, useStageHover, useWheelScrollsPage } from "../components/Stage";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
 import { replaceHash } from "../nav";
 import { ManualsTab } from "../manuals/ManualsTab";
@@ -111,10 +111,9 @@ export function PCPage() {
         <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />
           <StageMarks issues={issues} heat={false} onOpen={openIssue} onDone={markDone} />
-          <div className="stage-tools" role="toolbar" aria-label="View">
+          <StageTools el={stageRef} onReset={() => getStage().scene.resetView()}>
             <button className="btn ghost sm" type="button" aria-pressed={ui.exploded} onClick={() => set({ exploded: !ui.exploded })}><ExplodeIcon />Exploded view</button>
-            <button className="btn ghost sm" type="button" onClick={() => getStage().scene.resetView()}>Reset view</button>
-          </div>
+          </StageTools>
         </section>
         <div className="pc-side"><PartsList /></div>
       </div>

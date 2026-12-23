@@ -1,10 +1,10 @@
-// Making room for real, on the storage map: the places Rig clears itself as tiles with ticks, Windows' caches on one
+// Making room for real, from Storage: the places Rig clears itself in a list with ticks, Windows' caches on one
 // amber card and what can't come back on red cards of their own; the biggest folders and files below the top level, sent
 // to the Recycle Bin with Undo; and duplicates, newest kept.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
-import { squarify, agoWords } from "../src/pages/drives/Biggest";
+import { agoWords } from "../src/pages/drives/Biggest";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -13,6 +13,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { openSheet } = await import("./storage-sheet");
 
 async function openStorage(client = new DemoClient()) {
   location.hash = "pc";
@@ -22,9 +23,9 @@ async function openStorage(client = new DemoClient()) {
   return client;
 }
 
-const region = async (name: string) => within(await screen.findByRole("region", { name }, { timeout: 5000 }));
-const tiles = (r: ReturnType<typeof within>) => within(r.getByRole("list", { name: "What Rig can clear" }));
-const tileTitles = (r: ReturnType<typeof within>) => tiles(r).getAllByRole("listitem").map((li) => li.querySelector(".cl-tile-top b")?.textContent);
+const clear = () => openSheet("Clear leftovers", "Ways to make room");
+const big = () => openSheet("Find big files", "Ways to make room");
+const tileTitles = (r: ReturnType<typeof within>) => r.getAllByRole("checkbox").map((c: HTMLElement) => c.getAttribute("aria-label")!.split(",")[0]);
 
 /** Opens Show what runs on a card, types its word when it's red, waits for Apply to wake up, and presses it. */
 async function apply(name: string) {
@@ -50,22 +51,24 @@ let pace = 1;
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; pace = DemoClient.pace; DemoClient.pace = 0; });
 afterEach(() => { cleanup(); DemoClient.pace = pace; });
 
-describe("Free up space, cleared by Rig", () => {
-  it("leads with what Rig can free and C:'s free space now and after, and shows each place as a tile with a tick", async () => {
+describe("Clear leftovers, cleared by Rig", () => {
+  it("leads with C:'s free space now and once the ticked places are cleared, and lists each place with a tick", async () => {
     await openStorage();
-    const fs = await region("Free up space");
-    expect(await fs.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "Rig can free about 33 GB")).toBeTruthy();
-    expect(fs.getByRole("img", { name: "C: 726 GB free now, 738 GB free once the ticked places are cleared" })).toBeTruthy();
+    const fs = await clear();
+    await fs.findByRole("list", { name: "Windows makes these again" });
+    const says = () => fs.getByText((_, el) => el?.className === "st-big").textContent;
+    expect(says()).toBe("726 GB free on C:, 738 GB once these are cleared");
     expect(tileTitles(fs)).toEqual(["Temporary files", "Delivery Optimization files", "Crash reports", "Old versions of updates", "Previous version of Windows", "Recycle Bin"]);
-    // Windows' caches are ticked and say they come back; what can't come back says so in red, unticked.
+    // Windows' caches are ticked; what can't come back isn't.
     const box = (name: RegExp) => fs.getByRole("checkbox", { name }) as HTMLInputElement;
     expect(box(/^Temporary files, 6 GB/).checked).toBe(true);
     expect(box(/^Old versions of updates, Sized by Windows/).checked).toBe(true);
     expect(box(/^Previous version of Windows, 18 GB/).checked).toBe(false);
     expect(box(/^Recycle Bin, 3 GB/).checked).toBe(false);
-    expect(fs.getAllByText("No undo: Windows makes these again")).toHaveLength(4);
-    expect(fs.getByText("Can't come back: you won't be able to go back to the previous Windows.")).toBeTruthy();
-    expect(fs.getByText("Can't come back: emptied files are gone for good.")).toBeTruthy();
+    // Ticking one more counts it at once.
+    fireEvent.click(box(/^Previous version of Windows/));
+    expect(says()).toBe("726 GB free on C:, 756 GB once these are cleared");
+    fireEvent.click(box(/^Previous version of Windows/));
     expect(fs.getByRole("button", { name: "Clear 4 places, 12 GB…" })).toBeTruthy();
     // What Windows still uses stays steps the person follows.
     const yourself = within(fs.getByRole("list", { name: "Clear yourself" }));
@@ -74,7 +77,7 @@ describe("Free up space, cleared by Rig", () => {
 
   it("clears Windows' caches on one amber card, then C: has the room and the tiles read again", async () => {
     const client = await openStorage();
-    const fs = await region("Free up space");
+    const fs = await clear();
     fireEvent.click(await fs.findByRole("button", { name: "Clear 4 places, 12 GB…" }));
     const AMBER = "Clears 4 of Windows' places";
     await screen.findByRole("region", { name: AMBER });
@@ -90,14 +93,16 @@ describe("Free up space, cleared by Rig", () => {
     expect(cardOf(AMBER).queryByRole("button", { name: /^Undo/ })).toBeNull();
     const made = await client.changes("demo-atlas");
     expect(made).toHaveLength(before + 1);
-    expect(made[0]).toMatchObject({ by: "you", status: "applied", tier: 2, why: "You chose to clear these from the storage map's Free up space." });
+    expect(made[0]).toMatchObject({ by: "you", status: "applied", tier: 2, why: "You chose to clear these from Storage's Clear leftovers." });
+    // Back at the list, what's gone is gone from it, and C: has the room.
+    fireEvent.click(fs.getByRole("button", { name: /Back to the list/ }));
     await waitFor(() => expect(tileTitles(fs)).toEqual(["Temporary files", "Old versions of updates", "Previous version of Windows", "Recycle Bin"]));
-    await waitFor(() => expect(fs.getByRole("img", { name: /^C: 739 GB free now/ })).toBeTruthy());
+    await waitFor(() => expect(fs.getByText((_, el) => el?.className === "st-big").textContent).toMatch(/^739 GB free on C:/));
   });
 
   it("puts the previous Windows and the Recycle Bin each on a red card of its own, with the typed word and no undo", async () => {
     await openStorage();
-    const fs = await region("Free up space");
+    const fs = await clear();
     for (const t of [/^Temporary files/, /^Delivery Optimization files/, /^Crash reports/, /^Old versions of updates/, /^Previous version of Windows/, /^Recycle Bin/]) fireEvent.click(await fs.findByRole("checkbox", { name: t }));
     fireEvent.click(fs.getByRole("button", { name: "Clear 2 places, 21 GB…" }));
     const old = within(await screen.findByRole("region", { name: "Removes the previous version of Windows" }));
@@ -109,44 +114,44 @@ describe("Free up space, cleared by Rig", () => {
     expect(fs.getAllByText(/can't come back, so Rig asks about it by itself/)).toHaveLength(2);
     await apply(BIN);
     expect(cardOf(BIN).getByText("The Recycle Bin is empty. Its space is free again.")).toBeTruthy();
+    fireEvent.click(fs.getByRole("button", { name: /Back to the list/ }));
     await waitFor(() => expect(tileTitles(fs)).not.toContain("Recycle Bin"));
   });
 });
 
-describe("Biggest on this drive", () => {
-  it("maps what fills C: and opens folders below the top level, down to the files", async () => {
+describe("Find big files", () => {
+  it("lists what fills C: and opens folders below the top level, down to the files", async () => {
     await openStorage();
-    const big = await region("Biggest on this drive");
-    const list = () => within(big.getByRole("list", { name: /^What's in / }));
+    const files = await big();
+    const list = () => within(files.getByRole("list", { name: /^What's in / }));
     await waitFor(() => expect(list().getAllByRole("listitem").length).toBeGreaterThan(3), { timeout: 4000 });
-    expect(big.getByRole("img", { name: /^Map of C:/ })).toBeTruthy();
     // Windows' own folders are there to see, never to tick.
     expect(list().getByRole("button", { name: "Open Windows" })).toBeTruthy();
     expect(list().queryByRole("checkbox", { name: "Pick Windows" })).toBeNull();
     expect(list().getByText("pagefile.sys").closest("li")!.textContent).toContain("Windows' own file");
     fireEvent.click(list().getByRole("button", { name: "Open Users" }));
-    fireEvent.click(await big.findByRole("button", { name: "Open Alex" }));
-    fireEvent.click(await big.findByRole("button", { name: "Open Videos" }));
-    fireEvent.click(await big.findByRole("button", { name: "Open OBS" }));
-    expect(await big.findByRole("list", { name: "What's in OBS" })).toBeTruthy();
+    fireEvent.click(await files.findByRole("button", { name: "Open Alex" }));
+    fireEvent.click(await files.findByRole("button", { name: "Open Videos" }));
+    fireEvent.click(await files.findByRole("button", { name: "Open OBS" }));
+    expect(await files.findByRole("list", { name: "What's in OBS" })).toBeTruthy();
     expect(list().getByText("2024-08-14 19-02-55.mkv")).toBeTruthy();
-    expect(within(big.getByRole("list", { name: "Where you are" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["C:", "Users", "Alex", "Videos", "OBS"]);
+    expect(within(files.getByRole("list", { name: "Where you are" })).getAllByRole("listitem").map((li) => li.querySelector("button, [aria-current]")!.firstChild!.textContent)).toEqual(["C:", "Users", "Alex", "Videos", "OBS"]);
     expect(list().getByText("2024-08-14 19-02-55.mkv").closest("li")!.textContent).toMatch(/changed (a year|1 year) ago/);
     // Back up by the breadcrumb.
-    fireEvent.click(within(big.getByRole("list", { name: "Where you are" })).getByRole("button", { name: "Alex" }));
-    expect(await big.findByRole("button", { name: "Open Downloads" })).toBeTruthy();
+    fireEvent.click(within(files.getByRole("list", { name: "Where you are" })).getByRole("button", { name: "Alex" }));
+    expect(await files.findByRole("button", { name: "Open Downloads" })).toBeTruthy();
   });
 
   it("sends picked files to the Recycle Bin on Rig's amber card, and Put back returns them", async () => {
     const client = await openStorage();
-    const big = await region("Biggest on this drive");
-    const list = () => within(big.getByRole("list", { name: /^What's in / }));
-    fireEvent.click(await big.findByRole("button", { name: "Open Users" }, { timeout: 4000 }));
-    fireEvent.click(await big.findByRole("button", { name: "Open Alex" }));
-    fireEvent.click(await big.findByRole("button", { name: "Open Downloads" }));
-    fireEvent.click(await big.findByRole("checkbox", { name: "Pick Steam-backup-BG3.zip" }));
+    const files = await big();
+    const list = () => within(files.getByRole("list", { name: /^What's in / }));
+    fireEvent.click(await files.findByRole("button", { name: "Open Users" }, { timeout: 4000 }));
+    fireEvent.click(await files.findByRole("button", { name: "Open Alex" }));
+    fireEvent.click(await files.findByRole("button", { name: "Open Downloads" }));
+    fireEvent.click(await files.findByRole("checkbox", { name: "Pick Steam-backup-BG3.zip" }));
     fireEvent.click(list().getByRole("checkbox", { name: "Pick Win11_24H2_English_x64 (1).iso" }));
-    fireEvent.click(big.getByRole("button", { name: "Send 2 to the Recycle Bin, 37 GB…" }));
+    fireEvent.click(files.getByRole("button", { name: "Send 2 to the Recycle Bin, 37 GB…" }));
     const SEND = "Sends 2 items to the Recycle Bin";
     expect(await within(await screen.findByRole("region", { name: SEND })).findByText("Their folders")).toBeTruthy();
     expect(cardOf(SEND).getByText(/The space comes back once the Recycle Bin is emptied/)).toBeTruthy();
@@ -161,28 +166,20 @@ describe("Biggest on this drive", () => {
 
   it("finds duplicates with the newest copy kept and the extra copies ticked", async () => {
     await openStorage();
-    const big = await region("Biggest on this drive");
-    fireEvent.click(await big.findByRole("button", { name: "Find duplicates" }, { timeout: 4000 }));
-    const sets = within(await big.findByRole("list", { name: "Sets of duplicates" }));
-    expect(big.getByText("4 sets, 50 GB in extra copies")).toBeTruthy();
+    const files = await big();
+    fireEvent.click(files.getByRole("tab", { name: "Duplicates" }));
+    fireEvent.click(await files.findByRole("button", { name: "Find duplicates" }, { timeout: 4000 }));
+    const sets = within(await files.findByRole("list", { name: "Sets of duplicates" }));
+    expect(files.getByText("4 sets, 50 GB in extra copies")).toBeTruthy();
     const wedding = within(sets.getByRole("list", { name: "Copies of wedding-highlights.mp4" }));
     expect(wedding.getByText("Keep (newest)")).toBeTruthy();
     const ticks = wedding.getAllByRole("checkbox") as HTMLInputElement[];
     expect(ticks.map((t) => t.checked)).toEqual([true, true]);
-    expect(big.getByRole("button", { name: "Send 6 copies to the Recycle Bin, 50 GB…" })).toBeTruthy();
+    expect(files.getByRole("button", { name: "Send 6 copies to the Recycle Bin, 50 GB…" })).toBeTruthy();
   });
 });
 
-describe("the map's own sums", () => {
-  it("gives each block an area in proportion to its size, filling the box", () => {
-    const boxes = squarify([60, 30, 10], 100, 50);
-    const area = (i: number) => { const b = boxes.find((x) => x.i === i)!; return b.w * b.h; };
-    expect(Math.round(area(0))).toBe(3000);
-    expect(Math.round(area(1))).toBe(1500);
-    expect(Math.round(area(2))).toBe(500);
-    expect(squarify([0, 0], 100, 50)).toEqual([]);
-  });
-
+describe("a file's age", () => {
   it("says when a file last changed in plain words", () => {
     const now = Date.UTC(2026, 11, 21);
     expect(agoWords(now - 3 * 864e5, now)).toBe("3 days ago");

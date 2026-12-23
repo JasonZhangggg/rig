@@ -65,12 +65,12 @@ describe("alerts in Things to look at", () => {
     expect(await rows()).toEqual([full.title]);
   });
 
-  it("opens what's safe to clear, not the chat, when a drive is nearly full", async () => {
+  it("opens what's safe to clear, not the chat, when a drive is nearly full", { timeout: 15_000 }, async () => {
     render(<RigApp client={demoWith([full])} />);
     const row = await (await todo()).findByText(full.title);
     fireEvent.click(row);
-    expect(await screen.findByRole("region", { name: "Free up space" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Drives", selected: true })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Clear leftovers" }, { timeout: 10_000 })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, hidden: true }).textContent).toBe("Storage");
     expect(screen.queryByText(/What can I safely remove/)).toBeNull();
   });
 

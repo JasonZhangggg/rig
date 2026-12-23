@@ -3,7 +3,7 @@
 
 import type { BootSummary, BootTime } from "./boot";
 import type { ActionCall } from "./actions";
-import type { AppGpu, DisplayConnection, FillKind, PowerModeFacts, SensorType } from "./telemetry";
+import type { AppGpu, BadSpots, DisplayConnection, FillKind, PowerModeFacts, SensorType } from "./telemetry";
 import type { BuildShape, CoolerSeen, Picks } from "./build";
 import type { PartEdits } from "./partKinds";
 import type { BatteryView } from "./battery";
@@ -91,8 +91,10 @@ export interface Issue {
   go: Route;
   /** A question to start the chat with when the issue is opened. */
   ask?: string;
-  /** The tab of the part to open on My PC, when it's not the usual one. "drives" opens the storage map at Free up space. */
+  /** The tab of the part to open on My PC, when it's not the usual one. "drives" opens Storage, at what to clear unless `detail` says otherwise. */
   tab?: string;
+  /** What to open on that page, where the page shows details in a sheet (Storage: "drive:1" is Windows' disk 1, "big:D" what fills D:). */
+  detail?: string;
   /** A dialog that opening the issue shows, in place of the chat or a page: startup, the startup apps list. */
   open?: "startup";
   /** A change that fixes it, shown for review before anything happens. */
@@ -163,6 +165,10 @@ export interface DriveMap {
   powerCycles?: number;
   unsafeShutdowns?: number;
   errors?: number;
+  /** A hard drive's counts of spots that went bad (smart.ts). */
+  badSpots?: BadSpots;
+  /** Windows' disk number, which findings about one drive name it by. */
+  disk?: number;
   temp?: number;
   /** What Windows couldn't tell Rig about this drive, one plain line each. */
   unknown: string[];

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CLEANUP_WORDS, cleanTiles, clearSteps, clearWords, freeSpaceWords, freeUpSpace, helperStep, redWhy, spaceText, TILE_ROWS, type CleanTile, type Cleanup, type CleanupRead, type DriveMap, type HelperStep, type PreviewReply, type StepOutcome, type StorageSenseOffer } from "@rig/core";
 import { useHere } from "../logs/Recorder";
 import { ClearCard } from "./ClearCard";
@@ -7,82 +7,103 @@ import { numbered } from "../../components/Lede";
 import { StepCard } from "../../components/change";
 import { ReadFailed, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
-import { FREE_SPACE_ID } from "../shared";
 import { OpenButton, OpenCard } from "../../components/InPlace";
 import { Loading } from "../../components/Loading";
+import { useRunning } from "./StaySheet";
 
-/** Where most of the safe ones are cleared, so the person can tick them together. */
 /** How many safe rows show before "Show all". */
 const TOP = 3;
-
+/** Where most of the safe ones are cleared, so the person can tick them together. */
 const TOGETHER = "Most of these are in Settings > System > Storage > Temporary files, so you can tick them all at once.";
 
-/**
- * What on the PC is safe to clear, how much each frees, and how. Rig reads the sizes but clears none of these itself:
- * each row's Details has the steps in Windows' own tools. The one change it makes is turning on Storage Sense, through
- * its own card: read first, applied only once the person approves, and undone from there or from Changes.
- */
-export function FreeSpace() {
-  const { client, ask, toast, refreshChanges } = useActions();
-  const pc = useAppSelector((c) => ({ id: c.pc.id, name: c.pc.name }));
-  const drives = useAppSelector((c) => c.pc.drives, Object.is);
-  const from = useRead<CleanupRead>("cleanupSizes", client.cleanupSizes && ((id) => client.cleanupSizes!(id)));
-  const [lookOpen, setLookOpen] = useState(false);
-  const [sense, setSense] = useState<StorageSenseOffer | null>(null);
-  const lookId = useId();
-  const here = useHere();
-  const canClear = here && !!client.previewStep && !!client.applyStep && client.caps.applyChanges;
+/** Where Rig's own cards for clearing can run: in the Rig app, on this PC. */
+function useCanClear() {
+  const { client } = useActions();
+  return useHere() && !!client.previewStep && !!client.applyStep && client.caps.applyChanges;
+}
+const useCleanup = () => { const { client } = useActions(); return useRead<CleanupRead>("cleanupSizes", client.cleanupSizes && ((id) => client.cleanupSizes!(id))); };
+const systemOf = (drives: DriveMap[]) => drives.find((d) => d.system);
+const letterOf = (d: DriveMap | undefined) => d?.volumes[0]?.match(/^[A-Z]:/i)?.[0].toUpperCase() ?? "C:";
 
-  // "Free up space" names the card in every state. It's the heading until there's a total to say; then the total is.
-  const head = <h2 id="fs-h" className="fs-label">Free up space</h2>;
+/** What clearing comes to, for its line on the page: how much its button frees as it opens, and what those are. */
+export function useClearLine(): { figure: string | null; meta: string; failed?: boolean } {
+  const drives = useAppSelector((c) => c.pc.drives, Object.is) ?? [];
+  const pcName = useAppSelector((c) => c.pc.name, Object.is);
+  const from = useCleanup(), canClear = useCanClear();
+  const usual = "Temporary files, old update files and crash reports";
+  if (from.state === "off") return { figure: null, meta: `Only in the Rig app on ${pcName}` };
+  if (from.state === "reading") return { figure: null, meta: usual };
+  if (from.state === "failed") return { figure: null, meta: "Rig couldn't read what's safe to clear", failed: true };
+  if (!canClear) { const { safeGb } = freeUpSpace(from.value, drives, Date.now()); return { figure: safeGb < 1 ? "Little to clear" : `About ${spaceText(Math.round(safeGb))}`, meta: usual }; }
+  const tiles = cleanTiles(from.value.sizes, letterOf(systemOf(drives)));
+  const { tickedGb } = clearWords(tiles, new Set(tiles.filter((t) => t.ticked).map((t) => t.id)), null);
+  return { figure: tickedGb < 0.1 ? "Little to clear" : spaceText(tickedGb), meta: usual };
+}
+
+/**
+ * The Clear leftovers sheet: what's safe to clear, how much each frees, and how. On this PC Rig clears Windows' own
+ * leftovers itself, each run through its own card; the rest, and other PCs, get the steps in Windows' own tools. Storage
+ * Sense turns on through a card too: read first, applied only once the person approves, and undone from there or Changes.
+ */
+export function FreeSpace({ onLeave }: { onLeave: () => void }) {
+  const { ask } = useActions();
+  const pcName = useAppSelector((c) => c.pc.name, Object.is);
+  const drives = useAppSelector((c) => c.pc.drives, Object.is);
+  const from = useCleanup(), canClear = useCanClear();
+  const [lookOpen, setLookOpen] = useState(false);
+  const lookId = useId();
   if (from.state === "off") {
     return (
-      <FsCard>
-        <div className="fs-top"><div className="fs-head">{head}</div></div>
-        <p className="fs-note">
-          <span className="faint">Rig sees what's safe to clear only in the Rig app on {pc.name}.</span>
-          <button className="f-link" type="button" onClick={() => ask(`What can I safely remove to free up space on ${pc.name}?`, { fresh: true })}>Ask Rig</button>
-        </p>
-      </FsCard>
+      <div className="st-body">
+        <p className="sm-detail">Rig sees what's safe to clear only in the Rig app on {pcName}.</p>
+        <p className="st-end"><button className="btn sm" type="button" onClick={() => { onLeave(); ask(`What can I safely remove to free up space on ${pcName}?`, { fresh: true }); }}>Ask Rig</button></p>
+      </div>
     );
   }
   if (from.state !== "read") {
     return (
-      <FsCard busy={from.checking} extra={from.state === "reading" ? " is-reading" : ""}>
-        <div className="fs-top"><div className="fs-head">{head}</div></div>
-        {from.state === "reading" && <Loading className="fs-note">Checking what's safe to clear…</Loading>}
+      <div className="st-body" aria-busy={from.checking || undefined}>
+        {from.state === "reading" && <Loading className="sm-detail">Checking what's safe to clear…</Loading>}
         <ReadFailed read={from} what="what's safe to clear" />
-      </FsCard>
+      </div>
     );
   }
-
   const plan = freeUpSpace(from.value, drives ?? [], Date.now());
-  if (canClear) return <FsCard extra=" cl"><ReadFailed read={from} what="what's safe to clear" /><ClearSpace read={from.value} plan={plan} drives={drives ?? []} again={from.again} /></FsCard>;
-  const words = freeSpaceWords(plan);
-  const safe = plan.items.filter((i) => i.safety === "safe");
-  const look = plan.items.filter((i) => i.safety === "look");
+  const safe = plan.items.filter((i) => i.safety === "safe" && !(canClear && TILE_ROWS.has(i.id))), look = plan.items.filter((i) => i.safety === "look");
   return (
-    <FsCard>
+    <div className="st-body">
       <ReadFailed read={from} what="what's safe to clear" />
-      <div className="fs-top">
-        <div className="fs-head"><p id="fs-h" className="fs-label">Free up space</p><h2 className="fs-big">{numbered(words.headline)}</h2></div>
-        {(plan.storageSense || sense) && <OpenButton id="fs-sense" className="btn primary" open={!!sense} onToggle={() => setSense(sense ? null : plan.storageSense!)}>Turn on Storage Sense…</OpenButton>}
-      </div>
-      {sense && <OpenCard id="fs-sense"><StorageSense offer={sense} pc={pc} onChanged={refreshChanges} toast={toast} onClose={() => setSense(null)} /></OpenCard>}
+      {canClear ? <ClearSpace read={from.value} plan={plan} drives={drives ?? []} again={from.again} /> : <p className="st-big">{numbered(freeSpaceWords(plan).headline)}</p>}
       {safe.length > 0 && (
-        <ListSection label="Safe to clear" first={TOP} className="fs-safe"
-          after={(all) => all && safe.filter((c) => c.how.steps[0]?.includes("Temporary files")).length > 1 && <p className="faint fs-tip">{TOGETHER}</p>}>
-          {safe.map((c) => <CleanupRow key={c.id} c={c} />)}
-        </ListSection>
+        <section className="st-figs" aria-label={canClear ? "Clear yourself" : "Safe to clear"}>
+          <h3 className="st-h">{canClear ? "Clear yourself, since Windows is using these" : "Safe to clear"}</h3>
+          <ListSection label={canClear ? "Clear yourself" : "Safe to clear"} first={TOP} className="fs-safe"
+            after={(all) => all && safe.filter((c) => c.how.steps[0]?.includes("Temporary files")).length > 1 && <p className="faint fs-tip">{TOGETHER}</p>}>
+            {safe.map((c) => <CleanupRow key={c.id} c={c} />)}
+          </ListSection>
+        </section>
       )}
       {look.length > 0 && <LookFirst look={look} gb={plan.lookGb} open={lookOpen} onToggle={() => setLookOpen(!lookOpen)} id={lookId} />}
-    </FsCard>
+      <Sense offer={plan.storageSense} />
+    </div>
   );
 }
 
-/** The section itself, the same element whatever state it's in, so what's on it stays put as it reads and reads again. */
-function FsCard({ busy, extra = "", children }: { busy?: boolean; extra?: string; children: ReactNode }) {
-  return <section className={`card fs${extra}`} id={FREE_SPACE_ID} aria-labelledby="fs-h" aria-busy={busy || undefined}>{children}</section>;
+/** Letting Windows do this by itself from now on, while that's off. The offer stays while its card is open, to show how it went. */
+function Sense({ offer }: { offer: StorageSenseOffer | null }) {
+  const { toast, refreshChanges } = useActions();
+  const pc = useAppSelector((c) => ({ id: c.pc.id, name: c.pc.name }));
+  const [open, setOpen] = useState<StorageSenseOffer | null>(null);
+  if (!offer && !open) return null;
+  return (
+    <section className="st-figs" aria-label="Let Windows do this by itself">
+      <div className="st-ask">
+        <p><b>Let Windows do this by itself</b><span>Storage Sense clears leftovers when the drive runs low.</span></p>
+        <OpenButton id="fs-sense" open={!!open} onToggle={() => setOpen(open ? null : offer)}>Turn on Storage Sense…</OpenButton>
+      </div>
+      {open && <OpenCard id="fs-sense" className="dc-card"><StorageSense offer={open} pc={pc} onChanged={refreshChanges} toast={toast} onClose={() => setOpen(null)} /></OpenCard>}
+    </section>
+  );
 }
 
 /** Games not played in months and old downloads: folded, as one line with their total. */
@@ -93,7 +114,7 @@ function LookFirst({ look, gb, open, onToggle, id }: { look: Cleanup[]; gb: numb
         {`${look.length} bigger ${look.length === 1 ? "thing" : "things"} to check yourself, ${spaceText(gb)}`}
       </button>
       <div id={id} hidden={!open}>
-        <p className="faint fs-tip">Games you haven't played in months and old downloads. Look before you remove them. Biggest on this drive, below, sends files you pick to the Recycle Bin.</p>
+        <p className="faint fs-tip">Games you haven't played in months and old downloads. Look before you remove them. Find big files, on the Storage page, sends files you pick to the Recycle Bin.</p>
         <Rows label="Look first">{look.map((c) => <CleanupRow key={c.id} c={c} />)}</Rows>
       </div>
     </div>
@@ -108,127 +129,80 @@ function ownSteps(plan: ReturnType<typeof freeUpSpace>, id: string): string[] {
 type Opened = { amber: HelperStep | null; red: { id: CleanTile["id"]; step: HelperStep }[]; titles: Record<string, string> };
 
 /**
- * On this PC with the Rig app: the places Rig clears itself as tiles to tick, the drive's free space now and once
- * they're cleared, and one press that opens Rig's cards: Windows' caches on one amber card, the previous Windows and the
- * Recycle Bin each on a red card of their own. What's left is steps, and the bigger things to look at first.
+ * On this PC with the Rig app: the places Rig clears itself, each with a tick, the drive's free space now and once they're
+ * cleared, and one press that brings Rig's cards in their place: Windows' caches on one amber card, the previous Windows
+ * and the Recycle Bin each on a red card of their own.
  */
 function ClearSpace({ read, plan, drives, again }: { read: CleanupRead; plan: ReturnType<typeof freeUpSpace>; drives: DriveMap[]; again: () => void }) {
-  const { refreshChanges, toast } = useActions();
-  const pc = useAppSelector((c) => ({ id: c.pc.id, name: c.pc.name }));
-  const sys = drives.find((d) => d.system);
-  const letter = sys?.volumes[0]?.match(/^[A-Z]:/i)?.[0].toUpperCase() ?? "C:";
+  const sys = systemOf(drives), letter = letterOf(sys);
   const tiles = cleanTiles(read.sizes, letter);
   const [ticked, setTicked] = useState<Set<string>>(() => new Set(tiles.filter((t) => t.ticked).map((t) => t.id)));
   const [opened, setOpened] = useState<Opened | null>(null);
-  const [sense, setSense] = useState<StorageSenseOffer | null>(null);
-  const [lookOpen, setLookOpen] = useState(false);
-  const lookId = useId();
   const system = sys?.freeGb != null ? { letter, freeGb: sys.freeGb } : null;
   const on = new Set([...ticked].filter((id) => tiles.some((t) => t.id === id)));
   const w = clearWords(tiles, on, system);
-  const most = Math.max(1, ...tiles.map((t) => t.gb ?? 0));
-  const yourself = plan.items.filter((i) => i.safety === "safe" && !TILE_ROWS.has(i.id));
-  const look = plan.items.filter((i) => i.safety === "look");
   const flip = (id: string) => setTicked((t) => { const n = new Set(t); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const open = () => {
-    const steps = clearSteps(tiles, on);
-    setOpened({ ...steps, titles: Object.fromEntries(tiles.map((t) => [t.id, t.title])) });
-  };
-  const count = on.size;
+  // Once every card is put away, the list comes back.
+  const shut = (f: (o: Opened) => Opened) => setOpened((o) => { const n = o && f(o); return n && (n.amber || n.red.length) ? n : null; });
+  const count = on.size, gains = system && w.afterGb != null && w.afterGb - system.freeGb >= 0.1;
+  const keep = tiles.filter((t) => !t.red), gone = tiles.filter((t) => t.red);
+  const list = (label: string, some: CleanTile[]) => <ul className="cl-list" aria-label={label}>{some.map((t) => <Tile key={t.id} t={t} on={on.has(t.id)} onFlip={() => flip(t.id)} />)}</ul>;
   return (
     <>
-      <div className="fs-top">
-        <div className="fs-head">
-          <p id="fs-h" className="fs-label">Free up space</p>
-          <h2 className="fs-big">{numbered(w.headline)}</h2>
-          {w.detail && !(sys && w.afterGb != null) && <p className="faint cl-detail">{w.detail}</p>}
-        </div>
-        {(plan.storageSense || sense) && <OpenButton id="fs-sense" className="btn" open={!!sense} onToggle={() => setSense(sense ? null : plan.storageSense!)}>Turn on Storage Sense…</OpenButton>}
-      </div>
-      {sense && <OpenCard id="fs-sense"><StorageSense offer={sense} pc={pc} onChanged={refreshChanges} toast={toast} onClose={() => setSense(null)} /></OpenCard>}
-      {sys && system && w.afterGb != null && <FreeMeter letter={letter} sizeGb={sys.sizeGb} freeGb={system.freeGb} afterGb={w.afterGb} />}
-      {tiles.length > 0 && (
-        <ul className="cl-tiles" aria-label="What Rig can clear">
-          {tiles.map((t) => <Tile key={t.id} t={t} on={on.has(t.id)} most={most} locked={!!opened} onFlip={() => flip(t.id)} />)}
-        </ul>
+      {system && (
+        <p className="st-big" aria-live="polite">
+          <b>{spaceText(system.freeGb)}</b> free on {letter}{gains && !opened && <>, <b className="is-gain">{spaceText(w.afterGb!)}</b> once these are cleared</>}
+        </p>
       )}
-      {(opened || tiles.length > 0) && (
+      {tiles.length === 0 && <p className="sm-detail">Not much to clear. Windows' own leftovers take less than 1 GB.</p>}
+      {!opened && keep.length > 0 && <section className="st-figs" aria-label="Windows makes these again"><h3 className="st-h">Windows makes these again as it needs them</h3>{list("Windows makes these again", keep)}</section>}
+      {!opened && gone.length > 0 && <section className="st-figs" aria-label="These can't come back"><h3 className="st-h">These can't come back</h3>{list("These can't come back", gone)}</section>}
+      {opened ? (
+        <button type="button" className="f-link cl-back" aria-expanded aria-controls="cl-cards" onClick={() => { setOpened(null); again(); }}>
+          <span aria-hidden="true">‹ </span>Back to the list
+        </button>
+      ) : tiles.length > 0 && (
         <div className="cl-go">
-          <OpenButton id="cl-cards" className="btn primary" open={!!opened} disabled={count === 0} onToggle={() => { if (opened) { setOpened(null); again(); } else open(); }}>
+          <button type="button" className="btn primary" aria-expanded={false} disabled={count === 0} onClick={() => setOpened({ ...clearSteps(tiles, on), titles: Object.fromEntries(tiles.map((t) => [t.id, t.title])) })}>
             {count === 0 ? "Clear…" : `Clear ${count} ${count === 1 ? "place" : "places"}${w.tickedGb >= 0.1 ? `, ${spaceText(w.tickedGb)}` : ""}…`}
-          </OpenButton>
-          <span className="faint">Windows' own cleanup does it. Nothing runs until you approve it on Rig's card.</span>
+          </button>
+          <span className="faint">There's no undo, so Rig's card asks first.</span>
         </div>
       )}
       {opened && (
-        <OpenCard id="cl-cards" className="cl-cards">
+        <OpenCard id="cl-cards" className="cl-cards dc-card">
           {opened.amber && (
-            <ClearCard step={opened.amber} why="You chose to clear these from the storage map's Free up space."
+            <ClearCard step={opened.amber} why="You chose to clear these from Storage's Clear leftovers."
               steps={["Open Settings, then go to System > Storage > Temporary files.", "Tick the ones you want, then choose Remove files."]}
-              onDone={again} onClose={() => setOpened((o) => (o ? { ...o, amber: null } : o))} />
+              onDone={again} onClose={() => shut((o) => ({ ...o, amber: null }))} />
           )}
           {opened.red.map((r) => (
             <div key={r.id} className="cl-own">
               <p className="cl-own-head"><span className="chip bad">On its own card</span> {opened.titles[r.id]} can't come back, so Rig asks about it by itself.</p>
-              <ClearCard step={r.step} why="You chose to clear this from the storage map's Free up space." steps={ownSteps(plan, r.id)}
-                onDone={again} onClose={() => setOpened((o) => (o ? { ...o, red: o.red.filter((x) => x.id !== r.id) } : o))} />
+              <ClearCard step={r.step} why="You chose to clear this from Storage's Clear leftovers." steps={ownSteps(plan, r.id)}
+                onDone={again} onClose={() => shut((o) => ({ ...o, red: o.red.filter((x) => x.id !== r.id) }))} />
             </div>
           ))}
         </OpenCard>
       )}
-      {yourself.length > 0 && (
-        <>
-          <p className="fs-label cl-sub">Clear yourself: Windows is still using these</p>
-          <ListSection label="Clear yourself" first={TOP} className="fs-safe">
-            {yourself.map((c) => <CleanupRow key={c.id} c={c} />)}
-          </ListSection>
-        </>
-      )}
-      {look.length > 0 && <LookFirst look={look} gb={plan.lookGb} open={lookOpen} onToggle={() => setLookOpen(!lookOpen)} id={lookId} />}
     </>
   );
 }
 
-/** Windows' drive now and once the ticked places are cleared: what stays, what clearing frees (green), and free. */
-function FreeMeter({ letter, sizeGb, freeGb, afterGb }: { letter: string; sizeGb: number; freeGb: number; afterGb: number }) {
-  const gain = Math.max(0, afterGb - freeGb);
-  const used = Math.max(0, sizeGb - freeGb);
-  return (
-    <div className="cl-meter" role="img" aria-label={`${letter} ${spaceText(freeGb)} free now, ${spaceText(afterGb)} free once the ticked places are cleared`}>
-      <p className="mr-drive-head">
-        <b>{letter}</b>
-        {gain >= 0.1 ? (
-          <>
-            <span className="num faint">{spaceText(freeGb)} free</span>
-            <span aria-hidden="true" className="faint">→</span>
-            <b className="num mr-gain">{spaceText(afterGb)} free</b>
-            <span className="faint">once the ticked places are cleared</span>
-          </>
-        ) : <span className="num">{spaceText(freeGb)} free</span>}
-      </p>
-      <div className="mr-meter is-tall" aria-hidden="true">
-        <i className="mr-stay" style={{ flexGrow: Math.max(0, used - gain) }} />
-        {gain > 0 && <i className="cl-freed" style={{ flexGrow: gain }} />}
-        <i className="mr-free" style={{ flexGrow: freeGb }} />
-      </div>
-    </div>
-  );
-}
-
-/** One place to clear: a tick, its size as a bar against the biggest, what it is, and whether it can come back. */
-function Tile({ t, on, most, locked, onFlip }: { t: CleanTile; on: boolean; most: number; locked: boolean; onFlip: () => void }) {
+/** One place to clear: a tick, what it is, its size, and in red what's lost when it can't come back. */
+function Tile({ t, on, onFlip }: { t: CleanTile; on: boolean; onFlip: () => void }) {
   const size = t.gb == null ? CLEANUP_WORDS.windowsDecides : `${t.partial ? "At least " : ""}${spaceText(t.gb)}`;
-  const why = redWhy(t);
+  const why = t.red ? redWhy(t)?.replace(/^Can't come back: (.)/, (_, c: string) => c.toUpperCase()) : null;
   return (
-    <li className={`cl-tile${t.red ? " is-red" : ""}${on ? " is-on" : ""}`}>
+    <li className="cl-tile">
       <label>
-        <input type="checkbox" checked={on} disabled={locked} onChange={onFlip} aria-label={`${t.title}, ${size}`} />
+        <input type="checkbox" checked={on} onChange={onFlip} aria-label={`${t.title}, ${size}`} />
         <span className="cl-tile-main">
-          <span className="cl-tile-top"><b>{t.title}</b><span className={`num cl-tile-gb${t.gb == null ? " faint" : ""}`}>{size}</span></span>
-          <span className="cl-bar" aria-hidden="true">{t.gb != null && <i style={{ width: `${Math.max(3, (t.gb / most) * 100)}%` }} />}</span>
+          <b>{t.title}</b>
           <span className="cl-tile-what">{t.what}{t.where && t.where !== "C:" ? ` On ${t.where}.` : ""}</span>
-          <span className={`cl-undo ${t.red ? "red" : "amber"}`}>{t.red ? why : "No undo: Windows makes these again"}</span>
+          {why && <span className="cl-undo">{why}</span>}
         </span>
+        <span className={`num cl-tile-gb${t.gb == null ? " faint" : ""}`}>{size}</span>
       </label>
     </li>
   );
@@ -270,7 +244,7 @@ function StorageSense({ offer, pc, onChanged, toast, onClose }: { offer: Storage
   const run = async (what: string, f: () => Promise<void>) => {
     try { await f(); } catch (e) { toast(`Rig couldn't ${what}, so nothing changed. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim()); }
   };
-  const step = helperStep(offer.step);
+  const step = helperStep(offer.step), running = useRunning();
   const read = () => run("read the setting", async () => {
     if (!client.previewStep || typeof step === "string") return;
     setOutcome(null);
@@ -291,16 +265,16 @@ function StorageSense({ offer, pc, onChanged, toast, onClose }: { offer: Storage
       <p ref={lead} tabIndex={-1} className={`fs-lead ${on ? "fs-on" : "muted"}`}>{on ? "Storage Sense is on" : `Storage Sense is Windows' own cleaner. It clears ${covers} when the drive runs low.`}</p>
       <StepCard step={offer.step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
         onRead={read}
-        onApply={() => run("turn on Storage Sense", async () => {
+        onApply={() => run("turn on Storage Sense", () => running(async () => {
           if (preview?.outcome !== "ready" || !client.applyStep) return;
           setOutcome({ apply: await client.applyStep(pc.id, preview.nonce, { by: "you", why: "You chose to let Windows free up space by itself." }) });
           await onChanged();
-        })}
-        onUndo={(force) => run("undo it", async () => {
+        }))}
+        onUndo={(force) => run("undo it", () => running(async () => {
           if (outcome?.apply.outcome !== "applied" || !client.undoStep) return;
           setOutcome({ ...outcome, undo: await client.undoStep(pc.id, outcome.apply.undo.id, force) });
           await onChanged();
-        })}
+        }))}
         onDecline={onClose}
         onSteps={() => setSteps(true)} />
     </div>

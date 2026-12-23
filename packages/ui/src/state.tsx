@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { AppLink, RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
 import { aiStore, type AiLink } from "./ai/store";
-import { goBack, keptTab, startNav } from "./nav";
+import { goBack, keptTab, replaceHash, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
 import { APP_OPENED, planActions, type PlanAct } from "./planActions";
 import { AiUnavailable, alertRules, formatTemp, machineWord, checkStep, helperStep, livePoint, liveSpec, RESTART_WORDS, RECOVERY_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, cleanAttachments, type Attachment, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal, type RestartState, resumeDue } from "@rig/core";
@@ -576,13 +576,17 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, [set]);
-  // The part on screen goes in the address as a step of its own, so Back returns to the parts list.
+  // The part on screen goes in the address: as a step of its own when it's picked on My PC, so Back returns to the parts
+  // list, and as part of the one step when a link from another page opened it, so Back returns to that page.
+  const wasOnPC = useRef(ui.route === "pc");
   useEffect(() => {
+    const came = !wasOnPC.current;
+    wasOnPC.current = ui.route === "pc";
     if (ui.route !== "pc") return;
     const want = ui.selected ? `#pc/${ui.selected}` : "#pc";
     if (location.hash === want || !(ui.selected || partFromHash())) return;
     // Closing a part (All parts, Escape) is a step back to the list, like the browser's Back.
-    if (!ui.selected) goBack("pc"); else location.hash = want;
+    if (!ui.selected) goBack("pc"); else if (came && location.hash === "#pc") replaceHash(want); else location.hash = want;
   }, [ui.route, ui.selected]);
   useEffect(() => { storage.set("rig.sideMini", ui.sideMini ? "1" : "0"); }, [ui.sideMini]);
   useEffect(() => { storage.set("rig.tempUnit", ui.tempUnit); }, [ui.tempUnit]);
@@ -840,7 +844,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const ctx: Actions = {
       client, host, set, toast,
       // Settings asked for a section just now (search, a link) is already at its own address.
-      go: (r) => { if (!(r === "settings" && location.hash.startsWith("#settings/"))) location.hash = r; },
+      // Already on My PC, picking a part is the step (above): going to "#pc" first would be one more.
+      go: (r) => { if (r === "pc" && uiNow.current.route === "pc") return; if (!(r === "settings" && location.hash.startsWith("#settings/"))) location.hash = r; },
       pickPC: (id) => set({ pcId: id, selected: null }),
 
       ask: (q, opts) => send(q, [], opts?.fresh, opts?.about, opts?.attachments),

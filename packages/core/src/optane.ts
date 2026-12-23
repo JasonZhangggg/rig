@@ -184,7 +184,7 @@ export function optaneSteps(o: OptaneView, option: OptaneOption, ctx: { cpu: str
       "Go to the Intel Optane Memory tab and choose Disable, then confirm.",
       "Wait until it finishes, then choose Restart.",
       "Leave SATA Mode on RAID in the BIOS: switching it to AHCI can stop Windows from starting.",
-      "After the restart, Rig's storage map shows the module as its own drive again.",
+      "After the restart, Rig's Storage page shows the module as its own drive again.",
     ];
   }
   if (option === "extra") {

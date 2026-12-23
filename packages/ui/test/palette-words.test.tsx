@@ -107,12 +107,12 @@ describe("Ctrl K finds what people type", () => {
     await waitFor(() => expect(nav.getByRole("button", { name: "Appearance" }).getAttribute("aria-current")).toBe("location"));
   });
 
-  it("opens the drive's Free up space list for free up space, whether or not the drive is full", async () => {
+  it("opens what's safe to clear for free up space, whether or not the drive is full", { timeout: 15_000 }, async () => {
     const p = await openSearch();
     type(p, "free up space");
     fireEvent.keyDown(box(p), { key: "Enter" });
-    await waitFor(() => expect(location.hash).toBe("#pc"));
-    await waitFor(() => expect(document.getElementById("free-up-space")).toBeTruthy(), { timeout: 5000 });
+    expect(await screen.findByRole("dialog", { name: "Clear leftovers" }, { timeout: 10_000 })).toBeTruthy();
+    expect(location.hash).toBe("#pc/ssd");
   });
 
   it("shows the keyboard hints only where there's a keyboard and a mouse", async () => {

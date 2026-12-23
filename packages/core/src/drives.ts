@@ -9,6 +9,7 @@ import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { driveTemp } from "./limits";
 import { driveName } from "./driveName";
 import { diskSpaceGb } from "./space";
+import { spotsVerdict } from "./smart";
 import { isOptaneModule, isOptanePair } from "./optane";
 
 export const fillLabel: Record<DriveFill["kind"], string> = {
@@ -72,14 +73,18 @@ export function fillsOf(volumes: Volume[], scan: StorageScan | null | undefined)
   return { fills, scanned: true };
 }
 
-/** One verdict for a drive, worst first: Windows' own check, then wear, then errors it couldn't fix. */
+/** One verdict for a drive, worst first: Windows' own check, then a hard drive's bad spots, wear, and errors it couldn't fix. */
 export function driveHealth(d: Disk | null): { sev: Severity; text: string } {
   if (!d) return { sev: "info", text: "Rig can't tell which drive these are on" };
   if (d.status === "unhealthy") return { sev: "bad", text: "Windows says it's failing" };
   if (d.status === "warning") return { sev: "warn", text: "Windows sees a problem" };
+  const spots = spotsVerdict(d.badSpots);
+  if (spots === "failing") return { sev: "bad", text: "May be failing" };
+  if (spots === "backup") return { sev: "warn", text: "Back it up now" };
   if (d.healthPercent != null && d.healthPercent < WEAR_CRITICAL) return { sev: "bad", text: "Nearly worn out" };
   if (d.healthPercent != null && d.healthPercent < WEAR_LOW) return { sev: "warn", text: "Wearing out" };
   if (d.errors) return { sev: "warn", text: `${d.errors.toLocaleString("en-US")} ${d.errors === 1 ? "error" : "errors"} it couldn't fix` };
+  if (spots === "watch") return { sev: "ok", text: "Keep an eye on it" };
   if (d.status === "healthy" || d.healthPercent != null) return { sev: "ok", text: "Healthy" };
   return { sev: "info", text: "No health reading" };
 }
@@ -134,6 +139,8 @@ export function driveMaps(inv: Pick<Inventory, "disks" | "volumes">, scan: Stora
       ...(disk?.powerCycles != null ? { powerCycles: disk.powerCycles } : {}),
       ...(disk?.unsafeShutdowns != null ? { unsafeShutdowns: disk.unsafeShutdowns } : {}),
       ...(disk?.errors ? { errors: disk.errors } : {}),
+      ...(disk?.badSpots ? { badSpots: disk.badSpots } : {}),
+      ...(disk?.number != null ? { disk: disk.number } : {}),
       ...(disk && tempOf(disk, snap) != null ? { temp: tempOf(disk, snap) } : {}),
       unknown: disk ? unknownOf(disk) : ["Which drive these volumes are on"],
       ...(disk?.external ? { external: true } : {}),

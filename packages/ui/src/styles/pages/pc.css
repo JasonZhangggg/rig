@@ -341,12 +341,6 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .fp-main .card.part-side { padding-bottom: 16px; }
 .mem-cells { margin: 0; padding: 0; list-style: none; }
 .mem-cells .bu-cell { cursor: default; text-align: center; }
-/* A drive beside the 3D view is one column: its readings go under its bar. */
-/* Beside the 3D view a drive's box is one column, its used, free and life one row of three across the box's foot. */
-.part-side .sm-drive { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.part-side .sm-facts { grid-template-columns: repeat(auto-fit, minmax(min(72px, 100%), 1fr)); gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--line); }
-.part-side .sm-facts .fact { grid-template-columns: minmax(0, 1fr); padding: 0; border: 0; }
-.part-side .sm-facts .fact dd { align-items: flex-start; text-align: left; }
 .part-side .part-empty { justify-items: start; margin: 4px 0 0; text-align: left; }
 .dust { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .dust p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }

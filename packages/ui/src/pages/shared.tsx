@@ -2,6 +2,7 @@ import { fixSteps, type Alert, type Issue, type PC, type Severity } from "@rig/c
 import type { Ctx } from "../state";
 import { dateText } from "../dateText";
 import { askAbout } from "../askAbout";
+import { openDetail } from "../components/DetailSheet";
 
 export const partIcon: Record<string, JSX.Element> = {
   cpu: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><rect x="6" y="6" width="12" height="12" rx="2" /><rect x="9.5" y="9.5" width="5" height="5" rx="1" /><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" /></svg>,
@@ -48,33 +49,23 @@ export const partOfShopCat = (cat: string) => Object.entries(shopCatOf).find(([,
 /** What opening an issue does, in a few words: the label on its row and on Home's main button. */
 export const issueAction = (i: Issue) => i.action || "Open";
 
-/** The storage map's Free up space list, which a full drive's finding opens at. */
-export const FREE_SPACE_ID = "free-up-space";
-
-/** Opens the drives tab of My PC at its Free up space list. */
-export function openFreeSpace(ctx: Pick<Ctx, "set" | "go">) {
+/** Opens Storage at one of its details: clearing leftovers, unless `detail` names another (drives/Storage.tsx). */
+export function openFreeSpace(ctx: Pick<Ctx, "set" | "go">, detail = "clear") {
+  openDetail("storage", detail);
   ctx.set({ selected: "ssd", tab: "drives" });
   ctx.go("pc");
-  revealWhenShown(FREE_SPACE_ID);
 }
 
 // What clicking an issue does everywhere
 export function issueGo(i: Issue, pc: PC, ctx: Pick<Ctx, "set" | "go" | "ask" | "review">) {
   if (i.fix) { ctx.review(fixSteps(i.fix), { by: "you", why: i.title }); return; }
   if (i.open === "startup") { ctx.set({ startupApps: true }); return; }
-  // A full drive opens the storage map's Free up space list where the PC has a map, and asks Rig where it doesn't.
-  if (i.tab === "drives" && pc.drives?.length) { openFreeSpace(ctx); return; }
+  // A full drive opens what's safe to clear, and one in trouble its own sheet, where the PC has a storage map. It asks Rig where it doesn't.
+  if (i.tab === "drives" && pc.drives?.length) { openFreeSpace(ctx, i.detail); return; }
   if (i.ask) { ctx.ask(i.ask, { fresh: true, about: [askAbout.finding(i)] }); return; }
   if (i.part && i.go === "upgrades") ctx.set({ shopCat: shopCatOf[i.part] ?? null });
   else if (i.part && i.go === "pc") ctx.set({ selected: i.part, tab: i.tab ?? (pc.parts?.[i.part]?.driver ? "drivers" : "live") });
   ctx.go(i.go);
-}
-
-/** Scrolls to an element once the page that holds it has drawn it, giving up after about a second. */
-function revealWhenShown(id: string, tries = 60) {
-  const el = document.getElementById(id);
-  if (el) { el.scrollIntoView?.({ block: "start", behavior: "smooth" }); return; }
-  if (tries > 0) requestAnimationFrame(() => revealWhenShown(id, tries - 1));
 }
 
 /** How often Rig suggests cleaning the dust out, in days. */
@@ -121,7 +112,10 @@ export function sinceText(iso: string, now = new Date()): string {
 /** An alert as a row in Things to look at. Opening it asks Rig about it, except a full drive, which opens what's safe to clear (issueGo). */
 export function alertIssue(a: Alert, now = new Date()): Issue {
   const row = { id: `alert-${a.id}`, severity: a.severity, part: a.part, title: a.title, body: `Since ${sinceText(a.since, now)}. ${a.detail}`, figure: a.figure };
-  if (a.kind === "drive-full") return { ...row, go: "pc", tab: "drives", ask: a.ask, action: "See what to clear" };
+  if (a.kind === "drive-full") {
+    const other = /^drive-full:([ABD-Z]):/i.exec(a.id)?.[1].toUpperCase();
+    return { ...row, go: "pc", tab: "drives", ask: a.ask, ...(other ? { action: "See what fills it", detail: `big:${other}` } : { action: "See what to clear" }) };
+  }
   return { ...row, go: "chat", ask: a.ask, action: "Ask about it" };
 }
 

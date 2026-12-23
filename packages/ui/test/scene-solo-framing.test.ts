@@ -59,14 +59,15 @@ beforeEach(() => {
 afterEach(() => { host.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 /** Where the part shown alone is drawn on the card once the camera has arrived, in px. */
-function drawnAt(part: string) {
+function drawnAt(part: string, pc = atlas) {
   const view = createScene(host);
-  view.setPC(atlas, sceneTheme);
+  view.setPC(pc, sceneTheme);
   advance(200);
   view.select(part);
   advance(3000);
   const { scene, camera } = gl.last as { scene: ThreeModule.Scene; camera: ThreeModule.PerspectiveCamera };
   const shown = (o: ThreeModule.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  let ink = 0;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const box = new THREE.Box3(), p = new THREE.Vector3();
   scene.traverse((o) => {
@@ -76,14 +77,17 @@ function drawnAt(part: string) {
     if (mat.transparent && mat.opacity < 0.05) return;
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
     box.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
     for (let i = 0; i < 8; i++) {
       p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
       const x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H;
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y);
     }
+    ink = Math.max(ink, (r - l) * (b - t));
   });
   view.dispose();
-  return { x0, y0, x1, y1 };
+  return { x0, y0, x1, y1, /** The biggest piece's own size on the card, in px squared. */ ink };
 }
 
 describe("a part shown alone", () => {
@@ -102,4 +106,16 @@ describe("a part shown alone", () => {
       expect(Math.abs((o.y0 + o.y1) / 2 - H / 2)).toBeLessThan(H * 0.05);
     });
   }
+});
+
+describe("the drives of a PC shown alone", () => {
+  // Two in the board's slots and one in the bay at the bottom of the case were a few specks at the ends of an empty view.
+  it("come together, so each is big enough to know, and go back to their places after", async () => {
+    const forge = (await new DemoClient({ optane: true }).machines()).find((p) => p.name === "Forge")!;
+    const at = drawnAt("ssd", forge);
+    expect(at.y0).toBeGreaterThan(0);
+    expect(at.y1).toBeLessThan(H);
+    // The SATA drive alone took about 1% of the card before.
+    expect(at.ink / (W * H)).toBeGreaterThan(0.06);
+  }, 30_000);
 });

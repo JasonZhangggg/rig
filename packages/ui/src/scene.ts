@@ -12,7 +12,7 @@ import { reducedMotion } from "./appearance";
 import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
 import { mergeStatic, setBack } from "./merge3d";
-import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
+import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, opensBy, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
 import { makeHardDrive, makeM2Drive, makeSataDrive } from "./drives3d";
 import { aimRig, bakeRoom, drawAsRig, lightRig, redrawOnRestore, setRig } from "./room3d";
@@ -397,6 +397,27 @@ export function createScene(
   function drawnDrive(pc: PC, d: object | undefined, o: THREE.Object3D) {
     const i = d ? ((pc.drives ?? []) as object[]).indexOf(d) : -1;
     if (i >= 0) state.drives.set(i, [...(state.drives.get(i) ?? []), o]);
+  }
+  /** The gap between drives gathered into a column (gatherDrives). */
+  const DRIVE_GAP = 0.2;
+  /**
+   * Drives sit far apart in a PC, some in the board's slots and some in a bay at the bottom, so shown alone they were a few
+   * specks in an empty view. As the storage opens up they come together in a column, the highest at the top, and go back
+   * to their places as the rest of the PC returns.
+   */
+  function gatherDrives() {
+    const pieces = [...state.drives.values()].flat();
+    if (pieces.length < 2) return;
+    root.updateMatrixWorld(true);
+    const at = pieces.map((o) => ({ o, b: new THREE.Box3().setFromObject(o) })).sort((a, b) => b.b.max.y - a.b.max.y);
+    const mid = at.reduce((v, x) => v.add(x.b.getCenter(new THREE.Vector3())), new THREE.Vector3()).divideScalar(at.length);
+    let y = mid.y + at.reduce((n, x) => n + x.b.max.y - x.b.min.y + DRIVE_GAP, -DRIVE_GAP) / 2;
+    for (const { o, b } of at) {
+      const h = b.max.y - b.min.y, by = new THREE.Vector3(mid.x, y - h / 2, mid.z).sub(b.getCenter(new THREE.Vector3()));
+      y -= h + DRIVE_GAP;
+      by.applyQuaternion(o.parent!.getWorldQuaternion(new THREE.Quaternion()).invert());
+      opensBy(o, by.x, by.y, by.z);
+    }
   }
   // Picking a part flies the camera in to it while the rest of the PC fades away; letting go fades the rest back in.
   // kept is the part that stays throughout, fadeT how far the others have gone (0 all there, 1 put away).
@@ -982,6 +1003,7 @@ export function createScene(
     const moving = new Set([...state.rotors.map((r) => r.rotor), ...[...state.drives.values()].flat()]);
     // (The board's pieces carry the id of the slot or header they belong to, which only the board's own close-up reads.)
     for (const e of state.entries) mergeStatic(e.obj, moving, pickable, ["id"]);
+    gatherDrives();
     state.pickables = [...pickable] as THREE.Mesh[];
     // Light from the side the camera looks from
     const side = Math.sign(framing.cam.x) || 1;
