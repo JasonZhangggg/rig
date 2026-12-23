@@ -338,6 +338,7 @@
     {
       "id": "startLayout", "group": "start", "windows": "current", "title": "Start menu layout", "when": "Windows 11's newer Start menu, or the layout before it with pinned apps on top and the recommended list below",
       "params": {"layout": {"values": ["previous", "current"]}},
+      "caution": "Newer versions of Windows 11 ignore this, so Start may stay as it is.",
       "does": {"previous": "Puts back the Start menu layout from before the latest update.", "current": "Gives Start the layout Windows chooses for this version."},
       "takesEffect": "restart",
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\3036241548", "name": "EnabledState", "type": "dword", "value": {"previous": 1, "current": 0}}]
