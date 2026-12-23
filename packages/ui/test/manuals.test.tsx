@@ -103,14 +103,14 @@ describe("Manuals", () => {
   it("lists the sound, network and Bluetooth drivers too, each with its version, dates and what to ask", async () => {
     await show("manuals");
     const drivers = within(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" }).closest("section")!);
-    const nic = within((await drivers.findByText("Intel Ethernet Controller I226-V", {}, { timeout: 5000 })).closest("li")!);
+    const nic = within((await drivers.findByText("Intel Ethernet Controller I225-V", {}, { timeout: 5000 })).closest("li")!);
     expect(nic.getByText(/^Network driver 2\.1\.4\.3\. Released Mar 14, 2026, installed /)).toBeTruthy();
     expect(drivers.getByText("Realtek USB Audio").closest("li")!.textContent).toMatch(/Sound driver 6\.3\.9600\.2355/);
     expect(drivers.getByText("Intel Wireless Bluetooth")).toBeTruthy();
-    const sheet = await driver("Intel Ethernet Controller I226-V");
+    const sheet = await driver("Intel Ethernet Controller I225-V");
     expect(sheet.getByRole("link", { name: /^MSI support/ }).getAttribute("href")).toBe("https://www.msi.com/support");
     fireEvent.click(sheet.getByRole("button", { name: "Ask if there's a newer one" }));
-    expect(await screen.findByText(/Is there a newer driver for my Intel Ethernet Controller I226-V, on MSI MAG B650 TOMAHAWK WIFI\? I have 2\.1\.4\.3\./)).toBeTruthy();
+    expect(await screen.findByText(/Is there a newer driver for my Intel Ethernet Controller I225-V, on MSI MAG B650 TOMAHAWK WIFI\? I have 2\.1\.4\.3\./)).toBeTruthy();
   });
 
   it("on a desktop, lists the graphics card driver and the BIOS, with no laptop maker's page", async () => {

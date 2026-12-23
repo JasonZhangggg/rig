@@ -55,10 +55,10 @@ async function apply(where: ReturnType<typeof within>) {
 describe("drivers on the Devices tab", () => {
   it("lists each device's driver in a line, and opens its versions and Roll back beside it", async () => {
     await openDevices();
-    expect(drivers().getAllByRole("listitem").map((li) => li.textContent)).toEqual(["NVIDIA GeForce RTX 4070 SUPER565.90", "Intel Ethernet Controller I226-V2.1.4.3", "Intel Wireless Bluetooth23.60.5.1", "Realtek USB Audio6.3.9600.2355"]);
+    expect(drivers().getAllByRole("listitem").map((li) => li.textContent)).toEqual(["NVIDIA GeForce RTX 4070 SUPER565.90", "Intel Ethernet Controller I225-V2.1.4.3", "Intel Wireless Bluetooth23.60.5.1", "Realtek USB Audio6.3.9600.2355"]);
     expect(drivers().getByText("4 versions, 2.8 GB")).toBeTruthy();
-    fireEvent.click(drivers().getByText("Intel Ethernet Controller I226-V"));
-    const sheet = within(await screen.findByRole("dialog", { name: "Intel Ethernet Controller I226-V" }));
+    fireEvent.click(drivers().getByText("Intel Ethernet Controller I225-V"));
+    const sheet = within(await screen.findByRole("dialog", { name: "Intel Ethernet Controller I225-V" }));
     expect(line(sheet)).toEqual(["1.1.4.43 Older, kept by Windows", "2.1.4.3 In use"]);
     expect(sheet.getByRole("button", { name: "Roll back to 1.1.4.43…" })).toBeTruthy();
     expect(sheet.getByText("Rig only uses drivers Windows already has. It never downloads one.")).toBeTruthy();
