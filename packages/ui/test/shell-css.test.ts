@@ -77,12 +77,12 @@ describe("Ask beside the page", () => {
       expect(value(css, ".fp-frame:has(> .ask-panel)", "grid-template-columns", w)).toBe("240px minmax(0, 1fr) var(--ask-w)");
       expect(value(css, ".shell-fpanel.mini .fp-frame:has(> .ask-panel)", "grid-template-columns", w)).toBe("56px minmax(0, 1fr) var(--ask-w)");
       expect(value(askCss, ".ask-panel", "position", w)).toBe("sticky");
-      expect(value(askCss, ".ask-panel", "height", w)).toBe("100dvh");
+      expect(value(askCss, ".ask-panel", "height", w)).toBe("calc(100dvh / var(--z))");
     }
   });
 
   it("leaves the page at least 600px at 1280 wide", () => {
-    const [min, vw, max] = /--ask-w:\s*clamp\((\d+)px,\s*(\d+)vw,\s*(\d+)px\)/.exec(askCss)!.slice(1).map(Number);
+    const [min, vw, max] = /--ask-w:\s*clamp\((\d+)px,\s*calc\((\d+)vw \/ var\(--z\)\),\s*(\d+)px\)/.exec(askCss)!.slice(1).map(Number);
     const at = (w: number) => Math.min(max, Math.max(min, (w * vw) / 100));
     expect(1280 - 240 - at(1280)).toBeGreaterThanOrEqual(600);
     expect(1920 - 240 - at(1920)).toBeGreaterThanOrEqual(1200);

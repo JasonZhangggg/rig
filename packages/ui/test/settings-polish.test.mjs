@@ -104,7 +104,7 @@ describe("the whole-window messages (loading, can't reach the server, no PCs yet
     const detail = rule("shell.css", ".splash .splash-detail");
     expect(detail.color).toBe("var(--text-2)");
     expect(detail["font-size"]).toBe("13px");
-    expect(rule("shell.css", ".splash")["min-height"]).toBe("100dvh");
+    expect(rule("shell.css", ".splash")["min-height"]).toBe("calc(100dvh / var(--z))");
   });
 
   it("bring a message's words in under a logo that holds still, and not under reduced motion", () => {
