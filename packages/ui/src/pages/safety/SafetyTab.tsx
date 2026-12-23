@@ -81,7 +81,7 @@ export const SafetyTab = memo(function SafetyTab() {
   const more = checkupLooks(readValue(checkup), rows);
   // One thing to look at: ask about it, as the tab's next step. Otherwise one quiet question about all of them.
   const one = look.length === 1 && !more ? look[0] : null;
-  const title = sec?.readAt == null ? { text: "Not read yet", tone: "" } : safetyTitle(all, checkup.state, more);
+  const title = sec?.readAt == null ? { text: "Not read yet", tone: "" } : safetyTitle(all, checkup.state === "read" && checkup.failed ? "failed" : checkup.state, more);
   return (
     <div className="mt safety">
       <section aria-labelledby="safety-h">

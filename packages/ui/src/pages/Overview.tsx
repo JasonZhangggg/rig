@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { fanTrend, insightContext, weekEvenings, weekTemps, type HistoryPoint, type PC } from "@rig/core";
 import { reducedMotion } from "../appearance";
 import { getStage } from "../components/Stage";
-import { useHistoryRead } from "../reads";
+import { ReadFailed, useHistoryRead } from "../reads";
 import { useApp, useAppearance, useMachineWord } from "../state";
 import { lastOnly } from "../heatWords";
 import { FansCard, type FansStyle } from "./overview/FansCard";
@@ -98,6 +98,9 @@ function saidFor(w: Widget, patch: Partial<Widget>, ctx: Parameters<typeof sourc
   const name = sourceItems(def.source, ctx).find(([x]) => x === id)?.[1] ?? id;
   return `${meta.title}: ${name} ${after.includes(id ?? "") ? "hidden" : "shown"}.`;
 }
+
+/** The widgets drawn from the week's history. */
+const ON_WEEK = new Set<string>(["pc", "week", "temps", "fans", "evenings", "games"]);
 
 export function Overview() {
   const { pc, data, go, set } = useApp();
@@ -389,6 +392,8 @@ export function Overview() {
         </div>
       </header>
 
+      {/* The widgets go on showing the week as it was last read, so it's said once, over all of them. */}
+      {read.state === "read" && shown.some((w) => ON_WEEK.has(w.kind)) && <ReadFailed read={read} what="this week's history" />}
       {shown.length ? (
         <Grid
           widgets={view.widgets} cells={view.cells} phone={phone} incoming={incoming?.id} editing={editing} compact={look.density === "compact"} gap={GAPS[dash.spacing]}

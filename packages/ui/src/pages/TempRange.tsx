@@ -1,7 +1,7 @@
 import { useMemo, type CSSProperties } from "react";
 import { formatTemp, headroom, runsHot, standing, tempZones, usualRange, type Part, type RangePart, type Standing, type TempUnit, type UsualRange, type ZoneId } from "@rig/core";
 import { useActions, useAppSelector, useTempUnit } from "../state";
-import { useHistory } from "../reads";
+import { ReadFailed, useHistory, useHistoryRead } from "../reads";
 import { dateText } from "../dateText";
 import { lastOnly } from "../heatWords";
 import { useMarks, useTip, type TipContent } from "../components/Tip";
@@ -75,6 +75,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
   const { set, go } = useActions();
   const { temp, limit } = part;
   const { range, standing: s, room } = useTempRange(id, temp, limit, part.limitGuess)!;
+  const week = useHistoryRead("7d").read;
   const t = (c: number) => formatTemp(c, unit);
   const deg = (c: number) => formatTemp(Math.abs(c), unit, { delta: true, mark: "degree" });
   const kind = useAppSelector((c) => c.pc.kind);
@@ -127,7 +128,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
   return (
     <section className={`trange${hot ? " is-hot" : ""}`} aria-label="Temperature">
       {/* Before Rig knows where it usually sits, the one line that says so. */}
-      {!keyed && words.sub && <p className="trange-sub">{words.sub}</p>}
+      {!keyed && week.state !== "failed" && words.sub && <p className="trange-sub">{words.sub}</p>}
 
       <div className="trange-ribbon" role="img" aria-label={label} {...marked.groupProps}>
         <div className="trange-pin" style={{ transform: `translateX(${nowLeft})` }} aria-hidden="true"><span>{last ? "Last reading" : "Now"}</span></div>
@@ -154,6 +155,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
           {range.resting && <div><dt><i className="rest" />Usual at rest</dt><dd>{formatTemp(range.resting.low, unit, { mark: "none" })} to {t(range.resting.high)}</dd></div>}
         </dl>
       )}
+      <ReadFailed read={week} what="this week's history" />
       {/* The way to the part's readings over the day, on Logs. */}
       <button type="button" className="f-link trange-history" onClick={() => { set({ logsAt: { part: id, span: "day" } }); go("logs"); }}>See history<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
     </section>

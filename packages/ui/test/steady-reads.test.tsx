@@ -92,13 +92,13 @@ describe("coming back to a page", () => {
     expect(client.count("sleepWake")).toBe(2);
   }, 20_000);
 
-  it("keeps the last answer when a later read fails, and says how old it is", async () => {
+  it("keeps the last answer when a later read fails, and says when it's from", async () => {
     const client = await open("sleep");
     await heading(/^Woke up/);
     await go("settings");
     client.failing.add("sleepWake");
     await go("sleep");
-    expect(await screen.findByText(/^Rig couldn't read these again just now, so this is from .* ago\.$/)).toBeTruthy();
+    expect(await screen.findByText(/^Rig couldn't read these again just now, so this is from \d{1,2}:\d\d.*\.$/)).toBeTruthy();
     expect(screen.getByRole("heading", { name: /^Woke up/ })).toBeTruthy();
     client.failing.clear();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -151,10 +151,12 @@ describe("Try again", () => {
 describe("while a page reads, and after a read failed", () => {
   it("doesn't call an app check that failed fine, or leave it reading for ever", async () => {
     await open("apps", (c) => { c.failing.add("appUpdates"); c.failing.add("devSetup"); });
-    const head = await heading("Rig couldn't check your apps for updates");
+    const head = await heading("Rig couldn't read your apps and setup");
     expect(head.className).not.toContain("is-fine");
     expect(main()).not.toMatch(/Reading WSL|Not checked yet|Asking winget/);
-    expect(within(screen.getByRole("list", { name: "At a glance" })).getAllByText("couldn't be read")).toHaveLength(4);
+    // The one failure is said once, with one way to try again.
+    expect(screen.getAllByText("The helper didn't answer in time.")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
   }, 20_000);
 
   it("says the BIOS settings couldn't be read, not that they need the app it's in", async () => {

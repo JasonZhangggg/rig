@@ -67,6 +67,18 @@ export const AppsTab = memo(function AppsTab() {
       </div>
     );
   }
+  // Neither could be read, most often for the same reason, so it's said once for the whole tab.
+  if (apps.state === "failed" && dev.state === "failed") {
+    return (
+      <div className="mt apps">
+        <section aria-labelledby="ap-h">
+          <h2 id="ap-h" className="mt-h">Rig couldn't read your apps and setup</h2>
+          <ReadFailed read={{ ...apps, checking: apps.checking || dev.checking, again: () => { apps.again(); dev.again(); } }} what="them" said />
+        </section>
+        {!hold && <FolderAccess can={can} />}
+      </div>
+    );
+  }
   const appRead = appReply?.kind === "done" ? appReply.read : null;
   const devRead = devReply?.kind === "done" ? devReply.read : null;
   return (
@@ -110,7 +122,8 @@ function Verdict({ apps, appsState, dev, devState }: { apps: AppUpdatesRead | nu
   return (
     <section className="ap-verdict" aria-labelledby="ap-h">
       <h2 id="ap-h" className={`mt-h ap-verdict-h${tone}`}>{appsState === "reading" ? "Checking your apps for updates…" : appsState === "failed" ? "Rig couldn't check your apps for updates" : head.text}</h2>
-      <p className="muted ap-verdict-sub">{dev ? devHead(dev) : devState === "reading" ? "Reading WSL, Windows features and your PATH…" : "WSL, Windows features and your PATH aren't read."}</p>
+      {/* Couldn't be read, or not by this version: their own part below says so, with what to do. */}
+      {(dev || devState === "reading") && <p className="muted ap-verdict-sub">{dev ? devHead(dev) : "Reading WSL, Windows features and your PATH…"}</p>}
       <ul className="ap-tiles" aria-label="At a glance">
         <Tile label="App updates" {...(apps ? { figure: String(updatable), note: updatable ? "ready to update" : "all up to date", tone: updatable ? "look" : "ok" } : { ...none, tone: quiet })} href="#ap-updates" />
         <Tile label="Linux (WSL)" {...(dev?.wsl ? { figure: dev.wsl.installed ? String(linux) : "Off", note: dev.wsl.installed ? `${linux === 1 ? "Linux" : "Linux distributions"}${dev.wsl.version ? ` · WSL ${dev.wsl.version.split(".").slice(0, 2).join(".")}` : ""}` : "not installed", tone: dev.wsl.installed ? "ok" : quiet } : { ...noDev, tone: quiet })} href="#ap-wsl" />

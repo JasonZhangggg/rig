@@ -26,6 +26,16 @@ type Card = { key: string; action: AppProcessAction } | null;
 /** An answer older than this isn't what the apps use now: it shows until the first fresh one, but it isn't called live. */
 const LIVE_MS = 3 * RUNNING_EVERY_MS;
 
+/** Whether something from `at` is younger than `ms`, said anew the moment it no longer is. */
+function useFresh(at: number, ms: number): boolean {
+  const [, look] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => look((n) => n + 1), Math.max(0, at + ms - Date.now()));
+    return () => clearTimeout(t);
+  }, [at, ms]);
+  return Date.now() < at + ms;
+}
+
 export function RightNow() {
   const { client, set } = useActions();
   const pc = useStillPC();
@@ -34,6 +44,7 @@ export function RightNow() {
   const can = here && !!client.runningApps;
   const from = useRead<RunningRead>("runningApps", can && ((id) => client.runningApps!(id)), { onChange: false, everyMs: RUNNING_EVERY_MS });
   const read = readValue(from), again = from.again;
+  const live = useFresh(from.state === "read" ? from.at : 0, LIVE_MS);
   const [sort, setSort] = useKept<RunningSort>("running.sort", "cpu");
   const [open, setOpen] = useKept<string | null>("running.open", ui.runningApp);
   const [card, setCard] = useState<Card>(null);
@@ -97,7 +108,7 @@ export function RightNow() {
         <div className="lg-ev-head">
           <h2 id="rn-apps-h" className="lg-h">Apps{grouped ? ` (${grouped.apps.length})` : ""}</h2>
           {from.state === "read" && (from.failed ? <span className="lv-badge">Rig couldn't read it just now. Trying again…</span>
-            : Date.now() - from.at < LIVE_MS ? <span className="lv-badge on">Live, every 2 seconds</span> : <span className="lv-badge">Reading…</span>)}
+            : live ? <span className="lv-badge on">Live, every 2 seconds</span> : <span className="lv-badge">Reading…</span>)}
         </div>
         {!read ? (from.state === "failed" ? <ReadFailed read={from} what="what's running" /> : <Loading rows={5} shape="event">Reading what's running…</Loading>) : (
           <>
