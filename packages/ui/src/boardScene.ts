@@ -111,7 +111,7 @@ export function createBoardScene(
   // Asking the driver for each shader's error log makes the page wait for the shader to finish compiling; only worth it while developing.
   renderer.debug.checkShaderErrors = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  drawAsRig(renderer);
+  drawAsRig(renderer, 1.5);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Nothing on the board moves but the cables, so the shadows are drawn again only when cables come or go, not on every frame.

@@ -541,6 +541,11 @@ export function createScene(
         const mat = o.material as THREE.Material;
         if (partId !== "case" && !o.userData.noShadow && mat.opacity >= 0.5 && !mat.userData?.cutout) o.castShadow = true;
         o.receiveShadow = true;
+        // A face seen edge on is a sliver whose depth runs off steeply from one pixel to the next, and a dot of it can land
+        // in front of the solid panel it's behind: a case's back wore specks of the fan inside it. Each face inside the case
+        // is set back by as much as its depth changes over a pixel, so a sliver goes well behind and a face seen square
+        // doesn't move.
+        if (partId !== "case" && !mat.polygonOffset) { mat.polygonOffset = true; mat.polygonOffsetFactor = 1; mat.polygonOffsetUnits = 0; }
         if (!opts.noPick) state.pickables.push(o);
       }
     });
@@ -721,7 +726,8 @@ export function createScene(
       const card = makeGpu(kit, b.gpu);
       // The card's edge rests on top of its slot, which stands 11 mm off the board, so it clears the heatsinks under it.
       const cardZ = 0.1;
-      card.position.set(-D / 2 + 0.03 - cs.zBack, slot.y + 0.05, cardZ);
+      // Its bracket stands just inside the back, clear of the steel, and shows through its openings.
+      card.position.set(-D / 2 + 0.042 - cs.zBack, slot.y + 0.05, cardZ);
       gpu = onBoard();
       gpu.add(card);
       const L = mm(b.gpu.length), T = mm(b.gpu.thick), Hc = mm(b.gpu.height);

@@ -85,7 +85,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   // Asking the driver for each shader's error log makes the page wait for the shader to finish compiling; only worth it while developing.
   renderer.debug.checkShaderErrors = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  drawAsRig(renderer);
+  drawAsRig(renderer, 1.5);
   if (getComputedStyle(container).position === "static") container.style.position = "relative";
   // The card shows once its shaders are ready (see the frame loop), fading in, so the page never stops while they compile.
   renderer.domElement.style.opacity = "0";

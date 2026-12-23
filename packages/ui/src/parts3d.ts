@@ -108,7 +108,10 @@ export function lookShader(m: THREE.Material) {
       .replace("#include <opaque_fragment>", `{
         float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float facing = saturate(dot(normal, normalize(vViewPosition)));
-        outgoingLight += edgeColor * edgeStrength * smoothstep(0.8, 1.0, 1.0 - facing) * (1.0 - smoothstep(0.04, 0.3, lum));
+        // Only where the surface turns away: a flat side seen edge on is thinner than a pixel, and lit it was a row of bright
+        // dashes along every blade and frame.
+        float turn = fwidth(facing), curve = smoothstep(0.004, 0.03, turn) * (1.0 - smoothstep(0.2, 0.5, turn));
+        outgoingLight += edgeColor * edgeStrength * curve * smoothstep(0.8, 1.0, 1.0 - facing) * (1.0 - smoothstep(0.04, 0.3, lum));
       }
       #include <opaque_fragment>`);
   };
