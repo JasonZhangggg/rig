@@ -394,7 +394,7 @@ function pipes(paths: THREE.Vector3[][], r: number, mat: THREE.Material, roundEn
 
 // ---------- fans ----------
 /** Frosted plastic over a light that's off. */
-const BAND = "#777a80";
+const BAND = "#5d6066";
 export interface FanLook {
   blades: number; blade: string; bladeOp?: number;
   /** Square frame color; missing for a frameless graphics card fan that sits in its shroud. */
