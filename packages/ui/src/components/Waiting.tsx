@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { ADMIN_READ_WORDS, type AdminReadAsk, type Prompt } from "@rig/core";
 import { useAi } from "../ai/store";
 import { useActions, useData, useUI } from "../state";
 import { setStopKeys, useComputer } from "../computer";
+import { useSheetPlace } from "./DetailSheet";
 import { AdminReadCard } from "../pages/chat/AdminReadCard";
 import { DrivingBar, PermissionCard, promptTitle } from "../pages/chat/PermissionCard";
 
@@ -28,7 +30,8 @@ const said = (p: Prompt) => `${p.by === "claude-code" ? "Claude Code asks: " : p
  * Rig's questions wherever the person is. An answer stops until its card is answered, so away from Ask the card comes to
  * them, in the corner of any page, with which app Rig is using and Stop. With Rig's window behind another, Windows says
  * so (the host's `tell`), and one key stops Rig from anywhere while it uses an app. On Ask the cards are in the
- * conversation, so only one that isn't shown there (another chat's) comes up here.
+ * conversation, so only one that isn't shown there (another chat's) comes up here. While a sheet is open the card is in
+ * the sheet, over its foot, since everything behind it takes no press.
  */
 export function Waiting() {
   const { host, stopAnswer } = useActions();
@@ -37,7 +40,8 @@ export function Waiting() {
   const { answering } = useData("answering");
   const mcp = useAi().state.mode === "mcp";
   const { prompts, reads, chatId } = useWaits();
-  const onAsk = ui.route === "chat" || (ui.askPanel && !mcp);
+  const sheet = useSheetPlace();
+  const onAsk = !sheet && (ui.route === "chat" || (ui.askPanel && !mcp));
   const shown = (p: Prompt) => onAsk && (mcp || p.by === "mcp" || p.chatId === chatId);
   const mine = prompts.filter((p) => !shown(p));
   const first = mine[0];
@@ -73,7 +77,7 @@ export function Waiting() {
   }, [busy, host]);
 
   if (!first && !read && (onAsk || !using)) return null;
-  return (
+  const card = (
     <aside className="waiting" aria-label="Rig is waiting for you">
       <p className="sr-only" role="status">{first ? said(first) : read ? ADMIN_READ_WORDS.title : ""}</p>
       {first ? <PermissionCard key={first.id} prompt={first} onAnswer={(a) => c?.answer(first.id, a)} /> : read && <AdminReadCard key={read.id} a={read} live />}
@@ -81,6 +85,7 @@ export function Waiting() {
       {!onAsk && <DrivingBar toAsk />}
     </aside>
   );
+  return sheet ? createPortal(card, sheet) : card;
 }
 
 /** A file dropped where nothing takes it does nothing. Without this the window would open the file in place of Rig. */

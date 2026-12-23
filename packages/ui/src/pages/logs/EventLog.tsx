@@ -5,7 +5,7 @@ import { FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC, useTempText, useUI } from "../../state";
 import { useEventsRead, useOpenLog } from "../Logs";
 import { useKept } from "../../nav";
-import { Counters, EventRow, EventSheet, MINOR, type EventPick } from "./Events";
+import { BY_RIG, Counters, EventRow, EventSheet, MINOR, type EventPick } from "./Events";
 import { LogsHead } from "./Head";
 import { Loading } from "../../components/Loading";
 import { ReadFailed, readValue, useHoldBack } from "../../reads";
@@ -135,7 +135,7 @@ export function EventLog() {
   // A count narrows the log to one thing Windows logged, or the minor entries; pressing it again shows everything.
   const group = groups.find((g) => g.key === pick);
   const inGroup = group ? new Set(group.events) : null;
-  const list = group ? entries.filter((e) => e.event && inGroup!.has(e.event)) : pick === MINOR ? entries.filter((e) => e.event && !e.problem) : entries;
+  const list = group ? entries.filter((e) => e.event && inGroup!.has(e.event)) : pick === BY_RIG ? entries.filter((e) => !e.event && e.problem) : pick === MINOR ? entries.filter((e) => e.event && !e.problem) : entries;
   const byDays = byDay(list);
   const citedDay = cited ? byDays.findIndex((g) => g.list.some((en) => en.key === cited)) : -1;
   const shown = byDays.slice(0, Math.max(days, citedDay + 1));
@@ -173,7 +173,7 @@ export function EventLog() {
             </OpenRows>
           </div>
         )}
-        {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
+        {windows.length > 0 && <Counters groups={groups} events={windows} rig={entries.filter((e) => !e.event && e.problem).length} pick={pick} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
         {blue && causes?.dumpsOff && !top && <p className="faint lv-off">Windows keeps no crash dump at a blue screen, so Rig can't tell which driver caused one.</p>}
         {list.length === 0 ? read.state !== "failed" && (
           // A quiet month is good news, so it reads as one: a tick, then the words.

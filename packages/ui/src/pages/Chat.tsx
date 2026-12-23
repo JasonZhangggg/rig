@@ -63,7 +63,7 @@ function AskRig({ panel }: { panel: boolean }) {
   const days = useMemo(() => dayLines(data.chat, began), [data.chat, began]);
   // What the AI is sent with the next question: that one and the turns before it.
   const reads = data.chat.length - (CHAT_TURNS - 1);
-  const other = data.away ? { title: chatTitle(data.away.chat), words: "Rig is still answering", id: data.away.chatId ?? data.away.chat[0].id } : data.answered && !empty && data.answered.id !== (data.chatId ?? chatId) ? { ...data.answered, words: "Rig answered" } : null;
+  const other = data.away ? { title: chatTitle(data.away.chat), words: "Rig is still answering", id: data.away.chatId ?? data.away.chat[0].id } : data.answered && !empty && data.answered.id !== (data.chatId ?? chatId) ? { ...data.answered, words: data.answered.failed ? "Rig couldn't finish answering" : "Rig answered" } : null;
   const [leaving, setLeaving, glide] = useHandOff(empty);
   const leave = (on: boolean) => { if (on) glide(); setLeaving(on); };
   const hasPast = data.chats.length > 0;

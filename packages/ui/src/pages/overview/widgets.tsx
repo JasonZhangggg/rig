@@ -5,6 +5,7 @@ import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm, useTween } from "../../components/common";
 import { lastOnly } from "../../heatWords";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
+import { useBackedUpElsewhere } from "../safety/useSafety";
 import { alertRows, bySeverity, FINDING, dustIssue, issueAction, issueGo, openFreeSpace, partIcon, shortModel, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit, useLeads } from "./parts";
@@ -45,8 +46,10 @@ export function useHomeIssues() {
   const off = useAlertKindsOff();
   const alerts = shownAlerts(pc.alerts, off);
   const dust = dustIssue(pc);
+  // Said on Safety: something Rig can't see keeps a copy.
+  const [backedUp] = useBackedUpElsewhere(pc.id);
   const covered = coveredIssues(alerts);
-  const found = (dust ? [...(pc.issues ?? []), dust] : pc.issues ?? []).filter((i) => !covered.has(i.id) && !(alerts.length && i.severity === "ok"));
+  const found = (dust ? [...(pc.issues ?? []), dust] : pc.issues ?? []).filter((i) => !covered.has(i.id) && !(backedUp && i.id === "no-backup") && !(alerts.length && i.severity === "ok"));
   const every = bySeverity([...alertRows(alerts, pc.issues), ...found]);
   // What was marked done stays off Home, its pins and its counts while it's still found.
   const done = useDone(pc.id);

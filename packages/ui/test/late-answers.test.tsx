@@ -282,7 +282,7 @@ describe("readings that stopped", () => {
   }, 30_000);
 
   it("Settings and Ctrl K don't call them now", async () => {
-    await open("settings", (c) => { c.as = hot(false); });
+    await open("settings/units", (c) => { c.as = hot(false); });
     await waitFor(() => expect(main()).toMatch(/graphics card was at 93°C at the last reading/));
     expect(main()).not.toMatch(/°C right now/);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });

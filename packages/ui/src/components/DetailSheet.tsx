@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useKept } from "../nav";
 import { useModal } from "./modal";
@@ -30,6 +30,14 @@ export function useDetail(page: string): [string | null, (id: string | null) => 
   return [open, useCallback((id) => setOpen(id), [setOpen])];
 }
 
+/** The sheets' places for a question Rig can't go on without, the front one last: what's behind a sheet takes no press. */
+let places: HTMLElement[] = [];
+const moved = new Set<() => void>();
+const followPlaces = (f: () => void) => { moved.add(f); return () => { moved.delete(f); }; };
+const setPlaces = (next: HTMLElement[]) => { places = next; moved.forEach((f) => f()); };
+/** Where the open sheet shows Rig's questions (Waiting.tsx), or null with no sheet open. */
+export const useSheetPlace = () => useSyncExternalStore(followPlaces, () => places[places.length - 1] ?? null, () => null);
+
 /**
  * The one way Rig shows more about something: a sheet from the right, over the page, which stays where it was. On a phone
  * it rises from the bottom. Escape, Close or a press on the dimmed page shuts it, and focus goes back to what opened it.
@@ -43,6 +51,12 @@ export function DetailSheet({ title, line, actions, busy: pageBusy, onClose, chi
   const box = useRef<HTMLDivElement>(null), fade = useScrollFade<HTMLDivElement>();
   const head = useRef<HTMLHeadingElement>(null);
   useModal(box, true);
+  const place = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = place.current!;
+    setPlaces([...places, el]);
+    return () => setPlaces(places.filter((p) => p !== el));
+  }, []);
   // The title takes focus, so a screen reader starts with what this is and the first Tab lands on its first control.
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
   const [holds, setHolds] = useState(0);
@@ -69,6 +83,7 @@ export function DetailSheet({ title, line, actions, busy: pageBusy, onClose, chi
           </button>
         </div>
         <div className="detail-body" ref={fade}><SheetHold.Provider value={hold}>{children}</SheetHold.Provider></div>
+        <div className="detail-waits" ref={place} />
         {actions && <div className="detail-foot">{actions}</div>}
       </div>
     </div>,

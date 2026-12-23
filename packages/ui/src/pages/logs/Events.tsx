@@ -11,12 +11,14 @@ import { FINDING } from "../shared";
 
 /** What the counts can pick: one thing that went wrong (its key), the minor entries, or everything (null). */
 export type EventPick = string | null;
+/** What Rig itself saw go wrong, which Windows had nothing to log about. */
+export const BY_RIG = "rig";
 export const MINOR = "minor";
 
 /** What the log holds, by kind: each a filter over the list, with how many there are. */
-export function Counters({ groups, events, pick, onPick }: { groups: Highlight[]; events: PCEvent[]; pick: EventPick; onPick: (p: EventPick) => void }) {
+export function Counters({ groups, events, rig = 0, pick, onPick }: { groups: Highlight[]; events: PCEvent[]; /** Problems Rig saw that Windows didn't log, so the counts add up to the headline's. */ rig?: number; pick: EventPick; onPick: (p: EventPick) => void }) {
   const minor = events.filter((e) => !serious(e)).length;
-  const items = [...groups.map((g) => ({ key: g.key, n: g.events.length, label: g.short })), ...(minor ? [{ key: MINOR, n: minor, label: "Minor" }] : [])];
+  const items = [...groups.map((g) => ({ key: g.key, n: g.events.length, label: g.short })), ...(rig ? [{ key: BY_RIG, n: rig, label: "Seen by Rig" }] : []), ...(minor ? [{ key: MINOR, n: minor, label: "Minor" }] : [])];
   // One kind is the whole log: there's nothing to narrow.
   if (items.length < 2) return null;
   return (

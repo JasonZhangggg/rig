@@ -2,7 +2,7 @@
 // figures the drive keeps about itself.
 
 import { type ReactNode } from "react";
-import { spaceText, spotLines, wearWords, type DriveMap, type DriveNow } from "@rig/core";
+import { newSpots, spaceText, spotLines, wearWords, type DriveMap, type DriveNow } from "@rig/core";
 import { Facts, type Fact } from "../../components/Lede";
 import { useMarks } from "../../components/Tip";
 import { useActions, useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
@@ -119,7 +119,7 @@ function Figures({ d, now, temp }: { d: DriveMap; now?: DriveNow; temp: (c: numb
     ...add("Life left", d.lifeLeft != null ? `${d.lifeLeft}%` : null, { tone: d.lifeLeft != null && d.lifeLeft < 20 && "look", note: wear?.short }),
     ...add("Temperature", at != null ? temp(at) : null),
     ...add("Connection", now?.link?.text, { tone: slow && "look", note: slow ? `It can use ${slow.best}` : now?.link?.top ? "This board's fastest" : undefined }),
-    ...(d.badSpots && d.health.sev === "ok" ? add("Bad spots", d.badSpots.moved || d.badSpots.failedReads ? d.badSpots.moved.toLocaleString("en-US") : "None", { note: d.badSpots.moved ? "Moved to spare room. Rig says so if more come" : undefined }) : []),
+    ...(d.badSpots && d.health.sev === "ok" ? add("Bad spots", d.badSpots.moved || d.badSpots.failedReads ? d.badSpots.moved.toLocaleString("en-US") : "None", { note: d.badSpots.moved ? `${newSpots(d.badSpots) ?? "Moved to spare room"}. Rig says so if more come` : undefined }) : []),
     ...(d.badSpots?.failedReads && d.health.sev === "ok" ? add("Reads it gave up on", d.badSpots.failedReads.toLocaleString("en-US"), { note: "Over its life. Rig says so if more come" }) : []),
     ...add("Written so far", d.writtenTb != null ? tb(d.writtenTb) : null),
     ...add("Read so far", d.readTb != null ? tb(d.readTb) : null),

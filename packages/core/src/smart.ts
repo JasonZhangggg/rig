@@ -103,23 +103,33 @@ export function badSpots(d: Pick<Disk, "media" | "smart">): BadSpots | undefined
 export const MOVED_MANY = 50;
 /** From this many spots it can't read, a hard drive is most likely failing. One or two can clear once written over. */
 const UNREADABLE_MANY = 10;
+/** From this many new spots it can't read in a month, or any new one on top of older ones, it's getting worse. */
+const UNREADABLE_NEW = 3;
+/** From this many newly moved spots in a month, a drive is getting worse. Fewer count only when they came on more than one day. */
+const MOVED_NEW = 5;
 
 /**
  * What a hard drive's bad spots come to: "failing" and "backup" are for now, "watch" is quiet, null is fine. Spots it
  * can't read mean files may already be lost there. Moved ones are dealt with, so on their own they matter only once they
- * keep coming.
+ * keep coming. New failed reads never make it "failing": Windows tries one bad spot many times, and each try counts.
  */
 export function spotsVerdict(b: BadSpots | undefined): "failing" | "backup" | "watch" | null {
   if (!b) return null;
-  const bad = Math.max(b.waiting, b.unreadable);
-  if (bad >= UNREADABLE_MANY || (bad > 0 && b.grew && b.grew.moved + b.grew.waiting + b.grew.failedReads > 0)) return "failing";
-  if (bad > 0 || (b.grew && b.grew.moved + b.grew.failedReads > 0)) return "backup";
-  return b.moved >= MOVED_MANY || b.failedReads > 0 ? "watch" : null;
+  const bad = Math.max(b.waiting, b.unreadable), g = b.grew;
+  if (bad >= UNREADABLE_MANY) return "failing";
+  if (bad > 0) return g && (g.waiting >= UNREADABLE_NEW || (g.waiting > 0 && bad > g.waiting) || g.moved >= MOVED_NEW) ? "failing" : "backup";
+  if (g && (g.moved >= MOVED_NEW || (g.moved + g.failedReads > 0 && g.days > 1))) return "backup";
+  return b.moved >= MOVED_MANY || b.failedReads > 0 || g ? "watch" : null;
 }
 
 const n = (x: number) => x.toLocaleString("en-US");
 const lastDays = (t: number, now: number) => { const d = Math.max(1, Math.round((now - t) / 864e5)); return d === 1 ? "in the last day" : `in the last ${d} days`; };
 const spots = (x: number) => `${n(x)} ${x === 1 ? "spot" : "spots"}`;
+
+/** A few new spots that aren't worth a warning yet, in one line: "1 spot went bad in the last 5 days". Null with none. */
+export function newSpots(b: BadSpots, now = Date.now()): string | null {
+  return b.grew?.moved ? `${spots(b.grew.moved)} went bad ${lastDays(b.grew.since, now)}` : null;
+}
 
 /** The counts in plain lines, the ones that are 0 left out: "96 spots it can't read", "1,840 moved to spare room". */
 export function spotLines(b: BadSpots, now = Date.now()): string[] {
@@ -142,23 +152,44 @@ const SPOT_WINDOW = 31 * DAY;
 /**
  * Keeps one reading a day of each hard drive's bad spots and fills in how many are new. `log` is what was kept before.
  * Moved spots and failed reads only ever go up, so a lower count is another drive of the same model: it starts again.
+ * Two drives of one model are told apart only by Windows' disk number, which can change: when one's count drops as the
+ * other's rises they traded places, and both start again. A drive that's gone is forgotten after a month.
  */
 export function spotHistory(inv: Inventory, log: SpotLog, now: number): { inv: Inventory; log: SpotLog; changed: boolean } {
   let changed = false;
-  const next: SpotLog = { ...log };
-  const disks = inv.disks.map((d) => {
-    const b = d.badSpots;
-    if (!b) return d;
-    const key = diskKey(inv.disks, d), waiting = Math.max(b.waiting, b.unreadable);
-    let days = (next[key] ?? []).filter(([t]) => t <= now && now - t < SPOT_WINDOW);
-    if (days.some(([, moved, , failed]) => moved > b.moved || failed > b.failedReads)) days = [];
-    const last = days[days.length - 1];
-    if (!last || new Date(last[0]).toDateString() !== new Date(now).toDateString()) { days = [...days, [now, b.moved, waiting, b.failedReads]]; changed = true; }
+  const next: SpotLog = {};
+  for (const [key, days] of Object.entries(log)) {
+    const kept = days.filter(([t]) => t <= now && now - t < SPOT_WINDOW);
+    if (kept.length) next[key] = kept; else changed = true;
+  }
+  const seen = inv.disks.filter((d) => d.badSpots).map((d) => {
+    const b = d.badSpots!;
+    return { model: d.model, key: diskKey(inv.disks, d), at: [now, b.moved, Math.max(b.waiting, b.unreadable), b.failedReads] as SpotDay };
+  });
+  for (const model of new Set(seen.filter((d) => d.key !== d.model).map((d) => d.model))) {
+    // From when there was only one of them, and it can't be said which.
+    if (next[model]) { delete next[model]; changed = true; }
+    const twins = seen.filter((d) => d.model === model && next[d.key]);
+    const moves = (up: 1 | -1) => twins.filter((d) => { const last = next[d.key][next[d.key].length - 1]; return [1, 2, 3].some((i) => (d.at[i] - last[i]) * up > 0); });
+    const fell = moves(-1), rose = moves(1);
+    if (fell.some((d) => rose.some((x) => x !== d))) for (const d of twins) delete next[d.key];
+  }
+  const grewOf = ({ key, at }: (typeof seen)[number]): BadSpots["grew"] => {
+    let days = next[key] ?? [];
+    if (days.some((d) => d[1] > at[1] || d[3] > at[3])) days = [];
+    const dayOf = (d: SpotDay) => new Date(d[0]).toDateString();
+    if (!days.length || dayOf(days[days.length - 1]) !== dayOf(at)) { days = [...days, at]; changed = true; }
     next[key] = days;
-    const [t, moved, was, failed] = days[0];
-    const grew = { moved: b.moved - moved, waiting: Math.max(0, waiting - was), failedReads: b.failedReads - failed, since: t };
-    const { grew: _, ...counts } = b;
-    return { ...d, badSpots: grew.moved + grew.waiting + grew.failedReads > 0 ? { ...counts, grew } : counts };
+    const first = days[0], all = [...days, at];
+    const rose = new Set(all.filter((d, i) => i > 0 && [1, 2, 3].some((k) => d[k] > all[i - 1][k])).map(dayOf));
+    const grew = { moved: at[1] - first[1], waiting: Math.max(0, at[2] - first[2]), failedReads: at[3] - first[3], since: first[0], days: rose.size };
+    return grew.moved + grew.waiting + grew.failedReads > 0 ? grew : undefined;
+  };
+  const grown = new Map(seen.map((d) => [d.key, grewOf(d)]));
+  const disks = inv.disks.map((d) => {
+    if (!d.badSpots) return d;
+    const { grew: _, ...counts } = d.badSpots, grew = grown.get(diskKey(inv.disks, d));
+    return { ...d, badSpots: grew ? { ...counts, grew } : counts };
   });
   return { inv: { ...inv, disks }, log: next, changed };
 }

@@ -151,7 +151,7 @@ describe("the Test tab", () => {
     location.hash = "tune";
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("button", { name: "Test my PC" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^As fast as it should be\?/ }));
     expect(await screen.findByRole("heading", { level: 2, name: "2 things need a look" })).toBeTruthy();
     expect(location.hash).toBe("#test");
     cleanup();

@@ -264,7 +264,7 @@ function Body({ look, ready, tainted, retry, risk, undo, noUndo, tidy, saved, te
   }
   if (brief) {
     // In the chat the card's face is what the person decides on: one sentence, the values now and after, how careful to
-    // be and whether it goes back. Everything Rig read and found, and what runs, waits under Details.
+    // be and whether it goes back. Everything Rig read and found, and what runs, waits under Details, open on a red card.
     const said = look.own ? look.does : saidText(look.does);
     const undoes = noUndo ? null : saved ? "Can be undone" : null;
     return (
@@ -286,8 +286,8 @@ function Body({ look, ready, tainted, retry, risk, undo, noUndo, tidy, saved, te
           {look.facts(ready)}
           {tier && look.folds(techOpen)}
         </TechFold>
-        {/* What can't be put back keeps its scripts one press away, not two. */}
-        {!tier && look.folds()}
+        {/* A red card shows exactly what runs, before its word can be typed. */}
+        {!tier && look.folds(techOpen)}
       </>
     );
   }
@@ -458,7 +458,7 @@ function TidyCard(p: TierProps) {
   );
 }
 
-/** Tier 3: what can't be undone comes first, and Apply works only once the card's word is typed. */
+/** Tier 3: what can't be undone comes first, what runs is open to read, and Apply works only once the card's word is typed. */
 function RedCard(p: TierProps) {
   const [typed, setTyped] = useState("");
   const [ticked, setTicked] = useState(false);
@@ -477,7 +477,7 @@ function RedCard(p: TierProps) {
   return (
     <Frame tone="t3" title={p.look.title} place={p.place} lead={lead} bare={p.tidy && !p.place} chips={<span className="chip tier-red">{words.chip}</span>}>
       {/* After outside text the card's own reasons say why it asks for the word, so the general note isn't repeated. */}
-      <Body {...p} {...p.look.red} tainted={p.tainted && !p.verdict.reasons.includes(taintedReason)} brief={inChat(p)} />
+      <Body {...p} {...p.look.red} tainted={p.tainted && !p.verdict.reasons.includes(taintedReason)} brief={inChat(p)} techOpen={inChat(p) || undefined} />
       {!p.tidy && !inChat(p) && p.look.folds()}
       {busy && isDownload(p.step) ? <DownloadProgress /> : !p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : p.ready ? (
         <>
