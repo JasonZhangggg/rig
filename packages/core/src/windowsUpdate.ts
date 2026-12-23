@@ -115,20 +115,28 @@ export interface UpdatesCheck {
 
 const makerWord = (provider: string) => /nvidia|intel|advanced micro|\bamd\b|realtek|qualcomm|broadcom|mediatek/i.exec(provider)?.[0].toLowerCase().replace("advanced micro", "amd") ?? provider.trim().toLowerCase();
 
-/** The driver version at the end of an offer's title: "NVIDIA - Display - 32.0.15.6094". */
-const titleVersion = (title: string) => / - (\d{1,5}(?:\.\d{1,5}){1,3})$/.exec(title.trim())?.[1];
+/** The driver version at the end of an offer's title: "NVIDIA - Display - 32.0.15.6094", or the newer "Logitech Driver Update (123.331.1.0)". */
+const titleVersion = (title: string) => { const m = / (?:- (\d{1,5}(?:\.\d{1,5}){1,3})|\((\d{1,5}(?:\.\d{1,5}){1,3})\))$/.exec(title.trim()); return m?.[1] ?? m?.[2]; };
+
+/**
+ * Whether the driver in use is the one an offer would replace. An extension or a component goes in beside the device's own
+ * driver and is numbered apart from it; and Windows' own driver never stands in for the maker's, however new its date.
+ */
+const replaces = (d: DriverOffer) => !/^(extension|softwarecomponent)s?$/i.test(d.class) && !(/^microsoft/i.test(d.now?.provider ?? "") && !/^microsoft/i.test(d.provider));
+/** Some makers date every driver of a kind 1968 so that others win over it: a date like that says nothing about which is newer. */
+const realDate = (d: string) => d >= "1990";
 
 /** "same" or "newer" when the device already uses this driver or a newer one, else null. */
 export function alreadyHave(u: WaitingUpdate): "same" | "newer" | null {
   const d = u.driver, now = d?.now;
-  if (u.kind !== "driver" || !d || !now) return null;
+  if (u.kind !== "driver" || !d || !now || !replaces(d)) return null;
   const offered = titleVersion(u.title);
   // Two makers number their drivers their own way, so only the same maker's versions compare; otherwise the dates do.
   if (offered && now.version && makerWord(d.provider) === makerWord(now.provider)) {
     const by = compareVersions(now.version, offered);
     return by > 0 ? "newer" : by === 0 ? "same" : null;
   }
-  return d.date && now.date ? (now.date > d.date ? "newer" : now.date === d.date ? "same" : null) : null;
+  return realDate(d.date) && realDate(now.date) ? (now.date > d.date ? "newer" : now.date === d.date ? "same" : null) : null;
 }
 
 /** The updates that really wait: everything offered but drivers the PC already has, or has newer. */
@@ -416,7 +424,7 @@ function offerForModel(u: WaitingUpdate) {
   if (u.kind !== "driver" || !d) return {};
   const maker = KNOWN_MAKER[makerWord(d.provider)], offered = titleVersion(u.title);
   const words = (version: string, provider: string) => (/^\d+(\.\d+){1,3}$/.test(version) ? versionWords({ version, provider }) : undefined);
-  const version = offered && words(offered, d.provider), inUse = d.now && words(d.now.version, d.now.provider);
+  const version = offered && words(offered, d.provider), inUse = d.now && replaces(d) && words(d.now.version, d.now.provider);
   return { for: classWords(d.class), ...(maker ? { maker } : {}), ...(version ? { version } : {}), ...(inUse ? { inUseNow: inUse } : {}) };
 }
 

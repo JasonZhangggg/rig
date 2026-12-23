@@ -271,6 +271,8 @@ export interface GraphicsChip {
   driverDate?: string;
   /** Windows runs it with its own basic driver: the maker's isn't in, so there is no `driver`. */
   basic?: true;
+  /** Device Manager's problem code, when Windows can't run the chip (chipProblem). */
+  problem?: number;
   /** Built into the processor. */
   integrated: boolean;
 }

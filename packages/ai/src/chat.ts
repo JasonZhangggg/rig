@@ -1272,7 +1272,9 @@ const ABOUT_DRIVERS = /nvidia|geforce|nvapi|nvlddmkm|nvcontainer|\bamd\b|radeon|
  * reads as "not installed" by itself, so the answer to that question goes right beside it.
  */
 export function graphicsNote(read: PcReadSpec, chips: readonly GraphicsChip[]): string {
-  const known = chips.map(chipDriverInUse).filter((x): x is string => !!x);
+  // This goes outside the <pc-data> fence, so nothing in it is text the PC wrote: a chip by its maker, and a version only when it is one.
+  const known = [...new Set(chips.filter((c) => /^\d[\d.]{0,30}$/.test(c.driver ?? ""))
+    .map((c) => chipDriverInUse({ ...c, name: c.integrated ? `${c.maker ?? "other"} graphics built into the processor` : `${c.maker ?? "other"} graphics card` })).filter((x): x is string => !!x))];
   if (!known.length || !ABOUT_DRIVERS.test(JSON.stringify(read))) return "";
   return `\nWhatever this read shows or leaves out: ${known.join(" ")} A driver needs no app from its maker.`;
 }
@@ -1301,7 +1303,7 @@ export function describePC(ctx: ChatContext): string {
       startTimes: facts.boots?.length ? { from: "Windows' own start-up records, newest first, in seconds", starts: facts.boots.slice(0, 5).map((b) => ({ at: at(b.t), total: Math.round(b.ms / 1000), desktop: b.mainMs != null ? Math.round(b.mainMs / 1000) : undefined })) } : undefined,
     },
     hardware: inventory && {
-      machine: inventory.machine, cpu: cpuFacts(inventory.cpu), gpus: inventory.gpus.map(({ driverVersion: _v, driverDate: _d, basicDriver: _b, ...g }) => g), memory: memoryFacts(inventory.memory),
+      machine: inventory.machine, cpu: cpuFacts(inventory.cpu), gpus: inventory.gpus.map(({ driverVersion: _v, driverDate: _d, basicDriver: _b, problem: _p, ...g }) => g), memory: memoryFacts(inventory.memory),
       disks: inventory.disks, storageController: inventory.storage, displays: inventory.displays, battery: inventory.battery, board: inventory.board,
     },
     graphicsDrivers: chips.length ? chips.map((c) => ({ chip: c.name, driver: chipDriverFact(c) })) : undefined,
@@ -1577,9 +1579,17 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 /** Text from the PC can't close its <pc-data> fence. */
 const unfence = (t: string) => t.replace(/<\/?pc-data/gi, (m) => m.replace("<", "&lt;"));
 
+/**
+ * Whether a read's own answer says Windows runs a card with its basic driver: by its name or its .inf, or, in a read of the
+ * graphics chips alone, by the date Windows' own drivers carry, as the name is translated.
+ */
+const saysBasic = (read: PcReadSpec, text: string) => /microsoft basic (display|render)|\bdisplay\.inf\b/i.test(text)
+  || (/Win32_VideoController/i.test(JSON.stringify(read)) && /\b2006-?06-?21|\b0?6\/21\/2006\b|\b21[./]0?6[./]2006\b/.test(text));
+
 /** A read's answer as the model sees it: fenced and labelled as data from the PC. */
 export function fenceRead(read: PcRead, r: PcReadResult | undefined, pcName: string, chips: readonly GraphicsChip[] = []): Anthropic.Beta.BetaToolResultBlockParam {
-  const b = fenced(read, r, pcName), note = graphicsNote(read, chips);
+  // What Windows says right now beats what Rig last read: a driver just removed, or one that failed.
+  const b = fenced(read, r, pcName), note = r?.ok && saysBasic(read, r.text) ? "" : graphicsNote(read, chips);
   return note && typeof b.content === "string" ? { ...b, content: b.content + note } : b;
 }
 

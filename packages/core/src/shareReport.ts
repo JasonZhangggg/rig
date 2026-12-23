@@ -6,7 +6,7 @@
 
 import type { Change } from "./client";
 import { stopCode, stopCodes } from "./diagnose";
-import { versionWords, type DriversRead } from "./drivers";
+import { installedAt, versionWords, type DriversRead } from "./drivers";
 import { BASIC_DRIVER, chipDriverLine } from "./graphicsDriver";
 import { liveSpec, type PC } from "./model";
 import { eventTitle, type PCEvent } from "./recordings";
@@ -250,7 +250,7 @@ export function shareReport(input: ReportInput, include: readonly ReportSection[
     const changed = (t?: number) => (t != null && t >= since ? `Changed ${day(t)}` : "");
     const rows = input.drivers?.devices.length
       ? [
-        ...input.drivers.devices.slice(0, 15).map((d) => [s(d.name), d.current.provider, versionWords(d.current), d.current.date, changed(d.history[0]?.at)]),
+        ...input.drivers.devices.slice(0, 15).map((d) => [s(d.name), d.current.provider, versionWords(d.current), d.current.date, changed(installedAt(d))]),
         // The read lists only makers' drivers, so a card still on Windows' own would be missing without a word.
         ...(pc.graphics ?? []).filter((g) => g.basic).map((g) => [s(g.name), "Windows", `${BASIC_DRIVER}${g.maker ? `; ${g.maker}'s isn't in yet` : ""}`, "", ""]),
       ]

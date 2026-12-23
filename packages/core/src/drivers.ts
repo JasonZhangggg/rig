@@ -56,6 +56,13 @@ export interface DeviceDriver {
   history: DriverChange[];
   /** How many devices use the same package: Rig switches a driver only for a package one device uses. */
   shared: number;
+  /**
+   * When Windows last installed a driver for the device, by its own date. A big Windows update sets devices up again, so it
+   * can be later than the day this driver first went in: installedAt asks the logs first. Missing from older helpers.
+   */
+  installed?: number;
+  /** Device Manager's problem code, when Windows can't run the device (problemWords). Missing when it works, and from older helpers. */
+  problem?: number;
   /** Rig couldn't read the package itself, so the version is what Windows says of the device, and older ones aren't known. */
   unread?: true;
 }
@@ -91,19 +98,43 @@ export function compareVersions(a: string, b: string): number {
 const newestFirst = (a: DriverPackage, b: DriverPackage) => compareVersions(b.version, a.version) || b.date.localeCompare(a.date);
 const sameDriver = (a: DriverPackage, b: DriverPackage) => a.original === b.original && a.class.toLowerCase() === b.class.toLowerCase() && a.provider.toLowerCase() === b.provider.toLowerCase();
 
-function cleanPackage(x: unknown): DriverPackage | null {
+/** What an .inf calls its maker by a name it gives elsewhere in the file: "%NVIDIA%". A helper that couldn't look the name up sent it as it is. */
+const TOKEN = /%[^%]*%/;
+const UNKNOWN_MAKER = "Unknown maker";
+
+/** A maker's or class's name with no %name% left in it: a graphics maker's own, which its token carries, else nothing. */
+function plainMaker(v: unknown): string {
+  const s = text(v, 60);
+  if (!TOKEN.test(s)) return s;
+  return /nvidia/i.test(s) ? "NVIDIA" : /amd|advanced.?micro|\bati\b/i.test(s) ? "AMD" : /intel/i.test(s) ? "Intel" : "";
+}
+const plainClass = (v: unknown) => { const s = text(v, 40); return TOKEN.test(s) ? "" : s; };
+
+/** Windows' own word for the maker of a package whose .inf only gave a %name%, from a device that uses it or another version of it. */
+function makersFromDevices(packages: readonly unknown[], devices: readonly Record<string, unknown>[]): (o: Record<string, unknown>) => string {
+  const key = (o: Record<string, unknown>) => [text(o.original, 80), text(o.class, 40), text(o.provider, 60)].join("|").toLowerCase();
+  const byInf = new Map(devices.map((d) => [infOf(d.inf), plainMaker(d.provider)] as const).filter(([inf, maker]) => inf && maker));
+  const known = new Map<string, string>();
+  for (const x of packages) {
+    const o = (x ?? {}) as Record<string, unknown>, maker = byInf.get(infOf(o.inf));
+    if (maker) known.set(key(o), maker);
+  }
+  return (o) => { const s = text(o.provider, 60); return s && !TOKEN.test(s) ? s : known.get(key(o)) || plainMaker(o.provider) || UNKNOWN_MAKER; };
+}
+
+function cleanPackage(x: unknown, makerOf: (o: Record<string, unknown>) => string): DriverPackage | null {
   const o = (x ?? {}) as Record<string, unknown>;
   const inf = infOf(o.inf), original = text(o.original, 80).toLowerCase(), version = text(o.version, 30), date = text(o.date, 10);
   if (!inf || !/^[\w.-]+\.inf$/.test(original) || !VERSION.test(version)) return null;
   const bytes = typeof o.bytes === "number" && Number.isFinite(o.bytes) && o.bytes >= 0 ? Math.round(o.bytes) : undefined;
-  return { inf, original, version, date: DATE.test(date) ? date : "", provider: text(o.provider, 60) || "Unknown maker", class: text(o.class, 40) || "Other", ...(bytes != null ? { bytes } : {}), inUse: o.inUse === true };
+  return { inf, original, version, date: DATE.test(date) ? date : "", provider: makerOf(o), class: plainClass(o.class) || "Other", ...(bytes != null ? { bytes } : {}), inUse: o.inUse === true };
 }
 
 /** The driver as Windows says it of the device itself, for one whose package Rig couldn't read: it's in use all the same. */
 function asWindowsSays(o: Record<string, unknown>): DriverPackage | undefined {
   const inf = infOf(o.inf), version = text(o.version, 30), date = text(o.date, 10);
   if (!inf || !VERSION.test(version)) return undefined;
-  return { inf, original: "", version, date: DATE.test(date) ? date : "", provider: text(o.provider, 60) || "Unknown maker", class: text(o.class, 40) || "Other", inUse: true };
+  return { inf, original: "", version, date: DATE.test(date) ? date : "", provider: plainMaker(o.provider) || UNKNOWN_MAKER, class: plainClass(o.class) || "Other", inUse: true };
 }
 
 /** At most this many devices: a PC lists dozens of chipset parts that share one package. */
@@ -112,7 +143,9 @@ const MAX_DEVICES = 80;
 /** The helper's answer, read as outside data: packages and devices Rig can't use are dropped. */
 export function cleanDrivers(raw: unknown, now: number): DriversRead {
   const r = (raw ?? {}) as { at?: unknown; devices?: unknown; packages?: unknown; history?: unknown };
-  const packages = (Array.isArray(r.packages) ? r.packages : []).map(cleanPackage).filter((p): p is DriverPackage => !!p);
+  const raws = (Array.isArray(r.devices) ? r.devices : []).map((x) => (x ?? {}) as Record<string, unknown>);
+  const rawPackages = Array.isArray(r.packages) ? r.packages : [], makerOf = makersFromDevices(rawPackages, raws);
+  const packages = rawPackages.map((x) => cleanPackage(x, makerOf)).filter((p): p is DriverPackage => !!p);
   const byInf = new Map(packages.map((p) => [p.inf, p]));
   const history = new Map<string, DriverChange[]>();
   for (const x of Array.isArray(r.history) ? r.history : []) {
@@ -125,7 +158,6 @@ export function cleanDrivers(raw: unknown, now: number): DriversRead {
     list.push({ at, version: v, ...(inf ? { inf } : {}) });
     history.set(device.toUpperCase(), list);
   }
-  const raws = (Array.isArray(r.devices) ? r.devices : []).map((x) => (x ?? {}) as Record<string, unknown>);
   const users = new Map<string, number>();
   for (const o of raws) { const inf = infOf(o.inf); if (inf) users.set(inf, (users.get(inf) ?? 0) + 1); }
   const devices: DeviceDriver[] = [];
@@ -138,7 +170,12 @@ export function cleanDrivers(raw: unknown, now: number): DriversRead {
     const changes = seen.filter((c, i) => c.version !== seen[i + 1]?.version);
     // A package a device uses is in use, whatever the helper's own list of them said.
     current.inUse = true;
-    devices.push({ device, name, class: text(o.class, 40) || current.class, current, others, history: changes, shared: users.get(current.inf) ?? 1, ...(read ? {} : { unread: true }) });
+    const installed = typeof o.installed === "number" && Number.isFinite(o.installed) && o.installed > 0 && o.installed <= now + 864e5 ? o.installed : undefined;
+    const problem = typeof o.problem === "number" && Number.isInteger(o.problem) && o.problem > 0 ? o.problem : undefined;
+    devices.push({
+      device, name, class: plainClass(o.class) || current.class, current, others, history: changes, shared: users.get(current.inf) ?? 1,
+      ...(installed != null ? { installed } : {}), ...(problem != null ? { problem } : {}), ...(read ? {} : { unread: true }),
+    });
   }
   return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices, packages };
 }
@@ -242,14 +279,25 @@ export interface DriverVersionMark {
 export function driverTimeline(d: DeviceDriver): DriverVersionMark[] {
   const all = [d.current, ...d.others].sort((a, b) => -newestFirst(a, b));
   return all.map((pkg) => {
-    const at = d.history.find((h) => (h.inf ? h.inf === pkg.inf : h.version === pkg.version))?.at;
+    const at = pkg === d.current ? installedAt(d) : loggedAt(d, pkg);
     return { pkg, current: pkg === d.current, older: compareVersions(pkg.version, d.current.version) < 0, ...(at != null ? { installedAt: at } : {}) };
   });
 }
 
-/** When the device got the driver it uses now, from Windows' logs. */
-export const installedAt = (d: DeviceDriver): number | undefined =>
-  d.history.find((h) => (h.inf ? h.inf === d.current.inf : h.version === d.current.version))?.at;
+/**
+ * When Windows' logs say the device got this package. The version has to match too: Windows gives a removed package's
+ * oemNN.inf name to a later one. The same version under another name is the same driver, put in again.
+ */
+const loggedAt = (d: DeviceDriver, p: DriverPackage): number | undefined => {
+  const same = d.history.filter((h) => h.version === p.version);
+  return (same.find((h) => !h.inf || h.inf === p.inf) ?? same[0])?.at;
+};
+
+/**
+ * When the device got the driver it uses now: from Windows' logs, or from the device's own install date once they no longer
+ * reach back that far. Undefined only when Windows says neither.
+ */
+export const installedAt = (d: DeviceDriver): number | undefined => loggedAt(d, d.current) ?? d.installed;
 
 /** The version a roll back goes to: the newest one older than the one in use, or null when there's none. */
 export function rollbackTarget(d: DeviceDriver): DriverPackage | null {
@@ -282,9 +330,10 @@ export interface CrashLink {
 /**
  * The driver a device uses now went in during the last month, crashes it could cause started within a few days of it,
  * and the week before it had none. Needs the event log to reach back that week, so a short log never blames a driver.
+ * Goes by Windows' logs alone: the device's own install date also moves when a big Windows update sets it up again.
  */
 export function changedBeforeCrashes(d: DeviceDriver, events: readonly PCEvent[], now: number): CrashLink | null {
-  const at = installedAt(d);
+  const at = loggedAt(d, d.current);
   if (at == null || now - at > RECENT_DAYS * DAY || !events.length) return null;
   if (Math.min(...events.map((e) => e.t)) > at - QUIET_BEFORE_DAYS * DAY) return null;
   const kinds = crashKinds(d.class);
@@ -393,8 +442,8 @@ export function parseSwitchLine(line: string | undefined): { device: string; now
   const m = /^(.+?): driver (\S+) \(([\d-]*), (oem\d+\.inf), ([^)]*)\)(?:; (oem\d+\.inf) is (\S+) \(([\d-]*), ([^)]*)\))?$/.exec(line?.trim() ?? "");
   if (!m) return null;
   return {
-    device: m[1], now: { inf: m[4], version: m[2], date: m[3], provider: m[5] },
-    ...(m[6] ? { to: { inf: m[6], version: m[7], date: m[8], provider: m[9] } } : {}),
+    device: m[1], now: { inf: m[4], version: m[2], date: m[3], provider: plainMaker(m[5]) },
+    ...(m[6] ? { to: { inf: m[6], version: m[7], date: m[8], provider: plainMaker(m[9]) } } : {}),
   };
 }
 
