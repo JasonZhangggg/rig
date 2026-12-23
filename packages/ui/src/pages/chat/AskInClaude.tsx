@@ -1,6 +1,7 @@
 // Ask, when Rig's AI runs in the person's own Claude app (MCP): they ask Claude there, and this page shows whether
 // Claude is connected, what it did with Rig's tools, and each change it proposed, approved here like any of Rig's own.
 
+import { useCallback, useState } from "react";
 import type { McpActivity } from "@rig/core";
 import { useOpenAiSettings } from "../../ai/AiNeeded";
 import { ConnectionLine, McpSnippets } from "../../ai/Chooser";
@@ -8,7 +9,9 @@ import { useAi } from "../../ai/store";
 import { appName } from "../../ai/ways";
 import { CopyButton, CopyLine } from "../../components/Copy";
 import { dateText } from "../../dateText";
+import { PageRow, PageRows, PageSection } from "../../components/PageList";
 import { useData, useStillPC } from "../../state";
+import { PastChats, RecentChats } from "./PastChats";
 import { ProposalCard } from "./ProposalCard";
 import { ComputerCards, DrivingBar } from "./PermissionCard";
 import { TestCard } from "./TestCard";
@@ -26,6 +29,9 @@ export function AskInClaude() {
   const pc = useStillPC();
   const connected = state.peers.length > 0;
   const held = state.held;
+  const { chats } = useData("chats");
+  const [past, setPast] = useState(false);
+  const closePast = useCallback(() => setPast(false), []);
   return (
     <div className="page ask-claude">
       <div className="ac-head">
@@ -42,40 +48,35 @@ export function AskInClaude() {
       </div>
 
       {!connected && store && (
-        <section className="card ac-section" aria-labelledby="ac-conn">
-          <div className="card-head"><h2 id="ac-conn">Add Rig to your Claude app</h2></div>
-          <McpSnippets store={store} />
-        </section>
+        <PageSection id="ac-conn" title="Add Rig to your Claude app">
+          <div className="ac-card"><McpSnippets store={store} lead /></div>
+        </PageSection>
       )}
 
       {held && (
-        <section className="card ac-section" aria-labelledby="ac-held">
-          <div className="card-head"><h2 id="ac-held">Ask Claude this</h2><button type="button" className="f-link" onClick={() => store?.dropHeld()}>Done</button></div>
-          <CopyLine words text={held} what="your question" />
-        </section>
+        <PageSection id="ac-held" title="Ask Claude this" end={<button type="button" className="f-link" onClick={() => store?.dropHeld()}>Done</button>}>
+          <div className="ac-card"><CopyLine words text={held} what="your question" /></div>
+        </PageSection>
       )}
 
       <DrivingBar />
       <ComputerCards />
 
-      <section className="card ac-section" aria-labelledby="ac-feed">
-        <div className="card-head"><h2 id="ac-feed">What Claude did</h2></div>
+      <PageSection id="ac-feed" title="What Claude did">
         {state.activity.length
-          ? <ol className="ac-feed" aria-live="polite">{state.activity.map((a) => <FeedItem key={a.id} a={a} />)}</ol>
-          : <p className="muted ac-empty">Nothing yet. When Claude uses Rig's tools, each thing it does shows here.</p>}
-      </section>
+          ? <ol className="lr-rows" aria-live="polite">{state.activity.map((a) => <FeedItem key={a.id} a={a} />)}</ol>
+          : <p className="ac-card muted">Nothing yet. When Claude uses Rig's tools, each thing it does shows here.</p>}
+      </PageSection>
 
-      <section className="card ac-section" aria-labelledby="ac-try">
-        <div className="card-head"><h2 id="ac-try">Try asking Claude</h2></div>
-        <ul className="rows ac-examples">
-          {examples(pc.name).map((q) => (
-            <li className="row" key={q}>
-              <div className="row-main"><span className="row-body">{q}</span></div>
-              <div className="row-acts"><CopyButton text={q} what={`question: ${q}`} /></div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <PageSection id="ac-try" title="Try asking Claude">
+        <PageRows label="Questions to copy">
+          {examples(pc.name).map((q) => <PageRow key={q} title={<span className="ac-try">{q}</span>} action={<CopyButton text={q} what={`question: ${q}`} />} />)}
+        </PageRows>
+      </PageSection>
+
+      {/* Chats from when Rig answered here itself can still be read. */}
+      {chats.length > 0 && <RecentChats onAll={() => setPast(true)} />}
+      {past && <PastChats onClose={closePast} />}
     </div>
   );
 }
@@ -83,16 +84,15 @@ export function AskInClaude() {
 function FeedItem({ a }: { a: McpActivity }) {
   const { claude } = useData("claude");
   return (
-    <li className={`ac-item${a.error ? " refused" : ""}`}>
+    <li className="ac-item">
       <div className="ac-line">
-        <span className="ac-mark" aria-hidden="true" />
         <span className="ac-text">{a.text}</span>
         <time className="ac-time" dateTime={a.at}>{appName(a.app)} at {dateText(new Date(a.at), { hour: "numeric", minute: "2-digit" })}</time>
       </div>
       {a.steps && <ol className="steps">{a.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
       {a.error && <p className="callout warn">{a.error}</p>}
-      {a.proposal && <div className="ac-card"><ProposalCard p={claude[a.proposal.id] ?? a.proposal} /></div>}
-      {a.test && <div className="ac-card"><TestCard req={a.test} /></div>}
+      {a.proposal && <div className="ac-inner"><ProposalCard p={claude[a.proposal.id] ?? a.proposal} /></div>}
+      {a.test && <div className="ac-inner"><TestCard req={a.test} /></div>}
     </li>
   );
 }

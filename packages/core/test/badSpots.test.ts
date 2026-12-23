@@ -1,6 +1,7 @@
 // A hard drive that's failing says so in its own counts long before Windows does. A few old spots are normal.
 import { describe, expect, it } from "vitest";
-import { buildPC, spotHistory, withDriveFacts, type Disk, type Inventory, type SmartAttribute, type SpotLog } from "../src";
+import { buildPC, emptyAlertState, newSpots, spotHistory, stepAlerts, withDriveFacts, type Disk, type Inventory, type SmartAttribute, type SpotLog } from "../src";
+import { troubleNow } from "../src/health";
 import { LocalClient, MemoryStore } from "../src";
 import { SimulatedLink, fixtures } from "../src/demo";
 import atlas from "../src/demo/fixtures/atlas.inventory.json";
@@ -71,6 +72,56 @@ describe("spots that keep coming", () => {
     expect(at(40, 20)).toEqual({ health: { sev: "ok", text: "Healthy" }, finding: undefined });
   });
 
+  it("doesn't call a drive failing, or send an alert, over the first spot it can't read, however often Windows tried it", () => {
+    for (const failed of [0, 9]) {
+      const now = NOW + DAY, day = read(seagate(0, 1, failed), read(seagate(0, 0, 0), {}, NOW).log, now);
+      expect(look(day.inv)).toMatchObject({ health: { sev: "warn", text: "Back it up now" }, finding: { severity: "warn", title: "Back up Seagate BarraCuda 4 TB now" } });
+      const trouble = troubleNow({ inv: day.inv, snap: null, facts: null, now });
+      expect(stepAlerts(emptyAlertState(), { inv: day.inv, snap: null, history: [], now, trouble }).alerts.filter((x) => x.severity === "bad")).toEqual([]);
+    }
+  });
+
+  it("says it may be failing once spots it can't read come on top of older ones, or a few at once", () => {
+    const after = (was: number, now: number) => look(read(seagate(0, now, 0), read(seagate(0, was, 0), {}, NOW).log, NOW + DAY).inv).health.text;
+    expect(after(1, 2)).toBe("May be failing");
+    expect(after(0, 3)).toBe("May be failing");
+    expect(after(2, 2)).toBe("Back it up now");
+    expect(after(2, 1)).toBe("Back it up now");
+  });
+
+  it("stays quiet about one newly moved spot, and warns when they come on a second day", () => {
+    let log: SpotLog = {};
+    const at = (days: number, moved: number) => { const r = read(seagate(moved, 0, 0), log, NOW + days * DAY); log = r.log; return r.inv; };
+    at(0, 0);
+    const one = at(1, 1);
+    expect(look(one)).toEqual({ health: { sev: "ok", text: "Keep an eye on it" }, finding: undefined });
+    expect(newSpots(one.disks[1].badSpots!, NOW + DAY)).toBe("1 spot went bad in the last day");
+    expect(look(at(6, 1)).finding).toBeUndefined();
+    expect(look(at(7, 2)).finding!.body).toMatch(/^It keeps finding spots that have gone bad\./);
+  });
+
+  it("isn't fooled when two drives of the same model trade Windows' disk numbers, or one of them is taken out", () => {
+    const pair = (one: SmartAttribute[] | null, two: SmartAttribute[]): Inventory => {
+      const inv = withDisk(two, { number: 2 });
+      return one ? { ...inv, disks: [...inv.disks, { ...inv.disks[1], number: 1, smart: one }] } : inv;
+    };
+    const day = (inv: Inventory, log: SpotLog, n: number) => spotHistory(withDriveFacts(inv), log, NOW + n * DAY);
+    const old = seagate(60, 0, 0), good = seagate(0, 0, 0);
+    const traded = day(pair(good, old), day(pair(old, good), {}, 0).log, 1);
+    expect(traded.inv.disks.filter((d) => d.badSpots?.grew)).toEqual([]);
+    expect(buildPC(traded.inv, null, null).issues!.filter((i) => i.id.startsWith("disk-spots"))).toEqual([]);
+    // The good one alone, then the old one beside it, then the old one alone.
+    const alone = day(pair(null, good), {}, 0), both = day(pair(good, old), alone.log, 1), left = day(pair(null, old), both.log, 2);
+    expect(look(left.inv).finding).toBeUndefined();
+    // Its new spots still count, on either one.
+    expect(day(pair(seagate(60, 0, 0), seagate(9, 0, 0)), day(pair(old, good), {}, 0).log, 1).inv.disks.map((d) => d.badSpots?.grew?.moved)).toEqual([undefined, 9, undefined]);
+  });
+
+  it("forgets a drive that's gone after a month", () => {
+    const gone = { "WDC WD10EZEX": [[NOW - 40 * DAY, 3, 0, 0]] } as SpotLog;
+    expect(Object.keys(read(seagate(0, 0, 0), gone, NOW).log)).toEqual(["ST4000DM004-2CV104"]);
+  });
+
   it("keeps one count a day, and starts again for another drive of the same model", () => {
     const one = read(seagate(8, 0, 0), {}, NOW), again = read(seagate(8, 0, 0), one.log, NOW + 60_000);
     expect([one.changed, again.changed]).toEqual([true, false]);
@@ -92,6 +143,6 @@ describe("spots that keep coming", () => {
     expect((await open(8, NOW)).health.text).toBe("Healthy");
     const next = await open(20, NOW + DAY);
     expect(next.health.text).toBe("Back it up now");
-    expect(next.badSpots!.grew).toEqual({ moved: 12, waiting: 0, failedReads: 0, since: NOW });
+    expect(next.badSpots!.grew).toEqual({ moved: 12, waiting: 0, failedReads: 0, since: NOW, days: 1 });
   });
 });

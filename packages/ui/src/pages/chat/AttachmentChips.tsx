@@ -61,7 +61,7 @@ function Picture({ a, onClose }: { a: Attachment; onClose: () => void }) {
   return createPortal(
     <div className="scrim picture-view" ref={box} role="dialog" aria-modal="true" aria-label={shortName(a.name)} onClick={onClose}>
       <img src={pictureUrl(a)} alt={shortName(a.name)} />
-      <button type="button" className="btn sm" onClick={onClose}>Close</button>
+      <button type="button" className="btn sm" autoFocus onClick={onClose}>Close</button>
     </div>,
     document.body,
   );

@@ -67,6 +67,17 @@ describe("Ctrl K finds what people type", () => {
       ["stress test", "Pages: Test my PC"],
       ["speed test", "Pages: Test my PC"],
       ["throttling", "Pages: Test my PC"],
+      ["bios", "Pages: BIOS"],
+      ["update bios", "Pages: BIOS"],
+      ["restore point", "Pages: Restore points"],
+      ["hard drive", "Parts: Samsung 990 PRO 2 TB"],
+      ["how much ram do i have", "Parts: 2 × 16 GB Corsair"],
+      ["wifi", "Problems: The internet doesn't work"],
+      ["fast startup", "Windows settings: Fast startup"],
+      ["file extensions", "Windows settings: File extensions"],
+      ["remove an app", "Windows settings: Apps that come with Windows"],
+      ["144hz", "Problems: The screen flickers or goes black"],
+      ["Stop code: CRITICAL_PROCESS_DIED", "Problems: 0xEF: a part of Windows it can't run without stopped, so it crashed"],
       ["lower priority", "Pages: Right now"],
       ["end task", "Pages: Right now"],
     ];
@@ -80,6 +91,20 @@ describe("Ctrl K finds what people type", () => {
       expect(top(p)).toBe(want);
     }
   }, 20000);
+
+  it("lists an event that keeps happening once, and opens a Windows setting at its own sheet", async () => {
+    class Stops extends DemoClient { constructor() { super({ stops: true }); } }
+    render(<RigApp client={new Stops()} />);
+    await screen.findByText(/Things to look at/i);
+    fireEvent.click(screen.getByRole("button", { name: /Search or ask/ }));
+    const p = within(screen.getByRole("dialog", { name: "Search" }));
+    type(p, "event 41");
+    await waitFor(() => expect(p.getAllByText("Turned off without shutting down", { selector: ".pal-text b" })).toHaveLength(1), { timeout: 5000 });
+    expect(top(p)).toBe("Problems: It turns off by itself");
+    type(p, "file extensions");
+    fireEvent.keyDown(box(p), { key: "Enter" });
+    expect(await screen.findByRole("dialog", { name: "File extensions" }, { timeout: 10_000 })).toBeTruthy();
+  }, 20_000);
 
   it("finds the battery page on a laptop", async () => {
     const p = await openSearch(true);

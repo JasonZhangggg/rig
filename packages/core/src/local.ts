@@ -33,7 +33,7 @@ import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage,
 import { HistoryWindow, ownHistory } from "./history";
 import { driftChanges, driftIds, driftNotice, type DriftFound } from "./drift";
 import { cardChip, mainDrive, windowsDrive, cpuTemp, gpuTemp, mainDriveTemp } from "./limits";
-import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type PC } from "./model";
+import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type Issue, type PC } from "./model";
 import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
 import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
 import { CustomLog, customRecordings, type ProbeStatus } from "./probes";
@@ -754,7 +754,10 @@ export class LocalClient implements RigClient {
     // An alert about heat or a fan is about now, so it isn't said from readings that stopped; a full or worn drive still is.
     const pc = withAlerts({ ...built, id: this.id }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
     if (paused) pc.summary = `${pc.lastSync}. The temperatures and speeds here are from then.`;
-    if (this.lastError && !this.snap) pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
+    if (this.lastError && !this.snap) {
+      pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
+      pc.issues = [sensorsOff(this.lastError), ...(pc.issues ?? [])];
+    }
     return pc;
   }
 
@@ -1552,7 +1555,7 @@ export class LocalClient implements RigClient {
     const facts = await this.freshFacts();
     const rows: DiffRow[] = [];
     // The facts don't hold most power settings, so the helper reads those now.
-    for (const c of calls) rows.push(describeCall(c, facts, this.inv!.displays, needsRead(c) && this.link.readFix ? await this.link.readFix(c) : undefined));
+    for (const c of calls) rows.push(describeCall(c, facts, this.inv!.displays, needsRead(c) && this.link.readFix ? await this.link.readFix(c) : undefined, this.inv!.machine.kind !== "laptop"));
     return rows;
   }
 
@@ -1585,7 +1588,7 @@ export class LocalClient implements RigClient {
     const tier = cardTier(steps);
     if (tier === "refused") throw new Error("Rig won't make this change.");
     const fixed = fixes(steps);
-    const applied = (await this.run(fixed.map((step, i) => ({ step, call: step.call, rows: [rows[i]] })))).map((a) => withBefore(a, this.facts, this.inv?.displays ?? []));
+    const applied = (await this.run(fixed.map((step, i) => ({ step, call: step.call, rows: [rows[i]] })))).map((a) => (this.inv ? withBefore(a, this.facts, this.inv) : a));
     const change: Change = {
       id: uid(), machineId: this.id, at: new Date(this.o.now()).toISOString(), title: meta.title ?? stepsTitle(steps),
       by: meta.by, status: "applied", why: meta.why ?? "", result: unverified(applied), diff: applied.flatMap((a) => a.rows), tier, applied, from: meta.from,
@@ -2149,12 +2152,19 @@ export class LocalClient implements RigClient {
   }
 }
 
+/** On Home while Rig has read the parts but not one sensor, so missing temperatures say why and what to do. */
+const sensorsOff = (error: string): Issue => ({
+  id: "sensors-off", severity: "warn", part: "cpu", title: "Rig can't read the temperatures or fans",
+  body: `They come from Rig's helper, which works beside Rig, and it isn't answering. Everything else here still works. It said: ${error}`,
+  action: "See what to do", go: "chat", ask: "Rig can't read my temperatures or fan speeds. What should I try?",
+});
+
 type AppliedFix = Extract<AppliedStep, { undo: FixUndo }>;
 
 /** A power setting's row, when the preview couldn't read the value before: the helper read it just before the change, and the undo holds it. */
-function withBefore(a: AppliedFix, facts: SystemFacts | null, displays: { name: string; refreshHz: number }[]): AppliedFix {
+function withBefore(a: AppliedFix, facts: SystemFacts | null, inv: Inventory): AppliedFix {
   const now = a.rows[0]?.[1] === NOT_READ ? nowFromUndo(a.undo.call) : undefined;
-  return now ? { ...a, rows: [describeCall(a.step.call, facts, displays, now)] } : a;
+  return now ? { ...a, rows: [describeCall(a.step.call, facts, inv.displays, now, inv.machine.kind !== "laptop")] } : a;
 }
 
 /** What to tell the person when a fix didn't hold when Rig read it back. */

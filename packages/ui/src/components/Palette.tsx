@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { codeHelp, codeIn, problemsFor, eventTitle, findChats, gameLibrary, insightContext, machineWord, type AskContext, type ChatWords, type Change, type Game, type GameStats, type PCEvent, type Route, type Upgrade } from "@rig/core";
+import { codeHelp, codeIn, problemsFor, eventTitle, findChats, gameLibrary, insightContext, machineWord, memoryGbOf, settingGroups, type AskContext, type ChatWords, type Change, type Game, type GameStats, type PCEvent, type Route, type Upgrade } from "@rig/core";
 import { useApp, useTemp, useUI } from "../state";
 import { lastOnly } from "../heatWords";
 import { focusSection, introOf, settingsSections } from "../pages/settings/sections";
@@ -28,24 +28,25 @@ const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
   pc: [`Your ${word} in 3D with every part and how warm it runs`, "my pc laptop 3d parts specs components hardware temperature"],
   games: ["In Logs: how your games ran and how warm they got", "games fps gaming performance tuning"],
   upgrades: [`On My ${word}: parts that fit, with prices`, "upgrades buy parts price prices compatible compatibility ram memory ssd storage graphics card gpu cpu processor cooler fan power supply psu wattage"],
-  manuals: [`On My ${word}: every part's manual, drivers and BIOS`, "manuals manual diagrams pdf drivers driver bios"],
-  safety: [`On My ${word}: Windows updates, virus protection, the firewall and backup`, "safety safe secure security up to date windows update updates restart antivirus anti-virus virus defender malware firewall backup backups backed up onedrive file history system image windows backup recovery options advanced startup protection"],
-  devices: [`On My ${word}: monitors, mice, keyboards, audio, controllers, USB and Bluetooth`, "devices device manager monitor monitors screen display refresh rate hz hdr mouse mice keyboard audio headset headphones speakers microphone controller gamepad usb port drive bluetooth battery driver problem code not working"],
+  manuals: [`On My ${word}: every part's manual, drivers and BIOS`, "manuals manual diagrams pdf drivers driver bios update updates newest latest version"],
+  safety: [`On My ${word}: Windows updates, virus protection, the firewall and backup`, "safety safe secure security up to date windows update updates restart antivirus anti-virus virus defender malware firewall backup backups backed up onedrive file history system image windows backup recovery options advanced startup protection system restore points safe mode bitlocker encryption"],
+  devices: [`On My ${word}: monitors, mice, keyboards, audio, controllers, USB and Bluetooth`, "devices device manager monitor monitors second dual external screen display refresh rate hz hdr mouse mice keyboard audio headset headphones speakers microphone controller gamepad usb port drive bluetooth battery driver problem code not working"],
   sleep: [`On My ${word}: what keeps it awake, what wakes it at night, and wake timers`, "sleep wake wakes up woke night won't sleep wont sleep stays awake keeps waking turns on by itself powers on random power requests powercfg wake timers network card wake on lan mouse wakes lastwake insomnia"],
   apps: [`On My ${word}: update every app at once, WSL and Linux, Windows features, your PATH, and Access denied on a folder`, "apps app update updates update all upgrade winget software programs outdated wsl linux ubuntu debian hyper-v hyperv virtual machine sandbox .net 3.5 net framework windows features path environment variable variables add to path access denied permission permissions folder take ownership owner icacls takeown old drive old pc developer dev setup"],
   test: [`On My ${word}: test drive speed, and the processor and graphics card under load`, "test my pc benchmark speed test disk drive ssd nvme slow speed read write mb/s stress test load test burn in throttle throttling heat temperature clock overclock stable stability check upgrade worked"],
-  chat: [`Ask Rig anything about your ${word}`, "ask chat help question"],
+  chat: [`Ask Rig anything about your ${word}`, "ask chat chats help question past previous history conversation"],
   logs: ["Every sensor, live or back to the last month", "logs readings live now real time realtime sensors temperature history temps heat chart graph day week month usage load cpu gpu memory ram fans performance task manager hwmonitor recordings recorded background log closer look custom log yesterday"],
   events: ["In Logs: everything that happened, newest first", "events log feed tail alerts windows event log crash crashed crashes crashing errors blue screen bsod stop error driver shutdown restarted rebooted problems closer look freeze froze frozen freezing hang hung"],
   running: ["In Logs: what each app is using right now, with End and Lower priority", "right now running apps processes task manager end task kill close app frozen froze not responding hung stuck slow cpu hog processor memory ram disk graphics network priority lower priority"],
   changes: ["What Rig or you changed, with undo", "changes undo fixes applied review"],
   tune: [`Make your ${word} faster or quieter, and see what each change gained`, "tune faster speed speed up slow quiet quieter noise noisy loud fan fans startup background apps widgets power plan boost performance optimize lighter memory"],
+  windows: ["Privacy, File Explorer, the taskbar, sleep and the rest, one page", "windows settings privacy ads start menu taskbar explorer look performance updates sleep network browsers"],
   settings: ["Appearance, units, notifications and your account", "settings preferences options"],
 });
 
-type Kind = "problems" | "check" | "pages" | "parts" | "chats" | "events" | "manuals" | "changes" | "games" | "upgrades" | "logs" | "settings";
+type Kind = "problems" | "check" | "pages" | "parts" | "chats" | "events" | "manuals" | "changes" | "games" | "upgrades" | "logs" | "windows" | "settings";
 /** The order the groups show in. */
-const kinds: Kind[] = ["problems", "check", "pages", "parts", "chats", "events", "manuals", "changes", "games", "upgrades", "logs", "settings"];
+const kinds: Kind[] = ["problems", "check", "pages", "parts", "chats", "events", "manuals", "changes", "games", "upgrades", "logs", "settings", "windows"];
 /**
  * searchOnly items show once something typed matches them. `ask` is what Ctrl Enter asks Rig about the item, with the item
  * as the question's context.
@@ -60,7 +61,7 @@ const partWords: [RegExp, string, string][] = [
   [/^cpu|processor/, "cpu processor", ""],
   [/^gpu|graphics/, "gpu graphics card video card", ""],
   [/^ram|memory/, "ram memory", ""],
-  [/^(ssd|hdd|drive|disk)|storage/, "ssd hdd nvme drive disk storage", "health smart failing dying wear"],
+  [/^(ssd|hdd|drive|disk)|storage/, "ssd hdd nvme hard drive disk storage", "health smart failing dying wear"],
   [/^(motherboard|board)|motherboard/, "motherboard mobo mainboard", ""],
   [/^psu|power supply/, "psu power supply", ""],
   [/^fans|cooling/, "fans fan cooling", ""],
@@ -73,10 +74,12 @@ const partNames = (id: string, type: string) => {
 };
 
 /** Words that say nothing about what's meant: a search leaves them out, so "is my drive failing" looks for "drive failing". */
-const SMALL = new Set("a an and are at be been but by can cannot cant could did do does doesnt dont for from get gets getting go goes got had has have how i if im in is isnt it its just keep keeps let me my no not now of off on or our please rig should so some the their them then there these this to too up was wasnt we what when where which why will with wont work working works would you your pc computer laptop".split(" "));
+const SMALL = new Set("a an and are at be been but by can cannot cant could did do does doesnt dont for from get gets getting go goes got had has have how i if im in is isnt it its just keep keeps let me my no not now of off on or our please rig should so some the their them then there these this to too up was wasnt we what when where which why will with wont work working works would you your pc computer laptop much many last".split(" "));
 
 // "won't" is one word, and the same as "wont".
 const wordsOf = (s: string) => s.toLowerCase().replace(/n['’]t\b/g, "nt").split(/[^\p{L}\p{N}°]+/u).filter(Boolean);
+/** A number and its unit are looked for as the unit: "144hz" and "144 hz" find the refresh rate. */
+const byUnit = (q: string) => q.replace(/\b\d+\s*hz\b/g, "hz");
 /** At most one letter added, dropped, changed or two swapped: "temprature", "setings". */
 function oneSlip(a: string, b: string) {
   if (Math.abs(a.length - b.length) > 1 || a === b) return a === b;
@@ -87,10 +90,12 @@ function oneSlip(a: string, b: string) {
 }
 interface Prepared { text: string; title: string[]; alias: string[]; rest: string[]; whole: string }
 const prepared = new WeakMap<Item, Prepared>();
+/** A board's name can end in WIFI: someone who types that means the internet, not the board. */
 function prepare(i: Item): Prepared {
   let p = prepared.get(i);
   if (!p) {
-    p = { text: `${i.title} ${i.sub} ${i.keys ?? ""} ${i.alias ?? ""}`.toLowerCase(), title: wordsOf(i.title), alias: wordsOf(i.alias ?? ""), rest: wordsOf(`${i.sub} ${i.keys ?? ""}`), whole: wordsOf(i.title).join(" ") };
+    const wifi = (w: string) => i.kind === "parts" && /^wi-?fi$/.test(w);
+    p = { text: `${i.title} ${i.sub} ${i.keys ?? ""} ${i.alias ?? ""}`.toLowerCase(), title: wordsOf(i.title).filter((w) => !wifi(w)), alias: wordsOf(i.alias ?? ""), rest: wordsOf(`${i.sub} ${i.keys ?? ""}`), whole: wordsOf(i.title).join(" ") };
     prepared.set(i, p);
   }
   return p;
@@ -129,15 +134,16 @@ function score(i: Item, terms: string[], query: string, loose = false): number {
   const place = places.has(i.kind);
   let sum = 0, inTitle = true, slipped = false, missed = 0;
   // One word in three may be a stray. What's wrong is said in many ways, so when nothing else fits, half of it is enough.
-  const spare = Math.floor(terms.length / (loose ? 2 : 3));
+  const plain = i.kind === "windows", spare = plain ? 0 : Math.floor(terms.length / (loose ? 2 : 3));
   for (const t of terms) {
     const parts = wordsOf(t);
     const [title, alias, rest] = [p.title, p.alias, p.rest].map((words) => fit(parts, words));
-    const tiers: [number, boolean][] = [[title[0] && title[0] + (place ? 2 : 0), title[1]], [alias[0] && alias[0] + 3, alias[1]], rest];
+    const tiers: [number, boolean][] = [[title[0] && title[0] + (place ? 2 : 0), title[1]], [alias[0] && alias[0] + 3, alias[1]], [plain ? Math.max(0, rest[0] - 1) : rest[0], rest[1]]];
     const exact = Math.max(...tiers.map(([n, slip]) => (slip ? 0 : n)));
-    let s = exact || (i.kind !== "problems" && p.text.includes(t) ? 1 : 0);
+    // A Windows setting's description is long, so a word in it counts for less, and part of one, or one like it, for nothing.
+    let s = exact || (i.kind !== "problems" && !plain && p.text.includes(t) ? 1 : 0);
     if (!s) {
-      s = Math.max(...tiers.map(([n]) => n));
+      s = plain ? tiers[0][0] : Math.max(...tiers.map(([n]) => n));
       slipped = true;
     }
     if (!s) { if (++missed > spare) return 0; continue; }
@@ -145,12 +151,12 @@ function score(i: Item, terms: string[], query: string, loose = false): number {
     sum += s;
   }
   const q = wordsOf(query).join(" ");
-  const total = sum / terms.length + (p.whole === q ? 3 : 0) + (place && inTitle ? q.length / Math.max(p.whole.length, 1) : 0);
+  const total = sum / terms.length + (p.whole === q && i.kind !== "windows" ? 3 : 0) + (place && inTitle ? q.length / Math.max(p.whole.length, 1) : 0);
   // One with every word comes before any that lacks one.
   return (slipped ? total / 10 : total) / (1 + missed * 3);
 }
 
-const kindLabel: Record<Kind, string> = { problems: "Problems", check: "Check", pages: "Pages", parts: "Parts", chats: "Chats", events: "Events", manuals: "Manuals", changes: "Changes", games: "Games", upgrades: "Upgrades", logs: "Logs", settings: "Settings" };
+const kindLabel: Record<Kind, string> = { problems: "Problems", check: "Check", pages: "Pages", parts: "Parts", chats: "Chats", events: "Events", manuals: "Manuals", changes: "Changes", games: "Games", upgrades: "Upgrades", logs: "Logs", windows: "Windows settings", settings: "Settings" };
 const recTone = { pending: "muted", recording: "info", done: "ok", cancelled: "muted", failed: "warn" } as const;
 const icon: Record<Kind, string> = {
   problems: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.8 9.6a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.8-1.1 1.6M12 16.2h.01",
@@ -164,6 +170,7 @@ const icon: Record<Kind, string> = {
   games: "M5 9h14v7H5zM8.5 11v3M7 12.5h3M15 12h.01M17 13.5h.01",
   upgrades: "M12 19V6M7 11l5-5 5 5",
   logs: "M7 4h10v16H7zM10 8h4M10 12h4M10 16h2",
+  windows: "M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z",
   settings: "M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4",
 };
 
@@ -275,6 +282,14 @@ function OpenPalette() {
     }
     // The drive's Free up space list, which Tune lists only when the drive is nearly full.
     if (pc.drives?.length) items.push({ id: "free-space", kind: "pages", title: "Free up space", sub: `See what fills ${pc.name}'s drives and what's safe to clear`, keys: "disk space storage full drive full low on space clean up cleanup clear delete junk temp files big files", searchOnly: true, run: () => { openFreeSpace({ set, go }); close(); } });
+    // The places people look for by name that are a tab or a sheet of their own.
+    if (pc.parts?.motherboard && pc.board) items.push({ id: "bios", kind: "pages", title: "BIOS", sub: "Its version, its settings, and a restart into it", keys: "bios uefi update flash version newer firmware setup secure boot tpm xmp expo memory speed settings", searchOnly: true, run: () => open("pc", { selected: "motherboard", tab: "bios" }) });
+    if (pc.security) items.push({ id: "restore-points", kind: "pages", title: "Restore points", sub: "On Safety: go back to how Windows was, or make one", keys: "system restore point points roll back rollback go back protection", searchOnly: true, run: () => { openDetail("safety", "restore"); open("safety"); } });
+    // Each Windows setting Rig knows opens its own sheet, and the apps Windows came with have a list of their own.
+    for (const g of settingGroups(null, { kind: pc.kind, memoryGb: memoryGbOf(pc), os: pc.os, cpu: pc.parts?.cpu?.name })) for (const { recipe: r } of g.rows) {
+      items.push({ id: `w-${r.id}`, kind: "windows", title: r.title, sub: `In Windows settings, ${g.title}`, keys: `${r.when} ${typeof r.does === "string" ? r.does : Object.values(r.does).join(" ")}`, searchOnly: true, run: () => { openDetail("windows", r.id); open("windows"); } });
+    }
+    items.push({ id: "w-apps", kind: "windows", title: "Apps that come with Windows", sub: "Remove the ones you don't use", keys: "uninstall remove delete app apps program bloatware store", searchOnly: true, run: () => { close(); location.hash = "windows/apps"; } });
     for (const [id, p] of Object.entries(pc.parts ?? {})) {
       items.push({
         id: `p-${id}`, kind: "parts", title: p.name, ...partNames(id, p.type), sub: [p.type, p.temp !== undefined ? `${temp(p.temp)} ${lastOnly(pc) ? "at the last reading" : "now"}` : p.sub].filter(Boolean).join(", "),
@@ -339,7 +354,7 @@ function OpenPalette() {
   const words = q.trim().toLowerCase();
   // Most words typed have to match, in any order, so "logs folder" finds the same thing as "folder logs". Small words count
   // only when there's nothing else.
-  const typed = words.split(/\s+/).filter(Boolean), telling = typed.filter((t) => !SMALL.has(wordsOf(t).join("")));
+  const typed = byUnit(words).split(/\s+/).filter(Boolean), telling = typed.filter((t) => !SMALL.has(wordsOf(t).join("")));
   const terms = telling.length ? telling : typed;
   // The best fit first; equal fits in the order the groups show in. With nothing typed, everything keeps its place.
   const fits = (loose: boolean) => all.flatMap((i, at) => {
@@ -350,10 +365,13 @@ function OpenPalette() {
   });
   const strict = fits(false);
   const matched = (strict.length ? strict : fits(true)).sort((a, b) => b.s - a.s || kinds.indexOf(a.i.kind) - kinds.indexOf(b.i.kind) || a.at - b.at).map((m) => m.i);
+  // The same event again and again is one line under All, its newest; Events lists each time.
+  const seen = new Set<string>();
+  const once = matched.filter((i) => i.kind !== "events" || (!seen.has(i.title) && !!seen.add(i.title)));
   const counts = matched.reduce<Record<string, number>>((a, i) => ({ ...a, [i.kind]: (a[i.kind] ?? 0) + 1 }), {});
-  const tabs = (["all", "parts", "chats", "events", "manuals", "changes", "games", "upgrades", "logs"] as const).filter((t) => t === "all" || t === tab || counts[t]);
+  const tabs = (["all", "parts", "chats", "events", "manuals", "changes", "games", "upgrades", "logs", "windows"] as const).filter((t) => t === "all" || t === tab || counts[t]);
   const picked = tab === "all"
-    ? [...matched.filter((i) => i.kind !== "settings").slice(0, 9), ...matched.filter((i) => i.kind === "settings")]
+    ? [...once.filter((i) => i.kind !== "settings").slice(0, 9), ...matched.filter((i) => i.kind === "settings")]
     : matched.filter((i) => i.kind === tab).slice(0, 20);
   // Each group where its best line falls, so the line on top is the best fit.
   const order = [...new Set(matched.filter((i) => picked.includes(i)).map((i) => i.kind))];

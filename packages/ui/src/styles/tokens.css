@@ -259,8 +259,11 @@
 }
 
 /* Set from Settings, Appearance. */
-:root[data-text="large"] { zoom: 1.1; }
-:root[data-text="larger"] { zoom: 1.2; }
+/* Zoom grows a length in the window's own units too (100dvh is then 1.2 windows tall), so those are divided by --z.
+   appearance.ts pageZoom does the same for what's measured. */
+:root { --z: 1; }
+:root[data-text="large"] { --z: 1.1; zoom: 1.1; }
+:root[data-text="larger"] { --z: 1.2; zoom: 1.2; }
 :root[data-motion="reduce"],
 :root[data-motion="reduce"] *,
 :root[data-motion="reduce"] ::before,

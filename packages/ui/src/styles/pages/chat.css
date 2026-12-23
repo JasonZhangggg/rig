@@ -3,7 +3,7 @@
 
 /* The chat is the window's height at least, so the message box sits at the same place in a short chat as in a long
    one. The shell leaves 56px under a page, which this one takes back. */
-.page.chat-page { --chat-col: 760px; max-width: none; min-height: 100dvh; margin-bottom: -56px; gap: 0; position: relative; }
+.page.chat-page { --chat-col: 760px; max-width: none; min-height: calc(100dvh / var(--z)); margin-bottom: -56px; gap: 0; position: relative; }
 .chat-main { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: var(--chat-col); margin: 0 auto; }
 
 /* ---------- Top bar: the page name, past chats and a new one, on one line ---------- */
@@ -62,7 +62,7 @@
 
 /* ---------- Empty state ----------
    It hangs from the top, so nothing over the box moves when past chats come in under it. */
-.chat-page.is-empty .chat-main { gap: 12px; padding: clamp(28px, 11vh, 112px) 0 48px; }
+.chat-page.is-empty .chat-main { gap: 12px; padding: clamp(28px, calc(11vh / var(--z)), 112px) 0 48px; }
 @media (max-height: 720px) { .chat-page.is-empty .chat-main { padding-block: 18px 24px; } .chat-start { gap: 14px; } }
 .chat-hello { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin-bottom: 14px; }
 .chat-hello h1, .chat-hello h2 { font: var(--t-page-sm); letter-spacing: -.02em; text-wrap: balance; }
@@ -146,7 +146,7 @@
 .web-link { padding: 0; border: 0; border-radius: 3px; background: none; color: var(--link); font: inherit; text-align: left; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; cursor: pointer; }
 .web-link:disabled { color: var(--text-3); cursor: default; }
 @media (hover: hover) and (pointer: fine) { .web-link:not(:disabled):hover { text-decoration-color: currentColor; } }
-.link-ask { width: min(460px, calc(100vw - 32px)); }
+.link-ask { width: min(460px, calc(100vw / var(--z) - 32px)); }
 .link-ask-url { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 0 24px 8px; }
 .link-ask-url code { flex: 1; min-width: 0; max-height: 160px; overflow: auto; padding: 10px 12px; border-radius: var(--r-sm); background: var(--card-well); font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
 
@@ -182,6 +182,7 @@
 .answer-table :is(th, td) { padding: 7px 24px 7px 0; border-bottom: 1px solid var(--line); line-height: 1.45; vertical-align: top; }
 .answer-table :is(th, td):last-child { padding-right: 0; }
 .answer-table th { color: var(--text-3); font: var(--t-label); white-space: nowrap; }
+.answer-table td.is-short { white-space: nowrap; }
 .answer-table tbody tr:last-child td { border-bottom: 0; }
 /* A command or a file's lines, with Copy at its corner. */
 .answer-code { position: relative; max-width: 68ch; border-radius: var(--r); background: var(--well); }
@@ -202,6 +203,10 @@
 .proposal-head h3 { font: var(--t-title); }
 .proposal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 4px; padding: 10px 0 0; border-top: 1px solid var(--line); }
 .proposal-foot .faint { margin-right: auto; font-size: 12px; }
+/* A quiet button at a card's end has no box, so its words end where the card's own do. */
+@media (min-width: 761px) {
+  :is(.proposal-foot, .cc-undo, .check-back) > .btn:not(.primary, .danger):last-child { margin-right: -11px; }
+}
 .restart-offer { margin-top: 8px; }
 /* At the one step done in firmware setup: under that step's words, with no rule, its button lined up with them. */
 .restart-offer.in-step { justify-content: flex-start; gap: 0; margin-top: 2px; padding: 0; border-top: 0; }
@@ -280,9 +285,10 @@
 }
 
 /* ---------- Composer, pinned to the bottom once there's a conversation ---------- */
+/* A pixel over at both ends, so no line of the words under it shows where the screen scales to a fraction of one. */
 .chat-dock { display: flex; flex-direction: column; gap: 10px; }
-.chat-page:not(.is-empty) .chat-dock { position: sticky; z-index: 4; bottom: 0; padding: 4px 0 18px; background: var(--bg); }
-.chat-page:not(.is-empty) .chat-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; background: var(--bg); pointer-events: none; }
+.chat-page:not(.is-empty) .chat-dock { position: sticky; z-index: 4; bottom: -1px; padding: 4px 0 19px; background: var(--bg); }
+.chat-page:not(.is-empty) .chat-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 13px; background: var(--bg); pointer-events: none; }
 
 /* Back to the newest message: a round button beside the message box, or over its corner where there's no room, once the person has scrolled up, easing up into place and
    quicker out. A dot says Rig has written more down there. */
@@ -357,7 +363,7 @@
 }
 @media (max-width: 760px) {
   /* Under the phone bar (53px) the page is exactly the screen tall, so an empty chat never scrolls. */
-  .page.chat-page { min-height: calc(100dvh - 53px); }
+  .page.chat-page { min-height: calc(100dvh / var(--z) - 53px); }
   /* The bar scrolls away with the thread, and the dock keeps only what's needed to ask, so the conversation has the
      screen: every card already says nothing changes until you apply, and the empty page keeps the line. */
   /* Its buttons are already a full finger tall, so the bar adds little around them: the first message sits higher. */
@@ -566,7 +572,7 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .perm-never dd { margin: 2px 0 0; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
 .perm-grants > li + li { border-top: 1px solid var(--hair); }
 .perm-mode { cursor: pointer; }
-.perm-mode input { width: 16px; height: 16px; accent-color: var(--primary); }
+.perm-mode input { width: 16px; height: 16px; accent-color: var(--accent); }
 
 /* Pictures and files on a question: chips with a thumbnail or a file mark, the name and what it is. In the message box
    they sit on their own row over the words, each with a Remove; over a sent question they line up on the right. */
@@ -598,8 +604,8 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .admin-read .ar-body { display: grid; gap: 8px; padding: 2px 0 8px; }
 .admin-read .ar-line { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
 .admin-read .ar-line svg { flex: none; margin-top: 2px; color: var(--ok); }
-.admin-read .ar-script summary { width: fit-content; color: var(--text-2); font-size: 12px; cursor: pointer; }
-.admin-read .ar-script .script-text { margin-top: 6px; }
+.admin-read .cc-tech { margin-top: 2px; }
+.admin-read .cc-tech + .proposal-foot { border-top: 0; }
 .admin-read .ar-note { margin: 0; font-size: 12px; }
 
 /* Watch for it and check back: a bar that runs to its day, when it happened, and a check's before → after. */
@@ -620,4 +626,4 @@ body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom
 .watch-n.ok, .watch-verdict.ok { color: var(--ok); }
 .watch-n.warn, .watch-verdict.warn { color: var(--warn); }
 .watch-arrow { padding-bottom: 6px; color: var(--text-3); }
-.check-back { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 14px; border: 1px dashed var(--line-strong); border-radius: var(--r-card); font-size: 13px; color: var(--text-2); }
+.check-back { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--text-2); }

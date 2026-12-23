@@ -178,7 +178,9 @@
 /* The next step under each item is a step, in ink, not one more grey line of detail. */
 .f-todo-row small.f-todo-act { color: var(--text); font-weight: 500; }
 .f-todo-ico::before { background: var(--text-3); }
-.f-todo-row:is(.warn, .bad) .f-todo-ico::before { background: var(--look); }
+.f-todo-row.warn .f-todo-ico::before { background: var(--look); }
+/* A problem, not only something to look at: red, as its pin and its card on My PC are. */
+.f-todo-row.bad .f-todo-ico::before { background: var(--red); }
 .f-todo-asks { margin-top: 8px; padding-top: 10px; border-top-color: var(--hair); }
 .f-todo-asks > div { gap: 0; }
 .f-todo-asks h3 { color: var(--text-3); font: 500 12px/16px var(--font); }

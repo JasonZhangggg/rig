@@ -34,7 +34,7 @@ export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void)
   const { changes, recordings } = useData("changes", "recordings");
   const temp = useTemp();
   const text = useTempText();
-  const { go, openRecording } = useActions();
+  const { go, openRecording, set } = useActions();
   const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name, cpuGuess = pc.parts?.cpu?.limitGuess, gpuGuess = pc.parts?.gpu?.limitGuess;
   const story = useMemo(() => history && events
     ? weekStory({ points: history, events, changes, recordings }, insightContext({ kind: pc.kind, parts: { cpu: { limit: cpu, limitGuess: cpuGuess, name: cpuName }, gpu: { limit: gpu, limitGuess: gpuGuess } } }, Date.now()))
@@ -75,12 +75,12 @@ export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void)
               title={<span className={m.look ? "ws-look" : undefined}>{text(m.title)}</span>}
               meta={text(m.detail)}
               action={<>
-                {m.changeId && <button type="button" className="f-link" onClick={() => go("changes")}>See the change</button>}
+                {m.changeId && <button type="button" className="btn sm" onClick={() => go("changes")}>See the change</button>}
                 {/* Each link names what it opens, and says which moment it's for to a screen reader. A moment with a
                     closer look links to that, which already holds its events; otherwise Events has it. */}
-                {m.recordingId && <button type="button" className="f-link" aria-label={`${lookWord(m.recordingId)}: ${text(m.title)}`} onClick={() => openRecording(m.recordingId!)}>{lookWord(m.recordingId)}</button>}
-                {m.logged && !m.recordingId && <button type="button" className="f-link" aria-label={`In Events: ${text(m.title)}`} onClick={() => go("events")}>In Events</button>}
-                {m.kind === "hot" && !m.logged && <button type="button" className="f-link" aria-label={`In Games: ${text(m.title)}`} onClick={() => go("games")}>In Games</button>}
+                {m.recordingId && <button type="button" className="btn sm" aria-label={`${lookWord(m.recordingId)}: ${text(m.title)}`} onClick={() => openRecording(m.recordingId!)}>{lookWord(m.recordingId)}</button>}
+                {m.logged && !m.recordingId && <button type="button" className="btn sm" aria-label={`In Events: ${text(m.title)}`} onClick={() => { set({ eventAt: m.event ?? null }); go("events"); }}>In Events</button>}
+                {m.kind === "hot" && !m.logged && <button type="button" className="btn sm" aria-label={`In Games: ${text(m.title)}`} onClick={() => go("games")}>In Games</button>}
               </>}
             />
           ))}

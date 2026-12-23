@@ -105,6 +105,15 @@ describe("how a part held up under load", () => {
     expect(v.next).toEqual(["Plug in the charger.", "Pick the best performance power mode in Windows' settings."]);
   });
 
+  it("a desktop processor that settles over its base speed after a burst is fine, and one under it was held back", () => {
+    const samples = (end: number) => run(180, (s) => ({ cpuTemp: s < 30 ? 80 : 68, cpuClock: s < 28 ? 4500 : end, cpuLoad: 100 }));
+    const v = partVerdict(samples(3900), { ...cpu({ limit: 100 }), baseMhz: 3000 });
+    expect(v).toMatchObject({ look: "good", headline: "Settled at 3.90 GHz, over its base speed", next: [] });
+    expect(v.sub).toBe("It starts at 4.50 GHz in a burst, then holds to its power limit, as it's built to. Its base speed is 3.00 GHz. 80°C at most.");
+    expect(v.facts.every((f) => f.look !== "warn")).toBe(true);
+    expect(partVerdict(samples(2600), { ...cpu({ limit: 100 }), baseMhz: 3000 })).toMatchObject({ look: "warn", headline: "Slowed to 2.60 GHz while still cool" });
+  });
+
   it("a graphics card that keeps its clock well under its limit held up", () => {
     const samples = run(180, (s) => ({ gpuTemp: Math.min(72, 41 + s), gpuClock: 2640, gpuLoad: 99, gpuPower: 218 }));
     const v = partVerdict(samples, { part: "gpu", name: "NVIDIA GeForce RTX 4070 SUPER", limit: 90, laptop: false, events: [] });

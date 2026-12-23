@@ -1,3 +1,4 @@
+import { pageZoom } from "../appearance";
 import { useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
 
 /** How many layers are open, so the page stays locked until the last one closes. */
@@ -309,10 +310,11 @@ export function fitMenu(el: HTMLElement | null) {
   const from = el?.offsetParent;
   if (!el || !from) return;
   const edge = 8;
-  const left = () => from.getBoundingClientRect().left + el.offsetLeft;
+  const z = pageZoom();
+  const left = () => from.getBoundingClientRect().left / z + el.offsetLeft;
   if (left() >= edge) return;
   el.dataset.side = "start";
-  const over = left() + el.offsetWidth - (document.documentElement.clientWidth - edge), room = left() - edge;
+  const over = left() + el.offsetWidth - (window.innerWidth / z - edge), room = left() - edge;
   if (over > 0 && room > 0) el.style.marginLeft = `${-Math.min(over, room)}px`;
 }
 

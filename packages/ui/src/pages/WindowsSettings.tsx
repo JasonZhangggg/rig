@@ -68,7 +68,7 @@ export function WindowsSettings() {
     return () => { live = false; };
   }, [canSet, client, others]);
   const all: Settings = { from, read, pc, canSet, here, copies, live: canSet && !!client.inputSettings };
-  const group = sub && (sub === APPS || sub in GROUP_TITLES) ? sub : null;
+  const group = sub && (sub === APPS || Object.hasOwn(GROUP_TITLES, sub)) ? sub : null;
   return (
     <div className="page pg-focus tn-page ws-page">
       {group ? <Group key={group} id={group} s={all} /> : <Every s={all} />}

@@ -23,7 +23,7 @@ interface RawPC { devices: RawDevice[]; packages: RawPackage[]; history: (now: n
 
 export const DEMO_GPU_DEVICE = "PCI\\VEN_10DE&DEV_2783&SUBSYS_51741462&REV_A1\\4&2283F625&0&0019";
 const GPU = DEMO_GPU_DEVICE;
-const NIC = "PCI\\VEN_8086&DEV_125C&SUBSYS_7D751462&REV_04\\4&1A2B3C4D&0&00E4";
+const NIC = "PCI\\VEN_8086&DEV_15F3&SUBSYS_7D751462&REV_04\\4&1A2B3C4D&0&00E4";
 const BT = "USB\\VID_8087&PID_0033\\5&3C4D5E6F&0&14";
 const AUDIO = "USB\\VID_0BDA&PID_4014&MI_00\\7&2B3C4D5E&0&0000";
 
@@ -31,7 +31,7 @@ const AUDIO = "USB\\VID_0BDA&PID_4014&MI_00\\7&2B3C4D5E&0&0000";
 const atlas: RawPC = {
   devices: [
     { id: GPU, name: "NVIDIA GeForce RTX 4070 SUPER", class: "Display", inf: "oem45.inf" },
-    { id: NIC, name: "Intel(R) Ethernet Controller I226-V", class: "Net", inf: "oem12.inf" },
+    { id: NIC, name: "Intel(R) Ethernet Controller I225-V", class: "Net", inf: "oem12.inf" },
     { id: BT, name: "Intel(R) Wireless Bluetooth(R)", class: "Bluetooth", inf: "oem27.inf" },
     { id: AUDIO, name: "Realtek USB Audio", class: "Media", inf: "oem22.inf" },
   ],

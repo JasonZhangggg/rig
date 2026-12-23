@@ -9,7 +9,7 @@ import type { BackgroundLog } from "./background";
 import { HistoryWindow, gameOf } from "./history";
 import { HISTORY_WINDOW_MS, type HistoryPoint } from "./model";
 import type { ProcessUse, RecordingSample } from "./recordings";
-import { gameTitle } from "./roomForGames";
+import { gameTitle } from "./driveGames";
 import type { Snapshot, StorageScan } from "./telemetry";
 
 /** An app this busy on the graphics card is what's being played, if it's a game. A launcher or an overlay stays far under it. */

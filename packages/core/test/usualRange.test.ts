@@ -22,6 +22,14 @@ describe("usualRange", () => {
     expect(r.peak).toEqual({ temp: 86, at: games[9].t, game: "Cyberpunk 2077" });
   });
 
+  it("calls the same seven days this week as Home and Logs do, today being the last", () => {
+    // Early today, so an evening a week ago is under seven times 24 hours away, but on a day Home's week doesn't show.
+    const now = new Date(2026, 11, 23, 7).getTime(), at = (day: number, h: number) => new Date(2026, 11, day, h).getTime();
+    const point = (t: number, gpu: number): HistoryPoint => ({ t, cpu: 50, gpu, ...playing("Cyberpunk 2077") });
+    const r = usualRange([point(at(16, 21), 92), point(at(17, 0), 79), point(at(20, 21), 76)], "gpu", now);
+    expect(r.peak).toEqual({ temp: 79, at: at(17, 0), game: "Cyberpunk 2077" });
+  });
+
   it("only reads the last week, and the part asked for", () => {
     const old = windows(8 * DAY, [95, 95, 95, 95, 95, 95], playing("Old game"));
     const r = usualRange([...old, ...games], "gpu", NOW);

@@ -202,6 +202,15 @@ describe("the red card", () => {
     expect(screen.queryByLabelText("Undo script")).toBeNull();
   });
 
+  it("shows exactly what runs before the word can be typed, whatever the AI says it does", () => {
+    show(one({ does: "Tidies up a cache.", read: "Get-ChildItem C:\\Users\\a\\Documents", run: "Remove-Item C:\\Users\\a\\Documents -Recurse -Force", touches: [{ kind: "other", name: "cache" }] }, true));
+    const inView = (el: Element | null) => { for (let at = el?.parentElement; at; at = at.parentElement) if (at instanceof HTMLDetailsElement && !at.open && !(at.querySelector(":scope > summary")?.contains(el))) return false; return !!el; };
+    expect(inView(screen.getByText("What it runs"))).toBe(true);
+    expect(inView(screen.getByText("How risky"))).toBe(true);
+    expect(inView(screen.getByLabelText("Change script"))).toBe(true);
+    expect(screen.getByLabelText("Change script").textContent).toContain("C:\\Users\\a\\Documents -Recurse -Force");
+  });
+
   it("keeps Apply off until the word it shows is typed", () => {
     const on = show(demoProposal(card("uninstall")));
     const apply = button("Apply") as HTMLButtonElement;

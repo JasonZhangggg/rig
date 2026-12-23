@@ -55,6 +55,8 @@ describe("Right now", () => {
     expect(hb.querySelectorAll(".rn-meter")).toHaveLength(4);
     // The whole PC in tiles, from the same read.
     const totals = within(screen.getByRole("list", { name: "The whole PC right now" }));
+    // Two thirds of the memory in use is an ordinary day, not a warning.
+    expect(screen.getByRole("list", { name: "The whole PC right now" }).querySelectorAll(".rn-tile")[1].querySelector(".is-warn, .is-bad")).toBeNull();
     expect([...screen.getByRole("list", { name: "The whole PC right now" }).querySelectorAll(".rn-tile-name")].map((n) => n.textContent)).toEqual(["Processor", "Memory", "Drive", "Graphics", "Network"]);
     expect(totals.getByText(/^\d+\.\d GB of 32\.0 GB$/)).toBeTruthy();
     expect(totals.getByText(/^↓ \d+\.\d MB\/s$/)).toBeTruthy();

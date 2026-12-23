@@ -35,7 +35,7 @@ function shelf(pc: StepPC) {
     bios: step("bios", "Update the BIOS", `Only from the page for this ${laptop ? "laptop" : "motherboard"}, and only on steady power.`, laptop ? undefined : link("See your BIOS", "pc", { part: "motherboard", tab: "bios" })),
     slower: step("speed", "Try the memory at its standard speed", "Turn its XMP or EXPO profile off in the BIOS for a few days. If the trouble stops, the speed was the cause.", link("See your BIOS", "pc", { part: "motherboard", tab: "bios" })),
     stock: step("overclock", laptop ? "Undo any overclock or undervolt" : "Undo any overclock",
-      limit?.usual != null && limit.watts > limit.usual ? `The graphics card is set to ${limit.watts} W, over its usual ${limit.usual} W. Put it and anything else you raised back to default for a week.`
+      limit?.usual != null && limit.watts > limit.usual ? `The graphics card is set to ${limit.watts} W, over its usual ${limit.usual} W. Put it back to default for a week in the app that raised it, most often MSI Afterburner, with anything else you raised.`
         : "Put the processor, graphics card and memory back to their defaults for a week, in the tool or BIOS that changed them.", link("See the graphics card", "pc", { part: "gpu", tab: "specs" })),
     fans: step("fans", "Check that every fan spins", `Rig shows each fan's speed. One at 0 while the ${word} is hot is the likely cause.`, link("See the fans", "pc", { part: "fans" })),
     dust: laptop ? step("dust", "Clear the vents", "Use it on a hard, flat surface, and blow the dust out of the vents with it turned off.")
@@ -114,6 +114,11 @@ export function stepsFor(i: StepIssue, pc: StepPC): IssueStep[] {
   if (is("bios-intel-fix", "bios-am5-fix")) return [step("get", "Get the newest BIOS from the board's maker", "Rig shows which board and version you have. Its page has the file and how to put it in.", link("See your BIOS", "pc", { part: "motherboard", tab: "bios" })), step("steady", "Don't let the power go while it runs", "It takes a few minutes and mustn't be stopped partway.")];
   if (is("gpu-driver-old")) return [s.freshDriver];
   if (is("needs-admin")) return [step("again", "Close Rig and open it again", "Choose Yes when Windows asks. Windows only shares these temperatures with apps that have that permission.")];
+  if (is("sensors-off")) return [
+    step("again", "Close Rig and open it again", "Choose Yes when Windows asks. That starts the helper fresh."),
+    step("restart", `Restart the ${s.word}`, "It clears a helper that's stuck."),
+    step("install", "Run Rig's installer again", "It puts the helper back if an antivirus took it away."),
+  ];
   if (is("needs-driver")) return [step("again", "Run Rig's installer again", "It puts in PawnIO, the small signed driver the readings come through. Choose Yes when Windows asks.")];
   if (is("sleep-drain")) return [step("sleep", "See what kept it awake", "Rig lists what woke it and what stopped it sleeping.", link("See sleep and wake", "sleep"))];
   return [];

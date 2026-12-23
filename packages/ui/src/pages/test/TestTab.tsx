@@ -5,7 +5,7 @@
 
 import { memo, useState } from "react";
 import {
-  graphicsWord, offHeadline, TEST_MINUTES, mbps, resultLine, resultLook, secondsText, targetWords, testCost, testableDrives, testTitle,
+  graphicsWord, offHeadline, TEST_MINUTES, mbps, resultLine, resultLook, secondsText, testCost, testableDrives, testTitle,
   type DiskSpeeds, type DiskTestResult, type DriveMap, type LoadTarget, type LoadTestResult, type Look, type PartVerdict, type PC, type RunningTest, type TestRequest, type TestResult, type TestView,
 } from "@rig/core";
 import { useActions, useAppSelector, useTemp, useTempText } from "../../state";
@@ -61,7 +61,7 @@ function Tests({ view, error, start, stop, pc }: { view: TestView; error?: strin
   const older = view.results.filter((r) => !shownIds.has(r.id)).slice(0, 8);
   const looks = latest.flatMap((r) => (r.kind === "load" && r.stopped === "off" ? ["bad" as const] : r.kind === "disk" ? [r.verdict.look] : r.parts.map((p) => p.look)));
   const toLook = looks.filter((l) => l === "warn" || l === "bad").length;
-  const summary = !latest.length ? "Not tested yet" : toLook ? `${toLook} ${toLook === 1 ? "thing" : "things"} to look at` : "Everything ran as it should";
+  const summary = !latest.length ? "Not tested yet" : toLook ? (toLook === 1 ? "One thing needs a look" : `${toLook} things need a look`) : "Everything ran as it should";
   const running = view.running, busy = !!running;
   const partName = (p: "cpu" | "gpu") => (p === "cpu" ? "Processor" : card);
   const again = (req: TestRequest) => { setOpen(null); void start(req); };
@@ -280,16 +280,15 @@ function LoadSetup({ hasGpu, busy, onStart }: { hasGpu: boolean; busy: boolean; 
   );
 }
 
-/** What a test does before it starts, in the shape of a change card's glance: what it does, how risky, what it costs. */
-export function TestGlance({ req }: { req: TestRequest }) {
+/** What a test does, on its card in the chat, laid out as the other cards there: a sentence or two, then how careful to be. */
+export function TestAsk({ req }: { req: TestRequest }) {
   const { kind } = useCard();
   const cost = testCost(req, kind);
   return (
-    <dl className="cc-glance pt-glance">
-      <div><dt>What it does</dt><dd>{req.kind === "disk" ? "Measures how fast the drive reads and writes." : `Works the ${targetWords(req.target, kind)} flat out and watches temperature, clock and fans.`}</dd></div>
-      <div><dt>How risky</dt><dd><span className="chip ok">Low</span> {cost.changes}</dd></div>
-      <div><dt>What it uses</dt><dd>{cost.uses}</dd></div>
-    </dl>
+    <>
+      <p className="cc-does">{req.kind === "disk" ? `Measures how fast the drive reads and writes. ${cost.uses}` : `${cost.uses} Rig watches temperature, clock and fans.`}</p>
+      <p className="cc-tags"><span className="chip ok">Low risk</span><span>{cost.changes}</span></p>
+    </>
   );
 }
 

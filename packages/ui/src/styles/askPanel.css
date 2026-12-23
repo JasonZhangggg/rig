@@ -3,10 +3,10 @@
    a box of its own, with the message box held at the box's foot, so the page beside it keeps its own scroll. From
    1100px it's a third column of the frame (shell.css) and the page narrows beside it; under that it lies over the page's
    right edge; on a phone it covers the screen. */
-:root { --ask-w: clamp(360px, 30vw, 440px); }
+:root { --ask-w: clamp(360px, calc(30vw / var(--z)), 440px); }
 .ask-panel {
   --bg: var(--ground); --surface-2: var(--well); --page-pad: 20px; container: page / inline-size;
-  position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(var(--ask-w), calc(100vw - 72px));
+  position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(var(--ask-w), calc(100vw / var(--z) - 72px));
   display: flex; flex-direction: column; min-width: 0; background: var(--ground); box-shadow: var(--shadow-lg);
 }
 .ask-panel:focus { outline: none; }
@@ -38,7 +38,7 @@
 
 @media (min-width: 1100px) {
   /* A column of the frame: held to the window's height as the page scrolls, a hairline from the page. */
-  .ask-panel { position: sticky; z-index: 10; bottom: auto; align-self: start; width: auto; height: 100vh; height: 100dvh; box-shadow: -1px 0 0 var(--hair); }
+  .ask-panel { position: sticky; z-index: 10; bottom: auto; align-self: start; width: auto; height: calc(100vh / var(--z)); height: calc(100dvh / var(--z)); box-shadow: -1px 0 0 var(--hair); }
   /* The corner notice moves off the message box, and a toast centres on the page between the two columns. */
   :root:has(.fp-frame > .ask-panel) .update-notice { right: calc(var(--ask-w) + 20px); }
 }

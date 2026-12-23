@@ -2,6 +2,7 @@ import { useEffect, type CSSProperties } from "react";
 import type { PermissionAsk, Prompt, PromptAnswer } from "@rig/core";
 import { useComputer, useStopKeys } from "../../computer";
 import { useActions, useData } from "../../state";
+import { toComposer } from "./ProposalCard";
 
 const CROP_W = 280;
 const CROP_H = 140;
@@ -41,7 +42,7 @@ export function PermissionCard({ prompt, onAnswer }: { prompt: Prompt; onAnswer:
       <section className="proposal perm-card" aria-label={title}>
         {who}
         <div className="proposal-head"><h3>{title}</h3></div>
-        <p className="muted">Rig sends pictures and the words in {prompt.app}'s window to the AI to work out what to do. Other windows stay on your PC. It asks again in a new chat.</p>
+        <p className="muted">The AI gets pictures of {prompt.app} and the words in it, to work out what to do. Your other windows stay on your PC. Rig asks again in a new chat.</p>
         <div className="proposal-foot">
           <button type="button" className="btn sm ghost" onClick={() => onAnswer("deny")}>Don't allow</button>
           <button type="button" className="btn sm primary" onClick={() => onAnswer("allow")}>Allow</button>
@@ -110,7 +111,7 @@ export function ComputerCards({ chat }: { chat?: string }) {
   if (!c) return null;
   return (
     <>
-      {prompts.length > 0 && <div className="perm-cards">{prompts.map((p) => <PermissionCard key={p.id} prompt={p} onAnswer={(a) => c.answer(p.id, a)} />)}</div>}
+      {prompts.length > 0 && <div className="perm-cards">{prompts.map((p) => <PermissionCard key={p.id} prompt={p} onAnswer={(a) => { c.answer(p.id, a); toComposer(); }} />)}</div>}
       {chat && <SaidNo chat={chat} />}
     </>
   );

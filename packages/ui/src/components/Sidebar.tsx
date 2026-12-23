@@ -3,14 +3,15 @@ import { coveredIssues, machineWord, shownAlerts, type Route } from "@rig/core";
 import { useActions, useAlertKindsOff, useApp, useAppSelector, useMachineWord, useUI } from "../state";
 import { Icon } from "./common";
 import { useHint } from "./Tip";
+import { openDetail } from "./DetailSheet";
 import { homeOf, navIcon, navLabel } from "./Shell";
 import { arrowKeys, focusFirstItem, lockPage, openedBy, useModal } from "./modal";
 import { RecorderLine, RecordingChip } from "../pages/logs/Recorder";
 import { SettingsNav } from "../pages/settings/SettingsNav";
-import { alertRows } from "../pages/shared";
+import { alertRows, FINDING } from "../pages/shared";
 import { isDone, useDone } from "../pages/overview/done";
 import { pointerLed } from "../nav";
-import { reducedMotion } from "../appearance";
+import { pageZoom, reducedMotion } from "../appearance";
 import { useScrollFade } from "./scrollFade";
 import { useWaitingCount } from "./Waiting";
 
@@ -81,7 +82,7 @@ function useSetup() {
   const word = useMachineWord();
   const [skipped, setSkipped] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("rig.setupSkipped") ?? "[]"); } catch { return []; } });
   const steps: { id: string; title: string; body: string; cta: string; run: () => void; done: boolean }[] = [
-    { id: "sensors", title: "Allow temperature readings", body: issues?.some((i) => i.id === "needs-driver") ? "Processor temperatures come through PawnIO, a small driver that installs with Rig." : "Windows only shares processor and board temperatures with apps that have admin permission.", cta: "Ask how", run: () => go("chat"), done: !issues?.some((i) => i.id === "needs-admin" || i.id === "needs-driver") },
+    { id: "sensors", title: "Allow temperature readings", body: issues?.some((i) => i.id === "needs-driver") ? "Processor temperatures come through PawnIO, a small driver that installs with Rig." : "Windows only shares processor and board temperatures with apps that have admin permission.", cta: "See how", run: () => openDetail(FINDING, issues!.find((i) => i.id === "needs-admin" || i.id === "needs-driver")!.id), done: !issues?.some((i) => i.id === "needs-admin" || i.id === "needs-driver") },
     { id: "name", title: `Name your ${word}`, body: `Pick a name and a color. It marks this ${word} everywhere you see it.`, cta: "Name it", run: () => { set({ selected: null }); go("pc"); }, done: name !== `My ${word}` },
     { id: "account", title: "Sign in to sync", body: `See this ${word} from any browser and keep its history if you reinstall.`, cta: "Sign in", run: () => go("signin"), done: !!account || client.kind === "demo" },
   ];
@@ -259,12 +260,12 @@ function placeInk(list: HTMLElement, ink: HTMLElement, glide: boolean) {
   const row = list.querySelector<HTMLElement>('.fp-group .fp-item[aria-current="page"]');
   if (!row) { delete list.dataset.ink; return; }
   // Read to the fraction of a pixel, so the fill sits exactly under the row at any text size.
-  const r = row.getBoundingClientRect(), box = list.getBoundingClientRect();
+  const r = row.getBoundingClientRect(), box = list.getBoundingClientRect(), z = pageZoom();
   list.dataset.ink = "";
   ink.style.transition = glide ? "" : "none";
-  ink.style.transform = `translate(${r.left - box.left + list.scrollLeft}px, ${r.top - box.top + list.scrollTop}px)`;
-  ink.style.width = `${r.width}px`;
-  ink.style.height = `${r.height}px`;
+  ink.style.transform = `translate(${(r.left - box.left) / z + list.scrollLeft}px, ${(r.top - box.top) / z + list.scrollTop}px)`;
+  ink.style.width = `${r.width / z}px`;
+  ink.style.height = `${r.height / z}px`;
 }
 
 /**
@@ -300,7 +301,7 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
   const ui = useUI();
   // Only what the sidebar shows, so a new reading doesn't draw it (or the page inside it) again.
   const { id, name, nickname, changes, ready } = useAppSelector((c) => ({
-    id: c.pc.id, name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges, ready: !!c.data.answered,
+    id: c.pc.id, name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges, ready: !!c.data.answered && !c.data.answered.failed,
   }));
   const [open, setOpen] = useState(false);
   const [how, setHow] = useState("");

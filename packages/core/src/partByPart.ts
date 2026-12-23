@@ -7,7 +7,7 @@ import { cpuLimitByDesign, runsHot } from "./health";
 import { cpuLoadThen } from "./insights";
 import { hotFrom } from "./limits";
 import type { HistoryKey, HistoryPoint, PC, ReadingUnit } from "./model";
-import { MIN_WINDOWS, againstUsual, usualBand } from "./usualRange";
+import { MIN_WINDOWS, againstUsual, usualBand, weekFrom } from "./usualRange";
 import { livePoint } from "./view";
 
 /** The parts in the order the view lists them: what games lean on first, the parts Rig can't read last. */
@@ -120,7 +120,7 @@ function scaleOf(unit: ReadingUnit, seen: number[], limit: number | null, fanMax
  * where a part Rig never follows (the laptop itself) is left out rather than shown as unread.
  */
 export function partByPart(pc: PC, points: readonly HistoryPoint[], now = Date.now()): PartsView {
-  const week = points.filter((p) => p.t <= now && p.t > now - 7 * 24 * 36e5);
+  const from = weekFrom(now), week = points.filter((p) => p.t <= now && p.t >= from);
   const playing = week.filter((p) => p.busy);
   const enough = playing.length >= USUAL_MIN_WINDOWS;
   const source = enough ? playing : week;
