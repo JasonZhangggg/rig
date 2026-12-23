@@ -1,5 +1,7 @@
 // Ask at its best: past chats to go back to, links that open where they say, answers that say how they ended, and
 // nothing typed is lost.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { manualLink, type ChatEvent, type ChatMessage } from "@rig/core";
@@ -290,6 +292,10 @@ describe("a finished download", { timeout: 30_000 }, () => {
     const apply = screen.getByRole("button", { name: "Download" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
     fireEvent.click(apply);
+    // The row that says how far it is has a layout of its own: no style of it may reach the rows of a finished card.
+    const going = (await screen.findByRole("progressbar", { name: "Download" })).parentElement!.className;
+    const rules = readFileSync(join(__dirname, "../src/styles/pages/chat.css"), "utf8");
+    expect(rules).not.toMatch(new RegExp(`\\.${going}\\b`));
     fireEvent.click(await screen.findByRole("button", { name: "Open folder" }, { timeout: 8000 }));
     expect(openDownload).toHaveBeenCalledWith("https://download.msi.com/dvr_exe/mb/amd_chipset_am5.zip");
     expect(screen.queryByText(/Did it help/)).toBeNull();

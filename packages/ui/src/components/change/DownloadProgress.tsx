@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { HelperStep, StepProgress } from "@rig/core";
 import { useActions, useAppSelector } from "../../state";
+import { showAboveDock } from "./Settle";
 
 const size = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1024 ** 3).toFixed(2)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`);
 
@@ -13,6 +14,9 @@ export function DownloadProgress() {
   const [p, setP] = useState<StepProgress | null>(null);
   const [stopping, setStopping] = useState(false);
   const asked = useRef(false);
+  const row = useRef<HTMLDivElement>(null);
+  // Taller than the buttons it takes the place of: the bar comes up into view, not behind Ask's message box.
+  useEffect(() => { showAboveDock(row.current); }, []);
   useEffect(() => {
     let live = true;
     const tick = async () => {
@@ -30,7 +34,7 @@ export function DownloadProgress() {
   const pct = p ? Math.floor((p.done / p.total) * 100) : null;
   const all = !!p && p.done >= p.total;
   return (
-    <div className="dl-run">
+    <div className="dl-now" ref={row}>
       <p className="dl-words" role="status">{stopping ? "Cancelling…" : all ? "Checking the file…" : p ? "Downloading" : "Starting the download…"}</p>
       {p && !all && !stopping && <span className="dl-size num">{size(p.done)} of {size(p.total)}</span>}
       <div className="dl-bar" role="progressbar" aria-label="Download" aria-valuemin={0} aria-valuemax={100} {...(pct != null ? { "aria-valuenow": pct } : {})}><i style={{ width: `${pct ?? 0}%` }} /></div>

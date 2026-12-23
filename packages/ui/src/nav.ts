@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { closeFront } from "./components/modal";
 
 /**
@@ -195,6 +195,14 @@ export function useKept<T>(name: string, initial: T | (() => T)): [T, (v: T | ((
   }, [name]);
   return [v, put];
 }
+
+const onStepChange = (cb: () => void) => { window.addEventListener("hashchange", cb); return () => window.removeEventListener("hashchange", cb); };
+/**
+ * The step of history the app is on, as a key. For something drawn over every page that keeps state on the step
+ * (useKept): the address itself changes a moment before its step does, so a key made of the address would read the
+ * step being left.
+ */
+export const useStep = () => useSyncExternalStore(onStepChange, () => key);
 
 /** A part's open tab, kept on the step of that part's address. Nothing is kept or found while the address is another's. */
 export const keepTab = (part: string, tab: string) => { if (hash === `#pc/${part}` && location.hash === hash) stepOf(key).kept.tab = tab; };

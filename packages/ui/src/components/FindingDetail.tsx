@@ -7,12 +7,13 @@
 //   "code:<code>"                an error code someone pasted (core/src/errorCodes.ts)
 // Steps come from core/src/helpSteps.ts and, for sudden shutdowns, stops.ts.
 
-import { createContext, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import {
   codeHelp, eventSays, eventTitle, everyStop, EXPLAINED_WORDS, explainedAs, GRAPHICS_DLL, isBlueScreen, moduleOf, limitsOf, recipeOf, stepsFor, stopDuring, stopsView, writtenAt,
   type AskContext, type HelpLink, type Issue, type IssueStep, type PCEvent, type RecipeStep, type StopReason, type StopsView,
 } from "@rig/core";
 import { askAbout } from "../askAbout";
+import { useStep } from "../nav";
 import { readValue, useHistory } from "../reads";
 import { useActions, useAppSelector, useData, useMachineWord, useStillPC, useTempText } from "../state";
 import { useEventsRead } from "../pages/Logs";
@@ -31,15 +32,12 @@ import { OpenButton, OpenCard } from "./InPlace";
 /** How many steps show before the rest are a press away: the ones worth trying first. */
 const FIRST_STEPS = 4;
 
-const onHash = (cb: () => void) => { window.addEventListener("hashchange", cb); return () => window.removeEventListener("hashchange", cb); };
-
 /** Shuts the sheet, for a step's button that goes somewhere on the page under it. */
 const Shut = createContext(() => {});
 
 /** The one place the sheet is drawn, over whichever page is open. Each step of history keeps its own, so Back finds it as it was. */
 export function FindingSheet() {
-  const at = useSyncExternalStore(onHash, () => location.hash);
-  return <Sheet key={at} />;
+  return <Sheet key={useStep()} />;
 }
 
 function Sheet() {
