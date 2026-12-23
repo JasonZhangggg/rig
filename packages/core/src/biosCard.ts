@@ -4,6 +4,7 @@
 // these on a board like MSI's: it reads, explains, opens the manual at the page, and restarts into setup.
 
 import { ratedSpeed, speedGap, transferRate } from "./diagnose";
+import type { BootDiskRead } from "./bootDisk";
 import type { BoardFacts } from "./model";
 
 /** What Windows reads of the firmware, from the helper's firmware read. "unknown": Windows didn't say, or the helper is older. */
@@ -71,12 +72,24 @@ const amd = (cpu?: string) => /\bAMD\b|Ryzen|Threadripper/i.test(cpu ?? "");
 
 const words = (s: "on" | "off" | "unknown") => (s === "on" ? "On" : s === "off" ? "Off" : "Not known");
 
+const bootModeRow = (mode: FirmwareState["bootMode"]): BiosRow => ({
+  key: "bootMode", name: "Boot mode", state: mode === "UEFI" ? "on" : mode === "legacy" ? "off" : "unknown",
+  value: mode === "UEFI" ? "UEFI" : mode === "legacy" ? "Legacy (CSM)" : "Not known",
+  tile: { value: mode === "UEFI" ? "UEFI" : mode === "legacy" ? "Legacy" : "Not known", label: "Boot mode" },
+  why: mode === "legacy"
+    ? "Secure Boot and Windows 11 need UEFI. Switching an installed Windows needs its drive converted first, or it won't start."
+    : "Secure Boot and Windows 11 need UEFI mode.",
+  find: ["Boot Mode Select", "WHQL", "CSM"],
+  ...(mode === "legacy" ? { action: "Ask about it" as const, ask: "My PC starts in legacy (CSM) BIOS mode. How do I move it to UEFI without breaking Windows?" } : {}),
+});
+
 /**
  * The BIOS settings that matter, in order: memory speed, Secure Boot, the security chip, virtualization, boot mode.
- * Without a firmware read (the website, or a read that failed) only the memory row is there, since that comes from the
- * inventory.
+ * Without a firmware read (the website, or a read that failed: null) only the memory row is there, since that comes from
+ * the inventory, and Boot mode when `boot`, the system disk's own read, says Windows starts the older way: the steps to
+ * switch open from that row.
  */
-export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: FirmwareState | null | undefined, cpu?: string): BiosRow[] {
+export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: FirmwareState | null | undefined, cpu?: string, boot?: Pick<BootDiskRead, "bootMode"> | null): BiosRow[] {
   const rows: BiosRow[] = [];
   const profile = memoryProfile(cpu);
   const sticks = (board?.memory ?? []).map((m) => ({ speedMhz: m.mts, partNumber: m.partNumber }));
@@ -94,7 +107,7 @@ export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: Firm
     // Without a speed from its part number, Rig can't tell whether the profile is on, so it doesn't guess.
     else rows.push({ key: "memory", name, state: "unknown", value: `Runs at ${running} MT/s`, tile: { value: `${running}`, unit: "MT/s", label }, why: `${why} Rig can't tell this kit's rated speed from its part number.`, find });
   }
-  if (!fw) return rows;
+  if (!fw) return fw === null && boot?.bootMode === "legacy" ? [...rows, bootModeRow("legacy")] : rows;
 
   const legacy = fw.bootMode === "legacy" || fw.secureBoot === "legacy";
   rows.push({
@@ -131,15 +144,6 @@ export function biosRows(board: Pick<BoardFacts, "memory"> | undefined, fw: Firm
     find: amd(cpu) ? ["SVM Mode", "SVM", "Virtualization"] : ["Intel Virtualization Tech", "Virtualization", "VT-x"],
     ...(fw.virtualization === "off" ? { action: "Show me how" as const, ask: `Virtualization is off on my PC. How do I turn on ${amd(cpu) ? "SVM Mode" : "Intel Virtualization Technology"} in my BIOS?` } : {}),
   });
-  rows.push({
-    key: "bootMode", name: "Boot mode", state: fw.bootMode === "UEFI" ? "on" : fw.bootMode === "legacy" ? "off" : "unknown",
-    value: fw.bootMode === "UEFI" ? "UEFI" : fw.bootMode === "legacy" ? "Legacy (CSM)" : "Not known",
-    tile: { value: fw.bootMode === "UEFI" ? "UEFI" : fw.bootMode === "legacy" ? "Legacy" : "Not known", label: "Boot mode" },
-    why: fw.bootMode === "legacy"
-      ? "Secure Boot and Windows 11 need UEFI. Switching an installed Windows needs its drive converted first, or it won't start."
-      : "Secure Boot and Windows 11 need UEFI mode.",
-    find: ["Boot Mode Select", "WHQL", "CSM"],
-    ...(fw.bootMode === "legacy" ? { action: "Ask about it" as const, ask: "My PC starts in legacy (CSM) BIOS mode. How do I move it to UEFI without breaking Windows?" } : {}),
-  });
+  rows.push(bootModeRow(fw.bootMode));
   return rows;
 }

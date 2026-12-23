@@ -167,6 +167,14 @@ describe("while a page reads, and after a read failed", () => {
     expect(main()).not.toContain("in the Rig app on Atlas");
   }, 20_000);
 
+  // The steps open from the Boot mode row, which went with the failed read though the disk's own read said what it needed.
+  it("still leads to the steps for switching the boot mode when Windows' firmware read failed", async () => {
+    await open("pc/motherboard", (c) => c.failing.add("firmware"));
+    fireEvent.click(await screen.findByRole("tab", { name: "BIOS" }));
+    fireEvent.click(await screen.findByRole("button", { name: "See how to switch" }));
+    expect(await screen.findByRole("dialog", { name: "Switch to UEFI" })).toBeTruthy();
+  }, 20_000);
+
   it("doesn't say there's nothing worth adding before it has looked, or when it couldn't", async () => {
     const client = await open("pc/ram", (c) => c.held.add("upgrades"));
     await heading("Upgrade");

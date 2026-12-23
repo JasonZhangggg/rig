@@ -69,12 +69,12 @@ export function BiosSettings({ id, part }: { id: string; part: Part }) {
   const fw = read.state === "reading" ? undefined : readValue(read);
   const board = useAppSelector((c) => c.pc.board, Object.is);
   const cpu = useAppSelector((c) => c.pc.parts?.cpu?.name);
-  const rows = biosRows(board, fw, cpu);
-  // The first setting that's off and has steps: its Show me how is the tab's main action. Nothing off: the restart is.
-  const first = rows.find((r) => r.ask)?.key;
   // Secure Boot can't be turned on until the PC starts the modern way, so that comes first (BootMode.tsx).
   const disk = readValue(useRead<BootDiskRead | null>("bootDisk", client.bootDisk && ((x) => client.bootDisk!(x))));
   const boot = switchesBoot(disk) && fw?.bootMode !== "UEFI";
+  const rows = biosRows(board, fw, cpu, disk);
+  // The first setting that's off and has steps: its Show me how is the tab's main action. Nothing off: the restart is.
+  const first = rows.find((r) => r.ask)?.key;
   return (
     <>
       <BiosCard id={id} part={part} read={read} fw={fw} rows={rows} main={first} boot={boot} />
