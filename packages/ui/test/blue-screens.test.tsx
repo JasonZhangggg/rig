@@ -1,6 +1,6 @@
 // Which driver caused a blue screen, on the Logs page, from the demo: Atlas's two blue screens came after NVIDIA's 565.90
 // went in, and both crash dumps point at nvlddmkm.sys. Each row says so, the line above the log names it, and the link
-// opens the Devices tab with that driver first and Roll back beside it.
+// opens the graphics card's page at that driver, with Roll back beside it.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -18,7 +18,7 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => { cleanup(); DemoClient.pace = pace; });
 
 describe("blue screens and their likely driver", () => {
-  it("names the driver on each blue screen, says what it is, and links to Roll back on the Devices tab", async () => {
+  it("names the driver on each blue screen, says what it is, and links to Roll back on the card's page", async () => {
     location.hash = "events";
     render(<RigApp client={new DemoClient()} />);
     // Above the log: both dumps point at the same driver.
@@ -34,8 +34,8 @@ describe("blue screens and their likely driver", () => {
     expect(cause.getByText("NVIDIA, version 32.0.15.6590")).toBeTruthy();
     expect(cause.getByText("In 2 of 2 crash dumps")).toBeTruthy();
     expect(cause.getByText("From the crash dump Windows kept: the crash happened inside this driver.")).toBeTruthy();
-    fireEvent.click(cause.getByRole("button", { name: "See it on the Devices tab" }));
-    await waitFor(() => expect(location.hash).toBe("#devices"));
+    fireEvent.click(cause.getByRole("button", { name: "See the driver" }));
+    await waitFor(() => expect(location.hash).toBe("#pc/gpu"));
     const gpu = within(await screen.findByRole("region", { name: "NVIDIA GeForce RTX 4070 SUPER driver" }, { timeout: 4000 }));
     expect(await gpu.findByText("Both blue screen crash dumps point at nvlddmkm.sys, this driver", {}, { timeout: 4000 })).toBeTruthy();
     expect(gpu.getByRole("button", { name: "Roll back to 560.94…" }).className).toBe("btn primary sm");
