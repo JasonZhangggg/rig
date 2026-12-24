@@ -65,20 +65,22 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
         <PartSheet id="ssd" part={part} sheet="ssd" what={def.what} unit={unit} units={units}>
           <div className="dv">
             {list}
+            {room}
             <div className="dv-one ps-stack"><DriveCards d={d} now={now.get(index)} warm={warm(now.get(index))} care={careTrouble(d, care && readValue(care))} /></div>
-            <div className="dv-rest ps-stack">{upkeep}{room}<SlotLink map={lanes} /><DriveLayout /></div>
+            <div className="dv-rest ps-stack">{upkeep}<SlotLink map={lanes} /><DriveLayout /></div>
           </div>
         </PartSheet>
       ) : (
         <div className="dv">
           {list}
+          {room}
           {d && !d.blank && (
             <section className="dv-one ps-card" aria-label={d.model}>
               <div className="ps-h"><h2>{d.model}</h2><span>{kindOf(d, now.get(index))}</span></div>
               <DriveDetail d={d} now={now.get(index)} warm={warm(now.get(index))} care={null} />
             </section>
           )}
-          <div className="dv-rest ps-stack">{upkeep}{room}</div>
+          <div className="dv-rest ps-stack">{upkeep}</div>
         </div>
       )}
       {care && <ReadFailed read={care} what="how Windows looks after the drives" />}
@@ -134,7 +136,7 @@ function Room({ drives, move, work, onOpen }: { drives: DriveMap[]; move: Return
   const names = some.map(lettersOf), last = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
   const title = !some.length ? "Make room" : `${last} ${some.length > 1 ? "are" : "is"} ${tight.length ? "nearly full" : "getting full"}${some.length === 1 ? `: ${spaceText(freeOf(some[0]))} left` : ""}`;
   return (
-    <section className="ps-card" aria-labelledby="st-room-h">
+    <section className={`ps-card dv-room${some.length ? " is-full" : ""}`} aria-labelledby="st-room-h">
       <div className="ps-h"><h2 id="st-room-h">{title}</h2></div>
       <ul className="dv-ways" aria-label="Ways to make room">
         <Way title="Clear leftovers" {...clear} work={work.clear} onOpen={() => onOpen("clear")} />

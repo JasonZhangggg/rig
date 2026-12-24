@@ -119,7 +119,7 @@ describe("Setting up a new drive", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("group", { name: /new drive, not set up yet/ })).toBeNull());
     const line = (await linesOf("Drives")).find((b) => /990 EVO Plus/.test(b.textContent!))!;
-    expect(line.textContent).toMatch(/^E: Samsung 990 EVO Plus 1 TB.*Games · M\.2 NVMe SSD.*931 GB free/);
+    expect(line.textContent).toMatch(/^E: Samsung 990 EVO Plus 1 TB.*Games, 931 GB free/);
     expect(screen.queryByText(/a new drive to set up/)).toBeNull();
   }, 20_000);
 

@@ -97,6 +97,7 @@ describe("The 3D view beside a list", () => {
     });
     try {
       await openPart(/^Motherboard/);
+      fireEvent.click(screen.getByRole("tab", { name: "Slots" }));
       const view = screen.getByRole("region", { name: "3D view" });
       const before = view.style.height;
       expect(parseInt(before)).toBeGreaterThan(420);
@@ -109,17 +110,18 @@ describe("The 3D view beside a list", () => {
 });
 
 describe("Storage", () => {
-  it("shows the drives beside them in 3D, then the ways to make room, with nothing that sticks as the page scrolls", async () => {
+  it("shows the drives with the ways to make room under them, and all of the picked one beside", async () => {
     await openPart(/Storage/);
-    expect(screen.getByRole("region", { name: "3D view" }).parentElement!.contains(await screen.findByRole("list", { name: "Drives" }))).toBe(true);
+    await screen.findByRole("list", { name: "Drives" });
+    expect(screen.getByRole("heading", { level: 2, name: "Health record" })).toBeTruthy();
     expect(screen.getByText("2.6 TB free of 5.5 TB, both drives healthy")).toBeTruthy();
-    expect(within(screen.getByRole("list", { name: "Ways to make room" })).getAllByRole("button").map((b) => b.querySelector(".st-name")!.textContent)).toEqual(["Clear leftovers", "Move things to D:", "Find big files"]);
+    expect(within(screen.getByRole("list", { name: "Ways to make room" })).getAllByRole("button").map((b) => b.querySelector("b")!.textContent)).toEqual(["Clear leftovers", "Move things to D:", "Find big files"]);
     expect(document.querySelector(".part-split")).toBeNull();
   });
 
   it("keeps the manual and upgrade as tabs, and drops the Specs tab whose rows the drives already show", async () => {
     await openPart(/Storage/);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Drives", "Manual", "Upgrade"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Drives", "Sensors", "Manual", "Upgrade"]);
   });
 });
 

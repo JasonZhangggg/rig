@@ -15,7 +15,7 @@ export function BoardSheet(props: SheetProps) {
   const windows = useWindowsName();
   return (
     <PartSheet {...props}>
-      <div className="ps-grid">
+      <div className="ps-grid bs">
         <div className="s8 ps-stack">
           <Lanes />
           <div className="dv-pairs">
@@ -46,7 +46,7 @@ function Everything() {
 function Lanes() {
   const map = useLanes();
   return (
-    <SheetCard title="Where everything plugs in" of={LANES} drawn={LANES} note="Now, and what the slot can do">
+    <SheetCard title="Where everything plugs in" of={LANES} drawn={LANES} note="Now, and the slot's best">
       {map && <LaneMap groups={map} facts={LANES.join(" ")} />}
     </SheetCard>
   );

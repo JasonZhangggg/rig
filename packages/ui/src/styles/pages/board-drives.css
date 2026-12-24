@@ -29,7 +29,8 @@
   .lm-h span { text-align: left; }
 }
 
-.ps-grid > .s4.ps-stack { align-content: start; }
+/* Narrower, what the board is comes right after its map, before its sensors. */
+@container page (max-width: 789px) { .bs > .s8 { display: contents; } .bs > .s8 > * { grid-column: 1 / -1; } .bs > .s4 { order: 1; } .bs .dv-pairs { order: 2; } }
 @container page (max-width: 789px) { .ps-grid > .s4.ps-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 @container page (max-width: 560px) { .ps-grid > .s4.ps-stack { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) { .ps-grid > .s4.ps-stack { grid-template-columns: minmax(0, 1fr); } }
@@ -84,8 +85,8 @@
 }
 
 /* ---------- Storage: the list and what's under it, beside all of the picked drive ---------- */
-.dv { display: grid; grid-template: "pick one" auto "rest one" 1fr / minmax(0, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
-.dv > .dvl { grid-area: pick; } .dv > .dv-one { grid-area: one; } .dv > .dv-rest { grid-area: rest; }
+.dv { display: grid; grid-template: "pick one" auto "room one" auto "rest one" 1fr / minmax(0, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.dv > .dvl { grid-area: pick; } .dv > .dv-room { grid-area: room; } .dv > .dv-one { grid-area: one; } .dv > .dv-rest { grid-area: rest; }
 .dv-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .ps-doors.is-one { grid-template-columns: minmax(0, 1fr); }
 .ps-door > .st-chev { position: static; width: 14px; height: 14px; translate: none; }
@@ -102,7 +103,9 @@
 .ds-figs .is-look b { color: var(--look-text); }
 .dv .st-trouble { margin: 4px 0 12px; } .dv .bu-checks { margin: 4px 0 12px; }
 @container page (max-width: 789px) {
-  .dv { grid-template: "pick" "one" "rest" / minmax(0, 1fr); }
+  /* Room comes before the picked drive's figures only while a drive is filling up. */
+  .dv { grid-template: "pick" "one" "room" "rest" / minmax(0, 1fr); }
+  .dv:has(> .dv-room.is-full) { grid-template: "pick" "room" "one" "rest" / minmax(0, 1fr); }
   .dvl-drives { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   .dv > .dv-rest { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }

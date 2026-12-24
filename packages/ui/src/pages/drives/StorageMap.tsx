@@ -21,6 +21,9 @@ export const driveDetail = (d: DriveMap, i: number) => `drive:${d.disk ?? `at-${
 /** "C:", or "D:, E:" for a drive with two. Empty for one Windows gave no letter. */
 export const lettersOf = (d: DriveMap) => d.volumes.map((v) => v.match(/^[A-Z]:/i)?.[0].toUpperCase()).filter(Boolean).join(", ");
 
+/** What the person or Windows named them: "Windows", "Data". */
+export const labelsOf = (d: DriveMap) => d.volumes.map((v) => v.replace(/^[A-Z]:\s*/i, "")).filter(Boolean).join(", ");
+
 /** How it connects, and with `now` where it sits: "M.2 NVMe SSD, slot M2_1". */
 export function kindOf(d: DriveMap, now?: DriveNow): string {
   if (d.external) return `USB ${d.media === "hdd" ? "hard drive" : d.media === "unknown" ? "drive" : "SSD"}`;

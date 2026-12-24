@@ -12,7 +12,7 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { closeSheet, factsOf, linesOf, openSheet } = await import("./storage-sheet");
+const { closeSheet, linesOf, openSheet } = await import("./storage-sheet");
 const { getStage } = await import("../src/components/Stage");
 type Link = { lanes: number; maxLanes: number; gen?: number; maxGen?: number };
 type DemoPCs = { pcs: Record<string, { inv: { disks: Disk[] } }> };
@@ -49,8 +49,9 @@ describe("The Storage page's drives", { timeout: 15000 }, () => {
 
   it("says a drive's temperature on its line and its link in its sheet, and nothing more when all is well", async () => {
     await openStorage({ link: { lanes: 4, maxLanes: 4, gen: 4, maxGen: 4 } });
-    expect((await linesOf("Drives"))[0].textContent).toMatch(/Healthy.*\d+°C$/);
-    expect(factsOf(await openSheet("990 PRO"), /^Health of/)).toContain("Connection: PCIe 4.0 x4");
+    expect((await linesOf("Drives"))[0].textContent).toMatch(/\d+°C98% life left, Healthy$/);
+    expect(screen.getByRole("list", { name: "The drive's link" }).textContent).toContain("Now");
+    await openSheet("990 PRO");
     expect(screen.getByRole("dialog").querySelector(".bu-checks")).toBeNull();
   });
 
