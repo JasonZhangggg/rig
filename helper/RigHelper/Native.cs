@@ -283,7 +283,12 @@ static partial class Native
         public Signal? signal { get; init; }
     }
     /// Pixels a second, lines and frames a second, and the whole frame with its pauses.
-    public record Signal(double PixelHz, double LineHz, double FrameHz, int Width, int Height, int TotalWidth, int TotalHeight);
+    public record Signal(double PixelHz, double LineHz, double FrameHz, int Width, int Height, int TotalWidth, int TotalHeight)
+    {
+        /// Null for a figure a driver leaves open, as virtual screens' do: all ones (D3DKMDT_FREQUENCY_NOTSPECIFIED), here 1 frame a second.
+        public static Signal? Of(ulong pixels, uint lines, uint linesPer, uint frames, uint framesPer, int width, int height, int totalWidth, int totalHeight) =>
+            pixels is > 0 and not uint.MaxValue && linesPer is > 0 and not uint.MaxValue && framesPer is > 0 and not uint.MaxValue ? new(pixels, (double)lines / linesPer, (double)frames / framesPer, width, height, totalWidth, totalHeight) : null;
+    }
 
     public static List<Screen> Screens()
     {
@@ -301,8 +306,8 @@ static partial class Native
             string name = string.IsNullOrWhiteSpace(tgt.friendlyName) ? (paths[i].tech == 0x80000000 ? "Built-in screen" : "Screen") : tgt.friendlyName;
             var ad = new ADAPTER_NAME { header = new HEADER { type = GET_ADAPTER_NAME, size = (uint)Marshal.SizeOf<ADAPTER_NAME>(), adapter = paths[i].tgtAdapter }, adapterDevicePath = "" };
             string adapter = DisplayConfigGetDeviceInfo(ref ad) == 0 ? ad.adapterDevicePath : "";
-            Signal? signal = paths[i].tgtModeIdx < nm && modes[paths[i].tgtModeIdx] is { infoType: 2, hDen: > 0, vDen: > 0, pixelRate: > 0 } m
-                ? new(m.pixelRate, (double)m.hNum / m.hDen, (double)m.vNum / m.vDen, (int)m.activeX, (int)m.activeY, (int)m.totalX, (int)m.totalY) : null;
+            Signal? signal = paths[i].tgtModeIdx < nm && modes[paths[i].tgtModeIdx] is { infoType: 2 } m
+                ? Signal.Of(m.pixelRate, m.hNum, m.hDen, m.vNum, m.vDen, (int)m.activeX, (int)m.activeY, (int)m.totalX, (int)m.totalY) : null;
             list.Add(new Screen(name, src.gdiName, paths[i].tech, adapter) { device = tgt.devicePath ?? "", rotation = paths[i].rotation, signal = signal });
         }
         return list;

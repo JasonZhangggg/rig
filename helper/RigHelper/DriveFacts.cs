@@ -56,7 +56,7 @@ public static class DriveFacts
         static string Of(double n, double step) { string[] u = ["bytes", "KB", "MB", "GB", "TB"]; int i = 0; while (n >= step && i < 4) { n /= step; i++; } return FormattableString.Invariant($"{n:0.#} {u[i]}"); }
         return $"{Of(bytes, 1000)} ({Of(bytes, 1024)} in Windows)";
     }
-    static string Binary(double bytes) => bytes >= 1 << 30 ? FormattableString.Invariant($"{bytes / (1 << 30):0.#} GB") : FormattableString.Invariant($"{bytes / (1 << 20):0.#} MB");
+    static string Binary(double bytes) => bytes >= 1 << 30 ? FormattableString.Invariant($"{bytes / (1 << 30):0.#} GB") : bytes >= 1 << 20 ? FormattableString.Invariant($"{bytes / (1 << 20):0.#} MB") : FormattableString.Invariant($"{bytes / 1024:0.#} KB");
     static string Minutes(double m) => m <= 0 ? "None" : m < 120 ? $"{m:0} minutes" : $"{Math.Round(m / 60):N0} hours";
     static string Pcie(int gen, int lanes) => $"PCIe {gen}.0 x{lanes}";
 
@@ -240,6 +240,7 @@ public static class DriveFacts
         // A second drive whose reserved piece starts at the first free place on a GPT disk, sector 34, and the person's right on a megabyte.
         var second = new DriveAnswers { Bus = 11, Logical = 512, Physical = 4096, Style = "GPT", Parts = [(1, "Reserved by Windows", null, 17_408, 16_759_808), (2, "Data", null, 16 << 20, 499L << 30)] };
         if (Of(Sheet(sata with { Said = second }), "ssd.aligned") != "true") yield return "a drive Windows set up itself is called misaligned";
+        if (Binary(17_408) != "17 KB" || Binary(1 << 20) != "1 MB") yield return $"a partition 17 KB into the drive starts at {Binary(17_408)}";
         if (Size(500_107_862_016) != "500.1 GB (465.8 GB in Windows)") yield return $"500 GB reads as {Size(500_107_862_016)}";
     }
 }

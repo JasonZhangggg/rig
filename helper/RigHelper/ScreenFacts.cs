@@ -197,6 +197,9 @@ public static class ScreenFacts
     public static IEnumerable<string> SelfChecks()
     {
         if (InstanceOf(@"\\?\DISPLAY#GSM5BBF#5&2f1a3b4c&0&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}") != @"DISPLAY\GSM5BBF\5&2f1a3b4c&0&UID4352" || InstanceOf(@"\\?\ROOT#x") != null || InstanceOf(@"\\?\DISPLAY#..\..\x#1#") != null) yield return "a screen's device path was read wrong";
+        // LG's 165 Hz mode, and a virtual machine's screen, whose driver fills every figure it has none for with ones.
+        if (Native.Signal.Of(645_000_000, 244_318, 1, 164_958, 1000, 2560, 1440, 2640, 1481) is not { PixelHz: 645e6, FrameHz: 164.958 }) yield return "a screen's signal reads wrong";
+        if (Native.Signal.Of(uint.MaxValue, uint.MaxValue, uint.MaxValue, uint.MaxValue, uint.MaxValue, 1024, 768, 1024, 768) is { } made) yield return $"a screen with no signal of its own runs at {made.FrameHz} Hz and {made.PixelHz / 1e6} MHz";
         foreach (var problem in EdidVectors.Checks()) yield return problem;
     }
 }
