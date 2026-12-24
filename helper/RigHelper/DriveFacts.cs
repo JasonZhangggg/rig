@@ -9,7 +9,7 @@ namespace Rig.Helper;
 public static class DriveFacts
 {
     /// Everything known about one drive before its sheet is written.
-    public sealed record Drive(int? Number, string Model, long Size, string Media, bool External, bool Windows, IReadOnlyList<(char Letter, long From, string? System, string? Name)> Letters, DriveAnswers Said, PciLink.Link? Link, string? Vendor, bool Admin, bool? TrimOn);
+    public sealed record Drive(int? Number, string Model, long Size, string Media, bool External, bool Windows, IReadOnlyList<(char Letter, long From, string? System, string? Name)> Letters, DriveAnswers Said, PciLink.Link? Link, string? Vendor, bool Admin, bool? TrimOn, string? Place = null);
 
     /// The last sheet of each hard drive, for when it rests: nothing it counts has changed since.
     static readonly Dictionary<string, FactSheet> before = [];
@@ -30,7 +30,7 @@ public static class DriveFacts
             var own = letters.Where(l => l.Disk == d.Number).Select(l => Volume(l.Letter, l.From, said.Resting)).ToList();
             string? id = d.Number is int no ? pnp.GetValueOrDefault(no) : null;
             bool nvme = d.Media == "nvme" && !d.External && id != null;
-            var sheet = Sheet(new(d.Number, d.Model, d.Size, d.Media, d.External, own.Any(l => l.Letter == system), own, said, nvme ? PciLink.OfDisk(id!) : null, nvme ? PciLink.VendorOfDisk(id!) : null, admin, trim));
+            var sheet = Sheet(new(d.Number, d.Model, d.Size, d.Media, d.External, own.Any(l => l.Letter == system), own, said, nvme ? PciLink.OfDisk(id!) : null, nvme ? PciLink.VendorOfDisk(id!) : null, admin, trim, id != null && !d.External ? PciLink.PlaceOfDisk(id) : null));
             if (!said.Resting) before[key] = sheet;
             yield return sheet;
         }
@@ -124,6 +124,7 @@ public static class DriveFacts
             if (d.Link is { maxGen: int mg } most) u.Put("ssd.linkMax", Pcie(mg, most.maxLanes)); else u.Why("ssd.linkMax", No.Unsupported, bridge);
         }
         else { T("ssd.linkNow", ata?.SpeedNow is string now ? $"SATA {now}" : null); T("ssd.linkMax", ata?.SpeedMax is string most ? $"SATA {most}" : null); }
+        u.Put("ssd.address", d.Place, No.Unsupported).Why("ssd.address", No.Unsupported, d.External ? "It's on a USB cable" : "Windows doesn't say how this drive is linked");
         T("ssd.standard", nvme?.Version is string v ? $"NVMe {v}" : ata == null ? null : string.Join(", ", new[] { ata.Standard, ata.Transport }.Where(x => x != null)) is { Length: > 0 } st ? st : null, isNvme ? "Drives from before NVMe 1.2 don't say" : null);
         int vendor = nvme?.Vendor ?? (d.Vendor != null ? Convert.ToInt32(d.Vendor, 16) : 0);
         // Intel's RST and VMD stand in front of the drive with Intel's own code, so only the drive's word counts for that one.
@@ -215,7 +216,7 @@ public static class DriveFacts
         var said = new DriveAnswers { Bus = 17, Bytes = 1_000_204_886_016, Logical = 512, Physical = 4096, Seeks = false, Trims = true, NvmeController = c, NvmeNamespace = n, NvmeHealth = h };
         DriveRead.Layout(layout, said);
         var link = new PciLink.Link(4, 4, 3, 4);
-        var nvme = new Drive(2, "Seagate FireCuda 520 SSD ZP1000GM30002", 1_000_204_886_016, "nvme", false, true, [('C', 117L << 20, "NTFS", "Windows")], said, link, "1bb1", true, true);
+        var nvme = new Drive(2, "Seagate FireCuda 520 SSD ZP1000GM30002", 1_000_204_886_016, "nvme", false, true, [('C', 117L << 20, "NTFS", "Windows")], said, link, "1bb1", true, true, "2:0:0");
         var sata = new Drive(0, "CT500MX500SSD1", 500_107_862_016, "ssd", false, false, [('D', 1 << 20, "NTFS", null)], new DriveAnswers { Bus = 11, Bytes = 500_107_862_016, Logical = 512, Physical = 4096, Seeks = false, Trims = true, Ata = id, AtaSmart = smart, AtaLimits = limits, SelfCheck = true }, null, null, true, true);
         var hdd = sata with { Model = "ST4000DM004-2U9104", Media = "hdd", Said = new DriveAnswers { Resting = true } };
         var usb = sata with { Model = "WD Elements 25A3", Media = "unknown", External = true, Said = new DriveAnswers { Bus = 7, Bytes = 4_000_787_030_016, Logical = 512, Physical = 4096, Seeks = true } };
@@ -229,7 +230,7 @@ public static class DriveFacts
         }
         var checks = new (Drive Drive, string Field, string Want)[]
         {
-            (nvme, "ssd.linkNow", "\"PCIe 3.0 x4\""), (nvme, "ssd.linkMax", "\"PCIe 4.0 x4\""), (nvme, "ssd.standard", "\"NVMe 1.3\""), (nvme, "ssd.life", "97"), (nvme, "ssd.written", "9800000000000"), (nvme, "ssd.controller", "\"Seagate (1BB1)\""), (nvme, "ssd.style", "\"GPT\""), (nvme, "ssd.aligned", "true"), (nvme, "ssd.warnAt", "90"), (nvme, "ssd.hot", "\"None\""), (nvme, "ssd.selfCheck", "\"Passed\""),
+            (nvme, "ssd.linkNow", "\"PCIe 3.0 x4\""), (nvme, "ssd.linkMax", "\"PCIe 4.0 x4\""), (nvme, "ssd.address", "\"2:0:0\""), (nvme, "ssd.standard", "\"NVMe 1.3\""), (nvme, "ssd.life", "97"), (nvme, "ssd.written", "9800000000000"), (nvme, "ssd.controller", "\"Seagate (1BB1)\""), (nvme, "ssd.style", "\"GPT\""), (nvme, "ssd.aligned", "true"), (nvme, "ssd.warnAt", "90"), (nvme, "ssd.hot", "\"None\""), (nvme, "ssd.selfCheck", "\"Passed\""),
             (sata, "ssd.linkNow", "\"SATA 6 Gb/s\""), (sata, "ssd.standard", "\"ACS-4, SATA 3.3\""), (sata, "ssd.kind", "\"SATA SSD\""), (sata, "ssd.form", "\"2.5 inch\""), (sata, "ssd.writeCache", "\"On\""),
         };
         foreach (var (d, f, want) in checks) if (Of(Sheet(d), f) is var got && got != want) yield return $"{d.Model}: {f} is {got}, not {want}";

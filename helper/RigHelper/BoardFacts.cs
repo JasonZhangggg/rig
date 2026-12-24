@@ -25,7 +25,7 @@ public static class BoardFacts
         var board = bios?.First(2);
         string maker = board?.S(4) ?? "", model = board?.S(5) ?? "";
         var s = new FactSheet("motherboard", "board", $"{maker} {model}".Trim() is { Length: > 0 } n ? n : "Motherboard", main: true);
-        if (bios == null) s.WhyAll(FromSmBios, No.Failed, "Windows has no description of this board");
+        if (bios == null) { Direct(s, pci, []); s.WhyAll(FromSmBios, No.Failed, "Windows has no description of this board"); }
         else Smbios(s, bios, pci);
         BiosMode(s);
         Pci(s, pci);
@@ -38,7 +38,7 @@ public static class BoardFacts
     // ----- SMBIOS (DSP0134) -----
 
     static readonly string[] FromSmBios = ["motherboard.maker", "motherboard.model", "motherboard.version", "motherboard.socket", "motherboard.biosVersion", "motherboard.biosDate", "motherboard.biosMaker", "motherboard.biosSize",
-        "motherboard.agesa", "motherboard.me", "motherboard.slots", "motherboard.memSlots", "motherboard.memMax", "motherboard.memEcc", "motherboard.system", "motherboard.sku", "motherboard.family", "motherboard.case",
+        "motherboard.agesa", "motherboard.me", "motherboard.slots", "motherboard.direct", "motherboard.memSlots", "motherboard.memMax", "motherboard.memEcc", "motherboard.system", "motherboard.sku", "motherboard.family", "motherboard.case",
         "motherboard.smbios", "motherboard.biosSegment", "motherboard.uefi", "motherboard.onboard", "motherboard.connectors", "motherboard.serial", "motherboard.systemSerial", "motherboard.uuid"];
 
     /// Everything read from the board's own table. Public so the self-test can hand it one.
@@ -68,6 +68,7 @@ public static class BoardFacts
 
         var list = Slots(t, pci);
         if (list.Count > 0) s.Table("motherboard.slots", SlotCols, list); else s.Why("motherboard.slots", No.Unsupported, "The board lists no slots");
+        Direct(s, pci, list);
         var on = OnBoardRows(t, pci);
         if (on.Count > 0) s.Table("motherboard.onboard", ["Name", "Kind", "On", "Device"], on); else s.Why("motherboard.onboard", No.Unsupported, "The board lists none");
         var plugs = Connectors(t);
@@ -118,7 +119,7 @@ public static class BoardFacts
 
     // ----- Slots (type 9) -----
 
-    static readonly string[] SlotCols = ["Slot", "Kind", "Wired for", "In use", "What's in it", "Link now", "Link at most", "Address"];
+    static readonly string[] SlotCols = ["Slot", "Kind", "Wired for", "In use", "What's in it", "Link now", "Link at most", "Slot at most", "Lanes from", "Address"];
 
     /// The slot's kind. From B8h on PCI Express counts up by generation, and each has five widths after a plain one.
     public static string? SlotKind(byte type)
@@ -138,10 +139,34 @@ public static class BoardFacts
     {
         // 0Fh and 10h: the bus, and the device and function in one byte. All ones for none.
         var place = x.B(0x0F) is byte bus && x.B(0x10) is byte df && !(bus == 0xFF && df == 0xFF) ? (bus, slot: df >> 3, function: df & 7) : ((byte bus, int slot, int function)?)null;
-        var card = place is var (b, d, f) && x.W(0x0D) is 0 or null ? PciTree.InSlot(pci, b, d, f) : null;
+        var here = place is var (b, d, f) && x.W(0x0D) is 0 or null ? pci.FirstOrDefault(p => (p.Segment, p.Bus, p.Slot, p.Function) == (0, b, d, f)) : null;
+        var card = here == null ? null : PciTree.InSlot(pci, here.Bus, here.Slot, here.Function);
+        // An empty slot's address is its port's, when the board gives one.
+        var port = card != null ? PciTree.Port(pci, card) : here is { Type: 8 or 10 } ? here : null;
         string? use = x.B(7) switch { 3 => "No", 4 => "Yes", 5 => "Can't be used", _ => null };
-        return new object?[] { x.S(4) ?? "Slot", x.B(5) is byte k ? SlotKind(k) : null, SlotWidth(x.B(6)), card != null ? "Yes" : use, card?.Name, PciTree.Link(card?.Lanes, card?.Gen), PciTree.Link(card?.MaxLanes, card?.MaxGen), place is var (b2, d2, f2) ? $"{b2}:{d2}:{f2}" : null };
+        return (object?[])[x.S(4) ?? "Slot", x.B(5) is byte k ? SlotKind(k) : null, SlotWidth(x.B(6)), card != null ? "Yes" : use, card?.Name, .. Links(pci, card, port), (card ?? port) is { } at ? PciTree.From(pci, at) : null, (card ?? here)?.Address ?? (place is var (b2, d2, f2) ? $"{b2}:{d2}:{f2}" : null)];
     }).ToList();
+
+    /// A device's link now, the most it can do, and the most its slot can.
+    static object?[] Links(IReadOnlyList<PciTree.Device> pci, PciTree.Device? d, PciTree.Device? port)
+    {
+        var edge = d == null ? null : PciTree.Edge(pci, d);
+        return [PciTree.Link(edge?.Lanes, edge?.Gen), PciTree.Link(edge?.MaxLanes, edge?.MaxGen), PciTree.Link(port?.MaxLanes, port?.MaxGen)];
+    }
+
+    static readonly string[] DirectCols = ["What it is", "Kind", "Link now", "Link at most", "Slot at most", "Lanes from", "Address"];
+
+    /// What else has PCI Express lanes, or is a drive controller: many boards list no M.2 slot, and chips on the board have none.
+    static void Direct(FactSheet s, IReadOnlyList<PciTree.Device> pci, List<object?[]> slots)
+    {
+        var listed = slots.Select(r => r[^1] as string).ToHashSet();
+        // A card's second function (its sound) is the same card. USB inside the processor or chipset has no lanes to speak of.
+        bool Shown(PciTree.Device d) => d.Class switch { 1 => true, 2 or 3 => d.Lanes != null, 4 => d.Subclass != 3 && d.Lanes != null, 0xC => d.Subclass == 3 && d.Lanes != null && d.Vendor is not ("8086" or "1022"), _ => false }
+            && (d.Class == 1 || d.Type is 2 or 3 && !PciTree.Inside(pci, d));
+        var rows = pci.Where(Shown).GroupBy(d => (d.Segment, d.Bus, d.Slot)).Select(g => g.First()).Where(d => !listed.Contains(d.Address)).Take(40)
+            .Select(d => (object?[])[d.Name, PciTree.ClassName(d.Class, d.Subclass), .. d.Type is 2 or 3 && !PciTree.Inside(pci, d) ? Links(pci, d, PciTree.Port(pci, d)) : [null, null, null], PciTree.From(pci, d), d.Address]).ToList();
+        if (rows.Count > 0) s.Table("motherboard.direct", DirectCols, rows); else s.Why("motherboard.direct", No.Unsupported, "Nothing else that Windows shows");
+    }
 
     // ----- On-board devices (types 41 and 10) and connectors (type 8) -----
 
@@ -241,7 +266,7 @@ public static class BoardFacts
 
     static void Pci(FactSheet s, IReadOnlyList<PciTree.Device> all)
     {
-        string[] mine = ["motherboard.pci", "motherboard.pcie", "motherboard.chipset", "motherboard.chipsetId", "motherboard.hostBridge", "motherboard.hostBridgeId", "motherboard.gpuLink", "motherboard.gpuLinkMax"];
+        string[] mine = ["motherboard.pci", "motherboard.pcie", "motherboard.chipset", "motherboard.chipsetId", "motherboard.hostBridge", "motherboard.hostBridgeId", "motherboard.gpuLink", "motherboard.gpuLinkMax", "motherboard.chipsetLink"];
         if (all.Count == 0) { s.WhyAll(mine, No.Unsupported, "Windows sees no PCI devices here, as in most virtual machines"); return; }
 
         var uses = Try(Resources) ?? [];
@@ -264,9 +289,14 @@ public static class BoardFacts
         s.Put("motherboard.hostBridge", host == null || Generic(host.Name) ? null : host.Name, No.Unsupported).Why("motherboard.hostBridge", No.Unsupported, host == null ? "Windows shows none" : $"One Rig doesn't know yet ({host.Pair})");
 
         // The card in a slot, not a chip in the processor, which has no link of its own.
-        var card = all.Where(d => d.Class == 3 && d.Lanes != null && d.Type is 2 or 3).OrderByDescending(d => d.MaxLanes).FirstOrDefault();
+        var card = all.Where(d => d.Class == 3 && d.Lanes != null && d.Type is 2 or 3 && !PciTree.Inside(all, d)).OrderByDescending(d => d.MaxLanes).FirstOrDefault();
+        if (card != null) card = PciTree.Edge(all, card);
         s.Put("motherboard.gpuLink", card == null ? null : PciTree.Link(card.Lanes, card.Gen), No.Unsupported).Why("motherboard.gpuLink", No.Unsupported, "No graphics card on PCI Express");
-        s.Put("motherboard.gpuLinkMax", card == null ? null : PciTree.Link(card.MaxLanes, card.MaxGen), No.Unsupported).Why("motherboard.gpuLinkMax", No.Unsupported, "No graphics card on PCI Express");
+        s.Put("motherboard.gpuLinkMax", card == null ? null : PciTree.Both(card, PciTree.Port(all, card)), No.Unsupported).Why("motherboard.gpuLinkMax", No.Unsupported, "No graphics card on PCI Express");
+
+        // AMD's chipset is a switch on PCI Express, so its own link shows. Intel's (DMI) doesn't.
+        var up = all.FirstOrDefault(d => d is { Vendor: "1022", Type: 9 } && PciTree.From(all, d) == "Chipset");
+        s.Put("motherboard.chipsetLink", up == null ? null : PciTree.Link(up.Lanes, up.Gen), No.Unsupported).Why("motherboard.chipsetLink", No.Unsupported, lpc?.Vendor == "8086" ? "Windows doesn't show Intel's (DMI)" : "Windows shows none");
     }
 
     static bool Generic(string name) => Regex.IsMatch(name, @"^(PCI standard|Standard|Unknown|PCI Express|Base System|PCI Device)", RegexOptions.IgnoreCase);
@@ -373,15 +403,17 @@ public static class BoardFacts
             SmBios.Build(127, 99, []));
         var s = new FactSheet("motherboard", "board", "Sample");
         var t = SmBios.Parse(raw)!;
-        PciTree.Device Card(uint node, int bus, int slot, int fn, uint cls, uint sub, string name, uint parent) => new(node, "", "10DE", "2484", "", "", 0, bus, slot, fn, name, cls, sub, 0, cls == 3 ? 2u : 8u, 16, 16, 1, cls == 3 ? 4 : 3, null, null, null, null, null, null, parent);
-        PciTree.Device[] pci = [Card(1, 0, 1, 0, 6, 4, "PCI Express Root Port", 9), Card(2, 1, 0, 0, 3, 0, "NVIDIA GeForce RTX 3070", 1), Card(3, 0, 0x1F, 6, 2, 0, "Intel(R) Ethernet Connection (2) I219-V", 9)];
+        PciTree.Device Card(uint node, string ids, int bus, int slot, int fn, uint cls, uint sub, string name, int? lanes, int most, uint parent) => new(node, "", ids[..4], ids[5..], "", "", 0, bus, slot, fn, name, cls, sub, 0, lanes == null ? 4u : cls == 6 ? 8u : 2u, lanes, lanes, lanes == null ? null : 1, lanes == null ? null : most, null, null, null, null, null, null, parent);
+        PciTree.Device[] pci = [Card(1, "8086:1901", 0, 1, 0, 6, 4, "PCI Express Root Port", 16, 3, 9), Card(2, "10DE:2484", 1, 0, 0, 3, 0, "NVIDIA GeForce RTX 3070", 16, 4, 1), Card(6, "10DE:228B", 1, 0, 1, 4, 3, "High Definition Audio", 16, 4, 1), Card(3, "8086:15B8", 0, 0x1F, 6, 2, 0, "Intel(R) Ethernet Connection (2) I219-V", null, 0, 9),
+            Card(4, "8086:A298", 0, 0x1C, 0, 6, 4, "PCI Express Root Port", 4, 3, 9), Card(5, "1BB1:5012", 2, 0, 0, 1, 8, "Seagate NVMe", 4, 4, 4), Card(7, "8086:A282", 0, 0x17, 0, 1, 6, "SATA AHCI Controller", null, 0, 9)];
         Smbios(s, t, pci);
         string Say(string f) => s.Facts.TryGetValue(f, out var v) ? v.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) : "nothing";
         var want = new (string field, string value)[]
         {
             ("model", "\"Z370-A PRO (MS-7B48)\""), ("socket", "\"LGA1151\""), ("biosVersion", "\"2.D0\""), ("biosDate", "\"2024-08-09\""), ("biosSize", "16"), ("biosSegment", "\"F000\""), ("uefi", "true"),
             ("memSlots", "\"4, 1 in use\""), ("memMax", "64"), ("memEcc", "\"None\""), ("case", "\"Desktop\""), ("smbios", "\"3.2\""), ("me", "\"11.8.93.4452 (Consumer SKU)\""), ("uuid", "\"00112233-4455-6677-8899-AABBCCDDEEFF\""),
-            ("slots", """{"cols":["Slot","Kind","Wired for","In use","What's in it","Link now","Link at most","Address"],"rows":[["PCI_E1","PCIe 3.0 x16","x16","Yes","NVIDIA GeForce RTX 3070","x16 PCIe 1.0 (2.5 GT/s)","x16 PCIe 4.0 (16.0 GT/s)","0:1:0"],["PCI_E2","PCIe 3.0 x1","x1","No",null,null,null,null]]}"""),
+            ("slots", """{"cols":["Slot","Kind","Wired for","In use","What's in it","Link now","Link at most","Slot at most","Lanes from","Address"],"rows":[["PCI_E1","PCIe 3.0 x16","x16","Yes","NVIDIA GeForce RTX 3070","x16 PCIe 1.0 (2.5 GT/s)","x16 PCIe 4.0 (16.0 GT/s)","x16 PCIe 3.0 (8.0 GT/s)","Processor","1:0:0"],["PCI_E2","PCIe 3.0 x1","x1","No",null,null,null,null,null,null]]}"""),
+            ("direct", """{"cols":["What it is","Kind","Link now","Link at most","Slot at most","Lanes from","Address"],"rows":[["Seagate NVMe","NVMe","x4 PCIe 1.0 (2.5 GT/s)","x4 PCIe 4.0 (16.0 GT/s)","x4 PCIe 3.0 (8.0 GT/s)","Chipset","2:0:0"],["SATA AHCI Controller","SATA",null,null,null,"Chipset","0:23:0"]]}"""),
             ("onboard", """{"cols":["Name","Kind","On","Device"],"rows":[["Onboard - Ethernet","Ethernet","Yes","Intel(R) Ethernet Connection (2) I219-V"]]}"""),
             ("systemSerial", """{"why":"unsupported","say":"The board doesn't say"}"""),
         };
