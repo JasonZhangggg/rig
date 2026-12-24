@@ -39,8 +39,15 @@ export const cpuTemp = (s: Snapshot | null) =>
 // the dedicated one (an NVIDIA RTX or a Radeon RX). LibreHardwareMonitor lists AMD's before NVIDIA's, so on a Ryzen
 // laptop the first "gpu" sensor is the built-in chip's. Every graphics reading is matched to its chip by name.
 
+/** Names already tidied. A PC has one or two chips, and every reading matches its graphics sensors by name several times. */
+const chipKeys = new Map<string, string>();
+
 /** A chip's name as Windows and LibreHardwareMonitor both write it, give or take the (R) and (TM) marks and the case. */
-const chipKey = (name: string) => name.toLowerCase().replace(/\((r|tm)\)|®|™/g, " ").replace(/\s+/g, " ").trim();
+function chipKey(name: string): string {
+  let key = chipKeys.get(name);
+  if (key === undefined) chipKeys.set(name, key = name.toLowerCase().replace(/\((r|tm)\)|®|™/g, " ").replace(/\s+/g, " ").trim());
+  return key;
+}
 
 /** The same graphics chip, though Windows says "AMD Radeon(TM) 780M Graphics" and the sensors "AMD Radeon 780M Graphics". */
 export const sameChip = (a: string, b: string) => chipKey(a) === chipKey(b);
