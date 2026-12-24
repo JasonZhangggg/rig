@@ -22,6 +22,8 @@ function wattsWhile(l: Facts, hw: SensorRef["hw"], name: RegExp, load: number): 
 }
 export const cardWatts = (l: Facts) => wattsWhile(l, "gpu", /^GPU (Package|Total|ASIC)$/, 90);
 export const processorWatts = (l: Facts) => wattsWhile(l, "cpu", /package/i, 90);
+/** The most the processor was seen drawing, whatever ran. */
+export const processorMost = (l: Facts) => wattsWhile(l, "cpu", /package/i, 0).reduce((n, w) => Math.max(n, w), 0);
 
 export type Heat = "cpu" | "gpu";
 export interface FanLine { name: string; card: boolean; cpu: boolean; pump: boolean; /** What its curve is read against. */ heat: Heat; /** Its duty clearly moves with the processor's heat and not the card's. */ onlyProcessor: boolean; samples: FanSample[] }

@@ -71,6 +71,11 @@ describe("the owner's PC", () => {
     expect(adviceLine(small)).toBe("careful Power supply: Supply 450 W -> 650 W or more | No shutdowns under load | none");
     expect(small.steps[0]).toBe("Until then, set the card's power limit to 175 W.");
   });
+  it("goes by what the processor was seen drawing when the board sets it no limit", () => {
+    const free = owner.map((u) => (u === i79700 ? with_(i79700, { "cpu.pl2": 4095 }) : u));
+    expect(shown(free, { psuWatts: 650 }).lines).toContain("right Power supply: 650 W, needs about 360 W");
+    expect(shown(free, { ...week({ ...hot, watts: { ...hot.watts, cpu: [80, 140] } }), psuWatts: 650 }).lines).toContain("right Power supply: 650 W, needs about 435 W");
+  });
   it("says to cool the drive near where Seagate says it slows down", () => {
     expect(shown(owner, { history: drive(79) }).lines).toContain("try Cool this drive: Week's hottest 79°C -> Under 76°C | Keeps its full speed | none");
   });

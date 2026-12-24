@@ -1,7 +1,7 @@
 // The power supply: big enough for the card and the processor at their limits, and for the card's short peaks. Watts say
 // nothing of a supply's age or quality, so nothing here calls one good.
 import { isVm } from "../gate";
-import { cardOf } from "../log";
+import { cardOf, processorMost } from "../log";
 import { cpuDraw, lowerLimit, powerNeed, REST_WATTS, supplyAsked } from "../watts";
 import { ORDER, type Advice, type Basis } from "../model";
 import { sources, type Rule, type RuleBook } from "../rule";
@@ -23,15 +23,17 @@ const pageOf = (card: string) => (isSort("nvidia", card) ? from.nvidia.url : AMD
 const room: Rule = {
   id: "psu.room",
   advise(l): Advice | null {
-    const card = cardOf(l), cpu = cpuDraw(l.units("cpu")[0]), have = l.input.psuWatts;
-    if (isVm(l) || l.input.pc.kind === "laptop" || !card || !cpu) return null;
+    const card = cardOf(l), limit = cpuDraw(l.units("cpu")[0]), have = l.input.psuWatts;
+    if (isVm(l) || l.input.pc.kind === "laptop" || !card || !limit) return null;
+    // A board that lifts the limit lets the processor go past its maker's figure, so what it was seen drawing counts then.
+    const cpu = limit.from === "limit" ? limit.watts : Math.max(limit.watts, Math.round(processorMost(l)));
     const base = { id: "psu.room", part: "psu" as const, title: "Power supply" }, asked = supplyAsked(card.name), now = l.number("gpu.limit.power", card);
     const who = isSort("nvidia", card.name) ? "NVIDIA" : "AMD";
     const maker: Basis[] = asked ? [{ kind: "maker", say: `${who} asks for ${asked} W with this card.`, url: pageOf(card.name) }] : [];
     if (!now && !asked) return null;
-    const need = now ? powerNeed(cpu.watts, now) : null;
+    const need = now ? powerNeed(cpu, now) : null;
     const sum: Basis[] = need ? [
-      { kind: "math", say: `Processor ${cpu.watts} + card ${now} + the rest ${REST_WATTS} = ${need.load} W.` },
+      { kind: "math", say: `Processor ${cpu} + card ${now} + the rest ${REST_WATTS} = ${need.load} W.` },
       { kind: "standard", say: `Intel's ATX guide: the card's short peaks need a ${need.peak} W supply.`, url: from.atx.url },
     ] : [];
     const [first, ...more] = [...maker, ...sum], basis: [Basis, ...Basis[]] = [first, ...more];
