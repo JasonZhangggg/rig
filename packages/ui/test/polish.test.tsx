@@ -66,7 +66,7 @@ describe("Greeting", () => {
     expect(within(health as HTMLElement).getByRole("link", { name: "See readings" }).getAttribute("href")).toBe("#logs");
     expect(health.querySelector("p")).toBeNull();
     // Each live temperature shows once, as now, in the 3D PC's part blocks: the part by part list waits in Add widget.
-    expect(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getAllByText(/^\d+°$/)).toHaveLength(4);
+    expect(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getAllByText(/^\d+°$/)).toHaveLength(3);
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
     // Storage has its summary: how full, and each drive by name.
     const storage = within(screen.getByRole("heading", { name: "Storage" }).closest("section")!);

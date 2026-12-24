@@ -189,7 +189,8 @@ const spec = (p: Part, k: string) => p.specs.find(([n]) => n === k)?.[1];
 
 /** The tabs a part has: its specs first (a laptop owner opens the battery for how long it lasts), then its sensors live, then what's its own. They sit in a row of their own under the head on every part, so they don't move from part to part. */
 function tabsFor(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"], ideas: number, main: boolean): [string, string][] {
-  if (!pc.parts?.[id]) return [["specs", "Specs"]];
+  // Graphics built into the processor, with no card: its sensors come with those of a second chip.
+  if (!pc.parts?.[id]) return [["specs", "Specs"], ...(id === "gpu" && pc.otherReadings?.length ? [["sensors", "Sensors"] as [string, string]] : [])];
   const up: [string, string][] = ideas ? [["upgrade", "Upgrade"]] : [];
   const tower = pc.kind === "tower";
   const specs: [string, string] = ["specs", "Specs"], manual: [string, string] = ["manual", "Manual"];
