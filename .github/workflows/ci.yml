@@ -15,12 +15,15 @@ permissions:
   contents: read
 
 jobs:
-  # What a pull request touches, so the checks skip what it can't break. Pushes to
-  # main and runs by hand check everything. A push to main also says whether it
+  # What a pull request touches, so the checks skip what it can't break. Runs by hand
+  # check everything. So does a push to main, except that the TypeScript checks are
+  # skipped when they already passed on the same files: merging an up-to-date pull
+  # request puts exactly what it tested on main. A push to main also says whether it
   # changed anything in the installer, which decides whether it makes a QA build.
   changes:
     runs-on: ubuntu-latest
     permissions:
+      checks: read
       contents: read
       pull-requests: read
     outputs:
@@ -37,8 +40,20 @@ jobs:
           AFTER: ${{ github.event.after }}
         run: |
           all() { printf 'ts=true\nrust=true\nhelper=true\n' >> "$GITHUB_OUTPUT"; }
+          # Whether the pushed commit's pull request ended on these same files with a green
+          # "check". Anything unexpected counts as no, and everything is checked.
+          tested() {
+            local head tree
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$AFTER/pulls" --jq '.[0].head.sha // empty') && [ -n "$head" ] || return 1
+            tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$AFTER" --jq .tree.sha) || return 1
+            [ "$tree" = "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)" ] || return 1
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?check_name=check&filter=latest" --jq '[.check_runs[] | .conclusion == "success"] | length > 0 and all')" = true ]
+          }
           if [ "$GITHUB_EVENT_NAME" = push ]; then
-            all
+            if tested; then
+              echo "The pull request's checks passed on these same files, so the TypeScript checks are skipped."
+              printf 'ts=false\nrust=true\nhelper=true\n' >> "$GITHUB_OUTPUT"
+            else all; fi
             # Docs and notes alone make no QA build. GitHub compares at most 300 files; more makes one.
             files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" --jq '.files[].filename' 2>/dev/null) || files=everything
             [ "$(wc -l <<< "$files")" -lt 300 ] || files=everything
