@@ -8,7 +8,10 @@ export const floors: Partial<Record<SheetPart, { fields: number; gaps: number }>
   windows: { fields: 18, gaps: 0 },
   ram: { fields: 133, gaps: 52 },
   ssd: { fields: 136, gaps: 2 },
-  fans: { fields: 11, gaps: 0 },
-  battery: { fields: 5, gaps: 0 },
-  psu: { fields: 5, gaps: 2 },
+  display: { fields: 33, gaps: 1 },
+  network: { fields: 11, gaps: 2 },
+  audio: { fields: 5, gaps: 0 },
+  battery: { fields: 12, gaps: 0 },
+  psu: { fields: 6, gaps: 2 },
+  fans: { fields: 12, gaps: 0 },
 };

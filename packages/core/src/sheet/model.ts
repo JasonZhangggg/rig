@@ -33,7 +33,7 @@ export interface UnitFacts {
 export interface PartFactsReply { reading: boolean; at: number; units: UnitFacts[] }
 
 /** How a value is written. Numbers come in the unit named here. */
-export type FactFormat = "text" | "count" | "mhz" | "mts" | "bytes" | "mb" | "gb" | "gbps" | "watts" | "volts" | "celsius" | "percent" | "nm" | "mm2" | "millions" | "ms" | "ns" | "hours" | "rpm" | "yesno" | "onoff" | "date" | "list" | "table";
+export type FactFormat = "text" | "count" | "hz" | "mhz" | "mts" | "bytes" | "mb" | "gb" | "gbps" | "watts" | "volts" | "celsius" | "percent" | "nm" | "mm2" | "millions" | "ms" | "ns" | "hours" | "rpm" | "yesno" | "onoff" | "date" | "list" | "table";
 
 /** pc: the helper reads it. list: the published figure for the model (partData.ts). sum: Rig works it out from other facts. Tried in order. */
 export type FactFrom = "pc" | "list" | "sum";

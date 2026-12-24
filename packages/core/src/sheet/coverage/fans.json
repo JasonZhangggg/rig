@@ -1,4 +1,5 @@
 [
+  {"tool": "MSI Afterburner", "where": "Monitoring and overlay", "field": "Fan curve and temperature target", "facts": ["gpu.limit.fan", "gpu.limit.temp"]},
   {"tool": "GPU-Z", "where": "Sensors tab (NVIDIA)", "field": "Fan Speed (%)", "readings": ["gpu.fan.duty"]},
   {"tool": "GPU-Z", "where": "Sensors tab (NVIDIA)", "field": "Fan Speed (RPM)", "readings": ["gpu.fan.rpm"]},
   {"tool": "GPU-Z", "where": "Sensors tab (NVIDIA)", "field": "Fan 2 and Fan 3 Speed (% and RPM, each fan)", "readings": ["gpu.fan.duty", "gpu.fan.rpm"]},

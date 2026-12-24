@@ -89,7 +89,9 @@ function Clocks() {
   const base = useFact("gpu.clock.base"), boost = useFact("gpu.clock.boost"), game = useFact("gpu.clock.game"), memory = useFact("gpu.clock.memory");
   const usual = ["gpu.clock.defaultBase", "gpu.clock.defaultBoost", "gpu.clock.defaultMemory"].map((id) => rows.get(id)).filter((r): r is SheetRow => typeof r?.value === "number");
   const over = useFact("gpu.clock.overclock").text;
-  const now = reads(readings, "clock", /^gpu core$|^gpu$|graphics/i), mem = reads(readings, "clock", /^gpu memory$/i);
+  const now = reads(readings, "clock", /^gpu core$|^gpu$|graphics/i), raw = reads(readings, "clock", /^gpu memory$/i);
+  // The helper counts it GPU-Z's way under a name of its own. An older one gives only the driver's count.
+  const mem = reads(readings, "clock", /^gpu memory clock$/i) ?? (raw === undefined ? undefined : memoryClockNow(unit, raw));
   const cell = (f: { num?: number }, fact: string): MiniCell | null => (f.num === undefined ? null : { text: count(f.num), fact });
   const live = (v: number | undefined): MiniCell | null => (v === undefined ? (noLive ? { text: noLive, quiet: true } : null) : { text: whole(v) });
   const nows = now !== undefined || mem !== undefined || !!noLive;
@@ -99,7 +101,7 @@ function Clocks() {
   });
   const table = [
     ...(base.num !== undefined || boost.num !== undefined || now !== undefined ? [row("gpu", "GPU", cell(base, "gpu.clock.base"), cell(game, "gpu.clock.game"), cell(boost, "gpu.clock.boost"), live(now))] : []),
-    ...(memory.num !== undefined || mem !== undefined ? [row("mem", "Memory", cell(memory, "gpu.clock.memory"), null, null, live(mem === undefined ? undefined : memoryClockNow(unit, mem)))] : []),
+    ...(memory.num !== undefined || mem !== undefined ? [row("mem", "Memory", cell(memory, "gpu.clock.memory"), null, null, live(mem))] : []),
   ];
   const same = !!over && /^None/.test(over), defaults = usual.map((r) => count(r.value as number));
   const list = defaults.length > 1 ? `${defaults.slice(0, -1).join(", ")} and ${defaults[defaults.length - 1]}` : defaults[0];

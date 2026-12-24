@@ -69,7 +69,7 @@ public static class Program
             problems.AddRange(StorageMode.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
             problems.AddRange(SmBios.SelfChecks());
-            foreach (var check in new[] { CpuId.SelfChecks(), CpuTopology.SelfChecks(), CpuMitigations.SelfChecks(), CpuPower.SelfChecks(), CpuFacts.SelfChecks(), PciTree.SelfChecks(), UsbTree.SelfChecks(), BoardFacts.SelfChecks(), WindowsFacts.SelfChecks() }) problems.AddRange(check);
+            foreach (var check in new[] { CpuId.SelfChecks(), CpuTopology.SelfChecks(), CpuMitigations.SelfChecks(), CpuPower.SelfChecks(), CpuFacts.SelfChecks(), PciTree.SelfChecks(), UsbTree.SelfChecks(), BoardFacts.SelfChecks(), WindowsFacts.SelfChecks(), ScreenFacts.SelfChecks(), BatteryFacts.SelfChecks(), NetFacts.SelfChecks(), SoundFacts.SelfChecks(), PsuFacts.SelfChecks(), FanFacts.SelfChecks() }) problems.AddRange(check);
             problems.AddRange(Spd.SelfChecks());
             problems.AddRange(RamFacts.SelfChecks());
             problems.AddRange(DriveData.SelfChecks());
