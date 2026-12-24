@@ -266,6 +266,8 @@ export class LocalClient implements RigClient {
   private units: UnitFacts[] | null = null;
   private unitsAt = -Infinity;
   private unitsReading = false;
+  /** A read was asked for while one was going on. Its answer may be from before the change, so another follows it. */
+  private unitsAgain = false;
   /** When the last reading came in, by this app's clock, and whether the screens were told that readings stopped. */
   private snapAt = 0;
   private saidPaused = false;
@@ -584,7 +586,8 @@ export class LocalClient implements RigClient {
    * what does move (a drive's counters, a battery's wear). The helper reads on its own thread, so this asks until it's done.
    */
   private async readUnits(again = false): Promise<void> {
-    if (!this.link.partFacts || this.unitsReading) return;
+    if (!this.link.partFacts) return;
+    if (this.unitsReading) { this.unitsAgain ||= again; return; }
     this.unitsReading = true;
     const began = performance.now();
     try {
@@ -605,7 +608,10 @@ export class LocalClient implements RigClient {
       // An older helper doesn't know the call; one that failed is asked again at the next turn.
       this.unitsAt = this.o.now();
       this.o.log("warn", `parts: couldn't read their facts: ${e instanceof Error ? e.message : String(e)}`);
-    } finally { this.unitsReading = false; }
+    } finally {
+      this.unitsReading = false;
+      if (this.unitsAgain) { this.unitsAgain = false; void this.readUnits(true); }
+    }
   }
 
   /** Hard drives' bad spots with how many are new, against one count a day kept on this PC. Without the store, the counts alone. */

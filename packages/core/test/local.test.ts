@@ -308,6 +308,32 @@ describe("LocalClient", () => {
     client.stop();
   });
 
+  it("reads the graphics card's facts once more when its driver changes while they're being read", async () => {
+    // An install takes the old driver out and puts the new one in, so Windows' drivers change twice, half a minute apart.
+    let mark = "old", asked = 0, reading = false, driver = "";
+    const { client, sim, advance } = setup({
+      snapshot: async () => ({ ...(await sim.snapshot()), graphics: mark }),
+      // As the helper does it: a read starts when there's none yet or one is asked for, and `again` during a read starts no other.
+      partFacts: async (again) => {
+        if (!reading && (!driver || again)) { asked++; driver = mark; reading = mark === "none"; }
+        return { reading, at: 1, units: [{ part: "gpu", id: "card", name: "NVIDIA GeForce RTX 3070", main: true, facts: { "gpu.driver.version": driver } }] };
+      },
+    });
+    await client.start();
+    const shown = async () => (await client.machines())[0].units?.[0].facts["gpu.driver.version"];
+    advance(2000); await client.tick();
+    await vi.waitFor(async () => expect(await shown()).toBe("old"));
+    mark = "none";
+    advance(2000); await client.tick();
+    await vi.waitFor(async () => expect(await shown()).toBe("none"));
+    mark = "new";
+    advance(60_000); await client.tick();
+    reading = false;
+    await vi.waitFor(async () => expect(await shown()).toBe("new"), 5000);
+    expect(asked).toBe(3);
+    client.stop();
+  }, 10_000);
+
   it("uploads to the account, and says what to do when no AI is chosen to chat with", async () => {
     const synced: MachineSync[] = [];
     const cloud = { signedIn: async () => true, sync: async (_id: string, p: MachineSync) => { synced.push(p); }, machines: async () => [], account: async () => null } as unknown as CloudClient;
