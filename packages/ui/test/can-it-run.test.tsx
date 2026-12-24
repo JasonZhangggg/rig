@@ -152,7 +152,7 @@ describe("can it run a game", () => {
 
   it("opens from Ctrl K with the game typed there", async () => {
     render(<RigApp client={new DemoClient()} />);
-    await screen.findByRole("button", { name: "Slow or loud? Check now" });
+    await screen.findByRole("button", { name: "What's wrong?" });
     fireEvent.keyDown(document, { key: "k", ctrlKey: true });
     fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "can it run cs2" } });
     fireEvent.click(screen.getByRole("button", { name: /Can Atlas run cs2\?/ }));

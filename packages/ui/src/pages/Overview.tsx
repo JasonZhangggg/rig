@@ -19,6 +19,7 @@ import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, 
 import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, type TileBox } from "./overview/widgets";
 import { focusSection } from "./settings/sections";
 import { HomeTitle } from "./overview/Readout";
+import { openGuides } from "../components/Guided";
 import { PickContext, type HomePick } from "./overview/PCStage";
 
 /** A temperatures tile narrower than this, in pixels, names its rows under the chart rather than beside it. */
@@ -103,7 +104,7 @@ function saidFor(w: Widget, patch: Partial<Widget>, ctx: Parameters<typeof sourc
 const ON_WEEK = new Set<string>(["pc", "week", "temps", "fans", "evenings", "games"]);
 
 export function Overview() {
-  const { pc, data, go, set } = useApp();
+  const { pc, data, go } = useApp();
   const look = useAppearance();
   const word = useMachineWord();
   const views = useHeroViews();
@@ -388,7 +389,7 @@ export function Overview() {
         <div className="f-head-tools" role="group" aria-label="Home">
           <button type="button" className="f-act" onClick={() => go("chat")}><Bubble /><span>Ask</span></button>
           <button type="button" id="f-customize" className="f-act f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><Sliders /><span>Customize</span></button>
-          <button type="button" className="f-act primary" aria-label="Slow or loud? Check now" title="Slow or loud? Check now" onClick={() => set({ slowLoud: true })}><Pulse /><span>Slow or loud?</span></button>
+          <button type="button" className="f-act primary" aria-haspopup="dialog" onClick={openGuides}><Pulse /><span>What's wrong?</span></button>
         </div>
       </header>
 

@@ -14,6 +14,7 @@ import { openManual } from "../manuals/viewerState";
 import { partOf } from "../pages/upgrades/PCUpgrades";
 import { FINDING, followLink, openFreeSpace, shopCatOf } from "../pages/shared";
 import { openDetail } from "./DetailSheet";
+import { GUIDE, guideLink, openGuides } from "./Guided";
 import { netCheckQuestion } from "./NetCheck";
 import { dateText } from "../dateText";
 import { gameSlug } from "../pages/Games";
@@ -254,6 +255,7 @@ function OpenPalette() {
     const word = machineWord(pc.kind);
     const words = pageWords(word);
     items.push({ id: "slow-loud", kind: "check", title: `Why is ${pc.name} slow or loud?`, sub: `Checks ${pc.name}'s readings and busiest apps now`, keys: "slow loud noisy noise fan fans laggy lag sluggish stutter hot busy why check now pc computer laptop freeze froze frozen freezing hang hangs stuck not responding", run: () => { set({ slowLoud: true }); close(); } });
+    items.push({ id: "whats-wrong", kind: "check", title: `What's wrong with ${pc.name}?`, sub: "Pick a problem, and Rig gives you one thing to try at a time", keys: "whats wrong problem problems trouble troubleshoot troubleshooter fix fixes broken help diagnose repair guide", run: () => { close(); openGuides(); } });
     items.push({ id: "can-run", kind: "check", title: `Can ${pc.name} run a game?`, sub: `Compares a game's minimum and recommended specs with this ${word}`, keys: "can it run game games requirements specs system requirements minimum recommended play will run fps", run: () => { set({ canRun: "" }); close(); } });
     // "can it run forza", "requirements for cs2": the check for that game, whatever else matches.
     const named = canRunGame(q);
@@ -265,7 +267,7 @@ function OpenPalette() {
     // What's wrong, as people say it, each to what Rig already found about it or the check that finds out.
     for (const p of problemsFor(pc)) items.push({
       id: `pr-${p.id}`, kind: "problems", title: p.say, sub: p.finding ? p.finding.title : p.sub, keys: p.words, searchOnly: true, badge: p.finding && p.finding.severity !== "info" ? { text: "Needs a look", tone: "warn" } : undefined,
-      run: () => { close(); if (p.finding) openIssue(p.finding); else followLink(p.open, { set, go }); },
+      run: () => { close(); if (p.finding) openIssue(p.finding); else if (p.guide) openDetail(GUIDE, guideLink(p.guide.id, p.guide.answers)); else followLink(p.open, { set, go }); },
     });
     // A code Windows showed, pasted in: what it means and what to do.
     const code = codeIn(q), says = code && codeHelp(code, pc);

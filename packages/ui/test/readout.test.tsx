@@ -27,14 +27,12 @@ describe("Home's head", { timeout: 20_000 }, () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
-  it("greets, says how the PC is doing under it, and offers Ask, Customize and then the quick check at the right edge", async () => {
+  it("greets, says how the PC is doing under it, and offers Ask, Customize and then What's wrong? at the right edge", async () => {
     render(<RigApp client={new Calm()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)$/ });
     const head = h1.closest("header")!;
     expect(head.querySelector(".f-verdict")!.textContent).toBe("Atlas is running well. One thing needs a look.");
-    expect(within(within(head).getByRole("group", { name: "Home" })).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "Slow or loud? Check now"]);
-    // The words on the button say what it checks, not only "Check now".
-    expect(within(head).getByRole("button", { name: "Slow or loud? Check now" }).textContent).toBe("Slow or loud?");
+    expect(within(within(head).getByRole("group", { name: "Home" })).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "What's wrong?"]);
   });
 
   // The demo's crashes are a problem, so they lead: "running well" beside them would be wrong.

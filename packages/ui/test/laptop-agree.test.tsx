@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import { openSlowLoud } from "./open-slow-loud";
 
 // Picking a part in the list selects it, as the 3D view would.
 vi.mock("../src/scene", () => ({
@@ -123,7 +124,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
   for (const pc of ["demo-comet", "demo-atlas"]) {
     it(`gives ${pc}'s Slow or loud a headline that points to the reasons, not one that repeats the first`, async () => {
       await open(pc);
-      fireEvent.click(await screen.findByRole("button", { name: "Slow or loud? Check now" }));
+      await openSlowLoud();
       const found = within(await screen.findByRole("list", { name: "What Rig found" }, { timeout: 10000 }));
       const heading = screen.getByRole("dialog").querySelector("h2")!.textContent!;
       const first = found.getAllByRole("listitem")[0].querySelector(".row-title")!.textContent!;

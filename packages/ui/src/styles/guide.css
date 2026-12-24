@@ -1,0 +1,66 @@
+/* "What's wrong?": the guided check in the side sheet (components/Guided.tsx), and the question it leaves on a page. */
+.gd { display: grid; gap: 20px; }
+.gd .dv-found { margin-inline: -10px; }
+.gd .dv-find { min-height: 44px; font-size: 14px; }
+.gd-h { margin: 0; font: var(--t-title); font-size: 18px; line-height: 1.3; outline: 0; text-wrap: balance; }
+.gd-found { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); }
+.gd-found::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--look); }
+.gd-else { margin: 0; font-size: 14px; }
+.gd-kind { margin: 0 0 4px; color: var(--text-2); font-size: 14px; }
+.gd-cause .fd-says { margin-top: 8px; }
+.gd-cause .f-link { margin-top: 10px; }
+
+/* What's read, each line in its place from the start, so nothing moves as the answers come. */
+.gd-checks { margin: 0; padding: 0; list-style: none; }
+.gd-checks li { display: grid; grid-template-columns: 20px auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 11px 0; border-top: 1px solid var(--hair); font-size: 14px; line-height: 20px; }
+.gd-checks li:first-child { border-top: 0; }
+.gd-checks b { font-weight: 500; }
+.gd-says { min-height: 20px; color: var(--text-2); text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.gd-mark { display: grid; place-items: center; width: 20px; height: 20px; color: var(--text-3); }
+.gd-mark svg { width: 18px; height: 18px; }
+[data-state="ok"] > .gd-mark { color: var(--ok); }
+[data-state="look"] > .gd-mark::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--look); }
+[data-state="look"] > .gd-says { color: var(--text); }
+[data-state="reading"] > .gd-mark::before { content: ""; width: 12px; height: 12px; border: 1.6px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; animation: gd-turn 800ms linear infinite; }
+@keyframes gd-turn { to { transform: rotate(1turn); } }
+:root[data-motion="reduce"] .gd-mark::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { .gd-mark::before { animation: none; } }
+
+.gd-step { padding-top: 16px; border-top: 1px solid var(--hair); }
+.gd-step h4 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.gd-step > p { margin: 4px 0 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.gd-step ol { display: grid; gap: 6px; margin: 10px 0 0; padding-left: 20px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.gd-step > .btn { margin-top: 14px; }
+.gd-card { margin-top: 14px; }
+.gd-more { padding-top: 12px; border-top: 1px solid var(--hair); }
+.gd-more > .f-link { display: inline-flex; align-items: center; gap: 4px; }
+.gd-more > .f-link svg { width: 16px; height: 16px; color: var(--text-3); transition: transform 160ms var(--ease-out); }
+.gd-more > .f-link[aria-expanded="true"] svg { transform: rotate(180deg); }
+.gd-more .gd-checks { margin-top: 8px; }
+.gd-kept h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.gd-kept ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.gd-kept b { display: block; font-weight: 500; }
+.gd-kept span { color: var(--text-2); }
+
+/* The question stays at the foot of the sheet, in one place from one try to the next. */
+.gd-ask { flex: 1; align-self: center; font-weight: 600; }
+.gd-ask ~ .btn:not(.ghost), .gd-back .btn { min-width: 60px; background: var(--card-well); }
+
+/* The question on the page a step led to. Where the toast goes, which sits over it for as long as it's there. */
+.gd-back {
+  position: fixed; z-index: 44; bottom: max(20px, env(safe-area-inset-bottom, 0px)); left: calc(50% + var(--page-mid, 0px)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; width: max-content; max-width: min(520px, calc(100vw / var(--z) - 24px)); padding: 6px 6px 6px 8px; border-radius: var(--r-menu);
+  background: var(--raised, var(--surface)); color: var(--text); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg); font-size: 13px;
+}
+.gd-back-what { display: grid; gap: 1px; min-width: 0; margin-right: 8px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gd-back-what b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.gd-back-what span { color: var(--text-2); }
+.gd-back .btn { flex: none; }
+body:has(.gd-back) .toast { bottom: 88px; }
+body:has(.gd-back) .page { padding-bottom: 96px; }
+@media (hover: hover) and (pointer: fine) { .gd-back-what:hover { background: var(--hover); } }
+@media (max-width: 760px) {
+  .gd-back { right: 12px; left: 12px; width: auto; max-width: none; transform: none; }
+  .gd-back-what { flex: 1; }
+  .gd-back .btn { min-height: 40px; }
+}

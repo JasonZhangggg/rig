@@ -65,6 +65,8 @@ export interface SlowLoudInput {
   running?: readonly RunningApp[] | null;
   /** Milliseconds since epoch. */
   now?: number;
+  /** The most causes to give, 3 when it isn't said. A guided check takes every one, as it goes on to the next. */
+  most?: number;
 }
 
 // ----- Thresholds -----
@@ -155,7 +157,7 @@ interface Candidate extends SlowLoudCause {
   noisy: boolean;
 }
 
-export function slowOrLoud({ pc, history = [], processes, running, now = Date.now() }: SlowLoudInput): SlowLoudAnswer {
+export function slowOrLoud({ pc, history = [], processes, running, now = Date.now(), most = 3 }: SlowLoudInput): SlowLoudAnswer {
   const parts = pc.parts ?? {};
   const cpu = parts.cpu, gpu = parts.gpu, ram = parts.ram;
   const laptop = pc.kind === "laptop";
@@ -460,7 +462,7 @@ export function slowOrLoud({ pc, history = [], processes, running, now = Date.no
     }
   }
 
-  const likeliest = out.sort((a, b) => b.score - a.score).slice(0, 3);
+  const likeliest = out.sort((a, b) => b.score - a.score).slice(0, most);
   const causes = frozenCause ? [frozenCause, ...likeliest] : likeliest;
   const top = likeliest[0] ?? frozenCause;
 

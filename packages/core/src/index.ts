@@ -71,6 +71,8 @@ export * from "./oneEach";
 export * from "./stops";
 export * from "./helpSteps";
 export * from "./everyday";
+export * from "./guided";
+export * from "./guides";
 export * from "./errorCodes";
 export * from "./timeline";
 export * from "./history";

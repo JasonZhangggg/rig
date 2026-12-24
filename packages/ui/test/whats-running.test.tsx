@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import { openSlowLoud } from "./open-slow-loud";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -148,7 +149,7 @@ describe("Right now", () => {
 describe("Slow or loud with Right now", () => {
   it("names the frozen app first and opens its row in Right now", async () => {
     await open("overview");
-    fireEvent.click(await screen.findByRole("button", { name: "Slow or loud? Check now" }, { timeout: 4000 }));
+    await openSlowLoud();
     const sheet = within(await screen.findByRole("dialog", { name: /Atlas/ }));
     const cause = await sheet.findByText("Microsoft Excel isn't responding", {}, { timeout: 4000 });
     fireEvent.click(within(cause.closest("li")!).getByRole("button", { name: "Show the app" }));

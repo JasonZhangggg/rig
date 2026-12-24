@@ -24,6 +24,7 @@ import { Overview } from "./pages/Overview";
 import { PCPage } from "./pages/PCPage";
 import { NetCheck } from "./components/NetCheck";
 import { FindingSheet } from "./components/FindingDetail";
+import { GuideBack, GuideSheet } from "./components/Guided";
 import { ShareReport } from "./components/ShareReport";
 import { CloseGuard } from "./components/CloseGuard";
 import { Chat } from "./pages/Chat";
@@ -325,7 +326,9 @@ function Root() {
       <PartsAsk />
       <ManualViewer />
       <NetCheck />
+      <GuideSheet />
       <FindingSheet />
+      <GuideBack />
       <ShareReport />
       <SlowLoudSheet />
       <CanItRunSheet />
