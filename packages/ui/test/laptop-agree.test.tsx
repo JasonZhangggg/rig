@@ -52,7 +52,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       const drives = screen.queryByRole("list", { name: "Drives" });
       let now: string | null | undefined;
       if (drives) {
-        now = drives.querySelector(".st-quiet")!.textContent!.match(/\d+°/)![0];
+        now = drives.querySelector(".dvl-foot")!.textContent!.match(/\d+°/)![0];
       } else {
         now = [...document.querySelectorAll(".live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")?.querySelector(".big")?.textContent;
       }
@@ -67,7 +67,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       const usual = (await homeRow(/^Processor$/)).textContent ?? "";
       const [, lo, hi] = /usual (\d+)–(\d+)°/.exec(usual)!;
       await openPart(/^Processor/);
-      fireEvent.click(await screen.findByRole("tab", { name: "Heat" }));
+      fireEvent.click(await screen.findByRole("tab", { name: "Sensors" }));
       const ribbon = await screen.findByRole("img", { name: /^Now / }, { timeout: 10000 });
       const [, plo, phi] = /Usually (\d+)°C to (\d+)°C (in games|when busy)/.exec(ribbon.getAttribute("aria-label")!)!;
       expect([plo, phi]).toEqual([lo, hi]);

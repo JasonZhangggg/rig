@@ -146,7 +146,7 @@ describe("Search", () => {
     await screen.findByRole("region", { name: "Appearance" });
     fireEvent.click(searchButton());
     fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "version" } });
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Search" })).getByRole("button", { name: /^About/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Search" })).getByRole("button", { name: /^About(?! this Windows)/ }));
     const about = await screen.findByRole("region", { name: "About" });
     await waitFor(() => expect(document.activeElement).toBe(within(about).getByRole("heading", { level: 1, name: "About" })));
 
