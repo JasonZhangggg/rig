@@ -2,7 +2,7 @@
 // Each part's line stands apart, so pages made side by side don't touch each other's.
 import { useMemo, type ComponentType } from "react";
 import { unitsOf, type Part, type PC, type SheetPart, type UnitFacts } from "@rig/core";
-import { PlainSheet, type SheetProps } from "../components/sheet";
+import { PlainSheet, type Recording, type SheetProps, type TableRow } from "../components/sheet";
 import { useAppSelector } from "../state";
 import { useKept } from "../nav";
 import type { HeadLine } from "./PartPage";
@@ -10,6 +10,7 @@ import { CpuSheet } from "./cpu/CpuSheet";
 import { MemorySheet } from "./memory/MemorySheet";
 import { GpuSheet } from "./gpu/GpuSheet";
 import { useGpuLine } from "./gpu/useGpuLine";
+import { gpuRecording } from "./gpu/recording";
 import { BoardSheet } from "./board/BoardSheet";
 import { WindowsSheet } from "./windows/WindowsSheet";
 import { BatterySheet } from "./battery/BatterySheet";
@@ -29,10 +30,12 @@ export interface SheetPageDef {
   live?: true;
   /** The line under its name: how it is now in 2 to 5 words, and what there is to do. A hook, called on every reading. */
   useHeadLine?: (at: { part: Part; /** The unit the page is about, once the helper's answers are here. */ unit?: UnitFacts; /** It's the part itself, not another unit picked over its name. */ main: boolean }) => HeadLine;
+  /** The readings its recorder draws, on top of its Sensors tab. */
+  recording?: (rows: readonly TableRow[], unit?: UnitFacts) => Recording;
 }
 
 export const sheetPages: Record<string, SheetPageDef> = {
-  gpu: { sheet: "gpu", Page: GpuSheet, turns: true, useHeadLine: useGpuLine },
+  gpu: { sheet: "gpu", Page: GpuSheet, turns: true, live: true, useHeadLine: useGpuLine, recording: gpuRecording },
 
   cpu: { sheet: "cpu", Page: CpuSheet },
 

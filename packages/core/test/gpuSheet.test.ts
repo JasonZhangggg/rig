@@ -1,7 +1,7 @@
 // A graphics card's page, held to what GPU-Z 2.69 shows for the same card (Jason's screenshots, 2026-12-24), and to what
 // someone with another maker's card or a laptop sees.
 import { describe, expect, it } from "vitest";
-import { factOf, fieldsOf, rebarAdvice, sheetOf, type FactValue, type NoValue, type UnitFacts } from "../src";
+import { factOf, fieldsOf, rebarAdvice, rebarListed, sheetOf, type FactValue, type NoValue, type UnitFacts } from "../src";
 import { gpuUnits } from "../src/demo/units/gpu";
 import { gpuApiFacts } from "../src/demo/units/gpuApis";
 import { fixtures } from "../src/demo";
@@ -89,6 +89,21 @@ describe("Resizable BAR advice", () => {
     expect(a.next).toMatch(/turn on Re-Size BAR Support/);
     expect(a.next).toContain(`newer BIOS for ${board}`);
     expect(a.next).toContain("VBIOS update");
+  });
+  it("says the board may not have it when the maker's list leaves the processor out", () => {
+    // NVIDIA's list starts at Intel's 10th generation. His is the 9th.
+    const a = rebarAdvice(rtx3070, board, "Intel Core i7-9700");
+    expect(a).toMatchObject({ state: "off", unlisted: true });
+    expect(a.next).toContain("may not have the setting");
+    expect(a.next).not.toContain("newer BIOS");
+    expect(rebarAdvice(rtx3070, board, "Intel Core i5-10400F").unlisted).toBeUndefined();
+  });
+  it("knows which processors are listed, by how their names are written", () => {
+    const listed = (name: string, amd = false) => rebarListed(name, amd);
+    expect(["Intel(R) Core(TM) i9-13900K", "Intel Core i7-1165G7", "Intel Core Ultra 7 265K", "AMD Ryzen 7 5800X3D", "AMD Ryzen 9 PRO 7945", "AMD Ryzen AI 9 HX 370"].map((n) => listed(n))).toEqual([true, true, true, true, true, undefined]);
+    expect(["Intel Core i7-8700K", "Intel(R) Core(TM) i5-6600K CPU @ 3.50GHz", "AMD Ryzen 5 3600", "AMD FX-8350"].map((n) => listed(n))).toEqual([false, false, false, false]);
+    expect(listed("AMD Ryzen 5 3600", true)).toBe(true);
+    expect(listed("Intel Xeon E5-2690")).toBeUndefined();
   });
   it("starts with Above 4G Decoding when that's off too", () => {
     const a = rebarAdvice(change(rtx3070, { "gpu.rebar.above4g": false }), board);

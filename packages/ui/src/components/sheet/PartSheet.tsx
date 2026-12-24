@@ -20,7 +20,7 @@ import { pictureCards } from "./picture";
 import { entriesOf, sensorEntries, sheetText, type Entry } from "./facts";
 
 /** What a part's Specs page gets: the part as the rest of Rig has it, the unit the page is about, and all of its units. */
-export interface SheetProps { id: string; part: Part; sheet: SheetPart; unit: UnitFacts; units: UnitFacts[] }
+export interface SheetProps { id: string; part: Part; sheet: SheetPart; unit: UnitFacts; units: UnitFacts[]; /** It's about the part itself, not another of its units picked over the name. */ main?: boolean }
 
 /** Fewer values than this are all in view, with nothing to find: a power supply that says only that it says nothing. */
 const FEW = 6;
