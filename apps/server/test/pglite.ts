@@ -1,7 +1,6 @@
 // A Kysely dialect over PGlite, Postgres compiled to WebAssembly, so tests and
 // the schema script run real Postgres with nothing to install.
-import { PGlite } from "@electric-sql/pglite";
-import { readdirSync, readFileSync } from "node:fs";
+import type { PGlite } from "@electric-sql/pglite";
 import {
   CompiledQuery, Kysely, PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler,
   type DatabaseConnection, type Dialect, type Driver, type QueryResult,
@@ -46,11 +45,3 @@ export const pgliteDialect = (pg: PGlite, seen?: (sql: string) => void): Dialect
   createIntrospector: (db: Kysely<unknown>) => new PostgresIntrospector(db),
   createQueryCompiler: () => new PostgresQueryCompiler(),
 });
-
-/** A fresh in-memory Postgres with Rig's migrations applied. `seen` hears each query's SQL. */
-export async function testDb<DB>(seen?: (sql: string) => void): Promise<Kysely<DB>> {
-  const pg = new PGlite();
-  const dir = new URL("../migrations/", import.meta.url);
-  for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) await pg.exec(readFileSync(new URL(f, dir), "utf8"));
-  return new Kysely<DB>({ dialect: pgliteDialect(pg, seen) });
-}
