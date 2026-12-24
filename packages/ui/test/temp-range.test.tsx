@@ -29,10 +29,7 @@ async function openPart(name: RegExp, client: DemoClient = new DemoClient()) {
 describe("Temperature range", { timeout: 40000 }, () => {
   it("shows the graphics card against its limit and where it usually sits this week", async () => {
     const box = await openPart(/^Graphics card/, new AtTheLimit());
-    // Atlas's card hit 90°C in Cyberpunk this week, at the 90°C it's made to run up to. The page's figures say
-    // so once, apart from the reading now; the ribbon under them doesn't repeat them.
-    const lede = document.querySelector(".part-lede")!;
-    expect(lede.querySelector(".lede")!.textContent).toMatch(/^\d+°C now, .+ load\. Its hottest this week was 90°C, yesterday in Cyberpunk 2077, past the 90°C it's made to run up to\.$/);
+    // Atlas's card hit 90°C in Cyberpunk this week, at the 90°C it's made to run up to. The ribbon's key says so, once.
     expect(within(box).getAllByText("Now").length).toBeGreaterThan(0);
     expect(within(box).queryByText("Yesterday in Cyberpunk 2077.")).toBeNull();
     const ribbon = within(box).getByRole("img");

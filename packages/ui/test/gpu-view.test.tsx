@@ -102,6 +102,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(screen.getByText("Outputs and plugs: From MSI's spec page")).toBeTruthy();
     // Once the card is named, its model and Change sit on the Specs tab.
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
     const model = document.querySelector(".gp-model")!;
     expect(within(model as HTMLElement).getByText("MSI RTX 4070 SUPER Ventus 2X OC")).toBeTruthy();
     expect(within(model as HTMLElement).getByText("You picked it")).toBeTruthy();
@@ -116,6 +117,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(within(group("HDMI")).getByText("1 of 1 in use")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
     // The driver names the card, so there's nothing to pick under it.
     expect(await screen.findByRole("heading", { name: "BIOS and IDs" })).toBeTruthy();
     expect(document.querySelector(".gp-model")).toBeNull();
@@ -251,23 +253,23 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(within(power).getByText("12-pin")).toBeTruthy();
     expect(within(power).getByText("From the power supply. The card won't start without it. Use the adapter that came with the card, or a 12-pin cable made for it.")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
     const model = document.querySelector(".gp-model") as HTMLElement;
     expect(within(model).getByText("NVIDIA RTX 3070 Founders Edition")).toBeTruthy();
     // Windows gives only the maker's number, so the model is said as the guess it is.
     expect(within(model).getByText("Likely model")).toBeTruthy();
-    expect(within(model).getByText("Rig's guess. Windows says NVIDIA made it, but not which model.")).toBeTruthy();
+    expect(within(model).getByText("Rig's guess")).toBeTruthy();
     expect(within(model).queryByText("Windows names it")).toBeNull();
   });
 
-  it("speaks of the card's fans, since its driver gives one speed for all of them", async () => {
+  it("says how fast the card's fans turn, and how hard they're driven", async () => {
     // Wednesday evening, in the demo's Cyberpunk session, so the card's fans are spinning.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 25, 20, 0));
     try {
       await openCard();
-      const lede = document.querySelector(".part-lede .lede")!.textContent!;
-      expect(lede).toMatch(/its fans at [\d,]+ rpm/);
-      expect(lede).not.toMatch(/its fan at/);
+      fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+      expect(screen.getByRole("button", { name: /^Fans/ }).textContent).toMatch(/^Fans[\d,]+rpm\d+% of full speed$/);
     } finally { vi.useRealTimers(); }
   });
 

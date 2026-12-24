@@ -257,8 +257,10 @@ function Ids({ main }: { main: boolean }) {
   const card = useCard();
   // A model Rig worked out is said once, as the guess it is.
   const likely = main && pc.kind === "tower" && !!card?.shape.likely;
+  // Built into the processor, it has no slot to say these in.
+  const inside = builtIn(useSheet().unit) ? ["gpu.bus.location", "gpu.rebar.bar0", "gpu.rebar.bar1", "gpu.rebar.bar2"] : [];
   return (
-    <SheetCard title="BIOS and IDs" drawn={likely ? ["gpu.model"] : []} of={["gpu.name", "gpu.model", "gpu.maker", "gpu.bios", "gpu.uefi", "gpu.ids"]}
+    <SheetCard title="BIOS and IDs" drawn={likely ? ["gpu.model"] : []} of={["gpu.name", "gpu.model", "gpu.maker", "gpu.bios", "gpu.uefi", "gpu.ids", ...inside]}
       words={{ "gpu.name": { name: "Name in Windows" }, "gpu.maker": { name: "Sold by" }, "gpu.uefi": { name: "UEFI in the VBIOS" } }}
       after={main && pc.kind === "tower" && card && (card.shape.source !== "detected" || likely) && <div data-fact={likely ? "gpu.model" : undefined}><CardModel model={card.shape.model} source={card.shape.source} likely={card.shape.likely} /></div>} />
   );

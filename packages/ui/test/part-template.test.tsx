@@ -126,23 +126,14 @@ describe("Storage", () => {
 });
 
 describe("The graphics card", () => {
-  it("leads with Home's finding and its next step, then a sentence with its readings, then its tabs, before any 3D view", async () => {
+  it("leads with how it is now in a few words, then Home's finding with its next step, then its tabs, before any 3D view", async () => {
     await openPart(/^Graphics card/, new AtTheLimit());
-    const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l?.textContent).toMatch(/hottest this week/); return l!; });
-    const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(tabs).toEqual(["Specs", "Sensors", "Ports", "Driver", "Manual"]);
-    // One sentence carries the reading now, the load and the week's hottest; the bar under it marks the limit.
-    expect(lede.textContent).toMatch(/^\d+°C now, (mostly resting|light work|busy|working flat out) at \d+% load\. Its hottest this week was 90°C, /);
-    // Past its limit is said in words, not only by the figure's color.
-    expect(lede.textContent).toMatch(/, past the 90°C it's made to run up to\.$/);
-    // No block of facts beside it repeating the limit, and no idle clock.
-    expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
-    // The small heat line names its cool end and the limit, and where it usually sits; the week's hottest is past the
-    // limit, too close to its name to get one of its own.
-    const names = [...document.querySelectorAll(".part-hl-ends > span")].map((n) => n.textContent);
-    expect(names).toEqual([expect.stringMatching(/^\d+°C$/), "90°C limit", "in games", "at rest"]);
+    const line = await waitFor(() => { const l = document.querySelector(".part-status"); expect(l?.textContent).toBeTruthy(); return l!; });
+    const tablist = screen.getByRole("tablist", { name: /details$/ });
+    expect(within(tablist).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Ports", "Driver", "Manual"]);
+    expect(line.textContent).toMatch(/^(Resting|Light work, \d+% load|Working, \d+% load|Power limited, \d+ of \d+ W)/);
+    expect(within(line as HTMLElement).getByRole("button", { name: "See what to do" })).toBeTruthy();
     // The tabs come before the 3D view in the page, so they're in reach without scrolling past it.
-    const tablist = screen.getByRole("tablist");
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Ports" }));
     const view = screen.getByRole("region", { name: "3D view" });
@@ -153,6 +144,7 @@ describe("The graphics card", () => {
   it("keeps every version of the driver on Driver, and the one in use on Specs", async () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
     expect(within(screen.getByRole("heading", { name: "Driver" }).closest("section")!).getByText("565.90")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Driver" }));
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
@@ -286,6 +278,7 @@ describe("A part's page", () => {
   it("keeps the graphics card open when Escape closes Which card is it?, and gives the keyboard back to Change", async () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
     const change = screen.getByRole("button", { name: "Change…" });
     fireEvent.click(change);
     expect(screen.getByRole("dialog", { name: /Which .* is it\?/ })).toBeTruthy();

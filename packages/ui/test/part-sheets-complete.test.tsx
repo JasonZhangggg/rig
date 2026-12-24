@@ -59,7 +59,7 @@ const minutes = (t: string, r: SheetRow) => [...t.matchAll(/Minutes busy([\d,]+)
 const sata = (t: string, r: SheetRow) => t.includes(r.text!.replace(/^SATA /, ""));
 /** A few facts read better in a picture, a table or a sentence of the page's own. What that has to say, by fact. */
 const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
-  "gpu.clock.overclock": all(/isn't overclocked|Overclocked/),
+  "gpu.clock.overclock": (t, r) => /OverclockNone/.test(t) === /^None/.test(r.text!),
   "motherboard.gpuLink": link, "motherboard.gpuLinkMax": link, "motherboard.chipsetLink": link,
   "motherboard.direct": all("Straight to the processor"),
   // The page's table says what it can do under the same name.
@@ -112,36 +112,44 @@ describe("every fact of every part is on its page", { timeout: 30_000 }, () => {
 describe("Jason's RTX 3070", { timeout: 30_000 }, () => {
   /** What his GPU-Z screenshots of 2026-12-24 show, tab by tab, in the words it's written with here. */
   const FIRST_TAB = ["NVIDIA GeForce RTX 3070", "GA104", "rev. A1", "8 nm", "392.5 mm²", "Sep 1, 2020", "17.4 billion", "94.04.3A.40.6A", "10DE 2484 - 10DE 146B", "96", "184", "PCIe 4.0 x16 at 3.0 x16", "5,888", "165.6 GPixel/s", "317.4 GTexel/s",
-    "GDDR6", "Samsung", "256 bit", "8,192 MB", "448 GB/s", "621.47", "32.0.16.2147", "DCH", "Nov 28, 2026", "WHQL", "1,500", "1,725", "1,750", "64-bit", "OpenCL", "CUDA", "DirectCompute", "DirectML", "Vulkan", "Ray tracing", "PhysX", "OpenGL 4.6", "12_2", "Off"];
+    "GDDR6", "Samsung", "256 bit", "8,192 MB", "448 GB/s", "621.47", "32.0.16.2147", "DCH", "Nov 28, 2026", "WHQL", "1,500", "1,725", "1,750", "64-bit", "OpenCL", "CUDA", "DirectCompute", "DirectML", "Vulkan", "Ray tracing", "PhysX", "OpenGL", "4.6", "12_2", "Off"];
   const open = () => openPart("atlas", "gpu", withUnits((units) => [rtx3070, ...units.filter((u) => u.part !== "gpu")]));
 
-  it("has every value of GPU-Z's first tab on the page itself, with no press", async () => {
+  it("has every value of GPU-Z's first tab under All, one press from the page", async () => {
     await open();
+    fireEvent.click(screen.getByRole("tab", { name: "All" }));
+    expect(document.querySelectorAll(".lv-placed > [inert]")).toHaveLength(0);
     const text = document.querySelector(".part-page")!.textContent!;
     expect(FIRST_TAB.filter((v) => !text.includes(v))).toEqual([]);
   });
   it("says Resizable BAR is off, what's left to do, and what the card opens now", async () => {
     await open();
+    fireEvent.click(screen.getByRole("tab", { name: /^Slot/ }));
     const card = screen.getByRole("heading", { name: "Resizable BAR" }).closest("section")!;
-    expect(card.textContent).toMatch(/Off.*Turn it on in the BIOS.*if your board has the setting.*The 7 other steps are right/s);
+    expect(card.textContent).toMatch(/Off.*256 MB at a time.*8 GB.*Turn on Re-Size BAR Support/s);
     fireEvent.click(screen.getByRole("button", { name: "See the steps" }));
     const sheet = await screen.findByRole("dialog", { name: "Resizable BAR" });
-    for (const v of ["The card supports it", "Above 4G Decoding is on", "CSM is off", "Windows' drive is GPT", "Windows starts in UEFI mode", "64-bit Windows", "The graphics driver supports it", "16 MB", "256 MB", "32 MB", "Restart into BIOS"]) expect(sheet.textContent).toContain(v);
+    for (const v of ["1 step left", "The card supports it", "Above 4G Decoding is on", "CSM is off", "Windows' drive is GPT", "Windows starts in UEFI mode", "64-bit Windows", "The graphics driver supports it", "16 MB", "256 MB", "32 MB"]) expect(sheet.textContent).toContain(v);
   });
   it("finds a value by its name, with why another is missing, and Escape brings the cards back", async () => {
     await open();
-    const box = screen.getByRole("searchbox", { name: /^Find any of/ });
+    const box = screen.getByRole("combobox", { name: /^Find any of/ });
     fireEvent.change(box, { target: { value: "vbios" } });
-    expect(screen.getByRole("region", { name: "Found" }).textContent).toContain("94.04.3A.40.6A");
+    expect(document.querySelector(".ps-hits")!.textContent).toContain("94.04.3A.40.6A");
     fireEvent.change(box, { target: { value: "zzzz" } });
-    expect(screen.getByRole("region", { name: "Found" }).textContent).toMatch(/Nothing called "zzzz"/);
+    expect(document.querySelector(".ps-hits")!.textContent).toMatch(/Nothing called "zzzz"/);
     fireEvent.keyDown(box, { key: "Escape" });
-    expect(screen.getByRole("heading", { name: "Clocks" })).toBeTruthy();
+    expect(document.querySelector(".ps-hits")).toBeNull();
+    // Picking one opens the place it's in.
+    fireEvent.change(box, { target: { value: "vbios version" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(screen.getByRole("tab", { name: "Driver and IDs" }).getAttribute("aria-selected")).toBe("true");
   });
   it("copies a row as its name and value, and everything but the serial number", async () => {
     const wrote: string[] = [];
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: async (t: string) => { wrote.push(t); } } }));
     await open();
+    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy VBIOS version: 94.04.3A.40.6A" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy all" }));
     await waitFor(() => expect(wrote).toHaveLength(2));
