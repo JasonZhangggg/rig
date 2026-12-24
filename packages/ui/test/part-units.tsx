@@ -13,6 +13,11 @@ export class WithUnits extends DemoClient {
   }
 }
 
+/** The demo while its helper still reads: no part has answered. */
+export class StillReading extends DemoClient {
+  override watch(id: string, cb: (pc: PC) => void) { return super.watch(id, ({ units: _none, ...pc }) => cb({ ...pc, unitsReading: true })); }
+}
+
 /** Every fact of these units that has a value and isn't behind a door, and isn't on the page: neither its words nor its mark (data-fact). */
 export function notOnPage(units: UnitFacts[], page: HTMLElement): string[] {
   const marked = new Set([...page.querySelectorAll("[data-fact]")].flatMap((e) => e.getAttribute("data-fact")!.split(" ")).map((x) => x.replace(/@.*/, "")));

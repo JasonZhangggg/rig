@@ -5,7 +5,7 @@ import type { NoValue, UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import { ramUnits } from "../../core/src/demo/units/ram";
 import { jasonRam } from "../../core/test/fixtures/units/ram";
-import { deepGroups, doorsOn, notOnPage, openPart, WithUnits } from "./part-units";
+import { deepGroups, doorsOn, notOnPage, openPart, StillReading, WithUnits } from "./part-units";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -23,8 +23,8 @@ const change = (units: UnitFacts[], i: number, facts: UnitFacts["facts"]) => uni
 
 describe("The memory page", { timeout: 20000 }, () => {
   it("shows each slot, what the memory runs at beside its profiles, and what's free", async () => {
-    await openPart(RigApp, "ram", new WithUnits(jasonRam));
-    expect(within(screen.getByRole("list", { name: "Memory slots" })).getAllByRole("listitem").map((l) => l.textContent!.replace(/ GB.*/, " GB"))).toEqual(["A1 ChannelA-DIMM0Free", "A2 ChannelA-DIMM18 GB", "B1 ChannelB-DIMM0Free", "B2 ChannelB-DIMM18 GB"]);
+    await openPart(RigApp, "ram", new WithUnits(jasonRam, [{ id: "d1", part: "ram", name: "DIMM #1", type: "temperature", value: 38.4 }]));
+    expect(within(screen.getByRole("list", { name: "Memory slots" })).getAllByRole("listitem").map((l) => l.textContent!.replace(/ GB.*/, " GB"))).toEqual(["A1 ChannelA-DIMM0Free", "A2 ChannelA-DIMM138°C8 GB", "B1 ChannelB-DIMM0Free", "B2 ChannelB-DIMM18 GB"]);
     expect(screen.getByText("Now matches XMP 1, DDR4-3000, the speed these sticks are sold for.")).toBeTruthy();
     expect(within(screen.getByRole("row", { name: /^tRCD/ })).getAllByRole("cell").map((c) => c.textContent)).toEqual(["–none", "17", "15"]);
     expect([value("Room for more", "Free slots"), value("Room for more", "Board takes up to"), value("Right now", "Bandwidth")]).toEqual(["A1 and B1", "64 GB", "48 GB/s"]);
@@ -77,6 +77,13 @@ describe("The memory page", { timeout: 20000 }, () => {
     await openPart(RigApp, "ram", new DemoClient());
     fireEvent.click(screen.getByRole("tab", { name: "Test" }));
     expect(await screen.findByRole("button", { name: "Test memory…" })).toBeTruthy();
+  });
+
+  it("holds each row's place while the helper's answers are on their way", async () => {
+    const page = await openPart(RigApp, "ram", new StillReading());
+    expect(within(card("Room for more")).getByText("Board takes up to")).toBeTruthy();
+    expect(page.querySelectorAll(".ps-row .ph").length).toBeGreaterThan(10);
+    expect(page.textContent).not.toMatch(/undefined|NaN/);
   });
 
   // The guard: a fact the helper reads can't go missing between its table and the page.

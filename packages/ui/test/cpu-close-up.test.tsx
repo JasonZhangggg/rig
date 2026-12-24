@@ -1,10 +1,10 @@
 // The processor's page: its cores as they sit with what each is doing, then everything CPU-Z and HWiNFO show of it.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Reading } from "@rig/core";
 import { cpuUnits } from "../../core/src/demo/units/cpu";
 import { i713700k, i79700, i914900k, r5600x, r7950x3d } from "../../core/test/fixtures/units/cpu";
-import { deepGroups, doorsOn, notOnPage, openPart, WithUnits } from "./part-units";
+import { deepGroups, doorsOn, notOnPage, openPart, StillReading, WithUnits } from "./part-units";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -84,10 +84,10 @@ describe("The processor's page", { timeout: 20000 }, () => {
   }, 60000);
 
   it("still draws the cores while the helper's answers are on their way", async () => {
-    const blank = new WithUnits([{ part: "cpu", id: "cpu", name: "", facts: {} }]);
-    location.hash = "pc/cpu";
-    render(<RigApp client={blank} />);
-    await screen.findByRole("tab", { name: "Specs" }, { timeout: 10000 });
-    expect(document.querySelector("#main")!.textContent).not.toMatch(/undefined|NaN/);
+    const page = await openPart(RigApp, "cpu", new StillReading());
+    expect(within(await screen.findByRole("group", { name: "Cores now" })).getAllByLabelText(/^Core \d: /)).toHaveLength(8);
+    // What's published for the name is there at once.
+    expect(value("Chip", "Code name")).toMatch(/^Raphael/);
+    expect(page.textContent).not.toMatch(/undefined|NaN/);
   });
 });
