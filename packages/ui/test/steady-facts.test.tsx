@@ -1,5 +1,5 @@
 // The same fact reads the same on every page: the PC's drive, how many fans turn, hours played, a laptop's charge.
-import { act, cleanup, render, screen, waitFor, within, fireEvent } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { DriveMap, PC } from "@rig/core";

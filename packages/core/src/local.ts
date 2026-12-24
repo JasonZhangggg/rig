@@ -613,7 +613,7 @@ export class LocalClient implements RigClient {
           const has = new Set(read.units.map((u) => u.part));
           this.units = reading ? [...read.units, ...(this.units ?? []).filter((u) => !has.has(u.part))] : read.units;
           this.unitsId = undefined;
-          if (!reading) await this.followWrites(this.units);
+          if (!reading) void this.followWrites(this.units);
           this.emit();
         }
         if (!reading && !this.unitsStale) {
@@ -652,7 +652,9 @@ export class LocalClient implements RigClient {
     try {
       const { pace, log, changed } = writtenPace(units, await this.store.get<WrittenLog>("driveWrites") ?? {}, this.o.now());
       if (changed) await this.store.set("driveWrites", log);
+      const was = this.drivePace;
       this.drivePace = Object.keys(pace).length ? pace : undefined;
+      if (was || this.drivePace) this.emit();
     } catch { /* Without the store there's no pace, and the page goes by the drive's whole life. */ }
   }
 
