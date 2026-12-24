@@ -139,6 +139,7 @@ public static class Program
             var (taskChecks, taskProblems) = HelperTaskSelfTest.Run();
             all["helperTask"] = taskChecks;
             problems.AddRange(taskProblems);
+            problems.AddRange(hw0.RestChecks());
             if (hw0.KeepingHistory() is int keeping and > 0) problems.Add($"{keeping} sensors would keep a day of readings in memory");
             // The background recorder's regular list reuses the graphics share it just read rather than reading Windows' counters again.
             if (all["processes"] is JsonArray)

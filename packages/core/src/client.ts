@@ -234,6 +234,8 @@ export interface RigClient {
   readonly caps: Capabilities;
   /** Desktop and demo: computer use's mode, Always allows, cards and Stop. Missing where Rig can't drive apps. */
   readonly computer?: ComputerControls;
+  /** Desktop: whether Rig is making or undoing a change on this PC now, so quitting can warn. `subscribe` calls back when that changes. */
+  readonly making?: { get(): boolean; subscribe(fn: () => void): () => void };
 
   account(): Promise<Account | null>;
   /** Desktop: what the first read of this PC is waiting on, while it's still going. */

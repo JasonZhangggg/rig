@@ -7,6 +7,7 @@
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import type { UpdateState, UpdatesHost } from "@rig/ui";
 import { log } from "./log";
+import { tauriStore } from "./tauri";
 
 const EVERY_MS = 6 * 60 * 60 * 1000;
 /** Wait a moment after Rig opens, so the first check never competes with the first screen. */
@@ -43,10 +44,14 @@ async function installNow() {
   put({ kind: "installing", version: update.version });
   try {
     log("info", `update: installing ${update.version}`);
+    // The installer opens Rig again the way it was started. The person pressed Update, so its window shows, even where
+    // Windows started this Rig by the clock (src-tauri/src/keep_watch.rs).
+    await tauriStore.set("openNext", true).catch(() => {});
     // On Windows the installer closes Rig, updates it and the background recorder, then opens it again.
     await update.downloadAndInstall();
   } catch (e) {
     log("error", `update: ${update.version} didn't install: ${String(e)}`);
+    void tauriStore.set("openNext", false).catch(() => {});
     put({ kind: "failed", step: "install", version: update.version, error: String(e) });
   }
 }
@@ -59,7 +64,17 @@ export const tauriUpdates: UpdatesHost = {
   install: installNow,
 };
 
+/** The person paused Rig from its icon by the clock, and whether a check came due meanwhile. */
+let paused = false, missed = false;
+const due = () => { if (paused) missed = true; else void checkNow(); };
+
+/** Pause readings, from the icon: no check by itself until they go on, and then the one that was missed. */
+export function pauseUpdateChecks(on: boolean) {
+  paused = on;
+  if (!on && missed) { missed = false; void checkNow(); }
+}
+
 export function watchForUpdates() {
-  setTimeout(() => void checkNow(), FIRST_MS);
-  setInterval(() => void checkNow(), EVERY_MS);
+  setTimeout(due, FIRST_MS);
+  setInterval(due, EVERY_MS);
 }

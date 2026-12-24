@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { probeWhen, type ProbeStatus, type RecorderStatus } from "@rig/core";
-import { useActions, useMachineWord } from "../../state";
+import { useActions, useKeepChoice, useMachineWord } from "../../state";
+import { useSends } from "../../components/CloseGuard";
 import { SettingRow, SettingsGroup } from "./parts";
 import { dateText } from "../../dateText";
 import { recorderStore } from "../logs/Recorder";
@@ -67,10 +68,31 @@ function CustomLogs({ status, refresh }: { status: RecorderStatus; refresh: () =
   );
 }
 
+/** What closing Rig's window does. Unanswered shows as off: closing quits after its question. */
+function KeepWatching({ auto }: { auto: boolean | null }) {
+  const { host, toast } = useActions();
+  const keep = host.closing?.keep;
+  const on = useKeepChoice(host) === "watch";
+  const sends = useSends();
+  if (!keep) return null;
+  const able = keep.able();
+  const flip = () => void keep.set(on ? "quit" : "watch").catch((e: unknown) => toast(`Couldn't change that. ${e instanceof Error ? e.message : ""} Try again.`.replace(/\s+/g, " ").trim()));
+  const body = !able ? "Rig needs its admin rights to watch, so for now closing it quits. Restart Rig and choose Yes when Windows asks."
+    : !on ? `Rig stays as a small icon by the clock and tells you about heat, crashes and failing drives.${sends} Off, closing Rig quits it.`
+    : `Closing Rig leaves a small icon by the clock. Right-click it to pause or quit.${auto === false ? " To watch after a restart too, turn on Start Rig with Windows." : ""}${sends}`;
+  return (
+    <SettingRow id="app-keep" title="Keep watching when Rig is closed" body={body}>
+      {on && <button type="button" className="btn ghost sm" onClick={() => void keep.quit()}>Quit Rig</button>}
+      <button type="button" className="switch set-toggle" role="switch" aria-checked={on} aria-labelledby="app-keep" onClick={flip}><i /></button>
+    </SettingRow>
+  );
+}
+
 export function AppSection() {
   const word = useMachineWord();
   const { host, toast } = useActions();
   const auto = host.autostart!;
+  const watches = useKeepChoice(host) === "watch";
   const rec = host.recorder;
   const [on, setOn] = useState<boolean | null>(null);
   const [status, setStatus] = useState<RecorderStatus | null>(null);
@@ -120,10 +142,11 @@ export function AppSection() {
   return (
     <>
       <SettingsGroup>
-        <SettingRow id="app-autostart" title="Start Rig with Windows" body={`Rig opens when you sign in to Windows.${starting ? " Waiting for Windows…" : ""}`}>
+        <SettingRow id="app-autostart" title="Start Rig with Windows" body={`${watches ? "When you sign in to Windows, Rig starts as its icon by the clock, with no window." : "Rig opens when you sign in to Windows."}${starting ? " Waiting for Windows…" : ""}`}>
           {/* Until Windows answers, the switch claims neither state: it shows as loading, not as Off. */}
           <button type="button" className="switch set-toggle" role="switch" aria-checked={on ?? undefined} aria-busy={on == null || undefined} aria-labelledby="app-autostart" aria-disabled={on == null || starting} onClick={flip}><i /></button>
         </SettingRow>
+        <KeepWatching auto={on} />
         {rec && status?.supported && (
           <SettingRow id="app-recorder" title="Background log" body={`Writes down temperatures, crashes and restarts every 30 seconds while Rig is closed, so Logs can show what happened. It stays on this ${word} and changes nothing.${recording ? " Turning it off deletes what it wrote." : ""} ${busy ? "Waiting for Windows…" : recorderLine(status)}`}>
             <button type="button" className="switch set-toggle" role="switch" aria-checked={recording} aria-labelledby="app-recorder" aria-disabled={busy} onClick={() => { if (busy) return; if (recording) setAsking(true); else void flipRecorder(); }}><i /></button>

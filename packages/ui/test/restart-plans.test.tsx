@@ -182,9 +182,13 @@ describe("A plan from Ask", () => {
     // Windows starts again and Rig opens on Home.
     client.booted = true;
     location.hash = "";
-    render(<RigApp client={client} />);
+    // Windows started Rig behind its icon by the clock: the plan needs the person, so its window shows.
+    const show = vi.fn();
+    const keep = { get: () => "watch" as const, able: () => true, subscribe: () => () => {}, set: async () => {}, tuck: async () => {}, hold: () => {}, show, quit: async () => {} };
+    render(<RigApp client={client} host={{ closing: { onRequest: () => () => {}, close: async () => {}, keep } }} />);
     await screen.findByRole("region", { name: "Plan: Fix stutter in games" }, { timeout: 8000 });
     expect(location.hash).toBe("#chat");
+    expect(show).toHaveBeenCalled();
     await waitFor(() => expect(chipOf()).toBe("Done"), { timeout: 6000 });
     expect(within(card()).getByText(/^Back after the restart/)).toBeTruthy();
     expect(within(within(steps()[3]).getByRole("table", { name: "Before and after" })).getAllByText("Changed")).toHaveLength(2);

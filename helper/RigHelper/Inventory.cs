@@ -197,6 +197,7 @@ public static class Inventory
     static Dictionary<string, ManagementBaseObject> Reliability(List<ManagementBaseObject> disks)
     {
         if (reliability is { } r && DateTime.UtcNow - r.at < (r.byDisk.Count > 0 ? TimeSpan.FromHours(1) : TimeSpan.FromMinutes(5))) return r.byDisk;
+        var before = reliability?.byDisk;
         var byDisk = new Dictionary<string, ManagementBaseObject>();
         // Windows hands the counters out per drive, through the drive's own link to them (what Get-StorageReliabilityCounter
         // does); asking for the class on its own often returns nothing.
@@ -205,6 +206,8 @@ public static class Inventory
         {
             string id = Str(d, "DeviceId");
             if (id.Length == 0 || byDisk.ContainsKey(id) || d is not ManagementObject disk) continue;
+            // A disk that's asleep hasn't counted anything since: its last counters hold, and asking would wake it.
+            if (before != null && before.TryGetValue(id, out var last) && int.TryParse(id, out int number) && Native.DiskAsleep(number)) { byDisk[id] = last; continue; }
             try
             {
                 using var related = disk.GetRelated("MSFT_StorageReliabilityCounter", "MSFT_PhysicalDiskToStorageReliabilityCounter", null, null, null, null, false, options);
@@ -218,6 +221,15 @@ public static class Inventory
                 byDisk.TryAdd(Str(c, "DeviceId"), c);
         reliability = (DateTime.UtcNow, byDisk);
         return byDisk;
+    }
+
+    /// SmartData, or its last answer while a hard drive is asleep: Windows asks every SATA drive at once, which would wake it.
+    static Dictionary<string, List<object>>? smartRead;
+    static Dictionary<string, List<object>> SmartOf(List<DiskList.Disk> disks)
+    {
+        bool asleep = disks.Any(d => d.Media != "nvme" && d.Media != "ssd" && d.Number is int n && Native.DiskAsleep(n));
+        if (smartRead == null || smartRead.Count == 0 || !asleep) smartRead = SmartData();
+        return smartRead;
     }
 
     /// A SATA drive's own SMART attributes by its PNPDeviceID, sent raw for core to decode (Smart). Admin only; NVMe and
@@ -254,11 +266,11 @@ public static class Inventory
         // ObjectId is the drive's key, so each row can find its own reliability counters.
         var storage = Query("SELECT ObjectId, DeviceId, FriendlyName, Size, MediaType, BusType, HealthStatus FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage").ToList();
         var rel = Reliability(storage);
-        var smart = SmartData();
         var health = storage.GroupBy(d => Str(d, "DeviceId")).ToDictionary(g => g.Key, g => g.First());
         var drives = Query("SELECT Index, Model, Size, MediaType, InterfaceType, PNPDeviceID FROM Win32_DiskDrive")
             .Select(d => new DiskList.Drive(Num(d, "Index"), Str(d, "Model"), Num(d, "Size"), Str(d, "MediaType"), Str(d, "InterfaceType"), Str(d, "PNPDeviceID"))).ToList();
         var merged = DiskList.Merge(storage.Select(d => new DiskList.Storage(Str(d, "DeviceId"), Str(d, "FriendlyName"), Num(d, "Size"), Num(d, "MediaType"), Num(d, "BusType"))).ToList(), drives);
+        var smart = SmartOf(merged);
         numbers = merged.Where(d => d.Number != null).Select(d => d.Number!.Value).ToHashSet();
         var pnpOf = drives.GroupBy(d => d.Index).ToDictionary(g => g.Key, g => g.First().PnpId);
         var lhmDrives = lhm.Where(x => x.HardwareType == HardwareType.Storage).ToList();
