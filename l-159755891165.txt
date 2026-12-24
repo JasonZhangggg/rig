@@ -1,0 +1,278 @@
+3Z Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261207.648
+Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Build Date: 2026-12-07T12:11:09Z
+Worker ID: {6d6ccb3b-5b25-4452-aff6-3ce225bd4e90}
+Region: us-west-2
+Cloud: AWS
+##[endgroup]
+##[group]Operating System
+Ubuntu
+26.04.1
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-26.04
+Version: 20261214.36.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Download action repository 'pnpm/action-setup@v4' (SHA:b906affcce14559ad1aafd4ab0e942779e9f58b1)
+Complete job name: crowd claude/screens-suite-turns 2
+##[group]Run actions/checkout@v4
+with:
+  path: bench
+  repository: JasonZhangggg/rig
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+##[endgroup]
+Syncing repository: JasonZhangggg/rig
+##[group]Getting Git version info
+Working directory is '/home/runner/work/rig/rig/bench'
+[command]/usr/bin/git version
+git version 2.56.1
+##[endgroup]
+Temporarily overriding HOME='/home/runner/work/_temp/0f8a6abb-e791-494a-a803-83a862d4fae5' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/rig/rig/bench
+##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/rig/rig/bench
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /home/runner/work/rig/rig/bench/.git/
+[command]/usr/bin/git remote add origin https://github.com/JasonZhangggg/rig
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +f42cd9456c085dbb057884eaf8279f4bf9d9fc98:refs/remotes/origin/claude/compute-bench
+From https://github.com/JasonZhangggg/rig
+ * [new ref]         f42cd9456c085dbb057884eaf8279f4bf9d9fc98 -> origin/claude/compute-bench
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/usr/bin/git sparse-checkout disable
+[command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force -B claude/compute-bench refs/remotes/origin/claude/compute-bench
+Switched to a new branch 'claude/compute-bench'
+branch 'claude/compute-bench' set up to track 'origin/claude/compute-bench'.
+##[endgroup]
+[command]/usr/bin/git log -1 --format=%H
+f42cd9456c085dbb057884eaf8279f4bf9d9fc98
+##[group]Run actions/checkout@v4
+with:
+  path: a
+  ref: claude/screens-suite-turns
+  repository: JasonZhangggg/rig
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+##[endgroup]
+Syncing repository: JasonZhangggg/rig
+##[group]Getting Git version info
+Working directory is '/home/runner/work/rig/rig/a'
+[command]/usr/bin/git version
+git version 2.56.1
+##[endgroup]
+Temporarily overriding HOME='/home/runner/work/_temp/dfcb5e8b-07cc-4d26-9d98-64988df398ad' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/rig/rig/a
+##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/rig/rig/a
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /home/runner/work/rig/rig/a/.git/
+[command]/usr/bin/git remote add origin https://github.com/JasonZhangggg/rig
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +refs/heads/claude/screens-suite-turns*:refs/remotes/origin/claude/screens-suite-turns* +refs/tags/claude/screens-suite-turns*:refs/tags/claude/screens-suite-turns*
+From https://github.com/JasonZhangggg/rig
+ * [new branch]      claude/screens-suite-turns -> origin/claude/screens-suite-turns
+##[endgroup]
+##[group]Determining the checkout info
+[command]/usr/bin/git branch --list --remote origin/claude/screens-suite-turns
+  origin/claude/screens-suite-turns
+##[endgroup]
+[command]/usr/bin/git sparse-checkout disable
+[command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force -B claude/screens-suite-turns refs/remotes/origin/claude/screens-suite-turns
+Switched to a new branch 'claude/screens-suite-turns'
+branch 'claude/screens-suite-turns' set up to track 'origin/claude/screens-suite-turns'.
+##[endgroup]
+[command]/usr/bin/git log -1 --format=%H
+7bbc536a14893e86d6040d75342139235cbb398c
+##[group]Run pnpm/action-setup@v4
+with:
+  package_json_file: a/package.json
+  dest: ~/setup-pnpm
+  run_install: null
+  cache: false
+  cache_dependency_path: pnpm-lock.yaml
+  standalone: false
+##[endgroup]
+##[group]Running self-installer...
+(node:2423) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +1
++
+Progress: resolved 1, reused 0, downloaded 1, added 1, done
+
+dependencies:
++ pnpm 10.28.0 (12.30.1 is available)
+
+Done in 533ms
+##[endgroup]
+Installation Completed!
+##[group]Run cd a && pnpm install --frozen-lockfile > /dev/null
+cd a && pnpm install --frozen-lockfile > /dev/null
+shell: /usr/bin/bash -e {0}
+env:
+  PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+##[endgroup]
+##[group]Run set +e; cd a/packages/ui; unset CI; t0=$SECONDS
+set +e; cd a/packages/ui; unset CI; t0=$SECONDS
+(while sleep 10; do echo "$((SECONDS-t0)) $(cut -d' ' -f1 /proc/loadavg) $(free -m | awk 'NR==2{print $3}')"; done > /tmp/load.txt) & L=$!
+p=(); for i in 1 2 3; do (s=$SECONDS; pnpm exec vitest run --shard=$i/3 > /tmp/s$i.txt 2>&1; echo "BENCH|crowd claude/screens-suite-turns suite $i|exit=$?|wall=$((SECONDS-s))s") & p+=($!); sleep 30; done
+wait "${p[@]}"; kill $L
+echo "BENCH|crowd claude/screens-suite-turns|all done in $((SECONDS-t0))s|peak load $(sort -k2 -n /tmp/load.txt | tail -1 | cut -d' ' -f2)|peak memory $(sort -k3 -n /tmp/load.txt | tail -1 | cut -d' ' -f3) MB"
+grep -hE "Test Files|Tests  |FAIL|timed out|Timed out" /tmp/s?.txt | sort | uniq -c | sort -rn | head -40
+(cd ../.. && pnpm --filter @rig/ui typecheck > /tmp/t.txt 2>&1; echo "BENCH|typecheck exit=$?"; tail -3 /tmp/t.txt)
+pnpm exec vitest run > /tmp/full.txt 2>&1 & sleep 8; s=$SECONDS; pnpm exec vitest run test/dateText.test.ts > /tmp/one.txt 2>&1; echo "BENCH|named file while a suite runs|exit=$?|wall=$((SECONDS-s))s"
+timeout 6 pnpm exec vitest run --shard=1/3 | head -8 | sed 's/^/BENCH|waits: /'; kill -9 $(pgrep -f vitest); sleep 1
+s=$SECONDS; timeout 20 pnpm exec vitest run --shard=1/70 > /tmp/after.txt 2>&1; echo "BENCH|after a killed suite|exit=$?|wall=$((SECONDS-s))s|waited=$(grep -c 'Another run' /tmp/after.txt)"
+shell: /usr/bin/bash -e {0}
+env:
+  PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+##[endgroup]
+BENCH|crowd claude/screens-suite-turns suite 1|exit=0|wall=124s
+BENCH|crowd claude/screens-suite-turns suite 3|exit=0|wall=193s
+BENCH|crowd claude/screens-suite-turns suite 2|exit=0|wall=358s
+BENCH|crowd claude/screens-suite-turns|all done in 388s|peak load 5.48|peak memory 3309 MB
+      2  Test Files  72 passed (72)
+      1  Test Files  70 passed (70)
+      1       Tests  721 passed (721)
+      1       Tests  662 passed (662)
+      1       Tests  636 passed (636)
+BENCH|typecheck exit=2
+/home/runner/work/rig/rig/a/packages/ui:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @rig/ui@0.3.13 typecheck: `tsc --noEmit`
+Exit status 2
+BENCH|named file while a suite runs|exit=0|wall=5s
+BENCH|waits: 
+BENCH|waits:  RUN  v2.1.9 /home/runner/work/rig/rig/a/packages/ui
+BENCH|waits: 
+BENCH|waits: Another run of the screens' tests is using this machine. This one starts when it ends. To run now, name the test files you need.
+/home/runner/work/_temp/3605681f-b842-4b1d-92c2-444adbf80de7.sh: line 10:  9618 Killed                     pnpm exec vitest run > /tmp/full.txt 2>&1
+BENCH|after a killed suite|exit=0|wall=9s|waited=0
+Post job cleanup.
+Pruning is unnecessary.
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/be070d84-443f-426d-8291-d6ab27f542e5' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/rig/rig/a
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/e658fa88-27b5-45cd-b6da-0a46ccb343bc' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/rig/rig/bench
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
