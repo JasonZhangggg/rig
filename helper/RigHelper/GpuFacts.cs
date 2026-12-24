@@ -61,6 +61,8 @@ public static class GpuFacts
         Rebar(s, c, pc);
         s.Put("gpu.outputs", Screens(c.Device.Id));
         Links(s, c, all);
+        // DirectX, Vulkan and the rest, each asked in a program of its own (GpuApis.cs) and kept until the driver changes.
+        GpuApis.Fill(s, c.Device.Id, null);
         Rest(s, c, why, companion);
         return s;
     }
