@@ -4,6 +4,7 @@
 
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using LibreHardwareMonitor.Hardware;
 
 namespace Rig.Helper;
 
@@ -27,7 +28,16 @@ public static class RamFacts
         CpuId? cpu = null;
         try { cpu = CpuId.Here(); } catch (Exception) { }
         string? rate = cpu != null && Native.IsAdmin() && devices.All(d => d.Type is "DDR4" or "DDR5") ? AmdMemory.Read(cpu, devices.Select(d => d.Now).Where(x => x != null).DefaultIfEmpty(null).Min()) : null;
-        return Units(table, chips, why, usable, cpu?.Amd == true, rate);
+        var clocks = cpu?.Amd == true ? hw.Hardware.Where(h => h.HardwareType == HardwareType.Cpu).SelectMany(h => h.Sensors).Where(s => s.SensorType == SensorType.Clock).Select(s => (s.Name, s.Value)) : [];
+        return Units(table, chips, why, usable, cpu?.Amd == true, rate, ControllerClock(clocks));
+    }
+
+    /// The memory controller's and the fabric's clock, on Ryzens whose table the sensor library knows. Null when it gives neither.
+    public static string? ControllerClock(IEnumerable<(string Name, float? Value)> clocks)
+    {
+        float? Of(string name) => clocks.Where(c => c.Name == name && c.Value is > 100 and < 10_000).Select(c => c.Value).FirstOrDefault();
+        var said = new[] { ("UCLK", Of("Uncore")), ("FCLK", Of("Fabric")) }.Where(x => x.Item2 != null).Select(x => $"{x.Item1} {Math.Round(x.Item2!.Value)} MHz").ToList();
+        return said.Count > 0 ? string.Join(", ", said) : null;
     }
 
     const string Soldered = "Soldered memory has no chip of its own to read this from";
@@ -152,13 +162,13 @@ public static class RamFacts
     ];
 
     /// The units from what was read, so the self-test can check them on made-up PCs.
-    public static List<FactSheet> Units(SmBios.Table? table, IReadOnlyList<SpdRead.Chip> chips, (string Why, string? Say) noChip, long? usableMb, bool amd = false, string? commandRate = null)
+    public static List<FactSheet> Units(SmBios.Table? table, IReadOnlyList<SpdRead.Chip> chips, (string Why, string? Say) noChip, long? usableMb, bool amd = false, string? commandRate = null, string? controller = null)
     {
         var devices = Devices(table);
         var read = chips.Select(c => (chip: c, stick: Spd.Read(c.Data))).Where(x => x.stick != null).ToList();
         var sticks = devices.Where(d => !d.Soldered).ToList();
         var match = Match(sticks, read.Select(x => x.stick!).ToList());
-        var units = new List<FactSheet> { Whole(table, devices, match, noChip, usableMb, amd, commandRate) };
+        var units = new List<FactSheet> { Whole(table, devices, match, noChip, usableMb, amd, commandRate, controller) };
         for (int i = 0; i < sticks.Count; i++)
         {
             var own = match[i];
@@ -188,7 +198,7 @@ public static class RamFacts
     // rate is read (AmdMemory); where the rest are kept isn't in a source Rig can cite.
     const string InProcessor = "Kept in the processor's memory controller, which Rig can't read yet";
 
-    static FactSheet Whole(SmBios.Table? table, List<Device> all, Spd.Stick?[] match, (string Why, string? Say) noChip, long? usableMb, bool amdCpu, string? commandRate)
+    static FactSheet Whole(SmBios.Table? table, List<Device> all, Spd.Stick?[] match, (string Why, string? Say) noChip, long? usableMb, bool amdCpu, string? commandRate, string? controller)
     {
         var u = new FactSheet("ram", "all", "Memory", main: true, kind: "all");
         const string quiet = "The board doesn't say what memory is in it";
@@ -248,6 +258,7 @@ public static class RamFacts
         if (max >= total && max is > 0 and <= 64L << 20) u.Put("ram.max", max); else u.Why("ram.max", No.Unsupported, "The board doesn't say");
         Say("ram.ecc", (arrays.FirstOrDefault()?.B(6)) switch { 3 => "None", 4 => "Parity", 5 => "Fixes single-bit errors", 6 => "Fixes multi-bit errors", 7 => "Checksum", _ => null }, No.Unsupported, "The board doesn't say");
         if (commandRate != null) u.Put("ram.cr", commandRate);
+        if (controller != null) u.Put("ram.uncore", controller);
         if (amdCpu) u.Why("ram.gear", No.Unsupported, "Gears are Intel's");
         u.WhyAll(["ram.live", "ram.cr", "ram.gear", "ram.uncore"], No.Unsupported, InProcessor);
         return u;
@@ -353,6 +364,7 @@ public static class RamFacts
         // The same kit left at its standard speed, and with no way to its chips.
         var slow = kit! with { All = kit!.All.Select(s => { if (s.Type != 17 || s.W(12) == 0) return s; var d = s.Data.ToArray(); BitConverter.GetBytes((ushort)2133).CopyTo(d, 32); BitConverter.GetBytes((ushort)1200).CopyTo(d, 38); return s with { Data = d }; }).ToList() };
         if (Units(slow, chips, (No.Failed, null), 16_310)[0] is var w && (Of(w, "ram.fast") != "false" || !Of(w, "ram.profile").Contains("XMP 1 is DDR4-3000"))) yield return $"a kit at its standard speed reads as {Of(w, "ram.profile")}";
+        if (ControllerClock([("Core #1", 5000f), ("Uncore", 3000.2f), ("Fabric", 2000f)]) != "UCLK 3000 MHz, FCLK 2000 MHz" || ControllerClock([("Uncore", 0f), ("Fabric", null)]) != null) yield return "the memory controller's clock reads wrong";
         var none = Units(kit, [], (No.PawnIO, null), 16_310);
         foreach (string p in Gaps("no sensor driver", none)) yield return p;
         if (none.Count != 3 || !Of(none[1], "ram.chipMaker").Contains("pawnio") || Of(none[1], "ram.part") != "\"CMK16GX4M2B3000C15\"") yield return "sticks without their own chip lost what the board says";
