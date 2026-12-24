@@ -2,12 +2,13 @@ import { pageZoom } from "../appearance";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit, pausedLabel } from "@rig/core";
 import { StageSlot, StageTools, getStage, hoverPart, isBeside, useStageHover, useWheelScrollsPage } from "../components/Stage";
-import { useApp, useTemp, useTempText, useTempUnit } from "../state";
+import { useActions, useApp, useAppSelector, useTemp, useTempText, useTempUnit } from "../state";
 import { replaceHash } from "../nav";
 import { ManualsTab } from "../manuals/ManualsTab";
 import { pcAccents } from "../themes";
 import { issueAction } from "./shared";
 import { isPlaceholderName } from "./partNames";
+import { moreNames, morePages } from "./sheets";
 import { useUpgrades } from "./upgrades/PCUpgrades";
 import { SafetyTab } from "./safety/SafetyTab";
 import { DevicesTab } from "./devices/DevicesTab";
@@ -49,6 +50,7 @@ export function PCPage() {
   const ups = useUpgrades();
   const unit = useTempUnit();
   const parts = pc.parts ?? {};
+  const more = useMemo(() => morePages({ parts: pc.parts, units: pc.units }), [pc.parts, pc.units]);
   const list = Object.entries(parts);
   const view = pcViews.some(([r]) => r === ui.route) ? ui.route : "pc";
   const viewRef = useRef<HTMLDivElement>(null);
@@ -57,10 +59,10 @@ export function PCPage() {
   const stageRef = useRef<HTMLElement>(null);
   useWheelScrollsPage(stageRef, `${view}:${ui.selected ?? ""}`);
   // A picked part takes over the page: its name is the title and its readings get the room the list had.
-  const picked = view === "pc" && ui.selected && parts[ui.selected] ? ui.selected : null;
+  const picked = view === "pc" && ui.selected && (parts[ui.selected] || more[ui.selected]) ? ui.selected : null;
   // A part's address this PC doesn't have (a link or bookmark from another PC) opens the list in its place, so Back
   // doesn't return to it, and the 3D view shows the whole PC again rather than the part it last showed alone.
-  const missing = ui.route === "pc" && !!ui.selected && list.length > 0 && !parts[ui.selected];
+  const missing = ui.route === "pc" && !!ui.selected && list.length > 0 && !parts[ui.selected] && !more[ui.selected];
   useEffect(() => {
     if (!missing || !/^#pc\/./.test(location.hash)) return;
     replaceHash("pc");
@@ -83,7 +85,7 @@ export function PCPage() {
     const left = was.current;
     was.current = picked;
     if (!left || picked || (document.activeElement && document.activeElement !== document.body)) return;
-    document.querySelector<HTMLElement>(`.part-list button[data-part="${left}"]`)?.focus({ preventScroll: true });
+    document.querySelector<HTMLElement>(`.pc-side button[data-part="${left}"]`)?.focus({ preventScroll: true });
   }, [picked]);
   // A picked part has a page of its own, built the same way for every part.
   if (picked) return <PartPage id={picked} ups={ups} />;
@@ -313,7 +315,17 @@ function PartsList() {
           {list.map(([k, v]) => { const i = issueOf(k); return <PartRow key={k} id={k} part={v} lit={lit === k} issue={i && inUnit(i.title)} />; })}
         </ul>
       )}
+      <MoreParts />
     </section>
   );
+}
+
+/** What Rig reads that isn't in the 3D PC, in one line under the parts: the screens, the network, a processor's own graphics. Each has a page of facts as a part does. */
+function MoreParts() {
+  const { set } = useActions();
+  const parts = useAppSelector((c) => c.pc.parts, Object.is), units = useAppSelector((c) => c.pc.units, Object.is);
+  const ids = Object.keys(morePages({ parts, units }));
+  if (!ids.length) return null;
+  return <p className="parts-also">{ids.map((id) => <button key={id} type="button" className="f-link" data-part={id} onClick={() => set({ selected: id, tab: "live" })}>{moreNames[id]}</button>)}</p>;
 }
 

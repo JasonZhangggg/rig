@@ -67,13 +67,16 @@ export const sheetText = (sheets: readonly { name: string; sheet: Sheet }[], by:
   [by, ...sheets.flatMap(({ name, sheet }) => [name, ...sheet.groups.map((g) => [g.title, rowsText(g.rows)]).filter(([, t]) => t).map(([h, t]) => `${h}\n${t}`)])].join("\n\n");
 
 /** What a sensor reads, split from its unit so the unit keeps a place of its own. Each kind always has the same decimals, so a figure keeps its width. */
-const DIGITS: Partial<Record<SensorType, number>> = { clock: 1, temperature: 1, power: 1, voltage: 3, current: 1, data: 1, throughput: 1 };
-const UNITS: Partial<Record<SensorType, string>> = { clock: "MHz", temperature: "°C", power: "W", voltage: "V", current: "A", fan: "rpm", load: "%", control: "%", level: "%", data: "GB", throughput: "MB/s" };
-export function figure(value: number, type: SensorType): string {
-  const d = DIGITS[type] ?? 0, n = type === "throughput" ? value / 1e6 : value;
+const DIGITS: Partial<Record<SensorType, number>> = { clock: 1, temperature: 1, power: 1, voltage: 3, current: 1, data: 1, throughput: 1, timing: 2, energy: 0, flow: 1, humidity: 0, noise: 1, frequency: 1, factor: 2, conductivity: 0 };
+const UNITS: Partial<Record<SensorType, string>> = { clock: "MHz", temperature: "°C", power: "W", voltage: "V", current: "A", fan: "rpm", load: "%", control: "%", level: "%", data: "GB", throughput: "MB/s", timing: "ns", energy: "mWh", flow: "L/h", humidity: "%", noise: "dBA", frequency: "Hz", timespan: "h", conductivity: "µS/cm" };
+/** A card's memory and the PC's are counted in MB, as GPU-Z does: a gigabyte hides what a game adds. A drive's data stays in GB. */
+const inMb = (type: SensorType, part?: string) => type === "data" && (part === "gpu" || part === "ram");
+export function figure(value: number, type: SensorType, part?: string): string {
+  const mb = inMb(type, part), d = mb ? 0 : DIGITS[type] ?? 0;
+  const n = mb ? value * 1024 : type === "throughput" ? value / 1e6 : type === "timespan" ? value / 3600 : value;
   return n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 }
-export const unitOf = (type: SensorType) => UNITS[type] ?? "";
+export const unitOf = (type: SensorType, part?: string) => (inMb(type, part) ? "MB" : UNITS[type] ?? "");
 
 export const sensorEntries = (rows: readonly SensorRow[]): Entry[] =>
-  rows.flatMap((r) => (r.reading?.value == null ? [] : [{ key: `sensor:${r.reading.id}`, where: "Sensors, now", label: r.label, text: `${figure(r.reading.value, r.reading.type)} ${unitOf(r.reading.type)}`, ...(r.what ? { what: r.what } : {}) }]));
+  rows.flatMap(({ reading: r, label, what }) => (r?.value == null ? [] : [{ key: `sensor:${r.id}`, where: "Sensors, now", label, text: r.text ?? `${figure(r.value, r.type, r.part)} ${unitOf(r.type, r.part)}`.trim(), ...(what ? { what } : {}) }]));

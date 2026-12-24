@@ -7,12 +7,14 @@ import { FactRows, type RowWords } from "./FactRows";
 import { moreWords } from "./facts";
 import { Down } from "./parts";
 
-export function SheetCard({ title, of, drawn = [], words, note, chip, children, after, always, className }: {
+export function SheetCard({ title, of, drawn = [], said = [], words, note, chip, children, after, always, className }: {
   title: string;
   /** The facts the card answers for, in the order of its rows. A group's id stands for all of its facts. */
   of: readonly string[];
   /** The ones its drawing shows, which get no row. One without a value is still said in the line at the foot. */
   drawn?: readonly string[];
+  /** The ones its drawing also says "no" for, so they aren't said again at the foot. */
+  said?: readonly string[];
   words?: RowWords;
   /** Quiet words at the title's right: "MHz". */
   note?: ReactNode;
@@ -29,15 +31,15 @@ export function SheetCard({ title, of, drawn = [], words, note, chip, children, 
   const { fold } = s;
   const key = of.join(), rows = useMemo(() => rowsOf(s, of), [s.sheet, key]); // eslint-disable-line react-hooks/exhaustive-deps
   const waits = (r: SheetRow) => s.coming && r.why === "old";
-  const none = rows.filter((r) => r.value === undefined && !waits(r));
-  const empty = !always && rows.length > 0 && none.length === rows.length;
+  const lacks = rows.filter((r) => r.value === undefined && !waits(r)), none = lacks.filter((r) => !said.includes(r.id));
+  const empty = !always && rows.length > 0 && lacks.length === rows.length;
   useEffect(() => (empty ? fold(rows) : undefined), [empty, rows, fold]);
   if (empty) return null;
   return (
     <section className={`ps-card${className ? ` ${className}` : ""}`} aria-labelledby={h}>
       <div className="ps-h"><h2 id={h}>{title}</h2>{note != null && <span>{note}</span>}{chip}</div>
       {children}
-      <FactRows rows={rows.filter((r) => !drawn.includes(r.id))} words={words} label={title} />
+      <FactRows rows={rows.filter((r) => !drawn.includes(r.id) && !said.includes(r.id))} words={words} label={title} />
       {after}
       <MoreLine rows={none} words={words} />
     </section>

@@ -1,7 +1,7 @@
 // A graphics chip's published figures, and the ones worked out from what its driver says. The driver's own figure is
 // always used first: a card maker may clock its card higher than the chip's maker does.
 import { cardMakers, resolveBuild } from "../../build";
-import { gpuCardOf, gpuChipOf, PER_CLOCK, type FigureSpan, type GpuCard } from "../../partData";
+import { fullestOn, gpuCardOf, gpuChipOf, PER_CLOCK, type FigureSpan, type GpuCard } from "../../partData";
 import type { Derive } from "../derive";
 import { isNoValue, type FactValue, type NoValue, type UnitFacts } from "../model";
 import { gpuL2, gpuL3 } from "./gpuCaches";
@@ -51,6 +51,14 @@ function memoryClock(u: UnitFacts, gbps: number | undefined): number | undefined
   const type = memoryType(u);
   return gbps && type && !builtIn(u) ? Math.round((gbps * 1000) / (PER_CLOCK[type] ?? 2)) : undefined;
 }
+/**
+ * What a memory clock sensor reads, as the memory's own clock. NVIDIA's driver counts half of what each pin moves
+ * (405 at rest where GPU-Z says 101), so it's brought to the clock the sheet and GPU-Z use.
+ */
+export function memoryClockNow(u: UnitFacts, mhz: number): number {
+  const per = PER_CLOCK[memoryType(u) ?? ""];
+  return ids(u)?.vendor === "10de" && per ? mhz / (per / 2) : mhz;
+}
 /** The memory clock the card came with: the published one, unless it's within a rounding of what it runs at. */
 function memoryDefault(u: UnitFacts): number | undefined {
   const now = memoryClock(u, rate(u)), usual = memoryClock(u, gpuCard(u)?.memoryGbps);
@@ -61,6 +69,16 @@ function memoryDefault(u: UnitFacts): number | undefined {
 function perUnit(u: UnitFacts): number | undefined {
   const arch = str(u, "gpu.arch") ?? gpuChipFacts(u)?.architecture ?? "";
   return arch === "Kepler" ? 192 : /^(Maxwell|Pascal|Volta|Turing|Ampere|Ada|Blackwell)/.test(arch) ? 128 : /^(GCN|RDNA)/.test(arch) ? 64 : /^Xe(\d|-HPG|-LPG)/.test(arch) ? 128 : undefined;
+}
+
+/**
+ * How many of its chip's blocks (compute units) a card has, against the most any card has on that chip. Which blocks a
+ * maker switched off isn't published, and whether the fullest card uses all of the chip isn't either, so this says no more.
+ */
+export function chipBlocks(u: UnitFacts): { on: number; most: number; name: string; chip: string } | undefined {
+  const n = shaders(u), each = perUnit(u), chip = gpuCard(u)?.chip, full = chip ? fullestOn(chip) : undefined;
+  if (!n || !each || !chip || !full || n % each || full.shaders % each || full.shaders < n) return undefined;
+  return { on: n / each, most: full.shaders / each, name: full.name, chip };
 }
 
 function overclock(u: UnitFacts): FactValue | NoValue | undefined {

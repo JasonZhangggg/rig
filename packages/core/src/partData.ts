@@ -175,6 +175,12 @@ export function gpuChipOf(code: string): GpuChip | undefined {
   return { code: at, ...chip };
 }
 
+/** The most shaders any known card has on a chip, and one card that has them. */
+export function fullestOn(chip: string): { shaders: number; name: string } | undefined {
+  const all = SPECS.filter((s) => s.chip === chip && s.shaders).sort((a, b) => b.shaders! - a.shaders!);
+  return all[0] && { shaders: all[0].shaders!, name: all[0].name };
+}
+
 const cpuGroup = (g: Group) => { const { cpuid: _, from: __, ...rest } = g; return rest; };
 
 /**

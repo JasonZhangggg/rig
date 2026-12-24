@@ -9,7 +9,7 @@ export function UnitSwitch({ units, at, onPick, label }: { units: readonly UnitF
   if (units.length > 3) return <select className="ps-units-menu" aria-label={label} value={at} onChange={(e) => onPick(e.target.value)}>{units.map((u) => <option key={u.id} value={u.id}>{shortUnit(u.name)}</option>)}</select>;
   return (
     <div className="ps-units" role="group" aria-label={label}>
-      {units.map((u) => <button key={u.id} type="button" aria-pressed={u.id === at} onClick={() => onPick(u.id)}>{shortUnit(u.name)}</button>)}
+      {units.map((u) => <button key={u.id} type="button" data-unit={u.id} aria-pressed={u.id === at} onClick={() => onPick(u.id)}>{shortUnit(u.name)}</button>)}
     </div>
   );
 }

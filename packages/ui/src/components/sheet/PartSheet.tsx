@@ -14,16 +14,20 @@ import { useOpenIssue } from "../../pages/overview/widgets";
 import { SheetCtx, unitSheet, useSheet, type SheetPage } from "./context";
 import { SheetCard, Stack, Stacks } from "./SheetCard";
 import { Doors, GroupSheet } from "./GroupSheet";
-import { FindResults, SheetBar } from "./Find";
+import { FindResults, PictureButton, SheetBar } from "./Find";
+import { pictureCards } from "./picture";
 import { entriesOf, sensorEntries, sheetText } from "./facts";
 
 /** What a part's Specs page gets: the part as the rest of Rig has it, the unit the page is about, and all of its units. */
 export interface SheetProps { id: string; part: Part; sheet: SheetPart; what: string; unit: UnitFacts; units: UnitFacts[] }
 
-export function PartSheet({ id, part, what, unit, units, children, readings }: SheetProps & {
+export function PartSheet({ id, part, what, unit, units, children, readings, noLive, picture = [] }: SheetProps & {
   children: ReactNode;
   /** The unit's own sensors, where the part has several units. Every one of the part's otherwise. */
   readings?: readonly Reading[];
+  noLive?: string;
+  /** Deep groups that go on the saved picture with the front ones. */
+  picture?: readonly string[];
 }) {
   const { pc, ask } = useApp();
   const inUnit = useTempText();
@@ -38,7 +42,7 @@ export function PartSheet({ id, part, what, unit, units, children, readings }: S
   const [folded, setFolded] = useState<readonly SheetRow[][]>([]);
   const fold = useCallback((rows: SheetRow[]) => { setFolded((f) => [...f, rows]); return () => setFolded((f) => f.filter((x) => x !== rows)); }, []);
   const openIn = useCallback((unitId: string, x: string) => setOpened(`${unitId}|${x}`), [setOpened]);
-  const page = useMemo<SheetPage>(() => ({ ...at, what, readings: live, fold, openIn, open: (x) => openIn(at.unit.id, x) }), [at, what, live, fold, openIn]);
+  const page = useMemo<SheetPage>(() => ({ ...at, what, readings: live, noLive, fold, openIn, open: (x) => openIn(at.unit.id, x) }), [at, what, live, noLive, fold, openIn]);
 
   // With several units on the page, what's found says whose it is.
   const several = all.length > 1;
@@ -53,7 +57,12 @@ export function PartSheet({ id, part, what, unit, units, children, readings }: S
   const by = `${pc.name}, read by Rig ${rigVersion}, ${dateText(Date.now(), { month: "short", day: "numeric", year: "numeric" })}`;
   return (
     <SheetCtx.Provider value={page}>
-      <SheetBar q={q} onFind={setQ} values={entries.filter((e) => !e.none).length} copy={inUnit(sheetText(all.map((s) => ({ name: s.sheet.name, sheet: s.sheet })), by))} />
+      <SheetBar q={q} onFind={setQ} values={entries.filter((e) => !e.none).length} copy={inUnit(sheetText(all.map((s) => ({ name: s.sheet.name, sheet: s.sheet })), by))}>
+        <PictureButton file={`${unit.name || part.name} specs`} picture={() => ({
+          kind: part.type, name: unit.name || part.name, by: `Rig ${rigVersion}`, when: dateText(Date.now(), { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }),
+          cards: all.flatMap((s) => pictureCards(s.sheet, inUnit, picture).map((c) => (several ? { ...c, title: `${c.title}, ${s.sheet.name}` } : c))),
+        })} />
+      </SheetBar>
       <Strip rows={all.flatMap((s) => [...s.rows.values()])} />
       {q.trim() ? <FindResults entries={entries} q={q} onAsk={() => ask(`Tell me about "${q.trim()}" on my ${unit.name || part.name}.`, { fresh: true, about: [askAbout.part(id, part)] })} /> : (
         <>
@@ -92,13 +101,15 @@ function Strip({ rows }: { rows: SheetRow[] }) {
   return null;
 }
 
-/** The reasons of the cards that had nothing to show, in one place at the end. */
+/** The reasons of the cards that had nothing to show, in one place at the end: each reason once, with all it's true of. */
 function NotHere({ rows, what }: { rows: SheetRow[]; what: string }) {
-  const title = `Not on ${what}`;
+  const by = new Map<string, SheetRow[]>();
+  for (const r of rows) by.set(r.say ?? "", [...(by.get(r.say ?? "") ?? []), r]);
+  const title = `What ${what} ${what.startsWith("these") ? "don't" : "doesn't"} report`;
   return (
     <section className="ps-card ps-not" aria-label={title}>
       <div className="ps-h"><h2>{title}</h2></div>
-      <dl className="ps-rows">{rows.map((r) => <div key={r.id} className="ps-row is-none" data-fact={r.id}><dt>{r.label}</dt><dd>{r.say}</dd></div>)}</dl>
+      <dl className="ps-rows">{[...by].map(([say, rs]) => <div key={say} className="ps-row is-none" data-fact={rs.map((r) => r.id).join(" ")}><dt>{rs.map((r) => r.label).join(", ")}</dt><dd>{say}</dd></div>)}</dl>
     </section>
   );
 }

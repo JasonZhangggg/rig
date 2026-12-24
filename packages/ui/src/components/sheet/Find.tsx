@@ -1,10 +1,11 @@
 // The bar over a part's sheet: one box that searches all of it, sheets and sensors included, and the two ways to take it
 // away: copied as text, or saved as a picture.
-import { Fragment, useMemo, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { CopyButton } from "../Copy";
-import { useTempText } from "../../state";
+import { useActions, useTempText } from "../../state";
 import { found, type Entry } from "./facts";
-import { Glass } from "./parts";
+import { Camera, Glass } from "./parts";
+import { savePicture, type Picture } from "./picture";
 
 export function FindBox({ q, onFind, placeholder }: { q: string; onFind: (q: string) => void; placeholder: string }) {
   return (
@@ -14,6 +15,17 @@ export function FindBox({ q, onFind, placeholder }: { q: string; onFind: (q: str
         onKeyDown={(e) => { if (e.key === "Escape" && q) { e.preventDefault(); e.stopPropagation(); onFind(""); } }} />
     </label>
   );
+}
+
+/** Saves what's on the page as a picture, and says where it went. */
+export function PictureButton({ picture, file }: { picture: () => Picture; file: string }) {
+  const { toast } = useActions();
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try { toast(await savePicture(picture(), file) ? "Picture saved to Downloads" : "Couldn't make the picture. Copy all still works."); } finally { setBusy(false); }
+  };
+  return <button type="button" className="btn ghost" disabled={busy} onClick={() => void save()}><Camera /><span>Save picture</span></button>;
 }
 
 export function SheetBar({ q, onFind, values, copy, children }: { q: string; onFind: (q: string) => void; values: number; copy: string; children?: ReactNode }) {

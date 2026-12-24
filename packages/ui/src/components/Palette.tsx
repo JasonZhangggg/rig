@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { codeHelp, codeIn, problemsFor, eventTitle, findChats, gameLibrary, insightContext, machineWord, memoryGbOf, settingGroups, type AskContext, type ChatWords, type Change, type Game, type GameStats, type PCEvent, type Route, type Upgrade } from "@rig/core";
-import { useApp, useTemp, useUI } from "../state";
+import { codeHelp, codeIn, problemsFor, eventTitle, findChats, gameLibrary, insightContext, machineWord, memoryGbOf, settingGroups, sheetOf, unitsOf, type AskContext, type ChatWords, type Change, type Game, type GameStats, type PC, type PCEvent, type Route, type Upgrade } from "@rig/core";
+import { useApp, useTemp, useTempText, useUI } from "../state";
 import { lastOnly } from "../heatWords";
 import { focusSection, introOf, settingsSections } from "../pages/settings/sections";
 import { clock, customWord, kindWord, minutes, shortDay, stateWord, whenRan } from "../pages/logs/words";
@@ -21,6 +21,7 @@ import { gameSlug } from "../pages/Games";
 import { hours } from "../pages/games/words";
 import { useHomeIssues, useOpenIssue } from "../pages/overview/widgets";
 import { useScrollFade } from "./scrollFade";
+import { moreNames, morePages, sheetPages } from "../pages/sheets";
 
 /** What a page is about, so a search in a person's own words finds it. */
 const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
@@ -182,6 +183,18 @@ export function canRunGame(q: string): string | null {
   return m ? m[1].trim() : null;
 }
 
+const FACTS = 4;
+/** The parts' facts named by every word typed, an exact name first. A few: the find box on the part's page has them all. */
+export function factsFound(pc: Pick<PC, "parts" | "units">, q: string): { key: string; part: string; unit: string; label: string; text: string; deep?: string }[] {
+  const said = q.trim().toLowerCase().replace(/\brebar\b/g, "resizable bar"), words = wordsOf(said);
+  if (said.length < 3 || !words.length) return [];
+  const all = Object.entries(sheetPages).flatMap(([part, d]) => (pc.parts?.[part] || moreNames[part] ? unitsOf(pc.units, d.sheet) : []).flatMap((u) => sheetOf(u).groups.flatMap((g) => g.rows.flatMap((r) => {
+    const own = wordsOf(r.label);
+    return r.text !== undefined && !r.serial && words.every((w) => own.some((o) => o.startsWith(w))) ? [{ key: `${u.id}:${r.id}`, part, unit: u.name, label: r.label, text: r.text, ...(g.deep ? { deep: g.id } : {}), exact: r.label.toLowerCase() === said }] : [];
+  }))));
+  return all.sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, FACTS).map(({ exact: _, ...f }) => f);
+}
+
 // Ctrl K search across the PC: parts, past chats, Windows events, changes, games, upgrades and recordings, plus "Ask Rig".
 // Only there while it's open, so it isn't drawn again on every reading while it's closed.
 export function Palette() {
@@ -192,7 +205,7 @@ function OpenPalette() {
   const fade = useScrollFade<HTMLDivElement>();
   const ctx = useApp();
   const { ui, pc, data, set, go, ask, client, openRecording, openChat, chatWords } = ctx;
-  const temp = useTemp();
+  const temp = useTemp(), inUnit = useTempText();
   const { open: looks } = useHomeIssues();
   const openIssue = useOpenIssue();
   const [extra, setExtra] = useState<{ games: Game[]; played: GameStats[]; upgrades: Upgrade[]; events: PCEvent[]; chats: ChatWords[] }>({ games: [], played: [], upgrades: [], events: [], chats: [] });
@@ -299,6 +312,12 @@ function OpenPalette() {
         run: () => open("pc", { selected: id, tab: "live" }),
       });
     }
+    for (const [id, p] of Object.entries(morePages(pc))) items.push({ id: `p-${id}`, kind: "parts", title: moreNames[id], sub: p.name === moreNames[id] ? "Everything Rig reads of it" : p.name, keys: `${id} ${p.type} specs`, searchOnly: true, run: () => open("pc", { selected: id, tab: "live" }) });
+    // One fact by its name, with its value: "vbios", "rops", "resizable bar". Its page opens on it.
+    for (const f of factsFound(pc, q)) items.push({
+      id: `f-${f.key}`, kind: "parts", title: f.label, sub: `${inUnit(f.text)}, ${f.unit}`, hit: true, searchOnly: true,
+      run: () => { if (f.deep) openDetail(`sheet-${f.part}`, f.deep); open("pc", { selected: f.part, tab: "specs" }); },
+    });
     // Past chats by anything said in them, found by the chat search, so they always count as a match.
     for (const f of findChats(extra.chats, q)) items.push({ id: `chat-${f.chat.id}`, kind: "chats", title: f.chat.title, sub: f.snippet, hit: true, searchOnly: true, run: () => { void openChat(f.chat.id); close(); } });
     items.push(...eventItems);

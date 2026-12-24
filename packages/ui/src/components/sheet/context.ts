@@ -15,6 +15,8 @@ export interface SheetPage extends UnitSheet {
   what: string;
   /** The part's sensors now. */
   readings: readonly Reading[];
+  /** What a live cell says while the part gives no readings: "Asleep". */
+  noLive?: string;
   /** Opens one of the unit's deep groups, or one fact's long table, in the side sheet. */
   open: (id: string) => void;
   openIn: (unitId: string, id: string) => void;
