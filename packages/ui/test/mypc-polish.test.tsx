@@ -126,11 +126,12 @@ describe("Memory's page", () => {
     location.hash = "pc";
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }, { timeout: 10000 }));
-    const table = within(await screen.findByRole("list", { name: "Memory" }));
-    expect(table.getByText("Total")).toBeTruthy();
-    expect(table.getByText("Speed")).toBeTruthy();
-    expect(table.queryByText("In use")).toBeNull();
-    expect(table.queryByText("Slots used")).toBeNull();
+    // Its cards say what the kit is; how much is in use and how many slots are filled are over them already.
+    await screen.findByRole("list", { name: "Memory slots" }, { timeout: 10000 });
+    const cards = within(document.querySelector<HTMLElement>(".ps-grid")!);
+    expect(cards.getByText("Total")).toBeTruthy();
+    expect(cards.queryByText("In use")).toBeNull();
+    expect(cards.queryByText("Slots used")).toBeNull();
     // The sentence still carries what's in use, and the line under the name the slots.
     expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^[\d.]+ GB of 32 GB in use/);
     expect(screen.getByText("2 of 4 slots filled")).toBeTruthy();

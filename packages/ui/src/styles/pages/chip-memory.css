@@ -45,6 +45,7 @@
 .slot-strip li > * { overflow-wrap: anywhere; }
 .slot-name { display: flex; justify-content: space-between; gap: 8px; color: var(--text-3); }
 .slot-name :is(i, em) { font-style: normal; }
+.slot-name em { flex: none; white-space: nowrap; }
 .slot-name small { font-size: inherit; }
 .slot-strip b { color: var(--text); font-size: 13px; font-weight: 600; }
 .slot-strip .is-free { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }

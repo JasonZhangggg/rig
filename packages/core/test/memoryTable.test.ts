@@ -64,6 +64,7 @@ describe("the memory's timings in one table", () => {
     expect(t.cols.map((c) => c.name)).toEqual(["Now", "A2 XMP 1", "A2 JEDEC", "B2 XMP 1", "B2 JEDEC"]);
     // Every stick runs at one speed: 3000 is the most this pair can do together, so nothing is wrong.
     expect(t.slower).toBe(false);
+    expect(t.says).toMatch(/, the most these sticks can do together\.$/);
     expect(memoryTimings(change(mixed, 0, { "ram.speed": 2666 }))).toMatchObject({ slower: true, says: "Now is slower than A2 XMP 1, which is 3000 MT/s." });
   });
 });
