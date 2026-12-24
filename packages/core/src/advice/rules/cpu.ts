@@ -2,7 +2,6 @@
 import { chipsetOf, guideOf, isAmd, menusOf } from "../boards";
 import { arrow, closedX3d, cpuName, gen12to14, lastLoadRun, roomLeft, runsHot, zen3 } from "../cpus";
 import type { Facts } from "../facts";
-import { HOT_MARGIN } from "../../limits";
 import { ORDER, type AdviceChange, type Basis, type NonEmpty, type Opens } from "../model";
 import { sources, type Rule, type RuleBook } from "../rule";
 
@@ -16,6 +15,7 @@ const from = sources({
   curveFaq: { url: "https://www.amd.com/content/dam/amd/en/documents/products/software-tools/faq-curve-optimizer.pdf", what: "For desktop Ryzen 5000. Values are a starting point and can be unstable", read: "2026-12-24" },
   master: { url: "https://docs.amd.com/r/en-US/68886-ryzen-master-user-guide/CPU", what: "PBO runs the processor past its default limits, up to the board's", read: "2026-12-24" },
   x3d: { url: "https://www.thefpsreview.com/2023/01/25/amd-clarifies-ryzen-7000x3d-series-overclocking-features", what: "AMD: the 5800X3D is open for memory and fabric only. The 7000X3D adds PBO and Curve Optimizer", read: "2026-12-24" },
+  zen4: { url: "https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-7-7800x3d.html", what: "7800X3D: PBO and Curve Optimizer", read: "2026-12-24" },
   zen5: { url: "https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-7-9800x3d.html", what: "9800X3D: unlocked, with PBO and Curve Optimizer", read: "2026-12-24" },
   smt: { url: "https://www.techspot.com/review/1882-ryzen-9-smt-on-vs-off/", what: "Ryzen 9 3900X, 36 games: 1% slower on average with SMT on, 1% better lows", read: "2026-12-24" },
   vbs: { url: "https://www.tomshardware.com/news/windows-vbs-harms-performance-rtx-4090", what: "i9-13900K and RTX 4090: VBS off was up to 5% faster, 2% at 4K", read: "2026-12-24" },
@@ -125,7 +125,7 @@ const curves = (l: Facts) => l.text("cpu.codeName")?.startsWith("Vermeer") || /^
 const curveOptimizer: Rule = {
   id: "cpu.curve", tunes: true,
   advise(l) {
-    const board = chipsetOf(l), m = menusOf(l), page = zen3(l) ? from.curveFaq : /^Granite/.test(l.text("cpu.codeName") ?? "") ? from.zen5 : from.x3d;
+    const board = chipsetOf(l), m = menusOf(l), page = zen3(l) ? from.curveFaq : /^Granite/.test(l.text("cpu.codeName") ?? "") ? from.zen5 : from.zen4;
     if (!curves(l) || !desktop(l)) return null;
     const no = (by: string, basis: Basis) => ({ id: "cpu.curve", part: "cpu" as const, state: "blocked" as const, order: ORDER.fine, title: "No undervolting here", by, basis: [basis] satisfies NonEmpty<Basis> });
     if (closedX3d(l)) return no("AMD opened only its memory", maker("AMD: 5800X3D has memory and fabric only.", from.x3d.url));
@@ -133,8 +133,8 @@ const curveOptimizer: Rule = {
     if (!board?.can) return null;
     return {
       id: "cpu.curve", part: "cpu", state: "try", order: ORDER.small, title: "Undervolt with Curve Optimizer",
-      set: [{ what: "Curve Optimizer", to: "All cores, negative 10", ...(m?.curve ? { where: m.curve } : {}) }], gain: "Cooler, a hair faster", risk: "crash", why: "Less voltage at every clock leaves more room to boost.",
-      steps: ["Passes? Go a little lower and test again.", "Crash or freeze? Go back up a little.", "Do this before memory, or after. Never both at once."], test: ["Run Rig's processor test for 10 minutes.", "Play and use it lightly for a day. Light use can crash too."], undo: ["Set it to 0, or Auto."],
+      set: [{ what: "Curve Optimizer", to: "All cores, negative 10", ...(m?.curve ? { where: m.curve } : {}) }], gain: "Cooler, slightly faster", risk: "crash", why: "Less voltage at every clock leaves more room to boost.",
+      steps: ["Passes? Go a little lower and test again.", "Crash or freeze? Go back up a little.", "Don't tune memory at the same time."], test: ["Run Rig's processor test for 10 minutes.", "Play and use it lightly for a day. Light use can crash too."], undo: ["Set it to 0, or Auto."],
       basis: [{ kind: "test", say: "Tom's Hardware: start at negative 10, a small margin faster.", url: from.curve.url }, maker("AMD lists Curve Optimizer for this design.", page.url), ...guideOf(m)], opens: LOAD_TEST,
     };
   },
@@ -211,7 +211,7 @@ const heat: Rule = {
   advise(l) {
     const left = roomLeft(l);
     if (left === undefined || !desktop(l) || left < ROOM) return null;
-    return { id: "cpu.heat", part: "cpu", state: "right", order: ORDER.small, title: "Cooling has room", is: `${left}°C to spare this week`, basis: [read(`Its hottest this week was ${left}°C under its limit.`), { kind: "math", say: `Rig calls it hot from ${HOT_MARGIN}°C under the limit.` }] };
+    return { id: "cpu.heat", part: "cpu", state: "right", order: ORDER.small, title: "Cooling has room", is: `${left}°C to spare this week`, basis: [read(`Its hottest this week was ${left}°C under its limit.`)] };
   },
 };
 
