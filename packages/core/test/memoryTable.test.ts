@@ -67,7 +67,7 @@ describe("the sticks", () => {
   it("shares one list between sticks that are the same, keeping each one's serial number", () => {
     const t = stickTable(jasonRam)!;
     expect([t.same, t.says]).toEqual([true, "A2 and B2 are the same"]);
-    expect(t.groups.flatMap((g) => g.rows).filter((r) => r.differs).map((r) => r.row.id)).toEqual(["ram.slot", "ram.bank", "ram.serial", "ram.bus"]);
+    expect(t.groups.flatMap((g) => g.rows).filter((r) => r.differs).map((r) => r.row.id)).toEqual(["ram.serial", "ram.slot", "ram.bank", "ram.bus"]);
   });
   it("tells unlike sticks apart by the facts that differ", () => {
     const t = stickTable(change(jasonRam, 2, { "ram.size": 16384 }))!;

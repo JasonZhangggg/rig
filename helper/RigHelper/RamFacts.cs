@@ -268,8 +268,8 @@ public static class RamFacts
         Rate("ram.now", d.Now);
         Board("ram.maker", s?.Maker ?? Maker(d.Maker));
         Board("ram.part", s?.Part ?? d.Part);
-        // What comes after the first group is about a stick's own chip, which soldered memory doesn't have.
-        if (u.Kind == "soldered") { u.WhyAll(["ram.serial", "ram.made", "ram.place", "ram.revision"], noChip.Why, noChip.Say); return; }
+        // The rest is about a stick's own chip, which soldered memory doesn't have.
+        if (u.Kind == "soldered") { u.WhyAll(PartFacts.Fields("ram", u.Kind), noChip.Why, noChip.Say); return; }
         if (d.Ranks is int ranks && s == null) u.Put("ram.ranks", (long)ranks);
         if ((s?.Serial ?? d.Serial) is string serial) u.Put("ram.serial", serial);
         Volts("ram.volts", d.Volts);
