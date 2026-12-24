@@ -23,6 +23,13 @@
 @import "./pages/lively-screen.css";
 @import "./pages/lively-cpu.css";
 @import "./pages/lively-memory.css";
+@import "./pages/lively-parts.css";
+@import "./pages/lively-fans.css";
+@import "./pages/lively-psu.css";
+@import "./pages/lively-battery.css";
+@import "./pages/lively-network.css";
+@import "./pages/lively-sound.css";
+@import "./pages/lively-windows.css";
 @import "./pages/chat.css";
 @import "./askPanel.css";
 @import "./waiting.css";

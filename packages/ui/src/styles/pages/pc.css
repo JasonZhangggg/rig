@@ -77,10 +77,6 @@
 .live-hit { margin: -8px 0; padding: 8px 0; }
 .part-note { margin: 0; font-size: 13px; }
 
-.dust { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.dust p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
-.dust-done { min-height: 32px; }
-
 /* Upgrades under the PC: Rig's pick, then one line per idea, each opening its part. */
 .pc-up-ideas { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .pc-up-idea { display: flex; flex-direction: column; gap: 6px; }
@@ -157,21 +153,13 @@
   .pc-head .pc-title { padding-right: 104px; }
 }
 
-/* A laptop's battery: the charge and the time left as figures, then today's story and ways to stretch it (pages/battery). */
-.batt { display: flex; flex-direction: column; gap: 20px; }
+/* Stopping charging short of full: the firmware step's card under its row (pages/battery/Savers.tsx). */
 .batt-card { list-style: none; padding: 4px 0 12px; }
 /* The firmware step's card sits in the part panel's narrow column, so it stacks the way it does on a phone. */
 .batt-card .cc-glance { grid-template-columns: minmax(0, 1fr); }
 .batt-card .cc-glance > div + div { border-left: 0; border-top: 1px solid var(--line); }
 .batt-card :is(.cc-touch, .cc-edit) { grid-template-columns: minmax(0, 1fr); }
 .batt-card .cc-values { grid-column: 1; }
-.batt-savers, .batt-sleeps { display: flex; flex-direction: column; gap: 2px; }
-:is(.batt-savers, .batt-sleeps) .label { margin-bottom: 2px; }
-/* The heavy night's next step, under its why: a plain text button lined up with the words above. */
-.batt-ask { align-self: flex-start; min-height: 32px; }
-/* A sleep that used a lot: its words in terracotta, no badge. */
-.batt-heavy { color: var(--look-text); font-size: 13px; font-weight: 500; }
-.batt-foot { margin-top: 6px; font-size: 13px; }
 
 @media (hover: hover) and (pointer: fine) {
   .live-hit:hover > * { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); }
@@ -261,21 +249,9 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
 /* The fill is the whole track slid left by what's free, so it moves by transform and keeps its round end. */
 .mem-bar-track > i { position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--hi); transition: transform .8s var(--ease-out); }
 .mem-bar.is-look .mem-bar-track > i { background: var(--look); }
-.mem-bar-said { color: var(--text-2); font: 500 15px/1.2 var(--font); white-space: nowrap; }
-.mem-bar-said > b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-/* The battery's charge on the same bar, a tick where charging stops when it stops short of full. */
-.batt-track { position: relative; display: block; }
-.batt-track > .mem-bar-track { display: block; }
-.batt-stop { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text-2); }
-/* Its health on the Specs tab: what a full charge holds against new, in words over the bar. */
-.batt-health { display: grid; gap: 10px; padding: 14px 0 8px; }
-.batt-health > .mem-bar-track { max-width: 480px; }
-.batt-health-said { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.4; }
-.batt-health-said > b { color: var(--text); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .mem-bar-track > i { transition: none; } }
 @container page (max-width: 449px) {
   .mem-bar { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
-  .mem-bar-said { order: -1; }
 }
 
 .part-tabs { gap: 24px; margin: 0; box-shadow: none; }
@@ -310,23 +286,15 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
 .spec-grid dd { margin: 0; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
 .part-driver { padding-top: 8px; }
 
-/* Two cards side by side under the figures: memory's slots and its upgrade, the fans' dust and upgrade, the battery's nights and savers. */
-.part-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
-.fp-main .part-card { display: grid; gap: 10px; padding: 16px 20px 16px; }
-.fp-main .part-card .part-card-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
 /* Beside a part in 3D: its table, then a quiet label over each thing to do with it, as the board's notes sit. */
 .part-side-sec { display: grid; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .part-side-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
-/* The table's card opens with its label as Home's cards do. */
 /* A button under a sentence starts where the sentence does. */
-.part-side-sec > .btn, .dust-done, .gm-memtest .btn { justify-self: start; align-self: start; }
-:is(.part-side-sec, .gm-memtest .detail-actions, .dust) > .btn:not(.primary):first-child, .part-side-sec > .btn:not(.primary), .dust > .btn.dust-done { margin-left: calc(-1 * var(--hang, 11px)); }
+.part-side-sec > .btn, .gm-memtest .btn { justify-self: start; align-self: start; }
+:is(.part-side-sec, .gm-memtest .detail-actions) > .btn:not(.primary):first-child, .part-side-sec > .btn:not(.primary) { margin-left: calc(-1 * var(--hang, 11px)); }
 .part-side > .part-side-h { display: flex; align-items: center; min-height: 44px; padding: 8px 0 4px; }
 .fp-main .card.part-side { padding-bottom: 16px; }
 .part-side .part-empty { justify-items: start; margin: 4px 0 0; text-align: left; }
-.dust { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.dust p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
-.dust-done { min-height: 32px; }
 /* The power supply and case before Rig knows the model: what's missing, why, and the way to add it. */
 .part-empty { display: grid; justify-items: center; gap: 10px; max-width: 560px; margin: 32px auto 0; text-align: center; }
 .part-empty h2 { margin: 8px 0 0; font: var(--t-title); font-size: 18px; }
@@ -337,16 +305,9 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
 .part-named { display: grid; gap: 2px; }
 .part-named h2 { margin: 0; font: var(--t-title); }
 .part-named p { margin: 0; font-size: 13px; }
-/* Already in a white card, so it's a part of it under a hairline, not a box of its own. */
-:is(.part-empty, .part-model) .shop-psu { justify-self: stretch; padding: 16px 0 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; text-align: left; }
-.part-empty .shop-psu { margin-top: 8px; }
 /* A link that leaves Rig for the browser, with the small arrow that says so. */
 .opens-link { display: inline-flex; align-items: center; gap: 4px; }
 .opens-out { width: 14px; height: 14px; flex: none; }
-.batt-story { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
-.batt-head { display: grid; gap: 6px; }
-.batt-wear { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
-.batt-wear > b { color: var(--text); font-weight: 600; }
 
 @container page (max-width: 789px) {
   /* Stacked, the twelve columns' gaps alone would be wider than a small phone. */
@@ -365,13 +326,7 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
   .part-todo { flex-basis: 100%; }
   .part-tabs { gap: 20px; scroll-margin-top: calc(var(--stick) + 4px); }
   .spec-grid { grid-template-columns: minmax(0, 1fr); }
-  .part-cols { grid-template-columns: minmax(0, 1fr); }
 }
-/* The one upgrade worth making, in a card beside the part's own facts. */
-.part-up { display: grid; gap: 6px; }
-.part-up p { margin: 0; }
-.part-up-title { font: var(--t-title); font-size: 16px; }
-.part-up .detail-actions { margin-top: 6px; }
 
 /* Storage from an older helper: one bar of how full the drives are, above its rows. */
 .space { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }

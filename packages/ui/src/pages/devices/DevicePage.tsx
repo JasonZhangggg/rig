@@ -76,7 +76,7 @@ export function DevicePage({ kind, slug }: { kind: DeviceKind; slug: string }) {
       </div>
       <ToolRow>
         <div className="part-body">
-          <Figures label="Now" figures={head.figures} />
+          {!def.live && <Figures label="Now" figures={head.figures} />}
           {none && !pc.units ? <p className="ps-card ps-strip-note">Update Rig on {pc.name} to see everything about this device.</p>
             : <def.Page key={shown.id} id={kind} part={part} sheet={def.sheet} unit={shown} units={[shown]} />}
         </div>

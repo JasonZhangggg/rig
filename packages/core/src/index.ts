@@ -145,6 +145,7 @@ export * from "./memoryTable";
 export * from "./memoryRead";
 export * from "./drivesNow";
 export * from "./fansNow";
+export * from "./fanHeat";
 export * from "./fanRole";
 export * from "./gpuPorts";
 export * from "./cables";

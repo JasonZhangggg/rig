@@ -77,10 +77,9 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
   it("gives the battery one time left on its page, not two", async () => {
     await open("demo-pebble");
     await openPart(/^Battery/);
-    await screen.findByRole("tab", { name: "Battery life", selected: true });
+    await screen.findByRole("tab", { name: "Specs", selected: true });
     const page = document.querySelector(".part-page")!.textContent!;
-    expect(page.match(/Time left\d+ h/g)).toHaveLength(1);
-    // The rate this second's time isn't said beside it, in the tile or in the story under the tabs.
+    expect(page.match(/\d+ (h|min) left/g)).toHaveLength(1);
     expect(page).not.toMatch(/at this rate|would last/);
   });
 
@@ -100,13 +99,14 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
     expect(card.getByText("Battery")).toBeTruthy();
     expect(item.closest("button")).toBeTruthy();
     await openPart(/^Battery/);
-    await screen.findByRole("tab", { name: "Battery life", selected: true });
+    await screen.findByRole("tab", { name: "Specs", selected: true });
     const page = document.querySelector(".part-page")!;
-    expect(page.textContent!.match(/39%/g)).toHaveLength(1);
-    const night = within(within(page as HTMLElement).getByRole("list", { name: "Recent sleeps on battery" })).getAllByRole("listitem")[0];
-    expect(within(night).getByText("Used a lot")).toBeTruthy();
-    fireEvent.click(within(night).getByRole("button", { name: /^Details/ }));
-    expect(within(night).getByRole("button", { name: /^Ask about it/ })).toBeTruthy();
+    // In the line under its name, where its fix is, and on the night's own chart.
+    expect(page.querySelector(".part-status")!.textContent).toBe("Used 39% asleep last nightFix it");
+    const night = screen.getByRole("region", { name: "Last night" });
+    expect(night.textContent).toContain("−39%");
+    expect(page.textContent!.match(/39%/g)).toHaveLength(2);
+    expect(within(night).getByRole("button", { name: "Ask about it" })).toBeTruthy();
   });
 
   it("says the same of a laptop's memory on its Upgrade tab and on Upgrades", async () => {

@@ -89,13 +89,16 @@ function ShopWait({ name }: { name: string }) {
   );
 }
 
+const prefsKey = (pcId: string) => `rig.shop.${pcId}`;
+const readPrefs = (pcId: string): Prefs => { try { return { list: [], ...JSON.parse(localStorage.getItem(prefsKey(pcId)) ?? "{}") }; } catch { return { list: [] }; } };
+/** Everything on screen that shows them, so a wattage typed in one place shows in the others at once. */
+const prefsShown = new Set<() => void>();
+
 /** The person's list and power supply wattage, kept on this device per PC. */
 function usePrefs(pcId: string) {
-  const key = `rig.shop.${pcId}`;
-  const read = (): Prefs => { try { return { list: [], ...JSON.parse(localStorage.getItem(key) ?? "{}") }; } catch { return { list: [] }; } };
-  const [prefs, setPrefs] = useState<Prefs>(read);
-  useEffect(() => setPrefs(read()), [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = (p: Prefs) => { setPrefs(p); try { localStorage.setItem(key, JSON.stringify(p)); } catch { /* storage unavailable */ } };
+  const [prefs, setPrefs] = useState<Prefs>(() => readPrefs(pcId));
+  useEffect(() => { const again = () => setPrefs(readPrefs(pcId)); again(); prefsShown.add(again); return () => { prefsShown.delete(again); }; }, [pcId]);
+  const save = (p: Prefs) => { setPrefs(p); try { localStorage.setItem(prefsKey(pcId), JSON.stringify(p)); prefsShown.forEach((again) => again()); } catch { /* storage unavailable: kept while the page is open */ } };
   return {
     prefs,
     toggle: (id: string) => save({ ...prefs, list: prefs.list.includes(id) ? prefs.list.filter((x) => x !== id) : [...prefs.list, id] }),
@@ -446,20 +449,18 @@ function headLine(cat: ShopCategory, f: HardwareFacts, have: string, room?: stri
   return `${f.name} has ${have}${room ? `. ${room}` : ""}.`;
 }
 
-/**
- * Windows can't see the power supply, so Rig asks for its wattage once, unless the model named in Your parts is one Rig
- * lists. Without facts (the power supply's own page), it just keeps the number.
- */
-function PsuAsk({ facts, named = facts?.psu, store }: { facts?: HardwareFacts; named?: NamedPart; store: Store }) {
+/** Windows can't see the power supply, so Rig asks for its wattage once, unless the model named in Your parts is one Rig lists. */
+function PsuAsk({ facts, store }: { facts: HardwareFacts; store: Store }) {
+  const named = facts.psu;
   const typed = store.prefs.psuW;
   const w = typed ?? named?.watts;
   const [val, setVal] = useState(w ? String(w) : "");
   const [editing, setEditing] = useState(!w);
   if (!editing && w) {
-    const ok = facts && w >= psuFor(facts.draw.total);
+    const ok = w >= psuFor(facts.draw.total);
     return (
       <div className="callout shop-psu">
-        <span>Your power supply: <b>{named ? `${named.name}, ${w} W` : `${w} W`}</b>. {!facts ? "Upgrades checks each part against it." : ok ? `That covers ${facts.name}'s estimated ${facts.draw.total} W.` : `Rig would want ${psuFor(facts.draw.total)} W for ${facts.name}'s estimated ${facts.draw.total} W.`}</span>
+        <span>Your power supply: <b>{named ? `${named.name}, ${w} W` : `${w} W`}</b>. {ok ? `That covers ${facts.name}'s estimated ${facts.draw.total} W.` : `Rig would want ${psuFor(facts.draw.total)} W for ${facts.name}'s estimated ${facts.draw.total} W.`}</span>
         <button type="button" className="btn ghost sm" onClick={() => setEditing(true)}>Change</button>
       </div>
     );
@@ -470,13 +471,12 @@ function PsuAsk({ facts, named = facts?.psu, store }: { facts?: HardwareFacts; n
   const hint = val !== "" && !valid;
   return (
     <form className="callout shop-psu" onSubmit={(e) => { e.preventDefault(); if (valid) { store.setPsu(Math.round(n)); setEditing(false); } }}>
-      <label htmlFor="psu-w">{named ? `What wattage is your ${named.name}?` : facts ? "Windows can't see the power supply. What wattage is yours?" : "What wattage is it?"} It's on the label on its side.</label>
+      <label htmlFor="psu-w">{named ? `What wattage is your ${named.name}?` : "Windows can't see the power supply. What wattage is yours?"} It's on the label on its side.</label>
       <span className="shop-psu-in">
         <input id="psu-w" className="input" inputMode="numeric" value={val} onChange={(e) => setVal(e.target.value.replace(/[^\d]/g, ""))} placeholder="750"
           aria-describedby={hint ? "psu-unit psu-hint" : "psu-unit"} aria-invalid={hint || undefined} />
         <span id="psu-unit" className="faint">W</span>
-        {/* On the power supply's page, Add its model is the one filled button. */}
-        <button type="submit" className={facts ? "btn sm primary" : "btn sm"} disabled={!valid}>Save</button>
+        <button type="submit" className="btn sm primary" disabled={!valid}>Save</button>
         {w && <button type="button" className="btn ghost sm" onClick={() => { setVal(String(w)); setEditing(false); }}>Cancel</button>}
       </span>
       {hint && <p id="psu-hint" className="faint shop-psu-hint">Type the watts printed on the label, like 750.</p>}
@@ -484,14 +484,11 @@ function PsuAsk({ facts, named = facts?.psu, store }: { facts?: HardwareFacts; n
   );
 }
 
-/** The power supply's wattage on its own page, kept with the Upgrades tab's, so either place fills in both. */
-export function PsuWatts() {
-  const pc = useStillPC();
-  const store = usePrefs(pc.id);
-  const shop = readValue(useShop());
-  // The model named in Your parts, matched against the same catalog as on Upgrades, so both say the same wattage.
-  const named = shop ? withNamedParts(shop.facts, pc, shop.items).psu : undefined;
-  return <PsuAsk key={named?.watts ?? 0} named={named} store={store} />;
+/** The power supply's wattage for its own page, kept with the Upgrades tab's, so either place fills in both. */
+export function useSupplyWatts(): { watts?: number; /** The model named in Your parts, matched against the same catalog as on Upgrades. */ named?: NamedPart; /** Undefined takes it back. */ set: (watts: number | undefined) => void } {
+  const pc = useStillPC(), store = usePrefs(pc.id), shop = readValue(useShop());
+  const named = useMemo(() => (shop ? withNamedParts(shop.facts, pc, shop.items).psu : undefined), [shop, pc]);
+  return { watts: store.prefs.psuW ?? named?.watts, named, set: store.setPsu };
 }
 
 function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { item: ShopItem; fit: Fit; facts: HardwareFacts; open: boolean; onToggle: () => void; inList: boolean; onList: () => void; demo: boolean }) {

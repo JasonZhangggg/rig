@@ -183,12 +183,11 @@ describe("The motherboard", () => {
 describe("Fans", () => {
   it("shows one figure per fan and no lone Fan figure above them that repeats one", async () => {
     await openPart(/^Cooling/);
-    const fans = await screen.findByRole("list", { name: "Fans" });
-    const lines = within(fans).getAllByRole("listitem");
-    expect(lines.length).toBeGreaterThan(1);
-    // Each fan says its own speed once, on its own line.
-    for (const li of lines) expect(li.textContent!.match(/[\d,]+ rpm|Stopped/g)).toHaveLength(1);
-    expect(screen.queryByText(/^Fan$/)).toBeNull();
+    const fans = within(await screen.findByRole("group", { name: "Fans" })).getAllByRole("button");
+    expect(fans.length).toBeGreaterThan(1);
+    // Each fan says its own speed once, under its own drawing.
+    for (const f of fans) expect(f.textContent!.match(/[\d,]+rpm|Stopped/g)).toHaveLength(1);
+    expect(document.querySelector(".lv-figs")).toBeNull();
   });
 });
 
@@ -314,9 +313,8 @@ describe("A part's page", () => {
     expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Test", "Manual", "Upgrade"]);
   });
 
-  it("takes the power supply's model once, then names it, and keeps its wattage with the Upgrades tab's", async () => {
+  it("takes the power supply's model once, then names it on its label", async () => {
     await openPart(/^Power supply/);
-    expect(screen.getByRole("heading", { level: 2, name: "Rig can't see your power supply" })).toBeTruthy();
     // One way to add it, and the keyboard goes to the field to fill in.
     expect(screen.queryByRole("button", { name: "Find its manual" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add its model…" }));
@@ -324,14 +322,10 @@ describe("A part's page", () => {
     fireEvent.change(screen.getByLabelText("Maker"), { target: { value: "Corsair" } });
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "RM750x" } });
     fireEvent.click(screen.getByRole("button", { name: "Find manual" }));
-    fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    expect(await screen.findByRole("heading", { level: 2, name: "Corsair RM750x" })).toBeTruthy();
-    expect(screen.getByText(/You added it/)).toBeTruthy();
-    expect(screen.queryByText(/Rig can't see your power supply/)).toBeNull();
-    fireEvent.change(screen.getByLabelText(/What wattage is your Corsair RM750x\?/), { target: { value: "750" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByText(/Your power supply:/).textContent).toMatch(/750 W/);
-    expect(JSON.parse(localStorage.getItem("rig.shop.demo-atlas")!).psuW).toBe(750);
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    expect((await screen.findByRole("region", { name: "Model" })).textContent).toContain("Corsair RM750x");
+    expect(document.querySelector(".watt-label label")!.textContent).toBe("Corsair RM750x");
+    expect(screen.queryByRole("button", { name: "Add its model…" })).toBeNull();
   });
 
   it("moves the keyboard into the Storage Sense card when it opens", async () => {
