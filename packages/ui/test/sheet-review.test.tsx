@@ -125,3 +125,13 @@ describe("the saved picture", () => {
     expect(pictureCards(sheetOf({ part: "ssd", id: "0", name: "A", kind: "nvme", facts: { "ssd.model": "A" } }))[0].title).toBe("Drive");
   });
 });
+
+describe("Fahrenheit", () => {
+  it("covers what's said beside a value too", async () => {
+    localStorage.setItem("rig.tempUnit", "f");
+    const body = await open("pc/gpu", "Specs");
+    const limit = body.querySelector('[data-fact~="gpu.limit.temp"]')!;
+    expect(limit.textContent).toMatch(/°F/);
+    expect(body.textContent).not.toMatch(/\d°C/);
+  });
+});

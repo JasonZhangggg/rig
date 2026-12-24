@@ -39,6 +39,10 @@ describe("tempsInText", () => {
     expect(tempsInText("That's 7° under its 95°C limit.", "f")).toBe("That's 13° under its 203°F limit.");
   });
 
+  it("converts both ends of a range", () => {
+    expect(tempsInText("65 to 91°C", "f")).toBe("149 to 196°F");
+  });
+
   it("leaves Celsius text and text without temperatures alone", () => {
     const s = "That's 7° under its 95°C limit.";
     expect(tempsInText(s, "c")).toBe(s);

@@ -339,7 +339,7 @@ public static class CpuFacts
         Limit("cpu.pl2", i.Pl2);
         s.Put("cpu.tdp", i.Tdp).Put("cpu.powerLock", i.Locked);
         if (i.Tau is double t) s.Put("cpu.tau", $"{Num(t)} s");
-        if (i.TjMax is int tj) s.Put("cpu.tjmax", (double?)tj).Put("cpu.tjOffset", i.TjOffset is > 0 and < 60 and var o ? $"{o}°C: it slows down at {tj - o}°C" : "None");
+        if (i.TjMax is int tj) s.Put("cpu.tjmax", (double?)tj).Put("cpu.tjOffset", i.TjOffset is > 0 and < 60 and var o ? $"{o}° lower: it slows down at {tj - o}°C" : "None");
         if (i.RatioOpen is bool open) s.Put("cpu.unlocked", open ? "Multiplier unlocked" : "Multiplier locked");
         bool oneKind = kinds.Count == 1;
         if (i.Turbo.Length > 0 && i.MinRatio is int min) s.Put("cpu.multiplier", $"{min}x to {i.Turbo.Max()}x");

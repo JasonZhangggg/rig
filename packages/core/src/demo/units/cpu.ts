@@ -77,7 +77,7 @@ const units: Record<DemoPc, () => UnitFacts> = {
   pebble: () => demoUnit("cpu", "cpu", "Intel Core Ultra 7 155H", {
     ...desktop, brand: "Intel(R) Core(TM) Ultra 7 155H", vendor: "GenuineIntel", socket: "BGA2049", cores: 16, threads: 22, coreKinds: "6 P-cores + 8 E-cores + 2 LP E-cores", smt: "On, for the P-cores",
     baseMhz: 1400, boostMhz: 4800, multiplier: "4x to 48x", unlocked: "Multiplier locked", boostState: "On", speedShift: "Yes, with Speed Shift", bestCores: "P2, P3, P1, P4, best first", ccds: "One, with 14 cores",
-    pl1: 28, pl2: 64, tau: "28 s", powerLock: true, tdp: 28, tjmax: 110, tjOffset: "10°C: it slows down at 100°C",
+    pl1: 28, pl2: 64, tau: "28 s", powerLock: true, tdp: 28, tjmax: 110, tjOffset: "10° lower: it slows down at 100°C",
     kinds: table(KIND, ["P-core", 6, 12, 1400, 4800, "48 KB", "64 KB", "2 MB"], ["E-core", 8, 8, 900, 3800, "32 KB", "64 KB", "2 MB"], ["LP E-core", 2, 2, 700, 2500, "32 KB", "64 KB", "2 MB"]),
     ...cpuShape([
       { kind: "P-core", cores: 6, smt: 2, l1d: [48, 12], l1i: [64, 8], l2: [2048, 16], l3: { group: 0, size: [24576, 12] }, rank: [2, 1, 1, 2, 2, 2] },
