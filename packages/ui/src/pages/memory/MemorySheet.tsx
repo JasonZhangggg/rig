@@ -2,10 +2,12 @@
 // list, and the sticks themselves, once when they're alike. Facts come from its sheet (packages/core/src/sheet/fields/ram.json).
 import { useMemo } from "react";
 import { bandwidthAt, freeSlots, memorySlots, memoryTimings, oneKit, stickTable, type MemorySlot, type SheetRow, type StickTable, type TimingTable, type UnitFacts } from "@rig/core";
+import { ReadFailed } from "../../reads";
 import { useApp } from "../../state";
 import { Doors, FactRows, MiniTable, PartSheet, SheetCard, UnitScope, useFact, type SheetProps } from "../../components/sheet";
 import { useBoardChecks } from "../board/BoardView";
 import { useBoardShape } from "../board/boardStage";
+import { partOf, useUpgrades } from "../upgrades/PCUpgrades";
 import { SlotStrip } from "./SlotStrip";
 import { Timings } from "./Timings";
 
@@ -84,10 +86,19 @@ function NowCard({ units, timings, all }: { units: UnitFacts[]; timings: TimingT
 function RoomCard({ slots, soldered }: { slots: MemorySlot[] | null; soldered?: boolean }) {
   const free = freeSlots(slots), usable = useFact("ram.usable").num;
   return (
-    <SheetCard title={soldered ? "In Windows" : "Room for more"} of={["ram.total", "ram.max", "ram.usable", "ram.reserved"]} words={{ "ram.max": { name: "Board takes up to" }, ...(usable && usable >= 1024 ? { "ram.usable": { children: `${(usable / 1024).toFixed(1)} GB`, note: `${usable.toLocaleString("en-US")} MB` } } : {}) }} always={free !== undefined}>
+    <SheetCard title={soldered ? "In Windows" : "Room for more"} of={["ram.total", "ram.max", "ram.usable", "ram.reserved"]} words={{ "ram.max": { name: "Board takes up to" }, ...(usable && usable >= 1024 ? { "ram.usable": { children: `${(usable / 1024).toFixed(1)} GB`, note: `${usable.toLocaleString("en-US")} MB` } } : {}) }} always={free !== undefined} after={soldered ? undefined : <WorthAdding />}>
       {free !== undefined && <dl className="ps-rows is-over"><div className="ps-row"><dt>Free slots</dt><dd>{free}</dd></div></dl>}
     </SheetCard>
   );
+}
+
+/** Whether more memory is worth buying, with the way to the ideas; or that Rig is still looking, or couldn't. */
+function WorthAdding() {
+  const { pc, set } = useApp();
+  const ups = useUpgrades(), idea = ups.list?.find((u) => partOf(u, pc) === "ram");
+  if (ups.read.state === "failed") return <ReadFailed read={ups.read} what="upgrade ideas" />;
+  if (idea) return <p className="ps-note">{idea.title}. <button type="button" className="f-link" onClick={() => set({ tab: "upgrade" })}>See the upgrade</button></p>;
+  return <p className="ps-note">{ups.list ? "Nothing worth adding for what you run now." : "Looking for an upgrade worth making…"}</p>;
 }
 
 /** Matching sticks share one list; unlike ones get a column each, with what differs first. */

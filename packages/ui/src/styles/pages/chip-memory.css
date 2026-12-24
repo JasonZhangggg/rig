@@ -8,7 +8,7 @@
 .die ul { margin: 0; padding: 0; list-style: none; }
 .die-cores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .die-cores.is-six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.die-cores.is-many { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.die-cores.is-many { grid-template-columns: repeat(auto-fill, minmax(min(44px, 100%), 1fr)); gap: 4px; }
 .die-core { position: relative; display: grid; gap: 2px; min-width: 0; padding: 7px 9px 8px; border-radius: 6px; background: var(--surface); overflow: hidden; }
 :root[data-theme="dark"] .die-core { background: var(--raised); }
 .die-line { display: flex; justify-content: space-between; gap: 6px; color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; }

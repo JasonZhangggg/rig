@@ -305,7 +305,8 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
     extra("memory", "Total Memory", "data", "Page File Total", pageGb);
     extra("memory", "Total Memory", "load", "Page File", ((totalGb * 0.04 + load * 0.6) / pageGb) * 100);
     // DDR5 sticks have a thermometer each. Soldered memory has none.
-    if (!laptop) inv.memory.modules.forEach((_, i) => add("memory", "DDR5 memory", "temperature", `DIMM #${i + 1}`, 41 + load * 9 + i, undefined, `memory/dimm/${i}`));
+    // Numbered by the stick's place on the bus: a pair in the second and fourth slots is 1 and 3.
+    if (!laptop) inv.memory.modules.forEach((_, i) => add("memory", "DDR5 memory", "temperature", `DIMM #${i * 2 + 1}`, 41 + load * 9 + i, undefined, `memory/dimm/${i * 2 + 1}`));
     if (disk) {
       const drive = inv.volumes[0];
       if (drive) { add("storage", disk.model, "data", "Free Space", drive.freeGb); add("storage", disk.model, "data", "Total Space", disk.sizeGb); }

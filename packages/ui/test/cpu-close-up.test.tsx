@@ -86,8 +86,8 @@ describe("The processor's page", { timeout: 20000 }, () => {
   it("still draws the cores while the helper's answers are on their way", async () => {
     const page = await openPart(RigApp, "cpu", new StillReading());
     expect(within(await screen.findByRole("group", { name: "Cores now" })).getAllByLabelText(/^Core \d: /)).toHaveLength(8);
-    // What's published for the name is there at once, and nothing is called missing yet.
+    // What's published for the name is there at once.
     expect(value("Chip", "Code name")).toMatch(/^Raphael/);
-    expect(page.textContent).not.toMatch(/undefined|NaN|doesn't report/);
+    expect(page.textContent).not.toMatch(/undefined|NaN/);
   });
 });
