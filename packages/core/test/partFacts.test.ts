@@ -70,3 +70,73 @@ describe("what stays on the PC", () => {
     expect(f?.here).toBe("serial");
   });
 });
+
+describe("reading the parts' facts", () => {
+  const atlas = demoUnits("atlas"), gpu = atlas.filter((u) => u.part === "gpu");
+  const parts = async (c: LocalClient) => new Set((await c.machines())[0].units?.map((u) => u.part));
+  /** Runs `work` with the waits between two asks skipped. */
+  async function quick(work: (wait: () => Promise<void>) => Promise<void>) {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try { await work(async () => { await vi.advanceTimersByTimeAsync(1600); }); } finally { vi.useRealTimers(); }
+  }
+
+  it("keeps every part's facts on their pages while a new helper reads them one part at a time", () => quick(async (wait) => {
+    const store = new MemoryStore();
+    await store.set("partFacts", whole(atlas));
+    const answers = [whole([], true), whole(gpu.map((u) => ({ ...u, name: "Newer" })), true), whole(atlas.filter((u) => u.part !== "audio"))];
+    let n = 0;
+    const { client } = setup(async () => answers[Math.min(n++, 2)], { store });
+    await client.start();
+    const had = new Set(atlas.map((u) => u.part));
+    expect(await parts(client)).toEqual(had);
+    await wait();
+    expect(n).toBe(2);
+    expect(await parts(client)).toEqual(had);
+    expect((await client.machines())[0].units?.filter((u) => u.part === "gpu").map((u) => u.name)).toEqual(["Newer"]);
+    // Once it's done, a part that's gone is gone.
+    await wait();
+    expect(await parts(client)).toEqual(new Set([...had].filter((p) => p !== "audio")));
+    client.stop();
+  }));
+
+  it("asks again soon after a call that failed, but an older helper only twice a day", () => quick(async () => {
+    const run = async (error: string) => {
+      let asked = 0;
+      const { client, advance } = setup(async () => { asked++; throw new Error(error); });
+      await client.start();
+      for (let i = 0; i < 60; i++) { advance(60_000); await client.tick(); await vi.advanceTimersByTimeAsync(0); }
+      client.stop();
+      return asked;
+    };
+    expect(await run('Rig\'s helper doesn\'t know "partFacts".')).toBe(1);
+    const failed = await run("Rig's helper didn't answer in time.");
+    expect(failed).toBeGreaterThan(5);
+    expect(failed).toBeLessThan(20);
+  }));
+
+  it("reads afresh when a graphics driver changes during a read, once that one is done", () => quick(async (wait) => {
+    const asks: boolean[] = [];
+    let reading = true;
+    const { client, driver } = setup(async (again) => { asks.push(again); return whole(atlas, reading); });
+    await client.start();
+    driver("b");
+    await client.tick();
+    expect(asks).toEqual([false]);
+    reading = false;
+    await wait();
+    await wait();
+    expect(asks).toEqual([false, false, true]);
+    client.stop();
+  }));
+
+  it("reads afresh twice a day", () => quick(async () => {
+    const asks: boolean[] = [];
+    const { client, advance } = setup(async (again) => { asks.push(again); return whole(atlas); });
+    await client.start();
+    advance(11 * 3600_000); await client.tick();
+    expect(asks).toEqual([false]);
+    advance(2 * 3600_000); await client.tick();
+    expect(asks).toEqual([false, true]);
+    client.stop();
+  }));
+});

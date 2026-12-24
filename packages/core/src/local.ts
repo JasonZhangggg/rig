@@ -216,6 +216,8 @@ export interface LocalOptions {
 const EVENTS_DAYS = 30;
 /** Every part's facts are read this often, and asked for this often and this many times while the helper reads them. */
 const UNITS_EVERY_MS = 12 * 3600_000, UNITS_POLL_MS = 1500, UNITS_TRIES = 80;
+/** After a read of them that failed or took too long. */
+const UNITS_RETRY_MS = 5 * 60_000;
 /** The parts of an upload that are left out while they're the same as last time. */
 const syncParts = ["inventory", "facts", "changes", "games", "events"] as const;
 type SyncPart = (typeof syncParts)[number];
@@ -266,6 +268,9 @@ export class LocalClient implements RigClient {
   private units: UnitFacts[] | null = null;
   private unitsAt = -Infinity;
   private unitsReading = false;
+  /** How long after that they're read again, and whether the helper's own copy is too old to take then. */
+  private unitsWait = UNITS_RETRY_MS;
+  private unitsStale = false;
   /** When the last reading came in, by this app's clock, and whether the screens were told that readings stopped. */
   private snapAt = 0;
   private saidPaused = false;
@@ -584,28 +589,44 @@ export class LocalClient implements RigClient {
    * what does move (a drive's counters, a battery's wear). The helper reads on its own thread, so this asks until it's done.
    */
   private async readUnits(again = false): Promise<void> {
-    if (!this.link.partFacts || this.unitsReading) return;
+    if (!this.link.partFacts) return;
+    this.unitsStale ||= again;
+    if (this.unitsReading) return; // That read sees it's stale and goes round once more.
     this.unitsReading = true;
     const began = performance.now();
+    let wait = UNITS_RETRY_MS, reading = false;
     try {
       for (let tries = 0; tries < UNITS_TRIES; tries++) {
-        const read = cleanPartFacts(await this.link.partFacts(again && tries === 0), this.o.now());
-        if (read.units.length) { this.units = read.units; this.emit(); }
-        if (!read.reading) {
-          this.unitsAt = this.o.now();
+        // A helper in the middle of a read doesn't start another.
+        const afresh = this.unitsStale && !reading;
+        const read = cleanPartFacts(await this.link.partFacts(afresh), this.o.now());
+        if (afresh) this.unitsStale = false;
+        reading = read.reading;
+        if (read.units.length) {
+          // A helper that just started has the first parts only: the others stay as they were until it's done.
+          const has = new Set(read.units.map((u) => u.part));
+          this.units = reading ? [...read.units, ...(this.units ?? []).filter((u) => !has.has(u.part))] : read.units;
+          this.emit();
+        }
+        if (!reading && !this.unitsStale) {
+          wait = UNITS_EVERY_MS;
           if (read.units.length) await this.store.set("partFacts", read);
           this.o.log("info", `parts: read ${read.units.length} parts' facts in ${Math.round(performance.now() - began)} ms`);
           return;
         }
-        await new Promise((ok) => setTimeout(ok, UNITS_POLL_MS));
+        if (reading) await new Promise((ok) => setTimeout(ok, UNITS_POLL_MS));
       }
       this.o.log("warn", "parts: the helper is still reading the parts' facts");
-      this.unitsAt = this.o.now();
     } catch (e) {
-      // An older helper doesn't know the call; one that failed is asked again at the next turn.
+      const why = e instanceof Error ? e.message : String(e);
+      // An older helper doesn't know the call, and won't until it's updated.
+      if (/doesn't know/.test(why)) wait = UNITS_EVERY_MS;
+      this.o.log("warn", `parts: couldn't read their facts: ${why}`);
+    } finally {
+      this.unitsReading = false;
       this.unitsAt = this.o.now();
-      this.o.log("warn", `parts: couldn't read their facts: ${e instanceof Error ? e.message : String(e)}`);
-    } finally { this.unitsReading = false; }
+      this.unitsWait = wait;
+    }
   }
 
   /** Hard drives' bad spots with how many are new, against one count a day kept on this PC. Without the store, the counts alone. */
@@ -753,7 +774,7 @@ export class LocalClient implements RigClient {
       // The crash alert and checks read Windows' event log, hidden or not; it's cached, so this reads it at most every few minutes.
       if (this.link.events && now - this.eventsFailedAt > EVENTS_EVERY_MS) void this.windowsEvents().catch(() => {});
       if (!this.quiet) void this.readStorage(now).catch(() => {});
-      if (!this.quiet && now - this.unitsAt > UNITS_EVERY_MS) void this.readUnits(this.unitsAt > 0);
+      if (!this.quiet && now - this.unitsAt > this.unitsWait) void this.readUnits(this.unitsWait === UNITS_EVERY_MS);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (msg !== this.lastError) this.o.log("warn", `sensors: ${msg}`);
