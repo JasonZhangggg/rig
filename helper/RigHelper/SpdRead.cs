@@ -7,7 +7,10 @@
 // hub for DDR5), and which LibreHardwareMonitor sends too. The commands that set or clear write protection live at other
 // addresses (30h, 31h and 33h to 35h) and are never used.
 
+using System.Reflection;
 using RAMSPDToolkit.I2CSMBus;
+using RAMSPDToolkit.I2CSMBus.Interop;
+using RAMSPDToolkit.I2CSMBus.Interop.Shared;
 using RAMSPDToolkit.SPD;
 using RAMSPDToolkit.SPD.Interfaces;
 using RAMSPDToolkit.SPD.Interop.Shared;
@@ -30,13 +33,21 @@ public static class SpdRead
         if (found != null) return found;
         var kind = type switch { "DDR4" => SPDMemoryType.SPD_DDR4_SDRAM, "DDR5" => SPDMemoryType.SPD_DDR5_SDRAM, _ => (SPDMemoryType?)null };
         if (kind == null) return [];
+        var chips = Find(SMBusManager.RegisteredSMBuses.ToArray(), kind.Value);
+        // None may only mean the bus isn't open yet, so it's looked for again on the next read.
+        if (chips.Count > 0) found = chips;
+        return chips;
+    }
+
+    static List<Chip> Find(IEnumerable<SMBusInterface> buses, SPDMemoryType kind)
+    {
         var chips = new List<Chip>();
-        foreach (var bus in SMBusManager.RegisteredSMBuses.ToArray())
+        foreach (var bus in buses)
             for (byte at = SPDConstants.SPD_BEGIN; at <= SPDConstants.SPD_END; at++)
             {
                 try
                 {
-                    var spd = Alone(() => new SPDDetector(bus, at, kind.Value).Accessor);
+                    var spd = Alone(bus, () => new SPDDetector(bus, at, kind).Accessor);
                     if (spd == null) continue;
                     kept.Add(spd);
                     if (Read(bus, at, spd, kind == SPDMemoryType.SPD_DDR5_SDRAM) is not { } data) continue;
@@ -47,8 +58,6 @@ public static class SpdRead
                 // A bus that fails for one address may still answer for the next.
                 catch (Exception e) when (e is not OutOfMemoryException) { }
             }
-        // None may only mean the bus isn't open yet, so it's looked for again on the next read.
-        if (chips.Count > 0) found = chips;
         return chips;
     }
 
@@ -60,7 +69,7 @@ public static class SpdRead
         for (int attempt = 0; ; attempt++)
         {
             var data = new byte[page * pages];
-            bool whole = Enumerable.Range(0, pages).All(p => Alone(() => Page(bus, at, spd, data, p * page, page, ddr5)));
+            bool whole = Enumerable.Range(0, pages).All(p => Alone(bus, () => Page(bus, at, spd, data, p * page, page, ddr5)));
             // A board that locks the pages gives the first one over and over: that isn't the stick's data.
             if (whole && data.AsSpan(0, page).SequenceEqual(data.AsSpan(page, page))) whole = false;
             if (whole && Spd.Read(data) is { ChecksumOk: true } || attempt == 1) return whole ? data : null;
@@ -83,20 +92,84 @@ public static class SpdRead
         return true;
     }
 
+    const string Shared = @"Global\Access_SMBUS.HTP.Method";
+    static readonly FieldInfo? turns = typeof(SMBusInterface).GetField("_SMBusLock", BindingFlags.Instance | BindingFlags.NonPublic);
+
     /// Runs `read` with the lock that hardware programs share for this bus, so none turns the page halfway. The library
-    /// takes the same lock for each byte, which the thread that already holds it may do.
-    static T Alone<T>(Func<T> read)
+    /// takes the same lock for each byte, which the thread that already holds it may do. But it first takes a lock of its
+    /// own for the bus, and then waits for the shared one without end: the sensors' thread doing that while this one held
+    /// only the shared lock would stop both for good, and every other program with them. So both are taken here, in the
+    /// library's order. Without both, nothing is asked.
+    static T? Alone<T>(SMBusInterface bus, Func<T> read)
     {
-        Mutex? shared = null;
-        bool held = false;
-        try
+        if (turns?.GetValue(bus) is not { } own) return default;
+        // Lets the sensors in first when they wait for their turn.
+        Thread.Sleep(1);
+        lock (own)
         {
-            try { shared = new Mutex(false, @"Global\Access_SMBUS.HTP.Method"); held = shared.WaitOne(3000); }
-            catch (AbandonedMutexException) { held = true; }
-            // Another program made it and keeps it to itself: the library still takes turns byte by byte.
-            catch (Exception e) when (e is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException) { }
-            return read();
+            Mutex? shared = null;
+            bool held = false;
+            try
+            {
+                shared = new Mutex(false, Shared);
+                try { held = shared.WaitOne(3000); } catch (AbandonedMutexException) { held = true; }
+                return held ? read() : default;
+            }
+            // Another program made it and keeps it to itself.
+            catch (Exception e) when (!held && e is (UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException)) { return default; }
+            finally { if (held) shared!.ReleaseMutex(); shared?.Dispose(); }
         }
-        finally { if (held) shared!.ReleaseMutex(); shared?.Dispose(); }
+    }
+
+    // ----- Self-checks -----
+
+    /// A bus with one DDR4 stick on it that takes turns the way the library's own does: one call at a time, each inside the
+    /// lock hardware programs share.
+    sealed class StandIn : SMBusInterface
+    {
+        readonly Mutex shared = new(false, Shared);
+        public readonly byte[] Stick = Spd.SampleDdr4();
+        public volatile int Page;
+        /// Something was sent that isn't a turn of the page.
+        public volatile bool Wrote;
+
+        protected override int I2CSMBusXfer(byte addr, byte read, byte command, int size, SMBusData data)
+        {
+            shared.WaitOne();
+            try
+            {
+                if (read == I2CConstants.I2C_SMBUS_WRITE)
+                {
+                    if (addr is 0x36 or 0x37) { Page = addr - 0x36; return 0; }
+                    // An empty message only asks who is there: no heat sensor on this stick.
+                    Wrote |= size != I2CConstants.I2C_SMBUS_QUICK;
+                    return -1;
+                }
+                if (addr != 0x50 || size != I2CConstants.I2C_SMBUS_BYTE_DATA) return -1;
+                data.ByteData = Stick[Page * 256 + command];
+                return 0;
+            }
+            finally { shared.ReleaseMutex(); }
+        }
+        protected override int I2CXfer(byte addr, byte read, int? size, byte[] data) => -1;
+    }
+
+    public static IEnumerable<string> SelfChecks()
+    {
+        var bus = new StandIn();
+        List<Chip>? got = null;
+        bool Done(Action what) { var t = new Thread(() => what()) { IsBackground = true }; t.Start(); return t.Join(20_000); }
+        void Look() { got = null; got = Find([bus], SPDMemoryType.SPD_DDR4_SDRAM); }
+        string? Wrong() => got is not [{ Address: 0x50 } c] ? $"found {got?.Count} memory sticks on a bus with one" : !c.Data.AsSpan().SequenceEqual(bus.Stick) ? "a memory stick's bytes came back mixed up" : bus.Wrote ? "reading a memory stick sent it something else than its page" : null;
+        if (!Done(Look)) { yield return "reading a memory stick never ended"; yield break; }
+        if (Wrong() is { } alone) yield return alone;
+        if (bus.Page != 0) yield return "a memory stick was left on its second page, where the next program doesn't expect it";
+        // As the sensors do every two seconds for a stick's temperature: they turn the page back while it's being read.
+        bool stop = false;
+        new Thread(() => { while (!Volatile.Read(ref stop)) bus.i2c_smbus_write_byte_data(0x36, 0, 0xFF); }) { IsBackground = true }.Start();
+        bool ended = Done(Look);
+        Volatile.Write(ref stop, true);
+        if (!ended) yield return "reading a memory stick and its temperature at once hangs both";
+        else if (Wrong() is { } both) yield return both;
     }
 }

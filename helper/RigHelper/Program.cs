@@ -71,6 +71,7 @@ public static class Program
             problems.AddRange(SmBios.SelfChecks());
             foreach (var check in new[] { CpuId.SelfChecks(), CpuTopology.SelfChecks(), CpuMitigations.SelfChecks(), CpuPower.SelfChecks(), CpuFacts.SelfChecks(), PciTree.SelfChecks(), UsbTree.SelfChecks(), BoardFacts.SelfChecks(), WindowsFacts.SelfChecks(), ScreenFacts.SelfChecks(), BatteryFacts.SelfChecks(), NetFacts.SelfChecks(), SoundFacts.SelfChecks(), PsuFacts.SelfChecks(), FanFacts.SelfChecks() }) problems.AddRange(check);
             problems.AddRange(Spd.SelfChecks());
+            problems.AddRange(SpdRead.SelfChecks());
             problems.AddRange(RamFacts.SelfChecks());
             problems.AddRange(AmdMemory.SelfChecks());
             problems.AddRange(DriveData.SelfChecks());
