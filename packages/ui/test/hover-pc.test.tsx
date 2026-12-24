@@ -113,16 +113,16 @@ describe("hover cards on My PC", { timeout: 40000 }, () => {
     expect(card()).toBeNull();
   });
 
-  it("says a laptop's charge as the page's first figure", async () => {
+  it("says a laptop's charge on the battery itself, first on its page", async () => {
     await show("pc", "demo-pebble");
     await openPart(/^Battery/);
-    await waitFor(() => expect(document.querySelector(".lv-figs")?.textContent).toMatch(/^Charge left58%/));
+    await waitFor(() => expect(document.querySelector(".lp")?.textContent).toMatch(/^58%/));
   });
 
   it("says a temperature with its name, and reads each share of the space bar, from an older helper", async () => {
     await show("pc", undefined, olderHelper());
     await openPart(/^Power supply/);
-    await waitFor(() => expect(document.querySelector(".lv-figs")?.textContent).toBe("Temperature52°C"));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Right now" }).textContent).toBe("Right nowTemperature52°C"));
     cleanup();
     await show("pc", undefined, olderHelper());
     await openPart(/^Storage/);

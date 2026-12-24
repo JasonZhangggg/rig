@@ -19,13 +19,13 @@ const count = (n: number) => n.toLocaleString("en-US");
 const NAMED = /rpm|^stopped$|^no fan speeds reported$/i;
 
 export function FansSheet(props: SheetProps) {
-  const facts = useManualFacts(), { units, named } = useFans();
+  const facts = useManualFacts();
   // Anything else older Rigs say of the fans.
   const more = props.part.specs.filter(([, v]) => !NAMED.test(v));
   return (
     <PartSheet {...props}>
       <div className="lp">
-        {units.length > 0 && <Stage units={units} named={named} />}
+        <Stage />
         <div className="lv-cols">
           <SheetCard title="What runs them" of={["fans"]} after={more.length > 0 && <PlainRows label="More" rows={more.map(([k, v]) => ({ id: `fans.more.${k}`, label: k, text: v }))} />} />
           <Dust />
@@ -38,7 +38,12 @@ export function FansSheet(props: SheetProps) {
   );
 }
 
-function Stage({ units, named }: { units: readonly FanUnit[]; named: boolean }) {
+/** On its own, so a new speed each second redraws the fans and nothing under them. */
+function Stage() {
+  const { units, named } = useFans();
+  return units.length > 0 ? <Turning units={units} named={named} /> : null;
+}
+function Turning({ units, named }: { units: readonly FanUnit[]; named: boolean }) {
   const { pc } = useApp(), temp = useTemp(), tip = useTip(), card = useCard();
   const row = useRef<HTMLDivElement>(null), loops = useLoops(row);
   const [kept, pick] = useKept<string | null>("fans.pick", null), [at, setAt] = useState<number | null>(null);
