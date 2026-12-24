@@ -2,6 +2,7 @@
 // it runs at beside each profile its sticks list. What a stick's own chip says is what it can do; what the board really
 // set is only known as far as the speed and voltage, so the Now column holds those and no more.
 import { slotName } from "./build";
+import { ratedLatency, ratedSpeed } from "./diagnose";
 import { factOf, isNoValue, isTable, sheetOf, unitsOf, type FactTable, type SheetRow, type UnitFacts } from "./sheet";
 import type { Reading } from "./model";
 
@@ -10,6 +11,7 @@ const text = (u: UnitFacts | undefined, id: string) => { const v = u?.facts[id];
 const number = (u: UnitFacts | undefined, id: string) => { const v = u?.facts[id]; return typeof v === "number" ? v : undefined; };
 /** Why a fact has no value, in its own words. */
 const saying = (u: UnitFacts | undefined, id: string) => { const v = u?.facts[id]; return isNoValue(v) ? v.say : undefined; };
+const named = (slot: string): Pick<MemorySlot, "name" | "called"> => ({ name: shortSlot(slot), ...(shortSlot(slot) !== slot ? { called: slot } : {}) });
 /** "A2", as boards print it, from Windows' "ChannelA-DIMM1". */
 export const shortSlot = (name: string) => slotName(name) ?? name.replace(/^DIMM[\s_-]*(?=\w)/i, "");
 
@@ -17,7 +19,10 @@ const whole = (units: readonly UnitFacts[] | undefined) => unitsOf(units, "ram")
 const sticksOf = (units: readonly UnitFacts[] | undefined) => (units ?? []).filter((u) => u.part === "ram" && u.kind === "stick");
 
 export interface MemorySlot {
+  /** "A2", as boards print it. */
   name: string;
+  /** The board's own name for it in Windows, where that's another: "ChannelA-DIMM1". */
+  called?: string;
   /** Nothing in it. */
   free?: true;
   mb?: number;
@@ -38,7 +43,7 @@ export function memorySlots(units: readonly UnitFacts[] | undefined, readings: r
     const maker = text(u, "ram.chipMaker"), ranks = number(u, "ram.ranks");
     const chips = [maker && `${maker} chips`, ranks && `${ranks} ${ranks === 1 ? "rank" : "ranks"}`].filter(Boolean).join(", ");
     return {
-      name: shortSlot(text(u, "ram.slot") ?? `Stick ${i + 1}`), mb: number(u, "ram.size"), maker: text(u, "ram.maker"), partNumber: text(u, "ram.part"),
+      ...named(text(u, "ram.slot") ?? `Stick ${i + 1}`), mb: number(u, "ram.size"), maker: text(u, "ram.maker"), partNumber: text(u, "ram.part"),
       ...(chips ? { chips } : {}), ...(heat[i] !== undefined ? { temp: heat[i] } : {}),
     };
   });
@@ -48,7 +53,7 @@ export function memorySlots(units: readonly UnitFacts[] | undefined, readings: r
     const left = sticks.map((u, i) => ({ key: `${text(u, "ram.slot")}|${text(u, "ram.bank") ?? ""}`, i }));
     const slots = map.rows.map(([slot, bank, mb]): MemorySlot => {
       const at = left.findIndex((x) => x.key === `${slot}|${bank ?? ""}`);
-      return at >= 0 && mb ? held[left.splice(at, 1)[0].i] : { name: shortSlot(String(slot)), free: true };
+      return at >= 0 && mb ? held[left.splice(at, 1)[0].i] : { ...named(String(slot)), free: true };
     });
     if (!left.length) return slots;
   }
@@ -66,7 +71,7 @@ function stickHeat(sticks: readonly UnitFacts[], readings: readonly Reading[]): 
 }
 
 export interface TimingColumn { name: string; now?: true; mts?: number }
-export interface TimingRow { label: string; what?: string; cells: (string | undefined)[] }
+export interface TimingRow { label: string; what?: string; /** The fact Now is. */ fact?: string; cells: (string | undefined)[] }
 export interface TimingTable {
   cols: TimingColumn[];
   rows: TimingRow[];
@@ -117,32 +122,35 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
     return [...s.fast.filter((p) => keep.has(p)), ...(near ? [{ ...near, name: "JEDEC" }] : [])].map((p) => ({ ...p, name: mixed ? `${s.slots.join(", ")} ${p.name}` : p.name }));
   }).slice(0, MOST - 1);
 
-  const row = (label: string, now: string | undefined, of: (p: Profile) => string | undefined, what?: string): TimingRow => ({ label, ...(what ? { what } : {}), cells: [now, ...cols.map(of)] });
+  const row = (label: string, now: string | undefined, of: (p: Profile) => string | undefined, what?: string, fact?: string): TimingRow => ({ label, ...(what ? { what } : {}), ...(fact ? { fact } : {}), cells: [now, ...cols.map(of)] });
   const rows = [
-    row("Speed, MT/s", speed === undefined ? undefined : String(speed), (p) => String(p.mts), "How many million times a second the memory moves data."),
+    row("Speed, MT/s", speed === undefined ? undefined : String(speed), (p) => String(p.mts), "How many million times a second the memory moves data.", "ram.speed"),
     row("CAS, tCL", undefined, (p) => p.at[0], "Ticks from asking for data in an open row to its first piece."),
     row("tRCD", undefined, (p) => p.at[1], "Ticks to open a row before anything in it can be read."),
     row("tRP", undefined, (p) => p.at[2], "Ticks to close a row before another can open."),
     row("tRAS", undefined, (p) => p.at[3], "The least ticks a row stays open."),
     row("tRC", undefined, (p) => p.rc, "Ticks from opening one row to opening the next in the same bank."),
     row("tRFC", undefined, (p) => p.rfc, "Ticks a refresh takes, when the memory can't be used."),
-    row("Command rate", cr?.replace(/,.*/, ""), () => undefined, "Ticks between picking a chip and telling it what to do. 1T is quicker, 2T is easier on four sticks."),
-    row("Voltage, VDD", volts === undefined ? undefined : `${volts.toFixed(2)} V`, (p) => p.volts, "Faster profiles ask for more than the standard."),
+    row("Command rate", cr?.replace(/,.*/, ""), () => undefined, "Ticks between picking a chip and telling it what to do. 1T is quicker, 2T is easier on four sticks.", "ram.cr"),
+    row("Voltage, VDD", volts === undefined ? undefined : `${volts.toFixed(2)} V`, (p) => p.volts, "Faster profiles ask for more than the standard.", "ram.voltage"),
     row("First word", undefined, (p) => p.wait, "How long the first piece of data takes, in nanoseconds. It compares memory of different speeds."),
   ].filter((r) => r.cells.some((c) => c !== undefined));
 
+  // With the sticks' own chips out of reach, the part number still says what the kit is sold as.
+  const part = text(sticks[0], "ram.part"), rated = cols.length ? null : ratedSpeed(part), cl = ratedLatency(part);
   const best = cols.filter((p) => !/JEDEC$/.test(p.name)).sort((a, b) => b.mts - a.mts)[0];
-  const profile = text(all, "ram.profile"), slower = !!best && speed !== undefined && speed < best.mts * 0.98;
+  const profile = text(all, "ram.profile"), slower = speed !== undefined && (best ? speed < best.mts * 0.98 : !!rated && rated >= speed * 1.12);
   const standard = !!profile?.startsWith("Standard speed");
   const says = speed === undefined ? undefined
-    : slower ? standard ? `Now matches JEDEC, the safe speed it starts at. ${best.name} is what you paid for.` : `Now is slower than ${best.name}, which is ${best.mts} MT/s.`
-    : profile && !standard ? `Now matches ${profile.split(",")[0]}, the speed these sticks are sold for.`
+    : rated ? `By its part number this kit is made for ${rated} MT/s${cl ? `, CL${cl}` : ""}.`
+    : slower && best ? standard ? `Now matches JEDEC, the safe speed it starts at. ${best.name} is what you paid for.` : `Now is slower than ${best.name}, which is ${best.mts} MT/s.`
+    : profile && !standard ? `Now matches ${profile}, the speed these sticks are sold for.`
     : standard ? best ? undefined : "Now is a standard speed (JEDEC). These sticks have no faster profile."
     : saying(all, "ram.profile") && cols.length ? `${saying(all, "ram.profile")}.` : undefined;
   return {
     cols: [{ name: "Now", now: true, ...(speed !== undefined ? { mts: speed } : {}) }, ...cols.map((p) => ({ name: p.name, mts: p.mts }))], rows, slower,
     ...(says ? { says } : {}),
-    ...(cols.length ? { gaps: `The timings the board really set are kept in the processor's memory controller, which Rig can't read yet. ${profile && !standard ? `With ${profile.split(",")[0]} on they're normally the ones listed for it.` : standard ? "At this speed they're normally JEDEC's." : ""}`.trim() } : {}),
+    ...(cols.length ? { gaps: `The timings the board really set are kept in the processor's memory controller, which Rig can't read yet. ${profile && !standard ? `With ${profile.split(",")[0]} on they're normally the ${text(all, "ram.timings")} listed for it.` : standard ? "At this speed they're normally JEDEC's." : ""}`.trim() } : {}),
   };
 }
 

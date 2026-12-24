@@ -10,8 +10,8 @@ import { SlotStrip } from "./SlotStrip";
 import { Timings } from "./Timings";
 
 /** The facts the timings table and the slots draw. */
-const TIMED = ["ram.speed", "ram.profile", "ram.fast", "ram.timings", "ram.latency", "ram.voltage"];
-const FITTED = ["ram.total", "ram.sticks", "ram.slots", "ram.slotMap", "ram.alike"];
+const TIMED = ["ram.speed", "ram.profile", "ram.fast", "ram.timings", "ram.voltage"];
+const FITTED = ["ram.sticks", "ram.slots", "ram.slotMap", "ram.alike"];
 
 export function MemorySheet(props: SheetProps) {
   const { pc } = useApp();
@@ -42,10 +42,10 @@ export function MemorySheet(props: SheetProps) {
 
 /** Every slot with its stick, and what's worth knowing about how they're fitted, as the board's Slots tab says it. */
 function SlotsCard({ slots }: { slots: MemorySlot[] | null }) {
-  const used = useFact("ram.slots").text, channels = useFact("ram.channels").text;
+  const used = useFact("ram.slots").text, sticks = useFact("ram.sticks").text, channels = useFact("ram.channels").text;
   return (
     <SheetCard title="Slots" of={FITTED} drawn={slots ? FITTED : []} always={!!slots}
-      note={slots && [used && `${used} in use`, channels?.replace(/ \(.*/, "").toLowerCase()].filter(Boolean).join(", ")}
+      note={slots && <span data-fact="ram.slots ram.sticks">{[sticks, used && `${used} in use`, channels?.replace(/ \(.*/, "").toLowerCase()].filter(Boolean).join(", ")}</span>}
       after={slots ? <Fitted /> : undefined}>
       {slots && <SlotStrip slots={slots} />}
     </SheetCard>
@@ -72,7 +72,7 @@ function NowCard({ units, timings, all }: { units: UnitFacts[]; timings: TimingT
   // The timings have it already, unless there's more to say than the rate.
   const rate = useFact("ram.cr").text, said = !!timings && !!rate && !rate.includes(",");
   return (
-    <SheetCard title="Right now" of={[...(all ? [...FITTED, ...TIMED] : []), "ram.type", "ram.channels", "ram.clock", "ram.cr", "ram.gear", "ram.uncore", "ram.live", "ram.bandwidth", "ram.ecc"]} drawn={said ? ["ram.cr"] : []}
+    <SheetCard title="Right now" of={[...(all ? [...FITTED, ...TIMED] : []), "ram.type", "ram.channels", "ram.clock", "ram.cr", "ram.gear", "ram.uncore", "ram.live", "ram.latency", "ram.bandwidth", "ram.ecc"]} drawn={said ? ["ram.cr"] : []}
       words={{ "ram.clock": { name: "Memory clock" }, "ram.bandwidth": { name: "Bandwidth", ...(could ? { note: `${could} with ${best!.name}` } : {}) } }} />
   );
 }
@@ -80,7 +80,7 @@ function NowCard({ units, timings, all }: { units: UnitFacts[]; timings: TimingT
 function RoomCard({ slots }: { slots: MemorySlot[] | null }) {
   const free = freeSlots(slots), usable = useFact("ram.usable").num;
   return (
-    <SheetCard title={slots ? "Room for more" : "In Windows"} of={["ram.max", "ram.usable", "ram.reserved"]} words={{ "ram.max": { name: "Board takes up to" }, ...(usable && usable >= 1024 ? { "ram.usable": { children: `${(usable / 1024).toFixed(1)} GB` } } : {}) }} always={free !== undefined}>
+    <SheetCard title={slots ? "Room for more" : "In Windows"} of={["ram.total", "ram.max", "ram.usable", "ram.reserved"]} words={{ "ram.max": { name: "Board takes up to" }, ...(usable && usable >= 1024 ? { "ram.usable": { children: `${(usable / 1024).toFixed(1)} GB` } } : {}) }} always={free !== undefined}>
       {free !== undefined && <dl className="ps-rows is-over"><div className="ps-row"><dt>Free slots</dt><dd>{free}</dd></div></dl>}
     </SheetCard>
   );
@@ -94,6 +94,7 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
   const doors = (u: UnitFacts, title: string) => <UnitScope key={u.id} unit={u}><Doors title={title} /></UnitScope>;
   // What each stick has of its own gets a row for each.
   const own = (r: (typeof front)[number]) => r.cells.map((c, i): SheetRow => ({ ...c, id: `${c.id}@${table.slots[i]}`, label: `${c.label}, ${table.slots[i]}` }));
+  const words = Object.fromEntries(front.filter((r) => r.differs).flatMap(own).map((r) => [r.id, { noteId: r.id.replace(/@.*/, "") }]));
   if (table.same) {
     // The slot is in the picture above.
     const rows = front.filter((r) => r.row.id !== "ram.slot" || soldered).flatMap((r): SheetRow[] =>
@@ -101,9 +102,9 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
     const has = rows.filter((r) => r.value !== undefined), half = Math.ceil(has.length / 2);
     return (
       <UnitScope unit={units[0]} what={units.length > 1 ? "these sticks" : soldered ? "soldered memory" : "this stick"}>
-        <SheetCard title={soldered ? "Soldered memory" : units.length > 1 ? "Sticks" : "Stick"} note={table.says || undefined} of={ids} drawn={ids}
+        <SheetCard title={soldered ? "Soldered memory" : units.length > 1 ? "Sticks" : "Stick"} note={table.says ? <span data-fact="ram.alike">{table.says}</span> : undefined} of={ids} drawn={ids}
           after={soldered ? <p className="ps-note">Soldered to the board, so it can't be upgraded.</p> : undefined}>
-          <div className="ps-cols2"><FactRows rows={has.slice(0, half)} label="Sticks" /><FactRows rows={has.slice(half)} label="More about the sticks" /></div>
+          <div className="ps-cols2"><FactRows rows={has.slice(0, half)} label="Sticks" words={words} /><FactRows rows={has.slice(half)} label="More about the sticks" words={words} /></div>
         </SheetCard>
         {!soldered && <Doors title={units.length > 1 ? "Everything the sticks say" : "Everything the stick says"} />}
       </UnitScope>
@@ -113,12 +114,12 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
   return (
     <>
       <UnitScope unit={units[0]} what="these sticks">
-        <SheetCard title="Sticks" note={table.says} of={ids} drawn={ids}>
+        <SheetCard title="Sticks" note={<span data-fact="ram.alike">{table.says}</span>} of={ids} drawn={ids}>
           <div className="stick-table">
             <MiniTable label="Sticks" cols={[{ name: "", width: "28%" }, ...table.slots.map((s) => ({ name: s }))]}
               rows={rows.map((r) => ({ key: r.row.id, cells: [{ text: r.row.label, fact: r.row.id }, ...r.cells.map((c) => (c.text ?? null))] }))} />
           </div>
-          <FactRows rows={front.filter((r) => r.row.serial).flatMap(own)} label="Serial numbers" />
+          <FactRows rows={front.filter((r) => r.row.serial).flatMap(own)} label="Serial numbers" words={words} />
         </SheetCard>
       </UnitScope>
       {units.map((u, i) => doors(u, `Everything ${table.slots[i]} says`))}

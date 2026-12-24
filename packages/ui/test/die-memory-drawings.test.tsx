@@ -55,7 +55,7 @@ describe("the memory's slots and timings", () => {
   it("shows each slot, free or with its stick", () => {
     render(<SlotStrip slots={memorySlots(jasonRam)!} />);
     expect(within(screen.getByRole("list", { name: "Memory slots" })).getAllByRole("listitem").map((l) => l.textContent)).toEqual([
-      "A1Free", "A28 GB CorsairCMK16GX4M2B3000C15SK hynix chips, 1 rank", "B1Free", "B28 GB CorsairCMK16GX4M2B3000C15SK hynix chips, 1 rank",
+      "A1 ChannelA-DIMM0Free", "A2 ChannelA-DIMM18 GB CorsairCMK16GX4M2B3000C15SK hynix chips, 1 rank", "B1 ChannelB-DIMM0Free", "B2 ChannelB-DIMM18 GB CorsairCMK16GX4M2B3000C15SK hynix chips, 1 rank",
     ]);
   });
   it("puts now beside the profiles, and says once why the rest of now isn't known", () => {

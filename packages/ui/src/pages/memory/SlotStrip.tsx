@@ -8,10 +8,10 @@ const gb = (mb: number) => `${mb >= 1024 ? Number((mb / 1024).toFixed(1)) : mb} 
 export function SlotStrip({ slots }: { slots: MemorySlot[] }) {
   const unit = useTempUnit();
   return (
-    <ul className="slot-strip" aria-label="Memory slots">
+    <ul className="slot-strip" aria-label="Memory slots" data-fact="ram.slotMap ram.slot">
       {slots.map((s, i) => (
         <li key={`${s.name}-${i}`} className={s.free ? "is-free" : undefined}>
-          <span className="slot-name"><i>{s.name || `Slot ${i + 1}`}</i>{s.temp !== undefined && <em className="num">{formatTemp(s.temp, unit)}</em>}</span>
+          <span className="slot-name"><i>{s.name || `Slot ${i + 1}`}{s.called && <small> {s.called}</small>}</i>{s.temp !== undefined && <em className="num">{formatTemp(s.temp, unit)}</em>}</span>
           {s.free ? <span className="slot-free">Free</span> : (
             <>
               <b>{[s.mb && gb(s.mb), s.maker].filter(Boolean).join(" ") || "A stick"}</b>

@@ -33,7 +33,7 @@ describe("the memory's timings in one table", () => {
       "Speed, MT/s": "3000 | 3000 | 2133", "CAS, tCL": "- | 15 | 15", tRCD: "- | 17 | 15", tRP: "- | 17 | 15", tRAS: "- | 35 | 36",
       tRC: "- | 52 | 50", tRFC: "- | 525 | 374", "Voltage, VDD": "1.35 V | 1.35 V | 1.20 V", "First word": "- | 10.0 ns | 14.1 ns",
     });
-    expect(t.says).toBe("Now matches XMP 1, the speed these sticks are sold for.");
+    expect(t.says).toBe("Now matches XMP 1, DDR4-3000, the speed these sticks are sold for.");
     expect(t.slower).toBe(false);
     // One line says why the Now column has gaps, not one a row.
     expect(t.gaps).toMatch(/^The timings the board really set are kept in the processor's memory controller/);
@@ -53,6 +53,9 @@ describe("the memory's timings in one table", () => {
     expect(t.cols.map((c) => c.name)).toEqual(["Now"]);
     expect(t.rows.map((r) => [r.label, r.cells[0]])).toEqual([["Speed, MT/s", "3000"], ["Voltage, VDD", "1.35 V"]]);
     expect(t.gaps).toBeUndefined();
+    // The part number says what the kit is made for all the same, and whether it runs under that.
+    expect([t.slower, t.says]).toEqual([false, "By its part number this kit is made for 3000 MT/s, CL15."]);
+    expect(memoryTimings(change(shut, 0, { "ram.speed": 2133 }))!.slower).toBe(true);
   });
   it("gives a mixed kit's sticks columns of their own, six at most", () => {
     const other = ramUnits("forge")[1].facts["ram.jedec"];

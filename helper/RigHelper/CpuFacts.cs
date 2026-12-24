@@ -35,7 +35,6 @@ public static class CpuFacts
         string brand = id?.Brand is { Length: > 0 } b ? b : named?.Trim() ?? "";
         string name = brand.Length > 0 ? CpuId.Tidy(brand) : "Processor";
         var s = new FactSheet("cpu", "cpu", name, main: true);
-        s.Put("cpu.name", name);
         if (arm) s.WhyAll(PartFacts.Fields("cpu").Where(OnlyCpuid), No.Unsupported, "Arm processors don't have this");
 
         var kinds = Try(() => Kinds(id, top)) ?? [];
@@ -237,20 +236,13 @@ public static class CpuFacts
 
     // ----- Caches -----
 
-    /// "8 × 32 KB, 8-way, 64-byte line", or one such for each size: "8 × 48 KB, 12-way; 16 × 32 KB, 8-way, 64-byte line".
-    public static string? CacheText(IEnumerable<CpuTopology.Cache> caches)
-    {
-        var same = caches.GroupBy(c => (c.Kb, c.Ways, c.Line)).OrderByDescending(g => g.Key.Kb).ToList();
-        return same.Count == 0 ? null : string.Join("; ", same.Select(g => $"{(g.Count() > 1 ? $"{g.Count()} × " : "")}{CpuId.Size(g.Key.Kb)}, {CpuId.WaysText(g.Key.Ways, g.Key.Line)}"));
-    }
-
     public static readonly string[] CacheCols = ["Cache", "Cores", "Count", "KB", "Ways", "Line bytes", "Shared by"];
 
     /// Every cache the chip has, the ones alike on one row, with the kind of core it serves and how many cores share each. 0 ways: fully associative.
     public static List<object?[]> CacheRows(CpuTopology top, List<Kind> kinds)
     {
         string? Serves(CpuTopology.Cache c) => kinds.Where(k => k.Cores.Any(x => x.On.Overlaps(c.On))).Select(k => k.Name).ToList() is [var one] && kinds.Count > 1 ? one : null;
-        string Name(CpuTopology.Cache c) => c switch { { Level: 1, Kind: 2 } => "L1 data", { Level: 1, Kind: 1 } => "L1 instruction", _ => $"L{c.Level}" };
+        string Name(CpuTopology.Cache c) => c switch { { Level: 1, Kind: 2 } => "L1 data", { Level: 1, Kind: 1 } => "L1 code", _ => $"L{c.Level}" };
         return top.Caches.Where(c => c.Kind is 0 or 1 or 2)
             .GroupBy(c => (c.Level, Order: c.Kind == 1 ? 1 : 0, Name: Name(c), Serves: Serves(c), c.Kb, c.Ways, c.Line, Share: top.Cores.Count(x => x.On.Overlaps(c.On))))
             .OrderBy(g => g.Key.Level).ThenBy(g => g.Key.Order).ThenBy(g => kinds.FindIndex(k => k.Name == g.Key.Serves)).ThenByDescending(g => g.Key.Kb)
@@ -260,21 +252,6 @@ public static class CpuFacts
     static void Caches(FactSheet s, CpuTopology? top, List<Kind> kinds)
     {
         if (top?.Caches.Count > 0 && kinds.Count > 0) s.Table("cpu.caches", CacheCols, CacheRows(top, kinds)); else s.Why("cpu.caches", No.Failed);
-        var all = top?.Caches ?? [];
-        string failed = all.Count == 0 ? No.Failed : No.Unsupported;
-        s.Put("cpu.l1d", CacheText(all.Where(c => c is { Level: 1, Kind: 2 })), failed).Put("cpu.l1i", CacheText(all.Where(c => c is { Level: 1, Kind: 1 })), failed);
-        s.Put("cpu.l2", CacheText(all.Where(c => c.Level == 2)), failed);
-        var l3 = all.Where(c => c.Level == 3).ToList();
-        s.Put("cpu.l3", CacheText(l3), failed);
-        if (l3.Count > 0 && top != null)
-        {
-            var share = l3.Select(c => top.Cores.Count(x => x.On.Overlaps(c.On))).ToList();
-            int without = top.Cores.Count(x => !l3.Any(c => c.On.Overlaps(x.On)));
-            s.Put("cpu.l3Shared", share.Count == 1 ? without > 0 ? $"{Plural(share[0], "core", "cores")}; {without} have none" : share[0] switch { 1 => "One core", 2 => "Both cores", var n => $"All {n} cores" } : share.Distinct().Count() == 1 ? $"{Plural(share[0], "core", "cores")} each" : string.Join(" and ", share) + " cores");
-        }
-        if (l3.Count == 0) s.WhyAll(["cpu.l3Shared"], failed, all.Count > 0 ? "This processor has no L3" : null).Why("cpu.l3", failed, all.Count > 0 ? "This processor has none" : null);
-        s.Put("cpu.l4", CacheText(all.Where(c => c.Level == 4)), No.Unsupported);
-        s.Why("cpu.l4", No.Unsupported, "This processor has none");
     }
 
     // ----- What it can do -----
@@ -384,13 +361,12 @@ public static class CpuFacts
         if (KindsText(mixed) != "2 P-cores + 2 E-cores + 1 LP E-core" || SmtText(mixed, 2, false) != "On, for the P-cores") yield return $"a mixed processor reads {KindsText(mixed)}, {SmtText(mixed, 2, false)}";
         var plain = Sort(Enumerable.Range(0, 8).Select(n => (C(n, 1UL << n), ((string?)null, true, (double?)3000, (double?)4700, new List<CpuId.Cache> { l2, l3 }))).ToList(), false);
         if (KindsText(plain) != "All the same" || SmtText(plain, 1, false) != "This model doesn't have it" || SmtText(plain, 2, false) != "Off, in the BIOS") yield return "a processor with one kind of core reads wrong";
-        if (CacheText([new(1, 2, 32, 8, 64, new(0, 1)), new(1, 2, 32, 8, 64, new(0, 2)), new(1, 2, 48, 12, 64, new(0, 4))]) is var t && t != "48 KB, 12-way, 64-byte line; 2 × 32 KB, 8-way, 64-byte line") yield return $"caches read {t}";
         // The same processor's caches: a P-core's own L2, one shared by the E-cores, and an L3 the LP E-core has no part in.
         var laid = new CpuTopology();
         laid.Cores.AddRange(mixed.SelectMany(k => k.Cores));
         laid.Caches.AddRange([new(1, 1, 64, 8, 64, new(0, 3)), new(1, 2, 48, 12, 64, new(0, 3)), new(1, 2, 48, 12, 64, new(0, 12)), new(2, 0, 2048, 16, 64, new(0, 3)), new(2, 0, 2048, 16, 64, new(0, 12)), new(2, 0, 2048, 16, 64, new(0, 48)), new(3, 0, 24576, 12, 64, new(0, 63))]);
         string rows = string.Join("; ", CacheRows(laid, mixed).Select(r => string.Join(" ", r.Select(x => x ?? "-"))));
-        if (rows != "L1 data P-core 2 48 12 64 1; L1 instruction P-core 1 64 8 64 1; L2 P-core 2 2048 16 64 1; L2 E-core 1 2048 16 64 2; L3 - 1 24576 12 64 4") yield return $"the cache table reads {rows}";
+        if (rows != "L1 data P-core 2 48 12 64 1; L1 code P-core 1 64 8 64 1; L2 P-core 2 2048 16 64 1; L2 E-core 1 2048 16 64 2; L3 - 1 24576 12 64 4") yield return $"the cache table reads {rows}";
         if (BestText([("P-core", 2), ("P-core", 1)]) != "P2, P1, best first" || BestText([("Core", 5), ("Core", 1)]) != "Cores 5, 1, best first") yield return "the best cores read wrong";
         if (GroupsText([8]) != "One, with 8 cores" || GroupsText([8, 8]) != "2, with 8 cores each" || GroupsText([4, 8]) != "2, with 4 and 8 cores") yield return "core groups read wrong";
         if (!Sample("Genuine Intel(R) CPU 0000 @ 2.40GHz") || !Sample("AMD Eng Sample: 100-000000001") || Sample("Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz") || Sample("AMD Ryzen 9 9950X3D 16-Core Processor")) yield return "a sample processor is told apart wrong";

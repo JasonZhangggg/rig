@@ -1,7 +1,7 @@
 // The processor's Specs page: its cores and caches drawn as they sit, running now, then what CPU-Z and HWiNFO show of it
 // in cards. Facts come from its sheet (packages/core/src/sheet/fields/cpu.json), what runs now from its sensors.
 import { useMemo } from "react";
-import { coresIn, cpuLive, dieOf, isTable, kbWords, type Die, type FactTable, type FactValue, type Reading } from "@rig/core";
+import { coresIn, cpuLive, dieOf, isTable, kbWords, type Die, type FactTable, type Reading } from "@rig/core";
 import { useApp } from "../../state";
 import { cpuHotFrom, lastOnly } from "../../heatWords";
 import { Doors, HasList, LineEnds, MiniTable, PartSheet, ScaleLine, SheetCard, Stack, Stacks, useFact, useSheet, type MiniCell, type SheetProps } from "../../components/sheet";
@@ -24,7 +24,7 @@ export function CpuSheet(props: SheetProps) {
       <Stacks>
         <Stack><ClocksCard die={die} readings={readings} /><SheetCard title="Memory and lanes" of={["cpu.memory", "cpu.pcie"]} words={{ "cpu.memory": { name: "Memory" } }} /></Stack>
         <Stack><PowerCard readings={readings} /><CanCard /></Stack>
-        <Stack><CachesCard /><SheetCard title="In Windows" of={["cpu.virtualization", "cpu.smt", "cpu.npu"]} words={{ "cpu.smt": { name: "Hyper-Threading" } }} /></Stack>
+        <Stack><CachesCard /><WindowsCard /></Stack>
       </Stacks>
       <Doors title="Everything else it says" />
     </PartSheet>
@@ -35,9 +35,8 @@ function CoresCard({ die, spread }: { die: Die | null; spread?: string }) {
   const { pc } = useApp();
   const last = lastOnly(pc), hot = cpuHotFrom(pc);
   const warm = coresIn(die).filter((c) => c.temp !== undefined && c.temp >= hot);
-  const drawn = ["cpu.cores", "cpu.threads", "cpu.coreKinds", "cpu.l3Shared"];
   return (
-    <SheetCard title="Cores and caches" of={drawn} drawn={die ? drawn : []} always={!!die}
+    <SheetCard title="Cores and caches" of={[]} always={!!die}
       note={warm.length ? undefined : die && `${die.says}${last && die.live ? ", at the last reading" : ""}`}
       chip={warm.length ? <span className="chip warn">{warm.length === 1 ? `${warm[0].label} near its limit` : `${warm.length} cores near their limit`}</span> : undefined}>
       {die && <DieMap die={die} hot={hot} last={last} />}
@@ -54,8 +53,8 @@ function ChipCard({ soldered }: { soldered?: boolean }) {
   // A fix that's missing is a warning, so it's on the page though the rest of its group is behind a press.
   const missing = typeof vmin?.value === "string" && vmin.value.startsWith("Missing");
   return (
-    <SheetCard title="Chip" className="cpu-chip" drawn={["cpu.name", "cpu.maxTurboPower"]}
-      of={["cpu.name", ...(missing ? ["cpu.vminFix"] : []), "cpu.codeName", "cpu.socket", "cpu.process", "cpu.tdp", "cpu.maxTurboPower", "cpu.released", "cpu.signature", "cpu.microcode", "cpu.tjmax", "cpu.unlocked"]}
+    <SheetCard title="Chip" className="cpu-chip" drawn={["cpu.maxTurboPower"]}
+      of={[...(missing ? ["cpu.vminFix"] : []), "cpu.codeName", "cpu.socket", "cpu.process", "cpu.tdp", "cpu.maxTurboPower", "cpu.released", "cpu.signature", "cpu.microcode", "cpu.tjmax", "cpu.unlocked"]}
       words={{
         "cpu.vminFix": { name: "Vmin fix", look: true },
         "cpu.codeName": { note: revision },
@@ -98,22 +97,31 @@ function PowerCard({ readings }: { readings: readonly Reading[] }) {
   const pl1 = useFact("cpu.pl1"), pl2 = useFact("cpu.pl2"), tau = useFact("cpu.tau").text, tdp = useFact("cpu.tdp").num, turbo = useFact("cpu.maxTurboPower").num;
   const now = readings.find((r) => r.type === "power" && /^(cpu )?package$/i.test(r.name))?.value ?? undefined;
   const top = pl2.num ?? pl1.num ?? turbo, name = pl2.num ? "short limit" : pl1.num ? "long limit" : "turbo limit";
+  // With no limit read, the published base power is something to hold it against. With neither, the watts are on the Sensors tab.
+  const mark = top ?? tdp, line = now !== undefined && mark ? { now, mark } : null;
   const ticks = [pl1.num, pl2.num].filter((v): v is number => v !== undefined);
-  // With no limit read, the published base power is something to hold it against.
-  const max = Math.max(top ?? tdp ?? 0, now ?? 0);
   return (
-    <SheetCard title="Power and heat limits" always={now !== undefined && max > 0} of={["cpu.pl1", "cpu.pl2", "cpu.tau", "cpu.powerLock", "cpu.pl4", "cpu.ppt", "cpu.tdc", "cpu.edc", "cpu.tjOffset"]} drawn={tau && pl1.value !== undefined ? ["cpu.tau"] : []}
+    <SheetCard title="Power and heat limits" always={!!line} of={["cpu.pl1", "cpu.pl2", "cpu.tau", "cpu.powerLock", "cpu.pl4", "cpu.ppt", "cpu.tdc", "cpu.edc", "cpu.tjOffset"]} drawn={tau && pl1.value !== undefined ? ["cpu.tau"] : []}
       words={{
         "cpu.pl1": { name: "Long limit (PL1)", ...(tau ? { note: tau, noteId: "cpu.tau" } : {}) }, "cpu.pl2": { name: "Short limit (PL2)" },
         "cpu.ppt": { name: "Socket limit (PPT)" }, "cpu.tdc": { name: "Long current (TDC)" }, "cpu.edc": { name: "Peak current (EDC)" },
       }}>
-      {now !== undefined && max > 0 && (
+      {line && (
         <>
-          <ScaleLine now={now} max={max * 1.04} ticks={ticks.length ? ticks : [top ?? tdp!]} text={`${grouped(now, 1)} W now, ${top ? `with a ${name} of ${grouped(top)} W` : `made for ${tdp} W at its base speed`}`} />
-          <LineEnds><span><b>{grouped(now, 1)} W</b> now</span><span><b>{grouped(top ?? tdp!)} W</b> {top ? name : "base power"}</span></LineEnds>
+          <ScaleLine now={line.now} max={Math.max(line.mark, line.now) * 1.04} ticks={ticks.length ? ticks : [line.mark]} text={`${grouped(line.now, 1)} W now, ${top ? `with a ${name} of ${grouped(top)} W` : `made for ${tdp} W at its base speed`}`} />
+          <LineEnds><span><b>{grouped(line.now, 1)} W</b> now</span><span><b>{grouped(line.mark)} W</b> {top ? name : "base power"}</span></LineEnds>
         </>
       )}
     </SheetCard>
+  );
+}
+
+/** How Windows sees it: its cores and threads, and what it runs on them. */
+function WindowsCard() {
+  const threads = useFact("cpu.threads").text;
+  return (
+    <SheetCard title="In Windows" of={["cpu.cores", "cpu.threads", "cpu.coreKinds", "cpu.smt", "cpu.virtualization", "cpu.npu"]} drawn={threads ? ["cpu.threads"] : []}
+      words={{ "cpu.cores": threads ? { note: `${threads} threads`, noteId: "cpu.threads" } : {}, "cpu.smt": { name: "Hyper-Threading" } }} />
   );
 }
 
@@ -121,21 +129,17 @@ const col = (t: FactTable, name: string) => t.cols.indexOf(name);
 /** "8 × 48 KB, 12 ways", a row for each cache of each kind of core. */
 function CachesCard() {
   const t = useFact("cpu.caches").value;
-  if (!isTable(t)) return <SheetCard title="Caches" of={["cpu.l1d", "cpu.l1i", "cpu.l2", "cpu.l3", "cpu.caches", "cpu.l4"]} />;
+  if (!isTable(t)) return <SheetCard title="Caches" of={["cpu.caches"]} />;
   const [name, kind, count, kb, ways, line, share] = ["Cache", "Cores", "Count", "KB", "Ways", "Line bytes", "Shared by"].map((c) => col(t, c));
   const lines = new Set(t.rows.map((r) => r[line]));
-  const ids: Record<string, string> = { "L1 data": "cpu.l1d", "L1 instruction": "cpu.l1i", L2: "cpu.l2", L3: "cpu.l3", L4: "cpu.l4" };
-  const seen = new Set<FactValue>();
   const rows = t.rows.map((r, i) => {
-    const of = ids[String(r[name])], first = !seen.has(of);
-    seen.add(of);
     const whose = r[kind] ? `, ${String(r[kind]).replace(/ ?-?cores?$/i, "").replace("-", "")}` : "", n = number(r[count]) ?? 1;
-    return { key: String(i), cells: [`${String(r[name]).replace("instruction", "code")}${whose}`, { text: `${n > 1 ? `${n} × ` : ""}${kbWords(Number(r[kb]))}`, ...(first ? { fact: of } : {}) }, String(r[ways] || "Full"), String(r[share])] };
+    return { key: String(i), cells: [`${r[name]}${whose}`, `${n > 1 ? `${n} × ` : ""}${kbWords(Number(r[kb]))}`, String(r[ways] || "Full"), String(r[share])] };
   });
   return (
-    <SheetCard title="Caches" of={["cpu.l1d", "cpu.l1i", "cpu.l2", "cpu.l3", "cpu.l4", "cpu.caches"]} drawn={["cpu.l1d", "cpu.l1i", "cpu.l2", "cpu.l3", "cpu.caches", ...(t.rows.some((r) => r[name] === "L4") ? ["cpu.l4"] : [])]}
-      after={lines.size === 1 ? <p className="ps-note" data-fact="cpu.caches">Every line is {[...lines][0]} bytes.</p> : undefined}>
-      <MiniTable label="Caches" cols={[{ name: "", width: "34%" }, { name: "Size" }, { name: "Ways", width: "15%" }, { name: "Shared by", width: "24%" }]} rows={rows} />
+    <SheetCard title="Caches" of={["cpu.caches"]} drawn={["cpu.caches"]}
+      after={lines.size === 1 ? <p className="ps-note">Every line is {[...lines][0]} bytes.</p> : undefined}>
+      <div data-fact="cpu.caches"><MiniTable label="Caches" cols={[{ name: "", width: "34%" }, { name: "Size" }, { name: "Ways", width: "15%" }, { name: "Shared by", width: "24%" }]} rows={rows} /></div>
     </SheetCard>
   );
 }
@@ -149,7 +153,7 @@ function CanCard() {
   // A "No" is the dash in the list; the kinds of AVX-512 a processor has are worth a row.
   const drawn = ["cpu.level", ...(items.length ? ["cpu.apx", ...(wide.value === "No" ? ["cpu.avx512"] : [])] : [])];
   return (
-    <SheetCard title="It can run" note={level.text} of={["cpu.level", "cpu.instructions", "cpu.avx512", "cpu.apx"]} drawn={drawn}
+    <SheetCard title="It can run" note={level.text && <span data-fact="cpu.level">{level.text}</span>} of={["cpu.level", "cpu.instructions", "cpu.avx512", "cpu.apx"]} drawn={drawn}
       words={{ "cpu.avx512": { name: "AVX-512 kinds" } }}>
       {items.length > 0 && <HasList label="What it can run" items={items.map((i) => ({ ...i, ...(i.key === "APX" ? { fact: "cpu.apx" } : i.key === "AVX-512F" ? { fact: "cpu.avx512" } : {}) }))} />}
     </SheetCard>

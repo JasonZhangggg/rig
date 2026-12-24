@@ -37,7 +37,7 @@ export function cpuShape(runs: CoreRun[]): { layout: FactTable; caches: FactTabl
   };
   const of = (r: CoreRun) => (kinds.length > 1 ? r.kind : null);
   for (const r of runs) add("L1 data", of(r), r.cores, r.l1d, 1);
-  for (const r of runs) add("L1 instruction", of(r), r.cores, r.l1i, 1);
+  for (const r of runs) add("L1 code", of(r), r.cores, r.l1i, 1);
   for (const r of runs) add("L2", of(r), r.cores / (r.share ?? 1), r.l2, r.share ?? 1);
   for (const g of new Set(runs.flatMap((r) => r.l3?.group ?? []))) {
     const on = runs.filter((r) => r.l3?.group === g);
