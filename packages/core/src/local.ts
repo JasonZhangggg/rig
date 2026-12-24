@@ -75,6 +75,7 @@ import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
 import { shopFor } from "./shop";
 import { spotHistory, withDriveFacts, type SpotLog } from "./smart";
+import { writtenPace, type DrivePace, type WrittenLog } from "./driveLife";
 import { buildPC, type DayMax, type Identity } from "./view";
 import { SLOW_LOUD_APPS } from "./slowLoud";
 import { kvChats, type ChatStore } from "./chats";
@@ -273,6 +274,8 @@ export class LocalClient implements RigClient {
   private unitsStale = false;
   /** Names the facts as they are now in an upload, and the ones the account keeps (PC.unitsId). */
   private unitsId?: string;
+  /** How fast each drive is written to, by its disk number (driveLife.ts). */
+  private drivePace?: Record<string, DrivePace>;
   private sentUnits?: string;
   /** When the last reading came in, by this app's clock, and whether the screens were told that readings stopped. */
   private snapAt = 0;
@@ -610,6 +613,7 @@ export class LocalClient implements RigClient {
           const has = new Set(read.units.map((u) => u.part));
           this.units = reading ? [...read.units, ...(this.units ?? []).filter((u) => !has.has(u.part))] : read.units;
           this.unitsId = undefined;
+          if (!reading) await this.followWrites(this.units);
           this.emit();
         }
         if (!reading && !this.unitsStale) {
@@ -641,6 +645,15 @@ export class LocalClient implements RigClient {
       if (changed) await this.store.set("driveSpots", log);
       return out;
     } catch { return inv; }
+  }
+
+  /** Keeps what each drive's counters say once a day, for how fast each one is written to. */
+  private async followWrites(units: readonly UnitFacts[]) {
+    try {
+      const { pace, log, changed } = writtenPace(units, await this.store.get<WrittenLog>("driveWrites") ?? {}, this.o.now());
+      if (changed) await this.store.set("driveWrites", log);
+      this.drivePace = Object.keys(pace).length ? pace : undefined;
+    } catch { /* Without the store there's no pace, and the page goes by the drive's whole life. */ }
   }
 
   /** Notes when the graphics card's power limit moves, so "it stays on since you set it back" can be said. */
@@ -856,7 +869,7 @@ export class LocalClient implements RigClient {
     const paused = this.pausedNow();
     const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { ...this.evidence(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList, driveFrom: this.driveKept?.from, steady: this.steady, paused });
     // An alert about heat or a fan is about now, so it isn't said from readings that stopped; a full or worn drive still is.
-    const pc = withAlerts({ ...built, id: this.id, ...(this.units?.length ? { units: this.units } : {}), ...(this.link.partFacts && this.unitsAt < 0 ? { unitsReading: true as const } : {}) }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
+    const pc = withAlerts({ ...built, id: this.id, ...(this.units?.length ? { units: this.units } : {}), ...(this.drivePace ? { drivePace: this.drivePace } : {}), ...(this.link.partFacts && this.unitsAt < 0 ? { unitsReading: true as const } : {}) }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
     if (paused) pc.summary = `${pc.lastSync}. The temperatures and speeds here are from then.`;
     if (this.lastError && !this.snap) {
       pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;

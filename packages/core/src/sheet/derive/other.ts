@@ -3,6 +3,7 @@
 
 import type { Derive } from "../derive";
 import { isTable, type NoValue, type UnitFacts } from "../model";
+import { colorSpaces as spaces, edgeSide as side, type Point } from "../../screenColor";
 
 const num = (u: UnitFacts, id: string) => (typeof u.facts[id] === "number" ? (u.facts[id] as number) : undefined);
 const text = (u: UnitFacts, id: string) => (typeof u.facts[id] === "string" ? (u.facts[id] as string) : undefined);
@@ -13,19 +14,7 @@ const one = (n: number) => Math.round(n * 10) / 10;
 
 // ----- Color -----
 
-type Point = readonly [number, number];
-/** Red, green and blue on the CIE 1931 map: sRGB (IEC 61966-2-1), Display P3 (SMPTE EG 432-1), Adobe RGB (1998), and BT.2020 (ITU-R). */
-const spaces = {
-  srgb: [[0.64, 0.33], [0.3, 0.6], [0.15, 0.06]],
-  p3: [[0.68, 0.32], [0.265, 0.69], [0.15, 0.06]],
-  adobe: [[0.64, 0.33], [0.21, 0.71], [0.15, 0.06]],
-  bt2020: [[0.708, 0.292], [0.17, 0.797], [0.131, 0.046]],
-} as const satisfies Record<string, readonly Point[]>;
-
 const area = (p: readonly Point[]) => Math.abs(p.reduce((sum, [x, y], i) => { const [a, b] = p[(i + 1) % p.length]; return sum + x * b - a * y; }, 0)) / 2;
-/** Which side of the line from a to b a point is on. Red, green, blue go round against the clock, so inside is positive. */
-const side = (a: Point, b: Point, p: Point) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
-
 /** The part of one triangle that's inside another (Sutherland and Hodgman). */
 function overlap(shape: readonly Point[], inside: readonly Point[]): Point[] {
   let out = [...shape];
@@ -41,7 +30,8 @@ function overlap(shape: readonly Point[], inside: readonly Point[]): Point[] {
   return out;
 }
 
-const primaries = (u: UnitFacts): Point[] | undefined => {
+/** A screen's own red, green and blue, from its EDID. */
+export const primaries = (u: UnitFacts): Point[] | undefined => {
   const t = u.facts["display.primaries"];
   if (!isTable(t)) return undefined;
   const at = ["Red", "Green", "Blue"].map((n) => t.rows.find((r) => r[0] === n)).flatMap((r) => (typeof r?.[1] === "number" && typeof r[2] === "number" ? [[r[1], r[2]] as const] : []));
