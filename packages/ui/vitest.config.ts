@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { defineConfig, type Plugin } from "vitest/config";
+import { testWorkers } from "../../tools/testWorkers";
 
 const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
 
@@ -22,7 +23,7 @@ export default defineConfig({
   plugins: [fileUrls],
   define: { __RIG_VERSION__: JSON.stringify(version) },
   test: {
-    environment: "jsdom", css: false, setupFiles: ["./test/setup.ts"],
+    ...testWorkers(), environment: "jsdom", css: false, setupFiles: ["./test/setup.ts"],
     poolOptions: { forks: { execArgv: nodeStorage }, threads: { execArgv: nodeStorage } },
   },
 });
