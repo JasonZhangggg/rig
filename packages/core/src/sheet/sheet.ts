@@ -118,7 +118,10 @@ export const unitsOf = (units: readonly UnitFacts[] | undefined, part: UnitFacts
 
 /** What may leave the PC with an upload, a report or a question to the AI: serial numbers and long lists stay. */
 export function withoutPrivate(units: readonly UnitFacts[], keep: "none" | "long" = "none"): UnitFacts[] {
+  // Windows' id for a device often ends in its serial number, and a network card's in its MAC address. A number tells units apart as well.
+  const nth: Partial<Record<UnitFacts["part"], number>> = {};
   return units.map((u) => {
+    const at = nth[u.part] = (nth[u.part] ?? 0) + 1, id = /[\\{]/.test(u.id) ? `${u.part}-${at}` : u.id;
     const stays = fieldsOf(u.part).groups.flatMap((g) => g.fields).filter((f) => f.here && !(keep === "long" && f.here === "long"));
     const facts = { ...u.facts };
     // What Rig works out from a list that stays goes along in its place, or the website couldn't show it.
@@ -128,6 +131,6 @@ export function withoutPrivate(units: readonly UnitFacts[], keep: "none" | "long
       if (value !== undefined && from === "sum") facts[f.id] = value;
     }
     for (const f of stays) if (facts[f.id] !== undefined && !isNoValue(facts[f.id])) facts[f.id] = { why: "here" };
-    return { ...u, facts };
+    return { ...u, id, facts };
   });
 }

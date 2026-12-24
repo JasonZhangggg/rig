@@ -93,7 +93,7 @@
       { "id": "display.audio", "label": "Formats", "as": "list", "from": ["pc"] }
     ] },
     { "id": "raw", "title": "Raw EDID", "deep": true, "fields": [
-      { "id": "display.raw", "label": "Bytes", "from": ["pc"], "what": "As the screen sent it, for other tools.", "here": "long" }
+      { "id": "display.raw", "label": "Bytes", "from": ["pc"], "what": "As the screen sent it, for other tools. Its serial number is in there.", "here": "serial" }
     ] }
   ]
 }
