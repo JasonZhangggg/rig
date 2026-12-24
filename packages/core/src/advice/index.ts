@@ -4,7 +4,8 @@ export { SHUT_WORDS, mayTune, shut, tuningShut, unstable, type Shut } from "./ga
 export { sources, type Rule, type RuleBook, type AdviceSource } from "./rule";
 export { RULE_BOOKS, adviceFor, adviceForPart } from "./engine";
 export { fanCurveFor, fanUse, type CurvePoint, type FanSample, type FanUse, type Wish } from "./fanCurve";
-export { cpuDraw, lowerLimit, powerNeed, supplyAsked, type CardRange } from "./watts";
+export { cpuDraw, lowerLimit, powerNeed, REST_WATTS, supplyAsked, type CardRange } from "./watts";
+export { supplyFit, supplyNeed, type SupplyFit, type SupplyNeed } from "./rules/psu";
 export { CHIPSETS, chipsetOf, menusOf, type BoardMaker, type Menus } from "./boards";
 export { memoryTries, type MemoryTry } from "./tries";
 export { gbps, inWords, waitNs, type Timings } from "./timings";

@@ -142,6 +142,7 @@ export * from "./cpuDie";
 export * from "./memoryTable";
 export * from "./drivesNow";
 export * from "./fansNow";
+export * from "./fanHeat";
 export * from "./fanRole";
 export * from "./gpuPorts";
 export * from "./cables";
