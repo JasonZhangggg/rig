@@ -1,6 +1,6 @@
 // "What VBIOS do I have", "is Resizable BAR on", "what are my memory's timings": Ask answers from what the parts' pages show.
 import { describe, expect, it } from "vitest";
-import type { UnitFacts } from "@rig/core";
+import { fieldsOf, sheetParts, type UnitFacts } from "@rig/core";
 import { rtx3070 } from "../../core/test/fixtures/units/gpu";
 import { demoUnits } from "../../core/src/demo/units";
 import { describePC, runTool, type ChatContext, type ToolSession } from "../src/chat";
@@ -16,6 +16,15 @@ describe("what Ask knows of the parts", () => {
     expect(card).toMatchObject({ part: "gpu", name: "NVIDIA GeForce RTX 3070", facts: { "Graphics card": { "VBIOS version": "94.04.3A.40.6A" }, "Resizable BAR": { "Resizable BAR": "Off", "Resizable BAR on in BIOS": "No" }, Clocks: { Boost: "1,725 MHz" } } });
     expect(card.resizableBar).toContain("BIOS setup");
     expect(describePC(ctx)).not.toContain("0000000000000");
+  });
+  it("gives no tool a serial number, an address or a Windows id made from one, over MCP too, which has the same tools", async () => {
+    const units = (["atlas", "pebble", "comet", "forge"] as const).flatMap(demoUnits).map((u) => ({
+      ...u, id: `${u.id}SECRET`,
+      facts: { ...u.facts, ...Object.fromEntries(fieldsOf(u.part).groups.flatMap((g) => g.fields).filter((f) => f.here === "serial").map((f) => [f.id, "SECRET"])) },
+    }));
+    const ctx = await context(units);
+    expect(describePC(ctx)).not.toContain("SECRET");
+    for (const part of sheetParts) for (const g of fieldsOf(part).groups) expect((await read(ctx, { part, group: g.title })).content, `${part}: ${g.title}`).not.toContain("SECRET");
   });
   it("has the memory's speed and timings, and reads the rest of a stick when asked", async () => {
     const ctx = await context(demoUnits("atlas")), ram = block(ctx).partFacts.filter((u) => u.part === "ram");
