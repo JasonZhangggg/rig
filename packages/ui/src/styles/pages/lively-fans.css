@@ -1,0 +1,54 @@
+/* The fans' page (pages/fans): every fan turning, and the picked one against the heat it answers. */
+.fans { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.fan-row { display: flex; flex-wrap: wrap; gap: 24px 18px; padding-top: 6px; }
+.fan { position: relative; flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-width: 104px; max-width: 196px; padding: 0; border: 0; background: none; color: var(--text); font: 400 13px/18px var(--font); text-align: left; cursor: pointer; }
+.fan.is-card { flex-grow: 2.1; max-width: 412px; }
+.fan-row.is-many .fan { flex: 0 1 calc(25% - 14px); } .fan-row.is-many .fan.is-card { flex-basis: calc(50% - 9px); }
+.fan-art { position: relative; display: block; width: 100%; aspect-ratio: 1; border-radius: 8px; transition: transform 120ms var(--ease-out), box-shadow 150ms var(--ease-out); }
+.fan[aria-pressed="true"] .fan-art { box-shadow: 0 0 0 3px var(--ground), 0 0 0 5px var(--hi); }
+.fan:active .fan-art { transform: scale(.985); }
+.fan:focus-visible { outline: 0; } .fan:focus-visible .fan-art { box-shadow: 0 0 0 3px var(--ground), 0 0 0 6px var(--focus); }
+@media (hover: hover) and (pointer: fine) { .fan:not([aria-pressed="true"]):hover .fan-art { box-shadow: 0 0 0 3px var(--ground), 0 0 0 5px color-mix(in srgb, var(--hi) 40%, transparent); } }
+.fan-art > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fan-art > i { position: absolute; inset: 5%; } .fan-art.is-card > i { inset: 5% auto; }
+.fan-art > i > svg { display: block; width: 100%; height: 100%; will-change: transform; }
+.fan-frame { fill: var(--obj-1); } .fan-well { fill: var(--obj-0); } .fan-screw { fill: var(--obj-3); } .fan-fins { stroke: var(--obj-2); stroke-width: 1.4; }
+.fan-blades { fill: var(--obj-3); } .fan-hub { fill: var(--obj-2); stroke: var(--obj-4); stroke-width: .6; } .fan-tick { stroke: var(--obj-ink-2); stroke-width: 3; stroke-linecap: round; }
+.fan-art.is-off .fan-blades { fill: var(--obj-2); }
+.fan-says { display: grid; gap: 1px; }
+.fan-says b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fan-says small { margin-left: 3px; color: var(--text-3); font: 500 13px/1 var(--font); letter-spacing: 0; }
+.fan-says > span { font-weight: 600; } .fan-says em { color: var(--text-3); font-style: normal; font-variant-numeric: tabular-nums; }
+.fan.is-look .fan-says b { color: var(--look-text); }
+.fan-row.is-still .fan-says b { color: var(--text-3); }
+
+.fan-more { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 16px 40px; align-items: start; }
+.fan-more > .lp-head { grid-column: 1 / -1; }
+.fan-more > .ps-rows { --hair: var(--line); margin: 0; }
+.fan-more > .lp-head + .ps-rows { grid-column: 1 / -1; max-width: 420px; }
+.fan-cooler { display: flex; gap: 8px; }
+
+/* A plot whose marks keep their size at any width: a dot is a line of no length with round ends. */
+.heat-chart { position: relative; padding: 6px 0 24px 40px; }
+.heat-y { position: absolute; left: 0; top: 6px; bottom: 24px; width: 32px; display: flex; flex-direction: column; justify-content: space-between; color: var(--text-3); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums; text-align: right; }
+.heat-y span { height: 0; line-height: 0; white-space: nowrap; }
+.heat-plot { position: relative; height: 212px; touch-action: pan-y; cursor: ew-resize; user-select: none; border-radius: 2px; }
+.heat-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.heat-plot svg path, .night-chart path, .weeks path { fill: none; vector-effect: non-scaling-stroke; }
+.heat-grid { stroke: var(--line); }
+.heat-dots { stroke: var(--data-faint); stroke-width: 3.5; stroke-linecap: round; opacity: .55; }
+.heat-line { stroke: var(--text); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.heat-game { position: absolute; top: 0; bottom: 0; background: var(--band); opacity: .75; } .heat-game span { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); color: var(--text-3); font: 500 12px/16px var(--font); }
+.heat-now, .heat-at { position: absolute; inset: 0; pointer-events: none; }
+.heat-now { transition: transform 500ms var(--ease-out), opacity 150ms linear; }
+.heat-now::after { content: ""; position: absolute; left: -7px; top: -7px; width: 9px; height: 9px; border: 2.5px solid var(--ground); border-radius: 50%; background: var(--hi); }
+.heat-chart.is-held .heat-now { opacity: .25; }
+.heat-at::after { content: ""; position: absolute; left: -.75px; top: 0; bottom: 0; width: 1.5px; background: var(--hi); }
+.heat-x { position: absolute; left: 40px; right: 0; bottom: 0; height: 16px; color: var(--text-3); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums; }
+.heat-x span { position: absolute; transform: translateX(-50%); }
+@container page (max-width: 789px) { .fan-more { grid-template-columns: minmax(0, 1fr); } .heat-plot { height: 180px; } }
+@container page (max-width: 640px) {
+  .fan-row .fan, .fan-row.is-many .fan { flex: 0 1 calc(50% - 9px); max-width: none; } .fan-row .fan.is-card, .fan-row.is-many .fan.is-card { flex-basis: 100%; }
+  .fans .lp-head { flex-wrap: wrap; min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .heat-now, .fan-art { transition: none; } }

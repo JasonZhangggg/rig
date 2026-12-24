@@ -14,9 +14,12 @@ import { gpuRecording } from "./gpu/recording";
 import { BoardSheet } from "./board/BoardSheet";
 import { WindowsSheet } from "./windows/WindowsSheet";
 import { BatterySheet } from "./battery/BatterySheet";
+import { useBatteryLine } from "./battery/useBatteryLine";
 import { FansSheet } from "./fans/FansSheet";
+import { useFansLine } from "./fans/useFansLine";
 import { NetworkSheet } from "./network/NetworkSheet";
 import { PsuSheet } from "./psu/PsuSheet";
+import { usePsuLine } from "./psu/useSupply";
 import { ScreenSheet } from "./screen/ScreenSheet";
 import { SoundSheet } from "./sound/SoundSheet";
 
@@ -28,6 +31,8 @@ export interface SheetPageDef {
   turns?: true;
   /** The page's drawing says its readings, so no row of figures goes over it. */
   live?: true;
+  /** It has things of its own to show and do before the helper's answers, or without them from an older one. */
+  whole?: true;
   /** The line under its name: how it is now in 2 to 5 words, and what there is to do. A hook, called on every reading. */
   useHeadLine?: (at: { part: Part; /** The unit the page is about, once the helper's answers are here. */ unit?: UnitFacts; /** It's the part itself, not another unit picked over its name. */ main: boolean }) => HeadLine;
   /** The readings its recorder draws, on top of its Sensors tab. */
@@ -47,18 +52,18 @@ export const sheetPages: Record<string, SheetPageDef> = {
 
   ssd: { sheet: "ssd", Page: PlainSheet },
 
-  battery: { sheet: "battery", Page: BatterySheet },
+  battery: { sheet: "battery", Page: BatterySheet, live: true, whole: true, useHeadLine: useBatteryLine },
 
-  psu: { sheet: "psu", Page: PsuSheet },
+  psu: { sheet: "psu", Page: PsuSheet, live: true, whole: true, useHeadLine: usePsuLine },
 
-  fans: { sheet: "fans", Page: FansSheet },
+  fans: { sheet: "fans", Page: FansSheet, live: true, whole: true, useHeadLine: useFansLine },
 
   // Opened from the Devices tab (devices/DevicePage.tsx), not from the parts list.
   screen: { sheet: "display", Page: ScreenSheet, turns: true },
 
-  network: { sheet: "network", Page: NetworkSheet, turns: true },
+  network: { sheet: "network", Page: NetworkSheet, turns: true, live: true },
 
-  sound: { sheet: "audio", Page: SoundSheet, turns: true },
+  sound: { sheet: "audio", Page: SoundSheet, turns: true, live: true },
 
   // Not a part of the PC: Windows settings shows it (windows/WindowsSheet.tsx).
   windows: { sheet: "windows", Page: WindowsSheet },
@@ -70,12 +75,6 @@ export function morePages(pc: Pick<PC, "parts" | "units">): Record<string, Part>
   const first = pc.parts?.gpu ? undefined : unitsOf(pc.units, "gpu").find(has);
   return first ? { gpu: { name: first.name || "Graphics", type: "Graphics", modelSource: "generic", specs: [], manual: [] } } : {};
 }
-
-/** Whether the helper's answers for a part are here, or on their way: then its Specs tab draws them. */
-export const hasSheet = (pc: Pick<PC, "units" | "unitsReading">, id: string) => {
-  const d = sheetPages[id];
-  return !!d && unitsOf(pc.units, d.sheet).some(has);
-};
 
 /** A part's units and the one its page is about: the main one until another is picked, kept for Back. */
 export function useUnits(id: string): { def?: SheetPageDef; units: UnitFacts[]; unit?: UnitFacts; pick: (id: string) => void } {

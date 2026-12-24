@@ -21,6 +21,10 @@
 @import "./pages/board-drives.css";
 @import "./pages/lively-drives.css";
 @import "./pages/lively-screen.css";
+@import "./pages/lively-parts.css";
+@import "./pages/lively-fans.css";
+@import "./pages/lively-psu.css";
+@import "./pages/lively-battery.css";
 @import "./pages/chat.css";
 @import "./askPanel.css";
 @import "./waiting.css";
