@@ -25,6 +25,9 @@ const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
 const units: Record<Exclude<FactFormat, "text" | "yesno" | "onoff" | "date" | "list" | "table">, (n: number) => string> = {
   count: (n) => grouped(n),
   mhz: (n) => `${grouped(n, 1)} MHz`,
+  mts: (n) => `${Math.round(n)} MT/s`,
+  // As drives are sold: a TB is 10^12 bytes.
+  bytes: (n) => (n >= 1e12 ? `${grouped(n / 1e12, 1)} TB` : n >= 1e9 ? `${grouped(n / 1e9, 1)} GB` : `${grouped(n / 1e6, 1)} MB`),
   mb: (n) => (n >= 1024 && n % 1024 === 0 ? `${grouped(n / 1024)} GB` : n < 1 ? `${grouped(n * 1024)} KB` : `${grouped(n, 1)} MB`),
   gb: (n) => `${grouped(n, 1)} GB`,
   gbps: (n) => `${grouped(n, 1)} GB/s`,
@@ -73,6 +76,9 @@ function answer(unit: UnitFacts, f: FieldDef): { value?: FactValue; no?: NoValue
     } else {
       const v = derived(f.id, unit);
       if (v !== undefined && !isNoValue(v)) return { value: v, from };
+      // Worked out on the PC before the list it came from was left behind (withoutPrivate).
+      const sent = unit.facts[f.id];
+      if (sent !== undefined && !isNoValue(sent)) return { value: sent, from };
       // The part's own answer says more than the lack of a published figure.
       no ??= isNoValue(v) ? v : { why: from === "list" ? "nofigure" : "unsupported" };
     }
@@ -88,17 +94,20 @@ const row = (unit: UnitFacts, f: FieldDef): SheetRow => {
   };
 };
 
+/** The groups of the part's table that this unit has: a drive's NVMe facts are only for an NVMe drive. */
+const groupsFor = (unit: UnitFacts) => fieldsOf(unit.part).groups.filter((g) => !g.only || (unit.kind !== undefined && g.only.includes(unit.kind)));
+
 /** A unit's sheet: every field its part's table lists. */
 export function sheetOf(unit: UnitFacts): Sheet {
   return {
     part: unit.part, id: unit.id, name: unit.name, ...(unit.main ? { main: true } : {}),
-    groups: fieldsOf(unit.part).groups.map((g) => ({ id: g.id, title: g.title, ...(g.deep ? { deep: true } : {}), rows: g.fields.map((f) => row(unit, f)) })),
+    groups: groupsFor(unit).map((g) => ({ id: g.id, title: g.title, ...(g.deep ? { deep: true } : {}), rows: g.fields.map((f) => row(unit, f)) })),
   };
 }
 
 /** One fact of a unit: read, published or worked out. Undefined when it has none. */
 export function factOf(unit: UnitFacts | undefined, id: string): FactValue | undefined {
-  const f = unit && fieldsOf(unit.part).groups.flatMap((g) => g.fields).find((x) => x.id === id);
+  const f = unit && groupsFor(unit).flatMap((g) => g.fields).find((x) => x.id === id);
   return f ? answer(unit, f).value : undefined;
 }
 
@@ -111,6 +120,12 @@ export function withoutPrivate(units: readonly UnitFacts[], keep: "none" | "long
   return units.map((u) => {
     const stays = fieldsOf(u.part).groups.flatMap((g) => g.fields).filter((f) => f.here && !(keep === "long" && f.here === "long"));
     const facts = { ...u.facts };
+    // What Rig works out from a list that stays goes along in its place, or the website couldn't show it.
+    if (stays.some((f) => isTable(facts[f.id]))) for (const f of groupsFor(u).flatMap((g) => g.fields)) {
+      if (!f.from.includes("sum")) continue;
+      const { value, from } = answer(u, f);
+      if (value !== undefined && from === "sum") facts[f.id] = value;
+    }
     for (const f of stays) if (facts[f.id] !== undefined && !isNoValue(facts[f.id])) facts[f.id] = { why: "here" };
     return { ...u, facts };
   });

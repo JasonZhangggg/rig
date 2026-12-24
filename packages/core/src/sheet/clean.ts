@@ -34,7 +34,7 @@ export function cleanPartFacts(raw: unknown, now: number): PartFactsReply {
       // Listed but unreadable is an answer too, and not the same as a helper that never heard of it.
       if (Object.hasOwn(u.facts, f.id)) facts[f.id] = value(u.facts[f.id]) ?? { why: "failed" };
     }
-    return [{ part, id: words(u.id), name: typeof u.name === "string" ? words(u.name) : "", ...(u.main === true ? { main: true } : {}), facts }];
+    return [{ part, id: words(u.id), name: typeof u.name === "string" ? words(u.name) : "", ...(u.main === true ? { main: true } : {}), ...(typeof u.kind === "string" ? { kind: words(u.kind) } : {}), facts }];
   });
   return { reading: r.reading === true, at: typeof r.at === "number" ? r.at : now, units };
 }

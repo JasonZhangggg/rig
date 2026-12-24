@@ -24,6 +24,8 @@ export interface UnitFacts {
   name: string;
   /** The unit the part's page is about, when there are several: the graphics card rather than the built-in chip, the drive Windows starts from. */
   main?: boolean;
+  /** Which sort of unit it is, where one part has several with facts of their own: "all" memory or a "stick", a "nvme" or "sata" drive. */
+  kind?: string;
   facts: Record<string, FactValue | NoValue>;
 }
 
@@ -31,7 +33,7 @@ export interface UnitFacts {
 export interface PartFactsReply { reading: boolean; at: number; units: UnitFacts[] }
 
 /** How a value is written. Numbers come in the unit named here. */
-export type FactFormat = "text" | "count" | "mhz" | "mb" | "gb" | "gbps" | "watts" | "volts" | "celsius" | "percent" | "nm" | "mm2" | "millions" | "ms" | "ns" | "hours" | "rpm" | "yesno" | "onoff" | "date" | "list" | "table";
+export type FactFormat = "text" | "count" | "mhz" | "mts" | "bytes" | "mb" | "gb" | "gbps" | "watts" | "volts" | "celsius" | "percent" | "nm" | "mm2" | "millions" | "ms" | "ns" | "hours" | "rpm" | "yesno" | "onoff" | "date" | "list" | "table";
 
 /** pc: the helper reads it. list: the published figure for the model (partData.ts). sum: Rig works it out from other facts. Tried in order. */
 export type FactFrom = "pc" | "list" | "sum";
@@ -51,6 +53,8 @@ export interface FieldGroup {
   title: string;
   /** Behind a press: fine for the few who want it, too much for the page. */
   deep?: boolean;
+  /** Only for these kinds of unit (UnitFacts.kind). Elsewhere the group isn't listed at all: a SATA drive has no NVMe power states. */
+  only?: string[];
   fields: FieldDef[];
 }
 export interface PartFields { part: SheetPart; groups: FieldGroup[] }
