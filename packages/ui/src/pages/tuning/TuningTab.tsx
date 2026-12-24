@@ -10,11 +10,12 @@ import { useRuns, type Runs } from "./runs";
 import { AdviceStage, RiskMark } from "./Stage";
 import { useTuning } from "./useTuning";
 
-/** What's worth opening, first what's under way, also when Rig's advice about it is gone because it worked. */
+/** What's worth opening: first what's under way, last what was kept, both also when Rig's advice about it is gone because it worked. */
 export function openable(advice: readonly Advice[], runs: Runs, part?: SheetPart): Advice[] {
   const mine = advice.filter((a) => (!part || a.part === part) && (isChange(a) || a.state === "waiting")), going = runs.runs.filter((r) => !r.kept && (!part || r.advice.part === part));
   const first = going.map((r): Advice => mine.find((a) => keyOf(a) === r.key && isChange(a)) ?? r.advice);
-  return [...first, ...mine.filter((a) => !going.some((r) => r.key === keyOf(a)))];
+  const kept = runs.runs.filter((r) => r.kept && (!part || r.advice.part === part) && !mine.some((a) => keyOf(a) === r.key)).map((r) => r.advice);
+  return [...first, ...mine.filter((a) => !going.some((r) => r.key === keyOf(a))), ...kept];
 }
 export function TuningTab({ part, unit }: { part: SheetPart; /** The unit the page is about. Another one's advice stays off it. */ unit?: UnitFacts }) {
   const { tuning, reading, events, setPsu } = useTuning(), runs = useRuns();

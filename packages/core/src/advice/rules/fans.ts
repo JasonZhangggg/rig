@@ -109,6 +109,8 @@ const curves: Rule = {
       return [{ id, part: fan.card ? "gpu" : "fans", ...(fan.card ? { unit: cardOf(l)!.id } : {}), title, order: ORDER.small, state: "waiting", need: "play" in use ? `Play for ${use.play} minutes` : `Leave it resting ${use.idle} minutes`, seen: { have: ENOUGH / 2 - ("play" in use ? use.play : use.idle), of: ENOUGH / 2 }, basis: [{ kind: "read", say: "Rig's background log has too little yet." }] }];
     };
     out.push(...wait(card, "gpu.fan", "Card fan curve"), ...wait(board[0], "fan.curve", "Fan curve"));
+    // No log yet, and a board that says what its fans are set to: a curve comes once there's one.
+    if (!l.input.samples?.length && l.input.pc.readings?.some((r) => r.part === "fans" && r.type === "control")) out.push({ id: "fan.curve", part: "fans", title: "Fan curve", order: ORDER.small, state: "waiting", need: `Play for ${ENOUGH / 2} minutes`, seen: { have: 0, of: ENOUGH / 2 }, basis: [{ kind: "read", say: "Rig's background log has nothing yet." }] });
     const heat = board[0]?.heat, limit = heat && slowsAt(l, heat), peak = heat && weekPeak(l, heat);
     if (limit && peak && peak <= limit - HOT_MARGIN && !out.some((a) => a.part === "fans")) out.push({ id: "fan.curve", part: "fans", title: "Fan curve", order: ORDER.last, state: "right", is: `Hottest stayed ${limit - peak}° under the limit`, basis: [{ kind: "read", say: "From the last week's log." }] });
     return out;

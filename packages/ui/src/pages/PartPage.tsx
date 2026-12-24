@@ -44,6 +44,7 @@ import { Figures, SensorTable, ToolRow, UnitSwitch, Recorder } from "../componen
 import { useSensorRows } from "./sensorRows";
 import { useHere } from "./logs/Recorder";
 import { hasSheet, morePages, sheetPages, useUnits } from "./sheets";
+import { useRuns, type Runs } from "./tuning/runs";
 import { tunedParts, useToTry } from "./tuning/useTuning";
 
 /** Its drawings load with the tab, not with the app. */
@@ -133,10 +134,10 @@ function tabsFor(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"], id
   return [specs, ...sensors, ...drivers, manual, ...up];
 }
 
-/** With Tuning after Sensors, on a part Rig has advice for. */
-function withTuning(tabs: [string, string][], id: string, pc: ReturnType<typeof useApp>["pc"], main: boolean): [string, string][] {
+/** With Tuning after Sensors, on a part Rig has advice for or whose setting the person changed. */
+function withTuning(tabs: [string, string][], id: string, pc: ReturnType<typeof useApp>["pc"], main: boolean, runs: Runs): [string, string][] {
   const part = sheetPages[id]?.sheet;
-  if (!main || !part || !tunedParts(pc).has(part)) return tabs;
+  if (!main || !part || !(tunedParts(pc).has(part) || runs.runs.some((r) => r.advice.part === part))) return tabs;
   const at = tabs.findIndex(([t]) => t === "sensors") + 1 || 1;
   return [...tabs.slice(0, at), ["tuning", "Tuning"], ...tabs.slice(at)];
 }
@@ -161,7 +162,7 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   const sheet = useUnits(id);
   // The part as the rest of Rig has it is its main unit; another one picked over the name has its own facts alone.
   const main = !sheet.def?.turns || !sheet.unit || sheet.unit === sheet.units[0];
-  const tabs = withTuning(tabsFor(id, part, pc, ideas.length, main), id, pc, main);
+  const tabs = withTuning(tabsFor(id, part, pc, ideas.length, main), id, pc, main, useRuns());
   // Moving to another part (a link, the address) starts it on its own first tab, unless the same move asked for a tab.
   const seen = useRef({ id, tab: ui.tab });
   const carried = seen.current.id !== id && seen.current.tab === ui.tab && keptTab(id) !== ui.tab;

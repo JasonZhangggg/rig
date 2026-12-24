@@ -1,6 +1,7 @@
 // What needs nothing: set right already, or out of reach on this PC. Folded, a short line each.
 import { useId, useState } from "react";
-import type { Advice } from "@rig/core";
+import { machineWord, type Advice } from "@rig/core";
+import { useAppSelector } from "../../state";
 
 const splits = (advice: readonly Advice[]) => ({ right: advice.filter((a) => a.state === "right"), cant: advice.filter((a) => a.state === "blocked") });
 function Lines({ list }: { list: readonly Advice[] }) {
@@ -17,6 +18,6 @@ function Fold({ title, list }: { title: string; list: readonly Advice[] }) {
   );
 }
 export function Quiet({ advice }: { advice: readonly Advice[] }) {
-  const { right, cant } = splits(advice);
-  return right.length || cant.length ? <div className="tu-quiet"><Fold title="Already right" list={right} /><Fold title="Can't on this PC" list={cant} /></div> : null;
+  const { right, cant } = splits(advice), kind = useAppSelector((c) => c.pc.kind, Object.is);
+  return right.length || cant.length ? <div className="tu-quiet"><Fold title="Already right" list={right} /><Fold title={`Can't on this ${machineWord(kind)}`} list={cant} /></div> : null;
 }

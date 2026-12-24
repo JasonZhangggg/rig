@@ -17,7 +17,8 @@ import { VoltsTool, voltsFigs } from "./VoltsTool";
 const Mark = ({ look }: { look: boolean }) => look
   ? <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2 14.4 13.5H1.6zM8 6.4v3.4M8 11.7h.01" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
   : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-export const RiskMark = ({ risk }: { risk: Risk }) => <span className={`tu-risk is-${risk}`}><Mark look={risk !== "none" && risk !== "low"} />{RISK_WORDS[risk]}</span>;
+const RISK_LOOK: Record<Risk, string> = { none: "", low: "", files: " is-files", crash: " is-crash", heat: " is-heat" };
+export const RiskMark = ({ risk }: { risk: Risk }) => <span className={`tu-risk${RISK_LOOK[risk]}`}><Mark look={risk !== "none" && risk !== "low"} />{RISK_WORDS[risk]}</span>;
 
 /** What to type, a well each: what changes in blue with what it was, the rest quiet. */
 function Wells({ typed }: { typed: readonly Typed[] }) {

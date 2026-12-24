@@ -20,7 +20,7 @@ export function Rulers({ open, onOpen: setOpen }: { open: string | null; onOpen:
   // What was kept is under Kept, further down the page.
   const list = openable(tuning.advice, runs).filter((a) => !runs.of(keyOf(a))?.kept), going = list.filter((a) => { return !!runs.of(keyOf(a)); });
   const first = list.filter((a) => a.state === "careful" && !going.includes(a)), rest = list.filter((a) => a.state !== "careful" && !going.includes(a));
-  const why = tuning.shut && !rest.some((a) => a.state === "try") ? SHUT_WORDS[tuning.shut] : null;
+  const why = tuning.shut && SHUT_WORDS[tuning.shut];
   if (!tuning.advice.length && !list.length) return why ? <p className="tu-shut">{why}</p> : null;
   const line = (a: Advice) => <Line key={keyOf(a)} a={a} open={open === keyOf(a)} onOpen={() => setOpen(open === keyOf(a) ? null : keyOf(a))} runs={runs} events={events} setPsu={setPsu} />;
   return (

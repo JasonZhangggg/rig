@@ -15,15 +15,15 @@ const quick = new WeakMap<object, Set<SheetPart>>();
 const same = (a: PC, b: PC) => a.id === b.id && a.kind === b.kind && a.units === b.units && a.displays === b.displays && a.optane === b.optane && a.cooler === b.cooler && a.drives === b.drives && !a.readings?.length === !b.readings?.length;
 
 /**
- * The parts with a Tuning tab. Worked out from the parts alone, so the tab is there as the page opens and doesn't come in
- * once the log is read. A desktop's fans are only in the log, so theirs is there once one of them says what it's set to.
+ * The parts with a Tuning tab: something to try, to find out first or that can't be had. What's only right already is said on Tune.
+ * Worked out from the parts alone, so the tab is there as the page opens and doesn't come in
+ * once the log is read.
  */
 export function tunedParts(pc: PC): Set<SheetPart> {
   if (!pc.units?.length) return NO_PARTS;
   let parts = quick.get(pc.units);
   if (!parts) {
-    parts = new Set(tuningOf({ pc, now: Date.now() }).advice.map((a) => a.part));
-    if (pc.kind === "tower" && parts.size && pc.readings?.some((r) => r.part === "fans" && r.type === "control")) parts.add("fans");
+    parts = new Set(tuningOf({ pc, now: Date.now() }).advice.filter((a) => a.state !== "right").map((a) => a.part));
     if (pc.readings?.length) quick.set(pc.units, parts);
   }
   return parts;
