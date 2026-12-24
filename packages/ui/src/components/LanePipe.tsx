@@ -5,7 +5,7 @@ import { useLoops, type Loop } from "../motion";
 /** The marks' own spacing, so a loop has no seam. */
 const STEP = 26;
 /** Pixels a second: 10 for a trickle to 170 when it's full, by the square root, so a little traffic can be seen at all. */
-export const markPace = (share: number) => (share > 0 ? 10 + 160 * Math.sqrt(Math.min(1, share)) : 0);
+const markPace = (share: number) => (share > 0 ? 10 + 160 * Math.sqrt(Math.min(1, share)) : 0);
 
 export function LanePipe({ lanes, share = 0, up = false }: { lanes: number; /** How full it is now, 0 to 1. */ share?: number; /** Marks run up. */ up?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null), loops = useLoops(ref), run = useRef<Loop | null>(null), pace = markPace(share);
