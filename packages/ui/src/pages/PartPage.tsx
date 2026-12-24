@@ -47,7 +47,7 @@ import { Loading } from "../components/Loading";
 import { SensorTable, UnitSwitch } from "../components/sheet";
 import { useSensorRows } from "./sensorRows";
 import { useHere } from "./logs/Recorder";
-import { hasSheet, useUnits } from "./sheets";
+import { hasSheet, morePages, useUnits } from "./sheets";
 
 /**
  * What a part's page leads with: one sentence carrying its readings. Every part says them in the sentence, with no
@@ -189,6 +189,7 @@ const spec = (p: Part, k: string) => p.specs.find(([n]) => n === k)?.[1];
 
 /** The tabs a part has: its specs first (a laptop owner opens the battery for how long it lasts), then its sensors live, then what's its own. They sit in a row of their own under the head on every part, so they don't move from part to part. */
 function tabsFor(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"], ideas: number, main: boolean): [string, string][] {
+  if (!pc.parts?.[id]) return [["specs", "Specs"]];
   const up: [string, string][] = ideas ? [["upgrade", "Upgrade"]] : [];
   const tower = pc.kind === "tower";
   const specs: [string, string] = ["specs", "Specs"], manual: [string, string] = ["manual", "Manual"];
@@ -224,7 +225,8 @@ const SOLO: Record<string, string> = { fans: "overview", psu: "overview", case: 
 /** A part's own page. */
 export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   const { ui, pc, set } = useApp();
-  const part = pc.parts![id];
+  // One of the PC's parts, or a page of its own for what isn't in the 3D PC: a screen, the network, Windows.
+  const part = pc.parts?.[id] ?? morePages(pc)[id];
   const ideas = ups.list?.filter((u) => partOf(u, pc) === id) ?? [];
   const sheet = useUnits(id);
   // The part as the rest of Rig has it is its main unit; another one picked over the name has its own facts alone.
@@ -255,10 +257,10 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   );
   const body = useTabFade(tab);
   const big = (id === "gpu" && tab === "ports") || (id === "motherboard" && (tab === "slots" || tab === "cables")) || SOLO[id] === tab;
-  const thumb = THUMB.has(id) && !big;
+  const canThumb = THUMB.has(id) && !!pc.parts?.[id], thumb = canThumb && !big;
   return (
     <div className={`page pc-page is-part part-page${big ? " has-stage" : ""}`} data-part={id}>
-      <PartHead part={part} id={id} sheet={sheet} main={main} thumb={thumb} canThumb={THUMB.has(id)} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
+      <PartHead part={part} id={id} sheet={sheet} main={main} thumb={thumb} canThumb={canThumb} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
       {main && <PartLede id={id} part={part} />}
       {tabs.length > 1 && tabList}
       <div ref={body} className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
@@ -296,7 +298,8 @@ function PartHead({ part, id, sheet, main, thumb, canThumb, saysHere }: { part: 
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (document.activeElement === document.body || document.activeElement?.closest(".pc-side, .stage-card, .part-list")) h.current?.focus({ preventScroll: true }); }, [part.name]);
   // A page opened from its address (Back, a link) shows the part alone in the 3D scene too, for its picture.
-  useEffect(() => { getStage().scene.select(id); }, [id]);
+  const inScene = useAppSelector((c) => !!c.pc.parts?.[id], Object.is);
+  useEffect(() => { if (inScene) getStage().scene.select(id); }, [id, inScene]);
   return (
     <div className={`page-head part-head${canThumb ? " can-thumb" : ""}`}>
       <div className="part-head-text">

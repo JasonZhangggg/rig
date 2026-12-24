@@ -146,6 +146,7 @@
 .gp-model { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 6px; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
 .gp-model-text { display: grid; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.4; }
 .gp-model-text b { font-size: 14px; font-weight: 500; }
+.ps-card .gp-model { margin: 0; padding: 8px 0 0; border: 0; box-shadow: 0 -1px 0 var(--hair); }
 .gp-model .f-link { flex: none; min-height: 32px; }
 /* "Which card is it?": one row per model with its power plugs. The list scrolls between a fixed title and buttons. */
 .sheet.gp-pick { display: flex; flex-direction: column; overflow: hidden; }

@@ -8,8 +8,8 @@ export interface Picture { kind: string; name: string; by: string; when: string;
 /** A long value or a long list says more than a picture can. */
 const FITS = 60;
 /** The front groups of a sheet as cards. The deep ones, serial numbers and tables stay behind. */
-export const pictureCards = (sheet: Sheet, words: (t: string) => string = (t) => t): PictureCard[] =>
-  sheet.groups.filter((g) => !g.deep).map((g) => ({
+export const pictureCards = (sheet: Sheet, words: (t: string) => string = (t) => t, also: readonly string[] = []): PictureCard[] =>
+  sheet.groups.filter((g) => !g.deep || also.includes(g.id)).map((g) => ({
     title: g.title,
     rows: g.rows.flatMap((r): [string, string][] => (r.text === undefined || r.serial || r.text.length > FITS || (typeof r.value === "object" && !Array.isArray(r.value)) ? [] : [[r.label, words(r.text)]])),
   })).filter((c) => c.rows.length > 0);

@@ -47,6 +47,9 @@
 .ps-none[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .ps-more svg { transition: none; } }
 
+/* Reasons that are true of many names: the names wrap on the left, the reason keeps the right. */
+.ps-not .ps-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+
 /* ---------- The bar over a sheet: find, copy, picture ---------- */
 .ps-bar { display: flex; align-items: center; gap: 4px; min-height: 32px; }
 .ps-find { position: relative; flex: 0 1 280px; margin-right: auto; }
