@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import { builtIn, cardLive, chipBlocks, memoryClockNow, rebarAdvice, type Reading, type RebarAdvice, type SheetRow } from "@rig/core";
 import { useApp } from "../../state";
-import { Doors, FactRow, HasList, LineEnds, LinkBars, MiniTable, PartSheet, RowList, ScaleLine, SheetCard, Stack, Stacks, StepList, useFact, useSheet, type LinkBar, type MiniCell, type RowWords, type SheetProps } from "../../components/sheet";
+import { Doors, FactRows, HasList, LineEnds, LinkBars, MiniTable, PartSheet, ScaleLine, SheetCard, Stack, Stacks, StepList, useFact, useSheet, type LinkBar, type MiniCell, type RowWords, type SheetProps } from "../../components/sheet";
+import { ShimmerLine } from "../../components/sheet/parts";
 import { openDetail } from "../../components/DetailSheet";
 import { CardModel } from "./CardPick";
 import { useCard } from "./gpuStage";
@@ -22,12 +23,15 @@ export function GpuSheet(props: SheetProps) {
   const readings = useMemo(() => (main ? (pc.readings ?? []).filter((r) => r.part === "gpu") : (pc.otherReadings ?? []).filter((r) => r.unit === props.unit.name)), [main, pc.readings, pc.otherReadings, props.unit.name]);
   const board = pc.parts?.motherboard?.name;
   const advice = useMemo(() => rebarAdvice(props.unit, board), [props.unit, board]);
+  const inside = builtIn(props.unit);
+  // Three to a stack, picked so they end level: a card's three are within a row or two of each other. A chip inside the
+  // processor has no power of its own to show, so what it can run fills that place.
   return (
-    <PartSheet {...props} what={builtIn(props.unit) ? "this chip" : props.what} readings={readings} noLive={main && props.part.asleep ? "Asleep" : undefined} picture={["driver"]}>
+    <PartSheet {...props} what={inside ? "this chip" : props.what} readings={readings} noLive={main && props.part.asleep ? "Asleep" : undefined} picture={["driver"]}>
       <Stacks>
-        <Stack><Chip /><Ids main={main} /></Stack>
-        <Stack><Clocks /><Memory /><Can /></Stack>
-        <Stack><SlotLink main={main} /><Rebar advice={advice} /><Power /><Driver /></Stack>
+        <Stack><Chip /><Ids main={main} />{!inside && <Can />}</Stack>
+        <Stack><Clocks /><Memory /><Rebar advice={advice} /></Stack>
+        <Stack><SlotLink main={main} /><Power />{inside && <Can />}<Driver /></Stack>
       </Stacks>
       <Doors title="Everything the driver says" />
       <RebarSheet advice={advice} />
@@ -43,7 +47,7 @@ function Chip() {
   const s = useSheet();
   const blocks = useMemo(() => chipBlocks(s.unit), [s.unit]);
   const rev = useFact("gpu.revision").text, fab = useFact("gpu.fab").text, units = useFact("gpu.computeUnits").text;
-  const counts = COUNTS.filter(([id]) => s.rows.get(id)?.value !== undefined);
+  const counts = COUNTS.filter(([id]) => { const r = s.rows.get(id); return r?.value !== undefined || (s.coming && r?.why === "old"); });
   const drawn = [...counts.map(([id]) => id), ...(rev ? ["gpu.revision"] : []), ...(fab ? ["gpu.fab"] : []), ...(blocks && units ? ["gpu.computeUnits"] : [])];
   const words: RowWords = { ...CHIP_WORDS,
     ...(rev ? { "gpu.code": { name: "Chip", note: `rev. ${rev}`, noteId: "gpu.revision" } } : {}),
@@ -53,7 +57,7 @@ function Chip() {
   return (
     <SheetCard title="Chip" words={words} drawn={kept}
       of={["gpu.shaders", "gpu.tmus", "gpu.rops", "gpu.rtCores", "gpu.aiCores", "gpu.code", "gpu.revision", "gpu.arch", "gpu.process", "gpu.fab", "gpu.die", "gpu.transistors", "gpu.computeUnits", "gpu.l2", "gpu.l3", "gpu.released", "gpu.announced"]}>
-      {counts.length > 0 && <ul className="ps-counts">{counts.map(([id, name]) => <li key={id} data-fact={id}><b>{s.rows.get(id)!.text}</b><span>{name}</span></li>)}</ul>}
+      {counts.length > 0 && <ul className="ps-counts">{counts.map(([id, name]) => <li key={id} data-fact={id}><b>{s.rows.get(id)!.text ?? <ShimmerLine id={id} />}</b><span>{name}</span></li>)}</ul>}
       {blocks && <Blocks {...blocks} />}
     </SheetCard>
   );
@@ -76,10 +80,12 @@ function Blocks({ on, most, name, chip }: NonNullable<ReturnType<typeof chipBloc
 function Ids({ main }: { main: boolean }) {
   const { pc } = useApp();
   const card = useCard();
+  // A model Rig worked out is said once, as the guess it is.
+  const likely = main && pc.kind === "tower" && !!card?.shape.likely;
   return (
-    <SheetCard title="BIOS and IDs" of={["gpu.name", "gpu.model", "gpu.maker", "gpu.bios", "gpu.uefi", "gpu.ids"]}
+    <SheetCard title="BIOS and IDs" drawn={likely ? ["gpu.model"] : []} of={["gpu.name", "gpu.model", "gpu.maker", "gpu.bios", "gpu.uefi", "gpu.ids"]}
       words={{ "gpu.name": { name: "Name in Windows" }, "gpu.maker": { name: "Sold by" }, "gpu.uefi": { name: "UEFI in the VBIOS" } }}
-      after={main && pc.kind === "tower" && card && (card.shape.source !== "detected" || card.shape.likely) && <CardModel model={card.shape.model} source={card.shape.source} likely={card.shape.likely} />} />
+      after={main && pc.kind === "tower" && card && (card.shape.source !== "detected" || likely) && <div data-fact={likely ? "gpu.model" : undefined}><CardModel model={card.shape.model} source={card.shape.source} likely={card.shape.likely} /></div>} />
   );
 }
 
@@ -181,16 +187,20 @@ function SlotLink({ main }: { main: boolean }) {
 const STATE_WORDS = { on: "On", off: "Off", cant: "Not for this card", unknown: "Not known" } as const;
 /** Whether the processor reaches all of the card's memory at once, and the one thing to change when it doesn't. */
 function Rebar({ advice: a }: { advice: RebarAdvice }) {
-  const { rows, unit } = useSheet();
-  const on = rows.get("gpu.rebar.on"), bar1 = rows.get("gpu.rebar.bar1");
+  const { rows, unit, coming } = useSheet();
+  const on = rows.get("gpu.rebar.on"), bar1 = useFact("gpu.rebar.bar1"), size = useFact("gpu.memory.size");
   const left = a.checks.filter((c) => c.ok === false), right = a.checks.filter((c) => c.ok).length;
   const cant = a.state === "cant";
+  // Still being read isn't "can't tell".
+  if (coming && a.state === "unknown") return <SheetCard title="Resizable BAR" of={["gpu.rebar.on"]} />;
+  // The window only comes in powers of two, so a 12 GB card opens one of 16.
+  const reach = size.num && size.num >= 1024 && (bar1.num === undefined || bar1.num >= size.num) ? `all ${Math.round(size.num / 1024)} GB of the card's memory` : bar1.text ? `${bar1.text} of the card's memory` : "all of the card's memory";
   // Its other facts are the steps' own, in the sheet, so the card answers for the one that matters and points there. A
   // chip with no use for it has no steps, so what there is stands on the card.
   return (
     <SheetCard title="Resizable BAR" of={cant ? ["rebar"] : ["gpu.rebar.on"]} drawn={["gpu.rebar.on"]} said={cant ? [] : ["gpu.rebar.on"]} always={on?.value !== undefined}
       chip={<span className="ps-state" data-fact="gpu.rebar.on">{cant && builtIn(unit) ? "Not needed" : STATE_WORDS[a.state]}</span>}>
-      {a.state === "on" ? <p className="ps-sub">The processor reaches {bar1?.text ? `${bar1.text} of the card's memory` : "all of the card's memory"} at once.</p>
+      {a.state === "on" ? <p className="ps-sub">The processor reaches {reach} at once.</p>
         : a.state === "off" && left.length ? (
           <StepList label="What Resizable BAR still needs" items={[
             { key: left[0].id, state: "todo", text: HEADS[left[0].id], more: MORE[left[0].id] },
@@ -228,17 +238,17 @@ function Power() {
 /** The driver as GPU-Z's first page has it. The rest of what Windows says of it is behind its door, and its older versions on the Driver tab. */
 function Driver() {
   const { pc } = useApp();
-  const { rows } = useSheet();
+  const { rows, coming } = useSheet();
   const signed = useFact("gpu.driver.signature").text;
   const ids = ["gpu.driver.version", "gpu.driver.windows", "gpu.driver.date", "gpu.driver.kind", "gpu.driver.scheduling", "gpu.sli"];
-  const has = ids.flatMap((id) => { const r = rows.get(id); return r?.value !== undefined ? [r] : []; });
+  const has = ids.flatMap((id) => { const r = rows.get(id); return r && (r.value !== undefined || (coming && r.why === "old")) ? [r] : []; });
   const words: RowWords = { "gpu.driver.version": { name: "Version" }, "gpu.driver.date": { name: "Date" }, "gpu.driver.kind": { name: "Type", ...(signed ? { note: `${signed} signed`, noteId: "gpu.driver.signature" } : {}) }, "gpu.sli": { name: "SLI or CrossFire" } };
   if (!has.length) return null;
   const os: SheetRow = { id: "pc.os", label: "Runs on", text: `${pc.os}${rows.get("gpu.rebar.os64")?.value === true ? ", 64-bit" : ""}`, value: pc.os, from: "pc" };
   return (
     <section className="ps-card" aria-labelledby="gpu-drv-h">
       <div className="ps-h"><h2 id="gpu-drv-h">Driver</h2></div>
-      <RowList label="Driver">{[...has.slice(0, -1), os, has[has.length - 1]].map((r) => <FactRow key={r.id} row={r} {...words[r.id]} />)}</RowList>
+      <FactRows label="Driver" rows={[...has.slice(0, -1), os, has[has.length - 1]]} words={words} />
     </section>
   );
 }

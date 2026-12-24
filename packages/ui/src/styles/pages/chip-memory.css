@@ -36,6 +36,12 @@
 
 /* The map and the chip beside it end level. */
 .ps-grid.is-even > * > .ps-card { height: 100%; }
+/* Where the chip's card is the longer one, the cores take the room, not a blank under them. */
+.ps-grid.is-even .ps-card:has(> .die) { display: flex; flex-direction: column; }
+.ps-grid.is-even .die { flex: 1; grid-auto-rows: auto; }
+.is-even .die-well:not(.is-apart) { display: flex; flex-direction: column; }
+.is-even .die-well > .die-cores { flex: 1; grid-auto-rows: 1fr; }
+.is-even .die-cores > .die-core { align-content: space-between; }
 /* Rows under a table or a list go on with its lines. */
 :is(.ps-table, .ps-has, .stick-table) + .ps-rows { box-shadow: 0 -1px 0 var(--hair); }
 

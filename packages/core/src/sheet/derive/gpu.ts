@@ -133,7 +133,7 @@ export const gpuDerived: Derive = {
     if (builtIn(u)) return { why: "unsupported", say: "Built into the processor" };
     const id = ids(u);
     const g = id && resolveBuild({ gpu: { name: u.name, subsysVendor: id.subVendor, subsysId: id.sub } }).gpu;
-    return g?.source === "detected" ? g.model : { why: "nofigure", say: "Its maker's id doesn't settle which one it is" };
+    return g?.source === "detected" ? `${g.model}${g.likely ? " (likely)" : ""}` : { why: "nofigure", say: "Its maker's id doesn't settle which one it is" };
   },
   "gpu.maker": (u) => {
     const v = ids(u)?.subVendor;

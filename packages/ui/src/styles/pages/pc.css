@@ -253,6 +253,7 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
    look, its one next step beside them. */
 .part-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 2px 0 0; color: var(--text-2); font: var(--t-sub); }
 .part-status p { margin: 0; }
+.part-status > .btn:not(.primary) { margin-left: calc(-1 * var(--hang)); }
 div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-items: baseline; gap: 8px; color: var(--text); font-weight: 500; }
 :is(div.part-status.is-look p, p.part-status.is-look)::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); transform: translateY(-1px); }
 /* The small picture of the part, drawn from the same 3D scene, still. */
