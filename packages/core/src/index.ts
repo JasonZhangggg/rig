@@ -18,6 +18,7 @@ export * from "./smart";
 export * from "./memoryMaker";
 export * from "./partData";
 export * from "./sheet";
+export * from "./sensorTrace";
 export * from "./driveGames";
 export * from "./moveFolders";
 export * from "./freeSpace";
