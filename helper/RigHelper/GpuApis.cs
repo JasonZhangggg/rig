@@ -162,7 +162,7 @@ public static class GpuApis
             case JsonObject o when o["why"] is JsonValue w && w.TryGetValue(out string? why): sheet.Why(field, Reasons.Contains(why) ? why : No.Failed, o["say"] is JsonValue y && y.TryGetValue(out string? say) ? Text(say) : null); break;
             case JsonObject o when o["cols"] is JsonArray cols && o["rows"] is JsonArray rows:
                 sheet.Table(field, cols.Take(8).Select(c => Text(c?.ToString() ?? "")).ToArray(),
-                    rows.OfType<JsonArray>().Take(400).Select(r => r.Take(8).Select(c => c is JsonValue n && n.TryGetValue(out double d) ? d : c is JsonValue t && t.TryGetValue(out string? s) ? (object?)Text(s) : null).ToArray()));
+                    rows.OfType<JsonArray>().Take(400).Select(r => r.Take(8).Select(c => c is JsonValue n && n.TryGetValue(out double d) ? double.IsFinite(d) ? d : null : c is JsonValue t && t.TryGetValue(out string? s) ? (object?)Text(s) : null).ToArray()));
                 break;
         }
     }
@@ -454,6 +454,16 @@ public static class GpuApis
         var again = Kept(JsonNode.Parse(Keep(new Dictionary<string, Result> { ["vulkan"] = cut with { Ok = true } }).ToJsonString())!.AsObject());
         if (!again["vulkan"].Ok || again["vulkan"].Cards[0].Card != cut.Cards[0].Card || again["vulkan"].Cards[0].Facts["gpu.api.vulkan"]?.ToString() != "1.4") yield return "kept answers read back differently";
         if (Kept(new JsonObject { ["other"] = new JsonObject(), ["vulkan"] = "x" }).Count != 0) yield return "a spoiled file of kept answers was believed";
+        // A PC with four cards, each with some 20 KB to say about Vulkan: all of it must come through.
+        string Long(uint bus) => $$$"""{"card":{"name":"x","vendor":4318,"device":9348,"at":[{{{bus}}},0,0]},"facts":{"gpu.vk.extensions":["{{{new string('x', 20_000)}}}"]}}""" + "\n";
+        var whole = Heard(Lines(UserProcess.Got(UserProcess.Drain(new MemoryStream(Encoding.UTF8.GetBytes(Long(1) + Long(2) + Long(3) + Long(4) + "{\"done\":true}\n"))))), 0, null, null);
+        if (!whole.Ok || whole.Cards.Count != 4) yield return $"four cards' answers came through as {whole.Cards.Count}{(whole.Ok ? "" : ", cut off")}";
+        // A number no computer holds, which would stop every part's facts from being sent.
+        var endless = new FactSheet("gpu", "x", "x");
+        Give(endless, "gpu.vk.queues", JsonNode.Parse("""{"cols":["a"],"rows":[[1e999]]}"""));
+        string? stops = null;
+        try { endless.ToJson().ToJsonString(); } catch (ArgumentException e) { stops = e.Message; }
+        if (stops != null) yield return $"a worker's endless number can't be sent on: {stops}";
         // Another maker's card, and one with only Windows' basic driver.
         if (Reason(All.First(a => a.Name == "cuda"), null, igpu, all) != (No.Unsupported, "NVIDIA cards only")) yield return "CUDA on an Intel chip has the wrong reason";
         if (Reason(All[0], null, all[0] with { Basic = true }, all).Why != No.Driver) yield return "a card on the basic driver has the wrong reason";

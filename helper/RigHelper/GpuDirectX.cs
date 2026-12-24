@@ -352,8 +352,8 @@ static unsafe class GpuDirectX
         IntPtr d3d = Direct3DCreate9(32);
         if (d3d == IntPtr.Zero) { say.None(No.Unsupported, "This Windows has no DirectX 9"); return; }
         uint count = ((delegate* unmanaged[Stdcall]<IntPtr, uint>)Com.Fn(d3d, 4))(d3d);
-        // D3DADAPTER_IDENTIFIER9: two 512-letter names, a 32-letter one, the driver version, then maker and device.
-        var id = stackalloc byte[1100];
+        // D3DADAPTER_IDENTIFIER9: two 512-letter names, a 32-letter one, the driver version, then maker and device: 1104 bytes in all.
+        var id = stackalloc byte[1104];
         var caps = new byte[Caps9Size];
         var seen = new HashSet<(uint, uint)>();
         for (uint i = 0; i < Math.Min(count, 16); i++)
