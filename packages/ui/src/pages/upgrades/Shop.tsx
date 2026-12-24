@@ -494,6 +494,13 @@ export function PsuWatts() {
   return <PsuAsk key={named?.watts ?? 0} named={named} store={store} />;
 }
 
+/** The power supply's wattage for its own page, kept with the Upgrades tab's, so either place fills in both. */
+export function useSupplyWatts(): { watts?: number; /** The model named in Your parts, matched against the same catalog as on Upgrades. */ named?: NamedPart; /** Undefined takes it back. */ set: (watts: number | undefined) => void } {
+  const pc = useStillPC(), store = usePrefs(pc.id), shop = readValue(useShop());
+  const named = useMemo(() => (shop ? withNamedParts(shop.facts, pc, shop.items).psu : undefined), [shop, pc]);
+  return { watts: store.prefs.psuW ?? named?.watts, named, set: store.setPsu };
+}
+
 function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { item: ShopItem; fit: Fit; facts: HardwareFacts; open: boolean; onToggle: () => void; inList: boolean; onList: () => void; demo: boolean }) {
   const { ask } = useActions();
   // What a part would add means nothing when it can't go in.

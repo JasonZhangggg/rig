@@ -1,0 +1,22 @@
+// What needs nothing: set right already, or out of reach on this PC. Folded, a short line each.
+import { useId, useState } from "react";
+import type { Advice } from "@rig/core";
+
+const splits = (advice: readonly Advice[]) => ({ right: advice.filter((a) => a.state === "right"), cant: advice.filter((a) => a.state === "blocked") });
+function Lines({ list }: { list: readonly Advice[] }) {
+  return <dl className="tu-lines-dl">{list.map((a) => <div key={`${a.id} ${a.unit}`}><dt>{a.title}</dt><dd>{a.state === "right" ? a.is ?? "Yes" : a.state === "blocked" ? <>{a.by}{a.costs && <span>{a.costs}</span>}</> : null}</dd></div>)}</dl>;
+}
+function Fold({ title, list }: { title: string; list: readonly Advice[] }) {
+  const [open, setOpen] = useState(false), id = useId();
+  if (!list.length) return null;
+  return (
+    <section className="tu-fold">
+      <h2><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{title} <span>{list.length}</span></button></h2>
+      <div id={id} hidden={!open}><Lines list={list} /></div>
+    </section>
+  );
+}
+export function Quiet({ advice }: { advice: readonly Advice[] }) {
+  const { right, cant } = splits(advice);
+  return right.length || cant.length ? <div className="tu-quiet"><Fold title="Already right" list={right} /><Fold title="Can't on this PC" list={cant} /></div> : null;
+}

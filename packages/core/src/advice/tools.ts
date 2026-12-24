@@ -220,6 +220,19 @@ export function typedFor(a: Pick<AdviceChange, "set" | "tool">, at?: ToolAt): Ty
   return a.set.map((s) => ({ ...s, on: s.now !== s.to && !/no change$/.test(s.to) }));
 }
 
+/** Now and the try in a few characters, for a list: "15-17-17-35" and "15-16-16-35". */
+export function gistOf(a: Pick<AdviceChange, "set" | "tool">): { now?: string; to: string } {
+  const [first, second] = a.set, t = a.tool;
+  if (t?.kind === "curve") {
+    const start = t.curves[t.start], end = start[start.length - 1], now = nowLine(t.fans[0].dots), hot = now[now.length - 1];
+    if (t.start !== "same") return { now: `${t.held}%`, to: `${Math.round(dutyOn(start, t.games[1]))}% in games` };
+    return { ...(hot ? { now: `${hot.duty}%` } : {}), to: `${end.duty}% at ${end.temp}°C` };
+  }
+  if (t?.kind === "volts") return { now: `${t.mv} mV`, to: `${t.stops[0]} mV` };
+  if (first.now) return { now: first.now, to: first.to };
+  return { to: second && second.to.length < 12 ? `${first.what} ${first.to}, ${second.to}` : `${first.what}: ${first.to}` };
+}
+
 /** The steps to set it, without the backup, which has a step of its own. With a tool, they name the values on screen. */
 export function settingSteps(a: Pick<AdviceChange, "steps" | "tool">, at?: ToolAt): string[] {
   const t = a.tool, own = a.steps.filter((s) => !/^Back up your files/.test(s));

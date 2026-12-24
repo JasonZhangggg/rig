@@ -1,9 +1,9 @@
-// Tune: what makes the PC faster or quieter, in one place, with what each change kept from it gained. Tune makes no
-// change itself. A row or a tile opens the tool: the startup apps list, Storage, the check-ups, or a sheet with the same
+// Tune: what makes the PC faster or quieter, in one place, with what each change kept from it gained. First the settings
+// Rig has worked out for these parts, each on a line of its own (tuning/Rulers.tsx). Tune makes no change itself. A row or a tile opens the tool: the startup apps list, Storage, the check-ups, or a sheet with the same
 // card the chat shows for each step (openDetail("tune", id): "background", "power" or a kept change's id).
 
-import { useState } from "react";
-import { bootLine, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, type TryTune, type TuneInput } from "@rig/core";
+import { lazy, Suspense, useState } from "react";
+import { bootLine, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, wentWrong, type TryTune, type TuneInput } from "@rig/core";
 import { RecipeCard, SetCards } from "../components/change";
 import { DetailSheet, useDetail } from "../components/DetailSheet";
 import { OpenButton, OpenCard } from "../components/InPlace";
@@ -16,6 +16,11 @@ import { useActions, useAppSelector, useMachineWord } from "../state";
 import { BeforeAfter, canUndoOrRedo, useMeasures } from "./Changes";
 import { useHere } from "./logs/Recorder";
 import { openFreeSpace } from "./shared";
+import { dateText } from "../dateText";
+import { useRuns } from "./tuning/runs";
+
+/** Its drawings load with the page, not with the app. */
+const Rulers = lazy(() => import("./tuning/Rulers").then((m) => ({ default: m.Rulers })));
 
 /** Only what Tune reads, so the page draws again when one of these changes, not with every reading. */
 function useTunePC(): { name: string; pc: TuneInput["pc"]; memoryGb?: number; boot?: BootSummary } {
@@ -42,7 +47,7 @@ export function Tune() {
   const changes = useAppSelector((c) => c.data.changes, Object.is);
   const measures = useMeasures(changes);
   const { kept, trying, plans } = tuneRows({ pc, changes, measures, memoryGb });
-  const [open, setOpen] = useDetail("tune");
+  const [open, setOpen] = useDetail("tune"), [line, setLine] = useDetail("tuning");
   const canSet = here && client.caps.applyChanges && !!client.previewStep && !!client.applyStep && !!client.undoStep;
   // As the sheet was opened, so a step doesn't go from under its card once it's made.
   const [steps, setSteps] = useState<RecipeStep[]>([]);
@@ -69,6 +74,7 @@ export function Tune() {
         </div>
       </div>
       <div className="tn-main">
+        <Suspense fallback={null}><Rulers open={line} onOpen={setLine} /></Suspense>
         {trying.length > 0 && (
           <PageSection id="tn-try-h" title="Worth trying">
             <PageRows label="Worth trying">
@@ -77,7 +83,7 @@ export function Tune() {
           </PageSection>
         )}
         <PageSection id="tn-check-h" title="Checks and power"><PageTiles label="Checks and power" tiles={tiles} /></PageSection>
-        <Kept kept={kept} gb={memoryGb} onOpen={setOpen} />
+        <Kept kept={kept} gb={memoryGb} onOpen={setOpen} onLine={setLine} />
       </div>
       {open === "background" && canSet && background.length > 0 && (
         <DetailSheet title="Stop background apps" line="Each frees a little memory and processor time. Not now skips just that one." onClose={() => { setSteps([]); setOpen(null); }}>
@@ -90,14 +96,15 @@ export function Tune() {
   );
 }
 
-function Kept({ kept, gb, onOpen }: { kept: KeptTune[]; gb?: number; onOpen: (id: string) => void }) {
+function Kept({ kept, gb, onOpen, onLine }: { kept: KeptTune[]; gb?: number; onOpen: (id: string) => void; /** Opens a setting in the list over this. */ onLine: (key: string) => void }) {
   const word = useMachineWord();
-  const read = useChangesRead();
+  const read = useChangesRead(), runs = useRuns(), tuned = runs.runs.filter((r) => r.kept);
   return (
     <PageSection id="tn-kept-h" title="Kept, and what it gained">
       <PageRows label="Kept, and what it gained">
+        {tuned.map((r) => <PageRow key={r.key} title={r.advice.title} line={`${r.typed.filter((t) => t.on).map((t) => `${t.what} ${t.to}`).slice(0, 3).join(", ")}. Set by hand, ${dateText(r.kept!, { month: "short", day: "numeric" })}`} action={<button className="btn sm ghost" type="button" aria-label={`Go back: ${r.advice.title}`} onClick={() => { runs.put(wentWrong(r, Date.now())); onLine(r.key); }}>Go back</button>} />)}
         {kept.length ? kept.map((k) => <PageRow key={k.change.id} title={k.change.title} line={<Gained k={k} gb={gb} />} wrap look={k.verdict === "heavier"} onOpen={() => onOpen(k.change.id)} action={<UndoIt k={k} />} />)
-          : read.state === "reading" ? <li className="lr-say"><Loading>Reading what you've changed…</Loading></li>
+          : tuned.length ? null : read.state === "reading" ? <li className="lr-say"><Loading>Reading what you've changed…</Loading></li>
           : read.state === "failed" ? <li className="lr-say"><ReadFailed read={read} what="the changes" /></li>
           : <li className="lr-say">Nothing yet. After a change above, Rig compares the week before it with the time since, and says here what your {word} gained.</li>}
       </PageRows>

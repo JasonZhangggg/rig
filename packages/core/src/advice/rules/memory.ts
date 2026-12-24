@@ -247,13 +247,13 @@ const tighter: Rule = {
   advise(l) {
     const kit = kitOf(l), p = kit?.best, tries = triesFor(l), one = tries.find((t) => t.id === "tighter")?.timings, two = tries.find((t) => t.id === "tightest")?.timings;
     if (!kit || !p || !one) return null;
-    const where = menusOf(l)?.timings, rowWait = (t: Timings) => (t.rcd + t.cl) * tick(t.mts);
+    const where = menusOf(l)?.timings, first = (t: Timings) => ((t.rp + t.rcd + t.cl) * tick(t.mts)).toFixed(1);
     const rounded = isAmd(l) && p.ddr === 4 && p.cl % 2 === 1 && two && !/^[12]T$/.test(l.text("ram.cr") ?? "");
     return further(l, kit, "mem.tighter", "Tighter timings",
       [{ what: "Timings", now: inWords(p), to: inWords(one), ...(where ? { where } : {}) }, ...(two ? [{ what: "If that passes", to: inWords(two) }] : [])],
-      two ? `First wait ${waitNs(p).toFixed(1)} -> ${ns(waitNs(two))}` : `New row ${rowWait(p).toFixed(1)} -> ${ns(rowWait(one))}`, ORDER.fine,
+      `First data ${first(p)} -> ${first(one)} ns`, ORDER.fine,
       [`Set tRC to ${one.rc}. Leave the rest on Auto.`, "One change, then a test, then the next."], rounded ? `With Gear Down on, CL${p.cl} runs as ${p.cl + 1}.` : "Same speed. Games rarely show it.",
-      [math(`CL x 2000 / ${p.mts}: ${ns(waitNs(p))}${two ? ` -> ${ns(waitNs(two))}` : ""}.`), ...(rounded ? [{ kind: "test" as const, say: "Tom's Hardware: Gear Down rounds an odd CL up.", url: from.ryzen5000.url }] : [])], memoryTool(l, "tighter"));
+      [math(`(tRP + tRCD + CL) x 2000 / ${p.mts}: ${first(p)} -> ${first(one)} ns.`), ...(rounded ? [{ kind: "test" as const, say: "Tom's Hardware: Gear Down rounds an odd CL up.", url: from.ryzen5000.url }] : [])], memoryTool(l, "tighter"));
   },
 };
 
