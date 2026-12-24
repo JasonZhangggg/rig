@@ -18,7 +18,7 @@ export function PowerTool({ tool, at, onMove }: { tool: Tool; at: PowerAt; onMov
         {kept.length > 1 && <>
           <text className="tu-ink" y="12">Speed kept, {tool.kept!.of}</text>
           <path className="tu-kept" d={kept.map((k, i) => `${i ? "L" : "M"}${x(k.at)} ${y(k.speed)}`).join("")} />
-          {kept.map((k, i) => <g key={k.at}><circle className="tu-kept-dot" cx={x(k.at)} cy={y(k.speed)} r="4" /><text x={x(k.at) + (i ? -8 : 10)} y={y(k.speed) + (i ? 18 : 14)} textAnchor={i ? "end" : "start"}>{k.speed}%</text></g>)}
+          {kept.map((k, i) => <g key={k.at}><circle className="tu-kept-dot" cx={x(k.at)} cy={y(k.speed)} r="4" />{(i === kept.length - 1 || x(kept[i + 1].at) - x(k.at) > 50) && <text x={x(k.at) + (i ? -8 : 10)} y={y(k.speed) + (i ? 18 : 14)} textAnchor={i ? "end" : "start"}>{k.speed}%</text>}</g>)}
         </>}
         {tool.seen && <>
           <text className="tu-ink" y="118">Watts in games</text>

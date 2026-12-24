@@ -1,9 +1,9 @@
 // Tune: what makes the PC faster or quieter, in one place, with what each change kept from it gained. First the settings
-// Rig has worked out for these parts, each on a line of its own (tuning/Rulers.tsx). Tune makes no change itself. A row or a tile opens the tool: the startup apps list, Storage, the check-ups, or a sheet with the same
-// card the chat shows for each step (openDetail("tune", id): "background", "power" or a kept change's id).
+// Rig has worked out for these parts, each on a line of its own (tuning/Rulers.tsx). Tune makes no change itself. A row or
+// a tile opens the tool: the startup apps list, Storage, the check-ups, or a sheet with the same card the chat shows for each step (openDetail("tune", id): "background", "power" or a kept change's id).
 
 import { lazy, Suspense, useState } from "react";
-import { bootLine, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, wentWrong, type TryTune, type TuneInput } from "@rig/core";
+import { bootLine, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, type TryTune, type TuneInput, wentWrong } from "@rig/core";
 import { RecipeCard, SetCards } from "../components/change";
 import { DetailSheet, useDetail } from "../components/DetailSheet";
 import { OpenButton, OpenCard } from "../components/InPlace";
