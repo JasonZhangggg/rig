@@ -1,0 +1,97 @@
+/* The graphics card's page (pages/gpu/OpenCard.tsx): the card with its cooler lifted off, a dark object on the bare page,
+   its readings beside the parts they belong to. The prefix is gc-. Sizes inside the drawing are shares of its width. */
+.gc { position: relative; width: 100%; max-width: 1040px; margin: 0 auto; }
+.gc-draw { position: relative; aspect-ratio: 970 / 446; user-select: none; }
+.gc-in { position: absolute; inset: 0; container-type: inline-size; }
+.gc-in > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.gc-over { pointer-events: none; } .gc-over [data-at] { pointer-events: auto; }
+.gc-draw [data-at] { cursor: pointer; }
+
+/* Each block has a lit top and two darker sides, lighter the higher it stands. */
+.gc .o1.t { fill: var(--obj-1); } .gc .o1:is(.f, .s) { fill: var(--obj-0); }
+.gc .o2.t { fill: var(--obj-3); } .gc .o2.f { fill: var(--obj-2); } .gc .o2.s { fill: var(--obj-1); }
+.gc .o3.t { fill: var(--obj-4); } .gc .o3.f { fill: var(--obj-3); } .gc .o3.s { fill: var(--obj-2); }
+.gc .o4.t { fill: var(--obj-5); } .gc .o4.f { fill: color-mix(in srgb, var(--obj-5) 60%, var(--obj-2)); } .gc .o4.s { fill: color-mix(in srgb, var(--obj-5) 40%, var(--obj-2)); }
+.gc .die.t { fill: #3C4654; }
+.gc-lit { fill: var(--obj-hi); pointer-events: none; }
+.gc-gold { fill: var(--gold); } .gc-pins { fill: var(--obj-0); }
+.gc-edge, .gc-trace, .gc-fins { fill: none; vector-effect: non-scaling-stroke; }
+.gc-edge { stroke: var(--obj-line); }
+.gc-trace { stroke: rgba(255, 255, 255, .13); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.gc-fins { stroke: var(--obj-3); }
+.gc-well { fill: var(--obj-0); }
+.gc-fan { position: absolute; width: 0; height: 0; pointer-events: none; }
+.gc-fan i { position: absolute; }
+.gc-fan svg { display: block; width: 100%; height: 100%; will-change: transform; }
+.gc-blade { fill: var(--obj-3); } .gc-hub { fill: var(--obj-2); stroke: var(--obj-4); } .gc-tick { fill: var(--obj-4); }
+.gc-marks { position: absolute; inset: 0; pointer-events: none; }
+.gc-marks i { position: absolute; left: 0; top: 0; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--obj-hi); will-change: transform; }
+
+/* The picked part is outlined at once, the one under the pointer more faintly. */
+.gc-sel { fill: none; stroke: var(--obj-hi); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0; pointer-events: none; }
+.gc.over-chip .gc-sel.is-chip, .gc.over-memory .gc-sel.is-memory, .gc.over-power .gc-sel.is-power, .gc.over-cooling .gc-sel.is-cooling, .gc.over-slot .gc-sel.is-slot, .gc.over-driver .gc-sel.is-driver { opacity: .55; }
+.gc.on-chip .gc-sel.is-chip, .gc.on-memory .gc-sel.is-memory, .gc.on-power .gc-sel.is-power, .gc.on-cooling .gc-sel.is-cooling, .gc.on-slot .gc-sel.is-slot, .gc.on-driver .gc-sel.is-driver { opacity: 1; }
+.gc-leads path { fill: none; stroke: var(--text-3); vector-effect: non-scaling-stroke; opacity: .55; }
+.gc-leads circle { fill: var(--ground); stroke: var(--text-3); stroke-width: 1.5; }
+.gc.on-chip .gc-leads .is-chip, .gc.on-memory .gc-leads .is-memory, .gc.on-power .gc-leads .is-power, .gc.on-cooling .gc-leads .is-cooling, .gc.on-slot .gc-leads .is-slot, .gc.on-driver .gc-leads .is-driver { --text-3: var(--hi); }
+
+/* What's said beside each part. Each is a button: the same pick as pressing the part. Their places are shares of the
+   drawing, so they keep to their lines at any width. */
+.gc-says { position: absolute; inset: 0; pointer-events: none; }
+.gc-co { position: absolute; display: grid; justify-items: start; gap: 1px; margin: -6px -10px; padding: 6px 10px; border: 0; border-radius: var(--r-btn); background: none; color: var(--text); font: 400 12px/16px var(--font); text-align: left; font-variant-numeric: tabular-nums; pointer-events: auto; cursor: pointer; transition: transform 120ms var(--ease-out); }
+.gc-co:active { transform: scale(.98); }
+.gc-co:is(.is-cooling, .is-chip, .is-driver) { left: 1%; } .gc-co:is(.is-power, .is-memory, .is-slot) { right: 1%; justify-items: end; text-align: right; }
+.gc-co.is-cooling { top: 9%; } .gc-co.is-chip { top: 53%; } .gc-co.is-driver { top: 86.5%; } .gc-co.is-power { top: 20.6%; } .gc-co.is-memory { top: 62.8%; } .gc-co.is-slot { top: 82.5%; }
+.gc-name { display: flex; align-items: center; gap: 6px; height: 20px; color: var(--text-3); font-weight: 500; }
+.gc-co:is(.is-power, .is-memory, .is-slot) .gc-name { flex-direction: row-reverse; }
+.gc-co[aria-pressed="true"] .gc-name { color: var(--hi-wash-ink); }
+.gc-co b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; white-space: nowrap; }
+.gc-co.is-big b { font: 600 condensed 60px/.95 var(--font); letter-spacing: -.03em; }
+.gc-co b small { margin-left: 3px; color: var(--text-3); font: 500 13px/1 var(--font); letter-spacing: 0; }
+.gc-co em { color: var(--text-3); font-style: normal; white-space: nowrap; }
+.gc-co em i { color: var(--text); font-style: normal; font-weight: 500; }
+.gc-co em.is-look { display: flex; align-items: center; gap: 4px; color: var(--look-text); font-weight: 500; } .gc-co em svg { width: 13px; height: 13px; }
+/* Over the name, clear of the drawing, so nothing moves when it comes and goes. */
+.gc-hold { position: absolute; bottom: calc(100% - 6px); height: 20px; padding: 0 7px; border-radius: 5px; background: var(--text); color: var(--ground); font: 600 11px/20px var(--font); white-space: nowrap; }
+.gc-hold.is-look { background: var(--look); color: var(--on-look); }
+.gc.is-still .gc-co b { color: var(--text-3); }
+@media (hover: hover) and (pointer: fine) {
+  .gc-co:hover, .gc.over-chip .gc-co.is-chip, .gc.over-memory .gc-co.is-memory, .gc.over-power .gc-co.is-power, .gc.over-cooling .gc-co.is-cooling, .gc.over-slot .gc-co.is-slot, .gc.over-driver .gc-co.is-driver { background: var(--hover); }
+}
+/* A chip with no card round it is smaller, and so is its room. */
+.gc[data-kind="chip"] .gc-draw { aspect-ratio: 970 / 380; } .gc[data-kind="chip"] .gc-in { inset: -8% 0 auto; aspect-ratio: 970 / 446; }
+
+/* Narrower: the figures stand in rows over the drawing, with no lines to them. */
+@container page (max-width: 860px) {
+  .gc { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
+  .gc-says { position: static; order: -1; display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 0 12px; }
+  .gc-says .gc-co[data-at] { position: relative; inset: auto; justify-items: start; align-content: start; text-align: left; } .gc-co:is(.is-power, .is-memory, .is-slot) .gc-name { flex-direction: row; }
+  .gc-co { order: 1; } .gc-co.is-chip { order: 0; } .gc-co.is-driver { display: none; }
+  .gc-co.is-big b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
+  .gc-co.is-chip em + em { display: none; }
+  .gc-leads { display: none; }
+  .gc-draw { width: 84%; margin: 0 auto; aspect-ratio: 700 / 436; overflow: clip; } .gc-in, .gc[data-kind="chip"] .gc-in { inset: 0 auto auto -19.3%; width: 138.6%; aspect-ratio: 970 / 446; }
+  .gc[data-kind="chip"] .gc-draw { width: 60%; }
+}
+@container page (max-width: 560px) {
+  .gc-says { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; }
+  .gc-co.is-driver { display: grid; }
+  .gc-hold { position: static; }
+  .gc-draw, .gc[data-kind="chip"] .gc-draw { width: 100%; }
+}
+@container page (max-width: 450px) { .gc-says { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- In its places ---------- */
+/* The week's heat stands over the columns, its key in a row. */
+.lv-placed .trange { padding: 0; border-radius: 0; background: none; box-shadow: none; gap: 12px; }
+.lv-placed .trange-key { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 36px; }
+.lv-placed .trange-key > div { padding: 4px 0; } .lv-placed .trange-key > div + div { border: 0; } .lv-placed .trange-key :is(dt, dd) { font-size: 13px; }
+.lv-placed .trange-history { display: none; }
+@container page (max-width: 789px) { .lv-placed .trange-key { grid-template-columns: minmax(0, 1fr); } }
+
+/* How much of the card's memory the processor reaches at once, to scale. */
+.rb-win { margin: 6px 0 10px; }
+.rb-mem { height: 28px; overflow: hidden; border-radius: 4px; background: repeating-linear-gradient(90deg, var(--obj-2) 0 calc(12.5% - 2px), var(--obj-0) calc(12.5% - 2px) 12.5%); }
+.rb-mem i { display: block; height: 100%; min-width: 3px; background: var(--obj-hi); }
+.rb-win p { display: flex; gap: 4px; margin: 4px 0 0; color: var(--text-3); font-size: 12px; line-height: 16px; } .rb-win b { color: var(--text); font-weight: 500; } .rb-win p span { margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .gc-co { transition: none; } }

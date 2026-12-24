@@ -126,13 +126,18 @@
 .batt-weeks { margin-top: 10px; }
 .batt-weeks svg { display: block; width: 100%; height: 36px; color: var(--data); }
 
-/* ---------- What something needs: right is ticked and quiet, missing stands out ---------- */
-.ps-check { display: grid; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
-.ps-check li { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 8px; padding: 4px 0; color: var(--text-2); }
-.ps-check li > svg { width: 14px; height: 14px; margin-top: 3px; color: var(--text-3); }
-.ps-check li.is-look { color: var(--text); font-weight: 500; }
-.ps-check li.is-look > svg { color: var(--look-text); }
-.ps-check p { margin: 0; color: var(--text-2); font-weight: 400; line-height: 1.45; }
+/* ---------- What something needs: what's left is numbered, what's right is ticked and quiet ---------- */
+.ps-check { display: grid; margin: 0 0 8px; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
+.ps-check li { color: var(--text-2); } .ps-check li.is-todo { color: var(--text); font-weight: 500; }
+.ps-check li > :is(div, button) { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 8px; width: 100%; min-height: 28px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.ps-check li > button { cursor: pointer; } .ps-check li > button::before { content: ""; position: absolute; inset: 0 -8px; border-radius: var(--r-sm); pointer-events: none; }
+.ps-check svg { width: 14px; height: 14px; margin: 3px 2px 0; color: var(--text-3); }
+.ps-check .ps-down { transition: transform .18s var(--ease-out); } .ps-check [aria-expanded="true"] .ps-down { transform: rotate(180deg); }
+.ps-step { width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: var(--text); color: var(--ground); font: 600 11px/18px var(--font); text-align: center; }
+.ps-check em { display: block; color: var(--look-text); font-style: normal; font-size: 12px; line-height: 16px; }
+.ps-check p { margin: 0 0 8px 26px; color: var(--text-2); font-weight: 400; line-height: 1.45; text-wrap: pretty; } .ps-check p[hidden] { display: none; }
+@media (hover: hover) and (pointer: fine) { .ps-check li > button:hover::before { background: var(--hover); } }
+@media (prefers-reduced-motion: reduce) { .ps-check .ps-down { transition: none; } }
 
 /* ---------- What it can do: yes ticked, no dashed ---------- */
 .ps-has { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(124px, 100%), 1fr)); gap: 0 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }

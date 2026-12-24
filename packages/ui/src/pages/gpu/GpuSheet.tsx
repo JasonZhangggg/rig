@@ -1,46 +1,128 @@
-// The graphics card's Specs: everything GPU-Z's first page says, in cards that each draw their one idea (layout A in
-// docs/architecture.md, Part sheets). What the driver says beyond that is a press away, by its subject.
-import { useMemo } from "react";
-import { builtIn, cardLive, chipBlocks, memoryClockNow, rebarAdvice, type Reading, type RebarAdvice, type SheetRow } from "@rig/core";
+// The graphics card's page: the card itself, opened up, with its readings beside the parts they belong to (OpenCard.tsx),
+// and under it the facts of the place that's picked. Everything GPU-Z's first page says is in a place, and what the driver
+// says beyond that is a press away at the foot.
+import { useMemo, type CSSProperties } from "react";
+import { builtIn, cardLive, chipBlocks, factOf, rebarAdvice, resolveBuild, type GpuNow, type GpuShape, type RebarAdvice, type SheetRow, type UnitFacts } from "@rig/core";
+import { lastOnly } from "../../heatWords";
 import { useApp } from "../../state";
-import { Doors, FactRows, HasList, LineEnds, LinkBars, MiniTable, PartSheet, ScaleLine, SheetCard, Stack, Stacks, StepList, useFact, useSheet, type LinkBar, type MiniCell, type RowWords, type SheetProps } from "../../components/sheet";
+import { Cols, Doors, FactRows, HasList, LineEnds, LinkBars, LiveRows, MiniTable, PartSheet, Places, ScaleLine, SheetCard, StepList, useFact, usePlace, useRowsOf, useSheet, type LinkBar, type MiniCell, type Place, type RowWords, type SheetProps, type TableRow } from "../../components/sheet";
 import { ShimmerLine } from "../../components/sheet/parts";
 import { openDetail } from "../../components/DetailSheet";
+import { TempRange, rangePart } from "../TempRange";
 import { CardModel } from "./CardPick";
+import { cardShape, type CardKind } from "./cardShape";
 import { useCard } from "./gpuStage";
-import { HEADS, RebarSheet } from "./RebarSheet";
+import { OpenCard, useDegrees, type Callout, type PlaceId } from "./OpenCard";
+import { MAY_NOT, RebarSheet, RebarWindow, STATE_WORDS, stepsLeft } from "./RebarSheet";
+import { useGpuNow } from "./useGpuNow";
 
 const count = (n: number) => n.toLocaleString("en-US");
 const whole = (n: number) => count(Math.round(n));
 const watts = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })} W`;
+const oneMore = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const PLACES: PlaceId[] = ["chip", "memory", "power", "cooling", "slot", "driver"];
 
-/** The first of the chip's sensors of a kind whose name fits, while it reads something. */
-const reads = (readings: readonly Reading[], type: Reading["type"], name: RegExp) => readings.find((r) => r.type === type && r.value != null && name.test(r.name))?.value ?? undefined;
+/** The card as Rig knows it: the PC's own from its build, another chip from what Windows calls it. */
+function useShape(unit: UnitFacts, main: boolean): GpuShape | undefined {
+  const card = useCard();
+  return useMemo(() => {
+    if (main) return card?.shape;
+    const ids = /- ([0-9A-F]{4}) ([0-9A-F]{4})$/i.exec(String(factOf(unit, "gpu.ids") ?? ""));
+    return resolveBuild({ gpu: { name: unit.name, ...(ids ? { subsysVendor: ids[1], subsysId: ids[2] } : {}) } }).gpu;
+  }, [unit, main, card]);
+}
 
 export function GpuSheet(props: SheetProps) {
   const { pc } = useApp();
-  const main = props.unit === props.units[0] || !!props.unit.main;
-  const readings = useMemo(() => (main ? (pc.readings ?? []).filter((r) => r.part === "gpu") : (pc.otherReadings ?? []).filter((r) => r.unit === props.unit.name)), [main, pc.readings, pc.otherReadings, props.unit.name]);
-  const board = pc.parts?.motherboard?.name;
-  const advice = useMemo(() => rebarAdvice(props.unit, board), [props.unit, board]);
-  const inside = builtIn(props.unit);
-  // Three to a stack, picked so they end level: a card's three are within a row or two of each other. A chip inside the
-  // processor has no power of its own to show, so what it can run fills that place.
+  const { unit, part } = props, main = unit === props.units[0] || !!unit.main;
+  const { now, rows } = useGpuNow(part, unit, main);
+  const readings = useMemo(() => rows.flatMap((r) => (r.reading && !r.under ? [r.reading] : [])), [rows]);
+  const board = pc.parts?.motherboard?.name, processor = pc.parts?.cpu?.name;
+  const advice = useMemo(() => rebarAdvice(unit, board, processor), [unit, board, processor]);
+  const inside = builtIn(unit), shape = useShape(unit, main);
+  const kind: CardKind = inside || (pc.kind === "laptop" && factOf(unit, "gpu.external") !== true) ? "chip" : "card";
+  const plugged = now.plugs.length;
+  const drawn = useMemo(() => cardShape(unit, shape, kind, plugged), [unit, shape, kind, plugged]);
+  // What the chip can't do is dashed in its place, so it isn't said again as not reported.
+  const said = useMemo(() => CAN.filter((id) => { const v = unit.facts[id]; return typeof v === "object" && v !== null && "why" in v && v.why === "unsupported"; }), [unit]);
+  const ids = useMemo(() => PLACES.filter((id) => (id === "slot" ? !inside : id === "power" ? !inside || now.watts !== undefined : id === "cooling" ? !inside || now.temp !== undefined : true)), [inside, now.watts === undefined, now.temp === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+  const place = usePlace("gpu", ids);
   return (
-    <PartSheet {...props} readings={readings} noLive={main && props.part.asleep ? "Asleep" : undefined} picture={["driver"]}>
-      <Stacks>
-        <Stack><Chip /><Ids main={main} />{!inside && <Can />}</Stack>
-        <Stack><Clocks /><Memory /><Rebar advice={advice} /></Stack>
-        <Stack><SlotLink main={main} /><Power />{inside && <Can />}<Driver /></Stack>
-      </Stacks>
-      <Doors title="Everything the driver says" />
+    <PartSheet {...props} readings={readings} noLive={main && part.asleep ? "Asleep" : undefined} picture={["driver"]} said={said}>
+      <Stage now={now} drawn={drawn} ids={ids} advice={advice} place={place} main={main} />
+      <Facts now={now} rows={rows} ids={ids} advice={advice} place={place} main={main} part={part} />
+      <Doors />
       <RebarSheet advice={advice} />
     </PartSheet>
   );
 }
 
+/** Fewer lanes than both ends have, as Windows says it: the one thing about a link that's worth a look. */
+function useSlowLink(main: boolean): string | undefined {
+  const { pc } = useApp(), l = main ? pc.board?.gpuLink : undefined;
+  return l && cardLive([], { link: l }).link?.slow ? `Runs on ${l.lanes} of ${l.maxLanes} lanes` : undefined;
+}
+
+function Stage({ now, drawn, ids, advice, place, main }: { now: GpuNow; drawn: ReturnType<typeof cardShape>; ids: readonly PlaceId[]; advice: RebarAdvice; place: ReturnType<typeof usePlace>; main: boolean }) {
+  const { pc } = useApp();
+  const degrees = useDegrees(), card = useCard(), slow = useSlowLink(main);
+  const size = useFact("gpu.memory.size"), type = useFact("gpu.memory.type").text, code = useFact("gpu.code").text, link = useFact("gpu.bus.now").text, reach = useFact("gpu.bus.reach").text, shared = useFact("gpu.memory.shared").text, screens = useFact("gpu.outputs").value;
+  const gb = (mb: number) => oneMore(mb / 1024), on = (text: string | undefined) => /x\d+/.exec(text ?? "")?.[0];
+  const runs = now.link ?? (/PCIe (\S+) (x\d+)/.exec(link ?? "")?.slice(1).reverse().join(" ") || undefined);
+  const outputs = main && card?.shape.ports?.outputs.length, used = main ? (card?.use.groups.reduce((n, g) => n + g.screens.length, 0) ?? 0) + (card?.use.screens?.length ?? 0) : 0;
+  const listed = Array.isArray(screens) ? screens.filter((s) => !/^none$/i.test(s)).length : 0;
+  const fast = Math.max(0, ...now.fans);
+  const all: Record<PlaceId, Omit<Callout, "id">> = {
+    chip: { name: "Chip", big: true, ...(now.temp !== undefined ? degrees(Math.round(now.temp)) : { value: now.says === "Asleep" ? "Asleep" : code }),
+      under: [now.spot && "hot spot", now.load !== undefined && <><i>{Math.round(now.load)}</i>% busy</>, now.mhz !== undefined && <><i>{whole(now.mhz)}</i> MHz</>].filter(Boolean) },
+    cooling: { name: drawn.kind === "chip" ? "Heat" : drawn.cooler?.fans.length || now.fans.length ? "Fans" : "Cooler",
+      ...(now.fans.length ? (fast ? { value: count(fast), unit: "rpm" } : { value: "Stopped" }) : drawn.kind === "chip" && now.temp !== undefined ? degrees(Math.round(now.temp)) : {}),
+      under: [now.duty !== undefined && fast > 0 && <><i>{Math.round(now.duty)}</i>% of full speed</>].filter(Boolean) },
+    power: { name: "Power", ...(now.watts !== undefined ? { value: oneMore(now.watts), unit: "W" } : now.limit !== undefined ? { value: whole(now.limit), unit: "W" } : {}), under: [now.limit !== undefined && (now.watts !== undefined ? `of ${whole(now.limit)} W allowed` : "allowed")].filter(Boolean) },
+    memory: { name: "Memory", ...(now.used !== undefined && size.num ? { value: gb(now.used), unit: `of ${size.text}` } : size.text ? { value: size.text } : shared ? { value: shared, unit: "from the PC" } : {}),
+      under: [[now.busy !== undefined && `${Math.round(now.busy)}% busy`, type].filter(Boolean).join(", ")].filter(Boolean) },
+    slot: { name: drawn.kind === "chip" ? "Link" : "Slot", value: runs ?? on(reach), under: [now.slot !== undefined && <><i>{oneMore(now.slot)}</i> W from the board</>].filter(Boolean),
+      ...(slow ? { warn: { text: slow } } : advice.state === "off" ? { warn: { text: "Resizable BAR off", quiet: advice.unlisted } } : {}) },
+    driver: { name: "Screens", under: [outputs ? <><i>{Math.min(used, outputs)}</i> of {outputs} outputs in use</> : used || listed ? `${used || listed} connected` : "None on it"] },
+  };
+  return <OpenCard shape={drawn} now={now} place={place} still={lastOnly(pc)} callouts={ids.map((id) => ({ id, ...all[id] }))} />;
+}
+
+const NOW: Record<Exclude<PlaceId, "driver">, string[]> = {
+  chip: ["gpu.clock.core", "gpu.clock.effective", "gpu.clock.video", "gpu.clock.shader", "gpu.clock.soc", "gpu.clock.fabric", "gpu.load.core", "gpu.load.engines", "gpu.load.video", "gpu.load.encoder", "gpu.load.decoder", "gpu.power.chip", "gpu.volt.core", "gpu.pstate", "gpu.fps"],
+  memory: ["gpu.memory.used", "gpu.memory.free", "gpu.load.memory", "gpu.memory.dedicated", "gpu.memory.shared"],
+  power: ["gpu.power.board", "gpu.power.whole", "gpu.power.plug", "gpu.power.pins", "gpu.power.src", "gpu.power.memory", "gpu.power.asic", "gpu.power.ppt", "gpu.power.soc", "gpu.power.shared", "gpu.power.rails", "gpu.power.tdp", "gpu.power.tdpBoard", "gpu.perfcap"],
+  cooling: ["gpu.temp.core", "gpu.temp.hotspot", "gpu.temp.memory", "gpu.fan.rpm", "gpu.fan.duty", "gpu.temp.vrm", "gpu.temp.blocks", "gpu.temp.liquid", "gpu.temp.intake"],
+  slot: ["gpu.link", "gpu.bus.rx", "gpu.bus.tx", "gpu.load.bus", "gpu.power.slot", "gpu.volt.slot", "gpu.replays"],
+};
+const SPEED = ["gpu.clock.memory", "gpu.clock.memoryData", "gpu.load.controller", "gpu.temp.memory", "gpu.volt.memory", "gpu.memory.read", "gpu.memory.write"];
+const VOLTS = ["gpu.volt.src", "gpu.volt.plug", "gpu.amps.plug", "gpu.volt.pins", "gpu.amps.pins", "gpu.volt.rails", "gpu.amps.rails", "gpu.volt.soc", "gpu.amps.core", "gpu.amps.soc"];
+
+function Facts({ now, rows, ids, advice, place, main, part }: { now: GpuNow; rows: readonly TableRow[]; ids: readonly PlaceId[]; advice: RebarAdvice; place: ReturnType<typeof usePlace>; main: boolean; part: SheetProps["part"] }) {
+  const { unit } = useSheet(), slow = useSlowLink(main);
+  const own = useMemo(() => rows.filter((r) => !r.under), [rows]);
+  const chip = useRowsOf(own, NOW.chip), memory = useRowsOf(own, NOW.memory), speed = useRowsOf(own, SPEED), power = useRowsOf(own, NOW.power), volts = useRowsOf(own, VOLTS), heat = useRowsOf(own, NOW.cooling), slot = useRowsOf(own, NOW.slot);
+  const heatOf = main && part.temp !== undefined && part.limit && rangePart("gpu") ? { ...part, temp: part.temp, limit: part.limit } : null;
+  const bodies: Record<PlaceId, Omit<Place, "id">> = {
+    chip: { title: "Chip", body: <Cols><Chip /><Clocks /><LiveRows title="Right now" rows={chip} /></Cols> },
+    memory: { title: "Memory", body: <Cols><Memory now={now} /><LiveRows title="Right now" rows={memory} /><LiveRows title="Speed now" rows={speed} /></Cols> },
+    power: { title: "Power", body: <Cols><Power now={now} /><LiveRows title="Right now" rows={power} /><LiveRows title="Volts and amps" rows={volts} /></Cols> },
+    cooling: { title: now.fans.length || !builtIn(unit) ? "Fans and heat" : "Heat", ...(now.hold?.place === "cooling" ? { look: "Heat holds it back" } : {}),
+      body: <Cols>{heatOf && <TempRange part={heatOf} id="gpu" />}<Heat /><LiveRows title="Right now" rows={heat} /></Cols> },
+    slot: { title: "Slot", ...(slow ? { look: slow } : advice.state === "off" && !advice.unlisted ? { look: "Resizable BAR is off" } : {}),
+      body: <Cols><SlotLink slow={slow} live={now.link} /><Rebar advice={advice} /><LiveRows title="Right now" rows={slot} /></Cols> },
+    driver: { title: "Driver and IDs", body: <Cols><Ids main={main} /><Driver /><Can /></Cols> },
+  };
+  return <Places label="Places on the card" place={place} places={ids.map((id) => ({ id, ...bodies[id] }))} />;
+}
+
+const HEAT = ["gpu.limit.temp", "gpu.limit.tempRange", "gpu.limit.tempMax", "gpu.limit.tempSlowdown", "gpu.limit.tempShutdown", "gpu.limit.tempMemory", "gpu.limit.fan"];
+function Heat() {
+  const target = useFact("gpu.limit.temp").num, range = useFact("gpu.limit.tempRange").text, noted = target !== undefined && range !== undefined;
+  return <SheetCard title="Heat limits" of={HEAT} drawn={noted ? ["gpu.limit.tempRange"] : []} words={noted ? { "gpu.limit.temp": { note: range, noteId: "gpu.limit.tempRange" } } : {}} />;
+}
+
 const COUNTS: [id: string, name: string][] = [["gpu.shaders", "Shaders"], ["gpu.tmus", "TMUs"], ["gpu.rops", "ROPs"], ["gpu.rtCores", "RT cores"], ["gpu.aiCores", "AI cores"]];
-const CHIP_WORDS: RowWords = { "gpu.code": { name: "Chip" }, "gpu.released": { name: "On sale since" } };
 
 /** The chip: its counts big, one mark for each of its blocks, then what it is. */
 function Chip() {
@@ -49,8 +131,8 @@ function Chip() {
   const rev = useFact("gpu.revision").text, fab = useFact("gpu.fab").text, units = useFact("gpu.computeUnits").text;
   const counts = COUNTS.filter(([id]) => { const r = s.rows.get(id); return r?.value !== undefined || (s.coming && r?.why === "old"); });
   const drawn = [...counts.map(([id]) => id), ...(rev ? ["gpu.revision"] : []), ...(fab ? ["gpu.fab"] : []), ...(blocks && units ? ["gpu.computeUnits"] : [])];
-  const words: RowWords = { ...CHIP_WORDS,
-    ...(rev ? { "gpu.code": { name: "Chip", note: `rev. ${rev}`, noteId: "gpu.revision" } } : {}),
+  const words: RowWords = {
+    ...(rev ? { "gpu.code": { note: `rev. ${rev}`, noteId: "gpu.revision" } } : {}),
     ...(fab ? { "gpu.process": { note: fab, noteId: "gpu.fab" } } : {}) };
   // Without the row a note would sit on, the note is a fact of its own again.
   const kept = drawn.filter((id) => !(id === "gpu.revision" && s.rows.get("gpu.code")?.value === undefined) && !(id === "gpu.fab" && s.rows.get("gpu.process")?.value === undefined));
@@ -68,12 +150,105 @@ function Chip() {
  * said: that another card has more on, not how many the bare chip holds.
  */
 function Blocks({ on, most, name, chip }: NonNullable<ReturnType<typeof chipBlocks>>) {
-  const words = on === most ? `All ${on} compute units on: no card with the ${chip} chip has more` : `${on} compute units on. The most on this chip is ${most}, on the ${name.replace(/^(GeForce|Radeon) /, "")}`;
   return (
     <>
-      <div className={`ps-cells${most > 60 ? " is-two" : ""}`} style={{ "--n": most > 60 ? Math.ceil(most / 2) : most } as React.CSSProperties} aria-hidden="true">{Array.from({ length: most }, (_, i) => <i key={i} className={i < on ? undefined : "off"} />)}</div>
-      <p className="ps-note" data-fact="gpu.computeUnits">{words}</p>
+      <div className={`ps-cells${most > 60 ? " is-two" : ""}`} style={{ "--n": most > 60 ? Math.ceil(most / 2) : most } as CSSProperties} aria-hidden="true">{Array.from({ length: most }, (_, i) => <i key={i} className={i < on ? undefined : "off"} />)}</div>
+      <p className="ps-note" data-fact="gpu.computeUnits" title={on === most ? `No card with the ${chip} chip has more` : `The ${name.replace(/^(GeForce|Radeon) /, "")} has the most on this chip`}>{on === most ? `All ${on}` : `${on} of ${most}`} compute units on</p>
     </>
+  );
+}
+
+/** What it's set to beside what it came with, as GPU-Z lays them out, then what that adds up to. */
+function Clocks() {
+  const { rows } = useSheet();
+  const cols = ([["base", "defaultBase", "Base"], ["game", undefined, "Game"], ["boost", "defaultBoost", "Boost"], ["memory", "defaultMemory", "Memory"]] as const).filter(([id]) => typeof rows.get(`gpu.clock.${id}`)?.value === "number");
+  const cell = (id: string | undefined): MiniCell | null => { const r = id === undefined ? undefined : rows.get(`gpu.clock.${id}`); return typeof r?.value === "number" ? { text: count(r.value), fact: r.id } : null; };
+  const usual = cols.some(([, was]) => was && cell(was)), over = rows.get("gpu.clock.overclock")?.text;
+  const drawn = cols.flatMap(([id, was]) => [`gpu.clock.${id}`, ...(was && cell(was) ? [`gpu.clock.${was}`] : [])]);
+  return (
+    <SheetCard title="Clocks" note="MHz" always={cols.length > 0} drawn={drawn}
+      words={{ "gpu.clock.max": { name: "Highest allowed" }, "gpu.clock.rated": { name: "Reference" }, ...(over?.startsWith("None") ? { "gpu.clock.overclock": { children: "None" } } : {}) }}
+      of={["gpu.clock.base", "gpu.clock.game", "gpu.clock.boost", "gpu.clock.memory", "gpu.clock.defaultBase", "gpu.clock.defaultBoost", "gpu.clock.defaultMemory", "gpu.clock.overclock", "gpu.clock.max", "gpu.clock.rated", "gpu.clock.shader", "gpu.pixelRate", "gpu.texelRate", "gpu.flops", "gpu.clock.states", "gpu.clock.curve"]}>
+      {cols.length > 0 && <MiniTable label="Clocks, MHz" cols={[{ name: "", width: "27%" }, ...cols.map(([, , name]) => ({ name }))]}
+        rows={[{ key: "set", cells: ["Set to", ...cols.map(([id]) => cell(id))] }, ...(usual ? [{ key: "was", cells: ["Default", ...cols.map(([, was]) => { const c = cell(was); return c && { ...c, quiet: true }; })] }] : [])]} />}
+    </SheetCard>
+  );
+}
+
+function Memory({ now }: { now: GpuNow }) {
+  const { rows } = useSheet();
+  const size = useFact("gpu.memory.size").num, maker = useFact("gpu.memory.maker").text;
+  const typed = rows.get("gpu.memory.type")?.value !== undefined;
+  return (
+    <SheetCard title="Memory" of={["memory"]} drawn={maker && typed ? ["gpu.memory.maker"] : []}
+      words={{ "gpu.memory.size": { name: "Size", ...(size !== undefined && size >= 1024 && size % 1024 === 0 ? { note: `${count(size)} MB` } : {}) }, "gpu.memory.type": { name: "Type", ...(maker ? { note: maker, noteId: "gpu.memory.maker" } : {}) }, "gpu.memory.rate": { name: "Data rate" } }}>
+      {size !== undefined && now.used !== undefined && now.used <= size && (
+        <>
+          <ScaleLine fill={now.used} max={size} text={`${whole(now.used)} of ${count(size)} MB in use`} />
+          <LineEnds><span><b>{whole(now.used)} MB</b> in use</span><span>{whole(size - now.used)} MB free</span></LineEnds>
+        </>
+      )}
+    </SheetCard>
+  );
+}
+
+function Power({ now }: { now: GpuNow }) {
+  const { rows, noLive } = useSheet();
+  const limit = useFact("gpu.limit.power").num, most = useFact("gpu.limit.powerMax").num, least = useFact("gpu.limit.powerMin").num, usual = useFact("gpu.limit.powerDefault").num;
+  const top = most ?? limit ?? usual, set = limit ?? usual;
+  const range = rows.get("gpu.limit.powerRange")?.value !== undefined && least !== undefined && most !== undefined;
+  const drawn = [...(top !== undefined && limit !== undefined ? ["gpu.limit.power"] : []), ...(range ? ["gpu.limit.powerMin", "gpu.limit.powerMax"] : [])];
+  return (
+    <SheetCard title="Limits" of={["gpu.limit.power", "gpu.limit.powerDefault", "gpu.limit.powerRange", "gpu.limit.powerMin", "gpu.limit.powerMax"]} drawn={drawn} always={top !== undefined}
+      words={{ "gpu.limit.powerRange": { name: "Can be set to", ...(range ? { note: `${watts(least!)} to ${watts(most!)}`, noteId: "gpu.limit.powerMin gpu.limit.powerMax" } : {}) }, "gpu.limit.powerDefault": { name: "Comes with" } }}>
+      {top !== undefined && set !== undefined && (
+        <>
+          <ScaleLine now={now.watts} ticks={[set]} max={top} text={`${now.watts === undefined ? "" : `${watts(now.watts)} now, on a line to `}${watts(top)}. The limit is set to ${watts(set)}.`} />
+          <LineEnds><span>{now.watts === undefined ? noLive ?? "No reading now" : <><b>{watts(now.watts)}</b> now</>}</span><span data-fact="gpu.limit.power"><b>{watts(set)}</b> limit</span></LineEnds>
+        </>
+      )}
+    </SheetCard>
+  );
+}
+
+/** GB/s each lane moves, by the PCI Express specs' own rates and coding. */
+const LANE: Record<string, number> = { "1": 0.25, "2": 0.5, "3": 0.985, "4": 1.969, "5": 3.938, "6": 7.563 };
+/** "PCIe 4.0 x16" or a sensor's "x16 1.1", as what it moves. */
+function linkOf(text: string | undefined): { gen: string; lanes: number; rate: number } | null {
+  const m = /PCIe (\d)(\.\d)? x(\d+)/.exec(text ?? ""), n = /x(\d+) (\d)(\.\d)/.exec(text ?? "");
+  const [g, dot, l] = m ? [m[1], m[2] ?? ".0", m[3]] : n ? [n[2], n[3], n[1]] : [];
+  const lane = g && LANE[g];
+  return lane ? { gen: `${g}${dot}`, lanes: Number(l), rate: lane * Number(l) } : null;
+}
+
+/** What the card can move, what its slot can, and what runs now. */
+function SlotLink({ slow, live }: { slow?: string; live?: string }) {
+  const card = linkOf(useFact("gpu.bus.card").text), slot = linkOf(useFact("gpu.bus.slot").text), read = useFact("gpu.bus.now").text, now = linkOf(live) ?? linkOf(read);
+  const bar = (name: string, l: ReturnType<typeof linkOf>, fact: string, more: Partial<LinkBar> = {}): LinkBar[] => (l ? [{ name, text: `x${l.lanes} ${l.gen}`, rate: l.rate, says: `${l.rate.toFixed(1)} GB/s`, fact, ...more }] : []);
+  const bars = [...bar("Card", card, "gpu.bus.card"), ...bar("Slot", slot, "gpu.bus.slot"), ...bar("Now", now, "gpu.bus.now", { now: true, look: !!slow })];
+  return (
+    <SheetCard title="Link" drawn={bars.map((b) => b.fact!)} note={!slow && /rest/.test(read ?? "") && now && card && now.gen !== card.gen && now.rate < (slot?.rate ?? card.rate) ? "Slower at rest" : undefined}
+      of={["gpu.bus.card", "gpu.bus.slot", "gpu.bus.now", "gpu.bus.interface", "gpu.bus.reach", "gpu.bus.location"]} words={{ "gpu.bus.reach": { name: "Fastest in this PC" }, "gpu.bus.location": { name: "Location" } }}>
+      {bars.length > 0 && <LinkBars label="Link" bars={bars} />}
+      {slow && <p className="ps-note is-look">{slow}</p>}
+    </SheetCard>
+  );
+}
+
+/** Whether the processor reaches all of the card's memory at once, and what's left to do when it doesn't. */
+function Rebar({ advice: a }: { advice: RebarAdvice }) {
+  const { coming } = useSheet();
+  const cant = a.state === "cant";
+  // Still being read isn't "can't tell".
+  if (coming && a.state === "unknown") return <SheetCard title="Resizable BAR" of={["gpu.rebar.on"]} />;
+  const left = stepsLeft(a, false);
+  return (
+    <SheetCard title="Resizable BAR" of={cant ? ["rebar"] : ["gpu.rebar.on"]} drawn={["gpu.rebar.on"]} always chip={<span className="ps-state" data-fact="gpu.rebar.on">{STATE_WORDS[a.state]}</span>}>
+      {(a.state === "on" || a.state === "off") && <RebarWindow on={a.state === "on"} />}
+      {a.unlisted && <p className="ps-sub">{MAY_NOT}</p>}
+      {left.length > 0 && a.state === "off" && <StepList label="What Resizable BAR still needs" items={left} />}
+      {!cant && a.checks.length > 0 && <button type="button" className="btn ghost sm ps-hang" aria-haspopup="dialog" onClick={() => openDetail("rebar", "steps")}>{a.state === "off" ? "See the steps" : "See what it needs"}</button>}
+    </SheetCard>
   );
 }
 
@@ -89,58 +264,22 @@ function Ids({ main }: { main: boolean }) {
   );
 }
 
-/** What it's set to against what it runs at now. */
-function Clocks() {
-  const { readings, unit, rows, noLive } = useSheet();
-  const base = useFact("gpu.clock.base"), boost = useFact("gpu.clock.boost"), game = useFact("gpu.clock.game"), memory = useFact("gpu.clock.memory");
-  const usual = ["gpu.clock.defaultBase", "gpu.clock.defaultBoost", "gpu.clock.defaultMemory"].map((id) => rows.get(id)).filter((r): r is SheetRow => typeof r?.value === "number");
-  const over = useFact("gpu.clock.overclock").text;
-  const now = reads(readings, "clock", /^gpu core$|^gpu$|graphics/i), raw = reads(readings, "clock", /^gpu memory$/i);
-  // The helper counts it GPU-Z's way under a name of its own. An older one gives only the driver's count.
-  const mem = reads(readings, "clock", /^gpu memory clock$/i) ?? (raw === undefined ? undefined : memoryClockNow(unit, raw));
-  const cell = (f: { num?: number }, fact: string): MiniCell | null => (f.num === undefined ? null : { text: count(f.num), fact });
-  const live = (v: number | undefined): MiniCell | null => (v === undefined ? (noLive ? { text: noLive, quiet: true } : null) : { text: whole(v) });
-  const nows = now !== undefined || mem !== undefined || !!noLive;
-  const cols = [{ name: "" }, ...(base.num !== undefined || memory.num !== undefined ? [{ name: "Base" }] : []), ...(game.num !== undefined ? [{ name: "Game" }] : []), ...(boost.num !== undefined ? [{ name: "Boost" }] : []), ...(nows ? [{ name: "Now", now: true }] : [])];
-  const row = (key: string, name: string, b: MiniCell | null, g: MiniCell | null, t: MiniCell | null, n: MiniCell | null) => ({
-    key, cells: [name, ...(cols.some((c) => c.name === "Base") ? [b] : []), ...(game.num !== undefined ? [g] : []), ...(boost.num !== undefined ? [t] : []), ...(nows ? [n] : [])],
-  });
-  const table = [
-    ...(base.num !== undefined || boost.num !== undefined || now !== undefined ? [row("gpu", "GPU", cell(base, "gpu.clock.base"), cell(game, "gpu.clock.game"), cell(boost, "gpu.clock.boost"), live(now))] : []),
-    ...(memory.num !== undefined || mem !== undefined ? [row("mem", "Memory", cell(memory, "gpu.clock.memory"), null, null, live(mem))] : []),
-  ];
-  const same = !!over && /^None/.test(over), defaults = usual.map((r) => count(r.value as number));
-  const list = defaults.length > 1 ? `${defaults.slice(0, -1).join(", ")} and ${defaults[defaults.length - 1]}` : defaults[0];
-  const drawn = [...(["base", "boost", "game", "memory"] as const).map((x) => `gpu.clock.${x}`), ...usual.map((r) => r.id), ...(over && usual.length ? ["gpu.clock.overclock"] : [])];
+/** The driver as GPU-Z's first page has it, and the screens on the card. The rest of what Windows says of it is behind its door, and its older versions on the Driver tab. */
+function Driver() {
+  const { pc } = useApp();
+  const { rows, coming } = useSheet();
+  const signed = useFact("gpu.driver.signature").text;
+  const ids = ["gpu.driver.version", "gpu.driver.windows", "gpu.driver.date", "gpu.driver.kind", "gpu.driver.scheduling", "gpu.sli", "gpu.outputs"];
+  const has = ids.flatMap((id) => { const r = rows.get(id); return r && (r.value !== undefined || (coming && r.why === "old")) ? [r] : []; });
+  const words: RowWords = { "gpu.driver.version": { name: "Version" }, "gpu.driver.date": { name: "Date" }, "gpu.driver.kind": { name: "Type", ...(signed ? { note: `${signed} signed`, noteId: "gpu.driver.signature" } : {}) }, "gpu.sli": { name: "SLI or CrossFire" }, "gpu.outputs": { name: "Screens" } };
+  if (!has.length) return null;
+  const os: SheetRow = { id: "pc.os", label: "Runs on", text: `${pc.os}${rows.get("gpu.rebar.os64")?.value === true ? ", 64-bit" : ""}`, value: pc.os, from: "pc" };
+  const at = has.filter((r) => r.id.startsWith("gpu.driver.")).length;
   return (
-    <SheetCard title="Clocks" note="MHz" always={table.length > 0} drawn={drawn} words={{ "gpu.clock.max": { name: "Highest allowed" }, "gpu.clock.rated": { name: "The chip maker's own" } }}
-      of={["gpu.clock.base", "gpu.clock.game", "gpu.clock.boost", "gpu.clock.memory", "gpu.clock.defaultBase", "gpu.clock.defaultBoost", "gpu.clock.defaultMemory", "gpu.clock.overclock", "gpu.clock.rated", "gpu.clock.max", "gpu.clock.shader", "gpu.pixelRate", "gpu.texelRate", "gpu.flops", "gpu.clock.states", "gpu.clock.curve"]}>
-      {table.length > 0 && <MiniTable label="Clocks, MHz" cols={cols} rows={table} />}
-      {usual.length > 0 && (
-        <p className="ps-note" data-fact={[...usual.map((r) => r.id), "gpu.clock.overclock"].join(" ")}>
-          {over && !same && <b className="ps-strong">Overclocked: {over.charAt(0) === "G" ? over : over.charAt(0).toLowerCase() + over.slice(1)}. </b>}
-          Its defaults are {list}{same && ", so it isn't overclocked"}
-        </p>
-      )}
-    </SheetCard>
-  );
-}
-
-function Memory() {
-  const { readings, rows } = useSheet();
-  const size = useFact("gpu.memory.size").num, maker = useFact("gpu.memory.maker").text;
-  const used = reads(readings, "data", /^gpu memory used$/i), usedMb = used === undefined ? undefined : used * 1024;
-  const typed = rows.get("gpu.memory.type")?.value !== undefined;
-  return (
-    <SheetCard title="Memory" of={["memory"]} drawn={maker && typed ? ["gpu.memory.maker"] : []}
-      words={{ "gpu.memory.size": { name: "Size", ...(size !== undefined && size >= 1024 && size % 1024 === 0 ? { note: `${count(size)} MB` } : {}) }, "gpu.memory.type": { name: "Type", ...(maker ? { note: maker, noteId: "gpu.memory.maker" } : {}) }, "gpu.memory.rate": { name: "Data rate" } }}>
-      {size !== undefined && usedMb !== undefined && usedMb <= size && (
-        <>
-          <ScaleLine fill={usedMb} max={size} text={`${whole(usedMb)} of ${count(size)} MB in use`} />
-          <LineEnds><span><b>{whole(usedMb)} MB</b> in use</span><span>{whole(size - usedMb)} MB free</span></LineEnds>
-        </>
-      )}
-    </SheetCard>
+    <section className="ps-card" aria-labelledby="gpu-drv-h">
+      <div className="ps-h"><h2 id="gpu-drv-h">Driver</h2></div>
+      <FactRows label="Driver" rows={[...has.slice(0, at), os, ...has.slice(at)]} words={words} />
+    </section>
   );
 }
 
@@ -152,103 +291,8 @@ function Can() {
   // "Can't" is said by the dash. Anything else that kept it from being read is in the page's Not reported list.
   const cant = all.filter((r) => r.value === undefined && r.why === "unsupported"), has = all.filter((r) => r.value !== undefined);
   return (
-    <SheetCard title="It can run" of={CAN} drawn={has.map((r) => r.id)}>
+    <SheetCard title="It can run" of={CAN} drawn={[...has, ...cant].map((r) => r.id)} always={has.length > 0}>
       <HasList label="What it can run" items={[...has, ...cant].map((r) => ({ key: r.id, has: r.value !== undefined, text: r.label, note: r.value === undefined ? undefined : r.text, fact: r.id, why: r.say ?? r.what }))} />
     </SheetCard>
-  );
-}
-
-/** GB/s each lane moves, by the PCI Express specs' own rates and coding. */
-const LANE: Record<string, number> = { "1": 0.25, "2": 0.5, "3": 0.985, "4": 1.969, "5": 3.938, "6": 7.563 };
-/** "PCIe 4.0 x16", or "PCIe 1.1 x16, resting", as what it moves. */
-function linkOf(text: string | undefined): { gen: string; lanes: number; rate: number; resting: boolean } | null {
-  const m = /PCIe (\d)(\.\d)? x(\d+)(.*)/.exec(text ?? "");
-  const lane = m && LANE[m[1]];
-  return m && lane ? { gen: `${m[1]}${m[2] ?? ".0"}`, lanes: Number(m[3]), rate: lane * Number(m[3]), resting: /rest/.test(m[4]) } : null;
-}
-
-/** What the card can move, what its slot can, and what runs now. */
-function SlotLink({ main }: { main: boolean }) {
-  const { pc } = useApp();
-  const card = linkOf(useFact("gpu.bus.card").text), slot = linkOf(useFact("gpu.bus.slot").text), now = linkOf(useFact("gpu.bus.now").text);
-  // On fewer lanes than both ends have, as Windows says it: the one thing about a link that's worth a look.
-  const slow = main && pc.board?.gpuLink ? cardLive([], { link: pc.board.gpuLink }).link : undefined;
-  const bar = (name: string, l: ReturnType<typeof linkOf>, fact: string, more: Partial<LinkBar> = {}): LinkBar[] => (l ? [{ name, text: `x${l.lanes} ${l.gen}`, rate: l.rate, says: `${l.rate.toFixed(1)} GB/s`, fact, ...more }] : []);
-  const bars = [...bar("Card", card, "gpu.bus.card"), ...bar("Slot", slot, "gpu.bus.slot"), ...bar("Now", now, "gpu.bus.now", { now: true, look: slow?.slow })];
-  return (
-    <SheetCard title="Slot link" drawn={bars.map((b) => b.fact!)}
-      of={["gpu.bus.card", "gpu.bus.slot", "gpu.bus.now", "gpu.bus.interface", "gpu.bus.reach", "gpu.bus.location"]} words={{ "gpu.bus.reach": { name: "Fastest in this PC" }, "gpu.bus.location": { name: "Location" } }}>
-      {bars.length > 0 && <LinkBars label="Slot link" bars={bars} />}
-      {slow?.slow ? <p className="ps-note is-look">{slow.says}</p> : now?.resting && <p className="ps-note">It slows at rest to save power.</p>}
-    </SheetCard>
-  );
-}
-
-const STATE_WORDS = { on: "On", off: "Off", cant: "Not for this card", unknown: "Not known" } as const;
-/** Whether the processor reaches all of the card's memory at once, and the one thing to change when it doesn't. */
-function Rebar({ advice: a }: { advice: RebarAdvice }) {
-  const { rows, unit, coming } = useSheet();
-  const on = rows.get("gpu.rebar.on"), bar1 = useFact("gpu.rebar.bar1"), size = useFact("gpu.memory.size");
-  const left = a.checks.filter((c) => c.ok === false), right = a.checks.filter((c) => c.ok).length;
-  const cant = a.state === "cant";
-  // Still being read isn't "can't tell".
-  if (coming && a.state === "unknown") return <SheetCard title="Resizable BAR" of={["gpu.rebar.on"]} />;
-  // The window only comes in powers of two, so a 12 GB card opens one of 16.
-  const reach = size.num && size.num >= 1024 && (bar1.num === undefined || bar1.num >= size.num) ? `all ${Math.round(size.num / 1024)} GB of the card's memory` : bar1.text ? `${bar1.text} of the card's memory` : "all of the card's memory";
-  // Its other facts are the steps' own, in the sheet, so the card answers for the one that matters and points there. A
-  // chip with no use for it has no steps, so what there is stands on the card.
-  return (
-    <SheetCard title="Resizable BAR" of={cant ? ["rebar"] : ["gpu.rebar.on"]} drawn={["gpu.rebar.on"]} always={on?.value !== undefined}
-      chip={<span className="ps-state" data-fact="gpu.rebar.on">{cant && builtIn(unit) ? "Not needed" : STATE_WORDS[a.state]}</span>}>
-      {a.state === "on" ? <p className="ps-sub">The processor reaches {reach} at once.</p>
-        : a.state === "off" && left.length ? (
-          <StepList label="What Resizable BAR still needs" items={[
-            { key: left[0].id, state: "todo", text: HEADS[left[0].id], more: MORE[left[0].id] },
-            ...left.slice(1).map((c) => ({ key: c.id, state: "todo" as const, text: HEADS[c.id] })),
-            ...(right ? [{ key: "right", state: "ok" as const, text: right === 1 ? "1 other step is right" : `The ${right} other steps are right` }] : []),
-          ]} />
-        ) : <p className="ps-sub">{a.next}</p>}
-      {!cant && a.checks.length > 0 && <button type="button" className="btn ghost sm ps-hang" aria-haspopup="dialog" onClick={() => openDetail("rebar", "steps")}>{a.state === "off" ? "See the steps" : "See what it needs"}</button>}
-    </SheetCard>
-  );
-}
-const MORE: Partial<Record<RebarAdvice["checks"][number]["id"], string>> = { bios: "Worth a look if your board has the setting. Many from before 2021 got it only in an update, and some never did." };
-
-function Power() {
-  const { readings, rows, noLive } = useSheet();
-  const limit = useFact("gpu.limit.power").num, most = useFact("gpu.limit.powerMax").num, least = useFact("gpu.limit.powerMin").num, usual = useFact("gpu.limit.powerDefault").num;
-  const now = reads(readings, "power", /package|board|^gpu power$|^gpu$/i);
-  const top = most ?? limit ?? usual, set = limit ?? usual;
-  const range = rows.get("gpu.limit.powerRange")?.value !== undefined && least !== undefined && most !== undefined;
-  const target = useFact("gpu.limit.temp").num, targets = useFact("gpu.limit.tempRange").text;
-  const drawn = [...(top !== undefined && limit !== undefined ? ["gpu.limit.power"] : []), ...(range ? ["gpu.limit.powerMin", "gpu.limit.powerMax"] : []), ...(target !== undefined && targets ? ["gpu.limit.tempRange"] : [])];
-  return (
-    <SheetCard title="Power and heat" of={["limits"]} drawn={drawn} always={top !== undefined}
-      words={{ "gpu.limit.powerRange": { name: "Can be set to", ...(range ? { note: `${watts(least!)} to ${watts(most!)}`, noteId: "gpu.limit.powerMin gpu.limit.powerMax" } : {}) }, "gpu.limit.powerDefault": { name: "Comes with" }, "gpu.limit.temp": { ...(targets ? { note: targets, noteId: "gpu.limit.tempRange" } : {}) } }}>
-      {top !== undefined && set !== undefined && (
-        <>
-          <ScaleLine now={now} ticks={[set]} max={top} text={`${now === undefined ? "" : `${watts(now)} now, on a line to `}${watts(top)}. The limit is set to ${watts(set)}.`} />
-          <LineEnds><span>{now === undefined ? noLive ?? "No reading now" : <><b>{watts(now)}</b> now</>}</span><span data-fact="gpu.limit.power"><b>{watts(set)}</b> limit</span></LineEnds>
-        </>
-      )}
-    </SheetCard>
-  );
-}
-
-/** The driver as GPU-Z's first page has it. The rest of what Windows says of it is behind its door, and its older versions on the Driver tab. */
-function Driver() {
-  const { pc } = useApp();
-  const { rows, coming } = useSheet();
-  const signed = useFact("gpu.driver.signature").text;
-  const ids = ["gpu.driver.version", "gpu.driver.windows", "gpu.driver.date", "gpu.driver.kind", "gpu.driver.scheduling", "gpu.sli"];
-  const has = ids.flatMap((id) => { const r = rows.get(id); return r && (r.value !== undefined || (coming && r.why === "old")) ? [r] : []; });
-  const words: RowWords = { "gpu.driver.version": { name: "Version" }, "gpu.driver.date": { name: "Date" }, "gpu.driver.kind": { name: "Type", ...(signed ? { note: `${signed} signed`, noteId: "gpu.driver.signature" } : {}) }, "gpu.sli": { name: "SLI or CrossFire" } };
-  if (!has.length) return null;
-  const os: SheetRow = { id: "pc.os", label: "Runs on", text: `${pc.os}${rows.get("gpu.rebar.os64")?.value === true ? ", 64-bit" : ""}`, value: pc.os, from: "pc" };
-  return (
-    <section className="ps-card" aria-labelledby="gpu-drv-h">
-      <div className="ps-h"><h2 id="gpu-drv-h">Driver</h2></div>
-      <FactRows label="Driver" rows={[...has.slice(0, -1), os, has[has.length - 1]]} words={words} />
-    </section>
   );
 }

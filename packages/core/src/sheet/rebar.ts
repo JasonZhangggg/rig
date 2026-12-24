@@ -11,6 +11,8 @@ export interface RebarCheck {
   ok: boolean | null;
   /** What to change when it isn't ok, in one short line, and how with what to watch for. */
   step?: string;
+  /** What goes wrong when it's done carelessly, said beside it. */
+  careful?: string;
   fix?: string;
 }
 export interface RebarAdvice {
@@ -60,12 +62,12 @@ export function rebarAdvice(unit: UnitFacts, boardName?: string, processor?: str
     { id: "hardware", label: "The card supports it", ok: hardware, step: "The card can't do it", fix: "Only a newer card can: NVIDIA's RTX 30 series and up, AMD's RX 5000 series and up, or Intel Arc." },
     { id: "os64", label: "64-bit Windows", ok: says("os64"), step: "Install 64-bit Windows", fix: "Install 64-bit Windows." },
     { id: "driver", label: "The graphics driver supports it", ok: says("driver"), step: "Update the graphics driver", fix: "Update the graphics driver." },
-    { id: "gpt", label: "Windows' drive is GPT", ok: gpt, step: "Change Windows' drive to GPT", fix: "Change Windows' drive to GPT. Back up first. The PC may not start until BIOS setup is switched to UEFI." },
+    { id: "gpt", label: "Windows' drive is GPT", ok: gpt, step: "Change Windows' drive to GPT", careful: "Back up first", fix: "Change Windows' drive to GPT. Back up first. The PC may not start until BIOS setup is switched to UEFI." },
     { id: "uefi", label: "Windows starts in UEFI mode", ok: uefi, step: "Start Windows in UEFI mode", fix: gpt === false ? "After the drive is GPT, set the boot mode to UEFI in BIOS setup." : "Set the boot mode to UEFI in BIOS setup." },
-    { id: "csm", label: "CSM is off", ok: says("csm"), step: "Turn CSM off in the BIOS", fix: csmFix },
+    { id: "csm", label: "CSM is off", ok: says("csm"), step: "Turn CSM off in the BIOS", ...(uefi === false || gpt === false ? { careful: "Only after the drive is GPT" } : {}), fix: csmFix },
     { id: "above4g", label: "Above 4G Decoding is on", ok: says("above4g"), step: "Turn on Above 4G Decoding", fix: "In BIOS setup, turn on Above 4G Decoding. Do this before Re-Size BAR, which often shows only after it." },
     { id: "bios", label: "Resizable BAR is on in BIOS setup", ok: says("bios"), step: "Turn on Re-Size BAR Support", fix: "In BIOS setup, turn on Re-Size BAR Support. It may be called Resizable BAR or Smart Access Memory." },
-  ] satisfies RebarCheck[]).map(({ step, fix, ...c }) => (c.ok === false ? { ...c, step, fix } : c));
+  ] satisfies RebarCheck[]).map(({ step, careful, fix, ...c }) => (c.ok === false ? { ...c, step, ...(careful ? { careful } : {}), fix } : c));
 
   if (on === true) return { state: "on", checks, next: "It's on. Nothing to change." };
   if (builtIn(unit)) return { state: "cant", checks: [], next: "These graphics are built into the processor and already reach all of their memory. There's nothing to turn on." };

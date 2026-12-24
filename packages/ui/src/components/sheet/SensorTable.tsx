@@ -84,27 +84,55 @@ const groupsOf = (rows: readonly TableRow[]) => {
   return [...by].sort(([, a], [, b]) => Number(!!a[0].under) - Number(!!b[0].under));
 };
 
+/** How a sensor's values are written: its figure, its unit, and its lowest, average and highest. The same in every place that shows one. */
+export function useSensorWords() {
+  const { pc } = useApp();
+  const fahrenheit = useTempUnit() === "f";
+  const traces = useTraces();
+  // A count's decimals are none, and a multiplier's are always there, whatever this moment's figure is.
+  const whole = (r: SensorRow) => { const t = traces?.get(r.reading!.id); return [r.reading!.value, t ? t.min : r.reading!.min, t ? t.max : r.reading!.max].every((v) => v == null || Number.isInteger(v)); };
+  const say = (r: SensorRow, v: number | null | undefined) => (v == null ? "–" : r.reading!.type === "temperature" && fahrenheit ? figure(v * 1.8 + 32, "temperature") : figure(v, r.reading!.type, r.reading!.part, whole(r)));
+  const unit = (r: SensorRow) => (r.reading!.type === "temperature" && fahrenheit ? "°F" : unitOf(r.reading!.type, r.reading!.part));
+  const stats = (r: SensorRow) => { const t = traces?.get(r.reading!.id); return t ? { t, lo: t.min, av: t.avg as number | null, hi: t.max } : { t: undefined, lo: r.reading!.min, av: null, hi: r.reading!.max }; };
+  return { traces, last: lastOnly(pc), say, unit, stats };
+}
+
+/** One sensor on its own: now, its lowest, average and highest, its last five minutes, and what it means. */
+export function SensorDetail({ row, onClose }: { row: SensorRow; onClose: () => void }) {
+  const { set, go } = useApp();
+  const { say, unit, stats, last } = useSensorWords();
+  const { t, lo, av, hi } = stats(row), r = row.reading!, fig = (name: string, v: ReactNode) => <div><dt>{name}</dt><dd>{v}</dd></div>;
+  return (
+    <DetailSheet title={row.label} line={r.text ?? `${say(row, r.value)} ${unit(row)} ${last ? "at the last reading" : "now"}`} onClose={onClose}
+      actions={<button type="button" className="btn" onClick={() => { set({ logsAt: { part: r.part, span: "day" } }); go("logs"); }}>See it in Logs</button>}>
+      {row.what && <p className="ps-sub">{row.what}</p>}
+      {t && (r.text !== undefined ? <Strip trace={t} id={r.id} /> : <><Spark trace={t} type={r.type} tall /><p className="ps-ends"><span>5 minutes ago</span><span>Now</span></p></>)}
+      {r.text === undefined && <dl className="ps-figs">{fig("Lowest", `${say(row, lo)} ${unit(row)}`)}{av !== null && fig("Average", `${say(row, av)} ${unit(row)}`)}{fig("Highest", `${say(row, hi)} ${unit(row)}`)}</dl>}
+      <p className="ps-note">Its own name: {r.name}</p>
+    </DetailSheet>
+  );
+}
+
+/** Learns what a words sensor's number means, for the strip of its last five minutes. */
+export function learnWords(rows: readonly SensorRow[]) {
+  for (const { reading: r } of rows) if (r?.text !== undefined && r.value != null) { if (!said.has(r.id)) said.set(r.id, new Map()); said.get(r.id)!.set(r.value, r.text); }
+}
+/** What a words sensor said at a value it had: calm, holding the part back, or heat doing so. */
+export const strain = (id: string, v: number | null): 0 | 1 | 2 => { const w = v === null ? undefined : said.get(id)?.get(v); return w === undefined || CALM.test(w) ? 0 : HEAT.test(w) ? 2 : 1; };
+
 export function SensorTable({ id, rows, hot }: {
   /** The part, for its detail and its Logs. */ id: string; rows: readonly TableRow[];
   /** Sensors that need a look now, by id. */ hot?: ReadonlySet<string>;
 }) {
-  const { pc, set, go } = useApp();
-  const fahrenheit = useTempUnit() === "f";
-  const traces = useTraces();
+  const { traces, last, say, unit, stats } = useSensorWords();
   const [q, setQ] = useKept(`sensors:${id}`, "");
   const [open, setOpen] = useDetail(`sensor-${id}`);
   const [more, setMore] = useState(false);
-  const last = lastOnly(pc);
   const live = rows.filter((r) => r.reading?.value != null), missing = rows.filter((r) => r.reading?.value == null);
-  for (const { reading: r } of live) if (r!.text !== undefined && r!.value !== null) { if (!said.has(r!.id)) said.set(r!.id, new Map()); said.get(r!.id)!.set(r!.value, r!.text); }
+  learnWords(live);
   const shown = q.trim() ? live.filter((r) => `${r.label} ${r.reading!.name} ${r.what ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())) : live;
   const groups = useMemo(() => groupsOf(shown), [shown]);
 
-  // A count's decimals are none, and a multiplier's are always there, whatever this moment's figure is.
-  const whole = (r: TableRow) => { const t = traces?.get(r.reading!.id); return [r.reading!.value, t ? t.min : r.reading!.min, t ? t.max : r.reading!.max].every((v) => v == null || Number.isInteger(v)); };
-  const say = (r: TableRow, v: number | null | undefined) => (v == null ? "–" : r.reading!.type === "temperature" && fahrenheit ? figure(v * 1.8 + 32, "temperature") : figure(v, r.reading!.type, r.reading!.part, whole(r)));
-  const unit = (r: TableRow) => (r.reading!.type === "temperature" && fahrenheit ? "°F" : unitOf(r.reading!.type, r.reading!.part));
-  const stats = (r: TableRow) => { const t = traces?.get(r.reading!.id); return t ? { t, lo: t.min, av: t.avg as number | null, hi: t.max } : { t: undefined, lo: r.reading!.min, av: null, hi: r.reading!.max }; };
   const picked = open ? live.find((r) => r.reading!.id === open) : undefined;
   const since = traces?.since;
   return (
@@ -150,18 +178,7 @@ export function SensorTable({ id, rows, hot }: {
           <dl className="ps-rows">{missing.map((r) => <div key={r.id} className="ps-row is-none" data-sensor={r.id}><dt>{r.label}{r.under && `, ${r.under}`}</dt><dd>{r.without ?? "No reading now"}</dd></div>)}</dl>
         </DetailSheet>
       )}
-      {picked && (() => {
-        const { t, lo, av, hi } = stats(picked), r = picked.reading!, fig = (name: string, v: ReactNode) => <div><dt>{name}</dt><dd>{v}</dd></div>;
-        return (
-          <DetailSheet title={picked.label} line={r.text ?? `${say(picked, r.value)} ${unit(picked)} ${last ? "at the last reading" : "now"}`} onClose={() => setOpen(null)}
-            actions={<button type="button" className="btn" onClick={() => { set({ logsAt: { part: r.part, span: "day" } }); go("logs"); }}>See it in Logs</button>}>
-            {picked.what && <p className="ps-sub">{picked.what}</p>}
-            {t && (r.text !== undefined ? <Strip trace={t} id={r.id} /> : <><Spark trace={t} type={r.type} tall /><p className="ps-ends"><span>5 minutes ago</span><span>Now</span></p></>)}
-            {r.text === undefined && <dl className="ps-figs">{fig("Lowest", `${say(picked, lo)} ${unit(picked)}`)}{av !== null && fig("Average", `${say(picked, av)} ${unit(picked)}`)}{fig("Highest", `${say(picked, hi)} ${unit(picked)}`)}</dl>}
-            <p className="ps-note">Its own name: {r.name}</p>
-          </DetailSheet>
-        );
-      })()}
+      {picked && <SensorDetail row={picked} onClose={() => setOpen(null)} />}
     </>
   );
 }

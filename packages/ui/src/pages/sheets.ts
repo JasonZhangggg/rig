@@ -32,7 +32,7 @@ export interface SheetPageDef {
 }
 
 export const sheetPages: Record<string, SheetPageDef> = {
-  gpu: { sheet: "gpu", Page: GpuSheet, turns: true, useHeadLine: useGpuLine },
+  gpu: { sheet: "gpu", Page: GpuSheet, turns: true, live: true, useHeadLine: useGpuLine },
 
   cpu: { sheet: "cpu", Page: CpuSheet },
 
