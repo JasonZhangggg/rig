@@ -372,7 +372,7 @@ public static class Inventory
     /// Screens with their names made unique, so a change can name one exactly.
     public static List<(string name, string gdi)> NamedScreens() => Named().Select(s => (s.name, s.gdi)).ToList();
 
-    static List<Native.Screen> Named()
+    internal static List<Native.Screen> Named()
     {
         var seen = new Dictionary<string, int>();
         return Native.Screens().Select(s =>
@@ -397,7 +397,7 @@ public static class Inventory
     };
 
     /// Windows' name for each graphics adapter by its device path, to say which one drives each screen.
-    static Dictionary<string, string> AdapterNames()
+    internal static Dictionary<string, string> AdapterNames()
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var v in Query("SELECT Name, PNPDeviceID FROM Win32_VideoController"))
@@ -409,7 +409,7 @@ public static class Inventory
     }
 
     /// \\?\PCI#VEN_10DE&DEV_2783&...#4&1a2b&0&0008#{guid} -> PCI\VEN_10DE&DEV_2783&...\4&1a2b&0&0008, the PNPDeviceID form.
-    static string PnpOf(string devicePath)
+    internal static string PnpOf(string devicePath)
     {
         string p = devicePath.StartsWith(@"\\?\") ? devicePath[4..] : devicePath;
         int guid = p.IndexOf("#{", StringComparison.Ordinal);

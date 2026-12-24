@@ -1,1 +1,13 @@
-[]
+[
+  {"tool": "HWiNFO", "where": "Main tree: Network", "field": "Network card", "facts": ["network.chip"]},
+  {"tool": "HWiNFO", "where": "Main tree: Network", "field": "Network vendor description", "facts": ["network.chip", "network.maker", "network.id"]},
+  {"tool": "HWiNFO", "where": "Main tree: Network", "field": "MAC Address", "facts": ["network.mac"]},
+  {"tool": "HWiNFO", "where": "Main tree: Network", "field": "Maximum link speed", "facts": ["network.speedMax"]},
+  {"tool": "HWiNFO", "where": "Main tree: Network", "field": "Network driver description, provider, version and date", "facts": ["network.driverFile", "network.driverMaker", "network.driverVersion", "network.driverDate"]},
+  {"tool": "HWiNFO", "where": "Main tree: Network", "field": "Transmit and receive buffer size", "facts": ["network.buffers", "network.mtu"]},
+  {"tool": "HWiNFO", "where": "Sensors: Network", "field": "Total DL and Total UP", "facts": ["network.received", "network.sent"]},
+  {"tool": "HWiNFO", "where": "Sensors: Network", "field": "Current DL rate and UP rate", "no": "Rig doesn't keep asking every adapter how much it's moving, as that would cost all day for a figure Task Manager gives. How much it has moved in all is shown"},
+  {"tool": "HWiNFO", "where": "Sensors: Network", "field": "Network chip temperature", "no": "Only a few 10 Gb adapters measure it, and each needs its maker's own driver to ask"},
+  {"tool": "AIDA64", "where": "Display, storage and network pages", "field": "Wi-Fi name, band, channel, signal and link rate", "facts": ["network.ssid", "network.band", "network.channel", "network.signal", "network.strength", "network.rates", "network.standard"]},
+  {"tool": "AIDA64", "where": "Display, storage and network pages", "field": "Network link speed, IP, gateway and DNS", "facts": ["network.speed", "network.ip", "network.gateway", "network.dns"]}
+]

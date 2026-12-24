@@ -1,1 +1,14 @@
-[]
+[
+  {"tool": "MSI Afterburner", "where": "Monitoring and overlay", "field": "Fan curve and temperature target", "facts": ["gpu.limit.fan", "gpu.limit.temp"]},
+  {"tool": "GPU-Z", "where": "Sensors tab (NVIDIA)", "field": "Fan Speed (%)", "readings": ["gpu.fan.duty"]},
+  {"tool": "GPU-Z", "where": "Sensors tab (NVIDIA)", "field": "Fan Speed (RPM)", "readings": ["gpu.fan.rpm"]},
+  {"tool": "GPU-Z", "where": "Sensors tab (NVIDIA)", "field": "Fan 2 and Fan 3 Speed (% and RPM, each fan)", "readings": ["gpu.fan.duty", "gpu.fan.rpm"]},
+  {"tool": "HWiNFO", "where": "Sensors: Fans and cooling", "field": "CPU fan speed", "readings": ["fans.cpu"]},
+  {"tool": "HWiNFO", "where": "Sensors: Fans and cooling", "field": "Chassis fan speeds (each header)", "readings": ["fans.case"]},
+  {"tool": "HWiNFO", "where": "Sensors: Fans and cooling", "field": "Pump and AIO pump speed", "readings": ["fans.pump"]},
+  {"tool": "HWiNFO", "where": "Sensors: Fans and cooling", "field": "Fan duty (each header)", "readings": ["fans.duty"]},
+  {"tool": "HWiNFO", "where": "Sensors: Fans and cooling", "field": "Coolant temperature", "readings": ["fans.coolant"]},
+  {"tool": "HWiNFO", "where": "Sensors: Fans and cooling", "field": "Water in, water out and flow rate", "readings": ["fans.coolant", "fans.flow"]},
+  {"tool": "HWiNFO", "where": "Sensors: Fans and cooling", "field": "Fan controller readings (Corsair, NZXT, Aquacomputer)", "readings": ["fans.case", "fans.duty", "fans.coolant", "fans.volt", "fans.amps", "fans.power"]},
+  {"tool": "HWiNFO", "where": "Sensors: GPU", "field": "GPU Fan speeds (each fan, RPM and %)", "readings": ["gpu.fan.rpm", "gpu.fan.duty"]}
+]

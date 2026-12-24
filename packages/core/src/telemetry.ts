@@ -160,12 +160,12 @@ export type DisplayConnection = "hdmi" | "displayport" | "usb-c" | "dvi" | "vga"
 export type HardwareKind = "cpu" | "gpu" | "board" | "memory" | "storage" | "battery" | "psu" | "cooler" | "network" | "other";
 /**
  * What a sensor measures, and so its unit: temperature °C, load, level and control %, fan rpm, clock MHz, power W, voltage V,
- * data GB, throughput bytes a second, current A, timing ns, energy mWh, flow liters an hour, humidity %, noise dBA,
+ * data GB, throughput bytes a second, current A, energy mWh, flow liters an hour, humidity %, noise dBA,
  * frequency Hz, factor a plain number (a ratio, a count), timespan seconds, conductivity µS/cm. state is in words
  * (Sensor.text), its value only a number that changes when the words do. Older helpers send only the first eleven.
  */
 export type SensorType = "temperature" | "load" | "fan" | "clock" | "power" | "voltage" | "data" | "level" | "control" | "throughput" | "current"
-  | "state" | "timing" | "energy" | "flow" | "humidity" | "noise" | "frequency" | "factor" | "timespan" | "conductivity";
+  | "state" | "energy" | "flow" | "humidity" | "noise" | "frequency" | "factor" | "timespan" | "conductivity";
 
 export interface Sensor {
   /** Unique within a PC, e.g. "/amdcpu/0/temperature/2". */

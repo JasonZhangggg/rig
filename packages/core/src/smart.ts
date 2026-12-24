@@ -214,3 +214,154 @@ export function withSmart(d: Disk): Disk {
 export function withDriveFacts(inv: Inventory): Inventory {
   return inv.disks.some((d) => d.smart?.length) ? { ...inv, disks: inv.disks.map(withSmart) } : inv;
 }
+
+// ----- What each counter means, in a sentence -----
+
+export interface CounterMeaning {
+  says: string;
+  /** The maker's own name for it, where the number means something else than on most drives. */
+  name?: string;
+  /** How its raw number is read. packed: other figures sit in its upper bytes, so only the lowest four are the count. */
+  raw?: "count" | "packed" | "hours" | "sectors" | "mib32";
+}
+type Meanings = Record<number, CounterMeaning>;
+
+/** The NVMe health log, the same on every NVMe drive (NVM Express Base Specification 1.4, SMART / Health Information log). */
+export const nvmeMeanings: Meanings = {
+  0x01: { says: "Any fault the drive reports. 00h is none." },
+  0x02: { says: "The drive's own main sensor." },
+  0x03: { says: "Flash kept back to replace worn parts." },
+  0x04: { says: "Under this, it warns that it may fail." },
+  0x05: { says: "How much of its rated writing is done." },
+  0x06: { says: "Reading doesn't wear a drive." },
+  0x07: { says: "Writing is what wears an SSD." },
+  0x08: { says: "Times it was asked for data." },
+  0x09: { says: "Times it was given data." },
+  0x0a: { says: "Time spent working on them." },
+  0x0b: { says: "Times it was switched on." },
+  0x0c: { says: "Hours it has been on.", raw: "hours" },
+  0x0d: { says: "Off without shutting down first." },
+  0x0e: { says: "Data it couldn't read back. Over 0 matters." },
+  0x0f: { says: "Most are harmless, like unknown commands." },
+  0x10: { name: "Minutes too warm", says: "Past the heat where it starts to slow." },
+  0x11: { name: "Minutes critically hot", says: "Past the heat where it slows down hard." },
+};
+
+/** The same on SSDs and hard drives, from the ATA drafts every maker follows. */
+const anySata: Meanings = {
+  9: { says: "Hours it has been on.", raw: "hours" },
+  12: { says: "Times it was switched on.", raw: "packed" },
+  190: { says: "Its temperature, from a second sensor on many drives." },
+  194: { says: "The drive's own main sensor." },
+  199: { says: "Data damaged on its way over the cable. If it keeps growing, change the cable.", raw: "packed" },
+};
+
+/**
+ * Hard drives. Seagate, WD, Toshiba and HGST use these numbers alike: the ones that tell a failing drive are Backblaze's
+ * (https://www.backblaze.com/blog/hard-drive-smart-stats/).
+ */
+const hardDrive: Meanings = {
+  1: { says: "How often a read needed another try. Seagate packs two figures in it, so a huge raw number is normal." },
+  2: { says: "How fast it works overall, by its own measure." },
+  3: { says: "How long the platters take to get up to speed." },
+  4: { says: "Times the platters spun up.", raw: "packed" },
+  5: { says: "Bad spots swapped for spare ones. A few that stay the same are fine, a growing count isn't.", raw: "packed" },
+  7: { says: "How often the heads missed their track. A huge raw number is normal on Seagate." },
+  8: { says: "How fast the heads find their track." },
+  10: { says: "Times it needed more than one try to spin up. Should stay 0.", raw: "packed" },
+  11: { says: "Times it had to line its heads up again.", raw: "packed" },
+  22: { says: "Helium left inside. Under its limit, the drive leaks." },
+  183: { says: "Times the link to the board dropped to a slower speed.", raw: "packed" },
+  184: { says: "Data damaged inside the drive on its way to the cable. Should stay 0.", raw: "packed" },
+  187: { says: "Reads it gave up on. Over 0 matters.", raw: "packed" },
+  188: { says: "Commands it took too long over, often from a loose cable or weak power." },
+  189: { says: "Writes made with the heads too far from the platter.", raw: "packed" },
+  191: { says: "Knocks it felt while running.", raw: "packed" },
+  192: { says: "Times the heads were parked in a hurry, as when the power went.", raw: "packed" },
+  193: { says: "Times the heads were parked. Drives are built for hundreds of thousands.", raw: "packed" },
+  195: { says: "Small read errors it fixed itself. Large numbers are normal." },
+  196: { says: "Times it tried to move a bad spot.", raw: "packed" },
+  197: { says: "Spots it couldn't read and will try again. Over 0 matters.", raw: "packed" },
+  198: { says: "Spots its own scan couldn't read. Over 0 matters.", raw: "packed" },
+  200: { says: "How often a write went wrong, by its own measure." },
+  220: { says: "How far the platters have shifted, usually from a knock." },
+  222: { says: "Hours the heads spent over the platters.", raw: "hours" },
+  223: { says: "Times the heads needed another try to load.", raw: "packed" },
+  240: { says: "Hours the heads spent over the platters.", raw: "hours" },
+  241: { says: "Everything written to it.", raw: "sectors" },
+  242: { says: "Everything read from it.", raw: "sectors" },
+  254: { says: "Times it felt itself falling.", raw: "packed" },
+};
+
+/** SSDs by maker, as only the maker says what its numbers are. */
+const ssdMeanings: Record<Maker, Meanings> = {
+  // Micron's technical note TN-FD-22, for Crucial and Micron.
+  crucial: {
+    1: { says: "How often a read needed fixing." },
+    5: { says: "Flash blocks that wore out and were swapped for spare ones.", raw: "packed" },
+    171: { says: "Times writing to the flash failed.", raw: "packed" },
+    172: { says: "Times erasing the flash failed.", raw: "packed" },
+    173: { says: "How often each block has been erased, on average.", raw: "packed" },
+    174: { says: "Off without Windows shutting it down first.", raw: "packed" },
+    180: { says: "Spare flash blocks still unused.", raw: "packed" },
+    183: { says: "Times the link to the board dropped to a slower speed.", raw: "packed" },
+    184: { says: "Data damaged inside the drive. Should stay 0.", raw: "packed" },
+    187: { says: "Reads it gave up on. Over 0 matters.", raw: "packed" },
+    196: { says: "Times it swapped out a worn block.", raw: "packed" },
+    197: { says: "Spots it will check again.", raw: "packed" },
+    198: { says: "Spots its own scan couldn't read.", raw: "packed" },
+    202: { says: "Counts down from 100. The raw number is the percent used." },
+    206: { says: "How often a write went wrong." },
+    210: { says: "Data saved by the drive's own spare copy.", raw: "packed" },
+    246: { says: "Everything the PC wrote to it.", raw: "sectors" },
+    247: { says: "Flash pages written because the PC asked.", raw: "count" },
+    248: { says: "Flash pages the drive wrote to keep itself tidy.", raw: "count" },
+  },
+  // Samsung's white paper on its SSDs' SMART attributes.
+  samsung: {
+    5: { says: "Flash blocks that went bad and were swapped for spare ones.", raw: "packed" },
+    177: { says: "Wear: it counts down from 100. The raw number is how often each block was erased.", raw: "packed" },
+    179: { says: "Spare blocks already in use.", raw: "packed" },
+    181: { says: "Times writing to the flash failed.", raw: "packed" },
+    182: { says: "Times erasing the flash failed.", raw: "packed" },
+    183: { name: "Blocks that went bad in use", says: "Flash blocks that failed while working.", raw: "packed" },
+    187: { says: "Errors it couldn't fix. Over 0 matters.", raw: "packed" },
+    195: { says: "How often reads needed fixing. 0 is best." },
+    235: { says: "Times it had to tidy up after losing power.", raw: "packed" },
+    241: { says: "Everything the PC wrote to it.", raw: "sectors" },
+    242: { says: "Everything the PC read from it.", raw: "sectors" },
+  },
+  // Intel's product specifications for its SATA SSDs.
+  intel: {
+    5: { says: "Flash blocks that went bad and were swapped for spare ones.", raw: "packed" },
+    170: { says: "Spare flash left. It counts down from 100." },
+    171: { says: "Times writing to the flash failed.", raw: "packed" },
+    172: { says: "Times erasing the flash failed.", raw: "packed" },
+    174: { says: "Off without Windows shutting it down first.", raw: "packed" },
+    183: { says: "Times the link to the board dropped to a slower speed.", raw: "packed" },
+    184: { says: "Data damaged inside the drive. Should stay 0.", raw: "packed" },
+    187: { says: "Errors it couldn't fix. Over 0 matters.", raw: "packed" },
+    192: { name: "Unexpected power losses", says: "Off without Windows shutting it down first.", raw: "packed" },
+    225: { says: "Everything the PC wrote to it.", raw: "mib32" },
+    232: { says: "Spare flash left. It counts down from 100." },
+    233: { says: "Wear: it counts down from 100." },
+    241: { says: "Everything the PC wrote to it.", raw: "mib32" },
+    242: { says: "Everything the PC read from it.", raw: "mib32" },
+    249: { says: "Everything written to the flash itself, in GB.", raw: "count" },
+  },
+};
+
+/** What a SATA drive's counter means on this drive. Undefined where the number is the maker's own and Rig has no list of it. */
+export function smartMeaning(d: Pick<Disk, "model" | "media">, id: number): CounterMeaning | undefined {
+  const maker = makerOf(d.model);
+  return (d.media === "hdd" ? hardDrive : d.media === "ssd" && maker ? ssdMeanings[maker] : {})[id]
+    ?? (d.media === "ssd" && id === LIFE_ANY_SSD ? { says: "Counts down from 100 on most SSDs." } : anySata[id]);
+}
+
+/** A counter's raw number as a figure: without what the maker keeps in its upper bytes, and data as bytes. */
+export function smartFigure(raw: number, as: CounterMeaning["raw"]): { n: number; bytes?: true; hours?: true } {
+  if (as === "sectors") return { n: raw * 512, bytes: true };
+  if (as === "mib32") return { n: raw * 32 * 1024 * 1024, bytes: true };
+  if (as === "hours") return { n: low32(raw), hours: true };
+  return { n: as === "packed" ? low32(raw) : raw };
+}

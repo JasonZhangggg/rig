@@ -67,13 +67,13 @@ export const sheetText = (sheets: readonly { name: string; sheet: Sheet }[], by:
   [by, ...sheets.flatMap(({ name, sheet }) => [name, ...sheet.groups.map((g) => [g.title, rowsText(g.rows)]).filter(([, t]) => t).map(([h, t]) => `${h}\n${t}`)])].join("\n\n");
 
 /** What a sensor reads, split from its unit so the unit keeps a place of its own. Each kind always has the same decimals, so a figure keeps its width. */
-const DIGITS: Partial<Record<SensorType, number>> = { clock: 1, temperature: 1, power: 1, voltage: 3, current: 1, data: 1, throughput: 1, timing: 2, energy: 0, flow: 1, humidity: 0, noise: 1, frequency: 1, factor: 2, conductivity: 0 };
-const UNITS: Partial<Record<SensorType, string>> = { clock: "MHz", temperature: "°C", power: "W", voltage: "V", current: "A", fan: "rpm", load: "%", control: "%", level: "%", data: "GB", throughput: "MB/s", timing: "ns", energy: "mWh", flow: "L/h", humidity: "%", noise: "dBA", frequency: "Hz", timespan: "h", conductivity: "µS/cm" };
+const DIGITS: Partial<Record<SensorType, number>> = { clock: 1, temperature: 1, power: 1, voltage: 3, current: 1, data: 1, throughput: 1, energy: 1, timespan: 1, flow: 1, humidity: 0, noise: 1, frequency: 1, factor: 2, conductivity: 0 };
+const UNITS: Partial<Record<SensorType, string>> = { clock: "MHz", temperature: "°C", power: "W", voltage: "V", current: "A", fan: "rpm", load: "%", control: "%", level: "%", data: "GB", throughput: "MB/s", energy: "Wh", flow: "L/h", humidity: "%", noise: "dBA", frequency: "Hz", timespan: "h", conductivity: "µS/cm" };
 /** A card's memory and the PC's are counted in MB, as GPU-Z does: a gigabyte hides what a game adds. A drive's data stays in GB. */
 const inMb = (type: SensorType, part?: string) => type === "data" && (part === "gpu" || part === "ram");
 export function figure(value: number, type: SensorType, part?: string): string {
   const mb = inMb(type, part), d = mb ? 0 : DIGITS[type] ?? 0;
-  const n = mb ? value * 1024 : type === "throughput" ? value / 1e6 : type === "timespan" ? value / 3600 : value;
+  const n = mb ? value * 1024 : type === "throughput" ? value / 1e6 : type === "energy" ? value / 1000 : type === "timespan" ? value / 3600 : value;
   return n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 }
 export const unitOf = (type: SensorType, part?: string) => (inMb(type, part) ? "MB" : UNITS[type] ?? "");

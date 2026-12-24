@@ -36,9 +36,10 @@ const withUnits = (change: (units: UnitFacts[]) => UnitFacts[]) => {
 const demo = () => new DemoClient({ optane: true });
 async function openPart(pc: string, part: string, client = demo()) {
   localStorage.setItem("rig.pc", `demo-${pc}`);
-  location.hash = `pc/${part}`;
+  // Windows isn't a part: its facts are a page of Windows settings.
+  location.hash = part === "windows" ? "windows/about" : `pc/${part}`;
   render(<RigApp client={client} />);
-  await waitFor(() => expect(document.querySelector(".part-page h1")).toBeTruthy());
+  await waitFor(() => expect(document.querySelector(part === "windows" ? "h1" : ".part-page h1")).toBeTruthy());
   const tab = screen.queryByRole("tab", { name: "Specs" });
   if (tab) fireEvent.click(tab);
   await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy());
@@ -51,8 +52,9 @@ function drawn(): Map<string, string> {
   const look = (at: ParentNode) => {
     for (const el of at.querySelectorAll<HTMLElement>("[data-fact]")) for (const id of el.dataset.fact!.split(" ")) seen.set(id, `${seen.get(id) ?? ""} ${el.textContent}`);
   };
-  look(document.querySelector(".part-body")!);
-  for (const b of document.querySelectorAll<HTMLElement>('.part-body button[aria-haspopup="dialog"]')) {
+  const page = document.querySelector(".part-body") ?? document.body;
+  look(page);
+  for (const b of page.querySelectorAll<HTMLElement>('button[aria-haspopup="dialog"]')) {
     act(() => { b.click(); });
     const sheet = document.querySelector(".detail");
     if (sheet) look(sheet);
@@ -61,21 +63,39 @@ function drawn(): Map<string, string> {
   return seen;
 }
 
-/** A few facts read better inside a sentence of the page's own. What that sentence has to say, by fact. */
-const SENTENCE: Record<string, RegExp> = { "gpu.clock.overclock": /isn't overclocked|Overclocked/ };
+/** Every one of these is in the text. */
+const all = (...parts: (string | RegExp)[]) => (t: string) => parts.every((p) => (typeof p === "string" ? t.includes(p) : p.test(t)));
+/** The number a value leads with, which stands with a shorter unit or in a table's own column. */
+const lead = (r: SheetRow) => /[\d.,]+/.exec(r.text ?? "")?.[0] ?? "";
+/** A link as the lane map writes it: its lanes and its generation, each beside what the slot can do. */
+const link = (t: string, r: SheetRow) => { const m = /(x\d+) PCIe (\d\.\d)/.exec(r.text!)!; return all(m[1], m[2])(t); };
+/** A counter in the drive's health record: 0 there where the fact says None. */
+const counter = (t: string, r: SheetRow) => (r.text === "None" ? /0/.test(t) : t.includes(lead(r)));
+/** The same counter as the drive keeps it, in minutes. */
+const minutes = (t: string, r: SheetRow) => [...t.matchAll(/Minutes busy([\d,]+)/g)].some((m) => Math.abs(Number(m[1].replace(/,/g, "")) / 60 - parseFloat(lead(r))) < 1);
+const sata = (t: string, r: SheetRow) => t.includes(r.text!.replace(/^SATA /, ""));
+/** A few facts read better in a picture, a table or a sentence of the page's own. What that has to say, by fact. */
+const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
+  "gpu.clock.overclock": all(/isn't overclocked|Overclocked/),
+  "motherboard.gpuLink": link, "motherboard.gpuLinkMax": link, "motherboard.chipsetLink": link,
+  "motherboard.direct": all("Straight to the processor"),
+  "ram.usable": (t, r) => t.includes(`${((r.value as number) / 1024).toFixed(1)} GB`),
+  "ssd.health": (t, r) => t.includes(/\d+%/.exec(r.text!)?.[0] ?? r.text!),
+  "ssd.linkNow": sata, "ssd.linkMax": sata, "ssd.hours": counter, "ssd.busy": minutes, "ssd.warning": counter, "ssd.hot": counter, "ssd.crit": counter,
+};
 
 /** The value as it stands on the page. A unit can be the column's or the line's instead. */
 function says(text: string, r: SheetRow): boolean {
   if (r.text === undefined) return text.trim().length > 0;
-  if (SENTENCE[r.id]) return SENTENCE[r.id].test(text);
+  if (OTHERWISE[r.id]?.(text, r)) return true;
   if (r.serial) return text.includes("Show");
   if (isTable(r.value)) return r.value.rows.every((row) => text.includes(String(row[0] ?? "")));
   if (Array.isArray(r.value) && r.value.length > 8) return r.value.every((v) => text.includes(v));
   // A yes or no can be a tick or a dash with its name.
   if (typeof r.value === "boolean") return true;
   const bare = r.text.replace(/ (MHz|MT\/s|GB\/s)$/, "");
-  const link = /^PCIe (\d\.\d) (x\d+)/.exec(r.text);
-  return text.includes(r.text) || text.includes(bare) || (!!link && text.includes(`${link[2]} ${link[1]}`));
+  const pcie = /^PCIe (\d\.\d) (x\d+)/.exec(r.text);
+  return text.includes(r.text) || text.includes(bare) || (!!pcie && text.includes(`${pcie[2]} ${pcie[1]}`));
 }
 
 const pcs = await demo().machines();
@@ -89,12 +109,17 @@ const pages = pcs.flatMap((pc) => Object.entries(sheetPages).flatMap(([part, pag
 describe("every fact of every part is on its page", { timeout: 30_000 }, () => {
   it.each(pages)("$pc: $part", async ({ pc, part, page, units }) => {
     await openPart(pc, part);
-    // One that lists its units side by side shows them all; one with a switch is looked at for each.
-    for (const u of page.turns ? units : units.slice(0, 1)) {
-      if (page.turns && units.length > 1) fireEvent.click([...document.querySelectorAll<HTMLElement>("[data-unit]")].find((b) => b.dataset.unit === u.id)!);
+    // One that lists its units side by side shows them all; one with a switch, or a list to pick from, is looked at for each.
+    const turns = page.turns || part === "ssd";
+    for (const u of turns ? units : units.slice(0, 1)) {
+      if (turns && units.length > 1) {
+        const menu = document.querySelector<HTMLSelectElement>(".ps-units-menu");
+        if (menu) fireEvent.change(menu, { target: { value: u.id } });
+        else fireEvent.click([...document.querySelectorAll<HTMLElement>("[data-unit]")].find((b) => b.dataset.unit === u.id)!);
+      }
       const seen = drawn();
-      const missing = (page.turns ? [u] : units).flatMap((x) => sheetOf(x).groups.flatMap((g) => g.rows)).filter((r) => !says(seen.get(r.id) ?? "", r));
-      expect(missing.map((r) => `${u.name}: ${r.id} "${r.text ?? r.say}" drawn as "${(seen.get(r.id) ?? "nothing").trim().slice(0, 80)}"`)).toEqual([]);
+      const missing = (turns ? [u] : units).flatMap((x) => sheetOf(x).groups.flatMap((g) => g.rows)).filter((r) => !says(seen.get(r.id) ?? "", r));
+      expect(missing.map((r) => `${u.name}: ${r.id} "${r.text ?? r.say}" drawn as "${(seen.get(r.id) ?? "nothing").trim().slice(0, 80)}"`).join("\n")).toBe("");
     }
   });
 });

@@ -341,6 +341,14 @@
           ]
         },
         {
+          "id": "ssd.address",
+          "label": "Address",
+          "from": [
+            "pc"
+          ],
+          "what": "Where its controller sits on PCI Express: bus, device and function, as Device Manager gives them."
+        },
+        {
           "id": "ssd.standard",
           "label": "Standard",
           "from": [

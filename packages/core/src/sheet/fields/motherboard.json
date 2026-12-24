@@ -29,6 +29,8 @@
       { "id": "motherboard.gpuLink", "label": "Graphics link now", "from": ["pc"], "what": "How the graphics card is connected this moment. It drops to a slower speed at the desktop to save power; the lanes should stay." },
       { "id": "motherboard.gpuLinkMax", "label": "Graphics link at most", "from": ["pc"], "what": "The most the card and its slot can both do." },
       { "id": "motherboard.slots", "label": "Slots", "as": "table", "from": ["pc"], "what": "The slots the board tells Windows about, and what's in each. Some boards leave one out or call it by another name." },
+      { "id": "motherboard.direct", "label": "Also on its own lanes", "as": "table", "from": ["pc"], "what": "Drives, network chips and others that the board doesn't list a slot for, and whose lanes they run on." },
+      { "id": "motherboard.chipsetLink", "label": "Chipset link", "from": ["pc"], "what": "Everything on the chipset shares this one link to the processor." },
       { "id": "motherboard.memSlots", "label": "Memory slots", "from": ["pc"] },
       { "id": "motherboard.memMax", "label": "Most memory", "as": "gb", "from": ["pc"], "what": "The most the board says it takes. A BIOS update can raise it, so the maker's page can say more." },
       { "id": "motherboard.memEcc", "label": "Memory error correction", "from": ["pc"], "what": "ECC memory fixes small errors by itself. Home PCs rarely have it." }

@@ -8,6 +8,8 @@ import { useKept } from "../nav";
 import { CpuSheet } from "./cpu/CpuSheet";
 import { MemorySheet } from "./memory/MemorySheet";
 import { GpuSheet } from "./gpu/GpuSheet";
+import { BoardSheet } from "./board/BoardSheet";
+import { WindowsSheet } from "./windows/WindowsSheet";
 
 export interface SheetPageDef {
   /** Its table in packages/core/src/sheet/fields. */
@@ -26,9 +28,9 @@ export const sheetPages: Record<string, SheetPageDef> = {
 
   ram: { sheet: "ram", Page: MemorySheet, what: "this memory" },
 
-  motherboard: { sheet: "motherboard", Page: PlainSheet, what: "this board" },
+  motherboard: { sheet: "motherboard", Page: BoardSheet, what: "this board" },
 
-  board: { sheet: "motherboard", Page: PlainSheet, what: "this board" },
+  board: { sheet: "motherboard", Page: BoardSheet, what: "this board" },
 
   ssd: { sheet: "ssd", Page: PlainSheet, what: "this drive" },
 
@@ -43,6 +45,8 @@ export const sheetPages: Record<string, SheetPageDef> = {
   network: { sheet: "network", Page: PlainSheet, what: "this adapter", turns: true },
 
   audio: { sheet: "audio", Page: PlainSheet, what: "this device", turns: true },
+  // Not a part of the PC: Windows settings shows it (windows/WindowsSheet.tsx).
+  windows: { sheet: "windows", Page: WindowsSheet, what: "this Windows" },
 };
 
 const has = (u: UnitFacts) => Object.keys(u.facts).length > 0;

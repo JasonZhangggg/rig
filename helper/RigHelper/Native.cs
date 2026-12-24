@@ -247,7 +247,8 @@ static partial class Native
         public uint flags;
     }
 
-    [StructLayout(LayoutKind.Sequential, Size = 64)] struct MODE_INFO { public uint infoType, id; public LUID adapter; }
+    /// A mode is a desktop (1) or a signal to a screen (2, DISPLAYCONFIG_VIDEO_SIGNAL_INFO), the one these fields are for.
+    [StructLayout(LayoutKind.Sequential, Size = 64)] struct MODE_INFO { public uint infoType, id; public LUID adapter; public ulong pixelRate; public uint hNum, hDen, vNum, vDen, activeX, activeY, totalX, totalY; }
 
     [StructLayout(LayoutKind.Sequential)] struct HEADER { public uint type, size; public LUID adapter; public uint id; }
 
@@ -273,7 +274,16 @@ static partial class Native
 
     /// One active screen: the monitor's own name, the GDI name (\\.\DISPLAY1) used to change its mode, the kind of
     /// plug Windows says it's on (DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY) and the device path of the graphics driving it.
-    public record struct Screen(string name, string gdi, uint tech, string adapter);
+    public record struct Screen(string name, string gdi, uint tech, string adapter)
+    {
+        /// The screen's own device path (\\?\DISPLAY#GSM5BBF#...), and which way it's turned (DISPLAYCONFIG_ROTATION).
+        public string device { get; init; } = "";
+        public uint rotation { get; init; }
+        /// The signal on its cable, or null when Windows doesn't say.
+        public Signal? signal { get; init; }
+    }
+    /// Pixels a second, lines and frames a second, and the whole frame with its pauses.
+    public record Signal(double PixelHz, double LineHz, double FrameHz, int Width, int Height, int TotalWidth, int TotalHeight);
 
     public static List<Screen> Screens()
     {
@@ -291,7 +301,9 @@ static partial class Native
             string name = string.IsNullOrWhiteSpace(tgt.friendlyName) ? (paths[i].tech == 0x80000000 ? "Built-in screen" : "Screen") : tgt.friendlyName;
             var ad = new ADAPTER_NAME { header = new HEADER { type = GET_ADAPTER_NAME, size = (uint)Marshal.SizeOf<ADAPTER_NAME>(), adapter = paths[i].tgtAdapter }, adapterDevicePath = "" };
             string adapter = DisplayConfigGetDeviceInfo(ref ad) == 0 ? ad.adapterDevicePath : "";
-            list.Add(new Screen(name, src.gdiName, paths[i].tech, adapter));
+            Signal? signal = paths[i].tgtModeIdx < nm && modes[paths[i].tgtModeIdx] is { infoType: 2, hDen: > 0, vDen: > 0, pixelRate: > 0 } m
+                ? new(m.pixelRate, (double)m.hNum / m.hDen, (double)m.vNum / m.vDen, (int)m.activeX, (int)m.activeY, (int)m.totalX, (int)m.totalY) : null;
+            list.Add(new Screen(name, src.gdiName, paths[i].tech, adapter) { device = tgt.devicePath ?? "", rotation = paths[i].rotation, signal = signal });
         }
         return list;
     }

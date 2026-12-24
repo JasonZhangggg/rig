@@ -11,8 +11,6 @@ import { FindBox } from "./Find";
 import { Down } from "./parts";
 
 export interface TableRow extends SensorRow {
-  /** What the sensor's own number is multiplied by to be the figure shown: a memory clock its driver counts another way. */
-  scale?: number;
   /** A heading of its own, over the kind of sensor's: "Rest of the PC". */
   under?: string;
 }
@@ -103,7 +101,7 @@ export function SensorTable({ id, rows, what, hot }: {
   const shown = q.trim() ? live.filter((r) => `${r.label} ${r.reading!.name} ${r.what ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())) : live;
   const groups = useMemo(() => groupsOf(shown), [shown]);
 
-  const say = (r: TableRow, v: number | null | undefined) => (v == null ? "–" : r.reading!.type === "temperature" && fahrenheit ? figure(v * 1.8 + 32, "temperature") : figure(v * (r.scale ?? 1), r.reading!.type, r.reading!.part));
+  const say = (r: TableRow, v: number | null | undefined) => (v == null ? "–" : r.reading!.type === "temperature" && fahrenheit ? figure(v * 1.8 + 32, "temperature") : figure(v, r.reading!.type, r.reading!.part));
   const unit = (r: TableRow) => (r.reading!.type === "temperature" && fahrenheit ? "°F" : unitOf(r.reading!.type, r.reading!.part));
   const stats = (r: TableRow) => { const t = traces?.get(r.reading!.id); return t ? { t, lo: t.min, av: t.avg as number | null, hi: t.max } : { t: undefined, lo: r.reading!.min, av: null, hi: r.reading!.max }; };
   const picked = open ? live.find((r) => r.reading!.id === open) : undefined;

@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace Rig.Helper;
 
-public static unsafe class Igcl
+public static unsafe partial class Igcl
 {
     static IntPtr lib;
     static IntPtr F(string call) => NativeLibrary.TryGetExport(lib, call, out IntPtr f) ? f : IntPtr.Zero;
@@ -33,34 +33,51 @@ public static unsafe class Igcl
         fixed (IntPtr* p = h) return ((delegate* unmanaged[Cdecl]<IntPtr, uint*, IntPtr*, int>)f)(handle, &n, p) == 0 ? h[..(int)Math.Min(n, (uint)h.Length)] : [];
     }
 
-    /// Fills what IGCL knows of the chip with this PCI device id. Why it couldn't, or null.
-    public static string? Fill(FactSheet s, uint device, string name)
+    /// Starts IGCL for this program. Why it couldn't, or null; then Stop ends it.
+    static string? Start(out IntPtr api)
     {
+        api = IntPtr.Zero;
         // Rig's sensors load the same file the same way: from System32 only.
         if (lib == IntPtr.Zero && !NativeLibrary.TryLoad("ControlLib.dll", typeof(Igcl).Assembly, DllImportSearchPath.System32, out lib)) return "Intel's driver has no control library for this chip";
-        IntPtr init = F("ctlInit"), close = F("ctlClose");
-        if (init == IntPtr.Zero || close == IntPtr.Zero) return "Intel's driver is too old for this";
+        IntPtr init = F("ctlInit");
+        if (init == IntPtr.Zero || F("ctlClose") == IntPtr.Zero) return "Intel's driver is too old for this";
         // ctl_init_args_t: the version of the library asked for (1.1) at 8, flags at 12, where 1 lets it answer about clocks and power.
         var args = New(36, 0);
         BitConverter.TryWriteBytes(args.AsSpan(8), 0x10001u);
         BitConverter.TryWriteBytes(args.AsSpan(12), 1u);
-        IntPtr api = IntPtr.Zero;
-        fixed (byte* a = args) if (((delegate* unmanaged[Cdecl]<byte*, IntPtr*, int>)init)(a, &api) != 0 || api == IntPtr.Zero) return "Intel's driver didn't answer";
+        IntPtr h = IntPtr.Zero;
+        fixed (byte* a = args) if (((delegate* unmanaged[Cdecl]<byte*, IntPtr*, int>)init)(a, &h) != 0 || h == IntPtr.Zero) return "Intel's driver didn't answer";
+        api = h;
+        return null;
+    }
+
+    static void Stop(IntPtr api) => ((delegate* unmanaged[Cdecl]<IntPtr, int>)F("ctlClose"))(api);
+
+    /// An Intel chip's ctl_device_adapter_properties_t: version 3 has the Xe cores, version 2 is enough for the rest. It writes the chip's LUID where pDeviceID points.
+    static byte[]? Properties(IntPtr chip)
+    {
+        byte* luid = stackalloc byte[8];
+        IntPtr room = (IntPtr)luid;
+        void Room(byte[] b) { BitConverter.TryWriteBytes(b.AsSpan(8), (long)room); BitConverter.TryWriteBytes(b.AsSpan(16), 8u); }
+        var p = Struct("ctlGetDeviceProperties", chip, 320, 3, Room) ?? Struct("ctlGetDeviceProperties", chip, 320, 2, Room);
+        return p != null && BitConverter.ToUInt32(p, 64) == 0x8086 ? p : null;
+    }
+
+    /// Fills what IGCL knows of the chip with this PCI device id. Why it couldn't, or null.
+    public static string? Fill(FactSheet s, uint device, string name)
+    {
+        if (Start(out IntPtr api) is string why) return why;
         try
         {
             foreach (var chip in All("ctlEnumerateDevices", api))
             {
-                byte* luid = stackalloc byte[8];
-                // ctl_device_adapter_properties_t: version 3 has the Xe cores, version 2 is enough for the rest. It writes the chip's LUID where pDeviceID points.
-                void Room(byte[] b) { BitConverter.TryWriteBytes(b.AsSpan(8), (long)(IntPtr)luid); BitConverter.TryWriteBytes(b.AsSpan(16), 8u); }
-                var p = Struct("ctlGetDeviceProperties", chip, 320, 3, Room) ?? Struct("ctlGetDeviceProperties", chip, 320, 2, Room);
-                if (p == null || BitConverter.ToUInt32(p, 64) != 0x8086 || BitConverter.ToUInt32(p, 68) != device) continue;
+                if (Properties(chip) is not byte[] p || BitConverter.ToUInt32(p, 68) != device) continue;
                 Fill(s, chip, p, name);
                 return null;
             }
             return "Intel's driver doesn't list this chip";
         }
-        finally { ((delegate* unmanaged[Cdecl]<IntPtr, int>)close)(api); }
+        finally { Stop(api); }
     }
 
     /// How many shaders the chip has, from its execution units and Xe cores. Arc and later have 128 to a Xe core; the chips

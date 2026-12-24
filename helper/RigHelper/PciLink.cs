@@ -82,6 +82,9 @@ public static class PciLink
         Controller(pnp) is { } c && System.Text.RegularExpressions.Regex.Match(c.id, @"VEN_([0-9A-F]{4})", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } m
             ? m.Groups[1].Value.ToLowerInvariant() : null;
 
+    /// Where the controller a disk hangs off sits on PCI Express, "2:0:0", as PciTree writes it.
+    public static string? PlaceOfDisk(string pnp) => Controller(pnp) is { } c ? PciTree.AddressOf(c.id) : null;
+
     /// The first PCI device above a disk, a step or two up, and its device instance id.
     static (uint node, string id)? Controller(string pnp)
     {

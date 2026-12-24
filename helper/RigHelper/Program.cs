@@ -43,7 +43,7 @@ public static class Program
             // CI's runner may have User Account Control off. The self-test stands in Windows' usual values, and checks that
             // approval refuses the turned-down ones (CommandSelfTest).
             Commands.TestOnlyUac = n => n switch { "EnableLUA" => 1, "ConsentPromptBehaviorAdmin" => 5, "PromptOnSecureDesktop" => 1, _ => null };
-            using var hw0 = new Sensors();
+            using var hw0 = new Sensors(extra: true);
             var h = new Handler(hw0);
             var all = new JsonObject();
             long weekAgo = DateTimeOffset.UtcNow.AddDays(-7).ToUnixTimeMilliseconds();
@@ -69,7 +69,7 @@ public static class Program
             problems.AddRange(StorageMode.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
             problems.AddRange(SmBios.SelfChecks());
-            foreach (var check in new[] { CpuId.SelfChecks(), CpuTopology.SelfChecks(), CpuMitigations.SelfChecks(), CpuPower.SelfChecks(), CpuFacts.SelfChecks(), PciTree.SelfChecks(), UsbTree.SelfChecks(), BoardFacts.SelfChecks(), WindowsFacts.SelfChecks() }) problems.AddRange(check);
+            foreach (var check in new[] { CpuId.SelfChecks(), CpuTopology.SelfChecks(), CpuMitigations.SelfChecks(), CpuPower.SelfChecks(), CpuFacts.SelfChecks(), PciTree.SelfChecks(), UsbTree.SelfChecks(), BoardFacts.SelfChecks(), WindowsFacts.SelfChecks(), ScreenFacts.SelfChecks(), BatteryFacts.SelfChecks(), NetFacts.SelfChecks(), SoundFacts.SelfChecks(), PsuFacts.SelfChecks(), FanFacts.SelfChecks() }) problems.AddRange(check);
             problems.AddRange(Spd.SelfChecks());
             problems.AddRange(RamFacts.SelfChecks());
             problems.AddRange(AmdMemory.SelfChecks());
@@ -119,6 +119,7 @@ public static class Program
             catch (Exception e) { all["checkup"] = new JsonObject { ["error"] = e.ToString() }; }
             try { all["minidumps"] = Minidump.OnThisPc(problems); } catch (Exception e) { all["minidumps"] = new JsonObject { ["error"] = e.ToString() }; }
             problems.AddRange(DisplayStep.SelfChecks());
+            problems.AddRange(ExtraSensors.SelfChecks());
             problems.AddRange(InputStep.SelfChecks());
             problems.AddRange(DirectxStep.SelfChecks());
             problems.AddRange(Audio.SelfChecks());
@@ -172,6 +173,8 @@ public static class Program
             var (revertChecks, revertProblems) = RevertSelfTest.Run();
             all["reverts"] = revertChecks;
             problems.AddRange(revertProblems);
+            // How long the readings LibreHardwareMonitor doesn't have take, for the record: they come with every reading, two seconds apart.
+            all["extraSensors"] = new JsonObject { ["ms"] = Math.Round(hw0.ExtraMs, 2) };
             // Each sensor's id is worked out once, not with every reading.
             var (r1, r2) = (hw0.Readings(), hw0.Readings());
             if (r1.Count == r2.Count && r1.Zip(r2).Any(x => !ReferenceEquals(x.First.Id, x.Second.Id))) problems.Add("sensor ids are built again with every reading");
@@ -247,7 +250,7 @@ public static class Program
         app.EnableRaisingEvents = true;
         app.Exited += (_, _) => cts.Cancel();
 
-        using var hw = new Sensors();
+        using var hw = new Sensors(extra: true);
         var rig = new Handler(hw, parent);
         GpuApis.AppPid = parent;
         long worked = Environment.TickCount64;

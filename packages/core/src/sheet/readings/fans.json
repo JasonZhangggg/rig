@@ -1,1 +1,13 @@
-[]
+[
+  {"id": "fans.cpu", "label": "Processor fan", "type": "fan", "match": "^CPU.*(?:Fan|Cooler)|^CPU$", "what": "The fan on the processor's cooler.", "without": "This PC reports no such fan. Boards name what's on each header only on models Rig's sensor library knows, and most laptops report none", "own": true},
+  {"id": "fans.pump", "label": "Pump", "type": "fan", "match": "Pump", "what": "A water cooler's pump. It should never read 0.", "without": "No header here is named for a pump. One plugged into a fan header reads as that fan", "own": true},
+  {"id": "fans.case", "label": "Case and other fans", "type": "fan", "match": ".", "what": "Each header with something on it. A 3-pin or 4-pin fan reads its own speed; one on a hub shows only the hub's first.", "without": "This PC reports no such fan. Boards name what's on each header only on models Rig's sensor library knows, and most laptops report none", "own": true},
+  {"id": "fans.duty", "label": "Fan control", "type": "control", "match": ".", "what": "How hard the board drives each header, as a share of full speed.", "without": "This board doesn't say how hard it drives its fans", "own": true},
+  {"id": "fans.coolant", "label": "Coolant temperature", "type": "temperature", "match": ".", "what": "From a cooler or a controller with its own sensor.", "without": "No cooler or controller here reports one that Rig can read", "own": true},
+  {"id": "fans.flow", "label": "Coolant flow", "type": "flow", "match": ".", "what": "Liters an hour, from a flow meter in a custom loop.", "without": "No flow meter here", "own": true},
+  {"id": "fans.volt", "label": "Controller voltage", "type": "voltage", "match": ".", "own": true},
+  {"id": "fans.amps", "label": "Controller current", "type": "current", "match": ".", "own": true},
+  {"id": "fans.power", "label": "Controller power", "type": "power", "match": ".", "own": true},
+  {"id": "fans.conductivity", "label": "Coolant quality", "type": "conductivity", "match": ".", "own": true},
+  {"id": "fans.noise", "label": "Noise", "type": "noise", "match": ".", "own": true}
+]

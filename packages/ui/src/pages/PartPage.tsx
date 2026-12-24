@@ -216,11 +216,11 @@ function pickTab(want: string, id: string, tabs: [string, string][]) {
 
 /** Parts the head shows a small picture of, on the tabs without the big view of it. Their head keeps the picture's
  *  height on every tab, so the tabs under it don't move as you switch. */
-const THUMB = new Set(["cpu", "gpu", "motherboard", "board", "ram"]);
+const THUMB = new Set(["cpu", "gpu", "motherboard", "board", "ram", "ssd"]);
 /** Tabs whose body starts with no heading: the panel gets one only a screen reader hears. */
 const UNTITLED = new Set(["sensors", "specs", "test", "bios", "drivers", "upgrade"]);
 /** Parts whose first tab is the part alone in 3D beside its table, and that tab. */
-const SOLO: Record<string, string> = { fans: "overview", psu: "overview", case: "overview", ssd: "drives" };
+const SOLO: Record<string, string> = { fans: "overview", psu: "overview", case: "overview" };
 
 /** A part's own page. */
 export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
@@ -513,7 +513,7 @@ function TabBody({ id, part, sheet, main, tab, ideas, ups, onTab }: { id: string
     case "sensors": return <SensorsTab id={id} part={part} sheet={sheet} main={main} />;
     case "test": return <MemoryTest />;
     case "manual": return <>{id === "ram" && !part.soldered && <ManualFacts part="memory" />}<PartManual id={id} about={part.name} /></>;
-    case "drives": return <Storage facts={<ManualFacts part="storage" />} />;
+    case "drives": return <Storage part={part} facts={<ManualFacts part="storage" />} />;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} part={part} /> : null;
     case "bios": case "drivers": {
       if (id === "gpu") return <DriverTab id={id} part={part} sheet={sheet} main={main} />;

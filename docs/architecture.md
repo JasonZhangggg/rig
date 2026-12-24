@@ -371,7 +371,7 @@ Tune (`#tune`, `packages/ui/src/pages/Tune.tsx`, rows from `tuneRows` in `packag
 
 My PC has its tabs, each at its own address so a link or Ctrl K opens the right one. The sidebar keeps My PC highlighted on all three (`homeOf` in `packages/ui/src/components/Shell.tsx`).
 
-- **Parts** (`#pc`, `packages/ui/src/pages/PCPage.tsx`): the 3D view with numbered labels and the parts list. Picking a part shows its readings, specs, manual and drivers. Its Upgrade tab links to the matching kind of part on Upgrades.
+- **Parts** (`#pc`, `packages/ui/src/pages/PCPage.tsx`): the 3D view with numbered labels and the parts list. Picking a part opens its page: every fact Rig has of it, its sensors live, its manual and driver (see Part sheets). Its Upgrade tab links to the matching kind of part on Upgrades.
 - **Upgrades** (`#upgrades`): see Upgrades below.
 - **Manuals** (`#manuals`): see Manuals.
 - **Test** (`#test`, "Test my PC"): see Test my PC below. Tune's Worth trying list and each drive's sheet on Storage (Test its speed) open it too.
@@ -396,6 +396,28 @@ My PC has its tabs, each at its own address so a link or Ctrl K opens the right 
 - **Folder sizes come from the helper's `storage` request**, which never waits on the disk. It answers from a scan kept in `%ProgramData%\Rig\storage.json` and starts a new one on a background thread at the lowest priority (Windows' background mode, so disk reads yield too) when there is none, it's over a day old, or the person presses Measure again. Each drive's walk stops after 5 minutes. Games are found from Steam, Epic, GOG and Xbox libraries; cloud-only files aren't counted. The app asks every 30 minutes, every 15 seconds while a scan runs (`readStorage` in `packages/core/src/local.ts`).
 - **Shares never add up past what's used.** Windows shares files between its folders, so counted folders can exceed the drive; then every share is scaled down. What wasn't counted (restore points, the recycle bin, folders Windows keeps locked, Game Pass games in WindowsApps) is Other.
 - **Health readings** come from `MSFT_StorageReliabilityCounter` (wear, hours, uncorrected errors), read at most once an hour. Hours and errors need admin rights; without them the map says so.
+
+## Part sheets
+
+A part's page shows every fact the tools PC builders trust show (GPU-Z, CPU-Z, HWiNFO, CrystalDiskInfo), and a fact without a value says why. Nothing goes missing without a word.
+
+**From the helper to the page.**
+
+1. `packages/core/src/sheet/fields/<part>.json` lists a part's facts in groups: the id, the name on the page, how it's written, one sentence on what it means, and where it's from (`pc` read by the helper, `list` published for the model, `sum` worked out from others). The helper embeds the same files. `deep` groups open in the side sheet; `here` keeps a serial number or a very long list on the PC.
+2. The helper's reader for the part (`helper/RigHelper/PartFacts.cs` runs them, on a background thread) answers every `pc` field of every unit (a card, a stick, a drive) with its value or a reason. The self-test fails on a gap.
+3. `cleanPartFacts` holds the answer to the table's fields and shapes. `LocalClient` reads it once after a start, again when a graphics driver changed, and twice a day, and puts it on `PC.units` (`unitsReading` while the first read runs). An upload, a report and a question to the AI go through `withoutPrivate` first.
+4. `sheetOf(unit)` gives rows with their words, filling in the published figures (`derive/`, `partData.ts`) and the ones Rig works out. The page, the website, Ctrl K and Ask all read it, so they say the same.
+5. `packages/ui/src/pages/sheets.ts` says which page draws a part's Specs tab. `PartSheet` (`packages/ui/src/components/sheet`) gives it the find box, Copy all, Save picture (`picture.ts`, a canvas, always light, no serial numbers) and the deep groups' sheet; the page puts `SheetCard`s in `Stacks`. A card names the facts it answers for (`of`) and the ones its drawing shows (`drawn`); the rest become rows, and those without a value fold into one line with their reasons. `PlainSheet` draws a part that has no page of its own. Screens, network, sound and built-in graphics aren't in the 3D PC, so they have a line under the parts list (`morePages`).
+
+**Sensors.** `readings/<part>.json` names a part's sensors and what to say when one is missing. `SensorTable` lists them with their lowest, average, highest and last five minutes, from `RigClient.traces` (`packages/core/src/sensorTrace.ts`, kept in memory since Rig opened). The website has no traces, so it shows today's lowest and highest.
+
+**Resizable BAR.** `rebarAdvice` (`packages/core/src/sheet/rebar.ts`) turns the card's facts into what's right, what's missing and what to do next. Off with only a BIOS setting left is a quiet line under the card's name and never a finding: the board may not have the setting, and the gain is small. Its sheet offers Rig's restart into BIOS setup.
+
+**Ask** gets the front groups in the PC block (`partFacts`, `factsForAsk`) and reads a deep one with `read_part_facts`. Both leave serial numbers out.
+
+**Adding a fact.** Add it to the part's `fields` file, answer it in the helper's reader (or a function in `derive/`), and add its row to `coverage/<part>.json`. It then shows on the page as a row; give it a place in the page's cards when it belongs in a drawing, marked with `data-fact`.
+
+**What holds it.** `packages/core/test/coverage.test.ts` checks every line the four tools show (`coverage/<part>.json`) against a fact, a sensor, another page or a stated reason, with a floor on how many. `packages/ui/test/part-sheets-complete.test.tsx` opens every part of every demo PC and fails when a field of its table isn't drawn on the page or in a sheet it opens, and checks an RTX 3070's page against each value of GPU-Z's first tab.
 
 ## Test my PC
 
