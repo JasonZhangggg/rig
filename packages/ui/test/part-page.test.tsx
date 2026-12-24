@@ -34,7 +34,8 @@ async function openBoard() {
   location.hash = "pc";
   render(<RigApp client={new DemoClient()} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }, { timeout: 10000 }));
-  await screen.findByRole("tab", { name: "Manual" }, { timeout: 10000 });
+  // The board in 3D is on Slots.
+  fireEvent.click(await screen.findByRole("tab", { name: "Slots" }, { timeout: 10000 }));
   return document.querySelector<HTMLElement>(".part-stage")!;
 }
 

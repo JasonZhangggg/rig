@@ -52,7 +52,7 @@ describe("Readings that stopped", () => {
     render(<RigApp client={new Paused()} />);
     await waitFor(() => expect(document.querySelector(".part-head")!.textContent).toContain(said));
     expect(document.querySelector(".part-lede")!.textContent).toMatch(/^\d+° ?C? at the last reading/);
-    fireEvent.click(screen.getByRole("tab", { name: "Heat" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
     expect((await screen.findByRole("img", { name: /^At the last reading \d+°C\. Usually / })).textContent).toMatch(/^Last reading/);
   });
 

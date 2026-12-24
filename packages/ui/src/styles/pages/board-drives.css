@@ -4,7 +4,7 @@
 .lm-h { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 0 4px; font-size: 13px; font-weight: 600; line-height: 20px; }
 .lm > section:first-child .lm-h { padding-top: 4px; }
 .lm-h span { color: var(--text-3); font-weight: 400; font-variant-numeric: tabular-nums; text-align: right; }
-.lm-lanes { margin: 0; padding: 0; border-left: 2px solid var(--line-strong); list-style: none; }
+.lm-lanes { margin: 0; padding: 0; border-left: 1px solid var(--line-strong); list-style: none; }
 .lm-lane { display: grid; grid-template-columns: 74px minmax(0, 1fr) 132px 118px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0 4px 16px; font-size: 13px; line-height: 18px; }
 .lm-lane + .lm-lane { box-shadow: 0 -1px 0 var(--hair); }
 .lm-lane.is-free { min-height: 36px; }
@@ -109,7 +109,7 @@
   /* Room comes before the picked drive's figures only while a drive is filling up. */
   .dv { grid-template: "pick" "one" "room" "rest" / minmax(0, 1fr); }
   .dv:has(> .dv-room.is-full) { grid-template: "pick" "room" "one" "rest" / minmax(0, 1fr); }
-  .dvl-drives { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .dvl-drives { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
   .dv > .dv-rest { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
 @container page (max-width: 560px) {

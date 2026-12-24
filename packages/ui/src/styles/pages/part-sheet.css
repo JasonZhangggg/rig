@@ -5,7 +5,7 @@
 .ps-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .ps-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .ps-grid.is-even { align-items: stretch; }
-.ps-grid > .s4 { grid-column: span 4; } .ps-grid > .s6 { grid-column: span 6; } .ps-grid > .s8 { grid-column: span 8; } .ps-grid > .s12 { grid-column: 1 / -1; }
+.ps-grid > .s4 { grid-column: span 4; } .ps-grid > .s8 { grid-column: span 8; }
 .ps-card { min-width: 0; margin: 0; padding: 14px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); --surface-2: var(--card-well); }
 .ps-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 20px; margin: 0 0 6px; }
 .ps-h :is(h2, h3) { margin: 0; font: var(--t-title); font-weight: 600; line-height: 20px; }
@@ -138,7 +138,7 @@
 .ps-check p { margin: 0; color: var(--text-2); font-weight: 400; line-height: 1.45; }
 
 /* ---------- What it can do: yes ticked, no dashed ---------- */
-.ps-has { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 0 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
+.ps-has { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(124px, 100%), 1fr)); gap: 0 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
 .ps-has li { display: flex; align-items: flex-start; gap: 6px; padding: 4px 0; }
 .ps-has svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--text-2); }
 .ps-has li.no, .ps-has li.no svg { color: var(--text-3); }
@@ -182,7 +182,7 @@
 @container page (max-width: 789px) {
   .ps-stacks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ps-stacks > .ps-stack:nth-child(3) { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .ps-grid > :is(.s4, .s6, .s8) { grid-column: 1 / -1; }
+  .ps-grid > :is(.s4, .s8) { grid-column: 1 / -1; }
 }
 @container page (max-width: 560px) {
   .ps-stacks, .ps-stacks > .ps-stack:nth-child(3), .ps-cols2, .ps-doors { grid-template-columns: minmax(0, 1fr); }

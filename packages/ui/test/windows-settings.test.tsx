@@ -61,7 +61,7 @@ describe("Windows settings", () => {
     fast();
     await show(new DemoClient(), "demo-atlas", "windows");
     const tiles = within(screen.getByRole("list", { name: "Every setting" })).getAllByRole("button");
-    expect(tiles.map((t) => t.querySelector("b")!.textContent)).toEqual(["Privacy and ads", "Start and taskbar", "File Explorer", "How Windows looks", "Mouse and keyboard", "System", "Sleep and power", "Network", "Performance", "Browsers", "Windows Update", "Apps that come with Windows"]);
+    expect(tiles.map((t) => t.querySelector("b")!.textContent)).toEqual(["Privacy and ads", "Start and taskbar", "File Explorer", "How Windows looks", "Mouse and keyboard", "System", "Sleep and power", "Network", "Performance", "Browsers", "Windows Update", "Apps that come with Windows", "About this Windows"]);
     expect(tiles[2].textContent).toContain("6 settings");
     expect(screen.queryByText("File extensions")).toBeNull();
     fireEvent.click(tiles[2]);
