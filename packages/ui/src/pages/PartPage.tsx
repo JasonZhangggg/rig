@@ -4,7 +4,7 @@
 // view stays where it says more than a small picture does: the board's slots and cables, the graphics card's ports.
 // Storage has a page of its own (drives/Storage.tsx).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { cleanGain, askAboutDriver, chipDriverLine, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, type UnitFacts, rebarAdvice, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
+import { builtIn, cleanGain, askAboutDriver, chipDriverLine, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, type UnitFacts, rebarAdvice, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
 import { StageSlot, StageTools, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
@@ -485,7 +485,7 @@ function SensorsTab({ id, part, sheet, main }: { id: string; part: Part; sheet: 
   const hot = useMemo(() => new Set(part.warn && main ? rows.flatMap((r) => (r.reading?.type === "temperature" && Math.round(r.reading.value ?? 0) === part.temp ? [r.reading.id] : [])) : []), [rows, part.warn, part.temp, main]);
   return (
     <>
-      <SensorTable id={id} rows={rows} what={sheet.def?.what ?? "this part"} hot={hot} />
+      <SensorTable id={id} rows={rows} what={id === "gpu" && sheet.unit && builtIn(sheet.unit) ? "this chip" : sheet.def?.what ?? "this part"} hot={hot} />
       {main && part.temp !== undefined && part.limit && rangePart(id) && <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} />}
     </>
   );
