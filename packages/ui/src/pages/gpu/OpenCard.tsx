@@ -30,7 +30,6 @@ export function OpenCard({ shape, now, callouts, place, still }: {
   const tip = useTip();
   const has = useMemo(() => new Set(callouts.map((c) => c.id)), [callouts]);
   const at = (e: PointerEvent) => (e.target instanceof Element ? (e.target.closest<HTMLElement>("[data-at]")?.dataset.at as PlaceId | undefined) : undefined) ?? null;
-  const cls = `${place.at !== "all" && has.has(place.at as PlaceId) ? ` on-${place.at}` : ""}${over ? ` over-${over}` : ""}`;
   const point = (e: PointerEvent) => {
     if (e.pointerType === "touch") return;
     const id = at(e);
@@ -39,11 +38,11 @@ export function OpenCard({ shape, now, callouts, place, still }: {
     if (part && id) { if (id !== over) tip.show(part, TIPS[id]); } else tip.hide();
   };
   return (
-    <div ref={box} className={`gc${still ? " is-still" : ""}${cls}`} data-kind={shape.kind} onPointerOver={point} onPointerLeave={() => { setOver(null); tip.hide(); }}
+    <div ref={box} className={`gc${still ? " is-still" : ""}`} data-kind={shape.kind} data-on={place.at} data-over={over ?? undefined} onPointerOver={point} onPointerLeave={() => { setOver(null); tip.hide(); }}
       onClick={(e) => { const id = at(e as unknown as PointerEvent); if (id && has.has(id)) place.pick(id); }}>
       <div className="gc-draw" aria-hidden="true">
         <div className="gc-in">
-          <Board shape={shape} load={now.load} />
+          <Board shape={shape} load={still ? undefined : now.load} />
           {!still && <Flow shape={shape} loops={loops} plug={flowPlug(now)} slot={now.slot} />}
           {shape.cooler && <Cooler shape={shape} />}
           {shape.cooler?.fans.map((f, i) => <Rotor key={i} fan={f} shape={shape} loops={loops} rpm={still ? 0 : (now.fans[i] ?? now.fans[0] ?? 0) * (i ? 1 : 1.006)} />)}
@@ -53,7 +52,7 @@ export function OpenCard({ shape, now, callouts, place, still }: {
       <div className="gc-says">
         {callouts.map((c) => (
           <button key={c.id} type="button" className={`gc-co is-${c.id}${c.big ? " is-big" : ""}`} data-at={c.id} aria-pressed={place.at === c.id}>
-            <span className="gc-name">{c.name}{now.hold?.place === c.id && <i className={`gc-hold${now.hold.look ? " is-look" : ""}`}>Holds it back</i>}</span>
+            <span className="gc-name">{c.name}{!still && now.hold?.place === c.id && <i className={`gc-hold${now.hold.look ? " is-look" : ""}`}>Holds it back</i>}</span>
             {c.value !== undefined && <b>{c.value}{c.unit && <small>{c.unit}</small>}</b>}
             {c.under?.map((u, i) => <em key={i}>{u}</em>)}
             {c.warn && <em className={c.warn.quiet ? undefined : "is-look"}>{!c.warn.quiet && <LookMark />}{c.warn.text}</em>}

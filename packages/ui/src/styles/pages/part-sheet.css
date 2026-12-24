@@ -73,7 +73,6 @@
 .ps-cells i { height: 8px; border-radius: 1px; background: var(--data); }
 .ps-cells.is-two i { height: 6px; }
 .ps-cells i.off { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
-.ps-strong { color: var(--text); font-weight: 500; }
 .ps-note.is-look { color: var(--look-text); }
 .ps-state { color: var(--text); font-size: 13px; line-height: 20px; font-weight: 500; }
 .ps-hang { margin-left: calc(-1 * var(--hang)); }
@@ -121,7 +120,6 @@
 .ps-link.ps-cover li { grid-template-columns: 72px minmax(0, 1fr) 44px; }
 .ps-cover b { text-align: right; }
 [data-device="screen"] .ps-link:not(.ps-cover) li { grid-template-columns: 48px minmax(0, 1fr) 44px 62px; }
-.dvp-next { margin: 0; }
 /* A battery's weeks: what a full charge held, oldest at the left. */
 .batt-weeks { margin-top: 10px; }
 .batt-weeks svg { display: block; width: 100%; height: 36px; color: var(--data); }
@@ -197,7 +195,7 @@
 @media (min-width: 761px) {
   @container page (min-width: 561px) and (max-width: 789px) {
     .ps-stack:nth-child(3) > .ps-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
-    .ps-stack:nth-child(3) > .ps-card:last-child:nth-child(odd) > .ps-rows:not(.ps-none) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+    .ps-stack:nth-child(3) > .ps-card:last-child:nth-child(odd) > .ps-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
     .ps-stack:nth-child(3) > .ps-card:last-child:nth-child(odd) > .ps-rows > .ps-row:nth-child(2) { box-shadow: none; }
   }
 }
@@ -236,7 +234,7 @@
 .ps-st-row { max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
 .ps-st-row::after { content: ""; position: absolute; inset: 0; }
 .ps-st-nar { display: none; }
-.ps-st-foot { padding: 4px 20px 8px; } .ps-st-none { padding: 16px 20px; margin: 0; }
+.ps-st-none { padding: 16px 20px; margin: 0; }
 .ps-spark { display: block; width: 100%; height: 20px; }
 .ps-spark.is-tall { height: 120px; margin: 8px 0 0; }
 .ps-spark path { fill: none; stroke: var(--data-quiet); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
@@ -256,6 +254,5 @@
   .ps-st :is(th, td):first-child { padding-left: 16px; } .ps-st td.v { padding-right: 16px; }
   .ps-st td.v.is-words { max-width: 55cqw; white-space: normal; text-align: right; }
   .ps-st-nar { display: block; overflow: hidden; color: var(--text-3); font-size: 12px; line-height: 16px; text-overflow: ellipsis; }
-  .ps-st-foot { padding-inline: 16px; }
   .ps-bar-note { display: none; }
 }
