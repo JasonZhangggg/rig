@@ -27,7 +27,7 @@ export function DriveBody({ shape, fill, tight, empty }: { shape: DriveShape; /*
     return () => a.cancel();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <svg className={`db${tight ? " is-tight" : ""}${empty ? " is-empty" : ""}`} viewBox={`-1 -1 ${b.w + 2} 242`} style={{ aspectRatio: `${b.w + 2} / 242` }} aria-hidden="true">
+    <svg className={`db${tight ? " is-tight" : ""}${empty ? " is-empty" : ""}`} viewBox={`-1 -1 ${b.w + 2} 242`} preserveAspectRatio="xMidYMax meet" style={{ aspectRatio: `${b.w + 2} / 242` }} aria-hidden="true">
       <defs><clipPath id={id}><path d={b.path} /></clipPath></defs>
       <path className="db-body" d={b.path} />
       {fill !== undefined && <g clipPath={`url(#${id})`}><rect ref={level} className="db-fill" x={0} y={b.top} width={b.w} height={tall} style={{ transform: at }} /></g>}

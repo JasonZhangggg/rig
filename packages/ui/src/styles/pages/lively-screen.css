@@ -4,7 +4,7 @@
 .glance { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; margin: 0; }
 .glance dt { color: var(--text-3); font: 500 12px/17px var(--font); }
 .glance dd { margin: 0; white-space: nowrap; } .glance b { font: 600 semi-condensed 24px/29px var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.glance small { color: var(--text-3); font: 500 14px/1 var(--font); }
+.glance small { margin-left: 3px; color: var(--text-3); font: 500 14px/1 var(--font); }
 .glance .is-look b, .glance .is-look small { color: var(--look-text); }
 
 /* ---------- The screen ---------- */

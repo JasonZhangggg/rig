@@ -43,7 +43,7 @@ export function MotionFace({ rates, now }: { /** The rates to set side by side, 
           <i ref={(e) => { rows.current[i] = e; }} style={{ transform: `translateX(${Math.round(px * 0.36)}px)` }}>
             <svg viewBox="0 0 132 44" aria-hidden="true"><path d="M6 6h3v32H6zM14 6h3v32h-3zM22 6h3v32h-3zM30 6h3v32h-3zM44 8h50l22 14-22 14H44zM122 6h3v32h-3z" fill="currentColor" /></svg>
           </i>
-          <p><b>{r} Hz</b> {r === now ? "now" : i === 0 && r > now ? "it can do this" : ""}<span>{Math.round(SPEED / r)} px a step{drawn && r > drawn * 1.03 ? `, shown at ${drawn} here` : ""}</span></p>
+          <p><b>{r} Hz</b> {r === now ? "now" : i === 0 && r > now ? "at its best" : ""}<span>{Math.round(SPEED / r)} px a step{drawn && r > drawn * 1.03 ? `, shown at ${drawn} here` : ""}</span></p>
         </div>
       ))}
       {!still && <button type="button" className="face-btn" onClick={() => setPaused(!paused)}>{paused ? "Play" : "Pause"}</button>}

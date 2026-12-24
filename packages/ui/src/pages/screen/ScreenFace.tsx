@@ -47,7 +47,7 @@ export function ScreenFace({ unit, laptop }: { unit: UnitFacts; laptop: boolean 
   };
   return (
     <section className="mon" aria-label="Try the screen">
-      <div className="mon-bar"><div className="seg" role="group" aria-label="What to show on it">{faces.map(([f, name]) => <button key={f} type="button" aria-pressed={f === id} onClick={() => setPicked(f)}>{name}</button>)}</div><p>{hint}</p></div>
+      <div className="mon-bar"><div className="seg" role="group" aria-label="What to show on it">{faces.map(([f, name]) => <button key={f} type="button" aria-pressed={f === id} onClick={() => setPicked(f)}>{name}</button>)}</div>{(id !== "rate" || band) && <p>{hint}</p>}</div>
       <div className={`mon-set${laptop ? " is-laptop" : ""}`}>
         <div ref={box} className="mon-face"><div key={id} className={`mon-in is-${id}`}>{body()}</div>{big && !away && <FullScreen box={box} />}</div>
         <div className="mon-foot" />

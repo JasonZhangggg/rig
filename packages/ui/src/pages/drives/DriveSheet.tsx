@@ -17,7 +17,7 @@ import { optaneState } from "./Optane";
 import { SpaceBar } from "./SpaceBar";
 import { StateWord, type State } from "./lines";
 import { stateOf } from "./driveState";
-import { lettersOf, totalOf, usedOf } from "./StorageMap";
+import { briefName, lettersOf, totalOf, usedOf } from "./StorageMap";
 import type { SheetWork } from "./StaySheet";
 
 const Part = ({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) => (
@@ -73,14 +73,12 @@ function Measured({ d }: { d: DriveMap }) {
   return measure && !d.scanning ? <button type="button" className="drv-act" onClick={() => void measure()}><b>Measure again</b><span className="st-state">{said}</span></button> : <span className="drv-act" aria-live="polite"><span className="st-state">{said}</span></span>;
 }
 
-const NO_LINE: Record<Exclude<NoDriveLife["kind"], "none">, (l: NoDriveLife) => string> = {
-  disk: () => "Writing doesn't wear a hard disk",
+const NO_LINE: Record<Exclude<NoDriveLife["kind"], "none" | "disk">, (l: NoDriveLife) => string> = {
   new: () => "Too new to say",
   fresh: (l) => `Under ${Math.max(2, Math.ceil(l.used ?? 0))}% used`,
   pace: (l) => (l.used === undefined ? "Not known yet" : `${Math.round(l.used)}% used`),
 };
-const UNDER: Record<Exclude<NoDriveLife["kind"], "none">, (l: NoDriveLife) => string | null> = {
-  disk: () => "Bad sectors are the sign to watch.",
+const UNDER: Record<Exclude<NoDriveLife["kind"], "none" | "disk">, (l: NoDriveLife) => string | null> = {
   new: () => "Rig follows its writes from 30 days of use.",
   fresh: (l) => (l.wroteTb !== undefined && l.ratedTb ? `${factWords(l.wroteTb * 1e12, "bytes")} of ${factWords(l.ratedTb * 1e12, "bytes")} rated writes` : null),
   pace: () => "Rig needs two weeks of readings for a pace.",
@@ -102,7 +100,7 @@ export function HowLong({ drives, picked, onPick }: { drives: readonly { id: str
   if (!life || life.kind === "none") return null;
   return (
     <Part title="How long it'll last">
-      {life.kind === "line" ? <LifeLine drives={lines} picked={picked} onPick={onPick} /> : <p className="drv-short"><b>{NO_LINE[life.kind](life)}</b>{UNDER[life.kind](life) && <span>{UNDER[life.kind](life)}</span>}</p>}
+      {life.kind === "line" ? <LifeLine drives={lines} picked={picked} onPick={onPick} /> : life.kind === "disk" ? <p className="drv-line">Writing doesn't wear a hard disk. Watch its bad sectors.</p> : <p className="drv-short"><b>{NO_LINE[life.kind](life)}</b>{UNDER[life.kind](life) && <span>{UNDER[life.kind](life)}</span>}</p>}
     </Part>
   );
 }
@@ -139,7 +137,7 @@ export function DriveFacts({ unit, lanes }: { unit: UnitFacts; lanes: LaneGroup[
           <SheetCard title="Layout" of={["layout"]} words={{ "ssd.logical": { name: "Sectors in Windows" }, "ssd.physical": { name: "Sectors inside" } }} />
         </Stack>
       </div>
-      <Doors title="More" groups={page.sheet.groups.filter((g) => g.deep && !(g.id === "smart" && table.length)).map((g) => g.id)} />
+      <Doors groups={page.sheet.groups.filter((g) => g.deep && !(g.id === "smart" && table.length)).map((g) => g.id)} />
     </>
   );
 }
@@ -153,4 +151,4 @@ function SlotRow({ unit, lanes }: { unit: UnitFacts; lanes: LaneGroup[] | null }
   return <dl className="ps-rows drv-slot">{rows.map(([k, v]) => <div key={k} className="ps-row"><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
 
-export const nameOfDrive = (d: DriveMap, now?: DriveNow) => `${lettersOf(d) ? `${lettersOf(d)} ` : ""}${now?.short ?? d.model}`;
+export const nameOfDrive = (d: DriveMap, now?: DriveNow) => `${lettersOf(d) ? `${lettersOf(d)} ` : ""}${briefName(d, now)}`;

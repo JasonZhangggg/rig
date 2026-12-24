@@ -36,7 +36,7 @@ function AtAGlance() {
     { name: "Refresh", value: at("refresh")?.text, ...(most ? { of: `of ${at("refreshMax")!.text!.replace(/ Hz$/, "")}` } : {}), look: late, ids: "display.refresh display.refreshMax" },
     { name: "Color", value: at("bits")?.text, of: at("format")?.text, ids: "display.bits display.format" },
     { name: "HDR", value: hdr === "On" || hdr === "Off" ? hdr : hdr ? "None" : undefined, of: hdr === "On" || hdr === "Off" ? at("hdrKinds")?.text?.split(",")[0] : undefined, ids: "display.hdr" },
-    { name: "Variable refresh", value: vrr ?? (range ? "Yes" : "None"), of: follows, ids: vrr ? "display.vrr" : "" },
+    { name: "Variable refresh", value: vrr?.split(",")[0] ?? (range ? "Yes" : "None"), of: follows, ids: vrr ? "display.vrr" : "" },
   ];
   return <dl className="glance">{facts.filter((f) => f.value).map((f) => <div key={f.name} data-fact={f.ids || undefined} className={f.look ? "is-look" : undefined}><dt>{f.name}</dt><dd><b>{f.value}</b>{f.of && <> <small>{f.of}</small></>}</dd></div>)}</dl>;
 }
@@ -48,7 +48,7 @@ function Body() {
   const { rows, unit } = useSheet(), laptop = /^Built in/.test(rows.get("display.connector")?.text ?? "");
   const piped = useMemo(() => !!cableTry(unit), [unit]);
   const modes = count(rows.get("display.modes"), (n) => `${n} ${n === 1 ? "resolution" : "resolutions"}`), own = count(rows.get("display.timings"), (n) => `${n} ${n === 1 ? "mode" : "modes"}`), raw = count(rows.get("display.raw"), (n) => `${n * 16} bytes`);
-  const drawn = [...SHOWN, ...(rows.get("display.vrr")?.text ? ["display.vrr"] : []), ...(piped ? ["display.carries", "display.needs"] : [])];
+  const drawn = [...SHOWN, ...(/^\w+$/.test(rows.get("display.vrr")?.text ?? "") ? ["display.vrr"] : []), ...(piped ? ["display.carries", "display.needs"] : [])];
   return (
     <div className="scr">
       <AtAGlance />
@@ -69,7 +69,7 @@ function Body() {
           <SheetCard title="In Windows" of={["windows"]} />
         </Stack>
       </div>
-      <Doors title="More" says={{ ...(modes ? { modes } : {}), ...(own ? { own } : {}), ...(raw ? { raw } : {}) }} />
+      <Doors says={{ ...(modes ? { modes } : {}), ...(own ? { own } : {}), ...(raw ? { raw } : {}) }} />
     </div>
   );
 }

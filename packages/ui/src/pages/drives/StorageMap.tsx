@@ -21,6 +21,9 @@ export const driveDetail = (d: DriveMap, i: number) => `drive:${d.disk ?? `at-${
 /** "C:", or "D:, E:" for a drive with two. Empty for one Windows gave no letter. */
 export const lettersOf = (d: DriveMap) => d.volumes.map((v) => v.match(/^[A-Z]:/i)?.[0].toUpperCase()).filter(Boolean).join(", ");
 
+/** "FireCuda 520": without its size, which stands over it. One with no other name keeps it: "4 TB hard drive". */
+export const briefName = (d: DriveMap, now?: DriveNow) => { const s = now?.short ?? d.model; return s.replace(/(?<=\S) \d+(\.\d+)? ?[GT]B(?=$| \(| in )/, ""); };
+
 /** What the person or Windows named them: "Windows", "Data". */
 export const labelsOf = (d: DriveMap) => d.volumes.map((v) => v.replace(/^[A-Z]:\s*/i, "")).filter(Boolean).join(", ");
 

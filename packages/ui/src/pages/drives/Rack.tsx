@@ -12,7 +12,7 @@ import { SetupDialog, useSetup } from "./DiskSetup";
 import { stateOf } from "./driveState";
 import type { State } from "./lines";
 import { optaneStateWord } from "./Optane";
-import { driveDetail, freeOf, kindOf, lettersOf, totalOf, usedOf, useDrivesNow, useWarm } from "./StorageMap";
+import { briefName, driveDetail, freeOf, kindOf, lettersOf, totalOf, usedOf, useDrivesNow, useWarm } from "./StorageMap";
 import type { SheetWork } from "./StaySheet";
 
 const NONE: readonly DriveMap[] = [];
@@ -82,7 +82,7 @@ const Seat = memo(function Seat({ id, d, now, unit, state, optane, on, onPick, t
       <span className="rack-body"><DriveBody shape={driveShape(d, typeof form === "string" ? form : undefined)} fill={fill} tight={tight} /></span>
       <span className="rack-words" id={`${id}-s`}>
         <b className={tight ? "is-look" : undefined}>{fill !== undefined ? <Space gb={freeOf(d)} after="free" /> : <Space gb={d.sizeGb} />}</b>
-        <strong>{letters && `${letters} `}{now?.short ?? d.model}</strong>
+        <strong>{letters && `${letters} `}{briefName(d, now)}</strong>
         {wrong ? <span className={`rack-said${state.tone || tight ? ` is-${state.tone ?? "look"}` : ""}`}>{wrong}{at != null && <em>, {temp(at)}</em>}</span>
           : <span className="rack-said">{optane ? optaneStateWord(optane) : life != null ? <><em {...facts("ssd.life ssd.health")}>{life}%</em> life</> : d.health.text}{at != null && <>, {temp(at)}</>}</span>}
         {wrong && life != null && <span className="sr-only" {...facts("ssd.life ssd.health")}>{life}% life left</span>}
