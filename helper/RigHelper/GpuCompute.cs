@@ -205,7 +205,7 @@ static unsafe class GpuCompute
     [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr window);
     [DllImport("gdi32.dll")] static extern int ChoosePixelFormat(IntPtr dc, byte* format);
     [DllImport("gdi32.dll")] static extern bool SetPixelFormat(IntPtr dc, int format, byte* described);
-    [DllImport("opengl32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern IntPtr wglCreateContext(IntPtr dc);
+    [DllImport("opengl32.dll", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern IntPtr wglCreateContext(IntPtr dc);
     [DllImport("opengl32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern bool wglMakeCurrent(IntPtr dc, IntPtr context);
     [DllImport("opengl32.dll", CharSet = CharSet.Ansi), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern IntPtr wglGetProcAddress(string name);
     [DllImport("opengl32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern IntPtr glGetString(uint what);
@@ -213,6 +213,8 @@ static unsafe class GpuCompute
 
     public static void OpenGl(ApiOut say, bool warp)
     {
+        // opengl32.dll first: without it in, GDI picks a pixel format that OpenGL then refuses.
+        if (GpuApis.Library("opengl32.dll") == IntPtr.Zero) { say.None(No.Unsupported, "This Windows has no OpenGL"); return; }
         // OpenGL starts only on a window: a hidden one, gone with this process.
         var window = CreateWindowExW(0, "STATIC", "", 0, 0, 0, 16, 16, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
         var dc = GetDC(window);
@@ -226,7 +228,7 @@ static unsafe class GpuCompute
         format[23] = 24;
         int pixel = window == IntPtr.Zero || dc == IntPtr.Zero ? 0 : ChoosePixelFormat(dc, format);
         IntPtr context = IntPtr.Zero;
-        if (pixel == 0 || !SetPixelFormat(dc, pixel, format) || (context = wglCreateContext(dc)) == IntPtr.Zero || !wglMakeCurrent(dc, context)) { say.None(No.Failed, "OpenGL didn't start"); return; }
+        if (pixel == 0 || !SetPixelFormat(dc, pixel, format) || (context = wglCreateContext(dc)) == IntPtr.Zero || !wglMakeCurrent(dc, context)) { say.None(No.Failed, $"OpenGL didn't start (Windows error {Marshal.GetLastWin32Error()})"); return; }
         static string Said(uint what) => Marshal.PtrToStringUTF8(glGetString(what)) ?? "";
         string vendor = Said(0x1F00), renderer = Said(0x1F01), version = Said(0x1F02), shaders = Said(0x8B8C);
         // Windows' own OpenGL 1.1 answers for every card whose driver brings none.

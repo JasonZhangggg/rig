@@ -280,6 +280,9 @@ public static class GpuApis
     }
     static uint Whole(JsonNode? n) => Json.Num(n, 0) is double d and >= 0 and <= uint.MaxValue ? (uint)d : 0;
 
+    /// For the self-test's record: why a worker with the admin rights taken out didn't run on this PC, when it didn't.
+    static string? notLimited;
+
     /// Starts a worker with the person's own sign-in. When the Rig app itself has admin rights, and in the self-test, it
     /// gets a copy of that sign-in with the admin rights taken out, so a driver's code never has them.
     static PowerShellHost.Ran Start(string args, CommandStore store, bool warp)
@@ -297,8 +300,9 @@ public static class GpuApis
             using var token = EverydayToken.Of(AppPid);
             var (exit, o, e, timedOut) = UserProcess.RunAs(token.DangerousGetHandle(), exe, args, TimeoutMs, desktop: null, PowerShellHost.Clean(folder), folder, logonService: true, keep: PowerShellHost.Theirs);
             if (o.Length > 0 || timedOut || !warp) return new PowerShellHost.Ran(exit, o, e, timedOut);
+            notLimited = $"it said nothing and stopped with {exit}";
         }
-        catch (RigException) when (warp) { }
+        catch (RigException e) when (warp) { notLimited = e.Message; }
         // The self-test's own check asks only Microsoft's software renderer, which may run with any rights.
         return PowerShellHost.Start(exe, args, TimeoutMs, folder, store.Work);
     }
@@ -398,6 +402,7 @@ public static class GpuApis
             got[api.Name] = Ask(api, warp: true, store, 0);
             read[api.Name] = new JsonObject { ["ms"] = t.ElapsedMilliseconds, ["ok"] = got[api.Name].Ok, ["cards"] = got[api.Name].Cards.Count };
         }
+        read["limitedWorker"] = notLimited ?? "ran";
         // A pretend chip that the software renderer answers for: every fact must come out with a value or a reason.
         const uint microsoft = 0x1414;
         var me = new DisplayCard(@"PCI\VEN_1414&DEV_008C", "Microsoft Basic Render Driver", microsoft, 0x8C, null, "1", "", false, null);
@@ -414,6 +419,8 @@ public static class GpuApis
         if (!Regex.IsMatch(Got("gpu.dx.binding"), @"^""Tier [123]""$")) problems.Add($"the software renderer's binding tier read as {Got("gpu.dx.binding")}");
         if (!Regex.IsMatch(Got("gpu.api.directx"), @"^""12 \(1[12]_[0-2]\)""$")) problems.Add($"the software renderer's DirectX read as {Got("gpu.api.directx")}");
         if (!Regex.IsMatch(Got("gpu.dx.11.level"), @"^""1[12]_[01]""$")) problems.Add($"the software renderer's DirectX 11 level read as {Got("gpu.dx.11.level")}");
+        // Any Windows answers OpenGL, at least with its own 1.1.
+        if (got["opengl"] is { Why: No.Failed, Cards.Count: 0 }) problems.Add($"OpenGL: {got["opengl"].Say}");
         if (Got("gpu.api.directcompute") != "\"5.0\"") problems.Add($"the software renderer's DirectCompute read as {Got("gpu.api.directcompute")}");
         return (read, problems);
     }
