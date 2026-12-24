@@ -60,7 +60,7 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
   const unit = d && unitOf(index);
   const named = useMemo(() => drives.flatMap((x, i) => { const u = units.find((y) => y.id === String(x.disk)); return u && !x.blank ? [{ id: driveDetail(x, i), name: nameOfDrive(x, now.get(i)), unit: u }] : []; }), [drives, units, now]);
   const letter = d && driveLetters(d)[0];
-  const ways = <Ways move={move} work={work} letter={letter} onOpen={setOpen} />;
+  const ways = <Ways move={move} work={work} letter={letter} system={!!d?.system || !drives.some((x) => x.system)} onOpen={setOpen} />;
   const onIt = d && !d.blank && id && <OnIt d={d} ways={ways} care={care} work={work[id]} optane={d.optane === "module" ? optane : undefined} onOpen={() => setOpen(id)} onOptane={() => setOpen("optane")} />;
   const health = open?.match(/^health(?::(\w+))?$/);
 
@@ -110,13 +110,13 @@ function Health({ unit, name, at, onClose }: { unit: UnitFacts; name: string; at
   return record && <HealthSheet record={record} name={name} at={at} onClose={onClose} />;
 }
 
-/** The ways to make room, a button each with what it would free. */
-function Ways({ move, work, letter, onOpen }: { move: ReturnType<typeof useMoveLine>; work: Record<string, SheetWork>; /** The picked drive's, which Find big files opens on. */ letter?: string; onOpen: (id: string) => void }) {
+/** The ways to make room on the picked drive, a button each with what it would free. One at work stays until it's been looked at. */
+function Ways({ move, work, letter, system, onOpen }: { move: ReturnType<typeof useMoveLine>; work: Record<string, SheetWork>; /** The picked drive's, which Find big files opens on. */ letter?: string; /** It's Windows' drive, where the leftovers are. */ system: boolean; onOpen: (id: string) => void }) {
   const clear = useClearLine(), letters = useBigDrives();
   return (
     <ul className="drv-ways" aria-label="Ways to make room">
-      <Way title="Clear leftovers" {...clear} work={work.clear} onOpen={() => onOpen("clear")} />
-      {move && <Way {...move} work={work.move} onOpen={() => onOpen("move")} />}
+      {(system || work.clear) && <Way title="Clear leftovers" {...clear} work={work.clear} onOpen={() => onOpen("clear")} />}
+      {move && (work.move || (letter && move.from.includes(letter))) && <Way {...move} work={work.move} onOpen={() => onOpen("move")} />}
       {letters.length > 0 && <Way title="Find big files" figure={null} work={work.big} onOpen={() => onOpen(letter && letters.includes(letter) ? `big:${letter}` : "big")} />}
     </ul>
   );

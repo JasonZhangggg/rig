@@ -69,7 +69,7 @@
 
 /* ---------- What's on it, to scale ---------- */
 .sbar { display: flex; gap: 2px; height: 44px; margin: 0; padding: 0; border-radius: var(--r); overflow: hidden; list-style: none; }
-.sbar > * { flex: 1 1 0; min-width: 3px; padding: 0 10px; border: 0; background: var(--obj-4); color: var(--obj-ink); font: 600 13px/44px var(--font); text-align: left; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+.sbar > * { flex: 1 1 0; min-width: 3px; padding: 0 10px; border: 0; background: var(--obj-4); color: var(--obj-ink); font: 600 13px/44px var(--font); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .sbar > :empty { padding: 0; }
 .sbar > :nth-child(1) { background: var(--obj-2); } .sbar > :nth-child(2) { background: var(--obj-3); }
 .sbar small { font-size: 13px; font-weight: 400; opacity: .9; }
@@ -113,7 +113,7 @@
 @media (hover: hover) and (pointer: fine) { .tale-n:hover { text-decoration-color: currentColor; } }
 
 /* ---------- Every other fact, in columns on the page ---------- */
-.drv-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 36px; align-items: start; } .drv-facts > .ps-stack { gap: 24px; }
+.drv-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 36px; align-items: start; } .drv-facts > .ps-stack { gap: 24px; } .drv > .drv-facts { margin-top: 8px; }
 .drv .ps-card { padding: 0; border-radius: 0; background: none; box-shadow: none; --surface-2: var(--well); }
 .drv-slot { box-shadow: 0 -1px 0 var(--hair); }
 .hr tr.is-at { background: var(--hi-wash); }

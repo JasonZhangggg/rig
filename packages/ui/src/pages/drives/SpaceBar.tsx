@@ -6,12 +6,12 @@ import { useTip } from "../../components/Tip";
 import { useWidth } from "./useWidth";
 import { freeOf, isFull, totalOf, usedOf } from "./StorageMap";
 
-/** A name and its size need about this many pixels; a thinner piece says them in its card. */
+/** A name and its size need about this many pixels; a thinner piece has the name alone, and its card says both. */
 const roomFor = (name: string, size: string) => name.length * 7.4 + size.length * 6.6 + 26;
 
 function Said({ px, name, gb }: { px: number; name: string; gb: number }) {
   const size = spaceText(gb);
-  return px > roomFor(name, size) ? <>{name} <small>{size}</small></> : null;
+  return px > roomFor(name, size) ? <>{name} <small>{size}</small></> : px > 72 ? <>{name}</> : null;
 }
 
 export function SpaceBar({ d }: { d: DriveMap }) {

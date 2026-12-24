@@ -128,7 +128,9 @@ describe("Storage", { timeout: 20_000 }, () => {
     expect(line.textContent).toContain("May be failing");
     expect(line.getAttribute("aria-pressed")).toBe("true");
     expect(within(screen.getByRole("region", { name: "What to do" })).getByText("Copy anything you need off it now.")).toBeTruthy();
-    // Nothing is offered to move onto it.
+    // Nothing is offered to move onto it, and what Windows leaves behind isn't on it.
+    expect((await linesOf("Ways to make room")).map(nameOf)).toEqual(["Find big files"]);
+    await press("990 PRO");
     expect((await linesOf("Ways to make room")).map(nameOf)).toEqual(["Clear leftovers", "Find big files"]);
     const sheet = await openSheet("BarraCuda");
     expect(sheet.getByText("96 spots it can't read, 1,840 spots went bad and were moved to spare room, 12 reads it gave up on over its life.")).toBeTruthy();
