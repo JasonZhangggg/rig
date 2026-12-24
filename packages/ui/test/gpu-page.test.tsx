@@ -93,6 +93,7 @@ describe("what it's doing", { timeout: 20_000 }, () => {
     await open(rtx3070, GAME, () => ({ online: false }));
     expect(document.querySelector(".gc.is-still")).toBeTruthy();
     expect(document.querySelector(".gc-marks")).toBeNull();
+    expect(screen.queryByText("Holds it back")).toBeNull();
   });
   it("leaves out what a card doesn't read, instead of a dash", async () => {
     await open(rx6700xt, [r("load", "GPU Core", 40)]);

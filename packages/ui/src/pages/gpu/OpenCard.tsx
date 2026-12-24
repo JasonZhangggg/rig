@@ -43,7 +43,7 @@ export function OpenCard({ shape, now, callouts, place, still }: {
       onClick={(e) => { const id = at(e as unknown as PointerEvent); if (id && has.has(id)) place.pick(id); }}>
       <div className="gc-draw" aria-hidden="true">
         <div className="gc-in">
-          <Board shape={shape} load={now.load} />
+          <Board shape={shape} load={still ? undefined : now.load} />
           {!still && <Flow shape={shape} loops={loops} plug={flowPlug(now)} slot={now.slot} />}
           {shape.cooler && <Cooler shape={shape} />}
           {shape.cooler?.fans.map((f, i) => <Rotor key={i} fan={f} shape={shape} loops={loops} rpm={still ? 0 : (now.fans[i] ?? now.fans[0] ?? 0) * (i ? 1 : 1.006)} />)}
@@ -53,7 +53,7 @@ export function OpenCard({ shape, now, callouts, place, still }: {
       <div className="gc-says">
         {callouts.map((c) => (
           <button key={c.id} type="button" className={`gc-co is-${c.id}${c.big ? " is-big" : ""}`} data-at={c.id} aria-pressed={place.at === c.id}>
-            <span className="gc-name">{c.name}{now.hold?.place === c.id && <i className={`gc-hold${now.hold.look ? " is-look" : ""}`}>Holds it back</i>}</span>
+            <span className="gc-name">{c.name}{!still && now.hold?.place === c.id && <i className={`gc-hold${now.hold.look ? " is-look" : ""}`}>Holds it back</i>}</span>
             {c.value !== undefined && <b>{c.value}{c.unit && <small>{c.unit}</small>}</b>}
             {c.under?.map((u, i) => <em key={i}>{u}</em>)}
             {c.warn && <em className={c.warn.quiet ? undefined : "is-look"}>{!c.warn.quiet && <LookMark />}{c.warn.text}</em>}

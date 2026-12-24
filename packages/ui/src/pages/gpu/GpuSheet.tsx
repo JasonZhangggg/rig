@@ -79,7 +79,7 @@ function Stage({ now, drawn, ids, advice, place, main, inside }: { now: GpuNow; 
       ...(now.fans.length ? (fast ? { value: count(fast), unit: "rpm" } : { value: "Stopped" }) : {}),
       under: [now.duty !== undefined && fast > 0 && <><i>{Math.round(now.duty)}</i>% of full speed</>].filter(Boolean) },
     power: { name: "Power", ...(now.watts !== undefined ? { value: oneMore(now.watts), unit: "W" } : now.limit !== undefined ? { value: whole(now.limit), unit: "W" } : {}), under: [now.limit !== undefined && (now.watts !== undefined ? `of ${whole(now.limit)} W allowed` : "allowed")].filter(Boolean) },
-    memory: { name: "Memory", ...(now.used !== undefined && size.num ? { value: gb(now.used), unit: `of ${size.text}` } : size.num ? { value: size.num >= 1000 ? whole(size.num / 1024) : count(size.num), unit: size.num >= 1000 ? "GB" : "MB" } : shared ? { value: gb(shared), unit: "GB from the PC" } : {}),
+    memory: { name: "Memory", ...(now.used !== undefined && size.num && size.num >= 1000 ? { value: gb(now.used), unit: `of ${whole(size.num / 1024)} GB` } : size.num ? { value: size.num >= 1000 ? whole(size.num / 1024) : count(size.num), unit: size.num >= 1000 ? "GB" : "MB" } : shared ? { value: gb(shared), unit: "GB from the PC" } : {}),
       under: [[now.busy !== undefined && `${Math.round(now.busy)}% busy`, type].filter(Boolean).join(", "), inside && size.num && shared && `up to ${gb(shared)} GB from the PC`].filter(Boolean) },
     slot: { name: drawn.kind === "chip" ? "Link" : "Slot", value: runs ?? on(reach), under: [now.slot !== undefined && <><i>{oneMore(now.slot)}</i> W from the board</>].filter(Boolean),
       ...(slow ? { warn: { text: slow } } : advice.state === "off" ? { warn: { text: "Resizable BAR off", quiet: advice.unlisted } } : {}) },
@@ -137,7 +137,7 @@ function Chip() {
   // Without the row a note would sit on, the note is a fact of its own again.
   const kept = drawn.filter((id) => !(id === "gpu.revision" && s.rows.get("gpu.code")?.value === undefined) && !(id === "gpu.fab" && s.rows.get("gpu.process")?.value === undefined));
   return (
-    <SheetCard title="Chip" words={words} drawn={kept}
+    <SheetCard title="Graphics chip" words={words} drawn={kept}
       of={["gpu.shaders", "gpu.tmus", "gpu.rops", "gpu.rtCores", "gpu.aiCores", "gpu.code", "gpu.revision", "gpu.arch", "gpu.process", "gpu.fab", "gpu.die", "gpu.transistors", "gpu.computeUnits", "gpu.l2", "gpu.l3", "gpu.released", "gpu.announced"]}>
       {counts.length > 0 && <ul className="ps-counts">{counts.map(([id, name]) => <li key={id} data-fact={id}><b>{s.rows.get(id)!.text ?? <ShimmerLine id={id} />}</b><span>{name}</span></li>)}</ul>}
       {blocks && <Blocks {...blocks} />}
@@ -180,7 +180,7 @@ function Memory({ now }: { now: GpuNow }) {
   const size = useFact("gpu.memory.size").num, maker = useFact("gpu.memory.maker").text;
   const typed = rows.get("gpu.memory.type")?.value !== undefined;
   return (
-    <SheetCard title="Memory" of={["memory"]} drawn={maker && typed ? ["gpu.memory.maker"] : []}
+    <SheetCard title="Video memory" of={["memory"]} drawn={maker && typed ? ["gpu.memory.maker"] : []}
       words={{ "gpu.memory.size": { name: "Size", ...(size !== undefined && size >= 1024 && size % 1024 === 0 ? { note: `${count(size)} MB` } : {}) }, "gpu.memory.type": { name: "Type", ...(maker ? { note: maker, noteId: "gpu.memory.maker" } : {}) }, "gpu.memory.rate": { name: "Data rate" } }}>
       {size !== undefined && now.used !== undefined && now.used <= size && (
         <>

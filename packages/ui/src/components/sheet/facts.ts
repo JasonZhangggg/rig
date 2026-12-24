@@ -64,11 +64,13 @@ const DIGITS: Partial<Record<SensorType, number>> = { clock: 1, temperature: 1, 
 const UNITS: Partial<Record<SensorType, string>> = { clock: "MHz", temperature: "°C", power: "W", voltage: "V", current: "A", fan: "rpm", load: "%", control: "%", level: "%", data: "GB", throughput: "MB/s", energy: "Wh", flow: "L/h", humidity: "%", noise: "dBA", frequency: "Hz", timespan: "h", conductivity: "µS/cm" };
 /** A card's memory and the PC's are counted in MB, as GPU-Z does: a gigabyte hides what a game adds. A drive's data stays in GB. */
 const inMb = (type: SensorType, part?: string) => type === "data" && (part === "gpu" || part === "ram");
+/** One writer for each number of decimals: a page writes a hundred figures a reading, and making a writer is the slow part. */
+const WRITERS = [0, 1, 2, 3].map((d) => new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
 /** `whole`: a count, with nothing after its point. A multiplier passes through whole numbers and keeps its decimals there. */
 export function figure(value: number, type: SensorType, part?: string, whole = Number.isInteger(value)): string {
   const mb = inMb(type, part), d = mb || (type === "factor" && whole) ? 0 : DIGITS[type] ?? 0;
   const n = mb ? value * 1024 : type === "throughput" ? value / 1e6 : type === "energy" ? value / 1000 : type === "timespan" ? value / 3600 : value;
-  return n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  return WRITERS[d].format(n);
 }
 export const unitOf = (type: SensorType, part?: string) => (inMb(type, part) ? "MB" : UNITS[type] ?? "");
 

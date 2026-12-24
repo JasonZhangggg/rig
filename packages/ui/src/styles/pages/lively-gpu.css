@@ -54,7 +54,7 @@
 /* Over the name, clear of the drawing, so nothing moves when it comes and goes. */
 .gc-hold { position: absolute; bottom: calc(100% - 6px); height: 20px; padding: 0 7px; border-radius: 5px; background: var(--text); color: var(--ground); font: 600 11px/20px var(--font); white-space: nowrap; }
 .gc-hold.is-look { background: var(--look); color: var(--on-look); }
-.gc.is-still .gc-co b { color: var(--text-3); }
+.gc.is-still .gc-co :is(b, em i) { color: var(--text-3); }
 @media (hover: hover) and (pointer: fine) {
   .gc-co:hover, .gc.over-chip .gc-co.is-chip, .gc.over-memory .gc-co.is-memory, .gc.over-power .gc-co.is-power, .gc.over-cooling .gc-co.is-cooling, .gc.over-slot .gc-co.is-slot, .gc.over-driver .gc-co.is-driver { background: var(--hover); }
 }
@@ -70,7 +70,7 @@
   .gc-co.is-big b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
   .gc-co.is-chip em + em { display: none; }
   .gc-leads { display: none; }
-  .gc-draw { width: 84%; margin: 0 auto; aspect-ratio: 700 / 436; overflow: clip; } .gc-in, .gc[data-kind="chip"] .gc-in { inset: 0 auto auto -19.3%; width: 138.6%; aspect-ratio: 970 / 446; }
+  .gc-draw { width: 84%; margin: 0 auto; aspect-ratio: 700 / 436; overflow: clip; } .gc-in, .gc[data-kind="chip"] .gc-in { inset: 0 auto auto -21.2%; width: 138.6%; aspect-ratio: 970 / 446; }
   .gc[data-kind="chip"] .gc-draw { width: 60%; aspect-ratio: 700 / 330; } .gc[data-kind="chip"] .gc-in { top: -11%; }
 }
 @container page (max-width: 560px) {
