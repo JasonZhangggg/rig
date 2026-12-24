@@ -46,12 +46,8 @@ async function openPart(pc: string, part: string, client = demo()) {
   if (tab) fireEvent.click(tab);
   await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy());
 }
-/** Every one of these is in the text. */
-const all = (...parts: (string | RegExp)[]) => (t: string) => parts.every((p) => (typeof p === "string" ? t.includes(p) : p.test(t)));
 /** The number a value leads with, which stands with a shorter unit or in a table's own column. */
 const lead = (r: SheetRow) => /[\d.,]+/.exec(r.text ?? "")?.[0] ?? "";
-/** A link as the lane map writes it: its lanes and its generation, each beside what the slot can do. */
-const link = (t: string, r: SheetRow) => { const m = /(x\d+) PCIe (\d\.\d)/.exec(r.text!)!; return all(m[1], m[2])(t); };
 /** A counter in the drive's health record: 0 there where the fact says None. */
 const counter = (t: string, r: SheetRow) => (r.text === "None" ? /0/.test(t) : t.includes(lead(r)));
 /** The same counter as the drive keeps it, in minutes. */
@@ -60,8 +56,6 @@ const sata = (t: string, r: SheetRow) => t.includes(r.text!.replace(/^SATA /, ""
 /** A few facts read better in a picture, a table or a sentence of the page's own. What that has to say, by fact. */
 const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
   "gpu.clock.overclock": (t, r) => /OverclockNone/.test(t) === /^None/.test(r.text!),
-  "motherboard.gpuLink": link, "motherboard.gpuLinkMax": link, "motherboard.chipsetLink": link,
-  "motherboard.direct": all("Straight to the processor"),
   // The page's table says what it can do under the same name.
   "display.hdr": (t, r) => /can't/.test(r.text!) && t.includes("None"),
   // One figure with its limit: "60 Hz of 165", "5.8 of 25.9 Gb/s".

@@ -14,6 +14,8 @@ import { GpuSheet } from "./gpu/GpuSheet";
 import { useGpuLine } from "./gpu/useGpuLine";
 import { gpuRecording } from "./gpu/recording";
 import { BoardSheet } from "./board/BoardSheet";
+import { useBoardLine } from "./board/useBoardLine";
+import { boardRecording } from "./board/recording";
 import { WindowsSheet } from "./windows/WindowsSheet";
 import { BatterySheet } from "./battery/BatterySheet";
 import { FansSheet } from "./fans/FansSheet";
@@ -43,9 +45,9 @@ export const sheetPages: Record<string, SheetPageDef> = {
 
   ram: { sheet: "ram", Page: MemorySheet, live: true },
 
-  motherboard: { sheet: "motherboard", Page: BoardSheet },
+  motherboard: { sheet: "motherboard", Page: BoardSheet, live: true, useHeadLine: useBoardLine, recording: boardRecording },
 
-  board: { sheet: "motherboard", Page: BoardSheet },
+  board: { sheet: "motherboard", Page: BoardSheet, live: true, useHeadLine: useBoardLine, recording: boardRecording },
 
   ssd: { sheet: "ssd", Page: PlainSheet },
 

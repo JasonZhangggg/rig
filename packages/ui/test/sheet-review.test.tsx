@@ -87,7 +87,7 @@ describe("the graphics card", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
     expect(body.querySelector('[data-sensor="gpu.link"]')?.textContent ?? body.textContent).toContain("PCIe x16 1.1");
     cleanup();
-    expect((await open("pc/motherboard")).textContent).toContain("1.1 at rest");
+    expect((await open("pc/motherboard")).textContent).toContain("Graphics link nowx16 PCIe 1.1");
   });
   it("says a sleeping card's sensors come back when it wakes, not that it lacks them", async () => {
     await open("pc/gpu", "Sensors", undefined, "comet");
