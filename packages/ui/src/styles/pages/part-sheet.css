@@ -219,7 +219,7 @@
 .ps-st td small { display: inline-block; width: 28px; margin-left: 4px; color: var(--text-3); font-size: 12px; font-weight: 400; text-align: left; }
 .ps-st tr.g th { height: 32px; padding-top: 10px; color: var(--text-3); font-size: 12px; font-weight: 500; text-align: left; }
 /* The name is the button, and its press covers the whole row. */
-.ps-st-row { max-width: 100%; padding: 0; border: 0; overflow: hidden; background: none; color: var(--text); font: inherit; text-align: left; text-overflow: ellipsis; cursor: pointer; }
+.ps-st-row { max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
 .ps-st-row::after { content: ""; position: absolute; inset: 0; }
 .ps-st-nar { display: none; }
 .ps-st-foot { padding: 4px 20px 8px; } .ps-st-none { padding: 16px 20px; margin: 0; }
