@@ -70,6 +70,9 @@ public static class Program
             problems.AddRange(PciLink.SelfChecks());
             // Every fact the parts' sheets list, read on this PC: each one has a value or says why not.
             try { all["partFacts"] = PartFacts.Now(hw0, null, problems); } catch (Exception e) { all["partFacts"] = new JsonObject { ["error"] = e.ToString() }; }
+            var (apiChecks, apiProblems) = GpuApis.SelfTest();
+            all["gpuApis"] = apiChecks;
+            problems.AddRange(apiProblems);
             problems.AddRange(GpuScheduling.SelfChecks());
             problems.AddRange(Nvml.SelfChecks());
             problems.AddRange(Smart.SelfChecks());
@@ -200,6 +203,8 @@ public static class Program
         if ((Arg(args, "--approve-step") ?? Arg(args, "--approve-command")) is string stepFile) return Commands.ApproveFromFile(stepFile, Arg(args, "--hash"));
         // RigHelper.exe --native-worker <file>: started by the helper with the person's own sign-in to make a native op (NativeSteps.cs).
         if (Arg(args, NativeWorker.Flag) is string workFile) return NativeWorker.Run(workFile, args.Contains(NativeWorker.SelfTestFlag));
+        // RigHelper.exe --gpu-api <name>: started by the helper with the person's own sign-in to ask one graphics API (GpuApis.cs).
+        if (Arg(args, GpuApis.Flag) is string gpuApi) return GpuApis.Work(gpuApi, args.Contains(GpuApis.WarpFlag));
         // RigHelper.exe --record-for 60 --data-dir <folder>: records in this process for a while, for the CI smoke test.
         if (Arg(args, "--record-for") is string secs && int.TryParse(secs, out int recordSecs) && Arg(args, "--data-dir") is string recordDir)
             return RecorderCore.RunFor(recordDir, Math.Clamp(recordSecs, 1, 3600));
@@ -236,6 +241,7 @@ public static class Program
 
         using var hw = new Sensors();
         var rig = new Handler(hw, parent);
+        GpuApis.AppPid = parent;
         long worked = Environment.TickCount64;
         var reader = new StreamReader(client, new UTF8Encoding(false));
         var writer = new StreamWriter(client, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };

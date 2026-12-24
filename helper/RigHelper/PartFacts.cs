@@ -75,7 +75,7 @@ public sealed class FactSheet(string part, string id, string name, bool main = f
 public static class PartFacts
 {
     /// One reader per part. Each gives its units with every field its table lists answered. Add a part's reader here.
-    static readonly (string Part, Func<Sensors, string?, IEnumerable<FactSheet>> Read)[] Readers = [];
+    static readonly (string Part, Func<Sensors, string?, IEnumerable<FactSheet>> Read)[] Readers = [("gpu", GpuApisReader.Read)];
 
     static readonly Dictionary<string, string[]> tables = LoadTables();
 
