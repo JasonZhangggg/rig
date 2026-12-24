@@ -12,6 +12,8 @@ import type { BoardNow } from "./useBoardNow";
 const STEP = 26;
 /** Pixels a second: 10 for a trickle to 170 when it's full, by the square root, so a little traffic can be seen at all. */
 const paceOf = (share: number) => (share > 0 ? 10 + 160 * Math.sqrt(Math.min(1, share)) : 0);
+/** Fuller links have stronger marks, so the traffic shows with nothing moving. In tenths: a reading that flickers redraws nothing. */
+const strength = (share: number) => (share > 0 ? Math.round((0.35 + 0.65 * Math.sqrt(Math.min(1, share))) * 10) / 10 : 0);
 /** A line every this many pixels: a wide link's stand closer. */
 const pitch = (lanes: number) => (lanes > 4 ? 3 : 4);
 
@@ -28,7 +30,7 @@ const Pipe = memo(function Pipe({ loops, lanes, share, toCpu, down, solid }: { l
   }, [loops, toCpu, axis]);
   useEffect(() => run.current?.pace(pace / STEP), [pace, toCpu]);
   const p = pitch(lanes);
-  return <span className={`bl-pipe${down ? " is-down" : ""}${solid ? " is-solid" : ""}`} style={{ "--across": `${solid ? 9 : lanes * p - (p - 2)}px`, "--pitch": `${p}px` } as CSSProperties}><i ref={ref} style={{ opacity: pace ? (0.35 + 0.65 * Math.sqrt(Math.min(1, share))).toFixed(2) : 0 }} /></span>;
+  return <span className={`bl-pipe${down ? " is-down" : ""}${solid ? " is-solid" : ""}`} style={{ "--across": `${solid ? 9 : lanes * p - (p - 2)}px`, "--pitch": `${p}px` } as CSSProperties}><i ref={ref} style={{ opacity: strength(share) }} /></span>;
 });
 
 /** The part's own end, wider than its slot: as many lines, further apart. */

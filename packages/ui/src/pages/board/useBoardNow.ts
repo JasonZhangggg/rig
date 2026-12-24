@@ -1,7 +1,7 @@
 // Everything the motherboard's page draws but its readings: the board's shape, what's in each slot, whose lanes it runs
 // on, and what's worth a look.
 import { useMemo } from "react";
-import { boardLanes, boardUsage, factOf, isTable,  laneMap, memorySeats, shortDriveName, usageWithLanes, usbUse, type BoardCheck, type BoardLanes, type BoardShape, type DriveMap, type LaneGroup, type LaneRow, type SlotUse, type UnitFacts, type UsageGroup, type UsbUse } from "@rig/core";
+import { boardLanes, boardUsage, factOf, isTable, laneMap, memorySeats, shortDriveName, usageWithLanes, usbUse, type BoardCheck, type BoardLanes, type BoardShape, type DriveMap, type LaneGroup, type LaneRow, type SlotUse, type UnitFacts, type UsageGroup, type UsbUse } from "@rig/core";
 import { useAppSelector, useStillPC } from "../../state";
 import { useManualFacts } from "../../manuals/manualFacts";
 import { isKnown } from "./planLayout";
