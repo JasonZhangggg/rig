@@ -90,7 +90,6 @@ describe("The memory page", { timeout: 20000 }, () => {
   it("has every fact on the page or behind a door, on every kind of memory", async () => {
     for (const units of [jasonRam, change(jasonRam, 2, { "ram.size": 16384 }), ...(["atlas", "pebble", "comet", "forge"] as const).map(ramUnits)]) {
       const page = await openPart(RigApp, "ram", new WithUnits(units));
-      page.querySelectorAll<HTMLButtonElement>(".ps-more").forEach((b) => fireEvent.click(b));
       expect(notOnPage(units, page)).toEqual([]);
       expect(units.flatMap(deepGroups).filter((g) => !doorsOn(page).includes(g))).toEqual([]);
       cleanup();

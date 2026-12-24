@@ -2,7 +2,6 @@
 // many bits, HDR, and whether the cable carries it. Then the panel, its colors, and everything its EDID says behind doors.
 import type { SheetRow } from "@rig/core";
 import { Doors, LineEnds, LinkBars, MiniTable, PartSheet, ScaleLine, SheetCard, Stack, Stacks, useFact, useSheet, type LinkBar, type MiniCell, type SheetProps } from "../../components/sheet";
-import { N } from "../../components/Lede";
 import type { DeviceHead, Says } from "../devices/DevicePage";
 
 const num = (t?: string) => (t ? parseFloat(t.replace(/,/g, "")) : NaN);
@@ -14,11 +13,12 @@ export function screenHead(says: Says): DeviceHead {
   const hdr = says("display.hdr"), plug = says("display.connector"), bits = says("display.bits");
   const small = !!res && !!made && num(res) < num(made);
   return {
-    verdict: slow(hz, most) ? `Running at ${hz} Hz, it can do ${most} Hz` : small ? `Running at ${res}, it's made for ${made}` : hz && most ? "Running at its best refresh rate" : null,
+    verdict: slow(hz, most) ? `${hz} Hz, it can do ${most}` : small ? `${res}, it's made for ${made}` : hz && most ? "At its best refresh rate" : null,
     look: slow(hz, most) || small,
-    say: res && hz ? (
-      <><N>{res}</N> at <N>{`${hz} Hz`}</N>{plug && !/^Built in/.test(plug) && <> over {plug}</>}{bits && <>, in <N>{bits}</N> color</>}{hdr === "On" || hdr === "Off" ? ` with HDR ${hdr.toLowerCase()}` : ""}.</>
-    ) : null,
+    figures: res && hz ? [
+      { name: "Refresh rate", value: String(hz), unit: "Hz", look: slow(hz, most) }, { name: "Resolution", value: res },
+      ...(plug ? [{ name: "Cable", value: plug }] : []), ...(bits ? [{ name: "Color depth", value: bits }] : []), ...(hdr === "On" || hdr === "Off" ? [{ name: "HDR", value: hdr }] : []),
+    ] : [],
   };
 }
 

@@ -62,7 +62,7 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
   return (
     <>
       {d && unit && def ? (
-        <PartSheet id="ssd" part={part} sheet="ssd" what={def.what} unit={unit} units={units}>
+        <PartSheet id="ssd" part={part} sheet="ssd" unit={unit} units={units}>
           <div className="dv">
             {list}
             {room}

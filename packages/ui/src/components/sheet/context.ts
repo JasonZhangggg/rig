@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, type MutableRefObject } from "react";
 import { sheetOf, type FactValue, type Reading, type Sheet, type SheetRow, type UnitFacts } from "@rig/core";
 
 /** One unit's sheet, as the cards inside a PartSheet use it. */
@@ -11,8 +11,6 @@ export interface UnitSheet {
 }
 
 export interface SheetPage extends UnitSheet {
-  /** "this card", "this drive": what a missing value is missing from. */
-  what: string;
   /** The part's sensors now. */
   readings: readonly Reading[];
   /** What a live cell says while the part gives no readings: "Asleep". */
@@ -20,8 +18,8 @@ export interface SheetPage extends UnitSheet {
   /** Opens one of the unit's deep groups, or one fact's long table, in the side sheet. */
   open: (id: string) => void;
   openIn: (unitId: string, id: string) => void;
-  /** A card with none of its values isn't drawn: its reasons join the page's last card. Returns the way to take them back. */
-  fold: (rows: SheetRow[]) => () => void;
+  /** Opens a place of the page by its id, while the page has places (Places.tsx). */
+  placed: MutableRefObject<((id: string) => void) | null>;
 }
 
 export const SheetCtx = createContext<SheetPage | null>(null);

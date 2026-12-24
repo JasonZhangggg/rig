@@ -7,6 +7,7 @@ import { fieldsOf, healthRecord, laneMap, sheetOf, type FactTable, type UnitFact
 import { z370 } from "../../core/test/fixtures/units/motherboard";
 import { jasonDrives } from "../../core/test/fixtures/units/ssd";
 import { windows11 } from "../../core/test/fixtures/units/windows";
+import { drawnFacts } from "./facts-drawn";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -60,9 +61,9 @@ function clientWith(units: (own: UnitFacts[]) => UnitFacts[] | undefined, o = {}
 }
 const open = (hash: string, client = new DemoClient()) => { location.hash = hash; render(<RigApp client={client} />); };
 
-/** Every fact of a unit's groups that aren't deep is on the page by its id, with its value or in the reasons. */
+/** The facts of a unit's groups that aren't deep that can't be reached from its page. */
 function missing(unit: UnitFacts, skip: string[] = []) {
-  const drawn = new Set([...document.querySelectorAll("[data-fact]")].flatMap((e) => (e.getAttribute("data-fact") ?? "").split(" ")));
+  const drawn = drawnFacts();
   return sheetOf(unit).groups.filter((g) => !g.deep).flatMap((g) => g.rows).map((r) => r.id).filter((id) => !drawn.has(id) && !skip.includes(id));
 }
 

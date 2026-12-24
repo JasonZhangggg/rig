@@ -21,7 +21,7 @@ export function PsuSheet(props: SheetProps) {
       <Stacks>
         {props.units.map((u) => (
           <Stack key={u.id}>
-            <UnitScope unit={u} what={u.kind === "ups" ? "this backup battery" : props.what}>
+            <UnitScope unit={u}>
               <SheetCard title={u.kind === "ups" ? "Backup battery (UPS)" : "What it tells Windows"} of={[u.kind === "ups" ? "ups" : "unit"]} always={u.kind !== "ups"}>{u.kind !== "ups" && <Unseen part={props.part} />}</SheetCard>
             </UnitScope>
           </Stack>

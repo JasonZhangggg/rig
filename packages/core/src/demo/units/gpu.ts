@@ -23,7 +23,7 @@ const nvidia = (c: Nvidia): Facts => ({
   "gpu.shaders": c.shaders, "gpu.tmus": no("NVIDIA's driver doesn't say for this one"), "gpu.rops": no("NVIDIA's driver doesn't say for this one"), "gpu.computeUnits": no("NVIDIA's driver doesn't say for this one"),
   "gpu.rtCores": c.rt || no("This chip has no ray tracing cores"), "gpu.aiCores": c.ai || no("This chip has no AI cores"),
   "gpu.memory.size": c.vram, "gpu.memory.shared": c.shared, "gpu.memory.type": no("NVIDIA's driver doesn't say for this one"), "gpu.memory.maker": c.maker, "gpu.memory.bus": c.bus, "gpu.memory.rate": c.rate, "gpu.memory.ecc": no("This card's memory has none"),
-  "gpu.bus.card": c.card, "gpu.bus.slot": c.slot, "gpu.bus.reach": c.card, "gpu.bus.now": `PCIe 1.1 ${c.card.split(" ").pop()}, resting`, "gpu.bus.limit": c.card === c.slot ? "Nothing: the card and the slot match" : `The card: the slot goes up to ${c.slot.replace(/ x\d+$/, "")}`,
+  "gpu.bus.card": c.card, "gpu.bus.slot": c.slot, "gpu.bus.reach": c.card, "gpu.bus.now": `PCIe 1.1 ${c.card.split(" ").pop()}, resting`,
   "gpu.bus.location": "Bus 1, device 0, function 0 (1:0:0)",
   "gpu.clock.base": c.base, "gpu.clock.boost": c.boost, "gpu.clock.defaultBase": c.base, "gpu.clock.defaultBoost": c.boost, "gpu.clock.game": no("NVIDIA doesn't give one"), "gpu.clock.overclock": no("NVIDIA's driver doesn't say for this one"),
   "gpu.clock.max": c.max, "gpu.clock.shader": no("Its shaders run at the GPU clock"), "gpu.clock.curve": no("NVIDIA doesn't tell apps how to read it"),
@@ -40,7 +40,7 @@ const nvidia = (c: Nvidia): Facts => ({
 /** A chip inside the processor. */
 const inside = (who: string): Facts => ({
   ...all(["memory.type", "memory.maker", "memory.bus", "memory.rate", "memory.ecc"], no("It uses the PC's own memory")),
-  ...all(["bus.card", "bus.slot", "bus.reach", "bus.now", "bus.limit"], no("It's inside the processor, not in a slot")),
+  ...all(["bus.card", "bus.slot", "bus.reach", "bus.now"], no("It's inside the processor, not in a slot")),
   ...all(["rebar.on", "rebar.hardware"], no("It uses the PC's own memory, which the processor always reaches in full")),
   ...all(["bios", "limit.fan", "board.part", "board.biosDate", "board.serial", "board.uuid", "timings"], no("It's part of the processor")),
   ...all(["arch", "tmus", "rops", "rtCores", "aiCores", "clock.base", "clock.boost", "clock.game", "clock.defaultBase", "clock.defaultBoost", "clock.overclock", "clock.curve", "clock.states", "limit.power", "limit.powerDefault", "limit.powerMin", "limit.powerMax", "limit.powerRange",

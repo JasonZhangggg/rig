@@ -4,6 +4,7 @@ import { expect } from "vitest";
 import type { PC, Reading, SheetRow, UnitFacts } from "@rig/core";
 import { sheetOf } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
+import { drawnFacts } from "./facts-drawn";
 
 export class WithUnits extends DemoClient {
   constructor(private with_: UnitFacts[], private readings?: Reading[]) { super(); }
@@ -18,11 +19,10 @@ export class StillReading extends DemoClient {
   override watch(id: string, cb: (pc: PC) => void) { return super.watch(id, ({ units: _none, ...pc }) => cb({ ...pc, unitsReading: true })); }
 }
 
-/** Every fact of these units that has a value and isn't behind a door, and isn't on the page: neither its words nor its mark (data-fact). */
+/** Every fact of these units that isn't behind a door and can't be reached: not on the page, in one of its places, or in a sheet it opens. */
 export function notOnPage(units: UnitFacts[], page: HTMLElement): string[] {
-  const marked = new Set([...page.querySelectorAll("[data-fact]")].flatMap((e) => e.getAttribute("data-fact")!.split(" ")).map((x) => x.replace(/@.*/, "")));
-  const text = page.textContent!;
-  const missing = (r: SheetRow) => !marked.has(r.id) && !(r.text !== undefined && text.includes(r.text));
+  const seen = drawnFacts(), text = page.textContent!;
+  const missing = (r: SheetRow) => !seen.has(r.id) && !(r.text !== undefined && text.includes(r.text));
   return units.flatMap((u) => sheetOf(u).groups.filter((g) => !g.deep).flatMap((g) => g.rows).filter(missing).map((r) => r.id));
 }
 /** The page's doors, and the deep groups that should have one: those with something in them. */

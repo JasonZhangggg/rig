@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sheetOf, type UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import { demoUnits } from "../../core/src/demo/units";
+import { drawnFacts } from "./facts-drawn";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -28,7 +29,6 @@ async function open(pc: Pc, hash: string, tab?: string) {
   await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy(), { timeout: 15000 });
 }
 const unitsOf = (pc: Pc, part: UnitFacts["part"]) => demoUnits(pc).filter((u) => u.part === part);
-const drawn = (id: string) => document.querySelector(`#main [data-fact~="${id}"]`);
 /** A device's page for each kind the demo PCs differ in, and the parts' Specs tabs. */
 const pages: [Pc, UnitFacts["part"], string, string?][] = [
   ["atlas", "display", "devices/screen"], ["pebble", "display", "devices/screen"], ["atlas", "network", "devices/network"], ["pebble", "network", "devices/network"],
@@ -38,15 +38,8 @@ const pages: [Pc, UnitFacts["part"], string, string?][] = [
 describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
   it.each(pages)("%s's %s: no fact goes missing between the helper and the page", async (pc, part, hash, tab) => {
     await open(pc, hash, tab);
-    for (const g of sheetOf(unitsOf(pc, part)[0]).groups) {
-      const has = g.rows.filter((r) => r.value !== undefined), door = document.querySelector<HTMLElement>(`[data-door="${g.id}"]`);
-      if (!g.deep || !has.length) { for (const r of g.rows) expect(drawn(r.id), r.id).toBeTruthy(); continue; }
-      expect(door, g.id).toBeTruthy();
-      fireEvent.click(door!);
-      const sheet = await screen.findByRole("dialog", { name: g.title });
-      for (const r of g.rows) expect(sheet.querySelector(`[data-fact~="${r.id}"]`), r.id).toBeTruthy();
-      fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
-    }
+    const seen = drawnFacts();
+    expect(sheetOf(unitsOf(pc, part)[0]).groups.flatMap((g) => g.rows).map((r) => r.id).filter((id) => !seen.has(id))).toEqual([]);
   });
 
   it("opens a screen from Devices, says first that it could run faster, and Review fixes it", async () => {

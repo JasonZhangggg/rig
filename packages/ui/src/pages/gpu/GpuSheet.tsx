@@ -27,7 +27,7 @@ export function GpuSheet(props: SheetProps) {
   // Three to a stack, picked so they end level: a card's three are within a row or two of each other. A chip inside the
   // processor has no power of its own to show, so what it can run fills that place.
   return (
-    <PartSheet {...props} what={inside ? "this chip" : props.what} readings={readings} noLive={main && props.part.asleep ? "Asleep" : undefined} picture={["driver"]}>
+    <PartSheet {...props} readings={readings} noLive={main && props.part.asleep ? "Asleep" : undefined} picture={["driver"]}>
       <Stacks>
         <Stack><Chip /><Ids main={main} />{!inside && <Can />}</Stack>
         <Stack><Clocks /><Memory /><Rebar advice={advice} /></Stack>
@@ -149,10 +149,10 @@ const CAN = ["gpu.api.directx", "gpu.api.raytracing", "gpu.api.vulkan", "gpu.api
 function Can() {
   const { rows } = useSheet();
   const all = CAN.flatMap((id) => rows.get(id) ?? []);
-  // "Can't" is said by the dash; anything else that kept it from being read goes to the card's last line with its reason.
+  // "Can't" is said by the dash. Anything else that kept it from being read is in the page's Not reported list.
   const cant = all.filter((r) => r.value === undefined && r.why === "unsupported"), has = all.filter((r) => r.value !== undefined);
   return (
-    <SheetCard title="It can run" of={CAN} drawn={has.map((r) => r.id)} said={cant.map((r) => r.id)}>
+    <SheetCard title="It can run" of={CAN} drawn={has.map((r) => r.id)}>
       <HasList label="What it can run" items={[...has, ...cant].map((r) => ({ key: r.id, has: r.value !== undefined, text: r.label, note: r.value === undefined ? undefined : r.text, fact: r.id, why: r.say ?? r.what }))} />
     </SheetCard>
   );
@@ -177,7 +177,7 @@ function SlotLink({ main }: { main: boolean }) {
   const bars = [...bar("Card", card, "gpu.bus.card"), ...bar("Slot", slot, "gpu.bus.slot"), ...bar("Now", now, "gpu.bus.now", { now: true, look: slow?.slow })];
   return (
     <SheetCard title="Slot link" drawn={bars.map((b) => b.fact!)}
-      of={["gpu.bus.card", "gpu.bus.slot", "gpu.bus.now", "gpu.bus.interface", "gpu.bus.reach", "gpu.bus.limit", "gpu.bus.location"]} words={{ "gpu.bus.reach": { name: "Fastest in this PC" }, "gpu.bus.location": { name: "Location" } }}>
+      of={["gpu.bus.card", "gpu.bus.slot", "gpu.bus.now", "gpu.bus.interface", "gpu.bus.reach", "gpu.bus.location"]} words={{ "gpu.bus.reach": { name: "Fastest in this PC" }, "gpu.bus.location": { name: "Location" } }}>
       {bars.length > 0 && <LinkBars label="Slot link" bars={bars} />}
       {slow?.slow ? <p className="ps-note is-look">{slow.says}</p> : now?.resting && <p className="ps-note">It slows at rest to save power.</p>}
     </SheetCard>
@@ -198,7 +198,7 @@ function Rebar({ advice: a }: { advice: RebarAdvice }) {
   // Its other facts are the steps' own, in the sheet, so the card answers for the one that matters and points there. A
   // chip with no use for it has no steps, so what there is stands on the card.
   return (
-    <SheetCard title="Resizable BAR" of={cant ? ["rebar"] : ["gpu.rebar.on"]} drawn={["gpu.rebar.on"]} said={cant ? [] : ["gpu.rebar.on"]} always={on?.value !== undefined}
+    <SheetCard title="Resizable BAR" of={cant ? ["rebar"] : ["gpu.rebar.on"]} drawn={["gpu.rebar.on"]} always={on?.value !== undefined}
       chip={<span className="ps-state" data-fact="gpu.rebar.on">{cant && builtIn(unit) ? "Not needed" : STATE_WORDS[a.state]}</span>}>
       {a.state === "on" ? <p className="ps-sub">The processor reaches {reach} at once.</p>
         : a.state === "off" && left.length ? (

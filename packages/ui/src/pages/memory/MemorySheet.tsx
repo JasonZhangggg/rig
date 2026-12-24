@@ -116,7 +116,7 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
       !r.differs ? [r.row] : own(r));
     const has = rows.filter((r) => r.value !== undefined), half = Math.ceil(has.length / 2);
     return (
-      <UnitScope unit={units[0]} what={table.slots.length > 1 ? "this kit" : soldered ? "soldered memory" : "this stick"}>
+      <UnitScope unit={units[0]}>
         <SheetCard title={soldered ? "Soldered memory" : table.slots.length > 1 ? "Sticks" : "Stick"} note={table.says ? <span data-fact="ram.alike">{table.says}</span> : undefined} of={ids} drawn={ids}
           after={soldered ? <p className="ps-note">Soldered to the board, so it can't be upgraded.</p> : undefined}>
           <div className="ps-cols2"><FactRows rows={has.slice(0, half)} label="Sticks" words={words} /><FactRows rows={has.slice(half)} label="More about the sticks" words={words} /></div>
@@ -128,7 +128,7 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
   const rows = [...front].filter((r) => !r.row.serial && r.row.id !== "ram.slot").sort((a, b) => Number(b.differs) - Number(a.differs)).filter((r) => r.cells.some((c) => c.value !== undefined));
   return (
     <>
-      <UnitScope unit={units[0]} what="this kit">
+      <UnitScope unit={units[0]}>
         <SheetCard title="Sticks" note={<span data-fact="ram.alike">{table.says}</span>} of={ids} drawn={ids}>
           <div className="stick-table">
             <MiniTable label="Sticks" cols={[{ name: "", width: "28%" }, ...table.slots.map((s) => ({ name: s }))]}
