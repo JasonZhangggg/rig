@@ -2,7 +2,7 @@
 // so the demo runs through exactly the same code as a real PC.
 
 import type { Inventory, Sensor, Snapshot } from "../telemetry";
-import { mainDrive } from "../limits";
+import { cpuLimit, mainDrive } from "../limits";
 import { activityAt, weekFor, type Activity } from "./schedule";
 import { demoBattery, type DemoBattery } from "./battery";
 
@@ -31,7 +31,7 @@ const sensorChipName = (name: string) => name.replace(/\(TM\)/g, "").replace(/\s
  * Readings for a demo PC at a moment. It follows the PC's weekly schedule
  * unless told what it's doing; a game on its own means both parts flat out.
  */
-export function simulate(inv: Inventory, t: number, opts: { game?: string | null; activity?: Activity; dust?: number; battery?: DemoBattery; /** °C the graphics card holds itself at or under, as a card at its limit does. */ hold?: number } = {}): Snapshot {
+export function simulate(inv: Inventory, t: number, opts: { game?: string | null; activity?: Activity; dust?: number; battery?: DemoBattery; /** °C the graphics card holds itself at or under, as a card at its limit does. */ hold?: number; /** Every sensor a real PC of this kind gives, for the pages that list them. History and recordings, worked out thousands of times, go without. */ full?: boolean } = {}): Snapshot {
   const laptop = inv.machine.kind === "laptop";
   const battery = laptop ? opts.battery ?? demoBattery(inv, t) : null;
   // On battery the laptop does what its day on battery says (demo/battery.ts), not its usual week.
@@ -51,6 +51,10 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
   const add = (hw: Sensor["hw"], hwName: string, type: Sensor["type"], name: string, value: number | null, max?: number, dev: string = hw) =>
     s.push({ id: idOf(s.length, dev, type, name), hw, hwName, type, name, value: value == null ? null : Math.round(value * 10) / 10, min: null, max: max ?? null });
   const pct = (v: number) => Math.max(0, Math.min(100, v));
+  /** One of the readings Rig's own helper adds (helper ExtraSensors.cs), told apart by its id. */
+  const extra = (hw: Sensor["hw"], hwName: string, type: Sensor["type"], name: string, value: number | null, text?: string, dev: string = hw) => {
+    s.push({ id: idOf(s.length, `${dev}/rig`, type, name), hw, hwName, type, name, value: value == null ? null : Math.round(value * 1000) / 1000, min: null, max: null, ...(text && value != null ? { text } : {}) });
+  };
 
   // The processor, named the way LibreHardwareMonitor names it: Ryzen reports one temperature per chiplet, Intel one per core.
   const gpu = inv.gpus.find((g) => !g.integrated);
@@ -195,5 +199,123 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
     add("battery", name, "current", `${way} Current`, w / v);
   }
 
+  if (opts.full) everySensor();
   return { at: t, sensors: s, game: act.game, elevated: true };
+
+  /** The rest of what LibreHardwareMonitor and Rig's helper read, after the readings everything else follows, so those keep their places. */
+  function everySensor() {
+    const read = (hw: Sensor["hw"], type: Sensor["type"], name: string, on?: string) => s.find((x) => x.hw === hw && x.type === type && x.name === name && (!on || x.hwName === on))?.value ?? null;
+    const c = inv.cpu.name, warm = Math.max(0, cpu - 0.92) > 0;
+    const busy = (i: number) => coreLoad(i) / 100;
+    const speeds = Array.from({ length: cores }, (_, i) => read("cpu", "clock", `Core #${i + 1}`) ?? 0);
+    const naps = speeds.map((mhz, i) => mhz * Math.min(1, 0.02 + busy(i + 1) * 0.97)), nap = naps.reduce((a, b) => a + b, 0) / cores;
+    if (amd) {
+      add("cpu", c, "clock", "Cores (Average)", speeds.reduce((a, b) => a + b, 0) / cores);
+      add("cpu", c, "clock", "Cores (Average Effective)", nap);
+      naps.forEach((mhz, i) => add("cpu", c, "clock", `Core #${i + 1} (Effective)`, mhz));
+      const fast = Math.max(...inv.memory.modules.map((m) => m.speedMhz ?? 0)) / 2;
+      add("cpu", c, "clock", "Fabric", 2000);
+      add("cpu", c, "clock", "Uncore", fast);
+      add("cpu", c, "clock", "Memory", fast);
+      speeds.forEach((mhz, i) => add("cpu", c, "factor", `Core #${i + 1}`, mhz / 100));
+      speeds.forEach((_, i) => add("cpu", c, "voltage", `Core #${i + 1} VID`, 0.95 + busy(i + 1) * 0.3));
+      add("cpu", c, "temperature", "IOD Hotspot", 44 + cpu * 9);
+      add("cpu", c, "temperature", "L3 (CCD1)", cpuT - 9);
+      const watts = read("cpu", "power", "Package") ?? 0;
+      add("cpu", c, "power", "CPU PPT", watts + 2);
+      add("cpu", c, "current", "TDC", watts * 0.72);
+      add("cpu", c, "current", "EDC", watts * 1.05);
+    } else {
+      const limit = cpuLimit(c);
+      for (let i = 1; i <= cores; i++) { const at = read("cpu", "temperature", `Core #${i}`); add("cpu", c, "temperature", `Core #${i} Distance to TjMax`, at == null ? null : limit - at); }
+      add("cpu", c, "clock", "Bus Speed", 100);
+      speeds.forEach((_, i) => add("cpu", c, "voltage", `Core #${i + 1}`, 0.72 + busy(i + 1) * 0.45));
+      add("cpu", c, "power", "CPU Memory", 0.8 + cpu * 1.6);
+      add("cpu", c, "power", "CPU Platform", (read("cpu", "power", "CPU Package") ?? 0) + 9);
+      extra("cpu", c, "state", "CPU Limit Reasons", warm ? 1 << 10 : 0, warm ? "Power limit" : "None");
+      extra("cpu", c, "factor", "Cores Held Back", warm ? cores : 0);
+      extra("cpu", c, "state", "Cores Too Hot", 0, "None");
+      naps.forEach((mhz, i) => extra("cpu", c, "clock", `Core #${i + 1} (Effective)`, mhz));
+      extra("cpu", c, "clock", "Cores (Average Effective)", nap);
+      extra("cpu", c, "load", "CPU Utility", (nap / 1400) * 100);
+      speeds.forEach((mhz, i) => extra("cpu", c, "factor", `Core #${i + 1} Multiplier`, Math.round(mhz / 100)));
+    }
+
+    const builtInChip = inv.gpus.find((g) => g.integrated);
+    if (builtInChip && !gpu) {
+      // A laptop with only the processor's graphics.
+      const name = builtInChip.name, dev = `gpu-${builtInChip.vendor}-integrated`, works = Math.min(1, 0.04 + act.gpu * 0.9 + cpu * 0.1);
+      add("gpu", name, "temperature", "GPU Core", cpuT - 5, undefined, dev);
+      add("gpu", name, "clock", "GPU Core", 400 + works * 1800, undefined, dev);
+      add("gpu", name, "voltage", "GPU Core", 0.62 + works * 0.3, undefined, dev);
+      add("gpu", name, "power", "GPU Power", 0.4 + works * 15, undefined, dev);
+      for (const [engine, share] of [["D3D 3D", 1], ["D3D Copy", 0.1], ["D3D Video Decode", 0.2], ["D3D Video Processing", 0.05]] as const) add("gpu", name, "load", engine, pct(works * share * 100), undefined, dev);
+      add("gpu", name, "data", "D3D Shared Memory Used", 0.7 + works * 1.8, undefined, dev);
+    } else if (igpu) {
+      const name = sensorChipName(igpu.name), dev = `gpu-${igpu.vendor}-integrated`, works = (read("gpu", "load", "GPU Core", name) ?? 0) / 100;
+      add("gpu", name, "clock", "GPU SoC", 600 + works * 600, undefined, dev);
+      add("gpu", name, "voltage", "GPU Core", 0.7 + works * 0.35, undefined, dev);
+      add("gpu", name, "voltage", "GPU SoC", 0.75, undefined, dev);
+      add("gpu", name, "load", "D3D Copy", pct(works * 8), undefined, dev);
+      add("gpu", name, "load", "D3D Video Decode", pct(works * 20), undefined, dev);
+      add("gpu", name, "data", "D3D Dedicated Memory Used", 0.3 + works * 0.2, undefined, dev);
+      extra("gpu", name, "clock", "GPU Fabric", 1600 + works * 600, undefined, dev);
+    }
+    if (gpu) {
+      const name = gpu.name, on = (v: number) => (awake ? v : null), watts = read("gpu", "power", "GPU Package", name) ?? 0, most = laptop ? 115 : 220;
+      const mhz = read("gpu", "clock", "GPU Memory", name) ?? 0, gb = (gpu.vramMb ?? 8192) / 1024, used = read("gpu", "data", "GPU Memory Used", name) ?? 0;
+      const volts = 0.7 + gpuLoad * 0.35;
+      add("gpu", name, "load", "GPU Bus", on(gpuLoad * 18));
+      add("gpu", name, "load", "GPU Power", on((watts / most) * 100));
+      add("gpu", name, "clock", "GPU Video", on(1200 + gpuLoad * 900));
+      add("gpu", name, "throughput", "GPU PCIe Rx", on(2e6 + gpuLoad * 2.4e9));
+      add("gpu", name, "throughput", "GPU PCIe Tx", on(1e6 + gpuLoad * 3.1e8));
+      add("gpu", name, "data", "GPU Memory Free", on(gb - used));
+      add("gpu", name, "data", "D3D Dedicated Memory Used", on(used * 0.93));
+      add("gpu", name, "data", "D3D Shared Memory Used", on(0.1 + gpuLoad * 0.3));
+      if (!laptop) add("gpu", name, "load", "D3D 3D", 2 + gpuLoad * 92);
+      add("gpu", name, "load", "D3D Copy", awake ? gpuLoad * 6 : 0);
+      if (!laptop) add("gpu", name, "control", "GPU Fan 2", gpuLoad > 0.5 ? 51 + dust * 15 : 0);
+      // LibreHardwareMonitor's own, at the three decimals a voltage is worth.
+      s.push({ id: idOf(s.length, "gpu", "voltage", "GPU Core Voltage"), hw: "gpu", hwName: name, type: "voltage", name: "GPU Core Voltage", value: awake ? Math.round(volts * 1000) / 1000 : null, min: null, max: null });
+      extra("gpu", name, "clock", "GPU Memory Clock", on(mhz / (laptop ? 4 : 8)));
+      const cap = gpuLoad < 0.1 ? [16, "Idle"] as const : watts > most * 0.98 ? [1, "Power limit"] as const : gpuLoad > 0.85 ? [4, "Reliability voltage"] as const : [0, "None"] as const;
+      extra("gpu", name, "state", "PerfCap Reason", on(cap[0]), cap[1]);
+      extra("gpu", name, "load", "GPU Video Encoder", on(0));
+      extra("gpu", name, "load", "GPU Video Decoder", on(0));
+      const state = gpuLoad > 0.5 ? 0 : gpuLoad > 0.1 ? 2 : 8, lanes = laptop ? 8 : 16, gen = gpuLoad > 0.1 ? 4 : 1;
+      extra("gpu", name, "state", "Performance State", on(state), `P${state}`);
+      extra("gpu", name, "state", "PCIe Link", on(gen * 100 + lanes), `PCIe x${lanes} ${gen}.0`);
+      extra("gpu", name, "factor", "PCIe Replays", on(0));
+      if (!laptop) {
+        // A card like this has one 16-pin plug: most comes through it, the slot gives a little, and the chip takes about two thirds.
+        const slot = 4 + gpuLoad * 14, plug = watts - slot, v12 = 12.12 - gpuLoad * 0.1;
+        for (const [rail, w, v] of [["GPU Chip", watts * 0.64, v12], ["MVDDC", watts * 0.14, v12], ["PWR_SRC", watts * 0.97, v12], ["PCIe Slot", slot, v12 + 0.03], ["Power Plug #1", plug, v12 + 0.02]] as const) {
+          extra("gpu", name, "power", `${rail} Power`, w);
+          extra("gpu", name, "voltage", `${rail} Voltage`, v);
+          extra("gpu", name, "current", `${rail} Current`, w / v);
+        }
+      }
+    }
+
+    extra("memory", "Total Memory", "data", "Page File Used", totalGb * 0.04 + load * 0.6);
+    extra("memory", "Total Memory", "data", "Page File Total", pageGb);
+    extra("memory", "Total Memory", "load", "Page File", ((totalGb * 0.04 + load * 0.6) / pageGb) * 100);
+    // DDR5 sticks have a thermometer each. Soldered memory has none.
+    if (!laptop) inv.memory.modules.forEach((_, i) => add("memory", "DDR5 memory", "temperature", `DIMM #${i + 1}`, 41 + load * 9 + i, undefined, `memory/dimm/${i}`));
+    if (disk) {
+      const drive = inv.volumes[0];
+      if (drive) { add("storage", disk.model, "data", "Free Space", drive.freeGb); add("storage", disk.model, "data", "Total Space", disk.sizeGb); }
+      if (disk.healthPercent != null) add("storage", disk.model, "level", "Life", disk.healthPercent);
+      if (disk.readTb != null) add("storage", disk.model, "data", "Data Read", disk.readTb * 1000);
+      if (disk.powerCycles != null) add("storage", disk.model, "factor", "Power On Count", disk.powerCycles);
+      if (disk.powerOnHours != null) add("storage", disk.model, "factor", "Power On Hours", disk.powerOnHours);
+    }
+    if (battery && inv.battery) {
+      const name = `${inv.machine.manufacturer} Battery`.trim(), full = inv.battery.fullWh, rate = battery.state === "discharging" ? battery.watts : 0;
+      if (inv.battery.designWh) add("battery", name, "energy", "Designed Capacity", inv.battery.designWh * 1000);
+      if (full) { add("battery", name, "energy", "Fully-Charged Capacity", full * 1000); add("battery", name, "energy", "Remaining Capacity", full * battery.level * 10); }
+      if (full && rate > 0) add("battery", name, "timespan", "Remaining Time (Estimated)", ((full * battery.level) / 100 / rate) * 3600);
+    }
+  }
 }

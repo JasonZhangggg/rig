@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 
 namespace Rig.Helper;
 
-public static unsafe class Adl
+public static unsafe partial class Adl
 {
     const int MaxPath = 256;
     // AdapterInfo (adl_structures.h): size, index, UDID[256], bus, device, function, vendor, two names, present, and on Windows exist, three paths, screen.
@@ -16,30 +16,50 @@ public static unsafe class Adl
     static IntPtr lib;
     static IntPtr F(string call) => NativeLibrary.TryGetExport(lib, call, out IntPtr f) ? f : IntPtr.Zero;
 
+    const string Silent = "AMD's driver didn't answer";
+
+    /// Starts ADL for this program. Why it couldn't, or null; then Stop ends it.
+    static string? Start(out IntPtr context)
+    {
+        context = IntPtr.Zero;
+        // Rig's sensors load the same file the same way: from System32 only.
+        if (lib == IntPtr.Zero && !NativeLibrary.TryLoad("atiadlxx.dll", typeof(Adl).Assembly, DllImportSearchPath.System32, out lib)) return "AMD's driver isn't in";
+        IntPtr create = F("ADL2_Main_Control_Create");
+        if (create == IntPtr.Zero || F("ADL2_Main_Control_Destroy") == IntPtr.Zero || F("ADL2_Adapter_NumberOfAdapters_Get") == IntPtr.Zero || F("ADL2_Adapter_AdapterInfo_Get") == IntPtr.Zero) return "AMD's driver is too old for this";
+        delegate* unmanaged<int, IntPtr> alloc = &Alloc;
+        IntPtr c = IntPtr.Zero;
+        if (((delegate* unmanaged[Cdecl]<IntPtr, int, IntPtr*, int>)create)((IntPtr)alloc, 1, &c) != 0) return Silent;
+        context = c;
+        return null;
+    }
+
+    static void Stop(IntPtr context) => ((delegate* unmanaged[Cdecl]<IntPtr, int>)F("ADL2_Main_Control_Destroy"))(context);
+
+    /// ADL's number for the chip at this place on the PCI bus. Why there's none, or null.
+    static string? Adapter(IntPtr context, uint bus, uint device, out int adapter)
+    {
+        adapter = 0;
+        int count;
+        if (((delegate* unmanaged[Cdecl]<IntPtr, int*, int>)F("ADL2_Adapter_NumberOfAdapters_Get"))(context, &count) != 0 || count is <= 0 or > 250) return Silent;
+        var all = new byte[count * AdapterSize];
+        fixed (byte* p = all) if (((delegate* unmanaged[Cdecl]<IntPtr, byte*, int, int>)F("ADL2_Adapter_AdapterInfo_Get"))(context, p, all.Length) != 0) return Silent;
+        // One chip has an entry per screen it can drive. Any of them answers for the chip.
+        for (int i = 0; i < count; i++)
+            if (BitConverter.ToInt32(all, i * AdapterSize + BusAt) == bus && BitConverter.ToInt32(all, i * AdapterSize + DeviceAt) == device) { adapter = BitConverter.ToInt32(all, i * AdapterSize + IndexAt); return null; }
+        return "AMD's driver doesn't list this card";
+    }
+
     /// Fills what ADL knows of the chip at this place on the PCI bus. Why it couldn't, or null.
     public static string? Fill(FactSheet s, uint bus, uint device)
     {
-        const string Silent = "AMD's driver didn't answer";
-        // Rig's sensors load the same file the same way: from System32 only.
-        if (lib == IntPtr.Zero && !NativeLibrary.TryLoad("atiadlxx.dll", typeof(Adl).Assembly, DllImportSearchPath.System32, out lib)) return "AMD's driver isn't in";
-        IntPtr create = F("ADL2_Main_Control_Create"), destroy = F("ADL2_Main_Control_Destroy"), howMany = F("ADL2_Adapter_NumberOfAdapters_Get"), list = F("ADL2_Adapter_AdapterInfo_Get");
-        if (create == IntPtr.Zero || destroy == IntPtr.Zero || howMany == IntPtr.Zero || list == IntPtr.Zero) return "AMD's driver is too old for this";
-        IntPtr context = IntPtr.Zero;
-        delegate* unmanaged<int, IntPtr> alloc = &Alloc;
-        if (((delegate* unmanaged[Cdecl]<IntPtr, int, IntPtr*, int>)create)((IntPtr)alloc, 1, &context) != 0) return Silent;
+        if (Start(out IntPtr context) is string why) return why;
         try
         {
-            int count;
-            if (((delegate* unmanaged[Cdecl]<IntPtr, int*, int>)howMany)(context, &count) != 0 || count is <= 0 or > 250) return Silent;
-            var all = new byte[count * AdapterSize];
-            fixed (byte* p = all) if (((delegate* unmanaged[Cdecl]<IntPtr, byte*, int, int>)list)(context, p, all.Length) != 0) return Silent;
-            // One chip has an entry per screen it can drive. Any of them answers for the chip.
-            for (int i = 0; i < count; i++)
-                if (BitConverter.ToInt32(all, i * AdapterSize + BusAt) == bus && BitConverter.ToInt32(all, i * AdapterSize + DeviceAt) == device)
-                { Fill(s, context, BitConverter.ToInt32(all, i * AdapterSize + IndexAt)); return null; }
-            return "AMD's driver doesn't list this card";
+            if (Adapter(context, bus, device, out int adapter) is string missing) return missing;
+            Fill(s, context, adapter);
+            return null;
         }
-        finally { ((delegate* unmanaged[Cdecl]<IntPtr, int>)destroy)(context); }
+        finally { Stop(context); }
     }
 
     /// A call that fills one structure for one adapter.

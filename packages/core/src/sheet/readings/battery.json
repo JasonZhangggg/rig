@@ -1,1 +1,12 @@
-[]
+[
+  {"id": "battery.level", "label": "Charge", "type": "level", "match": "^Charge Level$", "what": "How full it is.", "without": "The battery doesn't report it"},
+  {"id": "battery.remaining", "label": "Energy left", "type": "energy", "match": "^Remaining Capacity$", "what": "What it holds now.", "without": "The battery doesn't report it"},
+  {"id": "battery.rate", "label": "Charge or drain rate", "type": "power", "match": "^(?:Charge|Discharge|Charge/Discharge) Rate$", "what": "What goes in or out. The name says which way.", "without": "Nothing goes in or out now, or the battery doesn't say", "own": true},
+  {"id": "battery.amps", "label": "Charge or drain current", "type": "current", "match": "^(?:Charge|Discharge|Charge/Discharge) Current$", "what": "The same in amps.", "without": "Nothing goes in or out now, or the battery doesn't say", "own": true},
+  {"id": "battery.voltage", "label": "Voltage", "type": "voltage", "match": "^Voltage$", "what": "It falls as the battery empties.", "without": "The battery doesn't report it"},
+  {"id": "battery.time", "label": "Time left", "type": "timespan", "match": "^Remaining Time", "what": "As the battery itself works it out from the drain right now.", "without": "Only while it's running on the battery"},
+  {"id": "battery.temp", "label": "Battery temperature", "type": "temperature", "match": "^Battery Temperature$", "what": "Over 45 °C for long wears it out faster.", "without": "Few batteries tell Windows their temperature, and this one doesn't"},
+  {"id": "battery.wear", "label": "Wear", "type": "level", "match": "^Degradation Level$", "what": "How much of the size it was made with is gone.", "without": "The battery doesn't report it"},
+  {"id": "battery.full", "label": "Holds when full", "type": "energy", "match": "^Fully-Charged Capacity$", "what": "What it can hold now.", "without": "The battery doesn't report it"},
+  {"id": "battery.design", "label": "Made to hold", "type": "energy", "match": "^Designed Capacity$", "what": "What it could hold when new.", "without": "The battery doesn't report it"}
+]
