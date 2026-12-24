@@ -30,6 +30,9 @@ export interface MemorySlot {
   partNumber?: string;
   /** "SK hynix chips, 1 rank". */
   chips?: string;
+  /** How many chips its front shows, by how wide each is, and whether it's a laptop's short stick. */
+  front?: number;
+  short?: true;
   /** °C, from the stick's own sensor. */
   temp?: number;
 }
@@ -44,7 +47,7 @@ export function memorySlots(units: readonly UnitFacts[] | undefined, readings: r
     const chips = [maker && `${maker} chips`, ranks && `${ranks} ${ranks === 1 ? "rank" : "ranks"}`].filter(Boolean).join(", ");
     return {
       ...named(text(u, "ram.slot") ?? `Stick ${i + 1}`), mb: number(u, "ram.size"), maker: text(u, "ram.maker"), partNumber: text(u, "ram.part"),
-      ...(chips ? { chips } : {}), ...(heat[i] !== undefined ? { temp: heat[i] } : {}),
+      ...(chips ? { chips } : {}), ...frontOf(u), ...(heat[i] !== undefined ? { temp: heat[i] } : {}),
     };
   });
   const map = table(whole(units), "ram.slotMap");
@@ -61,6 +64,13 @@ export function memorySlots(units: readonly UnitFacts[] | undefined, readings: r
   return [...held, ...Array.from({ length: Math.max(0, free) }, (): MemorySlot => ({ name: "", free: true }))];
 }
 
+/** A rank answers with 64 bits, so its width says how many chips it takes. A short stick has half of eight on each side. */
+function frontOf(u: UnitFacts): Pick<MemorySlot, "front" | "short"> {
+  const width = Number(/^x(\d+)$/.exec(text(u, "ram.width") ?? "")?.[1]), short = /SO-?DIMM/i.test(text(u, "ram.form") ?? "");
+  const n = width ? 64 / width : 8;
+  return { front: short && n > 4 ? n / 2 : n, ...(short ? { short } : {}) };
+}
+
 /** Each stick's temperature. The sensor library names it "DIMM #n" by the stick's place on the bus, which starts at 50h. */
 function stickHeat(sticks: readonly UnitFacts[], readings: readonly Reading[]): (number | undefined)[] {
   return sticks.map((u) => {
@@ -75,7 +85,7 @@ export interface TimingRow { label: string; what?: string; /** The fact Now is. 
 export interface TimingTable {
   cols: TimingColumn[];
   rows: TimingRow[];
-  /** How Now compares with the profiles, in a sentence. */
+  /** How Now compares with the profiles, in a few words. Missing where the page says it already. */
   says?: string;
   /** Now is slower than the sticks' best profile, which is `best` where they list one. */
   slower: boolean;
@@ -85,6 +95,8 @@ export interface TimingTable {
 }
 
 const MOST = 6;
+/** "EXPO 1" of "Standard speed, DDR5-4800. EXPO 1 is DDR5-6000": the profile that isn't on. */
+export const offered = (profile: string | undefined) => /\. ([^.]+) is DDR/.exec(profile ?? "")?.[1];
 const grouped = (n: number) => n.toLocaleString("en-US");
 
 interface Profile { name: string; mts: number; at: string[]; rc?: string; rfc?: string; volts?: string; wait?: string }
@@ -142,19 +154,20 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
   // Every stick runs at one speed, so of a mixed kit's best profiles the slowest is the most to be had.
   const bests = [...sets.values()].map((s) => [...s.fast].sort((a, b) => b.mts - a.mts)[0]);
   const least = bests.every(Boolean) ? bests.sort((a, b) => a.mts - b.mts)[0] : undefined;
-  const best = least && cols.find((p) => p.mts === least.mts && p.at === least.at);
+  // Of two as fast, the one the helper names is the one made for this processor: EXPO on AMD, XMP on Intel.
+  const named = offered(text(all, "ram.profile"));
+  const best = least && (cols.find((p) => p.mts === least.mts && !!named && p.name.endsWith(named)) ?? cols.find((p) => p.mts === least.mts && p.at === least.at));
   const profile = text(all, "ram.profile"), slower = speed !== undefined && (best ? speed < best.mts * 0.98 : !!rated && rated >= speed * 1.12);
   const standard = !!profile?.startsWith("Standard speed");
   const says = speed === undefined ? undefined
-    : rated ? `By its part number this kit is made for ${rated} MT/s${cl ? `, CL${cl}` : ""}.`
-    : slower && best ? standard ? `Now matches JEDEC, the safe speed it starts at. ${best.name} is what you paid for.` : `Now is slower than ${best.name}, which is ${best.mts} MT/s.`
-    : profile && !standard ? `Now matches ${profile}, ${mixed ? "the most these sticks can do together" : "the speed these sticks are sold for"}.`
-    : standard ? best ? undefined : "Now is a standard speed (JEDEC). These sticks have no faster profile."
-    : saying(all, "ram.profile") && cols.length ? `${saying(all, "ram.profile")}.` : undefined;
+    : rated ? `Sold as ${rated} MT/s${cl ? `, CL${cl}` : ""}`
+    : slower && best ? `Slower than ${best.name}, ${best.mts} MT/s`
+    : standard && !best ? "No faster profile on these sticks"
+    : !profile && cols.length ? saying(all, "ram.profile") : undefined;
   return {
     cols: [{ name: "Now", now: true, ...(speed !== undefined ? { mts: speed } : {}) }, ...cols.map((p) => ({ name: p.name, mts: p.mts }))], rows, slower, ...(slower && best ? { best: { name: best.name, mts: best.mts } } : {}),
     ...(says ? { says } : {}),
-    ...(cols.length ? { gaps: `The timings the board really set are kept in the processor's memory controller, which Rig can't read yet. ${profile && !standard ? `With ${profile.split(",")[0]} on they're normally the ${text(all, "ram.timings")} listed for it.` : standard ? "At this speed they're normally JEDEC's." : ""}`.trim() } : {}),
+    ...(cols.length ? { gaps: "The board's own timings can't be read yet" } : {}),
   };
 }
 

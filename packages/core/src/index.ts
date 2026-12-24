@@ -142,6 +142,7 @@ export * from "./cpuDie";
 export * from "./cpuNow";
 export * from "./burst";
 export * from "./memoryTable";
+export * from "./memoryRead";
 export * from "./drivesNow";
 export * from "./fansNow";
 export * from "./fanRole";

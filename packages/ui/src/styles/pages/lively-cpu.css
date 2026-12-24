@@ -83,7 +83,7 @@
   .die-side.is-left > .die-part { flex-direction: row; justify-content: space-between; }
 }
 @container page (max-width: 560px) {
-  .cpu .lv-figs dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+  .cpu .lv-figs dl { justify-content: flex-start; gap: 12px 28px; }
   .bud, .die:is(*, [data-size]) .die-mid.is-several { grid-template-columns: minmax(0, 1fr); }
   .die[data-size="few"] .die-slab > .die-cores { --n: 2 !important; } .die[data-size="few"] .die-slab > .die-cores > .die-core { height: 92px; }
   .die-side > .is-apart { grid-column: 1 / -1; }

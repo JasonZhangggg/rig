@@ -41,7 +41,7 @@ export const sheetPages: Record<string, SheetPageDef> = {
 
   cpu: { sheet: "cpu", Page: CpuSheet, live: true, useHeadLine: useCpuLine, recording: cpuRecording },
 
-  ram: { sheet: "ram", Page: MemorySheet },
+  ram: { sheet: "ram", Page: MemorySheet, live: true },
 
   motherboard: { sheet: "motherboard", Page: BoardSheet },
 

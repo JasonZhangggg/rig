@@ -13,7 +13,7 @@
 .read-step.is-data { background: var(--hi); color: var(--accent-text); }
 .read-step::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px calc(100% / var(--ticks))); opacity: .45; }
 /* What it's held against is a step quieter. */
-.read-row ~ .read-row .read-step { background: var(--data-quiet); color: var(--fill-ink); } .read-row ~ .read-row .read-step.is-data { background: color-mix(in srgb, var(--hi) 70%, var(--data-quiet)); }
+.read-row ~ .read-row .read-step { background: var(--data-quiet); color: var(--s-ink); } .read-row ~ .read-row .read-step.is-data { background: color-mix(in srgb, var(--hi) 70%, var(--data-quiet)); }
 .read-plain, .read-done, .read-done > div { position: absolute; inset: 0; } .read-done { overflow: hidden; }
 .read-done, .read-done > div, .read-head { will-change: transform; }
 .read .read-plain .read-step:is(*, .is-data) { background: var(--band); color: var(--text-2); } .read-plain .read-step b { color: var(--text); }
@@ -28,3 +28,52 @@
 .read-head::after { content: ""; position: absolute; bottom: -6px; left: -7px; width: 14px; height: 14px; border: 2.5px solid var(--ground); border-radius: 50%; background: var(--hi); }
 @container read (max-width: 620px) { .read-step { padding: 5px; } .read-step b > i { display: none; } }
 @container read (max-width: 420px) { .read-step { font-size: 11px; } .read-step b { font-size: 11px; } .read-step > span > i { display: none; } }
+
+/* ---------- The sticks in their slots (StickRow.tsx) ---------- */
+.mem { display: grid; gap: 18px; min-width: 0; }
+.mem .lv-figs dl { justify-content: space-between; } .mem .lv-figs dd { min-height: 45px; align-content: start; }
+.mem.is-last .lv-figs dl > div:last-child b { color: var(--text-3); }
+.mem-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 18px; margin: 0 -8px; }
+.mem-slots:is([data-n="1"], [data-n="2"], [data-n="3"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .mem-slots[data-n="many"] { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.mem-slots button { display: grid; gap: 6px; align-content: end; min-width: 0; padding: 8px; border: 0; border-radius: var(--r); background: none; color: var(--text); font: 400 12px/16px var(--font); text-align: left; cursor: pointer; }
+.mem-slots button > span { overflow-wrap: anywhere; } .mem-slots b { font-weight: 600; } .mem-slots em { margin-left: 6px; color: var(--text-3); font-style: normal; font-variant-numeric: tabular-nums; }
+.mem-slots button[aria-pressed="true"] { background: var(--sel); }
+@media (hover: hover) and (pointer: fine) { .mem-slots button:not([aria-pressed="true"]):hover { background: var(--hover); } }
+.mem-stick { display: block; width: 100%; } .mem-stick[data-short] { width: 62%; }
+.mem-board { fill: var(--obj-1); } .mem-chip { fill: var(--obj-3); } .mem-chip.is-lit { fill: var(--obj-hi); } .mem.is-last .mem-chip.is-lit { fill: var(--obj-5); }
+.mem-spd { fill: var(--obj-4); } .mem-gold { fill: var(--gold); } .mem-slot { fill: var(--data-faint); } .mem-free { fill: none; stroke: var(--line-strong); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.mem-soldered { display: block; width: 100%; }
+.mem-checks { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; } .mem-checks li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--look-text); font-size: 13px; font-weight: 500; line-height: 20px; } .mem-checks svg { width: 14px; height: 14px; } .mem-checks .btn { margin-left: 8px; }
+
+/* ---------- One read, played (ReadStage.tsx) ---------- */
+.mem-read { padding-top: 16px; border-top: 1px solid var(--line); }
+.mem-read-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; min-height: 32px; } .mem-read-top h2 { margin: 0 auto 0 0; font: var(--t-section); } .mem-read-top .btn { min-width: 104px; } .mem-read-top .btn svg { width: 14px; height: 14px; }
+.mem-read-in { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 30px; align-items: start; margin-top: 12px; }
+.mem-bank > div { position: relative; aspect-ratio: 176 / 172; overflow: hidden; border-radius: 6px; background: var(--obj-1); }
+.mem-bank svg { position: absolute; inset: 0; width: 100%; height: 100%; } .mem-bank svg path { fill: var(--obj-hi); } .mem-bank .is-plain path { fill: var(--obj-3); } .mem-bank .is-plain rect { fill: var(--obj-2); } .mem-bank svg .mem-cell { fill: var(--obj-ink); }
+.mem-bank svg .mem-out { fill: none; stroke: var(--obj-ink); stroke-width: 2; }
+.mem-bank [data-l="old"], .mem-bank p b { opacity: 0; } .mem-bank p b[data-l="say-data"] { opacity: 1; }
+.mem-bank p { position: relative; height: 20px; margin: 8px 0 0; } .mem-bank p b { position: absolute; font-size: 13px; font-weight: 600; line-height: 20px; }
+.mem-against { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 8px; color: var(--text-3); font-size: 13px; line-height: 20px; } .mem-against p { margin: 0 0 0 auto; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* ---------- In its places ---------- */
+.mem-wide { grid-column: span 2; }
+.tim-says { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--text-2); font-size: 13px; line-height: 20px; } .tim-says.is-look { color: var(--look-text); font-weight: 500; } .tim-says svg { flex: none; width: 14px; height: 14px; }
+.tim, .stick-table { overflow-x: auto; }
+/* A mixed kit's columns say which slot too, so their names may take two lines. */
+.tim thead th { white-space: normal; vertical-align: bottom; }
+/* Rows under a table or a list go on with its lines. */
+:is(.ps-table, .ps-has, .stick-table) + .ps-rows, .is-over + .ps-rows { box-shadow: 0 -1px 0 var(--hair); }
+.mem-each h3 { margin: 8px 0 4px; font: var(--t-title); font-weight: 600; }
+
+@container page (max-width: 789px) { .mem-wide { grid-column: 1 / -1; } }
+@container page (max-width: 760px) { .mem-read-in { grid-template-columns: 120px minmax(0, 1fr); gap: 18px; } .mem-bank p b { font-size: 12px; line-height: 16px; } .mem-bank p { height: 32px; } }
+@container page (max-width: 560px) {
+  .mem .lv-figs dl { justify-content: flex-start; gap: 12px 28px; }
+  .mem-slots:is(*, [data-n]) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; } .mem-slots[data-n="many"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* The rows say it all; the chip beside them would only stand under them here. */
+  .mem-read-in { grid-template-columns: minmax(0, 1fr); } .mem-bank { display: none; } .mem-against p { margin: 0; width: 100%; }
+  .mem-read-top .seg { order: 1; width: 100%; } .mem-read-top .seg button { padding: 0 6px; }
+  .tim .ps-table :is(th, td):not(:first-child) { padding-left: 6px; }
+  .tim:is([data-cols="5"], [data-cols="6"]) .ps-table { min-width: 480px; }
+}

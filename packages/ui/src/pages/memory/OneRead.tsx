@@ -94,7 +94,7 @@ const Row = memo(function Row({ row, kind, max, moves }: { row: ReadRow; kind: R
     <div className="read-row">
       <p><b>{row.label}</b><span><b>{ns(steps.at(-1)!.at)}</b><i> to the first data</i></span></p>
       <div className="read-line">{moves ? <><div className="read-plain">{blocks}</div><div className="read-done"><div>{blocks}</div></div></> : blocks}</div>
-      {kind !== "hit" && <div className="read-open">{open && <><i style={{ left: share(open.at, max), width: share(Math.min(held, max - open.at), max) }} /><span style={{ left: share(open.at, max) }}>Open at least {ns(held)}, tRAS {t.ras}</span></>}</div>}
+      <div className="read-open">{open && <><i style={{ left: share(open.at, max), width: share(Math.min(held, max - open.at), max) }} /><span style={{ left: share(open.at, max) }}>Open at least {ns(held)}, tRAS {t.ras}</span></>}</div>
     </div>
   );
 });
