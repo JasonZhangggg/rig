@@ -32,7 +32,7 @@
       {"id": "gpu.l3", "label": "L3 cache (Infinity Cache)", "as": "mb", "from": ["list"], "what": "A bigger, slower store inside AMD's newer chips that spares trips to the card's memory."}
     ] },
     { "id": "memory", "title": "Memory", "fields": [
-      {"id": "gpu.memory.size", "label": "Memory size", "as": "mb", "from": ["pc"]},
+      {"id": "gpu.memory.size", "label": "Memory size", "as": "mb", "from": ["pc"], "what": "The card's own memory, also called VRAM. Textures and everything else a game draws with sit in it."},
       {"id": "gpu.memory.type", "label": "Memory type", "from": ["pc", "list"]},
       {"id": "gpu.memory.maker", "label": "Memory maker", "from": ["pc"], "what": "Who made the memory chips on the card."},
       {"id": "gpu.memory.bus", "label": "Bus width", "from": ["pc", "list"], "what": "How wide the road between the chip and its memory is."},
@@ -80,7 +80,7 @@
       {"id": "gpu.limit.fan", "label": "Fan range", "from": ["pc"]}
     ] },
     { "id": "rebar", "title": "Resizable BAR", "fields": [
-      {"id": "gpu.rebar.on", "label": "Resizable BAR", "as": "onoff", "from": ["pc"], "what": "Lets the processor reach all of the card's memory at once instead of 256 MB at a time. AMD calls it Smart Access Memory. Some games run faster with it."},
+      {"id": "gpu.rebar.on", "label": "Resizable BAR", "as": "onoff", "from": ["pc"], "what": "Lets the processor reach all of the card's memory at once instead of 256 MB at a time. Also called ReBAR, and Smart Access Memory (SAM) by AMD. Some games run faster with it."},
       {"id": "gpu.rebar.hardware", "label": "Card supports it", "as": "yesno", "from": ["pc", "sum"]},
       {"id": "gpu.rebar.above4g", "label": "Above 4G Decoding on in BIOS", "as": "yesno", "from": ["pc"], "what": "Lets the board place a card's memory high enough for it to fit."},
       {"id": "gpu.rebar.bios", "label": "Resizable BAR on in BIOS", "as": "yesno", "from": ["sum"]},

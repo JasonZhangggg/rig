@@ -118,10 +118,10 @@ function PowerCard({ readings }: { readings: readonly Reading[] }) {
 
 /** How Windows sees it: its cores and threads, and what it runs on them. */
 function WindowsCard() {
-  const threads = useFact("cpu.threads").text;
+  const threads = useFact("cpu.threads").text, amd = /\bAMD\b/i.test(useSheet().unit.name);
   return (
     <SheetCard title="In Windows" of={["cpu.cores", "cpu.threads", "cpu.coreKinds", "cpu.smt", "cpu.virtualization", "cpu.npu"]} drawn={threads ? ["cpu.threads"] : []}
-      words={{ "cpu.cores": threads ? { note: `${threads} threads`, noteId: "cpu.threads" } : {}, "cpu.smt": { name: "Hyper-Threading" } }} />
+      words={{ "cpu.cores": threads ? { note: `${threads} threads`, noteId: "cpu.threads" } : {}, "cpu.smt": { name: amd ? "SMT" : "Hyper-Threading" } }} />
   );
 }
 

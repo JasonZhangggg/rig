@@ -21,6 +21,11 @@ const entriesOfRow = (r: SheetRow, where: string): Entry[] => {
   const one = (key: string, label: string, text: string): Entry => ({ key: `${r.id}${key}`, where, label, text, ...(r.what ? { what: r.what } : {}) });
   if (r.value === undefined) return [{ ...one("", r.label, r.say ?? ""), none: true }];
   const under = `${where}, ${r.label}`;
+  // A drive's counters go by their names, not by their numbers, with what they read. The raw bytes are in the table.
+  if (isTable(r.value) && r.value.cols[0] === "ID" && r.value.cols[1] === "Counter") {
+    const { cols, rows } = r.value, value = Math.max(cols.indexOf("Value"), cols.indexOf("Raw")), marks = ["Now", "Worst", "Limit"].filter((c) => cols.includes(c));
+    return rows.map((row, i) => { const c = cells(row); return { ...one(`#${i}`, c[1], [c[value], ...marks.map((m) => `${m.toLowerCase()} ${c[cols.indexOf(m)]}`)].join(", ")), where: under }; });
+  }
   if (isTable(r.value)) return r.value.rows.map((row, i) => { const [name, ...rest] = cells(row); return { ...one(`#${i}`, name || r.label, rest.filter(Boolean).join(", ") || name), where: under }; });
   if (Array.isArray(r.value) && r.value.length > LONG_LIST) return r.value.map((v, i) => ({ ...one(`#${i}`, r.label, v), where: under }));
   return [one("", r.label, r.text!)];
@@ -33,7 +38,8 @@ export const entriesOf = (sheet: Sheet, name?: string): Entry[] =>
 export function found(entries: readonly Entry[], q: string): Entry[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
-  const has = (s: string) => words.every((w) => s.toLowerCase().includes(w));
+  // "1750" is how a person types 1,750.
+  const has = (s: string) => { const low = s.toLowerCase(), bare = low.replace(/(\d),(?=\d{3})/g, "$1"); return words.every((w) => low.includes(w) || bare.includes(w)); };
   const near = entries.filter((e) => has(`${e.where} ${e.label} ${e.text}`));
   return near.length ? near : entries.filter((e) => has(`${e.label} ${e.text} ${e.what ?? ""}`));
 }
@@ -52,11 +58,14 @@ const WAYS: [Why, (n: number) => string][] = [
   ["here", (n) => `${n} more only on the PC`],
   ["asleep", (n) => `${n} more once it wakes`],
 ];
-/** The line a card folds its missing values under: "2 more this card doesn't report". `what` is "this card". */
+/**
+ * The line a card folds its missing values under: "2 more with no value for this card". `what` is "this card". The
+ * reason may be the part's, its driver's or Rig's own, so the line blames none of them and each row under it says which.
+ */
 export function moreWords(rows: readonly Pick<SheetRow, "why">[], what: string): string {
   const said = WAYS.flatMap(([why, words]) => { const n = rows.filter((r) => r.why === why).length; return n ? [words(n)] : []; });
   const rest = rows.filter((r) => !WAYS.some(([why]) => why === r.why));
-  if (rest.length) said.push(rest.every((r) => r.why === "nofigure") ? `${rest.length} more nobody has published yet` : `${rest.length} more ${what} doesn't report`);
+  if (rest.length) said.push(rest.every((r) => r.why === "nofigure") ? `${rest.length} more nobody has published yet` : `${rest.length} more with no value for ${what}`);
   return said.map((s, i) => (i ? s.replace(" more ", " ") : s)).join(", ");
 }
 
@@ -71,12 +80,14 @@ const DIGITS: Partial<Record<SensorType, number>> = { clock: 1, temperature: 1, 
 const UNITS: Partial<Record<SensorType, string>> = { clock: "MHz", temperature: "°C", power: "W", voltage: "V", current: "A", fan: "rpm", load: "%", control: "%", level: "%", data: "GB", throughput: "MB/s", energy: "Wh", flow: "L/h", humidity: "%", noise: "dBA", frequency: "Hz", timespan: "h", conductivity: "µS/cm" };
 /** A card's memory and the PC's are counted in MB, as GPU-Z does: a gigabyte hides what a game adds. A drive's data stays in GB. */
 const inMb = (type: SensorType, part?: string) => type === "data" && (part === "gpu" || part === "ram");
-export function figure(value: number, type: SensorType, part?: string): string {
-  const mb = inMb(type, part), d = mb || (type === "factor" && Number.isInteger(value)) ? 0 : DIGITS[type] ?? 0;
+/** `whole`: a count, with nothing after its point. A multiplier passes through whole numbers and keeps its decimals there. */
+export function figure(value: number, type: SensorType, part?: string, whole = Number.isInteger(value)): string {
+  const mb = inMb(type, part), d = mb || (type === "factor" && whole) ? 0 : DIGITS[type] ?? 0;
   const n = mb ? value * 1024 : type === "throughput" ? value / 1e6 : type === "energy" ? value / 1000 : type === "timespan" ? value / 3600 : value;
   return n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 }
 export const unitOf = (type: SensorType, part?: string) => (inMb(type, part) ? "MB" : UNITS[type] ?? "");
 
-export const sensorEntries = (rows: readonly SensorRow[]): Entry[] =>
-  rows.flatMap(({ reading: r, label, what }) => (r?.value == null ? [] : [{ key: `sensor:${r.id}`, where: "Sensors, now", label, text: r.text ?? `${figure(r.value, r.type, r.part)} ${unitOf(r.type, r.part)}`.trim(), ...(what ? { what } : {}) }]));
+/** `of`: whose sensors, where the page has several units. */
+export const sensorEntries = (rows: readonly SensorRow[], of?: string): Entry[] =>
+  rows.flatMap(({ reading: r, label, what }) => (r?.value == null ? [] : [{ key: `sensor:${r.id}`, where: of ? `${of}, sensors now` : "Sensors, now", label, text: r.text ?? `${figure(r.value, r.type, r.part)} ${unitOf(r.type, r.part)}`.trim(), ...(what ? { what } : {}) }]));

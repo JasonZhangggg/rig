@@ -2,7 +2,7 @@
 // one source of a part's facts (packages/core/src/sheet): nothing on these pages is drawn from Part.specs once the
 // helper's answers are here.
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { sensorRows, type Part, type Reading, type SheetPart, type SheetRow, type UnitFacts } from "@rig/core";
+import { sensorRows, unitReadings, type Part, type Reading, type SheetPart, type SheetRow, type UnitFacts } from "@rig/core";
 import { useApp, useTempText } from "../../state";
 import { askAbout } from "../../askAbout";
 import { useKept } from "../../nav";
@@ -50,7 +50,9 @@ export function PartSheet({ id, part, what, unit, units, children, readings, noL
   // With several units on the page, what's found says whose it is.
   const several = all.length > 1;
   const facts = useMemo(() => all.flatMap((s) => entriesOf(s.sheet, several ? s.sheet.name : undefined)), [all, several]);
-  const entries = useMemo(() => [...facts, ...sensorEntries(sensorRows(unit.part, unit.name, live))], [facts, live, unit]);
+  const entries = useMemo(() => [...facts, ...(several && unit.part === "ssd"
+    ? units.flatMap((u) => sensorEntries(sensorRows("ssd", u.name, unitReadings({ readings: live as Reading[], units: [...units] }, u)), u.name))
+    : sensorEntries(sensorRows(unit.part, unit.name, live)))], [facts, live, unit, units, several]);
 
   const values = entries.filter((e) => !e.none).length;
 
@@ -59,20 +61,22 @@ export function PartSheet({ id, part, what, unit, units, children, readings, noL
   const from = opened ? all.find((s) => (cut < 0 ? s.rows.has(key) || s.sheet.groups.some((g) => g.id === key) : s.unit.id === opened.slice(0, cut))) : undefined;
   const row = from?.rows.get(key), group = from?.sheet.groups.find((g) => g.id === key) ?? (row && { id: row.id, title: row.label, rows: [row] });
 
+  // The page's own title: every drive on Storage, the picked chip on a page that has several, else the part.
+  const whole = unit.part === "ssd" && several ? part.type : (unit.part === "ssd" || unit.part === "gpu" ? unit.name || part.name : part.name);
   const by = `${pc.name}, read by Rig ${rigVersion}, ${dateText(Date.now(), { month: "short", day: "numeric", year: "numeric" })}`;
   return (
     <SheetCtx.Provider value={page}>
       {(coming || values >= FEW) && <SheetBar q={q} onFind={setQ} values={values} copy={inUnit(sheetText(all.map((s) => ({ name: s.sheet.name, sheet: s.sheet })), by))}>
-        <PictureButton file={`${unit.name || part.name} specs`} picture={() => ({
-          kind: part.type, name: unit.name || part.name, by: `Rig ${rigVersion}`, when: dateText(Date.now(), { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }),
-          cards: all.flatMap((s) => pictureCards(s.sheet, inUnit, picture).map((c) => (several ? { ...c, title: `${c.title}, ${s.sheet.name}` } : c))),
+        <PictureButton file={`${whole} specs`} picture={() => ({
+          kind: whole === part.type ? "" : part.type, name: whole, by: `Rig ${rigVersion}`, when: dateText(Date.now(), { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }),
+          cards: all.flatMap((s) => pictureCards(s.sheet, inUnit, picture).map((c) => (several && s.unit.kind !== "all" ? { ...c, of: s.sheet.name } : c))),
         })} />
       </SheetBar>}
       <Strip rows={all.flatMap((s) => [...s.rows.values()])} />
       {q.trim() ? <FindResults entries={entries} q={q} onAsk={() => ask(`Tell me about "${q.trim()}" on my ${unit.name || part.name}.`, { fresh: true, about: [askAbout.part(id, part)] })} /> : (
         <>
           {children}
-          {folded.length > 0 && <NotHere rows={folded.flat()} what={what} />}
+          {!coming && folded.length > 0 && <NotHere rows={folded.flat()} what={what} />}
         </>
       )}
       {group && from && <SheetCtx.Provider value={{ ...page, ...from, open: (x) => openIn(from.unit.id, x) }}><GroupSheet group={group} onClose={() => setOpened(null)} /></SheetCtx.Provider>}
@@ -110,7 +114,7 @@ function Strip({ rows }: { rows: SheetRow[] }) {
 function NotHere({ rows, what }: { rows: SheetRow[]; what: string }) {
   const by = new Map<string, SheetRow[]>();
   for (const r of rows) by.set(r.say ?? "", [...(by.get(r.say ?? "") ?? []), r]);
-  const title = `What ${what} ${what.startsWith("these") ? "don't" : "doesn't"} report`;
+  const title = `No value for ${what}`;
   return (
     <section className="ps-card ps-not" aria-label={title}>
       <div className="ps-h"><h2>{title}</h2></div>

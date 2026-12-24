@@ -15,8 +15,10 @@ export interface PcieLink { lanes: number; gen?: number }
 const PER_LANE = [0, 0.25, 0.5, 0.985, 1.969, 3.938, 7.563];
 /** A link's speed in GB/s, one way. Undefined where its version isn't known. */
 export const linkRate = (l: PcieLink | undefined) => (l?.gen ? l.lanes * PER_LANE[l.gen] : undefined);
+/** A version as cards and GPU-Z write it: the first one is 1.1 on every card since 2005. */
+export const genText = (gen: number) => (gen === 1 ? "1.1" : `${gen}.0`);
 /** "x4 4.0", or "x4" where the version isn't known. */
-export const linkText = (l: PcieLink) => `x${l.lanes}${l.gen ? ` ${l.gen}.0` : ""}`;
+export const linkText = (l: PcieLink) => `x${l.lanes}${l.gen ? ` ${genText(l.gen)}` : ""}`;
 /** A link as the helper writes it, "x16 PCIe 3.0 (8.0 GT/s)" or "PCIe 4.0 x4". */
 export function parseLink(s: unknown): PcieLink | undefined {
   if (typeof s !== "string") return undefined;
@@ -110,7 +112,7 @@ export function laneMap({ units, drives = [], board }: LaneInput): LaneGroup[] |
       key, slot, used: true, ...(guessed ? { guessed: true } : {}),
       ...(drive ? { what: nameOf(drive), unit: drive.id, ...(lettersOf(drive) ? { letters: lettersOf(drive) } : {}) } : name ? { what: gpu ? cardName(name) : name, ...(gpu ? { unit: "gpu" } : {}) } : {}),
       ...(shown ? { text: linkText(shown) } : {}),
-      ...(slow && best ? { slow, small: `can do ${linkText(best)}` } : rests && now?.gen ? { small: `${now.gen}.0 at rest` } : slotCan ? { small: `slot ${linkText(slotCan)}` } : can ? { small: `can do ${linkText(can)}` } : {}),
+      ...(slow && best ? { slow, small: `can do ${linkText(best)}` } : rests && now?.gen ? { small: `${genText(now.gen)} at rest` } : slotCan ? { small: `slot ${linkText(slotCan)}` } : can ? { small: `can do ${linkText(can)}` } : {}),
       ...(top && at ? { share: Math.min(1, at / top) } : {}),
       ...(now ? { now: linkText(now), ...(linkRate(now) ? { rate: linkRate(now) } : {}) } : {}), ...(can ? { can: linkText(can) } : {}), ...(slotCan ? { slotCan: linkText(slotCan) } : {}),
     });

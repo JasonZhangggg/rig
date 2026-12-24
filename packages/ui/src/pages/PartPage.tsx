@@ -485,7 +485,7 @@ function SensorsTab({ id, part, sheet, main }: { id: string; part: Part; sheet: 
   const hot = useMemo(() => new Set(part.warn && main ? rows.flatMap((r) => (r.reading?.type === "temperature" && Math.round(r.reading.value ?? 0) === part.temp ? [r.reading.id] : [])) : []), [rows, part.warn, part.temp, main]);
   return (
     <>
-      <SensorTable id={id} rows={rows} what={id === "gpu" && sheet.unit && builtIn(sheet.unit) ? "this chip" : sheet.def?.what ?? "this part"} hot={hot} />
+      <SensorTable id={id} rows={rows} what={id === "gpu" && sheet.unit && builtIn(sheet.unit) ? "this chip" : id === "ssd" && sheet.units.length > 1 ? "these drives" : sheet.def?.what ?? "this part"} hot={hot} />
       {main && part.temp !== undefined && part.limit && rangePart(id) && <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} />}
     </>
   );

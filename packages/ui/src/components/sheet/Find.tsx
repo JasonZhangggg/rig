@@ -40,7 +40,7 @@ export function SheetBar({ q, onFind, values, copy, children }: { q: string; onF
 
 /** The words searched for, marked where they are. */
 function Marked({ text, q }: { text: string; q: string }) {
-  const words = q.trim().split(/\s+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const words = q.trim().split(/\s+/).filter(Boolean).map((w) => (/^\d{4,}$/.test(w) ? w.split("").join(",?") : w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   if (!words.length) return <>{text}</>;
   return <>{text.split(new RegExp(`(${words.join("|")})`, "gi")).map((t, i) => (i % 2 ? <mark key={i}>{t}</mark> : <Fragment key={i}>{t}</Fragment>))}</>;
 }

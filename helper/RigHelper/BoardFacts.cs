@@ -412,8 +412,8 @@ public static class BoardFacts
         {
             ("model", "\"Z370-A PRO (MS-7B48)\""), ("socket", "\"LGA1151\""), ("biosVersion", "\"2.D0\""), ("biosDate", "\"2024-08-09\""), ("biosSize", "16"), ("biosSegment", "\"F000\""), ("uefi", "true"),
             ("memSlots", "\"4, 1 in use\""), ("memMax", "64"), ("memEcc", "\"None\""), ("case", "\"Desktop\""), ("smbios", "\"3.2\""), ("me", "\"11.8.93.4452 (Consumer SKU)\""), ("uuid", "\"00112233-4455-6677-8899-AABBCCDDEEFF\""),
-            ("slots", """{"cols":["Slot","Kind","Wired for","In use","What's in it","Link now","Link at most","Slot at most","Lanes from","Address"],"rows":[["PCI_E1","PCIe 3.0 x16","x16","Yes","NVIDIA GeForce RTX 3070","x16 PCIe 1.0 (2.5 GT/s)","x16 PCIe 4.0 (16.0 GT/s)","x16 PCIe 3.0 (8.0 GT/s)","Processor","1:0:0"],["PCI_E2","PCIe 3.0 x1","x1","No",null,null,null,null,null,null]]}"""),
-            ("direct", """{"cols":["What it is","Kind","Link now","Link at most","Slot at most","Lanes from","Address"],"rows":[["Seagate NVMe","NVMe","x4 PCIe 1.0 (2.5 GT/s)","x4 PCIe 4.0 (16.0 GT/s)","x4 PCIe 3.0 (8.0 GT/s)","Chipset","2:0:0"],["SATA AHCI Controller","SATA",null,null,null,"Chipset","0:23:0"]]}"""),
+            ("slots", """{"cols":["Slot","Kind","Wired for","In use","What's in it","Link now","Link at most","Slot at most","Lanes from","Address"],"rows":[["PCI_E1","PCIe 3.0 x16","x16","Yes","NVIDIA GeForce RTX 3070","x16 PCIe 1.1 (2.5 GT/s)","x16 PCIe 4.0 (16.0 GT/s)","x16 PCIe 3.0 (8.0 GT/s)","Processor","1:0:0"],["PCI_E2","PCIe 3.0 x1","x1","No",null,null,null,null,null,null]]}"""),
+            ("direct", """{"cols":["What it is","Kind","Link now","Link at most","Slot at most","Lanes from","Address"],"rows":[["Seagate NVMe","NVMe","x4 PCIe 1.1 (2.5 GT/s)","x4 PCIe 4.0 (16.0 GT/s)","x4 PCIe 3.0 (8.0 GT/s)","Chipset","2:0:0"],["SATA AHCI Controller","SATA",null,null,null,"Chipset","0:23:0"]]}"""),
             ("onboard", """{"cols":["Name","Kind","On","Device"],"rows":[["Onboard - Ethernet","Ethernet","Yes","Intel(R) Ethernet Connection (2) I219-V"]]}"""),
             ("systemSerial", """{"why":"unsupported","say":"The board doesn't say"}"""),
         };

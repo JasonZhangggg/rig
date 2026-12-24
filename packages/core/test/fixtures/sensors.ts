@@ -19,7 +19,7 @@ export const rtx3070Sensors = sensorsOf("/gpu-nvidia/0", "gpu", "NVIDIA GeForce 
   ["load", "D3D 3D", 2.8], ["load", "D3D Copy", 0], ["load", "D3D Video Decode", 0], ["load", "D3D Video Encode", 0],
 ], [
   ["clock", "GPU Memory Clock", 101.25], ["state", "PerfCap Reason", 16, "Idle"], ["load", "GPU Video Encoder", 0], ["load", "GPU Video Decoder", 0],
-  ["state", "Performance State", 8, "P8"], ["state", "PCIe Link", 116, "PCIe x16 1.0"], ["factor", "PCIe Replays", 0],
+  ["state", "Performance State", 8, "P8"], ["state", "PCIe Link", 116, "PCIe x16 1.1"], ["factor", "PCIe Replays", 0],
   ["power", "GPU Chip Power", 6.4], ["power", "PWR_SRC Power", 16.3], ["voltage", "PWR_SRC Voltage", 12.1], ["power", "MVDDC Power", 5.2],
   ["power", "PCIe Slot Power", 5.1], ["voltage", "PCIe Slot Voltage", 12.1], ["power", "8-Pin #1 Power", 17.6], ["voltage", "8-Pin #1 Voltage", 12.2], ["current", "8-Pin #1 Current", 1.44],
 ]);

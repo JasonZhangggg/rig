@@ -10,7 +10,7 @@ const PORTS = "Hub|Port|Kind|Plugged in|USB|Runs at|Can do|Asks for|Maker|Ids|Dr
 const PCI = "Address|Kind|Name|Ids|Link now|Link at most|Port|Payload|Uses|Maker|Driver|Driver date";
 const ONBOARD = "Name|Kind|On|Device";
 const MS = "Microsoft 10.0.26100.1";
-const link = (lanes: number, gen: number) => `x${lanes} PCIe ${gen}.0 (${["", "2.5", "5.0", "8.0", "16.0", "32.0"][gen]} GT/s)`;
+const link = (lanes: number, gen: number) => `x${lanes} PCIe ${gen === 1 ? "1.1" : `${gen}.0`} (${["", "2.5", "5.0", "8.0", "16.0", "32.0"][gen]} GT/s)`;
 /** A slot with nothing in it, as a board that gives its slots no place lists it. */
 const free = (name: string, kind: string, wired: string, from: string | null = null, most: string | null = null): FactTable["rows"][number] => [name, kind, wired, "No", null, null, null, most, from, null];
 const empty = (hub: number, port: number, kind = "USB 3"): FactTable["rows"][number] => [hub, port, kind, null, null, null, null, null, null, null, null];
@@ -29,8 +29,8 @@ const noMe: Without = [{ why: "unsupported", say: "Only on Intel boards" }, "me"
 const units: Record<DemoPc, () => UnitFacts> = {
   atlas: () => demoUnit("motherboard", "board", "Micro-Star International Co., Ltd. MAG B650 TOMAHAWK WIFI (MS-7D75)", {
     ...every, maker: "Micro-Star International Co., Ltd.", model: "MAG B650 TOMAHAWK WIFI (MS-7D75)", version: "1.0", socket: "AM5", chipsetId: "1022:43F4 rev 01", hostBridgeId: "1022:14D8 rev 00", superIo: "Nuvoton NCT6687D", pcie: "PCIe 4.0 (16.0 GT/s)", usb: "USB 3, xHCI 1.20",
-    biosVersion: "1.H0", biosDate: "2026-03-12", biosMaker: "American Megatrends International, LLC.", biosSize: 32, secureBoot: "On", tpm: "Version 2.0", tpmMaker: "AMD (in the processor), firmware 6.32.0.6", microcode: "0xA60120C",
-    gpuLink: link(16, 1), gpuLinkMax: link(16, 4), memSlots: "4, 2 in use", memMax: 256,
+    biosVersion: "7D75v1H", biosDate: "2026-03-12", biosMaker: "American Megatrends International, LLC.", biosSize: 32, secureBoot: "On", tpm: "Version 2.0", tpmMaker: "AMD (in the processor), firmware 6.32.0.6", microcode: "0xA60120C",
+    gpuLink: link(16, 1), gpuLinkMax: link(16, 4), memSlots: "4, 2 in use", memMax: 192,
     chipsetLink: link(4, 4),
     slots: table(SLOTS, ["PCI_E1", "PCIe 4.0 x16", "x16", "Yes", "NVIDIA GeForce RTX 4070 SUPER", link(16, 1), link(16, 4), link(16, 4), "Processor", "1:0:0"], free("PCI_E2", "PCIe 4.0 x16", "x4", "Chipset", link(4, 4)), free("PCI_E3", "PCIe 3.0 x1", "x1", "Chipset", link(1, 3)), ["M2_1", "M.2 Socket 3", "x4", "Yes", "Samsung NVMe Controller", link(2, 4), link(4, 4), link(4, 4), "Processor", "2:0:0"], free("M2_2", "M.2 Socket 3", "x4", "Processor", link(4, 4)), free("M2_3", "M.2 Socket 3", "x4", "Chipset", link(4, 4))),
     direct: table(DIRECT, ["Realtek Gaming 2.5GbE Family Controller", "Ethernet", link(1, 2), link(1, 2), link(1, 4), "Chipset", "8:0:0"], ["AMD RZ616 Wi-Fi 6E 160MHz", "Network", link(1, 2), link(1, 2), link(1, 4), "Chipset", "9:0:0"], ["Standard SATA AHCI Controller", "SATA", null, null, null, "Chipset", "12:0:0"]),
@@ -43,7 +43,7 @@ const units: Record<DemoPc, () => UnitFacts> = {
 
   forge: () => demoUnit("motherboard", "board", "Micro-Star International Co., Ltd. Z370-A PRO (MS-7B48)", {
     ...every, maker: "Micro-Star International Co., Ltd.", model: "Z370-A PRO (MS-7B48)", version: "1.0", socket: "LGA1151", chipsetId: "8086:A2C9 rev 00", hostBridgeId: "8086:3EC2 rev 07", superIo: "Nuvoton NCT6797D", pcie: "PCIe 3.0 (8.0 GT/s)", usb: "USB 3, xHCI 1.0",
-    biosVersion: "2.D0", biosDate: "2024-08-09", biosMaker: "American Megatrends Inc.", biosSize: 16, secureBoot: "Off", tpm: "Version 2.0", tpmMaker: "Intel (in the processor or chipset), firmware 11.8.93.4452", microcode: "0xF8", me: "11.8.93.4452 (Consumer SKU)",
+    biosVersion: "7B48v2D", biosDate: "2024-08-09", biosMaker: "American Megatrends Inc.", biosSize: 16, secureBoot: "Off", tpm: "Version 2.0", tpmMaker: "Intel (in the processor or chipset), firmware 11.8.93.4452", microcode: "0xF8", me: "11.8.93.4452 (Consumer SKU)",
     gpuLink: link(16, 1), gpuLinkMax: link(16, 3), memSlots: "4, 2 in use", memMax: 64,
     slots: table(SLOTS, ["PCI_E1", "PCIe 3.0 x16", "x16", "Yes", "NVIDIA GeForce GTX 1080", link(16, 1), link(16, 3), link(16, 3), "Processor", "1:0:0"], free("PCI_E2", "PCIe 3.0 x1", "x1"), free("PCI_E3", "PCIe 3.0 x1", "x1"), free("PCI_E4", "PCIe 3.0 x16", "x4"), free("PCI_E5", "PCIe 3.0 x1", "x1"), free("PCI_E6", "PCIe 3.0 x1", "x1")),
     direct: table(DIRECT, ["Standard NVM Express Controller", "NVMe", link(4, 3), link(4, 4), link(4, 3), "Chipset", "2:0:0"], ["Standard NVM Express Controller", "NVMe", link(2, 3), link(2, 3), link(4, 3), "Chipset", "3:0:0"], ["Intel(R) 200 Series Chipset Family SATA AHCI Controller", "SATA", null, null, null, "Chipset", "0:23:0"]),
@@ -57,7 +57,7 @@ const units: Record<DemoPc, () => UnitFacts> = {
   pebble: () => demoUnit("motherboard", "board", "ASUSTeK COMPUTER INC. UX3405MA", {
     ...every, maker: "ASUSTeK COMPUTER INC.", model: "UX3405MA", version: "1.0", socket: "BGA2049", chipsetId: "8086:7E02 rev 20", hostBridgeId: "8086:7D01 rev 04", pcie: "PCIe 4.0 (16.0 GT/s)", usb: "USB4, xHCI 1.20",
     biosVersion: "UX3405MA.308", biosDate: "2026-06-04", biosMaker: "American Megatrends International, LLC.", biosSize: 32, secureBoot: "On", tpm: "Version 2.0", tpmMaker: "Intel (in the processor or chipset), firmware 18.0.5.2141", microcode: "0x25", me: "18.0.5.2141 (Consumer SKU)",
-    memSlots: "8, 8 in use", memMax: 32, slots: table(SLOTS, ["M.2 Slot", "M.2 Socket 3", "x4", "Yes", "WD PC SN560", link(4, 4), link(4, 4), link(4, 4), "Processor", "1:0:0"]),
+    memSlots: "8, 8 in use", memMax: 16, slots: table(SLOTS, ["M.2 Slot", "M.2 Socket 3", "x4", "Yes", "WD PC SN560", link(4, 4), link(4, 4), link(4, 4), "Processor", "1:0:0"]),
     audio: ["Realtek (10EC:0294)"], wifi: ["Intel(R) Wi-Fi 6E AX211 160MHz"], storage: ["Standard NVM Express Controller (NVMe)"], usbControllers: ["Intel(R) USB 3.20 eXtensible Host Controller - 1.20 (Microsoft)", "USB4 Host Router"],
     usbPorts: table(PORTS, [1, 1, "USB 3", null, null, null, null, null, null, null, null], [1, 2, "Type-C, USB 3", null, null, null, null, null, null, null, null], [1, 3, "Type-C, USB 3", null, null, null, null, null, null, null, null], [1, 6, "USB 2, inside", "ASUS FHD webcam", "2.0", "480 Mbit/s", "480 Mbit/s", "500 mA", "Shinetech", "3277:0036", MS], [1, 10, "USB 2, inside", "Bluetooth", "2.0", "12 Mbit/s", "12 Mbit/s", "100 mA", "Intel Corporation", "8087:0033", "Intel 23.60.0.1"]),
     system: "ASUSTeK COMPUTER INC. Zenbook 14 OLED UX3405MA", family: "ASUS Zenbook 14 OLED", case: "Notebook", smbios: "3.6", onboard: table(ONBOARD, ["Onboard IGD", "Video", "Yes", "Intel(R) Arc(TM) Graphics"], ["Onboard WLAN", "Wi-Fi", "Yes", "Intel(R) Wi-Fi 6E AX211 160MHz"]), serial: "DEMO-PEBBLE-BOARD", systemSerial: "DEMO-PEBBLE", uuid: "0D3E0BEB-0000-4000-8000-00000000BEB1",
@@ -68,7 +68,7 @@ const units: Record<DemoPc, () => UnitFacts> = {
   comet: () => demoUnit("motherboard", "board", "ASUSTeK COMPUTER INC. GA403UV", {
     ...every, maker: "ASUSTeK COMPUTER INC.", model: "GA403UV", version: "1.0", socket: "FP8", chipsetId: "1022:790E rev 51", hostBridgeId: "1022:14E8 rev 00", pcie: "PCIe 4.0 (16.0 GT/s)", usb: "USB4, xHCI 1.20",
     biosVersion: "GA403UV.317", biosDate: "2026-07-01", biosMaker: "American Megatrends International, LLC.", biosSize: 32, secureBoot: "On", tpm: "Version 2.0", tpmMaker: "AMD (in the processor), firmware 6.24.0.6", microcode: "0xA705208",
-    gpuLink: link(8, 1), gpuLinkMax: link(8, 4), memSlots: "4, 4 in use", memMax: 64, slots: table(SLOTS, ["M.2 Slot", "M.2 Socket 3", "x4", "Yes", "Micron 2400 NVMe SSD", link(4, 4), link(4, 4), link(4, 4), "Processor", "2:0:0"]),
+    gpuLink: link(8, 1), gpuLinkMax: link(8, 4), memSlots: "4, 4 in use", memMax: 32, slots: table(SLOTS, ["M.2 Slot", "M.2 Socket 3", "x4", "Yes", "Micron 2400 NVMe SSD", link(4, 4), link(4, 4), link(4, 4), "Processor", "2:0:0"]),
     direct: table(DIRECT, ["NVIDIA GeForce RTX 4060 Laptop GPU", "Graphics", link(8, 1), link(8, 4), link(8, 4), "Processor", "1:0:0"], ["MediaTek Wi-Fi 6E MT7922 (RZ616) 160MHz", "Network", link(1, 2), link(1, 2), link(1, 4), "Processor", "3:0:0"]),
     audio: ["Realtek (10EC:0285)"], wifi: ["MediaTek Wi-Fi 6E MT7922 (RZ616) 160MHz"], storage: ["Standard NVM Express Controller (NVMe)"], usbControllers: ["AMD USB 3.10 eXtensible Host Controller - 1.20 (Microsoft)", "USB4 Host Router"],
     usbPorts: table(PORTS, empty(1, 1), empty(1, 2), [1, 3, "Type-C, USB 3", null, null, null, null, null, null, null, null], [2, 1, "Type-C, USB 3", null, null, null, null, null, null, null, null], [2, 4, "USB 2, inside", "N-KEY Device", "2.0", "12 Mbit/s", "12 Mbit/s", "100 mA", "ASUSTeK", "0B05:19B6", MS]),

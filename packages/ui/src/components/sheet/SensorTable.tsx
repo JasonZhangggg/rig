@@ -1,7 +1,7 @@
 // The Sensors tab: every sensor a part has, now, with its lowest, average and highest since Rig opened and its last five
 // minutes. Columns and decimals are fixed, so live figures move nothing. Pressing a row opens it bigger, with what it means.
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { sensorGroups, TRACE_MS, type Reading, type SensorRow, type SensorTrace, type SensorTraces } from "@rig/core";
+import { ASLEEP, sensorGroups, TRACE_MS, type Reading, type SensorRow, type SensorTrace, type SensorTraces } from "@rig/core";
 import { DetailSheet, useDetail } from "../DetailSheet";
 import { useActions, useApp, useTempUnit } from "../../state";
 import { useKept } from "../../nav";
@@ -101,7 +101,9 @@ export function SensorTable({ id, rows, what, hot }: {
   const shown = q.trim() ? live.filter((r) => `${r.label} ${r.reading!.name} ${r.what ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())) : live;
   const groups = useMemo(() => groupsOf(shown), [shown]);
 
-  const say = (r: TableRow, v: number | null | undefined) => (v == null ? "–" : r.reading!.type === "temperature" && fahrenheit ? figure(v * 1.8 + 32, "temperature") : figure(v, r.reading!.type, r.reading!.part));
+  // A count's decimals are none, and a multiplier's are always there, whatever this moment's figure is.
+  const whole = (r: TableRow) => { const t = traces?.get(r.reading!.id); return [r.reading!.value, t ? t.min : r.reading!.min, t ? t.max : r.reading!.max].every((v) => v == null || Number.isInteger(v)); };
+  const say = (r: TableRow, v: number | null | undefined) => (v == null ? "–" : r.reading!.type === "temperature" && fahrenheit ? figure(v * 1.8 + 32, "temperature") : figure(v, r.reading!.type, r.reading!.part, whole(r)));
   const unit = (r: TableRow) => (r.reading!.type === "temperature" && fahrenheit ? "°F" : unitOf(r.reading!.type, r.reading!.part));
   const stats = (r: TableRow) => { const t = traces?.get(r.reading!.id); return t ? { t, lo: t.min, av: t.avg as number | null, hi: t.max } : { t: undefined, lo: r.reading!.min, av: null, hi: r.reading!.max }; };
   const picked = open ? live.find((r) => r.reading!.id === open) : undefined;
@@ -144,8 +146,8 @@ export function SensorTable({ id, rows, what, hot }: {
         {!shown.length && <p className="ps-sub ps-st-none">{q.trim() ? `No sensor called "${q.trim()}" here.` : "No sensor reads anything right now."}</p>}
         {missing.length > 0 && !q.trim() && (
           <div className="ps-st-foot">
-            <button type="button" className="ps-more" aria-expanded={more} aria-controls={`more-${id}`} onClick={() => setMore(!more)}>{missing.length} more {what} doesn't have or didn't answer<Down /></button>
-            <dl id={`more-${id}`} className="ps-rows ps-none" hidden={!more}>{missing.map((r) => <div key={r.id} className="ps-row is-none" data-sensor={r.id}><dt>{r.label}</dt><dd>{r.without ?? "No reading now"}</dd></div>)}</dl>
+            <button type="button" className="ps-more" aria-expanded={more} aria-controls={`more-${id}`} onClick={() => setMore(!more)}>{missing.length} more {missing.every((r) => r.without === ASLEEP) ? "once it wakes" : `with no reading for ${what}`}<Down /></button>
+            <dl id={`more-${id}`} className="ps-rows ps-none" hidden={!more}>{missing.map((r) => <div key={r.id} className="ps-row is-none" data-sensor={r.id}><dt>{r.label}{r.under && `, ${r.under}`}</dt><dd>{r.without ?? "No reading now"}</dd></div>)}</dl>
           </div>
         )}
       </section>

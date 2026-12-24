@@ -172,20 +172,22 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
   add("memory", "Total Memory", "data", "Memory Available", totalGb - usedGb);
 
   const disk = mainDrive(inv);
+  // Each drive's sensors carry Windows' number for it, as LibreHardwareMonitor's do.
+  const store = disk?.number ? `storage/${disk.number}` : "storage";
   if (disk) {
     const busyDisk = load * 30 + Math.max(0, wobble(t, 1700, 12));
-    add("storage", disk.model, "temperature", "Temperature", 38 + load * 14);
-    if (disk.media === "nvme") add("storage", disk.model, "temperature", "Temperature 2", 44 + load * 16);
-    add("storage", disk.model, "load", "Used Space", 100 - ((inv.volumes[0]?.freeGb ?? 0) / (inv.volumes[0]?.sizeGb || 1)) * 100);
-    add("storage", disk.model, "load", "Read Activity", busyDisk * 0.7);
-    add("storage", disk.model, "load", "Write Activity", busyDisk * 0.3);
-    add("storage", disk.model, "load", "Total Activity", busyDisk);
-    add("storage", disk.model, "throughput", "Read Rate", busyDisk * 18e6);
-    add("storage", disk.model, "throughput", "Write Rate", busyDisk * 6e6);
+    add("storage", disk.model, "temperature", "Temperature", 38 + load * 14, undefined, store);
+    if (disk.media === "nvme") add("storage", disk.model, "temperature", "Temperature 2", 44 + load * 16, undefined, store);
+    add("storage", disk.model, "load", "Used Space", 100 - ((inv.volumes[0]?.freeGb ?? 0) / (inv.volumes[0]?.sizeGb || 1)) * 100, undefined, store);
+    add("storage", disk.model, "load", "Read Activity", busyDisk * 0.7, undefined, store);
+    add("storage", disk.model, "load", "Write Activity", busyDisk * 0.3, undefined, store);
+    add("storage", disk.model, "load", "Total Activity", busyDisk, undefined, store);
+    add("storage", disk.model, "throughput", "Read Rate", busyDisk * 18e6, undefined, store);
+    add("storage", disk.model, "throughput", "Write Rate", busyDisk * 6e6, undefined, store);
     if (disk.media === "nvme") {
-      add("storage", disk.model, "level", "Available Spare", 100);
-      add("storage", disk.model, "level", "Percentage Used", 100 - (disk.healthPercent ?? 98));
-      add("storage", disk.model, "data", "Data Written", (disk.writtenTb ?? 12) * 1000);
+      add("storage", disk.model, "level", "Available Spare", 100, undefined, store);
+      add("storage", disk.model, "level", "Percentage Used", 100 - (disk.healthPercent ?? 98), undefined, store);
+      add("storage", disk.model, "data", "Data Written", (disk.writtenTb ?? 12) * 1000, undefined, store);
     }
   }
 
@@ -288,7 +290,7 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
       extra("gpu", name, "load", "GPU Video Decoder", on(0));
       const state = gpuLoad > 0.5 ? 0 : gpuLoad > 0.1 ? 2 : 8, lanes = laptop ? 8 : 16, gen = gpuLoad > 0.1 ? 4 : 1;
       extra("gpu", name, "state", "Performance State", on(state), `P${state}`);
-      extra("gpu", name, "state", "PCIe Link", on(gen * 100 + lanes), `PCIe x${lanes} ${gen}.0`);
+      extra("gpu", name, "state", "PCIe Link", on(gen * 100 + lanes), `PCIe x${lanes} ${gen === 1 ? "1.1" : `${gen}.0`}`);
       extra("gpu", name, "factor", "PCIe Replays", on(0));
       if (!laptop) {
         // A card like this has one 16-pin plug: most comes through it, the slot gives a little, and the chip takes about two thirds.
@@ -309,11 +311,11 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
     if (!laptop) inv.memory.modules.forEach((_, i) => add("memory", "DDR5 memory", "temperature", `DIMM #${i * 2 + 1}`, 41 + load * 9 + i, undefined, `memory/dimm/${i * 2 + 1}`));
     if (disk) {
       const drive = inv.volumes[0];
-      if (drive) { add("storage", disk.model, "data", "Free Space", drive.freeGb); add("storage", disk.model, "data", "Total Space", disk.sizeGb); }
-      if (disk.healthPercent != null) add("storage", disk.model, "level", "Life", disk.healthPercent);
-      if (disk.readTb != null) add("storage", disk.model, "data", "Data Read", disk.readTb * 1000);
-      if (disk.powerCycles != null) add("storage", disk.model, "factor", "Power On Count", disk.powerCycles);
-      if (disk.powerOnHours != null) add("storage", disk.model, "factor", "Power On Hours", disk.powerOnHours);
+      if (drive) { add("storage", disk.model, "data", "Free Space", drive.freeGb, undefined, store); add("storage", disk.model, "data", "Total Space", disk.sizeGb, undefined, store); }
+      if (disk.healthPercent != null) add("storage", disk.model, "level", "Life", disk.healthPercent, undefined, store);
+      if (disk.readTb != null) add("storage", disk.model, "data", "Data Read", disk.readTb * 1000, undefined, store);
+      if (disk.powerCycles != null) add("storage", disk.model, "factor", "Power On Count", disk.powerCycles, undefined, store);
+      if (disk.powerOnHours != null) add("storage", disk.model, "factor", "Power On Hours", disk.powerOnHours, undefined, store);
     }
     if (battery && inv.battery) {
       const name = `${inv.machine.manufacturer} Battery`.trim(), full = inv.battery.fullWh, rate = battery.state === "discharging" ? battery.watts : 0;
