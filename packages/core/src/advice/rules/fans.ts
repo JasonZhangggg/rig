@@ -6,6 +6,7 @@ import { ORDER, type Advice, type Basis, type NonEmpty, type Setting } from "../
 import { sources, type Rule, type RuleBook } from "../rule";
 import type { Facts } from "../facts";
 import { boostsToLimit, HOT_MARGIN } from "../../limits";
+import { curveTool, once } from "../fanTool";
 
 const from = sources({
   least: { url: "https://cdn.noctua.at/preview/media/Noctua_PWM_specifications_white_paper.pdf", what: "Fans under 20% are outside Intel's spec", read: "2026-12-24" },
@@ -58,7 +59,7 @@ function gainOf({ fan, wish, points, use }: Plan): string {
   return db >= 1 ? `About ${db} dB quieter` : "Quieter in games";
 }
 
-function curvePiece(l: Facts, plan: Plan, id: string, title: string, names?: string): Advice {
+function curvePiece(l: Facts, plan: Plan, id: string, title: string, fans: readonly FanLine[], names?: string): Advice {
   const { fan, use, full } = plan, where = fan.card ? "MSI Afterburner, Custom Fan Profile" : whereOf(l), part = fan.heat === "gpu" ? "card" : "processor";
   return {
     id, part: fan.card ? "gpu" : "fans", ...(fan.card ? { unit: cardOf(l)!.id } : {}), title, order: plan.wish === "quieter" ? ORDER.small : ORDER.safety, state: "try",
@@ -73,6 +74,7 @@ function curvePiece(l: Facts, plan: Plan, id: string, title: string, names?: str
       ...(gainOf(plan).includes("dB") ? [{ kind: "standard" as const, say: "Noise goes as 50 log (RPM).", url: from.noise.url }] : []),
       ...(fan.card ? [] : menuBasis(l)),
     ],
+    tool: curveTool({ fans, use, full, wish: plan.wish, slows: slowsAt(l, fan.heat)!, cool: COOL, where }),
   };
 }
 
@@ -92,19 +94,19 @@ const curves: Rule = {
       return wish ? [{ fan, use, full, wish, points: fanCurveFor(use, full, wish) }] : [];
     });
     const card = fans.find((f) => f.card), board = fans.filter((f) => !f.card);
-    for (const p of plans.filter((x) => x.fan.card)) out.push(curvePiece(l, p, "gpu.fan", "Card fan curve"));
+    for (const p of plans.filter((x) => x.fan.card)) out.push(curvePiece(l, p, "gpu.fan", "Card fan curve", [p.fan]));
     // Fans that come out with the same curve are one piece. The loudest first, and two are enough to read.
     const same = new Map<string, Plan[]>();
     for (const p of plans.filter((x) => !x.fan.card)) { const key = `${p.fan.cpu}${p.fan.heat}${JSON.stringify(p.points)}`; same.set(key, [...(same.get(key) ?? []), p]); }
     const loud = (ps: Plan[]) => ps.reduce((n, p) => Math.max(n, rpmAt(p.fan.samples, p.use.held) ?? 0), 0);
     [...same.values()].sort((a, b) => Number(b[0].fan.cpu) - Number(a[0].fan.cpu) || loud(b) - loud(a)).slice(0, 2).forEach((ps, i) => {
       const names = ps.map((p) => p.fan.name.replace("#", ""));
-      out.push(curvePiece(l, ps[0], `fan.curve${i ? `.${i + 1}` : ""}`, ps[0].fan.cpu ? "Processor fan curve" : ps.length > 1 ? "Case fan curve" : `${names[0].split(" ").slice(0, 3).join(" ")} curve`, ps.length > 1 ? `${ps.length} fans` : undefined));
+      out.push(curvePiece(l, ps[0], `fan.curve${i ? `.${i + 1}` : ""}`, ps[0].fan.cpu ? "Processor fan curve" : ps.length > 1 ? "Case fan curve" : `${names[0].split(" ").slice(0, 3).join(" ")} curve`, ps.map((p) => p.fan), ps.length > 1 ? `${ps.length} fans` : undefined));
     });
     const wait = (fan: FanLine | undefined, id: string, title: string): Advice[] => {
       const use = fan && fanUse(fan.samples);
       if (!fan || !use || "held" in use || !slowsAt(l, fan.heat)) return [];
-      return [{ id, part: fan.card ? "gpu" : "fans", ...(fan.card ? { unit: cardOf(l)!.id } : {}), title, order: ORDER.small, state: "waiting", need: "play" in use ? `Play for ${use.play} minutes` : `Leave it resting ${use.idle} minutes`, basis: [{ kind: "read", say: "Rig's background log has too little yet." }] }];
+      return [{ id, part: fan.card ? "gpu" : "fans", ...(fan.card ? { unit: cardOf(l)!.id } : {}), title, order: ORDER.small, state: "waiting", need: "play" in use ? `Play for ${use.play} minutes` : `Leave it resting ${use.idle} minutes`, seen: { have: ENOUGH / 2 - ("play" in use ? use.play : use.idle), of: ENOUGH / 2 }, basis: [{ kind: "read", say: "Rig's background log has too little yet." }] }];
     };
     out.push(...wait(card, "gpu.fan", "Card fan curve"), ...wait(board[0], "fan.curve", "Fan curve"));
     const heat = board[0]?.heat, limit = heat && slowsAt(l, heat), peak = heat && weekPeak(l, heat);
@@ -131,6 +133,7 @@ const follow: Rule = {
       steps: ["Install FanControl. Most BIOS menus can't see the card.", "Make one curve each for processor and card.", "Mix them with Max, for the case fans only."],
       test: ["Play for an hour. Compare the card's heat with last week's."], undo: ["Close FanControl. The board takes over again."],
       basis: [{ kind: "read", say: "Watts and fan duty from your log." }, { kind: "maker", say: "ASUS: case fans often answer the processor alone.", url: from.caseFans.url }, { kind: "maker", say: "FanControl's own guide.", url: from.mix.url }],
+      tool: { kind: "follow", cpu: once(fans[0].beside.cpu), gpu: once(fans[0].beside.gpu), watts: { cpu: pw, gpu: cw } },
     };
   },
 };

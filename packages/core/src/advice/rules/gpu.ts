@@ -1,17 +1,19 @@
 // The graphics card: its power limit, voltage, memory clock, fans and frame cap. One change at a time, tested before the next.
 import { unstable } from "../gate";
 import { cardOf, cardWatts, isAmd, isNvidia } from "../log";
+import { POWER_STEP, type KeptAt, type PowerTool } from "../tools";
 import { ENOUGH, quantile } from "../fanCurve";
 import { lowerLimit } from "../watts";
 import { ORDER, type Advice, type AdviceChange, type Basis, type NonEmpty } from "../model";
 import { sources, type Rule, type RuleBook } from "../rule";
 import type { Facts } from "../facts";
-import { toLearn, voltsOf, voltTry } from "../../cardVolts";
+import { LEARN_MS, toLearn, VOLT_DOWN, voltsOf, voltTry } from "../../cardVolts";
 import { isSort } from "../../sheet/readings";
 import type { UnitFacts } from "../../sheet/model";
 
 const from = sources({
   limits4090: { url: "https://www.tomshardware.com/news/improving-nvidia-rtx-4090-efficiency-through-power-limiting", what: "RTX 4090 at 80%: 2.3% slower over eight tests", read: "2026-12-24" },
+  owner3070: { url: "https://na.finalfantasyxiv.com/lodestone/character/5288385/blog/4654531/", what: "One owner's RTX 3070 in one game's benchmark: score down 0.8, 5.4 and 14.7% at 80, 70 and 50%", read: "2026-12-24" },
   puget: { url: "https://www.pugetsystems.com/labs/hpc/nvidia-gpu-power-limit-vs-performance-2296/", what: "10 to 20% less power for under 5% less speed", read: "2026-12-24" },
   afterburner: { url: "https://www.msi.com/blog/msi-afterburner-overclocking-undervolting-guide", what: "Afterburner's power slider, memory steps, keys and reset", read: "2026-12-24" },
   voltSteps: { url: "https://www.msi.com/blog/rtx-5070-5060ti-overclocking-undervolting-guide-with-msi-afterburner-part-2", what: "25 or 50 mV at a time, and how to move the curve", read: "2026-12-24" },
@@ -34,6 +36,18 @@ type Head = Pick<AdviceChange, "id" | "part" | "unit" | "title" | "order">;
 const test: NonEmpty<string> = ["One change at a time. Run Rig's graphics test before and after.", "Then play as usual for a week.", "A crash or odd colors: take the last step back."];
 const AFTERBURNER_RESET: NonEmpty<string> = ["Ctrl+D in Afterburner puts everything back."], AMD_RESET: NonEmpty<string> = ["Press the reset arrow in AMD Software's Tuning."];
 const resetOf = (card: UnitFacts) => (isAmd(card.name) ? AMD_RESET : AFTERBURNER_RESET);
+
+/** Speed kept at a lower limit, where someone measured this very chip. Any other card gets no line. */
+const KEPT: { card: RegExp; at: KeptAt; url: string }[] = [
+  { card: /RTX 3070\b(?! Ti)/i, at: { of: "One owner's RTX 3070", points: [[50, 85], [71, 95], [80, 99], [100, 100]] }, url: from.owner3070.url },
+  { card: /RTX 4090\b/i, at: { of: "Tom's Hardware, 8 games", points: [[50, 77], [60, 90], [70, 95], [80, 98], [100, 100]] }, url: from.limits4090.url },
+];
+/** Games' watts in steps of the slider's own, the first at the least the card allows. */
+function seenWatts(watts: readonly number[], min: number, max: number): PowerTool["seen"] {
+  const from = Math.floor(min / POWER_STEP) * POWER_STEP, counts = Array.from({ length: Math.floor((max - from) / POWER_STEP) + 1 }, () => 0);
+  for (const w of watts) counts[Math.min(counts.length - 1, Math.max(0, Math.floor((w - from) / POWER_STEP)))]++;
+  return { from, counts };
+}
 
 /** One line for a card that isn't to be tuned here. */
 const held: Rule = {
@@ -63,6 +77,7 @@ const powerLimit: Rule = {
       return least >= 0 ? null : {
         ...base, state: "try", set: [{ what: "Power limit", now: pct(now), to: pct(least), where: "AMD Software, Tuning, Power Limit" }],
         gain: "Less heat, slightly slower", risk: "none", steps: ["Type Tuning in AMD Software's search.", `Set Power Limit to ${pct(least)}.`], test, undo: AMD_RESET, basis,
+        tool: { kind: "power", unit: "%", min: least, max: Number(m[2]), now, usual: 0, start: least, where: "AMD Software, Tuning, Power Limit" },
       };
     }
     const now = l.number("gpu.limit.power", card), usual = l.number("gpu.limit.powerDefault", card), min = l.number("gpu.limit.powerMin", card), max = l.number("gpu.limit.powerMax", card);
@@ -73,15 +88,16 @@ const powerLimit: Rule = {
     const to = lowerLimit({ now, usual, min, max });
     if (to === null) return null;
     const watts = cardWatts(l);
-    if (watts.length < ENOUGH) return { ...base, state: "waiting", need: `Play for ${Math.ceil((ENOUGH - watts.length) / 2)} minutes`, basis: [range] };
+    if (watts.length < ENOUGH) return { ...base, state: "waiting", need: `Play for ${Math.ceil((ENOUGH - watts.length) / 2)} minutes`, seen: { have: Math.floor(watts.length / 2), of: ENOUGH / 2 }, basis: [range] };
     const high = Math.round(quantile(watts, 0.9));
     if (high <= to) return { ...base, state: "right", is: `Games use ${high} W of ${now} W`, basis: [range, { kind: "read", say: "From the last week's log." }] };
-    const share = Math.round((to / usual) * 100);
+    const share = Math.round((to / usual) * 100), kept = KEPT.find((k) => k.card.test(card.name));
     return {
       ...base, state: "try", set: [{ what: "Power limit", now: `${now} W`, to: `${to} W (${share}%)`, where: "MSI Afterburner, Power Limit" }],
       gain: "Quieter, 1 to 5% slower", risk: "none", why: `Games use up to ${high} W. That's ${high - to} W less heat.`,
       steps: [`Set Power Limit to ${share}%.`, "Press Apply."], test, undo: AFTERBURNER_RESET,
-      basis: [range, { kind: "test", say: "An RTX 4090 at 80% lost 2.3%.", url: from.limits4090.url }, { kind: "test", say: "Puget Systems: 10 to 20% less power, under 5% slower.", url: from.puget.url }],
+      basis: [range, { kind: "test", say: "An RTX 4090 at 80% lost 2.3%.", url: from.limits4090.url }, { kind: "test", say: "Puget Systems: 10 to 20% less power, under 5% slower.", url: from.puget.url }, ...(kept && kept.url !== from.limits4090.url ? [{ kind: "test" as const, say: `${kept.at.of}: 1% slower at 80%, 5% at 70%.`, url: kept.url }] : [])],
+      tool: { kind: "power", unit: "W", min, max, now, usual, start: to, seen: seenWatts(watts, min, max), ...(kept ? { kept: kept.at } : {}), where: "MSI Afterburner, Power Limit" },
     };
   },
 };
@@ -100,13 +116,14 @@ const undervolt: Rule = {
     if (!isNvidia(card.name)) return null;
     const table = voltsOf(l.input.volts, card.name), at = voltTry(table), mhz = (n: number) => `${n.toLocaleString("en-US")} MHz`, mv = (n: number) => `${Math.round(n)} mV`;
     const maker: Basis = { kind: "maker", say: "MSI: go down 25 or 50 mV at a time.", url: from.voltSteps.url };
-    if (!at) return { ...base, state: "waiting", need: table ? `Play for ${toLearn(table)} more minutes` : "Play for 20 minutes", basis: [maker] };
+    if (!at) return { ...base, state: "waiting", need: table ? `Play for ${toLearn(table)} more minutes` : "Play for 20 minutes", seen: { have: Math.floor((table?.ms ?? 0) / 60_000), of: LEARN_MS / 60_000 }, basis: [maker] };
     return {
       ...base, state: "try", set: [{ what: `Clock at ${mv(at.to)}`, ...(at.now ? { now: mhz(at.now) } : {}), to: mhz(at.mhz), where: "MSI Afterburner, Ctrl+F" }],
       gain: "Same speed, less heat", risk: "crash", why: `It runs ${mhz(at.mhz)} at ${mv(at.mv)} now. A start, not a promise.`,
       steps: [`Ctrl+F, then Shift-drag the ${mv(at.to)} dot up to ${mhz(at.mhz)}.`, "Flatten every dot to its right.", "Press Apply.", "Steady for a week? Try 25 mV lower."],
       test: ["Run Rig's graphics test, then your games.", "Not at startup until a week has passed.", "A crash: go back up 25 mV and stop."],
       undo: AFTERBURNER_RESET, basis: [{ kind: "read", say: "What this card ran at under load." }, maker, { kind: "maker", say: "How to flatten the curve and reset it.", url: from.afterburner.url }],
+      tool: { kind: "volts", steps: table!.steps.map((x) => ({ mv: x.mv, mhz: Math.round(x.mhz), ms: x.ms })), mhz: at.mhz, mv: at.mv, stops: [at.to, at.to - VOLT_DOWN], where: "MSI Afterburner, Ctrl+F" },
     };
   },
 };

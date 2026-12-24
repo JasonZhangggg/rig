@@ -3,9 +3,16 @@ import { controlOf, runsLikePump } from "../fanRole";
 import { chipSensorName, cpuLimit } from "../limits";
 import { isSort } from "../sheet/readings";
 import { weekFrom } from "../usualRange";
-import type { RecordingSample, SensorRef } from "../recordings";
+import { joinRecordings } from "../recorded";
+import type { Recording, RecordingInfo, RecordingSample, SensorRef } from "../recordings";
 import type { FanSample } from "./fanCurve";
 import type { Facts } from "./facts";
+import type { AdviceInput } from "./model";
+
+/** The background log's days that reach into the last week: what the rules read fans and watts from. */
+export const weekLogs = <T extends Pick<RecordingInfo, "id" | "finishedAt">>(list: readonly T[], now: number): T[] => list.filter((r) => r.id.startsWith("bg-d-") && (r.finishedAt ?? 0) >= weekFrom(now));
+/** Those days as one log, for the rules. */
+export const logOf = (days: readonly (Pick<Recording, "samples" | "sensors"> | null)[]): Pick<AdviceInput, "samples" | "sensors"> => joinRecordings(days.filter((d) => d !== null));
 
 /** The dedicated graphics card's unit. Not the graphics inside a processor. */
 export const cardOf = (l: Facts) => l.units("gpu").find((u) => !isSort("builtin", u.name));
@@ -26,7 +33,7 @@ export const processorWatts = (l: Facts) => wattsWhile(l, "cpu", /package/i, 90)
 export const processorMost = (l: Facts) => wattsWhile(l, "cpu", /package/i, 0).reduce((n, w) => Math.max(n, w), 0);
 
 export type Heat = "cpu" | "gpu";
-export interface FanLine { name: string; card: boolean; cpu: boolean; pump: boolean; /** What its curve is read against. */ heat: Heat; /** Its duty clearly moves with the processor's heat and not the card's. */ onlyProcessor: boolean; samples: FanSample[] }
+export interface FanLine { name: string; card: boolean; cpu: boolean; pump: boolean; /** What its curve is read against. */ heat: Heat; /** Its duty clearly moves with the processor's heat and not the card's. */ onlyProcessor: boolean; samples: FanSample[]; /** Its duty beside each part's heat, whichever it follows. */ beside: Record<Heat, [temp: number, duty: number][]> }
 
 const PUMP = /(?<![a-z])(w_?)?pump(?![a-z])|(?<![a-z])aio(?![a-z])/i;
 
@@ -56,6 +63,7 @@ export function fansIn(l: Facts): FanLine[] {
     return [{
       name: fan.name, card: onCard, cpu: /\bcpu/i.test(fan.name.replace(/_/g, " ")), heat, onlyProcessor: pull.cpu >= 0.7 && pull.cpu - pull.gpu >= CLEARLY,
       pump: !onCard && (PUMP.test(fan.name) || pc.cooler?.pump === fan.name || runsLikePump({ rpm: speeds.min, ...speeds, duty: rows.reduce((n, r) => Math.min(n, r.duty), 100) })),
+      beside: { cpu: besideHeat(rows, "cpu"), gpu: besideHeat(rows, "gpu") },
       samples: rows.flatMap(({ s, rpm, duty }) => {
         const temp = s[heat], gpu = s.gpuLoad ?? 0, load = onCard ? gpu : Math.max(gpu, s.cpuLoad ?? 0);
         return temp == null ? [] : [{ temp, duty, rpm, load }];
@@ -63,6 +71,7 @@ export function fansIn(l: Facts): FanLine[] {
     }];
   });
 }
+const besideHeat = (rows: readonly { s: RecordingSample; duty: number }[], heat: Heat) => rows.flatMap(({ s, duty }): [number, number][] => { const t = s[heat]; return t == null ? [] : [[t, Math.round(duty)]]; });
 /** How much closer a fan has to move with one heat than with the other for Rig to say which it follows. */
 const CLEARLY = 0.1;
 
