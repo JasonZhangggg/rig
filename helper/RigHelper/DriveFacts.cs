@@ -56,7 +56,7 @@ public static class DriveFacts
         static string Of(double n, double step) { string[] u = ["bytes", "KB", "MB", "GB", "TB"]; int i = 0; while (n >= step && i < 4) { n /= step; i++; } return FormattableString.Invariant($"{n:0.#} {u[i]}"); }
         return $"{Of(bytes, 1000)} ({Of(bytes, 1024)} in Windows)";
     }
-    static string Binary(double bytes) => bytes >= 1 << 30 ? FormattableString.Invariant($"{bytes / (1 << 30):0.#} GB") : FormattableString.Invariant($"{bytes / (1 << 20):0.#} MB");
+    static string Binary(double bytes) => bytes >= 1 << 30 ? FormattableString.Invariant($"{bytes / (1 << 30):0.#} GB") : bytes >= 1 << 20 ? FormattableString.Invariant($"{bytes / (1 << 20):0.#} MB") : FormattableString.Invariant($"{bytes / 1024:0.#} KB");
     static string Minutes(double m) => m <= 0 ? "None" : m < 120 ? $"{m:0} minutes" : $"{Math.Round(m / 60):N0} hours";
     static string Pcie(int gen, int lanes) => $"PCIe {gen}.0 x{lanes}";
 
@@ -168,8 +168,9 @@ public static class DriveFacts
                 var l = d.Letters.FirstOrDefault(x => x.From == p.From);
                 return new object?[] { p.Number, p.Kind, l.Letter == 0 ? null : $"{l.Letter}:", l.Name, l.System, Binary(p.Length), Binary(p.From) };
             }));
-            // Every drive's flash or platters work in pieces of at least 4 KB, whatever sector size it claims.
-            u.Put("ssd.aligned", parts.Where(p => p.Kind != "Extended").All(p => p.From % Math.Max(4096, a.Physical ?? 4096) == 0));
+            // Every drive's flash or platters work in pieces of at least 4 KB, whatever sector size it claims. Windows' own
+            // reserved piece holds nothing, and can start right after the list of partitions, at 17 KB.
+            u.Put("ssd.aligned", parts.Where(p => p.Kind is not ("Extended" or "Reserved by Windows")).All(p => p.From % Math.Max(4096, a.Physical ?? 4096) == 0));
         }
         else { W("ssd.partitions", null, "It has no partitions"); W("ssd.aligned", null, "It has no partitions"); }
         W("ssd.logical", a.Logical is int lb ? $"{lb:N0} bytes" : null, "Windows doesn't say");
@@ -236,6 +237,10 @@ public static class DriveFacts
         foreach (var (d, f, want) in checks) if (Of(Sheet(d), f) is var got && got != want) yield return $"{d.Model}: {f} is {got}, not {want}";
         if (!Of(Sheet(nvme), "ssd.partitions").Contains("\"C:\",\"Windows\",\"NTFS\",\"900 GB\"")) yield return $"the sample drive's partitions read as {Of(Sheet(nvme), "ssd.partitions")}";
         if (!Of(Sheet(hdd), "ssd.table").Contains("asleep") || !Of(Sheet(usb), "ssd.life").Contains("USB cable") || !Of(Sheet(sata), "ssd.table").Contains("\"CA\",\"Life left\",55,55,1,45,\"00000000002D\"")) yield return "a drive's reasons or its table read wrong";
+        // A second drive whose reserved piece starts at the first free place on a GPT disk, sector 34, and the person's right on a megabyte.
+        var second = new DriveAnswers { Bus = 11, Logical = 512, Physical = 4096, Style = "GPT", Parts = [(1, "Reserved by Windows", null, 17_408, 16_759_808), (2, "Data", null, 16 << 20, 499L << 30)] };
+        if (Of(Sheet(sata with { Said = second }), "ssd.aligned") != "true") yield return "a drive Windows set up itself is called misaligned";
+        if (Binary(17_408) != "17 KB" || Binary(1 << 20) != "1 MB") yield return $"a partition 17 KB into the drive starts at {Binary(17_408)}";
         if (Size(500_107_862_016) != "500.1 GB (465.8 GB in Windows)") yield return $"500 GB reads as {Size(500_107_862_016)}";
     }
 }

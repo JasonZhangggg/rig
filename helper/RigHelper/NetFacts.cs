@@ -34,19 +34,29 @@ public static class NetFacts
         var settings = (Try(() => Wmi.Query(Cim, "SELECT Name, RegistryKeyword, DisplayName, DisplayValue, ValidDisplayValues FROM MSFT_NetAdapterAdvancedPropertySettingData")) ?? [])
             .Where(x => Str(x, "RegistryKeyword") != null).ToLookup(x => Str(x, "Name") ?? "", x => new Setting(Str(x, "RegistryKeyword")!, Str(x, "DisplayName") ?? Str(x, "RegistryKeyword")!, Str(x, "DisplayValue") ?? "", Of(x, "ValidDisplayValues") as string[] ?? []));
         var interfaces = (Try(NetworkInterface.GetAllNetworkInterfaces) ?? []).ToDictionary(n => n.Id, StringComparer.OrdinalIgnoreCase);
+        var ids = Ids(real.Select(a => Str(a, "PnPDeviceID")!).ToList());
         // The one the PC's traffic goes through first, then wired before Wi-Fi.
-        var sheets = real.Select(a => (Sheet: One(a, settings[Str(a, "Name") ?? ""].ToList(), interfaces.GetValueOrDefault(Str(a, "InterfaceGuid") ?? "")), Up: Num(a, "MediaConnectState") == 1, Way: interfaces.GetValueOrDefault(Str(a, "InterfaceGuid") ?? "") is { } n && Try(() => n.GetIPProperties().GatewayAddresses.Count > 0))).ToList();
+        var sheets = real.Select((a, i) => (Sheet: One(a, ids[i], settings[Str(a, "Name") ?? ""].ToList(), interfaces.GetValueOrDefault(Str(a, "InterfaceGuid") ?? "")), Up: Num(a, "MediaConnectState") == 1, Way: interfaces.GetValueOrDefault(Str(a, "InterfaceGuid") ?? "") is { } n && Try(() => n.GetIPProperties().GatewayAddresses.Count > 0))).ToList();
         int first = sheets.FindIndex(x => x.Way);
         if (first < 0) first = Math.Max(0, sheets.FindIndex(x => x.Up));
         for (int i = 0; i < sheets.Count; i++) yield return sheets[i].Sheet(i == first);
     }
 
-    static Func<bool, FactSheet> One(ManagementBaseObject a, List<Setting> settings, NetworkInterface? ni) => main =>
+    /// What tells the adapters apart, which goes to the account with their facts. Not Windows' own device id: its end is the
+    /// device's own serial number where it has one, and a network card's is its MAC address. (Windows makes one up where
+    /// there is none, with an & in it: UsbTree.SerialOf.) Two alike are counted.
+    public static string[] Ids(IReadOnlyList<string> pnp)
+    {
+        var bare = pnp.Select(id => UsbTree.SerialOf(id) is { } own ? id[..^(own.Length + 1)] : id).ToList();
+        return pnp.Select((id, i) => bare[i] + (Enumerable.Range(0, pnp.Count).Count(j => bare[j] == bare[i] && string.CompareOrdinal(pnp[j], id) < 0) is > 0 and var before ? $"#{before + 1}" : "")).ToArray();
+    }
+
+    static Func<bool, FactSheet> One(ManagementBaseObject a, string id, List<Setting> settings, NetworkInterface? ni) => main =>
     {
         string pnp = Str(a, "PnPDeviceID")!, about = Str(a, "InterfaceDescription") ?? "Network adapter";
         // NDIS_PHYSICAL_MEDIUM: 9 is Wi-Fi's.
         bool wifi = Num(a, "NdisPhysicalMedium") == 9 || ni?.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
-        var s = new FactSheet("network", pnp, Clean(about), main, wifi ? "wifi" : "wired");
+        var s = new FactSheet("network", id, Clean(about), main, wifi ? "wifi" : "wired");
         void Say(string field, string? v, string say) { if (!string.IsNullOrWhiteSpace(v)) s.Put("network." + field, v); else s.Why("network." + field, No.Unsupported, say); }
         const string Quiet = "Windows doesn't say";
 
@@ -132,6 +142,9 @@ public static class NetFacts
     {
         if (Clean("Intel(R) Ethernet Connection (7) I219-V #2") != "Intel Ethernet Connection (7) I219-V") yield return $"an adapter's name was cleaned to \"{Clean("Intel(R) Ethernet Connection (7) I219-V #2")}\"";
         if (Mac("04-42-1a-00-11-22") != "04:42:1A:00:11:22" || Mac("000000000000") != null || Mac("") != null) yield return "a MAC address was written wrong";
+        // An Intel I225-V, whose device id ends in its MAC address with FFFF in the middle, a USB adapter with a serial number, and one whose id Windows made up.
+        string[] ids = Ids([@"PCI\VEN_8086&DEV_15F3&SUBSYS_87D21043&REV_03\04D4C4FFFF001122", @"PCI\VEN_8086&DEV_15F3&SUBSYS_87D21043&REV_03\04D4C4FFFF001123", @"USB\VID_0BDA&PID_8153\00E04C680001", @"PCI\VEN_8086&DEV_15B8&SUBSYS_7B481462&REV_00\3&11583659&0&FE"]);
+        if (!ids.SequenceEqual([@"PCI\VEN_8086&DEV_15F3&SUBSYS_87D21043&REV_03", @"PCI\VEN_8086&DEV_15F3&SUBSYS_87D21043&REV_03#2", @"USB\VID_0BDA&PID_8153", @"PCI\VEN_8086&DEV_15B8&SUBSYS_7B481462&REV_00\3&11583659&0&FE"])) yield return $"network adapters go by {string.Join(", ", ids)}, which can hold a MAC address";
         if (Speed(2.5e9) != "2.5 Gb/s" || Speed(866.7e6) != "866.7 Mb/s" || Speed(ulong.MaxValue) != null || Speed(0) != null) yield return "a link speed was written wrong";
         if (Fastest(["Auto Negotiation", "100 Mbps Half Duplex", "2.5 Gbps Full Duplex", "1.0 Gbps Full Duplex"]) != 2.5e9 || Fastest(["Auto"]) != null) yield return "an adapter's fastest speed was read wrong";
         foreach (var p in WifiFacts.SelfChecks()) yield return p;
