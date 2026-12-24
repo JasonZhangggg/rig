@@ -41,7 +41,7 @@ export function driveStory(u: UnitFacts): StoryLine[] {
       const r = rows.get(fact);
       if (r?.value === undefined || r.text === undefined) return [];
       const at = counters.find((c) => (nvme ? c.id === log : smart.includes(c.id)));
-      const value = fact === "ssd.life" && typeof r.value === "number" ? `${100 - r.value}%` : (fact === "ssd.hot" || fact === "ssd.crit") && r.text === "None" ? "0 minutes" : r.text === "None" ? "0" : r.text;
+      const value = fact === "ssd.life" && typeof r.value === "number" ? `${100 - r.value}%` : (fact === "ssd.hot" || fact === "ssd.crit") && r.text === "None" ? "0 minutes" : r.value === 0 && r.text === "None" ? "0" : r.text;
       return [{ value, words: r.value === 1 ? one : more, fact, ...(at ? { counter: at.id, ...(at.tone ? { tone: at.tone } : {}) } : {}) }];
     }),
   })).filter((l) => l.bits.length);

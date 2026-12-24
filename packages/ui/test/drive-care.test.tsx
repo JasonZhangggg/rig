@@ -143,11 +143,11 @@ describe("Check and tidy", () => {
     await waitFor(() => expect(care(ssd)).toEqual(["TRIM: On", "Last optimized: Today", "Optimized every week: On"]), { timeout: 4000 });
   }, 20_000);
 
-  it("says on the drive's line that TRIM is off, gives its sheet one main action, opens the recipe's card with its value now, and says it's on once applied", async () => {
+  it("says on the drive that TRIM is off, gives its sheet one main action, opens the recipe's card with its value now, and says it's on once applied", async () => {
     localStorage.setItem("rig.pc", "demo-comet");
     const client = await openStorage();
-    // The line says it in the place that says how the drive is, so nothing on the page moves when it's read.
-    await waitFor(async () => expect((await linesOf("Drives"))[0].querySelector(".st-state.is-look")!.textContent).toBe("TRIM is off"), { timeout: 4000 });
+    // It's said in the place that says how the drive is, so nothing in the row moves when it's read.
+    await waitFor(async () => expect((await linesOf("Drives"))[0].querySelector(".rack-said.is-look")?.textContent).toMatch(/^TRIM is off/), { timeout: 4000 });
     await openSheet(/./);
     const off = await screen.findByText("Windows isn't telling this SSD which space is free, so it slows down as it fills.", {}, { timeout: 4000 });
     const where = within(off.closest("section")!);

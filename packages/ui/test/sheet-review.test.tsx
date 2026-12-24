@@ -47,6 +47,7 @@ describe("Storage's Sensors", () => {
   });
   it("shows one temperature for a drive, not the health record's old one beside the one now", async () => {
     await open("pc/ssd", "Drives", (pc) => ({ ...pc, readings: [...(pc.readings ?? []).filter((r) => r.part !== "ssd"), reading({ id: "/nvme/0/temperature/0", type: "temperature", name: "Temperature", value: 51 })] }));
+    fireEvent.click(screen.getByRole("button", { name: /^All \d+ counters/ }));
     const row = within(screen.getByRole("table", { name: "Health record" })).getByRole("rowheader", { name: /Temperature/ }).closest("tr")!;
     expect(row.textContent).toContain("51°C");
   });

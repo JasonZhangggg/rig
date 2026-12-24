@@ -46,7 +46,7 @@ describe("Storage", { timeout: 20_000 }, () => {
     expect(ssd.textContent).toMatch(/^726 GB freeC: 990 PROSlower than it could be, \d+°C98% life left$/);
     expect(hdd.textContent).toMatch(/^1\.9 TB freeD: BarraCuda.*Healthy/);
     fireEvent.pointerEnter(ssd, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")!.textContent).toMatch(/Used1\.1 TB of 1\.8 TB.*Linkx2 4\.0.*SlotM2_1/);
+    expect(document.querySelector(".tip")!.textContent).toMatch(/Used1\.1 TB of 1\.8 TB.*LinkPCIe 4\.0 x2.*SlotM2_1/);
     // Free space is said as space, never as a count of games that might fit.
     expect(document.body.textContent).not.toMatch(/Room for|big game/);
   });

@@ -110,10 +110,11 @@ describe("The 3D view beside a list", () => {
 });
 
 describe("Storage", () => {
-  it("shows the drives with the ways to make room under them, and all of the picked one beside", async () => {
+  it("shows the drives side by side, and under them all of the picked one with the ways to make room", async () => {
     await openPart(/Storage/);
     await screen.findByRole("list", { name: "Drives" });
-    expect(screen.getByRole("heading", { level: 2, name: "Health record" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Samsung 990 PRO 2 TB" })).toBeTruthy();
+    expect([...document.querySelectorAll(".drv-h h3")].map((h) => h.textContent)).toEqual(["What's on it", "How long it'll last", "Its life so far"]);
     expect(screen.getByText("2.6 TB free of 5.5 TB, both drives healthy")).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Ways to make room" })).getAllByRole("button").map((b) => b.querySelector("b")!.textContent)).toEqual(["Clear leftovers", "Move things to D:", "Find big files"]);
     expect(document.querySelector(".part-split")).toBeNull();

@@ -36,7 +36,7 @@ function AtAGlance() {
     { name: "Refresh", value: at("refresh")?.text, ...(most ? { of: `of ${at("refreshMax")!.text!.replace(/ Hz$/, "")}` } : {}), look: late, ids: "display.refresh display.refreshMax" },
     { name: "Color", value: at("bits")?.text, of: at("format")?.text, ids: "display.bits display.format" },
     { name: "HDR", value: hdr === "On" || hdr === "Off" ? hdr : hdr ? "None" : undefined, of: hdr === "On" || hdr === "Off" ? at("hdrKinds")?.text?.split(",")[0] : undefined, ids: "display.hdr" },
-    { name: "Variable refresh", value: vrr?.split(",")[0] ?? (range ? "Yes" : "None"), of: follows, ids: vrr ? "display.vrr" : "" },
+    { name: "Variable refresh", value: vrr?.split(",")[0] ?? (range ? "Yes" : at("adaptive")?.why === "unsupported" ? "Not offered" : undefined), of: follows, ids: vrr ? "display.vrr" : "" },
   ];
   return <dl className="glance">{facts.filter((f) => f.value).map((f) => <div key={f.name} data-fact={f.ids || undefined} className={f.look ? "is-look" : undefined}><dt>{f.name}</dt><dd><b>{f.value}</b>{f.of && <> <small>{f.of}</small></>}</dd></div>)}</dl>;
 }

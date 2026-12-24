@@ -50,13 +50,16 @@ describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
     location.hash = link.getAttribute("href")!;
     expect(await screen.findByRole("heading", { level: 1, name: "LG 27GP850" })).toBeTruthy();
     expect(screen.getByText("60 Hz, it can do 165")).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Now" }).textContent).toBe("Refresh rate60HzResolution2560 × 1440CableDisplayPortColor depth8-bitHDROff");
-    expect(screen.getByText("There's room for 165 Hz on this cable.")).toBeTruthy();
+    const glance = () => document.querySelector(".glance")!.textContent;
+    expect(glance()).toBe("Resolution2560 × 1440Refresh60 Hz of 165Color8-bit RGBHDROff HDR10Variable refreshReady 60 to 165");
+    // The cable has room for it.
+    fireEvent.click(within(screen.getByRole("region", { name: "The cable" })).getByRole("button", { name: "165 Hz" }));
+    expect(screen.getByRole("region", { name: "The cable" }).textContent).toMatch(/^The cable[\d.]+ of 25\.9 Gb\/s, [\d.]+ to spare/);
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Apply/ }));
     // The sheet was read before the change; the page says what Windows says now.
     await waitFor(() => expect(screen.getByText("At its best refresh rate")).toBeTruthy(), { timeout: 10000 });
-    expect(within(screen.getByRole("table", { name: "Now, and the best it can do" })).getAllByText("165 Hz")).toHaveLength(2);
+    expect(glance()).toContain("Refresh165 Hz of 165");
   });
 
   it("moves between screens over the name, and the address follows", async () => {
