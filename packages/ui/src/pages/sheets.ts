@@ -5,6 +5,7 @@ import { unitsOf, type PC, type SheetPart, type UnitFacts } from "@rig/core";
 import { PlainSheet, type SheetProps } from "../components/sheet";
 import { useAppSelector } from "../state";
 import { useKept } from "../nav";
+import { GpuSheet } from "./gpu/GpuSheet";
 
 export interface SheetPageDef {
   /** Its table in packages/core/src/sheet/fields. */
@@ -17,7 +18,7 @@ export interface SheetPageDef {
 }
 
 export const sheetPages: Record<string, SheetPageDef> = {
-  gpu: { sheet: "gpu", Page: PlainSheet, what: "this card", turns: true },
+  gpu: { sheet: "gpu", Page: GpuSheet, what: "this card", turns: true },
 
   cpu: { sheet: "cpu", Page: PlainSheet, what: "this processor" },
 

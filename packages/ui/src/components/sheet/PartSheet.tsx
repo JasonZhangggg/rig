@@ -14,7 +14,8 @@ import { useOpenIssue } from "../../pages/overview/widgets";
 import { SheetCtx, unitSheet, useSheet, type SheetPage } from "./context";
 import { SheetCard, Stack, Stacks } from "./SheetCard";
 import { Doors, GroupSheet } from "./GroupSheet";
-import { FindResults, SheetBar } from "./Find";
+import { FindResults, PictureButton, SheetBar } from "./Find";
+import { pictureCards } from "./picture";
 import { entriesOf, sensorEntries, sheetText } from "./facts";
 
 /** What a part's Specs page gets: the part as the rest of Rig has it, the unit the page is about, and all of its units. */
@@ -53,7 +54,12 @@ export function PartSheet({ id, part, what, unit, units, children, readings }: S
   const by = `${pc.name}, read by Rig ${rigVersion}, ${dateText(Date.now(), { month: "short", day: "numeric", year: "numeric" })}`;
   return (
     <SheetCtx.Provider value={page}>
-      <SheetBar q={q} onFind={setQ} values={entries.filter((e) => !e.none).length} copy={inUnit(sheetText(all.map((s) => ({ name: s.sheet.name, sheet: s.sheet })), by))} />
+      <SheetBar q={q} onFind={setQ} values={entries.filter((e) => !e.none).length} copy={inUnit(sheetText(all.map((s) => ({ name: s.sheet.name, sheet: s.sheet })), by))}>
+        <PictureButton file={`${unit.name || part.name} specs`} picture={() => ({
+          kind: part.type, name: unit.name || part.name, by: `Rig ${rigVersion}`, when: dateText(Date.now(), { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }),
+          cards: all.flatMap((s) => pictureCards(s.sheet, inUnit).map((c) => (several ? { ...c, title: `${c.title}, ${s.sheet.name}` } : c))),
+        })} />
+      </SheetBar>
       <Strip rows={all.flatMap((s) => [...s.rows.values()])} />
       {q.trim() ? <FindResults entries={entries} q={q} onAsk={() => ask(`Tell me about "${q.trim()}" on my ${unit.name || part.name}.`, { fresh: true, about: [askAbout.part(id, part)] })} /> : (
         <>

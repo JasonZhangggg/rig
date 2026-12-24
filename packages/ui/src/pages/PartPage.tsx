@@ -4,7 +4,7 @@
 // view stays where it says more than a small picture does: the board's slots and cables, the graphics card's ports.
 // Storage has a page of its own (drives/Storage.tsx).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { cleanGain, askAboutDriver, chipDriverLine, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, type UnitFacts, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
+import { cleanGain, askAboutDriver, chipDriverLine, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, type UnitFacts, rebarAdvice, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
 import { StageSlot, StageTools, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
@@ -30,6 +30,8 @@ import { GpuPorts } from "./gpu/GpuPorts";
 import { MemoryTest } from "./memory/MemoryTest";
 import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
+import { oneSettingAway } from "./gpu/RebarSheet";
+import { openDetail } from "../components/DetailSheet";
 import { drivesLine } from "./drives/StorageMap";
 import { Storage } from "./drives/Storage";
 import { FansNow } from "./fans/FansNow";
@@ -42,7 +44,8 @@ import { GpuDriver } from "./devices/Drivers";
 import { useHistory } from "../reads";
 import { keepTab, keptTab } from "../nav";
 import { Loading } from "../components/Loading";
-import { UnitSwitch } from "../components/sheet";
+import { SensorTable, UnitSwitch } from "../components/sheet";
+import { useSensorRows } from "./sensorRows";
 import { useHere } from "./logs/Recorder";
 import { hasSheet, useUnits } from "./sheets";
 
@@ -193,7 +196,7 @@ function tabsFor(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"], id
   const drivers: [string, string][] = part.driver ? [["drivers", part.driver.installed.startsWith("BIOS") ? "BIOS" : "Driver"]] : [];
   const card = pc.board ? !!pc.board.gpu : true;
   // The PC's other graphics chip, picked over the name: what Rig knows of that one alone.
-  if (!main) return [specs, ...(id === "gpu" ? [["drivers", "Driver"] as [string, string]] : [])];
+  if (!main) return [specs, ...(pc.otherReadings?.length ? [["sensors", "Sensors"] as [string, string]] : []), ...(id === "gpu" ? [["drivers", "Driver"] as [string, string]] : [])];
   if (id === "gpu") return [specs, ...sensors, ...(tower && card ? [["ports", "Ports"] as [string, string]] : []), ["drivers", "Driver"], manual, ...up];
   if (id === "cpu") return [specs, ...sensors, ...drivers, manual, ...up];
   if (id === "motherboard" && pc.board) return [specs, ["slots", "Slots"], ["cables", "Cables"], ["bios", "BIOS"], ...sensors, manual];
@@ -309,7 +312,7 @@ function PartHead({ part, id, sheet, main, thumb, canThumb, saysHere }: { part: 
           </div>
         )}
         <h1 ref={h} tabIndex={-1}>{id === "ssd" ? "Storage" : main ? part.name : sheet.unit!.name}</h1>
-        {main && <PartStatus id={id} part={part} saysHere={saysHere} />}
+        {main && <PartStatus id={id} part={part} unit={sheet.unit} saysHere={saysHere} />}
       </div>
       {thumb && <div className="part-thumb" aria-hidden="true"><StageSlot id="part-thumb" interactive={false} zoom={false} /></div>}
     </div>
@@ -321,8 +324,8 @@ function PartHead({ part, id, sheet, main, thumb, canThumb, saysHere }: { part: 
  * The page's one verdict under the part's name: Home's finding for it with its next step, unless the open tab is where
  * that finding points and says it in full; else how it's doing in a line.
  */
-function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: (i: Issue) => boolean }) {
-  const { pc, ask } = useApp();
+function PartStatus({ id, part, unit: facts, saysHere }: { id: string; part: Part; unit?: UnitFacts; saysHere: (i: Issue) => boolean }) {
+  const { pc, ask, set } = useApp();
   const { issues } = useHomeIssues();
   const openIssue = useOpenIssue();
   const temp = useTemp();
@@ -351,6 +354,14 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
   // Its readings are in the lines around this one, so it says when they're from while none come in.
   const paused = part.temp !== undefined || part.load !== undefined || part.fan !== undefined ? pausedLabel(pc) ?? (pc.online ? null : seenLabel(pc)) : null;
   if (paused) return <p className="part-status">{paused}</p>;
+  if (id === "gpu" && facts && !part.asleep && oneSettingAway(rebarAdvice(facts, pc.parts?.motherboard?.name))) {
+    return (
+      <div className="part-status">
+        <p>Resizable BAR is off, and only a BIOS setting is left</p>
+        <button type="button" className="btn sm" onClick={() => { set({ tab: "specs" }); openDetail("rebar", "steps"); }}>See what to do</button>
+      </div>
+    );
+  }
   const line = statusLine(id, part, pc, read?.room ? roomText(read.room, unit, part.limitGuess) : null, part.temp !== undefined ? temp(part.temp) : undefined);
   return line ? <p className={`part-status${read && read.room.degrees < 0 ? " is-look" : ""}`}>{line}</p> : null;
 }
@@ -463,9 +474,17 @@ function SheetTab({ id, part, sheet }: { id: string; part: Part; sheet: Sheets }
   );
 }
 
-/** The Sensors tab: the part's readings, then how warm it runs. */
-function SensorsTab({ id, part }: { id: string; part: Part }) {
-  return part.temp !== undefined && part.limit && rangePart(id) ? <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} /> : null;
+/** The Sensors tab: every sensor of the part, live, then how warm it runs. */
+function SensorsTab({ id, part, sheet, main }: { id: string; part: Part; sheet: Sheets; main: boolean }) {
+  const rows = useSensorRows(id, part, main ? undefined : sheet.unit);
+  // A reading near its limit is amber here too, while the part's page says so.
+  const hot = useMemo(() => new Set(part.warn && main ? rows.flatMap((r) => (r.reading?.type === "temperature" && Math.round(r.reading.value ?? 0) === part.temp ? [r.reading.id] : [])) : []), [rows, part.warn, part.temp, main]);
+  return (
+    <>
+      <SensorTable id={id} rows={rows} what={sheet.def?.what ?? "this part"} hot={hot} />
+      {main && part.temp !== undefined && part.limit && rangePart(id) && <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} />}
+    </>
+  );
 }
 
 /** The graphics card's driver: every version Windows keeps, and the way back to one. */
@@ -488,7 +507,7 @@ function TabBody({ id, part, sheet, main, tab, ideas, ups, onTab }: { id: string
     case "ports": return <Split stage="gpu" label="Outputs and power"><GpuPorts /></Split>;
     case "slots": return <Split stage="board" label="Slots and headers"><BoardUsage /></Split>;
     case "cables": return <Split stage="board" label="Power cables"><BoardCables /></Split>;
-    case "sensors": return <SensorsTab id={id} part={part} />;
+    case "sensors": return <SensorsTab id={id} part={part} sheet={sheet} main={main} />;
     case "test": return <MemoryTest />;
     case "manual": return <>{id === "ram" && !part.soldered && <ManualFacts part="memory" />}<PartManual id={id} about={part.name} /></>;
     case "drives": return <Storage facts={<ManualFacts part="storage" />} />;

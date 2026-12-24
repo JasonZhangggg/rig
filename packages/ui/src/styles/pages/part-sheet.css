@@ -9,7 +9,7 @@
 .ps-card { min-width: 0; margin: 0; padding: 14px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); --surface-2: var(--card-well); }
 .ps-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 20px; margin: 0 0 6px; }
 .ps-h :is(h2, h3) { margin: 0; font: var(--t-title); font-weight: 600; line-height: 20px; }
-.ps-h > span:not(.chip) { color: var(--text-3); font-size: 12px; line-height: 20px; text-align: right; }
+.ps-h > span:not(.chip, .ps-state) { color: var(--text-3); font-size: 12px; line-height: 20px; text-align: right; }
 .ps-h > .chip { flex: none; }
 .ps-sub { margin: 0 0 8px; color: var(--text-2); font-size: 13px; line-height: 1.45; text-wrap: pretty; }
 .ps-note { margin: 6px 0; color: var(--text-3); font-size: 12px; line-height: 1.45; text-wrap: pretty; }
@@ -36,7 +36,7 @@
 .ps-show { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 /* The value steps aside for "Copied" in its own place, so nothing moves. */
 .ps-row[data-said] dd { color: transparent; } .ps-row[data-said] dd small { color: transparent; }
-.ps-said { position: absolute; right: 0; top: 0; color: var(--good-text); font-weight: 500; white-space: nowrap; }
+.ps-said { position: absolute; right: 0; top: 0; color: var(--text-2); font-weight: 500; white-space: nowrap; }
 .ps-row.is-long .ps-said { right: auto; left: 0; }
 .ps-cols2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
 
@@ -67,6 +67,16 @@
 .ps-counts li { display: grid; gap: 1px; }
 .ps-counts b { font: 600 semi-condensed 20px/1.1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .ps-counts span { color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; }
+
+/* A chip's blocks: one mark each, hollow for the ones that are off. A big chip's stand in two rows. */
+.ps-cells { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; margin: 0 0 4px; }
+.ps-cells i { height: 8px; border-radius: 1px; background: var(--data); }
+.ps-cells.is-two i { height: 6px; }
+.ps-cells i.off { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ps-strong { color: var(--text); font-weight: 500; }
+.ps-note.is-look { color: var(--look-text); }
+.ps-state { color: var(--text); font-size: 13px; line-height: 20px; font-weight: 500; }
+.ps-hang { margin-left: calc(-1 * var(--hang)); }
 
 /* ---------- A value on its scale: the heat line's own marks ----------
    The track is all it can be, the dark tick what it's set to, the blue dot now. */
@@ -176,4 +186,50 @@
   /* Copy and the picture are icons here, their names for a screen reader. */
   .ps-bar .btn { position: relative; min-width: 44px; justify-content: center; }
   .ps-bar .btn > span:not(.copy-icons) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* ---------- Sensors: each reading with its lowest, average, highest and last five minutes ---------- */
+.ps-sensors { padding: 0; overflow: clip; }
+.ps-st { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ps-st col { width: 11%; } .ps-st col:first-child { width: auto; } .ps-st col.now { width: 15%; } .ps-st col.trace { width: 27%; }
+.ps-st :is(th, td) { padding: 4px 0; font-weight: 400; text-align: right; white-space: nowrap; }
+.ps-st :is(th, td):first-child { padding-left: 20px; text-align: left; }
+.ps-st :is(th, td):last-child { padding-right: 20px; }
+.ps-st thead th { position: sticky; top: 0; z-index: 2; height: 40px; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); color: var(--text-3); font-size: 12px; font-weight: 500; }
+.ps-st thead th:nth-child(2) { padding-right: 32px; }
+.ps-st tbody tr:not(.g) { position: relative; }
+.ps-st tbody tr:not(.g) > * { box-shadow: inset 0 -1px 0 var(--hair); color: var(--text-2); }
+.ps-st td.v { color: var(--text); font-weight: 600; }
+.ps-st.is-last td.v { color: var(--text-3); }
+.ps-st td.v.is-look { color: var(--look-text); }
+.ps-st td.v.is-words { text-align: left; padding-left: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.ps-st td small { display: inline-block; width: 28px; margin-left: 4px; color: var(--text-3); font-size: 12px; font-weight: 400; text-align: left; }
+.ps-st tr.g th { height: 32px; padding-top: 10px; color: var(--text-3); font-size: 12px; font-weight: 500; text-align: left; }
+/* The name is the button, and its press covers the whole row. */
+.ps-st-row { max-width: 100%; padding: 0; border: 0; overflow: hidden; background: none; color: var(--text); font: inherit; text-align: left; text-overflow: ellipsis; cursor: pointer; }
+.ps-st-row::after { content: ""; position: absolute; inset: 0; }
+.ps-st-nar { display: none; }
+.ps-st-foot { padding: 4px 20px 8px; } .ps-st-none { padding: 16px 20px; margin: 0; }
+.ps-spark { display: block; width: 100%; height: 20px; }
+.ps-spark.is-tall { height: 120px; margin: 8px 0 0; }
+.ps-spark path { fill: none; stroke: var(--data-quiet); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.ps-spark .a { fill: var(--data-soft); stroke: none; }
+.ps-spark-td { padding-left: 24px !important; }
+.ps-strip { display: flex; gap: 1px; height: 8px; border-radius: 2px; overflow: hidden; }
+.ps-strip i { flex: 1; background: var(--s-track); } .ps-strip i.on { background: var(--data-quiet); } .ps-strip i.hot { background: var(--look); }
+.ps-figs { display: flex; gap: 32px; margin: 16px 0; }
+.ps-figs dt { color: var(--text-3); font-size: 12px; } .ps-figs dd { margin: 0; font: 600 semi-condensed 20px/24px var(--font); font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) { .ps-st tbody tr:not(.g):hover > * { background: var(--hover); } }
+/* On a phone a sensor is its name and now, the rest in a line under the name. */
+@media (max-width: 760px) { .ps-bar .btn.ps-keep { min-width: 0; } }
+@container page (max-width: 560px) {
+  .ps-st, .ps-st tbody { display: block; } .ps-st :is(colgroup, thead) { display: none; }
+  .ps-st tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .ps-st tbody tr:not(.g) > * { box-shadow: none; } .ps-st tbody tr:not(.g) { min-height: 44px; align-items: center; box-shadow: inset 0 -1px 0 var(--hair); }
+  .ps-st td:not(.v) { display: none; }
+  .ps-st :is(th, td):first-child { padding-left: 16px; } .ps-st td.v { padding-right: 16px; }
+  .ps-st td.v.is-words { max-width: 55cqw; white-space: normal; text-align: right; }
+  .ps-st-nar { display: block; overflow: hidden; color: var(--text-3); font-size: 12px; line-height: 16px; text-overflow: ellipsis; }
+  .ps-st-foot { padding-inline: 16px; }
+  .ps-bar-note { display: none; }
 }

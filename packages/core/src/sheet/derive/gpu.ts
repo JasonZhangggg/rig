@@ -51,6 +51,14 @@ function memoryClock(u: UnitFacts, gbps: number | undefined): number | undefined
   const type = memoryType(u);
   return gbps && type && !builtIn(u) ? Math.round((gbps * 1000) / (PER_CLOCK[type] ?? 2)) : undefined;
 }
+/**
+ * What a memory clock sensor reads, as the memory's own clock. NVIDIA's driver counts half of what each pin moves
+ * (405 at rest where GPU-Z says 101), so it's brought to the clock the sheet and GPU-Z use.
+ */
+export function memoryClockNow(u: UnitFacts, mhz: number): number {
+  const per = PER_CLOCK[memoryType(u) ?? ""];
+  return ids(u)?.vendor === "10de" && per ? mhz / (per / 2) : mhz;
+}
 /** The memory clock the card came with: the published one, unless it's within a rounding of what it runs at. */
 function memoryDefault(u: UnitFacts): number | undefined {
   const now = memoryClock(u, rate(u)), usual = memoryClock(u, gpuCard(u)?.memoryGbps);
