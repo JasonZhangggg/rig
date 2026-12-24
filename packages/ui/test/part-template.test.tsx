@@ -159,16 +159,16 @@ describe("The graphics card", () => {
 });
 
 describe("The processor", () => {
-  it("says its room in one line and reads temperature, load and fan once each", async () => {
+  it("says how it is in one line and reads temperature, clock, load and power once each", async () => {
     await openPart(/^Processor and cooler/);
-    expect(screen.getByText(/^\d+° to spare (at its hottest|now)$/)).toBeTruthy();
+    expect(document.querySelector(".part-status > p")!.textContent).toMatch(/^(Resting|Light work, \d+% load|Working, \d+% load|One core does most of it)$/);
     // Atlas's board numbers its fans ("Fan #1"), and a number doesn't say which is the processor's, so it's given none.
-    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Temperature\d+°CLoad\d+%Clock[\d.]+GHz$/);
+    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Temperature\d+°CFastest core[\d.]+GHzof [\d.]+ at mostLoad\d+%Power[\d.]+W120 W baseCores816 threads$/);
     expect(screen.queryAllByText(/ rpm$/)).toHaveLength(0);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Manual"]);
-    // It opens on its cores as they sit, with its facts in cards after them and no 3D view to look past.
+    expect(within(screen.getByRole("tablist", { name: /details$/ })).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Manual"]);
+    // It opens on its cores as they sit, with its facts under them and no 3D view to look past.
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
-    expect(screen.getByRole("heading", { level: 2, name: "Cores and caches" }).closest("section")!.textContent).toMatch(/^Cores and caches8 cores, 16 threads/);
+    expect(screen.getByRole("group", { name: "Floor plan" })).toBeTruthy();
   });
 });
 
@@ -197,45 +197,43 @@ describe("Memory", () => {
   it("says how much of its memory is in use, as a figure", async () => {
     await openPart(/^Memory/);
     const figs = await waitFor(() => { const l = document.querySelector(".lv-figs"); expect(l).toBeTruthy(); return l!; });
-    const [, used, total] = /^In use([\d.]+)GBof (\d+) GB/.exec(figs.textContent!)!;
-    expect(Number(used)).toBeLessThanOrEqual(Number(total));
+    const [, total, used, share] = /^Memory(\d+)GB.*In use([\d.]+)GB(\d+)%$/.exec(figs.textContent!)!;
+    expect(Math.abs((Number(used) / Number(total)) * 100 - Number(share))).toBeLessThan(1);
     // Its speed stays in its timings, under the slots it fills.
     expect(screen.getByRole("row", { name: /^Speed, MT\/s 6000/ })).toBeTruthy();
   });
 
-  /** Memory with these rows in its table and, when `full`, Rig's memory-nearly-full finding up. */
+  /** Memory with this many GB in use and, when `full`, Rig's memory-nearly-full finding up. */
   class Mem extends DemoClient {
-    constructor(private rows: [string, string][], private full = false) { super(); }
+    constructor(private gb: number | null, private full = false) { super(); }
     override watch(id: string, cb: (pc: PC) => void) {
       return super.watch(id, (pc) => {
-        const ram = pc.parts!.ram;
         const issues = this.full ? [...(pc.issues ?? []), { id: "mem-full", severity: "warn" as const, part: "ram", title: "Memory has been nearly full for half an hour", body: "", action: "Ask what's using it", go: "chat" as const }] : pc.issues;
-        cb({ ...pc, issues, parts: { ...pc.parts, ram: { ...ram, specs: [...ram.specs.filter(([k]) => k !== "In use" && k !== "Total"), ...this.rows] } } });
+        cb({ ...pc, issues, readings: (pc.readings ?? []).flatMap((r) => (r.part === "ram" && r.name === "Memory Used" ? (this.gb === null ? [] : [{ ...r, value: this.gb }]) : [r])) });
       });
     }
   }
-  const bar = () => document.querySelector<HTMLElement>(".lv-figs .mem-bar");
+  const inUse = () => [...document.querySelectorAll(".lv-figs dl > div")].find((d) => d.querySelector("dt")!.textContent === "In use")?.querySelector("dd");
+  const lit = () => document.querySelectorAll(".mem-chip.is-lit").length;
 
-  it("draws what's in use as a bar along all of it", async () => {
-    await openPart(/^Memory/, new Mem([["Total", "32 GB"], ["In use", "10.3 GB"]]));
-    await waitFor(() => expect(bar()).toBeTruthy());
-    // The fill shows 32% of the track: the whole track, slid left by the 68% that's free.
-    expect(100 + parseFloat(/translateX\((-?[\d.]+)%\)/.exec(bar()!.querySelector<HTMLElement>(".mem-bar-track > i")!.style.transform)![1])).toBeCloseTo(32.2, 0);
-    // The figure over it says the same, so a screen reader hears it there, once.
-    expect(bar()!.getAttribute("aria-hidden")).toBe("true");
-    expect(bar()!.classList.contains("is-look")).toBe(false);
+  it("lights the sticks' chips for what's in use, shared between them", async () => {
+    await openPart(/^Memory/, new Mem(8));
+    await waitFor(() => expect(inUse()?.textContent).toBe("8.0GB25%"));
+    // Two sticks of eight chips: a quarter of each.
+    expect(lit()).toBe(4);
+    expect(inUse()!.className).not.toContain("is-look");
   });
 
-  it("turns the bar amber only while memory has been nearly full", async () => {
-    await openPart(/^Memory/, new Mem([["Total", "32 GB"], ["In use", "30.1 GB"]], true));
-    await waitFor(() => expect(bar()).toBeTruthy());
-    expect(bar()!.classList.contains("is-look")).toBe(true);
+  it("turns the figure amber only while memory has been nearly full", async () => {
+    await openPart(/^Memory/, new Mem(30.1, true));
+    await waitFor(() => expect(inUse()?.textContent).toBe("30.1GB94%"));
+    expect(inUse()!.className).toContain("is-look");
   });
 
-  it("draws no bar when Rig can't read how much is in use", async () => {
-    await openPart(/^Memory/, new Mem([["Total", "32 GB"]]));
-    await screen.findByRole("heading", { level: 1, name: /GB/ });
-    expect(bar()).toBeNull();
+  it("says nothing of it when Rig can't read how much is in use", async () => {
+    await openPart(/^Memory/, new Mem(null));
+    await screen.findByRole("group", { name: "Memory slots" });
+    expect([inUse(), lit()]).toEqual([undefined, 0]);
   });
 });
 
@@ -311,9 +309,9 @@ describe("A part's page", () => {
 
   it("puts every part's tabs in a row under the head, the same place on every part", async () => {
     await openPart(/^Memory/);
-    const tabs = screen.getByRole("tablist");
+    const tabs = screen.getByRole("tablist", { name: /details$/ });
     expect(tabs.closest(".part-head")).toBeNull();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Test", "Manual", "Upgrade"]);
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Test", "Manual", "Upgrade"]);
   });
 
   it("takes the power supply's model once, then names it, and keeps its wattage with the Upgrades tab's", async () => {

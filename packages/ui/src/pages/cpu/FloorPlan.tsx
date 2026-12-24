@@ -19,7 +19,7 @@ const said = (c: DieCore, temp: (v: number) => string) => [c.label, c.load !== u
 
 /** Lets what's in `box` fade and slide while it's on screen, in a window that shows, with motion on. */
 export function useMoves(box: React.RefObject<HTMLElement>) {
-  useEffect(() => (box.current ? whileSeen(box.current, (on) => { box.current?.toggleAttribute("data-moves", on); }) : undefined), [box]);
+  useEffect(() => { const el = box.current; return el ? whileSeen(el, (on) => { el.toggleAttribute("data-moves", on); }) : undefined; }, [box]);
 }
 
 export function FloorPlan({ die, hot = Infinity, last, place, core, onCore }: {

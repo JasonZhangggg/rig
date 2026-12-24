@@ -98,6 +98,7 @@ describe("the graphics card", () => {
 describe("words", () => {
   it("calls two threads a core by AMD's name on an AMD processor", async () => {
     await open("pc/cpu");
+    fireEvent.click(screen.getByRole("tab", { name: "Chip" }));
     expect(card("In Windows").textContent).toContain("SMT");
     expect(card("In Windows").textContent).not.toContain("Hyper-Threading");
   });

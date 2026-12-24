@@ -137,7 +137,6 @@ export * from "./rearPanel";
 export * from "./biosSpot";
 export * from "./cardLive";
 export * from "./gpuNow";
-export * from "./cpuLive";
 export * from "./cpuDie";
 export * from "./cpuNow";
 export * from "./burst";

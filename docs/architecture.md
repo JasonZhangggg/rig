@@ -417,6 +417,10 @@ A part's page shows every fact the tools PC builders trust show (GPU-Z, CPU-Z, H
 
 **What moves.** `packages/ui/src/motion.ts` is the one clock for what turns or runs by itself: the browser's own animations, on transform only, that stop off screen, in a hidden window, with reduced motion and when their drawing goes. A graphics card's fans turn at a twentieth of their speed and a mark goes by for each 25 W. `gpuNow` (`packages/core/src/gpuNow.ts`) says what holds the card back: NVIDIA's driver by name, AMD's and Intel's only when the watts or the heat are at their limit.
 
+**The processor's drawing.** `FloorPlan` (`packages/ui/src/pages/cpu`) draws `dieOf` (`packages/core/src/cpuDie.ts`): each core as Windows says it shares its caches, lit by its load. `cpuNow` says what holds it back. The burst bar (`burst.ts`) works out how much of Tau is left from the watts Rig read. It shows only after two Tau of readings, and hides when the board lets the processor run past the sum.
+
+**The memory's drawing.** `OneRead` (`packages/ui/src/pages/memory`) draws one read to time from tRP, tRCD and CL, for the timings in use beside others (`memoryReads`, `memoryTries`). `useReadClock` plays it once, slowed down, and drags it. The timings in use are the profile's until Rig can read the board's own, and the page says whose they are.
+
 **Resizable BAR.** `rebarAdvice` (`packages/core/src/sheet/rebar.ts`) turns the card's facts, and the board's and processor's names, into what's right, what's missing and what to do next. NVIDIA and AMD list the processors it works with. Off with only a BIOS setting left on a listed PC is a quiet line under the card's name, never a finding. On an older one only the Slot place says it, with "Your board may not have it". Its sheet offers Rig's restart into BIOS setup.
 
 **Ask** gets the front groups in the PC block (`partFacts`, `factsForAsk`) and reads a deep one with `read_part_facts`. Both leave serial numbers out.

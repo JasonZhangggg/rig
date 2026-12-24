@@ -97,7 +97,7 @@ function Now({ units, timings, soldered }: { units: UnitFacts[]; timings: Timing
   // The timings have it already, unless there's more to say than the rate.
   const rate = useFact("ram.cr").text, said = !!timings && !!rate && !rate.includes(",");
   return (
-    <SheetCard title="Right now" of={["ram.profile", "ram.fast", "ram.timings", ...(timings ? [] : TIMED), "ram.type", "ram.channels", "ram.clock", "ram.cr", "ram.gear", "ram.uncore", "ram.live", "ram.latency", "ram.bandwidth", "ram.ecc", ...(soldered ? FITTED : [])]} drawn={said ? ["ram.cr"] : []}
+    <SheetCard title="Right now" of={["ram.profile", "ram.fast", "ram.timings", ...(timings && !soldered ? [] : TIMED), "ram.type", "ram.channels", "ram.clock", "ram.cr", "ram.gear", "ram.uncore", "ram.live", "ram.latency", "ram.bandwidth", "ram.ecc", ...(soldered ? FITTED : [])]} drawn={said ? ["ram.cr"] : []}
       words={{ "ram.profile": { name: "Profile" }, "ram.timings": { name: "Its timings" }, "ram.clock": { name: "Memory clock" }, "ram.latency": { note: profile ? "as listed" : undefined }, "ram.bandwidth": { name: "Bandwidth", ...(could ? { note: `${could} with ${best!.name}` } : {}) } }} />
   );
 }

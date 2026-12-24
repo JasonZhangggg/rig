@@ -5,7 +5,6 @@
 .ps-stacks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .ps-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .ps-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.ps-grid.is-even { align-items: stretch; }
 .ps-grid > .s4 { grid-column: span 4; } .ps-grid > .s8 { grid-column: span 8; }
 .ps-card { min-width: 0; margin: 0; padding: 14px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); --surface-2: var(--card-well); }
 .ps-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 20px; margin: 0 0 6px; }
@@ -39,7 +38,6 @@
 .ps-row[data-said] dd { color: transparent; } .ps-row[data-said] dd small { color: transparent; }
 .ps-said { position: absolute; right: 0; top: 0; color: var(--text-2); font-weight: 500; white-space: nowrap; }
 .ps-row.is-long .ps-said { right: auto; left: 0; }
-.ps-cols2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
 
 [data-fact].is-found { animation: ps-found 1.6s var(--ease-out); }
 @keyframes ps-found { 0%, 60% { background: var(--hi-wash); } }
@@ -196,8 +194,7 @@
   }
 }
 @container page (max-width: 560px) {
-  .ps-stacks, .ps-stacks > .ps-stack:nth-child(3), .ps-cols2, .ps-doors { grid-template-columns: minmax(0, 1fr); }
-  .ps-cols2 > * + * { box-shadow: 0 -1px 0 var(--hair); }
+  .ps-stacks, .ps-stacks > .ps-stack:nth-child(3), .ps-doors { grid-template-columns: minmax(0, 1fr); }
   .ps-card { padding: 12px 16px; }
   .ps-table tbody th { white-space: normal; }
 }
