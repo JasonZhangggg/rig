@@ -1,6 +1,6 @@
 // Every rule asked about one PC, in the order to act on: what to put right first, what's worth a try, what Rig still has
 // to see, what this PC can't do, and what's right already.
-import { shut } from "./gate";
+import { shut, type Shut } from "./gate";
 import { factsOf } from "./facts";
 import { isChange, type Advice, type AdviceInput, type AdviceState } from "./model";
 import type { RuleBook } from "./rule";
@@ -24,16 +24,20 @@ export const RULE_BOOKS: readonly RuleBook[] = [
 
 const STATES: AdviceState[] = ["careful", "try", "waiting", "blocked", "right"];
 
-export function adviceFor(input: AdviceInput): Advice[] {
+export interface Tuning { advice: Advice[]; /** Why nothing that could make the PC unstable is in it. */ shut: Shut | null }
+export const adviceFor = (input: AdviceInput): Advice[] => tuningOf(input).advice;
+
+/** The advice, and why some of it is held back, from one look at the PC. */
+export function tuningOf(input: AdviceInput): Tuning {
   const look = factsOf(input), closed = shut(look);
   // What a virtual machine says of its parts is made up.
-  if (closed === "vm") return [];
+  if (closed === "vm") return { advice: [], shut: closed };
   const all = RULE_BOOKS.flatMap((b) => b.rules).flatMap((r) => {
     const said = r.advise(look), list = said === null ? [] : Array.isArray(said) ? said : [said];
     return r.tunes && closed ? list.filter((a) => a.state !== "try" && a.state !== "waiting") : list;
   });
   // Sorting is stable, so what's equal stays in the order of the books.
-  return all.sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state) || a.order - b.order);
+  return { advice: all.sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state) || a.order - b.order), shut: closed };
 }
 export const adviceForPart = (input: AdviceInput, part: SheetPart) => adviceFor(input).filter((a) => a.part === part);
 

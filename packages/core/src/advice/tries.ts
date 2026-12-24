@@ -6,7 +6,10 @@ import { am5, arrow, gen11, gen12to14, gen8to10, zen2, zen3 } from "./cpus";
 import { factsOf, type Facts } from "./facts";
 import { mayTune } from "./gate";
 import type { AdviceInput } from "./model";
-import { inWords, profilesOf, refreshNs, scaled, type Timings } from "./timings";
+import { inWords, profilesOf, refreshNs, scaled, standardsOf, tick, ticksOf, type Timings } from "./timings";
+import type { MemorySpeed, MemoryTool } from "./tools";
+import type { NonEmpty } from "./model";
+import { menusOf } from "./boards";
 
 export interface Kit {
   sticks: UnitFacts[];
@@ -24,7 +27,7 @@ export interface Kit {
   word: string;
 }
 
-const near = (a: number, b: number) => Math.abs(a - b) <= b * 0.012;
+export const near = (a: number, b: number) => Math.abs(a - b) <= b * 0.012;
 
 /** Which of a stick's profiles to use: its processor maker's own kind first, on AM5 none past 6000 where one is listed, then the fastest, the quickest to answer, and the lowest voltage. */
 export function pickProfile(profiles: readonly Timings[], l: Facts): Timings | undefined {
@@ -87,4 +90,41 @@ export function triesFor(l: Facts): MemoryTry[] {
   if (top && next && next <= top) out.push({ id: "faster", name: "Faster", timings: scaled(p, next, refreshNs(stick)) });
   return out;
 }
+
+// ----- The tool on the Tuning tab: every speed and tightness the kit may be asked for -----
+
+/** The least time from reading a row to closing it (tRTP), ns: 7.5 in Samsung's data sheet and in JEDEC's DDR4 and DDR5. */
+const READ_TO_CLOSE = 7.5;
+/** What no step may go under: a CAS latency the chips list, a row held open long enough to be read, a whole row cycle, and the stick's own refresh time. */
+function holds(l: Facts, stick: UnitFacts, t: Timings): boolean {
+  const cas = l.value("ram.cas", stick), refresh = refreshNs(stick);
+  return (!Array.isArray(cas) || cas.includes(String(t.cl))) && t.ras >= t.rcd + Math.ceil(READ_TO_CLOSE / tick(t.mts)) && t.rc >= t.ras + t.rp && (!t.rfc || !refresh || t.rfc >= ticksOf(refresh, t.mts, t.ddr));
+}
+/** The maker's tested times at a speed, then one tick shorter at a time: the row, the column, and how long a row stays open. */
+function tighter(l: Facts, stick: UnitFacts, t: Timings): NonEmpty<Timings> {
+  const row = { ...t, rcd: t.rcd - 1, rp: t.rp - 1, rc: t.ras + t.rp - 1 }, column = { ...row, cl: t.cl - (evenOnly(l, t) ? t.cl % 2 || 2 : 1) }, open = { ...column, ras: t.ras - 1, rc: t.ras + t.rp - 2 };
+  const out: NonEmpty<Timings> = [t];
+  for (const x of [row, column, open]) { if (!holds(l, stick, x)) break; out.push(x); }
+  return out;
+}
+export function memoryTool(l: Facts, start: "tighter" | "faster" | "profile"): MemoryTool | undefined {
+  const kit = kitOf(l), p = kit?.best, m = menusOf(l);
+  if (!kit || !p) return undefined;
+  const stick = kit.sticks[0], plain = standardsOf(stick)[0], menus = { ...(m?.speed ? { speed: m.speed } : {}), ...(m?.timings ? { timings: m.timings } : {}), ...(m?.profile ? { profile: m.profile } : {}) };
+  const road = kit.bits ? { bits: kit.bits } : {};
+  if (start === "profile") return plain && plain.mts < p.mts && Math.abs((kit.mts ?? 0) - plain.mts) < 50
+    ? { kind: "memory", now: plain, plain, speeds: [{ mts: plain.mts, steps: [plain] }, { mts: p.mts, steps: [p] }], start: { kind: "memory", mts: p.mts, step: 0 }, menus, ...road } : undefined;
+  const at = (mts: number): MemorySpeed => { const t = mts === p.mts ? p : scaled(p, mts, refreshNs(stick)); return { mts, steps: tighter(l, stick, t) }; };
+  const list = p.ddr === 5 ? Array.from({ length: 21 }, (_, i) => 4800 + i * 200) : DDR4, top = kit.doubled ? 0 : fastest(l, p.ddr) ?? 0;
+  const under = [...list].reverse().find((s) => s < p.mts / 1.012), over = list.filter((s) => s > p.mts * 1.012 && s <= top).slice(0, MOST_UP);
+  // The maker's own profile may sit past what its chips list. Rig's own sums may not.
+  const own = holds(l, stick, p), fits = (s: MemorySpeed) => !own || holds(l, stick, s.steps[0]);
+  const speeds: NonEmpty<MemorySpeed> = [at(p.mts), ...over.map(at).filter(fits)], next = speeds[1]?.mts;
+  if (under) speeds.unshift(...[at(under)].filter(fits));
+  if (start === "faster" ? !next : tighter(l, stick, p).length < 2) return undefined;
+  return { kind: "memory", now: p, ...(plain ? { plain } : {}), speeds, start: start === "faster" ? { kind: "memory", mts: next, step: 0 } : { kind: "memory", mts: p.mts, step: 1 }, menus, ...road };
+}
+/** Speeds up to look at: past the next one they're only there to be compared. */
+const MOST_UP = 3;
+
 export const memoryTries = (input: AdviceInput): MemoryTry[] => triesFor(factsOf(input));

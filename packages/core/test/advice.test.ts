@@ -24,7 +24,7 @@ const DDR4: Row = ["XMP 1", "DDR4-3600", "18-22-22-42", 64, 630, 1.35];
 describe("the owner's PC", () => {
   it("shows a short list, the worthwhile first", () => {
     expect(lines(input(owner))).toEqual([
-      "try Tighter timings: Timings 15-17-17-35 -> 15-16-16-35, If that passes 14-16-16-35, Voltage 1.35 V, no change | First wait 10.0 -> 9.3 ns | files",
+      "try Tighter timings: Timings 15-17-17-35 -> 15-16-16-35, If that passes 14-16-16-35, Voltage 1.35 V, no change | First data 32.7 -> 31.3 ns | files",
       "try One speed up: Speed 3000 -> 3200 MT/s, Timings 15-17-17-35 -> 16-19-19-38, Voltage 1.35 V, no change | +7% bandwidth, same wait | files",
       "try Turn on Resizable BAR: Re-Size BAR Off -> On | Up to 12%, some games | low",
       "waiting Room for more power: Run Rig's processor test for 5 minutes",

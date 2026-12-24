@@ -1,6 +1,7 @@
 // What Rig's AI reads from Rig's own data while it answers. The AI runs on the person's device (ai.ts), so each client
 // fills this from what it already has: CloudClient from the account, LocalClient from this PC and the account.
 
+import type { CardVolts } from "./cardVolts";
 import type { Change, ChatEvent, ChatMessage } from "./client";
 import type { ChatRequest } from "./api";
 import { answerNote } from "./chatNotes";
@@ -23,6 +24,8 @@ export interface AiData {
   recording(id: string, rid: string): Promise<Recording | null>;
   /** Starts a recording the AI asked for, or gives the one already waiting or running (`created` false). */
   record(id: string, req: RecordingRequest): Promise<{ info: RecordingInfo; created: boolean }>;
+  /** What the graphics cards run at under load, by voltage. Only on the PC itself: the table never leaves it. */
+  cardVolts?(id: string): readonly CardVolts[] | null;
   manuals(id: string): Promise<Manual[]>;
   /** The changes Rig made on the PC, newest first. */
   changes?(id: string): Promise<Change[]>;

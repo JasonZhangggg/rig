@@ -434,6 +434,8 @@ A part's page shows every fact the tools PC builders trust show (GPU-Z, CPU-Z, H
 
 **Ask** gets the front groups in the PC block (`partFacts`, `factsForAsk`) and reads a deep one with `read_part_facts`. Both leave serial numbers out.
 
+**Tuning.** `packages/core/src/advice` turns the same facts and a week of the background log into advice. A rule gives a setting, now and to try, with its risk, steps, test, way back and sources. `tools.ts` holds what can be moved and its limits, so the page, the phone card and Ask (`read_tuning`) can't give a value outside them. `run.ts` is one change being tried, kept in local storage per PC (`pages/tuning/runs.ts`) because most need a restart. Rig sets none of these itself. `useTuning` works the advice out once per PC after the page draws, since a big log takes about 70 ms.
+
 **Adding a fact.** Add it to the part's `fields` file, answer it in the helper's reader (or a function in `derive/`), and add its row to `coverage/<part>.json`. It then shows on the page as a row; give it a place in the page's cards when it belongs in a drawing, marked with `data-fact`.
 
 **What holds it.** `packages/core/test/coverage.test.ts` checks every line the four tools show (`coverage/<part>.json`) against a fact, a sensor, another page or a stated reason, with a floor on how many. `packages/ui/test/part-sheets-complete.test.tsx` opens every part of every demo PC and fails when a field of its table isn't drawn on the page or in a sheet it opens, and checks an RTX 3070's page against each value of GPU-Z's first tab.

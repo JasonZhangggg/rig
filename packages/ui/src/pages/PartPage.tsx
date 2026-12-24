@@ -3,8 +3,8 @@
 // (pages/sheets.ts says which page draws it). The 3D view is on the tabs it's about: the board's slots and cables, the
 // graphics card's ports.
 // Storage has a page of its own (drives/Storage.tsx).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { askAboutDriver, chipDriverLine, chipMakerOf, datedOn, formatTemp, manualLines, type Issue, type Part, type TempUnit, type UnitFacts, spaceText, pausedLabel, seenLabel } from "@rig/core";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { askAboutDriver, chipDriverLine, chipMakerOf, datedOn, formatTemp, manualLines, type Issue, type Part, type SheetPart, type TempUnit, type UnitFacts, spaceText, pausedLabel, seenLabel } from "@rig/core";
 import { StageSlot, StageTools, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
@@ -38,7 +38,12 @@ import { Loading } from "../components/Loading";
 import { Figures, SensorTable, ToolRow, UnitSwitch, Recorder } from "../components/sheet";
 import { useSensorRows } from "./sensorRows";
 import { useHere } from "./logs/Recorder";
-import { morePages, useUnits } from "./sheets";
+import { morePages, sheetPages, useUnits } from "./sheets";
+import { useRuns, type Runs } from "./tuning/runs";
+import { tunedParts, useToTry } from "./tuning/useTuning";
+
+/** Its drawings load with the tab, not with the app. */
+const TuningTab = lazy(() => import("./tuning/TuningTab").then((m) => ({ default: m.TuningTab })));
 
 /** What a part's page says of it right now, in its one line: 2 to 5 words, and what needs doing with its button. */
 export interface HeadLine {
@@ -114,6 +119,14 @@ function tabsFor(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"], id
   return [specs, ...sensors, ...drivers, manual, ...up];
 }
 
+/** With Tuning after Sensors, on a part Rig has advice for or whose setting the person changed. */
+function withTuning(tabs: [string, string][], id: string, pc: ReturnType<typeof useApp>["pc"], main: boolean, runs: Runs): [string, string][] {
+  const part = sheetPages[id]?.sheet;
+  if (!main || !part || !(tunedParts(pc).has(part) || runs.runs.some((r) => r.advice.part === part))) return tabs;
+  const at = tabs.findIndex(([t]) => t === "sensors") + 1 || 1;
+  return [...tabs.slice(0, at), ["tuning", "Tuning"], ...tabs.slice(at)];
+}
+
 /** A tab a link asked for by an older name: Heat is under Sensors now, Overview and Battery life are Specs, and the board's driver is its BIOS. */
 function pickTab(want: string, id: string, tabs: [string, string][]) {
   const alias = want === "drivers" || want === "driver" ? (id === "motherboard" ? "bios" : "drivers") : want === "heat" ? "sensors" : want === "overview" || want === "life" ? "specs" : want === "specs" ? "overview" : want;
@@ -121,7 +134,7 @@ function pickTab(want: string, id: string, tabs: [string, string][]) {
 }
 
 /** Tabs whose body starts with no heading: the panel gets one only a screen reader hears. */
-const UNTITLED = new Set(["sensors", "specs", "view", "test", "bios", "drivers", "upgrade"]);
+const UNTITLED = new Set(["sensors", "tuning", "specs", "view", "test", "bios", "drivers", "upgrade"]);
 /** The tab that shows a part alone in 3D. The case is its first, beside its table. */
 const SOLO: Record<string, string> = { fans: "view", psu: "view", case: "overview" };
 
@@ -134,7 +147,7 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   const sheet = useUnits(id);
   // The part as the rest of Rig has it is its main unit; another one picked over the name has its own facts alone.
   const main = !sheet.def?.turns || !sheet.unit || sheet.unit === sheet.units[0];
-  const tabs = tabsFor(id, part, pc, ideas.length, main);
+  const tabs = withTuning(tabsFor(id, part, pc, ideas.length, main), id, pc, main, useRuns());
   // Moving to another part (a link, the address) starts it on its own first tab, unless the same move asked for a tab.
   const seen = useRef({ id, tab: ui.tab });
   const carried = seen.current.id !== id && seen.current.tab === ui.tab && keptTab(id) !== ui.tab;
@@ -162,7 +175,7 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   const big = (id === "gpu" && tab === "ports") || (id === "motherboard" && (tab === "slots" || tab === "cables")) || SOLO[id] === tab;
   return (
     <div className={`page pc-page is-part part-page${big ? " has-stage" : ""}`} data-part={id}>
-      <PartHead part={part} id={id} sheet={sheet} main={main} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
+      <PartHead part={part} id={id} sheet={sheet} main={main} tuning={tab === "tuning"} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
       <ToolRow tabs={tabList}>
         <div ref={body} className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
           {/* A tab whose body has no heading of its own gets one for moving by headings, named as its tab is. */}
@@ -195,7 +208,7 @@ function useTabFade(tab: string) {
 }
 
 /** The head: back to every part, what it is, its name, and how it is in one line. */
-function PartHead({ part, id, sheet, main, saysHere }: { part: Part; id: string; sheet: Sheets; main: boolean; saysHere: (i: Issue) => boolean }) {
+function PartHead({ part, id, sheet, main, tuning, saysHere }: { part: Part; id: string; sheet: Sheets; main: boolean; /** Its Tuning tab is open. */ tuning: boolean; saysHere: (i: Issue) => boolean }) {
   // Picking a part moves the keyboard to its name, so what comes next is the part's own page.
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (document.activeElement === document.body || document.activeElement?.closest(".pc-side, .stage-card, .part-list")) h.current?.focus({ preventScroll: true }); }, [part.name]);
@@ -217,7 +230,8 @@ function PartHead({ part, id, sheet, main, saysHere }: { part: Part; id: string;
           </div>
         )}
         <h1 ref={h} tabIndex={-1}>{id === "ssd" ? "Storage" : main ? part.name : sheet.unit!.name}</h1>
-        <PartStatus key={`${id} ${sheet.unit?.id}`} id={id} part={part} sheet={sheet} main={main} saysHere={saysHere} />
+        {tuning && sheet.def ? <TuningStatus key={`${id} tuning`} id={id} part={part} sheet={sheet} main={main} saysHere={saysHere} of={sheet.def.sheet} />
+          : <PartStatus key={`${id} ${sheet.unit?.id}`} id={id} part={part} sheet={sheet} main={main} saysHere={saysHere} />}
       </div>
     </div>
   );
@@ -225,11 +239,14 @@ function PartHead({ part, id, sheet, main, saysHere }: { part: Part; id: string;
 
 const noLine = (): HeadLine => ({});
 
+/** The same line on the Tuning tab: how many settings are worth a try, in place of how the part is. */
+const TuningStatus = ({ of, ...rest }: Parameters<typeof PartStatus>[0] & { of: SheetPart }) => <PartStatus {...rest} instead={useToTry(of)} />;
+
 /**
  * The one line under the part's name: how it is now, then Home's finding for it with its button, unless the open tab is
  * where that finding points and says it in full.
  */
-function PartStatus({ id, part, sheet, main, saysHere }: { id: string; part: Part; sheet: Sheets; main: boolean; saysHere: (i: Issue) => boolean }) {
+function PartStatus({ id, part, sheet, main, saysHere, instead }: { id: string; part: Part; sheet: Sheets; main: boolean; saysHere: (i: Issue) => boolean; /** Said in place of how it is now. */ instead?: string | null }) {
   const { pc, ask } = useApp();
   const { issues } = useHomeIssues();
   const openIssue = useOpenIssue();
@@ -247,6 +264,7 @@ function PartStatus({ id, part, sheet, main, saysHere }: { id: string; part: Par
   const paused = part.temp !== undefined || part.load !== undefined || part.fan !== undefined ? pausedLabel(pc) ?? (pc.online ? null : seenLabel(pc)) : null;
   const room = read?.room && !own.say ? roomText(read.room, unit, part.limitGuess) : null;
   const say = paused ?? own.say ?? (todo ? null : statusLine(id, part, pc, room, part.temp !== undefined ? temp(part.temp) : undefined));
+  if (instead) return <StateLine say={instead} todo={todo} />;
   return <StateLine say={say} look={!paused && (own.say ? own.look : !!room && read!.room.degrees < 0)} todo={todo} />;
 }
 
@@ -337,6 +355,7 @@ function TabBody({ id, part, sheet, main, tab, ideas, ups, onTab }: { id: string
     case "slots": return <Split stage="board" label="Slots and headers"><BoardUsage /></Split>;
     case "cables": return <Split stage="board" label="Power cables"><BoardCables /></Split>;
     case "sensors": return <SensorsTab id={id} part={part} sheet={sheet} main={main} />;
+    case "tuning": return <Suspense fallback={null}><TuningTab part={sheet.def!.sheet} unit={sheet.unit} /></Suspense>;
     case "test": return <MemoryTest />;
     case "manual": return <>{id === "ram" && !part.soldered && <ManualFacts part="memory" />}<PartManual id={id} about={part.name} /></>;
     case "drives": return <Storage part={part} facts={<ManualFacts part="storage" />} />;

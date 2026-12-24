@@ -23,6 +23,7 @@ import { deviceKinds, unitSlugs, useDeviceUnits } from "../pages/devices/deviceK
 import { useHomeIssues, useOpenIssue } from "../pages/overview/widgets";
 import { useScrollFade } from "./scrollFade";
 import { morePages, sheetPages } from "../pages/sheets";
+import { tunedParts } from "../pages/tuning/useTuning";
 
 /** What a page is about, so a search in a person's own words finds it. */
 const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
@@ -73,6 +74,15 @@ const partNames = (id: string, type: string) => {
   const of = `${id} ${type}`.toLowerCase();
   const hits = partWords.filter(([re]) => re.test(of));
   return { alias: hits.map(([, a]) => a).join(" "), keys: hits.map(([, , k]) => k).join(" ") };
+};
+
+/** What each part's Tuning tab is about, by page. */
+const TUNING: Record<string, { title: string; sub: string; keys: string }> = {
+  ram: { title: "Tune memory", sub: "Timings and speed to try, with the test", keys: "ram memory timings tighter cl cas latency trcd trp xmp expo docp speed mhz mt/s" },
+  gpu: { title: "Tune the graphics card", sub: "Fan curve, power limit and undervolt", keys: "gpu graphics card undervolt undervolting voltage power limit fan curve memory clock afterburner frame cap quieter cooler" },
+  cpu: { title: "Tune the processor", sub: "Power limits, clocks and undervolting", keys: "cpu processor undervolt power limit pl1 pl2 pbo curve optimizer turbo boost multiplier" },
+  fans: { title: "Tune the fans", sub: "Curves from this PC's own log", keys: "fans fan curve quieter silent noise loud pump pwm dc smart fan" },
+  motherboard: { title: "Tune the BIOS", sub: "Resizable BAR and what else helps", keys: "bios motherboard resizable bar rebar above 4g csm soc voltage" },
 };
 
 /** Words that say nothing about what's meant: a search leaves them out, so "is my drive failing" looks for "drive failing". */
@@ -326,6 +336,9 @@ function OpenPalette() {
       });
     }
     for (const [id, p] of Object.entries(morePages(pc))) items.push({ id: `p-${id}`, kind: "parts", title: p.name, sub: p.type, keys: `${id} ${p.type} specs`, searchOnly: true, run: () => open("pc", { selected: id, tab: "live" }) });
+    // Each part's Tuning tab, by what people would tune on it.
+    const tuned = tunedParts(pc);
+    for (const [id, { title, sub, keys }] of Object.entries(TUNING)) if (pc.parts?.[id] && tuned.has(sheetPages[id].sheet)) items.push({ id: `t-${id}`, kind: "parts", title, sub, keys: `${keys} tuning tune tweak overclock overclocking oc advice try`, searchOnly: true, run: () => open("pc", { selected: id, tab: "tuning" }) });
     // One fact by its name, with its value: "vbios", "rops", "resizable bar". Its page opens on it.
     for (const f of factsFound(pc, q)) items.push({
       id: `f-${f.key}`, kind: "parts", title: f.label, sub: `${inUnit(f.text)}, ${f.unit}`, hit: true, searchOnly: true,

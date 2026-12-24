@@ -122,7 +122,7 @@ describe("Storage", () => {
 
   it("keeps the manual and upgrade as tabs, and drops the Specs tab whose rows the drives already show", async () => {
     await openPart(/Storage/);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Drives", "Sensors", "Manual", "Upgrade"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Drives", "Sensors", "Tuning", "Manual", "Upgrade"]);
   });
 });
 
@@ -131,7 +131,7 @@ describe("The graphics card", () => {
     await openPart(/^Graphics card/, new AtTheLimit());
     const line = await waitFor(() => { const l = document.querySelector(".part-status"); expect(l?.textContent).toBeTruthy(); return l!; });
     const tablist = screen.getByRole("tablist", { name: /details$/ });
-    expect(within(tablist).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Ports", "Driver", "Manual"]);
+    expect(within(tablist).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Tuning", "Ports", "Driver", "Manual"]);
     expect(line.textContent).toMatch(/^(Resting|Light work, \d+% load|Working, \d+% load|Power limited, \d+ of \d+ W)/);
     expect(within(line as HTMLElement).getByRole("button", { name: "See what to do" })).toBeTruthy();
     // The tabs come before the 3D view in the page, so they're in reach without scrolling past it.
@@ -165,7 +165,7 @@ describe("The processor", () => {
     // Atlas's board numbers its fans ("Fan #1"), and a number doesn't say which is the processor's, so it's given none.
     expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Temperature\d+°CFastest core[\d.]+GHzof [\d.]+ at mostLoad\d+%Power[\d.]+W120 W baseCores816 threads$/);
     expect(screen.queryAllByText(/ rpm$/)).toHaveLength(0);
-    expect(within(screen.getByRole("tablist", { name: /details$/ })).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Manual"]);
+    expect(within(screen.getByRole("tablist", { name: /details$/ })).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Tuning", "Manual"]);
     // It opens on its cores as they sit, with its facts under them and no 3D view to look past.
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
     expect(screen.getByRole("group", { name: "Floor plan" })).toBeTruthy();
@@ -310,7 +310,7 @@ describe("A part's page", () => {
     await openPart(/^Memory/);
     const tabs = screen.getByRole("tablist", { name: /details$/ });
     expect(tabs.closest(".part-head")).toBeNull();
-    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Test", "Manual", "Upgrade"]);
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Tuning", "Test", "Manual", "Upgrade"]);
   });
 
   it("takes the power supply's model once, then names it on its label", async () => {

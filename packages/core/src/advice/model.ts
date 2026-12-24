@@ -9,6 +9,7 @@ import type { TestResult } from "../pcTest";
 import type { PCEvent, RecordingSample, SensorRef } from "../recordings";
 import type { CardVolts } from "../cardVolts";
 import type { SheetPart } from "../sheet/model";
+import type { Tool } from "./tools";
 
 export type NonEmpty<T> = [T, ...T[]] | [...T[], T];
 
@@ -53,13 +54,15 @@ export interface AdviceChange extends AdviceBase {
   steps: string[];
   test: NonEmpty<string>;
   undo: NonEmpty<string>;
+  /** The setting itself, to be drawn and moved, with how far it may go. Without one, `set` is all there is to show. */
+  tool?: Tool;
 }
 /** Nothing to change: it's set right, or best left alone. `is`: the value it has, to show beside the title. */
 export interface Right extends AdviceBase { state: "right"; is?: string }
 /** Can't be done on this PC. `by`: the part or the rule that stops it. `costs`: what that costs, in a few words. */
 export interface Blocked extends AdviceBase { state: "blocked"; by: string; costs?: string }
 /** Rig has to see something first. `need`: what, as something to do. */
-export interface Waiting extends AdviceBase { state: "waiting"; need: string }
+export interface Waiting extends AdviceBase { state: "waiting"; need: string; /** Minutes Rig has seen, of those it needs. */ seen?: { have: number; of: number } }
 
 export type Advice = AdviceChange | Right | Blocked | Waiting;
 export type AdviceState = Advice["state"];

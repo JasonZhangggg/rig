@@ -7,7 +7,8 @@ import type { Facts } from "../facts";
 import { unstable } from "../gate";
 import { ORDER, type Advice, type AdviceChange, type Basis, type NonEmpty, type Opens, type Setting } from "../model";
 import { sources, type Rule, type RuleBook } from "../rule";
-import { AM5_SYNC, kitOf, triesFor, type Kit } from "../tries";
+import { AM5_SYNC, kitOf, memoryTool, triesFor, type Kit } from "../tries";
+import type { Tool } from "../tools";
 import { gbps, inWords, refreshNs, scaled, standardsOf, tick, ticksOf, waitNs, type Timings } from "../timings";
 import { oldAm5Bios } from "./bios";
 
@@ -162,7 +163,7 @@ const profile: Rule = {
       ],
       test: TESTS, undo: back(l, `Turn ${kit.word} off in BIOS setup.`),
       basis: [listed(p), ...move, ...(off ? [] : [maker("MSI: it starts with the last settings that worked.", from.msi800.url)]), maker("Intel measured 32 -> 46 GB/s, 60 -> 47 ns.", from.intelRam.url), ...guideOf(m)],
-      opens: TEST_CARD,
+      opens: TEST_CARD, ...withTool(memoryTool(l, "profile")),
     };
   },
 };
@@ -227,8 +228,9 @@ const channels: Rule = {
 
 // ----- Going further -----
 
+const withTool = (tool: Tool | undefined) => (tool ? { tool } : {});
 /** What a try changes on the page: the four figures, and the voltage that stays. */
-const further = (l: Facts, kit: Kit, id: string, title: string, set: [Setting, ...Setting[]], gain: string, order: number, steps: string[], why: string, sum: Basis[]): AdviceChange => {
+const further = (l: Facts, kit: Kit, id: string, title: string, set: [Setting, ...Setting[]], gain: string, order: number, steps: string[], why: string, sum: Basis[], tool: Tool | undefined): AdviceChange => {
   const m = menusOf(l), p = kit.best!;
   return {
     id, part: "ram", state: "try", order, title, gain, risk: "files", why,
@@ -236,7 +238,7 @@ const further = (l: Facts, kit: Kit, id: string, title: string, set: [Setting, .
     steps: ["Back up your files.", ...steps, ...retrain(m)],
     test: TESTS, undo: back(l, `Load ${kit.word} again in BIOS setup.`),
     basis: [listed(p), ...sum, maker("Intel: small steps, with a test between.", from.intelRam.url), TEST_BASIS, ...guideOf(m), ...jumperBasis(l)],
-    opens: TEST_CARD,
+    opens: TEST_CARD, ...withTool(tool),
   };
 };
 
@@ -245,13 +247,13 @@ const tighter: Rule = {
   advise(l) {
     const kit = kitOf(l), p = kit?.best, tries = triesFor(l), one = tries.find((t) => t.id === "tighter")?.timings, two = tries.find((t) => t.id === "tightest")?.timings;
     if (!kit || !p || !one) return null;
-    const where = menusOf(l)?.timings, rowWait = (t: Timings) => (t.rcd + t.cl) * tick(t.mts);
+    const where = menusOf(l)?.timings, first = (t: Timings) => ((t.rp + t.rcd + t.cl) * tick(t.mts)).toFixed(1);
     const rounded = isAmd(l) && p.ddr === 4 && p.cl % 2 === 1 && two && !/^[12]T$/.test(l.text("ram.cr") ?? "");
     return further(l, kit, "mem.tighter", "Tighter timings",
       [{ what: "Timings", now: inWords(p), to: inWords(one), ...(where ? { where } : {}) }, ...(two ? [{ what: "If that passes", to: inWords(two) }] : [])],
-      two ? `First wait ${waitNs(p).toFixed(1)} -> ${ns(waitNs(two))}` : `New row ${rowWait(p).toFixed(1)} -> ${ns(rowWait(one))}`, ORDER.fine,
+      `First data ${first(p)} -> ${first(one)} ns`, ORDER.fine,
       [`Set tRC to ${one.rc}. Leave the rest on Auto.`, "One change, then a test, then the next."], rounded ? `With Gear Down on, CL${p.cl} runs as ${p.cl + 1}.` : "Same speed. Games rarely show it.",
-      [math(`CL x 2000 / ${p.mts}: ${ns(waitNs(p))}${two ? ` -> ${ns(waitNs(two))}` : ""}.`), ...(rounded ? [{ kind: "test" as const, say: "Tom's Hardware: Gear Down rounds an odd CL up.", url: from.ryzen5000.url }] : [])]);
+      [math(`(tRP + tRCD + CL) x 2000 / ${p.mts}: ${first(p)} -> ${first(one)} ns.`), ...(rounded ? [{ kind: "test" as const, say: "Tom's Hardware: Gear Down rounds an odd CL up.", url: from.ryzen5000.url }] : [])], memoryTool(l, "tighter"));
   },
 };
 
@@ -265,7 +267,7 @@ const faster: Rule = {
       [{ what: "Speed", now: `${p.mts}`, to: `${t.mts} MT/s`, ...(m?.speed ? { where: m.speed } : {}) }, { what: "Timings", now: inWords(p), to: inWords(t), ...(m?.timings ? { where: m.timings } : {}) }],
       `+${pct(p.mts, t.mts)}% bandwidth${same ? ", same wait" : ""}`, ORDER.fine + 1,
       [`Set tRC to ${t.rc}${t.rfc ? ` and tRFC to ${t.rfc}` : ""}.`, "Won't start? That's this kit's limit."], "A place to start, not a promise.",
-      [math(`${p.name}'s own times, counted in ${t.mts} MT/s ticks.`), ...(isAmd(l) && p.ddr === 4 ? [{ kind: "test" as const, say: "Tom's Hardware: Ryzen's fabric keeps up to about here.", url: from.ryzen5000.url }] : [])]);
+      [math(`${p.name}'s own times, counted in ${t.mts} MT/s ticks.`), ...(isAmd(l) && p.ddr === 4 ? [{ kind: "test" as const, say: "Tom's Hardware: Ryzen's fabric keeps up to about here.", url: from.ryzen5000.url }] : [])], memoryTool(l, "faster"));
   },
 };
 
