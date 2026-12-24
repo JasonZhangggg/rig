@@ -9,7 +9,7 @@ namespace Rig.Helper;
 public static class DriveFacts
 {
     /// Everything known about one drive before its sheet is written.
-    public sealed record Drive(int? Number, string Model, long Size, string Media, bool External, bool Windows, IReadOnlyList<(char Letter, long From, string? System)> Letters, DriveAnswers Said, PciLink.Link? Link, string? Vendor, bool Admin, bool? TrimOn);
+    public sealed record Drive(int? Number, string Model, long Size, string Media, bool External, bool Windows, IReadOnlyList<(char Letter, long From, string? System, string? Name)> Letters, DriveAnswers Said, PciLink.Link? Link, string? Vendor, bool Admin, bool? TrimOn);
 
     /// The last sheet of each hard drive, for when it rests: nothing it counts has changed since.
     static readonly Dictionary<string, FactSheet> before = [];
@@ -27,7 +27,7 @@ public static class DriveFacts
             var said = d.Number is int n ? DriveRead.Read(n, d.External, d.Media is not ("nvme" or "ssd")) : new DriveAnswers();
             string key = $"{d.Number}:{d.Model}:{d.Size}";
             if (said.Resting && before.TryGetValue(key, out var last)) { yield return last; continue; }
-            var own = letters.Where(l => l.Disk == d.Number).Select(l => (l.Letter, l.From, said.Resting ? null : FileSystem(l.Letter))).ToList();
+            var own = letters.Where(l => l.Disk == d.Number).Select(l => Volume(l.Letter, l.From, said.Resting)).ToList();
             string? id = d.Number is int no ? pnp.GetValueOrDefault(no) : null;
             bool nvme = d.Media == "nvme" && !d.External && id != null;
             var sheet = Sheet(new(d.Number, d.Model, d.Size, d.Media, d.External, own.Any(l => l.Letter == system), own, said, nvme ? PciLink.OfDisk(id!) : null, nvme ? PciLink.VendorOfDisk(id!) : null, admin, trim));
@@ -36,7 +36,12 @@ public static class DriveFacts
         }
     }
 
-    static string? FileSystem(char letter) { try { return new DriveInfo($"{letter}:").DriveFormat; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } }
+    /// A letter's file system and name. A resting drive isn't asked, as that would wake it.
+    static (char Letter, long From, string? System, string? Name) Volume(char letter, long from, bool resting)
+    {
+        try { if (resting) return (letter, from, null, null); var v = new DriveInfo($"{letter}:"); return (letter, from, v.DriveFormat, v.VolumeLabel is { Length: > 0 } name ? name : null); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (letter, from, null, null); }
+    }
 
     /// Windows sends TRIM unless this value says not to, which it doesn't have until someone sets it.
     static bool? TrimOn()
@@ -157,10 +162,10 @@ public static class DriveFacts
         if (a.Parts.Count > 0)
         {
             var parts = a.Parts.OrderBy(p => p.From).ToList();
-            u.Table("ssd.partitions", ["Number", "What it's for", "Letter", "File system", "Size", "Starts at"], parts.Select(p =>
+            u.Table("ssd.partitions", ["Number", "What it's for", "Letter", "Name", "File system", "Size", "Starts at"], parts.Select(p =>
             {
                 var l = d.Letters.FirstOrDefault(x => x.From == p.From);
-                return new object?[] { p.Number, p.Kind, l.Letter == 0 ? null : $"{l.Letter}:", l.System, Binary(p.Length), Binary(p.From) };
+                return new object?[] { p.Number, p.Kind, l.Letter == 0 ? null : $"{l.Letter}:", l.Name, l.System, Binary(p.Length), Binary(p.From) };
             }));
             // Every drive's flash or platters work in pieces of at least 4 KB, whatever sector size it claims.
             u.Put("ssd.aligned", parts.Where(p => p.Kind != "Extended").All(p => p.From % Math.Max(4096, a.Physical ?? 4096) == 0));
@@ -210,8 +215,8 @@ public static class DriveFacts
         var said = new DriveAnswers { Bus = 17, Bytes = 1_000_204_886_016, Logical = 512, Physical = 4096, Seeks = false, Trims = true, NvmeController = c, NvmeNamespace = n, NvmeHealth = h };
         DriveRead.Layout(layout, said);
         var link = new PciLink.Link(4, 4, 3, 4);
-        var nvme = new Drive(2, "Seagate FireCuda 520 SSD ZP1000GM30002", 1_000_204_886_016, "nvme", false, true, [('C', 117L << 20, "NTFS")], said, link, "1bb1", true, true);
-        var sata = new Drive(0, "CT500MX500SSD1", 500_107_862_016, "ssd", false, false, [('D', 1 << 20, "NTFS")], new DriveAnswers { Bus = 11, Bytes = 500_107_862_016, Logical = 512, Physical = 4096, Seeks = false, Trims = true, Ata = id, AtaSmart = smart, AtaLimits = limits, SelfCheck = true }, null, null, true, true);
+        var nvme = new Drive(2, "Seagate FireCuda 520 SSD ZP1000GM30002", 1_000_204_886_016, "nvme", false, true, [('C', 117L << 20, "NTFS", "Windows")], said, link, "1bb1", true, true);
+        var sata = new Drive(0, "CT500MX500SSD1", 500_107_862_016, "ssd", false, false, [('D', 1 << 20, "NTFS", null)], new DriveAnswers { Bus = 11, Bytes = 500_107_862_016, Logical = 512, Physical = 4096, Seeks = false, Trims = true, Ata = id, AtaSmart = smart, AtaLimits = limits, SelfCheck = true }, null, null, true, true);
         var hdd = sata with { Model = "ST4000DM004-2U9104", Media = "hdd", Said = new DriveAnswers { Resting = true } };
         var usb = sata with { Model = "WD Elements 25A3", Media = "unknown", External = true, Said = new DriveAnswers { Bus = 7, Bytes = 4_000_787_030_016, Logical = 512, Physical = 4096, Seeks = true } };
         var vm = sata with { Model = "Msft Virtual Disk", Media = "unknown", Said = new DriveAnswers { Bus = 10, Bytes = 160_000_000_000, Logical = 512, Physical = 4096 } };
@@ -228,7 +233,7 @@ public static class DriveFacts
             (sata, "ssd.linkNow", "\"SATA 6 Gb/s\""), (sata, "ssd.standard", "\"ACS-4, SATA 3.3\""), (sata, "ssd.kind", "\"SATA SSD\""), (sata, "ssd.form", "\"2.5 inch\""), (sata, "ssd.writeCache", "\"On\""),
         };
         foreach (var (d, f, want) in checks) if (Of(Sheet(d), f) is var got && got != want) yield return $"{d.Model}: {f} is {got}, not {want}";
-        if (!Of(Sheet(nvme), "ssd.partitions").Contains("\"C:\",\"NTFS\",\"900 GB\"")) yield return $"the sample drive's partitions read as {Of(Sheet(nvme), "ssd.partitions")}";
+        if (!Of(Sheet(nvme), "ssd.partitions").Contains("\"C:\",\"Windows\",\"NTFS\",\"900 GB\"")) yield return $"the sample drive's partitions read as {Of(Sheet(nvme), "ssd.partitions")}";
         if (!Of(Sheet(hdd), "ssd.table").Contains("asleep") || !Of(Sheet(usb), "ssd.life").Contains("USB cable") || !Of(Sheet(sata), "ssd.table").Contains("\"CA\",\"Life left\",55,55,1,45")) yield return "a drive's reasons or its table read wrong";
         if (Size(500_107_862_016) != "500.1 GB (465.8 GB in Windows)") yield return $"500 GB reads as {Size(500_107_862_016)}";
     }

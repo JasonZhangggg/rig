@@ -10,8 +10,9 @@ namespace Rig.Helper;
 
 public static class Spd
 {
-    /// One speed a stick lists: transfers a second (MT/s), the waits in clocks, and the volts it asks for.
-    public sealed record Speed(string Name, int Rate, int Cl, int Rcd, int Rp, int Ras, int Rc, int? Rfc, double? Volts)
+    /// One speed a stick lists: transfers a second (MT/s), the waits in clocks, and the volts it asks for. A DDR5 profile
+    /// sets three voltages, which `Rails` writes out: the chips' (VDD), their data lines' (VDDQ) and the pump's (VPP).
+    public sealed record Speed(string Name, int Rate, int Cl, int Rcd, int Rp, int Ras, int Rc, int? Rfc, double? Volts, string? Rails = null)
     {
         public string Timings => $"{Cl}-{Rcd}-{Rp}-{Ras}";
         /// From asking for data to getting it: a clock is 2000 / MT/s nanoseconds.
@@ -209,6 +210,7 @@ public static class Spd
         Identity(s, d, maker: 512, location: 514, made: 515, serial: 517, part: 521, partLength: 30, revision: 551, chips: 552, stepping: 554);
 
         double? V(int at) => Volt(Bits(d[at], 5, 3) + Bits(d[at], 0, 5) * 0.05);
+        string? Rails(int vdd, int vddq, int vpp) => V(vdd) is double x && V(vddq) is double y && V(vpp) is double z ? FormattableString.Invariant($"{x:0.00} / {y:0.00} / {z:0.00} V") : null;
         if (d[640] == 0x0C && d[641] == 0x4A)
         {
             s.Xmp = $"{d[642] >> 4}.{d[642] & 15}";
@@ -217,7 +219,7 @@ public static class Spd
             {
                 int at = 704 + p * 64;
                 if (!Bit(d[643], p) || at == 832 && Expo(d)) continue;
-                if (SpeedOf($"XMP {p + 1}", Ps(at + 5), Ps(at + 13), Ps(at + 15), Ps(at + 17), Ps(at + 19), Ps(at + 21), U16(d, at + 25), V(at + 1), CasAt(at + 7), true) is { } x) s.Profiles.Add(x);
+                if (SpeedOf($"XMP {p + 1}", Ps(at + 5), Ps(at + 13), Ps(at + 15), Ps(at + 17), Ps(at + 19), Ps(at + 21), U16(d, at + 25), V(at + 1), CasAt(at + 7), true) is { } x) s.Profiles.Add(x with { Rails = Rails(at + 1, at + 2, at) });
             }
         }
         if (Expo(d))
@@ -227,7 +229,7 @@ public static class Spd
             {
                 int at = 842 + p * 40;
                 // EXPO has no list of CAS latencies, so the wait is the time in clocks, always an even number on DDR5.
-                if (SpeedOf($"EXPO {p + 1}", Ps(at + 4), Ps(at + 6), Ps(at + 8), Ps(at + 10), Ps(at + 12), Ps(at + 14), U16(d, at + 18), V(at), Enumerable.Range(11, 50).Select(i => 2 * i).ToList(), true) is { } x) s.Profiles.Add(x);
+                if (SpeedOf($"EXPO {p + 1}", Ps(at + 4), Ps(at + 6), Ps(at + 8), Ps(at + 10), Ps(at + 12), Ps(at + 14), U16(d, at + 18), V(at), Enumerable.Range(11, 50).Select(i => 2 * i).ToList(), true) is { } x) s.Profiles.Add(x with { Rails = Rails(at, at + 1, at + 2) });
             }
         }
         return s;
@@ -319,7 +321,7 @@ public static class Spd
         else
         {
             if (b.Jedec.FirstOrDefault() is not { Rate: 4800, Timings: "40-40-40-77", Rc: 117 }) yield return $"the sample DDR5 stick's top JEDEC speed reads as {b.Jedec.FirstOrDefault()}";
-            if (b.Profiles is not [{ Name: "XMP 1", Rate: 6000, Timings: "30-36-36-76", Volts: 1.4, Rfc: 884 }, { Name: "EXPO 1", Rate: 6000, Timings: "30-38-38-96", Volts: 1.35 }]) yield return $"the sample DDR5 stick's profiles read as {string.Join(", ", b.Profiles)}";
+            if (b.Profiles is not [{ Name: "XMP 1", Rate: 6000, Timings: "30-36-36-76", Volts: 1.4, Rfc: 884, Rails: "1.40 / 1.40 / 1.80 V" }, { Name: "EXPO 1", Rate: 6000, Timings: "30-38-38-96", Rails: "1.35 / 1.35 / 1.80 V" }]) yield return $"the sample DDR5 stick's profiles read as {string.Join(", ", b.Profiles)}";
         }
         // An empty or unknown chip is no stick, and rubbish never throws.
         if (Read(new byte[512]) != null || Read([]) != null) yield return "an empty SPD chip read as a stick";

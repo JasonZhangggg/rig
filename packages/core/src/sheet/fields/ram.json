@@ -184,6 +184,7 @@
     {
       "id": "controller",
       "title": "Memory controller",
+      "deep": true,
       "only": [
         "all"
       ],
@@ -226,7 +227,8 @@
       "id": "stick",
       "title": "Stick",
       "only": [
-        "stick"
+        "stick",
+        "soldered"
       ],
       "fields": [
         {

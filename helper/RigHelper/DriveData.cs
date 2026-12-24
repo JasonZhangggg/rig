@@ -228,7 +228,7 @@ public static class DriveData
         Put64(d, 200, 976_773_168); W(106, 0x6003); W(108, 0x500A); W(109, 0x0751); W(110, 0xE2A0); W(111, 0xB1C2); W(168, 3); W(169, 1); W(217, 1); W(222, 0x11FF);
         var s = new byte[512]; var l = new byte[512];
         int at = 2;
-        foreach (var (id, now, raw, limit) in new (int, int, long, int)[] { (5, 100, 0, 10), (9, 100, 12242, 0), (12, 100, 2130, 0), (174, 100, 118, 0), (194, 66, 0x0000_0034_0022, 0), (197, 100, 0, 0), (199, 100, 0, 0), (202, 55, 45, 1), (246, 100, 82_031_250_000, 0), (247, 100, 1_500_000_000, 0), (248, 100, 3_000_000_000, 0) })
+        foreach (var (id, now, raw, limit) in new (int, int, long, int)[] { (5, 100, 0, 10), (9, 100, 12242, 0), (12, 100, 2130, 0), (174, 100, 118, 0), (187, 100, 0, 0), (194, 66, 0x0000_0034_0022, 0), (197, 100, 0, 0), (198, 100, 0, 0), (199, 100, 0, 0), (202, 55, 45, 1), (246, 100, 82_031_250_000, 0), (247, 100, 1_500_000_000, 0), (248, 100, 3_000_000_000, 0) })
         {
             s[at] = l[at] = (byte)id; s[at + 3] = s[at + 4] = (byte)now; l[at + 1] = (byte)limit;
             for (int b = 0; b < 6; b++) s[at + 5 + b] = (byte)(raw >> 8 * b);
@@ -257,6 +257,6 @@ public static class DriveData
             yield return $"the sample SATA drive reads as {AtaIdentify(d)}";
         if (AtaIdentify(new byte[512]) != null || AtaIdentify(ones[..512]) != null) yield return "an empty SATA answer read as a drive";
         var rows = Rows(Smart.Attributes(s), Limits(l)).ToList();
-        if (rows.Count != 11 || rows[7] is not ["CA", "Life left", 55, 55, 1, 45L] || rows[4][5] is not "34°C") yield return $"the sample SATA drive's attributes read as {string.Join("; ", rows.Select(r => string.Join(" ", r)))}";
+        if (rows.Count != 13 || rows[9] is not ["CA", "Life left", 55, 55, 1, 45L] || rows[5][5] is not "34°C") yield return $"the sample SATA drive's attributes read as {string.Join("; ", rows.Select(r => string.Join(" ", r)))}";
     }
 }

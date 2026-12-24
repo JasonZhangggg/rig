@@ -113,12 +113,13 @@ public static class RamFacts
     }
 
     /// The stick's own profile for the speed the memory runs at. When a faster profile and a standard speed share one, the
-    /// voltage tells them apart, and with neither saying it's null.
-    public static Spd.Speed? InUse(int? now, double? volts, Spd.Stick? stick)
+    /// voltage tells them apart, and with neither saying it's null. A stick with both XMP and EXPO is on the one its
+    /// processor's maker made, which is what boards offer.
+    public static Spd.Speed? InUse(int? now, double? volts, Spd.Stick? stick, bool amd = false)
     {
         if (now is not int rate || stick == null) return null;
         bool Near(Spd.Speed s) => Math.Abs(s.Rate - rate) <= rate * 0.012;
-        var fast = stick.Profiles.Where(Near).ToList();
+        var fast = stick.Profiles.Where(Near).OrderByDescending(p => p.Name.StartsWith("EXPO", StringComparison.Ordinal) == amd).ToList();
         var plain = stick.Jedec.FirstOrDefault(Near);
         if (fast.Count == 0) return plain;
         if (plain != null)
@@ -157,7 +158,7 @@ public static class RamFacts
         var on = devices.Where(d => d.Soldered).ToList();
         if (on.Count > 0)
         {
-            var u = new FactSheet("ram", "soldered", "Soldered memory", kind: "stick");
+            var u = new FactSheet("ram", "soldered", "Soldered memory", kind: "soldered");
             Stick(u, on[0] with { Slot = "Soldered to the board", Bank = null, SizeMb = on.Sum(d => d.SizeMb), Form = on.Count > 1 ? $"{on.Count} parts of {Gb(on[0].SizeMb)} each" : on[0].Form, Serial = null }, null, null, (No.Unsupported, Soldered));
             units.Add(u);
         }
@@ -199,7 +200,8 @@ public static class RamFacts
         else
         {
             var best = stick.Profiles.OrderByDescending(p => p.Rate).FirstOrDefault();
-            if (InUse(now, volts, stick) is { } p)
+            bool amd = Regex.IsMatch(table?.First(4)?.S(7) ?? "", "AMD|Advanced Micro", RegexOptions.IgnoreCase);
+            if (InUse(now, volts, stick, amd) is { } p)
             {
                 bool fast = p.Name != "JEDEC";
                 u.Put("ram.profile", fast ? $"{p.Name}, {Listed(stick, p)}" : best != null ? $"Standard speed, {Listed(stick, p)}. {best.Name} is {Listed(stick, best)}" : $"Standard speed, {Listed(stick, p)}");
@@ -245,6 +247,8 @@ public static class RamFacts
         Rate("ram.now", d.Now);
         Board("ram.maker", s?.Maker ?? Maker(d.Maker));
         Board("ram.part", s?.Part ?? d.Part);
+        // What comes after the first group is about a stick's own chip, which soldered memory doesn't have.
+        if (u.Kind == "soldered") { u.WhyAll(["ram.serial", "ram.made", "ram.place", "ram.revision"], noChip.Why, noChip.Say); return; }
         if (d.Ranks is int ranks && s == null) u.Put("ram.ranks", (long)ranks);
         if ((s?.Serial ?? d.Serial) is string serial) u.Put("ram.serial", serial);
         Volts("ram.volts", d.Volts);
@@ -284,8 +288,8 @@ public static class RamFacts
         u.Put("ram.bus", $"{chip.Address:X2}h");
         u.Why("ram.serial", No.Unsupported, unsaid);
 
-        void Speeds(string field, List<Spd.Speed> list) => u.Table(field, ["Profile", "Speed", "CL-tRCD-tRP-tRAS", "tRC", "tRFC", "Voltage", "Real wait"],
-            list.Select(p => new object?[] { p.Name == "JEDEC" ? "Standard" : p.Name, $"{s.Type}-{p.Rate}", p.Timings, p.Rc > 0 ? p.Rc : null, p.Rfc, p.Volts is double x ? $"{x:0.00#} V" : null, $"{p.Latency:0.##} ns" }));
+        void Speeds(string field, List<Spd.Speed> list) => u.Table(field, ["Profile", "Speed", "CL-tRCD-tRP-tRAS", "tRC", "tRFC", list.Any(p => p.Rails != null) ? "VDD / VDDQ / VPP" : "Voltage", "Real wait"],
+            list.Select(p => new object?[] { p.Name == "JEDEC" ? "Standard" : p.Name, $"{s.Type}-{p.Rate}", p.Timings, p.Rc > 0 ? p.Rc : null, p.Rfc, p.Rails ?? (p.Volts is double x ? $"{x:0.00#} V" : null), $"{p.Latency:0.##} ns" }));
     }
 
     // ----- Self-checks -----
@@ -335,13 +339,14 @@ public static class RamFacts
         var laptop = SmBios.Parse(SmBios.Wrap(3, 6, [Slots(8, 16 << 20), .. Enumerable.Range(0, 8).Select(i => Slot((ushort)(8 + i), 2048, 11, 0x23, 7467, 7467, 500, $"Controller{i / 4}-Channel{(char)('A' + i % 4)}", "BANK 0", "Samsung", "00000000", "K3KL8L80CM-MGCT", 16))]));
         var on = Units(laptop, [], (No.Unsupported, Soldered), 15_900);
         foreach (string p in Gaps("a laptop", on)) yield return p;
-        if (on.Count != 2 || !Of(on[0], "ram.channels").Contains("Dual channel (8") || Of(on[1], "ram.size") != "16384" || !Of(on[1], "ram.chipMaker").Contains("Soldered memory")) yield return $"the laptop's soldered memory reads as {on.Count} units, {Of(on[0], "ram.channels")}";
+        if (on.Count != 2 || !Of(on[0], "ram.channels").Contains("Dual channel (8") || Of(on[1], "ram.size") != "16384" || !Of(on[1], "ram.made").Contains("Soldered memory")) yield return $"the laptop's soldered memory reads as {on.Count} units, {Of(on[0], "ram.channels")}";
         // A PC whose firmware says nothing still gets an answer for every row.
         var bare = Units(null, [], (No.Unsupported, null), 8000);
         foreach (string p in Gaps("no SMBIOS", bare)) yield return p;
         if (bare.Count != 1 || Of(bare[0], "ram.total") != "8000") yield return "a PC with no SMBIOS lost its memory";
         // Two profiles at one speed, one of them a standard speed: only the voltage can tell.
         var both = Spd.Read(Spd.SampleDdr4())! with { Jedec = [new("JEDEC", 3000, 21, 21, 21, 48, 69, 525, 1.2)] };
+        if (InUse(6000, 1.35, Spd.Read(Spd.SampleDdr5()), amd: true)?.Name != "EXPO 1" || InUse(6000, 1.4, Spd.Read(Spd.SampleDdr5()))?.Name != "XMP 1") yield return "a DDR5 stick's profile isn't the one its processor's maker made";
         if (InUse(3000, 1.2, both) != null || InUse(3000, 1.35, both)?.Name != "XMP 1" || InUse(2800, 1.35, both) != null) yield return "a speed shared by two memory profiles was put on one of them";
     }
 }
