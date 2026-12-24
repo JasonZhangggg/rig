@@ -93,18 +93,20 @@ public static unsafe partial class Adl
             s.Put("gpu.shaders", cu * 64.0);
             if (BitConverter.ToInt32(gcn, 4) == cu * 4) s.Put("gpu.tmus", cu * 4.0);
         }
-        // ADLMemoryInfoX4: size, type[256], bandwidth in MB/s, three sizes, visible size, maker, then the driver's own bandwidth and rate.
-        if (Struct("ADL2_Adapter_MemoryInfoX4_Get", context, adapter, 8 + MaxPath + 8 * 8) is byte[] mem)
-        {
-            string? type = Text(mem, 8);
-            s.If("gpu.memory.type", type != null && System.Text.RegularExpressions.Regex.IsMatch(type, @"^(LP|G)?DDR\d[A-Z]*$|^HBM") ? type : null);
-            s.If("gpu.memory.maker", RamMaker(BitConverter.ToInt64(mem, 8 + MaxPath + 40)));
-        }
+        // ADLMemoryInfoX4: size, type[256], bandwidth in MB/s, three more sizes, maker at 296, then the driver's own bandwidth and rate.
+        if (Struct("ADL2_Adapter_MemoryInfoX4_Get", context, adapter, 8 + MaxPath + 8 * 8) is byte[] mem) MemoryChips(s, mem);
         // ADLVersionsInfoX2: the driver's, Catalyst's and Adrenalin's version, 256 characters each, then a web address.
         var versions = new byte[4 * MaxPath + 256];
         IntPtr f = F("ADL2_Graphics_VersionsX2_Get");
         fixed (byte* p = versions) if (f != IntPtr.Zero && ((delegate* unmanaged[Cdecl]<IntPtr, byte*, int>)f)(context, p) == 0) s.If("gpu.driver.version", Text(versions, 2 * MaxPath));
         Overdrive(s, context, adapter);
+    }
+
+    internal static void MemoryChips(FactSheet s, byte[] mem)
+    {
+        string? type = Text(mem, 8);
+        s.If("gpu.memory.type", type != null && System.Text.RegularExpressions.Regex.IsMatch(type, @"^(LP|G)?DDR\d[A-Z]*$|^HBM") ? type : null);
+        s.If("gpu.memory.maker", RamMaker(BitConverter.ToInt64(mem, 8 + MaxPath + 4 * 8)));
     }
 
     // ADLOD8SettingId (adl_defines.h).
@@ -180,6 +182,14 @@ public static unsafe partial class Adl
         all[GfxMax] = new(-500, 1000, 0, 0);
         Tuning(step, 1, all);
         if (step.Facts.Count > 0) yield return "an AMD card's clock step was read as a clock";
+        // ADLMemoryInfoX4 as a C compiler lays it out: Samsung's id at 296, before the driver's own bandwidth and rate.
+        var mem = new byte[320];
+        "GDDR6"u8.CopyTo(mem.AsSpan(8));
+        foreach (var (at, v) in new[] { (0, 12L << 30), (264, 384_000L), (288, 256L << 20), (296, 0x61L), (304, 384_000L), (312, 16_000L) }) BitConverter.TryWriteBytes(mem.AsSpan(at), v);
+        var chips = new FactSheet("gpu", "test", "test");
+        MemoryChips(chips, mem);
+        string? Chips(string f) => chips.Facts.TryGetValue(f, out var v) ? v.ToString() : null;
+        if (Chips("gpu.memory.type") != "GDDR6" || Chips("gpu.memory.maker") != "Samsung") yield return $"an AMD card's memory reads wrong ({Chips("gpu.memory.type")} by {Chips("gpu.memory.maker") ?? "nobody"})";
         if (RamMaker(0x1) != "Samsung" || RamMaker(0x16) != "SK hynix" || RamMaker(0) != null || RamMaker(5000) != null) yield return "an AMD card's memory maker reads wrong";
     }
 }
