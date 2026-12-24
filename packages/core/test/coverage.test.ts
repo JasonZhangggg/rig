@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { fieldsOf, readingDefs, sheetParts, type SheetPart } from "../src";
+import { fieldsOf, readingDefs, readingsFor, sheetParts, type Reading, type Sensor, type SheetPart } from "../src";
+import { DemoClient } from "../src/demo";
 import type { CoverageRow } from "../src/sheet/coverage";
 import { canDerive } from "../src/sheet/derive";
 import { floors } from "./fixtures/coverage-floors";
+import * as fixtures from "./fixtures/sensors";
 
 const dir = new URL("../src/sheet/coverage/", import.meta.url);
 const rows = readdirSync(dir).filter((f) => f.endsWith(".json")).flatMap((f) => (JSON.parse(readFileSync(new URL(f, dir), "utf8")) as CoverageRow[]).map((r) => ({ ...r, part: f.replace(".json", "") as SheetPart })));
@@ -36,5 +38,39 @@ describe("the tables behind the sheets", () => {
   });
   it("can fill every fact Rig publishes or works out itself", () => {
     expect(fields.filter((f) => f.from.some((x) => x !== "pc") && !canDerive(f.id)).map((f) => f.id)).toEqual([]);
+  });
+});
+
+// The rest is about names that have to be the same in two places with nothing in between to notice: a wrong one shows as
+// "not reported by this part" on every PC, which looks like an answer.
+describe("the names the tables share with the helper", () => {
+  const helper = new URL("../../../helper/RigHelper/", import.meta.url);
+  const code = readdirSync(helper).filter((f) => f.endsWith(".cs")).map((f) => readFileSync(new URL(f, helper), "utf8")).join("\n");
+  const texts = [...code.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].map((m) => m[1]);
+  const pc = fields.filter((f) => f.from.includes("pc"));
+
+  it("has no fact in the helper that no table lists", () => {
+    const parts = sheetParts.join("|"), id = new RegExp(`^(?:${parts})\\.[A-Za-z0-9.]+$`);
+    // The first letters a group of facts shares, settings of another kind, and the self-test's own example.
+    const other = (t: string) => pc.some((f) => f.id.startsWith(t)) || /^audio\.(?:play|listen)$|^display\.(?:appGpu|inf|refreshRate)$|^windows\.(?:gameMode|visualEffects)$|^gpu\.serial$/.test(t);
+    expect([...new Set(texts.filter((t) => id.test(t) && !known.has(t) && !other(t)))]).toEqual([]);
+  });
+  it("has every fact of the tables named in the helper", () => {
+    // Whole, or without its part in front ("chip" for "network.chip"), alone or in a list.
+    const words = new Set(texts.flatMap((t) => [t, ...t.split(/[ ,]+/)]));
+    const named = (f: string) => f.split(".").some((_, i, all) => words.has(all.slice(i).join(".")));
+    expect(pc.map((f) => f.id).filter((f) => !named(f) && !/^gpu\.rebar\.bar[012]$/.test(f))).toEqual([]);
+  });
+  it("finds a sensor for every line of the readings tables", async () => {
+    const part: Record<string, string> = { board: "motherboard", memory: "ram", storage: "ssd", cooler: "fans" };
+    const pcs = await new DemoClient({ optane: true }).machines();
+    const all: Pick<Reading, "part" | "type" | "name">[] = [
+      ...pcs.flatMap((p) => [...(p.readings ?? []), ...(p.otherReadings ?? [])]),
+      ...Object.values(fixtures).flatMap((v) => (Array.isArray(v) ? (v as Sensor[]).map((s) => ({ ...s, part: s.hw })) : [])),
+      ...Object.entries(fixtures.rarerSensors).flatMap(([p, list]) => list!.map(([type, name]) => ({ part: p, type, name }))),
+    ].map((r) => ({ ...r, part: part[r.part] ?? r.part }));
+    const lost = sheetParts.flatMap((p) => readingDefs(p).flatMap((d) => [d.match, ...(d.on ?? []).flatMap((o) => o.match ?? [])]
+      .filter((match) => !readingsFor({ ...d, match }, all.filter((r) => r.part === p) as Reading[]).length).map((match) => `${d.id}: ${match}`)));
+    expect(lost).toEqual([]);
   });
 });

@@ -67,3 +67,22 @@ export const jasonsPc = (): Inventory => ({
   disks: [0, 1].map((number) => ({ model: "Samsung SSD 980 1TB", sizeGb: 1000, media: "nvme" as const, number })).concat([{ model: "INTEL MEMPEK1J016GAL", sizeGb: 14, media: "nvme", number: 2 }]),
   volumes: [{ letter: "C:", sizeGb: 930, freeGb: 300, disk: 0 }], displays: [],
 });
+
+/**
+ * A sensor for each line of the readings tables that none of the PCs above has, by the part's table: names as
+ * LibreHardwareMonitor's source and GpuSensors.cs write them.
+ */
+export const rarerSensors: Partial<Record<string, [type: SensorType, name: string][]>> = {
+  gpu: [
+    ["power", "12VHPWR Pin 1"], ["voltage", "12VHPWR Pin 1"], ["current", "12VHPWR Pin 1"], ["power", "GPU Chip Output Power"], ["power", "GPU ASIC"], ["power", "GPU Whole Card"], ["power", "GPU PPT"], ["power", "GPU SoC"],
+    ["power", "GPU Shared Limit"], ["clock", "GPU Shader"], ["data", "D3D Shared Memory Free"], ["throughput", "GPU Memory Write"], ["temperature", "GPU Shader Block"], ["temperature", "GPU Liquid 1"], ["temperature", "GPU Intake Air"],
+    ["voltage", "GPU Memory"], ["current", "GPU SoC"], ["load", "GPU Temperature Limit Used"], ["load", "GPU Extra Voltage Used"],
+  ],
+  cpu: [["temperature", "Core (Tctl)"], ["voltage", "LDO VDD"], ["power", "SoC"], ["power", "Misc Power"], ["current", "SoC"], ["load", "GFX"]],
+  ram: [["data", "Capacity"]],
+  motherboard: [["temperature", "T Sensor"], ["voltage", "CPU System Agent"], ["current", "CPU"]],
+  ssd: [["data", "Data Read"], ["factor", "Power On Count"]],
+  fans: [["fan", "CPU Fan"], ["fan", "Pump"], ["control", "Pump"], ["temperature", "Coolant"], ["flow", "Flow"], ["voltage", "Pump"], ["current", "Pump"], ["power", "Pump"], ["conductivity", "Conductivity"], ["noise", "GRID Noise"]],
+  battery: [["temperature", "Battery Temperature"]],
+  psu: [["power", "Total Output"], ["power", "Total watts"], ["level", "PSU Efficiency"], ["voltage", "+12V"], ["current", "+12V"], ["power", "+12V"], ["temperature", "Case"], ["fan", "Case"], ["timespan", "Total uptime"]],
+};
