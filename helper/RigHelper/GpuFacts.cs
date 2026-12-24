@@ -387,8 +387,7 @@ public static class GpuFacts
         }
         if (c.Vendor != "nvidia") s.Why("gpu.board.inforom", No.Unsupported, "Only NVIDIA cards have one").Why("gpu.clock.shader", No.Unsupported, "Its shaders run at the GPU clock");
         else s.Why("gpu.timings", No.Unsupported, "NVIDIA doesn't let programs see them").Why("gpu.clock.curve", No.Unsupported, "NVIDIA doesn't tell apps how to read it");
-        // What Direct3D, Vulkan and the others can do on the chip (gpu.api.*) is another reader's to answer.
-        var mine = PartFacts.Fields("gpu").Where(f => !f.StartsWith("gpu.api.", StringComparison.Ordinal));
+        var mine = PartFacts.Fields("gpu");
         if (c.Asleep) s.WhyAll(mine, No.Asleep);
         else if (companion) s.WhyAll(mine, No.Asleep, $"Not asked, so the other {who} chip stays asleep");
         else if (c.Basic) s.WhyAll(mine, No.Driver);
@@ -426,7 +425,7 @@ public static class GpuFacts
         if (!InVfct(vfct, 3, 0) || InVfct(vfct, 1, 0) || InVfct(new byte[10], 0, 0)) yield return "an AMD card's UEFI start reads wrong";
 
         // Every maker's chip, asleep, with Windows' own driver or gone from under Rig, still has an answer for every fact.
-        var fields = PartFacts.Fields("gpu").Where(f => !f.StartsWith("gpu.api.", StringComparison.Ordinal)).ToList();
+        var fields = PartFacts.Fields("gpu").ToList();
         var pc = new Pc("uefi", true, new byte[0x200], null);
         foreach (string ven in new[] { "10DE", "1002", "8086", "15AD" })
             foreach (var (built, basic, asleep) in new[] { (false, false, false), (true, false, false), (false, true, false), (false, false, true) })
