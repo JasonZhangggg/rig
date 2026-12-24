@@ -68,6 +68,8 @@ public static class Program
             problems.AddRange(DiskList.SelfChecks());
             problems.AddRange(StorageMode.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
+            problems.AddRange(SmBios.SelfChecks());
+            foreach (var check in new[] { CpuId.SelfChecks(), CpuTopology.SelfChecks(), CpuMitigations.SelfChecks(), CpuPower.SelfChecks(), CpuFacts.SelfChecks(), PciTree.SelfChecks(), UsbTree.SelfChecks(), BoardFacts.SelfChecks(), WindowsFacts.SelfChecks() }) problems.AddRange(check);
             // Every fact the parts' sheets list, read on this PC: each one has a value or says why not.
             try { all["partFacts"] = PartFacts.Now(hw0, null, problems); } catch (Exception e) { all["partFacts"] = new JsonObject { ["error"] = e.ToString() }; }
             var (apiChecks, apiProblems) = GpuApis.SelfTest();

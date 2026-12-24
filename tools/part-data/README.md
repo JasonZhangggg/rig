@@ -9,6 +9,8 @@ node tools/part-data/build.mjs some-dir    # uses the lists in some-dir, and sav
 
 It needs Node 22.18 or newer. After it, run `pnpm --filter @rig/core exec vitest run test/part-data.test.ts`.
 
+`node tools/part-data/boardIds.mjs [some-dir]` does the same for `boardChips.json` (which chipset and host bridge a PCI id is, from pci.ids) and `cpuSteppings.json` (what Intel calls each stepping and the newest microcode it has published, from its [release notes](https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files)). Run it now and then, so the newest microcode stays true, and update the month in the `cpu.microcodeNewest` line of `packages/core/src/sheet/fields/cpu.json`.
+
 ## Where the figures come from
 
 `tables/*.txt` holds the facts read by hand from the pages each `page` line names. The page copies read were saved between July and December 2026. To add a part, add a row under its page and build again. Never copy from TechPowerUp, WikiChip or a data set made from them, and leave a figure out when no page gives it.
