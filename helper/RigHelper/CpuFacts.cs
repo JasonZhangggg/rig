@@ -298,6 +298,7 @@ public static class CpuFacts
         s.Why("cpu.busMhz", No.Unsupported, "The board doesn't say");
         if (id == null) { s.WhyAll([.. IntelOnly, .. AmdOnly, .. Msrs, "cpu.tdp"], No.Unsupported); return; }
 
+        if (id.Amd) s.Why("cpu.turboRatios", No.Unsupported, "AMD's boost isn't a fixed step for each core in use");
         if (!id.Intel) s.WhyAll(IntelOnly, No.Unsupported, id.Amd ? "Intel's own limit: AMD has PPT, TDC and EDC" : null);
         if (!id.Amd) s.WhyAll(AmdOnly, No.Unsupported, id.Intel ? "Only on AMD processors" : null);
         if (Vm(id)) s.WhyAll([.. Msrs, .. IntelOnly, .. AmdOnly, "cpu.tdp"], No.Unsupported, "A virtual machine doesn't get to see this");

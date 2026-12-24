@@ -36,7 +36,8 @@ const common: Without[] = [
   [{ why: "unsupported", say: "This processor has none, or its driver isn't in" }, "npu"],
 ];
 const onAmd: Without[] = [...common,
-  [{ why: "unsupported", say: "Intel's own limit: AMD has PPT, TDC and EDC" }, "pl1 pl2 tau powerLock pl4 turboRatios ringRatio"],
+  [{ why: "unsupported", say: "Intel's own limit: AMD has PPT, TDC and EDC" }, "pl1 pl2 tau powerLock pl4 ringRatio"],
+  [{ why: "unsupported", say: "AMD's boost isn't a fixed step for each core in use" }, "turboRatios"],
   [{ why: "unsupported", say: "This processor has no E-cores" }, "eTurbo"],
   [{ why: "unsupported", say: "AMD doesn't publish where its processors keep this. Ryzen Master shows it" }, "ppt tdc edc"],
   [{ why: "unsupported", say: "It only answers commands sent to the chip's controller, and Rig sends none. Ryzen Master shows it" }, "smu pbo"],
