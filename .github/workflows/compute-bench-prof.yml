@@ -1,0 +1,15 @@
+name: Compute profile
+on: { push: { branches: [claude/compute-bench-prof] } }
+permissions: { contents: read }
+jobs:
+  prof:
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { shard: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/node
+      - working-directory: packages/ui
+        run: |
+          sed 's/setupFiles: \["/setupFiles: ["..\/..\/bench\/prof-setup.ts", "/' -i vitest.config.ts
+          ../../bench/run.sh "ui-${{ matrix.shard }} profiled" pnpm exec vitest run --shard=${{ matrix.shard }}/3
+          node ../../bench/agg.mjs
