@@ -77,8 +77,9 @@ export interface TimingTable {
   rows: TimingRow[];
   /** How Now compares with the profiles, in a sentence. */
   says?: string;
-  /** Now is slower than the sticks' best profile. */
+  /** Now is slower than the sticks' best profile, which is `best` where they list one. */
   slower: boolean;
+  best?: { name: string; mts: number };
   /** Why the Now column has gaps, in one line. */
   gaps?: string;
 }
@@ -133,12 +134,15 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
     row("tRFC", undefined, (p) => p.rfc, "Ticks a refresh takes, when the memory can't be used."),
     row("Command rate", cr?.replace(/,.*/, ""), () => undefined, "Ticks between picking a chip and telling it what to do. 1T is quicker, 2T is easier on four sticks.", "ram.cr"),
     row("Voltage, VDD", volts === undefined ? undefined : `${volts.toFixed(2)} V`, (p) => p.volts, "Faster profiles ask for more than the standard.", "ram.voltage"),
-    row("First word", undefined, (p) => p.wait, "How long the first piece of data takes, in nanoseconds. It compares memory of different speeds."),
+    row("Real wait", undefined, (p) => p.wait, "How long the first piece of data takes, in nanoseconds. It compares memory of different speeds."),
   ].filter((r) => r.cells.some((c) => c !== undefined));
 
   // With the sticks' own chips out of reach, the part number still says what the kit is sold as.
   const part = text(sticks[0], "ram.part"), rated = cols.length ? null : ratedSpeed(part), cl = ratedLatency(part);
-  const best = cols.filter((p) => !/JEDEC$/.test(p.name)).sort((a, b) => b.mts - a.mts)[0];
+  // Every stick runs at one speed, so of a mixed kit's best profiles the slowest is the most to be had.
+  const bests = [...sets.values()].map((s) => [...s.fast].sort((a, b) => b.mts - a.mts)[0]);
+  const least = bests.every(Boolean) ? bests.sort((a, b) => a.mts - b.mts)[0] : undefined;
+  const best = least && cols.find((p) => p.mts === least.mts && p.at === least.at);
   const profile = text(all, "ram.profile"), slower = speed !== undefined && (best ? speed < best.mts * 0.98 : !!rated && rated >= speed * 1.12);
   const standard = !!profile?.startsWith("Standard speed");
   const says = speed === undefined ? undefined
@@ -148,7 +152,7 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
     : standard ? best ? undefined : "Now is a standard speed (JEDEC). These sticks have no faster profile."
     : saying(all, "ram.profile") && cols.length ? `${saying(all, "ram.profile")}.` : undefined;
   return {
-    cols: [{ name: "Now", now: true, ...(speed !== undefined ? { mts: speed } : {}) }, ...cols.map((p) => ({ name: p.name, mts: p.mts }))], rows, slower,
+    cols: [{ name: "Now", now: true, ...(speed !== undefined ? { mts: speed } : {}) }, ...cols.map((p) => ({ name: p.name, mts: p.mts }))], rows, slower, ...(slower && best ? { best: { name: best.name, mts: best.mts } } : {}),
     ...(says ? { says } : {}),
     ...(cols.length ? { gaps: `The timings the board really set are kept in the processor's memory controller, which Rig can't read yet. ${profile && !standard ? `With ${profile.split(",")[0]} on they're normally the ${text(all, "ram.timings")} listed for it.` : standard ? "At this speed they're normally JEDEC's." : ""}`.trim() } : {}),
   };
@@ -183,6 +187,18 @@ export function stickTable(units: readonly UnitFacts[] | undefined): StickTable 
   const same = groups.every((g) => g.rows.every((r) => r.own || !r.differs));
   const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
   return { slots: names, same, says: names.length === 1 ? "" : same ? `${list} are the same` : `${list} are different`, groups };
+}
+
+/**
+ * Matching sticks as one unit, for a page that says their facts once: what's each stick's own names whose it is, "51h (A2),
+ * 53h (B2)". Null when any other fact differs.
+ */
+export function oneKit(units: readonly UnitFacts[] | undefined): UnitFacts | null {
+  const sticks = sticksOf(units), t = stickTable(sticks);
+  if (sticks.length < 2 || !t?.same) return null;
+  const facts = { ...sticks[0].facts };
+  for (const { row, cells, differs } of t.groups.flatMap((g) => g.rows)) if (differs) facts[row.id] = cells.flatMap((c, i) => (c.text === undefined ? [] : [`${c.text} (${t.slots[i]})`])).join(", ");
+  return { ...sticks[0], facts };
 }
 
 /** The free slots by name, as "A1 and B1", or how many when the board doesn't name them. */
