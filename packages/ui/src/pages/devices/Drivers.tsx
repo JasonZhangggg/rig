@@ -245,7 +245,7 @@ function DriverCard({ step, title, why, undoLine, onClose, onDone }: { step: Hel
 /** Opens the graphics card's page at its driver, where Roll back is. */
 export function openCardDriver(openLink: (link: AppLink) => void) {
   openDetail("gpu", "driver");
-  openLink({ kind: "part", part: "gpu", tab: "specs" });
+  openLink({ kind: "part", part: "gpu", tab: "drivers" });
 }
 
 /**

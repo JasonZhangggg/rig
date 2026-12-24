@@ -18,7 +18,7 @@ function shelf(pc: StepPC) {
   const laptop = pc.kind === "laptop", word = machineWord(pc.kind);
   const limit = pc.parts?.gpu?.powerLimit;
   // The card's own page has its driver, with Roll back.
-  const card = !!pc.parts?.gpu, cardDriver = link("See the graphics driver", "pc", { part: "gpu", tab: "specs", detail: "driver" });
+  const card = !!pc.parts?.gpu, cardDriver = link("See the graphics driver", "pc", { part: "gpu", tab: "drivers", detail: "driver" });
   const speeds = (pc.board?.memory ?? []).map((m) => m.mts).filter((v): v is number => !!v);
   return {
     laptop, word,

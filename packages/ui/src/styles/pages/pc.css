@@ -222,9 +222,9 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
 }
 
 /* ---------- A part's page (PartPage.tsx) ----------
-   Head: back to all parts, what it is, its name, its one verdict, and for some a small picture. Then three figures
-   across, the tabs, and the tab's body. The big 3D view only on the board's Slots and Cables and the card's Ports. */
-.part-page { gap: 20px; }
+   Head: back to all parts, what it is, its name, its one verdict, and for some a small picture. Then the sentence and
+   its heat line across the page, the tabs, and the tab's body, close enough that the first cards show on opening. The big 3D view only on the board's Slots and Cables and the card's Ports. */
+.part-page { gap: 16px; }
 /* Opening a part: its head, sentence, tabs and body rise in one after another, as Home's tiles do. A part opened from
    another part keeps the page, so this runs only when the page opens. */
 @media (prefers-reduced-motion: no-preference) {
@@ -238,9 +238,9 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
 @keyframes part-in { from { opacity: 0; translate: 0 6px; } }
 /* Its words start at the top on every part, so All parts and the name sit at one height whether or not the part has
    a picture beside them, and moving from part to part doesn't shift them. */
-.part-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 32px; padding-bottom: 4px; }
+.part-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 32px; padding-bottom: 0; }
 /* A part that shows its picture on some tabs keeps its row as tall as the picture on all of them. */
-.part-head.can-thumb { grid-template-rows: minmax(160px, auto); }
+.part-head.can-thumb { grid-template-rows: minmax(116px, auto); }
 .part-head-text { display: grid; gap: 6px; min-width: 0; }
 .part-kind { margin: 6px 0 0; color: var(--text-3); font: var(--t-label); }
 .part-head h1:focus { outline: none; }
@@ -253,25 +253,20 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
 div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-items: baseline; gap: 8px; color: var(--text); font-weight: 500; }
 :is(div.part-status.is-look p, p.part-status.is-look)::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); transform: translateY(-1px); }
 /* The small picture of the part, drawn from the same 3D scene, still. */
-.part-thumb { position: relative; width: 220px; height: 160px; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.part-thumb { position: relative; width: 168px; height: 116px; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .part-thumb .stage-slot { position: absolute; inset: 0; --fit-inset: 12px; }
 
 /* The lede: a sentence carrying the part's readings, with a quiet ruled list of facts at its right. */
-.part-lede { padding: 6px 0 8px; }
-.part-lede .lede { max-width: 34ch; }
-/* Under the small heat line, its cool end and the limit, named, so it reads without the Heat tab's key. */
+.part-lede { padding: 0; }
+.part-lede .lede { max-width: none; font-size: 24px; line-height: 1.3; }
+/* Under the small heat line, its cool end and the limit, named, so it reads without the Sensors tab's key. */
 .part-hl-ends { position: relative; height: 16px; margin-top: 4px; color: var(--text-3); font-size: 12px; line-height: 16px; }
 .part-hl-ends > span { position: absolute; top: 0; white-space: nowrap; }
 .part-hl-limit { padding-right: 2px; }
 /* A mark's name sits centred under it: the week's hottest under its tick, where it usually sits under its band. */
 .part-hl-mark { transform: translateX(-50%); }
-/* On the Heat tab, which draws the same line big, it fades and keeps its room, so the tabs under it stay where they
-   were pressed. */
-.part-hl { transition: opacity 150ms ease; }
-.part-hl.is-off { visibility: hidden; opacity: 0; transition: opacity 150ms ease, visibility 0s 150ms; }
 .part-lede .lede-main { gap: 0; }
-.part-lede .lede-main > * + * { margin-top: 22px; }
-@media (prefers-reduced-motion: reduce) { .part-hl { transition: none; } }
+.part-lede .lede-main > * + * { margin-top: 12px; }
 /* Memory: what's in use as a pill along all of it, as Home's evenings are drawn, the figure after it; on a phone the
    figure sits over the bar so the bar keeps the width. The track's length doesn't follow the figure's, so 9.9 to
    10.0 GB doesn't move it. */
@@ -297,8 +292,8 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
   .mem-bar-said { order: -1; }
 }
 
-.part-tabs { gap: 24px; margin: 4px 0 0; box-shadow: inset 0 -1px 0 var(--line); }
-.part-tabs button { height: 44px; padding: 0; font-size: 14px; }
+.part-tabs { gap: 24px; margin: 0; box-shadow: inset 0 -1px 0 var(--line); }
+.part-tabs button { height: 40px; padding: 0; font-size: 14px; }
 .part-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .part-body:focus { outline: none; }
 .part-note { margin: 0; font-size: 13px; }

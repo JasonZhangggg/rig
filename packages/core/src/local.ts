@@ -828,7 +828,7 @@ export class LocalClient implements RigClient {
     const paused = this.pausedNow();
     const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { ...this.evidence(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList, driveFrom: this.driveKept?.from, steady: this.steady, paused });
     // An alert about heat or a fan is about now, so it isn't said from readings that stopped; a full or worn drive still is.
-    const pc = withAlerts({ ...built, id: this.id, ...(this.units?.length ? { units: this.units } : {}) }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
+    const pc = withAlerts({ ...built, id: this.id, ...(this.units?.length ? { units: this.units } : {}), ...(this.link.partFacts && this.unitsAt < 0 ? { unitsReading: true as const } : {}) }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
     if (paused) pc.summary = `${pc.lastSync}. The temperatures and speeds here are from then.`;
     if (this.lastError && !this.snap) {
       pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
@@ -888,7 +888,7 @@ export class LocalClient implements RigClient {
     const upload = (all: boolean): MachineSync => {
       const whole = this.view();
       // Serial numbers and the longest lists stay on this PC.
-      const view = whole.units ? { ...whole, units: withoutPrivate(whole.units) } : whole;
+      const view = whole.units ? { ...whole, units: withoutPrivate(whole.units), unitsReading: undefined } : { ...whole, unitsReading: undefined };
       const out: MachineSync = {
         at: view.pausedSince ?? new Date(this.o.now()).toISOString(), view, history,
         identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks, edits: this.identity.edits }, identityAt: this.identity.at,
