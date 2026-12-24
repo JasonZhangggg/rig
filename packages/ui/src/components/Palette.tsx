@@ -336,9 +336,9 @@ function OpenPalette() {
     // Screens, network adapters and sound devices, which have pages of their own under Devices.
     for (const [kind, what, keys, list] of [
       ["screen", "Screen", "monitor display screen refresh rate hz hdr edid panel resolution g-sync freesync vrr specs", screens],
-      ["network", "Network adapter", "network ethernet wifi wi-fi lan nic adapter mac address link speed driver specs", network],
+      ["network", "Network adapter", "network lan nic adapter mac address link specs", network],
       ["sound", "Sound device", "sound audio speakers headphones microphone sample rate codec specs", sound],
-    ] as const) for (const { unit, to } of list) items.push({ id: `d-${kind}-${unit.id}`, kind: "parts", title: unit.name, sub: what, keys, searchOnly: true, run: () => { close(); location.hash = to; } });
+    ] as const) for (const { unit, to } of list) items.push({ id: `d-${kind}-${unit.id}`, kind: "parts", title: unit.name, sub: what, keys: kind === "network" ? `${keys} ${/wi-?fi|wireless|802\.11/i.test(unit.name) ? "wifi wi-fi wireless" : "ethernet cable"}` : keys, searchOnly: true, run: () => { close(); location.hash = to; } });
     // Past chats by anything said in them, found by the chat search, so they always count as a match.
     for (const f of findChats(extra.chats, q)) items.push({ id: `chat-${f.chat.id}`, kind: "chats", title: f.chat.title, sub: f.snippet, hit: true, searchOnly: true, run: () => { void openChat(f.chat.id); close(); } });
     items.push(...eventItems);
