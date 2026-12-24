@@ -26,10 +26,14 @@ export function ScreenSheet(props: SheetProps) {
   return <PartSheet {...props} readings={[]}><Body /></PartSheet>;
 }
 
+type Rows = ReturnType<typeof useSheet>["rows"];
+/** Whether it follows a game's rate now. A plain "Off" from a screen that doesn't offer it isn't a setting left off, so its row says that instead. */
+const vrrNow = (rows: Rows) => { const now = rows.get("display.vrr")?.text; return now === "Off" && rows.get("display.adaptive")?.why === "unsupported" ? undefined : now; };
+
 /** Is it set up right: each thing now, beside the best it can do. */
 function AtAGlance() {
   const { rows } = useSheet(), at = (id: string) => rows.get(`display.${id}`);
-  const res = at("resolution")?.text, made = at("native")?.text, hz = num(at("refresh")?.text), most = num(at("refreshMax")?.text), hdr = at("hdr")?.text, vrr = at("vrr")?.text, range = at("adaptive")?.text;
+  const res = at("resolution")?.text, made = at("native")?.text, hz = num(at("refresh")?.text), most = num(at("refreshMax")?.text), hdr = at("hdr")?.text, vrr = vrrNow(rows), range = at("adaptive")?.text;
   const small = num(res) < num(made), late = runsSlow(hz, most), follows = range?.replace(/^Yes, /, "").replace(/ Hz$/, "");
   const facts: { name: string; value?: string; of?: string; look?: boolean; ids: string }[] = [
     { name: "Resolution", value: res, ...(small ? { of: `of ${made}` } : {}), look: small, ids: "display.resolution" },
@@ -48,7 +52,7 @@ function Body() {
   const { rows, unit } = useSheet(), laptop = /^Built in/.test(rows.get("display.connector")?.text ?? "");
   const piped = useMemo(() => !!cableTry(unit), [unit]);
   const modes = count(rows.get("display.modes"), (n) => `${n} ${n === 1 ? "resolution" : "resolutions"}`), own = count(rows.get("display.timings"), (n) => `${n} ${n === 1 ? "mode" : "modes"}`), raw = count(rows.get("display.raw"), (n) => `${n * 16} bytes`);
-  const drawn = [...SHOWN, ...(/^\w+$/.test(rows.get("display.vrr")?.text ?? "") ? ["display.vrr"] : []), ...(piped ? ["display.carries", "display.needs"] : [])];
+  const drawn = [...SHOWN, ...(/^\w+$/.test(vrrNow(rows) ?? "") ? ["display.vrr"] : []), ...(piped ? ["display.carries", "display.needs"] : [])];
   return (
     <div className="scr">
       <AtAGlance />
