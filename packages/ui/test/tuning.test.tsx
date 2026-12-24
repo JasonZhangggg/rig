@@ -2,7 +2,7 @@
 // a phone, the run of one change across a restart, and the whole PC on Tune.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CardVolts, PC, PCEvent, Recording, RecordingInfo, UnitFacts } from "@rig/core";
+import type { CardVolts, PC, PCEvent, Recording, RecordingInfo, TuneRun, UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import { NOW, week } from "../../core/test/fixtures/adviceLog";
 import { x3dExpoOff } from "../../core/test/fixtures/advicePcs";
@@ -220,7 +220,59 @@ describe("one change", { timeout: 40000 }, () => {
     await screen.findByRole("heading", { name: "Under way" });
     fireEvent.click(screen.queryByRole("button", { name: "It's back" }) ?? screen.getByRole("button", { name: /^Tighter timings/ }));
     if (screen.queryByRole("button", { name: "It's back" })) { expect(document.querySelector(".tu-run")!.textContent).toContain("Load XMP again"); press("It's back"); }
-    await waitFor(() => expect(JSON.parse(localStorage.getItem("rig.tuning.demo-forge") ?? "[]")).toEqual([]));
+    await waitFor(() => expect(Object.keys(localStorage).filter((k) => k.startsWith("rig.tuning."))).toEqual([]));
+  });
+  const keptIn = () => Object.keys(localStorage).find((k) => k.startsWith("rig.tuning.")) ?? "", store = () => JSON.parse(localStorage.getItem(keptIn()) ?? "[]") as TuneRun[];
+  const edit = (change: (r: TuneRun) => void) => { const all = store(); expect(all.length).toBeGreaterThan(0); all.forEach(change); localStorage.setItem(keptIn(), JSON.stringify(all)); };
+  it("brings a value an older run left outside the card's range back inside it", async () => {
+    await tuning("gpu", owner());
+    await waitFor(() => expect(list().length).toBe(5));
+    pick("Power limit"); press(/Set it/); press("I've set it");
+    edit((r) => { r.step = "set"; r.at = { kind: "power", to: 900 }; });
+    cleanup();
+    await tuning("gpu", owner());
+    await waitFor(() => expect(wells()["In watts"]).toBe("240 W"), SLOW);
+    await waitFor(() => expect(store()[0].typed.map((t) => t.to)).toEqual(["109%", "240 W"]));
+  });
+  it("shows nothing of a run once other memory is in", async () => {
+    await memory();
+    press(/Set it/); press("I've set it");
+    cleanup();
+    const other = ownerUnits.map((u) => (u.kind === "stick" ? { ...u, facts: { ...u.facts, "ram.part": "F4-3600C16D-32GTZN" } } : u));
+    await tuning("ram", owner({ units: other }));
+    await waitFor(() => expect(list().length).toBe(2));
+    expect(document.querySelector(".tu-item em")).toBeNull();
+    // The old sticks back in: it goes on where it was.
+    cleanup();
+    await memory();
+    expect(document.querySelector(".tu-item em")!.textContent).toBe("Step 3 of 4");
+  });
+  it("keeps what a person had dialed in when they open it again on Tune", async () => {
+    await memory();
+    press(/Back up/); press("Done");
+    fireEvent.click(within(screen.getByRole("group", { name: /[Ss]teps tighter/ })).getByRole("button", { name: "2" }));
+    await waitFor(() => expect(store()[0].typed.find((t) => t.what === "tCL")!.to).toBe("14"));
+    cleanup();
+    await tune(owner());
+    await screen.findByRole("heading", { name: "Under way" }, SLOW);
+    fireEvent.click(screen.getByRole("button", { name: /^Tighter timings/ }));
+    await waitFor(() => expect(wells().tCL).toBe("14"));
+    expect(store()[0].typed.find((t) => t.what === "tCL")!.to).toBe("14");
+  });
+  it("goes back by the way that was right when it was set, whatever Rig advises by now", async () => {
+    await memory();
+    press(/Set it/); press("I've set it"); press("It failed");
+    edit((r) => { r.advice.undo = ["The first way back."]; });
+    cleanup();
+    await memory();
+    expect(document.querySelector(".tu-run")!.textContent).toContain("The first way back.");
+  });
+  it("takes back Kept when the BIOS lost the profile, and offers it again", async () => {
+    await tuning("ram", new Known({ units: x3dExpoOff }));
+    await waitFor(() => expect(document.querySelector(".tu-stage h2")?.textContent).toMatch(/EXPO/));
+    press(/Set it/); press("I've set it"); press("It passed"); press("Keep it");
+    await waitFor(() => expect(store()).toEqual([]));
+    expect(document.querySelector(".tu-stage h2")!.textContent).toMatch(/EXPO/);
   });
   it("reads back what it can: the speed the memory runs at now", async () => {
     await memory();

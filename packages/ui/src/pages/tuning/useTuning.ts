@@ -1,7 +1,7 @@
 // Rig's tuning advice for the PC on screen, worked out once: a week of the background log takes a moment to go through, so
 // the answer is kept per PC and never worked out again because a reading came in.
 import { useEffect, useMemo, useState } from "react";
-import { isChange, keyOf, logOf, tuningOf, weekLogs, type AdviceInput, type PC, type PCEvent, type Recording, type RigClient, type SheetPart, type Tuning } from "@rig/core";
+import { isChange, keyOf, logOf, tuningOf, undone, weekLogs, type AdviceInput, type PC, type PCEvent, type Recording, type RigClient, type SheetPart, type Tuning } from "@rig/core";
 import { readValue, useHistory, useRead } from "../../reads";
 import { useActions, useAppSelector, useData } from "../../state";
 import { useTests } from "../test/useTests";
@@ -57,6 +57,9 @@ export function useTuning(): { tuning: Tuning; reading: boolean; events?: PCEven
     }, 0);
     return () => clearTimeout(t);
   }, [waits, ...now]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Kept, and Rig reads the old value again: it's something to try once more, not something that's in.
+  const runs = useRuns();
+  useEffect(() => { for (const r of runs.runs) if (mine && undone(r, mine.tuning.advice)) runs.drop(r.key); }, [mine, runs]);
   return { tuning: mine?.tuning ?? NOTHING, reading: !mine && !!pc.units, events, setPsu: set };
 }
 

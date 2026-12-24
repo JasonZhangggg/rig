@@ -1,7 +1,7 @@
 // The changes being tried, kept on this device per PC: most need a restart in the middle, and Rig has to know where the
 // person was when it opens again. Nothing here is uploaded.
 import { useMemo, useSyncExternalStore } from "react";
-import { cleanRuns, type TuneRun } from "@rig/core";
+import { cleanRuns, stillOn, type TuneRun } from "@rig/core";
 import { useAppSelector } from "../../state";
 
 const keyFor = (pcId: string) => `rig.tuning.${pcId}`;
@@ -37,10 +37,11 @@ export interface Runs {
   put: (run: TuneRun) => void;
   drop: (key: string) => void;
 }
-/** Every change being tried or kept on the PC on screen, the newest first. */
+/** Every change being tried or kept on the PC on screen, the newest first. One for a part that isn't in it any more is left out. */
 export function useRuns(): Runs {
   const pcId = useAppSelector((c) => c.pc.id, Object.is);
-  const runs = useSyncExternalStore(subscribe, () => read(pcId));
+  const units = useAppSelector((c) => c.pc.units, Object.is), all = useSyncExternalStore(subscribe, () => read(pcId));
+  const runs = useMemo(() => all.filter((r) => stillOn(r, units)), [all, units]);
   return useMemo(() => ({
     runs, of: (key) => runs.find((r) => r.key === key),
     put: (run) => write(pcId, [run, ...read(pcId).filter((r) => r.key !== run.key)]),

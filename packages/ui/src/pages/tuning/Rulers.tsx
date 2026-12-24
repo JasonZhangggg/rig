@@ -40,11 +40,11 @@ function Line({ a, open, onOpen, runs, events, setPsu }: { a: Advice; open: bool
   // Where a person moved it, while it's still a place on the scale: the log can come in and change what the scale holds.
   const [moved, setV] = useState<number>(), [from, setFrom] = useState<ToolAt>(), v = moved !== undefined && dial?.stops.includes(moved) ? moved : dial?.start ?? 0;
   if (a.state === "waiting" && a.id === "psu.room") return <div className="tu-line is-ask"><PsuAsk onWatts={setPsu} /></div>;
-  // Set and being tested: it stands where it was typed.
-  const typed = run && run.step !== "back" && run.step !== "set", says = tool && dial ? dialSays(tool, v) : null;
+  // Under way: it stands on the run's own values, which the setting under it moves.
+  const typed = run, says = tool && dial ? dialSays(tool, v) : null;
   return (
     <div className={`tu-line${open ? " is-open" : ""}`}>
-      <button type="button" className="tu-name" aria-expanded={open} aria-controls={id} onClick={() => { if (!open && tool && dial) setFrom(dialTo(tool, v)); onOpen(); }}>
+      <button type="button" className="tu-name" aria-expanded={open} aria-controls={id} onClick={() => { if (!open && !run && tool && dial) setFrom(dialTo(tool, v)); onOpen(); }}>
         <b>{a.title}</b>
         <span>{change ? arrows(change.gain) : a.state === "waiting" ? a.need : ""}</span>
         {change && change.risk !== "none" && <RiskMark risk={change.risk} />}
