@@ -72,7 +72,7 @@ const UNITS: Partial<Record<SensorType, string>> = { clock: "MHz", temperature: 
 /** A card's memory and the PC's are counted in MB, as GPU-Z does: a gigabyte hides what a game adds. A drive's data stays in GB. */
 const inMb = (type: SensorType, part?: string) => type === "data" && (part === "gpu" || part === "ram");
 export function figure(value: number, type: SensorType, part?: string): string {
-  const mb = inMb(type, part), d = mb ? 0 : DIGITS[type] ?? 0;
+  const mb = inMb(type, part), d = mb || (type === "factor" && Number.isInteger(value)) ? 0 : DIGITS[type] ?? 0;
   const n = mb ? value * 1024 : type === "throughput" ? value / 1e6 : type === "energy" ? value / 1000 : type === "timespan" ? value / 3600 : value;
   return n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 }

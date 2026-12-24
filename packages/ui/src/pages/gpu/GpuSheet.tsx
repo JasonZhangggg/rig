@@ -79,7 +79,7 @@ function Ids({ main }: { main: boolean }) {
   return (
     <SheetCard title="BIOS and IDs" of={["gpu.name", "gpu.model", "gpu.maker", "gpu.bios", "gpu.uefi", "gpu.ids"]}
       words={{ "gpu.name": { name: "Name in Windows" }, "gpu.maker": { name: "Sold by" }, "gpu.uefi": { name: "UEFI in the VBIOS" } }}
-      after={main && pc.kind === "tower" && card && card.shape.source !== "detected" && <CardModel model={card.shape.model} source={card.shape.source} likely={card.shape.likely} />} />
+      after={main && pc.kind === "tower" && card && (card.shape.source !== "detected" || card.shape.likely) && <CardModel model={card.shape.model} source={card.shape.source} likely={card.shape.likely} />} />
   );
 }
 

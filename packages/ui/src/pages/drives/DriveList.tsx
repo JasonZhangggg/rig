@@ -71,7 +71,7 @@ function DriveButton({ id, d, now, state, optane, on, onPick }: { id: string; d:
   // The figure people look for is how much of its life is left. What needs a look, or is at work, has a line to itself.
   const said = state.tone || state.text !== d.health.text;
   return (
-    <button type="button" className="dvl-drive" data-unit={d.disk ?? undefined} aria-pressed={on} aria-labelledby={`${id}-n`} aria-describedby={`${id}-s ${id}-f`} onClick={onPick}>
+    <button type="button" className="dvl-drive" data-unit={d.disk ?? undefined} data-fact={on ? "ssd.health" : undefined} aria-pressed={on} aria-labelledby={`${id}-n`} aria-describedby={`${id}-s ${id}-f`} onClick={onPick}>
       <span className="dvl-name" id={`${id}-n`}>{letters && <b>{letters}</b>} {d.model}</span>
       {d.lifeLeft != null ? <span className="dvl-life num">{d.lifeLeft}% life</span> : !said && <StateWord id={`${id}-s`} s={state} />}
       {lettered && <span className={`dvl-bar${full ? " is-full" : ""}`} aria-hidden="true"><i style={{ transform: `translateX(${Math.min(100, Math.max(1, (usedOf(d) / total) * 100)) - 100}%)` }} /></span>}

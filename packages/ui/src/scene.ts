@@ -1264,7 +1264,8 @@ export function createScene(
     // Face on is the board's alone: parts that stand on it, like the memory, would be seen by their edge from there.
     side = board ? dir.clone() : null;
     if (board) dir = faceOn(_box, dir);
-    const solo = alone && !board ? soloFrame(_sphere, dir) : null;
+    // In the head's small picture there's no close-up to match, so the board is framed like any other part.
+    const solo = alone && (!board || stageH < 200) ? soloFrame(_sphere, dir) : null;
     const dist = solo ? solo.dist : alone ? soloDistance(_sphere.radius, camera.fov, camera.aspect, 0.88)
       : Math.min(Math.max(_sphere.radius, 0.45) / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2) * 1.6, camera.position.distanceTo(controls.target));
     controls.minDistance = alone ? Math.min(1, dist * 0.5) : 4;
