@@ -19,6 +19,7 @@ import { parseSettingsRead, settingsPartRead, settingsReadScripts, type Settings
 import { emptySteady, loadLately, READING_GAP_MS, stepSteady, type Steady } from "./steady";
 import { believable } from "./sensors";
 import { TraceKeeper } from "./sensorTrace";
+import { CardVoltKeeper, cleanCardVolts } from "./cardVolts";
 import { boardTemp, coolestPart, unplugged } from "./boardTemp";
 import { coolerDevice } from "./coolerGuess";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
@@ -236,6 +237,8 @@ const QUIET_PARTS_MS = 30 * 60_000;
 const PAUSED_MS = 15_000;
 /** The parts are read again when Rig's window comes to the front and they're older than this, or this long after a read that failed. */
 const PARTS_FRESH_MS = 60_000;
+/** The cards' voltage table is written down this often while one is at work. */
+const VOLTS_SAVE_MS = 5 * 60_000;
 /** On battery, the busiest apps are read for the history this often. */
 const APPS_EVERY_MS = 2 * 60_000;
 
@@ -263,6 +266,9 @@ export class LocalClient implements RigClient {
   private recent: HistoryPoint[] = [];
   private snap: Snapshot | null = null;
   private trace = new TraceKeeper();
+  /** What the graphics cards run at under load, by voltage. On this PC only: nothing uploads it. */
+  private volts = new CardVoltKeeper();
+  private voltsSaved = 0;
   /** The helper's mark for the graphics drivers the parts were last read with (Snapshot.graphics). */
   private graphics?: string;
   /** Every part's facts for its sheet, and when they were read. Kept in the store, so the next start shows them at once. */
@@ -489,6 +495,7 @@ export class LocalClient implements RigClient {
         this.explained = cleanExplained(await this.store.get("stopsExplained"));
         this.cardLimit = await this.store.get<typeof this.cardLimit>("cardPowerLimit") ?? null;
         await this.followLimit();
+        this.volts = new CardVoltKeeper(cleanCardVolts(await this.store.get("cardVolts")));
         this.recent = await this.store.history(this.o.now() - USUAL.baselineFrom * 864e5);
         this.fromLog = (await this.store.get<HistoryPoint[]>("historyFromLog")) ?? [];
         this.syncedTo = await this.store.get<number>("syncedTo") ?? await this.fromUnsynced();
@@ -778,6 +785,7 @@ export class LocalClient implements RigClient {
       this.snap = this.believed(await this.link.snapshot());
       this.snapAt = this.o.now();
       this.trace.add(this.snap);
+      await this.keepVolts(now);
       this.saidPaused = false;
       await this.followGraphics();
       if (this.lastError) this.o.log("info", "sensors: reading again");
@@ -805,6 +813,13 @@ export class LocalClient implements RigClient {
     }
     this.emit();
     this.schedule();
+  }
+
+  /** Adds the reading to the cards' voltage table, and writes it down every few minutes of work. */
+  private async keepVolts(now: number) {
+    if (!this.volts.add(this.snap!) || Math.abs(now - this.voltsSaved) < VOLTS_SAVE_MS) return;
+    this.voltsSaved = now;
+    await this.store.set("cardVolts", this.volts.cards).catch(() => {});
   }
 
   /** A graphics driver put in or updated while Rig is open: the parts are read again right then, not at their next turn. */
@@ -1057,6 +1072,7 @@ export class LocalClient implements RigClient {
   }
 
   traces(id: string) { return id === this.id ? this.trace : null; }
+  cardVolts(id: string) { return id === this.id ? this.volts.cards : null; }
 
   async rename(id: string, patch: Identity) {
     if (!(await this.isLocal(id))) return this.cloud?.rename(id, patch);

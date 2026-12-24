@@ -4,7 +4,7 @@
 // every price in the demo says so. A real PC shows a price only where a real shop gave one. Photos come only from that feed.
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent } from "react";
-import { categoryState, drawWith, fixSteps, fitOf, gainOf, isTheirs, makersIn, matchesQuery, photoOf, priceOf, realPrices, psuFor, shopCategories, supplyWatts, withManual, withNamedParts, wantsM2Slot, type Fit, type HardwareFacts, type NamedPart, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
+import { categoryState, drawWith, fixSteps, fitOf, gainOf, isTheirs, makersIn, matchesQuery, photoOf, priceOf, realPrices, psuFor, shopCategories, supplyWatts, withManual, withNamedParts, withReadLimits, wantsM2Slot, type Fit, type HardwareFacts, type NamedPart, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
 import { ReadFailed, readValue, useRead, type Read } from "../../reads";
 import { useActions, useAppSelector, useStillPC, useUI } from "../../state";
 import { partIcon, partOfShopCat } from "../shared";
@@ -139,7 +139,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades 
   const manual = useManualFacts();
   // The cooler and power supply named in Your parts count as what the PC has.
   // The shop is read by Windows' name for the PC. Every line here says the name the person gave it, as the rest of Rig does.
-  const facts = useMemo(() => shop && { ...withNamedParts(withManual(shop.facts, manual), pc, shop.items), name: pc.name }, [shop, manual, pc]);
+  const facts = useMemo(() => shop && { ...withNamedParts(withReadLimits(withManual(shop.facts, manual), pc.units), pc, shop.items), name: pc.name }, [shop, manual, pc]);
   const store = usePrefs(pc.id);
   const { prefs } = store;
   const [q, setQ] = useKept("shop.search", "");

@@ -50,6 +50,7 @@ import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
 import type { StopReason } from "./oneEach";
 import type { Plan } from "./plan";
+import type { CardVolts } from "./cardVolts";
 import type { SensorTraces } from "./sensorTrace";
 import type { PcReadResult } from "./reads";
 
@@ -264,6 +265,8 @@ export interface RigClient {
    * every time, so a page can subscribe to it. Null for another PC. Missing on the website, which gets no live readings.
    */
   traces?(machineId: string): SensorTraces | null;
+  /** Desktop only: what this PC's graphics cards run at under load, by voltage, for undervolting advice. Kept on the PC, so null for another one. */
+  cardVolts?(machineId: string): readonly CardVolts[] | null;
   /** Name, color, the date of the last dust clean, and the models picked for parts Windows can't name. */
   rename(machineId: string, patch: Identity): Promise<void>;
 
