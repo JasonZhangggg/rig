@@ -12,12 +12,12 @@
 .gc .o2.t { fill: var(--obj-3); } .gc .o2.f { fill: var(--obj-2); } .gc .o2.s { fill: var(--obj-1); }
 .gc .o3.t { fill: var(--obj-4); } .gc .o3.f { fill: var(--obj-3); } .gc .o3.s { fill: var(--obj-2); }
 .gc .o4.t { fill: var(--obj-5); } .gc .o4.f { fill: color-mix(in srgb, var(--obj-5) 60%, var(--obj-2)); } .gc .o4.s { fill: color-mix(in srgb, var(--obj-5) 40%, var(--obj-2)); }
-.gc .die.t { fill: #3C4654; }
+.gc .die.t { fill: var(--obj-die); }
 .gc-lit { fill: var(--obj-hi); pointer-events: none; }
 .gc-gold { fill: var(--gold); } .gc-pins { fill: var(--obj-0); }
 .gc-edge, .gc-trace, .gc-fins { fill: none; vector-effect: non-scaling-stroke; }
 .gc-edge { stroke: var(--obj-line); }
-.gc-trace { stroke: rgba(255, 255, 255, .13); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.gc-trace { stroke: var(--obj-trace); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .gc-fins { stroke: var(--obj-3); }
 .gc-well { fill: var(--obj-0); }
 .gc-fan { position: absolute; width: 0; height: 0; pointer-events: none; }
@@ -29,11 +29,11 @@
 
 /* The picked part is outlined at once, the one under the pointer more faintly. */
 .gc-sel { fill: none; stroke: var(--obj-hi); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0; pointer-events: none; }
-.gc.over-chip .gc-sel.is-chip, .gc.over-memory .gc-sel.is-memory, .gc.over-power .gc-sel.is-power, .gc.over-cooling .gc-sel.is-cooling, .gc.over-slot .gc-sel.is-slot, .gc.over-driver .gc-sel.is-driver { opacity: .55; }
-.gc.on-chip .gc-sel.is-chip, .gc.on-memory .gc-sel.is-memory, .gc.on-power .gc-sel.is-power, .gc.on-cooling .gc-sel.is-cooling, .gc.on-slot .gc-sel.is-slot, .gc.on-driver .gc-sel.is-driver { opacity: 1; }
+.gc[data-over="chip"] .gc-sel.is-chip, .gc[data-over="memory"] .gc-sel.is-memory, .gc[data-over="power"] .gc-sel.is-power, .gc[data-over="cooling"] .gc-sel.is-cooling, .gc[data-over="slot"] .gc-sel.is-slot, .gc[data-over="driver"] .gc-sel.is-driver { opacity: .55; }
+.gc[data-on="chip"] .gc-sel.is-chip, .gc[data-on="memory"] .gc-sel.is-memory, .gc[data-on="power"] .gc-sel.is-power, .gc[data-on="cooling"] .gc-sel.is-cooling, .gc[data-on="slot"] .gc-sel.is-slot, .gc[data-on="driver"] .gc-sel.is-driver { opacity: 1; }
 .gc-leads path { fill: none; stroke: var(--text-3); vector-effect: non-scaling-stroke; opacity: .55; }
 .gc-leads circle { fill: var(--ground); stroke: var(--text-3); stroke-width: 1.5; }
-.gc.on-chip .gc-leads .is-chip, .gc.on-memory .gc-leads .is-memory, .gc.on-power .gc-leads .is-power, .gc.on-cooling .gc-leads .is-cooling, .gc.on-slot .gc-leads .is-slot, .gc.on-driver .gc-leads .is-driver { --text-3: var(--hi); }
+.gc[data-on="chip"] .gc-leads .is-chip, .gc[data-on="memory"] .gc-leads .is-memory, .gc[data-on="power"] .gc-leads .is-power, .gc[data-on="cooling"] .gc-leads .is-cooling, .gc[data-on="slot"] .gc-leads .is-slot, .gc[data-on="driver"] .gc-leads .is-driver { --text-3: var(--hi); }
 
 /* What's said beside each part. Each is a button: the same pick as pressing the part. Their places are shares of the
    drawing, so they keep to their lines at any width. */
@@ -56,7 +56,7 @@
 .gc-hold.is-look { background: var(--look); color: var(--on-look); }
 .gc.is-still .gc-co :is(b, em i) { color: var(--text-3); }
 @media (hover: hover) and (pointer: fine) {
-  .gc-co:hover, .gc.over-chip .gc-co.is-chip, .gc.over-memory .gc-co.is-memory, .gc.over-power .gc-co.is-power, .gc.over-cooling .gc-co.is-cooling, .gc.over-slot .gc-co.is-slot, .gc.over-driver .gc-co.is-driver { background: var(--hover); }
+  .gc-co:hover, .gc[data-over="chip"] .gc-co.is-chip, .gc[data-over="memory"] .gc-co.is-memory, .gc[data-over="power"] .gc-co.is-power, .gc[data-over="cooling"] .gc-co.is-cooling, .gc[data-over="slot"] .gc-co.is-slot, .gc[data-over="driver"] .gc-co.is-driver { background: var(--hover); }
 }
 /* A chip with no card round it is smaller, and so is its room. */
 .gc[data-kind="chip"] .gc-draw { aspect-ratio: 970 / 380; } .gc[data-kind="chip"] .gc-in { inset: -8% 0 auto; aspect-ratio: 970 / 446; }

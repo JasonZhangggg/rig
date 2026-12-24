@@ -30,7 +30,6 @@ export function OpenCard({ shape, now, callouts, place, still }: {
   const tip = useTip();
   const has = useMemo(() => new Set(callouts.map((c) => c.id)), [callouts]);
   const at = (e: PointerEvent) => (e.target instanceof Element ? (e.target.closest<HTMLElement>("[data-at]")?.dataset.at as PlaceId | undefined) : undefined) ?? null;
-  const cls = `${place.at !== "all" && has.has(place.at as PlaceId) ? ` on-${place.at}` : ""}${over ? ` over-${over}` : ""}`;
   const point = (e: PointerEvent) => {
     if (e.pointerType === "touch") return;
     const id = at(e);
@@ -39,7 +38,7 @@ export function OpenCard({ shape, now, callouts, place, still }: {
     if (part && id) { if (id !== over) tip.show(part, TIPS[id]); } else tip.hide();
   };
   return (
-    <div ref={box} className={`gc${still ? " is-still" : ""}${cls}`} data-kind={shape.kind} onPointerOver={point} onPointerLeave={() => { setOver(null); tip.hide(); }}
+    <div ref={box} className={`gc${still ? " is-still" : ""}`} data-kind={shape.kind} data-on={place.at} data-over={over ?? undefined} onPointerOver={point} onPointerLeave={() => { setOver(null); tip.hide(); }}
       onClick={(e) => { const id = at(e as unknown as PointerEvent); if (id && has.has(id)) place.pick(id); }}>
       <div className="gc-draw" aria-hidden="true">
         <div className="gc-in">
