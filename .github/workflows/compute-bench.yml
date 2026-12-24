@@ -1,0 +1,30 @@
+name: Compute bench
+on: { push: { branches: [claude/compute-bench] } }
+permissions: { contents: read }
+concurrency: { group: compute-bench, cancel-in-progress: false }
+jobs:
+  prof:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: ui-1, dir: packages/ui, args: "--shard=1/3" }
+          - { n: ui-2, dir: packages/ui, args: "--shard=2/3" }
+          - { n: ui-3, dir: packages/ui, args: "--shard=3/3" }
+          - { n: core, dir: packages/core, args: "" }
+          - { n: ai, dir: packages/ai, args: "" }
+          - { n: server, dir: apps/server, args: "" }
+    name: ${{ matrix.n }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/node
+      - name: Bench
+        working-directory: ${{ matrix.dir }}
+        run: |
+          nproc; free -g | head -2
+          B=$GITHUB_WORKSPACE/bench
+          $B/run.sh "${{ matrix.n }} plain" pnpm exec vitest run ${{ matrix.args }}
+          sed 's/setupFiles: \["/setupFiles: ["..\/..\/bench\/prof-setup.ts", "/; s/environment: "node"/environment: "node", setupFiles: ["..\/..\/bench\/prof-setup.ts"]/; s/testTimeout: 30_000/testTimeout: 30_000, setupFiles: ["..\/..\/bench\/prof-setup.ts"]/' -i vitest.config.ts
+          $B/run.sh "${{ matrix.n }} profiled" pnpm exec vitest run ${{ matrix.args }}
+          node $B/agg.mjs
