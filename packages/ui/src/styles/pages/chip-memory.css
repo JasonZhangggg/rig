@@ -25,9 +25,9 @@
 .die-cluster > ul { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
 .die-cluster .die-core { padding: 5px 6px 6px; border-radius: 4px; }
 .die-cluster .die-core b { font-size: 14px; line-height: 16px; }
-.die-cache { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 5px 10px; border-radius: 6px; background: color-mix(in srgb, var(--text) 8%, transparent); font-size: 12px; line-height: 18px; }
+.die-cache { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 5px 10px; border-radius: 6px; background: color-mix(in srgb, var(--text) 6%, transparent); font-size: 12px; line-height: 18px; }
 .die-cache b { color: var(--text-2); font-weight: 500; white-space: nowrap; }
-.die-cache span { color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; }
+.die-cache span { color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
 /* A Core Ultra's own pair for light work, outside the shared L3: said beside them, not under. */
 .die-well.is-apart { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
 .is-apart .die-clusters { grid-template-columns: minmax(0, 1fr); }
