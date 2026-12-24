@@ -86,18 +86,21 @@ export function sensorRows(part: SheetPart, name: string, readings: readonly Rea
 const driveOf = (id: string) => /^\/[a-z]+\/(\d+)\//i.exec(id)?.[1];
 
 /** One unit's readings: a chip's or a drive's own, named without the drive's name in front. Every other part has them together. */
-export function unitReadings(pc: Pick<PC, "readings" | "otherReadings">, unit: Pick<UnitFacts, "part" | "id" | "name">): Reading[] {
+export function unitReadings(pc: Pick<PC, "readings" | "otherReadings" | "units">, unit: Pick<UnitFacts, "part" | "id" | "name">): Reading[] {
   const all = pc.readings ?? [];
   if (unit.part === "gpu") return [...all, ...(pc.otherReadings ?? [])].filter((r) => r.part === "gpu" && (!r.unit || sameChip(r.unit, unit.name)));
   if (unit.part === "motherboard") return all.filter((r) => r.part === "motherboard" || r.part === "board");
   const mine = all.filter((r) => r.part === unit.part);
   if (unit.part !== "ssd") return mine;
-  const several = new Set(mine.map((r) => driveOf(r.id))).size > 1;
-  return mine.filter((r) => !several || driveOf(r.id) === unit.id).map((r) => (r.unit && r.name.startsWith(`${r.unit} `) ? { ...r, name: r.name.slice(r.unit.length + 1) } : r));
+  // One drive's sensors in a PC with several stay that drive's: never its heat as another's. Where their number is no
+  // drive's of this PC, they're the one Windows starts from.
+  const at = new Set(mine.map((r) => driveOf(r.id))), drives = (pc.units ?? []).filter((u) => u.part === "ssd");
+  const whole = at.size < 2 && (drives.length < 2 || (!!drives.find((u) => u.id === unit.id)?.main && !drives.some((u) => at.has(u.id))));
+  return mine.filter((r) => whole || driveOf(r.id) === unit.id).map((r) => (r.unit && r.name.startsWith(`${r.unit} `) ? { ...r, name: r.name.slice(r.unit.length + 1) } : r));
 }
 
 /** One unit's sensor rows, for its page. A laptop's card that Windows has switched off says so on every row. */
-export function unitSensorRows(pc: Pick<PC, "readings" | "otherReadings" | "parts">, unit: Pick<UnitFacts, "part" | "id" | "name" | "main">): SensorRow[] {
+export function unitSensorRows(pc: Pick<PC, "readings" | "otherReadings" | "parts" | "units">, unit: Pick<UnitFacts, "part" | "id" | "name" | "main">): SensorRow[] {
   const card = pc.parts?.gpu;
   const asleep = unit.part === "gpu" && !!card?.asleep && sameChip(card.name, unit.name);
   return sensorRows(unit.part, unit.name, unitReadings(pc, unit), { asleep });

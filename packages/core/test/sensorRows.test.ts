@@ -143,3 +143,11 @@ describe("the demo PCs", () => {
     expect(comet.units!.filter((u) => u.part === "gpu").every((u) => unitReadings(comet, u).length > 0)).toBe(true);
   });
 });
+
+it("keeps one drive's sensors that drive's in a PC with several, by Windows' number or the drive Windows starts from", () => {
+  const r = (id: string) => ({ id, part: "ssd", type: "temperature" as const, name: "Temperature", value: 40, min: 40, max: 40 });
+  const units = [{ part: "ssd" as const, id: "0", name: "A", facts: {} }, { part: "ssd" as const, id: "2", name: "B", main: true, facts: {} }];
+  const has = (id: string) => units.map((u) => unitReadings({ readings: [r(id)], units }, u).length);
+  expect(has("/ssd/0/temperature/0")).toEqual([1, 0]);
+  expect(has("/nvme/7/temperature/0")).toEqual([0, 1]);
+});

@@ -24,8 +24,8 @@ const UNKNOWN = "The maker doesn't say what this is.";
 const num = (v: unknown) => (typeof v === "number" ? v : undefined);
 const percent = (v: unknown) => (typeof v === "string" ? parseInt(v, 10) : NaN);
 
-/** The table, or why there is none. */
-export function healthRecord(u: UnitFacts): HealthRecord | { say: string } {
+/** The table, or why there is none. It's read twice a day: `heat` is the drive's temperature now, in °C, where a sensor has it. */
+export function healthRecord(u: UnitFacts, heat?: number): HealthRecord | { say: string } {
   const t = u.facts["ssd.table"];
   if (!isTable(t)) return { say: isNoValue(t) && t.say ? t.say : "This drive gives no health table" };
   const at = (name: string) => t.cols.indexOf(name);
@@ -46,7 +46,7 @@ export function healthRecord(u: UnitFacts): HealthRecord | { say: string } {
     return {
       kind: "nvme",
       rows: t.rows.map((r) => {
-        const id = parseInt(String(r[0]), 16), v = r[2], n = num(v), m = nvmeMeanings[id];
+        const id = parseInt(String(r[0]), 16), v = id === 0x02 && heat !== undefined ? `${Math.round(heat)}°C` : r[2], n = num(v), m = nvmeMeanings[id];
         // The log counts data in units of 1,000 blocks of 512 bytes.
         const data = id === 0x06 || id === 0x07, mark = tone(id, v);
         const says = id === 0x02 && warnAt ? `Too warm at ${warnAt}°C${critAt ? `, critical at ${critAt}°C` : ""}.`
@@ -72,7 +72,7 @@ export function healthRecord(u: UnitFacts): HealthRecord | { say: string } {
       const lim = num(limit), past = (x: unknown) => !!lim && num(x) !== undefined && (x as number) <= lim;
       return {
         id: String(hex), name: m?.name ?? (own ? "Known only to the maker" : String(name)),
-        value: f?.used ? `${f.n}% used` : f ? factWords(f.n, f.bytes ? "bytes" : "count") : String(value ?? "Not given"),
+        value: (m?.name ?? name) === "Temperature" && heat !== undefined ? `${Math.round(heat)}°C` : f?.used ? `${f.n}% used` : f ? factWords(f.n, f.bytes ? "bytes" : "count") : String(value ?? "Not given"),
         ...raw([hex, name, now, worst, limit, value, ...more]),
         ...(num(now) !== undefined ? { now: num(now) } : {}), ...(num(worst) !== undefined ? { worst: num(worst) } : {}), ...(lim !== undefined ? { limit: lim } : {}),
         says: (f?.hours ? days(f.n) : undefined) ?? m?.says ?? (own ? UNKNOWN : "This maker may count something else here."),

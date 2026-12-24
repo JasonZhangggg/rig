@@ -51,6 +51,13 @@ describe("Storage's Sensors", () => {
   });
 });
 
+describe("a PC where Rig reads one drive's sensors of two", () => {
+  it("never gives that drive's heat and hours to the other", async () => {
+    const body = await open("pc/ssd", "Sensors");
+    expect([...body.querySelectorAll("tr.g")].map((x) => x.textContent)).toEqual([expect.stringMatching(/^C: .*990 PRO/)]);
+  });
+});
+
 describe("while the helper's first read runs", () => {
   const first = ({ units: _none, ...pc }: PC): PC => ({ ...pc, unitsReading: true });
   it("keeps the deep groups as lines, not a page of their hundred empty rows", async () => {

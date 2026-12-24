@@ -51,7 +51,7 @@ export function PartSheet({ id, part, what, unit, units, children, readings, noL
   const several = all.length > 1;
   const facts = useMemo(() => all.flatMap((s) => entriesOf(s.sheet, several ? s.sheet.name : undefined)), [all, several]);
   const entries = useMemo(() => [...facts, ...(several && unit.part === "ssd"
-    ? units.flatMap((u) => sensorEntries(sensorRows("ssd", u.name, unitReadings({ readings: live as Reading[] }, u)), u.name))
+    ? units.flatMap((u) => sensorEntries(sensorRows("ssd", u.name, unitReadings({ readings: live as Reading[], units: [...units] }, u)), u.name))
     : sensorEntries(sensorRows(unit.part, unit.name, live)))], [facts, live, unit, units, several]);
 
   const values = entries.filter((e) => !e.none).length;
