@@ -1,4 +1,4 @@
-// Every part's page is built the same way: what it is and its one verdict, three figures, then tabs near the top. The
+// Every part's page is built the same way: what it is and its one line, then the tabs, then its readings and facts. The
 // 3D view is only there where it shows something words can't, and the wheel over it scrolls the page.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRef } from "react";
@@ -169,11 +169,8 @@ describe("The processor", () => {
   it("says its room in one line and reads temperature, load and fan once each", async () => {
     await openPart(/^Processor and cooler/);
     expect(screen.getByText(/^\d+° to spare (at its hottest|now)$/)).toBeTruthy();
-    // The temperature, load and speed in one sentence, with no block of facts beside it. Atlas's board numbers its fans
-    // ("Fan #1"), and a number doesn't say which is the processor's, so the sentence gives it no fan.
-    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now, .+ at \d+% load, running at [\d.]+ GHz\./);
-    expect(document.querySelector(".part-lede .lede")!.textContent).not.toMatch(/its fan/);
-    expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
+    // Atlas's board numbers its fans ("Fan #1"), and a number doesn't say which is the processor's, so it's given none.
+    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Temperature\d+°CLoad\d+%Clock[\d.]+GHz$/);
     expect(screen.queryAllByText(/ rpm$/)).toHaveLength(0);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Manual"]);
     // It opens on its cores as they sit, with its facts in cards after them and no 3D view to look past.
@@ -185,7 +182,6 @@ describe("The processor", () => {
 describe("The motherboard", () => {
   it("says its temperature once, beside the BIOS it runs under its name, so the slots come up sooner", async () => {
     await openPart(/^Motherboard/);
-    expect(document.querySelector(".part-lede")).toBeNull();
     expect(screen.getByText(/^BIOS .+, \d+°C$/)).toBeTruthy();
     expect(screen.queryByText("Highest today")).toBeNull();
   });
@@ -204,14 +200,12 @@ describe("Fans", () => {
 });
 
 describe("Memory", () => {
-  // It read "52.4 GB of 32 GB in use" (Windows' virtual memory, not the PC's own), beside a white box with its speed.
-  it("says how much of its memory is in use in one sentence, with no block of facts beside it", async () => {
+  // It read "52.4 GB of 32 GB in use" (Windows' virtual memory, not the PC's own).
+  it("says how much of its memory is in use, as a figure", async () => {
     await openPart(/^Memory/);
-    const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l).toBeTruthy(); return l!; });
-    const [, used, total, pct] = /^([\d.]+) GB of (\d+) GB in use, about (\d+)%\.$/.exec(lede.textContent!)!;
+    const figs = await waitFor(() => { const l = document.querySelector(".lv-figs"); expect(l).toBeTruthy(); return l!; });
+    const [, used, total] = /^In use([\d.]+)GBof (\d+) GB/.exec(figs.textContent!)!;
     expect(Number(used)).toBeLessThanOrEqual(Number(total));
-    expect(Math.abs((Number(used) / Number(total)) * 100 - Number(pct))).toBeLessThan(2);
-    expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
     // Its speed stays in its timings, under the slots it fills.
     expect(screen.getByRole("row", { name: /^Speed, MT\/s 6000/ })).toBeTruthy();
   });
@@ -227,16 +221,14 @@ describe("Memory", () => {
       });
     }
   }
-  const bar = () => document.querySelector<HTMLElement>(".part-lede .mem-bar");
+  const bar = () => document.querySelector<HTMLElement>(".lv-figs .mem-bar");
 
-  it("draws what's in use as a bar along all of it, read as used over total", async () => {
+  it("draws what's in use as a bar along all of it", async () => {
     await openPart(/^Memory/, new Mem([["Total", "32 GB"], ["In use", "10.3 GB"]]));
     await waitFor(() => expect(bar()).toBeTruthy());
-    expect(bar()!.textContent).toBe("10.3 / 32 GB");
-    expect(bar()!.querySelector("b")!.textContent).toBe("10.3");
     // The fill shows 32% of the track: the whole track, slid left by the 68% that's free.
     expect(100 + parseFloat(/translateX\((-?[\d.]+)%\)/.exec(bar()!.querySelector<HTMLElement>(".mem-bar-track > i")!.style.transform)![1])).toBeCloseTo(32.2, 0);
-    // The sentence above says the same numbers, so a screen reader hears them there, once.
+    // The figure over it says the same, so a screen reader hears it there, once.
     expect(bar()!.getAttribute("aria-hidden")).toBe("true");
     expect(bar()!.classList.contains("is-look")).toBe(false);
   });
@@ -244,7 +236,6 @@ describe("Memory", () => {
   it("turns the bar amber only while memory has been nearly full", async () => {
     await openPart(/^Memory/, new Mem([["Total", "32 GB"], ["In use", "30.1 GB"]], true));
     await waitFor(() => expect(bar()).toBeTruthy());
-    expect(bar()!.textContent).toBe("30.1 / 32 GB");
     expect(bar()!.classList.contains("is-look")).toBe(true);
   });
 
@@ -314,15 +305,6 @@ describe("A part's page", () => {
     // The clock now stands against the one it boosts to, never alone as if it were the card's.
     expect(within(specs).queryByText("Clock")).toBeNull();
     expect(within(specs).getByRole("columnheader", { name: "Boost" })).toBeTruthy();
-  });
-
-  it("keeps the small heat line over the tabs, Sensors included, so they don't move", async () => {
-    await openPart(/^Graphics card/);
-    const lede = document.querySelector<HTMLElement>(".part-lede")!;
-    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
-    expect(within(lede).getByRole("img").getAttribute("aria-label")).toMatch(/limit/);
-    fireEvent.click(screen.getByRole("tab", { name: "Manual" }));
-    expect(within(lede).getByRole("img").getAttribute("aria-label")).toMatch(/limit/);
   });
 
   it("starts another part on its own first tab when the address moves to it", async () => {
