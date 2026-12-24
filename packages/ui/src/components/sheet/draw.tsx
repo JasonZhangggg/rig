@@ -63,12 +63,12 @@ export function MiniTable({ label, cols, rows }: { label: string; cols: MiniCol[
   );
 }
 
-export interface HasItem { key: string; has: boolean; text: ReactNode; note?: ReactNode; fact?: string }
+export interface HasItem { key: string; has: boolean; text: ReactNode; note?: ReactNode; fact?: string; /** What it is, or why it's missing, under the pointer. */ why?: string }
 /** What a part can do: a tick for each it does, a dash for each it doesn't. */
 export function HasList({ items, label }: { items: HasItem[]; label: string }) {
   return (
     <ul className="ps-has" aria-label={label}>
-      {items.map((i) => <li key={i.key} className={i.has ? undefined : "no"} data-fact={i.fact}>{i.has ? <Tick /> : <Dash />}<span>{!i.has && <span className="sr-only">No </span>}{i.text}{i.note != null && <> <small>{i.note}</small></>}</span></li>)}
+      {items.map((i) => <li key={i.key} className={i.has ? undefined : "no"} data-fact={i.fact} title={i.why}>{i.has ? <Tick /> : <Dash />}<span>{!i.has && <span className="sr-only">No </span>}{i.text}{i.note != null && <> <small>{i.note}</small></>}</span></li>)}
     </ul>
   );
 }

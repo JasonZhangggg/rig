@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { factOf, fieldsOf, rebarAdvice, sheetOf, type FactValue, type NoValue, type UnitFacts } from "../src";
 import { gpuUnits } from "../src/demo/units/gpu";
+import { gpuApiFacts } from "../src/demo/units/gpuApis";
 import { fixtures } from "../src/demo";
 import { rtx3070, rtx4060Laptop, rx6700xt, uhd630 } from "./fixtures/units/gpu";
 
@@ -70,8 +71,9 @@ describe("the demo PCs' graphics", () => {
     const units = gpuUnits(pc);
     expect(units.map((u) => u.name)).toEqual(fixtures[pc].inv.gpus.map((g) => g.name));
     expect(units.filter((u) => u.main)).toHaveLength(1);
-    const asked = fieldsOf("gpu").groups.flatMap((g) => g.fields).filter((f) => f.from.includes("pc") && !f.id.startsWith("gpu.api."));
-    for (const u of units) expect(asked.filter((f) => u.facts[f.id] === undefined).map((f) => f.id)).toEqual([]);
+    const asked = fieldsOf("gpu").groups.flatMap((g) => g.fields).filter((f) => f.from.includes("pc"));
+    const can = gpuApiFacts(pc);
+    for (const u of units) expect(asked.filter((f) => u.facts[f.id] === undefined && can[u.name]?.[f.id] === undefined).map((f) => f.id)).toEqual([]);
   });
   it("gives the desktop's card its published figures", () => {
     expect(page(gpuUnits("atlas")[0])).toMatchObject({ code: "AD104", rops: "80", "memory.type": "GDDR6X", "memory.bandwidth": "504 GB/s", "rebar.on": "On", computeUnits: "56", "bus.interface": "PCIe 4.0 x16" });

@@ -16,13 +16,13 @@ const first = (u: UnitFacts) => sheetOf(u).groups[0].rows.map((r) => [r.label, r
 describe("the processor's sheet", () => {
   it("opens on what CPU-Z's first tab shows, for an i7-9700", () => {
     expect(first(i79700)).toEqual([
-      ["Name", "Intel Core i7-9700"], ["Code name", "Coffee Lake-S Refresh"], ["Socket", "LGA 1151"], ["Technology", "Intel 14 nm++"], ["Cores", "8"], ["Threads", "8"], ["Kinds of core", "All the same"],
+      ["Code name", "Coffee Lake-S Refresh"], ["Socket", "LGA 1151"], ["Technology", "Intel 14 nm++"], ["Cores", "8"], ["Threads", "8"], ["Kinds of core", "All the same"],
       ["Hyper-Threading (SMT)", "This model doesn't have it"], ["Max TDP", "65 W"], ["Maximum turbo power", "(No published figure)"], ["Released", "Q2 2019"], ["Memory it's made for", "DDR4-2666"], ["PCI Express", "PCIe 3.0, 16 lanes"],
     ]);
   });
   it("gives its clocks, limits, caches and exact identity", () => {
     expect(seen(i79700)).toMatchObject({
-      baseMhz: "3,000 MHz", boostMhz: "4,700 MHz", busMhz: "100 MHz", multiplier: "8x to 47x", pl1: "65 W", pl2: "130 W", tau: "28 s", tjmax: "100°C", l3: "12 MB, 12-way, 64-byte line",
+      baseMhz: "3,000 MHz", boostMhz: "4,700 MHz", busMhz: "100 MHz", multiplier: "8x to 47x", pl1: "65 W", pl2: "130 W", tau: "28 s", tjmax: "100°C",
       revision: "R0", microcode: "0xFC", microcodeNewest: "0x104", signature: "000906ED", bus: "DMI", ppt: "(Only on AMD processors)", vminFix: "(Not needed: only some 13th and 14th Gen desktop processors)",
     });
   });

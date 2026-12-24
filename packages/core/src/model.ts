@@ -275,6 +275,8 @@ export interface PC {
   alerts?: Alert[];
   /** Every sensor the parts report, as they read at seenAt. */
   readings?: Reading[];
+  /** The sensors of the other graphics chip, like the one built into the processor, each with its `unit`. Kept out of `readings`, so they never count as the card's. */
+  otherReadings?: Reading[];
   /** The shape of each part for the 3D view, from build.ts. Missing: a typical tower. */
   build?: BuildShape;
   /** What the sensors show of a desktop's processor cooler (build.ts coolerSeen). Missing: nothing reports it, as on most PCs. */
@@ -347,7 +349,7 @@ export interface BoardFacts {
 }
 
 /** What a PC reads moment to moment: these change with nearly every reading. */
-export type LivePCKey = "health" | "game" | "seenAt" | "pausedSince" | "lastSync" | "online" | "stats" | "breakdown" | "fans" | "alerts" | "readings" | "drives" | "battery";
+export type LivePCKey = "health" | "game" | "seenAt" | "pausedSince" | "lastSync" | "online" | "stats" | "breakdown" | "fans" | "alerts" | "readings" | "otherReadings" | "drives" | "battery";
 export type LivePartKey = "temp" | "tempMax" | "load" | "clock" | "fan" | "warn";
 /** A row of a part's specs that is a live reading (memory in use, power drawn, a fan's speed), not a fact about the part. */
 export const liveSpec = ([label, value]: [string, string]) => label === "In use" || label === "Drawing now" || / rpm$/.test(value);
@@ -459,6 +461,10 @@ export interface Reading {
   value: number | null;
   min?: number | null;
   max?: number | null;
+  /** What it says, for a "state" sensor, which answers in words ("Power limit"). `value` is then only a number behind them. */
+  text?: string;
+  /** Which chip or drive it's on, by its own name, where the part has several. */
+  unit?: string;
 }
 
 export interface Upgrade { part: string; title: string; fit: "fits" | "check" | "no" | "later"; detail: string; gain: string; price: string }

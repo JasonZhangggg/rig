@@ -23,6 +23,7 @@ public sealed class FactSheet(string part, string id, string name, bool main = f
 {
     public string Part => part;
     public string Id => id;
+    public string Name => name;
     /// Which sort of unit it is, for a part whose table has groups only some have (FieldGroup.only in core's model.ts).
     public string? Kind => kind;
     readonly Dictionary<string, JsonNode> facts = new(StringComparer.Ordinal);
@@ -86,6 +87,12 @@ public static class PartFacts
         ("ram", RamFacts.Read),
         ("ssd", DriveFacts.Read),
         ("windows", WindowsFacts.Read),
+        ("display", ScreenFacts.Read),
+        ("battery", BatteryFacts.Read),
+        ("network", NetFacts.Read),
+        ("audio", SoundFacts.Read),
+        ("psu", PsuFacts.Read),
+        ("fans", FanFacts.Read),
     ];
 
     static readonly Dictionary<string, (string Id, string[]? Only)[]> tables = LoadTables();

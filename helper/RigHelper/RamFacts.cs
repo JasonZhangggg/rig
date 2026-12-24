@@ -24,7 +24,10 @@ public static class RamFacts
             : !Native.IsAdmin() ? (No.Admin, null)
             : !Sensors.Driver().Installed ? (No.PawnIO, null)
             : (No.Unsupported, (string?)"This board doesn't let programs read the stick's own chip");
-        return Units(table, chips, why, usable);
+        CpuId? cpu = null;
+        try { cpu = CpuId.Here(); } catch (Exception) { }
+        string? rate = cpu != null && Native.IsAdmin() && devices.All(d => d.Type is "DDR4" or "DDR5") ? AmdMemory.Read(cpu, devices.Select(d => d.Now).Where(x => x != null).DefaultIfEmpty(null).Min()) : null;
+        return Units(table, chips, why, usable, cpu?.Amd == true, rate);
     }
 
     const string Soldered = "Soldered memory has no chip of its own to read this from";
@@ -49,6 +52,16 @@ public static class RamFacts
         double? Volt(int at) => s.W(at) is ushort mv && mv is >= 500 and <= 3000 ? mv / 1000.0 : null;
         int? width = s.W(10) is ushort b && b is >= 8 and <= 128 ? b : null, ranks = (s.B(27) & 15) is int r and > 0 ? r : null;
         return new Device(s.S(16), s.S(17), size, type, form, soldered, width, ranks, Speed(21, 84), Speed(32, 88), s.S(23), s.S(24), s.S(26), Volt(34), Volt(36), Volt(38));
+    }
+
+    /// The slots a stick can go in, in the board's order, each with what it holds. Empty when the board leaves any without a name.
+    public static List<(string Slot, string? Bank, Device? Held)> Slots(SmBios.Table? table)
+    {
+        var arrays = table?.Of(16).Where(a => a.B(5) == 3).ToList() ?? [];
+        // An empty slot can't say its form, so the ones that hold a soldered chip decide: a board with any has its slots listed only when they hold a stick.
+        var all = table?.Of(17).Select(s => (s.S(16), s.S(17), Of(s))).Where(x => x.Item3?.Soldered != true).ToList() ?? [];
+        if (all.All(x => x.Item3 == null) || all.Count > arrays.Sum(a => a.W(13) ?? 0) || all.Any(x => x.Item1 == null) || all.Select(x => (x.Item1, x.Item2)).Distinct().Count() < all.Count) return [];
+        return all.Select(x => (x.Item1!, x.Item2, x.Item3)).ToList();
     }
 
     /// Older firmware gives the clock in MHz where the standard asks for transfers, twice as many. DDR4 starts at 1600 and
@@ -139,13 +152,13 @@ public static class RamFacts
     ];
 
     /// The units from what was read, so the self-test can check them on made-up PCs.
-    public static List<FactSheet> Units(SmBios.Table? table, IReadOnlyList<SpdRead.Chip> chips, (string Why, string? Say) noChip, long? usableMb)
+    public static List<FactSheet> Units(SmBios.Table? table, IReadOnlyList<SpdRead.Chip> chips, (string Why, string? Say) noChip, long? usableMb, bool amd = false, string? commandRate = null)
     {
         var devices = Devices(table);
         var read = chips.Select(c => (chip: c, stick: Spd.Read(c.Data))).Where(x => x.stick != null).ToList();
         var sticks = devices.Where(d => !d.Soldered).ToList();
         var match = Match(sticks, read.Select(x => x.stick!).ToList());
-        var units = new List<FactSheet> { Whole(table, devices, match, noChip, usableMb) };
+        var units = new List<FactSheet> { Whole(table, devices, match, noChip, usableMb, amd, commandRate) };
         for (int i = 0; i < sticks.Count; i++)
         {
             var own = match[i];
@@ -171,9 +184,11 @@ public static class RamFacts
     static string? Maker(string? s) => s == null || s.StartsWith("Unknown", StringComparison.OrdinalIgnoreCase) ? null
         : Regex.IsMatch(s, "^[0-9A-Fa-f]{4}(0{4,})?$") ? Spd.MakerOf(Convert.ToInt32(s[..2], 16), Convert.ToInt32(s[2..4], 16)) : s;
 
-    const string InProcessor = "Kept in the processor's memory controller, which Rig's sensor driver has no way to read yet";
+    // Intel's need PawnIO's IntelMCHBAR module, whose signed build the sensors' library doesn't carry (0.2.11). AMD's command
+    // rate is read (AmdMemory); where the rest are kept isn't in a source Rig can cite.
+    const string InProcessor = "Kept in the processor's memory controller, which Rig can't read yet";
 
-    static FactSheet Whole(SmBios.Table? table, List<Device> all, Spd.Stick?[] match, (string Why, string? Say) noChip, long? usableMb)
+    static FactSheet Whole(SmBios.Table? table, List<Device> all, Spd.Stick?[] match, (string Why, string? Say) noChip, long? usableMb, bool amdCpu, string? commandRate)
     {
         var u = new FactSheet("ram", "all", "Memory", main: true, kind: "all");
         const string quiet = "The board doesn't say what memory is in it";
@@ -187,6 +202,10 @@ public static class RamFacts
         var arrays = table?.Of(16).Where(a => a.B(5) == 3).ToList() ?? [];
         int slots = arrays.Sum(a => a.W(13) ?? 0), used = all.Count(d => !d.Soldered);
         Say("ram.slots", used > 0 && slots >= used ? $"{used} of {slots}" : null, No.Unsupported, all.Count > 0 && used == 0 ? "None: the memory is soldered on" : "The board doesn't say how many slots it has");
+        // Every slot by the board's own name, free ones too, so the page can say which are free.
+        var named = Slots(table);
+        if (named.Count > 0) u.Table("ram.slotMap", ["Slot", "Bank", "MB", "Stick"], named.Select(x => new object?[] { x.Slot, x.Bank, x.Held?.SizeMb, x.Held?.Part }));
+        else u.Why("ram.slotMap", No.Unsupported, all.Count > 0 && used == 0 ? "None: the memory is soldered on" : "The board doesn't name its slots");
         var width = Width(all);
         Say("ram.channels", width?.Words, No.Unsupported, "The board's slot names don't say which channel each is on");
         // Boards run every stick at one speed; when they claim different ones, the slowest is the real one.
@@ -228,6 +247,8 @@ public static class RamFacts
         long max = arrays.Sum(a => a.D(7) switch { null => 0L, 0x80000000 => (long)((a.Q(15) ?? 0) >> 20), uint kb => kb >> 10 });
         if (max >= total && max is > 0 and <= 64L << 20) u.Put("ram.max", max); else u.Why("ram.max", No.Unsupported, "The board doesn't say");
         Say("ram.ecc", (arrays.FirstOrDefault()?.B(6)) switch { 3 => "None", 4 => "Parity", 5 => "Fixes single-bit errors", 6 => "Fixes multi-bit errors", 7 => "Checksum", _ => null }, No.Unsupported, "The board doesn't say");
+        if (commandRate != null) u.Put("ram.cr", commandRate);
+        if (amdCpu) u.Why("ram.gear", No.Unsupported, "Gears are Intel's");
         u.WhyAll(["ram.live", "ram.cr", "ram.gear", "ram.uncore"], No.Unsupported, InProcessor);
         return u;
     }
@@ -247,8 +268,8 @@ public static class RamFacts
         Rate("ram.now", d.Now);
         Board("ram.maker", s?.Maker ?? Maker(d.Maker));
         Board("ram.part", s?.Part ?? d.Part);
-        // What comes after the first group is about a stick's own chip, which soldered memory doesn't have.
-        if (u.Kind == "soldered") { u.WhyAll(["ram.serial", "ram.made", "ram.place", "ram.revision"], noChip.Why, noChip.Say); return; }
+        // The rest is about a stick's own chip, which soldered memory doesn't have.
+        if (u.Kind == "soldered") { u.WhyAll(PartFacts.Fields("ram", u.Kind), noChip.Why, noChip.Say); return; }
         if (d.Ranks is int ranks && s == null) u.Put("ram.ranks", (long)ranks);
         if ((s?.Serial ?? d.Serial) is string serial) u.Put("ram.serial", serial);
         Volts("ram.volts", d.Volts);
@@ -300,7 +321,7 @@ public static class RamFacts
         static byte[] W(int v) => BitConverter.GetBytes((ushort)v);
         return SmBios.Build(17, handle, [.. W(7), .. W(0xFFFE), .. W(width), .. W(width), .. W(mb), form, 0, 1, 2, type, .. W(0x80), .. W(rated), 3, 4, 0, 5, 1, 0, 0, 0, 0, .. W(now), .. W(1200), .. W(1350), .. W(mv)], slot, bank, maker, serial, part);
     }
-    static byte[] Slots(int count, uint maxKb) => SmBios.Build(16, 7, [3, 3, 3, .. BitConverter.GetBytes(maxKb), 0xFE, 0xFF, (byte)count, 0]);
+    static byte[] Array(int count, uint maxKb) => SmBios.Build(16, 7, [3, 3, 3, .. BitConverter.GetBytes(maxKb), 0xFE, 0xFF, (byte)count, 0]);
 
     public static IEnumerable<string> SelfChecks()
     {
@@ -311,7 +332,7 @@ public static class RamFacts
         IEnumerable<string> Gaps(string pc, List<FactSheet> units) => units.SelectMany(u => PartFacts.Fields("ram", u.Kind).Where(f => !u.Facts.ContainsKey(f)).Select(f => $"{pc}: memory \"{u.Id}\" left out {f}"));
 
         // Two sticks of a DDR4-3000 kit on an MSI board, which gives their clock in MHz and their serial numbers backwards.
-        var kit = SmBios.Parse(SmBios.Wrap(3, 2, Slots(4, 64 << 20),
+        var kit = SmBios.Parse(SmBios.Wrap(3, 2, Array(4, 64 << 20),
             Slot(8, 8192, 9, 0x1A, 2133, 1500, 1350, "ChannelA-DIMM1", "BANK 1", "Corsair", "04030201", "CMK16GX4M2B3000C15"),
             SmBios.Build(17, 9, [7, 0, 0xFE, 0xFF, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 2], "ChannelA-DIMM0"),
             Slot(10, 8192, 9, 0x1A, 2133, 1500, 1350, "ChannelB-DIMM1", "BANK 3", "Corsair", "14030201", "CMK16GX4M2B3000C15")));
@@ -324,6 +345,7 @@ public static class RamFacts
             foreach (var (f, want) in new[] { ("ram.total", "16384"), ("ram.speed", "3000"), ("ram.timings", "\"15-17-17-35\""), ("ram.profile", "\"XMP 1, DDR4-3000\""), ("ram.fast", "true"), ("ram.alike", "true"), ("ram.slots", "\"2 of 4\""), ("ram.reserved", "74"), ("ram.max", "65536"), ("ram.ecc", "\"None\"") })
                 if (Of(units[0], f) != want) yield return $"the DDR4 kit's {f} is {Of(units[0], f)}, not {want}";
             if (!Of(units[0], "ram.channels").Contains("Dual channel")) yield return $"the DDR4 kit's channels read as {Of(units[0], "ram.channels")}";
+            if (Slots(kit) is not [{ Slot: "ChannelA-DIMM1", Held.SizeMb: 8192 }, { Slot: "ChannelA-DIMM0", Held: null }, { Slot: "ChannelB-DIMM1" }]) yield return "the board's slots read wrong";
             // The stick in the first slot is the one at 53h: its serial number says so.
             if (Of(units[1], "ram.bus") != "\"53h\"" || Of(units[1], "ram.serial") != "\"01020304\"" || Of(units[2], "ram.bus") != "\"51h\"") yield return "the sticks' own chips went to the wrong slots";
             if (Of(units[1], "ram.rated") != "3000" || Of(units[1], "ram.jedecMax") != "2133" || Of(units[1], "ram.sensor") != "false" || Of(units[2], "ram.sensor") != "true") yield return "the DDR4 stick's own figures read wrong";
@@ -336,7 +358,7 @@ public static class RamFacts
         if (none.Count != 3 || !Of(none[1], "ram.chipMaker").Contains("pawnio") || Of(none[1], "ram.part") != "\"CMK16GX4M2B3000C15\"") yield return "sticks without their own chip lost what the board says";
 
         // A laptop with eight soldered LPDDR5 parts of 2 GB, 16 bits each.
-        var laptop = SmBios.Parse(SmBios.Wrap(3, 6, [Slots(8, 16 << 20), .. Enumerable.Range(0, 8).Select(i => Slot((ushort)(8 + i), 2048, 11, 0x23, 7467, 7467, 500, $"Controller{i / 4}-Channel{(char)('A' + i % 4)}", "BANK 0", "Samsung", "00000000", "K3KL8L80CM-MGCT", 16))]));
+        var laptop = SmBios.Parse(SmBios.Wrap(3, 6, [Array(8, 16 << 20), .. Enumerable.Range(0, 8).Select(i => Slot((ushort)(8 + i), 2048, 11, 0x23, 7467, 7467, 500, $"Controller{i / 4}-Channel{(char)('A' + i % 4)}", "BANK 0", "Samsung", "00000000", "K3KL8L80CM-MGCT", 16))]));
         var on = Units(laptop, [], (No.Unsupported, Soldered), 15_900);
         foreach (string p in Gaps("a laptop", on)) yield return p;
         if (on.Count != 2 || !Of(on[0], "ram.channels").Contains("Dual channel (8") || Of(on[1], "ram.size") != "16384" || !Of(on[1], "ram.made").Contains("Soldered memory")) yield return $"the laptop's soldered memory reads as {on.Count} units, {Of(on[0], "ram.channels")}";

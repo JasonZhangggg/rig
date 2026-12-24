@@ -59,18 +59,8 @@ public static unsafe partial class Nvml
                 if (((delegate* unmanaged[Cdecl]<int>)At("nvmlInit_v2"))() != 0) return "NVIDIA's driver didn't answer";
                 try
                 {
-                    uint count;
-                    if (((delegate* unmanaged[Cdecl]<uint*, int>)At("nvmlDeviceGetCount_v2"))(&count) != 0) return "NVIDIA's driver didn't answer";
-                    var info = stackalloc byte[PciSize];
-                    for (uint i = 0; i < Math.Min(count, 16); i++)
-                    {
-                        IntPtr card;
-                        if (((delegate* unmanaged[Cdecl]<uint, IntPtr*, int>)At("nvmlDeviceGetHandleByIndex_v2"))(i, &card) != 0) continue;
-                        if (((delegate* unmanaged[Cdecl]<IntPtr, byte*, int>)At("nvmlDeviceGetPciInfo_v3"))(card, info) != 0) continue;
-                        if (*(uint*)(info + DeviceIdAt) != device || *(uint*)(info + SubsystemAt) != subsystem || (bus is uint b && *(uint*)(info + BusAt) != b)) continue;
-                        ask(card);
-                        return null;
-                    }
+                    if (Find(device, subsystem, bus, out bool answered) is IntPtr card) { ask(card); return null; }
+                    if (!answered) return "NVIDIA's driver didn't answer";
                     return "NVIDIA's driver doesn't list this card";
                 }
                 finally { ((delegate* unmanaged[Cdecl]<int>)At("nvmlShutdown"))(); }
@@ -78,6 +68,23 @@ public static unsafe partial class Nvml
             catch (RigException e) { return e.Message.TrimEnd('.'); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or EntryPointNotFoundException) { return "NVIDIA's driver didn't answer"; }
         }
+    }
+
+    /// The card with these ids, once the library has started. Null when it lists none like it, or didn't `answered`.
+    static IntPtr? Find(uint device, uint subsystem, uint? bus, out bool answered)
+    {
+        uint count;
+        answered = ((delegate* unmanaged[Cdecl]<uint*, int>)At("nvmlDeviceGetCount_v2"))(&count) == 0;
+        if (!answered) return null;
+        var info = stackalloc byte[PciSize];
+        for (uint i = 0; i < Math.Min(count, 16); i++)
+        {
+            IntPtr card;
+            if (((delegate* unmanaged[Cdecl]<uint, IntPtr*, int>)At("nvmlDeviceGetHandleByIndex_v2"))(i, &card) != 0) continue;
+            if (((delegate* unmanaged[Cdecl]<IntPtr, byte*, int>)At("nvmlDeviceGetPciInfo_v3"))(card, info) != 0) continue;
+            if (*(uint*)(info + DeviceIdAt) == device && *(uint*)(info + SubsystemAt) == subsystem && (bus is not uint b || *(uint*)(info + BusAt) == b)) return card;
+        }
+        return null;
     }
 
     static IntPtr At(string call) => NativeLibrary.GetExport(lib, call);

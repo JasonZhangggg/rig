@@ -11,7 +11,9 @@ using Microsoft.Win32;
 
 namespace Rig.Helper;
 
-public record SensorDto(string Id, string Hw, string HwName, string Type, string Name, double? Value, double? Min, double? Max);
+public record SensorDto(string Id, string Hw, string HwName, string Type, string Name, double? Value, double? Min, double? Max,
+    /// What it says, for a "state" sensor: what holds a chip's speed back. Its value is only a number behind the words.
+    string? Text = null);
 public record DriverDto(bool Installed, string? Version);
 /// Graphics changes when Windows' graphics drivers do, so the app reads the PC's parts again right then.
 public record SnapshotDto(long At, List<SensorDto> Sensors, string? Game, bool Elevated, DriverDto Driver, string? Graphics = null);
@@ -87,12 +89,16 @@ public sealed class Sensors : IDisposable
     readonly object gate = new();
 
     readonly Predicate<IHardware>? keepDrive;
+    readonly ExtraSensors? extra;
 
     /// storage: false leaves drives out. keepDrive, when given, picks the drives that are read at all: the background
     /// recorder keeps only SSDs, so reading never wakes a sleeping hard drive. LibreHardwareMonitor still asks each drive
     /// what it is once, when the sensors open; the recorder opens drives only on a PC that has an SSD.
-    public Sensors(bool storage = true, Predicate<IHardware>? keepDrive = null)
+    /// extra: also what LibreHardwareMonitor doesn't read (ExtraSensors). Only the app's helper asks for it, so the recorder
+    /// loads no more driver files than it did and takes no longer.
+    public Sensors(bool storage = true, Predicate<IHardware>? keepDrive = null, bool extra = false)
     {
+        if (extra) this.extra = new ExtraSensors();
         this.keepDrive = keepDrive;
         pc = new Computer
         {
@@ -131,6 +137,7 @@ public sealed class Sensors : IDisposable
         else if (triesLeft == 0) return;
         else if (cards.Any && !cards.Missing) { triesLeft = 0; return; }
         else if (--triesLeft == 0) { NeedsFreshStart = cards.Missing; return; }
+        extra?.GraphicsChanged();
         try { pc.IsGpuEnabled = false; pc.IsGpuEnabled = true; }
         catch (Exception) { /* the driver is still starting: the next look tries again */ }
     }
@@ -164,17 +171,28 @@ public sealed class Sensors : IDisposable
         lock (gate)
         {
             FollowGraphics();
+            var asleep = new HashSet<IHardware>();
             foreach (var h in pc.Hardware)
-                if (h.HardwareType != HardwareType.Storage || keepDrive == null || keepDrive(h)) Read(h, null, list, Resting(h));
+            {
+                if (h.HardwareType == HardwareType.Storage && keepDrive != null && !keepDrive(h)) continue;
+                bool resting = Resting(h);
+                if (resting) asleep.Add(h);
+                Read(h, null, list, resting);
+            }
+            extra?.Add(list, pc.Hardware, asleep);
             cards.Saw(list);
             if (!cards.Missing) NeedsFreshStart = false;
         }
         return list;
     }
 
-    /// A hard drive Windows has turned off is left to rest: only its first reading ever wakes it.
+    /// How long the last extra readings took, in milliseconds, for the self-test.
+    public double ExtraMs => extra?.LastMs ?? 0;
+
+    /// A hard drive Windows has turned off is left to rest: only its first reading ever wakes it. So is a laptop's graphics
+    /// chip that is powered down: LibreHardwareMonitor asks the maker's driver, which would switch it on.
     readonly HashSet<string> drivesRead = new();
-    bool Resting(IHardware h) =>
+    bool Resting(IHardware h) => GpuPlace.Is(h) ? GpuPlace.Of(h)?.Resting == true :
         h.HardwareType == HardwareType.Storage && h.Identifier.ToString() is var id && id.StartsWith("/hdd/", StringComparison.Ordinal)
         && !drivesRead.Add(id) && DiskList.LhmNumber(id) is int n && Native.DiskAsleep(n);
 
@@ -209,8 +227,8 @@ public sealed class Sensors : IDisposable
     static readonly ConditionalWeakTable<ISensor, string> ids = new();
     static string IdOf(ISensor s) => ids.GetValue(s, x => x.Identifier.ToString());
 
-    /// `resting`: a drive that's asleep isn't asked anything. What it counts stays as it was; what it measures isn't known.
-    static void Read(IHardware h, IHardware? parent, List<SensorDto> list, bool resting = false)
+    /// `resting`: a drive or a graphics chip that's asleep isn't asked anything. What a drive counts stays as it was; what it measures isn't known.
+    internal static void Read(IHardware h, IHardware? parent, List<SensorDto> list, bool resting = false)
     {
         if (!resting) h.Update();
         string kind = Kind(parent?.HardwareType ?? h.HardwareType);
@@ -221,13 +239,20 @@ public sealed class Sensors : IDisposable
             if (s.ValuesTimeWindow != TimeSpan.Zero) s.ValuesTimeWindow = TimeSpan.Zero;
             string? type = Type(s.SensorType);
             if (type == null) continue;
-            bool known = !resting || type == "data" || type == "level";
-            list.Add(new SensorDto(IdOf(s), kind, parent?.Name ?? h.Name, type, s.Name, known ? Round(s.Value) : null, Round(s.Min), Round(s.Max)));
+            bool known = !resting || kind == "storage" && type is "data" or "level" or "factor";
+            // SmallData is in MB and Data in GB. Rig has one kind for both, in GB.
+            float per = s.SensorType == SensorType.SmallData ? 1024 : 1;
+            // A graphics chip that's off does nothing, so Windows' own count of its work is 0, as it reads without waking it.
+            double? value = known ? Round(s.Value / per, type) : kind == "gpu" && type == "load" && s.Name.StartsWith("D3D ", StringComparison.Ordinal) ? 0 : null;
+            list.Add(new SensorDto(IdOf(s), kind, parent?.Name ?? h.Name, type, s.Name, value, Round(s.Min / per, type), Round(s.Max / per, type)));
         }
         foreach (var sub in h.SubHardware) Read(sub, parent ?? h, list);
     }
 
-    static double? Round(float? v) => v is float f && !float.IsNaN(f) && !float.IsInfinity(f) ? Math.Round(f, 1) : null;
+    /// As fine as each kind is worth: a core at 0.875 V or 1.001 GB in use says nothing at one decimal. The kinds the recorder
+    /// logs keep the one decimal they had.
+    internal static int Digits(string type) => type switch { "voltage" or "data" or "factor" => 3, "current" => 2, _ => 1 };
+    static double? Round(float? v, string type) => v is float f && !float.IsNaN(f) && !float.IsInfinity(f) ? Math.Round(f, Digits(type)) : null;
 
     public static string Kind(HardwareType t) => t switch
     {
@@ -256,10 +281,19 @@ public sealed class Sensors : IDisposable
         SensorType.Control => "control",
         SensorType.Throughput => "throughput",
         SensorType.Current => "current",
+        SensorType.Factor => "factor",
+        SensorType.Energy => "energy",
+        SensorType.TimeSpan => "timespan",
+        SensorType.Flow => "flow",
+        SensorType.Humidity => "humidity",
+        SensorType.Noise => "noise",
+        SensorType.Frequency => "frequency",
+        SensorType.Conductivity => "conductivity",
+        // Timing is what a memory stick's label promises, which never moves: it's in the memory's own facts (RamFacts.cs).
         _ => null,
     };
 
-    public void Dispose() { lock (gate) pc.Close(); }
+    public void Dispose() { lock (gate) { extra?.Dispose(); pc.Close(); } }
 }
 
 /// The game in front, when there is one: a full-screen window that isn't the desktop, Windows' own screens or a browser.

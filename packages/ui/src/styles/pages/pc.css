@@ -51,6 +51,9 @@
 /* One line a part: what it is, then its model in grey beside it. In a narrow column the model drops under it. */
 /* Two lines a part: what it is, and its name under it. A hairline between parts. */
 .part-list li + li { border-top: 1px solid var(--line); }
+/* Pages for what isn't in the 3D PC: screens, the network, Windows. */
+.parts-also { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.parts-also .f-link { min-height: 32px; color: var(--text-2); font-size: 13px; }
 .part-txt { flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: center; gap: 1px; padding: 6px 0; }
 .part-txt .pt { flex: none; font-weight: 600; line-height: 1.4; }
 /* An ink dot before each part's name. */
@@ -337,8 +340,6 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 :is(.part-side-sec, .gm-memtest .detail-actions, .dust) > .btn:not(.primary):first-child, .part-side-sec > .btn:not(.primary), .dust > .btn.dust-done { margin-left: calc(-1 * var(--hang, 11px)); }
 .part-side > .part-side-h { display: flex; align-items: center; min-height: 44px; padding: 8px 0 4px; }
 .fp-main .card.part-side { padding-bottom: 16px; }
-.mem-cells { margin: 0; padding: 0; list-style: none; }
-.mem-cells .bu-cell { cursor: default; text-align: center; }
 .part-side .part-empty { justify-items: start; margin: 4px 0 0; text-align: left; }
 .dust { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .dust p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }

@@ -1,0 +1,35 @@
+// "What VBIOS do I have", "is Resizable BAR on", "what are my memory's timings": Ask answers from what the parts' pages show.
+import { describe, expect, it } from "vitest";
+import type { UnitFacts } from "@rig/core";
+import { rtx3070 } from "../../core/test/fixtures/units/gpu";
+import { demoUnits } from "../../core/src/demo/units";
+import { describePC, runTool, type ChatContext, type ToolSession } from "../src/chat";
+import { atlas } from "./harness";
+
+const context = async (units: UnitFacts[]): Promise<ChatContext> => { const pc = await atlas(); return { ...pc, view: { ...pc.view, units } }; };
+const block = (ctx: ChatContext) => { const t = describePC(ctx); return JSON.parse(t.slice(t.indexOf("\n") + 1).split("\n\nStartup apps.")[0]) as { partFacts: { part: string; name: string; facts: Record<string, Record<string, string>>; resizableBar?: string; more?: string[] }[] }; };
+const read = async (ctx: ChatContext, input: Record<string, unknown>) => (await runTool("read_part_facts", input, ctx, {} as ToolSession, () => {}, new Date())) as { content: string; isError?: boolean };
+
+describe("what Ask knows of the parts", () => {
+  it("has the graphics card's VBIOS, clocks and Resizable BAR with what to change, and no serial number", async () => {
+    const ctx = await context([rtx3070]), card = block(ctx).partFacts[0];
+    expect(card).toMatchObject({ part: "gpu", name: "NVIDIA GeForce RTX 3070", facts: { "Graphics card": { "VBIOS version": "94.04.3A.40.6A" }, "Resizable BAR": { "Resizable BAR": "Off", "Resizable BAR on in BIOS": "No" }, Clocks: { Boost: "1,725 MHz" } } });
+    expect(card.resizableBar).toContain("BIOS setup");
+    expect(describePC(ctx)).not.toContain("0000000000000");
+  });
+  it("has the memory's speed and timings, and reads the rest of a stick when asked", async () => {
+    const ctx = await context(demoUnits("atlas")), ram = block(ctx).partFacts.filter((u) => u.part === "ram");
+    expect(ram[0].facts.Memory).toMatchObject({ "Speed now": "6000 MT/s", "Timings of that profile": "30-38-38-96" });
+    const more = ram.find((u) => u.more)!.more!;
+    const got = await read(ctx, { part: "ram", group: more[0] });
+    expect(got.isError).toBeFalsy();
+    expect(got.content).toContain("<pc-data>");
+  });
+  it("reads a deep group with its tables, and names the groups when there's no such one", async () => {
+    const ctx = await context(demoUnits("atlas"));
+    expect((await read(ctx, { part: "gpu", group: "Vulkan" })).content).toMatch(/Vulkan version.*maxImageDimension2D/s);
+    const wrong = await read(ctx, { part: "gpu", group: "Overclocking" });
+    expect(wrong.isError).toBe(true);
+    expect(wrong.content).toContain("Memory");
+  });
+});

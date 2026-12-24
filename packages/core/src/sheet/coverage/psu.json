@@ -1,1 +1,8 @@
-[]
+[
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "AC adapter power rating", "no": "Only Dell laptops keep it, behind their own BIOS interface, and Windows has no call for it"},
+  {"tool": "HWiNFO", "where": "Sensors: PSU and UPS", "field": "UPS charge, load, input voltage and time left", "facts": ["psu.upsLeft", "psu.upsHolds", "psu.upsKind"]},
+  {"tool": "HWiNFO", "where": "Sensors: PSU and UPS", "field": "PSU input power, efficiency and output power", "readings": ["psu.in", "psu.efficiency", "psu.out"]},
+  {"tool": "HWiNFO", "where": "Sensors: PSU and UPS", "field": "PSU rail voltage, current and power (+12V, +5V, +3.3V)", "readings": ["psu.volt", "psu.amps", "psu.power"]},
+  {"tool": "HWiNFO", "where": "Sensors: PSU and UPS", "field": "PSU temperature and fan speed", "readings": ["psu.temp", "psu.fan"]},
+  {"tool": "HWiNFO", "where": "Sensors: PSU and UPS", "field": "12VHPWR meter (WireView Pro II, Ampinel style devices)", "no": "Rig doesn't turn on its sensor library's support for these meters yet: they talk over a serial port, and opening one that belongs to another device can disturb it"}
+]

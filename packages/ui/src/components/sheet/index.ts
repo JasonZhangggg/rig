@@ -7,4 +7,5 @@ export * from "./GroupSheet";
 export * from "./PartSheet";
 export * from "./UnitSwitch";
 export * from "./draw";
+export * from "./SensorTable";
 export { FindBox, FindResults } from "./Find";

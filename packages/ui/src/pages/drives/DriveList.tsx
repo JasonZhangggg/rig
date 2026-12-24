@@ -73,7 +73,7 @@ function DriveButton({ id, d, now, state, optane, on, onPick }: { id: string; d:
   // A cache module holds no files, so whether it's in use says more than its wear.
   const life = optane ? null : d.lifeLeft, word = optane && !said ? { text: optaneStateWord(optane) } : state;
   return (
-    <button type="button" className="dvl-drive" aria-pressed={on} aria-labelledby={`${id}-n`} aria-describedby={`${id}-s ${id}-f`} onClick={onPick}>
+    <button type="button" className="dvl-drive" data-unit={d.disk ?? undefined} aria-pressed={on} aria-labelledby={`${id}-n`} aria-describedby={`${id}-s ${id}-f`} onClick={onPick}>
       <span className="dvl-name" id={`${id}-n`}>{letters && <><b>{letters}</b> </>}{d.model}</span>
       {life != null ? <span className="dvl-life num">{life}% life</span> : !said && <StateWord id={`${id}-s`} s={word} />}
       {lettered && <span className={`dvl-bar${full ? " is-full" : ""}`} aria-hidden="true"><i style={{ transform: `translateX(${Math.min(100, Math.max(1, (usedOf(d) / total) * 100)) - 100}%)` }} /></span>}

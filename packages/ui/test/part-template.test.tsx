@@ -171,12 +171,10 @@ describe("The processor", () => {
     expect(document.querySelector(".part-lede .lede")!.textContent).not.toMatch(/its fan/);
     expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
     expect(screen.queryAllByText(/ rpm$/)).toHaveLength(0);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Heat", "Manual"]);
-    expect(screen.queryByText(/3D shape from its size/)).toBeNull();
-    // It opens as the graphics card's ports do: the part alone in 3D beside its specs as a table, a spec to a line.
-    expect(screen.getByRole("region", { name: "3D view" })).toBeTruthy();
-    const specs = within(screen.getByRole("list", { name: "Specs" }));
-    expect(specs.getByRole("heading", { level: 3, name: "Cores" }).closest("li")!.textContent).toMatch(/^Cores\d+ cores/);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Manual"]);
+    // It opens on its cores as they sit, with its facts in cards after them and no 3D view to look past.
+    expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: "Cores and caches" }).closest("section")!.textContent).toMatch(/^Cores and caches8 cores, 16 threads/);
   });
 });
 
@@ -210,9 +208,8 @@ describe("Memory", () => {
     expect(Number(used)).toBeLessThanOrEqual(Number(total));
     expect(Math.abs((Number(used) / Number(total)) * 100 - Number(pct))).toBeLessThan(2);
     expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
-    // Its speed stays in its table, beside the slots it fills.
-    const table = within(screen.getByRole("list", { name: "Memory" }));
-    expect(table.getByRole("heading", { level: 3, name: "Speed" }).closest("li")!.textContent).toMatch(/MT\/s$/);
+    // Its speed stays in its timings, under the slots it fills.
+    expect(screen.getByRole("row", { name: /^Speed, MT\/s 6000/ })).toBeTruthy();
   });
 
   /** Memory with these rows in its table and, when `full`, Rig's memory-nearly-full finding up. */

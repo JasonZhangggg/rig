@@ -18,6 +18,7 @@ import { checkScript, rulesVersion } from "./check";
 import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
 import { emptySteady, loadLately, READING_GAP_MS, stepSteady, type Steady } from "./steady";
 import { believable } from "./sensors";
+import { TraceKeeper } from "./sensorTrace";
 import { boardTemp, coolestPart, unplugged } from "./boardTemp";
 import { coolerDevice } from "./coolerGuess";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
@@ -258,6 +259,7 @@ export class LocalClient implements RigClient {
   /** History the alerts compare against, oldest first. */
   private recent: HistoryPoint[] = [];
   private snap: Snapshot | null = null;
+  private trace = new TraceKeeper();
   /** The helper's mark for the graphics drivers the parts were last read with (Snapshot.graphics). */
   private graphics?: string;
   /** Every part's facts for its sheet, and when they were read. Kept in the store, so the next start shows them at once. */
@@ -735,6 +737,7 @@ export class LocalClient implements RigClient {
       if (now - this.invAt > (this.quiet ? Math.max(QUIET_PARTS_MS, this.o.inventoryEveryMs) : this.o.inventoryEveryMs)) await this.readParts();
       this.snap = this.believed(await this.link.snapshot());
       this.snapAt = this.o.now();
+      this.trace.add(this.snap);
       this.saidPaused = false;
       await this.followGraphics();
       if (this.lastError) this.o.log("info", "sensors: reading again");
@@ -1005,6 +1008,8 @@ export class LocalClient implements RigClient {
       return () => { this.listeners.delete(cb); };
     }, () => this.cloud?.watch(id, cb) ?? (() => {}));
   }
+
+  traces(id: string) { return id === this.id ? this.trace : null; }
 
   async rename(id: string, patch: Identity) {
     if (!(await this.isLocal(id))) return this.cloud?.rename(id, patch);

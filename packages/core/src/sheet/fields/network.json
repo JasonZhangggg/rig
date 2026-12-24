@@ -1,4 +1,68 @@
 {
   "part": "network",
-  "groups": []
+  "groups": [
+    { "id": "adapter", "title": "Adapter", "fields": [
+      { "id": "network.chip", "label": "Chip", "from": ["pc"], "what": "The part that does the work. Two adapters with one chip act the same." },
+      { "id": "network.maker", "label": "Maker", "from": ["pc"] },
+      { "id": "network.name", "label": "Windows calls it", "from": ["pc"] },
+      { "id": "network.kind", "label": "Kind", "from": ["pc"] },
+      { "id": "network.standard", "label": "Standard", "from": ["pc"], "what": "The newest Wi-Fi it can use." },
+      { "id": "network.id", "label": "Hardware ID", "from": ["pc"] },
+      { "id": "network.mac", "label": "MAC address", "from": ["pc"], "what": "The number routers know it by.", "here": "serial" }
+    ] },
+    { "id": "link", "title": "Link", "fields": [
+      { "id": "network.speed", "label": "Link now", "from": ["pc"], "what": "The most this connection can move. What you get from the internet is less." },
+      { "id": "network.speedMax", "label": "Link at most", "from": ["pc"] },
+      { "id": "network.state", "label": "Connected", "as": "yesno", "from": ["pc"] },
+      { "id": "network.duplex", "label": "Both ways at once", "from": ["pc"], "what": "Full duplex sends and receives together. Half duplex on a modern cable means a fault." },
+      { "id": "network.setting", "label": "Speed and duplex setting", "from": ["pc"] },
+      { "id": "network.mtu", "label": "Largest packet (MTU)", "from": ["pc"], "what": "1,500 bytes is normal." },
+      { "id": "network.received", "label": "Downloaded", "as": "bytes", "from": ["pc"], "what": "Since the adapter last started, when this was read." },
+      { "id": "network.sent", "label": "Uploaded", "as": "bytes", "from": ["pc"] },
+      { "id": "network.bus", "label": "Slot link", "from": ["pc"], "what": "The adapter's own link to the board." },
+      { "id": "network.busMax", "label": "Slot link at most", "from": ["pc"] }
+    ] },
+    { "id": "wifi", "title": "Wi-Fi", "only": ["wifi"], "fields": [
+      { "id": "network.band", "label": "Band", "from": ["pc"], "what": "5 and 6 GHz are faster and less crowded. 2.4 GHz reaches further." },
+      { "id": "network.channel", "label": "Channel", "from": ["pc"] },
+      { "id": "network.width", "label": "Channel width", "from": ["pc"], "what": "The network's. Wider moves more, if the air around is quiet." },
+      { "id": "network.signal", "label": "Signal", "as": "percent", "from": ["pc"], "what": "When it was read." },
+      { "id": "network.strength", "label": "Signal strength", "from": ["pc"], "what": "In dBm. -50 is strong, -70 is weak." },
+      { "id": "network.radio", "label": "In use", "from": ["pc"], "what": "The Wi-Fi this connection runs on." },
+      { "id": "network.rates", "label": "Speed down and up", "from": ["pc"] },
+      { "id": "network.security", "label": "Security", "from": ["pc"] },
+      { "id": "network.ssid", "label": "Network name", "from": ["pc"], "here": "serial" },
+      { "id": "network.bssid", "label": "Access point", "from": ["pc"], "here": "serial" }
+    ] },
+    { "id": "driver", "title": "Driver", "fields": [
+      { "id": "network.driverVersion", "label": "Version", "from": ["pc"] },
+      { "id": "network.driverDate", "label": "Date", "as": "date", "from": ["pc"] },
+      { "id": "network.driverMaker", "label": "From", "from": ["pc"] },
+      { "id": "network.driverFile", "label": "File", "from": ["pc"] },
+      { "id": "network.firmware", "label": "Firmware", "from": ["pc"] },
+      { "id": "network.ndis", "label": "NDIS version", "from": ["pc"], "what": "The version of Windows' network driver rules it was built to." }
+    ] },
+    { "id": "address", "title": "Addresses", "deep": true, "fields": [
+      { "id": "network.ip", "label": "IP address", "from": ["pc"], "here": "serial" },
+      { "id": "network.gateway", "label": "Router", "from": ["pc"], "here": "serial" },
+      { "id": "network.dns", "label": "DNS servers", "as": "list", "from": ["pc"], "what": "What turns names into addresses.", "here": "serial" },
+      { "id": "network.dhcp", "label": "Address from", "from": ["pc"] },
+      { "id": "network.metric", "label": "Windows' order", "as": "count", "from": ["pc"], "what": "With two connections up, Windows uses the lower one." }
+    ] },
+    { "id": "features", "title": "Wake and offloads", "deep": true, "fields": [
+      { "id": "network.wakeMagic", "label": "Wake on LAN", "from": ["pc"], "what": "Another device can turn this PC on." },
+      { "id": "network.wakePattern", "label": "Wakes for matching traffic", "from": ["pc"] },
+      { "id": "network.powerSave", "label": "Energy Efficient Ethernet", "from": ["pc"], "what": "Naps between packets. Some games and routers dislike it." },
+      { "id": "network.jumbo", "label": "Jumbo packets", "from": ["pc"] },
+      { "id": "network.checksum", "label": "Checksum offload", "from": ["pc"], "what": "The adapter does this work, not the processor." },
+      { "id": "network.lso", "label": "Large send offload", "from": ["pc"] },
+      { "id": "network.rsc", "label": "Receive coalescing (RSC)", "from": ["pc"] },
+      { "id": "network.rss", "label": "Receive side scaling (RSS)", "from": ["pc"], "what": "Spreads the work over the processor's cores." },
+      { "id": "network.moderation", "label": "Interrupt moderation", "from": ["pc"], "what": "Bundles packets to spare the processor. Off is a hair quicker in games." },
+      { "id": "network.buffers", "label": "Receive and send buffers", "from": ["pc"] }
+    ] },
+    { "id": "advanced", "title": "Every driver setting", "deep": true, "fields": [
+      { "id": "network.advanced", "label": "Settings", "as": "table", "from": ["pc"], "what": "As Device Manager's Advanced tab lists them.", "here": "long" }
+    ] }
+  ]
 }

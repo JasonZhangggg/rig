@@ -326,12 +326,19 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const sensors = st ? [st, ...(snap?.sensors ?? []).filter((x) => x !== st)] : snap?.sensors ?? [];
   // A board input with nothing wired to it reads a fixed, impossible temperature, so it isn't listed as a reading.
   const coolest = coolestPart(sensors);
-  const readings: Reading[] = sensors.flatMap((x) => {
-    const part = partOf(x, laptop, !dgpu ? undefined : chip == null ? true : chipSensorName(snap?.sensors, chip));
-    if (!part || !parts[part] || x.value == null || isSetting(x) || unplugged(x, coolest)) return [];
+  const own = !dgpu ? undefined : chip == null ? true : chipSensorName(snap?.sensors, chip);
+  const reading = (x: Sensor, part: string): Reading[] => {
+    if (x.value == null || isSetting(x) || unplugged(x, coolest)) return [];
     const top = Math.max(x.max ?? -Infinity, dayMax[x.id] ?? -Infinity, x.value);
-    return [{ id: x.id, part, name: x.hw === "storage" && drives.size > 1 ? `${sensorDrive(x.hwName)} ${x.name}` : sensorName(x), type: x.type, value: x.value, min: x.min ?? null, max: top }];
+    const unit = x.hw === "storage" ? (drives.size > 1 ? sensorDrive(x.hwName) : undefined) : x.hw === "gpu" && inv.gpus.length > 1 ? x.hwName : undefined;
+    return [{ id: x.id, part, name: x.hw === "storage" && unit ? `${unit} ${x.name}` : sensorName(x), type: x.type, value: x.value, min: x.min ?? null, max: top, ...(x.text ? { text: x.text } : {}), ...(unit ? { unit } : {}) }];
+  };
+  const readings: Reading[] = sensors.flatMap((x) => {
+    const part = partOf(x, laptop, own);
+    return part && parts[part] ? reading(x, part) : [];
   });
+  // The other graphics chip's, for the graphics page's switch. `readings` stays the card's alone.
+  const otherReadings: Reading[] = sensors.flatMap((x) => (x.hw === "gpu" && partOf(x, laptop, own) == null ? reading(x, "gpu").map((r) => ({ unit: x.hwName, ...r })) : []));
 
   const { health, breakdown } = score(laptop, fs, more.events != null);
   const pausedWords = pausedLabel({ online: true, pausedSince }, evidence.now);
@@ -369,6 +376,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     ...(id.edits ? { edits: id.edits } : {}),
     ...(cooler ? { cooler } : {}),
     readings,
+    ...(otherReadings.length ? { otherReadings } : {}),
     board: laptop ? undefined : {
       memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: memoryMaker(x), partNumber: partNumberOf(x.partNumber) })),
       memorySlots: m.slotsTotal,

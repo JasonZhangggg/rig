@@ -25,7 +25,7 @@ public static class Screens
     /// The scales Windows offers, in percent, in its own order: the DPI scale call counts steps along this list from the one it recommends.
     public static readonly int[] Scales = [100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500];
 
-    const uint QDC_ONLY_ACTIVE_PATHS = 2, GET_SOURCE_NAME = 1, GET_ADVANCED_COLOR_INFO = 9, SET_ADVANCED_COLOR_STATE = 10, GET_ADVANCED_COLOR_INFO_2 = 15, SET_HDR_STATE = 16;
+    const uint QDC_ONLY_ACTIVE_PATHS = 2, GET_SOURCE_NAME = 1, GET_ADVANCED_COLOR_INFO = 9, SET_ADVANCED_COLOR_STATE = 10, GET_SDR_WHITE_LEVEL = 11, GET_ADVANCED_COLOR_INFO_2 = 15, SET_HDR_STATE = 16;
     static readonly uint GET_DPI_SCALE = unchecked((uint)-3), SET_DPI_SCALE = unchecked((uint)-4);
     const int DM_POSITION = 0x20, CDS_SET_PRIMARY = 0x10, CDS_NORESET = 0x10000000;
 
@@ -52,6 +52,7 @@ public static class Screens
     [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref COLOR_INFO info);
     [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref COLOR_INFO_2 info);
     [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref DPI_GET info);
+    [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref STATE_SET info);
     [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(ref STATE_SET info);
     [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(ref DPI_SET info);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsEx(string? deviceName, IntPtr devMode, IntPtr hwnd, int flags, IntPtr param);
@@ -59,9 +60,9 @@ public static class Screens
     static HEADER Header<T>(uint type, Native.LUID adapter, uint id) where T : struct => new() { type = type, size = (uint)Marshal.SizeOf<T>(), adapter = adapter, id = id };
 
     /// Where Windows' display calls find each active screen, by its GDI name (\\.\DISPLAY1).
-    record struct Path(Native.LUID SrcAdapter, uint SrcId, Native.LUID TgtAdapter, uint TgtId, bool Internal);
+    internal record struct Path(Native.LUID SrcAdapter, uint SrcId, Native.LUID TgtAdapter, uint TgtId, bool Internal);
 
-    static Dictionary<string, Path> Paths()
+    internal static Dictionary<string, Path> Paths()
     {
         var map = new Dictionary<string, Path>(StringComparer.OrdinalIgnoreCase);
         if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, out uint np, out uint nm) != 0) return map;
@@ -97,7 +98,7 @@ public static class Screens
     public static Now Find(string name) => All().FirstOrDefault(s => s.Name == name) ?? throw new RigException($"There's no screen called {name} now. Read the screens again.");
 
     /// The resolutions a screen offers, biggest first, each with its refresh rates, fastest first.
-    static List<(int W, int H, List<int> Rates)> Modes(string gdi)
+    internal static List<(int W, int H, List<int> Rates)> Modes(string gdi)
     {
         var all = new Dictionary<(int, int), SortedSet<int>>();
         var dm = Native.NewDevMode();
@@ -112,7 +113,7 @@ public static class Screens
     }
 
     /// The scale now, the ones Windows offers and the one it recommends, or nulls when Windows doesn't say.
-    static (int? Now, List<int> Offered, int? Recommended) Scale(Path p)
+    internal static (int? Now, List<int> Offered, int? Recommended) Scale(Path p)
     {
         var get = new DPI_GET { header = Header<DPI_GET>(GET_DPI_SCALE, p.SrcAdapter, p.SrcId) };
         if (DisplayConfigGetDeviceInfo(ref get) != 0) return (null, [], null);
@@ -123,8 +124,25 @@ public static class Screens
         return (cur >= 0 && cur < Scales.Length ? Scales[cur] : null, offered, Scales[rec]);
     }
 
+    /// What goes down the cable now: the color format (DISPLAYCONFIG_COLOR_ENCODING), bits for each color, and on Windows 11
+    /// 24H2 whether it matches apps' colors to the panel by itself. Nulls where Windows doesn't say.
+    internal static (uint? Encoding, uint? Bits, bool? AutoColor) Color(Path p)
+    {
+        var two = new COLOR_INFO_2 { header = Header<COLOR_INFO_2>(GET_ADVANCED_COLOR_INFO_2, p.TgtAdapter, p.TgtId) };
+        if (DisplayConfigGetDeviceInfo(ref two) == 0) return (two.colorEncoding, two.bitsPerColorChannel, (two.value & 0x40) != 0 ? (two.value & 0x80) != 0 : null);
+        var one = new COLOR_INFO { header = Header<COLOR_INFO>(GET_ADVANCED_COLOR_INFO, p.TgtAdapter, p.TgtId) };
+        return DisplayConfigGetDeviceInfo(ref one) == 0 ? (one.colorEncoding, one.bitsPerColorChannel, null) : (null, null, null);
+    }
+
+    /// How bright plain white is while HDR is on, in nits: Windows' SDR brightness slider, where 1000 is 80 nits.
+    internal static double? White(Path p)
+    {
+        var level = new STATE_SET { header = Header<STATE_SET>(GET_SDR_WHITE_LEVEL, p.TgtAdapter, p.TgtId) };
+        return DisplayConfigGetDeviceInfo(ref level) == 0 && level.value is >= 1000 and < 20_000 ? Math.Round(level.value * 80 / 1000.0) : null;
+    }
+
     /// "on" or "off" for a screen that can show HDR, else null; `newer` says Windows 11 24H2's own HDR answer was given.
-    static (string? Hdr, bool Newer) Hdr(Path p)
+    internal static (string? Hdr, bool Newer) Hdr(Path p)
     {
         var two = new COLOR_INFO_2 { header = Header<COLOR_INFO_2>(GET_ADVANCED_COLOR_INFO_2, p.TgtAdapter, p.TgtId) };
         if (DisplayConfigGetDeviceInfo(ref two) == 0) return ((two.value & 0x10) != 0 ? ((two.value & 0x20) != 0 ? "on" : "off") : null, true);

@@ -1,1 +1,7 @@
-[]
+[
+  {"tool": "HWiNFO", "where": "Main tree: Audio", "field": "Audio adapter name", "facts": ["audio.adapter"]},
+  {"tool": "HWiNFO", "where": "Main tree: Audio", "field": "Audio codec and hardware ID", "facts": ["audio.codec", "audio.ids"]},
+  {"tool": "HWiNFO", "where": "Main tree: Audio", "field": "Audio controller", "facts": ["audio.controller"]},
+  {"tool": "HWiNFO", "where": "Main tree: Audio", "field": "Audio driver maker, version and date", "facts": ["audio.driverMaker", "audio.driverVersion", "audio.driverDate"]},
+  {"tool": "AIDA64", "where": "Display, storage and network pages", "field": "Sound output format and default device", "facts": ["audio.name", "audio.rate", "audio.bits", "audio.used"]}
+]

@@ -4,5 +4,8 @@ export * from "./sheet";
 export * from "./clean";
 export * from "./readings";
 export * from "./rebar";
+export * from "./ask";
+export { builtIn, chipBlocks, memoryClockNow } from "./derive/gpu";
+export * from "./screen";
 export * from "./healthRecord";
 export * from "./lanes";

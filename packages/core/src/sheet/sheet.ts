@@ -24,6 +24,7 @@ const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
 
 const units: Record<Exclude<FactFormat, "text" | "yesno" | "onoff" | "date" | "list" | "table">, (n: number) => string> = {
   count: (n) => grouped(n),
+  hz: (n) => `${trim(n, 2)} Hz`,
   mhz: (n) => `${grouped(n, 1)} MHz`,
   mts: (n) => `${Math.round(n)} MT/s`,
   // As drives are sold: a TB is 10^12 bytes.
