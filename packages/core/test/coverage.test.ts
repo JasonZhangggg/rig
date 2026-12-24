@@ -45,8 +45,8 @@ describe("the tables behind the sheets", () => {
 // "not reported by this part" on every PC, which looks like an answer.
 describe("the names the tables share with the helper", () => {
   const helper = new URL("../../../helper/RigHelper/", import.meta.url);
-  const code = readdirSync(helper).filter((f) => f.endsWith(".cs")).map((f) => readFileSync(new URL(f, helper), "utf8")).join("\n");
-  const texts = [...code.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].map((m) => m[1]);
+  const files = readdirSync(helper).filter((f) => f.endsWith(".cs")).map((f) => [...readFileSync(new URL(f, helper), "utf8").matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].map((m) => m[1]));
+  const texts = files.flat();
   const pc = fields.filter((f) => f.from.includes("pc"));
 
   it("has no fact in the helper that no table lists", () => {
@@ -56,9 +56,10 @@ describe("the names the tables share with the helper", () => {
     expect([...new Set(texts.filter((t) => id.test(t) && !known.has(t) && !other(t)))]).toEqual([]);
   });
   it("has every fact of the tables named in the helper", () => {
-    // Whole, or without its part in front ("chip" for "network.chip"), alone or in a list.
-    const words = new Set(texts.flatMap((t) => [t, ...t.split(/[ ,]+/)]));
-    const named = (f: string) => f.split(".").some((_, i, all) => words.has(all.slice(i).join(".")));
+    // Whole, or in its reader's own file without its part in front ("chip" for "network.chip"), alone or in a list.
+    const whole = new Set(texts);
+    const short = new Map(sheetParts.map((p) => [p, new Set(files.filter((t) => t.some((x) => x.startsWith(`${p}.`))).flatMap((t) => t.flatMap((x) => [x, ...x.split(/[ ,]+/)])))]));
+    const named = (f: string) => whole.has(f) || f.split(".").slice(1).some((_, i, rest) => short.get(f.split(".")[0] as SheetPart)!.has(rest.slice(i).join(".")));
     expect(pc.map((f) => f.id).filter((f) => !named(f) && !/^gpu\.rebar\.bar[012]$/.test(f))).toEqual([]);
   });
   it("finds a sensor for every line of the readings tables", async () => {
