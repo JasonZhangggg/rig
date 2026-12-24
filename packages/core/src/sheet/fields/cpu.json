@@ -10,7 +10,7 @@
       { "id": "cpu.threads", "label": "Threads", "as": "count", "from": ["pc"], "what": "How many tasks Windows can hand it at once." },
       { "id": "cpu.coreKinds", "label": "Kinds of core", "from": ["pc"], "what": "Some processors mix fast cores (P) with small ones that save power (E and LP E)." },
       { "id": "cpu.smt", "label": "Hyper-Threading (SMT)", "from": ["pc"], "what": "Lets one core work on two threads. It can be turned off in the BIOS." },
-      { "id": "cpu.tdp", "label": "Max TDP", "as": "watts", "from": ["sum", "pc"], "what": "The power it's made to use at its base speed under a long full load." },
+      { "id": "cpu.tdp", "label": "Max TDP", "as": "watts", "from": ["list", "pc"], "what": "The power it's made to use at its base speed under a long full load." },
       { "id": "cpu.maxTurboPower", "label": "Maximum turbo power", "as": "watts", "from": ["list"], "what": "The most Intel rates it to use while it boosts. AMD gives none." },
       { "id": "cpu.released", "label": "Released", "as": "date", "from": ["list"] },
       { "id": "cpu.memory", "label": "Memory it's made for", "from": ["list"], "what": "The fastest memory the maker promises. Faster kits with XMP or EXPO often work too." },
