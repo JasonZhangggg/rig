@@ -24,5 +24,6 @@ export default async function turn({ config }: GlobalSetupContext) {
     await new Promise((r) => setTimeout(r, 1000));
     held = await hold();
   }
-  return () => { held.close(); };
+  const mine = held;
+  return () => { mine.close(); };
 }
