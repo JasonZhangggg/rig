@@ -65,7 +65,7 @@ function curvePiece(l: Facts, plan: Plan, id: string, title: string, names?: str
     id, part: fan.card ? "gpu" : "fans", ...(fan.card ? { unit: cardOf(l)!.id } : {}), title, order: plan.wish === "quieter" ? ORDER.small : ORDER.safety, state: "try",
     set: setOf(plan, where), gain: gainOf(plan), risk: plan.wish === "quieter" ? "heat" : "low",
     why: `${names ? `${names}. ` : ""}Games run ${use.low} to ${use.high}°C, the week's hottest ${use.peak}°C.`,
-    steps: [`Open ${where}.`, "Set the points above.", "If it asks, let it slow down only after 3° less."],
+    steps: [`Open ${where}.`, "Set the points above.", ...(fan.card && fan.samples.some((s) => s.rpm === 0) ? ["Keep its setting that stops the fans at rest."] : []), "If it asks, let it slow down only after 3° less."],
     test: ["Play for an hour.", `The ${part} should stay under ${full}°C.`],
     undo: [fan.card ? "Turn the custom fan profile off." : "Pick the board's own fan preset."],
     basis: [
@@ -109,7 +109,7 @@ const curves: Rule = {
     };
     out.push(...wait(card, "gpu.fan", "Card fan curve"), ...wait(board[0], "fan.curve", "Fan curve"));
     const heat = board[0]?.heat, limit = heat && slowsAt(l, heat), peak = heat && weekPeak(l, heat);
-    if (limit && peak && peak < limit && !out.some((a) => a.part === "fans")) out.push({ id: "fan.curve", part: "fans", title: "Fan curve", order: ORDER.last, state: "right", is: `Hottest stayed ${limit - peak}° under the limit`, basis: [{ kind: "read", say: "From the last week's log." }] });
+    if (limit && peak && peak <= limit - HOT_MARGIN && !out.some((a) => a.part === "fans")) out.push({ id: "fan.curve", part: "fans", title: "Fan curve", order: ORDER.last, state: "right", is: `Hottest stayed ${limit - peak}° under the limit`, basis: [{ kind: "read", say: "From the last week's log." }] });
     return out;
   },
 };
