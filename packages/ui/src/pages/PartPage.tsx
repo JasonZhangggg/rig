@@ -1,10 +1,10 @@
 // One part's page on My PC, built the same way for every part: a head with what it is and its one verdict, a lede
 // sentence that carries its readings with a quiet list of facts beside it, then the tabs and what the picked tab holds.
-// Every part opens as the graphics card's ports do: the part itself, big in 3D and kept in view, beside its table, a
-// name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
-// ports, the rest their specs. Storage has a page of its own (drives/Storage.tsx).
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { cleanGain, askAboutDriver, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
+// Most parts open on Specs: every fact Rig has of the part, in cards (pages/sheets.ts says which page draws it). The 3D
+// view stays where it says more than a small picture does: the board's slots and cables, the graphics card's ports.
+// Storage has a page of its own (drives/Storage.tsx).
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cleanGain, askAboutDriver, chipDriverLine, chipMakerOf, datedOn, formatTemp, limitName, manualLines, type Issue, type Part, type TempUnit, type UnitFacts, spaceText, pausedLabel, runsHot, seenLabel } from "@rig/core";
 import { StageSlot, StageTools, getStage, isBeside, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
@@ -19,16 +19,14 @@ import { PsuWatts } from "./upgrades/Shop";
 import { PartsEditor } from "./PartsEditor";
 import { useHomeIssues, useOpenIssue } from "./overview/widgets";
 import { TempRange, rangePart, roomText, useTempRange, whenText } from "./TempRange";
-import { BoardView, useUsage } from "./board/BoardView";
+import { BoardView } from "./board/BoardView";
 import { BoardUsage, Fold } from "./board/BoardUsage";
 import { BoardCables } from "./board/BoardCables";
 import { BiosSpot } from "./board/BiosSpot";
 import { AfterBios, BiosSettings } from "./board/BiosCard";
-import { boardStage, useBoardShape } from "./board/boardStage";
+import { boardStage } from "./board/boardStage";
 import { GpuView } from "./gpu/GpuView";
 import { GpuPorts } from "./gpu/GpuPorts";
-import { CpuNow } from "./cpu/CpuNow";
-import { MemorySticks } from "./memory/MemorySticks";
 import { MemoryTest } from "./memory/MemoryTest";
 import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
@@ -41,9 +39,12 @@ import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
 import { askAbout } from "../askAbout";
 import { GpuDriver } from "./devices/Drivers";
-import { useHistory, ReadFailed } from "../reads";
+import { useHistory } from "../reads";
 import { keepTab, keptTab } from "../nav";
 import { Loading } from "../components/Loading";
+import { UnitSwitch } from "../components/sheet";
+import { useHere } from "./logs/Recorder";
+import { hasSheet, useUnits } from "./sheets";
 
 /**
  * What a part's page leads with: one sentence carrying its readings. Every part says them in the sentence, with no
@@ -52,7 +53,7 @@ import { Loading } from "../components/Loading";
 export interface PartLedeData { say: ReactNode | null }
 
 /** The lede under a part's head: the sentence, and the heat line under it. */
-function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
+function PartLede({ id, part }: { id: string; part: Part }) {
   const { say } = usePartLede(id, part);
   const battery = useAppSelector((c) => c.pc.battery);
   if (!say) return null;
@@ -60,8 +61,7 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
     <LedeBlock className="part-lede">
       <div className="lede-main">
         <Lede>{say}</Lede>
-        {/* The Heat tab draws the same line with its scale and key, so the small one fades while it's open. */}
-        <PartHeatLine id={id} part={part} off={tab === "heat"} />
+        <PartHeatLine id={id} part={part} />
         {id === "ram" && <MemoryBar part={part} />}
         {id === "battery" && battery && <ChargeBar battery={battery} part={part} />}
       </div>
@@ -72,10 +72,9 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
 /**
  * Under the sentence, the part's temperature on one thin line from cool to past its limit: where it usually sits at
  * rest and when busy, the week's hottest as a tick, and the reading now riding along it. Its cool end, its limit and
- * each mark are named under it, so the line reads without the Heat tab. On the Heat tab, which draws the same line big,
- * it fades but keeps its room, so the tabs under it don't move.
+ * each mark are named under it, so the line reads without the Sensors tab's key.
  */
-function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean }) {
+function PartHeatLine({ id, part }: { id: string; part: Part }) {
   const unit = useTempUnit();
   const read = useTempRange(rangePart(id), part.temp, part.limit, part.limitGuess);
   const width = useWidth<HTMLDivElement>();
@@ -101,9 +100,9 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
     ...(range?.resting ? [{ at: (pct(range.resting.low) + pct(range.resting.high)) / 2, text: "at rest" }] : []),
   ]);
   return (
-    <div ref={width.ref} className={`part-hl${off ? " is-off" : ""}`} aria-hidden={off || undefined}>
+    <div ref={width.ref} className="part-hl">
       <HeatLine
-        now={part.temp} nowName={last ? "At the last reading" : "Now"} limit={part.limit} limitName={limitName(id, part.limitGuess)} guess={part.limitGuess} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
+        now={part.temp} nowName={last ? "At the last reading" : "Now"} limit={part.limit} limitName={limitName(id, part.limitGuess)} guess={part.limitGuess} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn}
         text={`${t(part.temp)} ${last ? "at the last reading" : "now"}, on a line up to ${part.limitGuess ? `about ${t(part.limit)}, where cards like it usually slow down` : `its ${t(part.limit)} limit`}.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
       />
       <div className="part-hl-ends" aria-hidden="true">
@@ -185,44 +184,49 @@ export function limitWords(temp: number | undefined, limit: number | undefined, 
 /** A spec row's value by its name. */
 const spec = (p: Part, k: string) => p.specs.find(([n]) => n === k)?.[1];
 
-/** The tabs a part has. They sit in a row of their own under the head on every part, so they don't move from part to part. */
-function tabsFor(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"], ideas: number): [string, string][] {
+/** The tabs a part has: its specs first (a laptop owner opens the battery for how long it lasts), then its sensors live, then what's its own. They sit in a row of their own under the head on every part, so they don't move from part to part. */
+function tabsFor(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"], ideas: number, main: boolean): [string, string][] {
   const up: [string, string][] = ideas ? [["upgrade", "Upgrade"]] : [];
   const tower = pc.kind === "tower";
-  const heat: [string, string][] = rangePart(id) && part.temp !== undefined && part.limit ? [["heat", "Heat"]] : [];
-  const drivers: [string, string][] = part.driver ? [["drivers", part.driver.installed.startsWith("BIOS") ? "BIOS" : "Drivers"]] : [];
+  const specs: [string, string] = ["specs", "Specs"], manual: [string, string] = ["manual", "Manual"];
+  const sensors: [string, string][] = pc.readings?.some((r) => r.part === id) || (rangePart(id) && part.temp !== undefined && part.limit) ? [["sensors", "Sensors"]] : [];
+  const drivers: [string, string][] = part.driver ? [["drivers", part.driver.installed.startsWith("BIOS") ? "BIOS" : "Driver"]] : [];
   const card = pc.board ? !!pc.board.gpu : true;
-  if (id === "gpu") return [...(tower && card ? [["ports", "Ports"] as [string, string]] : []), ...heat, ["specs", "Specs"], ["manual", "Manual"], ...up];
-  if (id === "cpu") return [["overview", "Overview"], ...heat, ["manual", "Manual"], ...drivers, ...up];
-  if (id === "motherboard" && pc.board) return [["slots", "Slots"], ["cables", "Cables"], ["manual", "Manual"], ["bios", "BIOS"]];
-  if (id === "ssd" && pc.drives?.length) return [["drives", "Drives"], ["manual", "Manual"], ...up];
-  if (id === "battery" && pc.battery) return [["life", "Battery life"], ["specs", "Specs"], ["manual", "Manual"], ...up];
-  if (id === "ram" || id === "fans") return [["overview", "Overview"], ["manual", "Manual"], ...up];
-  if (id === "psu" || id === "case") return [["overview", "Overview"], ["manual", "Manual"], ...up];
-  return [...heat, ["specs", "Specs"], ["manual", "Manual"], ...drivers, ...up];
+  // The PC's other graphics chip, picked over the name: what Rig knows of that one alone.
+  if (!main) return [specs, ...(id === "gpu" ? [["drivers", "Driver"] as [string, string]] : [])];
+  if (id === "gpu") return [specs, ...sensors, ...(tower && card ? [["ports", "Ports"] as [string, string]] : []), ["drivers", "Driver"], manual, ...up];
+  if (id === "cpu") return [specs, ...sensors, ...drivers, manual, ...up];
+  if (id === "motherboard" && pc.board) return [specs, ["slots", "Slots"], ["cables", "Cables"], ["bios", "BIOS"], ...sensors, manual];
+  if (id === "ssd" && pc.drives?.length) return [["drives", "Drives"], ...sensors, manual, ...up];
+  if (id === "battery" && pc.battery) return [["life", "Battery life"], specs, ...sensors, manual, ...up];
+  if (id === "ram") return [specs, ...sensors, ["test", "Test"], manual, ...up];
+  if (id === "fans" || id === "psu" || id === "case") return [["overview", "Overview"], ...(hasSheet(pc, id) ? [specs] : []), ...sensors, manual, ...up];
+  return [specs, ...sensors, ...drivers, manual, ...up];
 }
 
-/** A tab a link asked for by an older name: the drivers fold into Specs on the graphics card and into BIOS on the board. */
+/** A tab a link asked for by an older name: Heat is under Sensors now, Overview is Specs, and the board's driver is its BIOS. */
 function pickTab(want: string, id: string, tabs: [string, string][]) {
-  // Specs fold into Overview's table on the parts that show themselves beside it.
-  const alias = want === "drivers" ? (id === "motherboard" ? "bios" : "specs") : want === "specs" ? "overview" : want;
+  const alias = want === "drivers" || want === "driver" ? (id === "motherboard" ? "bios" : "drivers") : want === "heat" ? "sensors" : want === "overview" ? "specs" : want === "specs" ? "overview" : want;
   return tabs.some(([t]) => t === want) ? want : tabs.some(([t]) => t === alias) ? alias : tabs[0][0];
 }
 
 /** Parts the head shows a small picture of, on the tabs without the big view of it. Their head keeps the picture's
  *  height on every tab, so the tabs under it don't move as you switch. */
-const THUMB = new Set(["cpu", "gpu", "board"]);
+const THUMB = new Set(["cpu", "gpu", "motherboard", "board", "ram"]);
 /** Tabs whose body starts with no heading: the panel gets one only a screen reader hears. */
-const UNTITLED = new Set(["heat", "specs", "bios", "drivers", "upgrade"]);
+const UNTITLED = new Set(["sensors", "specs", "test", "bios", "drivers", "upgrade"]);
 /** Parts whose first tab is the part alone in 3D beside its table, and that tab. */
-const SOLO: Record<string, string> = { cpu: "overview", ram: "overview", fans: "overview", psu: "overview", case: "overview", ssd: "drives" };
+const SOLO: Record<string, string> = { fans: "overview", psu: "overview", case: "overview", ssd: "drives" };
 
 /** A part's own page. */
 export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   const { ui, pc, set } = useApp();
   const part = pc.parts![id];
   const ideas = ups.list?.filter((u) => partOf(u, pc) === id) ?? [];
-  const tabs = tabsFor(id, part, pc, ideas.length);
+  const sheet = useUnits(id);
+  // The part as the rest of Rig has it is its main unit; another one picked over the name has its own facts alone.
+  const main = !sheet.def?.turns || !sheet.unit || sheet.unit === sheet.units[0];
+  const tabs = tabsFor(id, part, pc, ideas.length, main);
   // Moving to another part (a link, the address) starts it on its own first tab, unless the same move asked for a tab.
   const seen = useRef({ id, tab: ui.tab });
   const carried = seen.current.id !== id && seen.current.tab === ui.tab && keptTab(id) !== ui.tab;
@@ -251,13 +255,13 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   const thumb = THUMB.has(id) && !big;
   return (
     <div className={`page pc-page is-part part-page${big ? " has-stage" : ""}`} data-part={id}>
-      <PartHead part={part} id={id} thumb={thumb} canThumb={THUMB.has(id)} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
-      <PartLede id={id} part={part} tab={tab} />
+      <PartHead part={part} id={id} sheet={sheet} main={main} thumb={thumb} canThumb={THUMB.has(id)} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
+      {main && <PartLede id={id} part={part} />}
       {tabs.length > 1 && tabList}
       <div ref={body} className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
         {/* A tab whose body has no heading of its own gets one for moving by headings, named as its tab is. */}
         {UNTITLED.has(tab) && <h2 className="sr-only">{tabs.find(([t]) => t === tab)?.[1]}</h2>}
-        <TabBody id={id} part={part} tab={tab} ideas={ideas} ups={ups} onTab={pickTabBy} />
+        <TabBody id={id} part={part} sheet={sheet} main={main} tab={tab} ideas={ideas} ups={ups} onTab={pickTabBy} />
       </div>
     </div>
   );
@@ -284,7 +288,7 @@ function useTabFade(tab: string) {
 }
 
 /** The head: back to every part, what it is, its name, its one verdict, and for some a small picture of it. */
-function PartHead({ part, id, thumb, canThumb, saysHere }: { part: Part; id: string; thumb: boolean; canThumb: boolean; saysHere: (i: Issue) => boolean }) {
+function PartHead({ part, id, sheet, main, thumb, canThumb, saysHere }: { part: Part; id: string; sheet: Sheets; main: boolean; thumb: boolean; canThumb: boolean; saysHere: (i: Issue) => boolean }) {
   // Picking a part moves the keyboard to its name, so what comes next is the part's own page.
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (document.activeElement === document.body || document.activeElement?.closest(".pc-side, .stage-card, .part-list")) h.current?.focus({ preventScroll: true }); }, [part.name]);
@@ -298,9 +302,14 @@ function PartHead({ part, id, thumb, canThumb, saysHere }: { part: Part; id: str
           All parts
         </button>
         {/* Storage covers every drive, so it's titled for all of them; each drive's name is on its own card. */}
-        {id !== "ssd" && part.type !== part.name && <p className="part-kind">{part.type}</p>}
-        <h1 ref={h} tabIndex={-1}>{id === "ssd" ? "Storage" : part.name}</h1>
-        <PartStatus id={id} part={part} saysHere={saysHere} />
+        {id !== "ssd" && part.type !== part.name && (
+          <div className="ps-kind">
+            <p className="part-kind">{part.type}</p>
+            {sheet.def?.turns && sheet.unit && <UnitSwitch units={sheet.units} at={sheet.unit.id} onPick={sheet.pick} label={`Which ${part.type.toLowerCase()}`} />}
+          </div>
+        )}
+        <h1 ref={h} tabIndex={-1}>{id === "ssd" ? "Storage" : main ? part.name : sheet.unit!.name}</h1>
+        {main && <PartStatus id={id} part={part} saysHere={saysHere} />}
       </div>
       {thumb && <div className="part-thumb" aria-hidden="true"><StageSlot id="part-thumb" interactive={false} zoom={false} /></div>}
     </div>
@@ -433,32 +442,70 @@ function usePartLede(id: string, part: Part): PartLedeData {
   };
 }
 
+type Sheets = ReturnType<typeof useUnits>;
+
+/** The Specs tab: the part's sheet once the helper's answers are here, and what older Rigs send until then. */
+function SheetTab({ id, part, sheet }: { id: string; part: Part; sheet: Sheets }) {
+  const { pc } = useApp();
+  const here = useHere();
+  const coming = useMemo((): UnitFacts | null => (sheet.def ? { part: sheet.def.sheet, id: "", name: part.name, main: true, facts: {} } : null), [sheet.def, part.name]);
+  const unit = sheet.unit ?? (pc.unitsReading ? coming : null);
+  if (sheet.def && unit) {
+    const { Page, what, turns, sheet: table } = sheet.def;
+    return <Page id={id} part={part} sheet={table} what={what} unit={unit} units={turns || !sheet.units.length ? [unit] : sheet.units} />;
+  }
+  return (
+    <>
+      {id === "ssd" && !pc.drives?.length && <Space />}
+      {sheet.def && !pc.units && !here && <p className="ps-card ps-strip-note">Update Rig on {pc.name} to see everything about this part.</p>}
+      <Specs part={part} id={id} />
+    </>
+  );
+}
+
+/** The Sensors tab: the part's readings, then how warm it runs. */
+function SensorsTab({ id, part }: { id: string; part: Part }) {
+  return part.temp !== undefined && part.limit && rangePart(id) ? <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} /> : null;
+}
+
+/** The graphics card's driver: every version Windows keeps, and the way back to one. */
+function DriverTab({ id, part, sheet, main }: { id: string; part: Part; sheet: Sheets; main: boolean }) {
+  const { pc } = useApp();
+  const name = main ? part.detected?.name ?? part.name : sheet.unit!.name;
+  const chip = pc.graphics?.find((g) => g.name === name);
+  return (
+    <div className="card part-specs">
+      {main ? <GpuDriver name={name} driver={part.driver} maker={chipMakerOf(part)} ask={part.driver && <AskDriver id={id} part={part} />} />
+        : <GpuDriver name={name} driver={chip && chipDriverLine(chip)} maker={chip?.maker} />}
+    </div>
+  );
+}
+
 /** What the picked tab holds. */
-function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part; tab: string; ideas: NonNullable<PCUpgrades["list"]>; ups: PCUpgrades; onTab: (t: string) => void }) {
+function TabBody({ id, part, sheet, main, tab, ideas, ups, onTab }: { id: string; part: Part; sheet: Sheets; main: boolean; tab: string; ideas: NonNullable<PCUpgrades["list"]>; ups: PCUpgrades; onTab: (t: string) => void }) {
   const { pc, set } = useApp();
-  const inUnit = useTempText();
   switch (tab) {
     case "ports": return <Split stage="gpu" label="Outputs and power"><GpuPorts /></Split>;
     case "slots": return <Split stage="board" label="Slots and headers"><BoardUsage /></Split>;
     case "cables": return <Split stage="board" label="Power cables"><BoardCables /></Split>;
-    case "heat": return part.temp !== undefined && part.limit && rangePart(id) ? <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} /> : null;
-    case "manual": return <PartManual id={id} about={part.name} />;
+    case "sensors": return <SensorsTab id={id} part={part} />;
+    case "test": return <MemoryTest />;
+    case "manual": return <>{id === "ram" && !part.soldered && <ManualFacts part="memory" />}<PartManual id={id} about={part.name} /></>;
     case "drives": return <Storage facts={<ManualFacts part="storage" />} />;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} part={part} /> : null;
     case "bios": case "drivers": {
+      if (id === "gpu") return <DriverTab id={id} part={part} sheet={sheet} main={main} />;
       const under = tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>;
       if (tab === "bios" && id === "motherboard") return <><BiosSettings id={id} part={part} /><AfterBios><BiosSpot />{under}</AfterBios></>;
       return <><Driver id={id} part={part} />{under}</>;
     }
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
-      if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} ups={ups} /></Split>;
       // The page itself is "Fans", so its side says what's in it.
       if (id === "fans") return <Split stage="part" label="Each fan"><FansBody part={part} ideas={ideas} /></Split>;
-      if (id === "cpu") return <Split stage="part" label="Cores and specs"><div className="bu"><CpuNow part={part} /><PartTable label="Specs" rows={specRows(part, id, inUnit)} />{part.soldered && <p className="bu-note">Soldered to the board, so it can't be upgraded.</p>}</div></Split>;
       // Until the model is known the card opens on "Rig can't see your power supply" (or case): a label over it would say it twice.
       return <Split stage="part" label={modelUnset(part) ? null : id === "psu" ? "Power supply" : "Case"}><ModelBody id={id} part={part} onTab={onTab} /></Split>;
-    default: return <>{id === "ssd" && !pc.drives?.length && <Space />}<Specs part={part} id={id} /></>;
+    default: return <SheetTab id={id} part={part} sheet={sheet} />;
   }
 }
 
@@ -534,22 +581,20 @@ function specRows(part: Part, id: string, inUnit: (v: string) => string, skip: s
   return part.specs.filter(([k]) => !skip.includes(k) && !(id === "ssd" && k === "Other drives")).map(([k, v]) => ({ key: k, name: k, value: inUnit(v) }));
 }
 
-/** A part's specs as a two-column list of names and values. The graphics card adds its model and driver here: the driver's
- *  picture with its older versions and Roll back once the drivers read has it (devices/Drivers.tsx), its one line until then. */
+/** A part's specs as an older Rig sends them, in a two-column list. The graphics card adds which model it is. */
 function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[] }) {
   const inUnit = useTempText();
   const card = useCard();
   // The battery's health line above the rows already says what a full charge holds, so its row goes.
   const said = id === "battery" && capacityOf(part) ? ["Capacity now"] : [];
   const rows = part.specs.filter(([k]) => !skip.includes(k) && !said.includes(k) && !(id === "ssd" && k === "Other drives"));
-  const gpu = id === "gpu" && (!!card || !!part.driver);
+  const gpu = id === "gpu" && !!card;
   if (!rows.length && !gpu && !part.soldered) return null;
   return (
     <div className="card part-specs">
       {id === "battery" && <BatteryHealth part={part} />}
       {rows.length > 0 && <dl className="spec-grid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{inUnit(v)}</dd></div>)}</dl>}
       {id === "gpu" && card && <CardModel model={card.shape.model} source={card.shape.source} likely={card.shape.likely} />}
-      {id === "gpu" && <GpuDriver name={part.detected?.name ?? part.name} driver={part.driver} maker={chipMakerOf(part)} ask={part.driver && <AskDriver id={id} part={part} />} />}
       {part.soldered && <p className="part-note faint">Soldered to the board, so it can't be upgraded.</p>}
     </div>
   );
@@ -582,38 +627,6 @@ function Driver({ id, part }: { id: string; part: Part }) {
       </div>
       <p className="faint detail-note">Rig never installs {bios ? "BIOS updates" : "drivers"} by itself.</p>
     </section>
-  );
-}
-
-/** Memory: which slots hold a stick, its specs, then the upgrade worth making. */
-function MemoryBody({ part, ideas, ups }: { part: Part; ideas: NonNullable<PCUpgrades["list"]>; ups: PCUpgrades }) {
-  const { pc } = useApp();
-  const board = useBoardShape();
-  const inUnit = useTempText();
-  const sticks = spec(part, "Slots used");
-  const mem = useUsage(board).find((g) => g.key === "memory");
-  const used = mem?.slots.filter((s) => s.state === "used").length ?? 0;
-  const slots: TableRow = mem && !part.soldered
-    ? { key: "slots", name: "Slots", value: `${used} of ${mem.slots.length} in use`, under: (
-        <>
-          <ul className="bu-cells mem-cells" aria-label="Memory slots">
-            {mem.slots.map((s) => <li key={s.id} className={`bu-cell is-${s.state}`} title={s.state === "used" ? s.what ?? "In use" : s.state === "free" ? "Empty" : "Rig can't see it"}>{s.name || s.label}</li>)}
-          </ul>
-          <MemorySticks board={board} />
-          {mem.note && <p className="bu-note">{mem.note}</p>}
-        </>
-      ) }
-    : { key: "slots", name: "Slots", under: <p className="bu-note">{part.soldered ? "Soldered to the board, so it can't be upgraded." : part.builtIn ? "Most likely built into the board. Its manual says for sure."
-      : pc.kind === "laptop" ? (sticks ? `${sticks} slots hold a stick.` : "Rig couldn't read how many slots it has.") : "Rig shows which slots hold a stick once the Rig app sends the board's details."}</p> };
-  return (
-    <div className="bu">
-      {/* How much is in use leads the page as its sentence and bar, and the slots filled sit under the name and in the
-          Slots row, so the table doesn't say either again. */}
-      <PartTable label="Memory" rows={[slots, ...specRows(part, "ram", inUnit, ["In use", "Slots used"])]} />
-      <MemoryTest />
-      {!part.soldered && <ManualFacts part="memory" />}
-      <SideUpgrade ideas={ideas} cat="memory" none={part.soldered ? "Nothing to add: it's built in." : ups.read.state === "reading" ? "Looking for an upgrade worth making…" : ups.read.state === "failed" ? <ReadFailed read={ups.read} what="upgrade ideas" /> : "Nothing worth adding for what you run now."} />
-    </div>
   );
 }
 
