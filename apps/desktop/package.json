@@ -1,7 +1,7 @@
 {
   "name": "@rig/desktop",
   "private": true,
-  "version": "0.3.12",
+  "version": "0.3.13",
   "type": "module",
   "description": "Rig for Windows: the Tauri app that reads this PC through the helper.",
   "scripts": {
