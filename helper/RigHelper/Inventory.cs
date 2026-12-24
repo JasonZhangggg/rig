@@ -106,13 +106,7 @@ public static class Inventory
             string vendor = pnp.Contains("VEN_10DE") || name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ? "nvidia"
                 : pnp.Contains("VEN_1002") || name.Contains("AMD", StringComparison.OrdinalIgnoreCase) || name.Contains("Radeon", StringComparison.OrdinalIgnoreCase) ? "amd"
                 : pnp.Contains("VEN_8086") || name.Contains("Intel", StringComparison.OrdinalIgnoreCase) ? "intel" : "other";
-            bool integrated = vendor switch
-            {
-                // "Intel Arc A770" and "Arc B580" are cards; plain "Intel Arc Graphics" is built into the processor.
-                "intel" => !System.Text.RegularExpressions.Regex.IsMatch(name, @"Arc.*\b[AB]\d{3}", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
-                "amd" => !System.Text.RegularExpressions.Regex.IsMatch(name, @"\bRX\b|PRO W|Instinct|R9|R7 ", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
-                _ => false,
-            };
+            bool integrated = Integrated(vendor, name);
             // AdapterRAM stops at 4 GB, so prefer what the graphics driver reports through LHM.
             var g = lhm.FirstOrDefault(h => Sensors.Kind(h.HardwareType) == "gpu" && h.Name.Contains(name.Split(' ').Last(), StringComparison.OrdinalIgnoreCase));
             double? vram = g?.Sensors.FirstOrDefault(s => s.SensorType == SensorType.SmallData && s.Name.Contains("Memory Total", StringComparison.OrdinalIgnoreCase))?.Value;
@@ -140,6 +134,15 @@ public static class Inventory
         }
         return list;
     }
+
+    /// Whether a graphics chip is built into the processor, by its maker and name.
+    public static bool Integrated(string vendor, string name) => vendor switch
+    {
+        // "Intel Arc A770" and "Arc B580" are cards; plain "Intel Arc Graphics" is built into the processor.
+        "intel" => !System.Text.RegularExpressions.Regex.IsMatch(name, @"Arc.*\b[AB]\d{3}", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
+        "amd" => !System.Text.RegularExpressions.Regex.IsMatch(name, @"\bRX\b|PRO W|Instinct|R9|R7 ", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
+        _ => false,
+    };
 
     /// NVIDIA's own version (565.90) from the Windows one (32.0.15.6590).
     public static string DriverVersion(string vendor, string win)

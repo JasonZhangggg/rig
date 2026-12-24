@@ -10,14 +10,14 @@ using System.Text.RegularExpressions;
 
 namespace Rig.Helper;
 
-public static unsafe class Nvml
+public static unsafe partial class Nvml
 {
     public sealed record Limits(int? MaxC, int? SlowdownC, double? PowerW, double? DefaultPowerW);
 
     static readonly DriverDll.Maker Dll = new("nvml.dll", ["NVIDIA Corporation"], "NVIDIA", "10DE");
     const uint SLOWDOWN = 1, GPU_MAX = 3;
     // nvmlPciInfo_t: char busIdLegacy[16], five uints (domain, bus, device, pciDeviceId, pciSubSystemId), char busId[32].
-    const int PciSize = 68, DeviceIdAt = 28, SubsystemAt = 32;
+    const int PciSize = 68, BusAt = 20, DeviceIdAt = 28, SubsystemAt = 32;
 
     static readonly object Gate = new();
     static IntPtr lib;
@@ -41,31 +41,42 @@ public static unsafe class Nvml
     /// The limits of the NVIDIA card with this PNPDeviceID, or null when there's no such card or its library can't be used.
     public static Limits? Of(string pnp)
     {
-        if (Ids(pnp) is not (uint device, uint subsystem) || !File.Exists(DriverDll.PathOf(Dll))) return null;
+        Limits? got = null;
+        On(pnp, null, card => got = Clean(Threshold(card, GPU_MAX), Threshold(card, SLOWDOWN), Milliwatts("nvmlDeviceGetPowerManagementLimit", card), Milliwatts("nvmlDeviceGetPowerManagementDefaultLimit", card)));
+        return got;
+    }
+
+    /// Asks the library about the NVIDIA card with this PNPDeviceID, on this PCI bus when two are alike. Why it couldn't, or null.
+    static string? On(string pnp, uint? bus, Action<IntPtr> ask)
+    {
+        if (Ids(pnp) is not (uint device, uint subsystem)) return "This isn't an NVIDIA card";
+        if (!File.Exists(DriverDll.PathOf(Dll))) return "NVIDIA's driver isn't in";
         lock (Gate)
         {
             try
             {
                 if (lib == IntPtr.Zero) lib = DriverDll.Load(Dll);
-                if (((delegate* unmanaged[Cdecl]<int>)At("nvmlInit_v2"))() != 0) return null;
+                if (((delegate* unmanaged[Cdecl]<int>)At("nvmlInit_v2"))() != 0) return "NVIDIA's driver didn't answer";
                 try
                 {
                     uint count;
-                    if (((delegate* unmanaged[Cdecl]<uint*, int>)At("nvmlDeviceGetCount_v2"))(&count) != 0) return null;
+                    if (((delegate* unmanaged[Cdecl]<uint*, int>)At("nvmlDeviceGetCount_v2"))(&count) != 0) return "NVIDIA's driver didn't answer";
                     var info = stackalloc byte[PciSize];
                     for (uint i = 0; i < Math.Min(count, 16); i++)
                     {
                         IntPtr card;
                         if (((delegate* unmanaged[Cdecl]<uint, IntPtr*, int>)At("nvmlDeviceGetHandleByIndex_v2"))(i, &card) != 0) continue;
                         if (((delegate* unmanaged[Cdecl]<IntPtr, byte*, int>)At("nvmlDeviceGetPciInfo_v3"))(card, info) != 0) continue;
-                        if (*(uint*)(info + DeviceIdAt) != device || *(uint*)(info + SubsystemAt) != subsystem) continue;
-                        return Clean(Threshold(card, GPU_MAX), Threshold(card, SLOWDOWN), Milliwatts("nvmlDeviceGetPowerManagementLimit", card), Milliwatts("nvmlDeviceGetPowerManagementDefaultLimit", card));
+                        if (*(uint*)(info + DeviceIdAt) != device || *(uint*)(info + SubsystemAt) != subsystem || (bus is uint b && *(uint*)(info + BusAt) != b)) continue;
+                        ask(card);
+                        return null;
                     }
-                    return null;
+                    return "NVIDIA's driver doesn't list this card";
                 }
                 finally { ((delegate* unmanaged[Cdecl]<int>)At("nvmlShutdown"))(); }
             }
-            catch (Exception e) when (e is RigException or IOException or UnauthorizedAccessException or EntryPointNotFoundException) { return null; }
+            catch (RigException e) { return e.Message.TrimEnd('.'); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or EntryPointNotFoundException) { return "NVIDIA's driver didn't answer"; }
         }
     }
 

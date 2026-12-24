@@ -71,6 +71,7 @@ public static class Program
             // Every fact the parts' sheets list, read on this PC: each one has a value or says why not.
             try { all["partFacts"] = PartFacts.Now(hw0, null, problems); } catch (Exception e) { all["partFacts"] = new JsonObject { ["error"] = e.ToString() }; }
             problems.AddRange(GpuScheduling.SelfChecks());
+            problems.AddRange(GpuFacts.SelfChecks());
             problems.AddRange(Nvml.SelfChecks());
             problems.AddRange(Smart.SelfChecks());
             problems.AddRange(Boots.SelfChecks());

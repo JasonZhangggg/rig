@@ -1,4 +1,129 @@
 {
   "part": "gpu",
-  "groups": []
+  "groups": [
+    { "id": "card", "title": "Graphics card", "fields": [
+      {"id": "gpu.name", "label": "Name", "from": ["pc"]},
+      {"id": "gpu.model", "label": "Card", "from": ["sum"], "what": "The exact card, where its maker's id settles it."},
+      {"id": "gpu.maker", "label": "Card maker", "from": ["sum"], "what": "Who built the card around the chip."},
+      {"id": "gpu.code", "label": "GPU", "from": ["list"], "what": "The chip's own code name."},
+      {"id": "gpu.revision", "label": "Revision", "from": ["pc"], "what": "Which version of the chip this is. Makers fix small faults between versions."},
+      {"id": "gpu.arch", "label": "Architecture", "from": ["pc", "list"], "what": "The family the chip's design belongs to."},
+      {"id": "gpu.process", "label": "Process", "as": "nm", "from": ["list"], "what": "How fine the chip's making is. Smaller usually means less power for the same work."},
+      {"id": "gpu.fab", "label": "Made with", "from": ["list"], "what": "The factory's own name for how the chip is made."},
+      {"id": "gpu.die", "label": "Die size", "as": "mm2", "from": ["list"], "what": "How big the chip itself is."},
+      {"id": "gpu.transistors", "label": "Transistors", "as": "millions", "from": ["list"]},
+      {"id": "gpu.released", "label": "On sale since", "as": "date", "from": ["list"]},
+      {"id": "gpu.announced", "label": "Announced", "as": "date", "from": ["list"], "what": "The day the maker showed the card. Some tools give this day as the release date."},
+      {"id": "gpu.bios", "label": "VBIOS version", "from": ["pc"], "what": "The card's own small program, which starts it before Windows does."},
+      {"id": "gpu.uefi", "label": "VBIOS has UEFI support (GOP)", "as": "yesno", "from": ["pc"], "what": "Whether the card can show a picture on its own when the PC starts in UEFI mode."},
+      {"id": "gpu.ids", "label": "Device ID", "from": ["pc"], "what": "The numbers Windows knows the card by: the chip's maker and model, then the card's maker and model."}
+    ] },
+    { "id": "units", "title": "Shaders and units", "fields": [
+      {"id": "gpu.shaders", "label": "Shaders", "as": "count", "from": ["pc", "list"], "what": "The small processors that do the drawing work. NVIDIA calls them CUDA cores, AMD stream processors."},
+      {"id": "gpu.tmus", "label": "TMUs", "as": "count", "from": ["pc", "list"], "what": "Texture units: they fetch and filter the pictures laid on surfaces."},
+      {"id": "gpu.rops", "label": "ROPs", "as": "count", "from": ["pc", "list"], "what": "Render output units: they write the finished pixels to memory."},
+      {"id": "gpu.computeUnits", "label": "Compute units", "as": "count", "from": ["pc", "sum"], "what": "The blocks the shaders are grouped in: SMs on NVIDIA, CUs on AMD, Xe cores on Intel."},
+      {"id": "gpu.rtCores", "label": "Ray tracing cores", "as": "count", "from": ["pc", "list"], "what": "Units that work out where rays of light hit."},
+      {"id": "gpu.aiCores", "label": "AI cores", "as": "count", "from": ["pc", "list"], "what": "Units for AI math, which DLSS and XeSS run on. NVIDIA calls them Tensor cores."},
+      {"id": "gpu.pixelRate", "label": "Pixel fillrate", "from": ["sum"], "what": "The most pixels it can write each second: ROPs times the boost clock."},
+      {"id": "gpu.texelRate", "label": "Texture fillrate", "from": ["sum"], "what": "The most texture points it can read each second: TMUs times the boost clock."},
+      {"id": "gpu.flops", "label": "Compute speed (FP32)", "from": ["sum"], "what": "The most plain math it can do each second: two steps per shader at the boost clock."},
+      {"id": "gpu.l2", "label": "L2 cache", "as": "mb", "from": ["list"], "what": "Fast memory inside the chip."},
+      {"id": "gpu.l3", "label": "L3 cache (Infinity Cache)", "as": "mb", "from": ["list"], "what": "A bigger, slower store inside AMD's newer chips that spares trips to the card's memory."}
+    ] },
+    { "id": "memory", "title": "Memory", "fields": [
+      {"id": "gpu.memory.size", "label": "Memory size", "as": "mb", "from": ["pc"]},
+      {"id": "gpu.memory.type", "label": "Memory type", "from": ["pc", "list"]},
+      {"id": "gpu.memory.maker", "label": "Memory maker", "from": ["pc"], "what": "Who made the memory chips on the card."},
+      {"id": "gpu.memory.bus", "label": "Bus width", "from": ["pc", "list"], "what": "How wide the road between the chip and its memory is."},
+      {"id": "gpu.memory.rate", "label": "Memory data rate", "from": ["pc", "list"], "what": "What each memory pin moves each second."},
+      {"id": "gpu.memory.bandwidth", "label": "Bandwidth", "as": "gbps", "from": ["sum"], "what": "How much the chip can move to and from its memory each second: data rate times bus width."},
+      {"id": "gpu.memory.shared", "label": "Can borrow from the PC", "as": "mb", "from": ["pc"], "what": "How much of the PC's own memory Windows lets it use on top."},
+      {"id": "gpu.memory.ecc", "label": "ECC", "from": ["pc"], "what": "Memory that finds and fixes its own errors. Mostly on workstation cards."}
+    ] },
+    { "id": "bus", "title": "Bus", "fields": [
+      {"id": "gpu.bus.interface", "label": "Bus interface", "from": ["sum"], "what": "The connection the card is made for, and the fastest it can use in this PC."},
+      {"id": "gpu.bus.reach", "label": "Fastest link in this PC", "from": ["pc"], "what": "What the card and its slot can both do."},
+      {"id": "gpu.bus.now", "label": "Link right now", "from": ["pc"], "what": "Cards drop to a slower link while they rest and speed up under load."},
+      {"id": "gpu.bus.card", "label": "Card made for", "from": ["pc"]},
+      {"id": "gpu.bus.slot", "label": "Slot goes up to", "from": ["pc"], "what": "What the slot offers, which the processor or the board decides."},
+      {"id": "gpu.bus.limit", "label": "What sets it", "from": ["pc"]},
+      {"id": "gpu.bus.location", "label": "PCI location", "from": ["pc"], "what": "Bus, device and function: where the card sits on the board's map."}
+    ] },
+    { "id": "clocks", "title": "Clocks", "fields": [
+      {"id": "gpu.clock.base", "label": "GPU clock", "as": "mhz", "from": ["pc", "list"], "what": "The speed the chip is sure to keep in a game."},
+      {"id": "gpu.clock.boost", "label": "Boost", "as": "mhz", "from": ["pc", "list"], "what": "The speed it's made to reach in games when it's cool enough."},
+      {"id": "gpu.clock.game", "label": "Game clock", "as": "mhz", "from": ["pc", "list"], "what": "What AMD and Intel expect in a typical game."},
+      {"id": "gpu.clock.memory", "label": "Memory clock", "as": "mhz", "from": ["sum"], "what": "The memory's own clock. It moves data several times each beat."},
+      {"id": "gpu.clock.defaultBase", "label": "Default GPU clock", "as": "mhz", "from": ["pc"], "what": "The clock the card came with."},
+      {"id": "gpu.clock.defaultBoost", "label": "Default boost", "as": "mhz", "from": ["pc"]},
+      {"id": "gpu.clock.defaultMemory", "label": "Default memory clock", "as": "mhz", "from": ["sum"]},
+      {"id": "gpu.clock.overclock", "label": "Overclock", "from": ["pc", "sum"], "what": "Whether its clocks are changed from the ones it came with."},
+      {"id": "gpu.clock.rated", "label": "Chip maker's own clocks", "from": ["list"], "what": "What the chip's maker set for this model. A card maker may set its card higher."},
+      {"id": "gpu.clock.max", "label": "Highest clock allowed", "as": "mhz", "from": ["pc"], "what": "The top of the range the driver lets it use. Heat and power stop it earlier."},
+      {"id": "gpu.clock.shader", "label": "Shader clock", "as": "mhz", "from": ["pc"], "what": "Only old cards run their shaders at a clock of their own."},
+      {"id": "gpu.clock.curve", "label": "Voltage curve", "as": "table", "from": ["pc"], "what": "How many volts the chip gets at each clock. Undervolting moves this curve.", "here": "long"},
+      {"id": "gpu.clock.states", "label": "Performance levels", "as": "table", "from": ["pc"], "what": "The steps the card moves between, from full speed (P0) down to resting.", "here": "long"}
+    ] },
+    { "id": "limits", "title": "Power and heat limits", "fields": [
+      {"id": "gpu.limit.power", "label": "Power limit", "as": "watts", "from": ["pc"], "what": "The most power the card may use as it's set now."},
+      {"id": "gpu.limit.powerDefault", "label": "Default power limit", "as": "watts", "from": ["pc", "list"], "what": "The limit it came with. Tools call it TDP or TGP."},
+      {"id": "gpu.limit.powerMin", "label": "Lowest power limit", "as": "watts", "from": ["pc"]},
+      {"id": "gpu.limit.powerMax", "label": "Highest power limit", "as": "watts", "from": ["pc"]},
+      {"id": "gpu.limit.powerRange", "label": "Power limit range", "from": ["pc", "sum"], "what": "How far a tuning app can move the limit."},
+      {"id": "gpu.limit.temp", "label": "Temperature target", "as": "celsius", "from": ["pc"], "what": "Where the card starts to give up speed to stay cool."},
+      {"id": "gpu.limit.tempRange", "label": "Temperature target range", "from": ["pc"]},
+      {"id": "gpu.limit.tempMax", "label": "Made for up to", "as": "celsius", "from": ["pc"]},
+      {"id": "gpu.limit.tempSlowdown", "label": "Slows down hard at", "as": "celsius", "from": ["pc"]},
+      {"id": "gpu.limit.tempShutdown", "label": "Turns off at", "as": "celsius", "from": ["pc"]},
+      {"id": "gpu.limit.tempMemory", "label": "Memory made for up to", "as": "celsius", "from": ["pc"]},
+      {"id": "gpu.limit.fan", "label": "Fan range", "from": ["pc"]}
+    ] },
+    { "id": "rebar", "title": "Resizable BAR", "fields": [
+      {"id": "gpu.rebar.on", "label": "Resizable BAR", "as": "onoff", "from": ["pc"], "what": "Lets the processor reach all of the card's memory at once instead of 256 MB at a time. AMD calls it Smart Access Memory. Some games run faster with it."},
+      {"id": "gpu.rebar.hardware", "label": "Card supports it", "as": "yesno", "from": ["pc", "sum"]},
+      {"id": "gpu.rebar.above4g", "label": "Above 4G Decoding on in BIOS", "as": "yesno", "from": ["pc"], "what": "Lets the board place a card's memory high enough for it to fit."},
+      {"id": "gpu.rebar.bios", "label": "Resizable BAR on in BIOS", "as": "yesno", "from": ["sum"]},
+      {"id": "gpu.rebar.csm", "label": "CSM off", "as": "yesno", "from": ["pc"], "what": "CSM is the board's way to start old systems. Resizable BAR needs it off."},
+      {"id": "gpu.rebar.gpt", "label": "Starts from a GPT drive", "as": "yesno", "from": ["pc"], "what": "The drive layout UEFI starts from."},
+      {"id": "gpu.rebar.os64", "label": "64-bit Windows", "as": "yesno", "from": ["pc"]},
+      {"id": "gpu.rebar.uefi", "label": "Windows started in UEFI mode", "as": "yesno", "from": ["pc"]},
+      {"id": "gpu.rebar.driver", "label": "Driver supports it", "as": "yesno", "from": ["sum"]},
+      {"id": "gpu.rebar.bar0", "label": "BAR0 size", "as": "mb", "from": ["pc"], "what": "A window into the card that programs reach it through. This one holds its controls."},
+      {"id": "gpu.rebar.bar1", "label": "BAR1 size", "as": "mb", "from": ["pc"], "what": "The window to the card's memory. With Resizable BAR on it's as big as the memory."},
+      {"id": "gpu.rebar.bar2", "label": "BAR2 size", "as": "mb", "from": ["pc"]}
+    ] },
+    { "id": "driver", "title": "Driver", "deep": true, "fields": [
+      {"id": "gpu.driver.version", "label": "Driver version", "from": ["pc"], "what": "The version as its maker names it."},
+      {"id": "gpu.driver.windows", "label": "Windows' number for it", "from": ["pc"]},
+      {"id": "gpu.driver.date", "label": "Driver date", "as": "date", "from": ["pc"]},
+      {"id": "gpu.driver.signature", "label": "Digital signature", "from": ["pc"], "what": "WHQL means Microsoft's tests passed. Attested means Microsoft signed it without them."},
+      {"id": "gpu.driver.kind", "label": "Driver type", "from": ["pc"], "what": "DCH is the newer kind, whose control panel comes from the Microsoft Store."},
+      {"id": "gpu.driver.wddm", "label": "WDDM version", "from": ["pc"], "what": "Which version of Windows' graphics driver model the driver is written for."},
+      {"id": "gpu.driver.scheduling", "label": "GPU scheduling", "from": ["pc"], "what": "The card lines up its own work instead of Windows doing it."},
+      {"id": "gpu.driver.branch", "label": "Driver branch", "from": ["pc"]},
+      {"id": "gpu.driver.firmware", "label": "GPU firmware", "from": ["pc"], "what": "The program the driver loads into the card's own small processor."},
+      {"id": "gpu.driver.provider", "label": "From", "from": ["pc"]},
+      {"id": "gpu.driver.installed", "label": "Installed", "as": "date", "from": ["pc"]},
+      {"id": "gpu.driver.inf", "label": "INF file", "from": ["pc"]},
+      {"id": "gpu.driver.section", "label": "INF section", "from": ["pc"]},
+      {"id": "gpu.driver.registry", "label": "Registry path", "from": ["pc"]}
+    ] },
+    { "id": "links", "title": "Screens and links", "deep": true, "fields": [
+      {"id": "gpu.outputs", "label": "Screens on it now", "as": "list", "from": ["pc"]},
+      {"id": "gpu.hdcp", "label": "HDCP", "from": ["pc"], "what": "Copy protection that some films need to play in full quality."},
+      {"id": "gpu.sli", "label": "SLI, CrossFire or NVLink", "from": ["pc"], "what": "Several cards drawing together. Games dropped it years ago."},
+      {"id": "gpu.external", "label": "External card", "as": "yesno", "from": ["pc"], "what": "A card in a box of its own, plugged in by cable."}
+    ] },
+    { "id": "board", "title": "Board and video BIOS", "deep": true, "fields": [
+      {"id": "gpu.board.part", "label": "Board part number", "from": ["pc"], "what": "The card maker's own number for the board."},
+      {"id": "gpu.board.biosDate", "label": "VBIOS date", "from": ["pc"]},
+      {"id": "gpu.board.inforom", "label": "InfoROM version", "from": ["pc"], "what": "A small store on NVIDIA cards that holds what the board is."},
+      {"id": "gpu.board.serial", "label": "Serial number", "from": ["pc"], "here": "serial"},
+      {"id": "gpu.board.uuid", "label": "GPU UUID", "from": ["pc"], "what": "A number no other card has.", "here": "serial"}
+    ] },
+    { "id": "timings", "title": "Memory timings", "deep": true, "fields": [
+      {"id": "gpu.timings", "label": "Memory timings", "as": "table", "from": ["pc"], "what": "How many beats the memory waits between steps, as AMD's driver sets them."}
+    ] }
+  ]
 }

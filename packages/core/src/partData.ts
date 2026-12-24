@@ -109,7 +109,7 @@ function shared<T extends object>(list: T[]): Partial<T> {
 }
 
 /** How many bits a pin moves in each beat of the clock GPU-Z shows. */
-const PER_CLOCK: Record<string, number> = { GDDR5: 4, GDDR5X: 8, GDDR6: 8, GDDR6X: 16, GDDR7: 16 };
+export const PER_CLOCK: Record<string, number> = { GDDR5: 4, GDDR5X: 8, GDDR6: 8, GDDR6X: 16, GDDR7: 16 };
 
 function card(list: Spec[]): GpuCard {
   const { from: _, ...same } = shared(list);
