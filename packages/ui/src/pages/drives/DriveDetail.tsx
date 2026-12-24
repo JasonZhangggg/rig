@@ -25,7 +25,6 @@ export function useChecks(d: DriveMap, now: DriveNow | undefined, warm: boolean)
 }
 
 export function DriveDetail({ d, now, warm, care, figures = true }: { d: DriveMap; now?: DriveNow; warm: boolean; care: DriveCareState | null; /** Its counters too, where the page has no sheet of the drive to show them. */ figures?: boolean }) {
-  const temp = useTemp();
   const { client } = useActions();
   // The speed test is on My PC's Test tab, for a drive with a letter on the PC the Rig app runs on.
   const testable = useHere() && !!client.startTest && d.volumes.some((v) => /^[A-Z]:/i.test(v));
@@ -36,21 +35,21 @@ export function DriveDetail({ d, now, warm, care, figures = true }: { d: DriveMa
       {checks.length > 0 && <ul className="bu-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
       <Space d={d} />
       {care && <DriveCare d={d} care={care} />}
-      {figures && <Figures d={d} now={now} temp={temp} />}
+      {figures && <Figures d={d} now={now} />}
       {testable && <p className="st-end"><a className="btn sm" href="#test" aria-label={`Test the speed of ${d.model}`}>Test its speed</a></p>}
     </div>
   );
 }
 
 /** What to do about a drive that may be failing or is wearing out, first things first. */
-export function Trouble({ d }: { d: DriveMap }) {
+export function Trouble({ d, brief = false }: { d: DriveMap; /** The steps alone, where the counts are said beside them. */ brief?: boolean }) {
   const { set } = useApp();
   if (d.health.sev !== "bad" && d.health.sev !== "warn") return null;
   const now = d.health.sev === "bad" || !!d.badSpots || !!d.errors;
   return (
     <section className="st-trouble" aria-label="What to do">
-      {d.badSpots && <p>{sentence(spotLines(d.badSpots))}</p>}
-      {!!d.errors && <p>{`${plural(d.errors, "error")} it couldn't fix.`}</p>}
+      {!brief && d.badSpots && <p>{sentence(spotLines(d.badSpots))}</p>}
+      {!brief && !!d.errors && <p>{`${plural(d.errors, "error")} it couldn't fix.`}</p>}
       <ol className="fs-steps" aria-label="What to do">
         <li>{now ? "Copy anything you need off it now." : "Keep a backup of what's on it."} <a className="f-link" href="#safety">See your backups</a></li>
         {now && <li>Don't save anything new to it.</li>}
@@ -116,7 +115,8 @@ function Measured({ used, unscanned }: { used: number; unscanned: boolean }) {
 }
 
 /** What the drive counts about itself, and what Windows doesn't say. */
-function Figures({ d, now, temp }: { d: DriveMap; now?: DriveNow; temp: (c: number | null | undefined) => string }) {
+export function Figures({ d, now }: { d: DriveMap; now?: DriveNow }) {
+  const temp = useTemp();
   const noAdmin = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "needs-admin"));
   const wear = wearWords(d.lifeLeft), slow = now?.link?.slow, at = now?.temp ?? d.temp;
   const tb = (n: number) => `${n.toFixed(1)} TB`;

@@ -26,7 +26,7 @@ const LINES: [id: string, title: string, bits: Bit[]][] = [
   ["on", "Switched on", [["ssd.hours", "0C", ["09"], ""], ["ssd.cycles", "0B", ["0C"], "start", "starts"]]],
   ["power", "Lost power", [["ssd.unsafe", "0D", ["AE", "C0"], "time", "times"]]],
   ["data", "Data", [["ssd.written", "07", ["F6", "F1", "E1"], "written"], ["ssd.nand", null, ["F8"], "to its flash"], ["ssd.read", "06", ["F2"], "read"], ["ssd.busy", "0A", [], "busy"]]],
-  ["wear", "Wear", [["ssd.life", "05", ["CA", "B1", "E9", "E7"], "used"], ["ssd.spare", "03", [], "spare left"], ["ssd.spareFloor", "04", [], "is the least"]]],
+  ["wear", "Wear", [["ssd.life", "05", ["CA", "B1", "E9", "E7"], "used"], ["ssd.spare", "03", [], "spare left"], ["ssd.spareFloor", "04", [], "is its limit"]]],
   ["faults", "Faults", [["ssd.warning", "01", [], "now"], ["ssd.mediaErrors", "0E", [], "data error", "data errors"], ["ssd.errorLog", "0F", [], "log note", "log notes"]]],
   ["heat", "Heat", [["ssd.hot", "10", [], "too warm"], ["ssd.crit", "11", [], "critical"], ["ssd.warnAt", null, [], "is too warm"], ["ssd.critAt", null, [], "is critical"]]],
 ];

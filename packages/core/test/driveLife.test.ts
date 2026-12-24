@@ -68,7 +68,7 @@ describe("a drive's pace", () => {
 describe("a drive's life so far", () => {
   it("is short lines with the number first", () => {
     expect(told(firecuda)).toEqual([
-      "Switched on: 9,120 hours, 1,412 starts", "Lost power: 105 times", "Data: 24.6 TB written, 31.2 TB read, 68 hours busy", "Wear: 2% used, 100% spare left, 5% is the least",
+      "Switched on: 9,120 hours, 1,412 starts", "Lost power: 105 times", "Data: 24.6 TB written, 31.2 TB read, 68 hours busy", "Wear: 2% used, 100% spare left, 5% is its limit",
       "Faults: None now, 0 data errors, 312 log notes", "Heat: 0 minutes too warm, 0 minutes critical, 90°C is too warm, 95°C is critical"]);
     expect(told(mx500)).toEqual(["Switched on: 12,242 hours, 2,130 starts", "Lost power: 118 times", "Data: 42 TB written, 176.4 TB to its flash", "Wear: 45% used",
       "Faults: 0 waiting, 0 unreadable, 0 moved, 0 failed reads, 0 cable errors"]);

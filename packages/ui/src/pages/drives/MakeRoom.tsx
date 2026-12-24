@@ -51,17 +51,16 @@ const titleOf = (plans: RoomPlan[]) => {
   return to.size === 1 ? `Move things to ${[...to][0]}:` : "Move things to another drive";
 };
 
-/** Moving things, for its line on the page. Null on a PC with nowhere to move them. */
-export function useMoveLine(): { title: string; figure: string | null; meta: string; failed?: boolean } | null {
+/** Moving things, for its button on the page. Null on a PC with nowhere to move them. */
+export function useMoveLine(): { title: string; figure: string | null; failed?: string } | null {
   const drives = useAppSelector((c) => c.pc.drives, Object.is) ?? [];
   const { folders } = useFolders();
   const plans = plansOf(drives, readValue(folders), null);
   if (!plans.length) return null;
   const title = titleOf(plans);
-  if (folders.state === "failed") return { title, figure: null, meta: "Rig couldn't read where your folders are", failed: true };
-  const items = plans.flatMap((p) => p.items), gb = plans.reduce((n, p) => n + movableOf(p), 0);
-  if (!items.length) return { title, figure: "Nothing big to move", meta: "Folders and games that could live on another drive" };
-  return { title, figure: gb > 0 ? `Up to ${spaceText(gb)}` : null, meta: `${items.slice(0, 2).map((i) => i.name).join(", ")}${items.length > 2 ? ` and ${items.length - 2} more` : ""}` };
+  if (folders.state === "failed") return { title, figure: null, failed: "Couldn't read your folders" };
+  const gb = plans.reduce((n, p) => n + movableOf(p), 0);
+  return { title, figure: !plans.some((p) => p.items.length) ? "Nothing big to move" : gb > 0 ? `Up to ${spaceText(gb)}` : null };
 }
 
 /**

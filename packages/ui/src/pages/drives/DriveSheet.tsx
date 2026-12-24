@@ -1,96 +1,156 @@
-// The picked drive, whole: the four figures people look for, what's wrong with it if anything is, its facts, its health
-// record, and the rest in cards by what they're about.
-import { factWords, laneOf, linkRate, linkText, parseLink, type DriveMap, type DriveNow, type LaneGroup, type SheetRow } from "@rig/core";
-import { Doors, FactRows, LinkBars, SheetCard, Stack, rowsOf, useFact, useSheet, type LinkBar } from "../../components/sheet";
-import { StateWord } from "./lines";
-import { Trouble, useChecks } from "./DriveDetail";
-import { stateOf } from "./DriveList";
-import { HealthCard } from "./HealthRecord";
+// The picked drive under the rack, in the order people ask: what's on it, how long it'll last, what has happened to it, then
+// every other fact in short rows.
+import { useMemo, type ReactNode } from "react";
+import { driveLife, driveStory, factOf, factWords, hoursADay, isTight, laneOf, linkRate, linkText, optimizedChip, parseLink, driveLetters, spaceText, type DriveMap, type DriveNow, type HistoryPoint, type LaneGroup, type NoDriveLife, type OptaneView, type UnitFacts } from "@rig/core";
+import { Doors, SheetCard, Stack, rowsOf, useSheet } from "../../components/sheet";
+import { useTip } from "../../components/Tip";
+import { readValue, useRead } from "../../reads";
+import { useActions, useAppSelector, useTemp } from "../../state";
+import { useHere } from "../logs/Recorder";
+import { ago } from "../games/words";
+import { careTrouble, type DriveCareState } from "./DriveCare";
+import { Trouble } from "./DriveDetail";
+import { DriveStory } from "./DriveStory";
+import { LifeLine, type LifeOf } from "./LifeLine";
+import { useHealthRecord } from "./HealthRecord";
+import { optaneState } from "./Optane";
+import { SpaceBar } from "./SpaceBar";
+import { StateWord, type State } from "./lines";
+import { stateOf } from "./driveState";
+import { lettersOf, totalOf, usedOf } from "./StorageMap";
+import type { SheetWork } from "./StaySheet";
 
-const FIGURES = ["ssd.health", "ssd.life", "ssd.written", "ssd.tbw", "ssd.hours", "ssd.cycles", "ssd.unsafe"];
-/** A hard drive's figures: its health and what was written stay rows, as no figure says them. */
-const SPOTS = ["ssd.moved", "ssd.waiting", "ssd.hours", "ssd.cycles"];
-const LEFT = ["ssd.model", "ssd.kind", "ssd.size", "ssd.firmware", "ssd.serial", "ssd.letters", "ssd.number", "ssd.form", "ssd.wwn"];
-const RIGHT = ["ssd.interface", "ssd.standard", "ssd.controller", "ssd.genuine", "ssd.nandType", "ssd.ratedRead", "ssd.ratedWrite", "ssd.rotation", "ssd.buffer", "ssd.queue", "ssd.address"];
-/** The health group without what the record under the figures has. */
-const WEAR = ["ssd.health", "ssd.life", "ssd.selfCheck", "ssd.written", "ssd.perDay", "ssd.tbw", "ssd.tbwUsed", "ssd.nand", "ssd.waf", "ssd.hours", "ssd.cycles", "ssd.unsafe", "ssd.because"];
-const LINK = ["ssd.linkNow", "ssd.linkMax"];
+const Part = ({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) => (
+  <section className="drv-part" aria-label={title}><div className="drv-h"><h3>{title}</h3>{right}</div>{children}</section>
+);
 
-interface Figure { name: string; value: string; under?: string; look?: boolean }
-
-/** Four figures for the drive. An SSD wears, so its life leads; a hard drive's bad spots say more. */
-function useFigures(hdd: boolean): Figure[] {
-  const { rows } = useSheet();
-  const n = (id: string) => { const v = rows.get(`ssd.${id}`)?.value; return typeof v === "number" ? v : undefined; };
-  const life = n("life"), spare = n("spare"), written = n("written"), tbw = n("tbw"), hours = n("hours"), cycles = n("cycles"), unsafe = n("unsafe");
-  const errors = n("mediaErrors") ?? n("failedReads"), moved = n("moved"), waiting = n("waiting");
-  const count = (x: number) => factWords(x, "count"), times = (x: number, one: string, more: string) => `${count(x)} ${x === 1 ? one : more}`;
-  const on: Figure[] = hours === undefined ? [] : [{ name: "Powered on", value: `${count(hours)} h`, ...(hdd ? { under: `${count(Math.round(hours / 24))} days` } : cycles !== undefined ? { under: times(cycles, "start", "starts") } : {}) }];
-  if (hdd) return [
-    ...(moved === undefined ? [] : [{ name: "Bad spots", value: count(moved), under: moved ? "moved to spare room" : "none so far" }]),
-    ...(waiting === undefined ? [] : [{ name: "Waiting for a check", value: count(waiting), under: waiting ? "it couldn't read these" : "none", look: waiting > 0 }]),
-    ...on,
-    ...(cycles === undefined ? [] : [{ name: "Starts", value: count(cycles) }]),
+/** Its name, how fast it runs and how it's doing, then anything wrong with it. */
+export function DriveHead({ d, now, warm, care, unit, lanes }: { d: DriveMap; now?: DriveNow; warm: boolean; care: string | null; unit?: UnitFacts; lanes: LaneGroup[] | null }) {
+  const temp = useTemp(), tip = useTip(), state = stateOf(d, now, warm, care), tight = isTight(d), because = unit && factOf(unit, "ssd.because");
+  const lane = unit && laneOf(lanes, unit.id)?.lane, link = parseLink(unit?.facts["ssd.linkNow"]);
+  const wrong = [
+    ...(warm && now?.temp != null ? [`${temp(now.temp)}, ${d.media === "hdd" ? "wears faster" : "slows down"} past ${temp(now.limit)}`] : []),
+    ...(now?.link?.slow ? [`Runs at ${now.link.slow.now}`] : lane?.slow ? [`Runs at ${lane.slow.replace(/, though it and its slot can do /, " of ")}`] : []),
+    ...(tight ? ["Nearly full, so it slows down"] : []), ...(care ? [care] : []),
   ];
-  return [
-    ...(life === undefined ? [] : [{ name: "Life left", value: `${life}%`, look: life < 20, ...(spare !== undefined ? { under: `${spare}% of spares left` } : life < 80 && life >= 20 ? { under: "normal wear" } : {}) }]),
-    ...(written === undefined ? [] : [{ name: "Written", value: factWords(written, "bytes"), ...(tbw !== undefined ? { under: `of ${factWords(tbw, "bytes")} covered` } : {}) }]),
-    ...on,
-    ...(errors === undefined ? [] : [{ name: "Errors", value: count(errors), look: errors > 0, ...(unsafe !== undefined ? { under: times(unsafe, "sudden power-off", "sudden power-offs") } : {}) }]),
-  ];
+  return (
+    <header className="drv-head">
+      <h2>{d.model}</h2>
+      <p>{link && <span className="num">{linkText(link)}</span>}{!wrong.length && <span {...(typeof because === "string" ? tip.on({ title: state.text, note: `${because}.` }) : {})}><StateWord s={state} /></span>}</p>
+      {typeof because === "string" && <span className="sr-only" data-fact="ssd.because">{because}</span>}
+      {tip.node}
+      <Trouble d={d} brief />
+      {wrong.length > 0 && <ul className="drv-look" aria-label="Worth a look">{wrong.map((w) => <li key={w}>{w}</li>)}</ul>}
+    </header>
+  );
 }
 
-/** What a sheet of one drive holds, for the page's right side. */
-export function DriveCards({ d, now, warm, care }: { d: DriveMap; now?: DriveNow; warm: boolean; care: string | null }) {
+/** What's on it, and the ways to make room and look after it. */
+export function OnIt({ d, ways, care, work, optane, onOpen, onOptane }: { d: DriveMap; ways: ReactNode; care: DriveCareState | null; work?: SheetWork; optane?: OptaneView; onOpen: () => void; onOptane: () => void }) {
+  const read = care && readValue(care), trouble = careTrouble(d, read), letters = driveLetters(d), here = useHere(), { client } = useActions();
+  const last = letters.length && read ? optimizedChip(read.last[letters[0]]) : null;
+  const tidy: State | null = work === "running" ? { text: "Working on it…" } : work === "done" ? { text: "Done, see how it went" } : trouble ? { text: trouble, tone: "look" } : last ? { text: last.text, ...(last.tone === "look" ? { tone: "look" as const } : {}) } : null;
+  const files = d.volumes.length > 0 && totalOf(d) > 0;
+  return (
+    <Part title={optane ? "What it does" : "What's on it"} right={files && <span className="num">{spaceText(usedOf(d))} of {spaceText(totalOf(d))}</span>}>
+      {optane ? <p className="drv-line">{optaneState(optane)}</p> : files ? <SpaceBar d={d} /> : <p className="drv-line">No drive letter, so no files to show.</p>}
+      <div className="drv-acts">
+        {ways}
+        {optane && <button type="button" className="drv-act" aria-haspopup="dialog" onClick={onOptane}><b>What you can do with it</b></button>}
+        {files && <button type="button" className="drv-act" aria-haspopup="dialog" onClick={onOpen}><b>{care && letters.length ? "Check and tidy" : "What fills it"}</b>{tidy && <StateWord s={tidy} />}</button>}
+        {here && !!client.startTest && letters.length > 0 && <a className="drv-act" href="#test" aria-label={`Test the speed of ${d.model}`}><b>Test its speed</b></a>}
+        {files && <Measured d={d} />}
+      </div>
+    </Part>
+  );
+}
+
+/** When the folders were measured, and a way to measure again in the Rig app. */
+function Measured({ d }: { d: DriveMap }) {
+  const { client, toast } = useActions(), id = useAppSelector((c) => c.pc.id, Object.is);
+  const measure = client.caps.local && client.measureDrives && (() => client.measureDrives!(id).catch((e) => toast(e instanceof Error ? e.message : "Couldn't measure the drives. Try again.")));
+  const said = d.scanning ? "Measuring folders…" : d.scannedAt ? `Measured ${ago(Date.parse(d.scannedAt))}` : "Folders not measured yet";
+  return measure && !d.scanning ? <button type="button" className="drv-act" onClick={() => void measure()}><b>Measure again</b><span className="st-state">{said}</span></button> : <span className="drv-act" aria-live="polite"><span className="st-state">{said}</span></span>;
+}
+
+const NO_LINE: Record<Exclude<NoDriveLife["kind"], "none">, (l: NoDriveLife) => string> = {
+  disk: () => "Writing doesn't wear a hard disk",
+  new: () => "Too new to say",
+  fresh: (l) => `Under ${Math.max(2, Math.ceil(l.used ?? 0))}% used`,
+  pace: (l) => (l.used === undefined ? "Not known yet" : `${Math.round(l.used)}% used`),
+};
+const UNDER: Record<Exclude<NoDriveLife["kind"], "none">, (l: NoDriveLife) => string | null> = {
+  disk: () => "Bad sectors are the sign to watch.",
+  new: () => "Rig follows its writes from 30 days of use.",
+  fresh: (l) => (l.wroteTb !== undefined && l.ratedTb ? `${factWords(l.wroteTb * 1e12, "bytes")} of ${factWords(l.ratedTb * 1e12, "bytes")} rated writes` : null),
+  pace: () => "Rig needs two weeks of readings for a pace.",
+};
+
+/** Hours a day this PC is on, only read where some drive has no pace of its own yet. */
+function useOnADay(need: boolean): number | undefined {
+  const { client } = useActions();
+  const points = readValue(useRead<HistoryPoint[]>("history:30d", need && ((id) => client.history(id, "30d")), { onChange: false }));
+  return useMemo(() => (points ? hoursADay(points, Date.now()) : undefined), [points]);
+}
+
+/** Every drive's life, worked out once, and the picked one's. */
+export function HowLong({ drives, picked, onPick }: { drives: readonly { id: string; name: string; unit: UnitFacts }[]; picked: string; onPick: (id: string) => void }) {
+  const pace = useAppSelector((c) => c.pc.drivePace, Object.is), on = useOnADay(drives.some((d) => !pace?.[d.unit.id]));
+  const lives = useMemo(() => drives.map((d) => ({ ...d, life: driveLife(d.unit, pace?.[d.unit.id], on) })), [drives, pace, on]);
+  const lines = useMemo(() => lives.filter((d): d is typeof d & LifeOf => d.life.kind === "line"), [lives]);
+  const life = lives.find((d) => d.id === picked)?.life;
+  if (!life || life.kind === "none") return null;
+  return (
+    <Part title="How long it'll last">
+      {life.kind === "line" ? <LifeLine drives={lines} picked={picked} onPick={onPick} /> : <p className="drv-short"><b>{NO_LINE[life.kind](life)}</b>{UNDER[life.kind](life) && <span>{UNDER[life.kind](life)}</span>}</p>}
+    </Part>
+  );
+}
+
+export function SoFar({ unit, onOpen }: { unit: UnitFacts; onOpen: (counter?: string) => void }) {
+  const record = useHealthRecord(unit);
+  const lines = useMemo(() => driveStory(unit).length, [unit]);
+  if (!lines) return null;
+  return (
+    <Part title="Its life so far" right={record && <button type="button" className="drv-all" aria-haspopup="dialog" onClick={() => onOpen()}>All {record.rows.length} counters</button>}>
+      <DriveStory unit={unit} record={record} onOpen={onOpen} />
+    </Part>
+  );
+}
+
+const INTERFACE = ["ssd.interface", "ssd.linkNow", "ssd.linkMax", "ssd.standard", "ssd.controller", "ssd.genuine", "ssd.nandType", "ssd.ratedRead", "ssd.ratedWrite", "ssd.rotation", "ssd.buffer", "ssd.queue", "ssd.address"];
+
+/** The facts nothing above says, in columns on the bare page. */
+export function DriveFacts({ unit, lanes }: { unit: UnitFacts; lanes: LaneGroup[] | null }) {
   const page = useSheet();
-  const hdd = useFact("ssd.kind").value === "Hard drive";
-  const figures = useFigures(hdd), checks = useChecks(d, now, warm);
-  const drawn = [...(hdd ? SPOTS : FIGURES), ...(page.rows.has("ssd.mediaErrors") ? ["ssd.mediaErrors", "ssd.spare"] : ["ssd.failedReads"])];
-  const inMain = [...LEFT, ...RIGHT], state = stateOf(d, now, warm, care);
-  const has = (ids: string[]): SheetRow[] => rowsOf(page, ids);
+  const drawn = useMemo(() => ["ssd.life", "ssd.because", ...(page.rows.get("ssd.life")?.value === undefined ? [] : ["ssd.health"]), ...driveStory(unit).flatMap((l) => l.bits.map((b) => b.fact))], [unit, page.rows]);
+  const table = page.rows.get("ssd.table")?.value !== undefined ? ["ssd.table"] : [];
+  const left = (ids: string[]) => rowsOf(page, ids).map((r) => r.id).filter((id) => !drawn.includes(id));
   return (
     <>
-      <SheetCard title={d.model} of={inMain} drawn={inMain} always chip={<StateWord s={state} />}>
-        <Trouble d={d} />
-        {checks.length > 0 && <ul className="bu-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
-        {figures.length > 0 && (
-          <ul className="ds-figs" aria-label={`Health of ${d.model}`} data-fact={drawn.join(" ")}>
-            {figures.map((f) => <li key={f.name} className={f.look ? "is-look" : undefined}><span>{f.name}</span><b>{f.value}</b>{f.under && <small>{f.under}</small>}</li>)}
-          </ul>
-        )}
-        <div className="ps-cols2">
-          <FactRows rows={has(LEFT)} label="Drive" words={{ "ssd.number": { name: "In Windows" }, "ssd.wwn": { name: "Worldwide name" } }} />
-          <FactRows rows={has(RIGHT)} label="Interface" words={{ "ssd.controller": { name: "Controller by" } }} />
-        </div>
-      </SheetCard>
-      <HealthCard shown={drawn} />
-      <div className="dv-pairs">
-        <Stack><SheetCard title="Wear" of={WEAR} drawn={drawn} words={{ "ssd.because": { name: "Its health comes from" } }} /></Stack>
-        <Stack><Doors title="Everything the drive says" groups={page.sheet.groups.filter((g) => g.deep && g.id !== "smart").map((g) => g.id)} /></Stack>
+      <div className="drv-facts">
+        <Stack>
+          <SheetCard title="Drive" of={["drive"]} words={{ "ssd.number": { name: "In Windows" }, "ssd.wwn": { name: "Worldwide name" } }} />
+          <SheetCard title="Features" of={["features", "ata"]} />
+        </Stack>
+        <Stack><SheetCard title="Interface" of={INTERFACE} words={{ "ssd.controller": { name: "Controller by" } }} after={<SlotRow unit={unit} lanes={lanes} />} /></Stack>
+        <Stack>
+          <SheetCard title="Health" of={left(["health", "nvmeErrors", "sataErrors", "heat"])} />
+          <SheetCard title="Layout" of={["layout"]} words={{ "ssd.logical": { name: "Sectors in Windows" }, "ssd.physical": { name: "Sectors inside" } }} />
+        </Stack>
       </div>
+      <Doors title="More" groups={page.sheet.groups.filter((g) => g.deep && !(g.id === "smart" && table.length)).map((g) => g.id)} />
     </>
   );
 }
 
-/** How the drive is split up and what it can do, under what else is beside the list. */
-export const DriveLayout = () => <><SheetCard title="Layout" of={["layout"]} words={{ "ssd.logical": { name: "Sectors as Windows sees them" }, "ssd.physical": { name: "Sectors inside the drive" } }} /><SheetCard title="Features" of={["features", "ata"]} /></>;
-
-/** The drive's link against its slot's, by how much each moves, and what holds it back where something does. */
-export function SlotLink({ map }: { map: LaneGroup[] | null }) {
-  const { unit, rows } = useSheet();
-  const at = laneOf(map, unit.id), lane = at?.lane;
-  const can = parseLink(rows.get("ssd.linkMax")?.value), now = parseLink(rows.get("ssd.linkNow")?.value), slot = lane?.slotCan ? parseLink(`${lane.slotCan.replace(" ", " PCIe ")}`) : undefined;
-  const gb = (s: unknown) => { const m = typeof s === "string" ? /([\d.]+) Gb\/s/.exec(s) : null; return m ? Number(m[1]) : undefined; };
-  const bar = (name: string, l: typeof can, fact?: string, more: Partial<LinkBar> = {}): LinkBar[] => { const r = linkRate(l); return l && r ? [{ name, text: linkText(l), rate: r, says: `${r.toFixed(1)} GB/s`, ...(fact ? { fact } : {}), ...more }] : []; };
-  // SATA's 6 Gb/s is 600 MB/s of data, after its 8b/10b coding.
-  const sata = (name: string, id: string, more: Partial<LinkBar> = {}): LinkBar[] => { const g = gb(rows.get(id)?.value); return g ? [{ name, text: `${g} Gb/s`, rate: g, says: `${Math.round(g * 100)} MB/s`, fact: id, ...more }] : []; };
-  const bars = can || now ? [...bar("Drive", can, "ssd.linkMax"), ...bar("Slot", slot), ...bar("Now", now, "ssd.linkNow", { now: true, look: !!lane?.slow })] : [...sata("Drive", "ssd.linkMax"), ...sata("Now", "ssd.linkNow", { now: true })];
-  const full = now && can && now.lanes === can.lanes && now.gen === can.gen;
-  const where = lane && at ? `${lane.slot === "SATA" ? "A SATA port" : lane.slot === "M.2" ? "An M.2 slot" : lane.slot}${at.side === "cpu" ? ", straight to the processor" : at.side === "chipset" ? ", through the chipset" : ""}.` : null;
-  return (
-    <SheetCard title="Slot link" of={LINK} drawn={LINK}>
-      {bars.length > 0 && <LinkBars bars={bars} label="The drive's link" />}
-      <p className="ps-note">{[where, lane?.slow ? `It runs at ${lane.slow}.` : full ? "As fast as this drive goes." : now && slot && now.lanes === Math.min(slot.lanes, can?.lanes ?? 32) && now.gen === slot.gen ? "As fast as its slot goes." : null, lane?.guessed ? "Windows doesn't say which slot, so that's Rig's guess." : null].filter(Boolean).join(" ")}</p>
-    </SheetCard>
-  );
+/** The slot it's in and what that can do, which the drive itself doesn't know. */
+function SlotRow({ unit, lanes }: { unit: UnitFacts; lanes: LaneGroup[] | null }) {
+  const at = laneOf(lanes, unit.id);
+  if (!at) return null;
+  const { lane, side } = at, can = lane.slotCan ? parseLink(lane.slotCan.replace(" ", " PCIe ")) : undefined, rate = linkRate(can);
+  const rows = [["Slot", `${lane.slot}${lane.guessed ? ", Rig's guess" : ""}`], ...(can ? [["Slot at most", `${linkText(can)}${rate ? `, ${rate.toFixed(1)} GB/s` : ""}`]] : []), ...(side === "unknown" ? [] : [["Lanes from", side === "cpu" ? "Processor" : "Chipset"]])];
+  return <dl className="ps-rows drv-slot">{rows.map(([k, v]) => <div key={k} className="ps-row"><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
+
+export const nameOfDrive = (d: DriveMap, now?: DriveNow) => `${lettersOf(d) ? `${lettersOf(d)} ` : ""}${now?.short ?? d.model}`;

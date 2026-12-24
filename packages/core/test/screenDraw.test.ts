@@ -1,6 +1,6 @@
 // What a screen's page draws from its own lists: the rates side by side, the refresh band, the cable and the colors.
 import { describe, expect, it } from "vitest";
-import { cableTry, colorSpaces, inBand, insideOf, motionRates, pageColor, pictureTakes, rateBand, spectrum, type UnitFacts } from "../src";
+import { cableTry, colorSpaces, inBand, insideOf, motionRates, pageColor, pictureTakes, rateBand, screenHere, spectrum, type UnitFacts } from "../src";
 import { gamingScreen, tv } from "./fixtures/units/display";
 
 const at = (u: UnitFacts, more: UnitFacts["facts"]): UnitFacts => ({ ...u, facts: { ...u.facts, ...more } });
@@ -44,5 +44,20 @@ describe("the color map", () => {
   });
   it("draws sRGB's own red, green and blue as they are", () => {
     expect(colorSpaces.srgb.map((p) => pageColor(p).map((v) => (v > 250 ? 255 : v < 12 ? 0 : v)))).toEqual([[255, 0, 0], [0, 255, 0], [0, 0, 255]]);
+  });
+});
+
+describe("the screen Rig's window is on", () => {
+  const lg = gamingScreen, second = at({ ...gamingScreen, id: "two" }, { "display.place": "2560, 0" });
+  const hd = at({ ...gamingScreen, id: "hd" }, { "display.resolution": "1920 × 1080", "display.place": "2560, 0" });
+  it("is told by its size, scaled or not", () => {
+    expect(screenHere([lg, hd], { w: 2560, h: 1440, scale: 1 })?.id).toBe(lg.id);
+    expect(screenHere([lg, hd], { w: 1536, h: 864, scale: 1.25 })?.id).toBe("hd");
+  });
+  it("tells two alike apart by where they stand, and says nothing when it can't", () => {
+    expect(screenHere([lg, second], { w: 2560, h: 1440, left: 2560, top: 0, scale: 1 })?.id).toBe("two");
+    expect(screenHere([lg, second], { w: 2560, h: 1440, left: 0, top: 0, scale: 1 })?.id).toBe(lg.id);
+    expect(screenHere([lg, second], { w: 2560, h: 1440, scale: 1 })).toBeUndefined();
+    expect(screenHere([lg, hd], { w: 1200, h: 800, scale: 1 })).toBeUndefined();
   });
 });

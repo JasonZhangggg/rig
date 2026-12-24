@@ -84,3 +84,13 @@ export function cableTry(u: UnitFacts): CableTry | undefined {
   const rates = [...new Set([hz, ...has.slice(0, 1), ...has.filter((r) => r === 60 || r === 120 || r === 144)])].sort((a, b) => a - b).slice(-4);
   return { now: { w, h, hz, bits }, room, sizes, rates: rates.includes(hz) ? rates : [hz, ...rates.slice(1)], bits: [...new Set([8, 10, bits])].sort((a, b) => a - b) };
 }
+
+/** Which screen a window is on, by the size and place the browser gives for it (its own pixels, `scale` of the screen's to one). Undefined when two could be it. */
+export function screenHere(units: readonly UnitFacts[], at: { w: number; h: number; left?: number; top?: number; scale: number }): UnitFacts | undefined {
+  const near = (a: number, b: number) => Math.abs(a - b) <= 4;
+  const alike = units.filter((u) => { const [w, h] = numbers(text(u, "display.resolution")); return w && h && near(w, at.w * at.scale) && near(h, at.h * at.scale); });
+  if (alike.length < 2 || at.left === undefined) return alike.length === 1 ? alike[0] : undefined;
+  // The main screen starts at 0, 0 whatever the others are scaled to.
+  const placed = alike.filter((u) => { const [x, y] = (text(u, "display.place") ?? "").split(",").map(Number); return (at.left === 0 && (at.top ?? 0) === 0) === (x === 0 && y === 0); });
+  return placed.length === 1 ? placed[0] : undefined;
+}
