@@ -37,7 +37,9 @@ describe("on a PC with an idle Optane module", () => {
     expect(first.textContent).not.toMatch(/slower than it could/i);
     fireEvent.click(first);
     const link = (await screen.findByRole("heading", { name: "Slot link" })).closest("section")!;
-    expect(link.textContent).toMatch(/Now.*x4 3\.0.*As fast as its slot goes/);
+    // What it runs at now is as fast as its slot goes, so nothing on the card is amber.
+    expect(link.textContent).toMatch(/Slotx4 3\.0.*Nowx4 3\.0/);
+    expect(link.querySelector(".is-look")).toBeNull();
   });
 });
 

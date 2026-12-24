@@ -52,7 +52,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       const drives = screen.queryByRole("list", { name: "Drives" });
       let now: string | null | undefined;
       if (drives) {
-        now = drives.querySelector(".dvl-foot")!.textContent!.match(/\d+°/)![0];
+        now = drives.textContent!.match(/\d+°/)![0];
       } else {
         now = [...document.querySelectorAll(".live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")?.querySelector(".big")?.textContent;
       }

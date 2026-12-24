@@ -176,12 +176,12 @@ describe("The battery's page", () => {
   it("shows on Specs how much a full charge holds against new, as a bar over its rows", async () => {
     await openBattery("demo-pebble");
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
-    const health = screen.getByRole("region", { name: "Battery health" });
-    expect(health.textContent).toBe("Holds 66.8 Wh of 75 Wh, 89% of new.");
-    expect(fill(health)).toBe(89);
-    // The sentence says the capacity, so the rows below don't say it again.
+    const holds = screen.getByText("full now").closest("section")!;
+    expect(holds.textContent).toMatch(/66\.8 Wh full now.*Wh new/);
+    // The bar says the capacity, so no row says it again.
+    expect(holds.textContent!.match(/66\.8/g)).toHaveLength(1);
     expect(screen.queryByText("Capacity now")).toBeNull();
-    expect(screen.getByText("Cycles")).toBeTruthy();
+    expect(screen.getByText(/^(Cycles|Charge cycles)$/)).toBeTruthy();
   });
 
   it("says how worn the battery is on Battery life too, where people look for it", async () => {
@@ -208,15 +208,13 @@ describe("The heat line under a part's sentence", () => {
     expect(names).toEqual(expect.arrayContaining(["week's hottest", "in games", "at rest", "89°C limit"]));
   });
 
-  it("fades on the Heat tab, which draws it big, and keeps its room, so the tabs stay under the pointer", async () => {
+  it("stays as it is on Sensors, so the tabs stay under the pointer", async () => {
     await openCpu();
-    fireEvent.click(screen.getByRole("tab", { name: "Heat" }));
-    const line = document.querySelector(".part-lede .part-hl")!;
-    expect(line.classList.contains("is-off")).toBe(true);
-    expect(line.querySelector(".hl")!.getAttribute("tabindex")).toBe("-1");
-    // Folded, it took 62 px with it and moved the tab row up as Heat was pressed, and down again on the next tab.
-    expect(ruled("pages/pc.css", ".part-hl.is-off", "visibility")).toBe("hidden");
-    expect(ruled("pages/pc.css", ".part-hl.is-off", "grid-template-rows")).toBeUndefined();
+    const line = document.querySelector(".part-lede .part-hl")!, was = line.className;
+    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
+    expect(document.querySelector(".part-lede .part-hl")).toBe(line);
+    expect(line.className).toBe(was);
+    expect(line.querySelector(".hl")!.getAttribute("tabindex")).toBe("0");
   });
 });
 

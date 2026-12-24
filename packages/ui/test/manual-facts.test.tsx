@@ -44,6 +44,7 @@ afterEach(() => { act(() => closeManual()); cleanup(); });
 describe("Facts from the board's manual", { timeout: 20000 }, () => {
   it("the memory page quotes the slot order with its page", async () => {
     await part(/^Memory/);
+    fireEvent.click(await screen.findByRole("tab", { name: "Manual" }));
     const said = await fromManual();
     expect(said.getByText(/^Fill A2 first, then B2\./)).toBeTruthy();
     expect(said.getByText(/^Takes up to 192 GB\./)).toBeTruthy();
@@ -110,11 +111,13 @@ describe("Facts from the board's manual", { timeout: 20000 }, () => {
     const read = vi.spyOn(client, "manualFacts");
     await show("pc", client);
     fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Manual" }));
     await fromManual();
     cleanup();
     forgetFactRuns();
     await show("pc", client);
     fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Manual" }));
     await fromManual();
     expect(read).toHaveBeenCalledTimes(1);
   });

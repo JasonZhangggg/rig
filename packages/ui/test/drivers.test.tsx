@@ -161,7 +161,7 @@ describe("the graphics card's page", () => {
     location.hash = "pc/gpu";
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("tab", { name: "Specs" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Driver" }, { timeout: 4000 }));
     const g = await gpu();
     expect(line(g)).toEqual(["556.12 Older, kept by Windows", "560.94 Older, kept by Windows", "565.90 In use"]);
     expect(g.getByRole("button", { name: "Roll back to 560.94…" })).toBeTruthy();
@@ -174,7 +174,7 @@ describe("the graphics card's page", () => {
     location.hash = "pc/gpu";
     render(<RigApp client={client} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click(await screen.findByRole("tab", { name: "Specs" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Driver" }, { timeout: 4000 }));
   }
 
   it("shows the laptop's NVIDIA driver, not its built-in Radeon's", async () => {

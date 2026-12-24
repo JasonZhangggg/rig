@@ -329,6 +329,8 @@ function OpenPalette() {
     // One fact by its name, with its value: "vbios", "rops", "resizable bar". Its page opens on it.
     for (const f of factsFound(pc, q)) items.push({
       id: `f-${f.key}`, kind: "parts", title: f.label, sub: `${inUnit(f.text)}, ${f.unit}`, hit: true, searchOnly: true,
+      // One word is more often a part, a page or a problem than a line on a page: "gpu", "smart", "temperature".
+      ...(wordsOf(q).length > 1 ? {} : { rank: 1 }),
       run: () => { if (f.deep) openDetail(`sheet-${f.part}`, f.deep); if (f.to) { close(); location.hash = f.to; } else open("pc", { selected: f.part, tab: "specs" }); },
     });
     // Screens, network adapters and sound devices, which have pages of their own under Devices.

@@ -1,5 +1,5 @@
 // A part on My PC fits the window: the 3D view takes the height left under the title, so the page doesn't scroll.
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
@@ -34,9 +34,8 @@ async function openBoard() {
   location.hash = "pc";
   render(<RigApp client={new DemoClient()} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }, { timeout: 10000 }));
-  // The page opens on its facts; the board in 3D is on Slots.
+  // The board in 3D is on Slots.
   fireEvent.click(await screen.findByRole("tab", { name: "Slots" }, { timeout: 10000 }));
-  await waitFor(() => expect(document.querySelector(".part-stage")).toBeTruthy());
   return document.querySelector<HTMLElement>(".part-stage")!;
 }
 

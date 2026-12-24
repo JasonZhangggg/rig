@@ -54,7 +54,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe("hover cards on My PC", { timeout: 40000 }, () => {
   it("names each stretch of the temperature ribbon and its degrees", async () => {
     await show("pc");
-    await openPart(/^Graphics card/, "Heat");
+    await openPart(/^Graphics card/, "Sensors");
     const box = await screen.findByRole("region", { name: "Temperature" }, { timeout: 25000 });
     const ribbon = within(box).getByRole("img");
     expect(await hover(ribbon.querySelector(".trange-band.busy")!)).toMatch(/^Usual in games\d+ to \d+°C$/);

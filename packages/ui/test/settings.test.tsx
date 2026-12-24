@@ -381,7 +381,7 @@ describe("Settings", () => {
     await screen.findByText(/Things to look at/i);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     fireEvent.change(await screen.findByRole("textbox", { name: "Search" }), { target: { value: "version" } });
-    fireEvent.click(await screen.findByRole("button", { name: /^About/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^About In Settings/ }));
     await waitFor(() => expect(location.hash).toBe("#settings/about"));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const about = await screen.findByRole("region", { name: "About" });
