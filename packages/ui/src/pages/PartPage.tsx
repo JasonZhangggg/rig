@@ -40,7 +40,7 @@ import { GpuDriver } from "./devices/Drivers";
 import { useHistory } from "../reads";
 import { keepTab, keptTab } from "../nav";
 import { Loading } from "../components/Loading";
-import { Figures, SensorTable, ToolRow, UnitSwitch } from "../components/sheet";
+import { Figures, SensorTable, ToolRow, UnitSwitch, Recorder } from "../components/sheet";
 import { useSensorRows } from "./sensorRows";
 import { useHere } from "./logs/Recorder";
 import { hasSheet, morePages, useUnits } from "./sheets";
@@ -335,8 +335,10 @@ function SensorsTab({ id, part, sheet, main }: { id: string; part: Part; sheet: 
   const rows = useSensorRows(id, part, main ? undefined : sheet.unit);
   // A reading near its limit is amber here too, while the part's page says so.
   const hot = useMemo(() => new Set(part.warn && main ? rows.flatMap((r) => (r.reading?.type === "temperature" && Math.round(r.reading.value ?? 0) === part.temp ? [r.reading.id] : [])) : []), [rows, part.warn, part.temp, main]);
+  const recording = useMemo(() => sheet.def?.recording?.(rows, sheet.unit), [sheet.def, sheet.unit, rows]);
   return (
     <>
+      {recording && <Recorder of={recording} />}
       {main && part.temp !== undefined && part.limit && rangePart(id) && <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} />}
       <SensorTable id={id} rows={rows} hot={hot} />
     </>

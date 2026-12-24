@@ -27,6 +27,8 @@ export interface SensorTraces {
   readonly since: number | null;
   /** One sensor's, by its id (Reading.id). Undefined until it has given a value. */
   get(id: string): SensorTrace | undefined;
+  /** What a sensor that answers in words said at a value it had: a trace keeps only the number. */
+  words(id: string, value: number | null): string | undefined;
   /** Starts every sensor over, as GPU-Z's Reset does. */
   reset(): void;
   /** Called after each new reading and after a reset. Returns a stop function. */
@@ -45,6 +47,7 @@ export class TraceKeeper implements SensorTraces {
   private kept = 0;
   private last: number | null = null;
   private listeners = new Set<() => void>();
+  private said = new Map<string, Map<number, string>>();
 
   add(s: Pick<Snapshot, "at" | "sensors">): void {
     // The same reading twice, or a clock set back: the line starts over, and what was counted stays.
@@ -58,6 +61,7 @@ export class TraceKeeper implements SensorTraces {
     for (const l of this.lines.values()) l.v[at] = NaN;
     for (const x of s.sensors) {
       if (x.value == null || !Number.isFinite(x.value)) continue;
+      if (x.text !== undefined) { let w = this.said.get(x.id); if (!w) this.said.set(x.id, w = new Map()); w.set(x.value, x.text); }
       let l = this.lines.get(x.id);
       if (!l) this.lines.set(x.id, l = { min: x.value, max: x.value, sum: 0, ms: 0, count: 0, v: new Float32Array(KEEP).fill(NaN) });
       if (x.value < l.min) l.min = x.value;
@@ -82,6 +86,8 @@ export class TraceKeeper implements SensorTraces {
     }
     return { min: l.min, avg: l.sum / l.ms, max: l.max, count: l.count, points };
   }
+
+  words(id: string, value: number | null): string | undefined { return value === null ? undefined : this.said.get(id)?.get(value); }
 
   reset(): void {
     this.lines.clear();
