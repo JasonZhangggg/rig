@@ -1,30 +1,64 @@
 name: Compute bench
 on: { push: { branches: [claude/compute-bench] } }
 permissions: { contents: read }
-concurrency: { group: compute-bench, cancel-in-progress: false }
 jobs:
-  prof:
+  ab:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { n: ui-1, dir: packages/ui, args: "--shard=1/3" }
-          - { n: ui-2, dir: packages/ui, args: "--shard=2/3" }
-          - { n: ui-3, dir: packages/ui, args: "--shard=3/3" }
-          - { n: core, dir: packages/core, args: "" }
-          - { n: ai, dir: packages/ai, args: "" }
-          - { n: server, dir: apps/server, args: "" }
+          - { n: server, ref: claude/server-test-db, dir: apps/server, cmd: "pnpm exec vitest run" }
+          - { n: ui-1 history, ref: claude/demo-history-once, dir: packages/ui, cmd: "pnpm exec vitest run --shard=1/3" }
+          - { n: ui-2 history, ref: claude/demo-history-once, dir: packages/ui, cmd: "pnpm exec vitest run --shard=2/3" }
+          - { n: ui-3 history, ref: claude/demo-history-once, dir: packages/ui, cmd: "pnpm exec vitest run --shard=3/3" }
+          - { n: core history, ref: claude/demo-history-once, dir: packages/core, cmd: "pnpm exec vitest run" }
+          - { n: ui-1 chips, ref: claude/chip-names-once, dir: packages/ui, cmd: "pnpm exec vitest run --shard=1/3" }
+          - { n: typecheck, ref: claude/typecheck-remembers, dir: ".", cmd: "pnpm -r typecheck" }
     name: ${{ matrix.n }}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/node
+        with: { path: bench }
+      - uses: actions/checkout@v4
+        with: { path: a, ref: main }
+      - uses: actions/checkout@v4
+        with: { path: b, ref: "${{ matrix.ref }}" }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: a/package.json }
+      - run: (cd a && pnpm install --frozen-lockfile) > /dev/null && (cd b && pnpm install --frozen-lockfile) > /dev/null
       - name: Bench
-        working-directory: ${{ matrix.dir }}
         run: |
-          nproc; free -g | head -2
-          B=$GITHUB_WORKSPACE/bench
-          $B/run.sh "${{ matrix.n }} plain" pnpm exec vitest run ${{ matrix.args }}
-          sed 's/setupFiles: \["/setupFiles: ["..\/..\/bench\/prof-setup.ts", "/; s/environment: "node"/environment: "node", setupFiles: ["..\/..\/bench\/prof-setup.ts"]/; s/testTimeout: 30_000/testTimeout: 30_000, setupFiles: ["..\/..\/bench\/prof-setup.ts"]/' -i vitest.config.ts
-          $B/run.sh "${{ matrix.n }} profiled" pnpm exec vitest run ${{ matrix.args }}
-          node $B/agg.mjs
+          for i in 1 2; do for v in a b; do
+            (cd "$v/${{ matrix.dir }}" && $GITHUB_WORKSPACE/bench/bench/run.sh "${{ matrix.n }} $v$i" ${{ matrix.cmd }})
+          done; done
+  crowd:
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { ref: [main, claude/test-share] } }
+    name: crowd ${{ matrix.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: bench }
+      - uses: actions/checkout@v4
+        with: { path: a, ref: "${{ matrix.ref }}" }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: a/package.json }
+      - run: cd a && pnpm install --frozen-lockfile > /dev/null
+      - name: Three suites at once, 30 seconds apart, as agents run them
+        run: |
+          cd a/packages/ui; unset CI; t0=$SECONDS
+          (while sleep 10; do echo "$((SECONDS-t0)) $(cut -d' ' -f1 /proc/loadavg) $(free -m | awk 'NR==2{print $3}')"; done > /tmp/load.txt) & L=$!
+          p=(); for i in 1 2 3; do (s=$SECONDS; pnpm exec vitest run --shard=$i/3 > /tmp/s$i.txt 2>&1; echo "BENCH|crowd ${{ matrix.ref }} suite $i|exit=$?|wall=$((SECONDS-s))s") & p+=($!); sleep 30; done
+          wait "${p[@]}"; kill $L
+          echo "BENCH|crowd ${{ matrix.ref }}|all done in $((SECONDS-t0))s|peak load $(sort -k2 -n /tmp/load.txt | tail -1 | cut -d' ' -f2)|peak memory $(sort -k3 -n /tmp/load.txt | tail -1 | cut -d' ' -f3) MB"
+          grep -hE "Test Files|Tests  |FAIL|timed out|Timed out" /tmp/s?.txt | sort | uniq -c | sort -rn | head -40
+  rest:
+    runs-on: ubuntu-latest
+    name: rest of the tests, together or one by one
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/node
+      - run: |
+          for i in 1 2; do
+            bench/run.sh "rest together $i" "pnpm -r --no-sort --filter '!@rig/ui' test"
+            bench/run.sh "rest one by one $i" "pnpm -r --workspace-concurrency=1 --no-sort --filter '!@rig/ui' test"
+          done
