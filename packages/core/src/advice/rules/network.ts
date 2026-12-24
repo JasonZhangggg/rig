@@ -1,5 +1,4 @@
 // The network adapter: its link, and the few driver settings that lose speed or packets when they're wrong.
-import { isVm } from "../gate";
 import { ORDER, type Advice } from "../model";
 import { sources, type Rule, type RuleBook } from "../rule";
 import type { Facts } from "../facts";
@@ -20,7 +19,7 @@ const link: Rule = {
   id: "net.link",
   advise(l): Advice | null {
     const u = inUse(l, "wired"), now = mbps(l.text("network.speed", u)), max = mbps(l.text("network.speedMax", u));
-    if (isVm(l) || !u || !now || !max) return null;
+    if (!u || !now || !max) return null;
     const words = { now: l.text("network.speed", u)!, max: l.text("network.speedMax", u)! }, base = { id: "net.link", part: "network" as const, unit: u.id, title: "Cable speed" }, basis = [{ kind: "read" as const, say: `The port can do ${words.max}.` }] as const;
     if (now >= max) return { ...base, state: "right", order: ORDER.last, is: `${words.now}, the port's fastest`, basis: [...basis] };
     if (now >= 1000) return { ...base, state: "blocked", order: ORDER.last, by: "The cable or the other end", costs: `${words.now} of ${words.max}`, basis: [...basis] };
@@ -37,7 +36,7 @@ const jumbo: Rule = {
   id: "net.jumbo",
   advise(l): Advice | null {
     const u = inUse(l, "wired"), now = l.text("network.jumbo", u), size = Number(/\d{4,}/.exec(now ?? "")?.[0] ?? 0);
-    if (isVm(l) || !u || !now || size <= 1514) return null;
+    if (!u || !now || size <= 1514) return null;
     return {
       id: "net.jumbo", part: "network", unit: u.id, title: "Jumbo frames off", order: ORDER.big, state: "try", set: [{ what: "Jumbo Packet", now, to: "Disabled", where: WHERE }], gain: "No dropped packets", risk: "none",
       why: "Leave it only if every device on your network uses the same size.", steps: ["Set Jumbo Packet to Disabled. The network drops for a moment."], test: ["Open a few sites and a shared folder."], undo: [`Set it back to ${now}.`],
@@ -50,7 +49,7 @@ const rss: Rule = {
   id: "net.rss",
   advise(l): Advice | null {
     const u = inUse(l, "wired");
-    if (isVm(l) || !u || !/^(off|disabled)/i.test(l.text("network.rss", u) ?? "") || (mbps(l.text("network.speed", u)) ?? 0) < 1000) return null;
+    if (!u || !/^(off|disabled)/i.test(l.text("network.rss", u) ?? "") || (mbps(l.text("network.speed", u)) ?? 0) < 1000) return null;
     return {
       id: "net.rss", part: "network", unit: u.id, title: "Receive side scaling", order: ORDER.big, state: "try", set: [{ what: "Receive Side Scaling", now: "Off", to: "On", where: WHERE }], gain: "Less load when downloading", risk: "none",
       steps: ["Set Receive Side Scaling to Enabled. The network drops for a moment."], test: ["Download something big."], undo: ["Set it back to Disabled."],
@@ -63,7 +62,7 @@ const wifi: Rule = {
   id: "net.wifi",
   advise(l): Advice | null {
     const u = inUse(l, "wifi"), width = /^\d+/.exec(l.text("network.width", u) ?? "")?.[0], channel = Number(l.text("network.channel", u));
-    if (isVm(l) || !u || !l.text("network.band", u)?.startsWith("2.4")) return null;
+    if (!u || !l.text("network.band", u)?.startsWith("2.4")) return null;
     const wide = Number(width) > 20, between = channel > 0 && channel < 12 && ![1, 6, 11].includes(channel);
     if (!wide && !between) return null;
     return {

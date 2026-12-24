@@ -1,5 +1,4 @@
 // Screens: their fastest rate, G-SYNC, color depth and format where the cable has room, and HDR's one-time setup.
-import { isVm } from "../gate";
 import { ORDER, type Advice, type NonEmpty } from "../model";
 import { sources, type Rule, type RuleBook } from "../rule";
 import type { Facts } from "../facts";
@@ -18,7 +17,7 @@ const onNvidia = (l: Facts, u: UnitFacts) => /nvidia|geforce/i.test(l.text("disp
 const undo: NonEmpty<string> = ["Pick the old value in the same place."];
 
 /** A rule asked of every screen, each on its own. */
-const each = (id: string, one: (l: Facts, u: UnitFacts) => Advice | null): Rule => ({ id, advise: (l) => (isVm(l) ? null : l.units("display").flatMap((u) => one(l, u) ?? [])) });
+const each = (id: string, one: (l: Facts, u: UnitFacts) => Advice | null): Rule => ({ id, advise: (l) => l.units("display").flatMap((u) => one(l, u) ?? []) });
 
 const refresh = each("screen.refresh", (l, u) => {
   const now = l.number("display.refresh", u), max = l.number("display.refreshMax", u);
@@ -30,7 +29,7 @@ const refresh = each("screen.refresh", (l, u) => {
   return {
     ...base, order: ORDER.safety, state: "try", set: [{ what: "Refresh rate", now: `${now} Hz`, to: `${max} Hz` }], gain: "Smoother, less lag", risk: "none",
     steps: ["Press the button. Rig shows the change first."], test: ["Move a window fast. It should look smoother."], undo: ["Undo it in Changes."],
-    opens: { label: `Set ${max} Hz`, change: [change] }, basis: [{ kind: "read", say: `This screen lists ${max} Hz.` }, { kind: "maker", say: "NVIDIA: more Hz is the best cut in display lag.", url: from.hz.url }],
+    opens: { label: `Set ${max} Hz`, change: { kind: "fix", call: change } }, basis: [{ kind: "read", say: `This screen lists ${max} Hz.` }, { kind: "maker", say: "NVIDIA: more Hz is the best cut in display lag.", url: from.hz.url }],
   };
 });
 

@@ -1,6 +1,5 @@
 // The power supply: big enough for the card and the processor at their limits, and for the card's short peaks. Watts say
 // nothing of a supply's age or quality, so nothing here calls one good.
-import { isVm } from "../gate";
 import { cardOf, processorMost } from "../log";
 import { cpuDraw, lowerLimit, powerNeed, REST_WATTS, supplyAsked } from "../watts";
 import { ORDER, type Advice, type Basis } from "../model";
@@ -24,7 +23,7 @@ const room: Rule = {
   id: "psu.room",
   advise(l): Advice | null {
     const card = cardOf(l), limit = cpuDraw(l.units("cpu")[0]), have = l.input.psuWatts;
-    if (isVm(l) || l.input.pc.kind === "laptop" || !card || !limit) return null;
+    if (l.input.pc.kind === "laptop" || !card || !limit) return null;
     // A board that lifts the limit lets the processor go past its maker's figure, so what it was seen drawing counts then.
     const cpu = limit.from === "limit" ? limit.watts : Math.max(limit.watts, Math.round(processorMost(l)));
     const base = { id: "psu.room", part: "psu" as const, title: "Power supply" }, asked = supplyAsked(card.name), now = l.number("gpu.limit.power", card);

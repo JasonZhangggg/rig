@@ -1,6 +1,6 @@
 // Tuning advice for the graphics card and the rest, as a person sees it on eight PCs. Readings from the log are invented.
 import { describe, expect, it } from "vitest";
-import { adviceFor, fanCurveFor, fanUse, isChange, lowerLimit, powerNeed, supplyAsked, type Advice, type AdviceInput, type CardVolts, type FanSample, type HistoryPoint, type PCEvent, type UnitFacts } from "../src";
+import { adviceFor, checkStep, fanCurveFor, fanUse, isChange, lowerLimit, powerNeed, supplyAsked, type Advice, type AdviceInput, type CardVolts, type FanSample, type HistoryPoint, type PCEvent, type UnitFacts } from "../src";
 import { displayUnits } from "../src/demo/units/display";
 import { batteryUnits } from "../src/demo/units/battery";
 import { fansUnits } from "../src/demo/units/fans";
@@ -191,7 +191,13 @@ describe("screens, drives and network", () => {
   it("points at Rig's own card for a slow refresh rate", () => {
     const a = find(shown([displayUnits("atlas")[0]]).advice, "screen.refresh");
     expect(adviceLine(a)).toBe("try Refresh rate: Refresh rate 60 Hz -> 165 Hz | Smoother, less lag | none");
-    expect(a.opens).toEqual({ label: "Set 165 Hz", change: [{ kind: "display.refreshRate", display: "LG 27GP850", hz: 165 }] });
+    expect(a.opens).toEqual({ label: "Set 165 Hz", change: { kind: "fix", call: { kind: "display.refreshRate", display: "LG 27GP850", hz: 165 } } });
+  });
+  it("caps the frame rate through Rig's own change, which the shared rules allow", () => {
+    const { opens } = find(shown(owner).advice, "gpu.cap");
+    if (!opens || !("change" in opens)) throw new Error("no change to open");
+    expect(opens.label).toBe("Set 162 fps");
+    expect(checkStep(opens.change)).toMatchObject({ status: "allowed", tier: 1 });
   });
   it("turns G-SYNC on where the screen can and it's off, and leaves the frame cap for after", () => {
     const { advice } = shown([rtx3070, with_(gamingScreen, { "display.vrr": "Off" })]);

@@ -1,5 +1,5 @@
 // The graphics card: its power limit, voltage, memory clock, fans and frame cap. One change at a time, tested before the next.
-import { isVm, unstable } from "../gate";
+import { unstable } from "../gate";
 import { cardOf, cardWatts, isAmd, isNvidia } from "../log";
 import { ENOUGH, quantile } from "../fanCurve";
 import { lowerLimit } from "../watts";
@@ -28,7 +28,7 @@ const resets = (l: Facts) => (l.input.events ?? []).filter((e) => e.kind === "dr
 
 /** The card, when it may be tuned: a desktop's, on a PC that runs well. A Dell's or an HP's card tunes like any other. */
 function tunable(l: Facts): UnitFacts | undefined {
-  return isVm(l) || l.input.pc.kind === "laptop" || unstable(l) || resets(l) > 0 ? undefined : cardOf(l);
+  return l.input.pc.kind === "laptop" || unstable(l) || resets(l) > 0 ? undefined : cardOf(l);
 }
 type Head = Pick<AdviceChange, "id" | "part" | "unit" | "title" | "order">;
 const test: NonEmpty<string> = ["One change at a time. Run Rig's graphics test before and after.", "Then play as usual for a week.", "A crash or odd colors: take the last step back."];
@@ -40,7 +40,7 @@ const held: Rule = {
   id: "gpu.held",
   advise(l) {
     const card = cardOf(l);
-    if (!card || isVm(l)) return null;
+    if (!card) return null;
     const base = { id: "gpu.held", part: "gpu" as const, unit: card.id, title: "Power and voltage", order: ORDER.big };
     if (l.input.pc.kind === "laptop") return { ...base, state: "blocked", by: "Set by the laptop's maker", basis: [{ kind: "read", say: "This PC is a laptop." }] };
     const n = resets(l);
@@ -138,14 +138,15 @@ const frameCap: Rule = {
   advise(l): Advice | null {
     const card = cardOf(l), screen = l.units("display").find((u) => l.yes("display.main", u)) ?? l.units("display")[0];
     const range = /(\d+) to (\d+) Hz/.exec(l.text("display.adaptive", screen) ?? ""), hz = l.number("display.refresh", screen), vrr = l.text("display.vrr", screen);
-    if (!card || !screen || isVm(l) || !range || !hz || hz < 75 || vrr?.startsWith("Off")) return null;
+    if (!card || !screen || !range || !hz || hz < 75 || vrr?.startsWith("Off")) return null;
     const cap = Math.round(hz) - 3, nvidia = isNvidia(card.name);
     return {
       id: "gpu.cap", part: "gpu", unit: card.id, title: "Frame cap", order: ORDER.big, state: "try",
       set: nvidia ? [{ what: "V-Sync", to: "On", where: "NVIDIA app, Graphics, Vertical Sync" }, { what: "Max frame rate", to: `${cap} fps`, where: "NVIDIA app, Graphics" }] : [{ what: "Frame cap", to: `${cap} fps`, where: "The game's own settings" }],
       gain: "No tearing, little lag", risk: "none", why: `This screen follows games from ${range[1]} to ${range[2]} Hz.`,
-      steps: nvidia ? ["Turn V-Sync off in the game itself.", "Turn Reflex on where a game has it. It caps by itself."] : ["Set the cap in the game."],
+      steps: nvidia ? ["Turn V-Sync on in the NVIDIA app, off in the game.", "Turn Reflex on where a game has it. It caps by itself."] : ["Set the cap in the game."],
       test: ["Turn the camera fast. No tear line should show."], undo: ["Put the settings back to the game's own."],
+      ...(nvidia ? { opens: { label: `Set ${cap} fps`, change: { kind: "native", op: { name: "gpu", vendor: "nvidia", setting: "maxFrameRate", value: String(cap), does: `Caps every game at ${cap} frames a second.` } } } } : {}),
       basis: [{ kind: "math", say: `${Math.round(hz)} - 3 = ${cap}.` }, { kind: "test", say: "Blur Busters: at least 3 under the refresh rate.", url: from.gsyncCap.url }, ...(nvidia ? [{ kind: "maker" as const, say: "NVIDIA: V-Sync with Reflex caps by itself.", url: from.reflex.url }] : [])],
     };
   },
@@ -155,7 +156,7 @@ const scheduling: Rule = {
   id: "gpu.hags",
   advise(l) {
     const card = cardOf(l);
-    return card && !isVm(l) && l.text("gpu.driver.scheduling", card) === "On" ? { id: "gpu.hags", part: "gpu", unit: card.id, title: "Hardware scheduling", order: ORDER.last, state: "right", is: "On", basis: [{ kind: "read", say: "From Windows' graphics kernel." }] } : null;
+    return card && l.text("gpu.driver.scheduling", card) === "On" ? { id: "gpu.hags", part: "gpu", unit: card.id, title: "Hardware scheduling", order: ORDER.last, state: "right", is: "On", basis: [{ kind: "read", say: "From Windows' graphics kernel." }] } : null;
   },
 };
 

@@ -1,6 +1,5 @@
 // Fans: a curve from how this PC really runs, which heat the case fans follow, and the pump. A pump is never slowed, and
 // no curve goes under the lowest duty its fan was seen turning at.
-import { isVm } from "../gate";
 import { cardOf, cardWatts, fansIn, processorWatts, slowsAt, weekPeak, type FanLine } from "../log";
 import { dutyAt, ENOUGH, fanCurveFor, fanUse, LEAST_DUTY, median, quieterBy, rpmAt, type FanUse, type Wish } from "../fanCurve";
 import { ORDER, type Advice, type Basis, type NonEmpty, type Setting } from "../model";
@@ -80,7 +79,7 @@ function curvePiece(l: Facts, plan: Plan, id: string, title: string, names?: str
 const curves: Rule = {
   id: "fan.curve",
   advise(l) {
-    if (isVm(l) || l.input.pc.kind === "laptop") return null;
+    if (l.input.pc.kind === "laptop") return null;
     const fans = fansIn(l).filter((f) => !f.pump), cpu = l.units("cpu")[0], out: Advice[] = [];
     const cardLimit = slowsAt(l, "gpu"), cardCool = !cardOf(l) || (cardLimit !== undefined && weekPeak(l, "gpu") <= cardLimit - COOL);
     const plans = fans.flatMap((fan): Plan[] => {
@@ -119,7 +118,7 @@ const MOSTLY_CARD = 1.5;
 const follow: Rule = {
   id: "fan.follow",
   advise(l): Advice | null {
-    if (isVm(l) || l.input.pc.kind === "laptop") return null;
+    if (l.input.pc.kind === "laptop") return null;
     const card = cardWatts(l), cpu = processorWatts(l);
     if (card.length < ENOUGH || cpu.length < ENOUGH) return null;
     const cw = Math.round(median(card)), pw = Math.round(median(cpu));
@@ -139,7 +138,7 @@ const follow: Rule = {
 const pump: Rule = {
   id: "fan.pump",
   advise(l): Advice | null {
-    if (isVm(l) || l.input.pc.kind === "laptop") return null;
+    if (l.input.pc.kind === "laptop") return null;
     const line = fansIn(l).find((f) => f.pump);
     if (!line || line.samples.length < ENOUGH) return null;
     const duty = Math.round(median(line.samples.map((s) => s.duty))), rpm = Math.round(median(line.samples.map((s) => s.rpm)));
@@ -162,7 +161,7 @@ const MOVED = 20, STAYED = 0.1;
 const mode: Rule = {
   id: "fan.mode",
   advise(l): Advice | null {
-    if (isVm(l) || l.input.pc.kind === "laptop") return null;
+    if (l.input.pc.kind === "laptop") return null;
     const stuck = fansIn(l).find((f) => {
       if (f.card || f.pump || f.samples.length < ENOUGH) return false;
       const low = f.samples.reduce((a, b) => (b.duty < a.duty ? b : a)), high = f.samples.reduce((a, b) => (b.duty > a.duty ? b : a)), slow = rpmAt(f.samples, low.duty), fast = rpmAt(f.samples, high.duty);
@@ -182,7 +181,7 @@ const mode: Rule = {
 
 const laptop: Rule = {
   id: "fan.laptop",
-  advise: (l) => (l.input.pc.kind === "laptop" && !isVm(l) && l.units("fans").length ? { id: "fan.laptop", part: "fans", title: "Fan curve", order: ORDER.last, state: "blocked", by: "The laptop runs its own fans", costs: "Its maker's app has the modes", basis: [{ kind: "read", say: "This PC is a laptop." }] } : null),
+  advise: (l) => (l.input.pc.kind === "laptop" && l.units("fans").length ? { id: "fan.laptop", part: "fans", title: "Fan curve", order: ORDER.last, state: "blocked", by: "The laptop runs its own fans", costs: "Its maker's app has the modes", basis: [{ kind: "read", say: "This PC is a laptop." }] } : null),
 };
 
 export const fanRules: RuleBook = { sources: from, rules: [curves, follow, pump, mode, laptop] };

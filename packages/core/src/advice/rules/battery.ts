@@ -1,5 +1,4 @@
 // A laptop's battery: the screen's rate, and where charging stops.
-import { isVm } from "../gate";
 import { ORDER, type Advice } from "../model";
 import { sources, type Rule, type RuleBook } from "../rule";
 
@@ -10,7 +9,7 @@ const from = sources({
 const dynamic: Rule = {
   id: "battery.refresh",
   advise(l): Advice | null {
-    if (l.input.pc.kind !== "laptop" || isVm(l)) return null;
+    if (l.input.pc.kind !== "laptop") return null;
     const u = l.units("display").find((x) => /built in|inside|internal|laptop/i.test(l.text("display.connector", x) ?? "")), hz = l.number("display.refresh", u), windows = l.text("windows.edition") ?? l.text("windows.name");
     if (!u || !hz || hz < 120 || !l.text("display.adaptive", u)?.startsWith("Yes") || /windows 10/i.test(windows ?? "")) return null;
     return {

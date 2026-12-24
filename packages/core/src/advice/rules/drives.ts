@@ -1,5 +1,4 @@
 // Drives: one in a slower slot than it can use, and one that gets near where it slows itself down.
-import { isVm } from "../gate";
 import { ORDER, type Advice } from "../model";
 import { sources, type Rule, type RuleBook } from "../rule";
 import { laneMap, laneOf, linkRate, linkText, parseLink } from "../../sheet/lanes";
@@ -21,7 +20,6 @@ const nameOf = (u: UnitFacts) => u.name.replace(/\s*\bSSD\b/i, "");
 const slot: Rule = {
   id: "drive.slot",
   advise(l): Advice[] {
-    if (isVm(l)) return [];
     const map = laneMap({ units: l.input.pc.units, drives: l.input.pc.drives });
     return l.units("ssd").flatMap((u): Advice[] => {
       const now = parseLink(l.text("ssd.linkNow", u)), can = parseLink(l.text("ssd.linkMax", u)), rate = linkRate(now), top = linkRate(can);
@@ -45,7 +43,6 @@ const CLOSE = 6;
 const heat: Rule = {
   id: "drive.heat",
   advise(l): Advice[] {
-    if (isVm(l)) return [];
     const { history = [], now } = l.input, week = weekFrom(now);
     // The history follows one drive: the one Windows runs from.
     const u = l.units("ssd").find((x) => x.main), hot = history.filter((p) => p.t >= week && p.drive != null).reduce((n, p) => Math.max(n, p.drive!), 0);
@@ -66,7 +63,7 @@ const trim: Rule = {
   id: "drive.trim",
   advise(l) {
     const all = l.units("ssd").map((u) => l.yes("ssd.trimOn", u)).filter((x) => x !== undefined);
-    return isVm(l) || !all.length || all.includes(false) ? null : { id: "drive.trim", part: "ssd", title: "TRIM", state: "right", order: ORDER.last, is: "On", basis: [{ kind: "read", say: "From Windows." }] };
+    return !all.length || all.includes(false) ? null : { id: "drive.trim", part: "ssd", title: "TRIM", state: "right", order: ORDER.last, is: "On", basis: [{ kind: "read", say: "From Windows." }] };
   },
 };
 

@@ -1,5 +1,4 @@
 // Sound: a headset left in its call mode. Sample rates and enhancements have no figure or finding to go by, so nothing is said.
-import { isVm } from "../gate";
 import { ORDER, type Advice } from "../model";
 import { sources, type Rule, type RuleBook } from "../rule";
 
@@ -13,7 +12,7 @@ const callMode: Rule = {
   id: "sound.call",
   advise(l): Advice | null {
     const u = l.units("audio").find((x) => x.main && x.kind !== "input"), rate = l.text("audio.rate", u), khz = parseFloat(rate ?? "");
-    if (isVm(l) || !u || !(khz <= CALL_KHZ) || !/mono/i.test(l.text("audio.channels", u) ?? "")) return null;
+    if (!u || !(khz <= CALL_KHZ) || !/mono/i.test(l.text("audio.channels", u) ?? "")) return null;
     return {
       id: "sound.call", part: "audio", unit: u.id, title: "Headset call mode", order: ORDER.big, state: "try", set: [{ what: "Output", now: `${rate}, mono`, to: "The headset's stereo output", where: "Settings, System, Sound" }],
       gain: "Full sound quality", risk: "none", steps: ["Pick the headset's stereo output.", "In calls, use another microphone to keep it."], test: ["Play some music."], undo: ["Pick the hands-free output again."],

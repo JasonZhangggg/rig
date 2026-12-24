@@ -2,7 +2,8 @@
 // the person's to set, has nothing to tune.
 import { firmwareMakerOf } from "../firmware";
 import { lastMemoryTest, memoryCrashes } from "../memoryTest";
-import type { Facts } from "./facts";
+import { factsOf, type Facts } from "./facts";
+import type { AdviceInput } from "./model";
 
 /** unstable: memory crashes this month, or a failed memory test. worn: Intel's Vmin fix is missing. */
 export type Shut = "vm" | "laptop" | "maker" | "unstable" | "worn";
@@ -27,3 +28,13 @@ export function shut(l: Facts): Shut | null {
   return null;
 }
 export const mayTune = (l: Facts) => shut(l) === null;
+export const tuningShut = (input: AdviceInput): Shut | null => shut(factsOf(input));
+
+/** Why there's no tuning on the page, in a line. */
+export const SHUT_WORDS: Record<Shut, string> = {
+  vm: "A virtual machine has nothing to tune.",
+  laptop: "The laptop's maker sets most of this.",
+  maker: "This PC's maker sets most of this.",
+  unstable: "No tuning until the memory is clean.",
+  worn: "No tuning until the BIOS is updated.",
+};
