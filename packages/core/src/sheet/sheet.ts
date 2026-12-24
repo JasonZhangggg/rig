@@ -1,0 +1,117 @@
+// Turns what the helper answered for a part into its sheet: every field of the part's table, in order, each with its
+// value in words or the reason there is none. Published figures and the ones Rig works out are filled in here, so the
+// app, the website and Ask all say the same.
+
+import { fieldsOf } from "./fields";
+import { isNoValue, isTable, type FactFormat, type FactFrom, type FactValue, type FieldDef, type NoValue, type Sheet, type SheetRow, type UnitFacts, type Why } from "./model";
+import { derived } from "./derive";
+
+/** The usual words for each reason. A reader's own `say` wins. */
+export const whyWords: Record<Why, string> = {
+  unsupported: "Not reported by this part",
+  admin: "Needs admin rights",
+  pawnio: "Needs the sensor driver",
+  driver: "Needs the maker's driver",
+  asleep: "Asleep now",
+  failed: "Asked, but no answer",
+  nofigure: "No published figure",
+  here: "Shown in Rig on the PC itself",
+  old: "Update Rig on this PC to see it",
+};
+
+const grouped = (n: number, digits = 0) => n.toLocaleString("en-US", { maximumFractionDigits: digits });
+const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
+
+const units: Record<Exclude<FactFormat, "text" | "yesno" | "onoff" | "date" | "list" | "table">, (n: number) => string> = {
+  count: (n) => grouped(n),
+  mhz: (n) => `${grouped(n, 1)} MHz`,
+  mb: (n) => (n >= 1024 && n % 1024 === 0 ? `${grouped(n / 1024)} GB` : n < 1 ? `${grouped(n * 1024)} KB` : `${grouped(n, 1)} MB`),
+  gb: (n) => `${grouped(n, 1)} GB`,
+  gbps: (n) => `${grouped(n, 1)} GB/s`,
+  watts: (n) => `${grouped(n, 1)} W`,
+  volts: (n) => `${trim(n, 3)} V`,
+  celsius: (n) => `${grouped(n, 1)}°C`,
+  percent: (n) => `${grouped(n, 1)}%`,
+  nm: (n) => `${trim(n, 1)} nm`,
+  mm2: (n) => `${trim(n, 1)} mm²`,
+  millions: (n) => (n >= 1000 ? `${trim(n / 1000, 1)} billion` : `${grouped(n)} million`),
+  ms: (n) => `${grouped(n, 1)} ms`,
+  ns: (n) => `${trim(n, 2)} ns`,
+  hours: (n) => `${grouped(n)} hours`,
+  rpm: (n) => `${grouped(n)} rpm`,
+};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2020-10-29" as "Oct 29, 2020", and only as much as is known: "2023-02" as "Feb 2023", "2022-Q2" as "Q2 2022". */
+export function factDate(s: string): string {
+  const quarter = /^(\d{4})-Q([1-4])$/.exec(s);
+  if (quarter) return `Q${quarter[2]} ${quarter[1]}`;
+  const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(s);
+  if (!m) return s;
+  const month = m[2] ? MONTHS[Number(m[2]) - 1] : undefined;
+  return month ? `${month} ${m[3] ? `${Number(m[3])}, ` : ""}${m[1]}` : m[1];
+}
+
+/** A value in words, as its field writes it. */
+export function factWords(v: FactValue, as: FactFormat = "text"): string {
+  if (isTable(v)) return v.rows.length === 1 ? "1 row" : `${grouped(v.rows.length)} rows`;
+  if (Array.isArray(v)) return v.join(", ");
+  if (typeof v === "boolean") return as === "onoff" ? (v ? "On" : "Off") : v ? "Yes" : "No";
+  if (typeof v === "string") return as === "date" ? factDate(v) : v;
+  return as in units ? units[as as keyof typeof units](v) : String(v);
+}
+
+/** Every value a field can hold for a unit, by where it's from, the first one that has it. */
+function answer(unit: UnitFacts, f: FieldDef): { value?: FactValue; no?: NoValue; from: FactFrom } {
+  let no: NoValue | undefined;
+  for (const from of f.from) {
+    if (from === "pc") {
+      const v = unit.facts[f.id];
+      if (v === undefined || v === null) no ??= { why: "old" };
+      else if (isNoValue(v)) no ??= v;
+      else return { value: v, from };
+    } else {
+      const v = derived(f.id, unit);
+      if (v !== undefined && !isNoValue(v)) return { value: v, from };
+      // The part's own answer says more than the lack of a published figure.
+      no ??= isNoValue(v) ? v : { why: from === "list" ? "nofigure" : "unsupported" };
+    }
+  }
+  return { no: no ?? { why: "unsupported" }, from: f.from[0] };
+}
+
+const row = (unit: UnitFacts, f: FieldDef): SheetRow => {
+  const { value, no, from } = answer(unit, f);
+  return {
+    id: f.id, label: f.label, from, ...(f.what ? { what: f.what } : {}), ...(f.here === "serial" ? { serial: true } : {}),
+    ...(value !== undefined ? { value, text: factWords(value, f.as) } : { why: no!.why, say: no!.say ?? whyWords[no!.why] }),
+  };
+};
+
+/** A unit's sheet: every field its part's table lists. */
+export function sheetOf(unit: UnitFacts): Sheet {
+  return {
+    part: unit.part, id: unit.id, name: unit.name, ...(unit.main ? { main: true } : {}),
+    groups: fieldsOf(unit.part).groups.map((g) => ({ id: g.id, title: g.title, ...(g.deep ? { deep: true } : {}), rows: g.fields.map((f) => row(unit, f)) })),
+  };
+}
+
+/** One fact of a unit: read, published or worked out. Undefined when it has none. */
+export function factOf(unit: UnitFacts | undefined, id: string): FactValue | undefined {
+  const f = unit && fieldsOf(unit.part).groups.flatMap((g) => g.fields).find((x) => x.id === id);
+  return f ? answer(unit, f).value : undefined;
+}
+
+/** The units of a part, the one its page is about first. */
+export const unitsOf = (units: readonly UnitFacts[] | undefined, part: UnitFacts["part"]) =>
+  (units ?? []).filter((u) => u.part === part).sort((a, b) => Number(!!b.main) - Number(!!a.main));
+
+/** What may leave the PC with an upload, a report or a question to the AI: serial numbers and long lists stay. */
+export function withoutPrivate(units: readonly UnitFacts[], keep: "none" | "long" = "none"): UnitFacts[] {
+  return units.map((u) => {
+    const stays = fieldsOf(u.part).groups.flatMap((g) => g.fields).filter((f) => f.here && !(keep === "long" && f.here === "long"));
+    const facts = { ...u.facts };
+    for (const f of stays) if (facts[f.id] !== undefined && !isNoValue(facts[f.id])) facts[f.id] = { why: "here" };
+    return { ...u, facts };
+  });
+}

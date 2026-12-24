@@ -8,6 +8,7 @@ import type { BuildShape, CoolerSeen, Picks } from "./build";
 import type { PartEdits } from "./partKinds";
 import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
+import type { UnitFacts } from "./sheet/model";
 
 export type Severity = "warn" | "info" | "ok" | "bad";
 export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "windows" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "running" | "manuals" | "safety" | "devices" | "sleep" | "apps" | "test" | "web" | "signin" | "settings";
@@ -288,6 +289,8 @@ export interface PC {
   graphics?: GraphicsChip[];
   /** A laptop's battery: how long it lasts, what drained it today and ways to stretch it (battery.ts). Missing on desktops. */
   battery?: BatteryView;
+  /** Every fact the helper read of each part (sheet/), a unit for each graphics chip, stick, drive and screen. Missing: not read yet, or an older helper. */
+  units?: UnitFacts[];
 }
 
 /** A graphics chip as Windows lists it. */

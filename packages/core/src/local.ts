@@ -68,6 +68,7 @@ import { cleanAppUpdates, type AppUpdatesReply } from "./appUpdates";
 import { cleanDevSetup, devSetupForModel, type DevSetupReply } from "./devSetup";
 import { cleanSoundTest, endpointFlow, SOUND_FAILED, type SoundFlow, type SoundTestReply } from "./sound";
 import { cleanDrivers, type DriversReply } from "./drivers";
+import { cleanPartFacts, withoutPrivate, type UnitFacts } from "./sheet";
 import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
@@ -128,6 +129,8 @@ export interface HelperLink {
   audio?(method: "play" | "listen", params: { endpoint: string }): Promise<unknown>;
   /** Each device's driver, every maker's package in the driver store and when Windows set each device up (Drivers.cs). Read-only; missing on older helpers. */
   drivers?(): Promise<unknown>;
+  /** Every fact of every part for its sheet (PartFacts.cs). Answers at once with what it has and says while it's still reading; `again` reads afresh. Read-only; missing on older helpers. */
+  partFacts?(again: boolean): Promise<unknown>;
   /** One read the chat asked for: a registry key, CIM instances, or a command or script that checks as a read. Returns what it found as text. Missing on helpers before live reads. */
   read?(req: PcReadSpec): Promise<string>;
   /** Command and native steps: check, preview, apply, undo and read (StepRpc). Missing on helpers before general commands. */
@@ -210,6 +213,8 @@ export interface LocalOptions {
 }
 
 const EVENTS_DAYS = 30;
+/** Every part's facts are read this often, and asked for this often and this many times while the helper reads them. */
+const UNITS_EVERY_MS = 12 * 3600_000, UNITS_POLL_MS = 1500, UNITS_TRIES = 80;
 /** The parts of an upload that are left out while they're the same as last time. */
 const syncParts = ["inventory", "facts", "changes", "games", "events"] as const;
 type SyncPart = (typeof syncParts)[number];
@@ -255,6 +260,10 @@ export class LocalClient implements RigClient {
   private snap: Snapshot | null = null;
   /** The helper's mark for the graphics drivers the parts were last read with (Snapshot.graphics). */
   private graphics?: string;
+  /** Every part's facts for its sheet, and when they were read. Kept in the store, so the next start shows them at once. */
+  private units: UnitFacts[] | null = null;
+  private unitsAt = -Infinity;
+  private unitsReading = false;
   /** When the last reading came in, by this app's clock, and whether the screens were told that readings stopped. */
   private snapAt = 0;
   private saidPaused = false;
@@ -472,6 +481,8 @@ export class LocalClient implements RigClient {
         this.syncedTo = await this.store.get<number>("syncedTo") ?? await this.fromUnsynced();
         this.deviceList = await this.store.get<{ name: string; id?: string }[]>("coolerDevices") as typeof this.deviceList ?? undefined;
         this.unsent = new Set(await this.store.get<string[]>("recordingsUnsent") ?? []);
+        const kept = await this.store.get<unknown>("partFacts");
+        if (kept) this.units = cleanPartFacts(kept, this.o.now()).units;
         await this.recorder.load();
       });
       await this.stage("taking the first sensor reading", () => this.tick());
@@ -564,6 +575,35 @@ export class LocalClient implements RigClient {
       this.o.log("warn", `parts: couldn't read them, trying again in a minute: ${e instanceof Error ? e.message : String(e)}`);
       return false;
     }
+  }
+
+  /**
+   * Every fact of every part for its sheet: once after a start, again when a graphics driver changed, and twice a day for
+   * what does move (a drive's counters, a battery's wear). The helper reads on its own thread, so this asks until it's done.
+   */
+  private async readUnits(again = false): Promise<void> {
+    if (!this.link.partFacts || this.unitsReading) return;
+    this.unitsReading = true;
+    const began = performance.now();
+    try {
+      for (let tries = 0; tries < UNITS_TRIES; tries++) {
+        const read = cleanPartFacts(await this.link.partFacts(again && tries === 0), this.o.now());
+        if (read.units.length) { this.units = read.units; this.emit(); }
+        if (!read.reading) {
+          this.unitsAt = this.o.now();
+          if (read.units.length) await this.store.set("partFacts", read);
+          this.o.log("info", `parts: read ${read.units.length} parts' facts in ${Math.round(performance.now() - began)} ms`);
+          return;
+        }
+        await new Promise((ok) => setTimeout(ok, UNITS_POLL_MS));
+      }
+      this.o.log("warn", "parts: the helper is still reading the parts' facts");
+      this.unitsAt = this.o.now();
+    } catch (e) {
+      // An older helper doesn't know the call; one that failed is asked again at the next turn.
+      this.unitsAt = this.o.now();
+      this.o.log("warn", `parts: couldn't read their facts: ${e instanceof Error ? e.message : String(e)}`);
+    } finally { this.unitsReading = false; }
   }
 
   /** Hard drives' bad spots with how many are new, against one count a day kept on this PC. Without the store, the counts alone. */
@@ -710,6 +750,7 @@ export class LocalClient implements RigClient {
       // The crash alert and checks read Windows' event log, hidden or not; it's cached, so this reads it at most every few minutes.
       if (this.link.events && now - this.eventsFailedAt > EVENTS_EVERY_MS) void this.windowsEvents().catch(() => {});
       if (!this.quiet) void this.readStorage(now).catch(() => {});
+      if (!this.quiet && now - this.unitsAt > UNITS_EVERY_MS) void this.readUnits(this.unitsAt > 0);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (msg !== this.lastError) this.o.log("warn", `sensors: ${msg}`);
@@ -732,6 +773,7 @@ export class LocalClient implements RigClient {
     this.graphics = now;
     this.factsAt = 0; // Windows Update's list compares its drivers with the one in use now.
     this.o.log("info", "sensors: a graphics driver changed, so the parts were read again");
+    void this.readUnits(true);
   }
 
   /**
@@ -786,7 +828,7 @@ export class LocalClient implements RigClient {
     const paused = this.pausedNow();
     const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { ...this.evidence(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList, driveFrom: this.driveKept?.from, steady: this.steady, paused });
     // An alert about heat or a fan is about now, so it isn't said from readings that stopped; a full or worn drive still is.
-    const pc = withAlerts({ ...built, id: this.id }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
+    const pc = withAlerts({ ...built, id: this.id, ...(this.units?.length ? { units: this.units } : {}) }, paused ? this.alerts.filter((a) => a.kind !== "too-hot" && a.kind !== "fan-stopped") : this.alerts);
     if (paused) pc.summary = `${pc.lastSync}. The temperatures and speeds here are from then.`;
     if (this.lastError && !this.snap) {
       pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
@@ -844,7 +886,9 @@ export class LocalClient implements RigClient {
     const history = this.unsynced();
     // Parts the account already has as they are now are left out; `all` sends every part.
     const upload = (all: boolean): MachineSync => {
-      const view = this.view();
+      const whole = this.view();
+      // Serial numbers and the longest lists stay on this PC.
+      const view = whole.units ? { ...whole, units: withoutPrivate(whole.units) } : whole;
       const out: MachineSync = {
         at: view.pausedSince ?? new Date(this.o.now()).toISOString(), view, history,
         identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks, edits: this.identity.edits }, identityAt: this.identity.at,

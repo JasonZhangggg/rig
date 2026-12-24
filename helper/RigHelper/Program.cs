@@ -68,6 +68,8 @@ public static class Program
             problems.AddRange(DiskList.SelfChecks());
             problems.AddRange(StorageMode.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
+            // Every fact the parts' sheets list, read on this PC: each one has a value or says why not.
+            try { all["partFacts"] = PartFacts.Now(hw0, null, problems); } catch (Exception e) { all["partFacts"] = new JsonObject { ["error"] = e.ToString() }; }
             problems.AddRange(GpuScheduling.SelfChecks());
             problems.AddRange(Nvml.SelfChecks());
             problems.AddRange(Smart.SelfChecks());
@@ -623,6 +625,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "test.state" => PcTest.State(),
         "test.stop" => PcTest.Stop(),
         "drivers" => Json.From(Drivers.Read()),
+        "partFacts" => PartFacts.Read(hw, owner, p?["again"] is JsonValue again && again.TryGetValue(out bool a) && a),
         "fix.read" => Steps.Read(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "apply" => Steps.Apply(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "recorder.probes" => ProbeStore.Edit(p, hw),
