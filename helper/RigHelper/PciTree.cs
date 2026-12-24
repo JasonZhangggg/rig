@@ -26,6 +26,8 @@ public static class PciTree
     public static (uint cls, uint sub, uint prog)? ClassOf(IEnumerable<string> ids) => ids.Select(i => Regex.Match(i, @"CC_([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})", RegexOptions.IgnoreCase)).FirstOrDefault(m => m.Success) is { } m
         ? (Convert.ToUInt32(m.Groups[1].Value, 16), Convert.ToUInt32(m.Groups[2].Value, 16), Convert.ToUInt32(m.Groups[3].Value, 16)) : null;
 
+    public static string? AddressOf(string instance) => One(instance)?.Address;
+
     static Device? One(string instance)
     {
         if (Ids.Match(instance) is not { Success: true } m || DevNodes.Node(instance) is not uint n) return null;
@@ -70,6 +72,51 @@ public static class PciTree
         return at is { } d2 && !d2.Is(6, 4) ? d2 : null;
     }
 
+    static Device? Above(IReadOnlyList<Device> all, Device? d) => d?.Parent is uint p ? all.FirstOrDefault(x => x.Node == p) : null;
+
+    /// The part of a card that sits in the slot: some carry a switch of their own, whose upper port is what the slot sees (PciLink.Edge).
+    public static Device Edge(IReadOnlyList<Device> all, Device d) =>
+        Above(all, d) is { Type: 10 } low && low.Vendor == d.Vendor && Above(all, low) is { Type: 9 } up && up.Vendor == d.Vendor ? up : d;
+
+    /// The board's own port a device is plugged into. Its link at most is the slot's.
+    public static Device? Port(IReadOnlyList<Device> all, Device d) => Above(all, Edge(all, d)) is { Type: 8 or 10 } port ? port : null;
+
+    static readonly string[] AmdSide = ["57A3", "57A4", "57AD"];
+    /// A part of AMD's chipset: 1022:43xx, or 1022:57xx on X570, as the PCI ID project's list has them.
+    static bool AmdChipset(Device d) => d.Vendor is "1022" or "1002" && (d.Id.StartsWith("43", StringComparison.Ordinal) || AmdSide.Contains(d.Id));
+
+    /// Whose lanes a device runs on, the processor's or the chipset's; null when its place doesn't tell. AMD's chipset is a
+    /// switch above the device. Intel's datasheets fix the places: the processor's ports are devices 1 to 7, its chipset's
+    /// 26 to 29, and what's built into the chipset is at 16 and up.
+    public static string? From(IReadOnlyList<Device> all, Device d)
+    {
+        var root = d;
+        for (int depth = 0; depth < 12; depth++)
+        {
+            if (AmdChipset(root)) return "Chipset";
+            if (Above(all, root) is not { } up) break;
+            root = up;
+        }
+        return root.Vendor switch
+        {
+            "1022" => "Processor",
+            "8086" when root.Is(6, 4) => root.Slot switch { >= 26 and <= 29 => "Chipset", >= 1 and <= 7 => "Processor", _ => null },
+            "8086" => root.Slot >= 16 ? "Chipset" : "Processor",
+            _ => null,
+        };
+    }
+
+    /// Behind the ports AMD uses inside the processor itself (devices 7 and 8), where a link's width means nothing.
+    public static bool Inside(IReadOnlyList<Device> all, Device d)
+    {
+        var root = d;
+        for (int depth = 0; depth < 12 && Above(all, root) is { } up; depth++) root = up;
+        return root is { Vendor: "1022", Bus: 0, Slot: 7 or 8 } && root.Is(6, 4);
+    }
+
+    /// "x16 PCIe 3.0 (8.0 GT/s)": the most two ends of a link can both do.
+    public static string? Both(Device a, Device? b) => a.MaxLanes == null ? null : Link(Math.Min(a.MaxLanes.Value, b?.MaxLanes ?? 32), a.MaxGen is int g ? Math.Min(g, b?.MaxGen ?? 6) : null);
+
     public static IEnumerable<string> SelfChecks()
     {
         var m = Ids.Match(@"PCI\VEN_8086&DEV_A2C9&SUBSYS_7B481462&REV_00\3&11583659&0&F8");
@@ -80,5 +127,13 @@ public static class PciTree
         // The board names the root port at 0:1:0; the card is behind it, past a switch of its own.
         Device[] all = [D(1, 0, 1, 6, 4, "Root port", 100), D(2, 1, 0, 6, 4, "Switch", 1), D(3, 2, 0, 3, 0, "Graphics card", 2), D(4, 5, 0, 1, 8, "NVMe drive", 7), D(5, 0, 0x1C, 6, 4, "Empty root port", 100)];
         if (InSlot(all, 0, 1, 0)?.Name != "Graphics card" || InSlot(all, 5, 0, 0)?.Name != "NVMe drive" || InSlot(all, 0, 0x1C, 0) != null || InSlot(all, 9, 0, 0) != null) yield return "what's in a slot is told wrong";
+
+        // Whose lanes: Intel by its ports' places, AMD by the chipset's switch above the device.
+        Device P(uint node, string vendor, string id, int bus, int slot, uint cls, uint sub, uint type, int lanes, int gen, uint? parent) => new(node, "", vendor, id, "", "", 0, bus, slot, 0, id, cls, sub, 0, type, lanes, lanes, gen, gen, null, null, null, null, null, null, parent);
+        Device[] intel = [P(1, "8086", "1901", 0, 1, 6, 4, 8, 16, 3, 99), P(2, "10DE", "2484", 1, 0, 3, 0, 3, 16, 4, 1), P(3, "8086", "A298", 0, 0x1C, 6, 4, 8, 4, 3, 99), P(4, "1BB1", "5012", 2, 0, 1, 8, 2, 4, 4, 3), P(5, "8086", "A282", 0, 0x17, 1, 6, 4, 1, 1, 99)];
+        if (string.Join(" ", intel.Select(d => From(intel, d))) != "Processor Processor Chipset Chipset Chipset" || Both(intel[1], Port(intel, intel[1])) != "x16 PCIe 3.0 (8.0 GT/s)" || Port(intel, intel[4]) != null) yield return $"an Intel board's lanes come from {string.Join(" ", intel.Select(d => From(intel, d)))}";
+        Device[] amd = [P(1, "1022", "14DB", 0, 2, 6, 4, 8, 4, 5, 99), P(2, "1022", "43F4", 1, 0, 6, 4, 9, 4, 4, 1), P(3, "1022", "43F5", 2, 4, 6, 4, 10, 4, 4, 2), P(4, "144D", "A80C", 3, 0, 1, 8, 2, 4, 4, 3),
+            P(5, "1022", "14DB", 0, 1, 6, 4, 8, 16, 5, 99), P(6, "1002", "1478", 4, 0, 6, 4, 9, 16, 4, 5), P(7, "1002", "1479", 5, 0, 6, 4, 10, 16, 4, 6), P(8, "1002", "73BF", 6, 0, 3, 0, 3, 16, 4, 7), P(9, "1022", "14DD", 0, 8, 6, 4, 8, 16, 4, 99), P(10, "1002", "164E", 7, 0, 3, 0, 3, 16, 4, 9)];
+        if (From(amd, amd[3]) != "Chipset" || From(amd, amd[7]) != "Processor" || Edge(amd, amd[7]) != amd[5] || Port(amd, amd[7]) != amd[4] || !Inside(amd, amd[9]) || Inside(amd, amd[7])) yield return $"an AMD board's lanes come from {string.Join(" ", amd.Select(d => From(amd, d)))}";
     }
 }

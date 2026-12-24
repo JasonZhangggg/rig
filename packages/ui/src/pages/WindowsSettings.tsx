@@ -16,6 +16,8 @@ import { CheckAgain, ReadFailed, useRead, type Read } from "../reads";
 import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
 import { useHere } from "./logs/Recorder";
 import { KeyboardMouse, keyboardMouseShown } from "./windows/KeyboardMouse";
+import { ABOUT, ABOUT_TITLE, useWindowsName } from "./windows/WindowsSheet";
+import { useUnits } from "./sheets";
 import { goBack, useKept } from "../nav";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -68,10 +70,10 @@ export function WindowsSettings() {
     return () => { live = false; };
   }, [canSet, client, others]);
   const all: Settings = { from, read, pc, canSet, here, copies, live: canSet && !!client.inputSettings };
-  const group = sub && (sub === APPS || Object.hasOwn(GROUP_TITLES, sub)) ? sub : null;
+  const group = sub && (sub === APPS || sub === ABOUT || Object.hasOwn(GROUP_TITLES, sub)) ? sub : null;
   return (
     <div className="page pg-focus tn-page ws-page">
-      {group ? <Group key={group} id={group} s={all} /> : <Every s={all} />}
+      {group === ABOUT ? <About name={pc.name} /> : group ? <Group key={group} id={group} s={all} /> : <Every s={all} />}
     </div>
   );
 }
@@ -103,6 +105,7 @@ function Every({ s }: { s: Settings }) {
   const typed = search.trim() !== "";
   const sets = [...setRows(s.read, s.pc), ...s.copies.map((c) => setRow(c, s.read, s.pc)).filter((r) => r.todo.length > 0 || r.made > 0)];
   const reading = s.from.state === "reading";
+  const windows = useWindowsName();
   const tiles: PageTile[] = [
     ...rowsIn(s).map((g): PageTile => {
       const rows = g.rows.filter(settingApplies), changed = rows.filter((r) => settingChanged(r.recipe, r.now)).length;
@@ -110,6 +113,7 @@ function Every({ s }: { s: Settings }) {
       return { id: g.group, label: g.title, value: g.group === "input" && s.live ? "Pointer, keys and text size" : `${n} setting${n === 1 ? "" : "s"}${changed ? `, ${changed} changed` : ""}`, onOpen: () => go(g.group), goes: true };
     }),
     { id: APPS, label: APPS_TITLE, value: appsLine(storeAppRows(s.read)), onOpen: () => go(APPS), goes: true },
+    ...(windows ? [{ id: ABOUT, label: ABOUT_TITLE, value: windows, onOpen: () => go(ABOUT), goes: true }] : []),
   ];
   return (
     <>
@@ -194,10 +198,7 @@ function Group({ id, s }: { id: string; s: Settings }) {
     <>
       <div className="page-head">
         <div>
-          <button type="button" className="lr-back" onClick={() => goBack("windows")}>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            Windows settings
-          </button>
+          <BackToAll />
           <h1 ref={h} tabIndex={-1}>{title}</h1>
           <p className="sub">{isApps ? "Remove one you don't use. Undo installs a fresh copy from the Store, without its own data and settings."
             : keys ? "The pointer, keys and sizes change at once, with no signing out."
@@ -211,6 +212,30 @@ function Group({ id, s }: { id: string; s: Settings }) {
         {keys ? <PageSection id="ws-more" title="More">{list}</PageSection> : list}
       </div>
       <Sheet open={open} s={s} sets={[]} changes={[]} word={word} onClose={() => setOpen(null)} />
+    </>
+  );
+}
+
+const BackToAll = () => (
+  <button type="button" className="lr-back" onClick={() => goBack("windows")}>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    Windows settings
+  </button>
+);
+
+/** What Windows this is, whole: nothing here changes anything. */
+function About({ name }: { name: string }) {
+  const { def, units, unit } = useUnits("windows");
+  const h = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (!document.activeElement || document.activeElement === document.body) h.current?.focus({ preventScroll: true }); }, []);
+  return (
+    <>
+      <div className="page-head"><div><BackToAll /><h1 ref={h} tabIndex={-1}>{ABOUT_TITLE}</h1><p className="sub">Its version, what guards it, its page file and timers on {name}.</p></div></div>
+      <div className="tn-main ws-about">
+        {/* Windows isn't one of the PC's parts, so it has no readings or specs beside these. */}
+        {def && unit ? <def.Page id="windows" part={{ type: "Windows", name: unit.name, specs: [], modelSource: "generic", manual: [] }} sheet="windows" what={def.what} unit={unit} units={units} />
+          : <p className="ps-card ps-strip-note">Rig shows this once the Rig app on {name} has read it.</p>}
+      </div>
     </>
   );
 }
