@@ -19,15 +19,14 @@ jobs:
           cp /c/Windows/System32/whoami.exe apps/desktop/src-tauri/binaries/RigHelper-x86_64-pc-windows-msvc.exe
           node tools/pawnio.mjs
           t() { local l=$1; shift; local a=$SECONDS; "$@" > out.txt 2>&1; local c=$?; echo "BENCH|$l|$((SECONDS-a))s|exit=$c|$(grep -aoE "in [0-9m .]+s" out.txt | tail -1)|compiled=$(grep -ac Compiling out.txt)|bytes=$(stat -c %s apps/desktop/src-tauri/target/release/rig.exe 2>/dev/null)"; [ $c = 0 ] || tail -30 out.txt; }
-          t "stub fat" node tools/setup.mjs stub
           b() { pnpm --filter @rig/desktop tauri build --no-bundle; }
-          node tools/version.mjs qa 1; t "app fat, warm" b
+          stub() { touch apps/setup/src/main.rs; node tools/setup.mjs stub; ls -l apps/desktop/src-tauri/setup; }
+          t "stub fat, cold" stub; t "stub fat, warm" stub; grep rig-setup.exe out.txt
+          node tools/version.mjs qa 1; t "app fat, cold" b
+          node tools/version.mjs qa 2; t "app fat, warm" b
+          node tools/version.mjs qa 3; t "app fat, warm again" b
           export CARGO_PROFILE_RELEASE_LTO=thin
-          node tools/version.mjs qa 2; t "app thin, cold" b
-          node tools/version.mjs qa 3; t "app thin, warm" b
-          export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
-          node tools/version.mjs qa 4; t "app thin 16 units, cold" b
-          node tools/version.mjs qa 5; t "app thin 16 units, warm" b
-          export CARGO_PROFILE_RELEASE_LTO=off
-          node tools/version.mjs qa 6; t "app no LTO 16 units, cold" b
-          node tools/version.mjs qa 7; t "app no LTO 16 units, warm" b
+          t "stub thin, cold" stub; t "stub thin, warm" stub; grep rig-setup.exe out.txt
+          node tools/version.mjs qa 4; t "app thin, cold" b
+          node tools/version.mjs qa 5; t "app thin, warm" b
+          node tools/version.mjs qa 6; t "app thin, warm again" b
