@@ -36,9 +36,9 @@
 .band-in { background: var(--data-quiet); } .band-under { left: 0; background: repeating-linear-gradient(90deg, var(--data-faint) 0 3px, transparent 3px 7px); }
 .band em { position: absolute; top: 64px; color: var(--text-3); font-size: 12px; font-style: normal; line-height: 16px; transform: translateX(-50%); } .band em:first-of-type { transform: none; }
 .band-run { position: absolute; inset: 0; pointer-events: none; } .band-run.is-live { transition: transform 500ms var(--ease-out); }
-.band-dot { position: absolute; left: -30px; top: 6px; display: grid; justify-items: center; gap: 4px; width: 60px; height: 66px; padding: 0; border: 0; background: none; color: var(--text); cursor: grab; touch-action: none; pointer-events: auto; } .band-dot:active { cursor: grabbing; }
+.band-dot { position: absolute; left: -30px; top: 6px; display: grid; align-content: start; justify-items: center; gap: 4px; width: 60px; height: 66px; padding: 0; border: 0; background: none; color: var(--text); cursor: grab; touch-action: none; pointer-events: auto; } .band-dot:active { cursor: grabbing; }
 .band-dot b { font: 600 semi-condensed 22px/26px var(--font); }
-.band-dot i { box-sizing: border-box; width: 22px; height: 22px; margin-top: -1px; border: 3px solid var(--surface); border-radius: 50%; background: var(--hi); box-shadow: var(--shadow-knob); transition: transform 120ms var(--ease-out); } .band-dot:active i { transform: scale(1.15); }
+.band-dot i { box-sizing: border-box; width: 22px; height: 22px; margin-top: 4px; border: 3px solid var(--surface); border-radius: 50%; background: var(--hi); box-shadow: var(--shadow-knob); transition: transform 120ms var(--ease-out); } .band-dot:active i { transform: scale(1.15); }
 
 .face-color { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); align-items: center; gap: 24px; padding: 8px 20px 8px 12px; background: var(--surface); color: var(--text); }
 .face-color b { display: block; margin-bottom: 8px; font: 600 semi-condensed 32px/38px var(--font); letter-spacing: -.02em; } .face-color b small { color: var(--text-3); font-size: 18px; font-weight: 500; }
