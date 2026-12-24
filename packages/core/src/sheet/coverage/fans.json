@@ -1,1 +1,3 @@
-[]
+[
+  {"tool": "MSI Afterburner", "where": "Monitoring and overlay", "field": "Fan curve and temperature target", "facts": ["gpu.limit.fan", "gpu.limit.temp"]}
+]

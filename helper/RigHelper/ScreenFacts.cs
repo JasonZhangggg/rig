@@ -107,7 +107,9 @@ public static class ScreenFacts
         Say("frameNits", e.FrameNits is double full ? $"{N(full, "#,0")} nits" : null, dark);
         Say("minNits", e.MinNits is double low ? low < 0.0005 ? "Under 0.001 nits" : $"{N(low, "0.###")} nits" : null, dark);
         Say("wide", e.Formats.Concat(e.Colorimetry).ToList() is { Count: > 0 } all ? string.Join(", ", all) : null);
-        Say("tmds", e.Frl is { } frl ? $"{frl.Gbps} Gb/s over {frl.Lanes} lanes (HDMI 2.1)" : e.TmdsMhz is int t ? $"{N(t * 0.03, "0.0")} Gb/s ({t} MHz, {(t > 340 ? "HDMI 2.0" : "HDMI 1.4")})" : null, e.HasHdmi ? Quiet : "Only on HDMI");
+        Say("tmds", e.Frl is { } frl ? $"{frl.Gbps} Gb/s over {frl.Lanes} lanes (HDMI 2.1)" : e.TmdsMhz is int t ? $"{N(t * 0.03, "0.0")} Gb/s ({t} MHz, {(t > 340 ? "HDMI 2.0" : "HDMI 1.4")})"
+            // HDMI's rule: a screen that says nothing takes 165 MHz, the first HDMI's speed.
+            : e.HasHdmi ? "5 Gb/s (165 MHz, the first HDMI's)" : null, "Only on HDMI");
         Say("hdmi", e.HdmiCan.Count > 0 ? string.Join(", ", e.HdmiCan) : null, e.HasHdmi ? "None" : "Only on HDMI");
         Say("lines", e.Lines is { } lines ? lines.Low == lines.High ? $"{lines.High} kHz" : $"{lines.Low} to {lines.High} kHz" : null);
         s.Put("display.maxPixel", (double?)e.MaxPixelMhz, No.Unsupported);

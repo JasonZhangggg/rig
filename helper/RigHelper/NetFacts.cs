@@ -70,6 +70,9 @@ public static class NetFacts
         Say("duplex", !up || wifi ? null : NetFacts.Of(a, "FullDuplex") switch { true => "Yes, full duplex", false => "No, half duplex", _ => null }, wifi ? "Wi-Fi takes turns" : up ? Quiet : "Nothing is connected");
         Say("setting", duplex?.Now, wifi ? "Only wired adapters have it" : "The driver doesn't offer it");
         Say("mtu", (Num(a, "MtuSize") ?? Num(a, "ActiveMaximumTransmissionUnit")) is > 500 and < 100_000 and var mtu ? $"{mtu:0} bytes" : null, Quiet);
+        var moved = ni == null ? null : Try(ni.GetIPStatistics);
+        s.Put("network.received", moved?.BytesReceived is > 0 and var got ? (long?)got : null, No.Unsupported).Put("network.sent", moved?.BytesSent is > 0 and var gone ? (long?)gone : null, No.Unsupported);
+        s.Why("network.received", No.Unsupported, "Nothing yet").Why("network.sent", No.Unsupported, "Nothing yet");
         var slot = pci.Success && node is uint n ? (Now: Link(n, DevNodes.Width, DevNodes.Speed), Most: Link(n, DevNodes.MaxWidth, DevNodes.MaxSpeed)) : default;
         string noSlot = pci.Success ? "It's built into the processor or chipset, or doesn't say" : "It isn't on PCI Express";
         Say("bus", slot.Now, noSlot);

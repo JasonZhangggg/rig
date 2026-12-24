@@ -1,1 +1,4 @@
-[]
+[
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "AC adapter power rating", "no": "Only Dell laptops keep it, behind their own BIOS interface, and Windows has no call for it"},
+  {"tool": "HWiNFO", "where": "Sensors: PSU and UPS", "field": "UPS charge, load, input voltage and time left", "facts": ["psu.upsLeft", "psu.upsHolds", "psu.upsKind"]}
+]

@@ -17,6 +17,8 @@
       { "id": "network.duplex", "label": "Both ways at once", "from": ["pc"], "what": "Full duplex sends and receives together. Half duplex on a modern cable means a fault." },
       { "id": "network.setting", "label": "Speed and duplex setting", "from": ["pc"] },
       { "id": "network.mtu", "label": "Largest packet (MTU)", "from": ["pc"], "what": "1,500 bytes is normal." },
+      { "id": "network.received", "label": "Downloaded", "as": "bytes", "from": ["pc"], "what": "Since the adapter last started, when this was read." },
+      { "id": "network.sent", "label": "Uploaded", "as": "bytes", "from": ["pc"] },
       { "id": "network.bus", "label": "Slot link", "from": ["pc"], "what": "The adapter's own link to the board." },
       { "id": "network.busMax", "label": "Slot link at most", "from": ["pc"] }
     ] },
