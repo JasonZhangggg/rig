@@ -80,9 +80,9 @@ const NO_LINE: Record<Exclude<NoDriveLife["kind"], "none" | "disk">, (l: NoDrive
   pace: (l) => (l.used === undefined ? "Not known yet" : `${Math.round(l.used)}% used`),
 };
 const UNDER: Record<Exclude<NoDriveLife["kind"], "none" | "disk">, (l: NoDriveLife) => string | null> = {
-  new: () => "Rig follows its writes from 30 days of use.",
+  new: () => "A pace needs 30 days of use.",
   fresh: (l) => (l.wroteTb !== undefined && l.ratedTb ? `${factWords(l.wroteTb * 1e12, "bytes")} of ${factWords(l.ratedTb * 1e12, "bytes")} rated writes` : null),
-  pace: () => "Rig needs two weeks of readings for a pace.",
+  pace: () => "Rig needs two weeks of readings.",
 };
 
 /** Hours a day this PC is on, only read where some drive has no pace of its own yet. */

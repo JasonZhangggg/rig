@@ -57,7 +57,7 @@ export function Rack({ care, work, picked, units, lanes, onPick, onOptane }: {
           </button></li>
         )}
       </ul>
-      {shared.length > 0 && <Rail many={shared.length > 1} lanes={lanes} units={units.filter((u) => shared.some((i) => String(drives[i].disk) === u.id))} />}
+      {shared.length > 0 && <Rail one={shared.length > 1 ? null : lettersOf(drives[shared[0]]) || briefName(drives[shared[0]])} lanes={lanes} units={units.filter((u) => shared.some((i) => String(drives[i].disk) === u.id))} />}
       {tip.node}
       {setup && <SetupDialog d={setup} onClose={() => setSetup(null)} />}
     </section>
@@ -100,10 +100,10 @@ function Lanes({ unit }: { unit?: UnitFacts }) {
 }
 
 /** The chipset's one link, under the drives that go through it. */
-function Rail({ units, lanes, many }: { units: UnitFacts[]; lanes: LaneGroup[] | null; many: boolean }) {
+function Rail({ units, lanes, one }: { units: UnitFacts[]; lanes: LaneGroup[] | null; /** The one drive that does, when the others go straight to the processor. */ one: string | null }) {
   const room = /[\d.]+ GB\/s/.exec(lanes?.find((g) => g.side === "chipset")?.note ?? "")?.[0];
   const all = useAppSelector((c) => { const v = units.flatMap((u) => unitReadings(c.pc, u)).filter((r) => r.type === "throughput" && /^(Read|Write) Rate$/.test(r.name) && r.value != null); return v.length ? v.reduce((n, r) => n + r.value!, 0) : null; });
-  return <p className="rack-rail"><span>{many ? "Share the chipset's link" : "Through the chipset"}{room && `, ${room}`}</span>{all != null && <b className="num">{sensorWords({ type: "throughput", value: all } as Parameters<typeof sensorWords>[0])}</b>}</p>;
+  return <p className="rack-rail"><span>{one ? `${one} runs through the chipset` : "Share the chipset's link"}{room && `, ${room}`}</span>{all != null && <b className="num">{sensorWords({ type: "throughput", value: all } as Parameters<typeof sensorWords>[0])}</b>}</p>;
 }
 
 /** A drive Windows sees but that isn't set up: its outline, and the way to set it up. */

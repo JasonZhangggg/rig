@@ -24,6 +24,7 @@
 .rack-row > :only-child > .rack-drive { max-width: 320px; margin-inline: auto; }
 .rack-body { display: grid; align-self: end; }
 .rack-drive[aria-pressed="true"] .db { transform: translateY(-8px); }
+.rack-row > :not(:only-child) > .rack-drive[aria-pressed="true"] { background: var(--hover); }
 .rack-drive:active .db { transform: translateY(-4px) scale(.985); transition-duration: 100ms; }
 .rack-drive.is-new { cursor: default; }
 .rack-words { display: grid; justify-items: center; align-content: start; gap: 1px; width: 100%; min-width: 0; text-align: center; }
