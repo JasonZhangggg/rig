@@ -31,15 +31,14 @@ describe("on a PC with an idle Optane module", () => {
     expect(row.textContent).toMatch(/Seagate FireCuda 520 1 TB and 2 more/);
     await go("pc/ssd");
     const [first] = within(await screen.findByRole("list", { name: "Drives" })).getAllByRole("button");
-    expect(first.textContent).toMatch(/^C: Seagate FireCuda 520 1 TB/);
+    expect(first.textContent).toMatch(/^512 GB freeC: FireCuda 520/);
     expect(document.body.textContent).not.toMatch(/MEMPEK/);
     // Its board has no slot faster than PCIe 3.0, so the drive isn't called slow in one.
     expect(first.textContent).not.toMatch(/slower than it could/i);
-    fireEvent.click(first);
-    const link = (await screen.findByRole("heading", { name: "Slot link" })).closest("section")!;
-    // What it runs at now is as fast as its slot goes, so nothing on the card is amber.
-    expect(link.textContent).toMatch(/Slotx4 3\.0.*Nowx4 3\.0/);
-    expect(link.querySelector(".is-look")).toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: "Seagate FireCuda 520 1 TB" })).toBeTruthy();
+    const link = screen.getByRole("heading", { name: "Interface" }).closest("section")!;
+    expect(link.textContent).toMatch(/Link nowPCIe 3\.0 x4.*Slot at mostx4 3\.0/);
+    expect(screen.queryByRole("list", { name: "Worth a look" })).toBeNull();
   });
 });
 

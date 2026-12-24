@@ -93,7 +93,7 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
         if (x.blank) return null;
         return (
           <StaySheet key={key} open={open === key} title={x.model} line={[x.volumes.join(", "), kindOf(x, now.get(i)), x.health.text].filter(Boolean).join(" · ")} onClose={close} onWork={(w) => note(key, w)}>
-            <DriveDetail d={x} now={now.get(i)} warm={warm(now.get(i))} care={care} figures={!unitOf(i)} />
+            <DriveDetail d={x} now={now.get(i)} warm={warm(now.get(i))} care={care} />
           </StaySheet>
         );
       })}

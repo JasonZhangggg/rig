@@ -1,12 +1,11 @@
-// One drive's sheet on Storage: what to do first when it's in trouble, what fills it, how Windows looks after it, and the
-// figures the drive keeps about itself.
+// One drive's sheet on Storage: what to do first when it's in trouble, what fills it, how Windows looks after it, and
+// the figures an older helper gives of it, for the page.
 
 import { type ReactNode } from "react";
 import { newSpots, spaceText, spotLines, wearWords, type DriveMap, type DriveNow } from "@rig/core";
 import { Facts, type Fact } from "../../components/Lede";
 import { useMarks } from "../../components/Tip";
-import { useActions, useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
-import { useHere } from "../logs/Recorder";
+import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { ago } from "../games/words";
 import { DriveCare, type DriveCareState } from "./DriveCare";
 import { freeOf, isFull, totalOf, usedOf } from "./StorageMap";
@@ -24,10 +23,7 @@ export function useChecks(d: DriveMap, now: DriveNow | undefined, warm: boolean)
   ];
 }
 
-export function DriveDetail({ d, now, warm, care, figures = true }: { d: DriveMap; now?: DriveNow; warm: boolean; care: DriveCareState | null; /** Its counters too, where the page has no sheet of the drive to show them. */ figures?: boolean }) {
-  const { client } = useActions();
-  // The speed test is on My PC's Test tab, for a drive with a letter on the PC the Rig app runs on.
-  const testable = useHere() && !!client.startTest && d.volumes.some((v) => /^[A-Z]:/i.test(v));
+export function DriveDetail({ d, now, warm, care }: { d: DriveMap; now?: DriveNow; warm: boolean; care: DriveCareState | null }) {
   const checks = useChecks(d, now, warm);
   return (
     <div className="st-body">
@@ -35,8 +31,6 @@ export function DriveDetail({ d, now, warm, care, figures = true }: { d: DriveMa
       {checks.length > 0 && <ul className="bu-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
       <Space d={d} />
       {care && <DriveCare d={d} care={care} />}
-      {figures && <Figures d={d} now={now} />}
-      {testable && <p className="st-end"><a className="btn sm" href="#test" aria-label={`Test the speed of ${d.model}`}>Test its speed</a></p>}
     </div>
   );
 }
