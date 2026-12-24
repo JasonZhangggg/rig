@@ -30,13 +30,14 @@ export function DriveHead({ d, now, warm, care, unit, lanes }: { d: DriveMap; no
   const lane = unit && laneOf(lanes, unit.id)?.lane, link = parseLink(unit?.facts["ssd.linkNow"]);
   const wrong = [
     ...(warm && now?.temp != null ? [`${temp(now.temp)}, ${d.media === "hdd" ? "wears faster" : "slows down"} past ${temp(now.limit)}`] : []),
-    ...(now?.link?.slow ? [`Runs at ${now.link.slow.now}`] : lane?.slow ? [`Runs at ${lane.slow.replace(/, though it and its slot can do /, " of ")}`] : []),
+    ...(lane?.slow ? [`Runs at ${lane.slow.replace(/, though it and its slot can do /, " of ")}`] : now?.link?.slow ? [`Runs at ${now.link.slow.now} of ${now.link.slow.best}`] : []),
     ...(tight ? ["Nearly full, so it slows down"] : []), ...(care ? [care] : []),
   ];
   return (
     <header className="drv-head">
       <h2>{d.model}</h2>
-      <p>{link && <span className="num">{linkText(link)}</span>}{!wrong.length && <span {...(typeof because === "string" ? tip.on({ title: state.text, note: `${because}.` }) : {})}><StateWord s={state} /></span>}</p>
+      <p>{link && <span className="num">{linkText(link)}</span>}{!wrong.length && d.optane !== "module" && <span {...(typeof because === "string" ? tip.on({ title: state.text, note: `${because}.` }) : {})}><StateWord s={state} /></span>}
+        {d.optane === "module" && <span data-fact="ssd.health ssd.life"><StateWord s={d.lifeLeft != null ? { ...state, text: `${state.text}, ${d.lifeLeft}% life` } : state} /></span>}</p>
       {typeof because === "string" && <span className="sr-only" data-fact="ssd.because">{because}</span>}
       {tip.node}
       <Trouble d={d} brief />

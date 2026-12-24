@@ -109,24 +109,30 @@ describe("Storage", { timeout: 30000 }, () => {
     const units = await new DemoClientUnits().of("ssd");
     expect(list.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     expect(missing(units.find((u) => u.id === "0")!)).toEqual([]);
-    expect(text(screen.getByRole("list", { name: /^Health of/ }))).toBe("Life left98%100% of spares leftWritten14.2 TBof 1,200 TB coveredPowered on3,120 h612 startsErrors031 sudden power-offs");
+    const sofar = () => text(screen.getByRole("region", { name: "Its life so far" }));
+    expect(sofar()).toMatch(/Switched on3,120 hours, 612 starts.*Lost power31 times.*Data14\.2 TB written.*Wear2% used, 100% spare left/);
     fireEvent.click(list[1]);
-    await waitFor(() => expect(screen.getByRole("list", { name: /^Health of/ }).textContent).toMatch(/^Bad spots0/));
+    // On a hard disk its bad sectors lead, and there's no year it runs out.
+    await waitFor(() => expect(sofar()).toMatch(/countersBad sectors0 waiting/));
+    expect(text(screen.getByRole("region", { name: "How long it'll last" }))).toContain("Writing doesn't wear a hard disk");
     expect(missing(units.find((u) => u.id === "1")!)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /^All \d+ counters/ }));
     expect(screen.getByRole("row", { name: /Head parks/ })).toBeTruthy();
   });
-  it("shows a drive's raw bytes on a press", async () => {
+  it("opens the health table on the counter pressed, and shows its raw bytes on a press", async () => {
     open("pc/ssd");
     await drives();
+    fireEvent.click(screen.getByRole("button", { name: "3,120 hours. Hours powered on" }));
+    expect(screen.getByRole("row", { name: /Hours powered on/ }).className).toBe("is-at");
     fireEvent.click(screen.getByRole("button", { name: "Raw values" }));
     expect(text(screen.getByRole("row", { name: /Hours powered on/ }))).toContain("00000000000C30");
   });
-  it("says a link that's slower than both ends in the drive's own card", async () => {
+  it("says what a slow link runs at against what it could, with the slot among its facts", async () => {
     open("pc/ssd");
     await drives();
-    const link = screen.getByRole("list", { name: "The drive's link" });
-    expect([...link.querySelectorAll("li")].map(text)).toEqual(["Drivex4 4.07.9 GB/s", "Slotx4 4.07.9 GB/s", "Nowx2 4.03.9 GB/s"]);
-    expect(text(link.parentElement!)).toContain("M2_1, straight to the processor. It runs at x2 4.0, though it and its slot can do x4 4.0.");
+    expect(text(screen.getByRole("list", { name: "Worth a look" }))).toBe("Runs at x2 4.0 of x4 4.0");
+    const card = screen.getByRole("heading", { name: "Interface" }).closest("section")!;
+    expect(text(card)).toMatch(/SlotM2_1Slot at mostx4 4\.0, 7\.9 GB\/sLanes fromProcessor/);
   });
   it("keeps a drive's space, upkeep and speed test in its sheet, and a link to one drive picks it", async () => {
     open("pc/ssd");
@@ -145,6 +151,8 @@ describe("Storage", { timeout: 30000 }, () => {
       return { ...u, facts: { ...u.facts, "ssd.table": { ...t, rows: t.rows.map((r) => (r[0] === "03" ? [r[0], r[1], "4%", r[3]] : r)) } } };
     })));
     await drives();
+    expect(document.querySelector('.tale [data-fact="ssd.spare"]')!.className).toBe("is-bad");
+    fireEvent.click(screen.getByRole("button", { name: /^All \d+ counters/ }));
     const row = screen.getByRole("row", { name: /Spare space left/ });
     expect(row.className).toBe("is-bad");
     expect(text(row)).toContain("past the drive's own limit");
@@ -152,7 +160,8 @@ describe("Storage", { timeout: 30000 }, () => {
   it("still shows what an older helper gives: the drive's space, wear and figures", async () => {
     open("pc/ssd", clientWith(() => undefined));
     await drives();
-    expect(screen.getByRole("region", { name: /^Samsung 990 PRO/ }).textContent).toMatch(/Written so far14\.2 TB/);
+    expect(text(screen.getByRole("list", { name: "Drives" }))).toContain("726 GB free");
+    expect(document.querySelector(".drv")!.textContent).toMatch(/Written so far14\.2 TB/);
     expect(screen.queryByRole("searchbox", { name: /^Find any/ })).toBeNull();
   });
 });

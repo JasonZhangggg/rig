@@ -5,7 +5,7 @@ import { cableTry, pictureTakes, type CableTry, type Picture, type UnitFacts } f
 import { useFact } from "../../components/sheet";
 import { useLoops, type Loop } from "../../motion";
 
-const gb = (n: number) => n.toFixed(1);
+const gb = (n: number) => String(Number(n.toFixed(1)));
 const shortGpu = (s: string) => s.replace(/^(NVIDIA|AMD|Intel(\(R\))?) (GeForce |Radeon )?/i, "").replace(/\((R|TM)\)/gi, "").replace(/ Graphics$/i, "").trim();
 
 export function CablePipe({ unit, laptop }: { unit: UnitFacts; laptop: boolean }) {
@@ -30,7 +30,7 @@ function Pipe({ unit, t, laptop }: { unit: UnitFacts; t: CableTry; laptop: boole
   return (
     <section className={`cable${over ? " is-over" : ""}`} aria-label={laptop ? "Link" : "The cable"}>
       <div className="drv-h"><h3>{laptop ? "Link" : "The cable"}</h3>
-        <p aria-live="polite"><b className="num">{gb(takes)}</b> of <span data-fact={now ? "display.carries display.needs" : undefined}>{now && <span className="sr-only">{gb(takes)} Gb/s, </span>}{gb(t.room)} Gb/s</span>{over ? <em>Too much: needs DSC</em> : <>, {gb(t.room - takes)} to spare</>}</p>
+        <p aria-live="polite" data-fact={now ? "display.carries display.needs" : undefined}><b className="num">{gb(takes)}</b> of {gb(t.room)} Gb/s{over ? <em>Too much: needs DSC</em> : <>, {gb(t.room - takes)} to spare</>}</p>
       </div>
       <div ref={ref} className="cable-row">
         <span>{gpu ? shortGpu(gpu) : "Graphics"}</span>

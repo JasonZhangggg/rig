@@ -121,6 +121,7 @@
 @container page (max-width: 789px) {
   .life { grid-template-columns: 196px minmax(0, 1fr); gap: 20px; }
   .tale { grid-template-columns: repeat(2, minmax(0, 1fr)); } .drv-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drv-facts > .ps-stack:nth-child(3) { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; align-items: start; }
 }
 @container page (max-width: 640px) {
   .rack { padding: 8px 4px 0; }
@@ -128,7 +129,7 @@
   .rack-drive { grid-template-rows: 146px auto 24px; } .db { height: 138px; } .rack-lanes { height: 24px; }
   .rack-words b { font-size: 22px; line-height: 27px; }
   .life, .tale, .life-said dl { grid-template-columns: minmax(0, 1fr); } .life { gap: 12px; } .life-said dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .drv-facts { grid-template-columns: minmax(0, 1fr); }
+  .drv-facts, .drv-facts > .ps-stack:nth-child(3) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) { .drv-act { min-height: 44px; } .drv-acts { gap: 0 18px; } }
 @media (prefers-reduced-motion: reduce) { .db, .db-fill { transition: none; } .drv, .sbar.is-in, .sbar.is-scanning > button { animation: none; } }

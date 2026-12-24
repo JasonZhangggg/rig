@@ -64,6 +64,9 @@ const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
   "motherboard.direct": all("Straight to the processor"),
   // The page's table says what it can do under the same name.
   "display.hdr": (t, r) => /can't/.test(r.text!) && t.includes("None"),
+  // One figure with its limit: "60 Hz of 165", "5.8 of 25.9 Gb/s".
+  "display.needs": (t, r) => t.includes(`${lead(r)} of`),
+  "display.refreshMax": (t, r) => t.includes(`of ${lead(r)}`),
   "ram.usable": (t, r) => t.includes(`${((r.value as number) / 1024).toFixed(1)} GB`),
   "ssd.health": (t, r) => t.includes(/\d+%/.exec(r.text!)?.[0] ?? r.text!),
   "ssd.linkNow": sata, "ssd.linkMax": sata, "ssd.hours": counter, "ssd.busy": minutes, "ssd.warning": counter, "ssd.hot": counter, "ssd.crit": counter,

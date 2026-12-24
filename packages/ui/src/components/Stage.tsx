@@ -62,7 +62,6 @@ function lateScene(el: HTMLDivElement, opts: { onSelect: (id: string | null) => 
   const want = {
     pc: null as PC | null, theme: null as SceneTheme | null, exploded: false, heat: false, zoom: true, spin: false,
     selected: null as string | null, hovered: null as string | null, marked: null as string | null, unit: null as TempUnit | null,
-    drive: null as number | null,
   };
   const watchers = new Map<(points: LabelPoint[]) => void, (() => void) | null>();
   /** A part this PC has, as the view itself checks a pick; before the PC is known, any part, as a click can come first. */
@@ -87,7 +86,6 @@ function lateScene(el: HTMLDivElement, opts: { onSelect: (id: string | null) => 
     setSpin(v) { if (real) return real.setSpin(v); want.spin = v; },
     setTempUnit(unit) { if (real) return real.setTempUnit(unit); want.unit = unit; },
     mark(id) { if (real) return real.mark(id); want.marked = has(id); },
-    markDrive(i) { if (real) return real.markDrive(i); want.drive = i; },
     watch(f) {
       watchers.set(f, real ? real.watch(f) ?? null : null);
       return () => { watchers.get(f)?.(); watchers.delete(f); };
@@ -112,7 +110,6 @@ function lateScene(el: HTMLDivElement, opts: { onSelect: (id: string | null) => 
         if (want.selected) s.select(want.selected);
         if (want.marked) s.mark(want.marked);
         if (want.hovered) s.hover(want.hovered);
-        if (want.drive != null) s.markDrive(want.drive);
         if (want.spin) s.setSpin(true);
         for (const f of watchers.keys()) watchers.set(f, s.watch(f) ?? null);
       } finally { handing = false; }

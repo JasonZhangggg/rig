@@ -78,7 +78,7 @@ const Seat = memo(function Seat({ id, d, now, unit, state, optane, on, onPick, t
   ] });
   return (
     <button type="button" className="rack-drive" data-unit={d.disk ?? undefined} aria-pressed={on} aria-label={`${letters ? `${letters} ` : ""}${d.model}`} aria-describedby={`${id}-s`} onClick={() => onPick(id)}
-      onPointerEnter={(e) => { if (e.pointerType === "mouse") tip.show(e.currentTarget.firstElementChild!, content()); }} onPointerLeave={tip.hide}>
+      onPointerEnter={(e) => { if (e.pointerType !== "touch") tip.show(e.currentTarget.firstElementChild!, content()); }} onPointerLeave={tip.hide}>
       <span className="rack-body"><DriveBody shape={driveShape(d, typeof form === "string" ? form : undefined)} fill={fill} tight={tight} /></span>
       <span className="rack-words" id={`${id}-s`}>
         <b className={tight ? "is-look" : undefined}>{fill !== undefined ? <Space gb={freeOf(d)} after="free" /> : <Space gb={d.sizeGb} />}</b>
@@ -108,12 +108,13 @@ function Rail({ units, lanes, many }: { units: UnitFacts[]; lanes: LaneGroup[] |
 
 /** A drive Windows sees but that isn't set up: its outline, and the way to set it up. */
 function NewDrive({ d, kind, onSetup }: { d: DriveMap; kind: string; onSetup: () => void }) {
-  const how = useSetup(d);
+  const how = useSetup(d), tip = useTip();
   return (
-    <div className="rack-drive is-new" role="group" aria-label={`${d.model}: new drive, not set up yet`}>
+    <div className="rack-drive is-new" role="group" aria-label={`${d.model}: new drive, not set up yet`} {...tip.on({ title: d.model, rows: [{ name: "Kind", value: kind }], note: "No letter yet, so File Explorer doesn't show it." })}>
       <span className="rack-body"><DriveBody shape={driveShape(d)} empty /></span>
-      <span className="rack-words"><b><Space gb={bytesGb(d.blank!.bytes)} /></b><strong>{d.model}</strong><span className="rack-said is-look">Not set up yet</span><span className="sr-only">{kind}</span></span>
+      <span className="rack-words"><b><Space gb={bytesGb(d.blank!.bytes)} /></b><strong>{briefName(d)}</strong><span className="rack-said is-look">Not set up yet</span><span className="sr-only">{kind}</span></span>
       {how === "here" ? <button type="button" className="btn primary sm" aria-haspopup="dialog" aria-label="Set up this drive…" onClick={onSetup}>Set it up…</button> : <span className="rack-how">{how}</span>}
+      {tip.node}
     </div>
   );
 }
