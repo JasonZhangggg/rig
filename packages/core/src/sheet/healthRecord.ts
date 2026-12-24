@@ -53,7 +53,7 @@ export function healthRecord(u: UnitFacts): HealthRecord | { say: string } {
           : id === 0x07 && rated ? `Writing wears it. Its maker covers ${factWords(rated, "bytes")}.`
           : id === 0x0c && n !== undefined ? days(n) : undefined;
         return {
-          id: String(r[0]), name: data ? (id === 0x06 ? "Data read" : "Data written") : String(r[1]),
+          id: String(r[0]), name: data ? (id === 0x06 ? "Data read" : "Data written") : m?.name ?? String(r[1]),
           value: n === undefined ? String(v ?? "Not given") : data ? factWords(n * 512000, "bytes") : factWords(n, "count"),
           ...raw(r), says: says ?? m?.says ?? UNKNOWN, ...(mark ? { tone: mark } : {}),
         };

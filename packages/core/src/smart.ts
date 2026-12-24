@@ -243,8 +243,8 @@ export const nvmeMeanings: Meanings = {
   0x0d: { says: "Off without Windows shutting it down first." },
   0x0e: { says: "Data it couldn't read back right. Over 0 matters." },
   0x0f: { says: "Most are harmless: a command it doesn't know counts too." },
-  0x10: { says: "Past the heat where it starts to slow down." },
-  0x11: { says: "Past the heat where it slows down hard to save itself." },
+  0x10: { name: "Minutes too warm", says: "Past the heat where it starts to slow down." },
+  0x11: { name: "Minutes critically hot", says: "Past the heat where it slows down hard to save itself." },
 };
 
 /** The same on SSDs and hard drives, from the ATA drafts every maker follows. */
