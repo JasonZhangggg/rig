@@ -291,6 +291,8 @@ export interface PC {
   battery?: BatteryView;
   /** Every fact the helper read of each part (sheet/), a unit for each graphics chip, stick, drive and screen. Missing: not read yet, or an older helper. */
   units?: UnitFacts[];
+  /** The helper is reading them for the first time, so what isn't in `units` yet is on its way rather than missing. */
+  unitsReading?: true;
 }
 
 /** A graphics chip as Windows lists it. */
