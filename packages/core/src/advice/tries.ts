@@ -58,7 +58,7 @@ export function kitOf(l: Facts): Kit | null {
 export interface MemoryTry { id: "tighter" | "tightest" | "faster"; name: string; timings: Timings }
 
 /** Speeds boards offer, on both of Intel's memory clocks. */
-const DDR4 = [2133, 2400, 2666, 2800, 2933, 3000, 3200, 3333, 3466, 3600, 3733, 3800, 4000];
+const DDR4 = [2133, 2400, 2666, 2800, 2933, 3000, 3200, 3333, 3466, 3600, 3733, 3800, 4000], DDR5 = Array.from({ length: 21 }, (_, i) => 4800 + i * 200);
 
 /**
  * The speed not to go past. AMD's fabric keeps up with the memory to 3600 on Zen 2 and, on a good Zen 3, past 3800
@@ -81,13 +81,13 @@ export function triesFor(l: Facts): MemoryTry[] {
   if (!kit?.on || !p || !kit.alike || !mayTune(l) || !chipsetOf(l)?.can?.memory) return [];
   const out: MemoryTry[] = [], stick = kit.sticks[0];
   const row = { ...p, rcd: p.rcd - 1, rp: p.rp - 1, rc: p.ras + p.rp - 1 };
-  out.push({ id: "tighter", name: "Tighter", timings: row });
+  if (holds(l, stick, row)) out.push({ id: "tighter", name: "Tighter", timings: row });
   const cl = p.cl - (evenOnly(l, p) ? p.cl % 2 || 2 : 1), can = l.value("ram.cas", stick);
-  if (Array.isArray(can) && can.includes(String(cl))) out.push({ id: "tightest", name: "Tighter still", timings: { ...row, cl } });
+  if (out.length && Array.isArray(can) && can.includes(String(cl))) out.push({ id: "tightest", name: "Tighter still", timings: { ...row, cl } });
   // Two sticks on one road are harder on the controller, so no more speed there.
   const top = kit.doubled ? undefined : fastest(l, p.ddr);
-  const next = p.ddr === 5 ? (Math.floor(p.mts / 200) + 1) * 200 : DDR4.find((s) => s > p.mts * 1.012);
-  if (top && next && next <= top) out.push({ id: "faster", name: "Faster", timings: scaled(p, next, refreshNs(stick)) });
+  const next = (p.ddr === 5 ? DDR5 : DDR4).find((s) => s > p.mts * 1.012), up = top && next && next <= top ? scaled(p, next, refreshNs(stick)) : undefined;
+  if (up && holds(l, stick, up)) out.push({ id: "faster", name: "Faster", timings: up });
   return out;
 }
 
@@ -115,10 +115,10 @@ export function memoryTool(l: Facts, start: "tighter" | "faster" | "profile"): M
   if (start === "profile") return plain && plain.mts < p.mts && Math.abs((kit.mts ?? 0) - plain.mts) < 50
     ? { kind: "memory", now: plain, plain, speeds: [{ mts: plain.mts, steps: [plain] }, { mts: p.mts, steps: [p] }], start: { kind: "memory", mts: p.mts, step: 0 }, menus, ...road } : undefined;
   const at = (mts: number): MemorySpeed => { const t = mts === p.mts ? p : scaled(p, mts, refreshNs(stick)); return { mts, steps: tighter(l, stick, t) }; };
-  const list = p.ddr === 5 ? Array.from({ length: 21 }, (_, i) => 4800 + i * 200) : DDR4, top = kit.doubled ? 0 : fastest(l, p.ddr) ?? 0;
+  const list = p.ddr === 5 ? DDR5 : DDR4, top = kit.doubled ? 0 : fastest(l, p.ddr) ?? 0;
   const under = [...list].reverse().find((s) => s < p.mts / 1.012), over = list.filter((s) => s > p.mts * 1.012 && s <= top).slice(0, MOST_UP);
   // The maker's own profile may sit past what its chips list. Rig's own sums may not.
-  const own = holds(l, stick, p), fits = (s: MemorySpeed) => !own || holds(l, stick, s.steps[0]);
+  const fits = (s: MemorySpeed) => holds(l, stick, s.steps[0]);
   const speeds: NonEmpty<MemorySpeed> = [at(p.mts), ...over.map(at).filter(fits)], next = speeds[1]?.mts;
   if (under) speeds.unshift(...[at(under)].filter(fits));
   if (start === "faster" ? !next : tighter(l, stick, p).length < 2) return undefined;

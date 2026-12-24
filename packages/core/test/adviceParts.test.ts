@@ -214,6 +214,10 @@ describe("screens, drives and network", () => {
     const slots = (free: string) => with_(z370, { "motherboard.slots": { cols: ["Slot", "Kind", "Wired for", "In use", "What's in it", "Link now", "Link at most", "Slot at most", "Lanes from", "Address"], rows: [["M2_2", "M.2 Socket 3", "x4", "Yes", "Seagate", "x4 PCIe 3.0 (8.0 GT/s)", "x4 PCIe 4.0 (16.0 GT/s)", "x4 PCIe 3.0 (8.0 GT/s)", "Chipset", "2:0:0"], ["M2_1", "M.2 Socket 3", "x4", "No", null, null, null, free, "Processor", null]] } });
     expect(shown([slots("x4 PCIe 4.0 (16.0 GT/s)"), jasonDrives[2]]).lines).toContain("try Move this drive: Seagate FireCuda 520 ZP2000GM30002 x4 3.0 -> M2_1, x4 4.0 | Faster big copies | low");
     expect(shown([slots("x4 PCIe 3.0 (8.0 GT/s)"), jasonDrives[2]]).lines).toContain("blocked Drive speed: Its slot runs at PCIe 3.0");
+    // One free slot takes one drive.
+    const two = shown([slots("x4 PCIe 4.0 (16.0 GT/s)"), jasonDrives[2], { ...jasonDrives[2], id: "another", main: false }]).lines;
+    expect(two.filter((x) => x.includes("-> M2_1"))).toHaveLength(1);
+    expect(two).toContain("blocked Drive speed: Its slot runs at PCIe 3.0");
   });
   it("finds a cable that holds the network to 100 Mb/s, and jumbo frames left on", () => {
     expect(shown([with_(jasonNetwork, { "network.speed": "100 Mb/s" })]).lines).toEqual(["try Cable speed: Link 100 Mb/s -> 1 Gb/s | Faster downloads | none"]);

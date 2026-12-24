@@ -37,7 +37,9 @@ export function supplyNeed(l: Facts): SupplyNeed | undefined {
   if (l.input.pc.kind === "laptop" || !unit || !limit) return undefined;
   // A board that lifts the limit lets the processor go past its maker's figure, so what it was seen drawing counts then.
   const cpu = limit.from === "limit" ? limit.watts : Math.max(limit.watts, Math.round(processorMost(l)));
-  const watts = supplyAsked(unit.name), card = l.number("gpu.limit.power", unit);
+  // Two cards draw together, and a maker's figure is for a PC with one.
+  const cards = l.units("gpu").filter((u) => !isSort("builtin", u.name)), limits = cards.map((u) => l.number("gpu.limit.power", u));
+  const watts = cards.length > 1 ? undefined : supplyAsked(unit.name), card = limits.every((w) => w && w > 0) ? limits.reduce<number>((n, w) => n + w!, 0) : undefined;
   if (!card && !watts) return undefined;
   return { cpu, ...(card ? { card, need: powerNeed(cpu, card) } : {}), ...(watts ? { asked: { watts, by: isSort("nvidia", unit.name) ? "NVIDIA" : "AMD" } } : {}) };
 }
@@ -59,7 +61,7 @@ const room: Rule = {
     const { cpu, card: now, need } = s, base = { id: "psu.room", part: "psu" as const, title: "Power supply" }, asked = s.asked?.watts, who = s.asked?.by;
     const maker: Basis[] = asked ? [{ kind: "maker", say: `${who} asks for ${asked} W with this card.`, url: pageOf(card.name) }] : [];
     const sum: Basis[] = need ? [
-      { kind: "math", say: `Processor ${cpu} + card ${now} + the rest ${REST_WATTS} = ${need.load} W.` },
+      { kind: "math", say: `Processor ${cpu} + ${l.units("gpu").filter((u) => !isSort("builtin", u.name)).length > 1 ? "cards" : "card"} ${now} + the rest ${REST_WATTS} = ${need.load} W.` },
       { kind: "standard", say: `Intel's ATX guide: the card's short peaks need a ${need.peak} W supply.`, url: from.atx.url },
     ] : [];
     const [first, ...more] = [...maker, ...sum], basis: [Basis, ...Basis[]] = [first, ...more];

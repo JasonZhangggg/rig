@@ -12,6 +12,8 @@ export const ENOUGH = 60;
 /** The least any curve sets. Noctua, on Intel's fan spec: below 20% "is not officially supported". */
 export const LEAST_DUTY = 20;
 const REST = 30, BUSY = 60, TURNS_RPM = 100;
+/** Readings of a fan standing still before Rig says it does at that duty: one can be the moment it starts. */
+const STILL = 3;
 /** Rig's own choice of step between a quieter, the same and a cooler curve. */
 const STEP = 10;
 
@@ -41,10 +43,11 @@ export function fanUse(samples: readonly FanSample[]): FanUse | { play: number }
   if (busy.length < ENOUGH) return { play: Math.ceil((ENOUGH - busy.length) / 2) };
   if (rest.length < ENOUGH) return { idle: Math.ceil((ENOUGH - rest.length) / 2) };
   const hot = busy.map((s) => s.temp), low = Math.round(quantile(hot, 0.25)), high = Math.round(quantile(hot, 0.75));
-  const turning = samples.filter((s) => s.rpm >= TURNS_RPM).map((s) => s.duty);
+  // A fan that slows down still turns at a duty it wouldn't start at, so the floor is over any it stood still at too.
+  const still = samples.filter((s) => s.rpm < TURNS_RPM).map((s) => s.duty).sort((a, b) => b - a)[STILL - 1] ?? -1, turning = samples.filter((s) => s.rpm >= TURNS_RPM && s.duty > still).map((s) => s.duty);
   return {
     rest: Math.round(quantile(rest.map((s) => s.temp), 0.75)), low, high, peak: Math.round(samples.reduce((n, s) => Math.max(n, s.temp), 0)),
-    floor: turning.length ? Math.max(LEAST_DUTY, up5(turning.reduce((a, b) => Math.min(a, b)))) : 100,
+    floor: turning.length ? Math.max(LEAST_DUTY, up5(Math.max(still + 1, turning.reduce((a, b) => Math.min(a, b))))) : 100,
     held: round5(median(busy.filter((s) => s.temp >= low && s.temp <= high).map((s) => s.duty))),
   };
 }

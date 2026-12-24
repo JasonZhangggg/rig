@@ -14,6 +14,8 @@ const from = sources({
 
 const gbs = (s: string | undefined) => { const n = parseFloat(s ?? ""); return Number.isFinite(n) ? n : undefined; };
 const onNvidia = (l: Facts, u: UnitFacts) => /nvidia|geforce/i.test(l.text("display.gpu", u) ?? "");
+/** What the picture takes, at the fastest rate too: that's worth setting as well, and both have to fit the cable. */
+const needsOf = (l: Facts, u: UnitFacts) => { const now = gbs(l.text("display.needs", u)); return now && Math.max(now, gbs(l.text("display.needsMax", u)) ?? 0); };
 const undo: NonEmpty<string> = ["Pick the old value in the same place."];
 
 /** A rule asked of every screen, each on its own. */
@@ -46,8 +48,8 @@ const gsync = each("screen.vrr", (l, u) => {
 });
 
 const depth = each("screen.bits", (l, u) => {
-  const carries = gbs(l.text("display.carries", u)), needs = gbs(l.text("display.needs", u)), bits = parseInt(l.text("display.bits", u) ?? "", 10);
-  if (bits !== 8 || !/^1[02]/.test(l.text("display.panelBits", u) ?? "") || l.text("display.hdr", u) !== "On" || !onNvidia(l, u) || !carries || !needs || needs * 1.25 > carries) return null;
+  const carries = gbs(l.text("display.carries", u)), needs = needsOf(l, u), bits = parseInt(l.text("display.bits", u) ?? "", 10);
+  if (bits !== 8 || !/^1[02]/.test(l.text("display.panelBits", u) ?? "") || l.text("display.hdr", u) !== "On" || /4:2:/.test(l.text("display.format", u) ?? "") || !onNvidia(l, u) || !carries || !needs || needs * 1.25 > carries) return null;
   return {
     id: "screen.bits", part: "display", unit: u.id, title: "10-bit color", order: ORDER.small, state: "try",
     set: [{ what: "Output color depth", now: "8 bpc", to: "10 bpc", where: "NVIDIA Control Panel, Change resolution" }], gain: "Smoother skies in HDR", risk: "none",
@@ -57,7 +59,7 @@ const depth = each("screen.bits", (l, u) => {
 });
 
 const format = each("screen.format", (l, u) => {
-  const now = l.text("display.format", u) ?? "", carries = gbs(l.text("display.carries", u)), needs = gbs(l.text("display.needs", u)), share = now.includes("4:2:2") ? 2 : now.includes("4:2:0") ? 1.5 : 0;
+  const now = l.text("display.format", u) ?? "", carries = gbs(l.text("display.carries", u)), needs = needsOf(l, u), share = now.includes("4:2:2") ? 2 : now.includes("4:2:0") ? 1.5 : 0;
   if (!share || !onNvidia(l, u) || !carries || !needs || (needs * 3) / share > carries) return null;
   return {
     id: "screen.format", part: "display", unit: u.id, title: "Full color", order: ORDER.big, state: "try",
