@@ -24,7 +24,7 @@ describe("what a graphics card runs at while it works", () => {
     const k = new CardVoltKeeper();
     const t = play(k, game, 8);
     expect(voltTry(voltsOf(k.cards, CARD))).toBeNull();
-    expect(toLearn(voltsOf(k.cards, CARD))).toBe(12);
+    expect(toLearn(voltsOf(k.cards, CARD))).toBe(13);
     play(k, game, 13, 10_000, t);
     expect(voltTry(voltsOf(k.cards, CARD))).toEqual({ mhz: 1905, mv: 975, to: 950, now: 1860 });
     expect(heldBy(voltsOf(k.cards, CARD))?.why).toBe("Power limit");

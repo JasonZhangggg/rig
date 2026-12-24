@@ -6,7 +6,8 @@
 import type { ActionCall } from "../actions";
 import type { HistoryPoint, HelpLink, PC } from "../model";
 import type { TestResult } from "../pcTest";
-import type { PCEvent, RecordingSample } from "../recordings";
+import type { PCEvent, RecordingSample, SensorRef } from "../recordings";
+import type { CardVolts } from "../cardVolts";
 import type { SheetPart } from "../sheet/model";
 
 export type NonEmpty<T> = [T, ...T[]];
@@ -71,7 +72,7 @@ export const WORDS = { title: 4, gain: 5, why: 14, line: 16 } as const;
 
 /** What the rules may look at. Everything but the kind of PC can be missing, and a rule then says nothing or asks for it. */
 export interface AdviceInput {
-  pc: Pick<PC, "kind"> & Partial<Pick<PC, "units" | "readings" | "otherReadings" | "parts" | "drives" | "displays" | "settings" | "optane" | "battery" | "fans" | "board">>;
+  pc: Pick<PC, "kind"> & Partial<Pick<PC, "units" | "readings" | "otherReadings" | "parts" | "drives" | "displays" | "settings" | "optane" | "battery" | "fans" | "board" | "cooler">>;
   now: number;
   /** Windows' and Rig's own log, for crashes, driver resets and memory test results. */
   events?: readonly PCEvent[];
@@ -79,6 +80,10 @@ export interface AdviceInput {
   history?: readonly HistoryPoint[];
   /** The background log's samples, 30 seconds apart. */
   samples?: readonly RecordingSample[];
+  /** What each sample's `all` refers to, in order (Recording.sensors). Without it the fans and the card's watts can't be read from them. */
+  sensors?: readonly SensorRef[];
+  /** What the graphics cards run at under load, by voltage (RigClient.cardVolts). */
+  volts?: readonly CardVolts[];
   /** Rig's own load and drive tests, newest first. */
   tests?: readonly TestResult[];
   /** What the person typed for their power supply. */

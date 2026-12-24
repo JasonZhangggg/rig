@@ -6,8 +6,19 @@ import { isChange, type Advice, type AdviceInput, type AdviceState } from "./mod
 import type { RuleBook } from "./rule";
 import type { SheetPart } from "../sheet/model";
 import { memoryRules } from "./rules/memory";
+import { gpuRules } from "./rules/gpu";
+import { fanRules } from "./rules/fans";
+import { psuRules } from "./rules/psu";
+import { screenRules } from "./rules/screen";
+import { driveRules } from "./rules/drives";
+import { networkRules } from "./rules/network";
+import { soundRules } from "./rules/sound";
+import { batteryRules } from "./rules/battery";
 
-export const RULE_BOOKS: readonly RuleBook[] = [memoryRules];
+export const RULE_BOOKS: readonly RuleBook[] = [
+  memoryRules,
+  gpuRules, fanRules, psuRules, screenRules, driveRules, networkRules, soundRules, batteryRules,
+];
 
 const STATES: AdviceState[] = ["careful", "try", "waiting", "blocked", "right"];
 

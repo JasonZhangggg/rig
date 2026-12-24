@@ -15,6 +15,7 @@ export const LEARN_MS = 20 * 60_000;
 const LEARN_READINGS = 20;
 /** Past an hour of work every count is halved, so a new driver, limit or undervolt takes over from what came before. */
 const FORGET_MS = 60 * 60_000;
+const LATELY_MS = 5 * 60_000;
 /** The most one reading counts for. While Rig's window is hidden, as in a game, they come up to a minute apart. */
 const MOST_MS = 90_000, FIRST_MS = 2_000;
 /** Two readings in a row this close, in MHz, at the same voltage: the card held that clock rather than passed it. */
@@ -84,7 +85,8 @@ export class CardVoltKeeper {
       if (!c) this.cards = [...this.cards.slice(1 - CARDS), c = { card: p.card, steps: [], ms: 0, readings: 0, held: {} }];
       let step = c.steps.find((x) => x.mv === p.mv);
       if (!step) { c.steps.push(step = { mv: p.mv, ms: 0, mhz: p.mhz }); c.steps.sort((a, b) => a.mv - b.mv); }
-      step.mhz += ((p.mhz - step.mhz) * ms) / (step.ms + ms);
+      // An average that leans on the last few minutes there, so a clock from before an undervolt fades.
+      step.mhz += ((p.mhz - step.mhz) * ms) / Math.min(step.ms + ms, LATELY_MS);
       step.ms += ms;
       if (was && was.mv === p.mv && Math.abs(was.mhz - p.mhz) <= STEADY_MHZ && gap <= MOST_MS) step.top = Math.max(step.top ?? 0, Math.min(was.mhz, p.mhz));
       c.ms += ms;
@@ -113,7 +115,7 @@ export function toLearn(c: CardVolts | undefined): number {
 }
 
 export interface VoltTry {
-  /** Where the card usually works: MHz to the 5 below, at mV. */
+  /** Where the card usually works, to the nearest 5 MHz. */
   mhz: number;
   mv: number;
   /** The voltage to hold that clock at first. */
@@ -131,9 +133,9 @@ export function voltTry(c: CardVolts | undefined): VoltTry | null {
   const half = c.steps.reduce((n, s) => n + s.ms, 0) / 2;
   let sum = 0;
   const usual = c.steps.find((s) => (sum += s.ms) >= half)!;
-  const mhz = Math.floor(usual.mhz / 5) * 5;
+  const mhz = Math.round(usual.mhz / 5) * 5;
   // An undervolt that's in already: a lower voltage it spends real time at, holding that same clock.
-  const mv = (c.steps.find((s) => (s.top ?? 0) >= mhz && s.ms * 5 >= half && s.mv < usual.mv) ?? usual).mv;
+  const mv = (c.steps.find((s) => (s.top ?? 0) >= mhz - 5 && s.ms * 5 >= half && s.mv < usual.mv) ?? usual).mv;
   const to = mv - VOLT_DOWN, there = c.steps.find((s) => s.mv === to);
   return { mhz, mv, to, ...(there ? { now: Math.round((there.top ?? there.mhz) / 5) * 5 } : {}) };
 }
