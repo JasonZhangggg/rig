@@ -3,13 +3,13 @@
 //
 // A piece is short on purpose: a title, the values, the gain and the risk are what the page shows. The rest opens on a
 // press, one short line each (limits in WORDS, held by test/adviceCheck.ts).
-import type { ActionCall } from "../actions";
+import type { Step } from "../change";
 import type { HistoryPoint, HelpLink, PC } from "../model";
 import type { TestResult } from "../pcTest";
 import type { PCEvent, RecordingSample } from "../recordings";
 import type { SheetPart } from "../sheet/model";
 
-export type NonEmpty<T> = [T, ...T[]];
+export type NonEmpty<T> = [T, ...T[]] | [...T[], T];
 
 /** One value to change. `where`: the menu it's under, by the names its maker uses. */
 export interface Setting { what: string; now?: string; to: string; where?: string }
@@ -25,7 +25,7 @@ export const RISK_WORDS: Record<Risk, string> = { none: "No risk", low: "Low ris
 export type Basis = { kind: "read" | "math"; say: string } | { kind: "standard" | "maker" | "test"; say: string; url: string };
 
 /** Something Rig already has for it: a page, a tab, a dialog, or one of its own changes on the usual card. */
-export type Opens = HelpLink | { label: string; change: ActionCall[] };
+export type Opens = HelpLink | { label: string; change: Step };
 
 interface AdviceBase {
   /** "mem.tighter". The same on every PC. With several units of a part, `unit` tells them apart. */
@@ -48,7 +48,8 @@ export interface AdviceChange extends AdviceBase {
   set: NonEmpty<Setting>;
   gain: string;
   risk: Risk;
-  steps: NonEmpty<string>;
+  /** In order, after which `test`. */
+  steps: string[];
   test: NonEmpty<string>;
   undo: NonEmpty<string>;
 }

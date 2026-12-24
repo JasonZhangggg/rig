@@ -1,7 +1,8 @@
 // What every piece of advice must hold, whichever rule wrote it. Used by each rule book's tests.
 import { WORDS, isChange, type Advice } from "../src";
 
-const count = (s: string) => s.trim().split(/\s+/).length;
+/** Signs such as -> and > aren't words. */
+const count = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 export function adviceProblems(a: Advice): string[] {
   const out: string[] = [];
   const line = (what: string, s: string | undefined, most: number) => {

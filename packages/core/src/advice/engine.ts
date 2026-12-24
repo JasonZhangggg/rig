@@ -1,21 +1,25 @@
 // Every rule asked about one PC, in the order to act on: what to put right first, what's worth a try, what Rig still has
 // to see, what this PC can't do, and what's right already.
-import { mayTune } from "./gate";
+import { shut } from "./gate";
 import { factsOf } from "./facts";
 import { isChange, type Advice, type AdviceInput, type AdviceState } from "./model";
 import type { RuleBook } from "./rule";
 import type { SheetPart } from "../sheet/model";
+import { biosRules } from "./rules/bios";
+import { cpuRules } from "./rules/cpu";
 import { memoryRules } from "./rules/memory";
 
-export const RULE_BOOKS: readonly RuleBook[] = [memoryRules];
+export const RULE_BOOKS: readonly RuleBook[] = [memoryRules, cpuRules, biosRules];
 
 const STATES: AdviceState[] = ["careful", "try", "waiting", "blocked", "right"];
 
 export function adviceFor(input: AdviceInput): Advice[] {
-  const look = factsOf(input), open = mayTune(look);
+  const look = factsOf(input), closed = shut(look);
+  // What a virtual machine says of its parts is made up.
+  if (closed === "vm") return [];
   const all = RULE_BOOKS.flatMap((b) => b.rules).flatMap((r) => {
     const said = r.advise(look), list = said === null ? [] : Array.isArray(said) ? said : [said];
-    return r.tunes && !open ? list.filter((a) => a.state !== "try" && a.state !== "waiting") : list;
+    return r.tunes && closed ? list.filter((a) => a.state !== "try" && a.state !== "waiting") : list;
   });
   // Sorting is stable, so what's equal stays in the order of the books.
   return all.sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state) || a.order - b.order);
