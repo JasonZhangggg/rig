@@ -48,7 +48,8 @@
 .heat-x span { position: absolute; transform: translateX(-50%); } .heat-x .is-end { transform: translateX(-100%); }
 @container page (max-width: 789px) { .fan-more { grid-template-columns: minmax(0, 1fr); } .heat-plot { height: 180px; } }
 @container page (max-width: 640px) {
-  .fan-row .fan, .fan-row.is-many .fan { flex: 0 1 calc(50% - 9px); max-width: none; } .fan-row .fan.is-card, .fan-row.is-many .fan.is-card { flex-basis: 100%; }
+  .fan-row .fan { flex: 0 1 calc(50% - 9px); max-width: none; } .fan-row .fan.is-card { flex-basis: 100%; }
+  .fan-row.is-many { gap: 20px 12px; } .fan-row.is-many .fan { flex-basis: calc(33.3% - 8px); } .fan-row.is-many .fan.is-card { flex-basis: calc(66.6% - 4px); }
   .fans .lp-head { flex-wrap: wrap; min-height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { .heat-now, .fan-art { transition: none; } }

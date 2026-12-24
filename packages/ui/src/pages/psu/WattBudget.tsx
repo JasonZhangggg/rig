@@ -10,7 +10,7 @@ const LEAST = 200, MOST = 2500;
 const w = (n: number) => Math.round(n).toLocaleString("en-US");
 
 export function WattBudget({ s, model, gives }: { s: Supply; /** Its name, on its label. */ model?: string; /** What it says it gives now, for one that reports. */ gives?: number }) {
-  return <div className="watts"><Label s={s} model={model} />{s.need && <Budget s={s} gives={gives} />}</div>;
+  return <div className="watts"><Label s={s} model={model} />{s.need ? <Budget s={s} gives={gives} /> : <section className="budget" aria-label="What it has to stand"><Figures s={s} gives={gives} /></section>}</div>;
 }
 
 function Label({ s, model }: { s: Supply; model?: string }) {
@@ -34,28 +34,38 @@ function Label({ s, model }: { s: Supply; model?: string }) {
   );
 }
 
+/** What's read now, what the parts can take together and what's left. "?" where Rig hasn't read enough to say. */
+function Figures({ s, gives }: { s: Supply; gives?: number }) {
+  const tip = useTip(), read = (s.now.cpu ?? 0) + (s.now.card ?? 0), load = s.need?.need?.load, room = s.watts && load ? s.watts - load : null;
+  return (
+    <>
+      <dl className="lp-figs">
+      <div {...tip.on({ title: gives === undefined ? "Processor and card now" : "It says it gives", note: gives === undefined ? "Nothing reads the rest of the PC." : "By its own USB cable." })}><dt>{gives === undefined ? "Read now" : "Gives now"}</dt><dd>{gives === undefined && !read ? "?" : <>{w(gives ?? read)}<small>W</small></>}</dd></div>
+      <div><dt>Full load</dt><dd>{load ? <>{w(load)}<small>W</small></> : "?"}</dd></div>
+      <div className={room !== null && (s.fit === "tight" || s.fit === "small") ? "is-look" : undefined}><dt>{room !== null && room < 0 ? "Short by" : "Room"}</dt><dd>{room === null ? "?" : <>{w(Math.abs(room))}<small>W</small></>}</dd></div>
+    </dl>
+      {tip.node}
+    </>
+  );
+}
+
 function Budget({ s, gives }: { s: Supply; gives?: number }) {
   const { cpu, card, need, asked } = s.need!, tip = useTip(), bar = useRef<HTMLDivElement>(null);
   const load = need?.load ?? cpu + REST_WATTS, max = Math.max(load, need?.peak ?? 0, asked?.watts ?? 0) * 1.25;
-  const x = (n: number) => (Math.min(n, max) / max) * 100, room = s.watts ? s.watts - load : null;
+  const x = (n: number) => (Math.min(n, max) / max) * 100, room = s.watts ? s.watts - load : 0;
   const parts = [
     { id: "cpu", name: "Processor", watts: cpu, now: s.now.cpu, note: "The most it may draw for a while" },
     ...(card ? [{ id: "card", name: "Graphics card", watts: card, now: s.now.card, note: "Its power limit as it's set" }] : []),
     { id: "rest", name: "Rest", watts: REST_WATTS, now: undefined, note: "Board, drives and fans. An allowance, not a reading." },
   ];
-  const read = (s.now.cpu ?? 0) + (s.now.card ?? 0);
   // Two lines close together put their words either side.
   const marks = [...(need ? [{ id: "peak", at: need.peak, name: "Short peaks", note: "A card can triple its watts for a tenth of a millisecond. A supply this big stands it." }] : []), ...(asked ? [{ id: "asked", at: asked.watts, name: `${asked.by} asks`, note: `The whole PC's supply ${asked.by} asks for with this card` }] : [])].sort((a, b) => a.at - b.at);
   let from = 0;
   return (
     <section className="budget" aria-label="What it has to stand">
-      <dl className="lp-figs">
-        <div {...tip.on({ title: gives === undefined ? "Processor and card now" : "It says it gives", note: gives === undefined ? "Nothing reads the rest of the PC." : "By its own USB cable." })}><dt>{gives === undefined ? "Read now" : "Gives now"}</dt><dd>{gives === undefined && !read ? "?" : <>{w(gives ?? read)}<small>W</small></>}</dd></div>
-        <div><dt>Full load</dt><dd>{need ? <>{w(load)}<small>W</small></> : "?"}</dd></div>
-        <div className={room !== null && (s.fit === "tight" || s.fit === "small") ? "is-look" : undefined}><dt>{room !== null && room < 0 ? "Short by" : "Room"}</dt><dd>{room === null || !need ? "?" : <>{w(Math.abs(room))}<small>W</small></>}</dd></div>
-      </dl>
+      <Figures s={s} gives={gives} />
       <div className="budget-draw">
-        <i className="budget-room" style={{ left: `${x(load)}%`, width: `${100 - x(load)}%`, transform: `scaleX(${room !== null && room > 0 ? (x(s.watts!) - x(load)) / (100 - x(load)) : 0})` }} aria-hidden="true" />
+        <i className="budget-room" style={{ left: `${x(load)}%`, width: `${100 - x(load)}%`, transform: `scaleX(${room > 0 ? (x(s.watts!) - x(load)) / (100 - x(load)) : 0})` }} aria-hidden="true" />
         <div ref={bar} className="budget-bar">
           {parts.map((p) => { const left = x(from); from += p.watts; return (
             <div key={p.id} className={p.id === "rest" ? "rest-of-it" : `is-${p.id}`} style={{ left: `${left}%`, width: `calc(${x(p.watts)}% - 2px)` }} tabIndex={0} role="img" aria-label={`${p.name}, ${p.watts} W${p.now === undefined ? "" : `, ${w(p.now)} W now`}. ${p.note}`} {...tip.on({ title: `${p.name}, ${p.watts} W`, note: p.note })}>

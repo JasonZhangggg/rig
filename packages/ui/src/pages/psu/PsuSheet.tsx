@@ -20,7 +20,7 @@ export function PsuSheet(props: SheetProps) {
         <WattBudget s={s} model={model} gives={useMemo(() => now.find((r) => r.id === "psu.out")?.reading?.value ?? undefined, [now])} />
         <div className="lv-cols">
           <Model part={part} reported={!!model && !part.detected} />
-          {units.map((u) => <UnitScope key={u.id} unit={u}><SheetCard title={u.kind === "ups" ? "Backup battery (UPS)" : "What it tells Windows"} of={[u.kind === "ups" ? "ups" : "unit"]} /></UnitScope>)}
+          {units.filter((u) => Object.keys(u.facts).length).map((u) => <UnitScope key={u.id} unit={u}><SheetCard title={u.kind === "ups" ? "Backup battery (UPS)" : "What it tells Windows"} of={[u.kind === "ups" ? "ups" : "unit"]} /></UnitScope>)}
           <LiveRows title="Right now" rows={now} />
           <LiveRows title="Rails" rows={rails} />
         </div>

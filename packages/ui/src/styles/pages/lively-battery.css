@@ -27,5 +27,7 @@
 .weeks-new { stroke: var(--line-strong); stroke-dasharray: 3 4; } .weeks-line { stroke: var(--text); stroke-width: 2; stroke-linejoin: round; }
 .weeks .heat-now { transition: transform 120ms var(--ease-out); }
 .weeks span { position: absolute; left: 0; color: var(--text-3); font: 500 12px/16px var(--font); font-variant-numeric: tabular-nums; } .weeks-top { bottom: calc(100% + 1px); } .weeks-low { bottom: 2px; }
+/* Nothing asleep or drained to tell of: what's left has the width. */
+.batt-two > :empty { display: none; } .batt-two:has(> :empty) { grid-template-columns: minmax(0, 1fr); }
 @container page (max-width: 700px) { .batt-two { grid-template-columns: minmax(0, 1fr); } .cell-body { height: 150px; } .cell-in p { left: 16px; } .cell-in p b { font-size: 58px; } .cell-ends { gap: 4px 16px; margin-right: 16px; } }
 @media (prefers-reduced-motion: reduce) { .cell-fill, .weeks .heat-now { transition: none; } }
