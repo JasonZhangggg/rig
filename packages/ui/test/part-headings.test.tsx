@@ -31,11 +31,13 @@ describe("A part's headings", { timeout: 60000 }, () => {
     for (const part of parts) {
       await act(async () => { location.hash = `pc/${part}`; window.dispatchEvent(new HashChangeEvent("hashchange")); });
       const name = (await screen.findByRole("heading", { level: 1 })).textContent!;
-      for (const tab of screen.queryAllByRole("tab").map((t) => t.textContent!)) {
-        fireEvent.click(screen.getByRole("tab", { name: tab }));
+      // The page's own tabs. A page can have more inside one, for its places.
+      const tabs = () => { const row = screen.queryByRole("tablist", { name: /details$/ }); return row ? within(row).getAllByRole("tab") : []; };
+      for (const tab of tabs().map((t) => t.textContent!)) {
+        fireEvent.click(tabs().find((t) => t.textContent === tab)!);
         visited++;
         // The manual tab reads its manuals first.
-        await waitFor(() => expect(within(screen.getByRole("tabpanel")).queryAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0));
+        await waitFor(() => expect(within(document.querySelector<HTMLElement>(".part-body")!).queryAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0));
         const list = headings();
         expect(list[0]).toBe(`h1 ${name}`);
         list.forEach((h, i) => { if (i && +h[1] > +list[i - 1][1] + 1) skipped.push(`${part} ${tab}: ${list[i - 1]} > ${h}`); });

@@ -25,7 +25,7 @@
 @media (max-width: 760px) { .part-tools :is(.input, .btn) { height: 40px; } .part-tools .btn { width: 44px; } }
 
 /* What the box found, over the page, so the page stays where it was. */
-.ps-hits { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: min(440px, 92vw); max-height: min(420px, 60vh); display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 6px; border-radius: var(--r-menu); background: var(--surface); box-shadow: var(--shadow-menu); }
+.ps-hits { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: min(440px, 92vw / var(--z)); max-height: min(420px, 60vh / var(--z)); display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 6px; border-radius: var(--r-menu); background: var(--surface); box-shadow: var(--shadow-menu); }
 .ps-hits > p { margin: 0; padding: 4px 10px; color: var(--text-3); font-size: 12px; line-height: 16px; }
 .ps-hits > .btn { justify-self: start; }
 .ps-hits [role="listbox"] { overflow: auto; overscroll-behavior: contain; }

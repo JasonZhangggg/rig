@@ -24,7 +24,7 @@ describe("Clicking a part", { timeout: 20000 }, () => {
     });
     watch.observe(document.body, { childList: true, subtree: true });
     render(<RigApp client={new DemoClient()} />);
-    await screen.findByRole("tablist", {}, { timeout: 10000 });
+    await screen.findByRole("tablist", { name: /details$/ }, { timeout: 10000 });
     watch.disconnect();
   });
 });
