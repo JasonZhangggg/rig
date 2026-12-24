@@ -73,7 +73,7 @@ describe("a drive's health table", () => {
     }
   });
   it("reads the MX500's wear the way Crucial means it, and doesn't call 55% a fault", () => {
-    expect(row(mx500, "CA")).toMatchObject({ name: "Life left", now: 55, worst: 55, limit: 1, value: "45", raw: "00000000002D", says: "Counts down from 100. The raw number is the percent used." });
+    expect(row(mx500, "CA")).toMatchObject({ name: "Life left", now: 55, worst: 55, limit: 1, value: "45% used", raw: "00000000002D", says: "Its mark counts down from 100 as the flash wears." });
     expect(row(mx500, "F6").value).toBe("42 TB");
     expect(rows(mx500).filter((r) => r.tone)).toEqual([]);
   });

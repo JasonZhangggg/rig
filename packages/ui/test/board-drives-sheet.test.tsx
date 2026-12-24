@@ -46,7 +46,7 @@ describe("the health record", () => {
     const r = healthRecord(jasonDrives[0]);
     render(<HealthRecord record={"rows" in r ? r : { kind: "sata", rows: [] }} />);
     expect(screen.getAllByRole("row")).toHaveLength(14);
-    expect(text(screen.getByRole("row", { name: /Life left/ }))).toBe("CALife left4555551Counts down from 100. The raw number is the percent used.");
+    expect(text(screen.getByRole("row", { name: /Life left/ }))).toBe("CALife left45% used55551Its mark counts down from 100 as the flash wears.");
     expect(document.querySelector("tr.is-look, tr.is-bad")).toBeNull();
   });
 });

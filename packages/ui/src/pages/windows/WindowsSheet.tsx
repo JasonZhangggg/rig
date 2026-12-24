@@ -26,12 +26,14 @@ function Cards() {
   return (
     <>
       <Stacks>
-        <Stack><SheetCard title="Version" of={["version"]} /></Stack>
+        <Stack>
+          <SheetCard title="Version" of={["version"]} />
+          <SheetCard title="Graphics and runtimes" of={["graphics"]} />
+        </Stack>
         <Stack><SheetCard title="Start and protection" of={["start"]} words={{ "windows.vbs": { name: "VBS" }, "windows.hvci": { name: "Memory integrity (HVCI)" } }} /></Stack>
         <Stack>
           <SheetCard title="Page file" of={["memory"]} />
           <SheetCard title="Hardware errors" of={["errors"]} words={{ "windows.whea": { name: "WHEA", look: !!errors && /^\d/.test(errors) } }} />
-          <SheetCard title="Graphics and runtimes" of={["graphics"]} />
         </Stack>
       </Stacks>
       <Doors title="More" />

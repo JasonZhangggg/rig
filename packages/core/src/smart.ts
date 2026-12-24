@@ -221,8 +221,8 @@ export interface CounterMeaning {
   says: string;
   /** The maker's own name for it, where the number means something else than on most drives. */
   name?: string;
-  /** How its raw number is read. packed: other figures sit in its upper bytes, so only the lowest four are the count. */
-  raw?: "count" | "packed" | "hours" | "sectors" | "mib32";
+  /** How its raw number is read. used: percent of its life. packed: other figures sit in its upper bytes, so only the lowest four are the count. */
+  raw?: "count" | "packed" | "hours" | "sectors" | "mib32" | "used";
 }
 type Meanings = Record<number, CounterMeaning>;
 
@@ -310,7 +310,7 @@ const ssdMeanings: Record<Maker, Meanings> = {
     196: { says: "Times it swapped out a worn block.", raw: "packed" },
     197: { says: "Spots it will check again.", raw: "packed" },
     198: { says: "Spots its own scan couldn't read.", raw: "packed" },
-    202: { says: "Counts down from 100. The raw number is the percent used." },
+    202: { says: "Its mark counts down from 100 as the flash wears.", raw: "used" },
     206: { says: "How often a write went wrong." },
     210: { says: "Data saved by the drive's own spare copy.", raw: "packed" },
     246: { says: "Everything the PC wrote to it.", raw: "sectors" },
@@ -320,7 +320,7 @@ const ssdMeanings: Record<Maker, Meanings> = {
   // Samsung's white paper on its SSDs' SMART attributes.
   samsung: {
     5: { says: "Flash blocks that went bad and were swapped for spare ones.", raw: "packed" },
-    177: { says: "Wear: it counts down from 100. The raw number is how often each block was erased.", raw: "packed" },
+    177: { says: "Its mark counts down from 100 as the flash wears. The value is how often each block was erased.", raw: "packed" },
     179: { says: "Spare blocks already in use.", raw: "packed" },
     181: { says: "Times writing to the flash failed.", raw: "packed" },
     182: { says: "Times erasing the flash failed.", raw: "packed" },
@@ -344,7 +344,7 @@ const ssdMeanings: Record<Maker, Meanings> = {
     192: { name: "Unexpected power losses", says: "Off without Windows shutting it down first.", raw: "packed" },
     225: { says: "Everything the PC wrote to it.", raw: "mib32" },
     232: { says: "Spare flash left. It counts down from 100." },
-    233: { says: "Wear: it counts down from 100." },
+    233: { says: "Its mark counts down from 100 as the flash wears." },
     241: { says: "Everything the PC wrote to it.", raw: "mib32" },
     242: { says: "Everything the PC read from it.", raw: "mib32" },
     249: { says: "Everything written to the flash itself, in GB.", raw: "count" },
@@ -359,9 +359,10 @@ export function smartMeaning(d: Pick<Disk, "model" | "media">, id: number): Coun
 }
 
 /** A counter's raw number as a figure: without what the maker keeps in its upper bytes, and data as bytes. */
-export function smartFigure(raw: number, as: CounterMeaning["raw"]): { n: number; bytes?: true; hours?: true } {
+export function smartFigure(raw: number, as: CounterMeaning["raw"]): { n: number; bytes?: true; hours?: true; used?: true } {
   if (as === "sectors") return { n: raw * 512, bytes: true };
   if (as === "mib32") return { n: raw * 32 * 1024 * 1024, bytes: true };
   if (as === "hours") return { n: low32(raw), hours: true };
+  if (as === "used") return { n: raw, used: true };
   return { n: as === "packed" ? low32(raw) : raw };
 }

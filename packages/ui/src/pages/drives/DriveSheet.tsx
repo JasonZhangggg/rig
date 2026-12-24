@@ -8,7 +8,8 @@ import { stateOf } from "./DriveList";
 import { HealthCard } from "./HealthRecord";
 
 const FIGURES = ["ssd.health", "ssd.life", "ssd.written", "ssd.tbw", "ssd.hours", "ssd.cycles", "ssd.unsafe"];
-const SPOTS = ["ssd.moved", "ssd.waiting"];
+/** A hard drive's figures: its health and what was written stay rows, as no figure says them. */
+const SPOTS = ["ssd.moved", "ssd.waiting", "ssd.hours", "ssd.cycles"];
 const LEFT = ["ssd.model", "ssd.kind", "ssd.size", "ssd.firmware", "ssd.serial", "ssd.letters", "ssd.number", "ssd.form", "ssd.wwn"];
 const RIGHT = ["ssd.interface", "ssd.standard", "ssd.controller", "ssd.genuine", "ssd.nandType", "ssd.ratedRead", "ssd.ratedWrite", "ssd.rotation", "ssd.buffer", "ssd.queue", "ssd.address"];
 /** The health group without what the record under the figures has. */
@@ -44,7 +45,7 @@ export function DriveCards({ d, now, warm, care }: { d: DriveMap; now?: DriveNow
   const page = useSheet();
   const hdd = useFact("ssd.kind").value === "Hard drive";
   const figures = useFigures(hdd), checks = useChecks(d, now, warm);
-  const drawn = [...FIGURES, ...(hdd ? SPOTS : []), ...(page.rows.has("ssd.mediaErrors") ? ["ssd.mediaErrors", "ssd.spare"] : ["ssd.failedReads"])];
+  const drawn = [...(hdd ? SPOTS : FIGURES), ...(page.rows.has("ssd.mediaErrors") ? ["ssd.mediaErrors", "ssd.spare"] : ["ssd.failedReads"])];
   const inMain = [...LEFT, ...RIGHT], state = stateOf(d, now, warm, care);
   const has = (ids: string[]): SheetRow[] => rowsOf(page, ids);
   return (
@@ -65,15 +66,14 @@ export function DriveCards({ d, now, warm, care }: { d: DriveMap; now?: DriveNow
       <HealthCard shown={drawn} />
       <div className="dv-pairs">
         <Stack><SheetCard title="Wear" of={WEAR} drawn={drawn} words={{ "ssd.because": { name: "Its health comes from" } }} /></Stack>
-        <Stack><SheetCard title="Features" of={["features", "ata"]} /></Stack>
+        <Stack><Doors title="Everything the drive says" groups={page.sheet.groups.filter((g) => g.deep && g.id !== "smart").map((g) => g.id)} /></Stack>
       </div>
-      <Doors title="Everything the drive says" groups={page.sheet.groups.filter((g) => g.deep && g.id !== "smart").map((g) => g.id)} />
     </>
   );
 }
 
-/** How the drive is split up, under what else is beside the list. */
-export const DriveLayout = () => <SheetCard title="Layout" of={["layout"]} words={{ "ssd.logical": { name: "Sectors as Windows sees them" }, "ssd.physical": { name: "Sectors inside the drive" } }} />;
+/** How the drive is split up and what it can do, under what else is beside the list. */
+export const DriveLayout = () => <><SheetCard title="Layout" of={["layout"]} words={{ "ssd.logical": { name: "Sectors as Windows sees them" }, "ssd.physical": { name: "Sectors inside the drive" } }} /><SheetCard title="Features" of={["features", "ata"]} /></>;
 
 /** The drive's link against its slot's, by how much each moves, and what holds it back where something does. */
 export function SlotLink({ map }: { map: LaneGroup[] | null }) {

@@ -9,7 +9,7 @@ import { readValue } from "../../reads";
 import { StateWord, type State } from "./lines";
 import { NewDrive, SetupDialog } from "./DiskSetup";
 import { optaneState, optaneStateWord } from "./Optane";
-import { driveDetail, freeOf, isFull, kindOf, lettersOf, totalOf, usedOf, useDrivesNow, useWarm } from "./StorageMap";
+import { driveDetail, freeOf, isFull, kindOf, labelsOf, lettersOf, totalOf, usedOf, useDrivesNow, useWarm } from "./StorageMap";
 import type { SheetWork } from "./StaySheet";
 
 const isSick = (d: DriveMap) => d.health.sev === "bad" || d.health.sev === "warn";
@@ -69,17 +69,19 @@ function DriveButton({ id, d, now, state, optane, on, onPick }: { id: string; d:
   const total = totalOf(d), letters = lettersOf(d), lettered = d.volumes.length > 0 && total > 0, full = isFull(d);
   const at = now?.temp ?? d.temp;
   // The figure people look for is how much of its life is left. What needs a look, or is at work, has a line to itself.
-  const said = state.tone || state.text !== d.health.text;
+  const said = state.tone || state.text !== d.health.text, name = labelsOf(d);
+  // A cache module holds no files, so whether it's in use says more than its wear.
+  const life = optane ? null : d.lifeLeft, word = optane && !said ? { text: optaneStateWord(optane) } : state;
   return (
-    <button type="button" className="dvl-drive" data-unit={d.disk ?? undefined} data-fact={on ? "ssd.health" : undefined} aria-pressed={on} aria-labelledby={`${id}-n`} aria-describedby={`${id}-s ${id}-f`} onClick={onPick}>
-      <span className="dvl-name" id={`${id}-n`}>{letters && <b>{letters}</b>} {d.model}</span>
-      {d.lifeLeft != null ? <span className="dvl-life num">{d.lifeLeft}% life</span> : !said && <StateWord id={`${id}-s`} s={state} />}
+    <button type="button" className="dvl-drive" data-unit={d.disk ?? undefined} aria-pressed={on} aria-labelledby={`${id}-n`} aria-describedby={`${id}-s ${id}-f`} onClick={onPick}>
+      <span className="dvl-name" id={`${id}-n`}>{letters && <><b>{letters}</b> </>}{d.model}</span>
+      {life != null ? <span className="dvl-life num">{life}% life</span> : !said && <StateWord id={`${id}-s`} s={word} />}
       {lettered && <span className={`dvl-bar${full ? " is-full" : ""}`} aria-hidden="true"><i style={{ transform: `translateX(${Math.min(100, Math.max(1, (usedOf(d) / total) * 100)) - 100}%)` }} /></span>}
       <span className="dvl-foot" id={`${id}-f`}>
-        <span>{lettered ? <><span className={full ? "is-look" : undefined}>{spaceText(freeOf(d))}</span> free of {spaceText(total)}</> : optane ? optaneState(optane) : `${spaceText(d.sizeGb)}, no drive letter`}</span>
+        <span>{lettered ? <>{name && `${name}, `}<span className={full ? "is-look" : undefined}>{spaceText(freeOf(d))}</span> free of {spaceText(total)}</> : optane ? optaneState(optane) : `${spaceText(d.sizeGb)}, no drive letter`}</span>
         {at != null && <span className="num">{temp(at)}</span>}
       </span>
-      {said ? <span className="dvl-said"><StateWord id={`${id}-s`} s={state} /></span> : d.lifeLeft != null && <span id={`${id}-s`} className="sr-only">{d.lifeLeft}% life left, {state.text}</span>}
+      {said ? <span className="dvl-said"><StateWord id={`${id}-s`} s={state} /></span> : life != null && <span id={`${id}-s`} className="sr-only">{life}% life left, {state.text}</span>}
     </button>
   );
 }

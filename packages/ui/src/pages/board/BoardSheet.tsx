@@ -15,15 +15,15 @@ export function BoardSheet(props: SheetProps) {
   const windows = useWindowsName();
   return (
     <PartSheet {...props}>
-      <div className="ps-grid">
+      <div className="ps-grid bs">
         <div className="s8 ps-stack">
           <Lanes />
           <div className="dv-pairs">
-            <Stack><HeatAndVolts /></Stack>
             <Stack>
-              <SheetCard title="Built in" of={["onboard"]} />
+              <HeatAndVolts />
               <SheetCard title="Memory slots" of={MEMORY} words={{ "motherboard.memSlots": { name: "Slots" } }} />
             </Stack>
+            <Stack><SheetCard title="Built in" of={["onboard"]} /></Stack>
           </div>
         </div>
         <div className="s4 ps-stack">
@@ -46,7 +46,7 @@ function Everything() {
 function Lanes() {
   const map = useLanes();
   return (
-    <SheetCard title="Where everything plugs in" of={LANES} drawn={LANES} note="Now, and what the slot can do">
+    <SheetCard title="Where everything plugs in" of={LANES} drawn={LANES} note="Now, and the slot's best">
       {map && <LaneMap groups={map} facts={LANES.join(" ")} />}
     </SheetCard>
   );

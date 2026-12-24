@@ -72,7 +72,7 @@ export function healthRecord(u: UnitFacts): HealthRecord | { say: string } {
       const lim = num(limit), past = (x: unknown) => !!lim && num(x) !== undefined && (x as number) <= lim;
       return {
         id: String(hex), name: m?.name ?? (own ? "Known only to the maker" : String(name)),
-        value: f ? factWords(f.n, f.bytes ? "bytes" : "count") : String(value ?? "Not given"),
+        value: f?.used ? `${f.n}% used` : f ? factWords(f.n, f.bytes ? "bytes" : "count") : String(value ?? "Not given"),
         ...raw([hex, name, now, worst, limit, value, ...more]),
         ...(num(now) !== undefined ? { now: num(now) } : {}), ...(num(worst) !== undefined ? { worst: num(worst) } : {}), ...(lim !== undefined ? { limit: lim } : {}),
         says: (f?.hours ? days(f.n) : undefined) ?? m?.says ?? (own ? UNKNOWN : "This maker may count something else here."),
