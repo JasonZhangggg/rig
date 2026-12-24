@@ -22,10 +22,10 @@ function tipOf(l: Lane): TipContent | null {
 
 const said = (l: Lane) => [l.slot, l.used ? l.what ?? "in use" : l.what ?? "free", l.letters, l.text, l.small].filter(Boolean).join(", ");
 
-export function LaneMap({ groups }: { groups: readonly LaneGroup[] }) {
+export function LaneMap({ groups, facts }: { groups: readonly LaneGroup[]; /** The facts it draws, by id. */ facts?: string }) {
   const t = useTip();
   return (
-    <div className="lm">
+    <div className="lm" data-fact={facts}>
       {groups.map((g) => (
         <section key={g.side} aria-labelledby={`lm-${g.side}`}>
           <h3 id={`lm-${g.side}`} className="lm-h">{g.title}{g.note && <span>{g.note}</span>}</h3>

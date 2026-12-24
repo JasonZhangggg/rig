@@ -289,6 +289,7 @@ function OpenPalette() {
     for (const g of settingGroups(null, { kind: pc.kind, memoryGb: memoryGbOf(pc), os: pc.os, cpu: pc.parts?.cpu?.name })) for (const { recipe: r } of g.rows) {
       items.push({ id: `w-${r.id}`, kind: "windows", title: r.title, sub: `In Windows settings, ${g.title}`, keys: `${r.when} ${typeof r.does === "string" ? r.does : Object.values(r.does).join(" ")}`, searchOnly: true, run: () => { openDetail("windows", r.id); open("windows"); } });
     }
+    if (pc.units?.some((u) => u.part === "windows")) items.push({ id: "w-about", kind: "windows", title: "About this Windows", sub: "Version, build, Secure Boot, VBS, page file and timers", keys: "windows version build edition vbs hvci memory integrity virtualization hyper-v page file pagefile hpet timer whea hardware errors iommu vt-d uptime installed", searchOnly: true, run: () => { close(); location.hash = "windows/about"; } });
     items.push({ id: "w-apps", kind: "windows", title: "Apps that come with Windows", sub: "Remove the ones you don't use", keys: "uninstall remove delete app apps program bloatware store", searchOnly: true, run: () => { close(); location.hash = "windows/apps"; } });
     for (const [id, p] of Object.entries(pc.parts ?? {})) {
       items.push({

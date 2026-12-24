@@ -5,6 +5,8 @@ import { unitsOf, type PC, type SheetPart, type UnitFacts } from "@rig/core";
 import { PlainSheet, type SheetProps } from "../components/sheet";
 import { useAppSelector } from "../state";
 import { useKept } from "../nav";
+import { BoardSheet } from "./board/BoardSheet";
+import { WindowsSheet } from "./windows/WindowsSheet";
 
 export interface SheetPageDef {
   /** Its table in packages/core/src/sheet/fields. */
@@ -23,9 +25,9 @@ export const sheetPages: Record<string, SheetPageDef> = {
 
   ram: { sheet: "ram", Page: PlainSheet, what: "this memory" },
 
-  motherboard: { sheet: "motherboard", Page: PlainSheet, what: "this board" },
+  motherboard: { sheet: "motherboard", Page: BoardSheet, what: "this board" },
 
-  board: { sheet: "motherboard", Page: PlainSheet, what: "this board" },
+  board: { sheet: "motherboard", Page: BoardSheet, what: "this board" },
 
   ssd: { sheet: "ssd", Page: PlainSheet, what: "this drive" },
 
@@ -34,6 +36,9 @@ export const sheetPages: Record<string, SheetPageDef> = {
   psu: { sheet: "psu", Page: PlainSheet, what: "this power supply" },
 
   fans: { sheet: "fans", Page: PlainSheet, what: "these fans" },
+
+  // Not a part of the PC: Windows settings shows it (windows/WindowsSheet.tsx).
+  windows: { sheet: "windows", Page: WindowsSheet, what: "this Windows" },
 };
 
 const has = (u: UnitFacts) => Object.keys(u.facts).length > 0;

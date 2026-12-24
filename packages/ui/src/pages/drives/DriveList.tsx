@@ -1,6 +1,6 @@
 // The drives, all at once: each one's letter and name, its life left, how full it is and how warm. Pressing one shows all
 // of it beside the list. What's wrong with a drive takes the place of its life left, so it's seen without picking it.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { spaceText, type DriveMap, type DriveNow, type OptaneView } from "@rig/core";
 import { getStage } from "../../components/Stage";
 import { useAppSelector, useTemp } from "../../state";
@@ -44,18 +44,18 @@ export function DriveList({ care, work, picked, onPick, onOptane }: {
   const light = useLitDrive();
   const hidden = optane && !drives.some((d) => d.optane === "module");
   return (
-    <section className="ps-card dl" aria-label="Your drives">
-      <ul className="dl-drives" aria-label="Drives" {...light}>
+    <section className="ps-card dvl" aria-label="Your drives">
+      <ul className="dvl-drives" aria-label="Drives" {...light}>
         {drives.map((d, i) => {
           const id = driveDetail(d, i), n = now.get(i);
-          if (d.blank) return <li key={id} data-drive={i} className="dl-new"><NewDrive d={d} kind={kindOf(d, n)} onSetup={() => setSetup(d)} /></li>;
+          if (d.blank) return <li key={id} data-drive={i} className="dvl-new"><NewDrive d={d} kind={kindOf(d, n)} onSetup={() => setSetup(d)} /></li>;
           const state = work[id] === "running" ? { text: "Working on it…" } : work[id] === "done" ? { text: "Done. See how it went" } : stateOf(d, n, warm(n), careTrouble(d, read));
           return <li key={id} data-drive={i}><DriveButton id={id} d={d} now={n} state={state} optane={d.optane === "module" ? optane : undefined} on={picked === id} onPick={() => onPick(id)} /></li>;
         })}
         {hidden && (
-          <li><button type="button" className="dl-drive" aria-haspopup="dialog" onClick={onOptane}>
-            <span className="dl-name">{optane.module}</span><StateWord s={{ text: optaneStateWord(optane) }} />
-            <span className="dl-foot"><span>{optaneState(optane)}</span></span>
+          <li><button type="button" className="dvl-drive" aria-haspopup="dialog" onClick={onOptane}>
+            <span className="dvl-name">{optane.module}</span><StateWord s={{ text: optaneStateWord(optane) }} />
+            <span className="dvl-foot"><span>{optaneState(optane)}</span></span>
           </button></li>
         )}
       </ul>
@@ -68,17 +68,18 @@ function DriveButton({ id, d, now, state, optane, on, onPick }: { id: string; d:
   const temp = useTemp();
   const total = totalOf(d), letters = lettersOf(d), lettered = d.volumes.length > 0 && total > 0, full = isFull(d);
   const at = now?.temp ?? d.temp;
-  // While nothing's wrong, the figure people look for: how much of its life is left.
-  const right: ReactNode = state.tone || state.text !== d.health.text || d.lifeLeft == null ? <StateWord id={`${id}-s`} s={state} /> : <span id={`${id}-s`} className="dl-life num">{d.lifeLeft}% life</span>;
+  // The figure people look for is how much of its life is left. What needs a look, or is at work, has a line to itself.
+  const said = state.tone || state.text !== d.health.text;
   return (
-    <button type="button" className="dl-drive" aria-pressed={on} aria-labelledby={`${id}-n`} aria-describedby={`${id}-s ${id}-f`} onClick={onPick}>
-      <span className="dl-name" id={`${id}-n`}>{letters && <b>{letters}</b>} {d.model}</span>
-      {right}
-      {lettered && <span className={`dl-bar${full ? " is-full" : ""}`} aria-hidden="true"><i style={{ transform: `translateX(${Math.min(100, Math.max(1, (usedOf(d) / total) * 100)) - 100}%)` }} /></span>}
-      <span className="dl-foot" id={`${id}-f`}>
+    <button type="button" className="dvl-drive" aria-pressed={on} aria-labelledby={`${id}-n`} aria-describedby={`${id}-s ${id}-f`} onClick={onPick}>
+      <span className="dvl-name" id={`${id}-n`}>{letters && <b>{letters}</b>} {d.model}</span>
+      {d.lifeLeft != null ? <span className="dvl-life num">{d.lifeLeft}% life</span> : !said && <StateWord id={`${id}-s`} s={state} />}
+      {lettered && <span className={`dvl-bar${full ? " is-full" : ""}`} aria-hidden="true"><i style={{ transform: `translateX(${Math.min(100, Math.max(1, (usedOf(d) / total) * 100)) - 100}%)` }} /></span>}
+      <span className="dvl-foot" id={`${id}-f`}>
         <span>{lettered ? <><span className={full ? "is-look" : undefined}>{spaceText(freeOf(d))}</span> free of {spaceText(total)}</> : optane ? optaneState(optane) : `${spaceText(d.sizeGb)}, no drive letter`}</span>
         {at != null && <span className="num">{temp(at)}</span>}
       </span>
+      {said ? <span className="dvl-said"><StateWord id={`${id}-s`} s={state} /></span> : d.lifeLeft != null && <span id={`${id}-s`} className="sr-only">{d.lifeLeft}% life left, {state.text}</span>}
     </button>
   );
 }

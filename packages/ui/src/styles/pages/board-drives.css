@@ -29,27 +29,33 @@
   .lm-h span { text-align: left; }
 }
 
+.ps-grid > .s4.ps-stack { align-content: start; }
+@container page (max-width: 789px) { .ps-grid > .s4.ps-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+@container page (max-width: 560px) { .ps-grid > .s4.ps-stack { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .ps-grid > .s4.ps-stack { grid-template-columns: minmax(0, 1fr); } }
+
 /* ---------- The drives, all at once (pages/drives/DriveList.tsx) ---------- */
-.ps-card.dl { padding: 8px; }
-.dl-drives { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.dl-drive { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: 13px/18px var(--font); text-align: left; cursor: pointer; }
-.dl-drive[aria-pressed="true"] { background: var(--sel); }
-.dl-drive:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.dl-name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.dl-drive .st-state { color: var(--text-2); font-weight: 500; text-align: right; } .dl-drive .st-state.is-look { color: var(--look-text); } .dl-drive .st-state.is-bad { color: var(--red-text); }
-.dl-life { font-weight: 500; }
-.dl-bar { grid-column: 1 / -1; height: 4px; margin: 5px 0 3px; border-radius: 2px; background: var(--s-track); overflow: hidden; }
-.dl-bar i { display: block; height: 100%; border-radius: 2px; background: var(--data-quiet); }
-.dl-drive[aria-pressed="true"] .dl-bar i { background: var(--hi); } .dl-drive .dl-bar.is-full i { background: var(--look); }
-.dl-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.dl-foot .is-look { color: var(--look-text); font-weight: 500; }
-.dl-new { padding: 10px 12px; }
-@media (hover: hover) and (pointer: fine) { .dl-drive:hover:not([aria-pressed="true"]) { background: var(--hover); } }
+.ps-card.dvl { padding: 8px; }
+.dvl-drives { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.dvl-drive { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: 13px/18px var(--font); text-align: left; cursor: pointer; }
+.dvl-drive[aria-pressed="true"] { background: var(--sel); }
+.dvl-drive:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.dvl-name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.dvl-drive .st-state { color: var(--text-2); font-weight: 500; text-align: right; } .dvl-drive .st-state.is-look { color: var(--look-text); } .dvl-drive .st-state.is-bad { color: var(--red-text); }
+.dvl-life { font-weight: 500; }
+.dvl-said { grid-column: 1 / -1; } .dvl-drive .dvl-said .st-state { text-align: left; font-size: 12px; }
+.dvl-bar { grid-column: 1 / -1; height: 4px; margin: 5px 0 3px; border-radius: 2px; background: var(--s-track); overflow: hidden; }
+.dvl-bar i { display: block; height: 100%; border-radius: 2px; background: var(--data-quiet); }
+.dvl-drive[aria-pressed="true"] .dvl-bar i { background: var(--hi); } .dvl-drive .dvl-bar.is-full i { background: var(--look); }
+.dvl-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dvl-foot .is-look { color: var(--look-text); font-weight: 500; }
+.dvl-new { padding: 10px 12px; }
+@media (hover: hover) and (pointer: fine) { .dvl-drive:hover:not([aria-pressed="true"]) { background: var(--hover); } }
 
 /* ---------- A drive's counters (pages/drives/HealthRecord.tsx) ---------- */
 .hr, .hr :is(thead, tbody) { display: block; }
 .hr { font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
-.hr tr { display: grid; grid-template-columns: 218px 104px minmax(0, 1fr); gap: 0 16px; padding: 4px 0; }
+.hr tr { display: grid; grid-template-columns: 184px 104px minmax(0, 1fr); gap: 0 16px; padding: 4px 0; }
 .hr tbody tr { box-shadow: 0 -1px 0 var(--hair); }
 .hr :is(th, td) { padding: 0; text-align: left; font-weight: 400; }
 .hr thead th { color: var(--text-3); font-size: 12px; font-weight: 500; }
@@ -76,3 +82,32 @@
   .hr:not(.is-sata) thead .hr-says { display: none; }
   .hr.is-sata tr { grid-template-columns: minmax(0, 1fr) auto repeat(3, 30px); gap: 0 8px; }
 }
+
+/* ---------- Storage: the list and what's under it, beside all of the picked drive ---------- */
+.dv { display: grid; grid-template: "pick one" auto "rest one" 1fr / minmax(0, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.dv > .dvl { grid-area: pick; } .dv > .dv-one { grid-area: one; } .dv > .dv-rest { grid-area: rest; }
+.dv-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ps-doors.is-one { grid-template-columns: minmax(0, 1fr); }
+.ps-door > .st-chev { position: static; width: 14px; height: 14px; translate: none; }
+.dv-ways { display: grid; margin: 0 -8px; padding: 0; list-style: none; }
+.dv-way { width: 100%; grid-template-columns: minmax(0, 1fr) auto 14px; gap: 0 12px; padding-block: 6px; }
+.dv-way > b { grid-column: 1; } .dv-way > .num { grid-column: 2; } .dv-way > .st-chev { grid-column: 3; grid-row: 1 / span 2; }
+.dv-way > small { grid-column: 1 / 3; color: var(--text-3); font-size: 12px; line-height: 16px; } .dv-way > small.is-look { color: var(--look-text); }
+/* The four figures people look for first. */
+.ds-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 4px 0 12px; padding: 0; list-style: none; }
+.ds-figs li { display: grid; gap: 2px; align-content: start; min-width: 0; padding: 0 16px; border-left: 1px solid var(--hair); }
+.ds-figs li:first-child { padding-left: 0; border: 0; } .ds-figs li:last-child { padding-right: 0; }
+.ds-figs span, .ds-figs small { color: var(--text-3); font-size: 12px; line-height: 16px; }
+.ds-figs b { font: 600 semi-condensed 20px/24px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ds-figs .is-look b { color: var(--look-text); }
+.dv .st-trouble { margin: 4px 0 12px; } .dv .bu-checks { margin: 4px 0 12px; }
+@container page (max-width: 789px) {
+  .dv { grid-template: "pick" "one" "rest" / minmax(0, 1fr); }
+  .dvl-drives { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .dv > .dv-rest { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@container page (max-width: 560px) {
+  .dvl-drives, .dv > .dv-rest, .dv-pairs { grid-template-columns: minmax(0, 1fr); }
+  .ds-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; } .ds-figs li:nth-child(n) { padding: 0; border: 0; }
+}
+@media (max-width: 760px) { .dvl-drives, .dv > .dv-rest, .dv-pairs { grid-template-columns: minmax(0, 1fr); } }

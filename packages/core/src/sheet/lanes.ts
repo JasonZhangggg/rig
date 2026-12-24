@@ -3,7 +3,7 @@
 // "direct" tables, and each drive's own address), with the board's specification for what Windows leaves out.
 
 import type { BoardItem, BoardShape } from "../build";
-import { portsOf } from "../boardUsage";
+import { portsOf, type UsageGroup } from "../boardUsage";
 import { drivesNow } from "../drivesNow";
 import type { DriveMap } from "../model";
 import { isTable, type FactTable, type UnitFacts } from "./model";
@@ -181,3 +181,21 @@ export const laneOf = (map: LaneGroup[] | null, unit: string) => {
   for (const g of map ?? []) { const lane = g.lanes.find((l) => l.unit === unit); if (lane) return { side: g.side, lane }; }
   return undefined;
 };
+
+/** A slot's speed for a short line: "x16 4.0 of 5.0", "x2 4.0 of x4 4.0", or what a free one can do. */
+export function laneSpeed(l: Lane | undefined): string | undefined {
+  if (!l?.text || !l.slotCan || l.text === l.slotCan) return l?.text;
+  const [lanes, gen] = l.slotCan.split(" ");
+  return `${l.text} of ${gen && l.text.startsWith(`${lanes} `) ? gen : l.slotCan}`;
+}
+
+/** The Slots list with what the board itself says of its expansion slots, which Windows alone doesn't: what's in each, and which are free. */
+export function usageWithLanes(groups: UsageGroup[], map: LaneGroup[] | null): UsageGroup[] {
+  const lanes = (map ?? []).flatMap((g) => g.lanes);
+  return groups.map((g) => {
+    const known = g.key === "pcie" ? g.slots.map((s) => lanes.find((l) => s.name && l.slot === s.name)) : [];
+    if (!known.length || known.some((l) => !l)) return g;
+    const slots = g.slots.map((s, i) => ({ ...s, state: known[i]!.used ? "used" as const : "free" as const, what: known[i]!.used ? s.what ?? known[i]!.what : undefined }));
+    return { ...g, slots, used: slots.filter((s) => s.state === "used").length, total: slots.length, note: "" };
+  });
+}

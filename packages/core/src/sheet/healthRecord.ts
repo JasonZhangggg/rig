@@ -50,7 +50,7 @@ export function healthRecord(u: UnitFacts): HealthRecord | { say: string } {
         // The log counts data in units of 1,000 blocks of 512 bytes.
         const data = id === 0x06 || id === 0x07, mark = tone(id, v);
         const says = id === 0x02 && warnAt ? `Too warm at ${warnAt}°C${critAt ? `, critical at ${critAt}°C` : ""}.`
-          : id === 0x07 && rated ? `Writing wears it. Its maker covers ${factWords(rated, "bytes")}.`
+          : id === 0x07 && rated ? `Writing wears it. ${factWords(rated, "bytes")} is covered.`
           : id === 0x0c && n !== undefined ? days(n) : undefined;
         return {
           id: String(r[0]), name: data ? (id === 0x06 ? "Data read" : "Data written") : m?.name ?? String(r[1]),

@@ -228,11 +228,11 @@ type Meanings = Record<number, CounterMeaning>;
 
 /** The NVMe health log, the same on every NVMe drive (NVM Express Base Specification 1.4, SMART / Health Information log). */
 export const nvmeMeanings: Meanings = {
-  0x01: { says: "Any fault the drive itself reports. 00h is none." },
+  0x01: { says: "Any fault the drive reports. 00h is none." },
   0x02: { says: "The drive's own main sensor." },
   0x03: { says: "Flash kept back to replace worn parts." },
-  0x04: { says: "Below this, the drive warns that it may fail." },
-  0x05: { says: "How much of its rated writing is done. Past 100% is past its rating, not dead." },
+  0x04: { says: "Under this, it warns that it may fail." },
+  0x05: { says: "How much of its rated writing is done." },
   0x06: { says: "Reading doesn't wear a drive." },
   0x07: { says: "Writing is what wears an SSD." },
   0x08: { says: "Times it was asked for data." },
@@ -240,11 +240,11 @@ export const nvmeMeanings: Meanings = {
   0x0a: { says: "Time spent working on them." },
   0x0b: { says: "Times it was switched on." },
   0x0c: { says: "Hours it has been on.", raw: "hours" },
-  0x0d: { says: "Off without Windows shutting it down first." },
-  0x0e: { says: "Data it couldn't read back right. Over 0 matters." },
-  0x0f: { says: "Most are harmless: a command it doesn't know counts too." },
-  0x10: { name: "Minutes too warm", says: "Past the heat where it starts to slow down." },
-  0x11: { name: "Minutes critically hot", says: "Past the heat where it slows down hard to save itself." },
+  0x0d: { says: "Off without shutting down first." },
+  0x0e: { says: "Data it couldn't read back. Over 0 matters." },
+  0x0f: { says: "Most are harmless, like unknown commands." },
+  0x10: { name: "Minutes too warm", says: "Past the heat where it starts to slow." },
+  0x11: { name: "Minutes critically hot", says: "Past the heat where it slows down hard." },
 };
 
 /** The same on SSDs and hard drives, from the ATA drafts every maker follows. */
