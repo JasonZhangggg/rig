@@ -80,6 +80,8 @@ const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
   "gpu.clock.overclock": all(/isn't overclocked|Overclocked/),
   "motherboard.gpuLink": link, "motherboard.gpuLinkMax": link, "motherboard.chipsetLink": link,
   "motherboard.direct": all("Straight to the processor"),
+  // The page's table says what it can do under the same name.
+  "display.hdr": (t, r) => /can't/.test(r.text!) && t.includes("None"),
   "ram.usable": (t, r) => t.includes(`${((r.value as number) / 1024).toFixed(1)} GB`),
   "ssd.health": (t, r) => t.includes(/\d+%/.exec(r.text!)?.[0] ?? r.text!),
   "ssd.linkNow": sata, "ssd.linkMax": sata, "ssd.hours": counter, "ssd.busy": minutes, "ssd.warning": counter, "ssd.hot": counter, "ssd.crit": counter,

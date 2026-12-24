@@ -116,7 +116,9 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(within(group("HDMI")).getByText("1 of 1 in use")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
-    expect(screen.getByText("Windows names it")).toBeTruthy();
+    // The driver names the card, so there's nothing to pick under it.
+    expect(await screen.findByRole("heading", { name: "BIOS and IDs" })).toBeTruthy();
+    expect(document.querySelector(".gp-model")).toBeNull();
     expect(screen.queryByRole("button", { name: "Change…" })).toBeNull();
   });
 
