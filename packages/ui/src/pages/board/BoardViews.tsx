@@ -1,6 +1,6 @@
 // The motherboard's big piece: the board from above, looked at in five ways. What's in it, the lanes and their traffic,
 // where it's warm, its volts, and where a new part goes. Every view stands in the same room, so changing it moves nothing.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { whatFits, type AddPlace, type BoardItem, type SensorRow, type SlotUse } from "@rig/core";
 import { dateText } from "../../dateText";
 import { heatWords, lastOnly } from "../../heatWords";
@@ -176,7 +176,7 @@ function useAdd(now: BoardNow, inside: View, picked: AddPlace | undefined): View
 /** The board and the names either side of it, for the view that's open. On a phone the names stand under it, and those of the first view keep their room. */
 const Plan = memo(function Plan({ now, view, inside, at, closed }: { now: BoardNow; view: View; inside: View; at: ViewId; closed: boolean }) {
   const { board, known, usage } = now, f = frameOf(board);
-  const [over, setOver] = useState<string | null>(null), tip = useTip(), box = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState<string | null>(null), tip = useTip();
   const placed = useMemo(() => new Map(spread(view.callouts, board).map((p) => [p.id, p])), [view.callouts.map((c) => `${c.id}${c.at}`).join(), board]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = view.callouts.map((c) => c.id).join();
   const leads = useMemo(() => view.callouts.flatMap((c): PlanLead[] => { const p = placed.get(c.id), i = board.items.find((x) => x.id === c.item); return p && c.at ? [{ ...p, item: c.item ?? c.id, at: i ? nearest(i, p, f) : c.at }] : []; }), [placed, key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -192,7 +192,7 @@ const Plan = memo(function Plan({ now, view, inside, at, closed }: { now: BoardN
     if (el && c?.tip) tip.show(el, c.tip); else tip.hide();
   };
   return (
-    <div ref={box} className="bp-layer bp-board" style={{ "--w": f.w, "--vh": f.h, "--gut": GUTTER } as CSSProperties} {...(closed ? { inert: "", "aria-hidden": true } : {})}
+    <div className="bp-layer bp-board" style={{ "--w": f.w, "--vh": f.h, "--gut": GUTTER } as CSSProperties} {...(closed ? { inert: "", "aria-hidden": true } : {})}
       onPointerOver={point} onPointerLeave={() => { setOver(null); tip.hide(); }} onClick={(e) => { if (!(e.target instanceof Element) || e.target.closest("button")) return; of(hit(e)?.dataset.item)?.press(); }}>
       <BoardPlan board={board} looks={looks} leads={leads} over={over} sata={usage.find((g) => g.key === "sata")?.used ?? 0} quiet={at !== "in"} />
       {!known && <p className="bp-from">Typical {FORM[board.form]} board</p>}

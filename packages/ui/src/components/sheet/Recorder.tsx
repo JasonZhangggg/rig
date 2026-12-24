@@ -62,7 +62,7 @@ export function Recorder({ of }: { of: Recording }) {
   const key = (e: KeyboardEvent) => { const by = STEP[e.key as keyof typeof STEP]; if (by === undefined || e.ctrlKey || e.altKey || e.metaKey) return; e.preventDefault(); go(by === -Infinity ? 0 : by === Infinity ? times.length - 1 : at + by); };
 
   const when = agoWords(end - times[at]), reason = of.held && traces.words(of.held.reading!.id, value(of.held));
-  const plain = (r: SensorRow, v: number) => { const u = unit(r), n = r.reading!.type === "temperature" && u === "°F" ? v * 1.8 + 32 : v; return `${Math.round(n).toLocaleString("en-US")}${u.startsWith("°") ? "" : " "}${u}`; };
+  const plain = (r: SensorRow, v: number) => { const u = unit(r), n = r.reading!.type === "temperature" && u === "°F" ? v * 1.8 + 32 : v; return `${(u === "V" ? Math.round(n * 10) / 10 : Math.round(n)).toLocaleString("en-US")}${u.startsWith("°") ? "" : " "}${u}`; };
   const figure = (l: LineLane) => { const v = value(l.row); return l.round && v !== null ? Math.round(v).toLocaleString("en-US") : say(l.row, v); };
   const name = (l: LineLane) => l.name ?? l.row.label;
   const spoken = [when, ...(reason ? [reason] : []), ...lanes.flatMap((l) => ("rows" in l ? [] : [`${name(l)} ${words(l.row)}`]))].join(", ");

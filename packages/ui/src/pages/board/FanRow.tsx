@@ -31,7 +31,7 @@ export function FanRow() {
           <li key={r.id} {...tip.on({ title: r.name, note: `Drawn at 1/${SLOWED} of its speed${/\d/.test(r.name) && !/cpu|sys|cha/i.test(r.name) ? ". The board doesn't say which header it's on" : ""}` })}>
             <Blades loops={loops} rpm={still ? 0 : r.rpm ?? 0} />
             <span>{r.name}</span>
-            <b>{r.rpm ? <>{Math.round(r.rpm).toLocaleString("en-US")}<small> rpm</small></> : <small>Not spinning</small>}{r.set != null && <small>, set to {Math.round(r.set)}%</small>}</b>
+            <b>{r.rpm ? <>{Math.round(r.rpm).toLocaleString("en-US")}<small> rpm</small></> : <small>{r.rpm === 0 ? "Not spinning" : "No reading"}</small>}{r.set != null && <small>, set to {Math.round(r.set)}%</small>}</b>
           </li>
         ))}
       </ul>
