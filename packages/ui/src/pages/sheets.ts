@@ -7,6 +7,8 @@ import { useAppSelector } from "../state";
 import { useKept } from "../nav";
 import type { HeadLine } from "./PartPage";
 import { CpuSheet } from "./cpu/CpuSheet";
+import { useCpuLine } from "./cpu/useCpuNow";
+import { cpuRecording } from "./cpu/recording";
 import { MemorySheet } from "./memory/MemorySheet";
 import { GpuSheet } from "./gpu/GpuSheet";
 import { useGpuLine } from "./gpu/useGpuLine";
@@ -37,7 +39,7 @@ export interface SheetPageDef {
 export const sheetPages: Record<string, SheetPageDef> = {
   gpu: { sheet: "gpu", Page: GpuSheet, turns: true, live: true, useHeadLine: useGpuLine, recording: gpuRecording },
 
-  cpu: { sheet: "cpu", Page: CpuSheet },
+  cpu: { sheet: "cpu", Page: CpuSheet, live: true, useHeadLine: useCpuLine, recording: cpuRecording },
 
   ram: { sheet: "ram", Page: MemorySheet },
 

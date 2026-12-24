@@ -38,7 +38,7 @@ const share = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
 const ns = (v: number) => `${v.toFixed(1)} ns`;
 
 export function OneRead({ rows, kind, scrub }: { rows: readonly ReadRow[]; kind: ReadKind; /** Makes it play, and move under a hand or the arrow keys. */ scrub?: ReadClock }) {
-  const max = Math.max(RULER[rows[0].timings.ddr], Math.ceil(lengthOf(rows, "miss") / 10) * 10);
+  const need = lengthOf(rows, "miss"), usual = RULER[rows[0].timings.ddr], max = need > usual ? Math.ceil(need / 4) * 4 : usual;
   const drawn = (
     <>
       {rows.map((r, i) => <Row key={i} row={r} kind={kind} max={max} moves={!!scrub} />)}

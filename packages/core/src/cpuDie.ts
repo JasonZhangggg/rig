@@ -20,6 +20,8 @@ export interface DieCore {
   load?: number;
   mhz?: number;
   temp?: number;
+  /** The sensors those came from, by Reading.id. */
+  sensors?: { clock?: string; load?: string[]; temp?: string; power?: string };
 }
 export interface DieCluster { l2Kb: number; cores: DieCore[] }
 export interface DieGroup {
@@ -93,6 +95,7 @@ export function dieOf(unit: UnitFacts | undefined, readings: readonly Reading[])
     if (load !== null) p.core.load = Math.round(Math.min(100, Math.max(0, load)));
     if (c.clock?.value) p.core.mhz = Math.round(c.clock.value);
     if (c.temp?.value != null) p.core.temp = Math.round(c.temp.value);
+    p.core.sensors = { clock: c.clock?.id, load: c.load ? [c.load.id] : c.threads.map((t) => t.id), temp: c.temp?.id, power: c.power?.id };
   }
 
   const name = unit?.name ?? "";

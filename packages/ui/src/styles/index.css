@@ -21,6 +21,7 @@
 @import "./pages/board-drives.css";
 @import "./pages/lively-drives.css";
 @import "./pages/lively-screen.css";
+@import "./pages/lively-cpu.css";
 @import "./pages/lively-memory.css";
 @import "./pages/chat.css";
 @import "./askPanel.css";

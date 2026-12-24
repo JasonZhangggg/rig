@@ -139,6 +139,8 @@ export * from "./cardLive";
 export * from "./gpuNow";
 export * from "./cpuLive";
 export * from "./cpuDie";
+export * from "./cpuNow";
+export * from "./burst";
 export * from "./memoryTable";
 export * from "./drivesNow";
 export * from "./fansNow";
