@@ -53,10 +53,10 @@
       { "id": "network.wakeMagic", "label": "Wake on LAN", "from": ["pc"], "what": "Another device can turn this PC on." },
       { "id": "network.wakePattern", "label": "Wakes for matching traffic", "from": ["pc"] },
       { "id": "network.powerSave", "label": "Energy Efficient Ethernet", "from": ["pc"], "what": "Naps between packets. Some games and routers dislike it." },
-      { "id": "network.jumbo", "label": "Jumbo packets", "from": ["pc"] },
+      { "id": "network.jumbo", "label": "Jumbo packets", "from": ["pc"], "what": "Packets over 1,500 bytes. They help only when everything on the network uses them." },
       { "id": "network.checksum", "label": "Checksum offload", "from": ["pc"], "what": "The adapter does this work, not the processor." },
-      { "id": "network.lso", "label": "Large send offload", "from": ["pc"] },
-      { "id": "network.rsc", "label": "Receive coalescing (RSC)", "from": ["pc"] },
+      { "id": "network.lso", "label": "Large send offload", "from": ["pc"], "what": "The adapter cuts big sends into packets, not the processor." },
+      { "id": "network.rsc", "label": "Receive coalescing (RSC)", "from": ["pc"], "what": "The adapter joins small packets into bigger ones before the processor sees them." },
       { "id": "network.rss", "label": "Receive side scaling (RSS)", "from": ["pc"], "what": "Spreads the work over the processor's cores." },
       { "id": "network.moderation", "label": "Interrupt moderation", "from": ["pc"], "what": "Bundles packets to spare the processor. Off is a hair quicker in games." },
       { "id": "network.buffers", "label": "Receive and send buffers", "from": ["pc"] }

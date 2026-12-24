@@ -36,6 +36,10 @@ describe("the tables behind the sheets", () => {
     expect(fields.map((f) => f.id).filter((id, i, all) => all.indexOf(id) !== i)).toEqual([]);
     expect(fields.filter((f) => !f.id.startsWith(`${f.part}.`)).map((f) => f.id)).toEqual([]);
   });
+  it("says things the way the rest of Rig does", () => {
+    const said = [...fields.map((f) => [f.id, f.label, f.what]), ...sheetParts.flatMap((p) => readingDefs(p).map((d) => [d.id, d.label, d.what, d.without]))].map((x) => x.filter(Boolean).join(" "));
+    expect(said.filter((t) => /[\u2013\u2014]|\bcolou?rs?\b(?<=our|ours)|\bN\/A\b|\bplease\b|\bsimply\b|\bobviously\b/i.test(t))).toEqual([]);
+  });
   it("can fill every fact Rig publishes or works out itself", () => {
     expect(fields.filter((f) => f.from.some((x) => x !== "pc") && !canDerive(f.id)).map((f) => f.id)).toEqual([]);
   });

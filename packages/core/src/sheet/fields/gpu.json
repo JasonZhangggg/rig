@@ -87,7 +87,7 @@
       {"id": "gpu.rebar.csm", "label": "CSM off", "as": "yesno", "from": ["pc"], "what": "CSM is the board's way to start old systems. Resizable BAR needs it off."},
       {"id": "gpu.rebar.gpt", "label": "Starts from a GPT drive", "as": "yesno", "from": ["pc"], "what": "The drive layout UEFI starts from."},
       {"id": "gpu.rebar.os64", "label": "64-bit Windows", "as": "yesno", "from": ["pc"]},
-      {"id": "gpu.rebar.uefi", "label": "Windows started in UEFI mode", "as": "yesno", "from": ["pc"]},
+      {"id": "gpu.rebar.uefi", "label": "Windows started in UEFI mode", "as": "yesno", "from": ["pc"], "what": "UEFI is the newer way a PC starts, since about 2012. Resizable BAR works only with it."},
       {"id": "gpu.rebar.driver", "label": "Driver supports it", "as": "yesno", "from": ["sum"]},
       {"id": "gpu.rebar.bar0", "label": "BAR0 size", "as": "mb", "from": ["pc"], "what": "A window into the card that programs reach it through. This one holds its controls."},
       {"id": "gpu.rebar.bar1", "label": "BAR1 size", "as": "mb", "from": ["pc"], "what": "The window to the card's memory. With Resizable BAR on it's as big as the memory."},
@@ -181,7 +181,7 @@
     { "id": "video", "title": "Video formats", "deep": true, "fields": [
       { "id": "gpu.video.h264", "label": "H.264 playback", "from": ["pc"], "what": "The most common video format. Plays it on the card's own video engine, so the processor stays free." },
       { "id": "gpu.video.hevc", "label": "HEVC playback", "from": ["pc"], "what": "H.265, used for 4K films and phone videos. Plays it on the card's own video engine, so the processor stays free." },
-      { "id": "gpu.video.hevc10", "label": "HEVC 10-bit playback", "from": ["pc"], "what": "HEVC with HDR colour." },
+      { "id": "gpu.video.hevc10", "label": "HEVC 10-bit playback", "from": ["pc"], "what": "HEVC with HDR color." },
       { "id": "gpu.video.hevcmore", "label": "HEVC 12-bit, 4:2:2 and 4:4:4 playback", "from": ["pc"], "what": "What some cameras record for editing." },
       { "id": "gpu.video.vp9", "label": "VP9 playback", "from": ["pc"], "what": "What YouTube sends most of its video as." },
       { "id": "gpu.video.vp910", "label": "VP9 10-bit playback", "from": ["pc"], "what": "YouTube's HDR video." },
