@@ -20,18 +20,19 @@ export function BatterySheet(props: SheetProps) {
       <div className="lp">
         <div className={several ? "cells" : undefined}>{units.map((u, i) => <UnitScope key={u.id} unit={u}><Body name={several ? u.name : undefined} says={i === 0} part={part} /></UnitScope>)}</div>
         <div className="batt-two">
-          {b?.sleeps?.length ? <div className="lp-stack"><Sleeps sleeps={b.sleeps} /></div> : null}
-          <UnitScope unit={units[0]}><Weeks /></UnitScope>
-          {b && <Savers battery={b} />}
-          {b?.drain && (
-            <Piece title="Today on battery">
-              <PlainRows label="Today on battery" rows={[
-                { id: "drain.went", label: `Used in ${hoursMinutes(b.drain.minutes)}`, text: `${b.drain.from}% to ${b.drain.to}%` },
-                b.drain.fastest && { id: "drain.fastest", label: "Fell fastest", text: b.drain.fastest.when },
-                !!b.drain.fastest?.apps.length && { id: "drain.apps", label: "Busy then", text: b.drain.fastest.apps.join(", ") },
-              ]} />
-            </Piece>
-          )}
+          <div className="lp-stack">
+            {b?.sleeps?.length ? <Sleeps sleeps={b.sleeps} /> : null}
+            {b?.drain && (
+              <Piece title="Today on battery">
+                <PlainRows label="Today on battery" rows={[
+                  { id: "drain.went", label: `Used in ${hoursMinutes(b.drain.minutes)}`, text: `${b.drain.from}% to ${b.drain.to}%` },
+                  b.drain.fastest && { id: "drain.fastest", label: "Fell fastest", text: b.drain.fastest.when },
+                  !!b.drain.fastest?.apps.length && { id: "drain.apps", label: "Busy then", text: b.drain.fastest.apps.join(", ") },
+                ]} />
+              </Piece>
+            )}
+          </div>
+          <div className="lp-stack"><UnitScope unit={units[0]}><Weeks /></UnitScope>{b && <Savers battery={b} />}</div>
         </div>
         {units.map((u, i) => (
           <UnitScope key={u.id} unit={u}>

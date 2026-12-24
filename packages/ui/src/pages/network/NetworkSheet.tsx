@@ -1,7 +1,10 @@
-// A network adapter's facts: the link it has against the one it could have, the Wi-Fi it's on, the chip and its driver.
-import { Doors, LineEnds, PartSheet, ScaleLine, SheetCard, Stack, Stacks, useFact, type SheetProps } from "../../components/sheet";
-import { WEAK_SIGNAL, type UnitFacts } from "@rig/core";
+// A network adapter's page: the way out, from this PC over its link and the router to the internet, and the facts of the
+// place that's picked.
+import { Cols, Doors, PartSheet, Places, SheetCard, usePlace, type SheetProps } from "../../components/sheet";
+import { FAIR_SIGNAL, WEAK_SIGNAL, type UnitFacts } from "@rig/core";
 import type { DeviceHead, Says } from "../devices/DevicePage";
+import { Outside, WayOut } from "./WayOut";
+import { useCheck } from "./useCheck";
 
 /** "2.5 Gb/s" in megabits. */
 export const megabits = (t?: string) => { const m = /^([\d.]+) ([GM])b\/s/.exec(t ?? ""); return m ? parseFloat(m[1]) * (m[2] === "G" ? 1000 : 1) : 0; };
@@ -14,7 +17,7 @@ export function networkHead(says: Says, unit: UnitFacts): DeviceHead {
   if (unit.kind === "wifi") {
     const weak = signal < WEAK_SIGNAL;
     return {
-      verdict: weak ? `Weak signal, ${signal}%` : null, look: weak, ...(weak ? { next: "Move closer to the router" } : {}),
+      verdict: signal > 0 ? `${weak ? "Weak" : signal < FAIR_SIGNAL ? "Fair" : "Strong"} signal, ${signal}%` : null, look: weak, ...(weak ? { next: "Move closer to the router" } : {}),
       figures: [{ name: "Link", value: speed }, ...(signal > 0 ? [{ name: "Signal", value: `${signal}%`, look: weak }] : []), ...(radio ? [{ name: "Wi-Fi", value: radio }] : []), ...(band ? [{ name: "Band", value: band, ...(channel ? { of: `channel ${channel}` } : {}) }] : [])],
     };
   }
@@ -28,44 +31,23 @@ export function networkHead(says: Says, unit: UnitFacts): DeviceHead {
   };
 }
 
-/** A wired link now on the way to the fastest the adapter has. */
-function LinkLine() {
-  const now = useFact("network.speed").text, most = useFact("network.speedMax").text;
-  if (!now || !most) return null;
-  const at = megabits(now), can = megabits(most);
-  return (
-    <>
-      <ScaleLine fill={at} max={can} look={at < 1000 && can >= 1000} text={`Linked at ${now} of ${most}`} />
-      <LineEnds><span data-fact="network.speed"><b>{now}</b> now</span><span data-fact="network.speedMax"><b>{most}</b> at most</span></LineEnds>
-    </>
-  );
-}
-
-function SignalLine() {
-  const { text, num } = useFact("network.signal");
-  const strength = useFact("network.strength").text;
-  if (num === undefined) return null;
-  return (
-    <>
-      <ScaleLine fill={num} max={100} look={num < WEAK_SIGNAL} text={`Signal ${text}${strength ? `, ${strength}` : ""}`} />
-      <LineEnds><span data-fact="network.signal"><b>{text}</b> signal</span>{strength && <span data-fact="network.strength">{strength}</span>}</LineEnds>
-    </>
-  );
-}
+/** It opens on the link. */
+const PLACES = ["link", "pc", "router", "internet"];
 
 export function NetworkSheet(props: SheetProps) {
-  const wifi = props.unit.kind === "wifi", has = (id: string) => typeof props.unit.facts[id] !== "object" && props.unit.facts[id] !== undefined;
-  const line = has("network.speed") && has("network.speedMax"), signal = has("network.signal");
-  const adapter = <SheetCard title="Adapter" of={["adapter"]} />;
-  const driver = <SheetCard title="Driver" of={["driver"]} />;
+  const { unit } = props, wifi = unit.kind === "wifi", place = usePlace("network", PLACES), check = useCheck(unit);
   return (
     <PartSheet {...props} readings={[]}>
-      <Stacks>
-        <Stack><SheetCard title="Link" of={["link"]} drawn={line ? ["network.speed", "network.speedMax"] : []}><LinkLine /></SheetCard>{wifi && driver}</Stack>
-        <Stack>{wifi ? <SheetCard title="Wi-Fi" of={["wifi"]} drawn={signal ? ["network.signal", ...(has("network.strength") ? ["network.strength"] : [])] : []}><SignalLine /></SheetCard> : adapter}</Stack>
-        <Stack>{wifi ? adapter : driver}</Stack>
-      </Stacks>
-      <Doors title="Everything its driver says" />
+      <div className="lp">
+        <WayOut unit={unit} place={place} check={check} />
+        <Places label="On the way out" place={place} places={[
+          { id: "pc", title: "This PC", body: <Cols><SheetCard title="Adapter" of={["adapter"]} /><SheetCard title="Driver" of={["driver"]} /></Cols> },
+          { id: "link", title: wifi ? "Wi-Fi" : "Cable", body: <Cols><SheetCard title="Link" of={["link"]} />{wifi && <SheetCard title="Wi-Fi" of={["wifi"]} />}</Cols> },
+          { id: "router", title: "Router", body: <Cols><SheetCard title="Addresses" of={["address"]} /></Cols> },
+          { id: "internet", title: "Internet", body: <Cols><Outside check={check} /></Cols> },
+        ]} />
+        <Doors groups={["features", "advanced"]} />
+      </div>
     </PartSheet>
   );
 }

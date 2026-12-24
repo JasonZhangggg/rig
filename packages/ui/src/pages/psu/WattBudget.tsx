@@ -36,7 +36,7 @@ function Label({ s, model }: { s: Supply; model?: string }) {
 
 function Budget({ s, gives }: { s: Supply; gives?: number }) {
   const { cpu, card, need, asked } = s.need!, tip = useTip(), bar = useRef<HTMLDivElement>(null);
-  const load = need?.load ?? cpu + REST_WATTS, max = Math.max(load, need?.peak ?? 0, asked?.watts ?? 0) * 1.2;
+  const load = need?.load ?? cpu + REST_WATTS, max = Math.max(load, need?.peak ?? 0, asked?.watts ?? 0) * 1.25;
   const x = (n: number) => (Math.min(n, max) / max) * 100, room = s.watts ? s.watts - load : null;
   const parts = [
     { id: "cpu", name: "Processor", watts: cpu, now: s.now.cpu, note: "The most it may draw for a while" },

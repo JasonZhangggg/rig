@@ -41,7 +41,7 @@ export function HeatChart({ heat, name, now, at, says, onAt }: { heat: FanHeat; 
         {now && now.temp >= x0 && now.temp <= x1 && <b className="heat-now" style={{ transform: `translate(${pct(x(now.temp))}, ${pct(Math.max(0, y(now)))})` }} />}
         {at !== null && <b className="heat-at" style={{ transform: `translateX(${pct(x(at))})` }} />}
       </div>
-      <div className="heat-x" aria-hidden="true">{ticks(x0, x1, f).map((t, i) => <span key={t} style={{ left: pct(x(t)) }}>{i ? temp(t).replace(/[CF]$/, "") : temp(t)}</span>)}</div>
+      <div className="heat-x" aria-hidden="true">{ticks(x0, x1, f).map((t, i) => <span key={t} className={x(t) > 98 ? "is-end" : undefined} style={{ left: pct(x(t)) }}>{i ? temp(t).replace(/[CF]$/, "") : temp(t)}</span>)}</div>
     </div>
   );
 }

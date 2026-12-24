@@ -29,6 +29,6 @@
 .budget-mine { position: absolute; inset: 0; pointer-events: none; transition: transform 280ms var(--ease-out); }
 .budget-mine::before { content: ""; position: absolute; left: -1px; top: 24px; height: 112px; width: 2px; background: var(--hi); }
 .budget-mine span { position: absolute; left: 0; top: 2px; transform: translateX(-50%); color: var(--brand-text); font: 600 14px/18px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
-@container page (max-width: 900px) { .watts { grid-template-columns: 236px minmax(0, 1fr); gap: 24px; } .watt-label { padding: 18px; } .budget .lp-figs { gap: 12px 24px; } .budget-bar span { left: 8px; } .budget-bar b { font-size: 17px; } }
-@container page (max-width: 640px) { .watts { grid-template-columns: minmax(0, 1fr); } .watt-label { min-height: 0; } .watt-sizes button { height: 44px; } .budget-bar span { left: 6px; font-size: 11px; } .budget-bar b { font-size: 14px; line-height: 20px; } }
+@container page (max-width: 900px) { .watts { grid-template-columns: 236px minmax(0, 1fr); gap: 24px; } .watt-label { padding: 18px; } .budget .lp-figs { gap: 12px 24px; } .budget-bar span { left: 8px; } .budget-bar b { font-size: 17px; } .budget-bar .is-rest b { font-size: 13px; } }
+@container page (max-width: 640px) { .watts { grid-template-columns: minmax(0, 1fr); } .watt-label { min-height: 0; } .watt-sizes button { height: 44px; } .budget-bar span { left: 6px; font-size: 11px; } .budget-bar b { font-size: 14px; line-height: 20px; } .budget-bar .is-rest b { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .budget-bar i, .budget-room, .budget-mine, .watt-sizes button { transition: none; } }

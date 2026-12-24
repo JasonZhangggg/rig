@@ -52,7 +52,7 @@ function Stage({ units, named }: { units: readonly FanUnit[]; named: boolean }) 
     <section className="fans" aria-label={still ? "Fans at the last reading" : "Fans now"}>
       <div ref={row} className={`fan-row${wide ? " is-many" : ""}${still ? " is-still" : ""}`} role="group" aria-label="Fans" onPointerLeave={tip.hide}>
         {units.map((x) => {
-          const held = then && x === u ? then : null, rpm = held?.rpm ?? x.rpm, duty = held ? held.duty : x.duty;
+          const held = then && x === u && !x.fastest ? then : null, rpm = held?.rpm ?? x.rpm, duty = held ? held.duty : x.duty;
           return (
             <button key={x.id} type="button" className={`fan${x.kind === "card" ? " is-card" : ""}${x.trouble === "stopped" ? " is-look" : ""}`} aria-pressed={x === u} onClick={() => choose(x.id)}
               onPointerEnter={(e) => { if (e.pointerType !== "touch") tip.show(e.currentTarget, { title: x.name, note: x.kind === "pump" ? "Rig's guess, from how it runs. Drawn 20 times slower." : "Drawn 20 times slower than it turns" }); }} onBlur={tip.hide}>

@@ -1,7 +1,7 @@
 /* The fans' page (pages/fans): every fan turning, and the picked one against the heat it answers. */
 .fans { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
 .fan-row { display: flex; flex-wrap: wrap; gap: 24px 18px; padding-top: 6px; }
-.fan { position: relative; flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-width: 104px; max-width: 196px; padding: 0; border: 0; background: none; color: var(--text); font: 400 13px/18px var(--font); text-align: left; cursor: pointer; }
+.fan { position: relative; flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-width: 84px; max-width: 196px; padding: 0; border: 0; background: none; color: var(--text); font: 400 13px/18px var(--font); text-align: left; cursor: pointer; }
 .fan.is-card { flex-grow: 2.1; max-width: 412px; }
 .fan-row.is-many .fan { flex: 0 1 calc(25% - 14px); } .fan-row.is-many .fan.is-card { flex-basis: calc(50% - 9px); }
 .fan-art { position: relative; display: block; width: 100%; aspect-ratio: 1; border-radius: 8px; transition: transform 120ms var(--ease-out), box-shadow 150ms var(--ease-out); }
@@ -45,7 +45,7 @@
 .heat-chart.is-held .heat-now { opacity: .25; }
 .heat-at::after { content: ""; position: absolute; left: -.75px; top: 0; bottom: 0; width: 1.5px; background: var(--hi); }
 .heat-x { position: absolute; left: 40px; right: 0; bottom: 0; height: 16px; color: var(--text-3); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums; }
-.heat-x span { position: absolute; transform: translateX(-50%); }
+.heat-x span { position: absolute; transform: translateX(-50%); } .heat-x .is-end { transform: translateX(-100%); }
 @container page (max-width: 789px) { .fan-more { grid-template-columns: minmax(0, 1fr); } .heat-plot { height: 180px; } }
 @container page (max-width: 640px) {
   .fan-row .fan, .fan-row.is-many .fan { flex: 0 1 calc(50% - 9px); max-width: none; } .fan-row .fan.is-card, .fan-row.is-many .fan.is-card { flex-basis: 100%; }
