@@ -51,6 +51,16 @@ describe("a graphics card by its PCI ids", () => {
     expect(gpuCardOf({ ...gt1030, memoryType: "DDR4" })).toMatchObject({ tdpW: 20, bandwidthGBs: 16.8 });
   });
 
+  it("leaves the units out for a name sold with two sorts of chip inside", () => {
+    // Wikipedia's Radeon 600 page has the RX 640 with 8 or 10 compute units, and the Radeon 620 with 320 or 384 shaders.
+    const rx640 = gpuCardOf({ vendor: AMD, device: 0x6987, revision: 0xc1, name: "Radeon RX 640" });
+    expect(rx640).toMatchObject({ name: "Radeon RX 640", rops: 16, boostMhz: 1287 });
+    expect(rx640?.shaders).toBeUndefined();
+    const r620 = { vendor: AMD, device: 0xfff0, name: "AMD Radeon(TM) 620" };
+    expect(gpuCardOf(r620)?.shaders).toBeUndefined();
+    expect(gpuCardOf({ ...r620, memoryType: "GDDR5" })).toMatchObject({ shaders: 384, bandwidthGBs: 36 });
+  });
+
   it("knows a laptop's card, full power or Max-Q, by the name Windows shows", () => {
     expect(gpuCardOf({ vendor: NVIDIA, device: 0x1c20, name: "NVIDIA GeForce GTX 1060" })).toMatchObject({ kind: "laptop", tdpW: 80 });
     expect(gpuCardOf({ vendor: NVIDIA, device: 0x1c20, name: "NVIDIA GeForce GTX 1060 with Max-Q Design" })).toMatchObject({ kind: "laptop", tdpW: [60, 70] });
