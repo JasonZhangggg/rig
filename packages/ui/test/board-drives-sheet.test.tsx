@@ -1,10 +1,9 @@
-// The motherboard's Specs page, Storage's drives and About this Windows, as someone reads them: on the demo PCs, and with
-// what Jason's helper sends for his (an MSI Z370 board, an RTX 3070, a Seagate, an Optane module and an MX500 at 55%).
+// The motherboard's facts, Storage's drives and About this Windows, as someone reads them: on the demo PCs, and with what
+// Jason's helper sends for his drives. The board's drawing has its own tests (board-page.test.tsx).
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
-import { fieldsOf, healthRecord, laneMap, sheetOf, type FactTable, type UnitFacts } from "@rig/core";
-import { z370 } from "../../core/test/fixtures/units/motherboard";
+import { fieldsOf, healthRecord, sheetOf, type FactTable, type UnitFacts } from "@rig/core";
 import { jasonDrives } from "../../core/test/fixtures/units/ssd";
 import { windows11 } from "../../core/test/fixtures/units/windows";
 import { drawnFacts } from "./facts-drawn";
@@ -16,31 +15,12 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { LaneMap } = await import("../src/pages/board/LaneMap");
 const { HealthRecord } = await import("../src/pages/drives/HealthRecord");
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); });
 afterEach(cleanup);
 
 const text = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
-
-describe("the map of the board's lanes", () => {
-  it("says what each of Jason's slots holds, how fast it runs, and what Rig can't place", () => {
-    render(<LaneMap groups={laneMap({ units: [z370, ...jasonDrives] })!} />);
-    expect(screen.getAllByRole("heading", { level: 3 }).map(text)).toEqual(["Straight to the processorLanes of their own", "Through the chipsetAll share the chipset's one link to the processor", "Rig can't tell where these goThe board doesn't say"]);
-    expect(screen.getAllByRole("listitem").map(text)).toEqual([
-      "PCI_E1RTX 3070x16 3.01.1 at rest", "M.2Seagate FireCuda 520 SSD ZP2000GM30002 C:x4 3.0slot x4 3.0", "M.2INTEL MEMPEK1J016GAHx2 3.0slot x4 3.0",
-      "SATACT500MX500SSD1 D:6 Gb/sdrive takes 6 Gb/s", "PCI_E2Freex1 3.0when filled",
-    ]);
-    // His board and drives are as fast as they go together, so nothing on it is amber.
-    expect(document.querySelector(".is-look")).toBeNull();
-  });
-  it("tells the whole link on hover, and why a card's is slow at the desktop", () => {
-    render(<LaneMap groups={laneMap({ units: [z370, ...jasonDrives] })!} />);
-    fireEvent.focus(screen.getAllByRole("listitem")[0]);
-    expect(text(screen.getByRole("status"))).toBe("RTX 3070Nowx16 1.1It can dox16 4.0Slot can dox16 3.0At most now4.0 GB/sA graphics card slows its link at rest to save power.");
-  });
-});
 
 describe("the health record", () => {
   it("lists every counter of the MX500 with its marks and what it means, and marks none of it", () => {
@@ -68,16 +48,11 @@ function missing(unit: UnitFacts, skip: string[] = []) {
 }
 
 describe("the motherboard's page", { timeout: 30000 }, () => {
-  it("opens on Specs with the lane map, and draws every fact the board has", async () => {
+  it("opens on Specs, and reaches every fact the board has", async () => {
     open("pc/motherboard");
-    await screen.findByRole("heading", { name: "Where everything plugs in" });
-    const board = (await new DemoClientUnits().of("motherboard"))[0];
-    expect(missing(board)).toEqual([]);
+    await screen.findByRole("region", { name: "The board" });
+    expect(missing((await new DemoClientUnits().of("motherboard"))[0])).toEqual([]);
     expect(screen.getByRole("tab", { name: "Specs" }).getAttribute("aria-selected")).toBe("true");
-    const slow = document.querySelector(".lm-lane.is-look")!;
-    expect(text(slow)).toBe("M2_1Samsung 990 PRO 2 TB C:x2 4.0can do x4 4.0");
-    expect(text(screen.getByRole("table", { name: "Heat and volts" }))).toMatch(/VRM MOS.*43°C/);
-    expect(text(screen.getByRole("table", { name: "Fan headers" }))).toMatch(/Fan #1.*rpm/);
   });
   it("opens every deep group in its own sheet", async () => {
     open("pc/motherboard");

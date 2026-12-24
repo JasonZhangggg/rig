@@ -43,7 +43,7 @@ export function useBoardNow(unit: UnitFacts | undefined): BoardNow {
     return v === undefined || isTable(v) ? [] : [[f, Array.isArray(v) ? v.join(", ") : String(v)]];
   })) as BoardNow["facts"], [unit]);
   const cpu = pc.parts?.cpu?.name.replace(/^(Intel|AMD) | w\/ .*$/g, ""), laptop = pc.kind === "laptop";
-  return { board, known: isKnown(board) && !laptop, laptop, usage, slots, map, lanes, checks, facts: said, cpu, usb, seats, short };
+  return useMemo(() => ({ board, known: isKnown(board) && !laptop, laptop, usage, slots, map, lanes, checks, facts: said, cpu, usb, seats, short }), [board, laptop, usage, slots, map, lanes, checks, said, cpu, usb, seats, short]);
 }
 
 /** The one thing on the board most worth a look, in a few words, and the row or slot that says it. */

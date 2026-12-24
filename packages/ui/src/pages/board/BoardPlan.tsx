@@ -1,6 +1,6 @@
 // The motherboard from above, flat, from the same items the 3D board is built of (BoardShape.items). What's in use is
 // light, what's free is dashed and the rest is dark. A dark object on the page in both themes, as every part Rig draws.
-import { memo } from "react";
+import { memo, type CSSProperties } from "react";
 import { portsOf, type BoardItem, type BoardShape } from "@rig/core";
 import { batteryAt, centre, covered, frameOf, GUTTER, isKnown, soundCaps, type Placed } from "./planLayout";
 
@@ -48,22 +48,24 @@ export const BoardPlan = memo(function BoardPlan({ board, looks, leads, over, sa
   quiet: boolean;
 }) {
   const f = frameOf(board), battery = batteryAt(board), y = (p: Placed) => (p.y / 100) * f.h - f.top;
-  const cls = (id: string) => { const l = looks.get(id); return `it${l === undefined ? quiet ? " dim" : "" : typeof l === "number" ? " hot" : ` is-${l}`}${over === id ? " on" : ""}`; };
-  const heat = (id: string) => { const l = looks.get(id); return typeof l === "number" ? { ["--heat" as string]: `${Math.round(l * 100)}%` } : undefined; };
+  const how = (id: string) => {
+    const l = looks.get(id);
+    return { className: `it${over === id ? " on" : ""}`, "data-item": id, "data-look": typeof l === "number" ? "heat" : l ?? (quiet ? "dim" : undefined), ...(typeof l === "number" ? { style: { "--heat": `${Math.round(l * 100)}%` } as CSSProperties } : {}) };
+  };
   const caps = soundCaps(board), named = isKnown(board);
   return (
     <svg className="bp-plan" viewBox={`0 ${-f.top} ${f.w} ${f.h}`} aria-hidden="true">
       <rect className="pcb" width={board.w} height={board.h} rx="4" />
       {HOLES[board.form].filter((at) => !covered(board, at, 2.6)).map(([x, z]) => <circle key={`${x} ${z}`} className="hole" cx={x} cy={z} r="2.6" />)}
-      {caps.length > 0 && <g className={cls("sound")} data-item="sound">{caps.map(([x, z]) => <circle key={`${x} ${z}`} className="p" cx={x} cy={z} r="3.4" />)}</g>}
+      {caps.length > 0 && <g {...how("sound")}>{caps.map(([x, z]) => <circle key={`${x} ${z}`} className="p" cx={x} cy={z} r="3.4" />)}</g>}
       {board.items.map((i) => (
-        <g key={i.id} className={cls(i.id)} data-item={i.id} style={heat(i.id)}>
+        <g key={i.id} {...how(i.id)}>
           {i === battery ? <circle className="p" cx={centre(i)[0]} cy={centre(i)[1]} r={Math.min(i.w, i.h) / 2} /> : i.kind !== "sata" && <R x={i.u} y={i.v} w={i.w} h={i.h} r={i.kind === "socket" || i.kind === "chipset" ? 3 : 1.2} />}
           <Detail i={i} used={looks.get(i.id) === "used"} count={sata} />
           {named && i.name && (i.kind === "pcie" || i.kind === "m2") && <text x={i.u + 1} y={i.v - 2}>{i.name}</text>}
         </g>
       ))}
-      {battery && !board.items.some((i) => i === battery) && <g className={cls("battery")} data-item="battery"><circle className="p" cx={centre(battery)[0]} cy={centre(battery)[1]} r="10" /></g>}
+      {battery && !board.items.some((i) => i === battery) && <g {...how("battery")}><circle className="p" cx={centre(battery)[0]} cy={centre(battery)[1]} r="10" /></g>}
       {leads.map((l) => {
         const left = l.side === "left", x0 = left ? -GUTTER : board.w + GUTTER;
         return <g key={l.id} className={`ld${over === l.item || over === l.id ? " on" : ""}`}><path d={`M${x0} ${y(l).toFixed(1)}L${left ? -4 : board.w + 4} ${y(l).toFixed(1)}L${l.at[0]} ${l.at[1]}`} /><circle cx={l.at[0]} cy={l.at[1]} r="1.8" /></g>;

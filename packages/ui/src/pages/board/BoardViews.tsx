@@ -1,6 +1,6 @@
 // The motherboard's big piece: the board from above, looked at in five ways. What's in it, the lanes and their traffic,
 // where it's warm, its volts, and where a new part goes. Every view stands in the same room, so changing it moves nothing.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { whatFits, type AddPlace, type BoardItem, type SensorRow, type SlotUse } from "@rig/core";
 import { dateText } from "../../dateText";
 import { heatWords, lastOnly } from "../../heatWords";
@@ -107,26 +107,22 @@ export function railWords(id: string, v: number): string | null {
   return v < r[0] ? `Under ${r[0]} V` : `Over ${r[1]} V`;
 }
 
-function useReadings(now: BoardNow, sensors: readonly TableRow[], onOpen: (r: SensorRow) => void): { heat: View; volts: View; more: number } {
+/** The temperatures or voltages at their places, and how many more there are. Read out only while that view is open. */
+function useReadings(now: BoardNow, sensors: readonly TableRow[], at: ViewId, onOpen: (r: SensorRow) => void): View | null {
   const temp = useTemp(), spots = useSpots(now), warm = useBoardHeat(now.board), { say, unit, stats } = useSensorWords();
-  const left: number[] = [];
-  const build = (list: Spot[], text: (r: SensorRow) => string, words: (id: string, r: SensorRow) => string | null, look: (r: SensorRow) => Look): View => {
-    const all = list.flatMap(([id, items, name]) => rowsOf(sensors, id).map((r, _, of) => ({ id, items, r, name: name && of.length === 1 ? name : r.label })));
-    const callouts: Callout[] = [], looks = new Map<string, Look>();
-    // Only the first of a kind is at its place, and at most so many in all.
-    for (const { id, items, r, name } of all.slice(0, MANY)) {
-      const { lo, hi } = stats(r), u = ` ${unit(r)}`, item = now.board.items.find((i) => i.id === items[0]), at = item ? centre(item) : items[0] === "battery" ? centre(batteryAt(now.board)!) : undefined, wrong = words(id, r);
-      for (const i of items) looks.set(i, look(r));
-      callouts.push({ id: r.id, item: items[0], ...(at ? { at } : {}), ...(item?.kind === "power" || item?.kind === "dimm" ? { side: "right" as const } : {}), title: text(r), line: wrong ?? name, look: !!wrong, big: true, press: () => onOpen(r),
-        tip: { title: r.reading!.name, rows: [{ name: "Lowest", value: say(r, lo) + u }, { name: "Highest", value: say(r, hi) + u }], ...(r.what ? { note: r.what } : {}) } });
-    }
-    left.push(all.length - callouts.length);
-    return { callouts, looks };
-  };
-  const hot = (r: SensorRow) => warm.find((h) => ({ socket: "motherboard.temp.cpu", power: "motherboard.temp.vrm", chipset: "motherboard.temp.chipset" })[h.key] === r.id.split(":")[0]);
-  const heat = build(spots.heat, (r) => temp(r.reading!.value!), (_, r) => { const h = hot(r), w = h && heatWords(h); return w?.look ? w.text : null; }, (r) => Math.max(0, Math.min(1, (r.reading!.value! - 35) / 55)));
-  const volts = build(spots.volts, (r) => `${r.reading!.value!.toFixed(2)} V`, (id, r) => railWords(id, r.reading!.value!), () => "used");
-  return { heat, volts, more: left[0] + left[1] };
+  const of = (list: Spot[]) => list.flatMap(([id, items, name]) => rowsOf(sensors, id).map((r, _, alike) => ({ id, items, r, name: name && alike.length === 1 ? name : r.label })));
+  if (at !== "heat" && at !== "volts") return null;
+  const hot = (id: string) => warm.find((h) => ({ socket: "motherboard.temp.cpu", power: "motherboard.temp.vrm", chipset: "motherboard.temp.chipset" })[h.key] === id);
+  const wrong = (id: string, v: number) => { if (at === "volts") return railWords(id, v); const h = hot(id), w = h && heatWords(h); return w?.look ? w.text : null; };
+  const callouts: Callout[] = [], looks = new Map<string, Look>();
+  for (const { id, items, r, name } of of(spots[at]).slice(0, MANY)) {
+    const v = r.reading!.value!, { lo, hi } = stats(r), u = ` ${unit(r)}`, bad = wrong(id, v);
+    const item = now.board.items.find((i) => i.id === items[0]), place = item ? centre(item) : items[0] === "battery" ? centre(batteryAt(now.board)!) : undefined;
+    for (const i of items) looks.set(i, at === "heat" ? Math.max(0, Math.min(1, (v - 35) / 55)) : "used");
+    callouts.push({ id: r.id, item: items[0], ...(place ? { at: place } : {}), ...(item?.kind === "power" || item?.kind === "dimm" ? { side: "right" as const } : {}), title: at === "heat" ? temp(v) : `${v.toFixed(2)} V`, line: bad ?? name, look: !!bad, big: true, press: () => onOpen(r),
+      tip: { title: r.reading!.name, rows: [{ name: "Lowest", value: say(r, lo) + u }, { name: "Highest", value: say(r, hi) + u }], ...(r.what ? { note: r.what } : {}) } });
+  }
+  return { callouts, looks };
 }
 
 export function BoardViews({ now, sensors }: { now: BoardNow; sensors: readonly TableRow[] }) {
@@ -134,32 +130,32 @@ export function BoardViews({ now, sensors }: { now: BoardNow; sensors: readonly 
   const { pc } = useApp();
   const { coming } = useSheet();
   const [sensor, setSensor] = useState<string | null>(null), [lane, setLane] = useDetail("lane");
-  const inside = useIn(now), read = useReadings(now, sensors, useCallback((r: SensorRow) => setSensor(r.id), []));
   const manual = useManualFacts(), { board, known, usage, map, laptop } = now;
   const adds = useMemo(() => whatFits({ board, usage, lanes: map, units: pc.units, manual, laptop }), [board, usage, map, pc.units, manual, laptop]);
   const [part, setPart] = useState<string | null>(null), picked = adds.find((a) => a.kind === part);
-  const has: Record<ViewId, boolean> = { in: !laptop, lanes: !!map || coming, heat: read.heat.callouts.length > 1, volts: read.volts.callouts.length > 1 && !laptop, add: adds.some((a) => !laptop || /free/.test(a.short)) };
+  const heats = useMemo(() => sensors.filter((r) => r.reading?.value != null && r.id.startsWith("motherboard.temp.")).length, [sensors]), volts = useMemo(() => sensors.filter((r) => r.reading?.value != null && r.id.startsWith("motherboard.volt.")).length, [sensors]);
+  const has: Record<ViewId, boolean> = { in: !laptop, lanes: !!map || coming, heat: heats > 1, volts: volts > 1 && !laptop, add: adds.some((a) => !laptop || /free/.test(a.short)) };
   // With only the board's size known its lanes come first: they need no positions.
   const row = VIEWS.filter(([id]) => has[id]), ids = row.map(([id]) => id), place = usePlace("motherboard", known || laptop ? ids : [...ids].sort((a, b) => Number(b === "lanes") - Number(a === "lanes")));
   const at = place.at as ViewId;
-  const plans: Partial<Record<ViewId, View>> = { in: inside, heat: read.heat, volts: read.volts, add: useAdd(now, inside, picked, set) };
+  const inside = useIn(now), adding = useAdd(now, inside, picked), read = useReadings(now, sensors, at, useCallback((r: SensorRow) => setSensor(r.id), []));
+  // What's in it has the most names, so on a phone its room is every view's.
+  const view = read ?? (at === "add" ? adding : inside), more = Math.max(0, (at === "heat" ? heats : volts) - MANY);
   const pick = (id: ViewId) => { if (id !== "add") setPart(null); place.pick(id); };
-  const say: Partial<Record<ViewId, ReactNode>> = {
-    in: known ? "Light is in use, dashed is free" : null, lanes: "Marks move with the traffic",
-    ...(read.more ? Object.fromEntries((["heat", "volts"] as const).map((v) => [v, <button key={v} type="button" className="f-link" onClick={() => set({ tab: "sensors" })}>{read.more} more in Sensors</button>])) : { volts: "Within 5% is normal" }),
-  };
+  const say: ReactNode = at === "in" ? known && "Light is in use, dashed is free" : at === "lanes" ? "Marks move with the traffic"
+    : (at === "heat" || at === "volts") && more ? <button type="button" className="ps-more" onClick={() => set({ tab: "sensors" })}>{more} more in Sensors</button> : at === "volts" && "Within 5% is normal";
   if (!row.length) return null;
-  const open = sensors.find((r) => r.id === sensor), view = plans[at];
+  const open = sensors.find((r) => r.id === sensor);
   return (
-    <section className={`bp is-${at}${lastOnly(pc) ? " is-still" : ""}`} aria-label="The board">
+    <section className={`bp${lastOnly(pc) ? " is-still" : ""}`} data-view={at} aria-label="The board">
       <div className="bp-top">
         <div className="lv-places" role="group" aria-label="Look at">{row.map(([id, name]) => <button key={id} type="button" aria-pressed={at === id} onClick={() => pick(id)}>{name}</button>)}</div>
-        {say[at] && <p className="bp-say">{say[at]}</p>}
+        {say && <p className="bp-say">{say}</p>}
       </div>
       <div className="bp-in">
-        {!laptop && <Plan now={now} view={at === "lanes" ? inside : view ?? inside} views={plans} at={at} closed={at === "lanes"} />}
-        {has.lanes && <div className="bp-layer" data-view="lanes" {...(at === "lanes" ? {} : { inert: "", "aria-hidden": true })}><LanePipes now={now} open={at === "lanes"} onOpen={setLane} /></div>}
-        {laptop && at === "heat" && <div className="bp-layer"><Figures label="Heat" figures={read.heat.callouts.map((c) => ({ name: c.line!, value: c.title, look: c.look }))} /></div>}
+        {!laptop && <Plan now={now} view={view} inside={inside} at={at} closed={at === "lanes"} />}
+        {has.lanes && <div className="bp-layer" {...(at === "lanes" ? {} : { inert: "", "aria-hidden": true })}><LanePipes now={now} open={at === "lanes"} onOpen={setLane} /></div>}
+        {laptop && at === "heat" && <div className="bp-layer"><Figures label="Heat" figures={view.callouts.map((c) => ({ name: c.line!, value: c.title, look: c.look }))} /></div>}
         {has.add && <Adds adds={adds} picked={picked} open={at === "add"} onPick={setPart} />}
       </div>
       {open?.reading && <SensorDetail row={open} onClose={() => setSensor(null)} />}
@@ -169,16 +165,16 @@ export function BoardViews({ now, sensors }: { now: BoardNow; sensors: readonly 
 }
 
 /** Where a part would go: every free place dashed, the picked kind's lit. */
-function useAdd(now: BoardNow, inside: View, picked: AddPlace | undefined, set: ReturnType<typeof useActions>["set"]): View {
+function useAdd(now: BoardNow, inside: View, picked: AddPlace | undefined): View {
   return useMemo(() => {
     const looks = new Map<string, Look>([...inside.looks].filter(([id]) => id !== "sound" && now.slots.has(id)));
     for (const id of picked?.items ?? []) looks.set(id, "pick");
     return { looks, callouts: [] };
-  }, [now, inside, picked, set]);
+  }, [now, inside, picked]);
 }
 
-/** The board and the names either side of it, for the view that's open. The other views' names keep their room on a phone, where they stand under it. */
-function Plan({ now, view, views, at, closed }: { now: BoardNow; view: View; views: Partial<Record<ViewId, View>>; at: ViewId; closed: boolean }) {
+/** The board and the names either side of it, for the view that's open. On a phone the names stand under it, and those of the first view keep their room. */
+const Plan = memo(function Plan({ now, view, inside, at, closed }: { now: BoardNow; view: View; inside: View; at: ViewId; closed: boolean }) {
   const { board, known, usage } = now, f = frameOf(board);
   const [over, setOver] = useState<string | null>(null), tip = useTip(), box = useRef<HTMLDivElement>(null);
   const placed = useMemo(() => new Map(spread(view.callouts, board).map((p) => [p.id, p])), [view.callouts.map((c) => `${c.id}${c.at}`).join(), board]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -201,12 +197,12 @@ function Plan({ now, view, views, at, closed }: { now: BoardNow; view: View; vie
       <BoardPlan board={board} looks={looks} leads={leads} over={over} sata={usage.find((g) => g.key === "sata")?.used ?? 0} quiet={at !== "in"} />
       {!known && <p className="bp-from">Typical {FORM[board.form]} board</p>}
       <div className="bp-names">
-        {(Object.entries(views) as [ViewId, View][]).filter(([, v]) => v.callouts.length).map(([id, v]) => (
-          <div key={id} className="bp-cs" {...(id === at ? {} : { hidden: undefined, "data-off": "", inert: "", "aria-hidden": true })}>
+        {(view === inside ? [view] : [inside, view]).map((v) => (
+          <div key={v === inside ? "in" : at} className="bp-cs" {...(v === view ? {} : { "data-off": "", inert: "", "aria-hidden": true })}>
             {v.callouts.map((c) => {
-              const p = id === at ? placed.get(c.id) : undefined;
+              const p = v === view ? placed.get(c.id) : undefined;
               return (
-                <button key={c.id} type="button" className={`bp-c${p ? ` is-${p.side}` : ""}${c.big ? " is-big" : ""}${c.look ? " is-look" : ""}${over && over === (c.item ?? c.id) ? " is-on" : ""}`} data-item={c.item ?? c.id} style={p ? { top: `${p.y.toFixed(2)}%` } : undefined} onClick={c.press}
+                <button key={c.id} type="button" data-side={p?.side} className={`bp-c${c.big ? " is-big" : ""}${c.look ? " is-look" : ""}${over && over === (c.item ?? c.id) ? " is-on" : ""}`} data-item={c.item ?? c.id} style={p ? { top: `${p.y.toFixed(2)}%` } : undefined} onClick={c.press}
                   onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) { setOver(c.item ?? c.id); if (c.tip) tip.show(e.currentTarget, c.tip); } }} onBlur={() => { setOver(null); tip.hide(); }}>
                   <b>{c.title}</b>{c.line && <span>{c.look && <LookMark />}{c.line}</span>}
                 </button>
@@ -218,7 +214,7 @@ function Plan({ now, view, views, at, closed }: { now: BoardNow; view: View; vie
       {tip.node}
     </div>
   );
-}
+});
 
 /** The same looks as last time while nothing in them changed, to a twentieth of the heat's scale, so a reading that flickers draws nothing. */
 function useSame(looks: ReadonlyMap<string, Look>): ReadonlyMap<string, Look> {
@@ -227,11 +223,11 @@ function useSame(looks: ReadonlyMap<string, Look>): ReadonlyMap<string, Look> {
 }
 
 /** The kinds of part and how much room there is for each. Picking one says where it goes and what it runs at there. */
-function Adds({ adds, picked, open, onPick }: { adds: readonly AddPlace[]; picked: AddPlace | undefined; open: boolean; onPick: (kind: string | null) => void }) {
+const Adds = memo(function Adds({ adds, picked, open, onPick }: { adds: readonly AddPlace[]; picked: AddPlace | undefined; open: boolean; onPick: (kind: string | null) => void }) {
   const { set } = useActions();
   const manual = useManualFacts();
   return (
-    <div className="bp-layer bp-add" data-view="add" {...(open ? {} : { inert: "", "aria-hidden": true })}>
+    <div className="bp-layer bp-add" {...(open ? {} : { inert: "", "aria-hidden": true })}>
       <div className="bp-adds" role="group" aria-label="Part to add">
         {adds.map((a) => <button key={a.kind} type="button" aria-pressed={a === picked} onClick={() => onPick(a === picked ? null : a.kind)}><b>{a.label}</b><span className={/free/.test(a.short) ? "is-free" : undefined}>{a.short}</span></button>)}
       </div>
@@ -241,4 +237,4 @@ function Adds({ adds, picked, open, onPick }: { adds: readonly AddPlace[]; picke
       </div>
     </div>
   );
-}
+});

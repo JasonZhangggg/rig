@@ -15,7 +15,7 @@ export function LaneSheet({ id, now, onClose }: { id: string; now: BoardNow; onC
   const { pc } = useApp();
   const { set } = useActions();
   const { open } = useSheet();
-  const cpu = useChip("cpu", now), chipset = useChip("chipset", now), { lanes, board, known, facts, seats, usb, short } = now;
+  const cpu = useChip("cpu", now, pc), chipset = useChip("chipset", now, pc), { lanes, board, known, facts, seats, usb, short } = now;
   const row = lanes?.rows.find((r) => r.key === id), chip = id === "cpu" ? cpu : id === "chipset" ? chipset : undefined;
   if (!row && !chip) return null;
   const to = (label: string, act: () => void) => <button key={label} type="button" className="btn" onClick={() => { onClose(); act(); }}>{label}</button>;

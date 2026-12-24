@@ -4,6 +4,7 @@
 .bp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 32px; margin-bottom: 14px; }
 .bp-top .lv-places { margin: 0; }
 .bp-top .lv-places button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
+.bp-say .ps-more { margin: 0; font-size: 13px; }
 .bp-say { flex: none; margin: 0; color: var(--text-3); font-size: 13px; line-height: 20px; }
 /* Every view stands in one cell as tall as the tallest, so changing the view moves nothing under it. */
 .bp-in { --ph: 520px; display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -14,16 +15,16 @@
 .bp-board { --mm: calc(var(--ph) / var(--vh)); --pw: calc(var(--mm) * var(--w)); position: relative; height: var(--ph); }
 .bp-plan { position: absolute; top: 0; left: calc(50% - var(--pw) / 2); width: var(--pw); height: var(--ph); overflow: visible; }
 .pcb { fill: var(--obj-1); stroke: var(--obj-3); vector-effect: non-scaling-stroke; } .bp-plan .hole { fill: var(--surface); }
-.bp-plan .it { cursor: pointer; transition: opacity 160ms ease; } .bp-plan .it.dim { opacity: .45; }
+.bp-plan .it { cursor: pointer; transition: opacity 160ms ease; } .bp-plan [data-look="dim"] { opacity: .45; }
 .bp-plan .p { fill: var(--obj-3); stroke: var(--obj-4); stroke-width: .5; transition: fill 160ms ease, stroke 160ms ease; }
 .bp-plan :is(.met, .port, .cell, .ic) { fill: var(--obj-4); }
 .bp-plan .fin { fill: none; stroke: var(--obj-4); stroke-width: .7; } .bp-plan .pin { fill: var(--obj-1); }
-.bp-plan .is-used .p { fill: var(--obj-5); stroke: var(--obj-ink-2); } .bp-plan .is-used .fin { stroke: var(--obj-3); opacity: .55; }
-.bp-plan .is-used .met { fill: var(--obj-ink-2); } .bp-plan .is-used :is(.ic, .port) { fill: var(--obj-3); fill-opacity: .6; }
+.bp-plan [data-look="used"] .p { fill: var(--obj-5); stroke: var(--obj-ink-2); } .bp-plan [data-look="used"] .fin { stroke: var(--obj-3); opacity: .55; }
+.bp-plan [data-look="used"] .met { fill: var(--obj-ink-2); } .bp-plan [data-look="used"] :is(.ic, .port) { fill: var(--obj-3); fill-opacity: .6; }
 .bp-plan .cell.on { fill: var(--obj-5); }
-.bp-plan .is-free .p { fill: none; stroke: var(--obj-5); stroke-dasharray: 2 1.5; }
-.bp-plan .is-pick :is(.p, .cell) { fill: var(--obj-hi); fill-opacity: 1; stroke: var(--obj-hi); }
-.bp-plan .hot .p { fill: color-mix(in srgb, var(--hot-on-dark) var(--heat), var(--obj-4)); stroke: none; } .bp-plan .hot :is(.fin, .met) { stroke: var(--shade); fill: var(--shade); fill-opacity: .22; stroke-opacity: .22; }
+.bp-plan [data-look="free"] .p { fill: none; stroke: var(--obj-5); stroke-dasharray: 2 1.5; }
+.bp-plan [data-look="pick"] :is(.p, .cell) { fill: var(--obj-hi); fill-opacity: 1; stroke: var(--obj-hi); }
+.bp-plan [data-look="heat"] .p { fill: color-mix(in srgb, var(--hot-on-dark) var(--heat), var(--obj-4)); stroke: none; } .bp-plan [data-look="heat"] :is(.fin, .met) { stroke: var(--shade); fill: var(--shade); fill-opacity: .22; stroke-opacity: .22; }
 .bp-plan .on .p { stroke: var(--obj-hi); stroke-width: 1.4; } .bp-plan .on :is(.cell) { stroke: var(--obj-hi); stroke-width: .8; }
 .bp-plan text { fill: var(--obj-ink-2); font: 500 6px/1 var(--font); }
 .bp-plan .ld { pointer-events: none; } .bp-plan .ld path { fill: none; stroke: var(--data-quiet); vector-effect: non-scaling-stroke; } .bp-plan .ld circle { fill: var(--data-quiet); }
@@ -34,7 +35,7 @@
 .bp-names { position: absolute; inset: 0; pointer-events: none; } .bp-cs[data-off] { display: none; }
 .bp-c { position: absolute; display: grid; gap: 1px; width: min(226px, 50% - var(--pw) / 2 - var(--mm) * var(--gut) + 4px); min-height: 40px; margin: -14px 0 0; padding: 4px 8px; border: 0; border-radius: var(--r-btn); background: none; color: var(--text); font: 400 12px/16px var(--font); text-align: left; pointer-events: auto; cursor: pointer; transition: transform 120ms var(--ease-out); }
 .bp-c:active { transform: scale(.98); }
-.bp-c.is-left { right: calc(50% + var(--pw) / 2 + var(--mm) * var(--gut) - 4px); text-align: right; } .bp-c.is-right { left: calc(50% + var(--pw) / 2 + var(--mm) * var(--gut) - 4px); }
+.bp-c[data-side="left"] { right: calc(50% + var(--pw) / 2 + var(--mm) * var(--gut) - 4px); text-align: right; } .bp-c[data-side="right"] { left: calc(50% + var(--pw) / 2 + var(--mm) * var(--gut) - 4px); }
 .bp-c b, .bp-c span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bp-c b { font: 600 14px/20px var(--font); font-variant-numeric: tabular-nums; } .bp-c span { color: var(--text-3); }
 .bp-c.is-look span { color: var(--look-text); font-weight: 500; } .bp-c.is-look svg { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
@@ -61,16 +62,16 @@
 .bl-chip b { color: var(--text); font: 600 15px/20px var(--font); } .bl-chip em { margin-top: auto; color: var(--text); font: 600 semi-condensed 26px/28px var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .bl-rows { display: grid; min-width: 0; }
 .bl-row { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(0, 380px); align-items: center; min-width: 0; min-height: 42px; padding: 0; border: 0; background: none; color: var(--text); font: 400 13px/18px var(--font); text-align: left; cursor: pointer; }
-.bl-row.is-card { min-height: 62px; }
+.bl-row[data-kind="card"] { min-height: 62px; }
 .bl-dev { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; margin-left: 6px; padding: 3px 10px; border-radius: var(--r-btn); }
 .bl-dev b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; } .bl-dev b small { color: var(--text-3); font-size: 13px; font-weight: 400; }
 .bl-dev i { grid-column: 1 / -1; overflow: hidden; color: var(--text-3); font-size: 12px; font-style: normal; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .bl-dev i.is-look { color: var(--look-text); font-weight: 500; } .bl-dev i svg, .bl-look svg { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
 .bl-dev u { min-width: 74px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; text-decoration: none; }
-.bl-row.is-free b { color: var(--text-3); font-weight: 500; }
+.bl-row[data-kind="free"] b { color: var(--text-3); font-weight: 500; }
 .bl-wire { position: relative; display: flex; align-items: center; min-width: 0; } .bl-wire > .bl-pipe, .bl-channels { flex: 1; min-width: 0; }
 .bl-channels { display: grid; gap: 5px; }
-.bl-row.is-free .bl-wire { height: 0; border-top: 1.5px dashed var(--line-strong); }
+.bl-row[data-kind="free"] .bl-wire { height: 0; border-top: 1.5px dashed var(--line-strong); }
 /* The lines are the pipe's own color, cut apart by stripes of the ground, so its marks are cut the same. */
 .bl-pipe { position: relative; display: block; height: var(--across); background: var(--line-strong); overflow: hidden; }
 .bl-pipe > i { position: absolute; inset: 0 0 0 -26px; background: repeating-linear-gradient(90deg, var(--hi) 0 14px, transparent 14px 26px); transition: opacity 500ms linear; will-change: transform; }
@@ -104,7 +105,7 @@
 /* ---------- Narrower ---------- */
 @container page (max-width: 900px) {
   .bp-in { --ph: 444px; }
-  .bp.is-add .bp-plan { left: 0; }
+  .bp[data-view="add"] .bp-plan { left: 0; }
   .bl-side, .bl-trunk { grid-template-columns: 148px minmax(0, 1fr); } .bl-row { grid-template-columns: minmax(60px, 1fr) minmax(0, 330px); }
   .bp-plan text { font-size: 7px; }
 }

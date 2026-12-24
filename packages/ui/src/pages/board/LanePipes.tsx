@@ -2,10 +2,10 @@
 // along them at the pace of what goes over them now. A part that could do more than its slot has lines that spread at its
 // end. A link nobody counts stays still and has no figure.
 import { memo, useEffect, useRef, type CSSProperties } from "react";
-import { flowText, laneFlow, sumFlows, type Flow, type LaneRow, type LaneSide } from "@rig/core";
+import { flowText, laneFlow, sumFlows, type Flow, type LaneRow, type LaneSide, type PC } from "@rig/core";
 import { LookMark, ShimmerLine } from "../../components/sheet/parts";
 import { useLoops, type Loop, type Loops } from "../../motion";
-import { useApp, useTemp } from "../../state";
+import { useAppSelector, useTemp } from "../../state";
 import type { BoardNow } from "./useBoardNow";
 
 /** The marks' own spacing, so a loop has no seam. */
@@ -40,7 +40,7 @@ const Mouth = memo(function Mouth({ lanes }: { lanes: number }) {
 const Row = memo(function Row({ row: r, name, says, share, toCpu, loops, onOpen }: { row: LaneRow; name: string; /** Its traffic in words, or null where nothing counts it. */ says: string | null; share: number; toCpu: boolean; loops: Loops; onOpen: (key: string) => void }) {
   const p = pitch(r.lanes);
   return (
-    <button type="button" className={`bl-row is-${r.kind}${r.look ? " is-look" : ""}`} aria-haspopup="dialog" data-lane={r.key} onClick={() => onOpen(r.key)}>
+    <button type="button" className="bl-row" data-kind={r.kind} aria-haspopup="dialog" data-lane={r.key} onClick={() => onOpen(r.key)}>
       <span className="bl-wire" aria-hidden="true">
         {r.of && <span className="bl-spare" style={{ height: r.of * p - (p - 2), "--pitch": `${p}px` } as CSSProperties} />}
         {r.kind === "memory" ? <span className="bl-channels">{Array.from({ length: r.lanes }, (_, i) => <Pipe key={i} loops={loops} lanes={3} share={0} toCpu={false} />)}</span>
@@ -58,7 +58,8 @@ const Row = memo(function Row({ row: r, name, says, share, toCpu, loops, onOpen 
 
 export function LanePipes({ now, open, onOpen }: { now: BoardNow; /** It's the view on show: a closed one stands still. */ open: boolean; onOpen: (key: string) => void }) {
   const box = useRef<HTMLDivElement>(null), loops = useLoops(box);
-  const { pc } = useApp();
+  // A closed view keeps the reading it closed on, so live values cost nothing there.
+  const kept = useRef<PC | null>(null), pc = kept.current = useAppSelector((c) => (open ? c.pc : kept.current ?? c.pc), Object.is);
   // Which way a link's marks run stays until the other way is clearly the busier, so a copy doesn't make them flicker.
   const way = useRef(new Map<string, boolean>());
   const live = open && pc.online !== false && !pc.pausedSince;
@@ -76,14 +77,14 @@ export function LanePipes({ now, open, onOpen }: { now: BoardNow; /** It's the v
   const room = lanes.link?.room, full = room ? shareOf(all, room) : Math.max(0, ...chipset.map((r) => shareOf(flows.get(r.key), r.room)));
   return (
     <div ref={box} className={`bl${live || !open ? "" : " is-still"}`}>
-      <div className="bl-side"><Chip kind="cpu" now={now} onOpen={onOpen} /><div className="bl-rows">{cpu.map(draw)}</div></div>
+      <div className="bl-side"><Chip kind="cpu" now={now} pc={pc} onOpen={onOpen} /><div className="bl-rows">{cpu.map(draw)}</div></div>
       {chipset.length > 0 && (
         <>
           <div className="bl-trunk">
             <span aria-hidden="true"><Pipe loops={loops} down solid={!lanes.link} lanes={Number(/x(\d+)/.exec(lanes.link?.text ?? "")?.[1] ?? 1)} share={live ? round(full) : 0} toCpu={toCpu("trunk", all)} /></span>
             <p>{all && <b>{flowText(all)}{room && all.toCpu + all.toPart >= 0.5e6 ? `, ${Math.max(1, Math.round(full * 100))}% full` : ""}</b>}<span>{lanes.link ? `${lanes.link.text}, ${room!.toFixed(1)} GB/s for everything below` : "Everything below shares it"}</span></p>
           </div>
-          <div className="bl-side"><Chip kind="chipset" now={now} onOpen={onOpen} /><div className="bl-rows">{chipset.map(draw)}</div></div>
+          <div className="bl-side"><Chip kind="chipset" now={now} pc={pc} onOpen={onOpen} /><div className="bl-rows">{chipset.map(draw)}</div></div>
         </>
       )}
       {unknown.length > 0 && <div className="bl-side is-unknown"><p>Rig can't place these</p><div className="bl-rows">{unknown.map(draw)}</div></div>}
@@ -91,14 +92,13 @@ export function LanePipes({ now, open, onOpen }: { now: BoardNow; /** It's the v
   );
 }
 
-function Chip({ kind, now, onOpen }: { kind: "cpu" | "chipset"; now: BoardNow; onOpen: (key: string) => void }) {
-  const { name, lines, temp } = useChip(kind, now);
+function Chip({ kind, now, pc, onOpen }: { kind: "cpu" | "chipset"; now: BoardNow; pc: PC; onOpen: (key: string) => void }) {
+  const { name, lines, temp } = useChip(kind, now, pc);
   return <button type="button" className="bl-chip" aria-haspopup="dialog" onClick={() => onOpen(kind)}><b>{name}</b>{lines.map((l) => <span key={l}>{l}</span>)}{temp && <em>{temp}</em>}</button>;
 }
 
 /** The processor or the chipset in the drawing: its model and its heat now. */
-export function useChip(kind: "cpu" | "chipset", now: BoardNow): { name: string; lines: string[]; temp?: string } {
-  const { pc } = useApp();
+export function useChip(kind: "cpu" | "chipset", now: BoardNow, pc: PC): { name: string; lines: string[]; temp?: string } {
   const temp = useTemp(), { facts } = now, cpu = pc.parts?.cpu;
   if (kind === "cpu") return { name: "Processor", lines: [now.cpu, facts.socket && `${facts.socket} socket`].filter((l): l is string => !!l), ...(cpu?.temp !== undefined ? { temp: temp(cpu.temp) } : {}) };
   const own = pc.readings?.find((r) => (r.part === "motherboard" || r.part === "board") && r.type === "temperature" && /^(PCH|Chipset|Southbridge)/i.test(r.name))?.value;
