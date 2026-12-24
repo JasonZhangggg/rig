@@ -4,7 +4,7 @@ permissions: { contents: read }
 jobs:
   crowd:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { ref: [claude/screens-suite-turns], round: [1, 2] } }
+    strategy: { fail-fast: false, matrix: { ref: [claude/screens-suite-turns], round: [3] } }
     name: crowd ${{ matrix.ref }} ${{ matrix.round }}
     steps:
       - uses: actions/checkout@v4
