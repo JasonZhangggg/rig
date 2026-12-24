@@ -258,7 +258,7 @@ public static class BoardFacts
         var amd = all.FirstOrDefault(d => d.Vendor == "1022" && (d.Id.StartsWith("43", StringComparison.Ordinal) || d.Id is "57AD" or "57A3"));
         var chip = lpc?.Vendor == "1022" ? amd ?? lpc : lpc;
         s.Put("motherboard.chipsetId", chip == null ? null : $"{chip.Pair} rev {chip.Revision}", No.Unsupported);
-        s.Put("motherboard.chipset", chip == null || Generic(chip.Name) ? null : chip.Name, No.Unsupported).Why("motherboard.chipset", No.Unsupported, chip == null ? "Windows shows no chipset here" : $"One Rig doesn't know yet ({chip.Pair})");
+        s.Put("motherboard.chipset", chip == null || Generic(chip.Name) ? null : chip.Name, No.Unsupported).Why("motherboard.chipset", No.Unsupported, chip == null ? "Windows shows no chipset here" : chip.Id == "790E" ? "None that Windows shows: the processor does its work, as in most laptops" : $"One Rig doesn't know yet ({chip.Pair})");
         var host = all.FirstOrDefault(d => d is { Bus: 0, Slot: 0, Function: 0 } && d.Is(6, 0)) ?? all.FirstOrDefault(d => d.Is(6, 0));
         s.Put("motherboard.hostBridgeId", host == null ? null : $"{host.Pair} rev {host.Revision}", No.Unsupported);
         s.Put("motherboard.hostBridge", host == null || Generic(host.Name) ? null : host.Name, No.Unsupported).Why("motherboard.hostBridge", No.Unsupported, host == null ? "Windows shows none" : $"One Rig doesn't know yet ({host.Pair})");

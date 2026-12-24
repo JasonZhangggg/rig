@@ -6,6 +6,8 @@ import cardsJson from "./data/gpuCards.json";
 import chipsJson from "./data/gpuChips.json";
 import cpusJson from "./data/cpus.json";
 import jedecJson from "./data/jedec.json";
+import boardChipsJson from "./data/boardChips.json";
+import steppingsJson from "./data/cpuSteppings.json";
 import { cpuKey, gpuKey } from "./partNames";
 
 export type PartMaker = "nvidia" | "amd" | "intel";
@@ -98,7 +100,7 @@ const MAKERS = jedecJson.makers as Record<string, string>;
 
 /** Where the figures come from, for the credits the licences ask for. */
 export const partSources = (): PartSource[] => {
-  const all = [chipsJson.source, cardsJson.source, cpusJson.source, jedecJson.source].flat();
+  const all = [chipsJson.source, cardsJson.source, cpusJson.source, jedecJson.source, boardChipsJson.source, steppingsJson.source].flat();
   return [...new Map(all.map((s) => [s.url, s])).values()];
 };
 
