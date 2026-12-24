@@ -55,6 +55,11 @@ export interface Lane {
   now?: string; can?: string; slotCan?: string; rate?: number;
   /** The drive's id in the sheet, or "gpu". */
   unit?: string;
+  /** What kind of device it is, as Windows' own classes have it: "Ethernet". */
+  kind?: string;
+  /** Its lanes to draw: the link it runs on, what the slot can do, and what the part itself can. */
+  link?: PcieLink; slotLink?: PcieLink; canLink?: PcieLink;
+  address?: string;
 }
 export interface LaneGroup { side: LaneSide; title: string; note?: string; lanes: Lane[] }
 
@@ -114,6 +119,7 @@ export function laneMap({ units, drives = [], board }: LaneInput): LaneGroup[] |
       ...(shown ? { text: linkText(shown) } : {}),
       ...(slow && best ? { slow, small: `can do ${linkText(best)}` } : rests && now?.gen ? { small: `${genText(now.gen)} at rest` } : slotCan ? { small: `slot ${linkText(slotCan)}` } : can ? { small: `can do ${linkText(can)}` } : {}),
       ...(top && at ? { share: Math.min(1, at / top) } : {}),
+      ...(kind ? { kind } : {}), ...(address ? { address } : {}), ...(shown ? { link: shown } : {}), ...(slotCan ? { slotLink: slotCan } : {}), ...(can ? { canLink: can } : {}),
       ...(now ? { now: linkText(now), ...(linkRate(now) ? { rate: linkRate(now) } : {}) } : {}), ...(can ? { can: linkText(can) } : {}), ...(slotCan ? { slotCan: linkText(slotCan) } : {}),
     });
   };
@@ -124,7 +130,7 @@ export function laneMap({ units, drives = [], board }: LaneInput): LaneGroup[] |
     return lanes ? { lanes, ...(g ? { gen: g } : {}) } : undefined;
   };
   const free = (key: string, slot: string, side: LaneSide, can?: PcieLink) =>
-    groups[side !== "unknown" ? side : spec(slot)?.from ?? "unknown"].push({ key, slot, used: false, ...(can ? { text: linkText(can), small: "when filled", slotCan: linkText(can) } : {}) });
+    groups[side !== "unknown" ? side : spec(slot)?.from ?? "unknown"].push({ key, slot, used: false, ...(can ? { text: linkText(can), small: "when filled", slotCan: linkText(can), slotLink: can } : {}) });
 
   // Some boards say a slot is in use but give the wrong place for it. A graphics card with no slot of its own is in the first long one.
   const lost = direct.find((r) => r("Kind") === "Graphics");

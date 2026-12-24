@@ -133,6 +133,7 @@ export * from "./boardChecks";
 export * from "./biosCard";
 export * from "./slotSpec";
 export * from "./boardPlan";
+export * from "./boardAdd";
 export * from "./rearPanel";
 export * from "./biosSpot";
 export * from "./cardLive";

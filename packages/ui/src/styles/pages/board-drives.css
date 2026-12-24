@@ -1,42 +1,8 @@
-/* The motherboard's Specs page and Storage's drives: the pieces only they have. The cards are part-sheet.css's. */
+/* Storage's drives: the pieces only they have. The cards are part-sheet.css's. */
 
-/* ---------- The map of the board's lanes (pages/board/LaneMap.tsx) ---------- */
-.lm-h { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 0 4px; font-size: 13px; font-weight: 600; line-height: 20px; }
-.lm > section:first-child .lm-h { padding-top: 4px; }
-.lm-h span { color: var(--text-3); font-weight: 400; font-variant-numeric: tabular-nums; text-align: right; }
-.lm-lanes { margin: 0; padding: 0; border-left: 1px solid var(--line-strong); list-style: none; }
-.lm-lane { display: grid; grid-template-columns: 74px minmax(0, 1fr) 132px 118px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0 4px 16px; font-size: 13px; line-height: 18px; }
-.lm-lane + .lm-lane { box-shadow: 0 -1px 0 var(--hair); }
-.lm-lane.is-free { min-height: 36px; }
-.lm-lane:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-sm); }
-.lm-slot { color: var(--text-3); font-size: 12px; font-weight: 500; letter-spacing: .02em; overflow-wrap: anywhere; }
-.lm-what { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
-.lm-lane small { color: var(--text-3); font-size: 12px; font-weight: 400; }
-.lm-lane.is-free .lm-what { color: var(--text-3); font-weight: 400; }
-.lm-bar { display: block; height: 6px; border-radius: 3px; background: var(--s-track); overflow: hidden; }
-.lm-bar i { display: block; height: 100%; border-radius: 3px; background: var(--data-quiet); }
-.lm-lane.is-free .lm-bar { visibility: hidden; }
-.lm-link { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-.lm-link small { display: block; line-height: 14px; }
-.lm-lane.is-free .lm-link { color: var(--text-2); font-weight: 400; }
-.lm-lane.is-free .lm-link small { display: inline; margin-left: 6px; }
-.lm-lane.is-look .lm-link { color: var(--look-text); }
-.lm-lane.is-look .lm-bar i { background: var(--look); }
-@container page (max-width: 560px) {
-  .lm-lane { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 10px; padding-left: 10px; }
-  .lm-bar { display: none; }
-  .lm-h { flex-wrap: wrap; gap: 0 12px; }
-  .lm-h span { text-align: left; }
-}
-
-/* Narrower, what the board is comes right after its map, before its sensors. */
-@container page (max-width: 789px) { .bs > .s8 { display: contents; } .bs > .s8 > * { grid-column: 1 / -1; } .bs > .s4 { order: 1; } .bs .dv-pairs { order: 2; } }
 @container page (max-width: 789px) { .ps-grid > .s4.ps-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 @container page (max-width: 560px) { .ps-grid > .s4.ps-stack { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) { .ps-grid > .s4.ps-stack { grid-template-columns: minmax(0, 1fr); } }
-/* The BIOS card is the tall one: the fans go under the board's, beside it. */
-@media (min-width: 761px) { @container page (min-width: 561px) and (max-width: 789px) { .bs > .s4 > :nth-child(2) { grid-row: 1 / span 2; grid-column: 2; } } }
-
 /* ---------- A drive's counters (pages/drives/HealthRecord.tsx) ---------- */
 .hr, .hr :is(thead, tbody) { display: block; }
 .hr { font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
@@ -67,10 +33,3 @@
   .hr:not(.is-sata) thead .hr-says { display: none; }
   .hr.is-sata tr { grid-template-columns: minmax(0, 1fr) auto repeat(3, 30px); gap: 0 8px; }
 }
-
-/* Two cards side by side under the board's drawing. */
-.dv-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.dv-pairs > :empty { display: none; } .dv-pairs:has(> :empty) { grid-template-columns: minmax(0, 1fr); }
-.dv-pairs .ps-doors { grid-template-columns: minmax(0, 1fr); }
-@container page (max-width: 560px) { .dv-pairs { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 760px) { .dv-pairs { grid-template-columns: minmax(0, 1fr); } }
