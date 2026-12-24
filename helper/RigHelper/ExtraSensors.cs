@@ -33,7 +33,7 @@ public sealed class ExtraSensors : IDisposable
             for (int i = 0; i < seen.Count; i++) seen[i] = seen[i] with { Value = null, Text = null };
             foreach (var x in now)
             {
-                double? v = x.Value is double d && double.IsFinite(d) ? Math.Round(d, Sensors.Digits(x.Type)) : null;
+                double? v = x.Value is double d && double.IsFinite(d) ? Math.Round(d, Sensors.Digits(x.Type), MidpointRounding.AwayFromZero) : null;
                 if (at.TryGetValue((x.Type, x.Name), out int i)) seen[i] = seen[i] with { Value = v, Text = x.Text };
                 else if (v != null)
                 {
@@ -100,6 +100,10 @@ public sealed class ExtraSensors : IDisposable
         var asleep = new List<SensorDto>();
         unit.Add(asleep, []);
         if (!asleep.Select(s => s.Id).SequenceEqual(list.Select(s => s.Id)) || asleep.Any(s => s.Value != null || s.Text != null)) yield return "a resting chip's extra sensors changed or kept a value";
+        // An RTX 3070's memory at rest, 405 over 4, which GPU-Z shows as 101.3.
+        var clock = new List<SensorDto>();
+        new Unit("/gpu-nvidia/0", "gpu", "x").Add(clock, [new("clock", "GPU Memory Clock", 101.25)]);
+        if (clock[0].Value != 101.3) yield return $"a clock of 101.25 MHz was rounded to {clock[0].Value}";
         foreach (var p in StandIn.Checks()) yield return p;
         foreach (var p in IntelLimits.SelfChecks()) yield return p;
         foreach (var p in PageFile.SelfChecks()) yield return p;
