@@ -68,13 +68,6 @@ describe("A live number in a sentence", () => {
   });
 });
 
-describe("A part's head", () => {
-  it("starts its words at the top, so All parts and the name don't jump between parts with and without a picture", () => {
-    // Bottom-aligned, the words of a part with a picture sat 9 to 13 px lower than those of a part without one.
-    expect(ruled("pages/pc.css", ".part-head", "align-items")).toBe("start");
-  });
-});
-
 describe("A part's address this PC doesn't have", () => {
   it("opens the parts list in its place, with the whole PC in 3D, and Back doesn't return to it", async () => {
     // A desktop has no battery: a link from a laptop's battery page lands here.
@@ -132,8 +125,8 @@ describe("Memory's page", () => {
     expect(cards.getByText("Total")).toBeTruthy();
     expect(cards.queryByText("In use")).toBeNull();
     expect(cards.queryByText("Slots used")).toBeNull();
-    // The sentence still carries what's in use, and the line under the name the slots.
-    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^[\d.]+ GB of 32 GB in use/);
+    // What's in use is the page's first figure, and the line under the name says the slots.
+    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^In use[\d.]+GBof 32 GB/);
     expect(screen.getByText("2 of 4 slots filled")).toBeTruthy();
   });
 });
@@ -148,13 +141,13 @@ describe("The battery's page", () => {
   }
   const fill = (bar: Element) => 100 + parseFloat(/translateX\((-?[\d.]+)%\)/.exec(bar.querySelector<HTMLElement>(".mem-bar-track > i")!.style.transform)![1]);
 
-  it("draws the charge as a bar under its sentence, with what's left beside it", async () => {
+  it("draws the charge as a bar under its figures, with what's left beside it", async () => {
     await openBattery("demo-pebble");
-    const level = Number(/^(\d+)% charged/.exec(document.querySelector(".part-lede .lede")!.textContent!)![1]);
-    const bar = document.querySelector(".part-lede .batt-bar")!;
+    const level = Number(/^Charge left(\d+)%/.exec(document.querySelector(".lv-figs")!.textContent!)![1]);
+    const bar = document.querySelector(".lv-figs .batt-bar")!;
     expect(fill(bar)).toBe(level);
     expect(bar.querySelector(".mem-bar-said")!.textContent).toMatch(/^\d+ Wh left$/);
-    // The sentence says the charge, so the bar isn't read out again.
+    // The figure says the charge, so the bar isn't read out again.
     expect(bar.getAttribute("aria-hidden")).toBe("true");
     // It charges to full, so no tick marks where charging stops.
     expect(bar.querySelector(".batt-stop")).toBeNull();
@@ -162,7 +155,7 @@ describe("The battery's page", () => {
 
   it("marks where charging stops when it stops short of full", async () => {
     await openBattery("demo-comet");
-    const stop = document.querySelector<HTMLElement>(".part-lede .batt-bar .batt-stop")!;
+    const stop = document.querySelector<HTMLElement>(".lv-figs .batt-bar .batt-stop")!;
     expect(stop.style.left).toBe("80%");
   });
 
@@ -194,27 +187,20 @@ describe("The battery's page", () => {
   });
 });
 
-describe("The heat line under a part's sentence", () => {
-  async function openCpu() {
-    location.hash = "pc";
+describe("The row of tabs", () => {
+  it("has Find, Copy all and Save picture at its right end, and nothing between the name's line and the tabs", async () => {
+    location.hash = "pc/cpu";
     render(<RigApp client={new DemoClient()} />);
-    fireEvent.click(await screen.findByRole("button", { name: /^Processor/ }, { timeout: 10000 }));
-    await screen.findByRole("heading", { level: 1, name: /Ryzen/ });
-  }
-
-  it("names each of its marks under it, not only its two ends", async () => {
-    await openCpu();
-    const names = [...document.querySelectorAll(".part-hl-ends > span")].map((n) => n.textContent);
-    expect(names).toEqual(expect.arrayContaining(["week's hottest", "in games", "at rest", "89°C limit"]));
-  });
-
-  it("stays as it is on Sensors, so the tabs stay under the pointer", async () => {
-    await openCpu();
-    const line = document.querySelector(".part-lede .part-hl")!, was = line.className;
+    await screen.findByRole("heading", { level: 1, name: /Ryzen/ }, { timeout: 10000 });
+    const row = screen.getByRole("tablist").closest<HTMLElement>(".part-row")!;
+    expect(row.previousElementSibling!.classList.contains("part-head")).toBe(true);
+    expect(await within(row).findByRole("combobox", { name: /^Find any of \d+ values$/ })).toBeTruthy();
+    for (const name of ["Copy all", "Save picture"]) expect(within(row).getByRole("button", { name })).toBeTruthy();
+    // The heat of the week is on Sensors, over the readings.
     fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
-    expect(document.querySelector(".part-lede .part-hl")).toBe(line);
-    expect(line.className).toBe(was);
-    expect(line.querySelector(".hl")!.getAttribute("tabindex")).toBe("0");
+    const heat = await screen.findByRole("region", { name: "Temperature" }), table = screen.getByRole("region", { name: "Sensors" });
+    expect(heat.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(row).getByRole("searchbox", { name: "Find a sensor" })).toBeTruthy();
   });
 });
 

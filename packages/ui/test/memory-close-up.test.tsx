@@ -62,7 +62,10 @@ describe("The memory page", { timeout: 20000 }, () => {
     const shut = jasonRam.map((u) => ({ ...u, facts: Object.fromEntries(Object.entries(u.facts).map(([k, v]) => [k, /ram\.(profile|profiles|jedec|jedecMax|fast|timings|cas|chipMaker|made)$/.test(k) ? no : v])) }));
     await openPart(RigApp, "ram", new WithUnits(shut));
     expect(screen.getByText("By its part number this kit is made for 3000 MT/s, CL15.")).toBeTruthy();
-    expect(within(card("Timings")).getByRole("button", { name: /^\d more need the sensor driver/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Not reported \(\d+\)$/ }));
+    const why = await screen.findByRole("dialog", { name: "Not reported" });
+    // The reason once, over all it's true of.
+    expect(within(why).getByText(/sensor driver/).nextElementSibling!.textContent).toMatch(/Profile/);
   });
 
   it("has a page for memory that's soldered on, with no slots", async () => {

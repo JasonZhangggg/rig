@@ -23,9 +23,8 @@ describe("The battery on a laptop", { timeout: 25000 }, () => {
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Battery/ }, { timeout: 10000 }));
     expect(await screen.findByRole("tab", { name: "Battery life", selected: true })).toBeTruthy();
-    // The charge, what it's doing and the time left in one sentence, with no block of facts beside it.
-    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^58% charged\. Drawing [\d.]+ W\. About (\d+ h )?\d+ min left at the last hour's rate\.$/);
-    expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
+    // The charge, the time left and what it draws, each a figure with its name.
+    expect(document.querySelector(".lv-figs dl")!.textContent).toMatch(/^Charge left58%Time left(\d+ h )?\d+ minDrawing[\d.]+W$/);
     expect(screen.getByText(/^Went from 100% to 58% in 2 h [12]0 min\. The fastest drop was .+, while (Teams and Chrome|Chrome and Teams) were busy\./)).toBeTruthy();
     expect(within(savers()).getAllByRole("listitem").map((li) => li.querySelector(".row-title")!.textContent)).toEqual([
       "Turn off processor boost on battery", "Turn the screen off after 5 minutes on battery", "Sleep after 15 minutes on battery", "Stop charging at 80%",
@@ -187,8 +186,9 @@ describe("The battery's page", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Battery/ }, { timeout: 10000 }));
     const panel = await screen.findByRole("tabpanel");
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
-    expect(document.querySelector(".part-page canvas, .part-page .part-thumb")).toBeNull();
-    const charge = screen.getByText("58%");
-    expect(charge.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector(".part-page canvas")).toBeNull();
+    const charge = document.querySelector(".lv-figs b")!;
+    expect(charge.textContent).toBe("58%");
+    expect(panel.firstElementChild!.contains(charge)).toBe(true);
   }, 25000);
 });

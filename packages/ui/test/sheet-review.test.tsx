@@ -98,7 +98,7 @@ describe("words", () => {
     expect(card("In Windows").textContent).not.toContain("Hyper-Threading");
   });
   it("gives each reason once, with all it's true of, and whose it is when only some lack it", () => {
-    const stick = (id: string, facts: UnitFacts["facts"]) => unitSheet({ part: "ram", id, name: id, facts });
+    const stick = (id: string, facts: UnitFacts["facts"]) => unitSheet({ part: "ram", id, name: id, kind: "stick", facts });
     const why = { why: "unsupported", say: "This stick doesn't say" } as const;
     const found = missingIn([stick("A1", { "ram.part": why, "ram.serial": why }), stick("B1", { "ram.part": "X", "ram.serial": why })]).find((m) => m.say === why.say)!;
     expect(found.names).toEqual(["Part number, A1", "Serial number"]);
