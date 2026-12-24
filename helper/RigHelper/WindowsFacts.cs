@@ -63,9 +63,9 @@ public static class WindowsFacts
         }
 
         var id = Try(CpuId.Here);
-        bool vm = id is { UnderHypervisor: true, HypervisorRoot: false };
-        s.Put("windows.hypervisor", vm ? $"This Windows is itself a guest of one ({id!.Hypervisor})" : id?.HypervisorRoot == true ? "Running" : "Not running");
-        s.Put("windows.vm", vm ? $"Yes, on {id!.Hypervisor}" : "No");
+        bool vm = CpuFacts.Vm(id);
+        s.Put("windows.hypervisor", id?.HypervisorRoot == true ? "Running" : vm ? $"This Windows is itself a guest of one ({CpuFacts.VmText(id)})" : "Not running");
+        s.Put("windows.vm", vm ? $"Yes ({CpuFacts.VmText(id)})" : "No");
 
         // The board only hands Windows this table when the setting is on: DMAR for Intel, IVRS for AMD. DMAR's flags byte at 25h, bit 2: it asks for DMA protection.
         byte[]? dmar = Try(() => SmBios.Firmware("ACPI", "DMAR")), ivrs = Try(() => SmBios.Firmware("ACPI", "IVRS"));
@@ -96,7 +96,7 @@ public static class WindowsFacts
         foreach (var (dir, label) in new[] { ("Microsoft.WindowsDesktop.App", ".NET Desktop"), ("Microsoft.NETCore.App", ".NET"), ("Microsoft.AspNetCore.App", "ASP.NET Core") })
         {
             string at = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "shared", dir);
-            net.AddRange(Try(() => Directory.Exists(at) ? Directory.GetDirectories(at).Select(Path.GetFileName).Where(v => char.IsAsciiDigit(v![0])).Order(StringComparer.Ordinal).Select(v => $"{label} {v}").ToList() : null) ?? []);
+            net.AddRange(Try(() => Directory.Exists(at) ? Directory.GetDirectories(at).Select(Path.GetFileName).Where(v => char.IsAsciiDigit(v![0])).OrderBy(v => Version.TryParse(v!.Split('-')[0], out var n) ? n : new Version()).Select(v => $"{label} {v}").ToList() : null) ?? []);
         }
         s.Put("windows.dotnet", net.Count > 0 ? net : null, No.Unsupported).Why("windows.dotnet", No.Unsupported, "None installed");
     }

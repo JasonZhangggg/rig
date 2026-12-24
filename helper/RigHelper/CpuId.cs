@@ -259,6 +259,8 @@ public sealed class CpuId
                 uint entries = l2 ? half & 0xFFF : half & 0xFF, w = l2 ? half >> 12 : half >> 8;
                 // The second level's ways are coded: 6 is 8-way, 8 is 16-way, Fh is full (APM table E-4).
                 string? ways = l2 ? w switch { 2 => "2-way", 3 => "3-way", 4 => "4-way", 5 => "6-way", 6 => "8-way", 8 => "16-way", 9 => null, 0xA => "32-way", 0xB => "48-way", 0xC => "64-way", 0xD => "96-way", 0xE => "128-way", 0xF => "full", _ => null } : w == 0xFF ? "full" : $"{w}-way";
+                // From Zen 5 on the second level's sizes come in units of 32: 80000021h EAX bit 14 (L2TlbSizeX32).
+                if (l2 && !pages.StartsWith('1') && Bit(this[0x80000021].A, 14)) entries *= 32;
                 if (entries > 0 && w > 0) rows.Add([kind, pages, (int)entries, ways]);
             }
             Regs a = this[0x80000005], n = this[0x80000006], g = this[0x80000019];
@@ -319,6 +321,9 @@ public sealed class CpuId
         if (i.ThreadsPerCoreMade != 1 || i.CoreKind != null || i.Address != (39, 48) || i.UnderHypervisor) yield return "the processor's threads or addresses read wrong";
         if (i.Tlbs().Count != 7 || i.Tlbs().Any(r => r.Length != TlbCols.Length)) yield return $"the processor gave {i.Tlbs().Count} TLBs";
         if (i.Features().GroupBy(x => x.Name).Any(g => g.Count() > 1)) yield return "a processor feature is listed twice";
+        // A Zen 5's second level (GitHub's own test PC), whose sizes are in units of 32.
+        var zen5 = Recorded("0.0 d 68747541 444d4163 69746e65\n80000000.0 80000021 0 0 0\n80000005.0 ff60ff40 ff60ff40 0 0\n80000006.0 40802040 60804040 0 0\n80000021.0 4000 0 0 0");
+        if (string.Join("; ", zen5.Tlbs().Select(r => $"{r[0]} {r[1]} {r[2]} {r[3]}")) is var z && !z.Contains("Second level, data 4 KB 4096 8-way", StringComparison.Ordinal)) yield return $"a Zen 5's TLBs read {z}";
         // Zeros all the way: a processor, or a virtual machine, that says nothing.
         var none = new CpuId((_, _) => default);
         if (none.Caches().Count + none.Tlbs().Count + none.Instructions().Count != 0 || none.Address != null || none.X64Level() != null || none.Avx10 != 0) yield return "a processor that says nothing gave facts";

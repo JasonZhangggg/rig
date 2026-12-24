@@ -135,7 +135,13 @@ public static class CpuFacts
 
     public static string GroupsText(IReadOnlyList<int> cores) => cores.Count == 1 ? $"One, with {Plural(cores[0], "core", "cores")}" : cores.Distinct().Count() == 1 ? $"{cores.Count}, with {Plural(cores[0], "core", "cores")} each" : $"{cores.Count}, with {string.Join(" and ", cores)} cores";
 
-    static bool Vm(CpuId? id) => id is { UnderHypervisor: true, HypervisorRoot: false };
+    /// A virtual machine. One that runs a hypervisor of its own (memory integrity on, say) looks like a real PC to CPUID, so
+    /// the name it gives itself counts too.
+    public static bool Vm(CpuId? id) => id is { UnderHypervisor: true, HypervisorRoot: false } || VmName(Try(SmBios.Read)) != null;
+    static readonly Regex guest = new(@"virtual machine|vmware|virtualbox|\bkvm\b|qemu|\bxen\b|parallels|bochs|bhyve|google compute engine|amazon ec2", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    public static string? VmName(SmBios.Table? t) => t?.First(1) is { } s && $"{s.S(4)} {s.S(5)}".Trim() is { Length: > 0 } n && guest.IsMatch(n) ? n : null;
+    /// What it runs on, in words.
+    public static string VmText(CpuId? id) => VmName(Try(SmBios.Read)) ?? id?.Hypervisor ?? "";
 
     /// How the cores rank by their highest clock: AMD's own register where the driver is in, else what Windows noted at start (System log, Kernel-Processor-Power 55).
     static Dictionary<int, int> Ranks(CpuId? id, CpuTopology top)
@@ -203,7 +209,7 @@ public static class CpuFacts
     {
         // Type 4: the processor in its socket. Type 3 at 05h is a main processor, and bit 6 at 18h says the socket is filled.
         var p = bios?.Of(4).FirstOrDefault(x => x.B(5) == 3 && (x.B(0x18) & 0x40) != 0);
-        s.Put("cpu.socket", p?.S(0x2C) ?? (p?.B(0x19) is byte u ? Sockets.GetValueOrDefault(u) : null), No.Unsupported);
+        s.Put("cpu.socket", p?.S(0x32) ?? (p?.B(0x19) is byte u ? Sockets.GetValueOrDefault(u) : null), No.Unsupported);
         s.Put("cpu.partNumber", p?.S(0x22), No.Unsupported).Why("cpu.partNumber", No.Unsupported, "The board doesn't pass it on. It's printed on the processor");
         s.Put("cpu.serial", p?.S(0x20), No.Unsupported).Why("cpu.serial", No.Unsupported, "Processors keep it to themselves. It's printed on the chip");
         if (p?.W(0x12) is >= 50 and <= 500 and var clock) s.Put("cpu.busMhz", (double?)clock, No.Unsupported);
@@ -238,7 +244,7 @@ public static class CpuFacts
         {
             var share = l3.Select(c => top.Cores.Count(x => x.On.Overlaps(c.On))).ToList();
             int without = top.Cores.Count(x => !l3.Any(c => c.On.Overlaps(x.On)));
-            s.Put("cpu.l3Shared", share.Count == 1 ? without > 0 ? $"{Plural(share[0], "core", "cores")}; {without} have none" : share[0] == 1 ? "One core" : $"All {share[0]} cores" : share.Distinct().Count() == 1 ? $"{Plural(share[0], "core", "cores")} each" : string.Join(" and ", share) + " cores");
+            s.Put("cpu.l3Shared", share.Count == 1 ? without > 0 ? $"{Plural(share[0], "core", "cores")}; {without} have none" : share[0] switch { 1 => "One core", 2 => "Both cores", var n => $"All {n} cores" } : share.Distinct().Count() == 1 ? $"{Plural(share[0], "core", "cores")} each" : string.Join(" and ", share) + " cores");
         }
         if (l3.Count == 0) s.WhyAll(["cpu.l3Shared"], failed, all.Count > 0 ? "This processor has no L3" : null).Why("cpu.l3", failed, all.Count > 0 ? "This processor has none" : null);
         s.Put("cpu.l4", CacheText(all.Where(c => c.Level == 4)), No.Unsupported);
@@ -261,7 +267,7 @@ public static class CpuFacts
 
         string made = id.Intel ? "Intel VT-x" : id.Amd ? "AMD-V" : "";
         bool? on = Vm(id) ? null : id.HypervisorRoot || Try<bool?>(() => IsProcessorFeaturePresent(PF_VIRT_FIRMWARE_ENABLED)) == true;
-        s.Put("cpu.virtualization", Vm(id) ? $"This PC is itself a virtual machine ({id.Hypervisor})" : on == true ? $"On ({made})" : Has("VT-x") || Has("AMD-V (SVM)") ? $"Off in the BIOS ({made})" : "Not found: turned off, or this processor has none");
+        s.Put("cpu.virtualization", Vm(id) ? $"This PC is itself a virtual machine ({VmText(id)})" : on == true ? $"On ({made})" : Has("VT-x") || Has("AMD-V (SVM)") ? $"Off in the BIOS ({made})" : "Not found: turned off, or this processor has none");
         if (!Vm(id)) s.Put("cpu.speedShift", Has("Speed Shift (HWP)") ? "Yes, with Speed Shift" : Has("CPPC") ? "Yes, with CPPC" : "No, Windows picks them");
         // The bit goes away when the BIOS turns Turbo Boost off (SDM, leaf 06h). AMD's own switch is a register (Limits below).
         if (Vm(id)) s.WhyAll(["cpu.boostState", "cpu.speedShift"], No.Unsupported, "Up to the PC this virtual machine runs on");

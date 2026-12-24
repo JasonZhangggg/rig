@@ -50,10 +50,10 @@ public static class BoardFacts
         Said("motherboard.maker", board?.S(4)); Said("motherboard.model", board?.S(5)); Said("motherboard.version", board?.S(6)); Said("motherboard.serial", board?.S(7));
         Said("motherboard.system", $"{system?.S(4)} {system?.S(5)}".Trim()); Said("motherboard.sku", system?.S(0x19)); Said("motherboard.family", system?.S(0x1A)); Said("motherboard.systemSerial", system?.S(7));
         Said("motherboard.uuid", Uuid(system)); Said("motherboard.case", box?.B(5) is byte c ? CaseType(c & 0x7F) : null);
-        Said("motherboard.socket", cpu?.S(0x2C) ?? (cpu?.B(0x19) is byte u ? CpuFacts.Sockets.GetValueOrDefault(u) : null) ?? (cpu?.S(4) is { } where && Regex.IsMatch(where, @"^(s?AM\d|LGA|BGA|FP\d|sTR|SP\d)", RegexOptions.IgnoreCase) ? where : null));
+        Said("motherboard.socket", cpu?.S(0x32) ?? (cpu?.B(0x19) is byte u ? CpuFacts.Sockets.GetValueOrDefault(u) : null) ?? (cpu?.S(4) is { } where && Regex.IsMatch(where, @"^(s?AM\d|LGA|BGA|FP\d|sTR|SP\d)", RegexOptions.IgnoreCase) ? where : null));
 
         Said("motherboard.biosMaker", firmware?.S(4)); Said("motherboard.biosVersion", firmware?.S(5)); Said("motherboard.biosDate", IsoDate(firmware?.S(8)));
-        s.Put("motherboard.biosSize", BiosMb(firmware), No.Unsupported);
+        s.Put("motherboard.biosSize", BiosMb(firmware) is >= 0.5 and var mb ? mb : null, No.Unsupported).Why("motherboard.biosSize", No.Unsupported, Unsaid);
         Said("motherboard.biosSegment", firmware?.W(6) is > 0 and var seg ? $"{seg:X4}" : null);
         // Characteristics extension byte 2, bit 3: the UEFI Specification is supported.
         s.Put("motherboard.uefi", firmware?.B(0x13) is byte x ? (x & 8) != 0 : null, No.Unsupported);
@@ -63,7 +63,7 @@ public static class BoardFacts
         else s.Why("motherboard.memSlots", No.Unsupported, Unsaid);
         // In KB, or, when that is 80000000h, in bytes further on.
         double? max = array?.D(7) is uint kb ? kb == 0x80000000 ? array.Q(0x0F) / 1073741824.0 : kb / 1048576.0 : null;
-        s.Put("motherboard.memMax", max is >= 1 and <= 65536 ? max : null, No.Unsupported);
+        s.Put("motherboard.memMax", max is >= 1 and <= 65536 ? max : null, No.Unsupported).Why("motherboard.memMax", No.Unsupported, Unsaid);
         Said("motherboard.memEcc", array?.B(6) switch { 3 => "None", 4 => "Parity", 5 => "Fixes single errors (ECC)", 6 => "Fixes several errors at once (ECC)", 7 => "CRC", _ => null });
 
         var list = Slots(t, pci);
@@ -138,7 +138,7 @@ public static class BoardFacts
     {
         // 0Fh and 10h: the bus, and the device and function in one byte. All ones for none.
         var place = x.B(0x0F) is byte bus && x.B(0x10) is byte df && !(bus == 0xFF && df == 0xFF) ? (bus, slot: df >> 3, function: df & 7) : ((byte bus, int slot, int function)?)null;
-        var card = place is var (b, d, f) ? PciTree.InSlot(pci, b, d, f) : null;
+        var card = place is var (b, d, f) && x.W(0x0D) is 0 or null ? PciTree.InSlot(pci, b, d, f) : null;
         string? use = x.B(7) switch { 3 => "No", 4 => "Yes", 5 => "Can't be used", _ => null };
         return new object?[] { x.S(4) ?? "Slot", x.B(5) is byte k ? SlotKind(k) : null, SlotWidth(x.B(6)), card != null ? "Yes" : use, card?.Name, PciTree.Link(card?.Lanes, card?.Gen), PciTree.Link(card?.MaxLanes, card?.MaxGen), place is var (b2, d2, f2) ? $"{b2}:{d2}:{f2}" : null };
     }).ToList();
@@ -152,7 +152,7 @@ public static class BoardFacts
         var rows = t.Of(41).Select(x =>
         {
             // 09h and 0Ah: its place on PCI, like a slot's.
-            var on = x.B(9) is byte bus && x.B(0xA) is byte df && bus != 0xFF ? pci.FirstOrDefault(d => (d.Bus, d.Slot, d.Function) == (bus, df >> 3, df & 7)) : null;
+            var on = x.B(9) is byte bus && x.B(0xA) is byte df && bus != 0xFF ? pci.FirstOrDefault(d => (d.Segment, d.Bus, d.Slot, d.Function) == (0, bus, df >> 3, df & 7)) : null;
             return new object?[] { x.S(4), OnBoardKind((x.B(5) ?? 0) & 0x7F), (x.B(5) & 0x80) != 0, on?.Name };
         }).ToList();
         // The older list: pairs of a type and a text from 04h on.
@@ -259,7 +259,7 @@ public static class BoardFacts
         var chip = lpc?.Vendor == "1022" ? amd ?? lpc : lpc;
         s.Put("motherboard.chipsetId", chip == null ? null : $"{chip.Pair} rev {chip.Revision}", No.Unsupported);
         s.Put("motherboard.chipset", chip == null || Generic(chip.Name) ? null : chip.Name, No.Unsupported).Why("motherboard.chipset", No.Unsupported, chip == null ? "Windows shows no chipset here" : chip.Id == "790E" ? "None that Windows shows: the processor does its work, as in most laptops" : $"One Rig doesn't know yet ({chip.Pair})");
-        var host = all.FirstOrDefault(d => d is { Bus: 0, Slot: 0, Function: 0 } && d.Is(6, 0)) ?? all.FirstOrDefault(d => d.Is(6, 0));
+        var host = all.FirstOrDefault(d => d is { Segment: 0, Bus: 0, Slot: 0, Function: 0 } && d.Is(6, 0)) ?? all.FirstOrDefault(d => d.Is(6, 0));
         s.Put("motherboard.hostBridgeId", host == null ? null : $"{host.Pair} rev {host.Revision}", No.Unsupported);
         s.Put("motherboard.hostBridge", host == null || Generic(host.Name) ? null : host.Name, No.Unsupported).Why("motherboard.hostBridge", No.Unsupported, host == null ? "Windows shows none" : $"One Rig doesn't know yet ({host.Pair})");
 
@@ -337,7 +337,7 @@ public static class BoardFacts
         Names("motherboard.storage", pci.Where(d => d.Class == 1).Select(d => $"{d.Name}{(PciTree.ClassName(d.Class, d.Subclass) is { } k && !d.Name.Contains(k, StringComparison.OrdinalIgnoreCase) ? $" ({k})" : "")}"), "None on PCI Express");
         Names("motherboard.audio", Try(() => Codecs(DevNodes.Under("HDAUDIO").Concat(DevNodes.Under("INTELAUDIO")))) ?? [], "None Windows can see. Some boards have it on USB");
         Names("motherboard.serialPorts", Try(() => (new[] { "ACPI", "PCI", "USB", "ISAPNP", "FTDIBUS" }).SelectMany(DevNodes.Under).Select(DevNodes.Node).OfType<uint>().Where(n => DevNodes.Text(n, DevNodes.Class) == "Ports").Select(DevNodes.Name).OfType<string>().ToList()) ?? [], "None");
-        Names("motherboard.acpi", Try(() => DevNodes.Under("ACPI").Select(i => (id: i, node: DevNodes.Node(i))).Where(x => x.node != null).Select(x => $"{DevNodes.Name(x.node!.Value) ?? "Device"} ({x.id.Split('\\').ElementAtOrDefault(1)})").ToList()) ?? [], "Windows shows none here");
+        Names("motherboard.acpi", Try(() => DevNodes.Under("ACPI").Select(i => (id: i, node: DevNodes.Node(i))).Where(x => x.node != null && DevNodes.Text(x.node.Value, DevNodes.Class) != "Processor").Select(x => $"{DevNodes.Name(x.node!.Value) ?? "Device"} ({x.id.Split('\\').ElementAtOrDefault(1)})").ToList()) ?? [], "Windows shows none here");
     }
 
     /// The board's sound codecs from Windows' HD Audio ids, without the ones in graphics chips that feed HDMI.
@@ -361,18 +361,19 @@ public static class BoardFacts
             SmBios.Build(1, 1, Pad([1, 2, 3, 4, .. new Guid("00112233-4455-6677-8899-aabbccddeeff").ToByteArray(), 6, 5, 5], 0x17), "Micro-Star International Co., Ltd.", "MS-7B48", "1.0", "Default string", "To be filled by O.E.M."),
             SmBios.Build(2, 2, [1, 2, 3, 4], "Micro-Star International Co., Ltd.", "Z370-A PRO (MS-7B48)", "1.0", "INVENTED-0001"),
             SmBios.Build(3, 3, [1, 3], "Micro-Star International Co., Ltd."),
-            SmBios.Build(4, 4, Pad([1, 3, 0xC6, 2, .. new byte[8], 3, 0, .. W(100), .. W(8300), .. W(3000), 0x41, 0x32], 0x26), "U3E1", "Intel(R) Corporation", "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz"),
+            // Its cores enabled (8, then 2 at 2Ch in the newer layout) must not be taken for the number of a text.
+            SmBios.Build(4, 4, [.. Pad([1, 3, 0xC6, 2, .. new byte[8], 3, 0, .. W(100), .. W(8300), .. W(3000), 0x41, 0x32], 0x26), .. W(2), .. W(2), .. W(2)], "U3E1", "Intel(R) Corporation", "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz"),
             SmBios.Build(9, 9, [1, 0xB6, 13, 4, 4, .. W(0), 0x0C, 1, .. W(0), 0, 0x08], "PCI_E1"),
             SmBios.Build(9, 10, [1, 0xB2, 8, 3, 3, .. W(1), 0x0C, 1, .. W(0), 0xFF, 0xFF], "PCI_E2"),
             SmBios.Build(16, 16, [3, 3, 3, .. BitConverter.GetBytes(64 << 20), 0xFE, 0xFF, .. W(4)]),
             SmBios.Build(17, 17, [.. W(16), 0xFE, 0xFF, 64, 0, 64, 0, .. W(8192)]), SmBios.Build(17, 18, [.. W(16), 0xFE, 0xFF, 0, 0, 0, 0, .. W(0)]),
             SmBios.Build(41, 41, [1, 0x85, 1, .. W(0), 0, 0xFE], "Onboard - Ethernet"),
-            // Intel's own sample of the list: three entries, the last the ME's 11.8.
+            // Three entries, the last the ME's. Its build is invented.
             SmBios.Build(221, 42, [3, 1, 0, 11, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 3, 4, 11, 8, 93, 0x64, 0x11], "Reference Code - ME 11.0", "MEBx version", "ME Firmware Version", "Consumer SKU"),
             SmBios.Build(127, 99, []));
         var s = new FactSheet("motherboard", "board", "Sample");
         var t = SmBios.Parse(raw)!;
-        PciTree.Device Card(uint node, int bus, int slot, int fn, uint cls, uint sub, string name, uint parent) => new(node, "", "10DE", "2484", "", "", bus, slot, fn, name, cls, sub, 0, cls == 3 ? 2u : 8u, 16, 16, 1, cls == 3 ? 4 : 3, null, null, null, null, null, null, parent);
+        PciTree.Device Card(uint node, int bus, int slot, int fn, uint cls, uint sub, string name, uint parent) => new(node, "", "10DE", "2484", "", "", 0, bus, slot, fn, name, cls, sub, 0, cls == 3 ? 2u : 8u, 16, 16, 1, cls == 3 ? 4 : 3, null, null, null, null, null, null, parent);
         PciTree.Device[] pci = [Card(1, 0, 1, 0, 6, 4, "PCI Express Root Port", 9), Card(2, 1, 0, 0, 3, 0, "NVIDIA GeForce RTX 3070", 1), Card(3, 0, 0x1F, 6, 2, 0, "Intel(R) Ethernet Connection (2) I219-V", 9)];
         Smbios(s, t, pci);
         string Say(string f) => s.Facts.TryGetValue(f, out var v) ? v.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) : "nothing";
