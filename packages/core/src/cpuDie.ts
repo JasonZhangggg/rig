@@ -119,19 +119,23 @@ export function dieOf(unit: UnitFacts | undefined, readings: readonly Reading[])
     });
   }
   const none = all.filter((p) => p.l3 === null), apart = none.length ? group(none) : undefined;
-  const drawn = [...groups, ...(apart ? [apart] : [])].flatMap((g) => [...g.cores, ...g.clusters.flatMap((c) => c.cores)]);
+  // With no L3 at all, the cores are the whole picture, not a group apart.
+  const parts = groups.length ? { groups, ...(apart ? { apart } : {}) } : { groups: [apart!] };
+  const drawn = coresIn({ ...parts, says: "", live: false });
   const kinds = [...new Set(all.map((p) => p.core.label.replace(/ \d+$/, "")))];
   const threads = num(unit?.facts["cpu.threads"]);
   const busy = drawn.filter((c) => c.load !== undefined);
   const top = busy.length ? busy.reduce((a, b) => (b.load! > a.load! ? b : a)) : undefined;
   return {
-    // With no L3 at all, the cores are the whole picture, not a group apart.
-    groups: groups.length ? groups : [apart!], ...(groups.length && apart ? { apart } : {}),
+    ...parts,
     says: [...kinds.map((k) => count(all.filter((p) => p.core.label.startsWith(`${k} `)).length, k.length > 6 && k !== "LP E-core" ? k.toLowerCase() : k === "Core" ? "core" : k)), ...(threads ? [count(threads, "thread")] : [])].join(", "),
     live: drawn.some((c) => c.load !== undefined || c.mhz !== undefined || c.temp !== undefined),
     ...(top && top.load! > 0 ? { busiest: top } : {}),
   };
 }
+
+/** Every core drawn, in the order they're drawn. */
+export const coresIn = (die: Die | null): DieCore[] => (die ? [...die.groups, ...(die.apart ? [die.apart] : [])] : []).flatMap((g) => [...g.cores, ...g.clusters.flatMap((c) => c.cores)]);
 
 /** "256 KB", "2 MB", "1.25 MB". */
 export const kbWords = (kb: number) => (kb >= 1024 ? `${Number((kb / 1024).toFixed(2))} MB` : `${kb} KB`);

@@ -56,7 +56,7 @@ const amdGuards = table(GUARDS, ["Spectre variant 2", "Guarded by the processor 
 const units: Record<DemoPc, () => UnitFacts> = {
   atlas: () => demoUnit("cpu", "cpu", "AMD Ryzen 7 7800X3D", {
     ...desktop, name: "AMD Ryzen 7 7800X3D", brand: "AMD Ryzen 7 7800X3D 8-Core Processor", vendor: "AuthenticAMD", socket: "AM5", cores: 8, threads: 16, coreKinds: "All the same", smt: "On, two threads a core",
-    baseMhz: 4200, boostState: "On", speedShift: "Yes, with CPPC", bestCores: "Core 2, then core 5, then core 1, then core 7", ccds: "One, with 8 cores",
+    baseMhz: 4200, boostState: "On", speedShift: "Yes, with CPPC", bestCores: "Cores 2, 5, 1, 7, best first", ccds: "One, with 8 cores",
     kinds: table(KIND, ["Core", 8, 16, null, null, "32 KB", "32 KB", "1 MB"]), ...zen4(96, [2, 1, 4, 3, 1, 4, 2, 3]),
     pstates: table("State|MHz|Volts", ["P0", 4200, null], ["P1", 3000, null], ["P2", 1700, null]),
     l1d: "8 × 32 KB, 8-way, 64-byte line", l1i: "8 × 32 KB, 8-way, 64-byte line", l2: "8 × 1 MB, 8-way, 64-byte line", l3: "96 MB, 16-way, 64-byte line",
@@ -67,7 +67,7 @@ const units: Record<DemoPc, () => UnitFacts> = {
 
   comet: () => demoUnit("cpu", "cpu", "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics", {
     ...desktop, name: "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics", brand: "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics", vendor: "AuthenticAMD", socket: "FP8", cores: 8, threads: 16, coreKinds: "All the same", smt: "On, two threads a core",
-    baseMhz: 4000, boostState: "On", speedShift: "Yes, with CPPC", bestCores: "Core 1, then core 4, then core 3, then core 8", ccds: "One, with 8 cores",
+    baseMhz: 4000, boostState: "On", speedShift: "Yes, with CPPC", bestCores: "Cores 1, 4, 3, 8, best first", ccds: "One, with 8 cores",
     kinds: table(KIND, ["Core", 8, 16, null, null, "32 KB", "32 KB", "1 MB"]), ...zen4(16, [1, 4, 2, 1, 4, 3, 3, 2]),
     pstates: table("State|MHz|Volts", ["P0", 4000, null], ["P1", 2400, null], ["P2", 1600, null]),
     l1d: "8 × 32 KB, 8-way, 64-byte line", l1i: "8 × 32 KB, 8-way, 64-byte line", l2: "8 × 1 MB, 8-way, 64-byte line", l3: "16 MB, 16-way, 64-byte line",
@@ -78,7 +78,7 @@ const units: Record<DemoPc, () => UnitFacts> = {
 
   pebble: () => demoUnit("cpu", "cpu", "Intel Core Ultra 7 155H", {
     ...desktop, l3Shared: "14 cores; 2 have none", name: "Intel Core Ultra 7 155H", brand: "Intel(R) Core(TM) Ultra 7 155H", vendor: "GenuineIntel", socket: "BGA2049", cores: 16, threads: 22, coreKinds: "6 P-cores + 8 E-cores + 2 LP E-cores", smt: "On, for the P-cores",
-    baseMhz: 1400, boostMhz: 4800, multiplier: "4x to 48x", unlocked: "Multiplier locked", boostState: "On", speedShift: "Yes, with Speed Shift", bestCores: "P-core 2, then P-core 3, then P-core 1, then P-core 4", ccds: "One, with 14 cores",
+    baseMhz: 1400, boostMhz: 4800, multiplier: "4x to 48x", unlocked: "Multiplier locked", boostState: "On", speedShift: "Yes, with Speed Shift", bestCores: "P2, P3, P1, P4, best first", ccds: "One, with 14 cores",
     pl1: 28, pl2: 64, tau: "28 s", powerLock: true, tdp: 28, tjmax: 110, tjOffset: "10°C: it slows down at 100°C",
     kinds: table(KIND, ["P-core", 6, 12, 1400, 4800, "48 KB", "64 KB", "2 MB"], ["E-core", 8, 8, 900, 3800, "32 KB", "64 KB", "2 MB"], ["LP E-core", 2, 2, 700, 2500, "32 KB", "64 KB", "2 MB"]),
     ...cpuShape([

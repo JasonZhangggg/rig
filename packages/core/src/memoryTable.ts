@@ -88,7 +88,7 @@ function profiles(t: FactTable | undefined): Profile[] {
     if (!mts) return [];
     const s = (v: unknown) => (v == null || v === "" ? undefined : typeof v === "number" ? grouped(v) : String(v));
     // Of a DDR5 profile's three voltages, the first is the memory's own.
-    return [{ name: String(name), mts, at: String(timings ?? "").split("-"), rc: s(rc), rfc: s(rfc), volts: s(volts)?.replace(/^([\d.]+) \/ .*$/, "$1 V"), wait: s(wait) }];
+    return [{ name: String(name), mts, at: String(timings ?? "").split("-"), rc: s(rc), rfc: s(rfc), volts: s(volts)?.replace(/^([\d.]+) \/ .*$/, "$1 V"), wait: Number.isFinite(parseFloat(String(wait))) ? `${parseFloat(String(wait)).toFixed(1)} ns` : undefined }];
   });
 }
 
@@ -119,7 +119,7 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
 
   const row = (label: string, now: string | undefined, of: (p: Profile) => string | undefined, what?: string): TimingRow => ({ label, ...(what ? { what } : {}), cells: [now, ...cols.map(of)] });
   const rows = [
-    row("Speed, MT/s", speed === undefined ? undefined : grouped(speed), (p) => grouped(p.mts), "How many million times a second the memory moves data."),
+    row("Speed, MT/s", speed === undefined ? undefined : String(speed), (p) => String(p.mts), "How many million times a second the memory moves data."),
     row("CAS, tCL", undefined, (p) => p.at[0], "Ticks from asking for data in an open row to its first piece."),
     row("tRCD", undefined, (p) => p.at[1], "Ticks to open a row before anything in it can be read."),
     row("tRP", undefined, (p) => p.at[2], "Ticks to close a row before another can open."),
@@ -135,7 +135,7 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
   const profile = text(all, "ram.profile"), slower = !!best && speed !== undefined && speed < best.mts * 0.98;
   const standard = !!profile?.startsWith("Standard speed");
   const says = speed === undefined ? undefined
-    : slower ? standard ? `Now matches JEDEC, the safe speed it starts at. ${best.name} is what you paid for.` : `Now is slower than ${best.name}, which is ${grouped(best.mts)} MT/s.`
+    : slower ? standard ? `Now matches JEDEC, the safe speed it starts at. ${best.name} is what you paid for.` : `Now is slower than ${best.name}, which is ${best.mts} MT/s.`
     : profile && !standard ? `Now matches ${profile.split(",")[0]}, the speed these sticks are sold for.`
     : standard ? best ? undefined : "Now is a standard speed (JEDEC). These sticks have no faster profile."
     : saying(all, "ram.profile") && cols.length ? `${saying(all, "ram.profile")}.` : undefined;

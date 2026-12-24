@@ -30,8 +30,8 @@ describe("the memory's timings in one table", () => {
     const t = memoryTimings(jasonRam)!;
     expect(t.cols.map((c) => c.name)).toEqual(["Now", "XMP 1", "JEDEC"]);
     expect(drawn(jasonRam)).toEqual({
-      "Speed, MT/s": "3,000 | 3,000 | 2,133", "CAS, tCL": "- | 15 | 15", tRCD: "- | 17 | 15", tRP: "- | 17 | 15", tRAS: "- | 35 | 36",
-      tRC: "- | 52 | 50", tRFC: "- | 525 | 374", "Voltage, VDD": "1.35 V | 1.35 V | 1.20 V", "First word": "- | 10 ns | 14.06 ns",
+      "Speed, MT/s": "3000 | 3000 | 2133", "CAS, tCL": "- | 15 | 15", tRCD: "- | 17 | 15", tRP: "- | 17 | 15", tRAS: "- | 35 | 36",
+      tRC: "- | 52 | 50", tRFC: "- | 525 | 374", "Voltage, VDD": "1.35 V | 1.35 V | 1.20 V", "First word": "- | 10.0 ns | 14.1 ns",
     });
     expect(t.says).toBe("Now matches XMP 1, the speed these sticks are sold for.");
     expect(t.slower).toBe(false);
@@ -51,7 +51,7 @@ describe("the memory's timings in one table", () => {
     const shut = jasonRam.map((u) => ({ ...u, facts: { ...u.facts, "ram.profiles": no, "ram.jedec": no, "ram.profile": no } }));
     const t = memoryTimings(shut)!;
     expect(t.cols.map((c) => c.name)).toEqual(["Now"]);
-    expect(t.rows.map((r) => [r.label, r.cells[0]])).toEqual([["Speed, MT/s", "3,000"], ["Voltage, VDD", "1.35 V"]]);
+    expect(t.rows.map((r) => [r.label, r.cells[0]])).toEqual([["Speed, MT/s", "3000"], ["Voltage, VDD", "1.35 V"]]);
     expect(t.gaps).toBeUndefined();
   });
   it("gives a mixed kit's sticks columns of their own, six at most", () => {
@@ -59,7 +59,7 @@ describe("the memory's timings in one table", () => {
     const mixed = change(jasonRam, 2, { "ram.profiles": { cols: [], rows: [["XMP 1", "DDR4-3200", "16-18-18-36", 54, 560, "1.35 V", "10 ns"]] }, "ram.jedec": other });
     const t = memoryTimings(mixed)!;
     expect(t.cols.map((c) => c.name)).toEqual(["Now", "A2 XMP 1", "A2 JEDEC", "B2 XMP 1", "B2 JEDEC"]);
-    expect(t.says).toBe("Now is slower than B2 XMP 1, which is 3,200 MT/s.");
+    expect(t.says).toBe("Now is slower than B2 XMP 1, which is 3200 MT/s.");
   });
 });
 

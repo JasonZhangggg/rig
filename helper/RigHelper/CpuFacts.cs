@@ -22,7 +22,6 @@ public static class CpuFacts
 
     static string Num(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
     static string Plural(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";
-    static string Capital(string v) => v.Length > 0 ? char.ToUpperInvariant(v[0]) + v[1..] : v;
     static T? Try<T>(Func<T?> read) { try { return read(); } catch (Exception) { return default; } }
 
     public static IEnumerable<FactSheet> Read(Sensors hw, string? owner)
@@ -133,9 +132,17 @@ public static class CpuFacts
         if (l3.Count == 0) s.Why("cpu.ccds", No.Unsupported, "Its cores share no L3");
         else s.Put("cpu.ccds", GroupsText(l3.Select(c => top.Cores.Count(x => x.On.Overlaps(c.On))).ToList()));
 
-        if (order.Count > 1) s.Put("cpu.bestCores", Capital(string.Join(", then ", top.Cores.Where(c => rank.ContainsKey(c.Number)).OrderByDescending(c => rank[c.Number]).Take(4).Select(c => Called(c) is ("Core" or "Full core" or "Compact core", _) and var (kind, n) ? $"{kind.ToLowerInvariant()} {n}" : $"{Called(c).Kind} {Called(c).N}"))));
+        if (order.Count > 1) s.Put("cpu.bestCores", BestText(top.Cores.Where(c => rank.ContainsKey(c.Number)).OrderByDescending(c => rank[c.Number]).Take(4).Select(Called).ToList()));
         else if (order.Count == 1) s.Put("cpu.bestCores", "None stands out: all are rated the same");
         else s.Why("cpu.bestCores", No.Unsupported, "Neither the processor nor Windows' log ranks them");
+    }
+
+    /// "P2, P3, P1, P4, best first", or "Cores 2, 5, 1, 7, best first" where all are one kind.
+    public static string BestText(IReadOnlyList<(string Kind, int N)> best)
+    {
+        static string Short(string kind) => kind switch { "P-core" => "P", "E-core" => "E", "LP E-core" => "LP", "Compact core" => "c", _ => "" };
+        string list = string.Join(", ", best.Select(b => Short(b.Kind) + b.N));
+        return best.All(b => Short(b.Kind) == "") ? $"Cores {list}, best first" : $"{list}, best first";
     }
 
     public static string GroupsText(IReadOnlyList<int> cores) => cores.Count == 1 ? $"One, with {Plural(cores[0], "core", "cores")}" : cores.Distinct().Count() == 1 ? $"{cores.Count}, with {Plural(cores[0], "core", "cores")} each" : $"{cores.Count}, with {string.Join(" and ", cores)} cores";
@@ -384,6 +391,7 @@ public static class CpuFacts
         laid.Caches.AddRange([new(1, 1, 64, 8, 64, new(0, 3)), new(1, 2, 48, 12, 64, new(0, 3)), new(1, 2, 48, 12, 64, new(0, 12)), new(2, 0, 2048, 16, 64, new(0, 3)), new(2, 0, 2048, 16, 64, new(0, 12)), new(2, 0, 2048, 16, 64, new(0, 48)), new(3, 0, 24576, 12, 64, new(0, 63))]);
         string rows = string.Join("; ", CacheRows(laid, mixed).Select(r => string.Join(" ", r.Select(x => x ?? "-"))));
         if (rows != "L1 data P-core 2 48 12 64 1; L1 instruction P-core 1 64 8 64 1; L2 P-core 2 2048 16 64 1; L2 E-core 1 2048 16 64 2; L3 - 1 24576 12 64 4") yield return $"the cache table reads {rows}";
+        if (BestText([("P-core", 2), ("P-core", 1)]) != "P2, P1, best first" || BestText([("Core", 5), ("Core", 1)]) != "Cores 5, 1, best first") yield return "the best cores read wrong";
         if (GroupsText([8]) != "One, with 8 cores" || GroupsText([8, 8]) != "2, with 8 cores each" || GroupsText([4, 8]) != "2, with 4 and 8 cores") yield return "core groups read wrong";
         if (!Sample("Genuine Intel(R) CPU 0000 @ 2.40GHz") || !Sample("AMD Eng Sample: 100-000000001") || Sample("Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz") || Sample("AMD Ryzen 9 9950X3D 16-Core Processor")) yield return "a sample processor is told apart wrong";
     }

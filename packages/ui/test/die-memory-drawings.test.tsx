@@ -18,7 +18,7 @@ describe("the processor's map", () => {
     render(<DieMap die={dieOf(i79700, live)!} />);
     const map = screen.getByRole("group", { name: "Cores now" });
     expect(within(map).getAllByLabelText(/^Core \d: /)).toHaveLength(8);
-    expect(within(map).getByLabelText("Core 3: 64% busy, 4.50 GHz, 42°C").textContent).toBe("342°4.50 GHzL2 256 KB64%");
+    expect(within(map).getByLabelText("Core 3: 64% busy, 4.50 GHz, 42°C").textContent).toBe("Core 342°4.50 GHzL2 256 KB64%");
     expect(within(map).getByText("12 MB, shared by every core")).toBeTruthy();
     // One blue bar: the busiest core's.
     expect([...map.querySelectorAll(".is-top")].map((e) => e.getAttribute("aria-label"))).toEqual(["Core 3: 64% busy, 4.50 GHz, 42°C"]);
@@ -47,7 +47,7 @@ describe("the processor's map", () => {
     expect(screen.getByText("24 MB, shared by 14 cores")).toBeTruthy();
     const apart = screen.getByRole("region", { name: "Cores of their own" });
     expect(within(apart).getAllByLabelText(/^LP E-core \d$/)).toHaveLength(2);
-    expect(within(apart).getByText("No L3")).toBeTruthy();
+    expect(within(apart).getByText(/^Outside the L3/)).toBeTruthy();
   });
 });
 
@@ -61,7 +61,7 @@ describe("the memory's slots and timings", () => {
   it("puts now beside the profiles, and says once why the rest of now isn't known", () => {
     render(<Timings table={memoryTimings(jasonRam)!} />);
     expect(screen.getAllByRole("columnheader").slice(1).map((h) => h.textContent)).toEqual(["Now", "XMP 1", "JEDEC"]);
-    expect(within(screen.getByRole("row", { name: /^CAS, tCL/ })).getAllByRole("cell").map((c) => c.textContent)).toEqual(["–Not known", "15", "15"]);
+    expect(within(screen.getByRole("row", { name: /^CAS, tCL/ })).getAllByRole("cell").map((c) => c.textContent)).toEqual(["–none", "15", "15"]);
     expect(screen.getAllByText(/which Rig can't read yet/)).toHaveLength(1);
   });
 });

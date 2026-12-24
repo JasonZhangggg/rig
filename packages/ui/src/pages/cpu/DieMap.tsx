@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { formatTemp, kbWords, type Die, type DieCluster, type DieCore, type DieGroup } from "@rig/core";
+import { coresIn, formatTemp, kbWords, type Die, type DieCluster, type DieCore, type DieGroup } from "@rig/core";
 import { useTempUnit } from "../../state";
 import { useMarks } from "../../components/Tip";
 
@@ -18,7 +18,7 @@ const words = (c: DieCore, temp: (v: number) => string) => [c.load !== undefined
 export function DieMap({ die, hot = Infinity, last }: { die: Die; /** °C a core counts as near its limit from. */ hot?: number; /** Readings have stopped: these are the last ones. */ last?: boolean }) {
   const unit = useTempUnit();
   const groups = [...die.groups, ...(die.apart ? [die.apart] : [])];
-  const cores = groups.flatMap((g) => [...g.cores, ...g.clusters.flatMap((c) => c.cores)]);
+  const cores = coresIn(die);
   const many = cores.length > MANY;
   const deg = (v: number) => formatTemp(v, unit, { mark: "degree" }), temp = (v: number) => formatTemp(v, unit);
   const isHot = (c: DieCore) => c.temp !== undefined && c.temp >= hot;
@@ -38,7 +38,7 @@ export function DieMap({ die, hot = Infinity, last }: { die: Die; /** °C a core
     const said = words(c, temp);
     return (
       <li key={c.label} className={`die-core${c === die.busiest ? " is-top" : ""}${isHot(c) ? " is-hot" : ""}`} aria-label={said ? `${c.label}: ${said}` : c.label} {...m.mark(cores.indexOf(c))}>
-        <span className="die-line"><i>{c.short}</i>{!small && c.temp !== undefined && <em className="num">{deg(c.temp)}</em>}</span>
+        <span className="die-line"><i>{!small && !many && /^\d/.test(c.short) ? c.label : c.short}</i>{!small && c.temp !== undefined && <em className="num">{deg(c.temp)}</em>}</span>
         {!many && (c.mhz ? <b className="num">{ghz(c.mhz)}{!small && <small> GHz</small>}</b> : c.load !== undefined && <b className="num">{c.load}%</b>)}
         {!many && !small && (c.l2Kb || (c.mhz && c.load !== undefined)) && (
           <span className="die-line">{c.l2Kb ? <i>L2 {kbWords(c.l2Kb)}</i> : <i />}{c.mhz && c.load !== undefined && <em className="num">{c.load}%</em>}</span>
@@ -56,12 +56,12 @@ export function DieMap({ die, hot = Infinity, last }: { die: Die; /** °C a core
   const well = (g: DieGroup, i: number) => {
     const n = g.cores.length + g.clusters.reduce((x, c) => x + c.cores.length, 0), apart = g === die.apart;
     return (
-      <section key={i} className="die-well" aria-label={g.name ?? (apart ? "Cores of their own" : undefined)}>
+      <section key={i} className={`die-well${apart ? " is-apart" : ""}`} aria-label={g.name ?? (apart ? "Cores of their own" : undefined)}>
         {g.name && <p className="die-name"><b>{g.name}</b>{g.temp !== undefined && <span className="num">{deg(g.temp)}</span>}</p>}
         {g.cores.length > 0 && <ul className={`die-cores${many ? " is-many" : g.cores.length >= 12 ? " is-six" : ""}`}>{g.cores.map((c) => cell(c))}</ul>}
         {g.clusters.length > 0 && <ul className="die-clusters">{g.clusters.map(cluster)}</ul>}
         {g.l3Kb && <p className="die-cache is-l3"><b>L3</b><span>{kbWords(g.l3Kb)}{g.vCacheKb ? `, ${kbWords(g.vCacheKb)} of it V-Cache` : ""}, shared by {n === cores.length && !die.apart ? "every core" : `${n} cores`}</span></p>}
-        {apart && <p className="die-cache"><b>No L3</b><span>They run light work while the rest sleeps</span></p>}
+        {apart && <p className="die-apart">Outside the L3. They run light work while the rest sleeps.</p>}
       </section>
     );
   };

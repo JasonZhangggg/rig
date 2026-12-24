@@ -28,7 +28,16 @@
 .die-cache { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 5px 10px; border-radius: 6px; background: var(--data-wash); font-size: 12px; line-height: 18px; }
 .die-cache b { color: var(--text-2); font-weight: 500; white-space: nowrap; }
 .die-cache span { color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; }
+/* A Core Ultra's own pair for light work, outside the shared L3: said beside them, not under. */
+.die-well.is-apart { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+.is-apart .die-clusters { grid-template-columns: minmax(0, 1fr); }
+.die-apart { margin: 0; padding: 0 10px; color: var(--text-3); font-size: 12px; line-height: 1.45; text-wrap: pretty; }
 .die-cluster .die-cache { margin-top: 3px; padding: 2px 6px; border-radius: 4px; }
+
+/* The map and the chip beside it end level. */
+.ps-grid.is-even > * > .ps-card { height: 100%; }
+/* Rows under a table or a list go on with its lines. */
+:is(.ps-table, .ps-has) + .ps-rows { box-shadow: 0 -1px 0 var(--hair); }
 
 /* ---------- Memory slots ---------- */
 .slot-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -40,27 +49,23 @@
 .slot-strip .is-free { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .slot-free { color: var(--text-3); font-size: 13px; }
 
+.slot-checks { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.slot-checks b { color: var(--text); font-weight: 600; }
+/* A line of the page's own over the facts': the free slots by name. */
+.is-over + .ps-rows { box-shadow: 0 -1px 0 var(--hair); }
+.stick-table { overflow-x: auto; }
+
 /* ---------- Timings: now beside each profile ---------- */
-.tim-says { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 8px; color: var(--text-2); font-size: 13px; line-height: 20px; text-wrap: pretty; }
+.tim-says { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 6px; color: var(--text-2); font-size: 13px; line-height: 20px; text-wrap: pretty; }
 .tim-says svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--look-text); }
 .tim-says.is-look { color: var(--text); }
-.tim-scroll { overflow-x: auto; }
-.tim { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; line-height: 20px; }
-.tim :is(th, td) { padding: 4px 0 4px 12px; text-align: right; white-space: nowrap; }
-.tim thead th { color: var(--text-3); font-size: 12px; font-weight: 500; }
-.tim tbody :is(th, td) { box-shadow: 0 -1px 0 var(--hair); }
-.tim :is(thead, tbody) th:first-child { width: 28%; padding-left: 0; text-align: left; }
-.tim tbody th { color: var(--text-2); font-weight: 400; }
-.tim td { font-weight: 500; }
-.tim .is-now { font-weight: 600; }
-.tim thead .is-now { color: var(--text); }
-.tim thead .is-now::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--now); transform: translateY(-1px); }
-.tim-none { color: var(--text-3); font-weight: 400; }
-.tim-note { margin: 8px 0 0; color: var(--text-3); font-size: 12px; line-height: 1.45; text-wrap: pretty; }
+.tim { overflow-x: auto; }
+/* A mixed kit's columns say which slot too, so their names may take two lines. */
+.tim thead th { white-space: normal; vertical-align: bottom; }
 
 @container page (max-width: 560px) {
   .die-cores, .die-cores.is-six, .slot-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .die-clusters { grid-template-columns: minmax(0, 1fr); }
-  .tim :is(th, td) { padding-left: 6px; }
-  .tim[data-cols="5"], .tim[data-cols="6"] { min-width: 480px; }
+  .die-clusters, .die-well.is-apart { grid-template-columns: minmax(0, 1fr); }
+  .tim .ps-table :is(th, td):not(:first-child) { padding-left: 6px; }
+  .tim:is([data-cols="5"], [data-cols="6"]) .ps-table { min-width: 480px; }
 }
