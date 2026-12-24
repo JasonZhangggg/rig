@@ -1,7 +1,7 @@
 // The parts' facts between the helper, this PC and the account: what stays on the PC, what an older or slower helper
 // does to the pages, and what goes up.
 import { describe, expect, it, vi } from "vitest";
-import { LocalClient, MemoryStore, REPORT_SECTIONS, factsForAsk, fieldsOf, groupForAsk, isTable, shareReport, sheetParts, type FactValue, type HelperLink, type MachineSync, type PartFactsReply, type UnitFacts } from "../src";
+import { ApiError, LocalClient, MemoryStore, REPORT_SECTIONS, SYNC_SEND_ALL, factsForAsk, fieldsOf, groupForAsk, isTable, shareReport, sheetParts, type FactValue, type HelperLink, type MachineSync, type PartFactsReply, type UnitFacts } from "../src";
 import { SimulatedLink, fixtures } from "../src/demo";
 import { demoUnits } from "../src/demo/units";
 import type { CloudClient } from "../src/cloud";
@@ -23,14 +23,14 @@ function marked(units: UnitFacts[]): { units: UnitFacts[]; count: number } {
 }
 
 const T0 = new Date("2026-12-24T12:00:00").getTime();
-function setup(partFacts: HelperLink["partFacts"], o: { store?: MemoryStore; reply?: () => object } = {}) {
+function setup(partFacts: HelperLink["partFacts"], o: { store?: MemoryStore; reply?: () => object; signedIn?: boolean } = {}) {
   let t = T0;
   const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => t }), store = o.store ?? new MemoryStore(), sent: MachineSync[] = [];
-  let graphics: string | undefined = "a";
+  let graphics: string | undefined = "a", signedIn = o.signedIn ?? true;
   const link: HelperLink = { hello: () => sim.hello(), inventory: () => sim.inventory(), facts: () => sim.facts(), snapshot: async () => ({ ...(await sim.snapshot()), graphics }), apply: (c) => sim.apply(c), ...(partFacts ? { partFacts } : {}) };
-  const cloud = { signedIn: async () => true, sync: async (_id: string, p: MachineSync) => { sent.push(structuredClone(p)); return { identity: {}, ...o.reply?.() }; }, machines: async () => [], account: async () => null } as unknown as CloudClient;
+  const cloud = { signedIn: async () => signedIn, sync: async (_id: string, p: MachineSync) => { sent.push(structuredClone(p)); return { identity: {}, ...o.reply?.() }; }, machines: async () => [], account: async () => null } as unknown as CloudClient;
   const client = new LocalClient(link, store, cloud, { tickMs: 1e9, syncEveryMs: 1e9, now: () => t });
-  return { client, store, sent, advance: (ms: number) => { t += ms; }, driver: (g: string) => { graphics = g; } };
+  return { client, store, sent, advance: (ms: number) => { t += ms; }, driver: (g: string) => { graphics = g; }, signIn: () => { signedIn = true; } };
 }
 const whole = (units: UnitFacts[], reading = false): PartFactsReply => ({ reading, at: T0, units });
 
@@ -139,4 +139,54 @@ describe("reading the parts' facts", () => {
     expect(asks).toEqual([false, true]);
     client.stop();
   }));
+});
+
+describe("sending the parts' facts up", () => {
+  const start = async (reply?: () => object) => {
+    let units = demoUnits("atlas");
+    const kit = setup(async () => whole(units), { reply, signedIn: false });
+    await kit.client.start();
+    await vi.waitFor(async () => expect((await kit.client.machines())[0].units).toBeTruthy());
+    kit.signIn();
+    return { ...kit, change: (u: UnitFacts[]) => { units = u; } };
+  };
+
+  it("leaves them out while they're the same, once the server says it keeps them", async () => {
+    const { client, sent, advance, change } = await start(() => ({ keepsUnits: true }));
+    await client.sync();
+    await client.sync();
+    expect(sent.map((s) => !!s.view.units)).toEqual([true, false]);
+    // Most of an upload was facts that hadn't moved.
+    expect(JSON.stringify(sent[0].view).length - JSON.stringify(sent[1].view).length).toBeGreaterThan(30_000);
+    expect(sent[1].view.unitsId).toBe(sent[0].view.unitsId);
+    change(demoUnits("atlas").map((u) => ({ ...u, name: `${u.name} 2` })));
+    advance(13 * 3600_000);
+    await client.tick();
+    await vi.waitFor(async () => expect((await client.machines())[0].units![0].name).toMatch(/ 2$/));
+    await client.sync();
+    expect(sent.at(-1)!.view.units?.[0].name).toMatch(/ 2$/);
+    expect(sent.at(-1)!.view.unitsId).not.toBe(sent[0].view.unitsId);
+    client.stop();
+  });
+
+  it("sends them every time to a server from before it kept them", async () => {
+    const { client, sent } = await start();
+    for (let i = 0; i < 3; i++) await client.sync();
+    client.stop();
+    expect(sent.map((s) => !!s.view.units)).toEqual([true, true, true]);
+  });
+
+  it("sends them again to an account that hasn't got them, and after an upload that failed", async () => {
+    let fail: number | null = null;
+    const { client, sent } = await start(() => { if (fail && !sent.at(-1)!.view.units) throw new ApiError(fail, "No."); return { keepsUnits: true }; });
+    await client.sync();
+    fail = SYNC_SEND_ALL;
+    await client.sync();
+    expect(sent.map((s) => !!s.view.units)).toEqual([true, false, true]);
+    fail = 500;
+    await client.sync();
+    await client.sync();
+    client.stop();
+    expect(sent.slice(3).map((s) => !!s.view.units)).toEqual([false, true]);
+  });
 });

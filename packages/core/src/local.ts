@@ -271,6 +271,9 @@ export class LocalClient implements RigClient {
   /** How long after that they're read again, and whether the helper's own copy is too old to take then. */
   private unitsWait = UNITS_RETRY_MS;
   private unitsStale = false;
+  /** Names the facts as they are now in an upload, and the ones the account keeps (PC.unitsId). */
+  private unitsId?: string;
+  private sentUnits?: string;
   /** When the last reading came in, by this app's clock, and whether the screens were told that readings stopped. */
   private snapAt = 0;
   private saidPaused = false;
@@ -606,6 +609,7 @@ export class LocalClient implements RigClient {
           // A helper that just started has the first parts only: the others stay as they were until it's done.
           const has = new Set(read.units.map((u) => u.part));
           this.units = reading ? [...read.units, ...(this.units ?? []).filter((u) => !has.has(u.part))] : read.units;
+          this.unitsId = undefined;
           this.emit();
         }
         if (!reading && !this.unitsStale) {
@@ -908,11 +912,16 @@ export class LocalClient implements RigClient {
     };
     const json = Object.fromEntries(syncParts.map((k) => [k, JSON.stringify(parts[k])])) as Record<SyncPart, string>;
     const history = this.unsynced();
+    const unitsId = this.unitsId ??= uid();
     // Parts the account already has as they are now are left out; `all` sends every part.
     const upload = (all: boolean): MachineSync => {
       const whole = this.view();
-      // Serial numbers and the longest lists stay on this PC.
-      const view = whole.units ? { ...whole, units: withoutPrivate(whole.units), unitsReading: undefined } : { ...whole, unitsReading: undefined };
+      const view: PC = { ...whole, unitsReading: undefined };
+      if (whole.units) {
+        view.unitsId = unitsId;
+        // Serial numbers and the longest lists stay on this PC.
+        view.units = all || this.sentUnits !== unitsId ? withoutPrivate(whole.units) : undefined;
+      }
       const out: MachineSync = {
         at: view.pausedSince ?? new Date(this.o.now()).toISOString(), view, history,
         identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks, edits: this.identity.edits }, identityAt: this.identity.at,
@@ -927,7 +936,7 @@ export class LocalClient implements RigClient {
       try {
         reply = await this.cloud.sync(this.id, payload);
       } catch (e) {
-        const leftOut = syncParts.some((k) => !(k in payload));
+        const leftOut = syncParts.some((k) => !(k in payload)) || (!!payload.view.unitsId && !payload.view.units);
         if (!leftOut || !(e instanceof ApiError) || (e.status !== SYNC_SEND_ALL && e.status !== 400)) throw e;
         // 409: the account has no copy of this PC, as after signing in to another account. 400: a server from before it
         // took uploads with parts left out, so they all go every time from now on.
@@ -935,6 +944,7 @@ export class LocalClient implements RigClient {
         reply = await this.cloud.sync(this.id, upload(true));
       }
       this.sentParts = new Map(syncParts.map((k) => [k, json[k]]));
+      this.sentUnits = reply?.keepsUnits ? unitsId : undefined;
       if (sent != null && sent > this.syncedTo) { this.syncedTo = sent; await this.store.set("syncedTo", sent); }
       // Renamed on the website since this PC last changed it: take the website's version.
       if (reply?.identityAt && (!this.identity.at || reply.identityAt > this.identity.at)) {
@@ -946,6 +956,7 @@ export class LocalClient implements RigClient {
     } catch (e) {
       // What the account has is no longer known, so the next round sends everything.
       this.sentParts.clear();
+      this.sentUnits = undefined;
       this.o.log("warn", `sync: failed, trying again next round: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
