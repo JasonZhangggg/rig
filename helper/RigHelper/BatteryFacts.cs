@@ -67,14 +67,14 @@ public static class BatteryFacts
         return Of(path, Ask(0, 36), Text(4), Text(6), Text(8), Text(7), Ask(5, 4), Ask(3, 4));
     }
 
-    /// From the driver's own structures: BATTERY_INFORMATION (36 bytes), BATTERY_MANUFACTURE_DATE (day, month, year) and the estimated seconds. Public for the self-test.
+    /// From the driver's own structures: BATTERY_INFORMATION (36 bytes), BATTERY_MANUFACTURE_DATE (day, month, year) and the estimated seconds. The first of its two alerts, at 20, is the lower one: Windows takes it for its critical alarm and the second for its low one. Public for the self-test.
     public static Cell? Of(string path, byte[]? info, string? name, string? maker, string? serial, string? id, byte[]? date, byte[]? left)
     {
         if (info is not { Length: >= 36 }) return null;
         uint U(int at) => BitConverter.ToUInt32(info, at);
         string? made = date is { Length: >= 4 } && BitConverter.ToUInt16(date, 2) is >= 1995 and <= 2100 and var y && date[1] is >= 1 and <= 12 && date[0] is >= 1 and <= 31 ? $"{y:0000}-{date[1]:00}-{date[0]:00}" : null;
         uint? runs = left is { Length: >= 4 } && BitConverter.ToUInt32(left) is > 0 and < 7 * 86400 and var r ? r : null;
-        return new(path, U(0), Encoding.ASCII.GetString(info, 8, 4).Trim('\0', ' '), U(12), U(16), U(20), U(24), U(32), name, maker, serial, id, made, runs);
+        return new(path, U(0), Encoding.ASCII.GetString(info, 8, 4).Trim('\0', ' '), U(12), U(16), U(24), U(20), U(32), name, maker, serial, id, made, runs);
     }
 
     /// The chemistry's four letters (ACPI _BIF and the Smart Battery specification) in words.
@@ -185,7 +185,7 @@ public static class BatteryFacts
     {
         // A 57 Wh Dell battery: BATTERY_INFORMATION by hand, with its alerts and cycles.
         byte[] Info(uint can, string kind, params uint[] rest) => [.. BitConverter.GetBytes(can), 1, 0, 0, 0, .. Encoding.ASCII.GetBytes(kind.PadRight(4, '\0')), .. rest.SelectMany(BitConverter.GetBytes)];
-        var cell = Of("", Info(0x80000000, "LiP", 57_000, 49_210, 5_700, 1_720, 0, 212), "DELL 0VG93N7", "SMP", "1234", null, [2, 5, 0xE7, 7], null);
+        var cell = Of("", Info(0x80000000, "LiP", 57_000, 49_210, 1_720, 5_700, 0, 212), "DELL 0VG93N7", "SMP", "1234", null, [2, 5, 0xE7, 7], null);
         var maker = SmBios.Structures(SmBios.Build(22, 1, [1, 2, 0, 0, 3, 6, 0x88, 0x13, 0x64, 0x2D, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0], "Bay", "SMP", "0VG93N7")).FirstOrDefault();
         var doc = XDocument.Parse("""<BatteryReport xmlns="http://schemas.microsoft.com/battery/2012"><RuntimeEstimates><FullChargeCapacity><ActiveRuntime>PT5H12M3S</ActiveRuntime></FullChargeCapacity></RuntimeEstimates><History><HistoryEntry LocalStartDate="2026-11-02T00:00:00" FullChargeCapacity="50020" CycleCount="205"/><HistoryEntry LocalStartDate="2026-11-09T00:00:00" FullChargeCapacity="49210" CycleCount="212"/><HistoryEntry LocalStartDate="bad" FullChargeCapacity="1"/></History></BatteryReport>""");
         if (cell == null || cell.Ups) { yield return "a laptop battery wasn't read"; yield break; }
