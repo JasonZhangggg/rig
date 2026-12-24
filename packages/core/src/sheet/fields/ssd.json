@@ -1,4 +1,728 @@
 {
   "part": "ssd",
-  "groups": []
+  "groups": [
+    {
+      "id": "drive",
+      "title": "Drive",
+      "fields": [
+        {
+          "id": "ssd.model",
+          "label": "Model",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.kind",
+          "label": "Kind",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.size",
+          "label": "Size",
+          "from": [
+            "pc"
+          ],
+          "what": "Makers count a gigabyte as a billion bytes. Windows counts in 1,024s and calls that GB too, so its figure is smaller."
+        },
+        {
+          "id": "ssd.firmware",
+          "label": "Firmware",
+          "from": [
+            "pc"
+          ],
+          "what": "The drive's own program. Makers fix faults with new versions."
+        },
+        {
+          "id": "ssd.serial",
+          "label": "Serial number",
+          "from": [
+            "pc"
+          ],
+          "here": "serial"
+        },
+        {
+          "id": "ssd.number",
+          "label": "Windows' disk number",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.letters",
+          "label": "Letters",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.form",
+          "label": "Form",
+          "from": [
+            "pc",
+            "list"
+          ],
+          "what": "M.2 is the small card on the board, 2.5 inch the case-sized SSD, 3.5 inch the desktop hard drive."
+        },
+        {
+          "id": "ssd.wwn",
+          "label": "Worldwide name",
+          "from": [
+            "pc"
+          ],
+          "what": "A number no other drive in the world has.",
+          "here": "serial"
+        }
+      ]
+    },
+    {
+      "id": "health",
+      "title": "Health",
+      "fields": [
+        {
+          "id": "ssd.health",
+          "label": "Health",
+          "from": [
+            "sum"
+          ],
+          "what": "One answer from everything below."
+        },
+        {
+          "id": "ssd.because",
+          "label": "What decided it",
+          "from": [
+            "sum"
+          ]
+        },
+        {
+          "id": "ssd.life",
+          "label": "Life left",
+          "as": "percent",
+          "from": [
+            "pc",
+            "sum"
+          ],
+          "what": "How much of the writing it's rated for is left. At 0% it's past its rating, not dead."
+        },
+        {
+          "id": "ssd.selfCheck",
+          "label": "Its own check",
+          "from": [
+            "pc"
+          ],
+          "what": "Drives judge themselves (SMART). A drive that says it's failing usually is."
+        },
+        {
+          "id": "ssd.hours",
+          "label": "Powered on",
+          "as": "hours",
+          "from": [
+            "pc",
+            "sum"
+          ]
+        },
+        {
+          "id": "ssd.cycles",
+          "label": "Times powered on",
+          "as": "count",
+          "from": [
+            "pc",
+            "sum"
+          ]
+        },
+        {
+          "id": "ssd.unsafe",
+          "label": "Unsafe shutdowns",
+          "as": "count",
+          "from": [
+            "pc",
+            "sum"
+          ],
+          "what": "Times it lost power before Windows shut it down."
+        },
+        {
+          "id": "ssd.written",
+          "label": "Written by the PC",
+          "as": "bytes",
+          "from": [
+            "pc",
+            "sum"
+          ]
+        },
+        {
+          "id": "ssd.read",
+          "label": "Read by the PC",
+          "as": "bytes",
+          "from": [
+            "pc",
+            "sum"
+          ]
+        },
+        {
+          "id": "ssd.nand",
+          "label": "Written to the flash",
+          "as": "bytes",
+          "from": [
+            "sum"
+          ],
+          "what": "An SSD writes more than it's given, as it moves data around to make room."
+        },
+        {
+          "id": "ssd.waf",
+          "label": "Write amplification",
+          "from": [
+            "sum"
+          ],
+          "what": "How many times over each piece of data is written to the flash. Closer to 1 is better."
+        },
+        {
+          "id": "ssd.perDay",
+          "label": "Written per day of use",
+          "as": "bytes",
+          "from": [
+            "sum"
+          ],
+          "what": "Everything written, over the days it has been powered on."
+        },
+        {
+          "id": "ssd.tbw",
+          "label": "Rated for",
+          "as": "bytes",
+          "from": [
+            "list"
+          ],
+          "what": "How much the maker promises it can take (TBW, total bytes written)."
+        },
+        {
+          "id": "ssd.tbwUsed",
+          "label": "Of that, used",
+          "as": "percent",
+          "from": [
+            "sum"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nvmeErrors",
+      "title": "Errors and spare space",
+      "only": [
+        "nvme"
+      ],
+      "fields": [
+        {
+          "id": "ssd.warning",
+          "label": "Critical warning",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.spare",
+          "label": "Spare space left",
+          "as": "percent",
+          "from": [
+            "pc"
+          ],
+          "what": "Flash kept back to replace parts that wear out."
+        },
+        {
+          "id": "ssd.spareFloor",
+          "label": "Spare space it needs",
+          "as": "percent",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.mediaErrors",
+          "label": "Media and data errors",
+          "as": "count",
+          "from": [
+            "pc"
+          ],
+          "what": "Times it read back data that was wrong and couldn't be fixed."
+        },
+        {
+          "id": "ssd.errorLog",
+          "label": "Entries in the error log",
+          "as": "count",
+          "from": [
+            "pc"
+          ],
+          "what": "Most are harmless: a command the drive doesn't know counts too."
+        },
+        {
+          "id": "ssd.busy",
+          "label": "Time busy",
+          "from": [
+            "pc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sataErrors",
+      "title": "Errors",
+      "only": [
+        "sata"
+      ],
+      "fields": [
+        {
+          "id": "ssd.moved",
+          "label": "Bad spots moved",
+          "as": "count",
+          "from": [
+            "sum"
+          ],
+          "what": "Places that went bad and were swapped for spare ones."
+        },
+        {
+          "id": "ssd.waiting",
+          "label": "Spots waiting for a check",
+          "as": "count",
+          "from": [
+            "sum"
+          ]
+        },
+        {
+          "id": "ssd.unreadable",
+          "label": "Spots it can't read",
+          "as": "count",
+          "from": [
+            "sum"
+          ]
+        },
+        {
+          "id": "ssd.failedReads",
+          "label": "Errors it couldn't fix",
+          "as": "count",
+          "from": [
+            "sum"
+          ]
+        },
+        {
+          "id": "ssd.crc",
+          "label": "Cable errors",
+          "as": "count",
+          "from": [
+            "sum"
+          ],
+          "what": "Data damaged between the drive and the board. A few are normal; a growing count is most often a bad cable."
+        }
+      ]
+    },
+    {
+      "id": "interface",
+      "title": "Interface",
+      "fields": [
+        {
+          "id": "ssd.interface",
+          "label": "Interface",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.linkNow",
+          "label": "Link now",
+          "from": [
+            "pc"
+          ],
+          "what": "How it's connected right now. A slower link than it can do caps its speed."
+        },
+        {
+          "id": "ssd.linkMax",
+          "label": "Link at most",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.standard",
+          "label": "Standard",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.controller",
+          "label": "Controller's maker code",
+          "from": [
+            "pc"
+          ],
+          "what": "Who the controller chip says it's from. Many brands build on another company's controller."
+        },
+        {
+          "id": "ssd.genuine",
+          "label": "Controller fits the name",
+          "as": "yesno",
+          "from": [
+            "sum"
+          ],
+          "what": "Fakes of well-known drives carry another maker's controller. Checked for Samsung, the most copied."
+        },
+        {
+          "id": "ssd.ratedRead",
+          "label": "Rated read speed",
+          "from": [
+            "list"
+          ],
+          "what": "The maker's figure for one big file, at best."
+        },
+        {
+          "id": "ssd.ratedWrite",
+          "label": "Rated write speed",
+          "from": [
+            "list"
+          ]
+        },
+        {
+          "id": "ssd.nandType",
+          "label": "Flash type",
+          "from": [
+            "list"
+          ],
+          "what": "How many bits each cell holds. TLC (3 bits) lasts longer and writes faster than QLC (4)."
+        },
+        {
+          "id": "ssd.rotation",
+          "label": "Rotation",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.buffer",
+          "label": "Buffer",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.queue",
+          "label": "Queue depth",
+          "as": "count",
+          "from": [
+            "pc"
+          ],
+          "what": "How many requests it can hold at once and sort for itself."
+        }
+      ]
+    },
+    {
+      "id": "heat",
+      "title": "Heat limits",
+      "only": [
+        "nvme",
+        "sata"
+      ],
+      "fields": [
+        {
+          "id": "ssd.warnAt",
+          "label": "Too warm at",
+          "as": "celsius",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.critAt",
+          "label": "Critical at",
+          "as": "celsius",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.hot",
+          "label": "Time spent too warm",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.crit",
+          "label": "Time spent at critical",
+          "from": [
+            "pc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "features",
+      "title": "Features",
+      "fields": [
+        {
+          "id": "ssd.smart",
+          "label": "SMART",
+          "as": "yesno",
+          "from": [
+            "pc"
+          ],
+          "what": "The drive keeps count of its own health."
+        },
+        {
+          "id": "ssd.trim",
+          "label": "TRIM",
+          "as": "yesno",
+          "from": [
+            "pc"
+          ],
+          "what": "Lets Windows tell the SSD which space is free, so it stays fast."
+        },
+        {
+          "id": "ssd.trimOn",
+          "label": "Windows sends TRIM",
+          "as": "yesno",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.writeCache",
+          "label": "Write cache",
+          "from": [
+            "pc"
+          ],
+          "what": "Fast memory that takes writes first. What's in it is lost if the power goes."
+        },
+        {
+          "id": "ssd.plp",
+          "label": "Power-loss protection",
+          "from": [
+            "pc"
+          ],
+          "what": "Whether what's in the write cache survives a power cut."
+        }
+      ]
+    },
+    {
+      "id": "ata",
+      "title": "SATA features",
+      "only": [
+        "sata"
+      ],
+      "fields": [
+        {
+          "id": "ssd.ncq",
+          "label": "NCQ",
+          "as": "yesno",
+          "from": [
+            "pc"
+          ],
+          "what": "The drive puts waiting requests in the best order itself."
+        },
+        {
+          "id": "ssd.apm",
+          "label": "Power management (APM)",
+          "from": [
+            "pc"
+          ],
+          "what": "How soon a hard drive parks its heads and rests."
+        },
+        {
+          "id": "ssd.aam",
+          "label": "Noise control (AAM)",
+          "from": [
+            "pc"
+          ],
+          "what": "Quieter, slower head moves on older hard drives."
+        },
+        {
+          "id": "ssd.devsleep",
+          "label": "DevSleep",
+          "as": "yesno",
+          "from": [
+            "pc"
+          ],
+          "what": "A very deep sleep for laptops."
+        },
+        {
+          "id": "ssd.lba48",
+          "label": "48-bit addressing",
+          "as": "yesno",
+          "from": [
+            "pc"
+          ],
+          "what": "Needed for drives over 137 GB."
+        },
+        {
+          "id": "ssd.gpl",
+          "label": "General purpose log",
+          "as": "yesno",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.streaming",
+          "label": "Streaming",
+          "as": "yesno",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.security",
+          "label": "Drive password",
+          "from": [
+            "pc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "layout",
+      "title": "Layout",
+      "fields": [
+        {
+          "id": "ssd.style",
+          "label": "Partition style",
+          "from": [
+            "pc"
+          ],
+          "what": "GPT is today's. MBR is the old one, which stops at 2 TB and can't start Windows 11 the modern way."
+        },
+        {
+          "id": "ssd.partitions",
+          "label": "Partitions",
+          "as": "table",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.aligned",
+          "label": "Partitions aligned",
+          "as": "yesno",
+          "from": [
+            "pc"
+          ],
+          "what": "Whether partitions start on the drive's own blocks. If not, every write takes two."
+        },
+        {
+          "id": "ssd.logical",
+          "label": "Sector size, as Windows sees it",
+          "as": "text",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.physical",
+          "label": "Sector size, inside the drive",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.sectors",
+          "label": "Sectors",
+          "as": "count",
+          "from": [
+            "pc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nvme",
+      "title": "NVMe details",
+      "deep": true,
+      "only": [
+        "nvme"
+      ],
+      "fields": [
+        {
+          "id": "ssd.can",
+          "label": "Can also do",
+          "as": "list",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.hmb",
+          "label": "Host memory buffer",
+          "from": [
+            "pc"
+          ],
+          "what": "Drives without memory of their own borrow a little of the PC's."
+        },
+        {
+          "id": "ssd.maxPower",
+          "label": "Power at most",
+          "as": "watts",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.states",
+          "label": "Power states",
+          "as": "table",
+          "from": [
+            "pc"
+          ],
+          "what": "How much it draws in each state, and how long it takes to go in and out."
+        },
+        {
+          "id": "ssd.throttle",
+          "label": "Can be told to slow down at",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.maxTransfer",
+          "label": "Largest single transfer",
+          "from": [
+            "pc"
+          ]
+        },
+        {
+          "id": "ssd.namespaces",
+          "label": "Namespaces at most",
+          "as": "count",
+          "from": [
+            "pc"
+          ],
+          "what": "Parts an NVMe drive can be split into. Home drives have one."
+        },
+        {
+          "id": "ssd.formats",
+          "label": "Block formats",
+          "as": "table",
+          "from": [
+            "pc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "smart",
+      "title": "Health table",
+      "deep": true,
+      "only": [
+        "nvme",
+        "sata"
+      ],
+      "fields": [
+        {
+          "id": "ssd.table",
+          "label": "Every counter",
+          "as": "table",
+          "from": [
+            "pc"
+          ],
+          "what": "The drive's own counters as it keeps them.",
+          "here": "long"
+        }
+      ]
+    }
+  ]
 }

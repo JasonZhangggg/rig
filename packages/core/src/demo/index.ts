@@ -11,6 +11,7 @@ import { suggestedOff } from "../startup";
 import { appliedHelperStep, canonicalNative, cardTier, checkStep, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type RestorePoint, type RunResult, type Step, type UndoReply } from "../change";
 import { DEMO_OPTIMIZED, DEMO_SYSTEM_DISK, demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStamp, demoStep, demoUndo, demoWindowsUpdateCard, rememberDemoCard, DEMO_DOWNLOAD_PAGE } from "./cards";
 import { demoDriverCard, demoDrivers } from "./drivers";
+import { demoUnits } from "./units";
 import { demoAppLine, demoRunning } from "./running";
 import { APP_PROCESS_WORDS, appTitle, type RunningRead } from "../running";
 import type { DriversReply } from "../drivers";
@@ -388,7 +389,7 @@ export class DemoClient implements RigClient {
       p.today = { at: now, points: this.points(p, Math.min(midnight - 36e5, now - DAY_MS), now) };
     }
     const battery = batteryView(p.inv, snap, p.facts, { history: p.today?.points ?? [], power: demoSaverPower(p.inv, p.facts), now, sleep, charge: demoChargeRead(p) });
-    return withAlerts({ ...pc, ...(battery ? { battery } : {}), lastSync: `Demo ${machineWord(pc.kind)}` }, alerts);
+    return withAlerts({ ...pc, units: demoUnits(pc.id.replace("demo-", "") as Parameters<typeof demoUnits>[0]), ...(battery ? { battery } : {}), lastSync: `Demo ${machineWord(pc.kind)}` }, alerts);
   }
 
   /** A demo PC's readings now: its weekly schedule, or the busy moment the slow-or-loud check set going. */

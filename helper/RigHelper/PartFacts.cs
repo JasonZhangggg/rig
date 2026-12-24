@@ -19,10 +19,12 @@ public static class No
 }
 
 /// One unit's answers: a graphics chip, a memory stick, a drive. Written by its reader on one thread.
-public sealed class FactSheet(string part, string id, string name, bool main = false)
+public sealed class FactSheet(string part, string id, string name, bool main = false, string? kind = null)
 {
     public string Part => part;
     public string Id => id;
+    /// Which sort of unit it is, for a part whose table has groups only some have (FieldGroup.only in core's model.ts).
+    public string? Kind => kind;
     readonly Dictionary<string, JsonNode> facts = new(StringComparer.Ordinal);
     public IReadOnlyDictionary<string, JsonNode> Facts => facts;
 
@@ -68,6 +70,7 @@ public sealed class FactSheet(string part, string id, string name, bool main = f
     {
         var o = new JsonObject { ["part"] = part, ["id"] = id, ["name"] = name, ["facts"] = new JsonObject(facts.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value.DeepClone()))) };
         if (main) o["main"] = true;
+        if (kind != null) o["kind"] = kind;
         return o;
     }
 }
@@ -80,25 +83,29 @@ public static class PartFacts
         ("gpu", GpuFacts.Read),
         ("cpu", CpuFacts.Read),
         ("motherboard", BoardFacts.Read),
+        ("ram", RamFacts.Read),
+        ("ssd", DriveFacts.Read),
         ("windows", WindowsFacts.Read),
     ];
 
-    static readonly Dictionary<string, string[]> tables = LoadTables();
+    static readonly Dictionary<string, (string Id, string[]? Only)[]> tables = LoadTables();
 
-    /// The facts the helper answers for a part: the ones its table says are read on the PC.
-    public static string[] Fields(string part) => tables.GetValueOrDefault(part) ?? [];
+    /// The facts the helper answers for a part: the ones its table says are read on the PC. `kind` leaves out the groups
+    /// that aren't for that sort of unit.
+    public static string[] Fields(string part, string? kind = null) => (tables.GetValueOrDefault(part) ?? []).Where(f => f.Only == null || f.Only.Contains(kind)).Select(f => f.Id).ToArray();
 
-    static Dictionary<string, string[]> LoadTables()
+    static Dictionary<string, (string Id, string[]? Only)[]> LoadTables()
     {
         const string prefix = "Rig.Fields.";
         var asm = Assembly.GetExecutingAssembly();
-        var all = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        var all = new Dictionary<string, (string, string[]?)[]>(StringComparer.Ordinal);
         foreach (string name in asm.GetManifestResourceNames().Where(n => n.StartsWith(prefix, StringComparison.Ordinal)))
         {
             using var s = asm.GetManifestResourceStream(name)!;
             var o = JsonNode.Parse(s)!;
-            all[(string)o["part"]!] = o["groups"]!.AsArray().SelectMany(g => g!["fields"]!.AsArray())
-                .Where(f => f!["from"]!.AsArray().Any(x => (string?)x == "pc")).Select(f => (string)f!["id"]!).ToArray();
+            all[(string)o["part"]!] = o["groups"]!.AsArray().SelectMany(g => g!["fields"]!.AsArray()
+                .Where(f => f!["from"]!.AsArray().Any(x => (string?)x == "pc"))
+                .Select(f => ((string)f!["id"]!, g["only"]?.AsArray().Select(x => (string)x!).ToArray()))).ToArray();
         }
         return all;
     }
@@ -111,8 +118,9 @@ public static class PartFacts
         catch (Exception e) { gaps?.Add($"reading the {part}'s facts failed: {e.GetType().Name}: {e.Message}"); return []; }
         foreach (var s in sheets)
         {
-            var missing = Fields(part).Where(f => !s.Facts.ContainsKey(f)).ToList();
-            var unknown = s.Facts.Keys.Where(f => !Fields(part).Contains(f)).ToList();
+            var mine = Fields(part, s.Kind);
+            var missing = mine.Where(f => !s.Facts.ContainsKey(f)).ToList();
+            var unknown = s.Facts.Keys.Where(f => !mine.Contains(f)).ToList();
             if (missing.Count > 0) gaps?.Add($"{part} \"{s.Id}\" left out {string.Join(", ", missing)}");
             if (unknown.Count > 0) gaps?.Add($"{part} answered facts its table doesn't list: {string.Join(", ", unknown)}");
             foreach (var f in missing) s.Why(f, No.Failed);

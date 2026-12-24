@@ -54,8 +54,11 @@ public static class PciLink
 
     static bool SameMaker(uint a, uint b) => IdOf(a) is { Length: >= 12 } x && IdOf(b) is { Length: >= 12 } y && string.Equals(x[..12], y[..12], StringComparison.OrdinalIgnoreCase);
 
+    /// Lanes and generation, now and at most. The names are the ones core reads (telemetry.ts).
+    public sealed record Link(int lanes, int maxLanes, int? gen, int? maxGen);
+
     /// The link of the device with this PNPDeviceID ("PCI\VEN_10DE&..."), or null when Windows doesn't say.
-    public static object? Of(string pnp)
+    public static Link? Of(string pnp)
     {
         if (!pnp.StartsWith("PCI", StringComparison.OrdinalIgnoreCase)) return null;
         try
@@ -70,7 +73,7 @@ public static class PciLink
     /// The link of the PCI device a disk hangs off: an NVMe drive's PNPDeviceID is its disk ("SCSI\\DISK&VEN_NVME..."),
     /// whose parent, a step or two up, is the drive's own PCI controller. Null for SATA and USB drives, which have none
     /// of their own, and where Windows doesn't say.
-    public static object? OfDisk(string pnp) =>
+    public static Link? OfDisk(string pnp) =>
         Controller(pnp) is { } c ? Shape(Read(c.node, 10), Read(c.node, 12), Read(c.node, 9), Read(c.node, 11)) : null;
 
     /// The PCI vendor id of the controller an NVMe drive hangs off, lower case ("1bb1"), which names the drive's maker
@@ -102,12 +105,12 @@ public static class PciLink
 
     /// The link as Rig sends it, from the four raw values. Lanes are counted (1 to 32); the generation is Windows'
     /// link speed code, 1 for 2.5 GT/s (PCIe 1.0) up to 6 for 64 GT/s (PCIe 6.0). Anything out of range is left out.
-    public static object? Shape(uint? lanes, uint? maxLanes, uint? gen, uint? maxGen)
+    public static Link? Shape(uint? lanes, uint? maxLanes, uint? gen, uint? maxGen)
     {
         static bool Lanes(uint? v) => v is >= 1 and <= 32;
         static int? Gen(uint? v) => v is >= 1 and <= 6 ? (int)v.Value : null;
         if (!Lanes(lanes) || !Lanes(maxLanes)) return null;
-        return new { lanes = (int)lanes!.Value, maxLanes = (int)maxLanes!.Value, gen = Gen(gen), maxGen = Gen(maxGen) };
+        return new((int)lanes!.Value, (int)maxLanes!.Value, Gen(gen), Gen(maxGen));
     }
 
     public static IEnumerable<string> SelfChecks()
