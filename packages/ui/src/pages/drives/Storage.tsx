@@ -68,7 +68,7 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
     <>
       <Rack care={care} work={work} picked={id} units={units} lanes={lanes} onPick={setPicked} onOptane={() => setOpen("optane")} />
       {d && id && !d.blank && unit && def ? (
-        <PartSheet id="ssd" part={part} sheet="ssd" what={def.what} unit={unit} units={units}>
+        <PartSheet id="ssd" part={part} sheet="ssd" unit={unit} units={units}>
           <div key={id} className="drv">
             <DriveHead d={d} now={now.get(index)} warm={warm(now.get(index))} care={careTrouble(d, care && readValue(care))} unit={unit} lanes={lanes} />
             {onIt}

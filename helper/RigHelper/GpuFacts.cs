@@ -298,19 +298,9 @@ public static class GpuFacts
     /// The fastest link the card and its slot both do. Lanes never rest, so the ones in use now are the ones it has.
     public static (int Gen, int Lanes) Reach((int Gen, int Lanes) card, (int Gen, int Lanes)? slot, int lanesNow) => (Math.Min(card.Gen, slot?.Gen ?? card.Gen), Math.Min(card.Lanes, lanesNow));
 
-    /// What keeps the link where it is, in plain words.
-    public static string Limit((int Gen, int Lanes) card, (int Gen, int Lanes) slot, int lanesNow)
-    {
-        var why = new List<string>();
-        if (slot.Gen < card.Gen) why.Add($"The slot and the processor behind it go up to PCIe {slot.Gen}.0, and the card to {card.Gen}.0. They work together at the slower of the two");
-        if (lanesNow < card.Lanes) why.Add(slot.Lanes < card.Lanes ? $"The slot has {slot.Lanes} lanes and the card can use {card.Lanes}"
-            : $"The card uses {lanesNow} of its {card.Lanes} lanes. Another slot or drive shares them, or the card isn't all the way in");
-        return why.Count > 0 ? string.Join(". ", why) : slot.Gen > card.Gen ? $"The card: the slot goes up to PCIe {slot.Gen}.0" : "Nothing: the card and the slot match";
-    }
-
     static void Bus(FactSheet s, Chip c)
     {
-        string[] fields = ["gpu.bus.card", "gpu.bus.slot", "gpu.bus.reach", "gpu.bus.now", "gpu.bus.limit"];
+        string[] fields = ["gpu.bus.card", "gpu.bus.slot", "gpu.bus.reach", "gpu.bus.now"];
         if (c.Integrated) { s.WhyAll(fields, No.Unsupported, "It's inside the processor, not in a slot"); return; }
         static (int, int)? Pair(uint? gen, uint? lanes) => gen is >= 1 and <= 8 && lanes is >= 1 and <= 32 ? ((int)gen, (int)lanes) : null;
         if (c.Node is uint chip)
@@ -326,7 +316,6 @@ public static class GpuFacts
                 var reach = Reach(a, slot, b.Item2);
                 s.Put("gpu.bus.reach", $"PCIe {Link(reach)}");
                 s.Put("gpu.bus.now", $"PCIe {Link(b)}{(b.Item1 < reach.Gen ? ", resting" : "")}");
-                if (slot is { } from) s.Put("gpu.bus.limit", Limit(a, from, b.Item2));
             }
         }
         s.WhyAll(fields, No.Unsupported, "Windows doesn't say. In a virtual machine the card has no slot of its own");
@@ -412,8 +401,8 @@ public static class GpuFacts
             || Signature(["1.3.6.1.4.1.311.10.3.5.1"], "Microsoft Windows Hardware Compatibility Publisher")?.StartsWith("Attested") != true || Signature([], "Some Maker") != "Signed by Some Maker") yield return "a driver's signature reads wrong";
 
         // An RTX 3070 on a Z370 board, at rest and at work, then a card in too small a slot.
-        if (Link(Reach((4, 16), (3, 16), 16)) != "3.0 x16" || !Limit((4, 16), (3, 16), 16).Contains("PCIe 3.0") || Limit((4, 16), (4, 16), 16) != "Nothing: the card and the slot match") yield return "what limits a card's link reads wrong";
-        if (Link(Reach((4, 16), (4, 4), 4)) != "4.0 x4" || !Limit((4, 16), (4, 4), 4).Contains("4 lanes") || !Limit((4, 16), (4, 16), 8).Contains("8 of its 16")) yield return "a card with too few lanes reads wrong";
+        if (Link(Reach((4, 16), (3, 16), 16)) != "3.0 x16") yield return "a card held to its slot's speed reads wrong";
+        if (Link(Reach((4, 16), (4, 4), 4)) != "4.0 x4") yield return "a card with too few lanes reads wrong";
 
         var rom = new byte[0x200];
         if (CsmOff("uefi", rom, false) != true || CsmOff("legacy", null, false) != false || CsmOff("uefi", null, false) != null) yield return "CSM reads wrong";

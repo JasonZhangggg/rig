@@ -189,7 +189,7 @@ const FACTS = 4;
  * The parts' facts named by every word typed, an exact name first. A few: the find box on the part's page has them all.
  * `to` is the page of a screen, a network adapter, a sound device or Windows, which aren't in the parts list.
  */
-export function factsFound(pc: Pick<PC, "parts" | "units">, q: string): { key: string; part: string; unit: string; label: string; text: string; deep?: string; to?: string }[] {
+export function factsFound(pc: Pick<PC, "parts" | "units">, q: string): { key: string; part: string; unit: string; fact: string; label: string; text: string; deep?: string; to?: string }[] {
   const said = q.trim().toLowerCase().replace(/\brebar\b/g, "resizable bar"), words = wordsOf(said);
   if (said.length < 3 || !words.length) return [];
   const more = morePages(pc);
@@ -200,7 +200,7 @@ export function factsFound(pc: Pick<PC, "parts" | "units">, q: string): { key: s
     return (!listed ? [] : part === "gpu" ? units.slice(0, 1) : units).flatMap((u) => sheetOf(u).groups.flatMap((g) => g.rows.flatMap((r) => {
       const own = wordsOf(r.label), to = slugs ? `devices/${part}/${slugs.get(u.id)}` : part === "windows" ? "windows/about" : undefined;
       return r.text !== undefined && !r.serial && words.every((w) => own.some((o) => o.startsWith(w)))
-        ? [{ key: `${u.id}:${r.id}`, part, unit: u.name, label: r.label, text: r.text, ...(g.deep ? { deep: `${u.id}|${g.id}` } : {}), ...(to ? { to } : {}), exact: r.label.toLowerCase() === said }] : [];
+        ? [{ key: `${u.id}:${r.id}`, part, unit: u.name, fact: `${u.id}|${r.id}`, label: r.label, text: r.text, ...(g.deep ? { deep: `${u.id}|${g.id}` } : {}), ...(to ? { to } : {}), exact: r.label.toLowerCase() === said }] : [];
     })));
   });
   return all.sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, FACTS).map(({ exact: _, ...f }) => f);
@@ -331,7 +331,7 @@ function OpenPalette() {
       id: `f-${f.key}`, kind: "parts", title: f.label, sub: `${inUnit(f.text)}, ${f.unit}`, hit: true, searchOnly: true,
       // One word is more often a part, a page or a problem than a line on a page: "gpu", "smart", "temperature".
       ...(wordsOf(q).length > 1 ? {} : { rank: 1 }),
-      run: () => { if (f.deep) openDetail(`sheet-${f.part}`, f.deep); if (f.to) { close(); location.hash = f.to; } else open("pc", { selected: f.part, tab: "specs" }); },
+      run: () => { if (f.deep) openDetail(`sheet-${f.part}`, f.deep); else openDetail(`fact-${f.part}`, f.fact); if (f.to) { close(); location.hash = f.to; } else open("pc", { selected: f.part, tab: "specs" }); },
     });
     // Screens, network adapters and sound devices, which have pages of their own under Devices.
     for (const [kind, what, keys, list] of [

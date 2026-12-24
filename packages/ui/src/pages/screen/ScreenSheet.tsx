@@ -3,7 +3,6 @@
 import { cableTry, runsSlow, type SheetRow } from "@rig/core";
 import { useMemo } from "react";
 import { Doors, PartSheet, SheetCard, Stack, useSheet, type RowWords, type SheetProps } from "../../components/sheet";
-import { N } from "../../components/Lede";
 import type { DeviceHead, Says } from "../devices/DevicePage";
 import { CablePipe } from "./CablePipe";
 import { ScreenFace } from "./ScreenFace";
@@ -12,14 +11,12 @@ const num = (t?: string) => (t ? parseFloat(t.replace(/,/g, "")) : NaN);
 
 export function screenHead(says: Says): DeviceHead {
   const res = says("display.resolution"), made = says("display.native"), hz = num(says("display.refresh")), most = num(says("display.refreshMax"));
-  const hdr = says("display.hdr"), plug = says("display.connector"), bits = says("display.bits");
   const small = !!res && !!made && num(res) < num(made);
   return {
-    verdict: runsSlow(hz, most) ? `Running at ${hz} Hz, it can do ${most} Hz` : small ? `Running at ${res}, it's made for ${made}` : hz && most ? "Running at its best refresh rate" : null,
+    verdict: runsSlow(hz, most) ? `${hz} Hz, it can do ${most}` : small ? `${res}, it's made for ${made}` : hz && most ? "At its best refresh rate" : null,
     look: runsSlow(hz, most) || small,
-    say: res && hz ? (
-      <><N>{res}</N> at <N>{`${hz} Hz`}</N>{plug && !/^Built in/.test(plug) && <> over {plug}</>}{bits && <>, in <N>{bits}</N> color</>}{hdr === "On" || hdr === "Off" ? ` with HDR ${hdr.toLowerCase()}` : ""}.</>
-    ) : null,
+    // The page's own five facts say them.
+    figures: [],
   };
 }
 

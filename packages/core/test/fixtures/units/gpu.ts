@@ -18,7 +18,6 @@ export const rtx3070: UnitFacts = {
     "gpu.memory.shared": 16345, // invented
     "gpu.memory.ecc": no("unsupported", "This card's memory has none"),
     "gpu.bus.card": "PCIe 4.0 x16", "gpu.bus.slot": "PCIe 3.0 x16", "gpu.bus.reach": "PCIe 3.0 x16", "gpu.bus.now": "PCIe 1.1 x16, resting", "gpu.bus.location": "Bus 1, device 0, function 0 (1:0:0)",
-    "gpu.bus.limit": "The slot and the processor behind it go up to PCIe 3.0, and the card to 4.0. They work together at the slower of the two",
     "gpu.clock.base": 1500, "gpu.clock.boost": 1725, "gpu.clock.defaultBase": 1500, "gpu.clock.defaultBoost": 1725, "gpu.clock.game": no("unsupported"),
     "gpu.clock.max": 2100, // invented, as are the limits below
     "gpu.limit.power": 220, "gpu.limit.powerDefault": 220, "gpu.limit.powerMin": 100, "gpu.limit.powerMax": 240, "gpu.limit.powerRange": no("unsupported"),

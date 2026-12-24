@@ -1,12 +1,13 @@
 // Nothing the parts' tables list may go missing between the helper and the page. This walks every field of every part for
-// each demo PC and looks for it where a person would: on the part's Specs page, or in a sheet that page opens. A field
-// drawn with a value shows that value; one without shows why. Drawings mark what they show with data-fact, as rows do.
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+// each demo PC and looks for it where a person would: on the part's Specs page, in one of its places, or in a sheet that
+// page opens (facts-drawn.ts). A field drawn with a value shows that value; one without shows why. Drawings mark what they show with data-fact, as rows do.
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isTable, sheetOf, unitsOf, type SheetRow, type UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import { rtx3070 as facts } from "../../core/test/fixtures/units/gpu";
 import { rtx3070 as apis } from "../../core/test/fixtures/units/gpuApis";
+import { drawnFacts } from "./facts-drawn";
 import { deviceKinds } from "../src/pages/devices/deviceKinds";
 import { sheetPages } from "../src/pages/sheets";
 
@@ -45,25 +46,6 @@ async function openPart(pc: string, part: string, client = demo()) {
   if (tab) fireEvent.click(tab);
   await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy());
 }
-const close = () => { for (const x of document.querySelectorAll<HTMLElement>(".detail .dpop-x")) fireEvent.click(x); };
-
-/** Everything drawn of each fact, on the page and in each sheet it opens. */
-function drawn(): Map<string, string> {
-  const seen = new Map<string, string>();
-  const look = (at: ParentNode) => {
-    for (const el of at.querySelectorAll<HTMLElement>("[data-fact]")) for (const id of el.dataset.fact!.split(" ")) seen.set(id, `${seen.get(id) ?? ""} ${el.textContent}`);
-  };
-  const page = document.querySelector(".part-body") ?? document.body;
-  look(page);
-  for (const b of page.querySelectorAll<HTMLElement>('button[aria-haspopup="dialog"]')) {
-    act(() => { b.click(); });
-    const sheet = document.querySelector(".detail");
-    if (sheet) look(sheet);
-    close();
-  }
-  return seen;
-}
-
 /** Every one of these is in the text. */
 const all = (...parts: (string | RegExp)[]) => (t: string) => parts.every((p) => (typeof p === "string" ? t.includes(p) : p.test(t)));
 /** The number a value leads with, which stands with a shorter unit or in a table's own column. */
@@ -120,7 +102,7 @@ describe("every fact of every part is on its page", { timeout: 30_000 }, () => {
         if (menu) fireEvent.change(menu, { target: { value: u.id } });
         else fireEvent.click([...document.querySelectorAll<HTMLElement>("[data-unit]")].find((b) => b.dataset.unit === u.id)!);
       }
-      const seen = drawn();
+      const seen = drawnFacts();
       const missing = (turns ? [u] : units).flatMap((x) => sheetOf(x).groups.flatMap((g) => g.rows)).filter((r) => !says(seen.get(r.id) ?? "", r));
       expect(missing.map((r) => `${u.name}: ${r.id} "${r.text ?? r.say}" drawn as "${(seen.get(r.id) ?? "nothing").trim().slice(0, 80)}"`).join("\n")).toBe("");
     }

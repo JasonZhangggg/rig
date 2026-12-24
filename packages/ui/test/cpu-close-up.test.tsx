@@ -1,5 +1,5 @@
 // The processor's page: its cores as they sit with what each is doing, then everything CPU-Z and HWiNFO show of it.
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Reading } from "@rig/core";
 import { cpuUnits } from "../../core/src/demo/units/cpu";
@@ -76,7 +76,6 @@ describe("The processor's page", { timeout: 20000 }, () => {
   it("has every fact on the page or behind a door, on every kind of processor", async () => {
     for (const u of [i79700, i713700k, r5600x, r7950x3d, ...(["atlas", "pebble", "comet", "forge"] as const).flatMap(cpuUnits)]) {
       const page = await openPart(RigApp, "cpu", new WithUnits([u]));
-      page.querySelectorAll<HTMLButtonElement>(".ps-more").forEach((b) => fireEvent.click(b));
       expect([u.name, notOnPage([u], page)]).toEqual([u.name, []]);
       expect([u.name, deepGroups(u).filter((g) => !doorsOn(page).includes(g))]).toEqual([u.name, []]);
       cleanup();

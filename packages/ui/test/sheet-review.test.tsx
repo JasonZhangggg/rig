@@ -5,7 +5,7 @@ import { sheetOf, type PC, type Reading, type UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import { fitted, pictureCards } from "../src/components/sheet/picture";
 import { jasonDrives } from "../../core/test/fixtures/units/ssd";
-import { entriesOf, figure, found, moreWords, type Entry } from "../src/components/sheet";
+import { entriesOf, figure, found, missingIn, unitSheet, type Entry } from "../src/components/sheet";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) => new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
@@ -87,7 +87,7 @@ describe("the graphics card", () => {
   });
   it("says a sleeping card's sensors come back when it wakes, not that it lacks them", async () => {
     await open("pc/gpu", "Sensors", undefined, "comet");
-    expect(screen.getByRole("button", { name: /^\d+ more once it wakes$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Asleep \(\d+\)$/ })).toBeTruthy();
   });
 });
 
@@ -97,11 +97,14 @@ describe("words", () => {
     expect(card("In Windows").textContent).toContain("SMT");
     expect(card("In Windows").textContent).not.toContain("Hyper-Threading");
   });
-  it("doesn't blame the part for a value Rig can't read", () => {
-    expect(moreWords([{ why: "unsupported" }, { why: "unsupported" }], "this processor")).toBe("2 more with no value for this processor");
+  it("gives each reason once, with all it's true of, and whose it is when only some lack it", () => {
+    const stick = (id: string, facts: UnitFacts["facts"]) => unitSheet({ part: "ram", id, name: id, facts });
+    const why = { why: "unsupported", say: "This stick doesn't say" } as const;
+    const found = missingIn([stick("A1", { "ram.part": why, "ram.serial": why }), stick("B1", { "ram.part": "X", "ram.serial": why })]).find((m) => m.say === why.say)!;
+    expect(found.names).toEqual(["Part number, A1", "Serial number"]);
   });
   it("finds a value the way people type it: without its comma, or by the short name", () => {
-    const at = (label: string, text: string, what?: string): Entry => ({ key: label, where: "Clocks", label, text, what });
+    const at = (label: string, text: string, what?: string): Entry => ({ key: label, id: label, unit: "x", where: "Clocks", label, text, what });
     expect(found([at("Memory clock", "1,750 MHz")], "1750")).toHaveLength(1);
     const gpu = sheetOf({ part: "gpu", id: "x", name: "NVIDIA GeForce RTX 3070", facts: { "gpu.memory.size": 8192, "gpu.rebar.on": false } } satisfies UnitFacts);
     const all = gpu.groups.flatMap((g) => g.rows).map((r) => at(r.label, r.text ?? "", r.what));

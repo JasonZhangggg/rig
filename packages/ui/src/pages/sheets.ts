@@ -5,9 +5,11 @@ import { unitsOf, type Part, type PC, type SheetPart, type UnitFacts } from "@ri
 import { PlainSheet, type SheetProps } from "../components/sheet";
 import { useAppSelector } from "../state";
 import { useKept } from "../nav";
+import type { HeadLine } from "./PartPage";
 import { CpuSheet } from "./cpu/CpuSheet";
 import { MemorySheet } from "./memory/MemorySheet";
 import { GpuSheet } from "./gpu/GpuSheet";
+import { useGpuLine } from "./gpu/useGpuLine";
 import { BoardSheet } from "./board/BoardSheet";
 import { WindowsSheet } from "./windows/WindowsSheet";
 import { BatterySheet } from "./battery/BatterySheet";
@@ -21,40 +23,42 @@ export interface SheetPageDef {
   /** Its table in packages/core/src/sheet/fields. */
   sheet: SheetPart;
   Page: ComponentType<SheetProps>;
-  /** "this card": what a value is missing from. */
-  what: string;
   /** Several units take turns on the page, by the switch over its name. Otherwise the page shows them together. */
   turns?: true;
+  /** The page's drawing says its readings, so no row of figures goes over it. */
+  live?: true;
+  /** The line under its name: how it is now in 2 to 5 words, and what there is to do. A hook, called on every reading. */
+  useHeadLine?: (at: { part: Part; /** The unit the page is about, once the helper's answers are here. */ unit?: UnitFacts; /** It's the part itself, not another unit picked over its name. */ main: boolean }) => HeadLine;
 }
 
 export const sheetPages: Record<string, SheetPageDef> = {
-  gpu: { sheet: "gpu", Page: GpuSheet, what: "this card", turns: true },
+  gpu: { sheet: "gpu", Page: GpuSheet, turns: true, useHeadLine: useGpuLine },
 
-  cpu: { sheet: "cpu", Page: CpuSheet, what: "this processor" },
+  cpu: { sheet: "cpu", Page: CpuSheet },
 
-  ram: { sheet: "ram", Page: MemorySheet, what: "this memory" },
+  ram: { sheet: "ram", Page: MemorySheet },
 
-  motherboard: { sheet: "motherboard", Page: BoardSheet, what: "this board" },
+  motherboard: { sheet: "motherboard", Page: BoardSheet },
 
-  board: { sheet: "motherboard", Page: BoardSheet, what: "this board" },
+  board: { sheet: "motherboard", Page: BoardSheet },
 
-  ssd: { sheet: "ssd", Page: PlainSheet, what: "this drive" },
+  ssd: { sheet: "ssd", Page: PlainSheet },
 
-  battery: { sheet: "battery", Page: BatterySheet, what: "this battery" },
+  battery: { sheet: "battery", Page: BatterySheet },
 
-  psu: { sheet: "psu", Page: PsuSheet, what: "this power supply" },
+  psu: { sheet: "psu", Page: PsuSheet },
 
-  fans: { sheet: "fans", Page: FansSheet, what: "this PC" },
+  fans: { sheet: "fans", Page: FansSheet },
 
   // Opened from the Devices tab (devices/DevicePage.tsx), not from the parts list.
-  screen: { sheet: "display", Page: ScreenSheet, what: "this screen", turns: true },
+  screen: { sheet: "display", Page: ScreenSheet, turns: true },
 
-  network: { sheet: "network", Page: NetworkSheet, what: "this adapter", turns: true },
+  network: { sheet: "network", Page: NetworkSheet, turns: true },
 
-  sound: { sheet: "audio", Page: SoundSheet, what: "this device", turns: true },
+  sound: { sheet: "audio", Page: SoundSheet, turns: true },
 
   // Not a part of the PC: Windows settings shows it (windows/WindowsSheet.tsx).
-  windows: { sheet: "windows", Page: WindowsSheet, what: "this Windows" },
+  windows: { sheet: "windows", Page: WindowsSheet },
 };
 
 const has = (u: UnitFacts) => Object.keys(u.facts).length > 0;

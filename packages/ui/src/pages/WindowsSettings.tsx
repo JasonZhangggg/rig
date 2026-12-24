@@ -233,7 +233,7 @@ function About({ name }: { name: string }) {
       <div className="page-head"><div><BackToAll /><h1 ref={h} tabIndex={-1}>{ABOUT_TITLE}</h1><p className="sub">Its version, what guards it, its page file and timers on {name}.</p></div></div>
       <div className="tn-main ws-about">
         {/* Windows isn't one of the PC's parts, so it has no readings or specs beside these. */}
-        {def && unit ? <def.Page id="windows" part={{ type: "Windows", name: unit.name, specs: [], modelSource: "generic", manual: [] }} sheet="windows" what={def.what} unit={unit} units={units} />
+        {def && unit ? <def.Page id="windows" part={{ type: "Windows", name: unit.name, specs: [], modelSource: "generic", manual: [] }} sheet="windows" unit={unit} units={units} />
           : <p className="ps-card ps-strip-note">Rig shows this once the Rig app on {name} has read it.</p>}
       </div>
     </>

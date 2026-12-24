@@ -1,7 +1,6 @@
 // A sound device's facts: what it plays or records at now, the chip behind it, its jack and its driver.
 import type { UnitFacts } from "@rig/core";
 import { Doors, PartSheet, SheetCard, Stack, Stacks, type SheetProps } from "../../components/sheet";
-import { N } from "../../components/Lede";
 import type { DeviceHead, Says } from "../devices/DevicePage";
 
 export function soundHead(says: Says, unit: UnitFacts): DeviceHead {
@@ -9,8 +8,8 @@ export function soundHead(says: Says, unit: UnitFacts): DeviceHead {
   // Bluetooth's hands-free link: the sound of a phone call, for as long as an app listens to the headset's microphone.
   const call = !!rate && parseFloat(rate) <= 16;
   return {
-    verdict: call ? "Phone call quality, as Bluetooth gives a headset while its microphone is in use" : used === "Everything" ? "Windows uses it for everything" : used ?? null,
-    say: rate ? <>{unit.kind === "input" ? "Records" : "Plays"} at {bits && <><N>{bits}</N>, </>}<N>{rate}</N>{channels && `, ${channels.charAt(0).toLowerCase()}${channels.slice(1)}`}.</> : null,
+    verdict: call ? "Phone call quality while its microphone is on" : used === "Everything" ? "Used for everything" : used ?? null,
+    figures: rate ? [{ name: unit.kind === "input" ? "Records at" : "Plays at", value: rate }, ...(bits ? [{ name: "Depth", value: bits }] : []), ...(channels ? [{ name: "Channels", value: channels }] : [])] : [],
   };
 }
 

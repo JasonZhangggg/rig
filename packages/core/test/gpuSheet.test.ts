@@ -34,7 +34,6 @@ describe("an RTX 3070's page", () => {
       model: "NVIDIA RTX 3070 Founders Edition (likely)", arch: "Ampere", fab: "Samsung 8N", computeUnits: "46", rtCores: "46", aiCores: "184", l2: "4 MB", flops: "20.31 TFLOPS",
       "clock.overclock": "None: it runs at the clocks it came with", "clock.rated": "1,500 MHz base, 1,725 MHz boost", "limit.powerRange": "-55% to +9%",
     });
-    expect(seen["bus.limit"]).toContain("PCIe 3.0");
   });
   it("shows an overclock", () => {
     const faster = change(rtx3070, { "gpu.clock.boost": 1845, "gpu.clock.base": 1620, "gpu.memory.rate": "16 Gbps" });

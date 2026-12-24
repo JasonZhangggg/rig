@@ -7,24 +7,8 @@ import { useId, useState } from "react";
 import { fixSteps, perHourText, sleepCause, sleepMeta, sleepTitle, sleepWhen, type BatterySaver, type BatteryView, type ChargeOffer, type HelperStep, type Part, type PreviewReply, type SleepView, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Row, Rows } from "../../components/Rows";
-import { N } from "../../components/Lede";
-import type { PartLedeData } from "../PartPage";
 import { useActions, useApp, useAppSelector, useMachineWord } from "../../state";
 import { OpenButton, OpenCard } from "../../components/InPlace";
-
-/** The battery's lede: the charge, what it's doing and the time left, in a sentence, as every part's page says its readings. */
-export function batteryLede(b: BatteryView): PartLedeData {
-  if (b.level == null) return { say: null };
-  const how = b.state === "discharging" && b.watts != null ? `Drawing ${b.watts} W`
-    : b.state === "charging" && b.watts != null ? `Charging at ${Math.round(b.watts)} W`
-    // The charge is the number, so held short of full it says what Windows says, not the number again.
-    : b.state === "plugged" ? (b.level < 99 ? "Plugged in, not charging" : b.time?.text) : undefined;
-  // The time left, "About 3 h 10 min left at the last hour's rate", with its figure set as one number.
-  const t = b.time?.figure && b.time.text.includes(b.time.figure) ? b.time : undefined;
-  const [before, after] = t ? t.text.split(t.figure!) : [];
-  // Last night's sleep is said once, on its row under Battery life, where it can be acted on.
-  return { say: <><N tick={b.level} tone={b.level <= 15 && "look"}>{b.level}%</N> charged.{how && <> <span>{how}</span>.</>}{t && <> {before}<N>{t.figure}</N>{after}.</>}</> };
-}
 
 /** "66.8 Wh (89%)", the Capacity now row: what a full charge holds now, and that as a share of new. */
 export function capacityOf(part: Part) {

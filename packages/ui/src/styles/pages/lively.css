@@ -1,0 +1,84 @@
+/* What a part's page is built from besides its facts (components/sheet): the row of tabs with its tools, figures, places,
+   and what has no value. The prefix is lv-. Nothing here animates layout. */
+
+/* ---------- Tabs, and Find, Copy and Save picture at the right end ---------- */
+.part-row { display: flex; align-items: center; gap: 4px 24px; min-height: 40px; box-shadow: inset 0 -1px 0 var(--line); }
+.part-row > .part-tabs { flex: 0 1 auto; min-width: 0; }
+.part-tools { flex: 1 1 200px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+.part-row:has(> .part-tools:only-child:empty) { display: none; }
+.part-tools .ps-find { flex: 0 1 200px; min-width: 120px; margin: 0 4px 0 0; }
+.part-tools .input { height: 32px; min-height: 0; background: var(--well); box-shadow: none; }
+.part-tools .btn { min-height: 32px; height: 32px; padding: 0 8px; }
+.part-tools .btn svg { width: 16px; height: 16px; }
+/* Copy and the picture are icons, their names for a screen reader and in the browser's own tip. A wide page has room for them. */
+@container page (max-width: 1039px) {
+  .part-tools .btn { position: relative; width: 32px; justify-content: center; }
+  .part-tools .btn > span:not(.copy-icons) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container page (max-width: 640px) {
+  .part-row { flex-wrap: wrap; box-shadow: none; }
+  .part-row > .part-tabs { flex: 1 1 100%; box-shadow: inset 0 -1px 0 var(--line); }
+  .part-tools { flex-basis: 100%; padding-top: 8px; }
+  .part-tools:empty { display: none; }
+  .part-tools .ps-find { flex: 1; }
+}
+@media (max-width: 760px) { .part-tools :is(.input, .btn) { height: 40px; } .part-tools .btn { width: 44px; } }
+
+/* What the box found, over the page, so the page stays where it was. */
+.ps-hits { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: min(440px, 92vw); max-height: min(420px, 60vh); display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 6px; border-radius: var(--r-menu); background: var(--surface); box-shadow: var(--shadow-menu); }
+.ps-hits > p { margin: 0; padding: 4px 10px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.ps-hits > .btn { justify-self: start; }
+.ps-hits [role="listbox"] { overflow: auto; overscroll-behavior: contain; }
+.ps-hits [role="option"] { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: baseline; gap: 16px; width: 100%; padding: 6px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 400 13px/18px var(--font); text-align: left; cursor: pointer; }
+.ps-hits [role="option"][aria-selected="true"] { background: var(--hover); }
+.ps-hits b { display: block; font-weight: 500; } .ps-hits small { display: block; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.ps-hits em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ps-hits .is-none em { color: var(--text-3); }
+@container page (max-width: 640px) { .ps-hits { left: 0; right: auto; } }
+
+/* ---------- Figures: a part's readings with their names, the first one large ---------- */
+.lv-figs { display: grid; gap: 12px; padding: 4px 0; }
+.lv-figs dl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 40px; margin: 0; }
+.lv-figs dl > div { display: grid; gap: 2px; }
+.lv-figs dt { color: var(--text-3); font: 500 12px/16px var(--font); }
+.lv-figs dd { display: grid; margin: 0; font-variant-numeric: tabular-nums; }
+.lv-figs dd b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; white-space: nowrap; }
+.lv-figs dl > div:first-child b { font: 600 condensed 48px/.95 var(--font); letter-spacing: -.03em; }
+.lv-figs dd small { margin-left: 3px; color: var(--text-3); font: 500 13px/1 var(--font); letter-spacing: 0; }
+.lv-figs dd span { color: var(--text-3); font-size: 12px; line-height: 16px; }
+.lv-figs dd.is-look b { color: var(--look-text); }
+
+/* ---------- Places: a row of words, and the picked one's facts under it ---------- */
+.lv-places { display: flex; gap: 2px; margin: 0 -10px; overflow: auto hidden; scrollbar-width: none; }
+.lv-places button { flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 13px/20px var(--font); cursor: pointer; }
+.lv-places button:focus-visible { outline-offset: -2px; }
+.lv-places button[aria-selected="true"] { background: var(--text); color: var(--ground); }
+.lv-places button:active { transform: scale(.97); }
+.lv-places button > i { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--look); vertical-align: 1px; }
+@media (hover: hover) and (pointer: fine) { .lv-places button:not([aria-selected="true"]):hover { background: var(--hover); } }
+@media (max-width: 760px) { .lv-places button { height: 44px; padding: 0 14px; } }
+/* Every place shares one cell, so its height is the tallest one's and picking another moves nothing under it. */
+.lv-placed { display: grid; }
+.lv-placed > section { grid-area: 1 / 1; min-width: 0; visibility: hidden; opacity: 0; }
+.lv-placed > section:not([aria-hidden]) { visibility: visible; opacity: 1; transition: opacity 180ms var(--ease-out); }
+.lv-place-h { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+/* All: one under the other, each with its name. */
+.lv-placed.is-all { gap: 28px; }
+.lv-placed.is-all > section { grid-area: auto; }
+.lv-placed.is-all .lv-place-h { position: static; width: auto; height: auto; margin: 0 0 12px; padding-top: 20px; border-top: 1px solid var(--line); clip-path: none; font: var(--t-section); }
+/* On a phone the places differ too much in height to hold room for the tallest. */
+@container page (max-width: 640px) { .lv-placed > section[aria-hidden] { display: none; } }
+.lv-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 36px; align-items: start; }
+.lv-cols > * { min-width: 0; }
+@container page (max-width: 789px) { .lv-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container page (max-width: 560px) { .lv-cols { grid-template-columns: minmax(0, 1fr); } }
+/* In a place a card stands on the bare page: its name, its drawing and its rows between hairlines. */
+.lv-placed .ps-card { padding: 0; border-radius: 0; background: none; box-shadow: none; --surface-2: var(--well); }
+
+/* ---------- What has no value: one button at the very end ---------- */
+.lv-missing { padding-top: 8px; }
+.lv-missing .btn { color: var(--text-3); }
+.lv-why { display: grid; margin: 0; font-size: 13px; line-height: 20px; }
+.lv-why > div { padding: 8px 0; } .lv-why > div + div { box-shadow: 0 -1px 0 var(--hair); }
+.lv-why dt { color: var(--text-3); } .lv-why dd { margin: 0; color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .lv-placed > section:not([aria-hidden]) { transition: none; } [data-fact].is-found { animation: none; background: var(--hi-wash); } }

@@ -7,8 +7,8 @@ import { useActions, useApp, useTempUnit } from "../../state";
 import { useKept } from "../../nav";
 import { lastOnly } from "../../heatWords";
 import { figure, unitOf } from "./facts";
-import { FindBox } from "./Find";
-import { Down } from "./parts";
+import { FilterBox } from "./Find";
+import { Tools } from "./Tools";
 
 export interface TableRow extends SensorRow {
   /** A heading of its own, over the kind of sensor's: "Rest of the PC". */
@@ -84,9 +84,8 @@ const groupsOf = (rows: readonly TableRow[]) => {
   return [...by].sort(([, a], [, b]) => Number(!!a[0].under) - Number(!!b[0].under));
 };
 
-export function SensorTable({ id, rows, what, hot }: {
+export function SensorTable({ id, rows, hot }: {
   /** The part, for its detail and its Logs. */ id: string; rows: readonly TableRow[];
-  /** "this card": what a missing sensor is missing from. */ what: string;
   /** Sensors that need a look now, by id. */ hot?: ReadonlySet<string>;
 }) {
   const { pc, set, go } = useApp();
@@ -110,8 +109,8 @@ export function SensorTable({ id, rows, what, hot }: {
   const since = traces?.since;
   return (
     <>
+      <Tools><FilterBox q={q} onFind={setQ} placeholder="Find a sensor" /></Tools>
       <div className="ps-bar">
-        <FindBox q={q} onFind={setQ} placeholder="Find a sensor" />
         <span className="ps-bar-note">{since ? `Since ${started.has(traces!) ? "you started over" : "Rig opened"}, ${lengthWords(Math.max(0, Date.now() - since))}` : traces ? "Waiting for the first reading" : "Lowest and highest are today's"}</span>
         {traces && <button type="button" className="btn ghost ps-keep" onClick={() => { started.add(traces); traces.reset(); }}>Reset</button>}
       </div>
@@ -144,13 +143,13 @@ export function SensorTable({ id, rows, what, hot }: {
           </table>
         )}
         {!shown.length && <p className="ps-sub ps-st-none">{q.trim() ? `No sensor called "${q.trim()}" here.` : "No sensor reads anything right now."}</p>}
-        {missing.length > 0 && !q.trim() && (
-          <div className="ps-st-foot">
-            <button type="button" className="ps-more" aria-expanded={more} aria-controls={`more-${id}`} onClick={() => setMore(!more)}>{missing.length} more {missing.every((r) => r.without === ASLEEP) ? "once it wakes" : `with no reading for ${what}`}<Down /></button>
-            <dl id={`more-${id}`} className="ps-rows ps-none" hidden={!more}>{missing.map((r) => <div key={r.id} className="ps-row is-none" data-sensor={r.id}><dt>{r.label}{r.under && `, ${r.under}`}</dt><dd>{r.without ?? "No reading now"}</dd></div>)}</dl>
-          </div>
-        )}
       </section>
+      {missing.length > 0 && !q.trim() && <div className="lv-missing"><button type="button" className="btn ghost sm ps-hang" aria-haspopup="dialog" onClick={() => setMore(true)}>{missing.every((r) => r.without === ASLEEP) ? "Asleep" : "Not reported"} ({missing.length})</button></div>}
+      {more && (
+        <DetailSheet title="Not reported" onClose={() => setMore(false)}>
+          <dl className="ps-rows">{missing.map((r) => <div key={r.id} className="ps-row is-none" data-sensor={r.id}><dt>{r.label}{r.under && `, ${r.under}`}</dt><dd>{r.without ?? "No reading now"}</dd></div>)}</dl>
+        </DetailSheet>
+      )}
       {picked && (() => {
         const { t, lo, av, hi } = stats(picked), r = picked.reading!, fig = (name: string, v: ReactNode) => <div><dt>{name}</dt><dd>{v}</dd></div>;
         return (
