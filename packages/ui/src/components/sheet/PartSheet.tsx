@@ -94,7 +94,7 @@ function Strip({ rows }: { rows: SheetRow[] }) {
 
 /** The reasons of the cards that had nothing to show, in one place at the end. */
 function NotHere({ rows, what }: { rows: SheetRow[]; what: string }) {
-  const title = `Not on ${what}`;
+  const title = `What ${what} ${/^these/.test(what) ? "don't" : "doesn't"} report`;
   return (
     <section className="ps-card ps-not" aria-label={title}>
       <div className="ps-h"><h2>{title}</h2></div>
