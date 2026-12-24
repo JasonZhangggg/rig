@@ -34,7 +34,8 @@ export function useFans(): { units: FanUnit[]; /** Whether the board names its h
   const log = useDayLog(), history = useHistory("24h");
   const key = fans.map((f) => f.id).join();
   const heats = useMemo(() => new Map(fans.flatMap((f): [string, FanHeat][] => { const h = log && fanHeat(log, f.id, f.card); return h ? [[f.id, h]] : []; })), [log, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fastest = useMemo(() => { const c = history && fanCurve(history); return c ? fastestFanHeat(c.steps, history) : undefined; }, [history]);
+  // While the log is still read nothing stands in for it, so the drawing doesn't change under you.
+  const fastest = useMemo(() => { const c = history && log !== undefined && fanCurve(history); return c ? fastestFanHeat(c.steps, history) : undefined; }, [history, log]);
   // The fan Rig's cooler guess took for the pump, while the 3D view draws that guess.
   const pump = coolerLine(pc) ? pc.cooler?.pump : undefined, last = lastOnly(pc);
   const kind = pc.kind === "laptop" ? "laptop" as const : "tower" as const;

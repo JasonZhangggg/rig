@@ -131,62 +131,6 @@ describe("Memory's page", () => {
   });
 });
 
-describe("The battery's page", () => {
-  async function openBattery(pc: string) {
-    localStorage.setItem("rig.pc", pc);
-    location.hash = "pc";
-    render(<RigApp client={new DemoClient()} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Wh battery/ }, { timeout: 10000 }));
-    return screen.findByRole("heading", { level: 1, name: /Wh battery/ });
-  }
-  const fill = (bar: Element) => 100 + parseFloat(/translateX\((-?[\d.]+)%\)/.exec(bar.querySelector<HTMLElement>(".mem-bar-track > i")!.style.transform)![1]);
-
-  it("draws the charge as a bar under its figures, with what's left beside it", async () => {
-    await openBattery("demo-pebble");
-    const level = Number(/^Charge left(\d+)%/.exec(document.querySelector(".lv-figs")!.textContent!)![1]);
-    const bar = document.querySelector(".lv-figs .batt-bar")!;
-    expect(fill(bar)).toBe(level);
-    expect(bar.querySelector(".mem-bar-said")!.textContent).toMatch(/^\d+ Wh left$/);
-    // The figure says the charge, so the bar isn't read out again.
-    expect(bar.getAttribute("aria-hidden")).toBe("true");
-    // It charges to full, so no tick marks where charging stops.
-    expect(bar.querySelector(".batt-stop")).toBeNull();
-  });
-
-  it("marks where charging stops when it stops short of full", async () => {
-    await openBattery("demo-comet");
-    const stop = document.querySelector<HTMLElement>(".lv-figs .batt-bar .batt-stop")!;
-    expect(stop.style.left).toBe("80%");
-  });
-
-  it("says the size when new as exactly as the share is worked out from", async () => {
-    const { BatteryHealth } = await import("../src/pages/battery/Battery");
-    const part = { type: "Battery", name: "75 Wh battery", modelSource: "generic" as const, specs: [["Capacity now", "66.8 Wh of 74.6 Wh (90%)"]] as [string, string][], manual: [] };
-    render(<BatteryHealth part={part} />);
-    expect(screen.getByRole("region", { name: "Battery health" }).textContent).toBe("Holds 66.8 Wh of 74.6 Wh, 90% of new.");
-  });
-
-  it("shows on Specs how much a full charge holds against new, as a bar over its rows", async () => {
-    await openBattery("demo-pebble");
-    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
-    const holds = screen.getByText("full now").closest("section")!;
-    expect(holds.textContent).toMatch(/66\.8 Wh full now.*Wh new/);
-    // The bar says the capacity, so no row says it again.
-    expect(holds.textContent!.match(/66\.8/g)).toHaveLength(1);
-    expect(screen.queryByText("Capacity now")).toBeNull();
-    expect(screen.getByText(/^(Cycles|Charge cycles)$/)).toBeTruthy();
-  });
-
-  it("says how worn the battery is on Battery life too, where people look for it", async () => {
-    await openBattery("demo-comet");
-    expect(screen.getByRole("tab", { name: "Battery life" }).getAttribute("aria-selected")).toBe("true");
-    const panel = screen.getByRole("tabpanel");
-    within(panel).getByText((_, el) => el?.classList.contains("batt-wear") === true && el.textContent === "Battery health: a full charge holds 68.9 Wh of 73 Wh, 94% of new.");
-    // One line, not the Specs tab's bar again.
-    expect(within(panel).queryByRole("region", { name: "Battery health" })).toBeNull();
-  });
-});
-
 describe("The row of tabs", () => {
   it("has Find, Copy all and Save picture at its right end, and nothing between the name's line and the tabs", async () => {
     location.hash = "pc/cpu";

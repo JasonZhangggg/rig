@@ -1,12 +1,13 @@
 // What sleeping cost: a night that used a lot against what one usually does, and the week's other sleeps as short rows.
 import { useState } from "react";
 import { asleepFor, sleepCause, sleepWhen, type SleepView } from "@rig/core";
+import { dateText } from "../../dateText";
 import { useApp, useMachineWord } from "../../state";
 import { Piece, PlainRows } from "../plainRows";
 
 /** Usual is under this, percent an hour (sleeps.ts says "under 1%"). */
 const USUAL = 1;
-const time = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const time = (t: number) => dateText(t, { hour: "numeric", minute: "2-digit" });
 
 export function Sleeps({ sleeps }: { sleeps: readonly SleepView[] }) {
   const now = Date.now(), bad = sleeps.find((s) => s.heavy), rest = sleeps.filter((s) => s !== bad);

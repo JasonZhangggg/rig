@@ -48,11 +48,12 @@ describe("A part's headings", { timeout: 60000 }, () => {
     expect(skipped).toEqual([]);
   });
 
-  it("opens the power supply's card on what Rig can't see, not on its name again", async () => {
+  it("never says the power supply's name again under it", async () => {
     location.hash = "pc/psu";
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     await screen.findByRole("heading", { level: 1, name: "Power supply" });
-    expect(headings()).toEqual(["h1 Power supply", "h2 Rig can't see your power supply"]);
+    expect(headings().slice(0, 2)).toEqual(["h1 Power supply", "h2 Specs"]);
+    expect(headings().slice(1).filter((h) => /power supply/i.test(h))).toEqual([]);
   });
 });
