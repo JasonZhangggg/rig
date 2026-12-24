@@ -41,6 +41,15 @@
           "what": "How many of the board's memory slots hold a stick."
         },
         {
+          "id": "ram.slotMap",
+          "label": "Each slot",
+          "as": "table",
+          "from": [
+            "pc"
+          ],
+          "what": "Every memory slot by the board's own name, and the stick in it."
+        },
+        {
           "id": "ram.channels",
           "label": "Channels",
           "from": [

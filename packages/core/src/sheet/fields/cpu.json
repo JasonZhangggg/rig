@@ -45,6 +45,7 @@
       { "id": "cpu.l2", "label": "L2", "from": ["pc"] },
       { "id": "cpu.l3", "label": "L3", "from": ["pc"], "what": "The big one that cores share. Games gain a lot from more of it, as on AMD's X3D processors." },
       { "id": "cpu.l3Shared", "label": "L3 shared by", "from": ["pc"], "what": "Cores that share a cache pass work to each other faster than cores that don't." },
+      { "id": "cpu.caches", "label": "Every cache", "as": "table", "from": ["pc"], "what": "Each cache's size, how many there are and how many cores share one. More ways means a better chance that what a core needs is still in it." },
       { "id": "cpu.l4", "label": "L4 (eDRAM)", "from": ["pc"], "what": "An extra cache a few Intel processors from 2013 to 2017 had." }
     ] },
     { "id": "features", "title": "What it can do", "fields": [

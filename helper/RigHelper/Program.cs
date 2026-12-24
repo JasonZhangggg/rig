@@ -72,6 +72,7 @@ public static class Program
             foreach (var check in new[] { CpuId.SelfChecks(), CpuTopology.SelfChecks(), CpuMitigations.SelfChecks(), CpuPower.SelfChecks(), CpuFacts.SelfChecks(), PciTree.SelfChecks(), UsbTree.SelfChecks(), BoardFacts.SelfChecks(), WindowsFacts.SelfChecks() }) problems.AddRange(check);
             problems.AddRange(Spd.SelfChecks());
             problems.AddRange(RamFacts.SelfChecks());
+            problems.AddRange(AmdMemory.SelfChecks());
             problems.AddRange(DriveData.SelfChecks());
             problems.AddRange(DriveFacts.SelfChecks());
             // Every fact the parts' sheets list, read on this PC: each one has a value or says why not.

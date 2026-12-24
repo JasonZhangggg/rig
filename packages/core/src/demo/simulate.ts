@@ -58,11 +58,14 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
   const cpuT = (laptop ? 52 : 42) + act.cpu * (laptop ? 30 : 22) + (laptop && gpu ? gpuLoad * 6 : 0) + wobble(t, 9000, 2.5);
   const cores = Math.min(inv.cpu.cores, 16);
   const smt = Math.min(2, Math.max(1, Math.round(inv.cpu.threads / inv.cpu.cores)));
+  // On Intel's mixed chips clocks and temperatures are named by kind of core, and loads are counted straight through.
+  const mixed = !amd && inv.cpu.threads > cores && inv.cpu.threads < cores * 2;
+  const coreName = (i: number) => (!mixed ? `Core #${i}` : i <= 6 ? `P-Core #${i}` : `E-Core #${i - 6}`);
   const coreLoad = (i: number) => pct(4 + cpu * (88 - i * 5) + wobble(t + i * 1311, 2500, 6) + (i === 1 ? 6 : 0));
   add("cpu", inv.cpu.name, "temperature", amd ? "Core (Tctl/Tdie)" : "CPU Package", cpuT);
   if (amd) add("cpu", inv.cpu.name, "temperature", "CCD1 (Tdie)", cpuT - 3);
   else {
-    for (let i = 1; i <= cores; i++) add("cpu", inv.cpu.name, "temperature", `Core #${i}`, cpuT - 4 + (i <= 6 ? 2 : -3) + wobble(t + i * 733, 5000, 2));
+    for (let i = 1; i <= cores; i++) add("cpu", inv.cpu.name, "temperature", coreName(i), cpuT - 4 + (i <= 6 ? 2 : -3) + wobble(t + i * 733, 5000, 2));
     add("cpu", inv.cpu.name, "temperature", "Core Max", cpuT - 1);
   }
   add("cpu", inv.cpu.name, "load", "CPU Total", Math.min(100, 6 + cpu * 70 + wobble(t, 4000, 4)));
@@ -74,7 +77,7 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
     else add("cpu", inv.cpu.name, "load", `CPU Core #${i}`, l);
   }
   add("cpu", inv.cpu.name, "load", "CPU Core Max", Math.max(...Array.from({ length: cores }, (_, i) => coreLoad(i + 1))));
-  for (let i = 1; i <= cores; i++) add("cpu", inv.cpu.name, "clock", `Core #${i}`, (inv.cpu.maxClockMhz ?? 4500) * (0.55 + cpu * 0.4) - (i > 6 && !amd ? 900 : 0) + wobble(t + i * 977, 3000, 120));
+  for (let i = 1; i <= cores; i++) add("cpu", inv.cpu.name, "clock", coreName(i), (inv.cpu.maxClockMhz ?? 4500) * (0.55 + cpu * 0.4) - (i > 6 && !amd ? 900 : 0) + wobble(t + i * 977, 3000, 120));
   if (amd) add("cpu", inv.cpu.name, "clock", "Bus Speed", 100);
   add("cpu", inv.cpu.name, "power", amd ? "Package" : "CPU Package", 18 + cpu * (laptop ? 28 : 70));
   add("cpu", inv.cpu.name, "power", "CPU Cores", 8 + cpu * (laptop ? 20 : 55));

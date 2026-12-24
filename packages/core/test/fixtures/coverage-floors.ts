@@ -6,6 +6,6 @@ export const floors: Partial<Record<SheetPart, { fields: number; gaps: number }>
   cpu: { fields: 104, gaps: 16 },
   motherboard: { fields: 68, gaps: 7 },
   windows: { fields: 18, gaps: 0 },
-  ram: { fields: 133, gaps: 54 },
+  ram: { fields: 133, gaps: 51 },
   ssd: { fields: 136, gaps: 2 },
 };

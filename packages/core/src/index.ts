@@ -130,6 +130,8 @@ export * from "./rearPanel";
 export * from "./biosSpot";
 export * from "./cardLive";
 export * from "./cpuLive";
+export * from "./cpuDie";
+export * from "./memoryTable";
 export * from "./memorySticks";
 export * from "./drivesNow";
 export * from "./fansNow";

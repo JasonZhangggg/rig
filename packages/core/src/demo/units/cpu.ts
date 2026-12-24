@@ -1,6 +1,7 @@
 // The demo PCs' processors, as the helper would read them. The names, counts and caches are the real models'; limits,
 // microcode and what the BIOS has on are made up to fit each PC's story.
 import type { FactTable, FactValue, UnitFacts } from "../../sheet/model";
+import { cpuShape } from "./cpuShape";
 import { demoUnit, type DemoPc, type Without } from "./fill";
 
 const FEATURES: [group: string, name: string, what: string][] = [
@@ -21,9 +22,9 @@ const features = (amd: boolean, ...here: string[]): FactTable => ({
 });
 const table = (cols: string, ...rows: FactTable["rows"]): FactTable => ({ cols: cols.split("|"), rows });
 const KIND = "Kind|Cores|Threads|Base MHz|Boost MHz|L1 data|L1 instruction|L2";
-const LAYOUT = "Core|Kind|Threads|L3 group|NUMA node|Clock rank";
 const GUARDS = "Flaw|Here|About";
-const pairs = (n: number, kind = "Core", rank: (number | null)[] = []) => Array.from({ length: n }, (_, i) => [i, kind, `${i * 2}-${i * 2 + 1}`, 0, 0, rank[i] ?? null]);
+/** Zen 4 cores, eight to an L3. */
+const zen4 = (l3Mb: number, rank: number[]) => cpuShape([{ kind: "Core", cores: 8, smt: 2, l1d: [32, 8], l1i: [32, 8], l2: [1024, 8], l3: { group: 0, size: [l3Mb * 1024, 16] }, rank }]);
 
 const INTEL = "MMX SSE SSE2 SSE3 SSSE3 SSE4.1 SSE4.2 x86-64 AES-NI".split(" ");
 const AMD = "MMX SSE SSE2 SSE3 SSSE3 SSE4.1 SSE4.2 SSE4a x86-64 AES-NI SHA AVX AVX2 FMA3 AVX-512".split(" ");
@@ -55,8 +56,8 @@ const amdGuards = table(GUARDS, ["Spectre variant 2", "Guarded by the processor 
 const units: Record<DemoPc, () => UnitFacts> = {
   atlas: () => demoUnit("cpu", "cpu", "AMD Ryzen 7 7800X3D", {
     ...desktop, name: "AMD Ryzen 7 7800X3D", brand: "AMD Ryzen 7 7800X3D 8-Core Processor", vendor: "AuthenticAMD", socket: "AM5", cores: 8, threads: 16, coreKinds: "All the same", smt: "On, two threads a core",
-    baseMhz: 4200, boostState: "On", speedShift: "Yes, with CPPC", bestCores: "Core 1, then core 4, then core 0, then core 6", ccds: "One, with 8 cores",
-    kinds: table(KIND, ["Core", 8, 16, null, null, "32 KB", "32 KB", "1 MB"]), layout: table(LAYOUT, ...pairs(8, "Core", [2, 1, 4, 3, 1, 4, 2, 3])),
+    baseMhz: 4200, boostState: "On", speedShift: "Yes, with CPPC", bestCores: "Core 2, then core 5, then core 1, then core 7", ccds: "One, with 8 cores",
+    kinds: table(KIND, ["Core", 8, 16, null, null, "32 KB", "32 KB", "1 MB"]), ...zen4(96, [2, 1, 4, 3, 1, 4, 2, 3]),
     pstates: table("State|MHz|Volts", ["P0", 4200, null], ["P1", 3000, null], ["P2", 1700, null]),
     l1d: "8 × 32 KB, 8-way, 64-byte line", l1i: "8 × 32 KB, 8-way, 64-byte line", l2: "8 × 1 MB, 8-way, 64-byte line", l3: "96 MB, 16-way, 64-byte line",
     instructions: AMD, level: "x86-64-v4", avx512: "AVX-512 F, DQ, CD, BW, VL, IFMA, VBMI, VBMI2, BITALG, VPOPCNTDQ, VNNI, BF16", virtualization: "On (AMD-V)", features: features(true, "AVX-512F", "SSE4a", "AVX-512 VNNI", "SHA", "VAES", "AMD-V (SVM)", "CET shadow stack", "Core Performance Boost", "CPPC"),
@@ -66,8 +67,8 @@ const units: Record<DemoPc, () => UnitFacts> = {
 
   comet: () => demoUnit("cpu", "cpu", "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics", {
     ...desktop, name: "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics", brand: "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics", vendor: "AuthenticAMD", socket: "FP8", cores: 8, threads: 16, coreKinds: "All the same", smt: "On, two threads a core",
-    baseMhz: 4000, boostState: "On", speedShift: "Yes, with CPPC", bestCores: "Core 0, then core 3, then core 2, then core 5", ccds: "One, with 8 cores",
-    kinds: table(KIND, ["Core", 8, 16, null, null, "32 KB", "32 KB", "1 MB"]), layout: table(LAYOUT, ...pairs(8, "Core", [1, 4, 2, 1, 4, 3, 3, 2])),
+    baseMhz: 4000, boostState: "On", speedShift: "Yes, with CPPC", bestCores: "Core 1, then core 4, then core 3, then core 8", ccds: "One, with 8 cores",
+    kinds: table(KIND, ["Core", 8, 16, null, null, "32 KB", "32 KB", "1 MB"]), ...zen4(16, [1, 4, 2, 1, 4, 3, 3, 2]),
     pstates: table("State|MHz|Volts", ["P0", 4000, null], ["P1", 2400, null], ["P2", 1600, null]),
     l1d: "8 × 32 KB, 8-way, 64-byte line", l1i: "8 × 32 KB, 8-way, 64-byte line", l2: "8 × 1 MB, 8-way, 64-byte line", l3: "16 MB, 16-way, 64-byte line",
     instructions: AMD, level: "x86-64-v4", avx512: "AVX-512 F, DQ, CD, BW, VL, IFMA, VBMI, VBMI2, BITALG, VPOPCNTDQ, VNNI, BF16", virtualization: "On (AMD-V)", npu: "NPU Compute Accelerator Device", features: features(true, "AVX-512F", "SSE4a", "AVX-512 VNNI", "SHA", "VAES", "AMD-V (SVM)", "CET shadow stack", "Core Performance Boost", "CPPC"),
@@ -77,10 +78,14 @@ const units: Record<DemoPc, () => UnitFacts> = {
 
   pebble: () => demoUnit("cpu", "cpu", "Intel Core Ultra 7 155H", {
     ...desktop, l3Shared: "14 cores; 2 have none", name: "Intel Core Ultra 7 155H", brand: "Intel(R) Core(TM) Ultra 7 155H", vendor: "GenuineIntel", socket: "BGA2049", cores: 16, threads: 22, coreKinds: "6 P-cores + 8 E-cores + 2 LP E-cores", smt: "On, for the P-cores",
-    baseMhz: 1400, boostMhz: 4800, multiplier: "4x to 48x", unlocked: "Multiplier locked", boostState: "On", speedShift: "Yes, with Speed Shift", bestCores: "Core 1, then core 2, then core 0, then core 3", ccds: "One, with 14 cores",
+    baseMhz: 1400, boostMhz: 4800, multiplier: "4x to 48x", unlocked: "Multiplier locked", boostState: "On", speedShift: "Yes, with Speed Shift", bestCores: "P-core 2, then P-core 3, then P-core 1, then P-core 4", ccds: "One, with 14 cores",
     pl1: 28, pl2: 64, tau: "28 s", powerLock: true, tdp: 28, tjmax: 110, tjOffset: "10°C: it slows down at 100°C",
     kinds: table(KIND, ["P-core", 6, 12, 1400, 4800, "48 KB", "64 KB", "2 MB"], ["E-core", 8, 8, 900, 3800, "32 KB", "64 KB", "2 MB"], ["LP E-core", 2, 2, 700, 2500, "32 KB", "64 KB", "2 MB"]),
-    layout: table(LAYOUT, ...pairs(6, "P-core", [2, 1, 1, 2, 2, 2]), ...Array.from({ length: 8 }, (_, i) => [6 + i, "E-core", `${12 + i}`, 0, 0, 3]), [14, "LP E-core", "20", null, 0, 4], [15, "LP E-core", "21", null, 0, 4]),
+    ...cpuShape([
+      { kind: "P-core", cores: 6, smt: 2, l1d: [48, 12], l1i: [64, 8], l2: [2048, 16], l3: { group: 0, size: [24576, 12] }, rank: [2, 1, 1, 2, 2, 2] },
+      { kind: "E-core", cores: 8, l1d: [32, 8], l1i: [64, 8], l2: [2048, 16], share: 4, l3: { group: 0, size: [24576, 12] }, rank: Array(8).fill(3) },
+      { kind: "LP E-core", cores: 2, l1d: [32, 8], l1i: [64, 8], l2: [2048, 16], share: 2, rank: [4, 4] },
+    ]),
     l1d: "6 × 48 KB, 12-way, 64-byte line; 10 × 32 KB, 8-way, 64-byte line", l1i: "16 × 64 KB, 8-way, 64-byte line", l2: "9 × 2 MB, 16-way, 64-byte line", l3: "24 MB, 12-way, 64-byte line",
     instructions: [...INTEL, "SHA", "AVX", "AVX2", "FMA3", "AVX-VNNI"], level: "x86-64-v3", avx512: "No", virtualization: "On (Intel VT-x)", npu: "Intel(R) AI Boost", features: features(false, "AVX-VNNI", "SHA", "VAES", "VT-x", "CET shadow stack", "Turbo Boost", "Speed Shift (HWP)"),
     family: "6", extFamily: "6", model: "A", extModel: "AA", stepping: "4", signature: "000A06A4", microcode: "0x25", microcodeBios: "0x1F", maxLeaf: "23h / 80000008h", address: "46-bit real, 48-bit in a program",
@@ -93,7 +98,7 @@ const units: Record<DemoPc, () => UnitFacts> = {
     ...desktop, l3Shared: "All 6 cores", name: "Intel Core i7-8700K", brand: "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz", vendor: "GenuineIntel", socket: "LGA1151", cores: 6, threads: 12, coreKinds: "All the same", smt: "On, two threads a core",
     baseMhz: 3700, boostMhz: 4700, multiplier: "8x to 47x", unlocked: "Multiplier unlocked", boostState: "On", speedShift: "Yes, with Speed Shift", turboRatios: "47x with 1 core, 46x with 2, 44x with 3 to 4, 43x with 5 to 6", bestCores: "None stands out: all are rated the same", ccds: "One, with 6 cores",
     pl1: "No limit (the setting is at its highest)", pl2: "No limit (the setting is at its highest)", tau: "28 s", powerLock: false, tdp: 95, tjmax: 100, tjOffset: "None",
-    kinds: table(KIND, ["Core", 6, 12, 3700, 4700, "32 KB", "32 KB", "256 KB"]), layout: table(LAYOUT, ...pairs(6, "Core", [1, 1, 1, 1, 1, 1])),
+    kinds: table(KIND, ["Core", 6, 12, 3700, 4700, "32 KB", "32 KB", "256 KB"]), ...cpuShape([{ kind: "Core", cores: 6, smt: 2, l1d: [32, 8], l1i: [32, 8], l2: [256, 4], l3: { group: 0, size: [12288, 16] }, rank: Array(6).fill(1) }]),
     l1d: "6 × 32 KB, 8-way, 64-byte line", l1i: "6 × 32 KB, 8-way, 64-byte line", l2: "6 × 256 KB, 4-way, 64-byte line", l3: "12 MB, 16-way, 64-byte line",
     instructions: [...INTEL, "AVX", "AVX2", "FMA3"], level: "x86-64-v3", avx512: "No", virtualization: "Off in the BIOS (Intel VT-x)", features: features(false, "TSX", "VT-x", "SGX", "Turbo Boost", "Speed Shift (HWP)"),
     family: "6", extFamily: "6", model: "E", extModel: "9E", stepping: "A", signature: "000906EA", microcode: "0xF8", microcodeBios: "0xF4", maxLeaf: "16h / 80000008h", address: "39-bit real, 48-bit in a program",
