@@ -165,7 +165,7 @@ export function lineAt(vs: readonly Vert[], t: number): number | null {
 const leastSpan: Record<LaneType, number> = {
   temperature: 6, load: 10, level: 10, control: 10, fan: 300, power: 10, clock: 200, voltage: 0.05, current: 0.5, data: 1, throughput: 1e5, mb: 64, plain: 2,
   // Never drawn here (liveRecorded leaves them out).
-  state: 1, timing: 1, energy: 1, flow: 1, humidity: 1, noise: 1, frequency: 1, factor: 1, timespan: 1, conductivity: 1,
+  state: 1, energy: 1, flow: 1, humidity: 1, noise: 1, frequency: 1, factor: 1, timespan: 1, conductivity: 1,
 };
 
 /** A round step that cuts a span into about this many parts. */

@@ -159,7 +159,7 @@ export const sensorGroups: readonly (readonly [SensorType, string])[] = [
   ["temperature", "Temperatures"], ["load", "Usage"], ["clock", "Speeds"], ["fan", "Fans"], ["power", "Power"],
   ["voltage", "Voltages"], ["current", "Current"], ["throughput", "Transfer"], ["data", "Data"], ["level", "Levels"], ["control", "Fan control"],
   ["state", "What holds it back"], ["factor", "Counts and ratios"], ["flow", "Coolant flow"], ["energy", "Energy"], ["timespan", "Time"], ["frequency", "Frequencies"],
-  ["noise", "Noise"], ["humidity", "Humidity"], ["conductivity", "Coolant conductivity"], ["timing", "Timings"],
+  ["noise", "Noise"], ["humidity", "Humidity"], ["conductivity", "Coolant conductivity"],
 ];
 
 /** The kinds of sensor a part reports, in sensorGroups order, with how many of each. */
@@ -176,7 +176,7 @@ const kindWords: Record<SensorType, string> = {
   temperature: "temperatures temps heat", load: "usage load use busy utilization", clock: "speeds clocks frequency",
   fan: "fans rpm", power: "power watts", voltage: "voltages volts", current: "current amps", throughput: "transfer rates speeds",
   data: "data size", level: "levels life wear health", control: "fan control duty",
-  state: "limits throttling perfcap reason", timing: "timings", energy: "energy capacity", flow: "coolant flow water", humidity: "humidity", noise: "noise",
+  state: "limits throttling perfcap reason", energy: "energy capacity", flow: "coolant flow water", humidity: "humidity", noise: "noise",
   frequency: "frequency", factor: "counts ratios multiplier", timespan: "time", conductivity: "conductivity coolant",
 };
 
