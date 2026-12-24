@@ -589,6 +589,58 @@ describe("LocalClient", () => {
     }
   });
 
+  // Hidden, Rig used to leave Windows' event log and the drives alone, so neither a crash nor a drive filling up was said.
+  it("still tells of a crash and a filling drive with its window closed", async () => {
+    const crash = { t: new Date("2026-11-17T19:40:00").getTime(), log: "System" as const, source: "Microsoft-Windows-WER-SystemErrorReporting", id: 1001, level: "error" as const, message: "The computer has rebooted from a bugcheck.  The bugcheck was: 0x000000d1 (0x0, 0x0, 0x0, 0x0)." };
+    let full = false;
+    const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts);
+    const { client, advance } = setup({
+      events: async () => [crash],
+      inventory: async () => { const inv = await sim.inventory(); return full ? { ...inv, volumes: inv.volumes.map((v) => ({ ...v, freeGb: v.sizeGb * 0.05 })) } : inv; },
+    });
+    client.setQuiet(true);
+    const kinds = new Set<string>();
+    const stop = client.watch(fixtures.atlas.inv.machine.id, (pc) => pc.alerts?.forEach((a) => kinds.add(a.kind)));
+    await client.start();
+    const run = async (minutes: number) => { for (let i = 0; i < minutes; i++) { advance(60_000); await client.tick(); await new Promise((r) => setTimeout(r, 0)); } };
+    await run(3);
+    expect(kinds).toContain("stopped");
+    kinds.clear();
+    full = true;
+    await run(40);
+    expect(kinds).toContain("drive-full");
+    stop();
+    client.stop();
+  });
+
+  it("reads nothing while the person has the readings paused, and goes on when they resume", async () => {
+    let reads = 0;
+    const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts);
+    const count = <T>(f: () => Promise<T>) => () => { reads++; return f(); };
+    const { client, advance } = setup({ snapshot: count(() => sim.snapshot()), facts: count(() => sim.facts()), inventory: count(() => sim.inventory()), events: count(async () => []) });
+    await client.start();
+    expect([client.canWatch, client.reading]).toEqual([true, true]);
+    client.pauseReadings(true);
+    await new Promise((r) => setTimeout(r, 0));
+    reads = 0;
+    for (let i = 0; i < 60; i++) { advance(60_000); await client.tick(); }
+    expect(reads).toBe(0);
+    expect(client.reading).toBe(false);
+    client.pauseReadings(false);
+    await vi.waitFor(() => expect(client.reading).toBe(true));
+    expect(reads).toBeGreaterThan(0);
+    client.stop();
+  });
+
+  it("can't keep watch without admin rights, since heat is read with them", async () => {
+    const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts);
+    const { client } = setup({ snapshot: async () => ({ ...(await sim.snapshot()), elevated: false }) });
+    expect(client.canWatch).toBe(false);
+    await client.start();
+    expect(client.canWatch).toBe(false);
+    client.stop();
+  });
+
   describe("command steps", () => {
     const menuDelay: Command = {
       does: "Turns off the menu delay.",
@@ -659,6 +711,25 @@ describe("LocalClient", () => {
       expect((await client.undoStep(client.id, "u1")).outcome).toBe("undone");
       expect((await client.changes(client.id)).map((c) => c.status)).toEqual(["undone"]);
       expect(helper.calls).toEqual(["step.preview", "step.apply", "step.undo"]);
+      client.stop();
+    });
+
+    it("says while a change or its undo is being made, until it's in Changes", async () => {
+      const { client } = withCommands();
+      await client.start();
+      await client.previewStep(client.id, { kind: "command", cmd: menuDelay }, false);
+      const said: boolean[] = [];
+      client.making.subscribe(() => { said.push(client.making.get()); });
+      expect(client.making.get()).toBe(false);
+      const applied = client.applyStep(client.id, "n1", meta);
+      expect(client.making.get()).toBe(true);
+      await applied;
+      expect(client.making.get()).toBe(false);
+      await client.undoStep(client.id, "u1");
+      expect(said).toEqual([true, false, true, false]);
+      // One that fails is over too.
+      await expect(client.undo(client.id, "nothing")).rejects.toThrow();
+      expect(client.making.get()).toBe(false);
       client.stop();
     });
 

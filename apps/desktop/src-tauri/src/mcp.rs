@@ -5,7 +5,8 @@
 //!
 //! Pipe protocol: one JSON value per line, as in MCP's own stdio framing. The bridge sends a hello line first,
 //!   {"session": "<id>"}   (or null when the person's Claude app started it, not a Claude Code run of Rig's)
-//! and then each MCP message, both ways, unchanged.
+//! and then each MCP message, both ways, unchanged. Rig.exe opened a second time says {"show":true} instead: the Rig
+//! that's open shows its window and answers {"shown":true}, and the second one closes.
 //!
 //! Keeping it private: on Windows the pipe is \\.\pipe\rig-mcp-<SID>, open to this Windows account only and to no
 //! other computer, and the bridge talks only to a pipe that this same Rig.exe serves. Elsewhere it's a socket in Rig's
@@ -27,6 +28,11 @@ const START_WAIT: Duration = Duration::from_secs(20);
 const HELLO_WAIT: Duration = Duration::from_secs(10);
 /// Messages kept for the page while it isn't listening yet (Rig just started, the bridge started it).
 const MAX_WAITING: usize = 256;
+/// A second Rig.exe's only line, and the open Rig's answer.
+const SHOW: &str = r#"{"show":true}"#;
+const SHOWN: &str = r#"{"shown":true}"#;
+/// How long the open Rig may take to answer. One that doesn't (it's stuck, or older than this) doesn't stop a new one.
+const SHOW_WAIT: Duration = Duration::from_secs(2);
 
 /// `Rig.exe --mcp [--session <id>]`, or None for a normal start.
 pub fn bridge_args(args: impl IntoIterator<Item = String>) -> Option<Option<String>> {
@@ -177,6 +183,41 @@ fn start_rig() {
     }
 }
 
+/// Rig was opened again while it's open, maybe with its window closed (keep_watch.rs): shows that one's window. False
+/// when no other copy of this Rig.exe is open, so this one starts.
+pub fn show_running() -> bool {
+    let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return false };
+    rt.block_on(async {
+        // The pipe is busy for a moment while the open Rig answers someone else.
+        for _ in 0..5 {
+            match connect() {
+                Reach::Connected(s) => {
+                    // The person opened this copy, so Windows lets it, and only it, hand the front to the other.
+                    #[cfg(windows)]
+                    unsafe {
+                        use windows_sys::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};
+                        AllowSetForegroundWindow(ASFW_ANY);
+                    }
+                    return ask_to_show(s).await;
+                }
+                Reach::Missing => return false,
+                Reach::NotYet => tokio::time::sleep(Duration::from_millis(50)).await,
+            }
+        }
+        false
+    })
+}
+
+async fn ask_to_show<S: AsyncRead + AsyncWrite>(stream: S) -> bool {
+    let (from, mut to) = tokio::io::split(stream);
+    let answer = async {
+        to.write_all(format!("{SHOW}\n").as_bytes()).await.ok()?;
+        to.flush().await.ok()?;
+        BufReader::new(from).lines().next_line().await.ok()?
+    };
+    matches!(tokio::time::timeout(SHOW_WAIT, answer).await, Ok(Some(line)) if line == SHOWN)
+}
+
 #[cfg(windows)]
 fn connect() -> Reach<tokio::net::windows::named_pipe::NamedPipeClient> {
     use std::os::windows::io::AsRawHandle;
@@ -263,6 +304,8 @@ type Emit = Box<dyn Fn(Event) + Send + Sync>;
 /// Every connection to Rig's MCP pipe, and the page that answers them.
 pub struct Server {
     emit: Emit,
+    /// Shows Rig's window, for a second Rig.exe.
+    show: Box<dyn Fn() + Send + Sync>,
     peers: Mutex<HashMap<String, Peer>>,
     next: AtomicU64,
     /// Messages that came before the page listened. None once it does.
@@ -270,8 +313,8 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn new(emit: impl Fn(Event) + Send + Sync + 'static) -> Arc<Self> {
-        Arc::new(Self { emit: Box::new(emit), peers: Mutex::default(), next: AtomicU64::new(1), waiting: Mutex::new(Some(vec![])) })
+    pub fn new(emit: impl Fn(Event) + Send + Sync + 'static, show: impl Fn() + Send + Sync + 'static) -> Arc<Self> {
+        Arc::new(Self { emit: Box::new(emit), show: Box::new(show), peers: Mutex::default(), next: AtomicU64::new(1), waiting: Mutex::new(Some(vec![])) })
     }
 
     /// The page is listening: hands it what waited, and answers who's connected.
@@ -311,6 +354,13 @@ impl Server {
         let (from, mut to) = tokio::io::split(stream);
         let mut lines = BufReader::new(from).lines();
         let hello = match tokio::time::timeout(HELLO_WAIT, lines.next_line()).await {
+            Ok(Ok(Some(line))) if line == SHOW => {
+                log::info!("start: Rig was opened again, so its window shows");
+                (self.show)();
+                let _ = to.write_all(format!("{SHOWN}\n").as_bytes()).await;
+                let _ = to.flush().await;
+                return;
+            }
             Ok(Ok(Some(line))) => serde_json::from_str::<Hello>(&line).ok(),
             _ => None,
         };
@@ -588,7 +638,7 @@ mod tests {
     fn recording() -> (Arc<Server>, Arc<Mutex<Vec<Event>>>) {
         let seen = Arc::new(Mutex::new(vec![]));
         let s = seen.clone();
-        (Server::new(move |e| s.lock().unwrap().push(e)), seen)
+        (Server::new(move |e| s.lock().unwrap().push(e), || {}), seen)
     }
 
     async fn until(seen: &Mutex<Vec<Event>>, n: usize) {
@@ -644,6 +694,27 @@ mod tests {
         assert_eq!(peers[0].session.as_deref(), Some("run-7"));
         until(&seen, 2).await;
         assert!(matches!(&seen.lock().unwrap()[1], Event::Message { .. }));
+    }
+
+    #[tokio::test]
+    async fn opening_rig_again_shows_the_one_thats_open() {
+        let shown = Arc::new(AtomicU64::new(0));
+        let n = shown.clone();
+        let server = Server::new(|e| panic!("not an AI app: {e:?}"), move || { n.fetch_add(1, Ordering::SeqCst); });
+        let (second, rig) = duplex(4096);
+        tokio::spawn(server.clone().connection(rig));
+        assert!(ask_to_show(second).await, "the second one closes");
+        assert_eq!(shown.load(Ordering::SeqCst), 1);
+        assert!(server.serve().is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_rig_that_doesnt_answer_doesnt_stop_a_new_one() {
+        let (second, _stuck) = duplex(4096);
+        assert!(!ask_to_show(second).await);
+        let (second, older) = duplex(4096);
+        drop(older);
+        assert!(!ask_to_show(second).await);
     }
 
     #[tokio::test]

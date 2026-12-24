@@ -2,6 +2,7 @@
 
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
 
 namespace Rig.Helper;
 
@@ -15,6 +16,21 @@ static partial class Native
 
     /// Battery saver (Energy saver on newer Windows 11) is on: Windows' own flag in the power status.
     public static bool BatterySaverOn() => GetSystemPowerStatus(out var s) && s.SystemStatusFlag == 1;
+
+    // ----- A disk Windows has powered down -----
+
+    /// Whether Windows has turned this disk off to rest, so reading it would spin it up. Asking doesn't: the disk is
+    /// opened with no access and Windows answers from what it knows. A drive that rests by its own timer isn't seen here.
+    /// False whenever Windows won't say, so it's read as before.
+    public static bool DiskAsleep(int number)
+    {
+        using var disk = CreateFileW($@"\\.\PhysicalDrive{number}", 0, FILE_SHARE_READ_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+        return !disk.IsInvalid && GetDevicePowerState(disk, out bool on) && !on;
+    }
+
+    const uint FILE_SHARE_READ_WRITE = 3, OPEN_EXISTING = 3;
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetDevicePowerState(SafeFileHandle device, out bool on);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool GetNamedPipeServerProcessId(IntPtr pipe, out uint processId);

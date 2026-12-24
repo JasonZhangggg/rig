@@ -1,10 +1,11 @@
-// While Rig's window can't be seen (minimised, or hidden by Windows), the app reads the PC less often and stops
+// While Rig's window can't be seen (minimised, or hidden behind its icon by the clock), the app reads the PC less often and stops
 // redrawing its screens; alerts still reach the notifications. Showing the window again catches up at once.
 
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { LocalClient } from "@rig/core";
 
-export function quietWhenHidden(client: LocalClient) {
+/** Returns a way to look again now, for a change Windows doesn't tell of. */
+export function quietWhenHidden(client: LocalClient): () => void {
   const win = getCurrentWindow();
   let asked = 0;
   const check = async () => {
@@ -22,4 +23,5 @@ export function quietWhenHidden(client: LocalClient) {
     if (focused) void client.cameToFront();
   });
   void check();
+  return () => void check();
 }

@@ -20,8 +20,12 @@ export interface AppHost {
   recorder?: Pick<RecorderLink, "status" | "set" | "probes" | "approveAdmin">;
   /** The id of the PC this app runs on, so the background log and the close warning show only for it. */
   thisPC?: () => string;
-  /** Closing Rig's window. `onRequest` hears each close first and returns true to keep the window open; `close` closes it anyway. */
-  closing?: { onRequest(ask: () => boolean): () => void; close(): Promise<void> };
+  /**
+   * Closing Rig's window. `onRequest` hears first of each close that quits Rig, each one that hides it behind its icon,
+   * and of Quit Rig (`why`), and returns true to keep the window open; `close` quits anyway. `keep` is there where Rig
+   * can go on with its window closed.
+   */
+  closing?: { onRequest(ask: (why: CloseWhy) => boolean): () => void; close(): Promise<void>; keep?: KeepWatch };
   /** Opens the folder with Rig's debug log. */
   openLogs?: () => Promise<void>;
   /** Rig's own updates: checked quietly in the background, installed only when the person picks Update. */
@@ -44,6 +48,38 @@ export interface AppHost {
  */
 export interface MakerSiteHost {
   open(href: string, domains: string[], title: string, onPdf: (url: string) => void): Promise<() => void>;
+}
+
+/** Why the window is about to go: a close that quits, a close that hides it behind the icon, or Quit Rig. */
+export type CloseWhy = "close" | "hide" | "quit";
+
+/** What closing Rig's window does: go on behind an icon by the clock, or quit. Null until the person has said. */
+export type KeepChoice = "watch" | "quit" | null;
+
+/** Rig going on with its window closed: readings and alerts stay on, behind an icon by the clock. */
+export interface KeepWatch {
+  get(): KeepChoice;
+  /** Whether Rig can watch now: it's reading this PC, with admin rights. While it can't, closing the window quits. */
+  able(): boolean;
+  /** Calls back when the choice changes; returns the unsubscribe. */
+  subscribe(fn: () => void): () => void;
+  set(choice: "watch" | "quit"): Promise<void>;
+  /** Hides the window behind the icon now. */
+  tuck(): Promise<void>;
+  /** Whether quitting has something to ask first, so Quit Rig on the icon shows the window for it. */
+  hold(on: boolean): void;
+  /** Shows the window, for something that needs the person. */
+  show(): void;
+  /** Quits Rig, asking first where there's something to ask. */
+  quit(): Promise<void>;
+}
+
+const noChoice = () => null;
+const never = () => () => {};
+/** What closing the window does, kept current. Null where the person hasn't said, and where Rig can't go on without it. */
+export function useKeepChoice(host: AppHost): KeepChoice {
+  const k = host.closing?.keep;
+  return useSyncExternalStore(k?.subscribe ?? never, k?.get ?? noChoice);
 }
 
 /** Where Rig's own update stands. */
@@ -307,6 +343,8 @@ export interface Ctx {
   ask: (q: string, opts?: { fresh?: boolean; about?: AskContext[]; attachments?: Attachment[] }) => void;
   /** Stops the answer Rig is writing. What it wrote so far stays, and the next question can go at once. */
   stopAnswer: () => void;
+  /** Stops everything Rig does by itself, for when its window hides: the answer, using an app, and the steps Auto still had to make. A change already started goes on. */
+  stopAll: () => void;
   /** Asks an answer's question again, in place of the question and that answer. Does nothing while Rig is answering. */
   retry: (messageId: string) => void;
   /** Sends a question again in other words, in place of it and everything after it. Changes already made stay made. */
@@ -577,11 +615,13 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         savedChat.current = saved.messages;
         setData((d) => (d.chatFor !== id || d.answering ? d : { ...d, chat: saved.messages, chatId: saved.id }));
         if (!uiNow.current.askPanel && location.hash !== "#chat") location.hash = "chat";
+        // Windows may have started Rig behind its icon, and the plan's next steps are the person's to approve.
+        host.closing?.keep?.show();
         return;
       }
     })();
     return () => { live = false; };
-  }, [client, chatStore, ui.pcId]);
+  }, [client, chatStore, host, ui.pcId]);
 
   // The Changes badge counts only what you haven't seen, and opening Changes clears it.
   const onChanges = ui.route === "changes";
@@ -686,6 +726,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   const chatAbort = useRef<AbortController | null>(null);
   /** When the answer under way started, so a finished or stopped answer keeps how long Rig worked on it. */
   const chatBegan = useRef(0);
+  /** Counts the times Rig was told to stop everything, so Auto makes no step that was still to come. */
+  const stops = useRef(0);
   /** Sends a question; set with the actions. */
   const sendNow = useRef<((q: string, drop?: string[], fresh?: boolean, about?: AskContext[], attached?: Attachment[], quiet?: boolean) => void) | null>(null);
   /** What a held question was about, so it still goes with it once it's sent. */
@@ -829,6 +871,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       const home = homeNow();
       const now = () => proposalOf(arrived.id)?.p ?? arrived;
       const who = { by: arrived.by, tainted: !!arrived.tainted };
+      const began = stops.current;
       for (const [index, asked] of arrived.steps.entries()) {
         if (asked.kind === "fix") return;
         const step = helperStep(asked);
@@ -838,7 +881,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         let made = false;
         await once(`command:${arrived.id}:${index}`, async () => {
           const at = <T,>(list: (T | null | undefined)[] | undefined, v: T | null) => arrived.steps.map((_, i) => (i === index ? v : list?.[i] ?? null));
-          const free = () => now().status !== "declined" && !now().outcomes?.[index];
+          const free = () => stops.current === began && now().status !== "declined" && !now().outcomes?.[index];
           if (!free()) return;
           try {
             const preview = await client.previewStep!(pcId, step, who.tainted);
@@ -963,6 +1006,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       pickPC: (id) => set({ pcId: id, selected: null }),
 
       ask: (q, opts) => send(q, [], opts?.fresh, opts?.about, opts?.attachments),
+
+      stopAll: () => { stops.current++; client.computer?.stop(); ctx.stopAnswer(); },
 
       stopAnswer: () => {
         if (!dataNow.current.answering) return;

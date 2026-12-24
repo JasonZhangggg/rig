@@ -4,6 +4,7 @@ import { createRigAi } from "@rig/ai";
 import { CloudClient, LocalClient, MemoryStore, type AiData, type HelperLink } from "@rig/core";
 import { SimulatedLink, createDemoAi, fixtures } from "@rig/core/demo";
 import { applyStoredAppearance, RigApp, Splash } from "@rig/ui";
+import { invoke } from "@tauri-apps/api/core";
 import { approveStep, inTauri, openDownload, openLogs, tauriAi, tauriAutostart, tauriLink, tauriMakerSite, tauriRecorder, tauriStopKey, tauriStore, tauriToken } from "./tauri";
 import { notifyAlerts, notifyRecording, notifyWatch, tell } from "./notify";
 import { quietWhenHidden } from "./quiet";
@@ -35,6 +36,9 @@ if (inTauri) { logUncaught(); watchForUpdates(); installContextMenu(); }
 // Light or dark before the first frame, so the starting splash is already in the picked theme.
 applyStoredAppearance();
 
+/** Windows can start Rig behind its icon by the clock. When that start fails or has no admin rights, its window shows, since heat isn't being watched. */
+const showWindow = () => { if (inTauri) void invoke<void>("watch_show").catch(() => {}); };
+
 const root = createRoot(document.getElementById("root")!);
 
 function start() {
@@ -47,10 +51,12 @@ function start() {
     // The background recorder only exists with the Windows helper, not with the pretend PC.
     const recorder = inTauri && link === tauriLink ? tauriRecorder : null;
     const client = new LocalClient(link, inTauri ? tauriStore : new MemoryStore(), cloud, inTauri ? { notify: notifyRecording, notifyWatch, recorder, log, ai: ai.ai, ...(link === tauriLink ? { approveStep } : {}) } : { log, ai: ai.ai });
-    root.render(<RigApp client={client} host={inTauri ? { autostart: tauriAutostart, server: api, openLogs, openDownload, updates: tauriUpdates, thisPC: () => client.id, closing: closeGuard(), ai, makerSite: tauriMakerSite, tell, stopKey: tauriStopKey, ...(recorder ? { recorder } : {}) } : { ai }} />);
+    const look = inTauri ? quietWhenHidden(client) : () => {};
+    root.render(<RigApp client={client} host={inTauri ? { autostart: tauriAutostart, server: api, openLogs, openDownload, updates: tauriUpdates, thisPC: () => client.id, closing: closeGuard(client, look), ai, makerSite: tauriMakerSite, tell, stopKey: tauriStopKey, ...(recorder ? { recorder } : {}) } : { ai }} />);
     // Alerts notify from the first start that works: one that failed is tried again from the screen.
-    if (inTauri) { quietWhenHidden(client); void client.whenReady().then(() => notifyAlerts(client)); client.start().catch(() => {}); }
+    if (inTauri) { void client.whenReady().then(() => notifyAlerts(client)); client.start().then(() => { if (!client.canWatch) showWindow(); }, showWindow); }
   }).catch((e: unknown) => {
+    showWindow();
     // Trying again starts the helper afresh, with the Windows prompt again, so there's no need to quit Rig first.
     root.render(
       <Splash

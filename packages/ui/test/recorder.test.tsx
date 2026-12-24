@@ -25,7 +25,7 @@ function fakeRecorder(status: RecorderStatus) {
 
 /** A window that can be asked to close, as the desktop app's is. */
 function fakeWindow() {
-  const w = { ask: null as null | (() => boolean), closed: false, onRequest(fn: () => boolean) { w.ask = fn; return () => { w.ask = null; }; }, close: async () => { w.closed = true; } };
+  const w = { ask: null as null | (() => boolean), closed: false, onRequest(fn: (why: "close" | "quit") => boolean) { w.ask = () => fn("close"); return () => { w.ask = null; }; }, close: async () => { w.closed = true; } };
   return w;
 }
 

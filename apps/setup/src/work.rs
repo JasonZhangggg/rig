@@ -39,9 +39,9 @@ fn watch(mut child: Child, mut tracker: Tracker, files: impl Fn(f64) -> f64, not
 
 fn failed(code: i32, installing: bool) -> String {
     if installing {
-        format!("Setup stopped before Rig finished installing (code {code}). Close Rig if it's open and try again. If it happens again, restart the PC, then try once more.")
+        format!("Setup stopped before Rig finished installing (code {code}). Quit Rig if it's open or by the clock, and try again. If it happens again, restart the PC, then try once more.")
     } else {
-        format!("Setup stopped before Rig was removed (code {code}). Close Rig if it's open and try again. If it happens again, restart the PC, then try once more.")
+        format!("Setup stopped before Rig was removed (code {code}). Quit Rig if it's open or by the clock, and try again. If it happens again, restart the PC, then try once more.")
     }
 }
 
