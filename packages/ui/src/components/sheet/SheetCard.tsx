@@ -41,7 +41,8 @@ export function SheetCard({ title, of, drawn = [], said = [], words, note, chip,
       {children}
       <FactRows rows={rows.filter((r) => !drawn.includes(r.id) && !said.includes(r.id))} words={words} label={title} />
       {after}
-      <MoreLine rows={none} words={words} />
+      {/* Last of all: during the first read, what has no value yet may still get one. */}
+      {!s.coming && <MoreLine rows={none} words={words} />}
     </section>
   );
 }

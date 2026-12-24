@@ -1,0 +1,115 @@
+// What a person who lives in GPU-Z, HWiNFO and CrystalDiskInfo found wrong on the parts' pages, held.
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sheetOf, type PC, type Reading, type UnitFacts } from "@rig/core";
+import { DemoClient } from "@rig/core/demo";
+import { fitted, pictureCards } from "../src/components/sheet/picture";
+import { figure, found, moreWords, type Entry } from "../src/components/sheet";
+
+vi.mock("../src/scene", () => ({
+  createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) => new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
+}));
+vi.mock("../src/styles/index.css", () => ({}));
+const { RigApp } = await import("../src/App");
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+/** The demo with its PC changed on the way to the page. */
+async function open(at: string, tab?: string, change: (pc: PC) => PC = (pc) => pc, pc = "atlas") {
+  localStorage.setItem("rig.pc", `demo-${pc}`);
+  const client = new DemoClient(), machines = client.machines.bind(client), watch = client.watch.bind(client);
+  client.machines = async () => (await machines()).map(change);
+  client.watch = (id, fn) => watch(id, (p) => fn(change(p)));
+  location.hash = at;
+  render(<RigApp client={client} />);
+  await waitFor(() => expect(document.querySelector(".part-page h1")).toBeTruthy());
+  if (tab) fireEvent.click(await screen.findByRole("tab", { name: tab }));
+  await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy());
+  return document.querySelector<HTMLElement>(".part-body")!;
+}
+const card = (name: string) => screen.getByRole("heading", { name }).closest("section")!;
+const reading = (r: Pick<Reading, "id" | "type" | "name"> & { value: number }): Reading => ({ part: "ssd", min: r.value, max: r.value, ...r });
+
+describe("Storage's Sensors", () => {
+  it("lists every drive's sensors, each under its drive's name", async () => {
+    // As LibreHardwareMonitor numbers them: Windows' disk number is in the sensor's id.
+    const two = [reading({ id: "/nvme/0/temperature/0", type: "temperature", name: "Temperature", value: 41 }), reading({ id: "/hdd/1/temperature/0", type: "temperature", name: "Temperature", value: 33 })];
+    const body = await open("pc/ssd", "Sensors", (pc) => ({ ...pc, readings: [...(pc.readings ?? []).filter((r) => r.part !== "ssd"), ...two] }));
+    const heads = [...body.querySelectorAll("tr.g")].map((x) => x.textContent);
+    expect(heads).toEqual([expect.stringMatching(/^C: .*990 PRO/), expect.stringMatching(/^D: ST4000DM004/)]);
+    expect([...body.querySelectorAll("tbody")].map((b) => b.querySelector("td.v")!.textContent)).toEqual(["41.0°C", "33.0°C"]);
+  });
+  it("shows one temperature for a drive, not the health record's old one beside the one now", async () => {
+    await open("pc/ssd", "Drives", (pc) => ({ ...pc, readings: [...(pc.readings ?? []).filter((r) => r.part !== "ssd"), reading({ id: "/nvme/0/temperature/0", type: "temperature", name: "Temperature", value: 51 })] }));
+    const row = within(screen.getByRole("table", { name: "Health record" })).getByRole("rowheader", { name: /Temperature/ }).closest("tr")!;
+    expect(row.textContent).toContain("51°C");
+  });
+});
+
+describe("while the helper's first read runs", () => {
+  const first = ({ units: _none, ...pc }: PC): PC => ({ ...pc, unitsReading: true });
+  it("keeps the deep groups as lines, not a page of their hundred empty rows", async () => {
+    const body = await open("pc/gpu", undefined, first);
+    const doors = card("Everything the driver says");
+    expect(doors.querySelectorAll(".ps-row")).toHaveLength(0);
+    expect(within(doors).getByRole("button", { name: /DirectX in detail/ })).toHaveProperty("disabled", true);
+    // Its driver keeps its place, and nothing says a value can't be had before it was asked for.
+    expect(card("Driver").querySelectorAll(".ps-row").length).toBeGreaterThan(5);
+    expect(body.textContent).not.toMatch(/with no value|can't tell/);
+  });
+});
+
+describe("the graphics card", () => {
+  it("never says the processor reaches more memory than the card has", async () => {
+    await open("pc/gpu");
+    expect(card("Resizable BAR").textContent).toContain("reaches all 12 GB of the card's memory at once");
+  });
+  it("gives a resting link one version everywhere", async () => {
+    const body = await open("pc/gpu");
+    expect(card("Slot link").textContent).toContain("x16 1.1");
+    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
+    expect(body.querySelector('[data-sensor="gpu.link"]')?.textContent ?? body.textContent).toContain("PCIe x16 1.1");
+    cleanup();
+    expect((await open("pc/motherboard")).textContent).toContain("1.1 at rest");
+  });
+  it("says a sleeping card's sensors come back when it wakes, not that it lacks them", async () => {
+    await open("pc/gpu", "Sensors", undefined, "comet");
+    expect(screen.getByRole("button", { name: /^\d+ more once it wakes$/ })).toBeTruthy();
+  });
+});
+
+describe("words", () => {
+  it("calls two threads a core by AMD's name on an AMD processor", async () => {
+    await open("pc/cpu");
+    expect(card("In Windows").textContent).toContain("SMT");
+    expect(card("In Windows").textContent).not.toContain("Hyper-Threading");
+  });
+  it("doesn't blame the part for a value Rig can't read", () => {
+    expect(moreWords([{ why: "unsupported" }, { why: "unsupported" }], "this processor")).toBe("2 more with no value for this processor");
+  });
+  it("finds a value the way people type it: without its comma, or by the short name", () => {
+    const at = (label: string, text: string, what?: string): Entry => ({ key: label, where: "Clocks", label, text, what });
+    expect(found([at("Memory clock", "1,750 MHz")], "1750")).toHaveLength(1);
+    const gpu = sheetOf({ part: "gpu", id: "x", name: "NVIDIA GeForce RTX 3070", facts: { "gpu.memory.size": 8192, "gpu.rebar.on": false } } satisfies UnitFacts);
+    const all = gpu.groups.flatMap((g) => g.rows).map((r) => at(r.label, r.text ?? "", r.what));
+    expect(found(all, "vram").map((e) => e.label)).toContain("Memory size");
+    expect(found(all, "rebar").map((e) => e.label)).toContain("Resizable BAR");
+  });
+  it("keeps a multiplier's decimals as it passes a whole number, and gives a count none", () => {
+    expect([figure(29, "factor", "cpu", false), figure(28.6, "factor", "cpu", false), figure(1412, "factor", "ssd", true)]).toEqual(["29.00", "28.60", "1,412"]);
+  });
+});
+
+describe("the saved picture", () => {
+  it("cuts a long name to its card instead of running over the next one", () => {
+    const width = (t: string) => t.length * 7;
+    expect(fitted("Seagate FireCuda 520 SSD ZP2000GM30002", 140, width)).toBe("Seagate FireCuda 52…");
+    expect(fitted("CT500MX500SSD1", 140, width)).toBe("CT500MX500SSD1");
+    expect(pictureCards(sheetOf({ part: "ssd", id: "0", name: "A", kind: "nvme", facts: { "ssd.model": "A" } }))[0].title).toBe("Drive");
+  });
+});

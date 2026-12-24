@@ -2,7 +2,7 @@
 // browser. Always light and 1000 px wide, with what read it and when, and never a serial number.
 import type { Sheet } from "@rig/core";
 
-export interface PictureCard { title: string; rows: [name: string, value: string][] }
+export interface PictureCard { title: string; /** Whose it is, where a part has several units: said quietly after the title, cut to fit. */ of?: string; rows: [name: string, value: string][] }
 export interface Picture { kind: string; name: string; by: string; when: string; cards: PictureCard[] }
 
 /** A long value or a long list says more than a picture can. */
@@ -15,6 +15,8 @@ export const pictureCards = (sheet: Sheet, words: (t: string) => string = (t) =>
   })).filter((c) => c.rows.length > 0);
 
 const W = 1000, PAD = 28, GAP = 16, COLS = 3, COL = (W - 2 * PAD - (COLS - 1) * GAP) / COLS, IN = 18, ROW = 26, HEAD = 40, FOOT = 12, TOP = 100;
+/** Room at the top right for the version and the time. */
+const STAMP = 210;
 const FONT = '"IBM Plex Sans Variable", system-ui, "Segoe UI", sans-serif';
 /** Light, whatever the app is set to: a picture ends up on someone else's page. */
 const INK = { ground: "#F5F5F7", card: "#FFFFFF", text: "#0D0D0D", second: "#303030", quiet: "#5D5D5D", rule: "#EBEBEB", brand: "#0071E3" };
@@ -31,6 +33,13 @@ export function placeCards(cards: readonly PictureCard[], width: (text: string, 
     return { card, col, y, h, lines };
   });
   return { placed, height: Math.ceil(Math.max(...ends) - GAP + PAD) };
+}
+/** As much of a name as fits, with its cut marked. */
+export function fitted(text: string, room: number, width: (t: string) => number): string {
+  if (width(text) <= room) return text;
+  let n = text.length;
+  while (n > 1 && width(`${text.slice(0, n).trimEnd()}…`) > room) n--;
+  return `${text.slice(0, n).trimEnd()}…`;
 }
 function wrap(text: string, room: number, width: (t: string) => number): string[] {
   const out: string[] = [];
@@ -55,13 +64,14 @@ export async function drawPicture(p: Picture, scale = 2): Promise<Blob | null> {
   c.textBaseline = "alphabetic";
   const text = (t: string, x: number, y: number, ink: string, align: CanvasTextAlign = "left") => { c.fillStyle = ink; c.textAlign = align; c.fillText(t, x, y); };
   font(500, 12); text(p.kind, PAD, 40, INK.quiet);
-  font(600, 30); text(p.name, PAD, 74, INK.text);
+  font(600, 30); text(fitted(p.name, W - 2 * PAD - STAMP, (t) => c.measureText(t).width), PAD, 74, INK.text);
   font(600, 13); text(p.by, W - PAD, 52, INK.brand, "right");
   font(400, 12); text(p.when, W - PAD, 72, INK.quiet, "right");
   for (const { card, col, y, h, lines } of placed) {
     const x = PAD + col * (COL + GAP), right = x + COL - IN;
     c.fillStyle = INK.card; c.beginPath(); c.roundRect(x, y, COL, h, 18); c.fill();
     font(600, 14); text(card.title, x + IN, y + 26, INK.text);
+    if (card.of) { const from = c.measureText(card.title).width + 8; font(400, 12); text(fitted(card.of, COL - 2 * IN - from, (t) => c.measureText(t).width), right, y + 26, INK.quiet, "right"); }
     let at = y + HEAD;
     card.rows.forEach(([name], i) => {
       if (i) { c.fillStyle = INK.rule; c.fillRect(x + IN, at, COL - 2 * IN, 1); }

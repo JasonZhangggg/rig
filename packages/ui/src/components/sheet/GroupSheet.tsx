@@ -9,7 +9,7 @@ import { FactRows } from "./FactRows";
 import { useSheet } from "./context";
 import { found, entriesOf, rowsText, valuesIn, valueWords } from "./facts";
 import { EntryRows } from "./Find";
-import { Glass } from "./parts";
+import { Glass, ShimmerLine } from "./parts";
 
 const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>;
 
@@ -18,17 +18,19 @@ const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
  * `says` puts a short value where the count would be ("1.4.312").
  */
 export function Doors({ title, groups, says = {} }: { title: string; /** Every deep group by default. */ groups?: readonly string[]; says?: Record<string, ReactNode> }) {
-  const { sheet, open } = useSheet();
+  const { sheet, coming, open } = useSheet();
   const all = sheet.groups.filter((g) => (groups ? groups.includes(g.id) : g.deep));
-  const doors = all.filter((g) => valuesIn(g.rows) > 0);
+  // While the first read runs, a group is a line with a grey place for its count: its hundred facts aren't the page's.
+  const waits = (g: SheetGroup) => coming && valuesIn(g.rows) === 0 && g.rows.some((r) => r.why === "old");
+  const doors = all.filter((g) => valuesIn(g.rows) > 0 || waits(g));
   if (!all.length) return null;
   return (
     // What an opened group lacks is said in its own sheet; a group with nothing at all is said here.
     <SheetCard title={title} of={all.filter((g) => !doors.includes(g)).map((g) => g.id)} always={doors.length > 0}>
       <div className="ps-doors">
         {doors.map((g) => (
-          <button key={g.id} type="button" className="ps-door" aria-haspopup="dialog" data-door={g.id} onClick={() => open(g.id)}>
-            <b>{g.title}</b><span>{says[g.id] ?? valueWords(valuesIn(g.rows))}</span><Chevron />
+          <button key={g.id} type="button" className="ps-door" aria-haspopup="dialog" data-door={g.id} disabled={waits(g)} onClick={() => open(g.id)}>
+            <b>{g.title}</b><span>{waits(g) ? <ShimmerLine id={g.id} /> : says[g.id] ?? valueWords(valuesIn(g.rows))}</span><Chevron />
           </button>
         ))}
       </div>

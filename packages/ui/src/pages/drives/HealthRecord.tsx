@@ -2,15 +2,21 @@
 // themselves: their mark now, their worst, and the limit they fail at. A row is amber or red only past that limit.
 // The rows are a grid, which drops a table's roles in some browsers, so they're written out.
 import { useState, type ReactNode } from "react";
-import { healthRecord, type HealthRecord as Counters } from "@rig/core";
+import { healthRecord, unitReadings, type HealthRecord as Counters, type Reading, type UnitFacts } from "@rig/core";
 import { SheetCard, useSheet } from "../../components/sheet";
 import { useTempText } from "../../state";
 
+/** The record is read twice a day. Its temperature is the one the list and the Sensors tab have now, while there is one. */
+function withHeatNow(record: Counters, readings: readonly Reading[], unit: UnitFacts): Counters {
+  const now = unitReadings({ readings: [...readings] }, unit).find((r) => r.type === "temperature" && /^(composite )?temperature$/i.test(r.name))?.value;
+  return now == null ? record : { ...record, rows: record.rows.map((r) => (r.name === "Temperature" && /°C/.test(r.value) ? { ...r, value: `${Math.round(now)}°C` } : r)) };
+}
+
 /** The picked drive's record as a card of its page, with the raw bytes a press away. */
 export function HealthCard({ shown }: { /** The facts the figures over it say already. */ shown: readonly string[] }) {
-  const { unit, sheet } = useSheet();
+  const { unit, sheet, readings } = useSheet();
   const [raw, setRaw] = useState(false);
-  const record = healthRecord(unit), rows = "rows" in record ? record : null;
+  const record = healthRecord(unit), rows = "rows" in record ? withHeatNow(record, readings, unit) : null;
   // The counters Rig also lists by themselves are all in the record. Away from the PC, which keeps the record, they're rows here.
   const groups = sheet.groups.filter((g) => ["nvmeErrors", "sataErrors", "heat"].includes(g.id));
   const of = ["ssd.table", "ssd.read", ...groups.flatMap((g) => g.rows.map((r) => r.id))].filter((id) => !shown.includes(id));
