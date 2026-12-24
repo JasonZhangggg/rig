@@ -91,8 +91,8 @@ const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
 function says(text: string, r: SheetRow): boolean {
   if (r.text === undefined) return text.trim().length > 0;
   if (OTHERWISE[r.id]?.(text, r)) return true;
-  if (r.serial) return text.includes("Show");
   if (isTable(r.value)) return r.value.rows.every((row) => text.includes(String(row[0] ?? "")));
+  if (r.serial) return text.includes("Show");
   if (Array.isArray(r.value) && r.value.length > 8) return r.value.every((v) => text.includes(v));
   // A yes or no can be a tick or a dash with its name.
   if (typeof r.value === "boolean") return true;

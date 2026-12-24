@@ -8,6 +8,7 @@ import cpusJson from "./data/cpus.json";
 import jedecJson from "./data/jedec.json";
 import boardChipsJson from "./data/boardChips.json";
 import steppingsJson from "./data/cpuSteppings.json";
+import drivesJson from "./data/drives.json";
 import { cpuKey, gpuKey } from "./partNames";
 
 export type PartMaker = "nvidia" | "amd" | "intel";
@@ -98,9 +99,12 @@ const GROUPS = cpusJson.groups as unknown as Group[];
 const CPUS = cpusJson.cpus as unknown as Record<string, CpuRow>;
 const MAKERS = jedecJson.makers as Record<string, string>;
 
+/** Four screens' own notes, which the helper's self-test reads (helper/RigHelper/EdidVectors.cs). */
+const EDID: PartSource = { name: "linuxhw/EDID", url: "https://github.com/linuxhw/EDID", licence: "CC BY 4.0, serial numbers taken out", fetched: "2026-12-24" };
+
 /** Where the figures come from, for the credits the licences ask for. */
 export const partSources = (): PartSource[] => {
-  const all = [chipsJson.source, cardsJson.source, cpusJson.source, jedecJson.source, boardChipsJson.source, steppingsJson.source].flat();
+  const all: PartSource[] = [chipsJson.source, cardsJson.source, cpusJson.source, jedecJson.source, boardChipsJson.source, steppingsJson.source, EDID, drivesJson.source.map((s) => ({ ...s, licence: "facts only" }))].flat();
   return [...new Map(all.map((s) => [s.url, s])).values()];
 };
 

@@ -5,7 +5,7 @@ import { seedClassicHome } from "./classic-home";
 import rootPackage from "../../../package.json";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DataExport, ProbeSpec, RecorderStatus } from "@rig/core";
+import { partSources, type DataExport, type ProbeSpec, type RecorderStatus } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
@@ -44,6 +44,19 @@ describe("Settings", () => {
     // A quiet line says so; there's no washed-out red Delete that can't be pressed, since red means a real problem.
     expect(within(main).queryByRole("button", { name: /Delete/ })).toBeNull();
     expect(within(main).queryByRole("switch", { name: /Start Rig with Windows/ })).toBeNull();
+  });
+
+  it("credits who the part figures come from, with their terms", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("settings");
+    const about = within(await section("About"));
+    fireEvent.click(about.getByRole("button", { name: /Where the part figures come from/ }));
+    const links = about.getAllByRole("link").map((a) => a.getAttribute("href"));
+    for (const s of partSources()) expect(links, s.name).toContain(s.url);
+    expect(links).toContain("https://creativecommons.org/licenses/by-sa/4.0/");
+    expect(about.getByText(/adapted from these pages/)).toBeTruthy();
+    for (const name of ["linuxhw/EDID", "The PCI ID Repository", "GeForce 30 series"]) expect(about.getByText(name)).toBeTruthy();
   });
 
   // Settings had a column of section names, each with a line ("How Rig's AI runs on this device."), beside the

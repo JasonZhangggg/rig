@@ -564,7 +564,8 @@
           "as": "yesno",
           "from": [
             "pc"
-          ]
+          ],
+          "what": "A place the drive keeps longer notes on its errors and wear than SMART has room for."
         },
         {
           "id": "ssd.streaming",
@@ -572,7 +573,8 @@
           "as": "yesno",
           "from": [
             "pc"
-          ]
+          ],
+          "what": "Commands for video recorders, which would rather skip a bad spot than wait for it."
         },
         {
           "id": "ssd.security",

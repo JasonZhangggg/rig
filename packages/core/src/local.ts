@@ -216,6 +216,8 @@ export interface LocalOptions {
 const EVENTS_DAYS = 30;
 /** Every part's facts are read this often, and asked for this often and this many times while the helper reads them. */
 const UNITS_EVERY_MS = 12 * 3600_000, UNITS_POLL_MS = 1500, UNITS_TRIES = 80;
+/** After a read of them that failed or took too long. */
+const UNITS_RETRY_MS = 5 * 60_000;
 /** The parts of an upload that are left out while they're the same as last time. */
 const syncParts = ["inventory", "facts", "changes", "games", "events"] as const;
 type SyncPart = (typeof syncParts)[number];
@@ -266,8 +268,12 @@ export class LocalClient implements RigClient {
   private units: UnitFacts[] | null = null;
   private unitsAt = -Infinity;
   private unitsReading = false;
-  /** A read was asked for while one was going on. Its answer may be from before the change, so another follows it. */
-  private unitsAgain = false;
+  /** How long after that they're read again, and whether the helper's own copy is too old to take then. */
+  private unitsWait = UNITS_RETRY_MS;
+  private unitsStale = false;
+  /** Names the facts as they are now in an upload, and the ones the account keeps (PC.unitsId). */
+  private unitsId?: string;
+  private sentUnits?: string;
   /** When the last reading came in, by this app's clock, and whether the screens were told that readings stopped. */
   private snapAt = 0;
   private saidPaused = false;
@@ -587,30 +593,43 @@ export class LocalClient implements RigClient {
    */
   private async readUnits(again = false): Promise<void> {
     if (!this.link.partFacts) return;
-    if (this.unitsReading) { this.unitsAgain ||= again; return; }
+    this.unitsStale ||= again;
+    if (this.unitsReading) return; // That read sees it's stale and goes round once more.
     this.unitsReading = true;
     const began = performance.now();
+    let wait = UNITS_RETRY_MS, reading = false;
     try {
       for (let tries = 0; tries < UNITS_TRIES; tries++) {
-        const read = cleanPartFacts(await this.link.partFacts(again && tries === 0), this.o.now());
-        if (read.units.length) { this.units = read.units; this.emit(); }
-        if (!read.reading) {
-          this.unitsAt = this.o.now();
+        // A helper in the middle of a read doesn't start another.
+        const afresh = this.unitsStale && !reading;
+        const read = cleanPartFacts(await this.link.partFacts(afresh), this.o.now());
+        if (afresh) this.unitsStale = false;
+        reading = read.reading;
+        if (read.units.length) {
+          // A helper that just started has the first parts only: the others stay as they were until it's done.
+          const has = new Set(read.units.map((u) => u.part));
+          this.units = reading ? [...read.units, ...(this.units ?? []).filter((u) => !has.has(u.part))] : read.units;
+          this.unitsId = undefined;
+          this.emit();
+        }
+        if (!reading && !this.unitsStale) {
+          wait = UNITS_EVERY_MS;
           if (read.units.length) await this.store.set("partFacts", read);
           this.o.log("info", `parts: read ${read.units.length} parts' facts in ${Math.round(performance.now() - began)} ms`);
           return;
         }
-        await new Promise((ok) => setTimeout(ok, UNITS_POLL_MS));
+        if (reading) await new Promise((ok) => setTimeout(ok, UNITS_POLL_MS));
       }
       this.o.log("warn", "parts: the helper is still reading the parts' facts");
-      this.unitsAt = this.o.now();
     } catch (e) {
-      // An older helper doesn't know the call; one that failed is asked again at the next turn.
-      this.unitsAt = this.o.now();
-      this.o.log("warn", `parts: couldn't read their facts: ${e instanceof Error ? e.message : String(e)}`);
+      const why = e instanceof Error ? e.message : String(e);
+      // An older helper doesn't know the call, and won't until it's updated.
+      if (/doesn't know/.test(why)) wait = UNITS_EVERY_MS;
+      this.o.log("warn", `parts: couldn't read their facts: ${why}`);
     } finally {
       this.unitsReading = false;
-      if (this.unitsAgain) { this.unitsAgain = false; void this.readUnits(true); }
+      this.unitsAt = this.o.now();
+      this.unitsWait = wait;
     }
   }
 
@@ -759,7 +778,7 @@ export class LocalClient implements RigClient {
       // The crash alert and checks read Windows' event log, hidden or not; it's cached, so this reads it at most every few minutes.
       if (this.link.events && now - this.eventsFailedAt > EVENTS_EVERY_MS) void this.windowsEvents().catch(() => {});
       if (!this.quiet) void this.readStorage(now).catch(() => {});
-      if (!this.quiet && now - this.unitsAt > UNITS_EVERY_MS) void this.readUnits(this.unitsAt > 0);
+      if (!this.quiet && now - this.unitsAt > this.unitsWait) void this.readUnits(this.unitsWait === UNITS_EVERY_MS);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (msg !== this.lastError) this.o.log("warn", `sensors: ${msg}`);
@@ -893,11 +912,16 @@ export class LocalClient implements RigClient {
     };
     const json = Object.fromEntries(syncParts.map((k) => [k, JSON.stringify(parts[k])])) as Record<SyncPart, string>;
     const history = this.unsynced();
+    const unitsId = this.unitsId ??= uid();
     // Parts the account already has as they are now are left out; `all` sends every part.
     const upload = (all: boolean): MachineSync => {
       const whole = this.view();
-      // Serial numbers and the longest lists stay on this PC.
-      const view = whole.units ? { ...whole, units: withoutPrivate(whole.units), unitsReading: undefined } : { ...whole, unitsReading: undefined };
+      const view: PC = { ...whole, unitsReading: undefined };
+      if (whole.units) {
+        view.unitsId = unitsId;
+        // Serial numbers and the longest lists stay on this PC.
+        view.units = all || this.sentUnits !== unitsId ? withoutPrivate(whole.units) : undefined;
+      }
       const out: MachineSync = {
         at: view.pausedSince ?? new Date(this.o.now()).toISOString(), view, history,
         identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks, edits: this.identity.edits }, identityAt: this.identity.at,
@@ -912,7 +936,7 @@ export class LocalClient implements RigClient {
       try {
         reply = await this.cloud.sync(this.id, payload);
       } catch (e) {
-        const leftOut = syncParts.some((k) => !(k in payload));
+        const leftOut = syncParts.some((k) => !(k in payload)) || (!!payload.view.unitsId && !payload.view.units);
         if (!leftOut || !(e instanceof ApiError) || (e.status !== SYNC_SEND_ALL && e.status !== 400)) throw e;
         // 409: the account has no copy of this PC, as after signing in to another account. 400: a server from before it
         // took uploads with parts left out, so they all go every time from now on.
@@ -920,6 +944,7 @@ export class LocalClient implements RigClient {
         reply = await this.cloud.sync(this.id, upload(true));
       }
       this.sentParts = new Map(syncParts.map((k) => [k, json[k]]));
+      this.sentUnits = reply?.keepsUnits ? unitsId : undefined;
       if (sent != null && sent > this.syncedTo) { this.syncedTo = sent; await this.store.set("syncedTo", sent); }
       // Renamed on the website since this PC last changed it: take the website's version.
       if (reply?.identityAt && (!this.identity.at || reply.identityAt > this.identity.at)) {
@@ -931,6 +956,7 @@ export class LocalClient implements RigClient {
     } catch (e) {
       // What the account has is no longer known, so the next round sends everything.
       this.sentParts.clear();
+      this.sentUnits = undefined;
       this.o.log("warn", `sync: failed, trying again next round: ${e instanceof Error ? e.message : String(e)}`);
     }
   }

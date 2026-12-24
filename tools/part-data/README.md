@@ -40,7 +40,7 @@ The three files with Wikipedia figures (`gpuChips.json`, `gpuCards.json`, `cpus.
 ## What was changed from the pages
 
 - Wikipedia joins cells that hold the same figure. A joined cell counts for every row it covers.
-- Six RX 6000 laptop rows and the WX 3200 gave texture units that don't fit their shaders. The desktop card with the same units, and AMD's design (four to every 64 shaders), give the figure used.
+- Six RX 6000 laptop rows, the WX 3200 and the RX 640 with 512 shaders gave texture units that don't fit their shaders. The desktop card with the same units, and AMD's design (four to every 64 shaders), give the figure used.
 - Wikipedia dates the R7 240, 250 and 260X and the R9 270X and 280X 8 August 2013. AMD's releases say 8 October 2013.
 - RTX 4080 SUPER and RTX 5070 base clocks are NVIDIA's own, which differ from Wikipedia's.
 - The Core i5-6500, i5-6300HQ, i7-6700HQ, i7-6820HQ, i7-6820HK, i7-9700, i7-10700K and Core Ultra 5 245K rows are checked against intel.com.

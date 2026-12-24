@@ -75,6 +75,21 @@ describe("the devices' and small parts' sheets", { timeout: 40000 }, () => {
     await waitFor(() => expect(location.hash).toBe("#devices"));
   });
 
+  it("keeps a screen's raw EDID, which has its serial number in it, out of Copy all, and copies it from its own sheet", async () => {
+    const wrote: string[] = [], bytes = "00 FF FF FF FF FF FF 00 1E 6D D3 5B";
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: async (t: string) => { wrote.push(t); } } }));
+    await open("atlas", "devices/screen");
+    fireEvent.click(screen.getByRole("button", { name: /^Copy all/ }));
+    await waitFor(() => expect(wrote).toHaveLength(1));
+    expect(wrote[0]).toContain("Resolution: 2560 × 1440");
+    expect(wrote[0]).not.toContain(bytes);
+    fireEvent.click(document.querySelector<HTMLElement>('[data-door="raw"]')!);
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Raw EDID" })).getByRole("button", { name: /^Copy all/ }));
+    await waitFor(() => expect(wrote).toHaveLength(2));
+    expect(wrote[1]).toContain(bytes);
+    vi.unstubAllGlobals();
+  });
+
   it("keeps a network's name, address and serial numbers behind Show, and out of what's copied", async () => {
     const write = vi.fn(async (_: string) => {});
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: write } }));

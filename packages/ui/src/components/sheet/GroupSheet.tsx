@@ -66,10 +66,12 @@ export function GroupSheet({ group, onClose }: { group: SheetGroup; onClose: () 
   const [q, setQ] = useState("");
   const n = valuesIn(group.rows), has = group.rows.filter((r) => r.value !== undefined);
   const entries = useMemo(() => entriesOf({ ...sheet, groups: [group] }), [sheet, group]);
+  // A group that is private as a whole, like a screen's raw EDID, is copied when it's the one open: nothing else is in it.
+  const copied = has.every((r) => r.serial) ? has.map((r) => ({ ...r, serial: false })) : has;
   const hits = q.trim() ? found(entries, q) : null;
   return (
     <DetailSheet title={group.title} line={`${valueWords(n)}, ${sheet.name}`} onClose={onClose}
-      actions={<CopyButton className="btn" label={`Copy all ${n}`} text={inUnit(`${sheet.name}\n${group.title}\n${rowsText(group.rows)}`)} />}>
+      actions={<CopyButton className="btn" label={`Copy all ${n}`} text={inUnit(`${sheet.name}\n${group.title}\n${rowsText(copied)}`)} />}>
       {n > 15 && (
         <label className="ps-find is-in-sheet"><Glass />
           <input className="input" type="search" placeholder={`Find in ${group.title}`} aria-label={`Find in ${group.title}`} value={q} onChange={(e) => setQ(e.target.value)}
