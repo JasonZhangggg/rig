@@ -22,7 +22,7 @@ import { loadSdk, sdkError } from "./sdk";
 import {
   PROBE_LIMITS, RECORD_DEFAULT_MINUTES, RECORD_MAX_MINUTES, RECORD_MIN_MINUTES, captureKinds, captures, catalog, checkProbe, checkRequest, describeCall,
   appLink, describeProbes, describeRecording, eventTitle, isActive, limitsOf, manualLink, stretchWords, probeKinds, probeMetrics, probeWhat, probeWhen, summarise, toRequest, validateCall,
-  adviceForAsk, logOf, tuningOf, weekLogs, type CardVolts, appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, RECYCLE_MAX, canonicalRecipe, recipeMisfit, memoryGbOf, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
+  adviceForAsk, logOf, tuningOf, weekLogs, type CardVolts, type HistoryPoint, appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, RECYCLE_MAX, canonicalRecipe, recipeMisfit, memoryGbOf, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
   RECIPE_SETS, restorePointsForModel, factsForAsk, groupForAsk, sheetParts,
   taskCommand, TASKS_TO_TURN_OFF, STORE_APPS,
   recipeOf, optaneFirmwareStep, optaneOptionLabel, optaneSteps, type OptaneView,
@@ -85,6 +85,8 @@ export interface ChatContext {
   readRecording?: (id: string) => Promise<Recording | null>;
   /** What the graphics cards run at under load, by voltage, for Rig's tuning advice. */
   volts?: readonly CardVolts[];
+  /** The last week's heat, for the same advice: without it nothing knows how much room is left. */
+  history?: () => Promise<HistoryPoint[]>;
   /** The PC's manuals, without their text. */
   manuals?: Manual[];
   /** Full-text search over the PC's read manuals, best pages first. `part` is a part key or kind. */
@@ -1745,7 +1747,8 @@ async function readTuning(input: Record<string, unknown>, ctx: ChatContext): Pro
   const now = (ctx.now ?? new Date()).getTime(), part = sheetParts.find((p) => p === input.part);
   if (!ctx.view.units?.length) return { content: "Rig hasn't read this PC's parts, so it has no tuning advice for it. Say so, and name no figure of your own." };
   const days = ctx.readRecording ? await Promise.all(weekLogs(ctx.recordings ?? [], now).map((r) => ctx.readRecording!(r.id).catch(() => null))) : [];
-  const { advice, shut } = tuningOf({ pc: ctx.view, now, events: ctx.events, volts: ctx.volts, ...(days.length ? logOf(days) : {}) });
+  const history = await ctx.history?.().catch(() => undefined);
+  const { advice, shut } = tuningOf({ pc: ctx.view, now, events: ctx.events, volts: ctx.volts, history, ...(days.length ? logOf(days) : {}) });
   return { content: `Rig's advice for this PC. Give these values, not others, with the risk, the test and the way back. Rig sets none of it itself; the part's Tuning tab has the steps.\n${unfence(adviceForAsk(advice, shut, part))}` };
 }
 
