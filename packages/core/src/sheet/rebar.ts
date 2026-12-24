@@ -92,14 +92,3 @@ export function rebarAdvice(unit: UnitFacts, boardName?: string, processor?: str
     ].filter(Boolean).join(" "),
   };
 }
-
-/**
- * Whether NVIDIA lists a processor's design for Resizable BAR: Intel's 10th Gen and up, AMD's Ryzen 5000 and up, as of its
- * page of 30 March 2021 (https://www.nvidia.com/en-us/geforce/news/geforce-rtx-30-series-resizable-bar-support/). An older one may still get it from
- * its board's maker. Null for a name Rig can't place.
- */
-export function rebarListed(codeName: string | undefined): boolean | null {
-  if (!codeName) return null;
-  if (/^(Skylake|Kaby Lake|Coffee Lake|Summit Ridge|Raven Ridge|Pinnacle Ridge|Picasso|Matisse|Renoir)/.test(codeName)) return false;
-  return /^(Comet|Rocket|Alder|Raptor|Arrow) Lake|^(Vermeer|Cezanne|Raphael|Phoenix|Hawk Point|Granite Ridge)/.test(codeName) ? true : null;
-}

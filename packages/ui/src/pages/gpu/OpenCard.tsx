@@ -172,8 +172,9 @@ const Marks = memo(function Marks({ shape, loops, way, watts }: { shape: CardSha
   const { frames, n } = useMemo(() => {
     const pts = way.map((p) => shape.iso.at(...p)), far = pts.map((p, i) => (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0));
     const all = far.reduce((a, b) => a + b, 0);
+    // The last stop has to be exactly 1. Short of it by a rounding error, the browser adds an end of its own and a mark flies to the corner.
     let gone = 0;
-    return { n: Math.max(2, Math.round(all / APART)), frames: pts.map((p, i) => ({ transform: `translate(${cq(p[0])}, ${cq(p[1])})`, offset: Math.min(1, (gone += far[i]) / all) })) };
+    return { n: Math.max(2, Math.round(all / APART)), frames: pts.map((p, i) => ({ transform: `translate(${cq(p[0])}, ${cq(p[1])})`, offset: ((gone += far[i]), i === pts.length - 1 ? 1 : Math.min(1, gone / all)) })) };
   }, [shape, way]);
   useEffect(() => {
     run.current = [...ref.current!.children].map((el, i) => loops.add(el, frames, n * 1000, { delay: -i * 1000 }));

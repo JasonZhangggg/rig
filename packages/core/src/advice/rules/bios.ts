@@ -51,7 +51,7 @@ const rebar: Rule = {
     if (state !== "off") return null;
     if (off("gpt") || off("uefi")) return { ...base, state: "blocked", title: "No Resizable BAR yet", by: "Windows starts the old way (CSM)", basis: [read("Windows doesn't start in UEFI mode from a GPT drive."), ...(nvidia ? [gain] : [])] };
     if (off("driver")) return { ...base, state: "blocked", title: "No Resizable BAR yet", by: "The graphics driver is too old", basis: [read("The graphics driver doesn't support it."), ...(nvidia ? [gain] : [])] };
-    const listed = !nvidia || rebarListed(l.text("cpu.codeName")) !== false;
+    const listed = !nvidia || rebarListed(l.units("cpu")[0]?.name, false) !== false;
     const set: NonEmpty<Setting> = [...(off("csm") ? [{ what: "CSM", now: "On", to: "Off" }] : []), ...(off("above4g") ? [{ what: "Above 4G Decoding", now: "Off", to: "On" }] : []), { what: "Re-Size BAR", now: "Off", to: "On" }];
     return {
       ...base, state: "try", title: "Turn on Resizable BAR", set, gain: nvidia ? "Up to 12%, some games" : "A few percent, some games", risk: "low",
