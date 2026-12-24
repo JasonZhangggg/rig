@@ -285,9 +285,10 @@ static partial class Native
     /// Pixels a second, lines and frames a second, and the whole frame with its pauses.
     public record Signal(double PixelHz, double LineHz, double FrameHz, int Width, int Height, int TotalWidth, int TotalHeight)
     {
-        /// Null for a figure a driver leaves open, as virtual screens' do: all ones (D3DKMDT_FREQUENCY_NOTSPECIFIED), here 1 frame a second.
+        /// Null when a driver leaves the figures open, as virtual screens' do: it writes a number at the very top of 32 bits
+        /// for each, so a screen would run at 1 Hz and 4,295 MHz.
         public static Signal? Of(ulong pixels, uint lines, uint linesPer, uint frames, uint framesPer, int width, int height, int totalWidth, int totalHeight) =>
-            pixels is > 0 and not uint.MaxValue && linesPer is > 0 and not uint.MaxValue && framesPer is > 0 and not uint.MaxValue ? new(pixels, (double)lines / linesPer, (double)frames / framesPer, width, height, totalWidth, totalHeight) : null;
+            pixels > 0 && linesPer > 0 && framesPer > 0 && pixels is not (>= 0xFFFFFFF0 and <= uint.MaxValue) ? new(pixels, (double)lines / linesPer, (double)frames / framesPer, width, height, totalWidth, totalHeight) : null;
     }
 
     public static List<Screen> Screens()
