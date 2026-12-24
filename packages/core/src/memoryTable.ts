@@ -148,7 +148,7 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
   const says = speed === undefined ? undefined
     : rated ? `By its part number this kit is made for ${rated} MT/s${cl ? `, CL${cl}` : ""}.`
     : slower && best ? standard ? `Now matches JEDEC, the safe speed it starts at. ${best.name} is what you paid for.` : `Now is slower than ${best.name}, which is ${best.mts} MT/s.`
-    : profile && !standard ? `Now matches ${profile}, the speed these sticks are sold for.`
+    : profile && !standard ? `Now matches ${profile}, ${mixed ? "the most these sticks can do together" : "the speed these sticks are sold for"}.`
     : standard ? best ? undefined : "Now is a standard speed (JEDEC). These sticks have no faster profile."
     : saying(all, "ram.profile") && cols.length ? `${saying(all, "ram.profile")}.` : undefined;
   return {
