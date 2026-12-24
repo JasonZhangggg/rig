@@ -297,14 +297,17 @@ public static class GpuApis
             using var person = Person.Find(pid);
             if (!person.Elevated) return person.Start(exe, args, TimeoutMs, folder);
         }
-        try
-        {
-            using var token = EverydayToken.Of(AppPid);
-            var (exit, o, e, timedOut) = UserProcess.RunAs(token.DangerousGetHandle(), exe, args, TimeoutMs, desktop: null, PowerShellHost.Clean(folder), folder, logonService: true, keep: PowerShellHost.Theirs);
-            if (o.Length > 0 || timedOut || !warp) return new PowerShellHost.Ran(exit, o, e, timedOut);
-            notLimited = $"it said nothing and stopped with {exit}";
-        }
-        catch (RigException e) when (warp) { notLimited = e.Message; }
+        // Once it's known not to work, the self-test's own check doesn't wait for it again.
+        if (!warp || notLimited == null)
+            try
+            {
+                using var token = EverydayToken.Of(AppPid);
+                // Started directly, which Windows allows for a cut-down copy of a program's own sign-in; for another's, RunAs asks Windows' logon service.
+                var (exit, o, e, timedOut) = UserProcess.RunAs(token.DangerousGetHandle(), exe, args, TimeoutMs, desktop: null, PowerShellHost.Clean(folder), folder, keep: PowerShellHost.Theirs);
+                if (o.Length > 0 || !warp) return new PowerShellHost.Ran(exit, o, e, timedOut);
+                notLimited = timedOut ? "it said nothing in time" : $"it said nothing and stopped with {exit}";
+            }
+            catch (RigException e) when (warp) { notLimited = e.Message; }
         // The self-test's own check asks only Microsoft's software renderer, which may run with any rights.
         return PowerShellHost.Start(exe, args, TimeoutMs, folder, store.Work);
     }
