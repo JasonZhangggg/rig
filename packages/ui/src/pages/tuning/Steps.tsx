@@ -1,7 +1,7 @@
 // The run of one change: back up, set it, test it, then keep it or go back. Each step opens on a press and says what to do
 // in short lines. Rig sets nothing itself: the one thing it does here is a change it already has a card for.
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { inBios, nextStep, readBack, retyped, runSteps, settingSteps, startRun, testedSince, typedFor, wentWrong, type AdviceChange, type PCEvent, type ReadBack, type RunStep, type Step, type ToolAt, type TuneRun } from "@rig/core";
+import { again, inBios, nextStep, readBack, retyped, runSteps, settingSteps, startRun, testedSince, typedFor, wentWrong, type AdviceChange, type PCEvent, type ReadBack, type RunStep, type Step, type ToolAt, type TuneRun } from "@rig/core";
 import { CopyButton } from "../../components/Copy";
 import { ChangeDialog } from "../../components/ChangeDialog";
 import { RecipeCard } from "../../components/change";
@@ -25,12 +25,12 @@ export function Steps({ a, at, run, runs, events }: { a: AdviceChange; at?: Tool
   const { client, set, go, review } = useActions();
   const steps = runSteps(a), step = run?.step ?? steps[0], reached = run ? (run.kept ? steps.length : steps.indexOf(step)) : -1;
   // Closed until it's pressed, and open where the person was once it has begun.
-  const [open, setOpen] = useState<RunStep | null>(run && !run.kept ? step : null), [phone, setPhone] = useState(false), [card, setCard] = useState<Step | null>(null);
+  const [open, setOpen] = useState<RunStep | null>(run ? step : null), [phone, setPhone] = useState(false), [card, setCard] = useState<Step | null>(null);
   const bios = inBios(a), fresh = !!at || !run, typed = run && (run.step === "test" || run.step === "keep" || !fresh) ? run.typed : typedFor(a, at), todo = run && !fresh ? run.steps : settingSteps(a, at);
   // Moved before it was typed anywhere: what's kept for after the restart moves with it.
   useEffect(() => { if (run && at && (run.step === "back" || run.step === "set") && JSON.stringify(run.typed) !== JSON.stringify(typedFor(a, at))) runs.put(retyped(run, a, at)); }, [a, at, run, runs]);
 
-  const put = (r: TuneRun, show: RunStep | null = r.kept ? null : r.step) => { runs.put(r); setOpen(show); };
+  const put = (r: TuneRun, show: RunStep | null = r.step) => { runs.put(r); setOpen(show); };
   const from = (k: RunStep): TuneRun => { const now = Date.now(); let r = run ?? startRun(a, at, now); while (r.step !== k && steps.indexOf(r.step) < steps.indexOf(k)) r = nextStep(r, now); return r; };
   const on = (k: RunStep) => () => put(nextStep(from(k), Date.now()));
   const back = run && readBack(run, { units }, booted), said: ReadBack | null = (run && testedSince(run, events)) ?? back ?? null;
@@ -65,7 +65,7 @@ export function Steps({ a, at, run, runs, events }: { a: AdviceChange; at?: Tool
       </>,
     }),
     keep: () => (run?.failed ? { lines: a.undo, numbered: true, acts: <button type="button" className="btn primary" onClick={() => { runs.drop(run.key); setOpen(null); }}>It's back</button> }
-      : { lines: [...(run?.kept ? [`Kept since ${day(run.kept)}.`] : []), `To undo: ${a.undo[0]}`], acts: run && (step === "keep" || run.kept) && <><button type="button" className="btn" onClick={() => put(wentWrong(run, Date.now()))}>Go back</button>{!run.kept && <button type="button" className="btn primary" onClick={on("keep")}>Keep it</button>}</> }),
+      : { lines: [...(run?.kept ? [`Kept since ${day(run.kept)}.`] : []), `To undo: ${a.undo[0]}`], acts: run && (step === "keep" || run.kept) && <><button type="button" className="btn" onClick={() => put(wentWrong(run, Date.now()))}>Go back</button>{run.kept ? a.tool && a.tool.kind !== "follow" && <button type="button" className="btn" onClick={() => put(again(run, Date.now()))}>Change it</button> : <button type="button" className="btn primary" onClick={on("keep")}>Keep it</button>}</> }),
   };
   const shown = open && steps.includes(open) ? body[open]() : null, List = shown?.numbered ? "ol" : "ul";
   return (

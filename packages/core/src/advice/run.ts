@@ -44,6 +44,8 @@ export function nextStep(r: TuneRun, now: number): TuneRun {
   const all = runSteps(r.advice), i = all.indexOf(r.step);
   return i === all.length - 1 ? { ...r, kept: now, since: now } : { ...r, step: all[i + 1], since: now };
 }
+/** Kept, and a further step is worth a try: back to typing, with the way back as it was. */
+export const again = (r: TuneRun, now: number): TuneRun => { const { kept: _, ...rest } = r; return { ...rest, step: "set", since: now, began: now }; };
 export const wentWrong = (r: TuneRun, now: number): TuneRun => { const { kept: _, ...rest } = r; return { ...rest, step: "keep", failed: true, since: now }; };
 
 /** "Step 2 of 4", "Kept", or "Go back". */

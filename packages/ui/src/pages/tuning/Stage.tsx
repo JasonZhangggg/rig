@@ -65,8 +65,9 @@ function Sources({ a }: { a: Advice }) {
 
 export interface StageProps { a: Advice; runs: Runs; events?: PCEvent[]; setPsu: (watts: number | undefined) => void; /** Where the line on the Tune page had it. */ from?: ToolAt; /** Under its own line, which has its name and risk already. */ bare?: boolean }
 export function AdviceStage(props: StageProps) {
-  // Another piece starts afresh, on its own values.
-  return <Opened key={keyOf(props.a)} {...props} />;
+  // Another piece starts afresh on its own values, and so does this one once the log gives it others.
+  const start = isChange(props.a) && props.a.tool ? startOf(props.a.tool) : undefined;
+  return <Opened key={`${keyOf(props.a)} ${JSON.stringify(start)}`} {...props} />;
 }
 function Opened({ a, runs, events, setPsu, from, bare }: StageProps) {
   const h = useId(), run = runs.of(keyOf(a)), change = isChange(a) ? a : undefined;
@@ -97,7 +98,7 @@ function Opened({ a, runs, events, setPsu, from, bare }: StageProps) {
       </div>
       {change.tool ? <div ref={tool} className="tu-tool"><Drawn a={change} at={shown} onMove={move} /></div> : <Plain a={change} />}
       {figs.length > 0 ? <Figs figs={figs} /> : <Figs figs={[{ name: "You get", value: arrows(change.gain) }]} />}
-      {(change.tool && change.tool.kind !== "follow") && <Wells typed={wells} />}
+      {change.tool && <Wells typed={wells} />}
       <Steps a={change} at={still ? undefined : shown} run={run} runs={runs} events={events} />
       <Sources a={change} />
     </Section>

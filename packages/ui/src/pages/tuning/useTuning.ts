@@ -1,11 +1,12 @@
 // Rig's tuning advice for the PC on screen, worked out once: a week of the background log takes a moment to go through, so
 // the answer is kept per PC and never worked out again because a reading came in.
 import { useEffect, useMemo, useState } from "react";
-import { isChange, logOf, tuningOf, weekLogs, type AdviceInput, type PC, type PCEvent, type Recording, type RigClient, type SheetPart, type Tuning } from "@rig/core";
+import { isChange, keyOf, logOf, tuningOf, weekLogs, type AdviceInput, type PC, type PCEvent, type Recording, type RigClient, type SheetPart, type Tuning } from "@rig/core";
 import { readValue, useHistory, useRead } from "../../reads";
 import { useActions, useAppSelector, useData } from "../../state";
 import { useTests } from "../test/useTests";
 import { useSupplyWatts } from "../upgrades/Shop";
+import { useRuns } from "./runs";
 
 const NOTHING: Tuning = { advice: [], shut: null };
 const quick = new WeakMap<object, Set<SheetPart>>();
@@ -61,7 +62,8 @@ export function useTuning(): { tuning: Tuning; reading: boolean; events?: PCEven
 
 /** "2 to try", for the line under a part's name while its Tuning tab is open. */
 export function useToTry(part: SheetPart): string | null {
-  const n = useTuning().tuning.advice.filter((a) => a.part === part && isChange(a)).length;
+  const { tuning } = useTuning(), runs = useRuns();
+  const n = tuning.advice.filter((a) => a.part === part && isChange(a) && !runs.of(keyOf(a))).length;
   return n ? `${n} to try` : null;
 }
 

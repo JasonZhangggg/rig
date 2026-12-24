@@ -1,7 +1,7 @@
 // The Tune page's list: every setting worth a try on its own line from the least to the most, so what's now, what to try
 // and how far it goes are one look. A line opens into the setting itself, as its part's Tuning tab has it.
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
-import { dialOf, dialSays, dialTo, isChange, keyOf, runWords, SHUT_WORDS, type Advice, type AdviceChange, type Dial, type SheetPart, type Tool, type ToolAt } from "@rig/core";
+import { dialOf, dialSays, dialTo, isChange, keyOf, runWords, SHUT_WORDS, type Advice, type Dial, type Setting, type SheetPart, type Tool, type ToolAt } from "@rig/core";
 import { spring } from "../../spring";
 import { arrows, byKeys } from "./draw";
 import { PsuAsk } from "./PsuAsk";
@@ -17,7 +17,8 @@ export function Rulers({ open, onOpen: setOpen }: { open: string | null; onOpen:
   const { tuning, reading, events, setPsu } = useTuning(), runs = useRuns();
   // Room for the first lines, so what's under the list isn't pushed down as they come.
   if (reading) return <div className="tu-rows is-reading ph-list loading" role="status"><span className="sr-only">Looking through your log…</span>{Array.from({ length: 6 }, (_, i) => <div key={i} className="ph" aria-hidden="true" />)}</div>;
-  const list = openable(tuning.advice, runs), going = list.filter((a) => { const r = runs.of(keyOf(a)); return r && !r.kept; });
+  // What was kept is under Kept, further down the page.
+  const list = openable(tuning.advice, runs).filter((a) => !runs.of(keyOf(a))?.kept), going = list.filter((a) => { return !!runs.of(keyOf(a)); });
   const first = list.filter((a) => a.state === "careful" && !going.includes(a)), rest = list.filter((a) => a.state !== "careful" && !going.includes(a));
   const why = tuning.shut && !rest.some((a) => a.state === "try") ? SHUT_WORDS[tuning.shut] : null;
   if (!tuning.advice.length && !list.length) return why ? <p className="tu-shut">{why}</p> : null;
@@ -36,7 +37,8 @@ export function Rulers({ open, onOpen: setOpen }: { open: string | null; onOpen:
 
 function Line({ a, open, onOpen, runs, events, setPsu }: { a: Advice; open: boolean; onOpen: () => void } & Pick<Parameters<typeof AdviceStage>[0], "runs" | "events" | "setPsu">) {
   const id = useId(), run = runs.of(keyOf(a)), change = isChange(a) ? a : undefined, tool = change?.tool, dial = useMemo(() => dialOf(tool), [tool]);
-  const [v, setV] = useState(dial?.start ?? 0), [from, setFrom] = useState<ToolAt>();
+  // Where a person moved it, while it's still a place on the scale: the log can come in and change what the scale holds.
+  const [moved, setV] = useState<number>(), [from, setFrom] = useState<ToolAt>(), v = moved !== undefined && dial?.stops.includes(moved) ? moved : dial?.start ?? 0;
   if (a.state === "waiting" && a.id === "psu.room") return <div className="tu-line is-ask"><PsuAsk onWatts={setPsu} /></div>;
   // Set and being tested: it stands where it was typed.
   const typed = run && run.step !== "back" && run.step !== "set", says = tool && dial ? dialSays(tool, v) : null;
@@ -44,11 +46,11 @@ function Line({ a, open, onOpen, runs, events, setPsu }: { a: Advice; open: bool
     <div className={`tu-line${open ? " is-open" : ""}`}>
       <button type="button" className="tu-name" aria-expanded={open} aria-controls={id} onClick={() => { if (!open && tool && dial) setFrom(dialTo(tool, v)); onOpen(); }}>
         <b>{a.title}</b>
-        <span>{run ? runWords(run) : change ? arrows(change.gain) : a.state === "waiting" ? a.need : ""}</span>
+        <span>{change ? arrows(change.gain) : a.state === "waiting" ? a.need : ""}</span>
         {change && change.risk !== "none" && <RiskMark risk={change.risk} />}
       </button>
       {tool && dial && !typed ? <Ruler label={a.title} tool={tool} dial={dial} v={v} onV={setV} onDone={(x) => setFrom(dialTo(tool, x))} />
-        : change ? <Words a={change} /> : <div className="tu-dash" aria-hidden="true" />}
+        : change ? <Words set={typed ? run.typed.filter((t) => t.on).map(({ what, to }) => ({ what, to })) : change.set.slice(0, 2)} /> : <div className="tu-dash" aria-hidden="true" />}
       {says && !typed ? <p className={`tu-out${v === dial!.now ? "" : " is-try"}`}><b>{says[0]}</b><span>{says[1]}</span></p>
         : <p className="tu-out"><b>{run ? runWords(run) : a.state === "waiting" ? "Not yet" : ""}</b><span>{a.state === "waiting" && a.seen ? `${a.seen.have} of ${a.seen.of} min` : ""}</span></p>}
       <div id={id} className="tu-under" hidden={!open}>{open && <AdviceStage bare a={a} runs={runs} events={events} setPsu={setPsu} from={from} />}</div>
@@ -56,7 +58,7 @@ function Line({ a, open, onOpen, runs, events, setPsu }: { a: Advice; open: bool
   );
 }
 /** A setting with nothing between its two ends: said, not drawn. */
-const Words = ({ a }: { a: AdviceChange }) => <p className="tu-words">{a.set.slice(0, 2).map((s, i) => <span key={s.what}>{i > 0 && ", "}{s.now ? <>{s.now}<i aria-hidden="true">→</i><span className="sr-only"> to </span></> : `${s.what} `}<b>{s.to}</b></span>)}</p>;
+const Words = ({ set }: { set: readonly Pick<Setting, "what" | "now" | "to">[] }) => <p className="tu-words">{set.map((s, i) => <span key={s.what}>{i > 0 && ", "}{s.now ? <>{s.now}<i aria-hidden="true">→</i><span className="sr-only"> to </span></> : `${s.what} `}<b>{s.to}</b></span>)}</p>;
 
 const near = (d: Dial, v: number) => d.stops.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 function Ruler({ label, tool, dial: d, v, onV, onDone }: { label: string; tool: Tool; dial: Dial; v: number; onV: (v: number) => void; onDone: (v: number) => void }) {

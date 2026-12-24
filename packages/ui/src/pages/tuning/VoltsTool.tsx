@@ -21,7 +21,7 @@ export function VoltsTool({ tool, at, onMove }: { tool: Tool; at: VoltsAt; onMov
       <div ref={ref} className="tu-draw" style={{ height: H }}>
         <svg viewBox={`0 0 ${w} ${H}`} width={w} height={H} role="group" aria-label="The card's clock at each voltage">
           {Array.from({ length: Math.floor((f1 - f0) / rows) + 1 }, (_, i) => f0 + i * rows).map((f) => <g key={f}><line className="tu-grid" x1={PAD.left} x2={w - PAD.right} y1={y(f)} y2={y(f)} /><text x={PAD.left - 8} y={y(f) + 4} textAnchor="end">{count(f)}</text></g>)}
-          {Array.from({ length: Math.floor((v1 - v0) / by) + 1 }, (_, i) => v0 + i * by).map((v) => <text key={v} x={x(v)} y={H - 6} textAnchor={v === v0 ? "start" : "middle"}>{v}{v === v0 ? " mV" : ""}</text>)}
+          {Array.from({ length: Math.floor((v1 - v0) / by) + 1 }, (_, i) => v0 + i * by).map((v) => <text key={v} x={x(v)} y={H - 6} textAnchor={v === v0 ? "start" : v === v1 ? "end" : "middle"}>{v}{v === v0 ? " mV" : ""}</text>)}
           <path className="tu-now" d={seen.map((s, i) => `${i ? "L" : "M"}${x(s.mv)} ${y(s.mhz)}`).join("")} />
           {seen.map((s) => <circle key={s.mv} className="tu-spent" cx={x(s.mv)} cy={y(s.mhz)} r={(3 + 7 * Math.sqrt(s.ms / most)).toFixed(1)} />)}
           <path className="tu-try" d={[...under.map((s) => `${x(s.mv)} ${y(s.mhz)}`), `${x(at.to)} ${y(tool.mhz)}`, `${x(v1)} ${y(tool.mhz)}`].map((p, i) => `${i ? "L" : "M"}${p}`).join("")} />
