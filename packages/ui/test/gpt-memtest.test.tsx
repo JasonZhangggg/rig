@@ -93,7 +93,7 @@ describe("Converting the system disk to GPT, from the BIOS tab", () => {
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     // The Boot mode row has the tab's one filled button, which opens the steps.
     const how = await screen.findByRole("button", { name: "See how to switch" }, { timeout: 4000 });
-    expect(document.querySelectorAll("#main .btn.primary")).toHaveLength(1);
+    expect(how.closest('[role="tabpanel"]')!.querySelectorAll(".btn.primary")).toHaveLength(1);
     fireEvent.click(how);
     const boot = await screen.findByRole("dialog", { name: "Switch to UEFI" });
     expect(within(boot).getByText("System disk: MBR")).toBeTruthy();

@@ -97,7 +97,6 @@ export function Tune() {
 }
 
 function Kept({ kept, gb, onOpen, onLine }: { kept: KeptTune[]; gb?: number; onOpen: (id: string) => void; /** Opens a setting in the list over this. */ onLine: (key: string) => void }) {
-  const word = useMachineWord();
   const read = useChangesRead(), runs = useRuns(), tuned = runs.runs.filter((r) => r.kept);
   return (
     <PageSection id="tn-kept-h" title="Kept, and what it gained">
@@ -106,7 +105,7 @@ function Kept({ kept, gb, onOpen, onLine }: { kept: KeptTune[]; gb?: number; onO
         {kept.length ? kept.map((k) => <PageRow key={k.change.id} title={k.change.title} line={<Gained k={k} gb={gb} />} wrap look={k.verdict === "heavier"} onOpen={() => onOpen(k.change.id)} action={<UndoIt k={k} />} />)
           : tuned.length ? null : read.state === "reading" ? <li className="lr-say"><Loading>Reading what you've changed…</Loading></li>
           : read.state === "failed" ? <li className="lr-say"><ReadFailed read={read} what="the changes" /></li>
-          : <li className="lr-say">Nothing yet. After a change above, Rig compares the week before it with the time since, and says here what your {word} gained.</li>}
+          : <li className="lr-say">Nothing yet</li>}
       </PageRows>
     </PageSection>
   );

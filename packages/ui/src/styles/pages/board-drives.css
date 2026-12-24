@@ -1,8 +1,5 @@
 /* Storage's drives: the pieces only they have. The cards are part-sheet.css's. */
 
-@container page (max-width: 789px) { .ps-grid > .s4.ps-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
-@container page (max-width: 560px) { .ps-grid > .s4.ps-stack { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 760px) { .ps-grid > .s4.ps-stack { grid-template-columns: minmax(0, 1fr); } }
 /* ---------- A drive's counters (pages/drives/HealthRecord.tsx) ---------- */
 .hr, .hr :is(thead, tbody) { display: block; }
 .hr { font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }

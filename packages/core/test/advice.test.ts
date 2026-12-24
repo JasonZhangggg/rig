@@ -26,7 +26,7 @@ describe("the owner's PC", () => {
     expect(lines(input(owner))).toEqual([
       "try Tighter timings: Timings 15-17-17-35 -> 15-16-16-35, If that passes 14-16-16-35, Voltage 1.35 V, no change | First data 32.7 -> 31.3 ns | files",
       "try One speed up: Speed 3000 -> 3200 MT/s, Timings 15-17-17-35 -> 16-19-19-38, Voltage 1.35 V, no change | +7% bandwidth, same wait | files",
-      "try Turn on Resizable BAR: Re-Size BAR Off -> On | Up to 12%, some games | low",
+      "try Turn on Resizable BAR: Re-Size BAR Off -> On | If your board has it | low",
       "waiting Room for more power: Run Rig's processor test for 5 minutes",
       "blocked Can't raise its clock: The i7-9700 is locked",
       "right XMP is on: 3000 MT/s, as sold",

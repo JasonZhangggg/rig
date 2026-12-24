@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss, { type Rule } from "postcss";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
@@ -119,14 +119,9 @@ describe("Memory's page", () => {
     location.hash = "pc";
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }, { timeout: 10000 }));
-    // Its cards say what the kit is; how much is in use and how many slots are filled are over them already.
-    await screen.findByRole("list", { name: "Memory slots" }, { timeout: 10000 });
-    const cards = within(document.querySelector<HTMLElement>(".ps-grid")!);
-    expect(cards.getByText("Total")).toBeTruthy();
-    expect(cards.queryByText("In use")).toBeNull();
-    expect(cards.queryByText("Slots used")).toBeNull();
-    // What's in use is the page's first figure, and the line under the name says the slots.
-    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^In use[\d.]+GBof 32 GB/);
+    // The figures over the sticks say how much there is and how much is in use, and the line under the name says the slots.
+    await waitFor(() => expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Memory32GB.*In use[\d.]+GB\d+%$/), { timeout: 10000 });
+    expect(screen.queryByText("Slots used")).toBeNull();
     expect(screen.getByText("2 of 4 slots filled")).toBeTruthy();
   });
 });
@@ -136,7 +131,7 @@ describe("The row of tabs", () => {
     location.hash = "pc/cpu";
     render(<RigApp client={new DemoClient()} />);
     await screen.findByRole("heading", { level: 1, name: /Ryzen/ }, { timeout: 10000 });
-    const row = screen.getByRole("tablist").closest<HTMLElement>(".part-row")!;
+    const row = screen.getByRole("tablist", { name: /details$/ }).closest<HTMLElement>(".part-row")!;
     expect(row.previousElementSibling!.classList.contains("part-head")).toBe(true);
     expect(await within(row).findByRole("combobox", { name: /^Find any of \d+ values$/ })).toBeTruthy();
     for (const name of ["Copy all", "Save picture"]) expect(within(row).getByRole("button", { name })).toBeTruthy();

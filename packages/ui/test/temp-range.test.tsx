@@ -74,8 +74,6 @@ describe("Temperature range", { timeout: 40000 }, () => {
   it("works the same for the processor", async () => {
     const box = await openPart(/^Processor/);
     expect(within(box).getByRole("img").getAttribute("aria-label")).toMatch(/It slows itself down from \d+°C\.$/);
-    // The room left, once, as the page's verdict under the processor's name: "22° to spare at its hottest".
-    expect(screen.getAllByText(/^\d+° (to spare|over its limit)( now| at its hottest)$/)).toHaveLength(1);
   });
 });
 

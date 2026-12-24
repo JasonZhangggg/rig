@@ -54,7 +54,7 @@ const rebar: Rule = {
     const listed = !nvidia || rebarListed(l.units("cpu")[0]?.name, false) !== false;
     const set: NonEmpty<Setting> = [...(off("csm") ? [{ what: "CSM", now: "On", to: "Off" }] : []), ...(off("above4g") ? [{ what: "Above 4G Decoding", now: "Off", to: "On" }] : []), { what: "Re-Size BAR", now: "Off", to: "On" }];
     return {
-      ...base, state: "try", title: "Turn on Resizable BAR", set, gain: nvidia ? "Up to 12%, some games" : "A few percent, some games", risk: "low",
+      ...base, state: "try", title: "Turn on Resizable BAR", set, gain: !listed ? "If your board has it" : nvidia ? "Up to 12%, some games" : "A few percent, some games", risk: "low",
       // Not on NVIDIA's list, it may not be there at all, so it goes last.
       ...(listed ? {} : { order: ORDER.last, why: "NVIDIA lists Intel's 10th Gen and up, so this board may lack it." }),
       steps: [...(set.length > 1 ? ["Set them in this order in BIOS setup."] : ["Turn it on in BIOS setup."]), listed ? "Not in the BIOS? Look for a newer one." : "Not in the BIOS? Then there's nothing to do.", ...(nvidia && /RTX (3060 Ti|3070|3080|3090)\b(?! Ti)/.test(card.name) ? ["Still off? The card may need its maker's VBIOS update."] : [])],

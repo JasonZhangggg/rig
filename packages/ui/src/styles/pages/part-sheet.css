@@ -4,8 +4,6 @@
 /* ---------- Cards, and the columns they stand in ---------- */
 .ps-stacks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .ps-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
-.ps-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.ps-grid > .s4 { grid-column: span 4; } .ps-grid > .s8 { grid-column: span 8; }
 .ps-card { min-width: 0; margin: 0; padding: 14px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); --surface-2: var(--card-well); }
 .ps-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 20px; margin: 0 0 6px; }
 .ps-h :is(h2, h3) { margin: 0; font: var(--t-title); font-weight: 600; line-height: 20px; }
@@ -173,7 +171,6 @@
 @container page (max-width: 789px) {
   .ps-stacks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ps-stacks > .ps-stack:nth-child(3) { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .ps-grid > :is(.s4, .s8) { grid-column: 1 / -1; }
 }
 /* A stack whose cards all had nothing to show (Wi-Fi with no network) leaves its place to the other two. */
 .ps-stack:empty { display: none; }
