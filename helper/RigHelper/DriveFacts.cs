@@ -191,8 +191,8 @@ public static class DriveFacts
         }
         if (isNvme || isSata)
         {
-            if (log != null) u.Table("ssd.table", ["ID", "Counter", "Value"], DriveData.Rows(log));
-            else if (a.AtaSmart != null && Smart.Attributes(a.AtaSmart) is { Count: > 0 } attrs) u.Table("ssd.table", ["ID", "Counter", "Now", "Worst", "Limit", "Raw"], DriveData.Rows(attrs, DriveData.Limits(a.AtaLimits)));
+            if (log != null) u.Table("ssd.table", ["ID", "Counter", "Value", "Raw value"], DriveData.Rows(log));
+            else if (a.AtaSmart != null && Smart.Attributes(a.AtaSmart) is { Count: > 0 } attrs) u.Table("ssd.table", ["ID", "Counter", "Now", "Worst", "Limit", "Raw", "Raw value"], DriveData.Rows(attrs, DriveData.Limits(a.AtaLimits)));
             else if (answered) u.Why("ssd.table", No.Unsupported, "The drive gave no health table"); else u.Why("ssd.table", why, say);
         }
         return u;
@@ -235,7 +235,7 @@ public static class DriveFacts
         };
         foreach (var (d, f, want) in checks) if (Of(Sheet(d), f) is var got && got != want) yield return $"{d.Model}: {f} is {got}, not {want}";
         if (!Of(Sheet(nvme), "ssd.partitions").Contains("\"C:\",\"Windows\",\"NTFS\",\"900 GB\"")) yield return $"the sample drive's partitions read as {Of(Sheet(nvme), "ssd.partitions")}";
-        if (!Of(Sheet(hdd), "ssd.table").Contains("asleep") || !Of(Sheet(usb), "ssd.life").Contains("USB cable") || !Of(Sheet(sata), "ssd.table").Contains("\"CA\",\"Life left\",55,55,1,45")) yield return "a drive's reasons or its table read wrong";
+        if (!Of(Sheet(hdd), "ssd.table").Contains("asleep") || !Of(Sheet(usb), "ssd.life").Contains("USB cable") || !Of(Sheet(sata), "ssd.table").Contains("\"CA\",\"Life left\",55,55,1,45,\"00000000002D\"")) yield return "a drive's reasons or its table read wrong";
         if (Size(500_107_862_016) != "500.1 GB (465.8 GB in Windows)") yield return $"500 GB reads as {Size(500_107_862_016)}";
     }
 }

@@ -102,14 +102,19 @@ public static class DriveData
         return new(d[0], Celsius(U16(d, 1)), d[3], d[4], d[5], U128(d, 32) * 512000, U128(d, 48) * 512000, U128(d, 64), U128(d, 80), U128(d, 96), U128(d, 112), U128(d, 128), U128(d, 144), U128(d, 160), U128(d, 176), U32(d, 192), U32(d, 196));
     }
 
-    /// The health log as CrystalDiskInfo lists it.
-    public static IEnumerable<object?[]> Rows(Health h) =>
-    [
-        ["01", "Critical warning", $"{h.Warning:X2}h"], ["02", "Temperature", h.Celsius is double c ? $"{c:0}°C" : null], ["03", "Spare space left", $"{h.Spare}%"], ["04", "Spare space it needs", $"{h.SpareFloor}%"], ["05", "Rated life used", $"{h.Used}%"],
-        ["06", "Data units read", h.Read / 512000], ["07", "Data units written", h.Written / 512000], ["08", "Read commands", h.Reads], ["09", "Write commands", h.Writes], ["0A", "Minutes busy", h.BusyMinutes],
-        ["0B", "Times powered on", h.Cycles], ["0C", "Hours powered on", h.Hours], ["0D", "Unsafe shutdowns", h.Unsafe], ["0E", "Media and data errors", h.MediaErrors], ["0F", "Entries in the error log", h.ErrorLog],
-        ["10", "Minutes over the warning temperature", (double)h.HotMinutes], ["11", "Minutes over the critical temperature", (double)h.CriticalMinutes],
-    ];
+    /// The health log as CrystalDiskInfo lists it, each with its bytes as they came: seven, the highest first.
+    public static IEnumerable<object?[]> Rows(Health h)
+    {
+        static object?[] Row(string id, string name, object? value, double? raw) => [id, name, value, raw is >= 0 and < 72057594037927936.0 and var r ? $"{(ulong)r:X14}" : null];
+        static object?[] Count(string id, string name, double n) => Row(id, name, n, n);
+        return
+        [
+            Row("01", "Critical warning", $"{h.Warning:X2}h", h.Warning), Row("02", "Temperature", h.Celsius is double c ? $"{c:0}°C" : null, h.Celsius + 273), Row("03", "Spare space left", $"{h.Spare}%", h.Spare), Row("04", "Spare space it needs", $"{h.SpareFloor}%", h.SpareFloor), Row("05", "Rated life used", $"{h.Used}%", h.Used),
+            Count("06", "Data units read", h.Read / 512000), Count("07", "Data units written", h.Written / 512000), Count("08", "Read commands", h.Reads), Count("09", "Write commands", h.Writes), Count("0A", "Minutes busy", h.BusyMinutes),
+            Count("0B", "Times powered on", h.Cycles), Count("0C", "Hours powered on", h.Hours), Count("0D", "Unsafe shutdowns", h.Unsafe), Count("0E", "Media and data errors", h.MediaErrors), Count("0F", "Entries in the error log", h.ErrorLog),
+            Count("10", "Minutes over the warning temperature", h.HotMinutes), Count("11", "Minutes over the critical temperature", h.CriticalMinutes),
+        ];
+    }
 
     // ----- SATA -----
 
@@ -186,6 +191,8 @@ public static class DriveData
         $"{a.Id:X2}", names.GetValueOrDefault(a.Id, "The maker's own"), a.Current, a.Worst, limits.TryGetValue(a.Id, out int l) ? l : null,
         // Temperatures keep the lowest and highest in the bytes above the one now.
         a.Id is 190 or 194 && (a.Raw & 0xFF) is > 0 and < 120 and var c ? $"{c}°C" : (object)a.Raw,
+        // The six bytes as they came, the highest first, as CrystalDiskInfo writes them.
+        $"{a.Raw & 0xFFFFFFFFFFFF:X12}",
     });
 
     /// Names for the controller's maker code (the PCI SIG's vendor ids, from the PCI ID project's list).
@@ -245,6 +252,7 @@ public static class DriveData
         else if (!nv.Can.Contains("Self-test") || nv.Can.Contains("Namespace management") || !nv.Can.Contains("Sanitize: block erase")) yield return $"the sample NVMe drive can do {string.Join(", ", nv.Can)}";
         if (NvmeNamespace(n) is not { Blocks: 1_953_525_168, Id: "6400000000000001", Formats: [{ Bytes: 512, Rank: "Good", InUse: true }, { Bytes: 4096, Rank: "Better", InUse: false }] }) yield return $"the sample NVMe drive's space reads as {NvmeNamespace(n)}";
         if (NvmeHealth(h) is not { Warnings: "None", Celsius: 44, Spare: 100, SpareFloor: 5, Used: 3, Written: 9.8e12, Hours: 6120, Unsafe: 61, ErrorLog: 40 }) yield return $"the sample NVMe drive's health reads as {NvmeHealth(h)}";
+        if (NvmeHealth(h) is { } log && string.Join(" ", Rows(log).Take(2).Select(r => r[3])) != "00000000000000 0000000000013D") yield return "the sample NVMe drive's raw values read wrong";
         h[0] = 0x05;
         if (NvmeHealth(h)?.Warnings != "Spare space is low, less reliable after errors") yield return $"an NVMe warning reads as {NvmeHealth(h)?.Warnings}";
         if (Nvme(new byte[4096]) != null || NvmeHealth(new byte[512]) != null || NvmeNamespace(new byte[4096]) != null || Nvme(null) != null) yield return "an empty NVMe answer read as a drive";
@@ -257,6 +265,6 @@ public static class DriveData
             yield return $"the sample SATA drive reads as {AtaIdentify(d)}";
         if (AtaIdentify(new byte[512]) != null || AtaIdentify(ones[..512]) != null) yield return "an empty SATA answer read as a drive";
         var rows = Rows(Smart.Attributes(s), Limits(l)).ToList();
-        if (rows.Count != 13 || rows[9] is not ["CA", "Life left", 55, 55, 1, 45L] || rows[5][5] is not "34°C") yield return $"the sample SATA drive's attributes read as {string.Join("; ", rows.Select(r => string.Join(" ", r)))}";
+        if (rows.Count != 13 || rows[9] is not ["CA", "Life left", 55, 55, 1, 45L, "00000000002D"] || rows[5] is not ["C2", _, _, _, _, "34°C", "000000340022"]) yield return $"the sample SATA drive's attributes read as {string.Join("; ", rows.Select(r => string.Join(" ", r)))}";
     }
 }

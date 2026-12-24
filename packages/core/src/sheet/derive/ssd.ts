@@ -24,8 +24,8 @@ function attributes(u: UnitFacts): SmartAttribute[] | undefined {
   return t.rows.map(([id, , current, worst, , raw]) => ({ id: parseInt(String(id), 16), current: Number(current), worst: Number(worst), raw: typeof raw === "number" ? raw : 0 }));
 }
 
-const mediaOf = (u: UnitFacts): Disk["media"] => { const k = text(u, "ssd.kind"); return u.kind === "nvme" ? "nvme" : k === "SATA SSD" ? "ssd" : k === "Hard drive" ? "hdd" : "unknown"; };
-const asDisk = (u: UnitFacts) => ({ model: text(u, "ssd.model") ?? u.name, media: mediaOf(u), smart: attributes(u) });
+export const driveMedia = (u: UnitFacts): Disk["media"] => { const k = text(u, "ssd.kind"); return u.kind === "nvme" ? "nvme" : k === "SATA SSD" ? "ssd" : k === "Hard drive" ? "hdd" : "unknown"; };
+const asDisk = (u: UnitFacts) => ({ model: text(u, "ssd.model") ?? u.name, media: driveMedia(u), smart: attributes(u) });
 
 const smart = <K extends keyof SmartFacts>(u: UnitFacts, k: K, scale = 1) => { const v = smartFacts(asDisk(u))[k]; return v === undefined ? undefined : v * scale; };
 /** A counter the log gives outright, or the maker's own SMART attribute for it. */
@@ -38,7 +38,7 @@ const hours = (u: UnitFacts) => num(u, "ssd.hours") ?? smart(u, "powerOnHours");
  * wrote (247 and 248), and give 1 + 248 / 247 as the figure (Micron's note TN-FD-23).
  */
 function amplification(u: UnitFacts): number | NoValue | undefined {
-  if (mediaOf(u) === "hdd") return none("Hard drives have no flash");
+  if (driveMedia(u) === "hdd") return none("Hard drives have no flash");
   if (u.kind === "nvme") return none("NVMe's own health log doesn't count it");
   const attrs = attributes(u);
   if (!attrs) return gap(u);
@@ -95,15 +95,15 @@ export const driveDerived: Derive = {
   "ssd.nand": (u) => { const x = amplification(u), w = written(u); return typeof x === "number" && w !== undefined ? w * x : isNoValue(x) ? x : gap(u); },
   "ssd.waf": (u) => { const x = amplification(u); return typeof x === "number" ? `${x.toFixed(1)} times` : x; },
   "ssd.perDay": (u) => { const w = written(u), h = hours(u); return w !== undefined && h ? w / Math.max(1, h / 24) : gap(u) ?? none("The drive doesn't count what's needed for it"); },
-  "ssd.tbw": (u) => { const r = rated(u); return r ? r.tbw * 1e12 : mediaOf(u) === "hdd" ? none("Hard drives aren't rated this way") : undefined; },
+  "ssd.tbw": (u) => { const r = rated(u); return r ? r.tbw * 1e12 : driveMedia(u) === "hdd" ? none("Hard drives aren't rated this way") : undefined; },
   "ssd.tbwUsed": (u) => {
     const r = rated(u), w = written(u);
     if (r && w !== undefined) return Math.round((w / (r.tbw * 1e12)) * 1000) / 10;
-    return mediaOf(u) === "hdd" ? none("Hard drives aren't rated this way") : !r ? { why: "nofigure" } : gap(u);
+    return driveMedia(u) === "hdd" ? none("Hard drives aren't rated this way") : !r ? { why: "nofigure" } : gap(u);
   },
   "ssd.ratedRead": (u) => { const r = rated(u); return r && `${r.read.toLocaleString("en-US")} MB/s`; },
   "ssd.ratedWrite": (u) => { const r = rated(u); return r && `${r.write.toLocaleString("en-US")} MB/s`; },
-  "ssd.nandType": (u) => (mediaOf(u) === "hdd" ? none("Hard drives have no flash") : rated(u)?.flash),
+  "ssd.nandType": (u) => (driveMedia(u) === "hdd" ? none("Hard drives have no flash") : rated(u)?.flash),
   "ssd.form": (u) => rated(u)?.form,
   "ssd.genuine": (u) => {
     const code = /([0-9A-F]{4})\)?$/.exec(text(u, "ssd.controller") ?? "")?.[1];
