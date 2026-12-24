@@ -12,7 +12,7 @@ const jason = [z370, ...jasonDrives];
 describe("where everything plugs in", () => {
   it("puts Jason's card on the processor and his drives behind the chipset, by their own names", () => {
     expect(said(laneMap({ units: jason }))).toEqual([
-      ["Straight to the processor", "PCI_E1, RTX 3070, x16 3.0, 1.0 at rest"],
+      ["Straight to the processor", "PCI_E1, RTX 3070, x16 3.0, 1.1 at rest"],
       ["Through the chipset", "M.2, Seagate FireCuda 520 SSD ZP2000GM30002, x4 3.0, slot x4 3.0", "M.2, INTEL MEMPEK1J016GAH, x2 3.0, slot x4 3.0", "SATA, CT500MX500SSD1, 6 Gb/s, drive takes 6 Gb/s"],
       ["Rig can't tell where these go", "PCI_E2, Free, x1 3.0, when filled"],
     ]);
@@ -45,7 +45,7 @@ describe("where everything plugs in", () => {
     const f = units[0].facts, slots = f["motherboard.slots"] as FactTable, direct = f["motherboard.direct"] as FactTable;
     direct.rows.push(["NVIDIA GeForce RTX 3070", "Graphics", ...slots.rows[0].slice(5)]);
     slots.rows[0] = [...slots.rows[0].slice(0, 4), null, null, null, null, null, null];
-    expect(said(laneMap({ units }))![0]).toEqual(["Straight to the processor", "PCI_E1, RTX 3070, x16 3.0, 1.0 at rest"]);
+    expect(said(laneMap({ units }))![0]).toEqual(["Straight to the processor", "PCI_E1, RTX 3070, x16 3.0, 1.1 at rest"]);
   });
   it("is left out when nothing says how the board is wired", () => {
     expect(laneMap({ units: [] })).toBeNull();

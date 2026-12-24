@@ -3,6 +3,7 @@
 import type { PciLink, Reading } from "./model";
 import type { GpuPlug, PlugKind } from "./gpuPorts";
 import { keyReadings } from "./sensors";
+import { genText } from "./sheet/lanes";
 import { HOT_SPOT_MARGIN, VRAM_SLOWS, VRAM_WARM } from "./diagnose";
 import { hotFrom, hotSpotLimit } from "./limits";
 
@@ -38,7 +39,7 @@ const temps: { key: CardTemp["key"]; reading: string; short: string; limit: numb
   { key: "memory", reading: "Video memory", short: "Memory", limit: VRAM_SLOWS },
 ];
 
-const genName = (g?: number) => (g ? `PCIe ${g}.0 ` : "");
+const genName = (g?: number) => (g ? `PCIe ${genText(g)} ` : "");
 
 /**
  * The card's live view now. coreLimit is the card's limit, coreGuess when that's only usual for cards like it. maker: who made the chip, for its hot spot's limit. plugs: the card's power plugs, for its

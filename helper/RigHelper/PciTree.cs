@@ -46,7 +46,7 @@ public static class PciTree
 
     /// PCIe's speed in one lane by version, as every tool writes it.
     static readonly string[] Speeds = ["", "2.5", "5.0", "8.0", "16.0", "32.0", "64.0"];
-    public static string? Speed(int? gen) => gen is >= 1 and <= 6 and var g ? $"PCIe {g}.0 ({Speeds[g]} GT/s)" : null;
+    public static string? Speed(int? gen) => gen is >= 1 and <= 6 and var g ? $"PCIe {(g == 1 ? "1.1" : $"{g}.0")} ({Speeds[g]} GT/s)" : null;
     /// "x16 PCIe 4.0 (16.0 GT/s)".
     public static string? Link(int? lanes, int? gen) => lanes == null ? null : Speed(gen) is { } s ? $"x{lanes} {s}" : $"x{lanes}";
 

@@ -28,7 +28,7 @@ describe("the map of the board's lanes", () => {
     render(<LaneMap groups={laneMap({ units: [z370, ...jasonDrives] })!} />);
     expect(screen.getAllByRole("heading", { level: 3 }).map(text)).toEqual(["Straight to the processorLanes of their own", "Through the chipsetAll share the chipset's one link to the processor", "Rig can't tell where these goThe board doesn't say"]);
     expect(screen.getAllByRole("listitem").map(text)).toEqual([
-      "PCI_E1RTX 3070x16 3.01.0 at rest", "M.2Seagate FireCuda 520 SSD ZP2000GM30002 C:x4 3.0slot x4 3.0", "M.2INTEL MEMPEK1J016GAHx2 3.0slot x4 3.0",
+      "PCI_E1RTX 3070x16 3.01.1 at rest", "M.2Seagate FireCuda 520 SSD ZP2000GM30002 C:x4 3.0slot x4 3.0", "M.2INTEL MEMPEK1J016GAHx2 3.0slot x4 3.0",
       "SATACT500MX500SSD1 D:6 Gb/sdrive takes 6 Gb/s", "PCI_E2Freex1 3.0when filled",
     ]);
     // His board and drives are as fast as they go together, so nothing on it is amber.
@@ -37,7 +37,7 @@ describe("the map of the board's lanes", () => {
   it("tells the whole link on hover, and why a card's is slow at the desktop", () => {
     render(<LaneMap groups={laneMap({ units: [z370, ...jasonDrives] })!} />);
     fireEvent.focus(screen.getAllByRole("listitem")[0]);
-    expect(text(screen.getByRole("status"))).toBe("RTX 3070Nowx16 1.0It can dox16 4.0Slot can dox16 3.0At most now4.0 GB/sA graphics card slows its link at rest to save power.");
+    expect(text(screen.getByRole("status"))).toBe("RTX 3070Nowx16 1.1It can dox16 4.0Slot can dox16 3.0At most now4.0 GB/sA graphics card slows its link at rest to save power.");
   });
 });
 

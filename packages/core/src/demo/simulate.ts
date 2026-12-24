@@ -288,7 +288,7 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
       extra("gpu", name, "load", "GPU Video Decoder", on(0));
       const state = gpuLoad > 0.5 ? 0 : gpuLoad > 0.1 ? 2 : 8, lanes = laptop ? 8 : 16, gen = gpuLoad > 0.1 ? 4 : 1;
       extra("gpu", name, "state", "Performance State", on(state), `P${state}`);
-      extra("gpu", name, "state", "PCIe Link", on(gen * 100 + lanes), `PCIe x${lanes} ${gen}.0`);
+      extra("gpu", name, "state", "PCIe Link", on(gen * 100 + lanes), `PCIe x${lanes} ${gen === 1 ? "1.1" : `${gen}.0`}`);
       extra("gpu", name, "factor", "PCIe Replays", on(0));
       if (!laptop) {
         // A card like this has one 16-pin plug: most comes through it, the slot gives a little, and the chip takes about two thirds.

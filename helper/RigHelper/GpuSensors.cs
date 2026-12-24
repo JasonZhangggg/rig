@@ -176,7 +176,7 @@ public static unsafe partial class Nvml
             said.Add(new("load", "GPU Video Decoder", Busy("nvmlDeviceGetDecoderUtilization")));
             if (U("nvmlDeviceGetPerformanceState", card) is uint p and < 16) said.Add(new("state", "Performance State", p, $"P{p}"));
             if (U("nvmlDeviceGetCurrPcieLinkGeneration", card) is uint gen and > 0 and < 10 && U("nvmlDeviceGetCurrPcieLinkWidth", card) is uint lanes and > 0 and <= 32)
-                said.Add(new("state", "PCIe Link", gen * 100 + lanes, $"PCIe x{lanes} {gen}.0"));
+                said.Add(new("state", "PCIe Link", gen * 100 + lanes, $"PCIe x{lanes} {(gen == 1 ? "1.1" : $"{gen}.0")}"));
             if (U("nvmlDeviceGetPcieReplayCounter", card) is uint again) said.Add(new("factor", "PCIe Replays", again));
         }
 
