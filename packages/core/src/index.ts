@@ -16,6 +16,7 @@ export * from "./driveName";
 export * from "./optane";
 export * from "./smart";
 export * from "./memoryMaker";
+export * from "./partData";
 export * from "./driveGames";
 export * from "./moveFolders";
 export * from "./freeSpace";
