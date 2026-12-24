@@ -175,12 +175,11 @@ describe("The battery's page", () => {
   it("shows on Specs how much a full charge holds against new, as a bar over its rows", async () => {
     await openBattery("demo-pebble");
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
-    const health = screen.getByRole("region", { name: "Battery health" });
-    expect(health.textContent).toBe("Holds 66.8 Wh of 75 Wh, 89% of new.");
-    expect(fill(health)).toBe(89);
-    // The sentence says the capacity, so the rows below don't say it again.
-    expect(screen.queryByText("Capacity now")).toBeNull();
-    expect(screen.getByText("Cycles")).toBeTruthy();
+    const health = await screen.findByRole("region", { name: "Health" }, { timeout: 5000 });
+    expect(within(health).getByRole("img", { name: "Holds 66.8 Wh of the 75.0 Wh it held new, 89.1%" })).toBeTruthy();
+    // The bar's ends say both figures, so no row says them again.
+    expect(within(health).getAllByText(/^(66\.8|75\.0) Wh$/)).toHaveLength(2);
+    expect([...health.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["Of what it held new", "Wear", "Charge cycles"]);
   });
 
   it("says how worn the battery is on Battery life too, where people look for it", async () => {
