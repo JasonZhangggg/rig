@@ -1,1 +1,13 @@
-[]
+[
+  {"id": "ram.used", "label": "Memory in use", "type": "data", "match": "^Memory Used$", "what": "What apps and Windows hold now.", "without": "Windows doesn't give it"},
+  {"id": "ram.available", "label": "Memory available", "type": "data", "match": "^Memory Available$", "what": "What an app can still have at once.", "without": "Windows doesn't give it"},
+  {"id": "ram.load", "label": "Memory load", "type": "load", "match": "^Memory$", "what": "In use, as a share of all of it.", "without": "Windows doesn't give it"},
+  {"id": "ram.committed", "label": "Committed", "type": "data", "match": "^Virtual Memory Used$", "what": "What Windows has promised to apps, in memory and the page file together. When it reaches the limit, apps crash.", "without": "Windows doesn't give it"},
+  {"id": "ram.commitLeft", "label": "Commit left", "type": "data", "match": "^Virtual Memory Available$", "what": "What Windows can still promise.", "without": "Windows doesn't give it"},
+  {"id": "ram.commitLoad", "label": "Commit load", "type": "load", "match": "^Virtual Memory$", "what": "Promised, as a share of the limit.", "without": "Windows doesn't give it"},
+  {"id": "ram.page.used", "label": "Page file in use", "type": "data", "match": "^Page File Used$", "what": "What Windows has moved out of memory to the drive.", "without": "This PC has no page file, or Rig on it is older than this reading"},
+  {"id": "ram.page.total", "label": "Page file size", "type": "data", "match": "^Page File Total$", "what": "How big the page file is now. Windows grows it when it has to.", "without": "This PC has no page file, or Rig on it is older than this reading"},
+  {"id": "ram.page.load", "label": "Page file load", "type": "load", "match": "^Page File$", "what": "In use, as a share of its size now.", "without": "This PC has no page file, or Rig on it is older than this reading"},
+  {"id": "ram.temp", "label": "Stick temperatures", "type": "temperature", "match": "^DIMM #\\d+$", "what": "Each stick with a thermometer. DDR5 is made for up to 85 °C.", "without": "These sticks have no thermometer, as most DDR4 doesn't, or Rig can't read it without admin rights and the sensor driver", "own": true},
+  {"id": "ram.capacity", "label": "Stick size", "type": "data", "match": "^Capacity$", "own": true}
+]

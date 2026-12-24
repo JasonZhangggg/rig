@@ -400,7 +400,7 @@ export class DemoClient implements RigClient {
     if (!p) return null;
     if (!p.trace) {
       p.trace = new TraceKeeper();
-      const now = Date.now(), at = (t: number) => p.trace!.add(simulate(p.inv, t, { dust: p.dust }));
+      const now = Date.now(), at = (t: number) => p.trace!.add(simulate(p.inv, t, { dust: p.dust, full: true }));
       for (let t = now - 6 * 36e5; t < now - TRACE_MS; t += HISTORY_WINDOW_MS / 2) at(t);
       for (let t = now - TRACE_MS + 2000; t < now; t += 2000) at(t);
     }
@@ -412,7 +412,7 @@ export class DemoClient implements RigClient {
     const scene = p.scene && now < p.scene.until ? p.scene : undefined;
     const off = scene?.unplugged, fullWh = p.inv.battery?.fullWh ?? 60;
     const battery = off ? { state: "discharging" as const, watts: off.watts, level: Math.max(5, off.level - ((now - off.at) / 36e5) * (off.watts / fullWh) * 100) } : undefined;
-    return simulate(p.inv, now, { dust: p.dust, activity: scene?.act, battery });
+    return simulate(p.inv, now, { dust: p.dust, activity: scene?.act, battery, full: true });
   }
 
   /**

@@ -149,17 +149,18 @@ public sealed class ExtraSensors : IDisposable
         public static IEnumerable<string> Checks()
         {
             ISensor[] sensors = [];
-            var chip = new StandIn { Sensors = new ISensor[3] };
+            var chip = new StandIn { Sensors = new ISensor[4] };
             sensors = chip.Sensors;
             sensors[0] = new Reading(chip, SensorType.Temperature, "GPU Core", 45);
             sensors[1] = new Reading(chip, SensorType.SmallData, "GPU Memory Used", 1001);
             sensors[2] = new Reading(chip, SensorType.Voltage, "GPU Core Voltage", 0.8752f);
+            sensors[3] = new Reading(chip, SensorType.Load, "D3D 3D", 12);
             List<SensorDto> awake = [], asleep = [];
             Rig.Helper.Sensors.Read(chip, null, awake);
             Rig.Helper.Sensors.Read(chip, null, asleep, resting: true);
             if (chip.Updates != 1) yield return "a resting graphics chip was asked for its readings, which would wake it";
-            if (!awake.Select(s => s.Id).SequenceEqual(asleep.Select(s => s.Id)) || asleep.Any(s => s.Value != null)) yield return "a resting graphics chip's sensors changed or kept their old values";
-            if (awake is not [{ Value: 45 }, { Type: "data", Value: 0.978 }, { Value: 0.875 }]) yield return $"readings are rounded or scaled wrong: {string.Join("; ", awake)}";
+            if (!awake.Select(s => s.Id).SequenceEqual(asleep.Select(s => s.Id)) || asleep.Any(s => s.Name != "D3D 3D" && s.Value != null) || asleep[3].Value != 0) yield return "a resting graphics chip's sensors changed or kept their old values";
+            if (awake is not [{ Value: 45 }, { Type: "data", Value: 0.978 }, { Value: 0.875 }, { Value: 12 }]) yield return $"readings are rounded or scaled wrong: {string.Join("; ", awake)}";
         }
     }
 }

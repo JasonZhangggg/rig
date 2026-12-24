@@ -70,7 +70,7 @@ public static class GpuSensors
         {
             return h.HardwareType switch
             {
-                HardwareType.GpuNvidia => new NvidiaLive(Nvml.Keep(at.Pnp, at.Bus), NvApi.Rails.Open(at.Bus, at.Device, h.Name)),
+                HardwareType.GpuNvidia => new NvidiaLive(Nvml.Keep(at.Pnp, at.Bus), NvApi.Rails.Open(at.Bus, at.Device, h.Name), h.Identifier.ToString()),
                 HardwareType.GpuAmd => Adl.Live.Open(at.Bus, at.Device),
                 _ => Igcl.Live.Open(Convert.ToUInt32(at.Pnp.Substring(at.Pnp.IndexOf("DEV_", StringComparison.OrdinalIgnoreCase) + 4, 4), 16), h.Identifier.ToString()),
             };
@@ -102,7 +102,7 @@ public static class GpuSensors
 
 // ----- NVIDIA -----
 
-sealed class NvidiaLive(Nvml.Kept? nvml, NvApi.Rails? rails) : ILiveGpu
+sealed class NvidiaLive(Nvml.Kept? nvml, NvApi.Rails? rails, string id) : ILiveGpu
 {
     public IEnumerable<Extra> Read(List<SensorDto> list)
     {
@@ -112,8 +112,15 @@ sealed class NvidiaLive(Nvml.Kept? nvml, NvApi.Rails? rails) : ILiveGpu
         if (cap != null || why != null) said.Add(new("state", "PerfCap Reason", (double)((cap ?? 0) | (why ?? 0) << 8), PerfCap(cap ?? 0, why ?? 0)));
         nvml?.Read(said);
         rails?.Read(said);
+        if (rails != null && list.FirstOrDefault(s => s.Hw == "gpu" && s.Type == "clock" && s.Name == "GPU Memory" && s.Id.StartsWith(id + "/", StringComparison.Ordinal))?.Value is double mhz && Beats(rails.Memory) is int per)
+            said.Add(new("clock", "GPU Memory Clock", mhz / per));
         return said;
     }
+
+    /// NVIDIA's driver counts half of what each memory pin moves (7,000 MHz on 14 Gbps memory). The memory's own clock, which
+    /// GPU-Z shows (1,750 MHz) and Rig's facts do too, is that over this, by the driver's number for the kind of memory:
+    /// GDDR5, GDDR5X, GDDR6, GDDR6X, GDDR7. Null for a kind whose number isn't documented.
+    internal static int? Beats(uint? memory) => memory switch { 8 => 2, 10 or 14 => 4, 15 or 16 => 8, _ => null };
 
     /// NVAPI's reasons are the ones GPU-Z names (1 power, 2 temperature, 4 reliability voltage, 8 operating voltage, 16 idle, 32
     /// SLI). NVML's add the ones it has no word for (nvmlClocksEventReason*, nvml.h).
@@ -137,6 +144,8 @@ sealed class NvidiaLive(Nvml.Kept? nvml, NvApi.Rails? rails) : ILiveGpu
     {
         if (PerfCap(0, 0) != "None" || PerfCap(16, 1) != "Idle" || PerfCap(1, 4) != "Power limit" || PerfCap(4, 0) != "Reliability voltage" || PerfCap(2, 0x48) != "Temperature limit"
             || PerfCap(0, 0x88) != "The power supply's own warning (power brake)" || PerfCap(0, 8) != "Slowed by the card's own hardware" || PerfCap(5, 0) != "Power limit, Reliability voltage") yield return "a card's PerfCap reasons read wrong";
+        // GPU-Z's 101.3 MHz at rest on an RTX 3070 is the driver's 405.
+        if (405 / (double)Beats(14)! != 101.25 || Beats(15) != 8 || Beats(null) != null) yield return "an NVIDIA card's memory clock is worked out wrong";
     }
 }
 
@@ -207,8 +216,10 @@ public sealed unsafe partial class NvApi
         readonly uint mask;
         readonly List<(int Channel, string Name)> rails;
         bool wrong;
+        /// The driver's number for the kind of memory on the card.
+        public uint? Memory { get; }
 
-        Rails(NvApi api, IntPtr card, uint mask, List<(int, string)> rails) { this.api = api; this.card = card; this.mask = mask; this.rails = rails; }
+        Rails(NvApi api, IntPtr card, uint mask, List<(int, string)> rails) { this.api = api; this.card = card; this.mask = mask; this.rails = rails; Memory = api.U(0x57F7CAAC, card); }
 
         public static Rails? Open(uint bus, uint device, string name)
         {

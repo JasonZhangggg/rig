@@ -1,1 +1,7 @@
-[]
+[
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Current capacity", "readings": ["battery.remaining"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Current voltage", "readings": ["battery.voltage"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Charge rate", "readings": ["battery.rate"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Charge level", "readings": ["battery.level"]},
+  {"tool": "HWiNFO", "where": "Main tree: Smart Battery", "field": "Remaining battery time", "readings": ["battery.time"]}
+]

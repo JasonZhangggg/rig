@@ -242,7 +242,9 @@ public sealed class Sensors : IDisposable
             bool known = !resting || kind == "storage" && type is "data" or "level" or "factor";
             // SmallData is in MB and Data in GB. Rig has one kind for both, in GB.
             float per = s.SensorType == SensorType.SmallData ? 1024 : 1;
-            list.Add(new SensorDto(IdOf(s), kind, parent?.Name ?? h.Name, type, s.Name, known ? Round(s.Value / per, type) : null, Round(s.Min / per, type), Round(s.Max / per, type)));
+            // A graphics chip that's off does nothing, so Windows' own count of its work is 0, as it reads without waking it.
+            double? value = known ? Round(s.Value / per, type) : kind == "gpu" && type == "load" && s.Name.StartsWith("D3D ", StringComparison.Ordinal) ? 0 : null;
+            list.Add(new SensorDto(IdOf(s), kind, parent?.Name ?? h.Name, type, s.Name, value, Round(s.Min / per, type), Round(s.Max / per, type)));
         }
         foreach (var sub in h.SubHardware) Read(sub, parent ?? h, list);
     }
