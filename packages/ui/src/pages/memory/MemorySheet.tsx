@@ -1,7 +1,7 @@
 // The memory's Specs page: which slot holds what, one table that puts what it runs at beside every profile its sticks
 // list, and the sticks themselves, once when they're alike. Facts come from its sheet (packages/core/src/sheet/fields/ram.json).
 import { useMemo } from "react";
-import { bandwidthAt, freeSlots, memorySlots, memoryTimings, stickTable, type MemorySlot, type SheetRow, type StickTable, type TimingTable, type UnitFacts } from "@rig/core";
+import { bandwidthAt, freeSlots, memorySlots, memoryTimings, oneKit, stickTable, type MemorySlot, type SheetRow, type StickTable, type TimingTable, type UnitFacts } from "@rig/core";
 import { useApp } from "../../state";
 import { Doors, FactRows, MiniTable, PartSheet, SheetCard, UnitScope, useFact, type SheetProps } from "../../components/sheet";
 import { useBoardChecks } from "../board/BoardView";
@@ -19,9 +19,11 @@ export function MemorySheet(props: SheetProps) {
   const slots = useMemo(() => memorySlots(units, pc.readings), [units, pc.readings]);
   const timings = useMemo(() => memoryTimings(units), [units]);
   const table = useMemo(() => stickTable(units), [units]);
-  const sticks = useMemo(() => units.filter((u) => u !== unit), [units, unit]);
+  // A matched kit is one unit here: said, found and copied once.
+  const kit = useMemo(() => oneKit(units), [units]);
+  const shown = useMemo(() => (kit ? [unit, kit] : units), [unit, kit, units]), sticks = shown.filter((u) => u !== unit);
   if (sticks.some((u) => u.kind === "soldered") && !slots) return (
-    <PartSheet {...props}>
+    <PartSheet {...props} units={shown}>
       <div className="ps-grid">
         <div className="s8 ps-stack"><Sticks table={table!} units={sticks} /><RoomCard slots={null} /></div>
         <div className="s4"><NowCard units={units} timings={null} all /></div>
@@ -29,7 +31,7 @@ export function MemorySheet(props: SheetProps) {
     </PartSheet>
   );
   return (
-    <PartSheet {...props}>
+    <PartSheet {...props} units={shown}>
       <SlotsCard slots={slots} />
       <div className="ps-grid">
         <div className="s8"><TimingsCard table={timings} /></div>
@@ -67,20 +69,20 @@ function TimingsCard({ table }: { table: TimingTable | null }) {
 
 /** `all`: soldered memory has no slots and no profiles to draw, so their facts are rows here too. */
 function NowCard({ units, timings, all }: { units: UnitFacts[]; timings: TimingTable | null; all?: boolean }) {
-  const best = timings?.cols.filter((c) => !c.now && !/JEDEC$/.test(c.name)).sort((a, b) => (b.mts ?? 0) - (a.mts ?? 0))[0];
-  const could = timings?.slower ? bandwidthAt(units, best?.mts) : undefined;
+  const best = timings?.best, could = bandwidthAt(units, best?.mts);
+  const on = useFact("ram.profile").text, profile = on?.startsWith("Standard speed") ? "JEDEC" : on?.split(",")[0];
   // The timings have it already, unless there's more to say than the rate.
   const rate = useFact("ram.cr").text, said = !!timings && !!rate && !rate.includes(",");
   return (
     <SheetCard title="Right now" of={[...(all ? [...FITTED, ...TIMED] : []), "ram.type", "ram.channels", "ram.clock", "ram.cr", "ram.gear", "ram.uncore", "ram.live", "ram.latency", "ram.bandwidth", "ram.ecc"]} drawn={said ? ["ram.cr"] : []}
-      words={{ "ram.clock": { name: "Memory clock" }, "ram.bandwidth": { name: "Bandwidth", ...(could ? { note: `${could} with ${best!.name}` } : {}) } }} />
+      words={{ "ram.clock": { name: "Memory clock" }, ...(profile ? { "ram.latency": { note: `as ${profile} lists` } } : {}), "ram.bandwidth": { name: "Bandwidth", ...(could ? { note: `${could} with ${best!.name}` } : {}) } }} />
   );
 }
 
 function RoomCard({ slots }: { slots: MemorySlot[] | null }) {
   const free = freeSlots(slots), usable = useFact("ram.usable").num;
   return (
-    <SheetCard title={slots ? "Room for more" : "In Windows"} of={["ram.total", "ram.max", "ram.usable", "ram.reserved"]} words={{ "ram.max": { name: "Board takes up to" }, ...(usable && usable >= 1024 ? { "ram.usable": { children: `${(usable / 1024).toFixed(1)} GB` } } : {}) }} always={free !== undefined}>
+    <SheetCard title={slots ? "Room for more" : "In Windows"} of={["ram.total", "ram.max", "ram.usable", "ram.reserved"]} words={{ "ram.max": { name: "Board takes up to" }, ...(usable && usable >= 1024 ? { "ram.usable": { children: `${(usable / 1024).toFixed(1)} GB`, note: `${usable.toLocaleString("en-US")} MB` } } : {}) }} always={free !== undefined}>
       {free !== undefined && <dl className="ps-rows is-over"><div className="ps-row"><dt>Free slots</dt><dd>{free}</dd></div></dl>}
     </SheetCard>
   );
@@ -101,19 +103,19 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
       !r.differs ? [r.row] : own(r));
     const has = rows.filter((r) => r.value !== undefined), half = Math.ceil(has.length / 2);
     return (
-      <UnitScope unit={units[0]} what={units.length > 1 ? "these sticks" : soldered ? "soldered memory" : "this stick"}>
-        <SheetCard title={soldered ? "Soldered memory" : units.length > 1 ? "Sticks" : "Stick"} note={table.says ? <span data-fact="ram.alike">{table.says}</span> : undefined} of={ids} drawn={ids}
+      <UnitScope unit={units[0]} what={table.slots.length > 1 ? "this kit" : soldered ? "soldered memory" : "this stick"}>
+        <SheetCard title={soldered ? "Soldered memory" : table.slots.length > 1 ? "Sticks" : "Stick"} note={table.says ? <span data-fact="ram.alike">{table.says}</span> : undefined} of={ids} drawn={ids}
           after={soldered ? <p className="ps-note">Soldered to the board, so it can't be upgraded.</p> : undefined}>
           <div className="ps-cols2"><FactRows rows={has.slice(0, half)} label="Sticks" words={words} /><FactRows rows={has.slice(half)} label="More about the sticks" words={words} /></div>
         </SheetCard>
-        {!soldered && <Doors title={units.length > 1 ? "Everything the sticks say" : "Everything the stick says"} />}
+        {!soldered && <Doors title={table.slots.length > 1 ? "Everything the sticks say" : "Everything the stick says"} />}
       </UnitScope>
     );
   }
   const rows = [...front].filter((r) => !r.row.serial && r.row.id !== "ram.slot").sort((a, b) => Number(b.differs) - Number(a.differs)).filter((r) => r.cells.some((c) => c.value !== undefined));
   return (
     <>
-      <UnitScope unit={units[0]} what="these sticks">
+      <UnitScope unit={units[0]} what="this kit">
         <SheetCard title="Sticks" note={<span data-fact="ram.alike">{table.says}</span>} of={ids} drawn={ids}>
           <div className="stick-table">
             <MiniTable label="Sticks" cols={[{ name: "", width: "28%" }, ...table.slots.map((s) => ({ name: s }))]}

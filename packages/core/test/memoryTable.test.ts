@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeSlots, memorySlots, memoryTimings, stickTable, type NoValue, type Reading, type UnitFacts } from "../src";
+import { freeSlots, memorySlots, memoryTimings, oneKit, stickTable, type NoValue, type Reading, type UnitFacts } from "../src";
 import { ramUnits } from "../src/demo/units/ram";
 import { jasonRam } from "./fixtures/units/ram";
 
@@ -31,7 +31,7 @@ describe("the memory's timings in one table", () => {
     expect(t.cols.map((c) => c.name)).toEqual(["Now", "XMP 1", "JEDEC"]);
     expect(drawn(jasonRam)).toEqual({
       "Speed, MT/s": "3000 | 3000 | 2133", "CAS, tCL": "- | 15 | 15", tRCD: "- | 17 | 15", tRP: "- | 17 | 15", tRAS: "- | 35 | 36",
-      tRC: "- | 52 | 50", tRFC: "- | 525 | 374", "Voltage, VDD": "1.35 V | 1.35 V | 1.20 V", "First word": "- | 10.0 ns | 14.1 ns",
+      tRC: "- | 52 | 50", tRFC: "- | 525 | 374", "Voltage, VDD": "1.35 V | 1.35 V | 1.20 V", "Real wait": "- | 10.0 ns | 14.1 ns",
     });
     expect(t.says).toBe("Now matches XMP 1, DDR4-3000, the speed these sticks are sold for.");
     expect(t.slower).toBe(false);
@@ -62,7 +62,9 @@ describe("the memory's timings in one table", () => {
     const mixed = change(jasonRam, 2, { "ram.profiles": { cols: [], rows: [["XMP 1", "DDR4-3200", "16-18-18-36", 54, 560, "1.35 V", "10 ns"]] }, "ram.jedec": other });
     const t = memoryTimings(mixed)!;
     expect(t.cols.map((c) => c.name)).toEqual(["Now", "A2 XMP 1", "A2 JEDEC", "B2 XMP 1", "B2 JEDEC"]);
-    expect(t.says).toBe("Now is slower than B2 XMP 1, which is 3200 MT/s.");
+    // Every stick runs at one speed: 3000 is the most this pair can do together, so nothing is wrong.
+    expect(t.slower).toBe(false);
+    expect(memoryTimings(change(mixed, 0, { "ram.speed": 2666 }))).toMatchObject({ slower: true, says: "Now is slower than A2 XMP 1, which is 3000 MT/s." });
   });
 });
 
@@ -71,6 +73,11 @@ describe("the sticks", () => {
     const t = stickTable(jasonRam)!;
     expect([t.same, t.says]).toEqual([true, "A2 and B2 are the same"]);
     expect(t.groups.flatMap((g) => g.rows).filter((r) => r.differs).map((r) => r.row.id)).toEqual(["ram.serial", "ram.slot", "ram.bank", "ram.bus"]);
+  });
+  it("makes one unit of a matched pair, saying whose each stick's own facts are", () => {
+    expect(oneKit(jasonRam)!.facts).toMatchObject({ "ram.part": "CMK16GX4M2B3000C15", "ram.bus": "51h (A2), 53h (B2)", "ram.bank": "BANK 1 (A2), BANK 3 (B2)" });
+    expect(oneKit(change(jasonRam, 2, { "ram.size": 16384 }))).toBeNull();
+    expect(oneKit(ramUnits("pebble"))).toBeNull();
   });
   it("tells unlike sticks apart by the facts that differ", () => {
     const t = stickTable(change(jasonRam, 2, { "ram.size": 16384 }))!;

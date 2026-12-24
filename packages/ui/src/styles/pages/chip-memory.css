@@ -25,7 +25,7 @@
 .die-cluster > ul { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
 .die-cluster .die-core { padding: 5px 6px 6px; border-radius: 4px; }
 .die-cluster .die-core b { font-size: 14px; line-height: 16px; }
-.die-cache { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 5px 10px; border-radius: 6px; background: var(--data-wash); font-size: 12px; line-height: 18px; }
+.die-cache { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 5px 10px; border-radius: 6px; background: color-mix(in srgb, var(--text) 8%, transparent); font-size: 12px; line-height: 18px; }
 .die-cache b { color: var(--text-2); font-weight: 500; white-space: nowrap; }
 .die-cache span { color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; }
 /* A Core Ultra's own pair for light work, outside the shared L3: said beside them, not under. */
@@ -37,7 +37,7 @@
 /* The map and the chip beside it end level. */
 .ps-grid.is-even > * > .ps-card { height: 100%; }
 /* Rows under a table or a list go on with its lines. */
-:is(.ps-table, .ps-has) + .ps-rows { box-shadow: 0 -1px 0 var(--hair); }
+:is(.ps-table, .ps-has, .stick-table) + .ps-rows { box-shadow: 0 -1px 0 var(--hair); }
 
 /* ---------- Memory slots ---------- */
 .slot-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }

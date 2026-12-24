@@ -139,7 +139,7 @@ function CachesCard() {
   return (
     <SheetCard title="Caches" of={["cpu.caches"]} drawn={["cpu.caches"]}
       after={lines.size === 1 ? <p className="ps-note">Every line is {[...lines][0]} bytes.</p> : undefined}>
-      <div data-fact="cpu.caches"><MiniTable label="Caches" cols={[{ name: "", width: "34%" }, { name: "Size" }, { name: "Ways", width: "15%" }, { name: "Shared by", width: "24%" }]} rows={rows} /></div>
+      <div data-fact="cpu.caches"><MiniTable label="Caches" cols={[{ name: "", width: "29%" }, { name: "Size" }, { name: "Ways", width: "16%" }, { name: "Shared by", width: "26%" }]} rows={rows} /></div>
     </SheetCard>
   );
 }
