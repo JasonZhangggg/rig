@@ -69,7 +69,7 @@ export function Recorder({ of }: { of: Recording }) {
   return (
     <section className="rec" aria-label="Last 5 minutes">
       <p className="rec-top"><span>Last 5 minutes</span><b>{when}</b></p>
-      <div className="rec-in">
+      <div className={`rec-in${of.held ? "" : " is-free"}`}>
         <div ref={plot} className="rec-plot" role="slider" tabIndex={0} aria-label="Moment" aria-valuemin={-secs(end - times[0])} aria-valuemax={0} aria-valuenow={-secs(end - times[at])} aria-valuetext={spoken}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); point(e); }} onPointerMove={(e) => { if (e.buttons || e.pointerType === "mouse") point(e); }}
           onPointerLeave={(e) => { if (e.pointerType === "mouse") setHeld(null); }} onBlur={() => setHeld(null)} onKeyDown={key}>

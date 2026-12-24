@@ -106,6 +106,7 @@
 .rec-top { display: flex; justify-content: space-between; margin: 0 0 8px; color: var(--text-3); font-size: 12px; line-height: 16px; } .rec-top b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .rec-in { display: grid; grid-template-columns: minmax(0, 1fr) 168px; gap: 0 20px; }
 .rec-plot { position: relative; overflow: clip; overflow-clip-margin: 8px; border-radius: 2px; cursor: ew-resize; touch-action: pan-y; user-select: none; }
+.rec-in.is-free > * { padding-top: 14px; }
 .rec-lane { position: relative; height: 72px; margin: 0 0 28px; } .rec-lane:last-of-type { margin-bottom: 0; }
 .rec-lane.is-big { height: 128px; } .rec-lane.is-held { height: 16px; margin-bottom: 20px; }
 .rec-plot .rec-lane { box-shadow: 0 1px 0 var(--line-strong); } .rec-plot .rec-lane:is(.is-held, .is-rows) { box-shadow: none; }

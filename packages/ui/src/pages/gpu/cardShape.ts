@@ -46,7 +46,8 @@ function ring(n: number, cx: number): Block[] {
   return at.slice(0, n);
 }
 
-export function cardShape(unit: UnitFacts, shape: GpuShape | undefined, kind: CardKind, plugged: number): CardShape {
+/** `plugged` and `fans`: how many of each its sensors read, for a card whose model Rig doesn't know. */
+export function cardShape(unit: UnitFacts, shape: GpuShape | undefined, kind: CardKind, plugged: number, fans = 0): CardShape {
   const inside = builtIn(unit);
   const type = text(unit, "gpu.memory.type") ?? "", bits = parseInt(text(unit, "gpu.memory.bus") ?? "", 10) || 0, stacked = /HBM/i.test(type);
   const known = shape && shape.source !== "generic" ? shape : undefined;
@@ -75,8 +76,8 @@ export function cardShape(unit: UnitFacts, shape: GpuShape | undefined, kind: Ca
 
   let cooler: CardShape["cooler"];
   if (kind === "card") {
-    const depth = Math.min(132, Math.max(92, (shape?.height ?? 112) - 8)), y = 103 - depth, wide = length - 4, count = known?.fans ?? 0;
-    const r = count ? Math.min((known!.fanMm || 90) / 2, wide / (2 * count) - 4, depth / 2 - 5) : 0;
+    const depth = Math.min(132, Math.max(92, (shape?.height ?? 112) - 8)), y = 103 - depth, wide = length - 4, count = known?.fans ?? fans;
+    const r = count ? Math.min((known?.fanMm || 90) / 2, wide / (2 * count) - 4, depth / 2 - 5) : 0;
     cooler = { from: 2, length: wide, y, depth, z: 76, thick: Math.min(24, Math.max(13, (shape?.thick ?? 40) * 0.38)), fans: Array.from({ length: count }, (_, i) => ({ x: 2 + (wide * (i + 0.5)) / count, y: y + depth / 2, r })) };
   }
   const span: Pt[] = [[-2, -4], [long, -4, plugs.length ? 11 : 0], [long, deep], [-2, deep], ...(kind === "card" ? [[-9, 114], [-9, -8, 13], [-9, 114, 13]] as Pt[] : []),

@@ -71,7 +71,7 @@
   .gc-co.is-chip em + em { display: none; }
   .gc-leads { display: none; }
   .gc-draw { width: 84%; margin: 0 auto; aspect-ratio: 700 / 436; overflow: clip; } .gc-in, .gc[data-kind="chip"] .gc-in { inset: 0 auto auto -19.3%; width: 138.6%; aspect-ratio: 970 / 446; }
-  .gc[data-kind="chip"] .gc-draw { width: 60%; }
+  .gc[data-kind="chip"] .gc-draw { width: 60%; aspect-ratio: 700 / 330; } .gc[data-kind="chip"] .gc-in { top: -11%; }
 }
 @container page (max-width: 560px) {
   .gc-says { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; }

@@ -34,23 +34,23 @@ function useShape(unit: UnitFacts, main: boolean): GpuShape | undefined {
 
 export function GpuSheet(props: SheetProps) {
   const { pc } = useApp();
-  const { unit, part } = props, main = unit === props.units[0] || !!unit.main;
+  const { unit, part, main = true } = props;
   const { now, rows } = useGpuNow(part, unit, main);
   const readings = useMemo(() => rows.flatMap((r) => (r.reading && !r.under ? [r.reading] : [])), [rows]);
   const board = pc.parts?.motherboard?.name, processor = pc.parts?.cpu?.name;
   const advice = useMemo(() => rebarAdvice(unit, board, processor), [unit, board, processor]);
   const inside = builtIn(unit), shape = useShape(unit, main);
   const kind: CardKind = inside || (pc.kind === "laptop" && factOf(unit, "gpu.external") !== true) ? "chip" : "card";
-  const plugged = now.plugs.length;
-  const drawn = useMemo(() => cardShape(unit, shape, kind, plugged), [unit, shape, kind, plugged]);
+  const plugged = now.plugs.length, fans = now.fans.length;
+  const drawn = useMemo(() => cardShape(unit, shape, kind, plugged, fans), [unit, shape, kind, plugged, fans]);
   // What the chip can't do is dashed in its place, so it isn't said again as not reported.
   const said = useMemo(() => CAN.filter((id) => { const v = unit.facts[id]; return typeof v === "object" && v !== null && "why" in v && v.why === "unsupported"; }), [unit]);
   const ids = useMemo(() => PLACES.filter((id) => (id === "slot" ? !inside : id === "power" ? !inside || now.watts !== undefined : id === "cooling" ? !inside || now.temp !== undefined : true)), [inside, now.watts === undefined, now.temp === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
   const place = usePlace("gpu", ids);
   return (
     <PartSheet {...props} readings={readings} noLive={main && part.asleep ? "Asleep" : undefined} picture={["driver"]} said={said}>
-      <Stage now={now} drawn={drawn} ids={ids} advice={advice} place={place} main={main} />
-      <Facts now={now} rows={rows} ids={ids} advice={advice} place={place} main={main} part={part} />
+      <Stage now={now} drawn={drawn} ids={ids} advice={advice} place={place} main={main} inside={inside} />
+      <Facts now={now} rows={rows} ids={ids} advice={advice} place={place} main={main} part={part} kind={kind} />
       <Doors />
       <RebarSheet advice={advice} />
     </PartSheet>
@@ -63,29 +63,29 @@ function useSlowLink(main: boolean): string | undefined {
   return l && cardLive([], { link: l }).link?.slow ? `Runs on ${l.lanes} of ${l.maxLanes} lanes` : undefined;
 }
 
-function Stage({ now, drawn, ids, advice, place, main }: { now: GpuNow; drawn: ReturnType<typeof cardShape>; ids: readonly PlaceId[]; advice: RebarAdvice; place: ReturnType<typeof usePlace>; main: boolean }) {
+function Stage({ now, drawn, ids, advice, place, main, inside }: { now: GpuNow; drawn: ReturnType<typeof cardShape>; ids: readonly PlaceId[]; advice: RebarAdvice; place: ReturnType<typeof usePlace>; main: boolean; inside: boolean }) {
   const { pc } = useApp();
   const degrees = useDegrees(), card = useCard(), slow = useSlowLink(main);
-  const size = useFact("gpu.memory.size"), type = useFact("gpu.memory.type").text, code = useFact("gpu.code").text, link = useFact("gpu.bus.now").text, reach = useFact("gpu.bus.reach").text, shared = useFact("gpu.memory.shared").text, screens = useFact("gpu.outputs").value;
+  const size = useFact("gpu.memory.size"), type = useFact("gpu.memory.type").text, code = useFact("gpu.code").text, link = useFact("gpu.bus.now").text, reach = useFact("gpu.bus.reach").text, shared = useFact("gpu.memory.shared").num, screens = useFact("gpu.outputs").value;
   const gb = (mb: number) => oneMore(mb / 1024), on = (text: string | undefined) => /x\d+/.exec(text ?? "")?.[0];
   const runs = now.link ?? (/PCIe (\S+) (x\d+)/.exec(link ?? "")?.slice(1).reverse().join(" ") || undefined);
   const outputs = main && card?.shape.ports?.outputs.length, used = main ? (card?.use.groups.reduce((n, g) => n + g.screens.length, 0) ?? 0) + (card?.use.screens?.length ?? 0) : 0;
   const listed = Array.isArray(screens) ? screens.filter((s) => !/^none$/i.test(s)).length : 0;
   const fast = Math.max(0, ...now.fans);
   const all: Record<PlaceId, Omit<Callout, "id">> = {
-    chip: { name: "Chip", big: true, ...(now.temp !== undefined ? degrees(Math.round(now.temp)) : { value: now.says === "Asleep" ? "Asleep" : code }),
+    chip: { name: "Chip", big: now.temp !== undefined, ...(now.temp !== undefined ? degrees(Math.round(now.temp)) : { value: now.says === "Asleep" ? "Asleep" : code }),
       under: [now.spot && "hot spot", now.load !== undefined && <><i>{Math.round(now.load)}</i>% busy</>, now.mhz !== undefined && <><i>{whole(now.mhz)}</i> MHz</>].filter(Boolean) },
-    cooling: { name: drawn.kind === "chip" ? "Heat" : drawn.cooler?.fans.length || now.fans.length ? "Fans" : "Cooler",
-      ...(now.fans.length ? (fast ? { value: count(fast), unit: "rpm" } : { value: "Stopped" }) : drawn.kind === "chip" && now.temp !== undefined ? degrees(Math.round(now.temp)) : {}),
+    cooling: { name: drawn.cooler?.fans.length || now.fans.length ? "Fans" : "Cooler",
+      ...(now.fans.length ? (fast ? { value: count(fast), unit: "rpm" } : { value: "Stopped" }) : {}),
       under: [now.duty !== undefined && fast > 0 && <><i>{Math.round(now.duty)}</i>% of full speed</>].filter(Boolean) },
     power: { name: "Power", ...(now.watts !== undefined ? { value: oneMore(now.watts), unit: "W" } : now.limit !== undefined ? { value: whole(now.limit), unit: "W" } : {}), under: [now.limit !== undefined && (now.watts !== undefined ? `of ${whole(now.limit)} W allowed` : "allowed")].filter(Boolean) },
-    memory: { name: "Memory", ...(now.used !== undefined && size.num ? { value: gb(now.used), unit: `of ${size.text}` } : size.text ? { value: size.text } : shared ? { value: shared, unit: "from the PC" } : {}),
-      under: [[now.busy !== undefined && `${Math.round(now.busy)}% busy`, type].filter(Boolean).join(", ")].filter(Boolean) },
+    memory: { name: "Memory", ...(now.used !== undefined && size.num ? { value: gb(now.used), unit: `of ${size.text}` } : size.num ? { value: size.num >= 1000 ? whole(size.num / 1024) : count(size.num), unit: size.num >= 1000 ? "GB" : "MB" } : shared ? { value: gb(shared), unit: "GB from the PC" } : {}),
+      under: [[now.busy !== undefined && `${Math.round(now.busy)}% busy`, type].filter(Boolean).join(", "), inside && size.num && shared && `up to ${gb(shared)} GB from the PC`].filter(Boolean) },
     slot: { name: drawn.kind === "chip" ? "Link" : "Slot", value: runs ?? on(reach), under: [now.slot !== undefined && <><i>{oneMore(now.slot)}</i> W from the board</>].filter(Boolean),
       ...(slow ? { warn: { text: slow } } : advice.state === "off" ? { warn: { text: "Resizable BAR off", quiet: advice.unlisted } } : {}) },
     driver: { name: "Screens", under: [outputs ? <><i>{Math.min(used, outputs)}</i> of {outputs} outputs in use</> : used || listed ? `${used || listed} connected` : "None on it"] },
   };
-  return <OpenCard shape={drawn} now={now} place={place} still={lastOnly(pc)} callouts={ids.map((id) => ({ id, ...all[id] }))} />;
+  return <OpenCard shape={drawn} now={now} place={place} still={lastOnly(pc)} callouts={ids.map((id) => ({ id, ...all[id] })).filter((c) => c.value !== undefined || c.under?.length)} />;
 }
 
 const NOW: Record<Exclude<PlaceId, "driver">, string[]> = {
@@ -98,8 +98,8 @@ const NOW: Record<Exclude<PlaceId, "driver">, string[]> = {
 const SPEED = ["gpu.clock.memory", "gpu.clock.memoryData", "gpu.load.controller", "gpu.temp.memory", "gpu.volt.memory", "gpu.memory.read", "gpu.memory.write"];
 const VOLTS = ["gpu.volt.src", "gpu.volt.plug", "gpu.amps.plug", "gpu.volt.pins", "gpu.amps.pins", "gpu.volt.rails", "gpu.amps.rails", "gpu.volt.soc", "gpu.amps.core", "gpu.amps.soc"];
 
-function Facts({ now, rows, ids, advice, place, main, part }: { now: GpuNow; rows: readonly TableRow[]; ids: readonly PlaceId[]; advice: RebarAdvice; place: ReturnType<typeof usePlace>; main: boolean; part: SheetProps["part"] }) {
-  const { unit } = useSheet(), slow = useSlowLink(main);
+function Facts({ now, rows, ids, advice, place, main, part, kind }: { now: GpuNow; rows: readonly TableRow[]; ids: readonly PlaceId[]; advice: RebarAdvice; place: ReturnType<typeof usePlace>; main: boolean; part: SheetProps["part"]; kind: CardKind }) {
+  const slow = useSlowLink(main);
   const own = useMemo(() => rows.filter((r) => !r.under), [rows]);
   const chip = useRowsOf(own, NOW.chip), memory = useRowsOf(own, NOW.memory), speed = useRowsOf(own, SPEED), power = useRowsOf(own, NOW.power), volts = useRowsOf(own, VOLTS), heat = useRowsOf(own, NOW.cooling), slot = useRowsOf(own, NOW.slot);
   const heatOf = main && part.temp !== undefined && part.limit && rangePart("gpu") ? { ...part, temp: part.temp, limit: part.limit } : null;
@@ -107,9 +107,9 @@ function Facts({ now, rows, ids, advice, place, main, part }: { now: GpuNow; row
     chip: { title: "Chip", body: <Cols><Chip /><Clocks /><LiveRows title="Right now" rows={chip} /></Cols> },
     memory: { title: "Memory", body: <Cols><Memory now={now} /><LiveRows title="Right now" rows={memory} /><LiveRows title="Speed now" rows={speed} /></Cols> },
     power: { title: "Power", body: <Cols><Power now={now} /><LiveRows title="Right now" rows={power} /><LiveRows title="Volts and amps" rows={volts} /></Cols> },
-    cooling: { title: now.fans.length || !builtIn(unit) ? "Fans and heat" : "Heat", ...(now.hold?.place === "cooling" ? { look: "Heat holds it back" } : {}),
+    cooling: { title: now.fans.length || kind === "card" ? "Fans and heat" : "Heat", ...(now.hold?.place === "cooling" ? { look: "Heat holds it back" } : {}),
       body: <Cols>{heatOf && <TempRange part={heatOf} id="gpu" />}<Heat /><LiveRows title="Right now" rows={heat} /></Cols> },
-    slot: { title: "Slot", ...(slow ? { look: slow } : advice.state === "off" && !advice.unlisted ? { look: "Resizable BAR is off" } : {}),
+    slot: { title: kind === "card" ? "Slot" : "Link", ...(slow ? { look: slow } : advice.state === "off" && !advice.unlisted ? { look: "Resizable BAR is off" } : {}),
       body: <Cols><SlotLink slow={slow} live={now.link} /><Rebar advice={advice} /><LiveRows title="Right now" rows={slot} /></Cols> },
     driver: { title: "Driver and IDs", body: <Cols><Ids main={main} /><Driver /><Can /></Cols> },
   };

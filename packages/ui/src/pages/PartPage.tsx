@@ -311,14 +311,14 @@ function fanFigures(part: Part) {
 type Sheets = ReturnType<typeof useUnits>;
 
 /** The Specs tab: the part's sheet once the helper's answers are here, and what older Rigs send until then. */
-function SheetTab({ id, part, sheet }: { id: string; part: Part; sheet: Sheets }) {
+function SheetTab({ id, part, sheet, main }: { id: string; part: Part; sheet: Sheets; main: boolean }) {
   const { pc } = useApp();
   const here = useHere();
   const coming = useMemo((): UnitFacts | null => (sheet.def ? { part: sheet.def.sheet, id: "", name: part.name, main: true, facts: {} } : null), [sheet.def, part.name]);
   const unit = sheet.unit ?? (pc.unitsReading ? coming : null);
   if (sheet.def && unit) {
     const { Page, turns, sheet: table } = sheet.def;
-    return <>{!sheet.def.live && id !== "battery" && <PartFigures id={id} part={part} />}<Page id={id} part={part} sheet={table} unit={unit} units={turns || !sheet.units.length ? [unit] : sheet.units} /></>;
+    return <>{!sheet.def.live && id !== "battery" && <PartFigures id={id} part={part} />}<Page id={id} part={part} sheet={table} unit={unit} units={turns || !sheet.units.length ? [unit] : sheet.units} main={main} /></>;
   }
   return (
     <>
@@ -382,7 +382,7 @@ function TabBody({ id, part, sheet, main, tab, ideas, ups, onTab }: { id: string
       if (id === "fans") return <Split stage="part" label="Each fan"><FansBody part={part} ideas={ideas} /></Split>;
       // Until the model is known the card opens on "Rig can't see your power supply" (or case): a label over it would say it twice.
       return <><PartFigures id={id} part={part} /><Split stage="part" label={modelUnset(part) ? null : id === "psu" ? "Power supply" : "Case"}><ModelBody id={id} part={part} onTab={onTab} /></Split></>;
-    default: return <SheetTab id={id} part={part} sheet={sheet} />;
+    default: return <SheetTab id={id} part={part} sheet={sheet} main={main} />;
   }
 }
 
