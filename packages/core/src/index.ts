@@ -167,3 +167,4 @@ export * from "./computer";
 export * from "./screenReplies";
 export * from "./knownApps";
 export * from "./computerGate";
+export * from "./advice";
