@@ -131,7 +131,7 @@ public static unsafe partial class Nvml
         }
         var rows = new List<object?[]>();
         for (int i = 0; i < 16 && states[i] < 16; i++) rows.Add([$"P{states[i]}", Span(0, states[i]), Span(2, states[i])]);
-        if (rows.Count > 0) s.Table("gpu.clock.states", ["Level", "GPU", "Memory"], rows);
+        if (rows.Count > 0) s.Table("gpu.clock.states", ["Level", "GPU", "Memory data clock"], rows);
     }
 }
 

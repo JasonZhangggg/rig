@@ -27,7 +27,7 @@ const nvidia = (c: Nvidia): Facts => ({
   "gpu.bus.location": "Bus 1, device 0, function 0 (1:0:0)",
   "gpu.clock.base": c.base, "gpu.clock.boost": c.boost, "gpu.clock.defaultBase": c.base, "gpu.clock.defaultBoost": c.boost, "gpu.clock.game": no("NVIDIA doesn't give one"), "gpu.clock.overclock": no("NVIDIA's driver doesn't say for this one"),
   "gpu.clock.max": c.max, "gpu.clock.shader": no("Its shaders run at the GPU clock"), "gpu.clock.curve": no("NVIDIA doesn't tell apps how to read it"),
-  "gpu.clock.states": { cols: ["Level", "GPU", "Memory"], rows: [["P0", `210 to ${c.max} MHz`, c.memory], ["P8", `210 to ${c.max} MHz`, "405 MHz"]] },
+  "gpu.clock.states": { cols: ["Level", "GPU", "Memory data clock"], rows: [["P0", `210 to ${c.max} MHz`, c.memory], ["P8", `210 to ${c.max} MHz`, "405 MHz"]] },
   "gpu.limit.power": c.power[0], "gpu.limit.powerDefault": c.power[1], "gpu.limit.powerMin": c.power[2], "gpu.limit.powerMax": c.power[3], "gpu.limit.powerRange": no("NVIDIA's driver doesn't say for this one"),
   "gpu.limit.temp": 83, "gpu.limit.tempRange": "65 to 88°C", "gpu.limit.tempMax": 90, "gpu.limit.tempSlowdown": 95, "gpu.limit.tempShutdown": 100, "gpu.limit.tempMemory": no("NVIDIA's driver doesn't say for this one"), "gpu.limit.fan": "30% to 100%, 2 fans",
   "gpu.rebar.on": c.bar1 > 256, "gpu.rebar.hardware": no("NVIDIA's driver doesn't say for this one"), "gpu.rebar.bar0": 16, "gpu.rebar.bar1": c.bar1, "gpu.rebar.bar2": 32,
