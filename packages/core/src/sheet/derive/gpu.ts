@@ -93,6 +93,8 @@ function overclock(u: UnitFacts): FactValue | NoValue | undefined {
 /** The families whose chips can have their whole memory reached at once: NVIDIA's from the RTX 30 series (nvidia.com, "GeForce RTX 30 Series Performance Accelerates With Resizable BAR Support"), AMD's from the RX 5000 series (Adrenalin 21.9.1), and Intel's Arc cards. */
 const REBAR = /^(Ampere|Ada|Blackwell|RDNA|Xe\d?-HPG)/;
 function rebarHardware(u: UnitFacts): boolean | undefined {
+  // It's on, so the card can, whatever its family.
+  if (read(u, "gpu.rebar.on") === true) return true;
   const arch = str(u, "gpu.arch") ?? gpuChipFacts(u)?.architecture;
   return arch && !builtIn(u) ? REBAR.test(arch) : undefined;
 }

@@ -106,6 +106,10 @@ describe("Resizable BAR advice", () => {
     const gtx1080: UnitFacts = { ...change(rtx3070, { "gpu.ids": "10DE 1B80 - 10DE 119E", "gpu.arch": "Pascal", "gpu.memory.maker": "Micron" }), name: "NVIDIA GeForce GTX 1080" };
     expect(rebarAdvice(gtx1080)).toMatchObject({ state: "cant" });
     expect(row(gtx1080, "rebar.bios").say).toBe("Can't be told with this card and driver");
+    // A new board can open an older card's window too (AMD's RX 500 series take it). The list can't then say the card has none.
+    const opened = change(gtx1080, { "gpu.rebar.on": true, "gpu.rebar.bar1": 8192 });
+    expect(rebarAdvice(opened)).toMatchObject({ state: "on" });
+    expect(row(opened, "rebar.hardware").text).toBe("Yes");
   });
   it("asks for a newer driver first", () => {
     expect(rebarAdvice(change(rtx3070, { "gpu.driver.version": "460.89" })).next).toBe("Update the graphics driver.");
