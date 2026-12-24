@@ -247,16 +247,20 @@ public static class Inventory
         return map;
     }
 
-    /// Windows' disk numbers of the SSDs inside the PC (NVMe or SATA, not on USB), for the recorder, which logs their
-    /// temperatures but never touches a hard drive or a drive whose kind Windows didn't say.
-    public static HashSet<int> SolidDiskNumbers()
+    /// Every physical drive (DiskList), with its PNPDeviceID by Windows' disk number.
+    public static (List<DiskList.Disk> Disks, Dictionary<long, string> Pnp) DriveList()
     {
         var storage = Query("SELECT DeviceId, FriendlyName, Size, MediaType, BusType FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage")
             .Select(d => new DiskList.Storage(Str(d, "DeviceId"), Str(d, "FriendlyName"), Num(d, "Size"), Num(d, "MediaType"), Num(d, "BusType"))).ToList();
         var drives = Query("SELECT Index, Model, Size, MediaType, InterfaceType, PNPDeviceID FROM Win32_DiskDrive")
             .Select(d => new DiskList.Drive(Num(d, "Index"), Str(d, "Model"), Num(d, "Size"), Str(d, "MediaType"), Str(d, "InterfaceType"), Str(d, "PNPDeviceID"))).ToList();
-        return DiskList.Merge(storage, drives).Where(d => d.Media is "nvme" or "ssd" && !d.External && d.Number != null).Select(d => d.Number!.Value).ToHashSet();
+        return (DiskList.Merge(storage, drives), drives.GroupBy(d => d.Index).ToDictionary(g => g.Key, g => g.First().PnpId));
     }
+
+    /// Windows' disk numbers of the SSDs inside the PC (NVMe or SATA, not on USB), for the recorder, which logs their
+    /// temperatures but never touches a hard drive or a drive whose kind Windows didn't say.
+    public static HashSet<int> SolidDiskNumbers() =>
+        DriveList().Disks.Where(d => d.Media is "nvme" or "ssd" && !d.External && d.Number != null).Select(d => d.Number!.Value).ToHashSet();
 
     static long? Opt(ManagementBaseObject? o, string p) { try { return o?[p] is null ? null : Convert.ToInt64(o[p]); } catch { return null; } }
 
