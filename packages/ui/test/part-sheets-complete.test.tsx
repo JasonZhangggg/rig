@@ -7,6 +7,7 @@ import { isTable, sheetOf, unitsOf, type SheetRow, type UnitFacts } from "@rig/c
 import { DemoClient } from "@rig/core/demo";
 import { rtx3070 as facts } from "../../core/test/fixtures/units/gpu";
 import { rtx3070 as apis } from "../../core/test/fixtures/units/gpuApis";
+import { deviceKinds } from "../src/pages/devices/deviceKinds";
 import { sheetPages } from "../src/pages/sheets";
 
 vi.mock("../src/scene", () => ({
@@ -36,8 +37,8 @@ const withUnits = (change: (units: UnitFacts[]) => UnitFacts[]) => {
 const demo = () => new DemoClient({ optane: true });
 async function openPart(pc: string, part: string, client = demo()) {
   localStorage.setItem("rig.pc", `demo-${pc}`);
-  // Windows isn't a part: its facts are a page of Windows settings.
-  location.hash = part === "windows" ? "windows/about" : `pc/${part}`;
+  // Windows is a page of Windows settings, and the devices have theirs under Devices.
+  location.hash = part === "windows" ? "windows/about" : part in deviceKinds ? `devices/${part}` : `pc/${part}`;
   render(<RigApp client={client} />);
   await waitFor(() => expect(document.querySelector(part === "windows" ? "h1" : ".part-page h1")).toBeTruthy());
   const tab = screen.queryByRole("tab", { name: "Specs" });

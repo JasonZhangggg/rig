@@ -21,6 +21,9 @@ import { entriesOf, sensorEntries, sheetText } from "./facts";
 /** What a part's Specs page gets: the part as the rest of Rig has it, the unit the page is about, and all of its units. */
 export interface SheetProps { id: string; part: Part; sheet: SheetPart; what: string; unit: UnitFacts; units: UnitFacts[] }
 
+/** Fewer values than this are all in view, with nothing to find: a power supply that says only that it says nothing. */
+const FEW = 6;
+
 export function PartSheet({ id, part, what, unit, units, children, readings, noLive, picture = [] }: SheetProps & {
   children: ReactNode;
   /** The unit's own sensors, where the part has several units. Every one of the part's otherwise. */
@@ -49,6 +52,8 @@ export function PartSheet({ id, part, what, unit, units, children, readings, noL
   const facts = useMemo(() => all.flatMap((s) => entriesOf(s.sheet, several ? s.sheet.name : undefined)), [all, several]);
   const entries = useMemo(() => [...facts, ...sensorEntries(sensorRows(unit.part, unit.name, live))], [facts, live, unit]);
 
+  const values = entries.filter((e) => !e.none).length;
+
   // Opened from the page it names the unit; asked for from elsewhere (Ctrl K, an answer) it's the group or fact alone.
   const cut = opened?.lastIndexOf("|") ?? -1, key = opened?.slice(cut + 1) ?? "";
   const from = opened ? all.find((s) => (cut < 0 ? s.rows.has(key) || s.sheet.groups.some((g) => g.id === key) : s.unit.id === opened.slice(0, cut))) : undefined;
@@ -57,12 +62,12 @@ export function PartSheet({ id, part, what, unit, units, children, readings, noL
   const by = `${pc.name}, read by Rig ${rigVersion}, ${dateText(Date.now(), { month: "short", day: "numeric", year: "numeric" })}`;
   return (
     <SheetCtx.Provider value={page}>
-      <SheetBar q={q} onFind={setQ} values={entries.filter((e) => !e.none).length} copy={inUnit(sheetText(all.map((s) => ({ name: s.sheet.name, sheet: s.sheet })), by))}>
+      {(coming || values >= FEW) && <SheetBar q={q} onFind={setQ} values={values} copy={inUnit(sheetText(all.map((s) => ({ name: s.sheet.name, sheet: s.sheet })), by))}>
         <PictureButton file={`${unit.name || part.name} specs`} picture={() => ({
           kind: part.type, name: unit.name || part.name, by: `Rig ${rigVersion}`, when: dateText(Date.now(), { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }),
           cards: all.flatMap((s) => pictureCards(s.sheet, inUnit, picture).map((c) => (several ? { ...c, title: `${c.title}, ${s.sheet.name}` } : c))),
         })} />
-      </SheetBar>
+      </SheetBar>}
       <Strip rows={all.flatMap((s) => [...s.rows.values()])} />
       {q.trim() ? <FindResults entries={entries} q={q} onAsk={() => ask(`Tell me about "${q.trim()}" on my ${unit.name || part.name}.`, { fresh: true, about: [askAbout.part(id, part)] })} /> : (
         <>

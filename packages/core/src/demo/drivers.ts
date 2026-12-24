@@ -23,7 +23,7 @@ interface RawPC { devices: RawDevice[]; packages: RawPackage[]; history: (now: n
 
 export const DEMO_GPU_DEVICE = "PCI\\VEN_10DE&DEV_2783&SUBSYS_51741462&REV_A1\\4&2283F625&0&0019";
 const GPU = DEMO_GPU_DEVICE;
-const NIC = "PCI\\VEN_8086&DEV_15F3&SUBSYS_7D751462&REV_04\\4&1A2B3C4D&0&00E4";
+const NIC = "PCI\\VEN_10EC&DEV_8125&SUBSYS_7D751462&REV_05\\01000000684CE00000";
 const BT = "USB\\VID_8087&PID_0033\\5&3C4D5E6F&0&14";
 const AUDIO = "USB\\VID_0BDA&PID_4014&MI_00\\7&2B3C4D5E&0&0000";
 
@@ -31,7 +31,7 @@ const AUDIO = "USB\\VID_0BDA&PID_4014&MI_00\\7&2B3C4D5E&0&0000";
 const atlas: RawPC = {
   devices: [
     { id: GPU, name: "NVIDIA GeForce RTX 4070 SUPER", class: "Display", inf: "oem45.inf" },
-    { id: NIC, name: "Intel(R) Ethernet Controller I225-V", class: "Net", inf: "oem12.inf" },
+    { id: NIC, name: "Realtek Gaming 2.5GbE Family Controller", class: "Net", inf: "oem12.inf" },
     { id: BT, name: "Intel(R) Wireless Bluetooth(R)", class: "Bluetooth", inf: "oem27.inf" },
     { id: AUDIO, name: "Realtek USB Audio", class: "Media", inf: "oem22.inf" },
   ],
@@ -39,8 +39,8 @@ const atlas: RawPC = {
     { inf: "oem45.inf", original: "nv_dispi.inf", version: "32.0.15.6590", date: "2026-10-22", provider: "NVIDIA", class: "Display", bytes: 1_486_000_000 },
     { inf: "oem31.inf", original: "nv_dispi.inf", version: "32.0.15.6094", date: "2026-08-27", provider: "NVIDIA", class: "Display", bytes: 1_421_000_000 },
     { inf: "oem19.inf", original: "nv_dispi.inf", version: "32.0.15.5612", date: "2026-06-27", provider: "NVIDIA", class: "Display", bytes: 1_352_000_000 },
-    { inf: "oem12.inf", original: "e2f.inf", version: "2.1.4.3", date: "2026-03-14", provider: "Intel", class: "Net", bytes: 2_400_000 },
-    { inf: "oem8.inf", original: "e2f.inf", version: "1.1.4.43", date: "2025-07-01", provider: "Intel", class: "Net", bytes: 2_100_000 },
+    { inf: "oem12.inf", original: "rt25cx21x64.inf", version: "10.72.603.2025", date: "2025-06-03", provider: "Realtek", class: "Net", bytes: 2_400_000 },
+    { inf: "oem8.inf", original: "rt25cx21x64.inf", version: "10.68.815.2023", date: "2023-08-15", provider: "Realtek", class: "Net", bytes: 2_100_000 },
     { inf: "oem27.inf", original: "ibtusb.inf", version: "23.60.5.1", date: "2026-05-20", provider: "Intel Corporation", class: "Bluetooth", bytes: 18_300_000 },
     { inf: "oem26.inf", original: "ibtusb.inf", version: "23.40.0.2", date: "2025-12-02", provider: "Intel Corporation", class: "Bluetooth", bytes: 17_900_000 },
     { inf: "oem22.inf", original: "rtusba64.inf", version: "6.3.9600.2355", date: "2025-09-10", provider: "Realtek", class: "Media", bytes: 41_000_000 },
@@ -51,7 +51,7 @@ const atlas: RawPC = {
       { device: GPU, at: t, version: "32.0.15.6590", inf: "oem45.inf" },
       { device: GPU, at: t - 58 * DAY, version: "32.0.15.6094", inf: "oem31.inf" },
       { device: GPU, at: t - 121 * DAY, version: "32.0.15.5612", inf: "oem19.inf" },
-      { device: NIC, at: now - 140 * DAY, version: "2.1.4.3", inf: "oem12.inf" },
+      { device: NIC, at: now - 140 * DAY, version: "10.72.603.2025", inf: "oem12.inf" },
       { device: BT, at: now - 95 * DAY, version: "23.60.5.1", inf: "oem27.inf" },
     ];
   },

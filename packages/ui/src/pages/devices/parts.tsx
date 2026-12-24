@@ -12,7 +12,7 @@ import { useHere } from "../logs/Recorder";
 export const Chevron = () => <svg className="dv-more" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>;
 
 /** One line of a card: a device, its state in a word or two, and a dot only when it needs a look. */
-export interface Line { key: string; name: string; state?: ReactNode; look?: boolean; onOpen: () => void }
+export interface Line { key: string; name: string; state?: ReactNode; look?: boolean; /** Opens its side sheet. */ onOpen?: () => void; /** Or its own page, by address. */ to?: string }
 
 /** The most lines a card shows before "Show all". */
 const FULL = 4;
@@ -26,16 +26,19 @@ function fits(lines: Line[], full: number): Line[] {
 
 export function Lines({ label, lines, full = Infinity, onAll }: { label: string; lines: Line[]; full?: number; onAll?: () => void }) {
   const shown = fits(lines, full);
+  const inside = (l: Line) => (
+    <>
+      {l.look && <i className="dv-dot" role="img" aria-label="Needs a look:" />}
+      <span className="dv-name" title={l.name}>{l.name}</span>
+      {l.state && <span className="dv-state">{l.state}</span>}
+      <Chevron />
+    </>
+  );
   return (
     <ul className="dv-lines" aria-label={label}>
       {shown.map((l) => (
         <li key={l.key}>
-          <button type="button" className="dv-line" aria-haspopup="dialog" onClick={l.onOpen}>
-            {l.look && <i className="dv-dot" role="img" aria-label="Needs a look:" />}
-            <span className="dv-name" title={l.name}>{l.name}</span>
-            {l.state && <span className="dv-state">{l.state}</span>}
-            <Chevron />
-          </button>
+          {l.to ? <a className="dv-line" href={`#${l.to}`}>{inside(l)}</a> : <button type="button" className="dv-line" aria-haspopup="dialog" onClick={l.onOpen}>{inside(l)}</button>}
         </li>
       ))}
       {shown.length < lines.length && <li><button type="button" className="dv-line dv-all" aria-haspopup="dialog" onClick={onAll}><span className="dv-name">Show all {lines.length}</span><Chevron /></button></li>}

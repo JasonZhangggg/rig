@@ -19,9 +19,10 @@ import { netCheckQuestion } from "./NetCheck";
 import { dateText } from "../dateText";
 import { gameSlug } from "../pages/Games";
 import { hours } from "../pages/games/words";
+import { deviceKinds, unitSlugs, useDeviceUnits } from "../pages/devices/deviceKinds";
 import { useHomeIssues, useOpenIssue } from "../pages/overview/widgets";
 import { useScrollFade } from "./scrollFade";
-import { moreNames, morePages, sheetPages } from "../pages/sheets";
+import { morePages, sheetPages } from "../pages/sheets";
 
 /** What a page is about, so a search in a person's own words finds it. */
 const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
@@ -184,14 +185,24 @@ export function canRunGame(q: string): string | null {
 }
 
 const FACTS = 4;
-/** The parts' facts named by every word typed, an exact name first. A few: the find box on the part's page has them all. */
-export function factsFound(pc: Pick<PC, "parts" | "units">, q: string): { key: string; part: string; unit: string; label: string; text: string; deep?: string }[] {
+/**
+ * The parts' facts named by every word typed, an exact name first. A few: the find box on the part's page has them all.
+ * `to` is the page of a screen, a network adapter, a sound device or Windows, which aren't in the parts list.
+ */
+export function factsFound(pc: Pick<PC, "parts" | "units">, q: string): { key: string; part: string; unit: string; label: string; text: string; deep?: string; to?: string }[] {
   const said = q.trim().toLowerCase().replace(/\brebar\b/g, "resizable bar"), words = wordsOf(said);
   if (said.length < 3 || !words.length) return [];
-  const all = Object.entries(sheetPages).flatMap(([part, d]) => (pc.parts?.[part] || moreNames[part] ? unitsOf(pc.units, d.sheet) : []).flatMap((u) => sheetOf(u).groups.flatMap((g) => g.rows.flatMap((r) => {
-    const own = wordsOf(r.label);
-    return r.text !== undefined && !r.serial && words.every((w) => own.some((o) => o.startsWith(w))) ? [{ key: `${u.id}:${r.id}`, part, unit: u.name, label: r.label, text: r.text, ...(g.deep ? { deep: g.id } : {}), exact: r.label.toLowerCase() === said }] : [];
-  }))));
+  const more = morePages(pc);
+  const all = Object.entries(sheetPages).flatMap(([part, d]) => {
+    const units = unitsOf(pc.units, d.sheet), device = part in deviceKinds, slugs = device ? unitSlugs(units) : null;
+    const listed = device || part === "windows" || !!pc.parts?.[part] || !!more[part];
+    // The page opens on the main graphics chip, so it's the one whose facts are offered.
+    return (!listed ? [] : part === "gpu" ? units.slice(0, 1) : units).flatMap((u) => sheetOf(u).groups.flatMap((g) => g.rows.flatMap((r) => {
+      const own = wordsOf(r.label), to = slugs ? `devices/${part}/${slugs.get(u.id)}` : part === "windows" ? "windows/about" : undefined;
+      return r.text !== undefined && !r.serial && words.every((w) => own.some((o) => o.startsWith(w)))
+        ? [{ key: `${u.id}:${r.id}`, part, unit: u.name, label: r.label, text: r.text, ...(g.deep ? { deep: `${u.id}|${g.id}` } : {}), ...(to ? { to } : {}), exact: r.label.toLowerCase() === said }] : [];
+    })));
+  });
   return all.sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, FACTS).map(({ exact: _, ...f }) => f);
 }
 
@@ -208,6 +219,7 @@ function OpenPalette() {
   const temp = useTemp(), inUnit = useTempText();
   const { open: looks } = useHomeIssues();
   const openIssue = useOpenIssue();
+  const screens = useDeviceUnits("screen"), network = useDeviceUnits("network"), sound = useDeviceUnits("sound");
   const [extra, setExtra] = useState<{ games: Game[]; played: GameStats[]; upgrades: Upgrade[]; events: PCEvent[]; chats: ChatWords[] }>({ games: [], played: [], upgrades: [], events: [], chats: [] });
   useEffect(() => {
     if (!ui.palette) return;
@@ -313,12 +325,18 @@ function OpenPalette() {
         run: () => open("pc", { selected: id, tab: "live" }),
       });
     }
-    for (const [id, p] of Object.entries(morePages(pc))) items.push({ id: `p-${id}`, kind: "parts", title: moreNames[id], sub: p.name === moreNames[id] ? "Everything Rig reads of it" : p.name, keys: `${id} ${p.type} specs`, searchOnly: true, run: () => open("pc", { selected: id, tab: "live" }) });
+    for (const [id, p] of Object.entries(morePages(pc))) items.push({ id: `p-${id}`, kind: "parts", title: p.name, sub: p.type, keys: `${id} ${p.type} specs`, searchOnly: true, run: () => open("pc", { selected: id, tab: "live" }) });
     // One fact by its name, with its value: "vbios", "rops", "resizable bar". Its page opens on it.
     for (const f of factsFound(pc, q)) items.push({
       id: `f-${f.key}`, kind: "parts", title: f.label, sub: `${inUnit(f.text)}, ${f.unit}`, hit: true, searchOnly: true,
-      run: () => { if (f.deep) openDetail(`sheet-${f.part}`, f.deep); open("pc", { selected: f.part, tab: "specs" }); },
+      run: () => { if (f.deep) openDetail(`sheet-${f.part}`, f.deep); if (f.to) { close(); location.hash = f.to; } else open("pc", { selected: f.part, tab: "specs" }); },
     });
+    // Screens, network adapters and sound devices, which have pages of their own under Devices.
+    for (const [kind, what, keys, list] of [
+      ["screen", "Screen", "monitor display screen refresh rate hz hdr edid panel resolution g-sync freesync vrr specs", screens],
+      ["network", "Network adapter", "network ethernet wifi wi-fi lan nic adapter mac address link speed driver specs", network],
+      ["sound", "Sound device", "sound audio speakers headphones microphone sample rate codec specs", sound],
+    ] as const) for (const { unit, to } of list) items.push({ id: `d-${kind}-${unit.id}`, kind: "parts", title: unit.name, sub: what, keys, searchOnly: true, run: () => { close(); location.hash = to; } });
     // Past chats by anything said in them, found by the chat search, so they always count as a match.
     for (const f of findChats(extra.chats, q)) items.push({ id: `chat-${f.chat.id}`, kind: "chats", title: f.chat.title, sub: f.snippet, hit: true, searchOnly: true, run: () => { void openChat(f.chat.id); close(); } });
     items.push(...eventItems);

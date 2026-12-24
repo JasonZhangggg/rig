@@ -10,6 +10,12 @@ import { MemorySheet } from "./memory/MemorySheet";
 import { GpuSheet } from "./gpu/GpuSheet";
 import { BoardSheet } from "./board/BoardSheet";
 import { WindowsSheet } from "./windows/WindowsSheet";
+import { BatterySheet } from "./battery/BatterySheet";
+import { FansSheet } from "./fans/FansSheet";
+import { NetworkSheet } from "./network/NetworkSheet";
+import { PsuSheet } from "./psu/PsuSheet";
+import { ScreenSheet } from "./screen/ScreenSheet";
+import { SoundSheet } from "./sound/SoundSheet";
 
 export interface SheetPageDef {
   /** Its table in packages/core/src/sheet/fields. */
@@ -34,30 +40,28 @@ export const sheetPages: Record<string, SheetPageDef> = {
 
   ssd: { sheet: "ssd", Page: PlainSheet, what: "this drive" },
 
-  battery: { sheet: "battery", Page: PlainSheet, what: "this battery" },
+  battery: { sheet: "battery", Page: BatterySheet, what: "this battery" },
 
-  psu: { sheet: "psu", Page: PlainSheet, what: "this power supply" },
+  psu: { sheet: "psu", Page: PsuSheet, what: "this power supply" },
 
-  fans: { sheet: "fans", Page: PlainSheet, what: "these fans" },
+  fans: { sheet: "fans", Page: FansSheet, what: "this PC" },
 
-  display: { sheet: "display", Page: PlainSheet, what: "this screen", turns: true },
+  // Opened from the Devices tab (devices/DevicePage.tsx), not from the parts list.
+  screen: { sheet: "display", Page: ScreenSheet, what: "this screen", turns: true },
 
-  network: { sheet: "network", Page: PlainSheet, what: "this adapter", turns: true },
+  network: { sheet: "network", Page: NetworkSheet, what: "this adapter", turns: true },
 
-  audio: { sheet: "audio", Page: PlainSheet, what: "this device", turns: true },
+  sound: { sheet: "audio", Page: SoundSheet, what: "this device", turns: true },
+
   // Not a part of the PC: Windows settings shows it (windows/WindowsSheet.tsx).
   windows: { sheet: "windows", Page: WindowsSheet, what: "this Windows" },
 };
 
 const has = (u: UnitFacts) => Object.keys(u.facts).length > 0;
-/** What the helper reads that isn't a part in the 3D PC: each gets a page too, from a line under the parts. */
-const MORE: Record<string, string> = { gpu: "Graphics", display: "Screen", network: "Network", audio: "Sound" };
-export const moreNames: Record<string, string> = { ...MORE, display: "Screens" };
+/** Graphics built into the processor aren't a part in the 3D PC, but have a page of their own, from a line under the parts. */
 export function morePages(pc: Pick<PC, "parts" | "units">): Record<string, Part> {
-  return Object.fromEntries(Object.entries(MORE).flatMap(([id, type]): [string, Part][] => {
-    const first = pc.parts?.[id] ? undefined : unitsOf(pc.units, sheetPages[id].sheet).find(has);
-    return first ? [[id, { name: first.name || type, type, modelSource: "generic", specs: [], manual: [] }]] : [];
-  }));
+  const first = pc.parts?.gpu ? undefined : unitsOf(pc.units, "gpu").find(has);
+  return first ? { gpu: { name: first.name || "Graphics", type: "Graphics", modelSource: "generic", specs: [], manual: [] } } : {};
 }
 
 /** Whether the helper's answers for a part are here, or on their way: then its Specs tab draws them. */

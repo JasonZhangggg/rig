@@ -8,10 +8,12 @@ import { ManualsTab } from "../manuals/ManualsTab";
 import { pcAccents } from "../themes";
 import { issueAction } from "./shared";
 import { isPlaceholderName } from "./partNames";
-import { moreNames, morePages } from "./sheets";
+import { morePages } from "./sheets";
 import { useUpgrades } from "./upgrades/PCUpgrades";
 import { SafetyTab } from "./safety/SafetyTab";
 import { DevicesTab } from "./devices/DevicesTab";
+import { DevicePage } from "./devices/DevicePage";
+import { deviceAt } from "./devices/deviceKinds";
 import { SleepWakeTab } from "./sleep/SleepWakeTab";
 import { TestTab } from "./test/TestTab";
 import { AppsTab } from "./apps/AppsTab";
@@ -89,6 +91,9 @@ export function PCPage() {
   }, [picked]);
   // A picked part has a page of its own, built the same way for every part.
   if (picked) return <PartPage id={picked} ups={ups} />;
+  // So has a screen, a network adapter and a sound device, opened from Devices.
+  const device = view === "devices" ? deviceAt(ui.sub) : null;
+  if (device) return <DevicePage key={device.kind} {...device} />;
   return (
     <PickContext.Provider value={shared}>
     <LitPart />
@@ -320,12 +325,12 @@ function PartsList() {
   );
 }
 
-/** What Rig reads that isn't in the 3D PC, in one line under the parts: the screens, the network, a processor's own graphics. Each has a page of facts as a part does. */
+/** Graphics built into the processor aren't in the 3D PC, so a line under the parts opens their page. */
 function MoreParts() {
   const { set } = useActions();
   const parts = useAppSelector((c) => c.pc.parts, Object.is), units = useAppSelector((c) => c.pc.units, Object.is);
-  const ids = Object.keys(morePages({ parts, units }));
-  if (!ids.length) return null;
-  return <p className="parts-also">{ids.map((id) => <button key={id} type="button" className="f-link" data-part={id} onClick={() => set({ selected: id, tab: "live" })}>{moreNames[id]}</button>)}</p>;
+  const more = Object.entries(morePages({ parts, units }));
+  if (!more.length) return null;
+  return <p className="parts-also">{more.map(([id, p]) => <button key={id} type="button" className="f-link" data-part={id} onClick={() => set({ selected: id, tab: "live" })}>{p.type}</button>)}</p>;
 }
 

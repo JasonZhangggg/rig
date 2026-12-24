@@ -194,7 +194,8 @@ export function usageWithLanes(groups: UsageGroup[], map: LaneGroup[] | null): U
   const lanes = (map ?? []).flatMap((g) => g.lanes);
   return groups.map((g) => {
     const known = g.key === "pcie" ? g.slots.map((s) => lanes.find((l) => s.name && l.slot === s.name)) : [];
-    if (!known.length || known.some((l) => !l)) return g;
+    // On a board Rig has no drawing of, the slots drawn are a typical board's, so they stay uncounted.
+    if (!known.length || known.some((l) => !l) || g.total === undefined) return g;
     const slots = g.slots.map((s, i) => ({ ...s, state: known[i]!.used ? "used" as const : "free" as const, what: known[i]!.used ? s.what ?? known[i]!.what : undefined }));
     return { ...g, slots, used: slots.filter((s) => s.state === "used").length, total: slots.length, note: "" };
   });
