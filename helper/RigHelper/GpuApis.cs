@@ -530,7 +530,7 @@ static class EverydayToken
         try
         {
             if (pid is int p && (process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, p)) == IntPtr.Zero) throw Win("find the Rig app");
-            if (!OpenProcessToken(pid == null ? GetCurrentProcess() : process, TOKEN_ASSIGN_PRIMARY | TOKEN_DUPLICATE | TOKEN_QUERY, out own)) throw Win("read your Windows sign-in");
+            if (!OpenProcessToken(pid == null ? GetCurrentProcess() : process, TOKEN_ASSIGN_PRIMARY | TOKEN_DUPLICATE | TOKEN_QUERY | TOKEN_ADJUST_DEFAULT, out own)) throw Win("read your Windows sign-in");
             if (!CreateRestrictedToken(own, DISABLE_MAX_PRIVILEGE | LUA_TOKEN, 0, IntPtr.Zero, 0, IntPtr.Zero, 0, IntPtr.Zero, out token)) throw Win("take the admin rights out of a sign-in");
             if (!ConvertStringSidToSidW("S-1-16-8192", out medium)) throw Win("take the admin rights out of a sign-in");
             var label = new SidAndAttributes { Sid = medium, Attributes = SE_GROUP_INTEGRITY };
@@ -573,7 +573,7 @@ static class EverydayToken
 
     [StructLayout(LayoutKind.Sequential)] struct SidAndAttributes { public IntPtr Sid; public uint Attributes; }
     const int PROCESS_QUERY_LIMITED_INFORMATION = 0x1000, TokenOwner = 4, TokenDefaultDacl = 6, TokenIntegrityLevel = 25, GENERIC_ALL = 0x10000000;
-    const uint TOKEN_ASSIGN_PRIMARY = 1, TOKEN_DUPLICATE = 2, TOKEN_QUERY = 8, DISABLE_MAX_PRIVILEGE = 1, LUA_TOKEN = 4, SE_GROUP_INTEGRITY = 0x20;
+    const uint TOKEN_ASSIGN_PRIMARY = 1, TOKEN_DUPLICATE = 2, TOKEN_QUERY = 8, TOKEN_ADJUST_DEFAULT = 0x80, DISABLE_MAX_PRIVILEGE = 1, LUA_TOKEN = 4, SE_GROUP_INTEGRITY = 0x20;
     [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(int access, bool inherit, int pid);
     [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
