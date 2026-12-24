@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sheetOf, type PC, type Reading, type UnitFacts } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import { fitted, pictureCards } from "../src/components/sheet/picture";
-import { figure, found, moreWords, type Entry } from "../src/components/sheet";
+import { jasonDrives } from "../../core/test/fixtures/units/ssd";
+import { entriesOf, figure, found, moreWords, type Entry } from "../src/components/sheet";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) => new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
@@ -106,6 +107,10 @@ describe("words", () => {
     const all = gpu.groups.flatMap((g) => g.rows).map((r) => at(r.label, r.text ?? "", r.what));
     expect(found(all, "vram").map((e) => e.label)).toContain("Memory size");
     expect(found(all, "rebar").map((e) => e.label)).toContain("Resizable BAR");
+  });
+  it("finds a drive's counter by its name, with what it reads and not its raw bytes", () => {
+    const drive = sheetOf(jasonDrives[0]), hit = found(entriesOf(drive), "reallocated")[0];
+    expect([hit.label, hit.text]).toEqual(["Reallocated sectors", "0, now 100, worst 100, limit 10"]);
   });
   it("keeps a multiplier's decimals as it passes a whole number, and gives a count none", () => {
     expect([figure(29, "factor", "cpu", false), figure(28.6, "factor", "cpu", false), figure(1412, "factor", "ssd", true)]).toEqual(["29.00", "28.60", "1,412"]);

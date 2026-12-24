@@ -21,6 +21,11 @@ const entriesOfRow = (r: SheetRow, where: string): Entry[] => {
   const one = (key: string, label: string, text: string): Entry => ({ key: `${r.id}${key}`, where, label, text, ...(r.what ? { what: r.what } : {}) });
   if (r.value === undefined) return [{ ...one("", r.label, r.say ?? ""), none: true }];
   const under = `${where}, ${r.label}`;
+  // A drive's counters go by their names, not by their numbers, with what they read. The raw bytes are in the table.
+  if (isTable(r.value) && r.value.cols[0] === "ID" && r.value.cols[1] === "Counter") {
+    const { cols, rows } = r.value, value = Math.max(cols.indexOf("Value"), cols.indexOf("Raw")), marks = ["Now", "Worst", "Limit"].filter((c) => cols.includes(c));
+    return rows.map((row, i) => { const c = cells(row); return { ...one(`#${i}`, c[1], [c[value], ...marks.map((m) => `${m.toLowerCase()} ${c[cols.indexOf(m)]}`)].join(", ")), where: under }; });
+  }
   if (isTable(r.value)) return r.value.rows.map((row, i) => { const [name, ...rest] = cells(row); return { ...one(`#${i}`, name || r.label, rest.filter(Boolean).join(", ") || name), where: under }; });
   if (Array.isArray(r.value) && r.value.length > LONG_LIST) return r.value.map((v, i) => ({ ...one(`#${i}`, r.label, v), where: under }));
   return [one("", r.label, r.text!)];
