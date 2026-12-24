@@ -19,6 +19,7 @@ import { netCheckQuestion } from "./NetCheck";
 import { dateText } from "../dateText";
 import { gameSlug } from "../pages/Games";
 import { hours } from "../pages/games/words";
+import { useDeviceUnits } from "../pages/devices/deviceKinds";
 import { useHomeIssues, useOpenIssue } from "../pages/overview/widgets";
 import { useScrollFade } from "./scrollFade";
 
@@ -195,6 +196,7 @@ function OpenPalette() {
   const temp = useTemp();
   const { open: looks } = useHomeIssues();
   const openIssue = useOpenIssue();
+  const screens = useDeviceUnits("screen"), network = useDeviceUnits("network"), sound = useDeviceUnits("sound");
   const [extra, setExtra] = useState<{ games: Game[]; played: GameStats[]; upgrades: Upgrade[]; events: PCEvent[]; chats: ChatWords[] }>({ games: [], played: [], upgrades: [], events: [], chats: [] });
   useEffect(() => {
     if (!ui.palette) return;
@@ -299,6 +301,12 @@ function OpenPalette() {
         run: () => open("pc", { selected: id, tab: "live" }),
       });
     }
+    // Screens, network adapters and sound devices, which have pages of their own under Devices.
+    for (const [kind, what, keys, list] of [
+      ["screen", "Screen", "monitor display screen refresh rate hz hdr edid panel resolution g-sync freesync vrr specs", screens],
+      ["network", "Network adapter", "network ethernet wifi wi-fi lan nic adapter mac address link speed driver specs", network],
+      ["sound", "Sound device", "sound audio speakers headphones microphone sample rate codec specs", sound],
+    ] as const) for (const { unit, to } of list) items.push({ id: `d-${kind}-${unit.id}`, kind: "parts", title: unit.name, sub: what, keys, searchOnly: true, run: () => { close(); location.hash = to; } });
     // Past chats by anything said in them, found by the chat search, so they always count as a match.
     for (const f of findChats(extra.chats, q)) items.push({ id: `chat-${f.chat.id}`, kind: "chats", title: f.chat.title, sub: f.snippet, hit: true, searchOnly: true, run: () => { void openChat(f.chat.id); close(); } });
     items.push(...eventItems);

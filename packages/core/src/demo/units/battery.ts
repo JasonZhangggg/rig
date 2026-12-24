@@ -18,7 +18,7 @@ function history(from: number, to: number, cycles: number, weeks = 40): FactTabl
 
 const units: Partial<Record<DemoPc, () => UnitFacts>> = {
   pebble: () => demoUnit("battery", "battery0", "Battery", {
-    full: "66.8 Wh", design: "75.0 Wh", cycles: 212, name: "ASUS Battery C31N2302", maker: "ASUS", chemistry: "Lithium-ion", voltage: 11.61, made: "2024-02-19", serial: "RIGDEMO2", id: "RIGDEMO2ASUS",
+    full: "66.8 Wh", design: "75.0 Wh", cycles: 212, name: "ASUS Battery C41N2302", maker: "ASUS", chemistry: "Lithium-ion", voltage: 15.48, made: "2024-02-19", serial: "RIGDEMO2", id: "RIGDEMO2ASUS",
     low: "10% (6.7 Wh)", critical: "5% (3.3 Wh)", relative: "Watt-hours", reportEstimate: "7 h 10 min", reportNew: "8 h 2 min", history: history(71.6, 66.8, 212),
   }),
   comet: () => demoUnit("battery", "battery0", "Battery", {

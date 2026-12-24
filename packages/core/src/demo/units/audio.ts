@@ -13,7 +13,7 @@ function end(flow: 0 | 1, n: string, name: string, used: string, have: Record<st
     [[no("Its driver doesn't say"), "jackKind"], [no("Only 3.5 mm jacks have one"), "jackColor"], ...without]);
   return { ...u, ...(flow === 0 && used === "Everything" ? { main: true } : {}), kind: flow ? "input" : "output" };
 }
-const realtekUsb = { adapter: "Realtek USB Audio", maker: "Realtek", ids: "USB 0DB0:422D", controller: "USB Composite Device", driverVersion: "6.4.0.2413", driverDate: "2024-11-19", driverMaker: "Realtek" };
+const realtekUsb = { adapter: "Realtek USB Audio", maker: "Realtek", ids: "USB 0BDA:4014", controller: "USB Composite Device", driverVersion: "6.3.9600.2355", driverDate: "2025-09-10", driverMaker: "Realtek" };
 const usbSound: Without = [no("USB sound devices don't say which chip is inside"), "codec"];
 const NO_CHIP: Without = [no("It has none this PC can see"), "codec"];
 

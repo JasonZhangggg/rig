@@ -43,12 +43,12 @@ describe("Sleep and wake", () => {
   it("leads with the nights it woke on its own, on seven small tracks, and names what woke it most", async () => {
     await openSleep();
     expect(await screen.findByRole("heading", { level: 2, name: /^Woke up \d+ times at night this week$/ }, { timeout: 4000 })).toBeTruthy();
-    expect(screen.getByText(/^Mostly Intel Ethernet Controller I225-V \(\d times?\)\. Nobody was using it/)).toBeTruthy();
+    expect(screen.getByText(/^Mostly Realtek Gaming 2.5GbE \(\d times?\)\. Nobody was using it/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Sleep and wake" }).getAttribute("aria-current")).toBe("page");
     const nights = within(screen.getByRole("list", { name: "Wakes in the last 7 nights" })).getAllByRole("listitem");
     expect(nights).toHaveLength(7);
     // Each night says in words what woke it and when, for a screen reader; on screen it's a dot on the track.
-    expect(nights.some((n) => /Intel Ethernet Controller I225-V at \d{1,2}:\d{2} AM/.test(n.getAttribute("aria-label")!))).toBe(true);
+    expect(nights.some((n) => /Realtek Gaming 2.5GbE at \d{1,2}:\d{2} AM/.test(n.getAttribute("aria-label")!))).toBe(true);
     expect(nights.some((n) => /Timer: PlayHub Nightly Update at 3:30 AM/.test(n.getAttribute("aria-label")!))).toBe(true);
     expect(nights.flatMap((n) => [...n.querySelectorAll(".sw-dot")]).length).toBeGreaterThan(6);
     // The keyboard wakes it each morning after 8 AM, off the tracks, so the legend leaves it out.
@@ -59,24 +59,24 @@ describe("Sleep and wake", () => {
     const client = await openSleep();
     // The one that woke it most at night comes first, with the page's filled button.
     const list = await causes(), first = list.getAllByRole("listitem")[0];
-    expect(first.querySelector("b")!.textContent).toMatch(/^Intel Ethernet Controller I225-V woke it \d times$/);
+    expect(first.querySelector("b")!.textContent).toMatch(/^Realtek Gaming 2.5GbE Family Controller woke it \d times$/);
     const stop = within(first).getByRole("button", { name: /^Stop it waking the PC: / });
     expect(stop.className).toContain("primary");
     expect(document.querySelectorAll("#main .btn.primary")).toHaveLength(1);
     fireEvent.click(stop);
-    const card = within(await screen.findByRole("region", { name: "Stop Intel(R) Ethernet Controller I225-V waking the PC" }, { timeout: 4000 }));
+    const card = within(await screen.findByRole("region", { name: "Stop Realtek Gaming 2.5GbE Family Controller waking the PC" }, { timeout: 4000 }));
     await waitFor(() => expect(card.getByText("Can wake the PC:")).toBeTruthy());
     expect(card.getAllByText("Yes").length).toBeGreaterThan(0);
     await apply(card);
-    await waitFor(async () => expect((await client.changes("demo-atlas"))[0].title).toBe("Stopped Intel(R) Ethernet Controller I225-V waking the PC"));
+    await waitFor(async () => expect((await client.changes("demo-atlas"))[0].title).toBe("Stopped Realtek Gaming 2.5GbE Family Controller waking the PC"));
     // The tab reads again, and the device no longer wakes the PC. Its row stays while its card is open, and once it ran
     // the card shows what happened, with its Undo.
-    const done = within(await within(first).findByRole("region", { name: "Stop Intel(R) Ethernet Controller I225-V waking the PC" }));
+    const done = within(await within(first).findByRole("region", { name: "Stop Realtek Gaming 2.5GbE Family Controller waking the PC" }));
     fireEvent.click(await done.findByRole("button", { name: /^Undo/ }, { timeout: 4000 }));
     await waitFor(async () => expect((await client.changes("demo-atlas"))[0].status).toBe("undone"), { timeout: 4000 });
     fireEvent.click(within(first).getByRole("button", { name: /^Close/ }));
     // Undone, so it's still on the list once the card is closed.
-    await waitFor(() => expect(rowOf(list, /^Intel Ethernet Controller I225-V/)).toBeTruthy());
+    await waitFor(() => expect(rowOf(list, /^Realtek Gaming 2.5GbE Family Controller/)).toBeTruthy());
   }, 20_000);
 
   it("names a mouse and keyboard as what they are, with Windows' name, what stopping one costs and its card in the sheet", async () => {
@@ -89,7 +89,7 @@ describe("Sleep and wake", () => {
 
   it("has Windows ignore the launcher that keeps it awake, and says so under the list", async () => {
     const client = await openSleep();
-    const list = await causes(), audio = rowOf(list, /^Realtek/), launcher = rowOf(list, /^PlayHubLauncher/);
+    const list = await causes(), audio = rowOf(list, /^Realtek High/), launcher = rowOf(list, /^PlayHubLauncher/);
     expect(audio.querySelector("b")!.textContent).toBe("Realtek High Definition Audio keeps it awake");
     expect(within(audio).getByText(/Something is playing sound\. Close the app that plays it/)).toBeTruthy();
     // Windows' own words for it say the same thing, so they're left out.

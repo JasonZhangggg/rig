@@ -90,6 +90,7 @@
 .ps-table tbody :is(th, td) { box-shadow: 0 -1px 0 var(--hair); }
 .ps-table :is(th, td):first-child { padding-left: 0; text-align: left; }
 .ps-table tbody th { color: var(--text-2); font-weight: 400; }
+.ps-table + .ps-rows { box-shadow: 0 -1px 0 var(--hair); }
 .ps-table .quiet { color: var(--text-3); font-weight: 400; }
 .ps-table .left { text-align: left; }
 .ps-table td.now { font-weight: 600; }
@@ -105,6 +106,15 @@
 .ps-meter { display: block; height: 6px; border-radius: 3px; background: var(--s-track); overflow: hidden; }
 .ps-meter i { display: block; height: 100%; border-radius: 3px; background: var(--data-quiet); transition: transform .8s var(--ease-out); }
 .ps-meter i.now { background: var(--hi); } .ps-meter i.look { background: var(--look); }
+
+/* A screen's colors: each space's name in full, and no second figure. The cable's bars are named by their rate. */
+.ps-link.ps-cover li { grid-template-columns: 72px minmax(0, 1fr) 44px; }
+.ps-cover b { text-align: right; }
+[data-device="screen"] .ps-link:not(.ps-cover) li { grid-template-columns: 48px minmax(0, 1fr) 44px 62px; }
+.dvp-next { margin: 0; }
+/* A battery's weeks: what a full charge held, oldest at the left. */
+.batt-weeks { margin-top: 10px; }
+.batt-weeks svg { display: block; width: 100%; height: 36px; color: var(--data); }
 
 /* ---------- What something needs: right is ticked and quiet, missing stands out ---------- */
 .ps-check { display: grid; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }

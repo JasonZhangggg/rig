@@ -11,6 +11,8 @@ import { isPlaceholderName } from "./partNames";
 import { useUpgrades } from "./upgrades/PCUpgrades";
 import { SafetyTab } from "./safety/SafetyTab";
 import { DevicesTab } from "./devices/DevicesTab";
+import { DevicePage } from "./devices/DevicePage";
+import { deviceAt } from "./devices/deviceKinds";
 import { SleepWakeTab } from "./sleep/SleepWakeTab";
 import { TestTab } from "./test/TestTab";
 import { AppsTab } from "./apps/AppsTab";
@@ -87,6 +89,9 @@ export function PCPage() {
   }, [picked]);
   // A picked part has a page of its own, built the same way for every part.
   if (picked) return <PartPage id={picked} ups={ups} />;
+  // So has a screen, a network adapter and a sound device, opened from Devices.
+  const device = view === "devices" ? deviceAt(ui.sub) : null;
+  if (device) return <DevicePage key={device.kind} {...device} />;
   return (
     <PickContext.Provider value={shared}>
     <LitPart />

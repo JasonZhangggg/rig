@@ -5,6 +5,12 @@ import { unitsOf, type PC, type SheetPart, type UnitFacts } from "@rig/core";
 import { PlainSheet, type SheetProps } from "../components/sheet";
 import { useAppSelector } from "../state";
 import { useKept } from "../nav";
+import { BatterySheet } from "./battery/BatterySheet";
+import { FansSheet } from "./fans/FansSheet";
+import { NetworkSheet } from "./network/NetworkSheet";
+import { PsuSheet } from "./psu/PsuSheet";
+import { ScreenSheet } from "./screen/ScreenSheet";
+import { SoundSheet } from "./sound/SoundSheet";
 
 export interface SheetPageDef {
   /** Its table in packages/core/src/sheet/fields. */
@@ -29,11 +35,18 @@ export const sheetPages: Record<string, SheetPageDef> = {
 
   ssd: { sheet: "ssd", Page: PlainSheet, what: "this drive" },
 
-  battery: { sheet: "battery", Page: PlainSheet, what: "this battery" },
+  battery: { sheet: "battery", Page: BatterySheet, what: "this battery" },
 
-  psu: { sheet: "psu", Page: PlainSheet, what: "this power supply" },
+  psu: { sheet: "psu", Page: PsuSheet, what: "this power supply" },
 
-  fans: { sheet: "fans", Page: PlainSheet, what: "these fans" },
+  fans: { sheet: "fans", Page: FansSheet, what: "this PC" },
+
+  // Opened from the Devices tab (devices/DevicePage.tsx), not from the parts list.
+  screen: { sheet: "display", Page: ScreenSheet, what: "this screen", turns: true },
+
+  network: { sheet: "network", Page: NetworkSheet, what: "this adapter", turns: true },
+
+  sound: { sheet: "audio", Page: SoundSheet, what: "this device", turns: true },
 };
 
 const has = (u: UnitFacts) => Object.keys(u.facts).length > 0;
