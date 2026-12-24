@@ -8,7 +8,9 @@ import { adviceLine, adviceProblems } from "./adviceCheck";
 import { NOW, board, changed, cpu, expo, input, kit, oldRaptor, owner, without, x3dExpoOff, type Row } from "./fixtures/advicePcs";
 
 const DAY = 864e5;
-const lines = (i: AdviceInput) => adviceFor(i).map(adviceLine);
+/** The lines this file is about. The graphics card's, the fans' and the rest are in adviceParts.test.ts. */
+const HERE = new Set(["ram", "cpu", "motherboard", "windows"]);
+const lines = (i: AdviceInput) => adviceFor(i).filter((a) => HERE.has(a.part)).map(adviceLine);
 const by = (i: AdviceInput, id: string): Advice | undefined => adviceFor(i).find((a) => a.id === id);
 const change = (i: AdviceInput, id: string) => { const a = by(i, id); if (!a || !isChange(a)) throw new Error(`${id} isn't a change: ${a?.state}`); return a; };
 const blueScreen = (ago: number): PCEvent => ({ t: NOW - ago, log: "System", source: "BugCheck", id: 1001, level: "error", kind: "crash", message: "The computer has rebooted from a bugcheck. The bugcheck was: 0x0000001a (0x0, 0x0)." });
