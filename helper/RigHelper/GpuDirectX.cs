@@ -216,7 +216,7 @@ static unsafe class GpuDirectX
         Row("WriteBufferImmediate", o[3], 2, v => v == 0 ? "No" : string.Join(", ", Lists.Where((_, i) => (v >> i & 1) != 0)));
         Row("64 KB aligned MSAA textures", o[4], 0, YesNo);
         Row("Resource sharing with DirectX 11", o[4], 1, v => $"Tier {v}");
-        Row("Volume tiled resources read-only", o[5], 0, YesNo);
+        Row("Tiled volume textures for reading only", o[5], 0, YesNo);
         Row("Unaligned block-compressed textures", o[8], 0, YesNo);
         Row("Any row pitch in buffer copies", o[13], 0, YesNo);
         Row("Any vertex element alignment", o[13], 1, YesNo);

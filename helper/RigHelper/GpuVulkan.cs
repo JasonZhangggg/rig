@@ -127,11 +127,11 @@ static unsafe class GpuVulkan
         var memory = (delegate* unmanaged<IntPtr, byte*, void>)Fn(instance, "vkGetPhysicalDeviceMemoryProperties");
         var queues = (delegate* unmanaged<IntPtr, uint*, byte*, void>)Fn(instance, "vkGetPhysicalDeviceQueueFamilyProperties");
         var own = (delegate* unmanaged<IntPtr, byte*, uint*, byte*, int>)Fn(instance, "vkEnumerateDeviceExtensionProperties");
-        foreach (var card in list.Take((int)count))
+        byte[] Props(IntPtr card) { var b = new byte[824]; fixed (byte* p = b) properties(card, p); return b; }
+        // Microsoft's Vulkan over DirectX lists the same cards again, so the makers' own go first and win.
+        foreach (var (card, props) in list.Take((int)count).Select(c => (c, Props(c))).OrderBy(x => Basics(x.Item2).Name.StartsWith("Microsoft Direct3D12", StringComparison.Ordinal)))
         {
             var s = new FactSheet("gpu", "", "");
-            var props = new byte[824];
-            fixed (byte* p = props) properties(card, p);
             var basics = Basics(props);
             // A processor pretending to be a graphics card (type 4), as a software Vulkan does.
             if ((basics.Type == 4) != warp) continue;

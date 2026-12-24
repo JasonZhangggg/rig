@@ -151,6 +151,8 @@ public static class GpuApis
     /// Puts an answer that came from outside in the sheet, in the shapes a sheet holds and no longer than it draws.
     static void Give(FactSheet sheet, string field, JsonNode? v)
     {
+        // The first real answer stays: a card can be listed twice, by its maker's driver and by Microsoft's go-between.
+        if (sheet.Has(field)) return;
         switch (v)
         {
             case JsonValue x when x.TryGetValue(out bool b): sheet.Put(field, b); break;
