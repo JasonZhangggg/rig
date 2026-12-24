@@ -19,11 +19,11 @@ export function BoardSheet(props: SheetProps) {
         <div className="s8 ps-stack">
           <Lanes />
           <div className="dv-pairs">
-            <Stack><HeatAndVolts /></Stack>
             <Stack>
-              <SheetCard title="Built in" of={["onboard"]} />
+              <HeatAndVolts />
               <SheetCard title="Memory slots" of={MEMORY} words={{ "motherboard.memSlots": { name: "Slots" } }} />
             </Stack>
+            <Stack><SheetCard title="Built in" of={["onboard"]} /></Stack>
           </div>
         </div>
         <div className="s4 ps-stack">
