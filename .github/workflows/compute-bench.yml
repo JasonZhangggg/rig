@@ -2,27 +2,17 @@ name: Compute bench
 on: { push: { branches: [claude/compute-bench] } }
 permissions: { contents: read }
 jobs:
-  crowd:
+  flake:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { ref: [claude/screens-suite-turns], round: [3] } }
-    name: crowd ${{ matrix.ref }} ${{ matrix.round }}
+    strategy: { fail-fast: false, matrix: { ref: [main, claude/demo-history-once], load: [3, 6] } }
     steps:
       - uses: actions/checkout@v4
-        with: { path: bench }
-      - uses: actions/checkout@v4
-        with: { path: a, ref: "${{ matrix.ref }}" }
-      - uses: pnpm/action-setup@v4
-        with: { package_json_file: a/package.json }
-      - run: cd a && pnpm install --frozen-lockfile > /dev/null
-      - name: Three suites at once, 30 seconds apart, as agents run them
+        with: { ref: "${{ matrix.ref }}" }
+      - uses: ./.github/actions/node
+      - working-directory: packages/ui
         run: |
-          set +e; cd a/packages/ui; unset CI; t0=$SECONDS
-          (while sleep 10; do echo "$((SECONDS-t0)) $(cut -d' ' -f1 /proc/loadavg) $(free -m | awk 'NR==2{print $3}')"; done > /tmp/load.txt) & L=$!
-          p=(); for i in 1 2 3; do (s=$SECONDS; pnpm exec vitest run --shard=$i/3 > /tmp/s$i.txt 2>&1; echo "BENCH|crowd ${{ matrix.ref }} suite $i|exit=$?|wall=$((SECONDS-s))s") & p+=($!); sleep 30; done
-          wait "${p[@]}"; kill $L
-          echo "BENCH|crowd ${{ matrix.ref }}|all done in $((SECONDS-t0))s|peak load $(sort -k2 -n /tmp/load.txt | tail -1 | cut -d' ' -f2)|peak memory $(sort -k3 -n /tmp/load.txt | tail -1 | cut -d' ' -f3) MB"
-          grep -hE "Test Files|Tests  |FAIL|timed out|Timed out" /tmp/s?.txt | sort | uniq -c | sort -rn | head -40
-          (cd ../.. && pnpm --filter @rig/ui typecheck > /tmp/t.txt 2>&1; echo "BENCH|typecheck exit=$?"; tail -3 /tmp/t.txt)
-          pnpm exec vitest run > /tmp/full.txt 2>&1 & sleep 8; s=$SECONDS; pnpm exec vitest run test/dateText.test.ts > /tmp/one.txt 2>&1; echo "BENCH|named file while a suite runs|exit=$?|wall=$((SECONDS-s))s"
-          timeout 6 pnpm exec vitest run --shard=1/3 | head -8 | sed 's/^/BENCH|waits: /'; kill -9 $(pgrep -f vitest); sleep 1
-          s=$SECONDS; timeout 20 pnpm exec vitest run --shard=1/70 > /tmp/after.txt 2>&1; echo "BENCH|after a killed suite|exit=$?|wall=$((SECONDS-s))s|waited=$(grep -c 'Another run' /tmp/after.txt)"
+          one() { pnpm exec vitest run test/steady-layout.test.tsx > /tmp/r$1.txt 2>&1 && echo pass || { echo fail; grep -aE "^ FAIL|AssertionError|timed out" /tmp/r$1.txt | sort -u; }; }
+          export -f one; end=$((SECONDS+330))
+          for w in $(seq ${{ matrix.load }}); do (i=0; while [ $SECONDS -lt $end ]; do i=$((i+1)); one $w-$i; done) > /tmp/w$w.txt & done; wait
+          echo "BENCH|${{ matrix.ref }} load ${{ matrix.load }}|pass=$(cat /tmp/w*.txt | grep -c ^pass)|fail=$(cat /tmp/w*.txt | grep -c ^fail)"
+          cat /tmp/w*.txt | grep -v "^pass\|^fail" | sort | uniq -c | sed 's/^/BENCH|/'
