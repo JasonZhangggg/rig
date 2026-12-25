@@ -2,71 +2,71 @@
   "part": "motherboard",
   "groups": [
     { "id": "board", "title": "Motherboard", "fields": [
-      { "id": "motherboard.maker", "label": "Manufacturer", "from": ["pc"] },
-      { "id": "motherboard.model", "label": "Model", "from": ["pc"] },
-      { "id": "motherboard.version", "label": "Revision", "from": ["pc"], "what": "Makers sometimes change a board without changing its name. BIOS files are often for one revision only." },
-      { "id": "motherboard.chipset", "label": "Chipset", "from": ["list", "pc"], "what": "The chip that runs the slots, ports and drives the processor doesn't. It decides what the board can do." },
-      { "id": "motherboard.hostBridge", "label": "Processor side", "from": ["list", "pc"], "what": "What used to be the northbridge: the part inside the processor that links memory and the fastest slots." },
-      { "id": "motherboard.superIo", "label": "Super I/O (LPCIO)", "from": ["pc"], "what": "The chip that reads the board's temperatures and voltages and drives its fans." },
-      { "id": "motherboard.socket", "label": "Processor socket", "from": ["pc"] },
-      { "id": "motherboard.pcie", "label": "PCI Express", "from": ["pc"], "what": "The newest version any port on this board runs at most." },
-      { "id": "motherboard.usb", "label": "USB", "from": ["pc"], "what": "The newest USB its controllers follow. Single ports can be slower." }
+      { "id": "motherboard.maker", "label": "Manufacturer", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.model", "label": "Model", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.version", "label": "Revision", "from": ["pc"], "is": "own", "what": "Makers sometimes change a board without changing its name. BIOS files are often for one revision only." },
+      { "id": "motherboard.chipset", "label": "Chipset", "from": ["sum", "pc"], "is": "own", "what": "The chip that runs the slots, ports and drives the processor doesn't. It decides what the board can do." },
+      { "id": "motherboard.hostBridge", "label": "Processor side", "from": ["sum", "pc"], "is": "own", "what": "What used to be the northbridge: the part inside the processor that links memory and the fastest slots." },
+      { "id": "motherboard.superIo", "label": "Super I/O (LPCIO)", "from": ["pc"], "is": "own", "what": "The chip that reads the board's temperatures and voltages and drives its fans." },
+      { "id": "motherboard.socket", "label": "Processor socket", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.pcie", "label": "PCI Express", "from": ["pc"], "is": "limit", "what": "The newest version any port on this board runs at most." },
+      { "id": "motherboard.usb", "label": "USB", "from": ["pc"], "is": "limit", "what": "The newest USB its controllers follow. Single ports can be slower." }
     ] },
     { "id": "bios", "title": "BIOS", "fields": [
-      { "id": "motherboard.biosVersion", "label": "Version", "from": ["pc"] },
-      { "id": "motherboard.biosDate", "label": "Date", "as": "date", "from": ["pc"] },
-      { "id": "motherboard.biosMaker", "label": "Brand", "from": ["pc"], "what": "The company whose BIOS the board maker built on." },
-      { "id": "motherboard.biosSize", "label": "Size", "as": "mb", "from": ["pc"], "what": "The size of the chip that holds the BIOS." },
-      { "id": "motherboard.bootMode", "label": "Windows starts in", "from": ["pc"], "what": "UEFI is the way since about 2012. Legacy (CSM) can't use Secure Boot or Resizable BAR." },
-      { "id": "motherboard.secureBoot", "label": "Secure Boot", "from": ["pc"], "what": "Starts only system files signed by someone the board trusts. Windows 11 and a few games ask for it." },
-      { "id": "motherboard.tpm", "label": "TPM", "from": ["pc"], "what": "A small safe for keys, in the processor or on a chip. Windows 11 needs version 2.0." },
-      { "id": "motherboard.tpmMaker", "label": "TPM made by", "from": ["pc"], "what": "Intel or AMD means it's built into the processor. Another name is a chip on the board." },
-      { "id": "motherboard.microcode", "label": "CPU microcode", "from": ["pc"], "what": "The processor's own firmware, which BIOS updates bring." },
-      { "id": "motherboard.agesa", "label": "AGESA", "from": ["pc"], "what": "AMD's start-up code inside the BIOS. New versions bring support for new processors and faster memory." },
-      { "id": "motherboard.me", "label": "Intel ME firmware", "from": ["pc"], "what": "Firmware of a small controller in Intel's chipsets. Board makers list updates for it beside the BIOS." }
+      { "id": "motherboard.biosVersion", "label": "Version", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.biosDate", "label": "Date", "as": "date", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.biosMaker", "label": "Brand", "from": ["pc"], "is": "own", "what": "The company whose BIOS the board maker built on." },
+      { "id": "motherboard.biosSize", "label": "Size", "as": "mb", "from": ["pc"], "is": "own", "what": "The size of the chip that holds the BIOS." },
+      { "id": "motherboard.bootMode", "label": "Windows starts in", "from": ["pc"], "is": "now", "what": "UEFI is the way since about 2012. Legacy (CSM) can't use Secure Boot or Resizable BAR." },
+      { "id": "motherboard.secureBoot", "label": "Secure Boot", "from": ["pc"], "is": "now", "what": "Starts only system files signed by someone the board trusts. Windows 11 and a few games ask for it." },
+      { "id": "motherboard.tpm", "label": "TPM", "from": ["pc"], "is": "own", "what": "A small safe for keys, in the processor or on a chip. Windows 11 needs version 2.0." },
+      { "id": "motherboard.tpmMaker", "label": "TPM made by", "from": ["pc"], "is": "own", "what": "Intel or AMD means it's built into the processor. Another name is a chip on the board." },
+      { "id": "motherboard.microcode", "label": "CPU microcode", "from": ["pc"], "is": "own", "what": "The processor's own firmware, which BIOS updates bring." },
+      { "id": "motherboard.agesa", "label": "AGESA", "from": ["pc"], "is": "own", "what": "AMD's start-up code inside the BIOS. New versions bring support for new processors and faster memory." },
+      { "id": "motherboard.me", "label": "Intel ME firmware", "from": ["pc"], "is": "own", "what": "Firmware of a small controller in Intel's chipsets. Board makers list updates for it beside the BIOS." }
     ] },
     { "id": "slots", "title": "Slots", "fields": [
-      { "id": "motherboard.gpuLink", "label": "Graphics link now", "from": ["pc"], "what": "How the graphics card is connected this moment. It drops to a slower speed at the desktop to save power; the lanes should stay." },
-      { "id": "motherboard.gpuLinkMax", "label": "Graphics link at most", "from": ["pc"], "what": "The most the card and its slot can both do." },
-      { "id": "motherboard.slots", "label": "Slots", "as": "table", "from": ["pc"], "what": "The slots the board tells Windows about, and what's in each. Some boards leave one out or call it by another name." },
-      { "id": "motherboard.direct", "label": "Also on its own lanes", "as": "table", "from": ["pc"], "what": "Drives, network chips and others that the board doesn't list a slot for, and whose lanes they run on." },
-      { "id": "motherboard.chipsetLink", "label": "Chipset link", "from": ["pc"], "what": "Everything on the chipset shares this one link to the processor." },
-      { "id": "motherboard.memSlots", "label": "Memory slots", "from": ["pc"] },
-      { "id": "motherboard.memMax", "label": "Most memory", "as": "gb", "from": ["pc"], "what": "The most the board says it takes. A BIOS update can raise it, so the maker's page can say more." },
-      { "id": "motherboard.memEcc", "label": "Memory error correction", "from": ["pc"], "what": "ECC memory fixes small errors by itself. Home PCs rarely have it." }
+      { "id": "motherboard.gpuLink", "label": "Graphics link now", "from": ["pc"], "is": "now", "what": "How the graphics card is connected this moment. It drops to a slower speed at the desktop to save power; the lanes should stay." },
+      { "id": "motherboard.gpuLinkMax", "label": "Graphics link at most", "from": ["pc"], "is": "limit", "what": "The most the card and its slot can both do." },
+      { "id": "motherboard.slots", "label": "Slots", "as": "table", "from": ["pc"], "is": "now", "what": "The slots the board tells Windows about, and what's in each. Some boards leave one out or call it by another name." },
+      { "id": "motherboard.direct", "label": "Also on its own lanes", "as": "table", "from": ["pc"], "is": "now", "what": "Drives, network chips and others that the board doesn't list a slot for, and whose lanes they run on." },
+      { "id": "motherboard.chipsetLink", "label": "Chipset link", "from": ["pc"], "is": "now", "what": "Everything on the chipset shares this one link to the processor." },
+      { "id": "motherboard.memSlots", "label": "Memory slots", "from": ["pc"], "is": "now" },
+      { "id": "motherboard.memMax", "label": "Most memory", "as": "gb", "from": ["pc"], "is": "limit", "what": "The most the board says it takes. A BIOS update can raise it, so the maker's page can say more." },
+      { "id": "motherboard.memEcc", "label": "Memory error correction", "from": ["pc"], "is": "own", "what": "ECC memory fixes small errors by itself. Home PCs rarely have it." }
     ] },
     { "id": "onboard", "title": "Built in", "fields": [
-      { "id": "motherboard.audio", "label": "Sound chip", "as": "list", "from": ["pc"], "what": "The codec behind the board's own sound jacks." },
-      { "id": "motherboard.lan", "label": "Network", "as": "list", "from": ["pc"] },
-      { "id": "motherboard.wifi", "label": "Wi-Fi", "as": "list", "from": ["pc"] },
-      { "id": "motherboard.storage", "label": "Drive controllers", "as": "list", "from": ["pc"] },
-      { "id": "motherboard.usbControllers", "label": "USB controllers", "as": "list", "from": ["pc"], "what": "Each one shares its speed between its ports. For a VR headset or capture card, a port on a quiet one helps." },
-      { "id": "motherboard.ec", "label": "Embedded controller", "from": ["pc"], "what": "A second small chip some boards and every laptop use for fans, keys and charging." },
-      { "id": "motherboard.serialPorts", "label": "Serial and parallel ports", "as": "list", "from": ["pc"] }
+      { "id": "motherboard.audio", "label": "Sound chip", "as": "list", "from": ["pc"], "is": "own", "what": "The codec behind the board's own sound jacks." },
+      { "id": "motherboard.lan", "label": "Network", "as": "list", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.wifi", "label": "Wi-Fi", "as": "list", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.storage", "label": "Drive controllers", "as": "list", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.usbControllers", "label": "USB controllers", "as": "list", "from": ["pc"], "is": "own", "what": "Each one shares its speed between its ports. For a VR headset or capture card, a port on a quiet one helps." },
+      { "id": "motherboard.ec", "label": "Embedded controller", "from": ["pc"], "is": "own", "what": "A second small chip some boards and every laptop use for fans, keys and charging." },
+      { "id": "motherboard.serialPorts", "label": "Serial and parallel ports", "as": "list", "from": ["pc"], "is": "own" }
     ] },
     { "id": "usb", "title": "USB ports", "deep": true, "fields": [
-      { "id": "motherboard.usbPorts", "label": "Ports", "as": "table", "from": ["pc"], "what": "Every USB port Windows knows of, what's plugged in, and whether it runs as fast as it could." },
-      { "id": "motherboard.usbSerials", "label": "USB serial numbers", "as": "list", "from": ["pc"], "here": "serial" }
+      { "id": "motherboard.usbPorts", "label": "Ports", "as": "table", "from": ["pc"], "is": "now", "what": "Every USB port Windows knows of, what's plugged in, and whether it runs as fast as it could." },
+      { "id": "motherboard.usbSerials", "label": "USB serial numbers", "as": "list", "from": ["pc"], "is": "own", "here": "serial" }
     ] },
     { "id": "system", "title": "How the board describes the PC", "deep": true, "fields": [
-      { "id": "motherboard.system", "label": "System", "from": ["pc"], "what": "The PC's own maker and model. On a PC built from parts it's often the board's." },
-      { "id": "motherboard.sku", "label": "SKU", "from": ["pc"] },
-      { "id": "motherboard.family", "label": "Family", "from": ["pc"] },
-      { "id": "motherboard.case", "label": "Case type", "from": ["pc"], "what": "What the maker wrote in, which on a home-built PC is a guess." },
-      { "id": "motherboard.smbios", "label": "SMBIOS version", "from": ["pc"], "what": "The format of this list." },
-      { "id": "motherboard.biosSegment", "label": "BIOS start segment", "from": ["pc"] },
-      { "id": "motherboard.uefi", "label": "UEFI capable", "as": "yesno", "from": ["pc"] },
-      { "id": "motherboard.onboard", "label": "On-board devices", "as": "table", "from": ["pc"] },
-      { "id": "motherboard.connectors", "label": "Port connectors", "as": "table", "from": ["pc"], "what": "Written by the board's maker, and often wrong or out of date. The Ports page goes by the board's own manual." },
-      { "id": "motherboard.serial", "label": "Board serial number", "from": ["pc"], "here": "serial" },
-      { "id": "motherboard.systemSerial", "label": "System serial number", "from": ["pc"], "here": "serial" },
-      { "id": "motherboard.uuid", "label": "UUID", "from": ["pc"], "here": "serial" }
+      { "id": "motherboard.system", "label": "System", "from": ["pc"], "is": "own", "what": "The PC's own maker and model. On a PC built from parts it's often the board's." },
+      { "id": "motherboard.sku", "label": "SKU", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.family", "label": "Family", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.case", "label": "Case type", "from": ["pc"], "is": "own", "what": "What the maker wrote in, which on a home-built PC is a guess." },
+      { "id": "motherboard.smbios", "label": "SMBIOS version", "from": ["pc"], "is": "own", "what": "The format of this list." },
+      { "id": "motherboard.biosSegment", "label": "BIOS start segment", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.uefi", "label": "UEFI capable", "as": "yesno", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.onboard", "label": "On-board devices", "as": "table", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.connectors", "label": "Port connectors", "as": "table", "from": ["pc"], "is": "own", "what": "Written by the board's maker, and often wrong or out of date. The Ports page goes by the board's own manual." },
+      { "id": "motherboard.serial", "label": "Board serial number", "from": ["pc"], "is": "own", "here": "serial" },
+      { "id": "motherboard.systemSerial", "label": "System serial number", "from": ["pc"], "is": "own", "here": "serial" },
+      { "id": "motherboard.uuid", "label": "UUID", "from": ["pc"], "is": "own", "here": "serial" }
     ] },
     { "id": "pci", "title": "Every device on the board", "deep": true, "fields": [
-      { "id": "motherboard.chipsetId", "label": "Chipset PCI id", "from": ["pc"], "what": "How Rig tells the chipset." },
-      { "id": "motherboard.hostBridgeId", "label": "Processor side PCI id", "from": ["pc"] },
-      { "id": "motherboard.pci", "label": "PCI devices", "as": "table", "from": ["pc"], "here": "long", "what": "Everything on PCI Express, with its link and driver. A link narrower or slower than it can be is worth a look, once the device is busy." },
-      { "id": "motherboard.acpi", "label": "ACPI devices", "as": "list", "from": ["pc"], "here": "long", "what": "Parts the board describes to Windows itself, like its timers, buttons and fans." }
+      { "id": "motherboard.chipsetId", "label": "Chipset PCI id", "from": ["pc"], "is": "own", "what": "How Rig tells the chipset." },
+      { "id": "motherboard.hostBridgeId", "label": "Processor side PCI id", "from": ["pc"], "is": "own" },
+      { "id": "motherboard.pci", "label": "PCI devices", "as": "table", "from": ["pc"], "is": "own", "here": "long", "what": "Everything on PCI Express, with its link and driver. A link narrower or slower than it can be is worth a look, once the device is busy." },
+      { "id": "motherboard.acpi", "label": "ACPI devices", "as": "list", "from": ["pc"], "is": "own", "here": "long", "what": "Parts the board describes to Windows itself, like its timers, buttons and fans." }
     ] }
   ]
 }

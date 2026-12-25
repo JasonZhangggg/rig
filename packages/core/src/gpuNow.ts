@@ -1,7 +1,8 @@
 // A graphics card right now, as its page draws it: the few readings its drawing carries, and what keeps it from going
 // faster. NVIDIA's driver says what that is (PerfCap). For AMD's and Intel's it's worked out, and only where the watts or
 // the heat stand at their own limit.
-import { factOf } from "./sheet/sheet";
+import type { FigureId } from "./sheet/factIds";
+import { limitOf } from "./sheet/sheet";
 import type { SensorRow } from "./sheet/readings";
 import type { UnitFacts } from "./sheet/model";
 
@@ -60,12 +61,12 @@ const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 export function gpuNow(unit: UnitFacts | undefined, rows: readonly SensorRow[], o: { asleep?: boolean; limit?: number } = {}): GpuNow {
   const all = (id: string) => rows.filter((r) => (r.id === id || r.id.startsWith(`${id}:`)) && r.reading?.value != null);
   const one = (id: string) => all(id)[0]?.reading?.value ?? undefined;
-  const fact = (id: string) => { const v = factOf(unit, id); return typeof v === "number" ? v : undefined; };
+  const limitAt = (id: FigureId) => limitOf(unit, id);
   if (o.asleep) return { fans: [], plugs: [], says: "Asleep" };
 
   const core = one("gpu.temp.core"), spot = one("gpu.temp.hotspot"), temp = core ?? spot;
   const load = one("gpu.load.core") ?? all("gpu.load.engines").find((r) => /^D3D 3D$/i.test(r.reading!.name))?.reading?.value ?? undefined;
-  const watts = one("gpu.power.board") ?? one("gpu.power.whole"), limit = fact("gpu.limit.power") ?? fact("gpu.limit.powerDefault");
+  const watts = one("gpu.power.board") ?? one("gpu.power.whole"), limit = limitAt("gpu.limit.power") ?? limitAt("gpu.limit.powerDefault");
   const used = one("gpu.memory.used"), link = /x\d+ \d\.\d/.exec(rows.find((r) => r.id === "gpu.link")?.reading?.text ?? "")?.[0];
   const now: GpuNow = {
     temp, ...(core === undefined && spot !== undefined ? { spot: true } : {}), load, mhz: one("gpu.clock.core"), watts, limit,
@@ -76,7 +77,7 @@ export function gpuNow(unit: UnitFacts | undefined, rows: readonly SensorRow[], 
   if (load === undefined) return now;
 
   const reason = rows.find((r) => r.id === "gpu.perfcap")?.reading?.text;
-  const heat = fact("gpu.limit.temp") ?? o.limit;
+  const heat = limitAt("gpu.limit.temp") ?? o.limit;
   const said = reason === undefined ? undefined : REASONS.find(([re]) => re.test(reason));
   const near = (): (typeof REASONS)[number] | undefined =>
     temp !== undefined && heat !== undefined && temp >= heat - NEAR_HEAT ? REASONS[2] : watts !== undefined && limit !== undefined && watts >= limit * NEAR_WATTS ? REASONS[3] : undefined;

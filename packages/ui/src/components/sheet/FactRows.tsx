@@ -38,22 +38,26 @@ export function FactRow({ row: r, name = r.label, note, noteId, look, children }
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
   const text = inUnit(r.text ?? ""), hidden = !!r.serial && !shown, inSheet = opens(r);
+  // A fact of the design (its code name, its die) can't pass for a reading, so its hover card says it's looked up. Any other says so beside its value.
+  const source = r.said && r.is !== "model" ? r.said : undefined, what = r.said && r.is === "model" ? [r.what, "Looked up for this model."].filter(Boolean).join(" ") : r.what;
+  const whole = source ? `${text}, ${source}` : text;
   const copy = async () => {
     let ok = false;
-    try { await navigator.clipboard.writeText(`${r.label}: ${text}`); ok = true; } catch { /* no clipboard here */ }
+    try { await navigator.clipboard.writeText(`${r.label}: ${whole}`); ok = true; } catch { /* no clipboard here */ }
     setSaid(ok ? "Copied" : "Couldn't copy it");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setSaid(null), SAID_MS);
   };
   const press = () => (hidden ? setShown(true) : inSheet ? open(r.id) : void copy());
-  const does = hidden ? `Show ${name}` : inSheet ? `${name}: ${valuesIn([r])} values. Open` : `Copy ${name}: ${text}`;
+  const does = hidden ? `Show ${name}` : inSheet ? `${name}: ${valuesIn([r])} values. Open` : `Copy ${name}: ${whole}`;
   return (
     <div className={`ps-row${text.length > LONG && !inSheet && !hidden ? " is-long" : ""}${look ? " is-look" : ""}`} data-fact={noteId ? `${r.id} ${noteId}` : r.id} data-said={said ? "" : undefined}
-      data-tip-title={r.what ? name : undefined} data-tip={r.what}>
+      data-tip-title={what ? name : undefined} data-tip={what}>
       <dt>{name}</dt>
       <dd>
         {hidden ? <span className="ps-show">Show</span> : inSheet ? <span className="ps-open">{Array.isArray(r.value) ? `${r.value.length} of them` : text}<Chevron /></span> : children ?? text}
         {note != null && !hidden && <> <small>{typeof note === "string" ? inUnit(note) : note}</small></>}
+        {source && !hidden && !inSheet && <> <small>{source}</small></>}
         {said && <span className="ps-said" role="status">{said}</span>}
       </dd>
       <button type="button" className="ps-press" aria-label={does} aria-haspopup={inSheet ? "dialog" : undefined} onClick={press} />

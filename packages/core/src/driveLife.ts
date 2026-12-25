@@ -3,7 +3,8 @@
 // only why.
 
 import type { HistoryPoint } from "./model";
-import { factOf } from "./sheet/sheet";
+import type { ReadingId } from "./sheet/factIds";
+import { factOf, limitOf } from "./sheet/sheet";
 import { driveMedia } from "./sheet/derive/ssd";
 import type { UnitFacts } from "./sheet/model";
 
@@ -22,7 +23,7 @@ export interface DrivePace { days: number; gbADay: number; hoursADay: number }
 export type WrittenDay = [t: number, bytes: number, hours: number];
 export type WrittenLog = Record<string, WrittenDay[]>;
 
-const num = (u: UnitFacts, id: string) => { const v = factOf(u, id); return typeof v === "number" ? v : undefined; };
+const num = (u: UnitFacts, id: ReadingId) => { const v = factOf(u, id); return typeof v === "number" ? v : undefined; };
 /** By serial number, as Windows' disk numbers change. The log never leaves the PC. */
 const keyOf = (u: UnitFacts) => (typeof u.facts["ssd.serial"] === "string" ? u.facts["ssd.serial"] : `${u.id} ${u.name}`);
 
@@ -79,7 +80,7 @@ export interface NoDriveLife { kind: "disk" | "none" | "new" | "fresh" | "pace";
 
 export function driveLife(u: UnitFacts, pace?: DrivePace, onADay?: number): DriveLife | NoDriveLife {
   if (driveMedia(u) === "hdd") return { kind: "disk" };
-  const left = num(u, "ssd.life"), written = num(u, "ssd.written"), rated = num(u, "ssd.tbw"), hours = num(u, "ssd.hours");
+  const left = num(u, "ssd.life"), written = num(u, "ssd.written"), rated = limitOf(u, "ssd.tbw"), hours = num(u, "ssd.hours");
   const wroteTb = written === undefined ? undefined : written / TB, ratedTb = rated === undefined ? undefined : rated / TB;
   const used = left !== undefined ? 100 - left : wroteTb !== undefined && ratedTb ? Math.min(100, (wroteTb / ratedTb) * 100) : undefined;
   if (used === undefined) return { kind: "none" };

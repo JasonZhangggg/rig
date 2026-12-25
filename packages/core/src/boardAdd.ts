@@ -9,7 +9,7 @@ import { sharesOf } from "./slotSpec";
 import { memorySeats, movesText, usbUse } from "./sheet/boardLanes";
 import { linkRate, linkText, type Lane, type LaneGroup } from "./sheet/lanes";
 import type { UnitFacts } from "./sheet/model";
-import { factOf, unitsOf } from "./sheet/sheet";
+import { limitOf, unitsOf } from "./sheet/sheet";
 
 export type AddKind = "m2" | "sata" | "memory" | "graphics" | "card" | "usb";
 export interface AddPlace {
@@ -37,7 +37,7 @@ export function whatFits({ board, usage, lanes, units, manual, laptop }: AddInpu
   const known = !laptop && board.source !== "generic" && board.source !== "estimated";
   const all = (lanes ?? []).flatMap((g) => g.lanes), out: AddPlace[] = [];
   const item = (name: string) => (known ? board.items.find((i) => i.name === name) : undefined), ids = (ls: readonly Lane[]) => ls.flatMap((l) => item(l.slot)?.id ?? []);
-  const mb = unitsOf(units, "motherboard")[0], most = factOf(mb, "motherboard.memMax");
+  const mb = unitsOf(units, "motherboard")[0], most = limitOf(mb, "motherboard.memMax");
 
   // M.2: the slots the board lists, or the ones its record has.
   const m2 = all.filter((l) => isM2(l) && (l.slot !== "M.2" || !l.used)), open = m2.filter((l) => !l.used).sort((a, b) => (linkRate(b.slotLink) ?? 0) - (linkRate(a.slotLink) ?? 0));
@@ -57,7 +57,7 @@ export function whatFits({ board, usage, lanes, units, manual, laptop }: AddInpu
   if (seats && seats !== "built in") {
     const left = seats.total - seats.used, plan = known ? planUpgrade(board, [...usage], "memory") : null, names = plan?.items.map((id) => board.items.find((i) => i.id === id)!.name) ?? [];
     out.push({ kind: "memory", label: "Memory", short: free(left), items: left ? plan?.items ?? [] : [], title: !left ? "Every memory slot is full" : names.length ? names.join(" and ") : `${left} ${left === 1 ? "slot" : "slots"} free`,
-      lines: [...(typeof most === "number" ? [`Takes up to ${most} GB in all`] : []), ...(!left ? ["Swap the sticks for bigger ones"] : seats.used === 1 ? ["A second stick doubles the channels"] : seats.used + names.length >= 4 ? ["Four sticks may run slower"] : [])] });
+      lines: [...(most ? [`Takes up to ${most} GB in all`] : []), ...(!left ? ["Swap the sticks for bigger ones"] : seats.used === 1 ? ["A second stick doubles the channels"] : seats.used + names.length >= 4 ? ["Four sticks may run slower"] : [])] });
   }
 
   if (!laptop) {

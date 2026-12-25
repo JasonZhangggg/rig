@@ -2,37 +2,37 @@
   "part": "audio",
   "groups": [
     { "id": "device", "title": "Device", "fields": [
-      { "id": "audio.name", "label": "Name", "from": ["pc"] },
-      { "id": "audio.kind", "label": "Kind", "from": ["pc"] },
-      { "id": "audio.adapter", "label": "Sound chip or device", "from": ["pc"] },
-      { "id": "audio.codec", "label": "Codec chip", "from": ["pc"], "what": "The chip that turns numbers into sound." },
-      { "id": "audio.maker", "label": "Maker", "from": ["pc"] },
-      { "id": "audio.ids", "label": "Hardware ID", "from": ["pc"] },
-      { "id": "audio.controller", "label": "Controller", "from": ["pc"], "what": "What the chip hangs off." },
-      { "id": "audio.used", "label": "Windows uses it for", "from": ["pc"] }
+      { "id": "audio.name", "label": "Name", "from": ["pc"], "is": "own" },
+      { "id": "audio.kind", "label": "Kind", "from": ["pc"], "is": "own" },
+      { "id": "audio.adapter", "label": "Sound chip or device", "from": ["pc"], "is": "own" },
+      { "id": "audio.codec", "label": "Codec chip", "from": ["pc"], "is": "own", "what": "The chip that turns numbers into sound." },
+      { "id": "audio.maker", "label": "Maker", "from": ["pc"], "is": "own" },
+      { "id": "audio.ids", "label": "Hardware ID", "from": ["pc"], "is": "own" },
+      { "id": "audio.controller", "label": "Controller", "from": ["pc"], "is": "own", "what": "What the chip hangs off." },
+      { "id": "audio.used", "label": "Windows uses it for", "from": ["pc"], "is": "now" }
     ] },
     { "id": "format", "title": "Sound now", "fields": [
-      { "id": "audio.rate", "label": "Sample rate", "from": ["pc"], "what": "Samples a second. 48 kHz is what games and films are made in." },
-      { "id": "audio.bits", "label": "Bit depth", "from": ["pc"] },
-      { "id": "audio.channels", "label": "Speakers", "from": ["pc"] },
-      { "id": "audio.mix", "label": "Windows mixes in", "from": ["pc"], "what": "What every app's sound is turned into before it's sent." },
-      { "id": "audio.exclusive", "label": "Apps can take it over", "from": ["pc"], "what": "An app can send its sound untouched, with nothing else mixed in (exclusive mode)." },
-      { "id": "audio.latency", "label": "Shortest buffer", "from": ["pc"], "what": "The least delay the driver offers. Music makers want it low." },
-      { "id": "audio.effects", "label": "Windows' and the maker's effects", "from": ["pc"] }
+      { "id": "audio.rate", "label": "Sample rate", "from": ["pc"], "is": "now", "what": "Samples a second. 48 kHz is what games and films are made in." },
+      { "id": "audio.bits", "label": "Bit depth", "from": ["pc"], "is": "now" },
+      { "id": "audio.channels", "label": "Speakers", "from": ["pc"], "is": "now" },
+      { "id": "audio.mix", "label": "Windows mixes in", "from": ["pc"], "is": "now", "what": "What every app's sound is turned into before it's sent." },
+      { "id": "audio.exclusive", "label": "Apps can take it over", "from": ["pc"], "is": "now", "what": "An app can send its sound untouched, with nothing else mixed in (exclusive mode)." },
+      { "id": "audio.latency", "label": "Shortest buffer", "from": ["pc"], "is": "limit", "what": "The least delay the driver offers. Music makers want it low." },
+      { "id": "audio.effects", "label": "Windows' and the maker's effects", "from": ["pc"], "is": "now" }
     ] },
     { "id": "jack", "title": "Jack", "fields": [
-      { "id": "audio.jack", "label": "Where", "from": ["pc"] },
-      { "id": "audio.jackKind", "label": "Plug", "from": ["pc"] },
-      { "id": "audio.jackColor", "label": "Color", "from": ["pc"] },
-      { "id": "audio.plugged", "label": "Something is plugged in", "as": "yesno", "from": ["pc"] }
+      { "id": "audio.jack", "label": "Where", "from": ["pc"], "is": "own" },
+      { "id": "audio.jackKind", "label": "Plug", "from": ["pc"], "is": "own" },
+      { "id": "audio.jackColor", "label": "Color", "from": ["pc"], "is": "own" },
+      { "id": "audio.plugged", "label": "Something is plugged in", "as": "yesno", "from": ["pc"], "is": "now" }
     ] },
     { "id": "driver", "title": "Driver", "fields": [
-      { "id": "audio.driverVersion", "label": "Version", "from": ["pc"] },
-      { "id": "audio.driverDate", "label": "Date", "as": "date", "from": ["pc"] },
-      { "id": "audio.driverMaker", "label": "From", "from": ["pc"] }
+      { "id": "audio.driverVersion", "label": "Version", "from": ["pc"], "is": "own" },
+      { "id": "audio.driverDate", "label": "Date", "as": "date", "from": ["pc"], "is": "own" },
+      { "id": "audio.driverMaker", "label": "From", "from": ["pc"], "is": "own" }
     ] },
     { "id": "formats", "title": "Formats it takes", "deep": true, "fields": [
-      { "id": "audio.formats", "label": "Rates and depths", "as": "table", "from": ["pc"], "what": "What the device takes with nothing in between (exclusive mode).", "here": "long" }
+      { "id": "audio.formats", "label": "Rates and depths", "as": "table", "from": ["pc"], "is": "own", "what": "What the device takes with nothing in between (exclusive mode).", "here": "long" }
     ] }
   ]
 }

@@ -4,7 +4,7 @@
 import { nvmeMeanings, smartFigure, smartMeaning } from "../smart";
 import { isNoValue, isTable, type UnitFacts } from "./model";
 import { driveMedia } from "./derive/ssd";
-import { factOf, factWords } from "./sheet";
+import { factWords, limitOf } from "./sheet";
 
 export interface HealthRow {
   /** The counter's number as drives and other tools write it: "05", "CA". */
@@ -34,7 +34,7 @@ export function healthRecord(u: UnitFacts, heat?: number): HealthRecord | { say:
 
   if (u.kind === "nvme") {
     const cell = (id: string) => t.rows.find((r) => r[0] === id)?.[2];
-    const warnAt = num(factOf(u, "ssd.warnAt")), critAt = num(factOf(u, "ssd.critAt")), rated = num(factOf(u, "ssd.tbw"));
+    const warnAt = limitOf(u, "ssd.warnAt"), critAt = limitOf(u, "ssd.critAt"), rated = limitOf(u, "ssd.tbw");
     const tone = (id: number, v: unknown): HealthRow["tone"] => {
       const n = percent(v);
       if (id === 0x01) return v && v !== "00h" ? "bad" : undefined;

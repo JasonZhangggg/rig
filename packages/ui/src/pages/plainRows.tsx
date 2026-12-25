@@ -7,7 +7,7 @@ export interface PlainRow { id: string; label: string; text: string; /** What it
 export function PlainRows({ label, rows }: { label: string; rows: readonly (PlainRow | false | null | undefined | "" | 0)[] }) {
   const shown = rows.filter((r): r is PlainRow => !!r);
   if (!shown.length) return null;
-  return <RowList label={label}>{shown.map(({ look, ...r }) => <FactRow key={r.id} row={{ ...r, value: r.text, from: "pc" }} look={look} />)}</RowList>;
+  return <RowList label={label}>{shown.map(({ look, ...r }) => <FactRow key={r.id} row={{ ...r, value: r.text, from: "pc", is: "now" }} look={look} />)}</RowList>;
 }
 
 /** A titled piece of a small part's page, on the bare page: its name, something at its right end, what's under it. */

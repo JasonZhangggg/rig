@@ -2,10 +2,11 @@
 // picture takes of its cable. From the screen's own lists, with VESA's timing sum for a picture it doesn't list.
 
 import { isTable, type UnitFacts } from "./sheet/model";
-import { factOf } from "./sheet/sheet";
+import type { ReadingId } from "./sheet/factIds";
+import { factOf, figureOf, limitOf } from "./sheet/sheet";
 
-const text = (u: UnitFacts, id: string) => { const v = factOf(u, id); return typeof v === "string" ? v : undefined; };
-const num = (u: UnitFacts, id: string) => { const v = factOf(u, id); return typeof v === "number" ? v : undefined; };
+const text = (u: UnitFacts, id: ReadingId) => { const v = factOf(u, id); return typeof v === "string" ? v : undefined; };
+const num = (u: UnitFacts, id: ReadingId) => { const v = factOf(u, id); return typeof v === "number" ? v : undefined; };
 const numbers = (s: string | undefined) => (s?.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 
 /** Rates by whole hertz, as Windows and the box have them: 164.96 is 165. */
@@ -28,7 +29,7 @@ export const runsSlow = (now: number, most: number) => most >= 75 && most - now 
 export function motionRates(u: UnitFacts): number[] {
   const now = whole(num(u, "display.refresh") ?? 0);
   if (!now) return [];
-  const most = whole(num(u, "display.refreshMax") ?? now), first = runsSlow(now, most) ? [most, now] : [now];
+  const most = whole(limitOf(u, "display.refreshMax") ?? now), first = runsSlow(now, most) ? [most, now] : [now];
   const has = ratesAt(u, text(u, "display.resolution")), low = first[first.length - 1];
   // A step down worth seeing: 144 beside 165 isn't.
   const step = has.find((r) => r <= low * 0.75 && r > 60), rest = [...(step ? [step] : []), ...(low > 60 ? [60] : [])];
@@ -39,7 +40,7 @@ export function motionRates(u: UnitFacts): number[] {
 export interface RateBand { low: number; high: number; /** Under it, the screen shows each frame more than once. */ below: boolean }
 /** Where its refresh rate can follow a game's. Undefined without variable refresh. */
 export function rateBand(u: UnitFacts): RateBand | undefined {
-  const [low, high] = numbers(text(u, "display.adaptive"));
+  const [low, high] = numbers(figureOf(u, "display.adaptive")?.text);
   return low && high ? { low, high, below: high >= low * 2 } : undefined;
 }
 /** Where a frame rate falls, and how often the screen draws then. */

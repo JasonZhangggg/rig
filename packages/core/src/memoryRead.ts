@@ -1,7 +1,7 @@
-// The timings a read is drawn with on the memory page (pages/memory/OneRead.tsx): the ones the memory is set to, and what
-// else its sticks list. The timings the board really set can't be read yet, so "now" is the listed profile that memory
-// runs at, and says whose list it is.
-import { factOf, unitsOf, type UnitFacts } from "./sheet";
+// The timings a read is drawn with on the memory page (pages/memory/OneRead.tsx): the ones its sticks list for the speed
+// the memory runs at, and what else they list. The timings the board really set can't be read yet, so every one here is
+// a listed profile, and says whose list it is.
+import { factOf, figureOf, unitsOf, type UnitFacts } from "./sheet";
 import { offered } from "./memoryTable";
 import { inWords, profilesOf, standardsOf, type Timings } from "./advice/timings";
 
@@ -23,7 +23,7 @@ const named = (t: Timings, standard: boolean): ListedRead => ({ timings: t, prof
 
 export function memoryReads(units: readonly UnitFacts[] | undefined): MemoryReads | null {
   const all = unitsOf(units, "ram").find((u) => u.kind === "all"), sticks = (units ?? []).filter((u) => u.part === "ram" && u.kind === "stick");
-  const mts = factOf(all, "ram.speed"), words = factOf(all, "ram.timings"), profile = factOf(all, "ram.profile");
+  const mts = factOf(all, "ram.speed"), words = figureOf(all, "ram.timings")?.value, profile = figureOf(all, "ram.profile")?.value;
   if (typeof mts !== "number" || typeof words !== "string") return null;
   const better = offered(typeof profile === "string" ? profile : undefined);
   const on = (t: Timings) => near(mts, t.mts) && inWords(t) === words;

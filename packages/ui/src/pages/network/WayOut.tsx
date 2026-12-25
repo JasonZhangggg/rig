@@ -2,7 +2,7 @@
 // only what its check measured, so there's a question mark until it's asked. The dots are the check itself: out and back
 // while it runs, then once more at the pace each really answered in, against the other.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { dnsOwner, factOf, networkChain, type ChainNode, type PingResult, type UnitFacts } from "@rig/core";
+import { dnsOwner, factOf, factRow, networkChain, type ChainNode, type PingResult, type UnitFacts } from "@rig/core";
 import { reducedMotion } from "../../appearance";
 import { useFact, type PlaceState } from "../../components/sheet";
 import { useTip } from "../../components/Tip";
@@ -30,7 +30,7 @@ export function WayOut({ unit, place, check }: { unit: UnitFacts; place: PlaceSt
   const { pc, set } = useApp(), tip = useTip();
   const speed = useFact("network.speed").text, band = useFact("network.band").text, channel = useFact("network.channel").text, down = useFact("network.received").text, up = useFact("network.sent").text, name = useFact("network.name").text;
   const wifi = unit.kind === "wifi", off = factOf(unit, "network.state") === false, r = check.reading, chain = r && networkChain(r);
-  const head = networkHead((id) => { const v = factOf(unit, id); return typeof v === "number" ? `${v}%` : typeof v === "string" ? v : v === false ? "No" : undefined; }, unit);
+  const head = networkHead((id) => { const v = factRow(unit, id)?.value; return typeof v === "number" ? `${v}%` : typeof v === "string" ? v : v === false ? "No" : undefined; }, unit);
   const router = node(chain, "router"), net = node(chain, "internet"), dns = node(chain, "dns"), lost = r && lostOf(r.gateway, r.internet);
   const trouble = chain?.some(bad);
   const press = (id: string) => ({ "aria-pressed": place.at === id, onClick: () => place.pick(id) });

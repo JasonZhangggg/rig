@@ -1,7 +1,7 @@
 // A graphics card's page, held to what GPU-Z 2.69 shows for the same card (Jason's screenshots, 2026-12-24), and to what
 // someone with another maker's card or a laptop sees.
 import { describe, expect, it } from "vitest";
-import { factOf, fieldsOf, rebarAdvice, rebarListed, sheetOf, type FactValue, type NoValue, type UnitFacts } from "../src";
+import { limitOf, fieldsOf, rebarAdvice, rebarListed, sheetOf, type FactValue, type NoValue, type UnitFacts } from "../src";
 import { gpuUnits } from "../src/demo/units/gpu";
 import { gpuApiFacts } from "../src/demo/units/gpuApis";
 import { fixtures } from "../src/demo";
@@ -57,7 +57,7 @@ describe("other makers' chips", () => {
   it("says a resting laptop chip is asleep, and still gives what is published", () => {
     const seen = page(rtx4060Laptop);
     expect(seen).toMatchObject({ bios: "Asleep now", "limit.power": "Asleep now", code: "AD107", shaders: "3,072", l2: "32 MB" });
-    expect(factOf(rtx4060Laptop, "gpu.shaders")).toBe(3072);
+    expect(limitOf(rtx4060Laptop, "gpu.shaders")).toBe(3072);
   });
   it("never leaves a row without a value or a reason", () => {
     const unknown: UnitFacts = { part: "gpu", id: "x", name: "Some adapter", facts: {} };

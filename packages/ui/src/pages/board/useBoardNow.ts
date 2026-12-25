@@ -1,7 +1,7 @@
 // Everything the motherboard's page draws but its readings: the board's shape, what's in each slot, whose lanes it runs
 // on, and what's worth a look.
 import { useMemo } from "react";
-import { boardLanes, boardUsage, factOf, isTable, laneMap, memorySeats, shortDriveName, usageWithLanes, usbUse, type BoardCheck, type BoardLanes, type BoardShape, type DriveMap, type LaneGroup, type LaneRow, type SlotUse, type UnitFacts, type UsageGroup, type UsbUse } from "@rig/core";
+import { boardLanes, boardUsage, factOf, isTable, laneMap, memorySeats, shortDriveName, usageWithLanes, usbUse, type BoardCheck, type BoardLanes, type BoardShape, type DriveMap, type LaneGroup, type LaneRow, type SlotUse, type UnitFacts, type UsageGroup, type UsbUse, limitOf } from "@rig/core";
 import { useAppSelector, useStillPC } from "../../state";
 import { useManualFacts } from "../../manuals/manualFacts";
 import { isKnown } from "./planLayout";
@@ -39,7 +39,7 @@ export function useBoardNow(unit: UnitFacts | undefined): BoardNow {
   const usb = useMemo(() => usbUse(unit), [unit]), seats = useMemo(() => memorySeats(units), [units]);
   const short = useMemo(() => (r: LaneRow) => { const d = r.kind === "drive" ? drives.find((x) => String(x.disk) === r.unit) : undefined; return d ? shortDriveName(d) : r.name; }, [drives]);
   const said = useMemo(() => Object.fromEntries((["socket", "chipset", "biosVersion", "biosDate", "secureBoot", "memMax", "audio"] as const).flatMap((f) => {
-    const v = factOf(unit, `motherboard.${f}`);
+    const v = f === "memMax" ? limitOf(unit, "motherboard.memMax") : factOf(unit, `motherboard.${f}`);
     return v === undefined || isTable(v) ? [] : [[f, Array.isArray(v) ? v.join(", ") : String(v)]];
   })) as BoardNow["facts"], [unit]);
   const cpu = pc.parts?.cpu?.name.replace(/^(Intel|AMD) | w\/ .*$/g, ""), laptop = pc.kind === "laptop";

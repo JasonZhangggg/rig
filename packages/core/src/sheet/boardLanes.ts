@@ -4,7 +4,8 @@
 import type { PC, Reading } from "../model";
 import { linkRate, linkText, parseLink, type Lane, type LaneGroup, type LaneSide } from "./lanes";
 import { isTable, type UnitFacts } from "./model";
-import { factOf, unitsOf } from "./sheet";
+import type { ReadingId } from "./factIds";
+import { factOf, limitOf, unitsOf } from "./sheet";
 import { unitReadings } from "./readings";
 
 export type LaneKind = "memory" | "card" | "drive" | "device" | "usb" | "network" | "sound" | "free";
@@ -125,10 +126,10 @@ export function memorySeats(units: readonly UnitFacts[] | undefined): { used: nu
 export function boardLanes(map: LaneGroup[] | null, units: readonly UnitFacts[] | undefined): BoardLanes | null {
   const mb = unitsOf(units, "motherboard")[0], ram = unitsOf(units, "ram").find((u) => u.main) ?? unitsOf(units, "ram")[0];
   if (!mb) return null;
-  const said = (u: UnitFacts | undefined, id: string) => { const v = factOf(u, id); return v === undefined ? undefined : Array.isArray(v) ? v.join(", ") : isTable(v) ? undefined : String(v); };
+  const said = (u: UnitFacts | undefined, id: ReadingId) => { const v = factOf(u, id); return v === undefined ? undefined : Array.isArray(v) ? v.join(", ") : isTable(v) ? undefined : String(v); };
   const rows: LaneRow[] = [];
   const channels = { Single: 1, Dual: 2, Triple: 3, Quad: 4 }[/^(Single|Dual|Triple|Quad)/.exec(said(ram, "ram.channels") ?? "")?.[1] as "Dual"];
-  const seats = memorySeats(units), most = said(mb, "motherboard.memMax");
+  const seats = memorySeats(units), most = limitOf(mb, "motherboard.memMax");
   if (ram || seats) rows.push({
     key: "memory", kind: "memory", side: "cpu", name: "Memory", ...(channels ? { small: `${channels} ${channels === 1 ? "channel" : "channels"}` } : {}),
     line: seats === "built in" ? "Built in" : [seats && `${seats.used} of ${seats.total} slots`, most && `takes ${most} GB`].filter(Boolean).join(", "), lanes: channels ?? 2, slots: [], rows: [],

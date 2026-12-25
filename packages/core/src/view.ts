@@ -14,6 +14,7 @@ import { diskKey, driveName } from "./driveName";
 import { optaneOf } from "./optane";
 import { withDriveFacts } from "./smart";
 import { memoryMaker, partNumberOf } from "./memoryMaker";
+import { overRated, ratingByPart, ratingWords } from "./memorySpeed";
 import { batteryHolds, batteryView, batteryWord, type PowerNow } from "./battery";
 import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
@@ -214,7 +215,9 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const memUsed = ramSensor(snap, "data", /^memory used$/i);
   const inUse = memUsed?.value != null && memUsed.value <= m.totalMb / 1024 ? memUsed.value : undefined;
   const memTemp = findSensor(snap, "memory", "temperature");
-  const sped = m.modules.find((x) => x.speedMhz);
+  // They all run at one speed, so where the board claims several the slowest is the real one.
+  const sped = [...m.modules].filter((x) => x.speedMhz).sort((a, b) => a.speedMhz! - b.speedMhz!)[0], rating = ratingByPart(m.modules.map((x) => x.partNumber));
+  const makers = [...new Set(m.modules.map((x) => memoryMaker(x)))], madeAll = makers.length === 1 ? makers[0] : undefined;
   // In MT/s, as the sticks list and the board say it, also where the board reports the clock.
   const speed = sped ? transferRate(sped.speedMhz!, sped.partNumber) : undefined;
   // Soldered memory is one amount: Windows can list it as several modules, but none of them is a stick.
@@ -225,13 +228,14 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const partNumbers = [...new Set(m.modules.map((x) => partNumberOf(x.partNumber)).filter((p): p is string => !!p))];
   parts.ram = {
     name: !soldered && m.modules.length > 1 && m.modules.every((x) => x.capacityMb === m.modules[0].capacityMb)
-      ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${memoryMaker(m.modules[0]) ? ` ${memoryMaker(m.modules[0])}` : ""}`
+      ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${madeAll ? ` ${madeAll}` : ""}`
       : `${gb(m.totalMb)} GB`,
     type: "Memory", modelSource: "generic", temp: round(memTemp?.value), load: round(memLoad?.value),
     ...(onBoard === "reported" ? { soldered: true } : onBoard ? { builtIn: true as const } : {}),
     specs: [
       ["Total", `${gb(m.totalMb)} GB`],
-      ...(speed ? [["Speed", `${speed} MT/s`] as [string, string]] : []),
+      ...(speed ? [["Speed", `${speed} MT/s${rating && overRated(speed, rating.mts) ? ", overclocked" : ""}`] as [string, string]] : []),
+      ...(rating ? [["Rated speed", `${ratingWords(rating)}, by the part number`] as [string, string]] : []),
       ...(partNumbers.length ? [[partNumbers.length > 1 ? "Part numbers" : "Part number", partNumbers.join(", ")] as [string, string]] : []),
       ...(m.slotsTotal && !soldered ? [["Slots used", `${m.modules.length} of ${m.slotsTotal}`] as [string, string]] : []),
       ...(inUse != null ? [["In use", `${inUse.toFixed(1)} GB`] as [string, string]] : []),

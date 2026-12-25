@@ -1,7 +1,7 @@
 // Every drive side by side as it is: how much is free, how long it'll live, how warm it is, and the lanes it's on. What's
 // wrong with one takes the place of its life, so it's seen without picking it. Pressing one tells all of it under the rack.
 import { memo, useMemo, useState } from "react";
-import { bytesGb, driveFill, driveShape, factOf, isTight, laneOf, linkRate, parseLink, rackOrder, sensorWords, spaceText, unitReadings, type DriveMap, type DriveNow, type LaneGroup, type OptaneView, type UnitFacts } from "@rig/core";
+import { bytesGb, driveFill, driveShape, factOf, isTight, laneOf, linkRate, parseLink, rackOrder, sensorWords, spaceText, unitReadings, type DriveMap, type DriveNow, type LaneGroup, type OptaneView, type UnitFacts, figureOf } from "@rig/core";
 import { LanePipe } from "../../components/LanePipe";
 import { useTip, type TipContent } from "../../components/Tip";
 import { lastOnly } from "../../heatWords";
@@ -72,7 +72,7 @@ const Space = ({ gb, after }: { gb: number; after?: string }) => { const [n, uni
 
 const Seat = memo(function Seat({ id, d, now, unit, state, optane, on, onPick, tip }: { id: string; d: DriveMap; now?: DriveNow; unit?: UnitFacts; state: State; optane?: OptaneView; on: boolean; onPick: (id: string) => void; tip: ReturnType<typeof useTip> }) {
   const temp = useTemp(), fill = driveFill(d), letters = lettersOf(d), at = now?.temp ?? d.temp, tight = isTight(d);
-  const form = unit && factOf(unit, "ssd.form"), wrong = state.tone ? state.text : tight ? "Nearly full" : state.text !== d.health.text ? state.text : null;
+  const form = unit && figureOf(unit, "ssd.form")?.value, wrong = state.tone ? state.text : tight ? "Nearly full" : state.text !== d.health.text ? state.text : null;
   const life = optane ? null : d.lifeLeft;
   const facts = (ids: string) => (on ? { "data-fact": ids } : {});
   const content = (): TipContent => ({ title: d.model, rows: [

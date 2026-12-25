@@ -1,11 +1,11 @@
 // The memory's page: its figures, its sticks in their slots (StickRow.tsx), one read drawn to time (ReadStage.tsx), and
 // under them the facts of the place that's picked. Facts come from its sheet (packages/core/src/sheet/fields/ram.json).
 import { useMemo, useState } from "react";
-import { bandwidthAt, freeSlots, memoryReads, memorySlots, memoryTimings, oneKit, stickTable, type MemorySlot, type SheetRow, type StickTable, type TimingTable, type UnitFacts } from "@rig/core";
+import { bandwidthAt, freeSlots, memoryReads, memorySlots, memorySpeed, memoryTimings, ratingWords, oneKit, stickTable, type MemorySlot, type SheetRow, type StickTable, type TimingTable, type UnitFacts } from "@rig/core";
 import { ReadFailed } from "../../reads";
 import { useApp } from "../../state";
 import { lastOnly } from "../../heatWords";
-import { Cols, Doors, FactRows, Figures, LiveRows, MiniTable, PartSheet, Places, SheetCard, UnitScope, useFact, usePlace, useRowsOf, type Place, type SheetProps } from "../../components/sheet";
+import { Cols, Doors, FactRows, Figures, LiveRows, MiniTable, PartSheet, Places, SheetCard, UnitScope, useFact, useFigure, usePlace, useRowsOf, type Place, type SheetProps } from "../../components/sheet";
 import { LookMark } from "../../components/sheet/parts";
 import { useBoardChecks } from "../board/BoardView";
 import { useBoardShape } from "../board/boardStage";
@@ -45,7 +45,7 @@ export function MemorySheet({ unit: first, units: given, ...rest }: SheetProps) 
   return (
     <PartSheet {...rest} unit={unit} units={shown}>
       <div className={`mem${last ? " is-last" : ""}`}>
-        <Figs used={used} use={use} last={last} free={slots?.some((s) => s.free)} slower={!!timings?.slower} best={timings?.best?.name} />
+        <Figs units={units} used={used} use={use} last={last} free={slots?.some((s) => s.free)} slower={!!timings?.slower} best={timings?.best?.name} />
         {/* While the first read runs, its sticks and one read have their room, so nothing under them jumps. */}
         {!slots && !reads && pc.unitsReading && <div className="mem-coming" aria-hidden="true"><span />{pc.kind !== "laptop" && <span />}</div>}
         {slots && <StickRow slots={slots} use={use} ddr5={/DDR5/.test(String(unit.facts["ram.type"]))} picked={slot !== undefined && place.at === (slots[slot]?.free ? "room" : "sticks") ? slot : undefined} onPick={(i, free) => { setSlot(i); place.pick(free ? "room" : "sticks"); }} />}
@@ -61,15 +61,15 @@ export function MemorySheet({ unit: first, units: given, ...rest }: SheetProps) 
 
 const one = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** Five facts: how much, how fast, how long it takes to answer, over how many roads, and how much of it is in use. */
-function Figs({ used, use, last, free, slower, best }: { used?: number; use?: number; last: boolean; free?: boolean; slower: boolean; best?: string }) {
+function Figs({ units, used, use, last, free, slower, best }: { units: UnitFacts[]; used?: number; use?: number; last: boolean; free?: boolean; slower: boolean; best?: string }) {
   const { pc } = useApp();
-  const total = useFact("ram.total"), sticks = useFact("ram.sticks").text, type = useFact("ram.type").text, mts = useFact("ram.speed").num, on = useFact("ram.profile").text, wait = useFact("ram.latency").num, cl = /^(\d+)-/.exec(useFact("ram.timings").text ?? "")?.[1], channels = useFact("ram.channels").text, most = useFact("ram.bandwidth").text;
-  const profile = on?.startsWith("Standard speed") ? "JEDEC" : on?.split(",")[0], roads = { Single: 1, Dual: 2, Triple: 3, Quad: 4 }[/^\w+/.exec(channels ?? "")?.[0] ?? ""] ?? Number(/^\d+/.exec(channels ?? "")?.[0]);
+  const total = useFact("ram.total"), sticks = useFact("ram.sticks").text, type = useFact("ram.type").text, mts = useFact("ram.speed").num, on = useFigure("ram.profile").text, wait = useFigure("ram.latency").num, cl = /^(\d+)-/.exec(useFigure("ram.timings").text ?? "")?.[1], channels = useFact("ram.channels").text, most = useFigure("ram.bandwidth").text;
+  const kit = memorySpeed(units), profile = on?.startsWith("Standard speed") ? "JEDEC" : on?.split(",")[0], roads = { Single: 1, Dual: 2, Triple: 3, Quad: 4 }[/^\w+/.exec(channels ?? "")?.[0] ?? ""] ?? Number(/^\d+/.exec(channels ?? "")?.[0]);
   const gb = total.num && total.num % 1024 === 0 ? total.num / 1024 : undefined;
   return (
     <Figures label={last ? "At the last reading" : "Now"} figures={[
       total.text !== undefined && { name: "Memory", value: gb ?? total.text, ...(gb ? { unit: "GB" } : {}), ...(sticks ? { of: sticks } : {}) },
-      !!type && { name: "Speed", value: mts ? `${type}-${mts}` : type, look: slower, ...(slower ? { of: best ? `${best} is off` : "Under its kit's speed" } : profile && profile !== "JEDEC" ? { of: `${profile} on` } : profile ? { of: "Standard speed" } : {}) },
+      !!type && { name: "Speed", value: mts ? `${type}-${mts}` : type, look: slower, ...(slower ? { of: best ? `${best} is off` : "Under its kit's speed" } : kit?.overclocked ? { of: `Overclocked, rated ${ratingWords(kit.rated!)}` } : profile && profile !== "JEDEC" ? { of: `Likely ${profile}` } : profile ? { of: "Standard speed" } : {}) },
       wait !== undefined && { name: "Real wait", value: one(wait), unit: "ns", ...(cl ? { of: `CL ${cl}${profile ? `, as ${profile} lists` : ""}` } : {}) },
       !!roads && { name: "Channels", value: roads, look: roads === 1 && free, ...(most ? { of: `${most} at most` } : {}) },
       used !== undefined && { name: "In use", value: one(used), unit: "GB", look: !!pc.issues?.some((i) => i.id === "mem-full"), ...(use !== undefined ? { of: `${Math.round(use * 100)}%` } : {}) },
@@ -95,12 +95,12 @@ function TimingsCard({ table }: { table: TimingTable | null }) {
 }
 
 function Now({ units, timings, soldered }: { units: UnitFacts[]; timings: TimingTable | null; soldered: boolean }) {
-  const best = timings?.best, could = bandwidthAt(units, best?.mts), profile = useFact("ram.profile").text;
+  const best = timings?.best, could = bandwidthAt(units, best?.mts), profile = useFigure("ram.profile").text;
   // The timings have it already, unless there's more to say than the rate.
   const rate = useFact("ram.cr").text, said = !!timings && !!rate && !rate.includes(",");
   return (
     <SheetCard title="Right now" of={["ram.profile", "ram.fast", "ram.timings", ...(timings && !soldered ? [] : TIMED), "ram.type", "ram.channels", "ram.clock", "ram.cr", "ram.gear", "ram.uncore", "ram.live", "ram.latency", "ram.bandwidth", "ram.ecc", ...(soldered ? FITTED : [])]} drawn={said ? ["ram.cr"] : []}
-      words={{ "ram.profile": { name: "Profile" }, "ram.timings": { name: "Its timings" }, "ram.clock": { name: "Memory clock" }, "ram.latency": { note: profile ? "as listed" : undefined }, "ram.bandwidth": { name: "Bandwidth", ...(could ? { note: `${could} with ${best!.name}` } : {}) } }} />
+      words={{ "ram.profile": { name: "Profile" }, "ram.timings": { name: "Listed timings" }, "ram.clock": { name: "Memory clock" }, "ram.latency": { note: profile ? "as listed" : undefined }, "ram.bandwidth": could ? { note: `${could} with ${best!.name}` } : {} }} />
   );
 }
 

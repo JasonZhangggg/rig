@@ -1,9 +1,9 @@
 // The processor as its floor plan: its cores around the cache they share, each lit by the work it does, with memory and
 // the PCI Express lanes at its edge. It's drawn from what the processor and Windows report (cpuDie.ts), not to scale.
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { builtIn, coresIn, formatTemp, kbWords, unitsOf, type Die, type DieCluster, type DieCore, type DieGroup } from "@rig/core";
+import { builtIn, coresIn, formatTemp, kbWords, memorySpeed, unitsOf, type Die, type DieCluster, type DieCore, type DieGroup } from "@rig/core";
 import type { PlaceState } from "../../components/sheet";
-import { useFact } from "../../components/sheet";
+import { useFigure } from "../../components/sheet";
 import { useTip, type TipContent } from "../../components/Tip";
 import { whileSeen } from "../../motion";
 import { useAppSelector, useTempUnit } from "../../state";
@@ -96,7 +96,7 @@ export function FloorPlan({ die, hot = Infinity, last, place, core, onCore }: {
       {(edge.memory || edge.lanes || die.apart) && (
         <div className="die-side">
           {edge.apart && <p className="die-name"><b>I/O die</b></p>}
-          {edge.memory && part("mem", "Memory", "memory", <><strong>{edge.memory}</strong>{edge.runs && <span>runs at {edge.runs}</span>}<i className="die-pins" style={{ "--n": 14 } as React.CSSProperties} /></>)}
+          {edge.memory && part("mem", "Memory", "memory", <><strong>{edge.memory}</strong>{edge.note && <span>{edge.note}</span>}<i className="die-pins" style={{ "--n": 14 } as React.CSSProperties} /></>)}
           {edge.lanes && part("pcie", `PCI Express${edge.gen ? ` ${edge.gen}` : ""}`, "memory", <><strong>{edge.lanes} lanes</strong><i className="die-pins" style={{ "--n": Math.min(28, edge.lanes) } as React.CSSProperties} /></>)}
           {die.apart && <div className="die-slab is-apart" role="group" aria-label="Low power cores">{die.apart.clusters.map(cluster)}{die.apart.cores.length > 0 && <div className="die-cores">{die.apart.cores.map((c) => cell(c, true))}</div>}</div>}
         </div>
@@ -122,13 +122,12 @@ const CoreCell = memo(function CoreCell({ label, words, pressed, load, onPick, h
   );
 }, (a, b) => a.words === b.words && a.pressed === b.pressed && a.load === b.load && a.onPick === b.onPick && a.hot === b.hot && a.top === b.top && a.heat === b.heat && a.figure === b.figure && a.foot?.join() === b.foot?.join());
 
-/** What stands at its edge: the memory it's made for and what that runs at here, and its lanes. On AMD's desktop chips they're on a die of their own. */
-function useEdge(): { memory?: string; runs?: string; gen?: string; lanes?: number; apart: boolean } {
-  const made = useFact("cpu.memory").text, pcie = useFact("cpu.pcie").text, dies = useFact("cpu.dieSize").text;
-  const now = useAppSelector((c) => { const f = unitsOf(c.pc.units, "ram").find((u) => u.kind === "all")?.facts; return typeof f?.["ram.type"] === "string" ? { type: f["ram.type"], speed: typeof f["ram.speed"] === "number" ? f["ram.speed"] : undefined } : undefined; }, (a, b) => a?.type === b?.type && a?.speed === b?.speed);
-  const kinds = made?.replace(/ \(.*\)$/, "").split(", ") ?? [], kind = kinds.find((k) => now && k.replace(/^(LPDDR\d)X?/i, "$1").startsWith(`${now.type.replace(/X$/i, "")}-`)) ?? kinds[0];
+/** What stands at its edge: the memory in this PC as it runs now, and the lanes its model has. On AMD's desktop chips they're on a die of their own. */
+function useEdge(): { memory?: string; note?: string; gen?: string; lanes?: number; apart: boolean } {
+  const pcie = useFigure("cpu.pcie").text, dies = useFigure("cpu.dieSize").text;
+  const memory = useAppSelector((c) => memorySpeed(c.pc.units), (a, b) => JSON.stringify(a) === JSON.stringify(b));
   const lanes = Number(/(\d+) lanes/.exec(pcie ?? "")?.[1]);
-  return { memory: kind, runs: now?.speed && kind && !kind.endsWith(`-${now.speed}`) ? String(now.speed) : undefined, gen: /PCIe (\d\.\d)/.exec(pcie ?? "")?.[1], ...(lanes ? { lanes } : {}), apart: /I\/O die/.test(dies ?? "") };
+  return { ...(memory?.now ? { memory: [memory.type, memory.now].filter(Boolean).join("-") } : {}), ...(memory?.overclocked ? { note: `overclocked from ${memory.rated!.mts}` } : {}), gen: /PCIe (\d\.\d)/.exec(pcie ?? "")?.[1], ...(lanes ? { lanes } : {}), apart: /I\/O die/.test(dies ?? "") };
 }
 /** The graphics built in, where Windows lists them. */
 const useGraphics = () => useAppSelector((c) => unitsOf(c.pc.units, "gpu").find(builtIn)?.name.replace(/\((R|TM)\)/gi, "").replace(/^(Intel|AMD) /, ""), Object.is);

@@ -1,4 +1,5 @@
 // A plate: which Windows this is, then what stands guard from power-on up, in the order it starts.
+import type { ReadingId } from "@rig/core";
 import { useSheet } from "../../components/sheet";
 import { Dash, LookMark, Tick } from "../../components/sheet/parts";
 import { useTip } from "../../components/Tip";
@@ -7,8 +8,8 @@ import { dateText } from "../../dateText";
 export interface Guard { id: string; name: string; /** What it is, in the fact's own words. Undefined: Windows doesn't say. */ says?: string; state: "on" | "off" | "look" | "none" }
 
 /** The six, read from their facts by id. Off is amber where games and Windows Security ask for it, and plain for the layers under those. */
-export function guardsOf(text: (id: string) => string | undefined): Guard[] {
-  const one = (id: string, name: string, on: RegExp, asked: boolean, says = text(`windows.${id}`)): Guard => ({ id: `windows.${id}`, name, says, state: says === undefined ? "none" : on.test(says) ? "on" : asked ? "look" : "off" });
+export function guardsOf(text: (id: ReadingId) => string | undefined): Guard[] {
+  const one = (id: "secureBoot" | "vbs" | "hvci" | "bootMode" | "iommu" | "hypervisor", name: string, on: RegExp, asked: boolean, says = text(`windows.${id}`)): Guard => ({ id: `windows.${id}`, name, says, state: says === undefined ? "none" : on.test(says) ? "on" : asked ? "look" : "off" });
   const boot = text("windows.bootMode"), iommu = text("windows.iommu"), kind = /\((VT-d|AMD-Vi)\)/.exec(iommu ?? "")?.[1];
   return [
     { ...one("bootMode", boot ?? "Boot mode", /UEFI/, true), ...(boot ? { says: "Boot mode" } : {}) },

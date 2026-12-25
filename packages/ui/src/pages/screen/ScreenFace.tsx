@@ -2,7 +2,7 @@
 // it has, and patterns that show bands, crushed blacks and dead pixels.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { motionRates, rateBand, screenHere, screenPrimaries, type ColorSpace, type UnitFacts } from "@rig/core";
-import { useFact } from "../../components/sheet";
+import { useFact, useFigure } from "../../components/sheet";
 import { useKept } from "../../nav";
 import { useHere } from "../logs/Recorder";
 import { useUnits } from "../sheets";
@@ -85,7 +85,7 @@ const Shades = () => <div className="face-shades"><div style={{ background: `lin
 
 const DARK = [1, 2, 3, 4, 6, 8, 10, 13, 16, 20], LIGHT = [235, 239, 242, 245, 247, 249, 251, 252, 253, 254];
 function Levels() {
-  const least = useFact("display.minNits").text, most = useFact("display.nits").text;
+  const least = useFigure("display.minNits").text, most = useFigure("display.nits").text;
   return (
     <div className="face-levels">
       {[...DARK, ...LIGHT].map((v) => <span key={v} style={{ background: grey(v) }} className={v > 100 ? "is-light" : undefined}>{v}</span>)}

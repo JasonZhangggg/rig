@@ -4,7 +4,7 @@
 import { near } from "./tries";
 import { lastMemoryTest } from "../memoryTest";
 import { rebarAdvice } from "../sheet/rebar";
-import { factOf, unitsOf } from "../sheet/sheet";
+import { factOf, limitOf, unitsOf } from "../sheet/sheet";
 import type { PC } from "../model";
 import type { SheetPart, UnitFacts } from "../sheet/model";
 import type { PCEvent } from "../recordings";
@@ -94,7 +94,7 @@ export function readBack(r: TuneRun, pc: Pick<PC, "units">, bootedAt?: number | 
       else if (restarted) return { took: false, say: speed.on ? `Memory still runs at ${num(now)}.` : `Memory fell back to ${num(now)}. It didn't take.` };
     }
   } else if (watts) {
-    const want = parseInt(watts.to, 10), now = factOf(unitsOf(pc.units, "gpu").find((u) => u.id === r.advice.unit), "gpu.limit.power");
+    const want = parseInt(watts.to, 10), now = limitOf(unitsOf(pc.units, "gpu").find((u) => u.id === r.advice.unit), "gpu.limit.power");
     if (typeof now === "number" && Math.abs(now - want) <= 2) return { took: true, say: `Power limit reads ${Math.round(now)} W. It took.` };
   } else if (r.advice.id === "bios.rebar") {
     const card = unitsOf(pc.units, "gpu")[0], state = card && rebarAdvice(card).state;

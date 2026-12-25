@@ -1,7 +1,7 @@
 // What the processor may use: its watts now against its limits, and how long a burst over the long one can still last.
 import { useRef, type CSSProperties } from "react";
 import { burstLimits, burstNow } from "@rig/core";
-import { useFact } from "../../components/sheet";
+import { useFigure } from "../../components/sheet";
 import { useTraces } from "../../components/sheet/SensorTable";
 import { useTip } from "../../components/Tip";
 
@@ -14,8 +14,8 @@ export function Budget({ watts, sensor, held, last }: {
   /** A power limit holds it back now. */ held: boolean;
   last?: boolean;
 }) {
-  const pl1 = useFact("cpu.pl1").num, pl2 = useFact("cpu.pl2").num, tau = useFact("cpu.tau").text, ppt = useFact("cpu.ppt").num, tdp = useFact("cpu.tdp").num, turbo = useFact("cpu.maxTurboPower").num;
-  const none = useFact("cpu.pl1").text?.startsWith("No limit");
+  const pl1 = useFigure("cpu.pl1").num, pl2 = useFigure("cpu.pl2").num, tau = useFigure("cpu.tau").text, ppt = useFigure("cpu.ppt").num, tdp = useFigure("cpu.tdp").num, turbo = useFigure("cpu.maxTurboPower").num;
+  const none = useFigure("cpu.pl1").text?.startsWith("No limit");
   const traces = useTraces(), tip = useTip();
   const long = pl1 ?? (none ? undefined : tdp), top = pl2 ?? ppt ?? turbo ?? long ?? tdp;
   const limits = { pl1, pl2, tau }, able = !last && !!sensor && !!burstLimits(limits), burst = able ? burstNow(limits, traces?.get(sensor)?.points ?? [], held) : null;

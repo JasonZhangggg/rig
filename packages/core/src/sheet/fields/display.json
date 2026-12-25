@@ -2,98 +2,98 @@
   "part": "display",
   "groups": [
     { "id": "picture", "title": "Picture", "fields": [
-      { "id": "display.resolution", "label": "Resolution", "from": ["pc"] },
-      { "id": "display.native", "label": "Made for", "from": ["pc"], "what": "The resolution the panel really has. Anything else is stretched to fit it and looks softer." },
-      { "id": "display.refresh", "label": "Refresh rate", "as": "hz", "from": ["pc"], "what": "How many times a second it draws the picture. More looks smoother." },
-      { "id": "display.refreshMax", "label": "Fastest it can go", "as": "hz", "from": ["pc"], "what": "The highest rate it offers at the resolution it runs now." },
-      { "id": "display.bits", "label": "Color depth", "from": ["pc"], "what": "How finely each color is split. 8-bit has 256 steps, 10-bit has 1,024, which HDR needs to look smooth." },
-      { "id": "display.format", "label": "Color format", "from": ["pc"], "what": "RGB and 4:4:4 send every pixel its own color. 4:2:2 and 4:2:0 share color between pixels to save room on the cable, and make small text look fuzzy." },
-      { "id": "display.hdr", "label": "HDR", "from": ["pc"], "what": "Brighter highlights and more color, in games and films made for it." },
-      { "id": "display.vrr", "label": "Variable refresh now", "from": ["pc"], "what": "Whether the screen is following the game's frame rate right now." },
-      { "id": "display.scaling", "label": "Size of text and apps", "as": "percent", "from": ["pc"], "what": "Windows' scaling." }
+      { "id": "display.resolution", "label": "Resolution", "from": ["pc"], "is": "now" },
+      { "id": "display.native", "label": "Made for", "from": ["pc"], "is": "own", "what": "The resolution the panel really has. Anything else is stretched to fit it and looks softer." },
+      { "id": "display.refresh", "label": "Refresh rate", "as": "hz", "from": ["pc"], "is": "now", "what": "How many times a second it draws the picture. More looks smoother." },
+      { "id": "display.refreshMax", "label": "Fastest it can go", "as": "hz", "from": ["pc"], "is": "limit", "what": "The highest rate it offers at the resolution it runs now." },
+      { "id": "display.bits", "label": "Color depth", "from": ["pc"], "is": "now", "what": "How finely each color is split. 8-bit has 256 steps, 10-bit has 1,024, which HDR needs to look smooth." },
+      { "id": "display.format", "label": "Color format", "from": ["pc"], "is": "now", "what": "RGB and 4:4:4 send every pixel its own color. 4:2:2 and 4:2:0 share color between pixels to save room on the cable, and make small text look fuzzy." },
+      { "id": "display.hdr", "label": "HDR", "from": ["pc"], "is": "now", "what": "Brighter highlights and more color, in games and films made for it." },
+      { "id": "display.vrr", "label": "Variable refresh now", "from": ["pc"], "is": "now", "what": "Whether the screen is following the game's frame rate right now." },
+      { "id": "display.scaling", "label": "Size of text and apps", "as": "percent", "from": ["pc"], "is": "now", "what": "Windows' scaling." }
     ] },
     { "id": "panel", "title": "Panel", "fields": [
-      { "id": "display.maker", "label": "Maker", "from": ["pc"] },
-      { "id": "display.model", "label": "Model", "from": ["pc"] },
-      { "id": "display.size", "label": "Size", "from": ["pc"], "what": "Corner to corner." },
-      { "id": "display.area", "label": "Picture area", "from": ["pc"] },
-      { "id": "display.ppi", "label": "Pixel density", "from": ["sum"], "what": "Pixels in an inch. Around 110 looks sharp at arm's length." },
-      { "id": "display.aspect", "label": "Shape", "from": ["sum"] },
-      { "id": "display.panelPart", "label": "Panel part", "from": ["pc"], "what": "The panel's own part number. A new one is bought by it." },
-      { "id": "display.kind", "label": "Panel type", "from": ["pc"], "what": "IPS, VA, TN or OLED." },
-      { "id": "display.made", "label": "Made", "from": ["pc"] },
-      { "id": "display.id", "label": "Hardware ID", "from": ["pc"], "what": "The maker's three letters and the model's number." },
-      { "id": "display.serial", "label": "Serial number", "from": ["pc"], "here": "serial" }
+      { "id": "display.maker", "label": "Maker", "from": ["pc"], "is": "own" },
+      { "id": "display.model", "label": "Model", "from": ["pc"], "is": "own" },
+      { "id": "display.size", "label": "Size", "from": ["pc"], "is": "own", "what": "Corner to corner." },
+      { "id": "display.area", "label": "Picture area", "from": ["pc"], "is": "own" },
+      { "id": "display.ppi", "label": "Pixel density", "from": ["sum"], "is": "sum", "what": "Pixels in an inch. Around 110 looks sharp at arm's length." },
+      { "id": "display.aspect", "label": "Shape", "from": ["sum"], "is": "sum" },
+      { "id": "display.panelPart", "label": "Panel part", "from": ["pc"], "is": "own", "what": "The panel's own part number. A new one is bought by it." },
+      { "id": "display.kind", "label": "Panel type", "from": ["pc"], "is": "own", "what": "IPS, VA, TN or OLED." },
+      { "id": "display.made", "label": "Made", "from": ["pc"], "is": "own" },
+      { "id": "display.id", "label": "Hardware ID", "from": ["pc"], "is": "own", "what": "The maker's three letters and the model's number." },
+      { "id": "display.serial", "label": "Serial number", "from": ["pc"], "is": "own", "here": "serial" }
     ] },
     { "id": "motion", "title": "Refresh and variable refresh", "fields": [
-      { "id": "display.range", "label": "Refresh range", "from": ["pc"], "what": "The slowest and fastest it can follow." },
-      { "id": "display.adaptive", "label": "Variable refresh", "from": ["pc"], "what": "The screen waits for each frame, so the picture doesn't tear or stutter. FreeSync, G-SYNC and Adaptive-Sync are names for it." },
-      { "id": "display.gsync", "label": "G-SYNC", "from": ["pc"], "what": "What NVIDIA's driver calls this screen." },
-      { "id": "display.freesync", "label": "FreeSync range", "from": ["pc"], "what": "The range the screen gives AMD's cards." },
-      { "id": "display.hdmiVrr", "label": "HDMI variable refresh", "from": ["pc"], "what": "HDMI 2.1's own, which consoles use too." },
-      { "id": "display.lfc", "label": "Below the range", "from": ["sum"], "what": "When the fastest is over twice the slowest, each frame is shown twice or more and slow scenes stay smooth (AMD calls it LFC)." }
+      { "id": "display.range", "label": "Refresh range", "from": ["pc"], "is": "limit", "what": "The slowest and fastest it can follow." },
+      { "id": "display.adaptive", "label": "Variable refresh", "from": ["pc"], "is": "limit", "what": "The screen waits for each frame, so the picture doesn't tear or stutter. FreeSync, G-SYNC and Adaptive-Sync are names for it." },
+      { "id": "display.gsync", "label": "G-SYNC", "from": ["pc"], "is": "own", "what": "What NVIDIA's driver calls this screen." },
+      { "id": "display.freesync", "label": "FreeSync range", "from": ["pc"], "is": "limit", "what": "The range the screen gives AMD's cards." },
+      { "id": "display.hdmiVrr", "label": "HDMI variable refresh", "from": ["pc"], "is": "own", "what": "HDMI 2.1's own, which consoles use too." },
+      { "id": "display.lfc", "label": "Below the range", "from": ["sum"], "is": "sum", "what": "When the fastest is over twice the slowest, each frame is shown twice or more and slow scenes stay smooth (AMD calls it LFC)." }
     ] },
     { "id": "color", "title": "Color", "fields": [
-      { "id": "display.srgb", "label": "sRGB", "as": "percent", "from": ["sum"], "what": "How much of the web's and most games' colors the panel can show." },
-      { "id": "display.p3", "label": "DCI-P3", "as": "percent", "from": ["sum"], "what": "How much of the wider range films and HDR games use." },
-      { "id": "display.adobe", "label": "Adobe RGB", "as": "percent", "from": ["sum"], "what": "How much of the range photographers print from." },
-      { "id": "display.bt2020", "label": "BT.2020", "as": "percent", "from": ["sum"], "what": "How much of HDR's full range. No screen shows all of it yet." },
-      { "id": "display.panelBits", "label": "Color depth it takes", "from": ["pc"] },
-      { "id": "display.gamma", "label": "Gamma", "from": ["pc"], "what": "How dark the middle greys look. Windows expects 2.2." },
-      { "id": "display.white", "label": "White point", "from": ["sum"], "what": "Warmer is lower. 6,500 K is the standard." },
-      { "id": "display.primaries", "label": "Its red, green, blue and white", "as": "table", "from": ["pc"], "what": "Where they sit on the CIE 1931 color map, as the screen says." },
-      { "id": "display.profile", "label": "Color profile", "from": ["pc"], "what": "What Windows uses to correct its colors." }
+      { "id": "display.srgb", "label": "sRGB", "as": "percent", "from": ["sum"], "is": "sum", "what": "How much of the web's and most games' colors the panel can show." },
+      { "id": "display.p3", "label": "DCI-P3", "as": "percent", "from": ["sum"], "is": "sum", "what": "How much of the wider range films and HDR games use." },
+      { "id": "display.adobe", "label": "Adobe RGB", "as": "percent", "from": ["sum"], "is": "sum", "what": "How much of the range photographers print from." },
+      { "id": "display.bt2020", "label": "BT.2020", "as": "percent", "from": ["sum"], "is": "sum", "what": "How much of HDR's full range. No screen shows all of it yet." },
+      { "id": "display.panelBits", "label": "Color depth it takes", "from": ["pc"], "is": "limit" },
+      { "id": "display.gamma", "label": "Gamma", "from": ["pc"], "is": "own", "what": "How dark the middle greys look. Windows expects 2.2." },
+      { "id": "display.white", "label": "White point", "from": ["sum"], "is": "sum", "what": "Warmer is lower. 6,500 K is the standard." },
+      { "id": "display.primaries", "label": "Its red, green, blue and white", "as": "table", "from": ["pc"], "is": "own", "what": "Where they sit on the CIE 1931 color map, as the screen says." },
+      { "id": "display.profile", "label": "Color profile", "from": ["pc"], "is": "now", "what": "What Windows uses to correct its colors." }
     ] },
     { "id": "hdr", "title": "HDR and brightness", "fields": [
-      { "id": "display.hdrKinds", "label": "HDR formats", "from": ["pc"] },
-      { "id": "display.dolby", "label": "Dolby Vision", "as": "yesno", "from": ["pc"] },
-      { "id": "display.nits", "label": "Brightest highlight", "from": ["pc"], "what": "In a small spot. The screen's own figure, in nits." },
-      { "id": "display.frameNits", "label": "Brightest full picture", "from": ["pc"] },
-      { "id": "display.minNits", "label": "Darkest", "from": ["pc"] },
-      { "id": "display.white2", "label": "Windows' plain white in HDR", "from": ["pc"], "what": "What the SDR brightness slider in Windows' HDR settings comes to." },
-      { "id": "display.wide", "label": "Color spaces it takes", "from": ["pc"] }
+      { "id": "display.hdrKinds", "label": "HDR formats", "from": ["pc"], "is": "own" },
+      { "id": "display.dolby", "label": "Dolby Vision", "as": "yesno", "from": ["pc"], "is": "own" },
+      { "id": "display.nits", "label": "Brightest highlight", "from": ["pc"], "is": "limit", "what": "In a small spot. The screen's own figure, in nits." },
+      { "id": "display.frameNits", "label": "Brightest full picture", "from": ["pc"], "is": "limit" },
+      { "id": "display.minNits", "label": "Darkest", "from": ["pc"], "is": "limit" },
+      { "id": "display.white2", "label": "Windows' plain white in HDR", "from": ["pc"], "is": "now", "what": "What the SDR brightness slider in Windows' HDR settings comes to." },
+      { "id": "display.wide", "label": "Color spaces it takes", "from": ["pc"], "is": "own" }
     ] },
     { "id": "cable", "title": "Cable", "fields": [
-      { "id": "display.connector", "label": "Plug", "from": ["pc"] },
-      { "id": "display.gpu", "label": "Plugged into", "from": ["pc"] },
-      { "id": "display.link", "label": "Link now", "from": ["pc"], "what": "How fast the cable runs, and over how many lanes." },
-      { "id": "display.linkMax", "label": "Link at most", "from": ["pc"], "what": "What the screen's socket and the card can do together." },
-      { "id": "display.carries", "label": "Room on it", "from": ["sum"], "what": "What's left for the picture after the signal's own overhead, in Gb/s." },
-      { "id": "display.needs", "label": "The picture needs", "from": ["sum"], "what": "At the resolution, rate and color depth it runs now, without compression." },
-      { "id": "display.needsMax", "label": "At its fastest it needs", "from": ["sum"], "what": "Past what the cable has room for, the card compresses the picture (DSC), or the rate isn't offered." },
-      { "id": "display.tmds", "label": "HDMI speed at most", "from": ["pc"], "what": "What the screen's HDMI socket takes." },
-      { "id": "display.hdmi", "label": "HDMI extras", "from": ["pc"] },
-      { "id": "display.hdcp", "label": "Copy protection (HDCP)", "from": ["pc"], "what": "Streaming apps want 2.2 for 4K." }
+      { "id": "display.connector", "label": "Plug", "from": ["pc"], "is": "own" },
+      { "id": "display.gpu", "label": "Plugged into", "from": ["pc"], "is": "own" },
+      { "id": "display.link", "label": "Link now", "from": ["pc"], "is": "now", "what": "How fast the cable runs, and over how many lanes." },
+      { "id": "display.linkMax", "label": "Link at most", "from": ["pc"], "is": "limit", "what": "What the screen's socket and the card can do together." },
+      { "id": "display.carries", "label": "Room on it", "from": ["sum"], "is": "sum", "what": "What's left for the picture after the signal's own overhead, in Gb/s." },
+      { "id": "display.needs", "label": "The picture needs", "from": ["sum"], "is": "sum", "what": "At the resolution, rate and color depth it runs now, without compression." },
+      { "id": "display.needsMax", "label": "At its fastest it needs", "from": ["sum"], "is": "limit", "what": "Past what the cable has room for, the card compresses the picture (DSC), or the rate isn't offered." },
+      { "id": "display.tmds", "label": "HDMI speed at most", "from": ["pc"], "is": "limit", "what": "What the screen's HDMI socket takes." },
+      { "id": "display.hdmi", "label": "HDMI extras", "from": ["pc"], "is": "own" },
+      { "id": "display.hdcp", "label": "Copy protection (HDCP)", "from": ["pc"], "is": "own", "what": "Streaming apps want 2.2 for 4K." }
     ] },
     { "id": "windows", "title": "In Windows", "fields": [
-      { "id": "display.main", "label": "Main screen", "as": "yesno", "from": ["pc"] },
-      { "id": "display.place", "label": "Sits at", "from": ["pc"], "what": "Its top left corner on Windows' desktop, in pixels." },
-      { "id": "display.turned", "label": "Turned", "from": ["pc"] },
-      { "id": "display.driver", "label": "Driver", "from": ["pc"], "what": "Most screens use Windows' own and need nothing more." },
-      { "id": "display.autoColor", "label": "Automatic color management", "as": "onoff", "from": ["pc"], "what": "Windows 11 matches apps' colors to the panel by itself." }
+      { "id": "display.main", "label": "Main screen", "as": "yesno", "from": ["pc"], "is": "now" },
+      { "id": "display.place", "label": "Sits at", "from": ["pc"], "is": "now", "what": "Its top left corner on Windows' desktop, in pixels." },
+      { "id": "display.turned", "label": "Turned", "from": ["pc"], "is": "now" },
+      { "id": "display.driver", "label": "Driver", "from": ["pc"], "is": "own", "what": "Most screens use Windows' own and need nothing more." },
+      { "id": "display.autoColor", "label": "Automatic color management", "as": "onoff", "from": ["pc"], "is": "now", "what": "Windows 11 matches apps' colors to the panel by itself." }
     ] },
     { "id": "signal", "title": "Signal", "deep": true, "fields": [
-      { "id": "display.exact", "label": "Exact refresh rate", "as": "hz", "from": ["pc"] },
-      { "id": "display.pixelClock", "label": "Pixel clock", "as": "mhz", "from": ["pc"], "what": "Pixels sent a second, with the pauses between lines." },
-      { "id": "display.hfreq", "label": "Line rate", "from": ["pc"], "what": "Lines drawn a second." },
-      { "id": "display.total", "label": "Whole frame", "from": ["pc"], "what": "The picture with the pauses around it." },
-      { "id": "display.lines", "label": "Line rates it takes", "from": ["pc"] },
-      { "id": "display.maxPixel", "label": "Pixel clock at most", "as": "mhz", "from": ["pc"] },
-      { "id": "display.sleep", "label": "Ways to sleep (DPMS)", "from": ["pc"] },
-      { "id": "display.edid", "label": "EDID version", "from": ["pc"], "what": "The note a screen hands the graphics card about itself." },
-      { "id": "display.blocks", "label": "What's in it", "from": ["pc"] }
+      { "id": "display.exact", "label": "Exact refresh rate", "as": "hz", "from": ["pc"], "is": "now" },
+      { "id": "display.pixelClock", "label": "Pixel clock", "as": "mhz", "from": ["pc"], "is": "now", "what": "Pixels sent a second, with the pauses between lines." },
+      { "id": "display.hfreq", "label": "Line rate", "from": ["pc"], "is": "now", "what": "Lines drawn a second." },
+      { "id": "display.total", "label": "Whole frame", "from": ["pc"], "is": "now", "what": "The picture with the pauses around it." },
+      { "id": "display.lines", "label": "Line rates it takes", "from": ["pc"], "is": "limit" },
+      { "id": "display.maxPixel", "label": "Pixel clock at most", "as": "mhz", "from": ["pc"], "is": "limit" },
+      { "id": "display.sleep", "label": "Ways to sleep (DPMS)", "from": ["pc"], "is": "own" },
+      { "id": "display.edid", "label": "EDID version", "from": ["pc"], "is": "own", "what": "The note a screen hands the graphics card about itself." },
+      { "id": "display.blocks", "label": "What's in it", "from": ["pc"], "is": "own" }
     ] },
     { "id": "modes", "title": "Every mode Windows offers", "deep": true, "fields": [
-      { "id": "display.modes", "label": "Resolutions and rates", "as": "table", "from": ["pc"], "here": "long" }
+      { "id": "display.modes", "label": "Resolutions and rates", "as": "table", "from": ["pc"], "is": "own", "here": "long" }
     ] },
     { "id": "own", "title": "Modes the screen lists itself", "deep": true, "fields": [
-      { "id": "display.timings", "label": "Its own list", "as": "table", "from": ["pc"], "what": "With the pixel clock each one needs.", "here": "long" }
+      { "id": "display.timings", "label": "Its own list", "as": "table", "from": ["pc"], "is": "own", "what": "With the pixel clock each one needs.", "here": "long" }
     ] },
     { "id": "sound", "title": "Sound it takes", "deep": true, "fields": [
-      { "id": "display.audio", "label": "Formats", "as": "list", "from": ["pc"] }
+      { "id": "display.audio", "label": "Formats", "as": "list", "from": ["pc"], "is": "own" }
     ] },
     { "id": "raw", "title": "Raw EDID", "deep": true, "fields": [
-      { "id": "display.raw", "label": "Bytes", "from": ["pc"], "what": "As the screen sent it, for other tools. Its serial number is in there.", "here": "serial" }
+      { "id": "display.raw", "label": "Bytes", "from": ["pc"], "is": "own", "what": "As the screen sent it, for other tools. Its serial number is in there.", "here": "serial" }
     ] }
   ]
 }

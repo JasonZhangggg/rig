@@ -143,6 +143,7 @@ export * from "./cpuNow";
 export * from "./burst";
 export * from "./memoryTable";
 export * from "./memoryRead";
+export * from "./memorySpeed";
 export * from "./drivesNow";
 export * from "./fansNow";
 export * from "./fanHeat";

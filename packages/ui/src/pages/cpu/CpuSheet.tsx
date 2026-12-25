@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { coresIn, dieOf, formatTemp, isTable, kbWords, type CpuNow, type Die, type DieCore, type FactTable, type SensorRow } from "@rig/core";
 import { useApp, useTempUnit } from "../../state";
 import { cpuHotFrom, lastOnly } from "../../heatWords";
-import { Cols, Doors, Figures, HasList, LiveRows, MiniTable, PartSheet, Places, SheetCard, useFact, usePlace, useRowsOf, useSheet, type MiniCell, type Place, type SheetProps, type TableRow } from "../../components/sheet";
+import { Cols, Doors, Figures, HasList, LiveRows, MiniTable, PartSheet, Places, SheetCard, useFact, useFigure, usePlace, useRowsOf, useSheet, type MiniCell, type Place, type SheetProps, type TableRow } from "../../components/sheet";
 import { TempRange } from "../TempRange";
 import { Budget } from "./Budget";
 import { FloorPlan, useMoves } from "./FloorPlan";
@@ -43,7 +43,7 @@ export function CpuSheet(props: SheetProps) {
 }
 
 function Now({ now, die, last, hot }: { now: CpuNow; die: Die | null; last: boolean; hot: number }) {
-  const unit = useTempUnit(), boost = useFact("cpu.boostMhz").num, tdp = useFact("cpu.tdp").text, cores = useFact("cpu.cores").text, threads = useFact("cpu.threads").text;
+  const unit = useTempUnit(), boost = useFigure("cpu.boostMhz").num, tdp = useFigure("cpu.tdp").text, cores = useFact("cpu.cores").text, threads = useFact("cpu.threads").text;
   return (
     <Figures label={last ? "At the last reading" : "Now"} figures={[
       now.temp !== undefined && { name: "Temperature", value: formatTemp(now.temp, unit, { mark: "none" }), unit: unit === "f" ? "°F" : "°C", look: now.temp >= hot },
@@ -67,7 +67,7 @@ function Facts({ die, core, rows, place, part, hold }: { die: Die | null; core?:
   const heat = part.temp !== undefined && part.limit ? { ...part, temp: part.temp, limit: part.limit } : null;
   const places: Place[] = [
     { id: "cores", title: "Cores", body: <Cols>{core && <Core core={core} rows={rows} />}<Clocks die={die} rows={rows} /><div className="ps-stack"><Ladder die={die} /><LiveRows title="All cores" rows={all} /></div></Cols> },
-    { id: "memory", title: "Caches and memory", body: <Cols><Caches /><SheetCard title="Memory and lanes" of={["cpu.memory", "cpu.pcie"]} words={{ "cpu.memory": { name: "Memory" } }} /><LiveRows title="Right now" rows={memory} /></Cols> },
+    { id: "memory", title: "Caches and memory", body: <Cols><Caches /><SheetCard title="Memory and lanes" of={["cpu.memory", "cpu.pcie"]} /><LiveRows title="Right now" rows={memory} /></Cols> },
     { id: "power", title: "Power and heat", ...(hold?.look ? { look: "Heat holds it back" } : {}), body: <Cols>{heat && <TempRange part={heat} id="cpu" />}<Limits /><LiveRows title="Right now" rows={power} /><LiveRows title="Volts and amps" rows={volts} /></Cols> },
     { id: "chip", title: "Chip", body: <Cols><Chip soldered={part.soldered} /><InWindows /><Can /></Cols> },
   ];
@@ -101,7 +101,7 @@ function ladderOf(text: string | undefined, bus: number): number[] {
 /** From here a core counts as in use. */
 const IN_USE = 25;
 function Ladder({ die }: { die: Die | null }) {
-  const ratios = useFact("cpu.turboRatios"), bus = useFact("cpu.busMhz").num ?? 100, steps = useMemo(() => ladderOf(ratios.text, bus), [ratios.text, bus]);
+  const ratios = useFigure("cpu.turboRatios"), bus = useFact("cpu.busMhz").num ?? 100, steps = useMemo(() => ladderOf(ratios.text, bus), [ratios.text, bus]);
   if (!steps.length) return <SheetCard title="Boost by cores in use" of={["cpu.turboRatios"]} />;
   const busy = Math.max(1, coresIn(die).filter((c) => (c.load ?? 0) >= IN_USE).length), on = Math.min(steps.length, busy);
   // The bars start a step under the lowest one: the steps are what's worth seeing.
@@ -117,7 +117,7 @@ function Ladder({ die }: { die: Die | null }) {
 
 /** Base, boost and now for each kind of core, then how it picks them. */
 function Clocks({ die, rows: sensors }: { die: Die | null; rows: readonly SensorRow[] }) {
-  const base = useFact("cpu.baseMhz").num, boost = useFact("cpu.boostMhz").num, bus = useFact("cpu.busMhz").num;
+  const base = useFigure("cpu.baseMhz").num, boost = useFigure("cpu.boostMhz").num, bus = useFact("cpu.busMhz").num;
   const table = useFact("cpu.kinds").value, off = !!useFact("cpu.boostState").text?.startsWith("Off");
   const mhz = (v: number | undefined): string | null => (v === undefined ? null : grouped(v));
   const now = (kind: string) => {
@@ -142,7 +142,7 @@ function Clocks({ die, rows: sensors }: { die: Die | null; rows: readonly Sensor
 }
 
 function Limits() {
-  const tau = useFact("cpu.tau").text, pl1 = useFact("cpu.pl1").value;
+  const tau = useFigure("cpu.tau").text, pl1 = useFigure("cpu.pl1").value;
   return (
     <SheetCard title="Limits" of={["cpu.pl1", "cpu.pl2", "cpu.tau", "cpu.powerLock", "cpu.pl4", "cpu.ppt", "cpu.tdc", "cpu.edc", "cpu.tjmax", "cpu.tjOffset"]} drawn={tau && pl1 !== undefined ? ["cpu.tau"] : []}
       words={{
@@ -173,7 +173,7 @@ function Caches() {
 /** What it is: the few facts people check it by. The name is the page's own title. */
 function Chip({ soldered }: { soldered?: boolean }) {
   const { rows } = useSheet();
-  const revision = useFact("cpu.revision").text, turbo = useFact("cpu.maxTurboPower").text, [family, model, stepping] = [useFact("cpu.extFamily").text, useFact("cpu.extModel").text, useFact("cpu.stepping").text];
+  const revision = useFigure("cpu.revision").text, turbo = useFigure("cpu.maxTurboPower").text, [family, model, stepping] = [useFact("cpu.extFamily").text, useFact("cpu.extModel").text, useFact("cpu.stepping").text];
   const vmin = rows.get("cpu.vminFix");
   // A fix that's missing is a warning, so it's on the page though the rest of its group is behind a press.
   const missing = typeof vmin?.value === "string" && vmin.value.startsWith("Missing");

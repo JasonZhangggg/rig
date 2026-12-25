@@ -2,16 +2,16 @@
   "part": "psu",
   "groups": [
     { "id": "unit", "title": "Power supply", "only": ["supply"], "fields": [
-      { "id": "psu.model", "label": "Model", "from": ["pc"] },
-      { "id": "psu.link", "label": "Talks to this PC", "from": ["pc"], "what": "Only supplies with a USB cable to the board can tell a PC anything." },
-      { "id": "psu.reports", "label": "It reports", "as": "list", "from": ["pc"] }
+      { "id": "psu.model", "label": "Model", "from": ["pc"], "is": "own" },
+      { "id": "psu.link", "label": "Talks to this PC", "from": ["pc"], "is": "own", "what": "Only supplies with a USB cable to the board can tell a PC anything." },
+      { "id": "psu.reports", "label": "It reports", "as": "list", "from": ["pc"], "is": "own" }
     ] },
     { "id": "ups", "title": "Backup battery (UPS)", "only": ["ups"], "fields": [
-      { "id": "psu.upsName", "label": "Model", "from": ["pc"] },
-      { "id": "psu.upsMaker", "label": "Maker", "from": ["pc"] },
-      { "id": "psu.upsKind", "label": "Battery", "from": ["pc"] },
-      { "id": "psu.upsHolds", "label": "Holds", "from": ["pc"] },
-      { "id": "psu.upsLeft", "label": "Would run this PC for", "from": ["pc"], "what": "When it was read." }
+      { "id": "psu.upsName", "label": "Model", "from": ["pc"], "is": "own" },
+      { "id": "psu.upsMaker", "label": "Maker", "from": ["pc"], "is": "own" },
+      { "id": "psu.upsKind", "label": "Battery", "from": ["pc"], "is": "own" },
+      { "id": "psu.upsHolds", "label": "Holds", "from": ["pc"], "is": "own" },
+      { "id": "psu.upsLeft", "label": "Would run this PC for", "from": ["pc"], "is": "guess", "what": "When it was read." }
     ] }
   ]
 }

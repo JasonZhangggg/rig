@@ -10,14 +10,16 @@
           "label": "Model",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         },
         {
           "id": "ssd.kind",
           "label": "Kind",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         },
         {
           "id": "ssd.size",
@@ -25,6 +27,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "Makers count a gigabyte as a billion bytes. Windows counts in 1,024s and calls that GB too, so its figure is smaller."
         },
         {
@@ -33,6 +36,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "The drive's own program. Makers fix faults with new versions."
         },
         {
@@ -41,6 +45,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "here": "serial"
         },
         {
@@ -48,14 +53,16 @@
           "label": "Windows' disk number",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         },
         {
           "id": "ssd.letters",
           "label": "Letters",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "now"
         },
         {
           "id": "ssd.form",
@@ -64,6 +71,7 @@
             "pc",
             "list"
           ],
+          "is": "own",
           "what": "M.2 is the small card on the board, 2.5 inch the case-sized SSD, 3.5 inch the desktop hard drive."
         },
         {
@@ -72,6 +80,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "A number no other drive in the world has.",
           "here": "serial"
         }
@@ -87,6 +96,7 @@
           "from": [
             "sum"
           ],
+          "is": "sum",
           "what": "One answer from everything below."
         },
         {
@@ -94,7 +104,8 @@
           "label": "What decided it",
           "from": [
             "sum"
-          ]
+          ],
+          "is": "sum"
         },
         {
           "id": "ssd.life",
@@ -104,6 +115,7 @@
             "pc",
             "sum"
           ],
+          "is": "now",
           "what": "How much of the writing it's rated for is left. At 0% it's past its rating, not dead."
         },
         {
@@ -112,6 +124,7 @@
           "from": [
             "pc"
           ],
+          "is": "now",
           "what": "Drives judge themselves (SMART). A drive that says it's failing usually is."
         },
         {
@@ -121,7 +134,8 @@
           "from": [
             "pc",
             "sum"
-          ]
+          ],
+          "is": "now"
         },
         {
           "id": "ssd.cycles",
@@ -130,7 +144,8 @@
           "from": [
             "pc",
             "sum"
-          ]
+          ],
+          "is": "now"
         },
         {
           "id": "ssd.unsafe",
@@ -140,6 +155,7 @@
             "pc",
             "sum"
           ],
+          "is": "now",
           "what": "Times it lost power before Windows shut it down."
         },
         {
@@ -149,7 +165,8 @@
           "from": [
             "pc",
             "sum"
-          ]
+          ],
+          "is": "now"
         },
         {
           "id": "ssd.read",
@@ -158,7 +175,8 @@
           "from": [
             "pc",
             "sum"
-          ]
+          ],
+          "is": "now"
         },
         {
           "id": "ssd.nand",
@@ -167,6 +185,7 @@
           "from": [
             "sum"
           ],
+          "is": "sum",
           "what": "An SSD writes more than it's given, as it moves data around to make room."
         },
         {
@@ -175,6 +194,7 @@
           "from": [
             "sum"
           ],
+          "is": "sum",
           "what": "How many times over each piece of data is written to the flash. Closer to 1 is better."
         },
         {
@@ -184,6 +204,7 @@
           "from": [
             "sum"
           ],
+          "is": "sum",
           "what": "Everything written, over the days it has been powered on."
         },
         {
@@ -193,6 +214,7 @@
           "from": [
             "list"
           ],
+          "is": "limit",
           "what": "How much the maker promises it can take (TBW, total bytes written)."
         },
         {
@@ -201,7 +223,8 @@
           "as": "percent",
           "from": [
             "sum"
-          ]
+          ],
+          "is": "sum"
         }
       ]
     },
@@ -217,7 +240,8 @@
           "label": "Critical warning",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "now"
         },
         {
           "id": "ssd.spare",
@@ -226,6 +250,7 @@
           "from": [
             "pc"
           ],
+          "is": "now",
           "what": "Flash kept back to replace parts that wear out."
         },
         {
@@ -234,7 +259,8 @@
           "as": "percent",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "limit"
         },
         {
           "id": "ssd.mediaErrors",
@@ -243,6 +269,7 @@
           "from": [
             "pc"
           ],
+          "is": "now",
           "what": "Times it read back data that was wrong and couldn't be fixed."
         },
         {
@@ -252,6 +279,7 @@
           "from": [
             "pc"
           ],
+          "is": "now",
           "what": "Most are harmless: a command the drive doesn't know counts too."
         },
         {
@@ -259,7 +287,8 @@
           "label": "Time busy",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "now"
         }
       ]
     },
@@ -277,6 +306,7 @@
           "from": [
             "sum"
           ],
+          "is": "sum",
           "what": "Places that went bad and were swapped for spare ones."
         },
         {
@@ -285,7 +315,8 @@
           "as": "count",
           "from": [
             "sum"
-          ]
+          ],
+          "is": "sum"
         },
         {
           "id": "ssd.unreadable",
@@ -293,7 +324,8 @@
           "as": "count",
           "from": [
             "sum"
-          ]
+          ],
+          "is": "sum"
         },
         {
           "id": "ssd.failedReads",
@@ -301,7 +333,8 @@
           "as": "count",
           "from": [
             "sum"
-          ]
+          ],
+          "is": "sum"
         },
         {
           "id": "ssd.crc",
@@ -310,6 +343,7 @@
           "from": [
             "sum"
           ],
+          "is": "sum",
           "what": "Data damaged between the drive and the board. A few are normal; a growing count is most often a bad cable."
         }
       ]
@@ -323,7 +357,8 @@
           "label": "Interface",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         },
         {
           "id": "ssd.linkNow",
@@ -331,6 +366,7 @@
           "from": [
             "pc"
           ],
+          "is": "now",
           "what": "How it's connected right now. A slower link than it can do caps its speed."
         },
         {
@@ -338,7 +374,8 @@
           "label": "Link at most",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "limit"
         },
         {
           "id": "ssd.address",
@@ -346,6 +383,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "Where its controller sits on PCI Express: bus, device and function, as Device Manager gives them."
         },
         {
@@ -353,7 +391,8 @@
           "label": "Standard",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         },
         {
           "id": "ssd.controller",
@@ -361,6 +400,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "Who the controller chip says it's from. Many brands build on another company's controller."
         },
         {
@@ -370,6 +410,7 @@
           "from": [
             "sum"
           ],
+          "is": "sum",
           "what": "Fakes of well-known drives carry another maker's controller. Checked for Samsung, the most copied."
         },
         {
@@ -378,6 +419,7 @@
           "from": [
             "list"
           ],
+          "is": "limit",
           "what": "The maker's figure for one big file, at best."
         },
         {
@@ -385,7 +427,8 @@
           "label": "Rated write speed",
           "from": [
             "list"
-          ]
+          ],
+          "is": "limit"
         },
         {
           "id": "ssd.nandType",
@@ -393,6 +436,7 @@
           "from": [
             "list"
           ],
+          "is": "model",
           "what": "How many bits each cell holds. TLC (3 bits) lasts longer and writes faster than QLC (4)."
         },
         {
@@ -400,14 +444,16 @@
           "label": "Rotation",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         },
         {
           "id": "ssd.buffer",
           "label": "Buffer",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         },
         {
           "id": "ssd.queue",
@@ -416,6 +462,7 @@
           "from": [
             "pc"
           ],
+          "is": "limit",
           "what": "How many requests it can hold at once and sort for itself."
         }
       ]
@@ -434,7 +481,8 @@
           "as": "celsius",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "limit"
         },
         {
           "id": "ssd.critAt",
@@ -442,21 +490,24 @@
           "as": "celsius",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "limit"
         },
         {
           "id": "ssd.hot",
           "label": "Time spent too warm",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "now"
         },
         {
           "id": "ssd.crit",
           "label": "Time spent at critical",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "now"
         }
       ]
     },
@@ -471,6 +522,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "The drive keeps count of its own health."
         },
         {
@@ -480,6 +532,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "Lets Windows tell the SSD which space is free, so it stays fast."
         },
         {
@@ -488,7 +541,8 @@
           "as": "yesno",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "now"
         },
         {
           "id": "ssd.writeCache",
@@ -496,6 +550,7 @@
           "from": [
             "pc"
           ],
+          "is": "now",
           "what": "Fast memory that takes writes first. What's in it is lost if the power goes."
         },
         {
@@ -504,6 +559,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "Whether what's in the write cache survives a power cut."
         }
       ]
@@ -522,6 +578,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "The drive puts waiting requests in the best order itself."
         },
         {
@@ -530,6 +587,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "How soon a hard drive parks its heads and rests."
         },
         {
@@ -538,6 +596,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "Quieter, slower head moves on older hard drives."
         },
         {
@@ -547,6 +606,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "A very deep sleep for laptops."
         },
         {
@@ -556,6 +616,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "Needed for drives over 137 GB."
         },
         {
@@ -565,6 +626,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "A place the drive keeps longer notes on its errors and wear than SMART has room for."
         },
         {
@@ -574,6 +636,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "Commands for video recorders, which would rather skip a bad spot than wait for it."
         },
         {
@@ -581,7 +644,8 @@
           "label": "Drive password",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         }
       ]
     },
@@ -595,6 +659,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "GPT is today's. MBR is the old one, which stops at 2 TB and can't start Windows 11 the modern way."
         },
         {
@@ -603,7 +668,8 @@
           "as": "table",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "now"
         },
         {
           "id": "ssd.aligned",
@@ -612,6 +678,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "Whether partitions start on the drive's own blocks. If not, every write takes two."
         },
         {
@@ -620,14 +687,16 @@
           "as": "text",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         },
         {
           "id": "ssd.physical",
           "label": "Sector size, inside the drive",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         },
         {
           "id": "ssd.sectors",
@@ -635,7 +704,8 @@
           "as": "count",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         }
       ]
     },
@@ -653,7 +723,8 @@
           "as": "list",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         },
         {
           "id": "ssd.hmb",
@@ -661,6 +732,7 @@
           "from": [
             "pc"
           ],
+          "is": "own",
           "what": "Drives without memory of their own borrow a little of the PC's."
         },
         {
@@ -669,7 +741,8 @@
           "as": "watts",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "limit"
         },
         {
           "id": "ssd.states",
@@ -678,6 +751,7 @@
           "from": [
             "pc"
           ],
+          "is": "limit",
           "what": "How much it draws in each state, and how long it takes to go in and out."
         },
         {
@@ -685,14 +759,16 @@
           "label": "Can be told to slow down at",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "limit"
         },
         {
           "id": "ssd.maxTransfer",
           "label": "Largest single transfer",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "limit"
         },
         {
           "id": "ssd.namespaces",
@@ -701,6 +777,7 @@
           "from": [
             "pc"
           ],
+          "is": "limit",
           "what": "Parts an NVMe drive can be split into. Home drives have one."
         },
         {
@@ -709,7 +786,8 @@
           "as": "table",
           "from": [
             "pc"
-          ]
+          ],
+          "is": "own"
         }
       ]
     },
@@ -729,6 +807,7 @@
           "from": [
             "pc"
           ],
+          "is": "now",
           "what": "The drive's own counters as it keeps them.",
           "here": "long"
         }

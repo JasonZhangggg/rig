@@ -1,5 +1,6 @@
 export * from "./model";
 export * from "./fields";
+export type { FigureId, ReadingId } from "./factIds";
 export * from "./sheet";
 export * from "./clean";
 export * from "./readings";

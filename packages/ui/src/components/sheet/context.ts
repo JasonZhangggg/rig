@@ -1,5 +1,5 @@
 import { createContext, useContext, type MutableRefObject } from "react";
-import { sheetOf, type FactValue, type Reading, type Sheet, type SheetRow, type UnitFacts } from "@rig/core";
+import { sheetOf, type FactValue, type FigureId, type ReadingId, type Reading, type Sheet, type SheetRow, type UnitFacts } from "@rig/core";
 
 /** One unit's sheet, as the cards inside a PartSheet use it. */
 export interface UnitSheet {
@@ -34,10 +34,15 @@ export function unitSheet(unit: UnitFacts, coming = false): UnitSheet {
   return { unit, sheet, coming, rows: new Map(sheet.groups.flatMap((g) => g.rows).map((r) => [r.id, r])) };
 }
 
-/** A fact of the unit on the page: its value, its words, or undefined. For a drawing; a FactRow says why one is missing. */
-export function useFact(id: string): { value?: FactValue; text?: string; num?: number } {
+const said = (r: SheetRow | undefined) => ({ value: r?.value, text: r?.text, ...(typeof r?.value === "number" ? { num: r.value } : {}) });
+/** A fact of the unit on the page as this PC has it: its value, its words, or undefined. For a drawing; a FactRow says why one is missing. */
+export function useFact(id: ReadingId): { value?: FactValue; text?: string; num?: number } {
+  return said(useSheet().rows.get(id));
+}
+/** A limit, a published figure or a guess. What's drawn from it says which: `said` is the word where the label can't. */
+export function useFigure(id: FigureId): { value?: FactValue; text?: string; num?: number; said?: string } {
   const r = useSheet().rows.get(id);
-  return { value: r?.value, text: r?.text, ...(typeof r?.value === "number" ? { num: r.value } : {}) };
+  return { ...said(r), ...(r?.said ? { said: r.said } : {}) };
 }
 
 /** A list of ids, where a group's id stands for all of its facts, as the rows themselves. */

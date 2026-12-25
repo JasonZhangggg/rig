@@ -2,8 +2,8 @@
 // it runs at beside each profile its sticks list. What a stick's own chip says is what it can do; what the board really
 // set is only known as far as the speed and voltage, so the Now column holds those and no more.
 import { slotName } from "./build";
-import { ratedLatency, ratedSpeed } from "./diagnose";
-import { factOf, isNoValue, isTable, sheetOf, unitsOf, type FactTable, type SheetRow, type UnitFacts } from "./sheet";
+import { memorySpeed, ratingWords } from "./memorySpeed";
+import { figureOf, isNoValue, isTable, sheetOf, unitsOf, type FactTable, type SheetRow, type UnitFacts } from "./sheet";
 import type { Reading } from "./model";
 
 const table = (u: UnitFacts | undefined, id: string): FactTable | undefined => { const v = u?.facts[id]; return isTable(v) ? v : undefined; };
@@ -145,22 +145,23 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
     row("tRC", undefined, (p) => p.rc, "Ticks from opening one row to opening the next in the same bank."),
     row("tRFC", undefined, (p) => p.rfc, "Ticks a refresh takes, when the memory can't be used."),
     row("Command rate", cr?.replace(/,.*/, ""), () => undefined, "Ticks between picking a chip and telling it what to do. 1T is quicker, 2T is easier on four sticks.", "ram.cr"),
-    row("Voltage, VDD", volts === undefined ? undefined : `${volts.toFixed(2)} V`, (p) => p.volts, "Faster profiles ask for more than the standard.", "ram.voltage"),
+    row("Voltage, VDD", volts === undefined ? undefined : `${volts.toFixed(2)} V`, (p) => p.volts, "Now is what the board reports, which some leave at the standard figure. Faster profiles ask for more.", "ram.voltage"),
     row("Real wait", undefined, (p) => p.wait, "How long the first piece of data takes, in nanoseconds. It compares memory of different speeds."),
   ].filter((r) => r.cells.some((c) => c !== undefined));
 
   // With the sticks' own chips out of reach, the part number still says what the kit is sold as.
-  const part = text(sticks[0], "ram.part"), rated = cols.length ? null : ratedSpeed(part), cl = ratedLatency(part);
+  const kit = memorySpeed(units), rated = cols.length ? undefined : kit?.rated;
   // Every stick runs at one speed, so of a mixed kit's best profiles the slowest is the most to be had.
   const bests = [...sets.values()].map((s) => [...s.fast].sort((a, b) => b.mts - a.mts)[0]);
   const least = bests.every(Boolean) ? bests.sort((a, b) => a.mts - b.mts)[0] : undefined;
   // Of two as fast, the one the helper names is the one made for this processor: EXPO on AMD, XMP on Intel.
   const named = offered(text(all, "ram.profile"));
   const best = least && (cols.find((p) => p.mts === least.mts && !!named && p.name.endsWith(named)) ?? cols.find((p) => p.mts === least.mts && p.at === least.at));
-  const profile = text(all, "ram.profile"), slower = speed !== undefined && (best ? speed < best.mts * 0.98 : !!rated && rated >= speed * 1.12);
+  const profile = text(all, "ram.profile"), slower = speed !== undefined && (best ? speed < best.mts * 0.98 : !!rated && rated.mts >= speed * 1.12);
   const standard = !!profile?.startsWith("Standard speed");
   const says = speed === undefined ? undefined
-    : rated ? `Sold as ${rated} MT/s${cl ? `, CL${cl}` : ""}`
+    : kit?.overclocked ? `Overclocked. Rated ${ratingWords(kit.rated!)}, ${kit.rated!.by === "its part number" ? "by the part number" : "by its own list"}`
+    : rated ? `Sold as ${rated.mts} MT/s${rated.cl ? `, CL${rated.cl}` : ""}`
     : slower && best ? `Slower than ${best.name}, ${best.mts} MT/s`
     : standard && !best ? "No faster profile on these sticks"
     : !profile && cols.length ? saying(all, "ram.profile") : undefined;
@@ -225,6 +226,6 @@ export function freeSlots(slots: MemorySlot[] | null): string | undefined {
 
 /** What the memory could move at its best profile, beside what it moves now, GB/s. */
 export function bandwidthAt(units: readonly UnitFacts[] | undefined, mts: number | undefined): number | undefined {
-  const now = factOf(whole(units), "ram.bandwidth"), speed = number(whole(units), "ram.speed");
+  const now = figureOf(whole(units), "ram.bandwidth")?.value, speed = number(whole(units), "ram.speed");
   return typeof now === "number" && speed && mts ? Math.round((now * mts * 10) / speed) / 10 : undefined;
 }

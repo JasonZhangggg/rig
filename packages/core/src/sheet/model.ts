@@ -38,11 +38,21 @@ export type FactFormat = "text" | "count" | "hz" | "mhz" | "mts" | "bytes" | "mb
 /** pc: the helper reads it. list: the published figure for the model (partData.ts). sum: Rig works it out from other facts. Tried in order. */
 export type FactFrom = "pc" | "list" | "sum";
 
+/**
+ * What a value is, whoever says it. now: how this PC is at the moment. own: what the part or its firmware says it is.
+ * sum: worked out from those. The rest are not this PC's fact now, and never drawn as one: limit is the most, the least
+ * or the rated figure; model is published for the model; guess can be wrong, as can all that's worked out from a guess.
+ */
+export type FactKind = "now" | "own" | "sum" | "limit" | "model" | "guess";
+
 export interface FieldDef {
   id: string;
   label: string;
   as?: FactFormat;
   from: FactFrom[];
+  is: FactKind;
+  /** Where the published figure is from, in place of "looked up". */
+  source?: string;
   /** What it means for someone who hasn't met it, in a sentence. */
   what?: string;
   /** Kept on this PC: a serial number, or a list too long to send with every upload. */
@@ -70,6 +80,9 @@ export interface SheetRow {
   /** Why there's no value, in words. */
   say?: string;
   from: FactFrom;
+  is: FactKind;
+  /** Said beside a value that isn't read from this PC: "looked up", "likely". */
+  said?: string;
   what?: string;
   serial?: boolean;
 }

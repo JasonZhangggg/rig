@@ -9,7 +9,7 @@ import { driveName } from "./driveName";
 import { andList, sharesWords, type ManualFacts, type ManualLine } from "./manualFacts";
 import { socketOf } from "./socket";
 import { cpuDraw } from "./advice/watts";
-import { factOf, unitsOf } from "./sheet/sheet";
+import { limitOf, unitsOf } from "./sheet/sheet";
 
 export type ShopCategory = "memory" | "storage" | "gpu" | "cpu" | "cooler" | "fans" | "psu";
 
@@ -254,7 +254,7 @@ export function withManual(f: HardwareFacts, manual?: ManualFacts | null): Hardw
  */
 export function withReadLimits(f: HardwareFacts, units: PC["units"]): HardwareFacts {
   if (f.laptop) return f;
-  const read = cpuDraw(unitsOf(units, "cpu")[0]), limit = factOf(unitsOf(units, "gpu").find((u) => u.main), "gpu.limit.power");
+  const read = cpuDraw(unitsOf(units, "cpu")[0]), limit = limitOf(unitsOf(units, "gpu").find((u) => u.main), "gpu.limit.power");
   const cpu = read && (read.from === "limit" || !cpuWatts.some(([r]) => r.test(f.cpu.name))) ? read.watts : f.draw.cpu;
   const known = !!f.gpu && typeof limit === "number" && limit > 0, gpu = known ? limit : f.draw.gpu;
   const { gpuGuessed, ...draw } = f.draw;

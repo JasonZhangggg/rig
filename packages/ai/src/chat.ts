@@ -35,7 +35,7 @@ import {
   memoryTestFact, chipDriverFact, chipDriverInUse, graphicsChips, type GraphicsChip,
   cleanAttachments, fileSize, modelText, shortName, type Attachment, readNeedsAdmin,
   WATCH_WHATS, WATCH_LIMITS, checkWatch, describeWatches, type Watch,
-  newPlan, CHECK_READS, CHECK_LABEL, PLAN_MAX, type Plan, type PlanPart,
+  newPlan, CHECK_READS, CHECK_LABEL, PLAN_MAX, type Plan, type PlanPart, memoryMaker, ratingByPart, ratingWords,
 } from "@rig/core";
 import { excerpt, shortTitle, type PageMatch } from "./manuals";
 import {
@@ -1277,8 +1277,14 @@ const stopCodeOf = (e: PCEvent) => { const stop = isBlueScreen(e) ? stopCode(e.m
  */
 /** Windows reports a processor's rated base clock, not how fast it boosts, so the model gets it under that name. */
 const cpuFacts = ({ maxClockMhz, ...cpu }: Inventory["cpu"]) => ({ ...cpu, ...(maxClockMhz ? { baseClockMhz: maxClockMhz } : {}) });
-/** Windows' memory speed is the transfer rate (MT/s), what a kit is sold as, though some boards report half of it. */
-const memoryFacts = (m: Inventory["memory"]) => ({ ...m, modules: m.modules.map(({ speedMhz, ...s }) => ({ ...s, ...(speedMhz ? { speedMTs: speedMhz } : {}) })) });
+/** The speed is what the memory runs at (MT/s, though some boards report half of it). What it's sold as is only in its part number. */
+function memoryFacts(m: Inventory["memory"]) {
+  const rating = ratingByPart(m.modules.map((s) => s.partNumber));
+  return {
+    ...m, ratedSpeed: rating ? `${ratingWords(rating)}, by the part number` : "unknown",
+    modules: m.modules.map(({ speedMhz, manufacturer, ...s }) => { const maker = memoryMaker({ manufacturer, partNumber: s.partNumber }); return { ...s, ...(maker ? { maker } : {}), ...(speedMhz ? { runsAtMTs: speedMhz } : {}) }; }),
+  };
+}
 
 /** The Optane module's facts and each option's steps, which show_steps gives as they are (optane.ts). */
 function optaneFacts(o: OptaneView, inv: Inventory | null) {

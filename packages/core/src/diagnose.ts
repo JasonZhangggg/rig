@@ -15,6 +15,7 @@ import { appOf, type PCEvent } from "./recordings";
 import { beforeStop, lasted, stopsMatter, stopsView, type CutTest } from "./stops";
 import { describeChange, memoryTest, type PCChange } from "./changes";
 import { machineWord } from "./machineWord";
+import { overRated, ratingByPart } from "./memorySpeed";
 import { diskKey, driveName } from "./driveName";
 import { spotLines, spotsVerdict } from "./smart";
 import { solderedMemory } from "./shop";
@@ -187,6 +188,11 @@ function drives(input: HealthInput, add: Add) {
 
 // ----- Memory -----
 
+/** Speeds that their first two digits cut short: DDR4-2666 is "26". */
+const STEPS: Record<string, number> = { 13: 1333, 18: 1866, 21: 2133, 26: 2666, 29: 2933, 37: 3733, 41: 4133, 42: 4266 };
+/** Crucial's first Ballistix DDR4 (Sport, Elite, Tactical; one stick or a kit; desktop or laptop): BLS8G4D240FSC is 2400, BLS8G4D26BFSC 2666, BLS2K8G4D32AESBK 3200. */
+const BALLISTIX = /^BL[SET](?:\d[KC])?\d+G4[DS](240F|(?:26|30|32)[A-Z])/;
+
 /**
  * The speed a memory kit is sold at, from its part number, in MT/s. Only the
  * makers whose part numbers say it plainly; null for the rest, and for plain
@@ -195,11 +201,13 @@ function drives(input: HealthInput, add: Add) {
 export function ratedSpeed(partNumber: string | null | undefined): number | null {
   const p = (partNumber ?? "").trim().toUpperCase();
   let m: RegExpExecArray | null;
+  const hundreds = (n: string) => STEPS[n] ?? +n * 100;
   if ((m = /^F[45]-(\d{4})/.exec(p))) return +m[1]; // G.Skill: F4-3600C16-8GTZNC, F5-6000J3038F16G
   if ((m = /^CM\w+?M\d[A-Z](\d{4})[A-Z]\d{2}/.exec(p))) return +m[1]; // Corsair: CMK32GX5M2B6000C30
   // Kingston Fury and HyperX: the generation, then the speed in hundreds (KF560C36BBE-16 is DDR5-6000, HX436C17PB3/16 DDR4-3600).
-  if ((m = /^(?:KF|HX)[345](\d{2})C/.exec(p))) return +m[1] * 100;
-  if ((m = /^BL(?:\d+K)?\d+G(\d{2})C/.exec(p))) return +m[1] * 100; // Crucial Ballistix: BL2K16G36C16U4B
+  if ((m = /^(?:KF|HX)[345](\d{2})C/.exec(p))) return hundreds(m[1]);
+  if ((m = BALLISTIX.exec(p))) return hundreds(m[1].slice(0, 2));
+  if ((m = /^BL(?:\d+K)?\d+G(\d{2})C/.exec(p))) return hundreds(m[1]); // Crucial Ballistix: BL2K16G36C16U4B
   if ((m = /(\d{4})HC\d{2}/.exec(p))) return +m[1]; // TeamGroup: TF3D416G3200HC16F01
   return null;
 }
@@ -210,6 +218,8 @@ export function ratedSpeed(partNumber: string | null | undefined): number | null
  */
 export function ratedLatency(partNumber: string | null | undefined): number | null {
   const p = (partNumber ?? "").trim().toUpperCase();
+  // Of the first Ballistix, the Sport sticks sold at 2400 were all CL16. The others' numbers don't say it.
+  if (/^BLS/.test(p) && BALLISTIX.exec(p)?.[1] === "240F") return 16;
   const m = /^F[45]-\d{4}[A-Z](\d{2})/.exec(p) // G.Skill: F4-3600C16, F5-6000J3038
     ?? /^CM\w+?M\d[A-Z]\d{4}C(\d{2})/.exec(p) // Corsair: CMK32GX5M2B6000C30
     ?? /^(?:KF|HX)\d{3}C(\d{2})/.exec(p) // Kingston Fury and HyperX: KF560C36
@@ -235,7 +245,7 @@ export function transferRate(speed: number, partNumber: string | null | undefine
 /** The same, for any list of sticks with the speed each runs at (MT/s, or the clock on some boards) and its part number. */
 export function speedGap(sticks: readonly { speedMhz?: number; partNumber?: string }[]): { rated: number; running: number } | null {
   const speeds = sticks.map((m) => m.speedMhz).filter((v): v is number => !!v);
-  const rated = Math.max(0, ...sticks.map((m) => ratedSpeed(m.partNumber) ?? 0));
+  const rated = ratingByPart(sticks.map((m) => m.partNumber))?.mts;
   if (!speeds.length || !rated) return null;
   const running = Math.min(...speeds);
   // Some boards report the clock (half the transfer rate): 1800 for a 3600 kit is running at full speed.
@@ -244,7 +254,7 @@ export function speedGap(sticks: readonly { speedMhz?: number; partNumber?: stri
 }
 
 /**
- * The memory runs at its kit's rated (XMP or EXPO) speed, above the standard one. Memory soldered to the board runs at
+ * The memory runs above what its sticks are rated for, or at a kit's rated (XMP or EXPO) speed above the standard one. Memory soldered to the board runs at
  * the speed its maker set (LPDDR5X at 7467 or 8533 is standard), so it never counts.
  */
 export function memoryOverclocked(inv: Inventory): boolean {
@@ -252,6 +262,8 @@ export function memoryOverclocked(inv: Inventory): boolean {
   const speeds = inv.memory.modules.map((m) => m.speedMhz).filter((v): v is number => !!v);
   if (!speeds.length) return false;
   const running = Math.min(...speeds);
+  const rated = ratingByPart(inv.memory.modules.map((m) => m.partNumber));
+  if (rated && overRated(running, rated.mts)) return true;
   const ddr5 = running >= 4000;
   return running > (ddr5 ? 5600 : 3200);
 }

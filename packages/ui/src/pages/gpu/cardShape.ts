@@ -1,7 +1,7 @@
 // What the opened card draws, worked out from what Rig knows of it: its size, fans, plugs and outputs from its model, its
 // memory chips from the bus width, its die to scale, and its gold edge from the link it's made for. Never a part Rig doesn't
 // know it has. The small parts (the power stages, the traces) sit where they usually do, which its hover card says.
-import { builtIn, factOf, type GpuShape, type PlugKind, type UnitFacts } from "@rig/core";
+import { builtIn, figureOf, limitOf, type FigureId, type GpuShape, type PlugKind, type UnitFacts } from "@rig/core";
 import { isoFor, type Iso, type Pt } from "./iso";
 
 export const W = 970, H = 446;
@@ -34,8 +34,8 @@ const PLUG: Record<PlugKind, number> = { "8-pin": 22, "6-pin": 17, "16-pin": 20,
 /** The gold fingers of a card with this many lanes, mm. */
 const EDGE: Record<number, number> = { 16: 98, 8: 56, 4: 39, 1: 25 };
 
-const text = (u: UnitFacts, id: string) => { const v = factOf(u, id); return typeof v === "string" ? v : undefined; };
-const figure = (u: UnitFacts, id: string) => { const v = factOf(u, id); return typeof v === "number" ? v : undefined; };
+const text = (u: UnitFacts, id: FigureId) => { const v = figureOf(u, id)?.value; return typeof v === "string" ? v : undefined; };
+const figure = (u: UnitFacts, id: FigureId) => limitOf(u, id);
 
 /** Where memory chips sit around the graphics chip, in the order they're filled: both sides, then over it, then under. */
 function ring(n: number, cx: number): Block[] {
