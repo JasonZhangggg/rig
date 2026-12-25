@@ -50,6 +50,7 @@ import type { FirmwareState } from "./biosCard";
 import type { ChatStore } from "./chats";
 import type { StopReason } from "./oneEach";
 import type { Plan } from "./plan";
+import type { SensorTraces } from "./sensorTrace";
 import type { PcReadResult } from "./reads";
 
 export interface Proposal {
@@ -258,6 +259,11 @@ export interface RigClient {
   machines(): Promise<PC[]>;
   /** Live view of one PC. Calls back now and on every change; returns a stop function. */
   watch(machineId: string, cb: (pc: PC) => void): () => void;
+  /**
+   * Desktop and demo: each sensor's lowest, average and highest since Rig opened, and its last five minutes. The same object
+   * every time, so a page can subscribe to it. Null for another PC. Missing on the website, which gets no live readings.
+   */
+  traces?(machineId: string): SensorTraces | null;
   /** Name, color, the date of the last dust clean, and the models picked for parts Windows can't name. */
   rename(machineId: string, patch: Identity): Promise<void>;
 

@@ -36,8 +36,10 @@ describe("on a PC with an idle Optane module", () => {
     // Its board has no slot faster than PCIe 3.0, so the drive isn't called slow in one.
     expect(first.textContent).not.toMatch(/slower than it could/i);
     fireEvent.click(first);
-    const link = (await screen.findByText("Connection")).nextElementSibling!;
-    expect(link.textContent).toBe("PCIe 3.0 x4This board's fastest");
+    const link = (await screen.findByRole("heading", { name: "Slot link" })).closest("section")!;
+    // What it runs at now is as fast as its slot goes, so nothing on the card is amber.
+    expect(link.textContent).toMatch(/Slotx4 3\.0.*Nowx4 3\.0/);
+    expect(link.querySelector(".is-look")).toBeNull();
   });
 });
 

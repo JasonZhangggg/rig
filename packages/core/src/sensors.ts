@@ -56,6 +56,32 @@ const coreKey = (name: string) => {
   return m ? { key: `${(m[1] ?? "").toUpperCase()}${m[2]}`, kind: (m[1] ?? "").toUpperCase(), n: Number(m[2]) } : null;
 };
 
+/** The number at the end of a sensor's id, which counts the processor's cores or threads: "/intelcpu/0/clock/9" is 9. */
+const idNumber = (r: Reading | null | undefined) => { const m = r?.id.match(/\/(?:load|clock)\/(\d+)$/); return m ? Number(m[1]) : null; };
+
+/**
+ * On Intel's mixed processors the sensor library counts loads straight through ("CPU Core #9") and names clocks and
+ * temperatures by kind ("E-Core #1"). Each clock's id has the core's number in the straight count, so the two are put
+ * together by it; without ids, the fast cores come first.
+ */
+function joinMixed(cores: Map<string, Core & { kind: string; n: number }>) {
+  const named = [...cores.values()].filter((c) => c.kind), plain = [...cores.values()].filter((c) => !c.kind);
+  if (!named.length || plain.length !== named.length || plain.some((c) => c.clock || c.temp)) return;
+  const at = (c: Core) => idNumber(c.clock);
+  named.sort(named.every((c) => at(c) !== null) ? (a, b) => at(a)! - at(b)! : (a, b) => b.kind.localeCompare(a.kind) || a.n - b.n);
+  plain.sort((a, b) => a.n - b.n).forEach((c, i) => {
+    named[i].load ??= c.load;
+    if (!named[i].threads.length) named[i].threads = c.threads;
+    cores.delete(String(c.n));
+  });
+}
+
+/** The first of the core's threads as Windows counts them, from its load sensors' ids, which are two past it. */
+export function firstThread(c: Core): number | null {
+  const ns = [c.load, ...c.threads].map(idNumber).filter((n): n is number => n !== null && n >= 2);
+  return ns.length ? Math.min(...ns) - 2 : null;
+}
+
 /**
  * The processor's cores, in order. Load comes from "CPU Core #n" (or its threads, "CPU Core #n Thread #k",
  * averaged when the core itself isn't reported), clock and temperature from "Core #n", power from "Core #n (SMU)".
@@ -79,6 +105,7 @@ export function coresOf(readings: readonly Reading[]): Core[] {
     else if (r.type === "temperature") c.temp ??= r;
     else if (r.type === "power") c.power ??= r;
   }
+  joinMixed(cores);
   const order = (c: { kind: string }) => (c.kind === "P-" ? 0 : c.kind === "E-" ? 1 : 0);
   return [...cores.values()].filter((c) => c.load || c.threads.length || c.clock || c.temp)
     .sort((a, b) => order(a) - order(b) || a.n - b.n)
@@ -158,6 +185,8 @@ export function keyReadings(part: string, readings: readonly Reading[]): KeyRead
 export const sensorGroups: readonly (readonly [SensorType, string])[] = [
   ["temperature", "Temperatures"], ["load", "Usage"], ["clock", "Speeds"], ["fan", "Fans"], ["power", "Power"],
   ["voltage", "Voltages"], ["current", "Current"], ["throughput", "Transfer"], ["data", "Data"], ["level", "Levels"], ["control", "Fan control"],
+  ["state", "What holds it back"], ["factor", "Counts and ratios"], ["flow", "Coolant flow"], ["energy", "Energy"], ["timespan", "Time"], ["frequency", "Frequencies"],
+  ["noise", "Noise"], ["humidity", "Humidity"], ["conductivity", "Coolant conductivity"],
 ];
 
 /** The kinds of sensor a part reports, in sensorGroups order, with how many of each. */
@@ -174,6 +203,8 @@ const kindWords: Record<SensorType, string> = {
   temperature: "temperatures temps heat", load: "usage load use busy utilization", clock: "speeds clocks frequency",
   fan: "fans rpm", power: "power watts", voltage: "voltages volts", current: "current amps", throughput: "transfer rates speeds",
   data: "data size", level: "levels life wear health", control: "fan control duty",
+  state: "limits throttling perfcap reason", energy: "energy capacity", flow: "coolant flow water", humidity: "humidity", noise: "noise",
+  frequency: "frequency", factor: "counts ratios multiplier", timespan: "time", conductivity: "conductivity coolant",
 };
 
 const isNum = (w: string) => /^\d+$/.test(w);

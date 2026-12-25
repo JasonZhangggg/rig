@@ -1,0 +1,19 @@
+[
+  {"id": "ssd.temp", "label": "Drive temperature", "type": "temperature", "match": "^(?:Composite |)Temperature$", "what": "The drive's own figure, the one its slow-down point goes by.", "without": "This drive doesn't report it, or Rig needs admin rights to ask"},
+  {"id": "ssd.temp.more", "label": "Extra temperature sensors", "type": "temperature", "match": "^Temperature #?\\d+$", "what": "Usually the controller and the memory chips apart.", "without": "This drive has no more sensors", "own": true},
+  {"id": "ssd.activity", "label": "Total activity", "type": "load", "match": "^Total Activity$", "what": "How much of the time the drive had work.", "without": "Windows doesn't count it for this drive"},
+  {"id": "ssd.activity.read", "label": "Read activity", "type": "load", "match": "^Read Activity$", "what": "How much of the time it was reading.", "without": "Windows doesn't count it for this drive"},
+  {"id": "ssd.activity.write", "label": "Write activity", "type": "load", "match": "^Write Activity$", "what": "How much of the time it was writing.", "without": "Windows doesn't count it for this drive"},
+  {"id": "ssd.read", "label": "Read rate", "type": "throughput", "match": "^Read Rate$", "what": "What it reads now.", "without": "Windows doesn't count it for this drive"},
+  {"id": "ssd.write", "label": "Write rate", "type": "throughput", "match": "^Write Rate$", "what": "What it writes now.", "without": "Windows doesn't count it for this drive"},
+  {"id": "ssd.space", "label": "Used space", "type": "load", "match": "^Used Space$", "what": "How full it is, over all its drive letters.", "without": "It has no drive letter Windows can read"},
+  {"id": "ssd.space.free", "label": "Free space", "type": "data", "match": "^Free Space$"},
+  {"id": "ssd.space.total", "label": "Size", "type": "data", "match": "^Total Space$"},
+  {"id": "ssd.life", "label": "Life left", "type": "level", "match": "^Life$", "what": "What the drive itself says is left of the writing it was made for.", "without": "This drive doesn't say, as hard drives don't"},
+  {"id": "ssd.used", "label": "Life used", "type": "level", "match": "^Percentage Used$", "what": "Of the writing it was made for. It can pass 100% and go on working."},
+  {"id": "ssd.spare", "label": "Available spare", "type": "level", "match": "^Available Spare$", "what": "Spare memory for cells that wear out.", "without": "Only NVMe drives count it"},
+  {"id": "ssd.written", "label": "Data written", "type": "data", "match": "^Data Written$", "what": "Everything written to it over its life.", "without": "This drive doesn't count it"},
+  {"id": "ssd.readTotal", "label": "Data read", "type": "data", "match": "^Data Read$", "what": "Everything read from it over its life.", "without": "This drive doesn't count it"},
+  {"id": "ssd.starts", "label": "Times turned on", "type": "factor", "match": "^Power On Count$"},
+  {"id": "ssd.hours", "label": "Hours on", "type": "factor", "match": "^Power On Hours$"}
+]

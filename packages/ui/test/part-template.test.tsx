@@ -97,6 +97,7 @@ describe("The 3D view beside a list", () => {
     });
     try {
       await openPart(/^Motherboard/);
+      fireEvent.click(screen.getByRole("tab", { name: "Slots" }));
       const view = screen.getByRole("region", { name: "3D view" });
       const before = view.style.height;
       expect(parseInt(before)).toBeGreaterThan(420);
@@ -109,17 +110,18 @@ describe("The 3D view beside a list", () => {
 });
 
 describe("Storage", () => {
-  it("shows the drives beside them in 3D, then the ways to make room, with nothing that sticks as the page scrolls", async () => {
+  it("shows the drives with the ways to make room under them, and all of the picked one beside", async () => {
     await openPart(/Storage/);
-    expect(screen.getByRole("region", { name: "3D view" }).parentElement!.contains(await screen.findByRole("list", { name: "Drives" }))).toBe(true);
+    await screen.findByRole("list", { name: "Drives" });
+    expect(screen.getByRole("heading", { level: 2, name: "Health record" })).toBeTruthy();
     expect(screen.getByText("2.6 TB free of 5.5 TB, both drives healthy")).toBeTruthy();
-    expect(within(screen.getByRole("list", { name: "Ways to make room" })).getAllByRole("button").map((b) => b.querySelector(".st-name")!.textContent)).toEqual(["Clear leftovers", "Move things to D:", "Find big files"]);
+    expect(within(screen.getByRole("list", { name: "Ways to make room" })).getAllByRole("button").map((b) => b.querySelector("b")!.textContent)).toEqual(["Clear leftovers", "Move things to D:", "Find big files"]);
     expect(document.querySelector(".part-split")).toBeNull();
   });
 
   it("keeps the manual and upgrade as tabs, and drops the Specs tab whose rows the drives already show", async () => {
     await openPart(/Storage/);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Drives", "Manual", "Upgrade"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Drives", "Sensors", "Manual", "Upgrade"]);
   });
 });
 
@@ -128,7 +130,7 @@ describe("The graphics card", () => {
     await openPart(/^Graphics card/, new AtTheLimit());
     const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l?.textContent).toMatch(/hottest this week/); return l!; });
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(tabs).toEqual(["Ports", "Heat", "Specs", "Manual"]);
+    expect(tabs).toEqual(["Specs", "Sensors", "Ports", "Driver", "Manual"]);
     // One sentence carries the reading now, the load and the week's hottest; the bar under it marks the limit.
     expect(lede.textContent).toMatch(/^\d+°C now, (mostly resting|light work|busy|working flat out) at \d+% load\. Its hottest this week was 90°C, /);
     // Past its limit is said in words, not only by the figure's color.
@@ -141,14 +143,18 @@ describe("The graphics card", () => {
     expect(names).toEqual([expect.stringMatching(/^\d+°C$/), "90°C limit", "in games", "at rest"]);
     // The tabs come before the 3D view in the page, so they're in reach without scrolling past it.
     const tablist = screen.getByRole("tablist");
+    expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Ports" }));
     const view = screen.getByRole("region", { name: "3D view" });
     expect(tablist.compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText("Highest today")).toBeNull();
   });
 
-  it("shows the 3D card only on Ports, and keeps the driver on Specs", async () => {
+  it("keeps every version of the driver on Driver, and the one in use on Specs", async () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    expect(within(screen.getByRole("heading", { name: "Driver" }).closest("section")!).getByText("565.90")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Driver" }));
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
     expect(screen.getByText("565.90", { selector: ".drv-num" })).toBeTruthy();
     expect(screen.getByText("Installed and in use")).toBeTruthy();
@@ -169,12 +175,10 @@ describe("The processor", () => {
     expect(document.querySelector(".part-lede .lede")!.textContent).not.toMatch(/its fan/);
     expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
     expect(screen.queryAllByText(/ rpm$/)).toHaveLength(0);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Heat", "Manual"]);
-    expect(screen.queryByText(/3D shape from its size/)).toBeNull();
-    // It opens as the graphics card's ports do: the part alone in 3D beside its specs as a table, a spec to a line.
-    expect(screen.getByRole("region", { name: "3D view" })).toBeTruthy();
-    const specs = within(screen.getByRole("list", { name: "Specs" }));
-    expect(specs.getByRole("heading", { level: 3, name: "Cores" }).closest("li")!.textContent).toMatch(/^Cores\d+ cores/);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Manual"]);
+    // It opens on its cores as they sit, with its facts in cards after them and no 3D view to look past.
+    expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: "Cores and caches" }).closest("section")!.textContent).toMatch(/^Cores and caches8 cores, 16 threads/);
   });
 });
 
@@ -208,9 +212,8 @@ describe("Memory", () => {
     expect(Number(used)).toBeLessThanOrEqual(Number(total));
     expect(Math.abs((Number(used) / Number(total)) * 100 - Number(pct))).toBeLessThan(2);
     expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
-    // Its speed stays in its table, beside the slots it fills.
-    const table = within(screen.getByRole("list", { name: "Memory" }));
-    expect(table.getByRole("heading", { level: 3, name: "Speed" }).closest("li")!.textContent).toMatch(/MT\/s$/);
+    // Its speed stays in its timings, under the slots it fills.
+    expect(screen.getByRole("row", { name: /^Speed, MT\/s 6000/ })).toBeTruthy();
   });
 
   /** Memory with these rows in its table and, when `full`, Rig's memory-nearly-full finding up. */
@@ -305,17 +308,19 @@ describe("A part's page", () => {
   it("names the limit one way on Specs, without the card's idle clock", async () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
-    const specs = document.querySelector<HTMLElement>(".part-specs")!;
-    expect(within(specs).getByText("Made for up to")).toBeTruthy();
+    const specs = document.querySelector<HTMLElement>(".part-body")!;
+    expect(within(specs).getAllByText("Made for up to")).toHaveLength(1);
     expect(within(specs).queryByText("Safe limit")).toBeNull();
+    // The clock now stands against the one it boosts to, never alone as if it were the card's.
     expect(within(specs).queryByText("Clock")).toBeNull();
+    expect(within(specs).getByRole("columnheader", { name: "Boost" })).toBeTruthy();
   });
 
-  it("hides the small heat line while the Heat tab draws it in full", async () => {
+  it("keeps the small heat line over the tabs, Sensors included, so they don't move", async () => {
     await openPart(/^Graphics card/);
     const lede = document.querySelector<HTMLElement>(".part-lede")!;
-    fireEvent.click(screen.getByRole("tab", { name: "Heat" }));
-    expect(within(lede).queryByRole("img")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
+    expect(within(lede).getByRole("img").getAttribute("aria-label")).toMatch(/limit/);
     fireEvent.click(screen.getByRole("tab", { name: "Manual" }));
     expect(within(lede).getByRole("img").getAttribute("aria-label")).toMatch(/limit/);
   });
@@ -332,7 +337,7 @@ describe("A part's page", () => {
     await openPart(/^Memory/);
     const tabs = screen.getByRole("tablist");
     expect(tabs.closest(".part-head")).toBeNull();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Manual", "Upgrade"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Test", "Manual", "Upgrade"]);
   });
 
   it("takes the power supply's model once, then names it, and keeps its wattage with the Upgrades tab's", async () => {

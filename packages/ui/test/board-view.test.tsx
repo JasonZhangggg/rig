@@ -77,7 +77,8 @@ async function openBoard(named?: { manufacturer: string; product: string }, twea
   past?.((client as unknown as DemoPCs).pcs["demo-atlas"].changes);
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
-  await screen.findByRole("tab", { name: "Slots" });
+  fireEvent.click(await screen.findByRole("tab", { name: "Slots" }));
+  await waitFor(() => expect(board.calls.length).toBeGreaterThan(0), { timeout: 5000 });
   return client;
 }
 const group = (title: string) => screen.getByRole("heading", { name: title }).closest("li")!;
@@ -103,9 +104,8 @@ describe("The motherboard on My PC", () => {
     expect(screen.queryByRole("button", { name: "Heat" })).toBeNull();
   });
 
-  it("opens on the Slots tab, with each memory stick in its slot", async () => {
+  it("has a Slots tab, with each memory stick in its slot", async () => {
     await openBoard();
-    expect(screen.getByRole("tab", { name: "Slots" }).getAttribute("aria-selected")).toBe("true");
     const memory = group("Memory");
     expect(within(memory).getByText("2 of 4 in use")).toBeTruthy();
     expect(within(memory).getByRole("button", { name: /^Memory slot A2 \(A2\): in use, 16 GB Corsair/ })).toBeTruthy();
@@ -140,7 +140,7 @@ describe("The motherboard on My PC", () => {
     await openBoard();
     const m2 = group("M.2 drives");
     const row = within(m2).getByRole("button", { name: /^Samsung 990 PRO/ });
-    expect([...row.children].map((c) => c.textContent)).toEqual(["Samsung 990 PRO", "2 TB", "M2_1"]);
+    expect([...row.children].map((c) => c.textContent)).toEqual(["Samsung 990 PRO", "2 TB", "x2 4.0 of x4 4.0", "M2_1"]);
     // Nothing under the row says it again: the slot's name shows once, the drive's once, and there's no fold with a note.
     expect(m2.textContent!.match(/M2_1/g)).toHaveLength(1);
     expect(m2.textContent!.match(/Samsung 990 PRO/g)).toHaveLength(1);
@@ -184,7 +184,7 @@ describe("The motherboard on My PC", () => {
     const m2 = group("M.2 drives");
     // A typical board's slot count isn't this board's, so only what's in use is counted.
     expect(within(m2).getByText("1 in use")).toBeTruthy();
-    expect([...within(m2).getByRole("button", { name: /^NVMe SSD/ }).children].map((c) => c.textContent)).toEqual(["NVMe SSD", "960 GB", "M2_1"]);
+    expect([...within(m2).getByRole("button", { name: /^NVMe SSD/ }).children].map((c) => c.textContent)).toEqual(["NVMe SSD", "960 GB", "x2 4.0 of x4 4.0", "M2_1"]);
     expect(within(m2).queryByText(/NVMe drive\./)).toBeNull();
     // Rig has no SATA ports on record for this board, so the row has nothing to light: it reads, it doesn't click.
     const sata = group("SATA ports");
@@ -686,7 +686,7 @@ describe("Header names that show on the board", () => {
     await screen.findByRole("list", { name: "Parts" });
     board.calls = [];
     fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
-    await screen.findByRole("tab", { name: "Slots" });
+    fireEvent.click(await screen.findByRole("tab", { name: "Slots" }));
     await waitFor(() => expect(board.calls.some(([n]) => n === "setUsage")).toBe(true));
     expect(lastHighlight()).toBeUndefined();
     expect(document.querySelector(".bu-slot")).toBeNull();

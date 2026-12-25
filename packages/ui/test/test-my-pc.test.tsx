@@ -9,6 +9,7 @@ vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => (
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { openSheet } = await import("./storage-sheet");
 
 async function openTab(client: DemoClient = new DemoClient()) {
   location.hash = "test";
@@ -189,7 +190,7 @@ describe("the Test tab", () => {
     location.hash = "pc/ssd";
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    fireEvent.click((await screen.findByText(/990 PRO 2 TB/, { selector: ".st-name" })).closest("button")!);
+    await openSheet(/990 PRO 2 TB/);
     const link = await screen.findByRole("link", { name: /^Test the speed of .*990 PRO/ });
     expect(link.getAttribute("href")).toBe("#test");
   });

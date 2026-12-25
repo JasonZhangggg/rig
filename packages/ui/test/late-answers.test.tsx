@@ -247,9 +247,9 @@ describe("nothing old is called live or fine", () => {
     expect(screen.getByText(/^Rig couldn't read the manuals again just now/)).toBeTruthy();
   }, 30_000);
 
-  it("the Heat tab doesn't say it's still learning when the week couldn't be read", async () => {
+  it("the Sensors tab doesn't say it's still learning when the week couldn't be read", async () => {
     await open("pc/cpu", (c) => c.failing.add("history"));
-    fireEvent.click(await screen.findByRole("tab", { name: "Heat" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Sensors" }));
     expect(await screen.findByText(/^Rig couldn't read this week's history\./)).toBeTruthy();
     expect(main()).not.toContain("once it has a few hours of readings");
   }, 30_000);

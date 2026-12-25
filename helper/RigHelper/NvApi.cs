@@ -130,7 +130,7 @@ public static class DriverDll
 }
 
 /// NVAPI, loaded once per program. Every call that fails throws a RigException in plain words.
-public sealed unsafe class NvApi
+public sealed unsafe partial class NvApi
 {
     static NvApi? loaded;
     static readonly object gate = new();
