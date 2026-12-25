@@ -1,42 +1,26 @@
-// A new drive on the storage map: one Windows sees but that isn't set up yet, so it has no letter and File Explorer
-// doesn't show it. Its line says so, and Set up this drive opens a dialog:
+// Setting up a new drive: one Windows sees but that has no letter yet, so File Explorer doesn't show it. Set up this drive
+// on the rack (Rack.tsx) opens a dialog:
 // first the choices (letter, name, file system), with the drive as File Explorer will show it, then Rig's own red card
 // (packages/core/src/diskSetup.ts), read first, approved, made by the helper and read back. After it runs the drive shows
 // as any other, with its letter and free space. Only in the Rig app on the PC itself.
 
 import { useId, useState } from "react";
-import { bytesGb, DISK_SETUP_WORDS, diskSetupOp, freeLetters, FS_NAME, FS_WHY, LABEL_MAX, spaceText, type DiskFs, type DriveMap } from "@rig/core";
+import { bytesGb, diskSetupOp, freeLetters, FS_NAME, FS_WHY, LABEL_MAX, spaceText, type DiskFs, type DriveMap } from "@rig/core";
 import { RecipeCard } from "../../components/change";
 import { useActions, useAppSelector } from "../../state";
 import { useHere } from "../logs/Recorder";
 import { ChangeDialog } from "../../components/ChangeDialog";
-import { StateWord } from "./lines";
 
 const WHY = "You chose to set up a new drive from the storage map.";
 const DEFAULT_LABEL = "Data";
 
-/** A new drive's line in the list: what's wrong, and the way to set it up. */
-export function NewDrive({ d, kind, onSetup }: { d: DriveMap; /** How it connects and where it sits. */ kind: string; onSetup: () => void }) {
+/** Whether a new drive can be set up from here, or where else it can be. */
+export function useSetup(d: DriveMap): "here" | (string & {}) {
   const { client } = useActions();
-  const pcName = useAppSelector((c) => c.pc.name, Object.is);
-  const here = useHere();
-  const blank = d.blank!;
-  const can = here && client.caps.applyChanges && !!client.previewStep && !!client.applyStep;
-  const pinned = blank.serial.trim().length > 0;
-  const size = spaceText(bytesGb(blank.bytes));
-  return (
-    <div className="ds-new" role="group" aria-label={`${d.model}: new drive, not set up yet`}>
-      <span className="st-top"><h3 className="st-name">{d.model}</h3><StateWord s={{ text: "Not set up yet", tone: "look" }} /></span>
-      <p className="st-kind">{`${kind} · ${size}. It has no drive letter yet, so File Explorer doesn't show it.`}</p>
-      {!pinned ? (
-        <p className="ds-line faint">{DISK_SETUP_WORDS.noSerial} Set it up in Windows' Disk Management instead.</p>
-      ) : can ? (
-        <button type="button" className="btn primary sm" aria-haspopup="dialog" onClick={onSetup}>Set up this drive…</button>
-      ) : (
-        <p className="ds-line faint">Set it up in the Rig app on {pcName}.</p>
-      )}
-    </div>
-  );
+  const pcName = useAppSelector((c) => c.pc.name, Object.is), here = useHere();
+  // Without its serial number Rig can't be sure it would set up the right drive.
+  if (!d.blank!.serial.trim()) return "Set it up in Disk Management";
+  return here && client.caps.applyChanges && client.previewStep && client.applyStep ? "here" : `Set it up in the Rig app on ${pcName}`;
 }
 
 /** The drive as File Explorer will show it: its name and letter over an empty bar. */

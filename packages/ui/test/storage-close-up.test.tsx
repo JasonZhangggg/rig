@@ -1,5 +1,4 @@
-// The Storage page: each drive in its own box, named by maker and product, with where it sits, its temperature and
-// link inside it, and the drive pointed at lit up in the 3D view beside the list.
+// The Storage page: each drive under its short name, with its temperature, and where it sits and its link in its sheet.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -13,7 +12,6 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
 const { closeSheet, linesOf, openSheet } = await import("./storage-sheet");
-const { getStage } = await import("../src/components/Stage");
 type Link = { lanes: number; maxLanes: number; gen?: number; maxGen?: number };
 type DemoPCs = { pcs: Record<string, { inv: { disks: Disk[] } }> };
 
@@ -32,56 +30,37 @@ async function openStorage(o: { link?: Link; pc?: string; disks?: Disk[] } = {})
   return screen.findByRole("list", { name: "Drives" }, { timeout: 10000 });
 }
 describe("The Storage page's drives", { timeout: 15000 }, () => {
-  it("gives each drive a line of its own under its maker and product name, never its model code, and says where it sits in its sheet", async () => {
+  it("names each drive by its product, its maker on the picked one, never by its model code, and says where it sits in its sheet", async () => {
     // The test PC's two drives: an NVMe drive that gives Windows a serial for its model, and a Crucial SATA drive by its code.
     await openStorage({ disks: [
       { model: "0X331111900329A0SEA000050000001T00025000", sizeGb: 960, media: "nvme", number: 0, pciVendor: "1bb1", status: "healthy" },
       { model: "CT500MX500SSD1", sizeGb: 500, media: "ssd", number: 1, status: "healthy" },
     ] });
     const [nvme, sata] = await linesOf("Drives");
-    expect(nvme.textContent).toMatch(/^C: Seagate NVMe SSD 960 GB/);
-    expect(sata.textContent).toMatch(/^D: Crucial MX500 500 GB/);
+    expect(nvme.textContent).toContain("C: 960 GB NVMe SSD");
+    expect(sata.textContent).toContain("D: MX500");
+    expect(screen.getByRole("heading", { level: 2, name: "Seagate NVMe SSD 960 GB" })).toBeTruthy();
     expect(document.body.textContent).not.toContain("CT500MX500SSD1");
     expect((await openSheet("Seagate")).getByText(/M\.2 NVMe SSD, slot M2_1/)).toBeTruthy();
     closeSheet();
     expect((await openSheet("Crucial")).getByText(/SATA SSD, in the drive bay/)).toBeTruthy();
   });
 
-  it("says a drive's temperature on its line and its link in its sheet, and nothing more when all is well", async () => {
+  it("says a drive's life and temperature, and nothing more when all is well", async () => {
     await openStorage({ link: { lanes: 4, maxLanes: 4, gen: 4, maxGen: 4 } });
-    expect((await linesOf("Drives"))[0].textContent).toMatch(/\d+°C98% life left, Healthy$/);
-    expect(screen.getByRole("list", { name: "The drive's link" }).textContent).toContain("Now");
+    expect((await linesOf("Drives"))[0].textContent).toMatch(/990 PRO98% life, \d+°C$/);
+    expect((await linesOf("Drives"))[0].querySelector(".is-look, .is-bad")).toBeNull();
     await openSheet("990 PRO");
     expect(screen.getByRole("dialog").querySelector(".bu-checks")).toBeNull();
   });
 
-  it("marks a drive on a slower link than it can use, and says why in its sheet", async () => {
+  it("marks a drive on a slower link than it can use, and says how fast it runs", async () => {
     await openStorage({ link: { lanes: 4, maxLanes: 4, gen: 3, maxGen: 4 } });
     const [ssd, hdd] = await linesOf("Drives");
-    expect(ssd.querySelector(".st-state.is-look")!.textContent).toBe("Slower than it could be");
+    expect(ssd.querySelector(".rack-said.is-look")!.textContent).toMatch(/^Slower than it could be/);
     expect(hdd.querySelector(".is-look")).toBeNull();
+    expect(screen.getByRole("list", { name: "Worth a look" }).textContent).toBe("Runs at x2 4.0 of x4 4.0");
     expect((await openSheet("990 PRO")).getByText(/^990 PRO 2 TB runs at PCIe 3\.0, though it and its slot can run at PCIe 4\.0/)).toBeTruthy();
-  });
-
-  // The page scrolling under a still pointer lit one drive after another.
-  it("lights the drive the pointer moves to in the 3D view, not the ones that scroll under it", async () => {
-    await openStorage();
-    const mark = vi.spyOn(getStage().scene, "markDrive");
-    const [ssd, hdd] = await linesOf("Drives");
-    const to = (el: Element, x: number) => fireEvent(el, Object.assign(new MouseEvent("pointermove", { bubbles: true, screenX: x, screenY: 300 })));
-    to(hdd, 500);
-    expect(mark).toHaveBeenLastCalledWith(1);
-    mark.mockClear();
-    // The browser says the pointer is over another line now, though it hasn't moved.
-    to(ssd, 500);
-    expect(mark).not.toHaveBeenCalled();
-    to(ssd, 501);
-    expect(mark).toHaveBeenLastCalledWith(0);
-    to(document.body, 40);
-    expect(mark).toHaveBeenLastCalledWith(null);
-    // The keyboard lights it too.
-    fireEvent.focus(hdd);
-    expect(mark).toHaveBeenLastCalledWith(1);
   });
 
   // A laptop has no board Rig knows, so it was given the slot name of a typical desktop board.

@@ -22,7 +22,6 @@
 .st-state:is(.is-look, .is-bad)::before { content: ""; display: inline-block; margin-right: 6px; translate: 0 -1px; width: 7px; height: 7px; border-radius: 50%; background: var(--look); }
 .st-state.is-bad { color: var(--red-text); }
 .st-state.is-bad::before { background: var(--red); }
-.st-room-h { margin: 0; font: var(--t-section); }
 @media (max-width: 760px) { .st-line { min-height: 64px; padding-left: 16px; } }
 
 /* A sheet's body: sections, each under a small heading, ruled apart by space alone. */
@@ -168,11 +167,6 @@
 .mr-steps > p { margin: 0; font-size: 14px; line-height: 1.45; }
 .mr-steps-head { font-weight: 500; }
 .mr-steps .f-link { justify-self: start; }
-
-/* A new drive that isn't set up: its line, with the one way forward under it. */
-.ds-new { display: grid; gap: 4px; padding: 14px 20px 16px; font-size: 14px; }
-.ds-new > .btn { justify-self: start; margin-top: 8px; }
-.ds-line { margin: 0; max-width: 60ch; font-size: 13px; line-height: 1.45; }
 
 /* The dialog's choices: letter and name side by side, the two file systems as tiles, and the drive as File Explorer
    will show it, so the result is seen before the card. */

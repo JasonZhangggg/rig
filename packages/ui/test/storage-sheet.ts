@@ -6,9 +6,9 @@ export const linesOf = async (list: "Drives" | "Ways to make room") =>
   within(await screen.findByRole("list", { name: list }, { timeout: 10_000 })).queryAllByRole("button");
 
 /** The name a line leads with: a drive's, or a way to make room. */
-export const nameOf = (line: HTMLElement) => line.querySelector(".dvl-name, b")!.textContent!.trim();
+export const nameOf = (line: HTMLElement) => (line.getAttribute("aria-label") ?? line.querySelector("b")!.textContent!).trim();
 
-/** Presses the line that has this name: a drive's shows all of it beside the list, a way to make room opens its sheet. */
+/** Presses the line that has this name: a drive's shows all of it under the rack, a way to make room opens its sheet. */
 export async function press(name: string | RegExp, list: "Drives" | "Ways to make room" = "Drives") {
   let line: HTMLElement | undefined;
   await waitFor(async () => { line = (await linesOf(list)).find((b) => (typeof name === "string" ? nameOf(b).includes(name) : name.test(nameOf(b)))); if (!line) throw new Error(`no line for ${name}`); }, { timeout: 10_000 });
@@ -18,7 +18,7 @@ export async function press(name: string | RegExp, list: "Drives" | "Ways to mak
 /** The sheet of a drive's space and upkeep (an Optane module's own), or of a way to make room, once it's open. */
 export async function openSheet(name: string | RegExp, list: "Drives" | "Ways to make room" = "Drives") {
   await press(name, list);
-  if (list === "Drives" && !screen.queryByRole("dialog")) fireEvent.click(await screen.findByRole("button", { name: /^(What you can do with it|What fills it)/ }));
+  if (list === "Drives" && !screen.queryByRole("dialog")) fireEvent.click(await screen.findByRole("button", { name: /^(What you can do with it|What fills it|Check and tidy)/ }));
   return within(await screen.findByRole("dialog"));
 }
 

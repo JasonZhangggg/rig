@@ -47,7 +47,6 @@
       {"id": "gpu.bus.now", "label": "Link right now", "from": ["pc"], "what": "Cards drop to a slower link while they rest and speed up under load."},
       {"id": "gpu.bus.card", "label": "Card made for", "from": ["pc"]},
       {"id": "gpu.bus.slot", "label": "Slot goes up to", "from": ["pc"], "what": "What the slot offers, which the processor or the board decides."},
-      {"id": "gpu.bus.limit", "label": "What sets it", "from": ["pc"]},
       {"id": "gpu.bus.location", "label": "PCI location", "from": ["pc"], "what": "Bus, device and function: where the card sits on the board's map."}
     ] },
     { "id": "clocks", "title": "Clocks", "fields": [

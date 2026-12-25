@@ -101,7 +101,7 @@ const Coming = ({ row, name }: { row: SheetRow; name?: string }) => (
 /** What a card may say of its rows, by fact id. */
 export type RowWords = Record<string, Omit<FactRowProps, "row">>;
 
-/** Every one of the rows that has a value. The ones without are MoreLine's to say. */
+/** Every one of the rows that has a value. The ones without are in the page's Not reported list. */
 export function FactRows({ rows, words = {}, label }: { rows: SheetRow[]; words?: RowWords; label?: string }) {
   const { coming } = useSheet();
   const has = rows.filter((r) => r.value !== undefined || (coming && r.why === "old"));

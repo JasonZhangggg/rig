@@ -1,6 +1,6 @@
 // Rig's guess at the processor cooler, from what it reads, reaches the 3D view and the Cooling page alike, and the
 // person's own choice wins in both. When nothing says, the Cooling page asks.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import { drawnCooler, guessCooler, type PC, type Sensor } from "@rig/core";
@@ -60,6 +60,7 @@ const openCooling = async () => {
   fireEvent.click(await screen.findByRole("button", { name: /^Cooling/ }, { timeout: 10000 }));
   return screen.findByRole("region", { name: "Fans now" }, { timeout: 10000 });
 };
+const fans = () => within(screen.getByRole("group", { name: "Fans" })).getAllByRole("button").map((b) => b.textContent!);
 
 describe("the cooler Rig guesses", { timeout: 20000 }, () => {
   it("draws a liquid cooler from a fan that runs like a pump, says so on the Cooling page only, and the person's Air wins in both", async () => {
@@ -76,16 +77,16 @@ describe("the cooler Rig guesses", { timeout: 20000 }, () => {
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
     // With Air chosen, the Cooling page no longer calls the fan the drawn pump, only what its speed shows.
-    let now = await openCooling();
-    expect(within(now).queryByText(/looks like a liquid cooler's pump/)).toBeNull();
-    expect(within(now).getByText(/Fan 1 runs fast while set low, so it may be a pump or a fan on a header that runs at one speed\./)).toBeTruthy();
+    await openCooling();
+    await waitFor(() => expect(fans()[0]).toMatch(/^2,284rpmFan 1/));
+    expect(document.querySelector(".part-status")!.textContent).toContain("Fan 1 ignores its setting");
     expect(screen.queryByRole("group", { name: "Processor cooler" })).toBeNull();
 
-    // Back to Rig's guess: the Cooling page names the fan it went on, as the 3D view draws it.
+    // Back to Rig's guess: the Cooling page names the fan it went on, as the 3D view draws it, and says it's a guess.
     await client.rename("demo-atlas", { picks: { gpu: "msi-ventus2x-4070s-oc" } });
-    now = await screen.findByRole("region", { name: "Fans now" });
-    expect(await within(now).findByText(/Rig's guess: Fan 1 looks like a liquid cooler's pump, so the 3D view draws a liquid cooler\. If it's wrong, pick Air under Customize/)).toBeTruthy();
-    expect(within(now).queryByText(/may be a pump or a fan/)).toBeNull();
+    await waitFor(() => expect(fans()[0]).toMatch(/^2,284rpmPump/));
+    expect(screen.getByText("Rig's guess: liquid")).toBeTruthy();
+    expect(document.querySelector(".part-status")!.textContent).not.toContain("ignores");
     expect(drawn()).toMatchObject({ kind: "aio", source: "estimated" });
   });
 
@@ -96,8 +97,8 @@ describe("the cooler Rig guesses", { timeout: 20000 }, () => {
     expect(drawn()).toMatchObject({ source: "generic" });
     await openCooling();
     const ask = screen.getByRole("group", { name: "Processor cooler" });
-    expect(screen.getByText(/^Not sure what cools your processor\? Rig can't tell from here\./)).toBeTruthy();
-    fireEvent.click(within(ask).getByRole("button", { name: "Liquid cooler" }));
+    expect(screen.getByText("Air or liquid?")).toBeTruthy();
+    fireEvent.click(within(ask).getByRole("button", { name: "Liquid" }));
     expect(rename).toHaveBeenLastCalledWith("demo-atlas", { picks: { gpu: "msi-ventus2x-4070s-oc", cooler: "liquid" } });
     await vi.waitFor(() => expect(screen.queryByRole("group", { name: "Processor cooler" })).toBeNull());
     await vi.waitFor(() => expect(drawn()).toMatchObject({ kind: "aio", source: "picked" }));

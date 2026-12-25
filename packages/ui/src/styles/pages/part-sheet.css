@@ -1,11 +1,9 @@
-/* A part's sheet (components/sheet): every fact of a part in cards that each draw their one idea. The prefix is ps-. */
+/* A part's sheet (components/sheet): every fact of a part in cards that each draw their one idea. The prefix is ps-.
+   Its places, tools and figures are in lively.css. */
 
 /* ---------- Cards, and the columns they stand in ---------- */
 .ps-stacks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .ps-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
-.ps-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.ps-grid.is-even { align-items: stretch; }
-.ps-grid > .s4 { grid-column: span 4; } .ps-grid > .s8 { grid-column: span 8; }
 .ps-card { min-width: 0; margin: 0; padding: 14px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); --surface-2: var(--card-well); }
 .ps-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 20px; margin: 0 0 6px; }
 .ps-h :is(h2, h3) { margin: 0; font: var(--t-title); font-weight: 600; line-height: 20px; }
@@ -38,19 +36,15 @@
 .ps-row[data-said] dd { color: transparent; } .ps-row[data-said] dd small { color: transparent; }
 .ps-said { position: absolute; right: 0; top: 0; color: var(--text-2); font-weight: 500; white-space: nowrap; }
 .ps-row.is-long .ps-said { right: auto; left: 0; }
-.ps-cols2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
 
-/* What has no value: one quiet line a card, opened by a press. */
+[data-fact].is-found { animation: ps-found 1.6s var(--ease-out); }
+@keyframes ps-found { 0%, 60% { background: var(--hi-wash); } }
+
+/* A quiet line that leads to more. */
 .ps-more { display: flex; align-items: center; gap: 4px; min-height: 28px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--text-3); font: 400 12px/20px var(--font); text-align: left; cursor: pointer; }
-.ps-more svg { flex: none; width: 12px; height: 12px; transition: transform .18s var(--ease-out); }
-.ps-more[aria-expanded="true"] svg { transform: rotate(180deg); }
-.ps-none[hidden] { display: none; }
-@media (prefers-reduced-motion: reduce) { .ps-more svg { transition: none; } }
-
-/* Reasons that are true of many names: the names wrap on the left, the reason keeps the right. */
-.ps-not .ps-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 
 /* ---------- The bar over a sheet: find, copy, picture ---------- */
+.ps-body { display: grid; gap: 16px; min-width: 0; }
 .ps-bar { display: flex; align-items: center; gap: 4px; min-height: 32px; }
 .ps-find { position: relative; flex: 0 1 280px; margin-right: auto; }
 .ps-find .input { width: 100%; padding-left: 32px; border-color: transparent; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
@@ -59,15 +53,15 @@
 .ps-bar .btn svg { width: 14px; height: 14px; }
 .ps-bar .btn:last-child { margin-right: calc(-1 * var(--hang)); }
 .ps-bar-note { margin-right: 4px; color: var(--text-3); font-size: 13px; }
-.ps-found > * { max-width: 640px; }
 .ps-where { margin: 14px 0 2px; color: var(--text-3); font: var(--t-cap); }
-.ps-found mark, .detail mark { border-radius: 3px; background: var(--hi-wash); color: inherit; }
+.ps-find mark, .detail mark { border-radius: 3px; background: var(--hi-wash); color: inherit; }
 .ps-strip-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; color: var(--text-2); font-size: 13px; line-height: 1.45; }
 .ps-strip-note p { margin: 0; }
 
 /* ---------- Unit counts ---------- */
 .ps-counts { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0 10px; padding: 0; list-style: none; }
 .ps-counts li { display: grid; gap: 1px; }
+.ps-counts .ph-line { width: 28px; }
 .ps-counts b { font: 600 semi-condensed 20px/1.1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .ps-counts span { color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; }
 
@@ -76,7 +70,6 @@
 .ps-cells i { height: 8px; border-radius: 1px; background: var(--data); }
 .ps-cells.is-two i { height: 6px; }
 .ps-cells i.off { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
-.ps-strong { color: var(--text); font-weight: 500; }
 .ps-note.is-look { color: var(--look-text); }
 .ps-state { color: var(--text); font-size: 13px; line-height: 20px; font-weight: 500; }
 .ps-hang { margin-left: calc(-1 * var(--hang)); }
@@ -120,22 +113,18 @@
 .ps-meter i { display: block; height: 100%; border-radius: 3px; background: var(--data-quiet); transition: transform .8s var(--ease-out); }
 .ps-meter i.now { background: var(--hi); } .ps-meter i.look { background: var(--look); }
 
-/* A screen's colors: each space's name in full, and no second figure. The cable's bars are named by their rate. */
-.ps-link.ps-cover li { grid-template-columns: 72px minmax(0, 1fr) 44px; }
-.ps-cover b { text-align: right; }
-[data-device="screen"] .ps-link:not(.ps-cover) li { grid-template-columns: 48px minmax(0, 1fr) 44px 62px; }
-.dvp-next { margin: 0; }
-/* A battery's weeks: what a full charge held, oldest at the left. */
-.batt-weeks { margin-top: 10px; }
-.batt-weeks svg { display: block; width: 100%; height: 36px; color: var(--data); }
-
-/* ---------- What something needs: right is ticked and quiet, missing stands out ---------- */
-.ps-check { display: grid; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
-.ps-check li { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 8px; padding: 4px 0; color: var(--text-2); }
-.ps-check li > svg { width: 14px; height: 14px; margin-top: 3px; color: var(--text-3); }
-.ps-check li.is-look { color: var(--text); font-weight: 500; }
-.ps-check li.is-look > svg { color: var(--look-text); }
-.ps-check p { margin: 0; color: var(--text-2); font-weight: 400; line-height: 1.45; }
+/* ---------- What something needs: what's left is numbered, what's right is ticked and quiet ---------- */
+.ps-check { display: grid; margin: 0 0 8px; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
+.ps-check li { color: var(--text-2); } .ps-check li.is-todo { color: var(--text); font-weight: 500; }
+.ps-check li > :is(div, button) { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 8px; width: 100%; min-height: 28px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.ps-check li > button { cursor: pointer; } .ps-check li > button::before { content: ""; position: absolute; inset: 0 -8px; border-radius: var(--r-sm); pointer-events: none; }
+.ps-check svg { width: 14px; height: 14px; margin: 3px 2px 0; color: var(--text-3); }
+.ps-check .ps-down { transition: transform .18s var(--ease-out); } .ps-check [aria-expanded="true"] .ps-down { transform: rotate(180deg); }
+.ps-step { width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: var(--text); color: var(--ground); font: 600 11px/18px var(--font); text-align: center; }
+.ps-check em { display: block; color: var(--look-text); font-style: normal; font-size: 12px; line-height: 16px; }
+.ps-check p { margin: 0 0 8px 26px; color: var(--text-2); font-weight: 400; line-height: 1.45; text-wrap: pretty; } .ps-check p[hidden] { display: none; }
+@media (hover: hover) and (pointer: fine) { .ps-check li > button:hover::before { background: var(--hover); } }
+@media (prefers-reduced-motion: reduce) { .ps-check .ps-down { transition: none; } }
 
 /* ---------- What it can do: yes ticked, no dashed ---------- */
 .ps-has { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(124px, 100%), 1fr)); gap: 0 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
@@ -168,6 +157,8 @@
 .ps-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
 .ps-kind .part-kind { margin: 0; }
 .ps-units { display: inline-flex; gap: 2px; }
+/* It comes with the first read, and the name under it stays where it was. */
+.ps-kind :is(.ps-units, .ps-units-menu) { margin-block: -4px; }
 .ps-units button { height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 12px var(--font); cursor: pointer; }
 .ps-units button[aria-pressed="true"] { background: var(--sel); color: var(--text); }
 .ps-units-menu { height: 24px; border: 0; border-radius: var(--r-sm); background: var(--sel); color: var(--text); font: 500 12px var(--font); }
@@ -183,7 +174,6 @@
 @container page (max-width: 789px) {
   .ps-stacks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ps-stacks > .ps-stack:nth-child(3) { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .ps-grid > :is(.s4, .s8) { grid-column: 1 / -1; }
 }
 /* A stack whose cards all had nothing to show (Wi-Fi with no network) leaves its place to the other two. */
 .ps-stack:empty { display: none; }
@@ -195,13 +185,12 @@
 @media (min-width: 761px) {
   @container page (min-width: 561px) and (max-width: 789px) {
     .ps-stack:nth-child(3) > .ps-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
-    .ps-stack:nth-child(3) > .ps-card:last-child:nth-child(odd) > .ps-rows:not(.ps-none) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+    .ps-stack:nth-child(3) > .ps-card:last-child:nth-child(odd) > .ps-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
     .ps-stack:nth-child(3) > .ps-card:last-child:nth-child(odd) > .ps-rows > .ps-row:nth-child(2) { box-shadow: none; }
   }
 }
 @container page (max-width: 560px) {
-  .ps-stacks, .ps-stacks > .ps-stack:nth-child(3), .ps-cols2, .ps-doors { grid-template-columns: minmax(0, 1fr); }
-  .ps-cols2 > * + * { box-shadow: 0 -1px 0 var(--hair); }
+  .ps-stacks, .ps-stacks > .ps-stack:nth-child(3), .ps-doors { grid-template-columns: minmax(0, 1fr); }
   .ps-card { padding: 12px 16px; }
   .ps-table tbody th { white-space: normal; }
 }
@@ -211,9 +200,6 @@
   /* A finger's height for what's pressed for more than copying a value. */
   .ps-door, .ps-more { min-height: 44px; }
   .ps-units button { height: 32px; }
-  /* Copy and the picture are icons here, their names for a screen reader. */
-  .ps-bar .btn { position: relative; min-width: 44px; justify-content: center; }
-  .ps-bar .btn > span:not(.copy-icons) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* ---------- Sensors: each reading with its lowest, average, highest and last five minutes ---------- */
@@ -237,7 +223,7 @@
 .ps-st-row { max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
 .ps-st-row::after { content: ""; position: absolute; inset: 0; }
 .ps-st-nar { display: none; }
-.ps-st-foot { padding: 4px 20px 8px; } .ps-st-none { padding: 16px 20px; margin: 0; }
+.ps-st-none { padding: 16px 20px; margin: 0; }
 .ps-spark { display: block; width: 100%; height: 20px; }
 .ps-spark.is-tall { height: 120px; margin: 8px 0 0; }
 .ps-spark path { fill: none; stroke: var(--data-quiet); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
@@ -249,7 +235,6 @@
 .ps-figs dt { color: var(--text-3); font-size: 12px; } .ps-figs dd { margin: 0; font: 600 semi-condensed 20px/24px var(--font); font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) { .ps-st tbody tr:not(.g):hover > * { background: var(--hover); } }
 /* On a phone a sensor is its name and now, the rest in a line under the name. */
-@media (max-width: 760px) { .ps-bar .btn.ps-keep { min-width: 0; } }
 @container page (max-width: 560px) {
   .ps-st, .ps-st tbody { display: block; } .ps-st :is(colgroup, thead) { display: none; }
   .ps-st tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
@@ -258,6 +243,5 @@
   .ps-st :is(th, td):first-child { padding-left: 16px; } .ps-st td.v { padding-right: 16px; }
   .ps-st td.v.is-words { max-width: 55cqw; white-space: normal; text-align: right; }
   .ps-st-nar { display: block; overflow: hidden; color: var(--text-3); font-size: 12px; line-height: 16px; text-overflow: ellipsis; }
-  .ps-st-foot { padding-inline: 16px; }
   .ps-bar-note { display: none; }
 }

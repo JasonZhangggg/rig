@@ -1,14 +1,14 @@
 // The Sensors tab: every sensor a part has, now, with its lowest, average and highest since Rig opened and its last five
 // minutes. Columns and decimals are fixed, so live figures move nothing. Pressing a row opens it bigger, with what it means.
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ASLEEP, sensorGroups, TRACE_MS, type Reading, type SensorRow, type SensorTrace, type SensorTraces } from "@rig/core";
 import { DetailSheet, useDetail } from "../DetailSheet";
 import { useActions, useApp, useTempUnit } from "../../state";
 import { useKept } from "../../nav";
 import { lastOnly } from "../../heatWords";
 import { figure, unitOf } from "./facts";
-import { FindBox } from "./Find";
-import { Down } from "./parts";
+import { FilterBox } from "./Find";
+import { Tools } from "./Tools";
 
 export interface TableRow extends SensorRow {
   /** A heading of its own, over the kind of sensor's: "Rest of the PC". */
@@ -57,19 +57,19 @@ export function Spark({ trace, type, tall }: { trace: SensorTrace; type: Reading
   );
 }
 
-/** What each of a words sensor's numbers said, learned as they come, so its strip can tell heat from rest. */
-const said = new Map<string, Map<number, string>>();
 const CALM = /^(idle|none|p\d+$|pcie )/i, HEAT = /temperature|heat|hot/i;
 const CELLS = 45;
+/** What a words sensor said, for the part: calm, holding it back, or heat doing so. */
+export const strain = (words: string | undefined): 0 | 1 | 2 => (words === undefined || CALM.test(words) ? 0 : HEAT.test(words) ? 2 : 1);
+type WordsAt = (value: number | null) => string | undefined;
 /** The last five minutes of a sensor that answers in words: a mark for each stretch something held it back, amber for heat. */
-function Strip({ trace, id }: { trace: SensorTrace; id: string }) {
-  const { points } = trace, end = points[points.length - 1]?.t ?? 0, words = said.get(id);
+function Strip({ trace, words }: { trace: SensorTrace; words: WordsAt }) {
+  const { points } = trace, end = points[points.length - 1]?.t ?? 0;
   const cells = Array.from({ length: CELLS }, (): "" | "on" | "hot" => "");
   for (const p of points) {
     if (p.v === null) continue;
     const i = Math.min(CELLS - 1, Math.max(0, Math.floor(((TRACE_MS - (end - p.t)) / TRACE_MS) * CELLS)));
-    const w = words?.get(p.v);
-    const kind = w !== undefined && CALM.test(w) ? "" : w !== undefined && HEAT.test(w) ? "hot" : "on";
+    const kind = (["", "on", "hot"] as const)[strain(words(p.v))];
     if (kind === "hot" || !cells[i]) cells[i] = kind;
   }
   return <div className="ps-strip" aria-hidden="true">{cells.map((c, i) => <i key={i} className={c || undefined} />)}</div>;
@@ -84,36 +84,71 @@ const groupsOf = (rows: readonly TableRow[]) => {
   return [...by].sort(([, a], [, b]) => Number(!!a[0].under) - Number(!!b[0].under));
 };
 
-export function SensorTable({ id, rows, what, hot }: {
+/** How a sensor's values are written: its figure, its unit, and its lowest, average and highest. The same in every place that shows one. */
+export function useSensorWords() {
+  const { pc } = useApp();
+  const fahrenheit = useTempUnit() === "f";
+  const kept = useTraces();
+  // A line is 150 readings put in order each time it's asked for, so each is asked for once a drawing.
+  const got = new Map<string, SensorTrace | undefined>();
+  const traces = kept && { since: kept.since, get: (id: string) => { if (!got.has(id)) got.set(id, kept.get(id)); return got.get(id); }, words: (id: string, v: number | null) => kept.words(id, v) };
+  // A count's decimals are none, and a multiplier's are always there, whatever this moment's figure is.
+  const whole = (r: SensorRow) => { const t = traces?.get(r.reading!.id); return [r.reading!.value, t ? t.min : r.reading!.min, t ? t.max : r.reading!.max].every((v) => v == null || Number.isInteger(v)); };
+  const say = (r: SensorRow, v: number | null | undefined) => (v == null ? "–" : r.reading!.type === "temperature" && fahrenheit ? figure(v * 1.8 + 32, "temperature") : figure(v, r.reading!.type, r.reading!.part, whole(r)));
+  const unit = (r: SensorRow) => (r.reading!.type === "temperature" && fahrenheit ? "°F" : unitOf(r.reading!.type, r.reading!.part));
+  const stats = (r: SensorRow) => { const t = traces?.get(r.reading!.id); return t ? { t, lo: t.min, av: t.avg as number | null, hi: t.max } : { t: undefined, lo: r.reading!.min, av: null, hi: r.reading!.max }; };
+  return { kept, traces, last: lastOnly(pc), say, unit, stats };
+}
+
+/** One sensor on its own: now, its lowest, average and highest, its last five minutes, and what it means. */
+export function SensorDetail({ row, onClose }: { row: SensorRow; onClose: () => void }) {
+  const { set, go } = useApp();
+  const { traces, say, unit, stats, last } = useSensorWords();
+  const { t, lo, av, hi } = stats(row), r = row.reading!, fig = (name: string, v: ReactNode) => <div><dt>{name}</dt><dd>{v}</dd></div>;
+  return (
+    <DetailSheet title={row.label} line={r.text ?? `${say(row, r.value)} ${unit(row)} ${last ? "at the last reading" : "now"}`} onClose={onClose}
+      actions={<button type="button" className="btn" onClick={() => { set({ logsAt: { part: r.part, span: "day" } }); go("logs"); }}>See it in Logs</button>}>
+      {row.what && <p className="ps-sub">{row.what}</p>}
+      {t && (r.text !== undefined ? <Strip trace={t} words={(v) => traces?.words(r.id, v)} /> : <><Spark trace={t} type={r.type} tall /><p className="ps-ends"><span>5 minutes ago</span><span>Now</span></p></>)}
+      {r.text === undefined && <dl className="ps-figs">{fig("Lowest", `${say(row, lo)} ${unit(row)}`)}{av !== null && fig("Average", `${say(row, av)} ${unit(row)}`)}{fig("Highest", `${say(row, hi)} ${unit(row)}`)}</dl>}
+      <p className="ps-note">Its own name: {r.name}</p>
+    </DetailSheet>
+  );
+}
+
+/** One kind's rows. Off screen they keep the readings they had, so a long table costs only what's in view. */
+function Group({ title, of, draw }: { title: string; /** Which rows, and whether they're live. */ of: string; draw: () => ReactNode }) {
+  const box = useRef<HTMLTableSectionElement>(null), [near, setNear] = useState(true), kept = useRef<{ of: string; rows: ReactNode }>();
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((seen) => setNear(seen[seen.length - 1].isIntersecting), { rootMargin: "300px" });
+    io.observe(box.current!);
+    return () => io.disconnect();
+  }, []);
+  if (near || kept.current?.of !== of) kept.current = { of, rows: draw() };
+  return <tbody ref={box}><tr className="g"><th colSpan={6} scope="colgroup">{title}</th></tr>{kept.current!.rows}</tbody>;
+}
+
+export function SensorTable({ id, rows, hot }: {
   /** The part, for its detail and its Logs. */ id: string; rows: readonly TableRow[];
-  /** "this card": what a missing sensor is missing from. */ what: string;
   /** Sensors that need a look now, by id. */ hot?: ReadonlySet<string>;
 }) {
-  const { pc, set, go } = useApp();
-  const fahrenheit = useTempUnit() === "f";
-  const traces = useTraces();
+  const { kept, traces, last, say, unit, stats } = useSensorWords();
   const [q, setQ] = useKept(`sensors:${id}`, "");
   const [open, setOpen] = useDetail(`sensor-${id}`);
   const [more, setMore] = useState(false);
-  const last = lastOnly(pc);
   const live = rows.filter((r) => r.reading?.value != null), missing = rows.filter((r) => r.reading?.value == null);
-  for (const { reading: r } of live) if (r!.text !== undefined && r!.value !== null) { if (!said.has(r!.id)) said.set(r!.id, new Map()); said.get(r!.id)!.set(r!.value, r!.text); }
   const shown = q.trim() ? live.filter((r) => `${r.label} ${r.reading!.name} ${r.what ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())) : live;
   const groups = useMemo(() => groupsOf(shown), [shown]);
 
-  // A count's decimals are none, and a multiplier's are always there, whatever this moment's figure is.
-  const whole = (r: TableRow) => { const t = traces?.get(r.reading!.id); return [r.reading!.value, t ? t.min : r.reading!.min, t ? t.max : r.reading!.max].every((v) => v == null || Number.isInteger(v)); };
-  const say = (r: TableRow, v: number | null | undefined) => (v == null ? "–" : r.reading!.type === "temperature" && fahrenheit ? figure(v * 1.8 + 32, "temperature") : figure(v, r.reading!.type, r.reading!.part, whole(r)));
-  const unit = (r: TableRow) => (r.reading!.type === "temperature" && fahrenheit ? "°F" : unitOf(r.reading!.type, r.reading!.part));
-  const stats = (r: TableRow) => { const t = traces?.get(r.reading!.id); return t ? { t, lo: t.min, av: t.avg as number | null, hi: t.max } : { t: undefined, lo: r.reading!.min, av: null, hi: r.reading!.max }; };
   const picked = open ? live.find((r) => r.reading!.id === open) : undefined;
   const since = traces?.since;
   return (
     <>
+      <Tools><FilterBox q={q} onFind={setQ} placeholder="Find a sensor" /></Tools>
       <div className="ps-bar">
-        <FindBox q={q} onFind={setQ} placeholder="Find a sensor" />
-        <span className="ps-bar-note">{since ? `Since ${started.has(traces!) ? "you started over" : "Rig opened"}, ${lengthWords(Math.max(0, Date.now() - since))}` : traces ? "Waiting for the first reading" : "Lowest and highest are today's"}</span>
-        {traces && <button type="button" className="btn ghost ps-keep" onClick={() => { started.add(traces); traces.reset(); }}>Reset</button>}
+        <span className="ps-bar-note">{since ? `Since ${started.has(kept!) ? "you started over" : "Rig opened"}, ${lengthWords(Math.max(0, Date.now() - since))}` : traces ? "Waiting for the first reading" : "Lowest and highest are today's"}</span>
+        {kept && <button type="button" className="btn ghost ps-keep" onClick={() => { started.add(kept); kept.reset(); }}>Reset</button>}
       </div>
       <section className="ps-card ps-sensors" aria-label="Sensors">
         {shown.length > 0 && (
@@ -121,9 +156,7 @@ export function SensorTable({ id, rows, what, hot }: {
             <colgroup><col /><col className="now" /><col /><col /><col /><col className="trace" /></colgroup>
             <thead><tr><th scope="col">Sensor</th><th scope="col">{last ? "Last" : "Now"}</th><th scope="col">Lowest</th><th scope="col">Average</th><th scope="col">Highest</th><th scope="col">Last 5 minutes</th></tr></thead>
             {groups.map(([title, rs]) => (
-              <tbody key={title}>
-                <tr className="g"><th colSpan={6} scope="colgroup">{title}</th></tr>
-                {rs.map((r) => {
+              <Group key={title} title={title} of={`${rs.map((r) => r.id).join()}|${last}`} draw={() => rs.map((r) => {
                   const { t, lo, av, hi } = stats(r), words = r.reading!.text;
                   return (
                     <tr key={r.id} data-sensor={r.id}>
@@ -135,34 +168,22 @@ export function SensorTable({ id, rows, what, hot }: {
                         <td className={`v${hot?.has(r.reading!.id) ? " is-look" : ""}`}>{say(r, r.reading!.value)}<small>{unit(r)}</small></td>
                         <td>{say(r, lo)}</td><td>{say(r, av)}</td><td>{say(r, hi)}</td>
                       </>}
-                      <td className="ps-spark-td">{t && (words !== undefined ? <Strip trace={t} id={r.reading!.id} /> : <Spark trace={t} type={r.reading!.type} />)}</td>
+                      <td className="ps-spark-td">{t && (words !== undefined ? <Strip trace={t} words={(v) => traces?.words(r.reading!.id, v)} /> : <Spark trace={t} type={r.reading!.type} />)}</td>
                     </tr>
                   );
-                })}
-              </tbody>
+                })} />
             ))}
           </table>
         )}
         {!shown.length && <p className="ps-sub ps-st-none">{q.trim() ? `No sensor called "${q.trim()}" here.` : "No sensor reads anything right now."}</p>}
-        {missing.length > 0 && !q.trim() && (
-          <div className="ps-st-foot">
-            <button type="button" className="ps-more" aria-expanded={more} aria-controls={`more-${id}`} onClick={() => setMore(!more)}>{missing.length} more {missing.every((r) => r.without === ASLEEP) ? "once it wakes" : `with no reading for ${what}`}<Down /></button>
-            <dl id={`more-${id}`} className="ps-rows ps-none" hidden={!more}>{missing.map((r) => <div key={r.id} className="ps-row is-none" data-sensor={r.id}><dt>{r.label}{r.under && `, ${r.under}`}</dt><dd>{r.without ?? "No reading now"}</dd></div>)}</dl>
-          </div>
-        )}
       </section>
-      {picked && (() => {
-        const { t, lo, av, hi } = stats(picked), r = picked.reading!, fig = (name: string, v: ReactNode) => <div><dt>{name}</dt><dd>{v}</dd></div>;
-        return (
-          <DetailSheet title={picked.label} line={r.text ?? `${say(picked, r.value)} ${unit(picked)} ${last ? "at the last reading" : "now"}`} onClose={() => setOpen(null)}
-            actions={<button type="button" className="btn" onClick={() => { set({ logsAt: { part: r.part, span: "day" } }); go("logs"); }}>See it in Logs</button>}>
-            {picked.what && <p className="ps-sub">{picked.what}</p>}
-            {t && (r.text !== undefined ? <Strip trace={t} id={r.id} /> : <><Spark trace={t} type={r.type} tall /><p className="ps-ends"><span>5 minutes ago</span><span>Now</span></p></>)}
-            {r.text === undefined && <dl className="ps-figs">{fig("Lowest", `${say(picked, lo)} ${unit(picked)}`)}{av !== null && fig("Average", `${say(picked, av)} ${unit(picked)}`)}{fig("Highest", `${say(picked, hi)} ${unit(picked)}`)}</dl>}
-            <p className="ps-note">Its own name: {r.name}</p>
-          </DetailSheet>
-        );
-      })()}
+      {missing.length > 0 && !q.trim() && <div className="lv-missing"><button type="button" className="btn ghost sm ps-hang" aria-haspopup="dialog" onClick={() => setMore(true)}>{missing.every((r) => r.without === ASLEEP) ? "Asleep" : "Not reported"} ({missing.length})</button></div>}
+      {more && (
+        <DetailSheet title="Not reported" onClose={() => setMore(false)}>
+          <dl className="ps-rows">{missing.map((r) => <div key={r.id} className="ps-row is-none" data-sensor={r.id}><dt>{r.label}{r.under && `, ${r.under}`}</dt><dd>{r.without ?? "No reading now"}</dd></div>)}</dl>
+        </DetailSheet>
+      )}
+      {picked && <SensorDetail row={picked} onClose={() => setOpen(null)} />}
     </>
   );
 }

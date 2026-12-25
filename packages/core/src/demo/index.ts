@@ -59,7 +59,7 @@ import { demoBackground } from "./background";
 import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoStops, demoProcesses, demoRead, demoRecording } from "./logs";
 import { demoWindows, windowOf } from "./windows";
-import { DEMO_FULL_FREE_GB, DEMO_PROFILE as DEMO_PROFILE_PATH, demoCleanup, demoKnownFolders, demoScan, type DemoMoved } from "./storage";
+import { DEMO_FULL_FREE_GB, DEMO_PROFILE as DEMO_PROFILE_PATH, demoCleanup, demoKnownFolders, demoPace, demoScan, type DemoMoved } from "./storage";
 import { canonicalMove, folderBlock, KEEP_FREE_GB, KNOWN_FOLDERS, type KnownFolder, type KnownFolderRead, type MoveFolderOp } from "../moveFolders";
 import { DEMO_NEW_DRIVE, demoDiskApply, demoDiskPreview } from "./newDrive";
 import type { DiskSetupOp } from "../diskSetup";
@@ -392,7 +392,8 @@ export class DemoClient implements RigClient {
       p.today = { at: now, points: this.points(p, Math.min(midnight - 36e5, now - DAY_MS), now) };
     }
     const battery = batteryView(p.inv, snap, p.facts, { history: p.today?.points ?? [], power: demoSaverPower(p.inv, p.facts), now, sleep, charge: demoChargeRead(p) });
-    return withAlerts({ ...pc, units: demoUnits(pc.id.replace("demo-", "") as Parameters<typeof demoUnits>[0]), ...(battery ? { battery } : {}), lastSync: `Demo ${machineWord(pc.kind)}` }, alerts);
+    const units = demoUnits(pc.id.replace("demo-", "") as Parameters<typeof demoUnits>[0]);
+    return withAlerts({ ...pc, units, drivePace: demoPace(units), ...(battery ? { battery } : {}), lastSync: `Demo ${machineWord(pc.kind)}` }, alerts);
   }
 
   /** Made when a page first asks: the six hours the demo has been "open", then the last five minutes as closely as a real PC is read. */

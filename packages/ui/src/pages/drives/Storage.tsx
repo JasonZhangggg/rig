@@ -1,9 +1,9 @@
-// The Storage page: every drive in a list, and all of the picked one beside it: its figures, facts, health record and
-// link. Under the list are the ways to make room and the drive's upkeep, which open in sheets. A drive from an older
-// helper, with no facts of its own, shows what Rig worked out about it before.
+// The Storage page: a rack of every drive as it is, and under it all of the picked one: what's on it, how long it'll last,
+// its life so far and its facts. The ways to make room and its upkeep open in sheets. A drive from an older helper, with
+// no facts of its own, shows what Rig worked out about it before.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { NEARLY_FULL, nearlyFull, optimizedChip, spaceText, driveLetters, type DriveMap, type Part } from "@rig/core";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { driveLetters, type Part, type UnitFacts } from "@rig/core";
 import { PartSheet } from "../../components/sheet";
 import { useDetail } from "../../components/DetailSheet";
 import { useKept } from "../../nav";
@@ -12,18 +12,20 @@ import { useAppSelector } from "../../state";
 import { useLanes } from "../board/BoardView";
 import { useUnits } from "../sheets";
 import { BigFiles, useBigDrives } from "./Biggest";
-import { careTrouble, useDriveCare, type DriveCareState } from "./DriveCare";
-import { DriveDetail } from "./DriveDetail";
-import { DriveList, firstDrive } from "./DriveList";
-import { DriveCards, DriveLayout, SlotLink } from "./DriveSheet";
+import { careTrouble, useDriveCare } from "./DriveCare";
+import { DriveDetail, Figures } from "./DriveDetail";
+import { DriveFacts, DriveHead, HowLong, OnIt, SoFar, nameOfDrive } from "./DriveSheet";
+import { firstDrive } from "./driveState";
 import { FreeSpace, useClearLine } from "./FreeSpace";
-import { Chevron, StateWord, type State } from "./lines";
+import { HealthSheet, useHealthRecord } from "./HealthRecord";
+import { StateWord } from "./lines";
 import { MakeRoom, useMoveLine } from "./MakeRoom";
-import { OptaneDetail, optaneLine, optaneStateWord } from "./Optane";
+import { OptaneDetail, optaneLine } from "./Optane";
+import { Rack } from "./Rack";
 import { StaySheet, type SheetWork } from "./StaySheet";
-import { driveDetail, freeOf, kindOf, lettersOf, useDrivesNow, useWarm } from "./StorageMap";
+import { driveDetail, kindOf, useDrivesNow, useWarm } from "./StorageMap";
 
-/** The page's name for its details: "clear", "move", "big" ("big:D" opens on D:), "optane", and "drive:1" for one drive. */
+/** The page's name for its details: "clear", "move", "big" ("big:D" opens on D:), "optane", "health" ("health:05" on a counter), and "drive:1" for one drive. */
 export const STORAGE = "storage";
 
 export function Storage({ part, facts }: { part: Part; /** What the board's manual says about drives, under the page. */ facts?: ReactNode }) {
@@ -54,33 +56,34 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
   const d = index >= 0 ? drives[index] : undefined, id = d ? driveDetail(d, index) : null;
 
   const { def, units } = useUnits("ssd");
-  const unit = d?.disk == null ? undefined : units.find((u) => u.id === String(d.disk));
-  const list = <DriveList care={care} work={work} picked={id} onPick={setPicked} onOptane={() => setOpen("optane")} />;
-  const room = <Room drives={drives} move={move} work={work} onOpen={setOpen} />;
-  const upkeep = d && !d.blank && id && <Upkeep d={d} care={care} work={work[id]} optane={d.optane === "module" && optane ? { word: optaneStateWord(optane), onOpen: () => setOpen("optane") } : null} onOpen={() => setOpen(id)} />;
+  const unitOf = (i: number) => units.find((u) => u.id === String(drives[i]?.disk));
+  const unit = d && unitOf(index);
+  const named = useMemo(() => drives.flatMap((x, i) => { const u = units.find((y) => y.id === String(x.disk)); return u && !x.blank ? [{ id: driveDetail(x, i), name: nameOfDrive(x, now.get(i)), unit: u }] : []; }), [drives, units, now]);
+  const toUnit = useCallback((unitId: string) => { const i = drives.findIndex((x) => !x.blank && String(x.disk) === unitId); if (i >= 0) setPicked(driveDetail(drives[i], i)); return i >= 0; }, [drives, setPicked]);
+  const letter = d && driveLetters(d)[0];
+  const ways = <Ways move={move} work={work} letter={letter} system={!!d?.system || !drives.some((x) => x.system)} onOpen={setOpen} />;
+  const onIt = d && !d.blank && id && <OnIt d={d} ways={ways} care={care} work={work[id]} optane={d.optane === "module" ? optane : undefined} onOpen={() => setOpen(id)} onOptane={() => setOpen("optane")} />;
+  const health = open?.match(/^health(?::(\w+))?$/);
 
   return (
     <>
-      {d && unit && def ? (
-        <PartSheet id="ssd" part={part} sheet="ssd" what={def.what} unit={unit} units={units}>
-          <div className="dv">
-            {list}
-            {room}
-            <div className="dv-one ps-stack"><DriveCards d={d} now={now.get(index)} warm={warm(now.get(index))} care={careTrouble(d, care && readValue(care))} /></div>
-            <div className="dv-rest ps-stack">{upkeep}<SlotLink map={lanes} /><DriveLayout /></div>
+      <Rack care={care} work={work} picked={id} units={units} lanes={lanes} onPick={setPicked} onOptane={() => setOpen("optane")} />
+      {d && id && !d.blank && unit && def ? (
+        <PartSheet id="ssd" part={part} sheet="ssd" unit={unit} units={units} onUnit={toUnit}>
+          <div key={id} className="drv">
+            <DriveHead d={d} now={now.get(index)} warm={warm(now.get(index))} care={careTrouble(d, care && readValue(care))} unit={unit} lanes={lanes} />
+            {onIt}
+            <HowLong drives={named} picked={id} onPick={setPicked} />
+            <SoFar unit={unit} onOpen={(c) => setOpen(c ? `health:${c}` : "health")} />
+            <DriveFacts unit={unit} lanes={lanes} />
           </div>
+          {health && <Health unit={unit} name={d.model} at={health[1]} onClose={close} />}
         </PartSheet>
-      ) : (
-        <div className="dv">
-          {list}
-          {room}
-          {d && !d.blank && (
-            <section className="dv-one ps-card" aria-label={d.model}>
-              <div className="ps-h"><h2>{d.model}</h2><span>{kindOf(d, now.get(index))}</span></div>
-              <DriveDetail d={d} now={now.get(index)} warm={warm(now.get(index))} care={null} />
-            </section>
-          )}
-          <div className="dv-rest ps-stack">{upkeep}</div>
+      ) : d && !d.blank && (
+        <div key={id} className="drv">
+          <DriveHead d={d} now={now.get(index)} warm={warm(now.get(index))} care={careTrouble(d, care && readValue(care))} lanes={lanes} />
+          {onIt}
+          <Figures d={d} now={now.get(index)} />
         </div>
       )}
       {care && <ReadFailed read={care} what="how Windows looks after the drives" />}
@@ -91,7 +94,7 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
         if (x.blank) return null;
         return (
           <StaySheet key={key} open={open === key} title={x.model} line={[x.volumes.join(", "), kindOf(x, now.get(i)), x.health.text].filter(Boolean).join(" · ")} onClose={close} onWork={(w) => note(key, w)}>
-            <DriveDetail d={x} now={now.get(i)} warm={warm(now.get(i))} care={care} figures={!units.some((u) => u.id === String(x.disk))} />
+            <DriveDetail d={x} now={now.get(i)} warm={warm(now.get(i))} care={care} />
           </StaySheet>
         );
       })}
@@ -103,58 +106,24 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
   );
 }
 
-/** What fills the picked drive and how Windows looks after it: a line that says the most of it, and the rest in its sheet. */
-function Upkeep({ d, care, work, optane, onOpen }: { d: DriveMap; care: DriveCareState | null; work?: SheetWork; optane: { word: string; onOpen: () => void } | null; onOpen: () => void }) {
-  const read = care && readValue(care), trouble = careTrouble(d, read), letters = driveLetters(d);
-  const top = d.fills.filter((f) => f.kind !== "free").sort((a, b) => b.gb - a.gb)[0];
-  const last = letters.length && read ? optimizedChip(read.last[letters[0]]) : null;
-  const tidy: State | null = work === "running" ? { text: "Working on it…" } : work === "done" ? { text: "Done. See how it went" } : trouble ? { text: trouble, tone: "look" } : last ? { text: last.text, ...(last.tone === "look" ? { tone: "look" as const } : {}) } : null;
-  const name = lettersOf(d) || "this drive";
-  if (!optane && !d.volumes.length) return null;
-  return (
-    <section className="ps-card" aria-labelledby="dv-up">
-      <div className="ps-h"><h2 id="dv-up">{optane ? "Speeding up a drive" : `Looking after ${name}`}</h2></div>
-      <div className="ps-doors is-one">
-        {optane && <Door title="What you can do with it" says={optane.word} onOpen={optane.onOpen} />}
-        {d.volumes.length > 0 && <Door title="What fills it" says={top ? `${top.label === "Used" ? "" : `${top.label}, `}${spaceText(top.gb)}` : null} onOpen={onOpen} />}
-        {care && letters.length > 0 && <Door title="Check and tidy" says={tidy && <StateWord s={tidy} />} onOpen={onOpen} />}
-      </div>
-    </section>
-  );
+function Health({ unit, name, at, onClose }: { unit: UnitFacts; name: string; at?: string; onClose: () => void }) {
+  const record = useHealthRecord(unit);
+  return record && <HealthSheet record={record} name={name} at={at} onClose={onClose} />;
 }
 
-const Door = ({ title, says, onOpen }: { title: string; says: ReactNode; onOpen: () => void }) => (
-  <button type="button" className="ps-door" aria-haspopup="dialog" onClick={onOpen}><b>{title}</b><span>{says}</span><Chevron /></button>
-);
-
-/** The ways to make room, a line each, under what makes them worth it when a drive is filling up. */
-function Room({ drives, move, work, onOpen }: { drives: DriveMap[]; move: ReturnType<typeof useMoveLine>; work: Record<string, SheetWork>; onOpen: (id: string) => void }) {
+/** The ways to make room on the picked drive, a button each with what it would free. One at work stays until it's been looked at. */
+function Ways({ move, work, letter, system, onOpen }: { move: ReturnType<typeof useMoveLine>; work: Record<string, SheetWork>; /** The picked drive's, which Find big files opens on. */ letter?: string; /** It's Windows' drive, where the leftovers are. */ system: boolean; onOpen: (id: string) => void }) {
   const clear = useClearLine(), letters = useBigDrives();
-  const full = drives.filter((d) => nearlyFull(d) && lettersOf(d));
-  const tight = full.filter((d) => freeOf(d) / d.sizeGb < NEARLY_FULL * (2 / 3));
-  const some = tight.length ? tight : full;
-  const names = some.map(lettersOf), last = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-  const title = !some.length ? "Make room" : `${last} ${some.length > 1 ? "are" : "is"} ${tight.length ? "nearly full" : "getting full"}${some.length === 1 ? `: ${spaceText(freeOf(some[0]))} left` : ""}`;
   return (
-    <section className={`ps-card dv-room${some.length ? " is-full" : ""}`} aria-labelledby="st-room-h">
-      <div className="ps-h"><h2 id="st-room-h">{title}</h2></div>
-      <ul className="dv-ways" aria-label="Ways to make room">
-        <Way title="Clear leftovers" {...clear} work={work.clear} onOpen={() => onOpen("clear")} />
-        {move && <Way {...move} work={work.move} onOpen={() => onOpen("move")} />}
-        {letters.length > 0 && <Way title="Find big files" meta="What takes the most room, and files you have twice" figure={null} work={work.big} onOpen={() => onOpen("big")} />}
-      </ul>
-    </section>
+    <ul className="drv-ways" aria-label="Ways to make room">
+      {(system || work.clear) && <Way title="Clear leftovers" {...clear} work={work.clear} onOpen={() => onOpen("clear")} />}
+      {move && (work.move || (letter && move.from.includes(letter))) && <Way {...move} work={work.move} onOpen={() => onOpen("move")} />}
+      {letters.length > 0 && <Way title="Find big files" figure={null} work={work.big} onOpen={() => onOpen(letter && letters.includes(letter) ? `big:${letter}` : "big")} />}
+    </ul>
   );
 }
 
-function Way({ title, meta, figure, failed, work, onOpen }: { title: string; meta: string; figure: string | null; failed?: boolean; work?: SheetWork; onOpen: () => void }) {
-  const said = work === "running" ? "Working on it…" : work === "done" ? "Done. See how it went" : figure;
-  return (
-    <li>
-      <button type="button" className="ps-door dv-way" aria-haspopup="dialog" onClick={onOpen}>
-        <b>{title}</b>{said && <span className="num">{said}</span>}<Chevron />
-        <small className={failed ? "is-look" : undefined}>{meta}</small>
-      </button>
-    </li>
-  );
+function Way({ title, figure, failed, work, onOpen }: { title: string; figure: string | null; failed?: string; work?: SheetWork; onOpen: () => void }) {
+  const said = work === "running" ? "Working on it…" : work === "done" ? "Done, see how it went" : failed ?? figure;
+  return <li><button type="button" className="drv-act" aria-haspopup="dialog" onClick={onOpen}><b>{title}</b>{said && <StateWord s={{ text: said, ...(failed && !work ? { tone: "look" } : {}) }} />}</button></li>;
 }

@@ -9,7 +9,6 @@ vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => (
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { openSheet } = await import("./storage-sheet");
 
 async function openTab(client: DemoClient = new DemoClient()) {
   location.hash = "test";
@@ -179,7 +178,7 @@ describe("the Test tab", () => {
     expect(setup.getByText(/so save your work first\.$/)).toBeTruthy();
   });
 
-  it("is opened from Tune and from each drive's sheet on Storage", { timeout: 20_000 }, async () => {
+  it("is opened from Tune and from each drive on Storage", { timeout: 20_000 }, async () => {
     location.hash = "tune";
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
@@ -190,7 +189,6 @@ describe("the Test tab", () => {
     location.hash = "pc/ssd";
     render(<RigApp client={new DemoClient()} />);
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    await openSheet(/990 PRO 2 TB/);
     const link = await screen.findByRole("link", { name: /^Test the speed of .*990 PRO/ });
     expect(link.getAttribute("href")).toBe("#test");
   });

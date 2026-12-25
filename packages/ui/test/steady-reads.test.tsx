@@ -177,7 +177,8 @@ describe("while a page reads, and after a read failed", () => {
 
   it("doesn't say there's nothing worth adding before it has looked, or when it couldn't", async () => {
     const client = await open("pc/ram", (c) => c.held.add("upgrades"));
-    await screen.findByText("Looking for an upgrade worth making…");
+    fireEvent.click(await screen.findByRole("tab", { name: "Room for more" }));
+    await screen.findByText("Looking for an upgrade…");
     expect(main()).not.toContain("Nothing worth adding");
     client.failing.add("upgrades");
     await act(async () => { client.letGo(); });
@@ -206,7 +207,7 @@ describe("while a page reads, and after a read failed", () => {
     expect(await screen.findByText(/^Rig couldn't read the changes\./)).toBeTruthy();
     expect(main()).not.toContain("Nothing has changed");
     await go("tune");
-    expect(main()).not.toContain("Nothing yet. After a change");
+    expect(main()).not.toContain("Nothing yet");
     client.failing.clear();
     await go("changes");
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
