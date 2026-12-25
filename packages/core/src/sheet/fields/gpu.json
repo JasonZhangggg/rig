@@ -245,7 +245,7 @@
       { "id": "gpu.cuda.driver", "label": "CUDA version the driver takes", "from": ["pc"], "what": "The newest CUDA apps this driver runs." },
       { "id": "gpu.cuda.units", "label": "Multiprocessors (SMs)", "as": "count", "from": ["pc"] },
       { "id": "gpu.cuda.clock", "label": "Clock", "as": "mhz", "from": ["pc"] },
-      { "id": "gpu.cuda.memclock", "label": "Memory data clock", "as": "mhz", "from": ["pc"], "what": "Half of what each memory pin moves, as NVIDIA's driver counts it: 7,000 MHz is 14 Gbps." },
+      { "id": "gpu.cuda.memclock", "label": "Memory data clock", "as": "mhz", "from": ["pc"], "what": "Half of what each memory pin moves, as NVIDIA's driver counts it: 7000 MHz is 14 Gbps." },
       { "id": "gpu.cuda.buswidth", "label": "Memory bus", "from": ["pc"] },
       { "id": "gpu.cuda.memory", "label": "Memory", "as": "mb", "from": ["pc"] },
       { "id": "gpu.cuda.l2", "label": "L2 cache", "as": "mb", "from": ["pc"] },

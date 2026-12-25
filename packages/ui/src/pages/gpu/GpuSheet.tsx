@@ -2,7 +2,7 @@
 // and under it the facts of the place that's picked. Everything GPU-Z's first page says is in a place, and what the driver
 // says beyond that is a press away at the foot.
 import { useMemo, type CSSProperties } from "react";
-import { builtIn, cardLive, chipBlocks, factOf, rebarAdvice, resolveBuild, type GpuNow, type GpuShape, type RebarAdvice, type SheetRow, type UnitFacts } from "@rig/core";
+import { builtIn, cardLive, chipBlocks, mhzDigits, factOf, rebarAdvice, resolveBuild, type GpuNow, type GpuShape, type RebarAdvice, type SheetRow, type UnitFacts } from "@rig/core";
 import { lastOnly } from "../../heatWords";
 import { useApp } from "../../state";
 import { Cols, Doors, FactRows, HasList, LineEnds, LinkBars, LiveRows, MiniTable, PartSheet, Places, ScaleLine, SheetCard, StepList, useFact, usePlace, useRowsOf, useSheet, type LinkBar, type MiniCell, type Place, type RowWords, type SheetProps, type TableRow } from "../../components/sheet";
@@ -74,7 +74,7 @@ function Stage({ now, drawn, ids, advice, place, main, inside }: { now: GpuNow; 
   const fast = Math.max(0, ...now.fans);
   const all: Record<PlaceId, Omit<Callout, "id">> = {
     chip: { name: "Chip", big: now.temp !== undefined, ...(now.temp !== undefined ? degrees(Math.round(now.temp)) : { value: now.says === "Asleep" ? "Asleep" : code }),
-      under: [now.spot && "hot spot", now.load !== undefined && <><i>{Math.round(now.load)}</i>% busy</>, now.mhz !== undefined && <><i>{whole(now.mhz)}</i> MHz</>].filter(Boolean) },
+      under: [now.spot && "hot spot", now.load !== undefined && <><i>{Math.round(now.load)}</i>% busy</>, now.mhz !== undefined && <><i>{mhzDigits(now.mhz)}</i> MHz</>].filter(Boolean) },
     cooling: { name: drawn.cooler?.fans.length || now.fans.length ? "Fans" : "Cooler",
       ...(now.fans.length ? (fast ? { value: count(fast), unit: "rpm" } : { value: "Stopped" }) : {}),
       under: [now.duty !== undefined && fast > 0 && <><i>{Math.round(now.duty)}</i>% of full speed</>].filter(Boolean) },
@@ -162,7 +162,7 @@ function Blocks({ on, most, name, chip }: NonNullable<ReturnType<typeof chipBloc
 function Clocks() {
   const { rows } = useSheet();
   const cols = ([["base", "defaultBase", "Base"], ["game", undefined, "Game"], ["boost", "defaultBoost", "Boost"], ["memory", "defaultMemory", "Memory"]] as const).filter(([id]) => typeof rows.get(`gpu.clock.${id}`)?.value === "number");
-  const cell = (id: string | undefined): MiniCell | null => { const r = id === undefined ? undefined : rows.get(`gpu.clock.${id}`); return typeof r?.value === "number" ? { text: count(r.value), fact: r.id } : null; };
+  const cell = (id: string | undefined): MiniCell | null => { const r = id === undefined ? undefined : rows.get(`gpu.clock.${id}`); return typeof r?.value === "number" ? { text: mhzDigits(r.value), fact: r.id } : null; };
   const usual = cols.some(([, was]) => was && cell(was)), over = rows.get("gpu.clock.overclock")?.text;
   const drawn = cols.flatMap(([id, was]) => [`gpu.clock.${id}`, ...(was && cell(was) ? [`gpu.clock.${was}`] : [])]);
   return (

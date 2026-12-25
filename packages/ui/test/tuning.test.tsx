@@ -280,7 +280,7 @@ describe("one change", { timeout: 40000 }, () => {
     cleanup();
     const faster = ownerUnits.map((u) => (u.part === "ram" && u.kind !== "stick" ? { ...u, facts: { ...u.facts, "ram.speed": 3200 } } : u));
     await tuning("ram", owner({ units: faster }));
-    expect(await screen.findByText("Memory runs at 3,200. It took.", {}, SLOW)).toBeTruthy();
+    expect(await screen.findByText("Memory runs at 3200. It took.", {}, SLOW)).toBeTruthy();
   });
   it("never offers to set it for them", async () => {
     await memory();

@@ -5,7 +5,7 @@
 
 import { memo, useState } from "react";
 import {
-  graphicsWord, offHeadline, TEST_MINUTES, mbps, resultLine, resultLook, secondsText, testCost, testableDrives, testTitle,
+  clockText, graphicsWord, offHeadline, TEST_MINUTES, mbps, resultLine, resultLook, secondsText, testCost, testableDrives, testTitle,
   type DiskSpeeds, type DiskTestResult, type DriveMap, type LoadTarget, type LoadTestResult, type Look, type PartVerdict, type PC, type RunningTest, type TestRequest, type TestResult, type TestView,
 } from "@rig/core";
 import { useActions, useAppSelector, useTemp, useTempText } from "../../state";
@@ -327,7 +327,7 @@ export function LoadRunning({ run, parts, limits, onStop, compact }: { run: Runn
           <div key={t.part} className={`pt-tile ${PART_CLASS[t.part]}`}>
             <span className="pt-tile-name">{t.name}</span>
             <b className={`num pt-tile-fig${t.t != null && t.limit && t.t >= t.limit - 2 ? " is-hot" : ""}`}>{t.t != null ? temp(t.t) : "–"}</b>
-            <span className="pt-tile-sub num">{t.clock != null ? clockOf(t.part, t.clock) : ""}{t.limit ? ` · limit ${temp(t.limit)}` : ""}</span>
+            <span className="pt-tile-sub num">{t.clock != null ? clockText(t.clock, t.part) : ""}{t.limit ? ` · limit ${temp(t.limit)}` : ""}</span>
           </div>
         ))}
       </div>
@@ -336,8 +336,6 @@ export function LoadRunning({ run, parts, limits, onStop, compact }: { run: Runn
     </div>
   );
 }
-
-const clockOf = (part: "cpu" | "gpu", mhz: number) => (part === "cpu" ? `${(mhz / 1000).toFixed(2)} GHz` : `${Math.round(mhz).toLocaleString("en-US")} MHz`);
 
 /** A finished load test on Ask's card: each part's verdict and figures. The readings and the steps are on the Test tab. */
 export function LoadResult({ r }: { r: LoadTestResult }) {

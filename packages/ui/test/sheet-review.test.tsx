@@ -110,7 +110,7 @@ describe("words", () => {
   });
   it("finds a value the way people type it: without its comma, or by the short name", () => {
     const at = (label: string, text: string, what?: string): Entry => ({ key: label, id: label, unit: "x", where: "Clocks", label, text, what });
-    expect(found([at("Memory clock", "1,750 MHz")], "1750")).toHaveLength(1);
+    expect(found([at("Read speed", "7,450 MB/s")], "7450")).toHaveLength(1);
     const gpu = sheetOf({ part: "gpu", id: "x", name: "NVIDIA GeForce RTX 3070", facts: { "gpu.memory.size": 8192, "gpu.rebar.on": false } } satisfies UnitFacts);
     const all = gpu.groups.flatMap((g) => g.rows).map((r) => at(r.label, r.text ?? "", r.what));
     expect(found(all, "vram").map((e) => e.label)).toContain("Memory size");

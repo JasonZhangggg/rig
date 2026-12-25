@@ -139,7 +139,7 @@ describe("what's kept from another day", () => {
   it("says when the board threw the timings out and started at its plain speed", () => {
     const r = { ...startRun(tighter, startOf(tighter.tool!), NOW), step: "test" as const }, fell = ownerUnits.map((u) => (u.part === "ram" && u.kind !== "stick" ? withFacts(u, { "ram.speed": 2133 }) : u));
     expect(readBack(r, { units: ownerUnits }, NOW + 1)).toEqual({ say: "It started. Test it now." });
-    expect(readBack(r, { units: fell }, NOW + 1)).toEqual({ took: false, say: "Memory fell back to 2,133. It didn't take." });
+    expect(readBack(r, { units: fell }, NOW + 1)).toEqual({ took: false, say: "Memory fell back to 2133. It didn't take." });
   });
   it("leaves out a stored place that isn't one", () => {
     const [r] = cleanRuns([{ ...startRun(power, { kind: "power", to: 175 }, NOW), at: { kind: "curve", points: null } }]);

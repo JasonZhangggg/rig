@@ -2,7 +2,7 @@
 // may, and under them the facts of the place that's picked. Facts come from its sheet (packages/core/src/sheet/fields/cpu.json),
 // what runs now from its sensors.
 import { useMemo, useRef, useState } from "react";
-import { coresIn, dieOf, formatTemp, isTable, kbWords, type CpuNow, type Die, type DieCore, type FactTable, type SensorRow } from "@rig/core";
+import { mhzDigits, coresIn, dieOf, formatTemp, isTable, kbWords, type CpuNow, type Die, type DieCore, type FactTable, type SensorRow } from "@rig/core";
 import { useApp, useTempUnit } from "../../state";
 import { cpuHotFrom, lastOnly } from "../../heatWords";
 import { Cols, Doors, Figures, HasList, LiveRows, MiniTable, PartSheet, Places, SheetCard, useFact, usePlace, useRowsOf, useSheet, type MiniCell, type Place, type SheetProps, type TableRow } from "../../components/sheet";
@@ -11,7 +11,6 @@ import { Budget } from "./Budget";
 import { FloorPlan, useMoves } from "./FloorPlan";
 import { useCpuNow } from "./useCpuNow";
 
-const grouped = (n: number, digits = 0) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const number = (v: unknown) => (typeof v === "number" ? v : undefined);
 const PLACES = ["cores", "memory", "power", "chip"];
 
@@ -119,7 +118,7 @@ function Ladder({ die }: { die: Die | null }) {
 function Clocks({ die, rows: sensors }: { die: Die | null; rows: readonly SensorRow[] }) {
   const base = useFact("cpu.baseMhz").num, boost = useFact("cpu.boostMhz").num, bus = useFact("cpu.busMhz").num;
   const table = useFact("cpu.kinds").value, off = !!useFact("cpu.boostState").text?.startsWith("Off");
-  const mhz = (v: number | undefined): string | null => (v === undefined ? null : grouped(v));
+  const mhz = (v: number | undefined): string | null => (v === undefined ? null : mhzDigits(v));
   const now = (kind: string) => {
     const on = coresIn(die).flatMap((c) => (c.mhz && (kind === "" || c.label.startsWith(`${kind} `)) ? [c.mhz] : []));
     return on.length ? Math.max(...on) : undefined;
@@ -135,7 +134,7 @@ function Clocks({ die, rows: sensors }: { die: Die | null; rows: readonly Sensor
       <MiniTable label="Clocks, MHz" cols={[{ name: "" }, { name: "Base" }, { name: "Boost" }, { name: "Now", now: true }]}
         rows={[
           ...rows.map((r, k) => ({ key: String(r[0]), cells: r.map((c, i): MiniCell | null => (c === null ? null : { text: c, ...(k === 0 && fact(i) ? { fact: fact(i) } : {}) })) })),
-          ...(bus !== undefined ? [{ key: "bus", cells: ["Bus", { text: grouped(bus, 1), fact: "cpu.busMhz" }, null, busNow ? grouped(busNow, 1) : null] }] : []),
+          ...(bus !== undefined ? [{ key: "bus", cells: ["Bus", { text: mhzDigits(bus, 1, 1), fact: "cpu.busMhz" }, null, busNow ? mhzDigits(busNow, 1, 1) : null] }] : []),
         ]} />
     </SheetCard>
   );

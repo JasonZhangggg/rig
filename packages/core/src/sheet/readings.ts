@@ -5,6 +5,7 @@ import type { PC, Reading } from "../model";
 import type { SensorType } from "../telemetry";
 import type { SheetPart, UnitFacts } from "./model";
 import { sameChip } from "../limits";
+import { mhzDigits } from "../units";
 import gpu from "./readings/gpu.json";
 import cpu from "./readings/cpu.json";
 import ram from "./readings/ram.json";
@@ -118,7 +119,7 @@ export function sensorWords(r: Pick<Reading, "type" | "value" | "text">, value: 
     case "temperature": return `${n(value, 1)}°C`;
     case "load": case "level": case "control": case "humidity": return `${n(value, value > 0 && value < 10 ? 1 : 0)}%`;
     case "fan": return `${n(value, 0)} rpm`;
-    case "clock": return `${n(value, value < 1000 ? 1 : 0)} MHz`;
+    case "clock": return `${value < 1000 ? mhzDigits(value, 1, 1) : mhzDigits(value)} MHz`;
     case "power": return `${n(value, 1)} W`;
     case "voltage": return `${n(value, value < 2 ? 3 : 2)} V`;
     case "current": return `${n(value, 2)} A`;

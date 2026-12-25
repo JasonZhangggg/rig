@@ -103,14 +103,14 @@ describe("the Test tab", () => {
     await openTab();
     const row = await partRow("Processor"), gpuRow = await partRow("Graphics card");
     expect(row.textContent).toContain("Slowed down at 89°C after 40 s.");
-    expect(gpuRow.textContent).toContain("Ran at full speed: 2,640 MHz.");
+    expect(gpuRow.textContent).toContain("Ran at full speed: 2640 MHz.");
     const cpu = await sheetOf(row);
     expect(cpu.getByRole("button", { name: "Test again" })).toBeTruthy();
     expect(cpu.getByText("Its clock fell from 5.05 GHz to 4.40 GHz to keep it under its limit, so it's slower than it should be.")).toBeTruthy();
     expect(cpu.getByText("limit 89°C")).toBeTruthy();
     expect(cpu.getByText("from 5.05 GHz")).toBeTruthy();
     expect(within(cpu.getByRole("list", { name: "What to do" })).getAllByRole("listitem")[0].textContent).toBe("Clean the dust from the cooler and the case's filters.");
-    expect(cpu.getByRole("img", { name: "Processor: Slowed down at 89°C after 40 s. Graphics card: Ran at full speed: 2,640 MHz." })).toBeTruthy();
+    expect(cpu.getByRole("img", { name: "Processor: Slowed down at 89°C after 40 s. Graphics card: Ran at full speed: 2640 MHz." })).toBeTruthy();
     expect(cpu.getByText("Processor slowed, 40 s")).toBeTruthy();
     fireEvent.click(cpu.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -121,7 +121,7 @@ describe("the Test tab", () => {
     await openTab();
     await sheetOf(await partRow("Processor"));
     const chart = await screen.findByRole("img", { name: /^Processor: Slowed down at 89°C/ });
-    // The graphics card held 2,640 MHz within 15 MHz: its clock line stays in a thin band, not across the whole lane.
+    // The graphics card held 2640 MHz within 15 MHz: its clock line stays in a thin band, not across the whole lane.
     const gpuClock = chart.querySelectorAll("path.tc-line.is-gpu")[1].getAttribute("d")!;
     const ys = [...gpuClock.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((m) => Number(m[1]));
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(15);

@@ -10,6 +10,7 @@ import type { Snapshot } from "./telemetry";
 import { findSensor } from "./telemetry";
 import { cpuTemp, gpuSensor, gpuTemp, limitText, mobileChip } from "./limits";
 import { DRIVE_SLOWS } from "./diagnose";
+import { mhzDigits } from "./units";
 import { shortDriveName } from "./drivesNow";
 import { graphicsWord } from "./machineWord";
 
@@ -416,9 +417,9 @@ const median = (xs: number[]) => {
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const vals = (samples: readonly LoadSample[], k: keyof LoadSample) => samples.map((x) => x[k]).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
 
-/** A clock for a sentence: "4.85 GHz", "2,610 MHz" for a graphics core. */
+/** A clock for a sentence: "4.85 GHz", "2610 MHz" for a graphics core. */
 export function clockText(mhz: number, part: "cpu" | "gpu"): string {
-  return part === "cpu" ? `${(mhz / 1000).toFixed(2)} GHz` : `${Math.round(mhz).toLocaleString("en-US")} MHz`;
+  return part === "cpu" ? `${(mhz / 1000).toFixed(2)} GHz` : `${mhzDigits(mhz)} MHz`;
 }
 
 /** Seconds as a test's time: "40 s", "2 min 10 s". */
