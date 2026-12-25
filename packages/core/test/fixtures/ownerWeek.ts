@@ -18,4 +18,4 @@ export const ownerPlay: Play = {
 };
 export const ownerVolts: CardVolts[] = [{ card: "NVIDIA GeForce RTX 3070", ms: 30 * 60_000, readings: 180, held: { "Power limit": 25 * 60_000 }, steps: [{ mv: 950, ms: 6 * 60_000, mhz: 1858, top: 1860 }, { mv: 975, ms: 18 * 60_000, mhz: 1906, top: 1920 }, { mv: 1000, ms: 6 * 60_000, mhz: 1935, top: 1935 }] }];
 export const ownerUnits: UnitFacts[] = [rtx3070, uhd630, i79700, z370, ...jasonRam, jasonFans, jasonPsu, gamingScreen, ...jasonDrives, jasonNetwork, jasonSound, windows11];
-export const ownerWeek = (more: Partial<AdviceInput> = {}): AdviceInput => ({ now: NOW, ...week(ownerPlay), pc: { kind: "tower", units: ownerUnits }, ...more });
+export const ownerWeek = (more: Partial<AdviceInput> = {}): AdviceInput => ({ now: NOW, ...week(ownerPlay), pc: { kind: "tower", units: ownerUnits }, ramTimings: "15-17-17-35", ...more });

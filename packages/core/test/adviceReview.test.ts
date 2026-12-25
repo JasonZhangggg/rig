@@ -17,20 +17,22 @@ const D4: Row = ["XMP 1", "DDR4-3000", "15-17-17-35", 52, 525, 1.35];
 
 describe("memory", () => {
   it("gives no timings a broken stick's list would send under the chips' own limits", () => {
-    const i = input([...without(owner, "ram"), ...kit({ row: ["XMP 1", "DDR4-3200", "9-1-1-2", 3, 1, 1.35] })]);
+    const i = { ...input([...without(owner, "ram"), ...kit({ row: ["XMP 1", "DDR4-3200", "9-1-1-2", 3, 1, 1.35] })]), ramTimings: "9-1-1-2" };
     expect(by(i, "mem.tighter")).toBeUndefined();
     expect(by(i, "mem.faster")).toBeUndefined();
   });
   it("cools hot sticks before it tunes them", () => {
-    const i = input([...without(owner, "ram"), ...kit({ row: D4 })]);
+    const i = { ...input([...without(owner, "ram"), ...kit({ row: D4 })]), ramTimings: D4[2] };
     expect(by(i, "mem.tighter")).toBeDefined();
     i.pc.readings = [{ id: "d", part: "ram", name: "DIMM #1", type: "temperature", value: 88 } as Reading];
     expect(adviceFor(i).filter((a) => a.part === "ram" && isChange(a)).map((a) => a.id)).toEqual(["mem.heat"]);
   });
-  it("doesn't name a voltage to go back to for sticks of two kits", () => {
-    const mixed = (alike: boolean) => input([...without(owner, "ram"), ...kit({ row: ["XMP 1", "DDR4-2666", "16-18-18-38", 56, 467, 1.2], others: D4, on: false, alike, facts: { "ram.voltage": 1.35 } })]);
-    expect(by(mixed(true), "mem.volts")).toMatchObject({ state: "careful" });
-    expect(by(mixed(false), "mem.volts")).toBeUndefined();
+  it("never says to lower only the voltage of sticks overclocked by hand", () => {
+    const at = (volts: number, alike: boolean) => input([...without(owner, "ram"), ...kit({ row: ["XMP 1", "DDR4-2666", "16-18-18-38", 56, 467, 1.2], others: D4, on: false, alike, facts: { "ram.voltage": volts } })]);
+    for (const alike of [true, false]) {
+      expect(by(at(1.35, alike), "mem.volts")).toBeUndefined();
+      expect(change(at(1.6, alike), "mem.volts").set).toMatchObject([{ what: "Memory speed and voltage", to: "Auto, both together" }]);
+    }
   });
   it("offers no profile on a board that can't run one when nothing says what the processor takes", () => {
     const h610 = [cpu("Intel Core i5-12999Z"), board("ASRock", "H610M", "Intel H610"), ...kit({ row: ["XMP 1", "DDR5-6000", "30-38-38-96", 134, 885, 1.35], on: false })].map((u) => (u.part === "cpu" ? { ...u, facts: Object.fromEntries(Object.entries(u.facts).filter(([k]) => k !== "cpu.memory")) } : u));

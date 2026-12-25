@@ -78,9 +78,10 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
     await open("demo-pebble");
     await openPart(/^Battery/);
     await screen.findByRole("tab", { name: "Specs", selected: true });
-    const page = document.querySelector(".part-page")!.textContent!;
-    expect(page.match(/\d+ (h|min) left/g)).toHaveLength(1);
-    expect(page).not.toMatch(/at this rate|would last/);
+    const page = document.querySelector(".part-page")!.textContent!, left = screen.getByText("Time left").nextElementSibling!.textContent!;
+    expect(left).toMatch(/\d+ (h|min)/);
+    expect(page.split(left)).toHaveLength(2);
+    expect(page).not.toMatch(/ left\b.* left\b|at this rate|would last/);
   });
 
   it("says a night that drained the battery once on Home, where it can be acted on, and once on the battery's page", async () => {

@@ -93,7 +93,7 @@
 .lv-why { display: grid; margin: 0; font-size: 13px; line-height: 20px; }
 .lv-why > div { padding: 8px 0; } .lv-why > div + div { box-shadow: 0 -1px 0 var(--hair); }
 .lv-why dt { color: var(--text-3); } .lv-why dd { margin: 0; color: var(--text); }
-@media (prefers-reduced-motion: reduce) { .lv-placed > section:not([aria-hidden]) { transition: none; } [data-fact].is-found { animation: none; background: var(--hi-wash); } }
+@media (prefers-reduced-motion: reduce) { [data-fact].is-found { animation: none; background: var(--hi-wash); } }
 
 /* ---------- The recorder, on top of the Sensors tab ---------- */
 .rec { min-width: 0; }

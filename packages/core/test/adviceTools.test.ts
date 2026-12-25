@@ -41,7 +41,7 @@ describe("memory", () => {
     for (const row of KITS) for (const [name, maker, chipset] of [["Intel Core i7-9700", "ASRock", "Intel Z390"], ["Intel Core i9-14900K", "ASUSTeK COMPUTER INC.", "Intel Z790"], ["AMD Ryzen 5 5600X", "Gigabyte Technology Co., Ltd.", "AMD B550"], ["AMD Ryzen 7 7800X3D", "Micro-Star International Co., Ltd.", "AMD B650"]] as const) {
       const cas = Array.from({ length: 12 }, (_, i) => Number(row[2].split("-")[0]) - 4 + i), four = roll() < 0.2;
       const units = [cpu(name, { microcode: "0x12F", signature: "000B0671" }), board(maker, "Board", chipset), ...kit({ row, cas, sticks: four ? 4 : 2 })];
-      for (const x of adviceFor(input(units))) {
+      for (const x of adviceFor({ ...input(units), ramTimings: row[2] })) {
         if (!isChange(x) || x.tool?.kind !== "memory") continue;
         const m: MemoryTool = x.tool, own = m.speeds.find((s) => s.mts === m.now.mts)!.steps[0], ns = 2000 / own.mts;
         for (let i = 0; i < 40; i++) {
