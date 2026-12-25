@@ -67,6 +67,7 @@
 .tim thead th { white-space: normal; vertical-align: bottom; }
 /* Rows under a table or a list go on with its lines. */
 :is(.ps-table, .ps-has, .stick-table) + .ps-rows, .is-over + .ps-rows { box-shadow: 0 -1px 0 var(--hair); }
+.stick-table + .ps-note { margin-top: 16px; }
 .mem-each h3 { margin: 8px 0 4px; font: var(--t-title); font-weight: 600; }
 
 @container page (max-width: 789px) { .mem-wide, .mem-wide + .ps-card { grid-column: 1 / -1; } }

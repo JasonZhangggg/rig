@@ -11,6 +11,8 @@ import { valuesIn } from "./facts";
 
 /** Past this many letters a value takes a line of its own, from the left, so it breaks in fewer places. */
 const LONG = 44;
+/** Up to this many a value fits a line of any panel, so it's kept on one. */
+const SHORT = 24;
 /** A list longer than this opens in the side sheet. */
 const MANY = 8;
 const SAID_MS = 1400;
@@ -38,7 +40,7 @@ export function FactRow({ row: r, name = r.label, note, noteId, look, children }
   const [shown, setShown] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
-  const text = inUnit(r.text ?? ""), hidden = !!r.serial && !shown, inSheet = opens(r);
+  const text = inUnit(r.text ?? ""), hidden = !!r.serial && !shown, inSheet = opens(r), short = text.length <= SHORT && note == null && !children;
   const copy = async () => {
     let ok = false;
     try { await navigator.clipboard.writeText(`${r.label}: ${text}`); ok = true; } catch { /* no clipboard here */ }
@@ -52,8 +54,8 @@ export function FactRow({ row: r, name = r.label, note, noteId, look, children }
     <div className={`ps-row${text.length > LONG && !inSheet && !hidden ? " is-long" : ""}${look ? " is-look" : ""}`} data-fact={noteId ? `${r.id} ${noteId}` : r.id} data-said={said ? "" : undefined}
       data-tip-title={r.what ? name : undefined} data-tip={r.what}>
       <dt>{name}</dt>
-      <dd>
-        {hidden ? <span className="ps-show">Show</span> : inSheet ? <span className="ps-open">{Array.isArray(r.value) ? `${r.value.length} of them` : text}<Chevron /></span> : children ?? <Words text={text} />}
+      <dd className={short ? "nb" : undefined}>
+        {hidden ? <span className="ps-show">Show</span> : inSheet ? <span className="ps-open">{Array.isArray(r.value) ? `${r.value.length} of them` : text}<Chevron /></span> : children ?? (short ? text : <Words text={text} />)}
         {note != null && !hidden && <> <small>{typeof note === "string" ? inUnit(note) : note}</small></>}
         {said && <span className="ps-said" role="status">{said}</span>}
       </dd>

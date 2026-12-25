@@ -73,12 +73,13 @@ describe("The memory page", { timeout: 20000 }, () => {
     expect(card("Sticks").textContent).not.toContain("01020305");
   });
 
-  it("puts unlike sticks side by side, what differs first", async () => {
+  it("puts what unlike sticks differ in by slot, and the rest once", async () => {
     await openPart(RigApp, "ram", new WithUnits(change(jasonRam, 2, { "ram.size": 16384, "ram.part": "CMK32GX4M2B3000C15" })));
     open("The sticks");
     expect(within(card("Sticks")).getByText("A2 and B2 are different")).toBeTruthy();
     const rows = within(screen.getByRole("table", { name: "Sticks" })).getAllByRole("row").slice(1).map((r) => r.textContent);
-    expect(rows.slice(0, 2)).toEqual(["Part numberCMK16GX4M2B3000C15CMK32GX4M2B3000C15", "Size8 GB16 GB"]);
+    expect(rows).toEqual(["A2CMK16GX4M2B3000C158 GB", "B2CMK32GX4M2B3000C1516 GB"]);
+    expect(within(card("Sticks")).getAllByText("Corsair")).toHaveLength(1);
     expect([card("Everything A2 says"), card("Everything B2 says")]).toHaveLength(2);
   });
 

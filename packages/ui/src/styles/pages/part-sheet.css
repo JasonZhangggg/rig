@@ -143,7 +143,7 @@
 .ps-door svg { width: 14px; height: 14px; color: var(--text-3); }
 
 /* ---------- In the side sheet: lists and tables whole ---------- */
-.ps-big { margin-top: 20px; }
+.ps-big:not(:first-child) { margin-top: 20px; }
 .ps-big h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 4px; font: var(--t-title); font-weight: 600; }
 .ps-big h3 span { color: var(--text-3); font-size: 12px; font-weight: 400; }
 .ps-data { overflow-x: auto; }

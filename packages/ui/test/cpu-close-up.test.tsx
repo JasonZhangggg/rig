@@ -70,7 +70,7 @@ describe("The processor's page", { timeout: 20000 }, () => {
   it("shows a Core i7-9700 as CPU-Z does", async () => {
     const page = await openPart(RigApp, "cpu", new WithUnits([i79700]));
     expect(within(await plan()).getByText("12 MB, shared by every core")).toBeTruthy();
-    expect(cells("Clocks, MHz", /^Fastest core/).slice(0, 2)).toEqual(["3,000", "4,700"]);
+    expect(cells("Clocks, MHz", /^Fastest core/).slice(0, 2)).toEqual(["3000", "4700"]);
     // The boost each number of cores may have, as bars, and in words for a screen reader.
     expect(card("Boost by cores in use").textContent).toMatch(/47x with 1 core, 46x with 2, .*4\.7.*1.*4\.6.*2.*4\.3.*8$/);
     open("Caches and memory");
@@ -87,7 +87,7 @@ describe("The processor's page", { timeout: 20000 }, () => {
 
   it("gives each kind of core on a mixed processor its own clocks", async () => {
     await openPart(RigApp, "cpu", new WithUnits([i713700k]));
-    expect([cells("Clocks, MHz", /^P-cores/).slice(0, 2), cells("Clocks, MHz", /^E-cores/).slice(0, 2)]).toEqual([["3,400", "5,400"], ["2,500", "4,200"]]);
+    expect([cells("Clocks, MHz", /^P-cores/).slice(0, 2), cells("Clocks, MHz", /^E-cores/).slice(0, 2)]).toEqual([["3400", "5400"], ["2500", "4200"]]);
     open("Caches and memory");
     expect(cells("Caches", /^L2, E/)).toEqual(["2 × 4 MB", "16", "4"]);
   });

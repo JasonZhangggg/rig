@@ -66,10 +66,10 @@ export function DataTable({ table, label }: { table: FactTable; label: string })
 }
 
 const isBig = (r: SheetRow) => isTable(r.value) || (Array.isArray(r.value) && r.value.length > 8);
-/** Long lists and tables, each under its own name. */
-const Big = ({ row: r }: { row: SheetRow }) => (
+/** Long lists and tables, each under its own name, unless the panel has it already. */
+const Big = ({ row: r, under }: { row: SheetRow; under: string }) => (
   <section className="ps-big" data-fact={r.id}>
-    <h3>{r.label}{!isTable(r.value) && <span>{(r.value as string[]).length} of them</span>}</h3>
+    {r.label !== under && <h3>{r.label}{!isTable(r.value) && <span>{(r.value as string[]).length} of them</span>}</h3>}
     {r.what && <p className="ps-note">{r.what}</p>}
     {isTable(r.value) ? <DataTable table={r.value} label={r.label} /> : <ul className="ps-list">{(r.value as string[]).map((v) => <li key={v}><Words text={v} /></li>)}</ul>}
   </section>
@@ -97,7 +97,7 @@ export function GroupSheet({ group, onClose }: { group: SheetGroup; onClose: () 
       {hits ? (hits.length ? <EntryRows entries={hits} q={q} /> : <p className="ps-sub">Nothing here called that.</p>) : (
         <>
           <FactRows rows={has.filter((r) => !isBig(r))} label={group.title} />
-          {has.filter(isBig).map((r) => <Big key={r.id} row={r} />)}
+          {has.filter(isBig).map((r) => <Big key={r.id} row={r} under={group.title} />)}
           {/* Opened by its name from elsewhere, a fact with no value says why. */}
           {!has.length && <dl className="ps-rows">{group.rows.map((r) => <div key={r.id} className="ps-row is-none" data-fact={r.id}><dt>{r.label}</dt><dd>{r.say}</dd></div>)}</dl>}
         </>

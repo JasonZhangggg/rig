@@ -156,6 +156,7 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
           <div className="stick-table" data-fact={unlike.map((r) => r.row.id).join(" ")}>
             <DataTable label="Sticks" table={{ cols: ["Slot", ...unlike.map((r) => r.row.label)], rows: table.slots.map((s, i) => [s, ...unlike.map((r) => r.cells[i].text ?? null)]) }} />
           </div>
+          <p className="ps-note">The same on every stick</p>
           <Cols>{[0, 1, 2].map((i) => <FactRows key={i} rows={shared.slice(i * third, (i + 1) * third)} label={["The same on every stick", "More that's the same", "The rest that's the same"][i]} />)}</Cols>
           <FactRows rows={front.filter((r) => r.row.serial || r.row.id === "ram.slot").flatMap(own)} label="Slots and serial numbers" words={words} />
         </SheetCard>
