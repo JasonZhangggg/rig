@@ -174,22 +174,25 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
       {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} onClick={() => pickTabBy(t)}>{l}</button>)}
     </div>
   );
+  // Before the helper's first answers a part has its sensors and no facts: Simple shows those, and the facts join under them.
+  const simpleUnit = useMemo((): UnitFacts | undefined => sheet.unit ?? (sheet.def && pc.unitsReading ? { part: sheet.def.sheet, id: "", name: part.name, main: true, facts: {} } : undefined), [sheet.unit, sheet.def, pc.unitsReading, part.name]);
   // Simple and Full, where a part has both and Rig knows enough of it. A fact that was searched for is on Full alone, so
   // finding one shows Full here without changing what the person picked.
   const [fullFor, setFullFor] = useState<string | null>(null), view = useView();
-  const both = HAS_VIEWS.has(id) && tab === tabs[0][0] && (id === "ssd" ? !!pc.drives?.length : !!sheet.unit), simple = both && view === "simple" && fullFor !== id;
+  const both = HAS_VIEWS.has(id) && tab === tabs[0][0] && (id === "ssd" ? !!pc.drives?.length : !!simpleUnit), simple = both && view === "simple" && fullFor !== id;
   useAsked(simple ? [`fact-${id}`, `sheet-${id}`] : [], () => setFullFor(id));
+  useEffect(() => setFullFor((was) => (was === id ? was : null)), [id]);
   const pickView = (v: View) => { setFullFor(null); setView(v); };
   const body = useTabFade(tab);
   const big = (id === "gpu" && tab === "ports") || (id === "motherboard" && (tab === "slots" || tab === "cables")) || SOLO[id] === tab;
   return (
     <div className={`page pc-page is-part part-page${big ? " has-stage" : ""}`} data-part={id}>
-      <PartHead part={part} id={id} sheet={sheet} main={main} tuning={tab === "tuning"} views={both && <ViewSwitch at={simple ? "simple" : "full"} onPick={pickView} />} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
+      <PartHead part={part} id={id} sheet={sheet} main={main} tuning={tab === "tuning"} views={both && <ViewSwitch at={simple ? "simple" : "full"} onPick={pickView} />} saysHere={(i) => !simple && i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
       <ToolRow tabs={tabList}>
         <div ref={body} className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
           {/* A tab whose body has no heading of its own gets one for moving by headings, named as its tab is. */}
           {UNTITLED.has(tab) && <h2 className="sr-only">{tabs.find(([t]) => t === tab)?.[1]}</h2>}
-          <TabBody id={id} simple={simple} part={part} sheet={sheet} main={main} tab={tab} ideas={ideas} ups={ups} onTab={pickTabBy} />
+          <TabBody id={id} simple={simple ? simpleUnit ?? true : false} part={part} sheet={sheet} main={main} tab={tab} ideas={ideas} ups={ups} onTab={pickTabBy} />
         </div>
       </ToolRow>
     </div>
@@ -355,7 +358,7 @@ function DriverTab({ id, part, sheet, main }: { id: string; part: Part; sheet: S
 }
 
 /** What the picked tab holds. */
-function TabBody({ id, simple, part, sheet, main, tab, ideas, ups, onTab }: { id: string; simple: boolean; part: Part; sheet: Sheets; main: boolean; tab: string; ideas: NonNullable<PCUpgrades["list"]>; ups: PCUpgrades; onTab: (t: string) => void }) {
+function TabBody({ id, simple, part, sheet, main, tab, ideas, ups, onTab }: { id: string; /** Simple is picked, with the unit it's about. */ simple: UnitFacts | boolean; part: Part; sheet: Sheets; main: boolean; tab: string; ideas: NonNullable<PCUpgrades["list"]>; ups: PCUpgrades; onTab: (t: string) => void }) {
   const { set } = useApp();
   switch (tab) {
     case "ports": return <Split stage="gpu" label="Outputs and power"><GpuPorts /></Split>;
@@ -365,7 +368,7 @@ function TabBody({ id, simple, part, sheet, main, tab, ideas, ups, onTab }: { id
     case "tuning": return <Suspense fallback={null}><TuningTab part={sheet.def!.sheet} unit={sheet.unit} /></Suspense>;
     case "test": return <MemoryTest />;
     case "manual": return <>{id === "ram" && !part.soldered && <ManualFacts part="memory" />}<PartManual id={id} about={part.name} /></>;
-    case "drives": return <Storage part={part} simple={simple} facts={<ManualFacts part="storage" />} />;
+    case "drives": return <Storage part={part} simple={!!simple} facts={<ManualFacts part="storage" />} />;
     case "bios": case "drivers": {
       if (id === "gpu") return <DriverTab id={id} part={part} sheet={sheet} main={main} />;
       const under = tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>;
@@ -376,7 +379,7 @@ function TabBody({ id, simple, part, sheet, main, tab, ideas, ups, onTab }: { id
     case "view": return <Split stage="part" label={null} />;
     // Until the model is known the card opens on "Rig can't see your case": a label over it would say it twice.
     case "overview": return <><PartFigures id={id} part={part} /><Split stage="part" label={modelUnset(part) ? null : "Case"}><CaseModel part={part} onTab={onTab} /></Split></>;
-    default: return simple ? <SimplePage id={id} part={part} sheet={sheet.def!.sheet} unit={sheet.unit!} units={sheet.def!.turns ? [sheet.unit!] : sheet.units} main={main} /> : <SheetTab id={id} part={part} sheet={sheet} main={main} />;
+    default: return typeof simple === "object" ? <SimplePage id={id} part={part} sheet={sheet.def!.sheet} unit={simple} units={sheet.def!.turns || !sheet.units.length ? [simple] : sheet.units} main={main} /> : <SheetTab id={id} part={part} sheet={sheet} main={main} />;
   }
 }
 

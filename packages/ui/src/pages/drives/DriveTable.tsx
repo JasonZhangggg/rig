@@ -26,7 +26,7 @@ export function DriveTable({ care, work, picked, units, onPick, onOptane, brief 
   picked: string | null; units: readonly UnitFacts[]; onPick: (id: string) => void;
   /** Opens the Optane module's own sheet, for one Windows hides behind the drive it speeds up. */
   onOptane: () => void;
-  /** Under the Simple page's bars: no rows to pick, and only what they don't say. */
+  /** Under the Simple page's bars: a row opens that drive's sheet, and has only what they don't say. */
   brief?: boolean;
 }) {
   const drives = useAppSelector((c) => c.pc.drives, Object.is) ?? NONE, optane = useAppSelector((c) => c.pc.optane, Object.is);
@@ -48,7 +48,7 @@ export function DriveTable({ care, work, picked, units, onPick, onOptane, brief 
     const facts = (ids: string) => (on ? { fact: ids } : {});
     const rate = (n: string): MiniCell | null => { const v = unit && rates[`${unit.id} ${n}`]; return v == null ? null : { text: figure(v, "throughput"), quiet: v === 0 }; };
     return { key: id, on: on && !brief, cells: [
-      { text: <>{brief ? name : <RowPick on={on} data-unit={d.disk ?? undefined} aria-label={`${letters ? `${letters} ` : ""}${d.model}`} onClick={() => onPick(id)}>{name}</RowPick>}{wrong && <StateWord s={wrong} />}</> },
+      { text: <>{<RowPick on={on} {...(brief ? { "aria-haspopup": "dialog" as const } : {})} data-unit={d.disk ?? undefined} aria-label={`${letters ? `${letters} ` : ""}${d.model}`} onClick={() => onPick(id)}>{name}</RowPick>}{wrong && <StateWord s={wrong} />}</> },
       { look: tight, text: fill === undefined ? spaceText(d.sizeGb) : <>{spaceText(freeOf(d))} <small>of {spaceText(totalOf(d))}</small><span className="ps-meter" aria-hidden="true"><i className={tight ? "look" : undefined} style={{ transform: `translateX(${fill * 100 - 100}%)` }} /></span></> },
       { look: sick, text: d.lifeLeft != null ? `${d.lifeLeft}%` : sick ? "Look" : d.health.text, ...facts("ssd.life ssd.health") },
       tb === undefined ? null : { text: <>{tb}{rated !== undefined && <> <small>of {factWords(rated, "bytes")}</small></>}</> },

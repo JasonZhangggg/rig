@@ -43,6 +43,7 @@
 .sp-end.is-now, .sp-end.is-now b { color: var(--hi-wash-ink); font-size: 13px; }
 .sp-gap { position: absolute; left: 14px; right: 0; min-height: 0; } .sp-gap::before { content: ""; position: absolute; left: 3px; top: 13px; bottom: 13px; border-left: 1px solid var(--sp-axis); }
 .sp-gap > span { position: absolute; left: 14px; right: 0; top: 50%; transform: translateY(-50%); display: grid; color: var(--text-2); font-size: 13px; line-height: 18px; } .sp-gap b { color: var(--text); font-size: 14px; font-weight: 600; }
+.sp-gap.is-tight { visibility: hidden; }
 .sp-x { grid-column: 2; } .sp-x span { position: absolute; top: 8px; transform: translateX(-50%); color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; } .sp-x span:first-child { transform: none; } .sp-x i { font-style: normal; }
 .sp-x span::before { content: ""; position: absolute; left: 50%; top: -8px; height: 5px; border-left: 1px solid var(--sp-axis); } .sp-x span:first-child::before { left: 0; }
 .sp-held { grid-column: 2; height: 30px; } .sp-held > span { position: absolute; top: 6px; height: 2px; background: var(--text); }
@@ -64,7 +65,8 @@
 .sp-bar i:first-child:not(:last-child), .sp-key li:first-child:not(:last-child) span::before { background: var(--hi); }
 .sp-key { position: relative; min-height: 44px; } .sp-key ul { margin: 0; padding: 0; list-style: none; } .sp-key li { position: absolute; top: 8px; display: grid; white-space: nowrap; } .sp-key b { font-size: 14px; line-height: 18px; font-weight: 600; }
 .sp-key span { display: flex; align-items: center; gap: 5px; color: var(--text-2); font-size: 12px; line-height: 16px; } .sp-key span::before { content: ""; width: 8px; height: 8px; }
-.sp-key .f-link { position: absolute; right: 0; top: 6px; font-size: 13px; } .sp-key.is-under { padding-top: 44px; } .sp-key.is-under .f-link { position: static; }
+.sp-key .f-link { position: absolute; right: 0; top: 6px; font-size: 13px; } .sp-key.is-flowing { min-height: 0; } .sp-key.is-flowing ul { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 8px; } .sp-key.is-flowing li, .sp-key.is-flowing .f-link { position: static; } .sp-key.is-flowing .f-link { margin-top: 8px; }
+.sp-key.is-under { padding-top: 44px; } .sp-key.is-under .f-link { position: static; }
 .sp-gb { position: relative; height: 24px; border-top: 1px solid var(--sp-axis); overflow-x: clip; } .sp-gb span { position: absolute; top: 8px; transform: translateX(-50%); color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; } .sp-gb span:first-child { transform: none; }
 .sp-gb span::before { content: ""; position: absolute; left: 50%; top: -8px; height: 5px; border-left: 1px solid var(--sp-axis); } .sp-gb span:first-child::before { left: 0; }
 
@@ -74,7 +76,7 @@
   .sp { --sp-h: 240px; gap: 26px; }
   .sp-in { grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: var(--sp-h) 26px auto auto; margin-right: 6px; }
   .sp-ends { grid-column: 1 / -1; grid-row: 4; display: flex; flex-wrap: wrap; gap: 2px 16px; padding-top: 8px; }
-  .sp-ends .sp-end, .sp-ends .sp-gap { position: static; height: auto !important; transform: none; white-space: normal; } .sp-gap::before { display: none; } .sp-ends .sp-gap > span { position: static; display: inline; transform: none; } .sp-gap b { margin-right: 4px; font-size: 13px; }
+  .sp-ends .sp-end, .sp-ends .sp-gap { position: static; height: auto !important; transform: none; white-space: normal; } .sp-gap.is-tight { visibility: visible; } .sp-gap::before { display: none; } .sp-ends .sp-gap > span { position: static; display: inline; transform: none; } .sp-gap b { margin-right: 4px; font-size: 13px; }
   .sp-lists { grid-template-columns: minmax(0, 1fr); } .sp-lists dl + dl { border-top: 0; }
   .sp-x i { display: none; }
   .sp-key { min-height: 0; } .sp-key.is-under { padding-top: 0; } .sp-key ul { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 8px; } .sp-key li { position: static; } .sp-drives .sp-key .f-link { position: static; margin-top: 8px; }

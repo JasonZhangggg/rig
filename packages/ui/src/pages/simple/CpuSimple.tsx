@@ -1,5 +1,5 @@
 // The processor, simply: how fast it runs against what it allows, and what keeps it from more.
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { coresBusy, coresNow, cpuOverclock, formatTemp, kbWords, isTable, slowsAt, turboSteps, type CpuNow, type SensorRow } from "@rig/core";
 import { MiniTable, useFact, useFigure, useSheet, useTraces, type SheetProps } from "../../components/sheet";
 import { strain } from "../../components/sheet/SensorTable";
@@ -13,32 +13,40 @@ import { Figs, Stock, Strip, useSeries } from "./pieces";
 const ghz = (mhz: number) => (mhz / 1000).toFixed(2);
 /** At rest it gives a reason too, and it means nothing: there just isn't more work. */
 const WORKS = 50;
+/** How long a clock Windows leaves out stands as it last was, in ms. */
+const MISSED = 10_000;
 
 export function CpuSimple({ part, unit }: SheetProps) {
-  const { pc } = useApp(), degrees = useTempUnit(), { now, rows } = useCpuNow(part, unit);
+  const { pc } = useApp(), degrees = useTempUnit(), { now: read, rows } = useCpuNow(part, unit), kept = useTraces();
   const at = (id: string) => rows.find((r) => r.id === id && r.reading?.value != null);
+  // Windows leaves its clock out of a reading now and then. The last one it gave stands for it, so the page keeps its chart.
+  const seen = useRef<SensorRow | undefined>(undefined), clock = at("cpu.clock.now") ?? seen.current;
+  seen.current = clock;
+  const line = read.average || !clock ? undefined : kept?.get(clock.reading!.id)?.points;
+  const had = line?.filter((p) => p.v !== null && p.t >= line.at(-1)!.t - MISSED).at(-1)?.v;
+  const now: CpuNow = had == null ? read : { ...read, mhz: had, average: true };
   const cores = useMemo(() => coresNow(unit, (pc.readings ?? []).filter((r) => r.part === "cpu")), [unit, pc.readings]);
   const ratios = useFigure("cpu.turboRatios").text, bus = useFact("cpu.busMhz").num ?? 100, steps = useMemo(() => turboSteps(ratios, bus), [ratios, bus]);
-  const over = useMemo(() => cpuOverclock(unit, steps, bus), [unit, steps, bus]);
+  const over = useMemo(() => cpuOverclock(unit, steps), [unit, steps]);
   // Fast and small cores together have one average clock and two sets of limits, so that clock is held against neither.
   const alike = new Set(cores.map((c) => c.kind)).size < 2, busy = coresBusy(cores), on = busy === undefined || !steps.length ? undefined : Math.min(steps.length, busy);
   const allowed = alike && on !== undefined ? steps[on - 1] : undefined;
   const rated = useFigure("cpu.boostMhz").num, limit = slowsAt(useSheet().unit), pl1 = useFigure("cpu.pl1").num, ppt = useFigure("cpu.ppt").num, tdp = useFigure("cpu.tdp").num;
   const temp = (c: number) => formatTemp(c, degrees, { mark: "none" }), mark = degrees === "f" ? "°F" : "°C";
   const past = !!over && now.mhz !== undefined && now.mhz > over.stock, last = lastOnly(pc);
-  const by = heldBy(now, rows, ppt !== undefined);
+  const by = heldBy(now, rows);
   return (
     <>
       <Figs label={last ? "At the last reading" : "Now"} of={[
         now.mhz !== undefined && { name: now.average ? "Clock" : "Fastest core", value: ghz(now.mhz), unit: "GHz", ...(past ? { was: ghz(over.stock) } : {}),
-          under: over ? (past ? <><Stock was={`${over.stockTimes}x`} />{over.times}x, overclocked</> : <>of <Stock was={ghz(over.stock)} />{ghz(over.set)} GHz, overclocked</>)
+          under: over ? (past ? <>{over.times > over.stockTimes && <Stock was={`${over.stockTimes}x`} />}{over.times}x, overclocked</> : <>of <Stock was={ghz(over.stock)} />{ghz(over.set)} GHz, overclocked</>)
             : allowed ? `of ${ghz(allowed.mhz)} GHz (${allowed.times}x) allowed` : rated ? `${ghz(rated)} GHz rated boost` : undefined },
         now.load !== undefined && { name: "Usage", value: Math.round(now.load), unit: "%" },
         now.temp !== undefined && { name: "Temperature", value: temp(now.temp), unit: mark, look: !last && now.temp >= cpuHotFrom(pc), under: limit !== undefined && `limit ${temp(limit)}${mark}` },
         now.watts !== undefined && { name: "Power", value: Math.round(now.watts), unit: "W", under: pl1 ?? ppt ? `limit ${Math.round((pl1 ?? ppt)!)} W` : tdp !== undefined && `${Math.round(tdp)} W base` },
         !!by && { name: "Held back by", value: by, look: now.hold?.look },
       ]} />
-      <CpuChart now={now} rows={rows} allowed={allowed} top={alike && steps[0] && !over ? steps[0].mhz : undefined} stock={over?.stock} limit={limit} pl1={pl1} clock={at("cpu.clock.now")} heat={at("cpu.temp.package")} load={at("cpu.load.total")} by={by} />
+      <CpuChart now={now} rows={rows} allowed={allowed} top={alike && steps[0] && !over ? steps[0].mhz : undefined} stock={over?.stock} limit={limit} pl1={pl1} clock={clock} heat={at("cpu.temp.package")} load={at("cpu.load.total")} by={by} />
       {steps.length > 0 && (
         <section className="sp-table" aria-label="Boost by cores in use">
           <div className="sp-h"><h2>Boost by cores in use</h2><span>GHz</span></div>
@@ -46,7 +54,7 @@ export function CpuSimple({ part, unit }: SheetProps) {
             <MiniTable label="Boost by cores in use, GHz" cols={[{ name: "Cores in use" }, ...steps.map((s) => ({ name: s.cores === on ? <>{s.cores}<span className="sr-only"> busy now</span></> : s.cores, now: s.cores === on }))]}
               rows={[
                 { key: "allowed", cells: ["Allowed", ...steps.map((s, i) => ({ text: i === 0 && over ? <><Stock was={ghz(over.stock)} />{ghz(s.mhz)}</> : ghz(s.mhz) }))] },
-                { key: "times", cells: ["Multiplier", ...steps.map((s, i) => ({ text: i === 0 && over ? <><Stock was={`${over.stockTimes}x`} />{s.times}x</> : `${s.times}x` }))] },
+                { key: "times", cells: ["Multiplier", ...steps.map((s, i) => ({ text: i === 0 && over && over.times > over.stockTimes ? <><Stock was={`${over.stockTimes}x`} />{s.times}x</> : `${s.times}x` }))] },
               ]} />
           </div>
         </section>
@@ -56,10 +64,11 @@ export function CpuSimple({ part, unit }: SheetProps) {
   );
 }
 
-/** What holds it back, in a word or two. Left out where the processor doesn't say and there's no limit to tell by. */
-function heldBy(now: CpuNow, rows: readonly SensorRow[], known: boolean): string | undefined {
+/** What holds it back, in a word or two. "Nothing" only where the processor says so: its limits on current and voltage can't be told from its watts. */
+function heldBy(now: CpuNow, rows: readonly SensorRow[]): string | undefined {
   if (now.hold) return now.hold.place === "power" ? "Power limit" : now.says === "Slowed down by the board" ? "The board" : "Heat";
-  return now.load !== undefined && (known || rows.some((r) => r.id === "cpu.limits" && r.reading?.text !== undefined)) ? "Nothing" : undefined;
+  const said = rows.find((r) => r.id === "cpu.limits")?.reading?.text;
+  return now.load !== undefined && said !== undefined && (now.load < WORKS || /^(none|idle)$/i.test(said)) ? "Nothing" : undefined;
 }
 
 function CpuChart({ now, rows, allowed, top, stock, limit, pl1, clock, heat, load, by }: {

@@ -67,7 +67,7 @@ export function Storage({ part, facts, simple }: { part: Part; /** Every drive t
 
   return (
     <>
-      {simple ? <SimpleDrives onClear={() => setOpen("clear")}><DriveTable brief care={care} work={work} picked={null} units={units} onPick={setPicked} onOptane={() => setOpen("optane")} /></SimpleDrives> : <>
+      {simple ? <SimpleDrives onClear={() => setOpen("clear")}><DriveTable brief care={care} work={work} picked={null} units={units} onPick={setOpen} onOptane={() => setOpen("optane")} /></SimpleDrives> : <>
       <DriveTable care={care} work={work} picked={id} units={units} onPick={setPicked} onOptane={() => setOpen("optane")} />
       {d && id && !d.blank && unit && def ? (
         <PartSheet id="ssd" part={part} sheet="ssd" unit={unit} units={units} onUnit={toUnit}>
@@ -115,7 +115,7 @@ function Health({ unit, name, at, onClose }: { unit: UnitFacts; name: string; at
 
 /** The ways to make room on the picked drive, a button each with what it would free. One at work stays until it's been looked at. */
 function Ways({ move, work, letter, system, onOpen }: { move: ReturnType<typeof useMoveLine>; work: Record<string, SheetWork>; /** The picked drive's, which Find big files opens on. */ letter?: string; /** It's Windows' drive, where the leftovers are. */ system: boolean; onOpen: (id: string) => void }) {
-  const clear = useClearLine(), letters = useBigDrives();
+  const { size: _, ...clear } = useClearLine(), letters = useBigDrives();
   return (
     <ul className="drv-ways" aria-label="Ways to make room">
       {(system || work.clear) && <Way title="Clear leftovers" {...clear} work={work.clear} onOpen={() => onOpen("clear")} />}

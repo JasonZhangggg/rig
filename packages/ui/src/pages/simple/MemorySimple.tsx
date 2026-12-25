@@ -19,13 +19,13 @@ export function MemorySimple({ part, units }: SheetProps) {
   const slots = useMemo(() => memorySlots(units, pc.readings), [units, pc.readings]), speed = useMemo(() => memorySpeed(units), [units]), over = useMemo(() => memoryOverclock(units), [units]);
   const total = useFact("ram.total").num, mts = useFact("ram.speed").num, count = useFact("ram.sticks").text, most = useFigure("ram.max").text, channels = useFact("ram.channels").text, type = useFact("ram.type").text;
   const gb = total === undefined ? undefined : Math.round(total / 1024), filled = slots?.filter((s) => !s.free), rated = speed?.rated;
-  const slower = !!rated && mts !== undefined && !over && !!pc.issues?.some((i) => i.id === "mem-slow");
+  const slower = !!rated && mts !== undefined && mts < rated.mts * 0.98;
   const low = points && Math.min(...points.flatMap((p) => p.v ?? []));
   return (
     <>
       <Figs label={lastOnly(pc) ? "At the last reading" : "Now"} of={[
         used !== undefined ? { name: "In use", value: one(used), unit: "GB", under: gb && `of ${gb} GB`, look: !!pc.issues?.some((i) => i.id === "mem-full") } : gb !== undefined && { name: "Memory", value: gb, unit: "GB" },
-        mts !== undefined && { name: "Runs at", ...(over ? { was: String(over.stock) } : {}), value: mts, unit: "MT/s", look: slower, fact: "ram.speed", under: over ? `overclocked, ${(over.set / over.stock).toFixed(2)}x its rating` : slower ? `under its rated ${rated.mts}` : rated ? "its rated speed" : undefined },
+        mts !== undefined && { name: "Runs at", ...(over ? { was: String(over.stock) } : {}), value: mts, unit: "MT/s", look: slower && !!pc.issues?.some((i) => i.id === "mem-slow"), fact: "ram.speed", under: over ? `overclocked, ${(over.set / over.stock).toFixed(2)}x its rating` : slower ? `under its rated ${rated.mts}` : rated ? "its rated speed" : undefined },
         rated?.cl !== undefined && { name: "Rated timing", value: `CL${rated.cl}`, under: `at ${rated.mts} MT/s`, fact: "ram.ratedCas" },
         filled ? { name: "Slots filled", value: filled.length, unit: `of ${slots!.length}`, fact: "ram.slots" } : count !== undefined && { name: "Fitted", value: count, fact: "ram.sticks" },
         most !== undefined && { name: "Board takes", value: most.replace(/\s*GB$/, ""), unit: / GB$/.test(most) ? "GB" : undefined, under: "at most", fact: "ram.max" },

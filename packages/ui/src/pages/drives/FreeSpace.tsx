@@ -26,17 +26,18 @@ const systemOf = (drives: DriveMap[]) => drives.find((d) => d.system);
 const letterOf = (d: DriveMap | undefined) => d?.volumes[0]?.match(/^[A-Z]:/i)?.[0].toUpperCase() ?? "C:";
 
 /** What clearing comes to, for its button on the page: how much it frees as it opens, or where it can be done. */
-export function useClearLine(): { figure: string | null; failed?: string } {
+export function useClearLine(): { figure: string | null; /** How much, where that's known and worth clearing. */ size?: string; failed?: string } {
   const drives = useAppSelector((c) => c.pc.drives, Object.is) ?? [];
   const pcName = useAppSelector((c) => c.pc.name, Object.is);
   const from = useCleanup(), canClear = useCanClear();
   if (from.state === "off") return { figure: `Only in the Rig app on ${pcName}` };
   if (from.state === "reading") return { figure: null };
   if (from.state === "failed") return { figure: null, failed: "Couldn't read it" };
-  if (!canClear) { const { safeGb } = freeUpSpace(from.value, drives, Date.now()); return { figure: safeGb < 1 ? "Little to clear" : `About ${spaceText(Math.round(safeGb))}` }; }
+  if (!canClear) { const { safeGb } = freeUpSpace(from.value, drives, Date.now()); const size = safeGb < 1 ? undefined : `About ${spaceText(Math.round(safeGb))}`; return { figure: size ?? "Little to clear", size }; }
   const tiles = cleanTiles(from.value.sizes, letterOf(systemOf(drives)));
   const { tickedGb } = clearWords(tiles, new Set(tiles.filter((t) => t.ticked).map((t) => t.id)), null);
-  return { figure: tickedGb < 0.1 ? "Little to clear" : spaceText(tickedGb) };
+  const size = tickedGb < 0.1 ? undefined : spaceText(tickedGb);
+  return { figure: size ?? "Little to clear", size };
 }
 
 /**

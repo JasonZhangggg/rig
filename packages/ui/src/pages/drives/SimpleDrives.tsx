@@ -13,11 +13,9 @@ const ROOM = 300;
 const TB = 1024;
 
 export function SimpleDrives({ onClear, children }: { onClear: () => void; /** How each drive is doing. */ children: ReactNode }) {
-  const drives = useAppSelector((c) => c.pc.drives, Object.is) ?? NONE, now = useDrivesNow(), clear = useClearLine(), { ref, px } = useWidth<HTMLDivElement>();
+  const drives = useAppSelector((c) => c.pc.drives, Object.is) ?? NONE, now = useDrivesNow(), { size: cleared } = useClearLine(), { ref, px } = useWidth<HTMLDivElement>();
   const order = useMemo(() => driveOrder(drives).filter((i) => !drives[i].blank && totalOf(drives[i]) > 0), [drives]);
   const most = Math.max(0, ...order.map((i) => totalOf(drives[i]))), unit = most >= 2 * TB ? TB : 1;
-  // "Little to clear" isn't worth a line.
-  const cleared = clear.figure && /\d/.test(clear.figure) ? clear.figure : null;
   return (
     <div className="sp" data-view="simple">
       {order.length > 0 && (
@@ -41,11 +39,13 @@ function Bar({ d, name, kind, share, px, clear }: { d: DriveMap; name: string; k
   // Each name stands under the start of its piece, or as near it as the name before leaves room for.
   let from = 0, end = -Infinity;
   const at = parts.map((p) => { const x = Math.max((from / total) * share * px, end); from += p.gb; end = x + Math.max(p.name.length * 6.6 + 16, spaceText(p.gb).length * 7.6) + 14; return x; });
+  // Names that run past the end stand in lines of their own in place of under their pieces.
+  const flows = end > px + 14;
   return (
     <div className="sp-drive">
       <p><b>{letters && `${letters} `}{name}</b><span>{files ? kind : `${kind}, no drive letter`}</span>{files ? <em className={isFull(d) ? "is-look" : undefined}><b>{spaceText(free)}</b> free of {spaceText(total)}</em> : <em><b>{spaceText(total)}</b></em>}</p>
       <div className="sp-bar" style={{ width: `${share * 100}%` }} aria-hidden="true">{parts.map((p, i) => <i key={p.name} style={{ width: `${(p.gb / total) * 100}%`, "--i": i } as CSSProperties} />)}</div>
-      {(parts.length > 0 || clear) && <div className={`sp-key${clear && end > px - 190 ? " is-under" : ""}`}><ul>{parts.map((p, i) => <li key={p.name} style={{ left: at[i], "--i": i } as CSSProperties}><b>{spaceText(p.gb)}</b><span>{p.name}</span></li>)}</ul>{clear}</div>}
+      {(parts.length > 0 || clear) && <div className={`sp-key${flows ? " is-flowing" : clear && end > px - 190 ? " is-under" : ""}`}><ul>{parts.map((p, i) => <li key={p.name} style={{ left: at[i], "--i": i } as CSSProperties}><b>{spaceText(p.gb)}</b><span>{p.name}</span></li>)}</ul>{clear}</div>}
     </div>
   );
 }

@@ -45,3 +45,4 @@ what they are. A toggle that's on (Heat, Exploded view, Customize Home) fills da
    stays when it answers a question.
 4. **Nothing moves but the values.** A test that has to move opens on a press.
 5. **On a narrow page** a table's row is its name with its values under it, by their columns' names.
+6. **Simple** is the same facts, fewer: one row of figures, one large chart, two short lists. It has nothing Full lacks.

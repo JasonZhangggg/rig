@@ -8,6 +8,7 @@ import { roundTicks, spansOf, spread } from "../src/pages/simple/chartScale";
 import { units as ownUnits } from "../../core/test/fixtures/z370";
 import { i713700k, i79700, r5600x } from "../../core/test/fixtures/units/cpu";
 import { rtx3070 } from "../../core/test/fixtures/units/gpu";
+import { jasonRam } from "../../core/test/fixtures/units/ram";
 import { WithUnits } from "./part-units";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
@@ -83,8 +84,11 @@ describe("Simple and Full", { timeout: 20_000 }, () => {
     await waitFor(() => expect(shows()).toBeNull());
     await waitFor(() => expect(document.querySelector('[data-fact~="cpu.microcode"]')).toBeTruthy());
     expect(localStorage.getItem("rig.view")).toBe("simple");
-    fireEvent.click(screen.getByRole("radio", { name: "Simple" }));
-    await waitFor(() => expect(shows()).toBeTruthy());
+    // Another part, and back.
+    for (const part of ["gpu", "cpu"]) {
+      location.hash = `pc/${part}`; window.dispatchEvent(new HashChangeEvent("hashchange"));
+      await waitFor(() => expect(shows(), part).toBeTruthy());
+    }
   });
 });
 
@@ -102,6 +106,16 @@ describe("The simple processor page", { timeout: 20_000 }, () => {
     await open("cpu", new Kept([i79700], working()));
     expect([...cells(/^Multiplier/)].map(words)).toEqual(["47x", "46x", "45x", "45x", "43x", "43x", "43x", "43x"]);
     expect(document.querySelector("#main s")).toBeNull();
+  });
+
+  it("draws its clock as a line", async () => {
+    await open("cpu", new Kept([i79700], working()));
+    expect(document.querySelector(".sp-line, .sp-chart path.line")!.getAttribute("d")).toMatch(/^M[\d.]+ [\d.]+L/);
+  });
+
+  it("says nothing of what holds it back where the processor's word is one Rig doesn't know", async () => {
+    await open("cpu", new Kept([i79700], working().map((x) => (x.type === "state" ? { ...x, text: "A limit on another part of the chip" } : x))));
+    expect(figures()).not.toHaveProperty("Held back by");
   });
 
   it("strikes the published boost and its multiplier through beside what they're set to", async () => {
@@ -147,6 +161,20 @@ describe("The other simple pages", { timeout: 20_000 }, () => {
     expect(rows()).toMatchObject({ "Hot spot": "82°C", Fan: "1,851 rpm" });
   });
 
+  it("names no published memory clock as one that was raised, since a card may be sold with faster memory", async () => {
+    await open("gpu", new Kept([{ ...rtx3070, facts: { ...rtx3070.facts, "gpu.clock.memory": 2250 } }], card));
+    expect(document.querySelector("#main s")).toBeNull();
+  });
+
+  it("says nothing holds the card back only where its driver says so", async () => {
+    const cool = card.map((x) => (x.type === "power" ? { ...x, value: 120 } : x));
+    for (const [text, says] of [["None", "Nothing"], ["Idle", "Nothing"], ["Slowed down, and the driver doesn't say why", undefined], [undefined, undefined]] as const) {
+      await open("gpu", new Kept([rtx3070], text ? [...cool, r("state", "PerfCap Reason", 1, "gpu", text)] : cool));
+      expect(figures()["Held back by"], text).toBe(says);
+      cleanup();
+    }
+  });
+
   it("strikes the card's own boost through when it's set higher", async () => {
     await open("gpu", new Kept([{ ...rtx3070, facts: { ...rtx3070.facts, "gpu.clock.boost": 1825 } }], card));
     expect(figures().Clock).toBe("1890MHz | boost ~1725~ 1825 MHz");
@@ -159,14 +187,28 @@ describe("The other simple pages", { timeout: 20_000 }, () => {
     expect(words(document.querySelector(".sp-gap")!)).toBe("18.6 GBfree");
   });
 
+  it("says memory under its rating is under it, with no finding needed", async () => {
+    const slow = jasonRam.map((u) => ({ ...u, facts: { ...u.facts, "ram.speed": 2666 } }));
+    await open("ram", new Kept(slow, [r("data", "Memory Used", 13.4, "ram")]));
+    expect(figures()["Runs at"]).not.toMatch(/its rated speed/);
+    expect(figures()["Runs at"]).toMatch(/^2666MT\/s \| under/);
+  });
+
   it("draws every drive with what's free, how it's doing, and opens the way to clear it", async () => {
     await open("ssd");
     const names = [...document.querySelectorAll(".sp-drive p > b")].map((b) => b.textContent!);
     expect(names.length).toBeGreaterThan(1);
-    for (const row of within(screen.getByRole("table", { name: "Drives" })).getAllByRole("row").slice(1)) expect(row.querySelector("button.ps-pick:not([aria-haspopup])")).toBeNull();
-    expect([...document.querySelectorAll(".sp-drive em")].every((e) => /free of|GB|TB/.test(e.textContent!))).toBe(true);
+    // A row opens its drive's sheet, where a finding about it is.
+    const row = within(screen.getByRole("table", { name: "Drives" })).getAllByRole("button")[0];
+    fireEvent.click(row);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Close" }));
     fireEvent.click(await screen.findByRole("button", { name: /can be cleared$/ }));
     expect(await screen.findByRole("dialog", { name: "Clear leftovers" })).toBeTruthy();
+  });
+
+  it("names no size to clear on a page that can't read one", async () => {
+    await open("ssd", Object.assign(new DemoClient(), { cleanupSizes: undefined }));
+    expect(screen.queryByRole("button", { name: /can be cleared$/ })).toBeNull();
   });
 
   it("keeps its figures where only the newest reading is known, and draws no chart", async () => {
