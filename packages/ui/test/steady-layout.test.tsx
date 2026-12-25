@@ -34,7 +34,8 @@ async function back(to: string) {
   const e = Object.assign(new Event("navigate", { cancelable: true }), { navigationType: "traverse", destination: { url: new URL(to, location.href).href } });
   await act(async () => {
     navigation.dispatchEvent(e);
-    if (!e.defaultPrevented) history.back();
+    // The browser goes back in its own time, which on a busy machine is long after the press.
+    if (!e.defaultPrevented) { history.back(); await vi.waitFor(() => expect(location.hash).toBe(to), 5000); }
     await new Promise((r) => setTimeout(r, 30));
   });
   return e.defaultPrevented;
@@ -157,8 +158,7 @@ describe("Back", () => {
     await go("tune");
     fireEvent.click((await screen.findByText("Startup apps", { selector: ".lr-row b" })).closest("button")!);
     await screen.findByRole("dialog");
-    await act(async () => { history.back(); await new Promise((r) => setTimeout(r, 30)); });
-    expect(location.hash).toBe("#games");
+    await act(async () => { history.back(); await vi.waitFor(() => expect(location.hash).toBe("#games"), 5000); });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
