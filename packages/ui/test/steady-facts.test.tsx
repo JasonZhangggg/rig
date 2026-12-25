@@ -58,7 +58,7 @@ describe("a part said to run warm", () => {
 });
 
 describe("Fans", () => {
-  it("counts every fan drawn under it", async () => {
+  it("counts every fan listed under it", async () => {
     // The card's fans turn, whatever time of day the demo runs at.
     class Spinning extends DemoClient {
       override watch(id: string, cb: (pc: PC) => void) {
@@ -71,8 +71,8 @@ describe("Fans", () => {
     }
     await open("demo-atlas", "pc/fans", new Spinning());
     const line = await screen.findByText(/^All \d+ turning$/);
-    // The card's two turn on one cooler, each drawn.
-    const drawn = (await screen.findByRole("group", { name: "Fans" })).querySelectorAll(".fan-blades").length;
+    // The card's two have a line each.
+    const drawn = within(await screen.findByRole("table", { name: "Fans" })).getAllByRole("button").length;
     expect(line.textContent).toBe(`All ${drawn} turning`);
   });
 });

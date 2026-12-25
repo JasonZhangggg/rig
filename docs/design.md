@@ -34,3 +34,14 @@ Ask about game settings, the dark primary in a card. Every other action is a pla
 only shows a background on hover: Not now, Cancel, Reset, Remove, Stop, Show more, a row's Details and its action.
 Segmented choices, switches, status chips, count badges and filters keep their shapes, because the shape tells you
 what they are. A toggle that's on (Heat, Exploded view, Customize Home) fills dark whether or not it had a box.
+
+# A part's page
+
+1. **Figures first.** One row of what people look for, the most asked one biggest, each with its limit or rating under it
+   in a few words: "of 165 Hz at most". A value this PC can't give has no figure.
+2. **Then the one table** that matters most for the part: a line for each drive or fan, what fits the cable. What needs a
+   look is amber in its own cell, with why under the name. Then the rest of the facts, most asked first.
+3. **No drawing of the part itself**, and nothing that a number says faster. A bar against a limit or a line over time
+   stays when it answers a question.
+4. **Nothing moves but the values.** A test that has to move opens on a press.
+5. **On a narrow page** a table's row is its name with its values under it, by their columns' names.

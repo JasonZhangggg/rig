@@ -33,7 +33,7 @@ export interface SheetPageDef {
   Page: ComponentType<SheetProps>;
   /** Several units take turns on the page, by the switch over its name. Otherwise the page shows them together. */
   turns?: true;
-  /** The page's drawing says its readings, so no row of figures goes over it. */
+  /** The page has its own figures, so none go over it. */
   live?: true;
   /** It has things of its own to show and do before the helper's answers, or without them from an older one. */
   whole?: true;

@@ -32,7 +32,7 @@ function Devices({ at }: { at: string }) {
   if (all.length < 2) return null;
   return (
     <SheetCard title="Sound devices" of={[]} always>
-      <MiniTable label="Sound devices" stack cols={[{ name: "Device", width: "36%" }, { name: "Way", left: true, width: "10%" }, { name: "Format", left: true }, { name: "Speakers", left: true }, { name: "Used for", left: true }, { name: "Plugged in", left: true }]}
+      <MiniTable label="Sound devices" stack cols={[{ name: "Device", width: "33%" }, { name: "Way", left: true, width: "8%" }, { name: "Format", left: true }, { name: "Speakers", left: true }, { name: "Used for", left: true, width: "19%" }, { name: "Plugged in", left: true }]}
         rows={all.map(({ unit: u, to }) => { const plugged = factOf(u, "audio.plugged"); return { key: u.id, on: u.id === at, cells: [
           { text: <RowPick on={u.id === at} onClick={() => { replaceHash(to); set({ sub: to.replace("devices/", "") }); }}>{u.name}</RowPick> },
           u.kind === "input" ? "In" : "Out", [text(u, "rate"), text(u, "bits")].filter(Boolean).join(", ") || null, text(u, "channels") ?? null, text(u, "used") ?? null, typeof plugged === "boolean" ? (plugged ? "Yes" : "No") : null,

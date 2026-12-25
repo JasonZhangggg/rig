@@ -60,7 +60,7 @@ const openCooling = async () => {
   fireEvent.click(await screen.findByRole("button", { name: /^Cooling/ }, { timeout: 10000 }));
   return screen.findByRole("region", { name: "Fans now" }, { timeout: 10000 });
 };
-const fans = () => within(screen.getByRole("group", { name: "Fans" })).getAllByRole("button").map((b) => b.textContent!);
+const fans = () => within(screen.getByRole("table", { name: "Fans" })).getAllByRole("button").map((b) => b.closest("tr")!.textContent!);
 
 describe("the cooler Rig guesses", { timeout: 20000 }, () => {
   it("draws a liquid cooler from a fan that runs like a pump, says so on the Cooling page only, and the person's Air wins in both", async () => {
@@ -78,13 +78,13 @@ describe("the cooler Rig guesses", { timeout: 20000 }, () => {
 
     // With Air chosen, the Cooling page no longer calls the fan the drawn pump, only what its speed shows.
     await openCooling();
-    await waitFor(() => expect(fans()[0]).toMatch(/^2,284rpmFan 1/));
+    await waitFor(() => expect(fans()[0]).toMatch(/^Fan 1.*2,284 rpm/));
     expect(document.querySelector(".part-status")!.textContent).toContain("Fan 1 ignores its setting");
     expect(screen.queryByRole("group", { name: "Processor cooler" })).toBeNull();
 
     // Back to Rig's guess: the Cooling page names the fan it went on, as the 3D view draws it, and says it's a guess.
     await client.rename("demo-atlas", { picks: { gpu: "msi-ventus2x-4070s-oc" } });
-    await waitFor(() => expect(fans()[0]).toMatch(/^2,284rpmPump/));
+    await waitFor(() => expect(fans()[0]).toMatch(/^PumpRig's guess, from how it runs2,284 rpm/));
     expect(screen.getByText("Rig's guess: liquid")).toBeTruthy();
     expect(document.querySelector(".part-status")!.textContent).not.toContain("ignores");
     expect(drawn()).toMatchObject({ kind: "aio", source: "estimated" });
