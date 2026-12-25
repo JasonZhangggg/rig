@@ -60,18 +60,6 @@
 .ps-strip-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; color: var(--text-2); font-size: 13px; line-height: 1.45; }
 .ps-strip-note p { margin: 0; }
 
-/* ---------- Unit counts ---------- */
-.ps-counts { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0 10px; padding: 0; list-style: none; }
-.ps-counts li { display: grid; gap: 1px; }
-.ps-counts .ph-line { width: 28px; }
-.ps-counts b { font: 600 semi-condensed 20px/1.1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.ps-counts span { color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; }
-
-/* A chip's blocks: one mark each, hollow for the ones that are off. A big chip's stand in two rows. */
-.ps-cells { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; margin: 0 0 4px; }
-.ps-cells i { height: 8px; border-radius: 1px; background: var(--data); }
-.ps-cells.is-two i { height: 6px; }
-.ps-cells i.off { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .ps-note.is-look { color: var(--look-text); }
 .ps-state { color: var(--text); font-size: 13px; line-height: 20px; font-weight: 500; }
 .ps-hang { margin-left: calc(-1 * var(--hang)); }

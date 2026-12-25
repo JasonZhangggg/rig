@@ -33,7 +33,6 @@ async function open(at: string, tab?: string, change: (pc: PC) => PC = (pc) => p
   await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy());
   return document.querySelector<HTMLElement>(".part-body")!;
 }
-const place = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
 const card = (name: string) => screen.getByRole("heading", { name }).closest("section")!;
 const reading = (r: Pick<Reading, "id" | "type" | "name"> & { value: number }): Reading => ({ part: "ssd", min: r.value, max: r.value, ...r });
 
@@ -66,9 +65,8 @@ describe("while the helper's first read runs", () => {
   it("keeps the deep groups as lines, not a page of their hundred empty rows", async () => {
     const body = await open("pc/gpu", undefined, first);
     expect(screen.getByRole("button", { name: /DirectX in detail/ })).toHaveProperty("disabled", true);
-    place("Driver and IDs");
     // Its driver keeps its place, and nothing says a value can't be had before it was asked for.
-    expect(card("Driver").querySelectorAll(".ps-row").length).toBeGreaterThan(5);
+    expect(card("Driver and screens").querySelectorAll(".ps-row").length).toBeGreaterThan(4);
     expect(body.textContent).not.toMatch(/with no value|can't tell/);
   });
 });
@@ -76,14 +74,11 @@ describe("while the helper's first read runs", () => {
 describe("the graphics card", () => {
   it("never says the processor reaches more memory than the card has", async () => {
     await open("pc/gpu");
-    place("Slot");
-    expect(within(card("Resizable BAR")).getByRole("img", { name: "The processor reaches all 12 GB at once" }).textContent).toBe("All 12 GB at once");
+    expect(within(card("Resizable BAR")).getByText("The processor reaches all 12 GB at once")).toBeTruthy();
   });
   it("gives a resting link one version everywhere", async () => {
     const body = await open("pc/gpu");
-    expect(screen.getByRole("button", { name: /^Slot/ }).textContent).toContain("x16 1.1");
-    place("Slot");
-    expect(card("Link").textContent).toContain("x16 1.1");
+    expect(card("Link and driver").textContent).toContain("Link nowx16 1.1");
     fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
     expect(body.querySelector('[data-sensor="gpu.link"]')?.textContent ?? body.textContent).toContain("PCIe x16 1.1");
     cleanup();
@@ -98,7 +93,6 @@ describe("the graphics card", () => {
 describe("words", () => {
   it("calls two threads a core by AMD's name on an AMD processor", async () => {
     await open("pc/cpu");
-    fireEvent.click(screen.getByRole("tab", { name: "Chip" }));
     expect(card("In Windows").textContent).toContain("SMT");
     expect(card("In Windows").textContent).not.toContain("Hyper-Threading");
   });
