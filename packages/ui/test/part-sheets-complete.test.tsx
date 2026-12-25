@@ -1,0 +1,170 @@
+// Nothing the parts' tables list may go missing between the helper and the page. This walks every field of every part for
+// each demo PC and looks for it where a person would: on the part's Specs page, or in a sheet that page opens. A field
+// drawn with a value shows that value; one without shows why. Drawings mark what they show with data-fact, as rows do.
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isTable, sheetOf, unitsOf, type SheetRow, type UnitFacts } from "@rig/core";
+import { DemoClient } from "@rig/core/demo";
+import { rtx3070 as facts } from "../../core/test/fixtures/units/gpu";
+import { rtx3070 as apis } from "../../core/test/fixtures/units/gpuApis";
+import { deviceKinds } from "../src/pages/devices/deviceKinds";
+import { sheetPages } from "../src/pages/sheets";
+
+vi.mock("../src/scene", () => ({
+  createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) => new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
+}));
+vi.mock("../src/styles/index.css", () => ({}));
+const { RigApp } = await import("../src/App");
+
+/** Jason's own card, as the helper answers for it. */
+const rtx3070: UnitFacts = { ...facts, facts: { ...apis.facts, ...facts.facts } };
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+/** The demo with other facts for its parts. */
+const withUnits = (change: (units: UnitFacts[]) => UnitFacts[]) => {
+  const client = new DemoClient(), machines = client.machines.bind(client), watch = client.watch.bind(client);
+  client.machines = async () => (await machines()).map((pc) => ({ ...pc, units: change(pc.units ?? []) }));
+  client.watch = (id, fn) => watch(id, (pc) => fn({ ...pc, units: change(pc.units ?? []) }));
+  return client;
+};
+/** Forge, the desktop with an older card and an Optane drive, is only in the demo with this. */
+const demo = () => new DemoClient({ optane: true });
+async function openPart(pc: string, part: string, client = demo()) {
+  localStorage.setItem("rig.pc", `demo-${pc}`);
+  // Windows is a page of Windows settings, and the devices have theirs under Devices.
+  location.hash = part === "windows" ? "windows/about" : part in deviceKinds ? `devices/${part}` : `pc/${part}`;
+  render(<RigApp client={client} />);
+  await waitFor(() => expect(document.querySelector(part === "windows" ? "h1" : ".part-page h1")).toBeTruthy());
+  const tab = screen.queryByRole("tab", { name: "Specs" });
+  if (tab) fireEvent.click(tab);
+  await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy());
+}
+const close = () => { for (const x of document.querySelectorAll<HTMLElement>(".detail .dpop-x")) fireEvent.click(x); };
+
+/** Everything drawn of each fact, on the page and in each sheet it opens. */
+function drawn(): Map<string, string> {
+  const seen = new Map<string, string>();
+  const look = (at: ParentNode) => {
+    for (const el of at.querySelectorAll<HTMLElement>("[data-fact]")) for (const id of el.dataset.fact!.split(" ")) seen.set(id, `${seen.get(id) ?? ""} ${el.textContent}`);
+  };
+  const page = document.querySelector(".part-body") ?? document.body;
+  look(page);
+  for (const b of page.querySelectorAll<HTMLElement>('button[aria-haspopup="dialog"]')) {
+    act(() => { b.click(); });
+    const sheet = document.querySelector(".detail");
+    if (sheet) look(sheet);
+    close();
+  }
+  return seen;
+}
+
+/** Every one of these is in the text. */
+const all = (...parts: (string | RegExp)[]) => (t: string) => parts.every((p) => (typeof p === "string" ? t.includes(p) : p.test(t)));
+/** The number a value leads with, which stands with a shorter unit or in a table's own column. */
+const lead = (r: SheetRow) => /[\d.,]+/.exec(r.text ?? "")?.[0] ?? "";
+/** A link as the lane map writes it: its lanes and its generation, each beside what the slot can do. */
+const link = (t: string, r: SheetRow) => { const m = /(x\d+) PCIe (\d\.\d)/.exec(r.text!)!; return all(m[1], m[2])(t); };
+/** A counter in the drive's health record: 0 there where the fact says None. */
+const counter = (t: string, r: SheetRow) => (r.text === "None" ? /0/.test(t) : t.includes(lead(r)));
+/** The same counter as the drive keeps it, in minutes. */
+const minutes = (t: string, r: SheetRow) => [...t.matchAll(/Minutes busy([\d,]+)/g)].some((m) => Math.abs(Number(m[1].replace(/,/g, "")) / 60 - parseFloat(lead(r))) < 1);
+const sata = (t: string, r: SheetRow) => t.includes(r.text!.replace(/^SATA /, ""));
+/** A few facts read better in a picture, a table or a sentence of the page's own. What that has to say, by fact. */
+const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
+  "gpu.clock.overclock": all(/isn't overclocked|Overclocked/),
+  "motherboard.gpuLink": link, "motherboard.gpuLinkMax": link, "motherboard.chipsetLink": link,
+  "motherboard.direct": all("Straight to the processor"),
+  // The page's table says what it can do under the same name.
+  "display.hdr": (t, r) => /can't/.test(r.text!) && t.includes("None"),
+  "ram.usable": (t, r) => t.includes(`${((r.value as number) / 1024).toFixed(1)} GB`),
+  "ssd.health": (t, r) => t.includes(/\d+%/.exec(r.text!)?.[0] ?? r.text!),
+  "ssd.linkNow": sata, "ssd.linkMax": sata, "ssd.hours": counter, "ssd.busy": minutes, "ssd.warning": counter, "ssd.hot": counter, "ssd.crit": counter,
+};
+
+/** The value as it stands on the page. A unit can be the column's or the line's instead. */
+function says(text: string, r: SheetRow): boolean {
+  if (r.text === undefined) return text.trim().length > 0;
+  if (OTHERWISE[r.id]?.(text, r)) return true;
+  if (isTable(r.value)) return r.value.rows.every((row) => text.includes(String(row[0] ?? "")));
+  if (r.serial) return text.includes("Show");
+  if (Array.isArray(r.value) && r.value.length > 8) return r.value.every((v) => text.includes(v));
+  // A yes or no can be a tick or a dash with its name.
+  if (typeof r.value === "boolean") return true;
+  const bare = r.text.replace(/ (MHz|MT\/s|GB\/s)$/, "");
+  const pcie = /^PCIe (\d\.\d) (x\d+)/.exec(r.text);
+  return text.includes(r.text) || text.includes(bare) || (!!pcie && text.includes(`${pcie[2]} ${pcie[1]}`));
+}
+
+const pcs = await demo().machines();
+/** Each demo PC with each part it has facts for. */
+const pages = pcs.flatMap((pc) => Object.entries(sheetPages).flatMap(([part, page]) => {
+  const units = unitsOf(pc.units, page.sheet).filter((u) => Object.keys(u.facts).length > 0);
+  // The board has one name on a desktop and another on a laptop.
+  return units.length && (page.sheet !== "motherboard" || pc.parts?.[part]) ? [{ pc: pc.id.replace("demo-", ""), part, page, units }] : [];
+}));
+
+describe("every fact of every part is on its page", { timeout: 30_000 }, () => {
+  it.each(pages)("$pc: $part", async ({ pc, part, page, units }) => {
+    await openPart(pc, part);
+    // One that lists its units side by side shows them all; one with a switch, or a list to pick from, is looked at for each.
+    const turns = page.turns || part === "ssd";
+    for (const u of turns ? units : units.slice(0, 1)) {
+      if (turns && units.length > 1) {
+        const menu = document.querySelector<HTMLSelectElement>(".ps-units-menu");
+        if (menu) fireEvent.change(menu, { target: { value: u.id } });
+        else fireEvent.click([...document.querySelectorAll<HTMLElement>("[data-unit]")].find((b) => b.dataset.unit === u.id)!);
+      }
+      const seen = drawn();
+      const missing = (turns ? [u] : units).flatMap((x) => sheetOf(x).groups.flatMap((g) => g.rows)).filter((r) => !says(seen.get(r.id) ?? "", r));
+      expect(missing.map((r) => `${u.name}: ${r.id} "${r.text ?? r.say}" drawn as "${(seen.get(r.id) ?? "nothing").trim().slice(0, 80)}"`).join("\n")).toBe("");
+    }
+  });
+});
+
+describe("Jason's RTX 3070", { timeout: 30_000 }, () => {
+  /** What his GPU-Z screenshots of 2026-12-24 show, tab by tab, in the words it's written with here. */
+  const FIRST_TAB = ["NVIDIA GeForce RTX 3070", "GA104", "rev. A1", "8 nm", "392.5 mm²", "Sep 1, 2020", "17.4 billion", "94.04.3A.40.6A", "10DE 2484 - 10DE 146B", "96", "184", "PCIe 4.0 x16 at 3.0 x16", "5,888", "165.6 GPixel/s", "317.4 GTexel/s",
+    "GDDR6", "Samsung", "256 bit", "8,192 MB", "448 GB/s", "621.47", "32.0.16.2147", "DCH", "Nov 28, 2026", "WHQL", "1,500", "1,725", "1,750", "64-bit", "OpenCL", "CUDA", "DirectCompute", "DirectML", "Vulkan", "Ray tracing", "PhysX", "OpenGL 4.6", "12_2", "Off"];
+  const open = () => openPart("atlas", "gpu", withUnits((units) => [rtx3070, ...units.filter((u) => u.part !== "gpu")]));
+
+  it("has every value of GPU-Z's first tab on the page itself, with no press", async () => {
+    await open();
+    const text = document.querySelector(".part-page")!.textContent!;
+    expect(FIRST_TAB.filter((v) => !text.includes(v))).toEqual([]);
+  });
+  it("says Resizable BAR is off, what's left to do, and what the card opens now", async () => {
+    await open();
+    const card = screen.getByRole("heading", { name: "Resizable BAR" }).closest("section")!;
+    expect(card.textContent).toMatch(/Off.*Turn it on in the BIOS.*if your board has the setting.*The 7 other steps are right/s);
+    fireEvent.click(screen.getByRole("button", { name: "See the steps" }));
+    const sheet = await screen.findByRole("dialog", { name: "Resizable BAR" });
+    for (const v of ["The card supports it", "Above 4G Decoding is on", "CSM is off", "Windows' drive is GPT", "Windows starts in UEFI mode", "64-bit Windows", "The graphics driver supports it", "16 MB", "256 MB", "32 MB", "Restart into BIOS"]) expect(sheet.textContent).toContain(v);
+  });
+  it("finds a value by its name, with why another is missing, and Escape brings the cards back", async () => {
+    await open();
+    const box = screen.getByRole("searchbox", { name: /^Find any of/ });
+    fireEvent.change(box, { target: { value: "vbios" } });
+    expect(screen.getByRole("region", { name: "Found" }).textContent).toContain("94.04.3A.40.6A");
+    fireEvent.change(box, { target: { value: "zzzz" } });
+    expect(screen.getByRole("region", { name: "Found" }).textContent).toMatch(/Nothing called "zzzz"/);
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(screen.getByRole("heading", { name: "Clocks" })).toBeTruthy();
+  });
+  it("copies a row as its name and value, and everything but the serial number", async () => {
+    const wrote: string[] = [];
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: async (t: string) => { wrote.push(t); } } }));
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Copy VBIOS version: 94.04.3A.40.6A" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy all" }));
+    await waitFor(() => expect(wrote).toHaveLength(2));
+    expect(wrote[0]).toBe("VBIOS version: 94.04.3A.40.6A");
+    expect(wrote[1]).toMatch(/ROPs: 96/);
+    expect(wrote[1]).not.toContain("0000000000000");
+  });
+});

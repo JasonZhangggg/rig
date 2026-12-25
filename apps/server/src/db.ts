@@ -107,17 +107,20 @@ export class Store {
 
   /** Saves an upload. The identity changed most recently, here or on the web, wins. */
   /** Null when the upload leaves parts out but the account has no copy of the PC to keep them from: nothing is written. */
-  async sync(userId: string, id: string, s: MachineSync, now = new Date()): Promise<{ identity: Identity; identityAt?: string; recordings: { start: RecordingRequest[]; stop: string[] } } | null> {
+  async sync(userId: string, id: string, s: MachineSync, now = new Date()): Promise<{ identity: Identity; identityAt?: string; keepsUnits: true; recordings: { start: RecordingRequest[]; stop: string[] } } | null> {
     return this.db.transaction().execute(async (trx) => {
       const old = await new Store(trx).machine(userId, id, ["identity"]);
       if (!old && (!s.inventory || !s.facts || !s.changes || !s.games)) return null;
+      // The parts' facts are most of a view and change twice a day, so the app names the read they're from instead.
+      const sameUnits = !s.view.units && s.view.unitsId;
+      if (sameUnits && !(await trx.selectFrom("machine").select("id").where("user_id", "=", userId).where("id", "=", id).where(sql<boolean>`view->>'unitsId' = ${sameUnits} and jsonb_exists(view, 'units')`).executeTakeFirst())) return null;
       const keepOld = old?.identityAt && (!s.identityAt || Date.parse(old.identityAt) >= Date.parse(s.identityAt));
       const identity = keepOld ? old!.identity : s.identity ?? {};
       const identityAt = keepOld ? old!.identityAt! : s.identityAt ? new Date(s.identityAt).toISOString() : null;
       // A part the app left out hasn't changed since it last sent it, and apps from before Rig read the event log send
       // no events: either way the row keeps what it has.
       const values = {
-        view: JSON.stringify(s.view),
+        view: sameUnits ? sql<string>`${JSON.stringify(s.view)}::jsonb || jsonb_build_object('units', view->'units')` : JSON.stringify(s.view),
         ...(s.inventory ? { inventory: JSON.stringify(s.inventory) } : {}),
         ...(s.facts ? { facts: JSON.stringify(s.facts) } : {}),
         ...(s.changes ? { changes: JSON.stringify(s.changes.slice(0, 200)) } : {}),
@@ -148,7 +151,7 @@ export class Store {
       }
       await trx.deleteFrom("machine_history").where("user_id", "=", userId).where("machine_id", "=", id)
         .where("t", "<", now.getTime() - HISTORY_DAYS * 864e5).execute();
-      return { identity, identityAt: identityAt ?? undefined, recordings: await new Store(trx).asked(userId, id, now) };
+      return { identity, identityAt: identityAt ?? undefined, keepsUnits: true as const, recordings: await new Store(trx).asked(userId, id, now) };
     });
   }
 

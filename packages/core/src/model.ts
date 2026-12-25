@@ -8,6 +8,7 @@ import type { BuildShape, CoolerSeen, Picks } from "./build";
 import type { PartEdits } from "./partKinds";
 import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
+import type { UnitFacts } from "./sheet/model";
 
 export type Severity = "warn" | "info" | "ok" | "bad";
 export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "windows" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "running" | "manuals" | "safety" | "devices" | "sleep" | "apps" | "test" | "web" | "signin" | "settings";
@@ -274,6 +275,8 @@ export interface PC {
   alerts?: Alert[];
   /** Every sensor the parts report, as they read at seenAt. */
   readings?: Reading[];
+  /** The sensors of the other graphics chip, like the one built into the processor, each with its `unit`. Kept out of `readings`, so they never count as the card's. */
+  otherReadings?: Reading[];
   /** The shape of each part for the 3D view, from build.ts. Missing: a typical tower. */
   build?: BuildShape;
   /** What the sensors show of a desktop's processor cooler (build.ts coolerSeen). Missing: nothing reports it, as on most PCs. */
@@ -288,6 +291,12 @@ export interface PC {
   graphics?: GraphicsChip[];
   /** A laptop's battery: how long it lasts, what drained it today and ways to stretch it (battery.ts). Missing on desktops. */
   battery?: BatteryView;
+  /** Every fact the helper read of each part (sheet/), a unit for each graphics chip, stick, drive and screen. Missing: not read yet, or an older helper. */
+  units?: UnitFacts[];
+  /** In an upload: which read `units` are from. Without `units` beside it, they're the ones the account already has (SyncReply.keepsUnits). */
+  unitsId?: string;
+  /** The helper is reading them for the first time, so what isn't in `units` yet is on its way rather than missing. */
+  unitsReading?: true;
 }
 
 /** A graphics chip as Windows lists it. */
@@ -342,7 +351,7 @@ export interface BoardFacts {
 }
 
 /** What a PC reads moment to moment: these change with nearly every reading. */
-export type LivePCKey = "health" | "game" | "seenAt" | "pausedSince" | "lastSync" | "online" | "stats" | "breakdown" | "fans" | "alerts" | "readings" | "drives" | "battery";
+export type LivePCKey = "health" | "game" | "seenAt" | "pausedSince" | "lastSync" | "online" | "stats" | "breakdown" | "fans" | "alerts" | "readings" | "otherReadings" | "drives" | "battery";
 export type LivePartKey = "temp" | "tempMax" | "load" | "clock" | "fan" | "warn";
 /** A row of a part's specs that is a live reading (memory in use, power drawn, a fan's speed), not a fact about the part. */
 export const liveSpec = ([label, value]: [string, string]) => label === "In use" || label === "Drawing now" || / rpm$/.test(value);
@@ -454,6 +463,10 @@ export interface Reading {
   value: number | null;
   min?: number | null;
   max?: number | null;
+  /** What it says, for a "state" sensor, which answers in words ("Power limit"). `value` is then only a number behind them. */
+  text?: string;
+  /** Which chip or drive it's on, by its own name, where the part has several. */
+  unit?: string;
 }
 
 export interface Upgrade { part: string; title: string; fit: "fits" | "check" | "no" | "later"; detail: string; gain: string; price: string }

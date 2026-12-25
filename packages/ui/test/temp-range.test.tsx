@@ -22,7 +22,7 @@ async function openPart(name: RegExp, client: DemoClient = new DemoClient()) {
   location.hash = "pc";
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name }, { timeout: 10000 }));
-  fireEvent.click(screen.getByRole("tab", { name: "Heat" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
   return screen.findByRole("region", { name: "Temperature" }, { timeout: 25000 });
 }
 
@@ -31,9 +31,7 @@ describe("Temperature range", { timeout: 40000 }, () => {
     const box = await openPart(/^Graphics card/, new AtTheLimit());
     // Atlas's card hit 90°C in Cyberpunk this week, at the 90°C it's made to run up to. The page's figures say
     // so once, apart from the reading now; the ribbon under them doesn't repeat them.
-    // (The small heat line under the sentence is folded away on this tab, out of sight and hidden from screen readers.)
     const lede = document.querySelector(".part-lede")!;
-    expect(lede.querySelector(".part-hl")!.getAttribute("aria-hidden")).toBe("true");
     expect(lede.querySelector(".lede")!.textContent).toMatch(/^\d+°C now, .+ load\. Its hottest this week was 90°C, yesterday in Cyberpunk 2077, past the 90°C it's made to run up to\.$/);
     expect(within(box).getAllByText("Now").length).toBeGreaterThan(0);
     expect(within(box).queryByText("Yesterday in Cyberpunk 2077.")).toBeNull();

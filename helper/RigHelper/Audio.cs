@@ -17,7 +17,7 @@ using System.Text.RegularExpressions;
 
 namespace Rig.Helper;
 
-public static class Audio
+public static partial class Audio
 {
     public record Endpoint(string Id, string Name, bool IsDefault, bool IsCalls);
 
@@ -65,8 +65,8 @@ public static class Audio
 
     [StructLayout(LayoutKind.Sequential)] struct PROPERTYKEY { public Guid fmtid; public uint pid; }
 
-    /// A PROPVARIANT: its type, then the value (a string here, as a pointer). 24 bytes on 64-bit Windows.
-    [StructLayout(LayoutKind.Explicit, Size = 24)] struct PROPVARIANT { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; }
+    /// A PROPVARIANT: its type, then the value (a string's pointer, a number, or a blob's size and pointer). 24 bytes on 64-bit Windows.
+    [StructLayout(LayoutKind.Explicit, Size = 24)] struct PROPVARIANT { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(8)] public uint u; [FieldOffset(16)] public IntPtr blob; }
 
     [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IPropertyStore

@@ -9,11 +9,13 @@
 .dv-card h3 { margin: 0 0 4px; padding-inline: 10px; color: var(--text-3); font: var(--t-cap); }
 .dv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .dv-card.is-wide { grid-column: 1 / -1; }
+/* One kind of device alone on the last row: the drivers sit beside it, not under it. */
+@container page (min-width: 761px) { .dv-card:nth-child(3n + 1):not(:first-child) + .is-wide { grid-column: span 2; } }
 .dv-lines, .dv-found { list-style: none; margin: 0; padding: 0; }
 .dv-line, .dv-find { display: flex; align-items: center; width: 100%; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; text-align: left; }
 .dv-line { gap: 8px; min-height: 36px; font-size: 13px; }
-button:is(.dv-line, .dv-find) { cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { button:is(.dv-line, .dv-find):hover { background: var(--hover); } }
+button:is(.dv-line, .dv-find), a.dv-line { cursor: pointer; text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { button:is(.dv-line, .dv-find):hover, a.dv-line:hover { background: var(--hover); } }
 /* A hairline between lines, from the words on, that steps back under the pointer. */
 .dv-lines li + li, .dv-found li + li, .dv-old { position: relative; }
 :is(.dv-lines, .dv-found) li + li::before { content: ""; position: absolute; top: 0; right: 10px; left: 10px; height: 1px; background: var(--hair); }
@@ -46,6 +48,10 @@ button:is(.dv-line, .dv-find) { cursor: pointer; }
 .is-wide > .dv-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
 .is-wide > .dv-lines li:nth-child(2)::before { content: none; }
 .is-wide > .dv-lines li:only-child { grid-column: 1 / -1; }
+@container page (min-width: 761px) {
+  .dv-card:nth-child(3n + 1):not(:first-child) + .is-wide > .dv-lines { grid-template-columns: minmax(0, 1fr); }
+  .dv-card:nth-child(3n + 1):not(:first-child) + .is-wide > .dv-lines li:nth-child(2)::before { content: ""; }
+}
 .dv-old::before { content: ""; position: absolute; top: 0; right: 10px; left: 10px; height: 1px; background: var(--hair); }
 .dv-foot .btn { margin-left: calc(-1 * var(--hang)); }
 .dv-foot svg, .detail-foot .btn svg { width: 16px; height: 16px; }

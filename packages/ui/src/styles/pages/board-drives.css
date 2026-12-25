@@ -1,0 +1,119 @@
+/* The motherboard's Specs page and Storage's drives: the pieces only they have. The cards are part-sheet.css's. */
+
+/* ---------- The map of the board's lanes (pages/board/LaneMap.tsx) ---------- */
+.lm-h { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 0 4px; font-size: 13px; font-weight: 600; line-height: 20px; }
+.lm > section:first-child .lm-h { padding-top: 4px; }
+.lm-h span { color: var(--text-3); font-weight: 400; font-variant-numeric: tabular-nums; text-align: right; }
+.lm-lanes { margin: 0; padding: 0; border-left: 1px solid var(--line-strong); list-style: none; }
+.lm-lane { display: grid; grid-template-columns: 74px minmax(0, 1fr) 132px 118px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0 4px 16px; font-size: 13px; line-height: 18px; }
+.lm-lane + .lm-lane { box-shadow: 0 -1px 0 var(--hair); }
+.lm-lane.is-free { min-height: 36px; }
+.lm-lane:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-sm); }
+.lm-slot { color: var(--text-3); font-size: 12px; font-weight: 500; letter-spacing: .02em; overflow-wrap: anywhere; }
+.lm-what { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.lm-lane small { color: var(--text-3); font-size: 12px; font-weight: 400; }
+.lm-lane.is-free .lm-what { color: var(--text-3); font-weight: 400; }
+.lm-bar { display: block; height: 6px; border-radius: 3px; background: var(--s-track); overflow: hidden; }
+.lm-bar i { display: block; height: 100%; border-radius: 3px; background: var(--data-quiet); }
+.lm-lane.is-free .lm-bar { visibility: hidden; }
+.lm-link { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.lm-link small { display: block; line-height: 14px; }
+.lm-lane.is-free .lm-link { color: var(--text-2); font-weight: 400; }
+.lm-lane.is-free .lm-link small { display: inline; margin-left: 6px; }
+.lm-lane.is-look .lm-link { color: var(--look-text); }
+.lm-lane.is-look .lm-bar i { background: var(--look); }
+@container page (max-width: 560px) {
+  .lm-lane { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 10px; padding-left: 10px; }
+  .lm-bar { display: none; }
+  .lm-h { flex-wrap: wrap; gap: 0 12px; }
+  .lm-h span { text-align: left; }
+}
+
+/* Narrower, what the board is comes right after its map, before its sensors. */
+@container page (max-width: 789px) { .bs > .s8 { display: contents; } .bs > .s8 > * { grid-column: 1 / -1; } .bs > .s4 { order: 1; } .bs .dv-pairs { order: 2; } }
+@container page (max-width: 789px) { .ps-grid > .s4.ps-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+@container page (max-width: 560px) { .ps-grid > .s4.ps-stack { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .ps-grid > .s4.ps-stack { grid-template-columns: minmax(0, 1fr); } }
+/* The BIOS card is the tall one: the fans go under the board's, beside it. */
+@media (min-width: 761px) { @container page (min-width: 561px) and (max-width: 789px) { .bs > .s4 > :nth-child(2) { grid-row: 1 / span 2; grid-column: 2; } } }
+
+/* ---------- The drives, all at once (pages/drives/DriveList.tsx) ---------- */
+.ps-card.dvl { padding: 8px; }
+.dvl-drives { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.dvl-drive { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: 13px/18px var(--font); text-align: left; cursor: pointer; }
+.dvl-drive[aria-pressed="true"] { background: var(--sel); }
+.dvl-drive:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.dvl-name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.dvl-drive .st-state { color: var(--text-2); font-weight: 500; text-align: right; } .dvl-drive .st-state.is-look { color: var(--look-text); } .dvl-drive .st-state.is-bad { color: var(--red-text); }
+.dvl-life { font-weight: 500; }
+.dvl-said { grid-column: 1 / -1; } .dvl-drive .dvl-said .st-state { text-align: left; font-size: 12px; }
+.dvl-bar { grid-column: 1 / -1; height: 4px; margin: 5px 0 3px; border-radius: 2px; background: var(--s-track); overflow: hidden; }
+.dvl-bar i { display: block; height: 100%; border-radius: 2px; background: var(--data-quiet); }
+.dvl-drive[aria-pressed="true"] .dvl-bar i { background: var(--hi); } .dvl-drive .dvl-bar.is-full i { background: var(--look); }
+.dvl-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dvl-foot .is-look { color: var(--look-text); font-weight: 500; }
+.dvl-new { padding: 10px 12px; }
+@media (hover: hover) and (pointer: fine) { .dvl-drive:hover:not([aria-pressed="true"]) { background: var(--hover); } }
+
+/* ---------- A drive's counters (pages/drives/HealthRecord.tsx) ---------- */
+.hr, .hr :is(thead, tbody) { display: block; }
+.hr { font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.hr tr { display: grid; grid-template-columns: 184px 104px minmax(0, 1fr); gap: 0 16px; padding: 4px 0; }
+.hr tbody tr { box-shadow: 0 -1px 0 var(--hair); }
+.hr :is(th, td) { padding: 0; text-align: left; font-weight: 400; }
+.hr thead th { color: var(--text-3); font-size: 12px; font-weight: 500; }
+.hr .hr-n { text-align: right; }
+.hr tbody th { display: flex; gap: 8px; min-width: 0; color: var(--text); }
+.hr tbody th code { flex: none; width: 18px; color: var(--text-3); font: 12px/20px var(--font); font-variant-numeric: tabular-nums; }
+.hr-v { font-weight: 500 !important; white-space: nowrap; }
+.hr-v code { font: 500 12px/20px var(--font); font-variant-numeric: tabular-nums; }
+.hr tbody .hr-says { color: var(--text-2); text-wrap: pretty; }
+.hr tbody .hr-mark { color: var(--text-2); }
+.hr tr.is-look :is(th, .hr-v, .hr-mark) { color: var(--look-text); font-weight: 500; }
+.hr tr.is-bad :is(th, .hr-v, .hr-mark) { color: var(--red-text); font-weight: 500; }
+/* With the drive's own marks there's no room for the sentence beside them, so it goes under the name. */
+.hr.is-sata tr { grid-template-columns: minmax(0, 1fr) 112px repeat(3, 44px); gap: 0 12px; }
+.hr.is-sata tbody .hr-says { grid-column: 1 / -1; padding-left: 26px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.hr.is-sata thead .hr-says { display: none; }
+.hr-raw { height: 24px; margin: -2px -8px -2px 0; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 12px var(--font); cursor: pointer; }
+.hr-raw[aria-pressed="true"] { background: var(--sel); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .hr-raw:hover { color: var(--text); } }
+@media (max-width: 760px) { .hr-raw { position: relative; } .hr-raw::after { content: ""; position: absolute; inset: -10px 0; } }
+@container page (max-width: 560px) {
+  .hr:not(.is-sata) tr { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+  .hr:not(.is-sata) tbody .hr-says { grid-column: 1 / -1; padding-left: 26px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+  .hr:not(.is-sata) thead .hr-says { display: none; }
+  .hr.is-sata tr { grid-template-columns: minmax(0, 1fr) auto repeat(3, 30px); gap: 0 8px; }
+}
+
+/* ---------- Storage: the list and what's under it, beside all of the picked drive ---------- */
+.dv { display: grid; grid-template: "pick one" auto "room one" auto "rest one" 1fr / minmax(0, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.dv > .dvl { grid-area: pick; } .dv > .dv-room { grid-area: room; } .dv > .dv-one { grid-area: one; } .dv > .dv-rest { grid-area: rest; }
+.dv-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.dv-pairs > :empty { display: none; } .dv-pairs:has(> :empty) { grid-template-columns: minmax(0, 1fr); }
+.ps-doors.is-one, .dv-pairs .ps-doors { grid-template-columns: minmax(0, 1fr); }
+.ps-door > .st-chev { position: static; width: 14px; height: 14px; translate: none; }
+.dv-ways { display: grid; margin: 0 -8px; padding: 0; list-style: none; }
+.dv-way { width: 100%; grid-template-columns: minmax(0, 1fr) auto 14px; gap: 0 12px; padding-block: 6px; }
+.dv-way > b { grid-column: 1; } .dv-way > .num { grid-column: 2; } .dv-way > .st-chev { grid-column: 3; grid-row: 1 / span 2; }
+.dv-way > small { grid-column: 1 / 3; color: var(--text-3); font-size: 12px; line-height: 16px; } .dv-way > small.is-look { color: var(--look-text); }
+/* The four figures people look for first. */
+.ds-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 4px 0 12px; padding: 0; list-style: none; }
+.ds-figs li { display: grid; gap: 2px; align-content: start; min-width: 0; padding: 0 16px; border-left: 1px solid var(--hair); }
+.ds-figs li:first-child { padding-left: 0; border: 0; } .ds-figs li:last-child { padding-right: 0; }
+.ds-figs span, .ds-figs small { color: var(--text-3); font-size: 12px; line-height: 16px; }
+.ds-figs b { font: 600 semi-condensed 20px/24px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ds-figs .is-look b { color: var(--look-text); }
+.dv .st-trouble { margin: 4px 0 12px; } .dv .bu-checks { margin: 4px 0 12px; }
+@container page (max-width: 789px) {
+  /* Room comes before the picked drive's figures only while a drive is filling up. */
+  .dv { grid-template: "pick" "one" "room" "rest" / minmax(0, 1fr); }
+  .dv:has(> .dv-room.is-full) { grid-template: "pick" "room" "one" "rest" / minmax(0, 1fr); }
+  .dvl-drives { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+  .dv > .dv-rest { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@container page (max-width: 560px) {
+  .dvl-drives, .dv > .dv-rest, .dv-pairs { grid-template-columns: minmax(0, 1fr); }
+  .ds-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; } .ds-figs li:nth-child(n) { padding: 0; border: 0; }
+}
+@media (max-width: 760px) { .dvl-drives, .dv > .dv-rest, .dv-pairs { grid-template-columns: minmax(0, 1fr); } }

@@ -7,19 +7,22 @@
 // "sound:<endpoint id>", "printer:<name>", "device:<id>" or "driver:<device id>", or a card's own list: "screens",
 // "speakers", "microphones", "printers", "input", "usb", "drivers" or "old-drivers".
 
-import { memo, useRef, useState, type ReactNode } from "react";
+import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   bluetoothAddress, deviceFindings, deviceLine, deviceState, devicesSummary, displayDriverOf, findingAction, findingLabel, fixSteps, isMicrophoneId, modeWords, printerNeedsLook, printerState, soundDriverOf, tidyName, versionWords, worthKnowing,
   type Device, type DeviceDriver, type DeviceFinding, type DevicesReply, type Endpoint, type SoundFlow,
 } from "@rig/core";
 import { Icon } from "../../components/common";
 import { DetailSheet, useDetail } from "../../components/DetailSheet";
+import { unitSheet } from "../../components/sheet";
 import { ReviewButton } from "../../components/ReviewButton";
 import { CheckAgain, ReadFailed, readValue, useHoldBack, useRead } from "../../reads";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { askPath } from "../chat/starters";
 import { useCrashRead } from "../logs/CrashCause";
 import { DeviceBody } from "./Device";
+import { useDeviceUnits, type DeviceKind } from "./deviceKinds";
+import { headOf } from "./DevicePage";
 import { byRank, Cleanup, DriverBody, oldLine, openCardDriver, useDrivers } from "./Drivers";
 import { Chevron, KindCard, Lines, useCan, type Line } from "./parts";
 import { PrinterBody, printerLine } from "./Printers";
@@ -27,7 +30,17 @@ import { ScreenBody, screenState, useScreens } from "./Screens";
 import { SoundBody, soundUse } from "./Sound";
 
 /** What a side sheet shows. */
-interface Sheet { title: string; line?: ReactNode; ask?: string; body: ReactNode }
+interface Sheet { title: string; line?: ReactNode; ask?: string; /** The address of its own page, with every fact Rig has of it. */ page?: string; body: ReactNode }
+
+/** A kind's devices as lines that open their own pages: every one the helper answered for, connected or not. */
+function useUnitLines(kind: DeviceKind): Line[] {
+  const units = useDeviceUnits(kind);
+  return useMemo(() => units.map(({ unit, to }): Line => {
+    const { rows } = unitSheet(unit), says = (id: string) => rows.get(id)?.text;
+    const state = kind === "network" ? says("network.speed") ?? "Not connected" : kind === "screen" ? says("display.refresh") : says("audio.used") === "Everything" ? "In use" : undefined;
+    return { key: unit.id, name: tidyName(unit.name), state, look: kind === "network" && headOf(kind, unit).look, to };
+  }), [units, kind]);
+}
 
 export const DevicesTab = memo(function DevicesTab() {
   const { client, ask, openLink } = useActions();
@@ -36,6 +49,7 @@ export const DevicesTab = memo(function DevicesTab() {
   const read = useRead<DevicesReply>("devices", client.devices && ((id) => client.devices!(id)));
   const screens = useScreens(), drivers = useDrivers(), crashes = useCrashRead();
   const can = useCan();
+  const screenPages = useUnitLines("screen"), soundPages = useUnitLines("sound"), network = useUnitLines("network");
   const [open, setOpen] = useDetail("devices");
   // The card a finding's button opens with the sheet, "Restart it…" straight to the restart. Kept only while it's open.
   const [start, setStart] = useState<{ id: string; act: string } | null>(null);
@@ -70,6 +84,11 @@ export const DevicesTab = memo(function DevicesTab() {
           <h2 id="devices-h" className="mt-h">{old ? `Update Rig on ${pc.name} to see its devices` : `See devices in the Rig app on ${pc.name}`}</h2>
           <p className="muted">{old ? "This version of Rig's helper can't read devices yet. Settings, Updates has the newest version." : `Rig reads them from Windows on the ${word} itself.`}</p>
         </section>
+        {(screenPages.length > 0 || soundPages.length > 0 || network.length > 0) && (
+          <div className="dv-grid">
+            {([["screens", "Screens", screenPages], ["sound", "Sound", soundPages], ["network", "Network", network]] as const).filter(([, , l]) => l.length > 0).map(([id, title, l]) => <KindCard key={id} id={id} title={title} lines={l} full={8} onAll={() => {}} />)}
+          </div>
+        )}
       </div>
     );
   }
@@ -89,6 +108,7 @@ export const DevicesTab = memo(function DevicesTab() {
     { id: "screens", title: "Screens", none: "Windows doesn't show a screen right now.", lines: layout.length ? layout.map((s) => ({ key: s.name, name: s.name, state: screenState(s), onOpen: () => show(`screen:${s.name}`) })) : kinds("monitor").map(lineOf) },
     { id: "speakers", title: "Speakers and headphones", none: "None connected.", lines: sound ? sound.outputs.map(endpoint) : kinds("audio").filter((d) => !isMicrophoneId(d.id)).map(lineOf) },
     { id: "microphones", title: cameras.length ? "Microphones and cameras" : "Microphones", none: "None connected.", lines: [...mics, ...cameras] },
+    ...(network.length ? [{ id: "network", title: "Network", lines: network }] : []),
     ...(printers ? [{ id: "printers", title: "Printers", none: "No printers.", lines: printerList.map((p) => ({ key: p.name, name: p.name, state: printerState(p), look: printerNeedsLook(p), onOpen: () => show(`printer:${p.name}`) })) }] : []),
     { id: "input", title: kinds("controller").length ? "Mouse, keyboard, controller" : "Mouse and keyboard", none: "None connected.", lines: kinds("mouse", "keyboard", "controller").map(lineOf) },
     { id: "usb", title: "USB and Bluetooth", none: "Nothing connected.", lines: usb.map(lineOf) },
@@ -107,15 +127,15 @@ export const DevicesTab = memo(function DevicesTab() {
     if (kind === "screen") {
       const s = layout.find((x) => x.name === of), d = devices.find((x) => x.kind === "monitor" && x.name === of);
       const mine = found.filter((f) => f.device === d?.id), q = `My screen is ${of}${s ? `, ${modeWords(s.width, s.height, s.hz)}` : ""}. Is it set up as well as it could be?`;
-      if (s) return { title: of, line: [modeWords(s.width, s.height, s.hz), s.primary && layout.length > 1 ? "your main screen" : s.internal ? "built in" : ""].filter(Boolean).join(", "), ask: q, body: <ScreenBody key={of} s={s} screens={layout} onPick={(n) => show(`screen:${n}`)} onChanged={() => { screens.again(); read.again(); }} /> };
-      return d ? { title: of, line: deviceLine(d), ask: q, body: <DeviceBody d={d} found={mine} read={again} /> } : null;
+      if (s) return { title: of, page: screenPages.find((l) => l.name === tidyName(of))?.to, line: [modeWords(s.width, s.height, s.hz), s.primary && layout.length > 1 ? "your main screen" : s.internal ? "built in" : ""].filter(Boolean).join(", "), ask: q, body: <ScreenBody key={of} s={s} screens={layout} onPick={(n) => show(`screen:${n}`)} onChanged={() => { screens.again(); read.again(); }} /> };
+      return d ? { title: of, page: screenPages.find((l) => l.name === tidyName(of))?.to, line: deviceLine(d), ask: q, body: <DeviceBody d={d} found={mine} read={again} /> } : null;
     }
     if (kind === "sound") {
       const flow: SoundFlow = sound?.inputs.some((e) => e.id === of) ? "capture" : "render";
       const e = [...(sound?.outputs ?? []), ...(sound?.inputs ?? [])].find((x) => x.id === of);
       if (!e || !sound) return null;
       const driver = got && soundDriverOf(got.read, e.name);
-      return { title: tidyName(e.name), line: soundUse(flow, e), ask: flow === "render" ? `I can't hear sound from ${e.name}. What should I check?` : `My microphone, ${e.name}, isn't picking me up. What should I check?`,
+      return { title: tidyName(e.name), page: soundPages.find((l) => l.key === e.id)?.to, line: soundUse(flow, e), ask: flow === "render" ? `I can't hear sound from ${e.name}. What should I check?` : `My microphone, ${e.name}, isn't picking me up. What should I check?`,
         body: <SoundBody key={of} flow={flow} e={e} sound={sound} older={!!driver?.others.length} start={first} onOpen={(x) => show(`sound:${x.id}`)} onDriver={() => driver && show(`driver:${driver.device}`)} /> };
     }
     if (kind === "printer") {
@@ -204,7 +224,13 @@ function Detail({ sheet, onClose, onAsk }: { sheet: Sheet | null; onClose: () =>
   if (sheet) last.current = sheet;
   const s = last.current;
   if (!s) return null;
-  return <DetailSheet title={s.title} line={s.line} onClose={onClose} actions={s.ask && <button type="button" className="btn ghost sm" onClick={() => onAsk(s.ask!)}><Icon d={askPath} />Ask Rig about it</button>}>{s.body}</DetailSheet>;
+  const actions = (s.page || s.ask) && (
+    <>
+      {s.page && <a className="btn sm" href={`#${s.page}`}>See all its details</a>}
+      {s.ask && <button type="button" className="btn ghost sm" onClick={() => onAsk(s.ask!)}><Icon d={askPath} />Ask Rig about it</button>}
+    </>
+  );
+  return <DetailSheet title={s.title} line={s.line} onClose={onClose} actions={actions}>{s.body}</DetailSheet>;
 }
 
 /** The page's own shape while Windows answers, so nothing moves when it does. */

@@ -1,0 +1,80 @@
+# Facts read from the Wikipedia pages named by each "page" line (CC BY-SA 4.0). An empty field had no figure there.
+# name;chip;released;shaders:tmus:rops:rt;base;boost;GB/s;type;bus;watts;pcie
+kind desktop
+page Intel_Arc
+Arc A310;ACM-G11;2022-09-28;768:32:16:6;2000;2000;124;GDDR6;64;75;4.0 x8
+Arc A380;ACM-G11;2022-06-14;1024:64:32:8;2000;2050;186;GDDR6;96;75;4.0 x8
+Arc A580;ACM-G10;2023-10-10;3072:192:96:24;1700;1700;512;GDDR6;256;175;4.0 x16
+Arc A750;ACM-G10;2022-10-14;3584:224:112:28;2050;2400;512;GDDR6;256;225;4.0 x16
+Arc A770;ACM-G10;2022-10-14;4096:256:128:32;2100;2400;;GDDR6;256;225;4.0 x16
+Arc B570;BMG-G21;2025-01-16;2304:144:72:18;1700;2500;380;GDDR6;160;150;4.0 x8
+Arc B580;BMG-G21;2024-12-13;2560:160:80:20;1700;2670;456;GDDR6;192;190;4.0 x8
+kind workstation
+Arc Pro A40;ACM-G11;2022-08-08;1024:64:32:8;1550;;192;GDDR6;96;50;4.0 x8
+Arc Pro A50;ACM-G11;2022-08-08;1024:64:32:8;2050;;192;GDDR6;96;75;4.0 x8
+Arc Pro A30M;ACM-G11;2022-08-08;1024:64:32:8;1550;;112;GDDR6;64;50;4.0 x8
+Arc Pro A60;ACM-G12;2023-06-06;2048:128:64:16;2000;;384;GDDR6;192;130;4.0 x16
+Arc Pro A60M;ACM-G12;2023-06-06;2048:128:64:16;1300;;256;GDDR6;128;95;4.0 x16
+Arc Pro B50;BMG-G21;2025-09-03;2048:128:64:16;1700;2600;224;GDDR6;128;70;5.0 x8
+Arc Pro B60;BMG-G21;2025-Q3;2560:160:80:20;2400;;456;GDDR6;192;120-200
+Arc Pro B70;BMG-G31;2026-Q1;4096:256:128:32;2280;2800;608;GDDR6;256;230;5.0 x16
+kind laptop
+Arc A350M;ACM-G11;2022-03-30;768:48:24:6;1150;2200;112;GDDR6;64;25-35;4.0 x8
+Arc A370M;ACM-G11;2022-03-30;1024:64:32:8;1550;2050;112;GDDR6;64;35-50;4.0 x8
+Arc A530M;ACM-G12;2023-Q3;1536:96:48:12;1300;;224;GDDR6;128;65-95
+Arc A550M;ACM-G10;2022-Q2;2048:128:64:16;900;1700;224;GDDR6;128;60-80
+Arc A570M;ACM-G12;2023-Q3;1536:96:48:12;1300;;224;GDDR6;128;75-95
+Arc A730M;ACM-G10;2022-Q2;3072:192:96:24;1100;2050;336;GDDR6;192;80-120;4.0 x16
+Arc A770M;ACM-G10;2022-Q2;4096:256:128:32;1650;2050;512;GDDR6;256;120-150;4.0 x16
+kind integrated
+page Intel_Xe
+Iris Xe MAX Graphics;DG1;2020-11-01;768:48:24;;1650
+Iris Xe Graphics;DG1;2021-01-26;640;;900
+# Chips that sit in a processor: the shaders the name alone settles. "UHD Graphics" and "Iris Xe Graphics" come in
+# several sizes, so they get none.
+page Intel_Graphics_Technology
+HD Graphics 500;Apollo Lake;2016-08;96
+HD Graphics 505;Apollo Lake;2016-08;144
+HD Graphics 510;Skylake;2015-08;96
+HD Graphics 515;Skylake;2015-08;192
+HD Graphics 520;Skylake;2015-08;192
+HD Graphics 530;Skylake;2015-08;192
+HD Graphics P530;Skylake;2015-08;192
+Iris Graphics 540;Skylake;2015-08;384
+Iris Graphics 550;Skylake;2015-08;384
+Iris Graphics P555;Skylake;2015-08;384
+Iris Pro Graphics 580;Skylake;2015-08;576
+Iris Pro Graphics P580;Skylake;2015-08;576
+HD Graphics 610;Kaby Lake;2016-08;96
+HD Graphics 615;Kaby Lake;2016-08;192
+HD Graphics 620;Kaby Lake;2016-08;192
+HD Graphics 630;Kaby Lake;2016-08;192
+HD Graphics P630;Kaby Lake;2016-08;192
+Iris Plus Graphics 640;Kaby Lake;2016-08;384
+Iris Plus Graphics 650;Kaby Lake;2016-08;384
+UHD Graphics 615;Kaby Lake;2017-10;192
+UHD Graphics 617;Kaby Lake;2017-10;192
+UHD Graphics 620;Kaby Lake;2017-10;192
+UHD Graphics 620;Whiskey Lake;;192
+UHD Graphics 610;Whiskey Lake;;96
+UHD Graphics 600;Gemini Lake;2017-12-11;96
+UHD Graphics 605;Gemini Lake;2017-12-11;144
+UHD Graphics 610;Coffee Lake;2017-10;96
+UHD Graphics 620;Coffee Lake;2017-10;192
+UHD Graphics 630;Coffee Lake;2017-10;
+UHD Graphics P630;Coffee Lake;2017-10;192
+Iris Plus Graphics 645;Coffee Lake;2017-10;384
+Iris Plus Graphics 655;Coffee Lake;2017-10;384
+UHD Graphics 610;Comet Lake;;96
+UHD Graphics 620;Comet Lake;;192
+UHD Graphics P630;Comet Lake;;192
+UHD Graphics G1;Ice Lake;;256
+Iris Plus Graphics G4;Ice Lake;;384
+Iris Plus Graphics G7;Ice Lake;;512
+UHD Graphics 730;Rocket Lake;;192
+UHD Graphics 750;Rocket Lake;;256
+UHD Graphics P750;Rocket Lake;;256
+UHD Graphics 710;Alder Lake;;128
+UHD Graphics 730;Alder Lake;;192
+UHD Graphics 770;Alder Lake;;256
+UHD Graphics 770;Raptor Lake;;256

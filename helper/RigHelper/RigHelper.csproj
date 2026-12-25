@@ -43,6 +43,8 @@
     <EmbeddedResource Include="..\..\packages\core\src\rules\logs.json" LogicalName="Rig.Rules.logs.json" />
     <EmbeddedResource Include="..\..\packages\core\src\rules\downloads.json" LogicalName="Rig.Rules.downloads.json" />
     <EmbeddedResource Include="CommandAst.ps1" LogicalName="Rig.Commands.CommandAst.ps1" />
+    <!-- Which facts each part's sheet lists (packages/core/src/sheet), so the helper answers every one. -->
+    <EmbeddedResource Include="..\..\packages\core\src\sheet\fields\*.json" LogicalName="Rig.Fields.%(Filename).json" />
   </ItemGroup>
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
