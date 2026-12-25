@@ -34,3 +34,13 @@ Ask about game settings, the dark primary in a card. Every other action is a pla
 only shows a background on hover: Not now, Cancel, Reset, Remove, Stop, Show more, a row's Details and its action.
 Segmented choices, switches, status chips, count badges and filters keep their shapes, because the shape tells you
 what they are. A toggle that's on (Heat, Exploded view, Customize Home) fills dark whether or not it had a box.
+
+# Part pages
+
+1. **The answer first.** One row of live figures, the most asked one biggest, each with its limit or rating in words
+   under it: "of 65 W long limit", "Overclocked, rated 2400 CL16".
+2. **Then the one table that matters most** for that part, across the page: boost by cores in use, the memory's slots,
+   the board's slots and ports. The column for now has the blue dot.
+3. **Then the rest**, most asked first, in columns with no boxes.
+4. **A picture stays only if it answers a question faster than a number.** No drawing of the part itself, and nothing
+   moves but values.
