@@ -103,7 +103,7 @@ function Cores({ cores, hot }: { cores: readonly CoreNow[]; hot: number }) {
   if (!cols.length) return null;
   const n = cores.length > MANY ? 3 : cores.length > TWO ? 2 : 1, tall = Math.ceil(cores.length / n);
   return (
-    <SheetCard title="Cores now" of={[]} always className={cores.length > MANY ? "cpu-cores is-many" : "cpu-cores"}>
+    <SheetCard title="Cores now" of={[]} always className={`cpu-cores${n > 2 ? " is-many" : n > 1 ? " is-two" : ""}`}>
       <div style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
         {Array.from({ length: n }, (_, k) => <MiniTable key={k} label={n > 1 ? `Cores now, ${k + 1} of ${n}` : "Cores now"} cols={[{ name: "" }, ...cols.map(({ name }) => ({ name }))]} rows={cores.slice(k * tall, (k + 1) * tall).map((c) => ({ key: c.label, cells: [c.label, ...cols.map((x) => x.cell(c))] }))} />)}
       </div>

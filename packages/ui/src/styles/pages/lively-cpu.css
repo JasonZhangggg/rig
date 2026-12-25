@@ -9,6 +9,8 @@
 .cpu-cores .ps-table col:first-child { width: 28%; }
 .cpu-load { display: inline-grid; grid-template-columns: minmax(0, 72px) 36px; align-items: center; justify-content: end; width: 100%; vertical-align: top; }
 .cpu-load i { display: block; height: 6px; border-radius: 3px; background: var(--s-track); overflow: hidden; } .cpu-load i i { background: var(--data-quiet); }
+/* Two lists of cores need the row, or the names run into the clocks. */
+@container page (max-width: 860px) { .lv-two:has(> .cpu-cores.is-two) { grid-template-columns: minmax(0, 1fr); } }
 @container page (max-width: 640px) {
   .cpu-boost .ps-table { font-size: 13px; } .cpu-boost .ps-table :is(th, td) { padding-inline: 4px; } .cpu-boost .ps-table col:first-child { width: 84px; }
 }

@@ -83,7 +83,7 @@
 /* A page read from the top: its figures, the table that matters most, then the rest in columns. */
 .lv-flat { display: grid; gap: 20px; min-width: 0; }
 /* A table beside a list half as wide. */
-.lv-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 24px 36px; align-items: start; }
+.lv-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 24px 36px; align-items: start; } .lv-two > :only-child { grid-column: 1 / -1; }
 @container page (max-width: 640px) { .lv-two { grid-template-columns: minmax(0, 1fr); } }
 .lv-flat .ps-stacks { gap: 24px 36px; } .lv-flat .ps-stack { gap: 24px; }
 .lv-flat > .lv-figs dl { gap: 12px 36px; } .lv-flat > .lv-figs dl > div { min-width: 86px; } .lv-flat > .lv-figs dd { min-height: 45px; align-content: start; }
