@@ -163,7 +163,7 @@
 
 /* A table too wide for the panel turns into its rows, one under the other: the first value as its name, then the rest by
    their columns' names. */
-@container page (max-width: 560px) {
+@container page (max-width: 760px) {
   .ps-data.is-many :is(table, tbody) { display: block; } .ps-data.is-many thead { display: none; }
   .ps-data.is-many tr { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 6px 0; } .ps-data.is-many tr + tr { box-shadow: 0 -1px 0 var(--hair); }
   .ps-data.is-many td { min-width: 0; padding: 0; box-shadow: none; color: var(--text); font-weight: 500; } .ps-data.is-many td:empty { display: none; }

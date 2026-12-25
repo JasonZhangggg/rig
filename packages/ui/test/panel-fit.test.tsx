@@ -125,6 +125,6 @@ describe("the stylesheets", () => {
   it("give a panel's table a rule for a narrow panel", () => {
     const at: string[] = [];
     postcss.parse(readFileSync(join(dir, "pages/part-sheet.css"), "utf8")).walkRules(/\.ps-data/, (r) => { if ((r.parent as AtRule).name === "container") at.push((r.parent as AtRule).params); });
-    expect(at).toContain("page (max-width: 560px)");
+    expect(at).toContain("page (max-width: 760px)");
   });
 });
