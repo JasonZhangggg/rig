@@ -1,1 +1,56 @@
-/* The three looks at the cpu page (pages/options/cpu.tsx), prefix oc-. Only on this branch. */
+/* The three looks at the cpu page (pages/options/cpu.tsx), prefix oc-. Only on this branch. The gpu page's use its pieces too. */
+.oc { display: grid; gap: 28px; min-width: 0; padding-top: 8px; font-variant-numeric: tabular-nums; }
+.oc h2, .oc-boxes h2 { margin: 0; }
+.oc-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; } .oc-h h2, .oc-spec h2, .oc-core h2 { font: 600 15px/20px var(--font); } .oc-h span { color: var(--text-3); font-size: 14px; }
+
+/* ---------- A: lanes ---------- */
+.oc-lanes { display: grid; gap: 14px; }
+.oc-lane { display: grid; grid-template-columns: 156px minmax(0, 1fr) 118px; gap: 0 14px; }
+.oc-lane-now h2 { color: var(--text-2); font: 500 14px/18px var(--font); }
+.oc-lane-now b { display: block; font: 600 semi-condensed 36px/1.1 var(--font); letter-spacing: -.02em; white-space: nowrap; } .oc-lane.is-lead .oc-lane-now b { font: 600 condensed 56px/1.05 var(--font); letter-spacing: -.03em; }
+.oc-lane-now b small { margin-left: 4px; color: var(--text-3); font: 500 15px/1 var(--font); letter-spacing: 0; } .oc-lane-now b.is-look { color: var(--look-text); }
+.oc-lane-now p { margin: 4px 0 0; color: var(--text-3); font-size: 14px; line-height: 18px; }
+.oc-plot { position: relative; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.oc-plot svg { display: block; width: 100%; height: 100%; }
+.oc-plot path { fill: none; vector-effect: non-scaling-stroke; } .oc-plot .t { stroke: var(--line); } .oc-plot .m { stroke: var(--data-faint); stroke-dasharray: 3 3; } .oc-plot .m.is-limit { stroke: var(--data); stroke-width: 1.5; stroke-dasharray: none; }
+.oc-plot .v { stroke: var(--hi); stroke-width: 2.5; stroke-linejoin: round; }
+.oc-dot { position: absolute; right: -5px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--hi); }
+.oc-ends { position: relative; color: var(--text-3); font: 500 14px/17px var(--font); } .oc-ends span { position: absolute; left: 0; white-space: nowrap; } .oc-ends .is-limit { color: var(--text); }
+.oc-lane.is-held { align-items: center; } .oc-lane.is-held .oc-lane-now h2 { font-size: 14px; } .oc-lane.is-held .oc-ends span { position: static; font-weight: 600; }
+.oc-held { position: relative; height: 24px; } .oc-held span { position: absolute; top: 0; bottom: 0; padding: 0 8px; overflow: hidden; background: var(--band); color: var(--text-3); font: 500 13px/24px var(--font); white-space: nowrap; } .oc-held .is-held { background: var(--data); color: var(--surface); } .oc-held .is-heat { background: var(--look); color: #fff; }
+.oc-axis { display: grid; grid-template-columns: 156px minmax(0, 1fr) 118px; gap: 0 14px; margin-top: -8px; color: var(--text-3); font-size: 13px; line-height: 16px; } .oc-axis p { position: relative; height: 16px; margin: 0; } .oc-axis i { position: absolute; font-style: normal; white-space: nowrap; translate: -50%; } .oc-axis i:first-child { translate: 0; } .oc-axis i:last-child { translate: -100%; }
+.oc-strip { display: block; width: 100%; height: 14px; background: var(--band); } .oc-strip path { fill: var(--data); }
+
+.oc-steps ol { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line-strong); background: var(--surface); }
+.oc-steps li { display: grid; justify-items: center; padding: 8px 0 6px; } .oc-steps li + li { border-left: 1px solid var(--line); }
+.oc-steps li span, .oc-steps li i { color: var(--text-3); font: 500 14px/18px var(--font); } .oc-steps li i { min-height: 18px; }
+.oc-steps li b { font: 600 22px/28px var(--font); }
+.oc-steps li.is-on { background: var(--hi); } .oc-steps li.is-on :is(span, b, i) { color: var(--accent-text); }
+
+.oc-core { display: grid; grid-template-columns: 74px 52px 40px 52px minmax(0, 1fr); align-items: center; gap: 0 12px; min-height: 26px; font-size: 14px; } .oc-core + .oc-core { box-shadow: 0 -1px 0 var(--line); }
+.oc-core > :is(b, span:not(.n, .left)) { text-align: right; } .oc-core b { font-weight: 500; } .oc-core b small { color: var(--text-3); font-size: 13px; font-weight: 400; } .oc-core.is-head > span { color: var(--text-3); font-size: 13px; } .oc-core > :last-child { margin-left: 12px; width: calc(100% - 12px); }
+
+.oc-spec dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; margin: 8px 0 0; } .oc-spec dt { color: var(--text-3); font-size: 13px; line-height: 18px; } .oc-spec dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; } .oc-spec small { color: var(--text-3); font-size: 13px; font-weight: 400; } .oc-spec .is-look { color: var(--look-text); }
+
+/* ---------- B: framed groups ---------- */
+.oc-boxes { display: grid; gap: 14px 8px; padding-top: 10px; font-variant-numeric: tabular-nums; }
+.oc-boxes.is-cpu { grid-template: "clock power heat" "boost boost boost" "cores cores cores" "chip cache also" "more more more" / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+.oc-box { position: relative; min-width: 0; padding: 11px 10px 6px; border: 1px solid var(--line-strong); border-radius: 4px; }
+.oc-box > h2 { position: absolute; top: -9px; left: 7px; padding: 0 4px; background: var(--ground); color: var(--text); font: 600 13px/17px var(--font); } .oc-box > h2 small { color: var(--text-3); font-size: 13px; font-weight: 400; }
+.oc-lead { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 8px; margin-bottom: 4px; } .oc-lead b { font: 600 condensed 40px/1 var(--font); letter-spacing: -.02em; white-space: nowrap; } .oc-lead b small { margin-left: 3px; color: var(--text-3); font: 500 15px/1 var(--font); letter-spacing: 0; } .oc-lead > span { color: var(--text-3); font-size: 13px; text-align: right; white-space: nowrap; } .oc-lead .oc-bar { grid-column: 1 / -1; } .oc-lead b.is-look { color: var(--look-text); }
+.oc-bar { display: block; height: 4px; margin-top: 3px; background: var(--band); } .oc-bar i { display: block; height: 100%; background: var(--hi); } .oc-bar.is-look i { background: var(--look); }
+.oc-facts { margin: 0; } .oc-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; line-height: 20px; } .oc-facts dt { color: var(--text-3); white-space: nowrap; } .oc-facts dd { margin: 0; min-width: 0; font-weight: 500; text-align: right; white-space: nowrap; } .oc-facts small { color: var(--text-3); font-size: 12px; font-weight: 400; } .oc-facts .is-look { color: var(--look-text); }
+.oc-grid { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; line-height: 20px; } .oc-grid .n { width: 92px; } .oc-grid th { padding: 0; color: var(--text-3); font-weight: 400; text-align: left; } .oc-grid td { padding: 0 8px; font-weight: 500; text-align: right; vertical-align: top; } .oc-grid .h td { color: var(--text-3); } .oc-grid .v :is(td, th) { line-height: 22px; } .oc-grid .v td { font-size: 16px; font-weight: 600; } .oc-grid .is-on { background: var(--hi); color: var(--accent-text) !important; } .oc-grid .oc-bar { margin: 0 0 3px; } .oc-grid .is-look { color: var(--look-text); } .oc-grid .oc-bar i { background: var(--data-quiet); }
+.oc-more { display: flex; flex-wrap: wrap; gap: 0 16px; margin: -6px 0 0; } .oc-more button { padding: 4px 0; border: 0; background: none; color: var(--text-2); font: 500 13px/20px var(--font); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+.ps-body:has(> .oc-boxes) + .lv-missing { display: none; }
+
+/* ---------- C: rated against now ---------- */
+.oc-gap { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 0 44px; padding-bottom: 4px; }
+.oc-gap h2 { color: var(--text-2); font: 500 14px/20px var(--font); } .oc-gap b { display: block; font: 600 condensed 56px/1.05 var(--font); letter-spacing: -.03em; white-space: nowrap; } .oc-gap b small { margin-left: 4px; color: var(--text-3); font: 500 16px/1 var(--font); letter-spacing: 0; }
+.oc-gap .is-now b { color: var(--hi); } .oc-gap .is-why b { font: 600 semi-condensed 34px/58px var(--font); letter-spacing: -.02em; } .oc-gap span { display: block; color: var(--text-3); font-size: 14px; line-height: 18px; }
+.oc-vs { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 16px; line-height: 22px; } .oc-vs .n { width: 122px; } .oc-vs .s { width: 176px; }
+.oc-vs :is(td, th) { padding: 9px 12px 9px 0; font-weight: 500; text-align: right; white-space: nowrap; } .oc-vs th[scope="row"] { color: var(--text-2); font-weight: 400; text-align: left; } .oc-vs tbody tr + tr :is(td, th) { box-shadow: 0 -1px 0 var(--line); }
+.oc-vs thead small { display: block; margin: 0; line-height: 16px; } .oc-vs thead th { padding-block: 6px; vertical-align: middle; color: var(--text-3); font-size: 14px; } .oc-vs small { margin-left: 3px; color: var(--text-3); font-size: 13px; font-weight: 400; } .oc-vs .none { color: var(--text-3); font-weight: 400; }
+.oc-vs td.now { background: var(--hi-wash); font-size: 19px; font-weight: 600; } .oc-vs thead th.now { background: var(--hi); color: var(--accent-text); font-weight: 600; } .oc-vs td.now.none { font-size: 16px; }
+.oc-vs .g th { padding: 16px 0 6px; overflow: visible; font: 600 15px/20px var(--font); text-align: left; } .oc-vs .g td { color: var(--text-3); font-size: 13px; font-weight: 400; vertical-align: bottom; } .oc-vs td.s { padding: 9px 0 9px 20px; text-align: left; } .oc-vs .s .oc-bar i { background: var(--data); } .oc-vs .s .oc-bar.is-look i { background: var(--look); } .oc-vs td.s > small { margin: 0; font-size: 15px; } .oc-vs .is-look { color: var(--look-text); }
+.oc-vs tr.is-on th { color: var(--text); font-weight: 600; }

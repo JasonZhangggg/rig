@@ -1,1 +1,7 @@
-/* The three looks at the gpu page (pages/options/gpu.tsx), prefix og-. Only on this branch. */
+/* The three looks at the gpu page (pages/options/gpu.tsx), prefix og-. Only on this branch. What it shares with the cpu page's is in option-cpu.css. */
+.og-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 36px; align-items: start; }
+.og-clocks { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 15px; line-height: 20px; } .og-clocks :is(td, th) { padding: 6px 10px 6px 0; text-align: right; font-weight: 500; white-space: nowrap; } .og-clocks thead th { color: var(--text-3); font-size: 13px; } .og-clocks tbody :is(td, th) { box-shadow: 0 -1px 0 var(--line); }
+.og-clocks th[scope="row"] { color: var(--text-2); font-weight: 400; text-align: left; } .og-clocks td.now { background: var(--hi-wash); font-weight: 600; } .og-clocks thead th.now { background: var(--hi); color: var(--accent-text); } .og-clocks td.is-look { color: var(--look-text); }
+.oc-boxes.is-gpu { grid-template: "clock power heat" "load load load" "chip units memory" "link driver api" "more more more" / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+.og-set .n { width: 52px; } .og-set td { padding: 0; } .og-set .is-now :is(td, th) { color: var(--hi); font-weight: 600; }
+.og-loads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 28px; } .og-loads > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; font-size: 13px; line-height: 20px; } .og-loads span { color: var(--text-3); } .og-loads b { font-weight: 600; } .og-loads .oc-bar { grid-column: 1 / -1; margin-top: 0; } .og-loads .oc-bar i { background: var(--data-quiet); }
