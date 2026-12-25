@@ -131,6 +131,32 @@ export function movePoint(points: NonEmpty<CurvePoint>, i: number, to: CurvePoin
   return points.map((p, k) => (k === i ? { temp, duty } : p)) as NonEmpty<CurvePoint>;
 }
 
+/**
+ * What was kept from another day, brought inside what the tool allows now: the log may have found a higher floor since, or
+ * another card has another range. Undefined when it's of another kind of setting, so the tool starts where Rig would.
+ */
+export function fitAt(tool: Tool, at: ToolAt | undefined): ToolAt | undefined {
+  if (!at || !isAt(at)) return undefined;
+  if (tool.kind === "memory" && at.kind === "memory") return memoryAt(tool, at.mts, at.step);
+  if (tool.kind === "power" && at.kind === "power") return powerAt(tool, at.to);
+  if (tool.kind === "volts" && at.kind === "volts") return voltsAt(tool, at.to);
+  if (tool.kind !== "curve" || at.kind !== "curve") return undefined;
+  const { floor, full } = tool.limits, last = at.points.length - 1;
+  let least = floor, coolest = COOLEST;
+  const points = at.points.map((p, i) => {
+    const temp = clamp(Math.round(p.temp), coolest, full - (last - i) * APART), duty = i === last ? 100 : clamp(Math.round(p.duty), least, 100);
+    [least, coolest] = [duty, temp + APART];
+    return { temp, duty };
+  }) as NonEmpty<CurvePoint>;
+  return points.every((p, i) => p.temp > (points[i - 1]?.temp ?? 0)) ? { kind: "curve", points } : undefined;
+}
+const real = (...ns: unknown[]) => ns.every((n) => typeof n === "number" && Number.isFinite(n));
+/** Whether something read back from the store is a place on a tool at all. */
+export function isAt(at: unknown): at is ToolAt {
+  const a = (at ?? {}) as { kind?: string; mts?: unknown; step?: unknown; to?: unknown; points?: (Partial<CurvePoint> | null)[] };
+  return a.kind === "memory" ? real(a.mts, a.step) : a.kind === "power" || a.kind === "volts" ? real(a.to) : a.kind === "curve" && Array.isArray(a.points) && a.points.length > 0 && a.points.every((p) => !!p && real(p.temp, p.duty));
+}
+
 /** The duty a curve gives at a heat. */
 export function dutyOn(points: readonly CurvePoint[], temp: number): number {
   const k = points.findIndex((p) => p.temp >= temp);

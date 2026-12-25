@@ -14,8 +14,8 @@ export function byMenu(typed: readonly Typed[]): { path: string[]; lines: Typed[
   const changed = out.filter((g) => g.lines.some((l) => l.on));
   return (changed.length ? changed : out).map((g) => ({ path: g.where.split(/ > |, /).filter(Boolean), lines: g.lines }));
 }
-/** The way back when the PC won't start: only a screenful in the BIOS can need it, and then there's no page to read. */
-const stuck = (a: Pick<AdviceChange, "undo" | "risk">) => (a.risk === "files" ? a.undo.slice(1).map((u) => u.replace(/^Black screen\? /, "")) : []);
+/** The way back when the PC won't start: only a setting in the BIOS can need it, and then there's no page to read. */
+const stuck = (a: Pick<AdviceChange, "undo" | "risk">) => (a.risk === "files" || a.risk === "crash" ? a.undo.slice(1).map((u) => u.replace(/^Black screen\? /, "")) : []);
 const SAVE = "Save, then restart.";
 
 export function asText(a: Pick<AdviceChange, "title" | "undo" | "risk">, typed: readonly Typed[], bios: boolean): string {

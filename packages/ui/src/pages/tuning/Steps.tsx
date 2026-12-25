@@ -31,7 +31,7 @@ export function Steps({ a, at, run, runs, events }: { a: AdviceChange; at?: Tool
   useEffect(() => { if (run && at && (run.step === "back" || run.step === "set") && JSON.stringify(run.typed) !== JSON.stringify(typedFor(a, at))) runs.put(retyped(run, a, at)); }, [a, at, run, runs]);
 
   const put = (r: TuneRun, show: RunStep | null = r.step) => { runs.put(r); setOpen(show); };
-  const from = (k: RunStep): TuneRun => { const now = Date.now(); let r = run ?? startRun(a, at, now); while (r.step !== k && steps.indexOf(r.step) < steps.indexOf(k)) r = nextStep(r, now); return r; };
+  const from = (k: RunStep): TuneRun => { const now = Date.now(); let r = run ?? startRun(a, at, now, units); while (r.step !== k && steps.indexOf(r.step) < steps.indexOf(k)) r = nextStep(r, now); return r; };
   const on = (k: RunStep) => () => put(nextStep(from(k), Date.now()));
   const back = run && readBack(run, { units }, booted), said: ReadBack | null = (run && testedSince(run, events)) ?? back ?? null;
   const opens = a.opens, change = opens && "change" in opens ? opens : undefined, link = opens && !("change" in opens) ? opens : undefined;
@@ -64,8 +64,9 @@ export function Steps({ a, at, run, runs, events }: { a: AdviceChange; at?: Tool
         {step === "test" && run && !run.failed && <><button type="button" className="btn" onClick={() => put(wentWrong(run, Date.now()))}>It failed</button><button type="button" className="btn primary" onClick={on("test")}>It passed</button></>}
       </>,
     }),
-    keep: () => (run?.failed ? { lines: a.undo, numbered: true, acts: <button type="button" className="btn primary" onClick={() => { runs.drop(run.key); setOpen(null); }}>It's back</button> }
-      : { lines: [...(run?.kept ? [`Kept since ${day(run.kept)}.`] : []), `To undo: ${a.undo[0]}`], acts: run && (step === "keep" || run.kept) && <><button type="button" className="btn" onClick={() => put(wentWrong(run, Date.now()))}>Go back</button>{run.kept ? a.tool && a.tool.kind !== "follow" && <button type="button" className="btn" onClick={() => put(again(run, Date.now()))}>Change it</button> : <button type="button" className="btn primary" onClick={on("keep")}>Keep it</button>}</> }),
+    // The way back is the one from when it was set: by now Rig may read the new value and advise something else.
+    keep: () => (run?.failed ? { lines: run.advice.undo, numbered: true, acts: <button type="button" className="btn primary" onClick={() => { runs.drop(run.key); setOpen(null); }}>It's back</button> }
+      : { lines: [...(run?.kept ? [`Kept since ${day(run.kept)}.`] : []), `To undo: ${(run?.advice ?? a).undo[0]}`], acts: run && (step === "keep" || run.kept) && <><button type="button" className="btn" onClick={() => put(wentWrong(run, Date.now()))}>Go back</button>{run.kept ? a.tool && a.tool.kind !== "follow" && <button type="button" className="btn" onClick={() => put(again(run, Date.now()))}>Change it</button> : <button type="button" className="btn primary" onClick={on("keep")}>Keep it</button>}</> }),
   };
   const shown = open && steps.includes(open) ? body[open]() : null, List = shown?.numbered ? "ol" : "ul";
   return (

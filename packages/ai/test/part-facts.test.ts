@@ -1,6 +1,6 @@
 // "What VBIOS do I have", "is Resizable BAR on", "what are my memory's timings": Ask answers from what the parts' pages show.
 import { describe, expect, it } from "vitest";
-import { fieldsOf, sheetParts, type Recording, type RecordingInfo, type UnitFacts } from "@rig/core";
+import { fieldsOf, sheetParts, type HistoryPoint, type Recording, type RecordingInfo, type UnitFacts } from "@rig/core";
 import { rtx3070 } from "../../core/test/fixtures/units/gpu";
 import { demoUnits } from "../../core/src/demo/units";
 import { describePC, runTool, tools, type ChatContext, type ToolSession } from "../src/chat";
@@ -60,6 +60,14 @@ describe("tuning advice in Ask", () => {
     const ctx = await owner({ recordings: [info, { ...info, id: "bg-a-1" }], readRecording: async (id) => (id === "bg-d-1" ? (log as unknown as Recording) : Promise.reject(new Error("not a day"))) });
     expect(await tuning(ctx, { part: "gpu" })).toMatch(/Power limit: worth a try.*220 W -> 175 W/);
     expect(await tuning(await owner(), { part: "gpu" })).not.toMatch(/175 W/);
+  });
+  it("says no more than the page: a quieter fan or a faster clock only with the week's heat to go by", async () => {
+    const units = ownerUnits.map((u) => (u.part === "cpu" ? { ...u, facts: { ...u.facts, "cpu.unlocked": "Multiplier unlocked" } } : u)), at = (temp: number) => async () => Array.from({ length: 300 }, (_, k) => ({ t: OWNER_NOW - k * 600_000, cpu: temp, gpu: temp })) as unknown as HistoryPoint[];
+    const base = await owner(), ask = (history?: ChatContext["history"]) => tuning({ ...base, view: { ...base.view, units }, ...(history ? { history } : {}) }, { part: "cpu" });
+    expect(await ask(at(60))).toMatch(/Raise the all-core clock/);
+    expect(await ask(at(95))).not.toMatch(/Raise the all-core clock/);
+    expect(await ask()).not.toMatch(/Raise the all-core clock/);
+    expect(await ask(() => Promise.reject(new Error("offline")))).not.toMatch(/Raise the all-core clock/);
   });
   it("names no figure for a PC whose parts Rig hasn't read", async () => {
     const pc = await atlas();

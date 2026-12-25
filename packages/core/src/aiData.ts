@@ -10,7 +10,7 @@ import { cleanAskContext } from "./askContext";
 import { cleanAttachments } from "./attachments";
 import type { ComputerCaller, ComputerHost } from "./computer";
 import type { Manual, ManualHit, ManualPage } from "./manuals";
-import type { PC } from "./model";
+import type { HistoryPoint, PC } from "./model";
 import type { PCEvent, Recording, RecordingInfo, RecordingRequest } from "./recordings";
 import type { Inventory, SystemFacts } from "./telemetry";
 
@@ -26,6 +26,8 @@ export interface AiData {
   record(id: string, req: RecordingRequest): Promise<{ info: RecordingInfo; created: boolean }>;
   /** What the graphics cards run at under load, by voltage. Only on the PC itself: the table never leaves it. */
   cardVolts?(id: string): readonly CardVolts[] | null;
+  /** The last week in ten-minute steps, which says how hot the parts got. */
+  history?(id: string): Promise<HistoryPoint[]>;
   manuals(id: string): Promise<Manual[]>;
   /** The changes Rig made on the PC, newest first. */
   changes?(id: string): Promise<Change[]>;

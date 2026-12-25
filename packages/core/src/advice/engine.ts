@@ -24,6 +24,9 @@ export const RULE_BOOKS: readonly RuleBook[] = [
 
 const STATES: AdviceState[] = ["careful", "try", "waiting", "blocked", "right"];
 
+/** What has to be put right first, or can't be tuned, holds back what would build on it: no 1T on hot sticks, no more watts from a supply that's too small. */
+const HOLDS: Record<string, RegExp> = { "mem.heat": /^mem\./, "mem.volts": /^mem\./, "mem.mixed": /^mem\.(sync|gear|cr)$/, "bios.soc": /^(mem\.(?!profile)|cpu\.)/, "psu.room": /^cpu\./ };
+
 export interface Tuning { advice: Advice[]; /** Why nothing that could make the PC unstable is in it. */ shut: Shut | null }
 export const adviceFor = (input: AdviceInput): Advice[] => tuningOf(input).advice;
 
@@ -32,10 +35,12 @@ export function tuningOf(input: AdviceInput): Tuning {
   const look = factsOf(input), closed = shut(look);
   // What a virtual machine says of its parts is made up.
   if (closed === "vm") return { advice: [], shut: closed };
-  const all = RULE_BOOKS.flatMap((b) => b.rules).flatMap((r) => {
+  const every = RULE_BOOKS.flatMap((b) => b.rules).flatMap((r) => {
     const said = r.advise(look), list = said === null ? [] : Array.isArray(said) ? said : [said];
-    return r.tunes && closed ? list.filter((a) => a.state !== "try" && a.state !== "waiting") : list;
+    return list.map((a) => ({ a, tunes: r.tunes && (a.state === "try" || a.state === "waiting") }));
   });
+  const holds = every.flatMap(({ a }) => (a.state === "careful" || a.state === "blocked" ? HOLDS[a.id] ?? [] : []));
+  const all = every.filter(({ a, tunes }) => !tunes || (!closed && !holds.some((re) => re.test(a.id)))).map(({ a }) => a);
   // Sorting is stable, so what's equal stays in the order of the books.
   return { advice: all.sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state) || a.order - b.order), shut: closed };
 }

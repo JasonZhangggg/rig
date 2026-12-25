@@ -20,16 +20,17 @@ const nameOf = (u: UnitFacts) => u.name.replace(/\s*\bSSD\b/i, "");
 const slot: Rule = {
   id: "drive.slot",
   advise(l): Advice[] {
-    const map = laneMap({ units: l.input.pc.units, drives: l.input.pc.drives });
+    const map = laneMap({ units: l.input.pc.units, drives: l.input.pc.drives }), taken = new Set<string>();
     return l.units("ssd").flatMap((u): Advice[] => {
       const now = parseLink(l.text("ssd.linkNow", u)), can = parseLink(l.text("ssd.linkMax", u)), rate = linkRate(now), top = linkRate(can);
       if (!now || !can || !rate || !top || rate >= top) return [];
       const base = { id: "drive.slot", part: "ssd" as const, unit: u.id }, math = { kind: "math" as const, say: `${linkText(now)} carries ${rate.toFixed(1)} GB/s, ${linkText(can)} ${top.toFixed(1)}.` };
       const own = laneOf(map, u.id)?.lane.slot;
-      const best = (map ?? []).flatMap((g) => g.lanes).filter((s) => !s.used && /^M\.?2/i.test(s.slot) && s.slot !== own)
+      const best = (map ?? []).flatMap((g) => g.lanes).filter((s) => !s.used && !taken.has(s.slot) && /^M\.?2/i.test(s.slot) && s.slot !== own)
         .map((s) => ({ s, link: parseLink(s.slotCan && `PCIe ${s.slotCan.split(" ")[1]} ${s.slotCan.split(" ")[0]}`) }))
         .filter((x) => (linkRate(x.link) ?? 0) > rate).sort((a, b) => linkRate(b.link)! - linkRate(a.link)!)[0];
       if (!best?.link) return [{ ...base, title: "Drive speed", state: "blocked", order: ORDER.last, by: `Its slot runs at PCIe ${now.gen}.0`, costs: `${rate.toFixed(1)} of ${top.toFixed(1)} GB/s in big copies`, basis: [math] }];
+      taken.add(best.s.slot);
       return [{
         ...base, title: "Move this drive", state: "try", order: ORDER.big, set: [{ what: nameOf(u), now: linkText(now), to: `${best.s.slot}, ${linkText(best.link)}` }], gain: "Faster big copies", risk: "low",
         steps: ["See in the board's manual if that slot turns off a SATA port.", "Turn the PC off and pull the plug.", `Move the drive to ${best.s.slot}.`, "Start the PC as usual."], test: ["Run Rig's drive test."], undo: ["Move it back."], basis: [{ kind: "read", say: `${best.s.slot} is free on this board.` }, math],

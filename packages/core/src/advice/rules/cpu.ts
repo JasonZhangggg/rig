@@ -27,6 +27,8 @@ const desktop = (l: Facts) => l.input.pc.kind === "tower";
 const LOAD_TEST: Opens = { label: "Test the processor", go: "test" };
 const BIOS: Opens = { label: "Open the BIOS page", go: "pc", part: "motherboard", tab: "bios" };
 const AUTO: NonEmpty<string> = ["Set it back to Auto in BIOS setup."];
+/** For what can keep the PC from starting. */
+const WONT_START = ["Black screen? Turn it off and on a few times.", "Still black? Clear the CMOS, as the board's manual shows.", "Clearing resets every BIOS setting, so note yours first."];
 /** Rig's own choice of how much room heat needs before more power is worth asking for, °C. */
 const ROOM = 15;
 
@@ -110,11 +112,12 @@ const clock: Rule = {
     if (state === "Multiplier locked") return blocked(`The ${name} is locked`, board?.can?.cpu ? `Only a K model gets more from the ${board.name}.` : undefined);
     if (board?.can && !board.can.cpu) return blocked(`${board.name} allows ${board.can.memory ? "memory only" : "no overclocking"}`);
     const top = Number(/(\d+)x[^,]*$/.exec(l.text("cpu.turboRatios") ?? "")?.[1]);
-    if (!board?.can || !(top > 0) || runsHot(l)) return null;
+    // More clock is more heat, so only with a week of readings that shows the room for it.
+    if (!board?.can || !(top > 0) || (roomLeft(l) ?? 0) < ROOM) return null;
     return {
       id: "cpu.clock", part: "cpu", state: "try", order: ORDER.last, title: "Raise the all-core clock",
       set: [{ what: "All cores", now: `${top}x`, to: `${top + 1}x, then test` }], gain: `+${(100 / top).toFixed(1)}% a step`, risk: "crash", why: "Every chip differs, so nobody can name its limit.",
-      steps: ["Raise all cores one step at a time.", "Leave the voltage on Auto.", "Stop when it crashes or gets close to its heat limit."], test: ["Run Rig's processor test for 10 minutes.", "Then use it as usual for a day."], undo: AUTO,
+      steps: ["Raise all cores one step at a time.", "Leave the voltage on Auto.", "Stop when it crashes or gets close to its heat limit."], test: ["Run Rig's processor test for 10 minutes.", "Then use it as usual for a day."], undo: [AUTO[0], ...WONT_START],
       basis: [read(`${state}, ${top}x with every core busy.`), rule], opens: LOAD_TEST,
     };
   },
@@ -134,7 +137,7 @@ const curveOptimizer: Rule = {
     return {
       id: "cpu.curve", part: "cpu", state: "try", order: ORDER.small, title: "Undervolt with Curve Optimizer",
       set: [{ what: "Curve Optimizer", to: "All cores, negative 10", ...(m?.curve ? { where: m.curve } : {}) }], gain: "Cooler, slightly faster", risk: "crash", why: "Less voltage at every clock leaves more room to boost.",
-      steps: ["Passes? Go a little lower and test again.", "Crash or freeze? Go back up a little.", "Don't tune memory at the same time."], test: ["Run Rig's processor test for 10 minutes.", "Play and use it lightly for a day. Light use can crash too."], undo: ["Set it to 0, or Auto."],
+      steps: ["Passes? Go a little lower and test again.", "Crash or freeze? Go back up a little.", "Don't tune memory at the same time."], test: ["Run Rig's processor test for 10 minutes.", "Play and use it lightly for a day. Light use can crash too."], undo: ["Set it to 0, or Auto, in BIOS setup.", ...WONT_START],
       basis: [{ kind: "test", say: "Tom's Hardware: start at negative 10, a small margin faster.", url: from.curve.url }, maker("AMD lists Curve Optimizer for this design.", page.url), ...guideOf(m)], opens: LOAD_TEST,
     };
   },
@@ -147,7 +150,7 @@ const pbo: Rule = {
     if (!curves(l) || closedX3d(l) || !chipsetOf(l)?.can?.cpu || !desktop(l) || left === undefined || left < ROOM) return null;
     return {
       id: "cpu.pbo", part: "cpu", state: "try", order: ORDER.last, title: "Lift the power limits",
-      set: [{ what: "Precision Boost Overdrive", now: "Auto", to: "Enabled", ...(m?.pbo ? { where: m.pbo } : {}) }], gain: "Longer boost in heavy work", risk: "heat", why: `It has ${left}°C to spare.`,
+      set: [{ what: "Precision Boost Overdrive", to: "Enabled", ...(m?.pbo ? { where: m.pbo } : {}) }], gain: "Longer boost in heavy work", risk: "heat", why: `It has ${left}°C to spare.`,
       steps: ["Do Curve Optimizer first.", "Then turn this on."], test: ["Run Rig's processor test before and after. Compare clock and heat."], undo: AUTO,
       basis: [read(`${left}°C under its limit at its hottest this week.`), maker("AMD: PBO runs it past its default limits.", from.master.url)], opens: LOAD_TEST,
     };

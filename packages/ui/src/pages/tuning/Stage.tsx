@@ -1,7 +1,7 @@
 // One piece of advice, opened: the setting itself to look at and move, what it comes to, exactly what to type, and the
 // steps. It stands on a part's Tuning tab and opens under its line on the Tune page.
 import { useEffect, useId, useRef, useState } from "react";
-import { isChange, keyOf, RISK_WORDS, standsAt, startOf, typedFor, type Advice, type AdviceChange, type PCEvent, type Risk, type ToolAt, type Typed } from "@rig/core";
+import { fitAt, isChange, keyOf, RISK_WORDS, standsAt, startOf, typedFor, type Advice, type AdviceChange, type PCEvent, type Risk, type ToolAt, type Typed } from "@rig/core";
 import { OpensOutside } from "../../manuals/ManualOutline";
 import { useActions } from "../../state";
 import { followLink } from "../shared";
@@ -72,7 +72,7 @@ export function AdviceStage(props: StageProps) {
 }
 function Opened({ a, runs, events, setPsu, from, bare }: StageProps) {
   const h = useId(), run = runs.of(keyOf(a)), change = isChange(a) ? a : undefined;
-  const [at, move] = useState<ToolAt | undefined>(() => (change?.tool ? run?.at ?? from ?? startOf(change.tool) : undefined));
+  const [at, move] = useState<ToolAt | undefined>(() => (change?.tool ? fitAt(change.tool, run?.at) ?? fitAt(change.tool, from) ?? startOf(change.tool) : undefined));
   // Set and being tested: the values stay as they were typed.
   const still = !!run && (run.step === "test" || run.step === "keep"), tool = useRef<HTMLDivElement>(null);
   useEffect(() => { tool.current?.toggleAttribute("inert", still); }, [still]);
@@ -97,7 +97,7 @@ function Opened({ a, runs, events, setPsu, from, bare }: StageProps) {
           <span className={`tu-flag${stands?.start ? " is-start" : stands?.look ? " is-look" : ""}`} role="status">{still ? (run.failed ? "Going back" : run.kept ? "Kept" : "Set, being tested") : stands?.say}{reset && <button type="button" onClick={() => move(startOf(reset))}>Reset</button>}</span>
         </div>
       </div>
-      {change.tool ? <div ref={tool} className="tu-tool"><Drawn a={change} at={shown} onMove={move} /></div> : <Plain a={change} />}
+      {change.tool ? <div ref={tool} className="tu-tool"><Drawn a={change} at={shown} onMove={move} /></div> : <Plain a={run?.typed.length ? { ...change, set: run.typed as [Typed, ...Typed[]] } : change} />}
       {figs.length > 0 ? <Figs figs={figs} /> : <Figs figs={[{ name: "You get", value: arrows(change.gain) }]} />}
       {change.tool && <Wells typed={wells} />}
       <Steps a={change} at={still ? undefined : shown} run={run} runs={runs} events={events} />

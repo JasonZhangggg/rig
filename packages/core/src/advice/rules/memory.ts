@@ -108,7 +108,8 @@ const overVolts: Rule = {
   id: "mem.volts",
   advise(l) {
     const kit = kitOf(l), v = l.number("ram.voltage"), most = kit?.best?.volts;
-    if (!kit?.best || v === undefined || most === undefined || !desktop(l)) return null;
+    // Sticks of two kits can each list a voltage of their own, and nothing says which one the board went by.
+    if (!kit?.best || !kit.alike || v === undefined || most === undefined || !desktop(l)) return null;
     const pro = /Z370-A PRO/i.test(l.text("motherboard.model") ?? "");
     if (v > most + 0.03) return {
       id: "mem.volts", part: "ram", state: "careful", order: ORDER.safety + 2,
@@ -144,6 +145,7 @@ const profile: Rule = {
       };
     }
     if (mts >= p.mts * 0.98) return null;
+    if (board?.can && !board.can.memory && !spec) return null;
     if (board?.can && !board.can.memory && spec && p.mts > spec.mts) return mts < spec.mts * 0.98 ? null : {
       id: "mem.profile", part: "ram", state: "blocked", order: ORDER.big, title: "Board caps memory speed",
       by: `${board.name}: ${spec.mts} MT/s at most`, costs: `${pct(p.mts, spec.mts)}% bandwidth against the kit's ${p.mts}`,
@@ -299,7 +301,7 @@ const gear: Rule = {
     return {
       id: "mem.gear", part: "ram", state: "try", order: ORDER.small, title: "Check for gear 1",
       set: [{ what: "Memory gear", to: "Gear 1 (1:1)", ...(m?.gear ? { where: m.gear } : {}) }], gain: "Quicker answers from memory", risk: "files",
-      why: "Rig can't read the gear on this processor.", steps: ["Look in BIOS setup. Boards pick one themselves.", "On gear 2? Set gear 1."], test: TESTS, undo: back(l, "Set it back to Auto."),
+      why: "Rig can't read the gear on this processor.", steps: ["Back up your files.", "Look in BIOS setup. Boards pick one themselves.", "On gear 2? Set gear 1."], test: TESTS, undo: back(l, "Set it back to Auto."),
       basis: [read(`DDR4 at ${mts} MT/s.`), maker("Kingston: gear 1 is for DDR4 up to 3600.", from.gears.url), ...guideOf(m)], opens: TEST_CARD,
     };
   },

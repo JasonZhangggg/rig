@@ -1,6 +1,6 @@
 // Fans: a curve from how this PC really runs, which heat the case fans follow, and the pump. A pump is never slowed, and
 // no curve goes under the lowest duty its fan was seen turning at.
-import { cardOf, cardWatts, fansIn, processorWatts, slowsAt, weekPeak, type FanLine } from "../log";
+import { cardOf, cardWatts, fansIn, isAmd, processorWatts, slowsAt, weekPeak, type FanLine } from "../log";
 import { dutyAt, ENOUGH, fanCurveFor, fanUse, LEAST_DUTY, median, quieterBy, rpmAt, type FanUse, type Wish } from "../fanCurve";
 import { ORDER, type Advice, type Basis, type NonEmpty, type Setting } from "../model";
 import { sources, type Rule, type RuleBook } from "../rule";
@@ -60,14 +60,14 @@ function gainOf({ fan, wish, points, use }: Plan): string {
 }
 
 function curvePiece(l: Facts, plan: Plan, id: string, title: string, fans: readonly FanLine[], names?: string): Advice {
-  const { fan, use, full } = plan, where = fan.card ? "MSI Afterburner, Custom Fan Profile" : whereOf(l), part = fan.heat === "gpu" ? "card" : "processor";
+  const { fan, use, full } = plan, where = !fan.card ? whereOf(l) : isAmd(cardOf(l)!.name) ? "AMD Software, Tuning, Fan Tuning" : "MSI Afterburner, Custom Fan Profile", part = fan.heat === "gpu" ? "card" : "processor";
   return {
     id, part: fan.card ? "gpu" : "fans", ...(fan.card ? { unit: cardOf(l)!.id } : {}), title, order: plan.wish === "quieter" ? ORDER.small : ORDER.safety, state: "try",
     set: setOf(plan, where), gain: gainOf(plan), risk: plan.wish === "quieter" ? "heat" : "low",
     why: `${names ? `${names}. ` : ""}Games run ${use.low} to ${use.high}°C, the week's hottest ${use.peak}°C.`,
     steps: [`Open ${where}.`, "Set the points above.", ...(fan.card && fan.samples.some((s) => s.rpm === 0) ? ["Keep its setting that stops the fans at rest."] : []), "If it asks, let it slow down only after 3° less."],
     test: ["Play for an hour.", `The ${part} should stay under ${full}°C.`],
-    undo: [fan.card ? "Turn the custom fan profile off." : "Pick the board's own fan preset."],
+    undo: [fan.card ? isAmd(cardOf(l)!.name) ? "Press the reset arrow in AMD Software's Tuning." : "Turn the custom fan profile off." : "Pick the board's own fan preset."],
     basis: [
       { kind: "read", say: `Your log: ${use.held}% in games, turning from ${use.floor}%.` }, { kind: "math", say: `100% by ${full}°C, just under where the ${part} slows down.` },
       { kind: "maker", say: "Noctua: a flatter stretch keeps the sound steady.", url: from.flat.url }, ...(use.floor === LEAST_DUTY ? [{ kind: "maker" as const, say: "Noctua: under 20% isn't officially supported.", url: from.least.url }] : []),
@@ -78,19 +78,21 @@ function curvePiece(l: Facts, plan: Plan, id: string, title: string, fans: reado
   };
 }
 
+/** Whether the card stayed well under its limit this week. No when its driver doesn't say where that is. */
+const cardIsCool = (l: Facts) => { const limit = slowsAt(l, "gpu"); return !cardOf(l) || (limit !== undefined && weekPeak(l, "gpu") <= limit - COOL); };
 const curves: Rule = {
   id: "fan.curve",
   advise(l) {
     if (l.input.pc.kind === "laptop") return null;
-    const fans = fansIn(l).filter((f) => !f.pump), cpu = l.units("cpu")[0], out: Advice[] = [];
-    const cardLimit = slowsAt(l, "gpu"), cardCool = !cardOf(l) || (cardLimit !== undefined && weekPeak(l, "gpu") <= cardLimit - COOL);
+    // A fan that ignores what it's set to has no curve to follow until its header is put right (fan.mode).
+    const fans = fansIn(l).filter((f) => !f.pump && !ignores(f)), cpu = l.units("cpu")[0], out: Advice[] = [];
     const plans = fans.flatMap((fan): Plan[] => {
       const limit = slowsAt(l, fan.heat), seen = fanUse(fan.samples), use = "held" in seen ? { ...seen, peak: Math.max(seen.peak, weekPeak(l, fan.heat)) } : seen;
       // A processor built to run up to its limit sits there whatever its fans do.
       if (!limit || !("held" in use) || (fan.heat === "cpu" && cpu && boostsToLimit(cpu.name))) return [];
       const full = limit - (fan.card ? CARD_MARGIN : HOT_MARGIN), wish = wishOf(use, limit, full, fan.samples);
       // A case fan cools the card too, so it isn't slowed while the card runs warm.
-      if (wish === "quieter" && !fan.card && !fan.cpu && !cardCool) return [];
+      if (wish === "quieter" && !fan.card && !fan.cpu && !cardIsCool(l)) return [];
       return wish ? [{ fan, use, full, wish, points: fanCurveFor(use, full, wish) }] : [];
     });
     const card = fans.find((f) => f.card), board = fans.filter((f) => !f.card);
@@ -122,7 +124,8 @@ const MOSTLY_CARD = 1.5;
 const follow: Rule = {
   id: "fan.follow",
   advise(l): Advice | null {
-    if (l.input.pc.kind === "laptop") return null;
+    // A cool card needs no more air, and its case fans may be asked to run quieter instead.
+    if (l.input.pc.kind === "laptop" || cardIsCool(l)) return null;
     const card = cardWatts(l), cpu = processorWatts(l);
     if (card.length < ENOUGH || cpu.length < ENOUGH) return null;
     const cw = Math.round(median(card)), pw = Math.round(median(cpu));
@@ -163,15 +166,16 @@ const pump: Rule = {
 
 /** Its duty moved this many points while its speed stayed put: the header isn't steering it. */
 const MOVED = 20, STAYED = 0.1;
+function ignores(f: FanLine): boolean {
+  if (f.card || f.pump || f.samples.length < ENOUGH) return false;
+  const low = f.samples.reduce((a, b) => (b.duty < a.duty ? b : a)), high = f.samples.reduce((a, b) => (b.duty > a.duty ? b : a)), slow = rpmAt(f.samples, low.duty), fast = rpmAt(f.samples, high.duty);
+  return high.duty - low.duty >= MOVED && !!slow && !!fast && Math.abs(fast - slow) < fast * STAYED;
+}
 const mode: Rule = {
   id: "fan.mode",
   advise(l): Advice | null {
     if (l.input.pc.kind === "laptop") return null;
-    const stuck = fansIn(l).find((f) => {
-      if (f.card || f.pump || f.samples.length < ENOUGH) return false;
-      const low = f.samples.reduce((a, b) => (b.duty < a.duty ? b : a)), high = f.samples.reduce((a, b) => (b.duty > a.duty ? b : a)), slow = rpmAt(f.samples, low.duty), fast = rpmAt(f.samples, high.duty);
-      return high.duty - low.duty >= MOVED && !!slow && !!fast && Math.abs(fast - slow) < fast * STAYED;
-    });
+    const stuck = fansIn(l).find(ignores);
     if (!stuck) return null;
     const name = stuck.name.replace("#", ""), rpm = Math.round(median(stuck.samples.map((s) => s.rpm)));
     return {

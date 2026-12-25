@@ -47,6 +47,13 @@ function together(a: readonly number[], b: readonly number[]): number {
 
 /** Every fan the log has with the duty it was set to. A fan whose board gives no duty is left out: a curve is set in duty. */
 export function fansIn(l: Facts): FanLine[] {
+  // Four rules ask, and a busy week takes a moment to go through.
+  const was = lines.get(l) ?? readFans(l);
+  lines.set(l, was);
+  return was;
+}
+const lines = new WeakMap<Facts, FanLine[]>();
+function readFans(l: Facts): FanLine[] {
   const { samples = [], sensors = [], pc } = l.input, card = cardOf(l), chip = card && chipSensorName(sensors, card.name);
   const own = sensors.filter((s) => (s.hw === "gpu" ? s.hwName === chip : s.hw === "board"));
   let carded = false;

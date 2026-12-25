@@ -8,6 +8,7 @@ import { ORDER, type Advice, type AdviceChange, type Basis, type NonEmpty } from
 import { sources, type Rule, type RuleBook } from "../rule";
 import type { Facts } from "../facts";
 import { LEARN_MS, toLearn, VOLT_DOWN, voltsOf, voltTry } from "../../cardVolts";
+import { refreshFix } from "../../actions";
 import { isSort } from "../../sheet/readings";
 import type { UnitFacts } from "../../sheet/model";
 
@@ -71,13 +72,14 @@ const powerLimit: Rule = {
     if (isAmd(card.name)) {
       const m = /^([+-]?\d+)% to ([+-]?\d+)%, now ([+-]?\d+)%$/.exec(l.text("gpu.limit.powerRange", card) ?? "");
       if (!m) return null;
-      const [least, , now] = m.slice(1).map(Number), pct = (n: number) => `${n > 0 ? "+" : ""}${n}%`;
+      // Some cards go far lower, where games clearly slow down: no further than the 20% that was measured on others.
+      const [low, , now] = m.slice(1).map(Number), least = Math.max(low, -20), pct = (n: number) => `${n > 0 ? "+" : ""}${n}%`;
       const basis: NonEmpty<Basis> = [{ kind: "read", say: `This card allows ${m[1]}% to ${m[2]}%.` }, { kind: "maker", say: "AMD's Power Limit slider.", url: from.amdTuning.url }];
       if (now < 0) return { ...base, state: "right", is: `Lowered to ${pct(now)}`, basis };
       return least >= 0 ? null : {
         ...base, state: "try", set: [{ what: "Power limit", now: pct(now), to: pct(least), where: "AMD Software, Tuning, Power Limit" }],
         gain: "Less heat, slightly slower", risk: "none", steps: ["Type Tuning in AMD Software's search.", `Set Power Limit to ${pct(least)}.`], test, undo: AMD_RESET, basis,
-        tool: { kind: "power", unit: "%", min: least, max: Number(m[2]), now, usual: 0, start: least, where: "AMD Software, Tuning, Power Limit" },
+        tool: { kind: "power", unit: "%", min: low, max: Number(m[2]), now, usual: 0, start: least, where: "AMD Software, Tuning, Power Limit" },
       };
     }
     const now = l.number("gpu.limit.power", card), usual = l.number("gpu.limit.powerDefault", card), min = l.number("gpu.limit.powerMin", card), max = l.number("gpu.limit.powerMax", card);
@@ -156,7 +158,9 @@ const frameCap: Rule = {
     const card = cardOf(l), screen = l.units("display").find((u) => l.yes("display.main", u)) ?? l.units("display")[0];
     const range = /(\d+) to (\d+) Hz/.exec(l.text("display.adaptive", screen) ?? ""), hz = l.number("display.refresh", screen), vrr = l.text("display.vrr", screen);
     if (!card || !screen || !range || !hz || hz < 75 || vrr?.startsWith("Off")) return null;
-    const cap = Math.round(hz) - 3, nvidia = isNvidia(card.name);
+    // A screen that can go faster gets its rate first: a cap for today's would hold it back.
+    if (refreshFix({ name: screen.name, refreshHz: hz, maxRefreshHz: l.number("display.refreshMax", screen) })) return null;
+    const top = Math.round(Math.min(hz, Number(range[2]))), cap = top - 3, nvidia = isNvidia(card.name);
     return {
       id: "gpu.cap", part: "gpu", unit: card.id, title: "Frame cap", order: ORDER.big, state: "try",
       set: nvidia ? [{ what: "V-Sync", to: "On", where: "NVIDIA app, Graphics, Vertical Sync" }, { what: "Max frame rate", to: `${cap} fps`, where: "NVIDIA app, Graphics" }] : [{ what: "Frame cap", to: `${cap} fps`, where: "The game's own settings" }],
@@ -164,7 +168,7 @@ const frameCap: Rule = {
       steps: nvidia ? ["Turn V-Sync on in the NVIDIA app, off in the game.", "Turn Reflex on where a game has it. It caps by itself."] : ["Set the cap in the game."],
       test: ["Turn the camera fast. No tear line should show."], undo: ["Put the settings back to the game's own."],
       ...(nvidia ? { opens: { label: `Set ${cap} fps`, change: { kind: "native", op: { name: "gpu", vendor: "nvidia", setting: "maxFrameRate", value: String(cap), does: `Caps every game at ${cap} frames a second.` } } } } : {}),
-      basis: [{ kind: "math", say: `${Math.round(hz)} - 3 = ${cap}.` }, { kind: "test", say: "Blur Busters: at least 3 under the refresh rate.", url: from.gsyncCap.url }, ...(nvidia ? [{ kind: "maker" as const, say: "NVIDIA: V-Sync with Reflex caps by itself.", url: from.reflex.url }] : [])],
+      basis: [{ kind: "math", say: `${top} - 3 = ${cap}.` }, { kind: "test", say: "Blur Busters: at least 3 under the refresh rate.", url: from.gsyncCap.url }, ...(nvidia ? [{ kind: "maker" as const, say: "NVIDIA: V-Sync with Reflex caps by itself.", url: from.reflex.url }] : [])],
     };
   },
 };
