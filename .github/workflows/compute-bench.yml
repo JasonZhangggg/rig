@@ -4,7 +4,7 @@ permissions: { contents: read }
 jobs:
   flake:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { ref: [main, claude/demo-history-once], load: [3, 6] } }
+    strategy: { fail-fast: false, matrix: { ref: [claude/demo-history-once], load: [3, 6], round: [1, 2] } }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ matrix.ref }}" }
