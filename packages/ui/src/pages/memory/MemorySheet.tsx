@@ -5,7 +5,7 @@ import { bandwidthAt, freeSlots, memoryReads, memorySlots, memoryTimings, oneKit
 import { ReadFailed } from "../../reads";
 import { useApp } from "../../state";
 import { lastOnly } from "../../heatWords";
-import { Cols, Doors, FactRows, Figures, LiveRows, MiniTable, PartSheet, Places, SheetCard, UnitScope, useFact, usePlace, useRowsOf, type Place, type SheetProps } from "../../components/sheet";
+import { Cols, DataTable, Doors, FactRows, Figures, LiveRows, PartSheet, Places, SheetCard, UnitScope, useFact, usePlace, useRowsOf, type Place, type SheetProps } from "../../components/sheet";
 import { LookMark } from "../../components/sheet/parts";
 import { useBoardChecks } from "../board/BoardView";
 import { useBoardShape } from "../board/boardStage";
@@ -147,15 +147,16 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
       </UnitScope>
     );
   }
-  const rows = [...front].filter((r) => !r.row.serial && r.row.id !== "ram.slot").sort((a, b) => Number(b.differs) - Number(a.differs)).filter((r) => r.cells.some((c) => c.value !== undefined));
+  const shared = front.filter((r) => !r.differs && !r.row.serial && r.row.id !== "ram.slot" && r.row.value !== undefined).map((r) => r.row), third = Math.ceil(shared.length / 3);
+  const unlike = front.filter((r) => r.differs && !r.row.serial && r.row.id !== "ram.slot");
   return (
     <div className="ps-stack">
       <UnitScope unit={units[0]}>
         <SheetCard title="Sticks" note={<span data-fact="ram.alike">{table.says}</span>} of={ids} drawn={ids}>
-          <div className="stick-table">
-            <MiniTable label="Sticks" cols={[{ name: "", width: "28%" }, ...table.slots.map((s) => ({ name: s }))]}
-              rows={rows.map((r) => ({ key: r.row.id, cells: [{ text: r.row.label, fact: r.row.id }, ...r.cells.map((c) => (c.text ?? null))] }))} />
+          <div className="stick-table" data-fact={unlike.map((r) => r.row.id).join(" ")}>
+            <DataTable label="Sticks" table={{ cols: ["Slot", ...unlike.map((r) => r.row.label)], rows: table.slots.map((s, i) => [s, ...unlike.map((r) => r.cells[i].text ?? null)]) }} />
           </div>
+          <Cols>{[0, 1, 2].map((i) => <FactRows key={i} rows={shared.slice(i * third, (i + 1) * third)} label={["The same on every stick", "More that's the same", "The rest that's the same"][i]} />)}</Cols>
           <FactRows rows={front.filter((r) => r.row.serial || r.row.id === "ram.slot").flatMap(own)} label="Slots and serial numbers" words={words} />
         </SheetCard>
       </UnitScope>

@@ -134,12 +134,12 @@
 .rc-figs > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 16px 14px 0; border-bottom: 1px solid var(--line); }
 .rc-figs > div:first-child { grid-column: span 2; grid-row: span 2; }
 .rc-figs dt { margin-bottom: 4px; color: var(--text-2); font-size: 13px; }
-.rc-figs dd { margin: 0; color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
+.rc-figs dd { margin: 0; color: var(--text-3); font-size: 12px; overflow-wrap: break-word; }
 .rc-fig { color: var(--text) !important; font: 600 24px/1.05 var(--font) !important; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
 .rc-figs > div:first-child .rc-fig { font-size: 52px !important; letter-spacing: -.03em; }
 .rc-fig.look { color: var(--look-text) !important; }
 /* A name, like the busiest app, wraps rather than being cut: it is the answer the figure gives. */
-.rc-fig.text { overflow-wrap: anywhere; }
+.rc-fig.text { overflow-wrap: break-word; }
 
 /* Lanes of sensors on one time axis, one crosshair through them all. */
 /* The lead line in the chart's blue, the rest in graphite steps, mid and light, the third dashed so it reads apart from

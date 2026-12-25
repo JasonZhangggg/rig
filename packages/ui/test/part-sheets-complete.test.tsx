@@ -7,7 +7,8 @@ import { isTable, sheetOf, unitsOf, type SheetRow, type UnitFacts } from "@rig/c
 import { DemoClient } from "@rig/core/demo";
 import { rtx3070 as facts } from "../../core/test/fixtures/units/gpu";
 import { rtx3070 as apis } from "../../core/test/fixtures/units/gpuApis";
-import { drawnFacts } from "./facts-drawn";
+import { drawnFacts, opened } from "./facts-drawn";
+import { COMMA_CLOCK } from "../../core/test/commaClock";
 import { deviceKinds } from "../src/pages/devices/deviceKinds";
 import { sheetPages } from "../src/pages/sheets";
 
@@ -70,11 +71,17 @@ const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
   "ssd.linkNow": sata, "ssd.linkMax": sata, "ssd.hours": counter, "ssd.busy": minutes, "ssd.warning": counter, "ssd.hot": counter, "ssd.crit": counter,
 };
 
+/** A row by its name, or in a run of alike rows: "Fan #2" in "Fan #1 to 4". */
+function rowSaid(text: string, name: string): boolean {
+  const n = /^(.*?)(\d+)$/.exec(name);
+  return text.includes(name) || (!!n && [...text.matchAll(/(\d+) to \D*(\d+)/g)].some((m) => text.slice(0, m.index).endsWith(n[1]) && Number(m[1]) <= Number(n[2]) && Number(n[2]) <= Number(m[2])));
+}
+
 /** The value as it stands on the page. A unit can be the column's or the line's instead. */
 function says(text: string, r: SheetRow): boolean {
   if (r.text === undefined) return text.trim().length > 0;
   if (OTHERWISE[r.id]?.(text, r)) return true;
-  if (isTable(r.value)) return r.value.rows.every((row) => text.includes(String(row[0] ?? "")));
+  if (isTable(r.value)) return r.value.rows.every((row) => rowSaid(text, String(row[0] ?? "")));
   if (r.serial) return text.includes("Show");
   if (Array.isArray(r.value) && r.value.length > 8) return r.value.every((v) => text.includes(v));
   // A yes or no can be a tick or a dash with its name.
@@ -104,6 +111,7 @@ describe("every fact of every part is on its page", { timeout: 30_000 }, () => {
         else fireEvent.click([...document.querySelectorAll<HTMLElement>("[data-unit]")].find((b) => b.dataset.unit === u.id)!);
       }
       const seen = drawnFacts();
+      expect(opened.flatMap((t) => COMMA_CLOCK.exec(t)?.[0] ?? [])).toEqual([]);
       const missing = (turns ? [u] : units).flatMap((x) => sheetOf(x).groups.flatMap((g) => g.rows)).filter((r) => !says(seen.get(r.id) ?? "", r));
       expect(missing.map((r) => `${u.name}: ${r.id} "${r.text ?? r.say}" drawn as "${(seen.get(r.id) ?? "nothing").trim().slice(0, 80)}"`).join("\n")).toBe("");
     }
@@ -113,7 +121,7 @@ describe("every fact of every part is on its page", { timeout: 30_000 }, () => {
 describe("Jason's RTX 3070", { timeout: 30_000 }, () => {
   /** What his GPU-Z screenshots of 2026-12-24 show, tab by tab, in the words it's written with here. */
   const FIRST_TAB = ["NVIDIA GeForce RTX 3070", "GA104", "rev. A1", "8 nm", "392.5 mm²", "Sep 1, 2020", "17.4 billion", "94.04.3A.40.6A", "10DE 2484 - 10DE 146B", "96", "184", "PCIe 4.0 x16 at 3.0 x16", "5,888", "165.6 GPixel/s", "317.4 GTexel/s",
-    "GDDR6", "Samsung", "256 bit", "8,192 MB", "448 GB/s", "621.47", "32.0.16.2147", "DCH", "Nov 28, 2026", "WHQL", "1,500", "1,725", "1,750", "64-bit", "OpenCL", "CUDA", "DirectCompute", "DirectML", "Vulkan", "Ray tracing", "PhysX", "OpenGL", "4.6", "12_2", "Off"];
+    "GDDR6", "Samsung", "256 bit", "8,192 MB", "448 GB/s", "621.47", "32.0.16.2147", "DCH", "Nov 28, 2026", "WHQL", "1500", "1725", "1750", "64-bit", "OpenCL", "CUDA", "DirectCompute", "DirectML", "Vulkan", "Ray tracing", "PhysX", "OpenGL", "4.6", "12_2", "Off"];
   const open = () => openPart("atlas", "gpu", withUnits((units) => [rtx3070, ...units.filter((u) => u.part !== "gpu")]));
 
   it("has every value of GPU-Z's first tab under All, one press from the page", async () => {

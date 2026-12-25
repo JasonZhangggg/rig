@@ -5,6 +5,7 @@ import { isTable, type SheetRow } from "@rig/core";
 import { useTip, type TipContent } from "../Tip";
 import { useTempText } from "../../state";
 import { ShimmerLine } from "./parts";
+import { Words } from "./Words";
 import { useSheet } from "./context";
 import { valuesIn } from "./facts";
 
@@ -52,7 +53,7 @@ export function FactRow({ row: r, name = r.label, note, noteId, look, children }
       data-tip-title={r.what ? name : undefined} data-tip={r.what}>
       <dt>{name}</dt>
       <dd>
-        {hidden ? <span className="ps-show">Show</span> : inSheet ? <span className="ps-open">{Array.isArray(r.value) ? `${r.value.length} of them` : text}<Chevron /></span> : children ?? text}
+        {hidden ? <span className="ps-show">Show</span> : inSheet ? <span className="ps-open">{Array.isArray(r.value) ? `${r.value.length} of them` : text}<Chevron /></span> : children ?? <Words text={text} />}
         {note != null && !hidden && <> <small>{typeof note === "string" ? inUnit(note) : note}</small></>}
         {said && <span className="ps-said" role="status">{said}</span>}
       </dd>

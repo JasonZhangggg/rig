@@ -15,17 +15,19 @@
 .ps-unit-h { margin: 8px 0 0; font: var(--t-section); }
 
 /* ---------- A row: a fact and its value ----------
-   28px, the value in ink at the right. The button lies over the row, so the whole of it lights up and is pressed. */
+   28px, the value in ink at the right. A value with no room beside its name goes under it, whole. The button lies over
+   the row, so the whole of it lights up and is pressed. Nothing here breaks inside a word unless the word alone is wider
+   than the panel (break-word, never anywhere, which lets a column squeeze to one letter). */
+.nb { white-space: nowrap; }
 .ps-rows { display: grid; margin: 0; }
-.ps-row { position: relative; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); align-items: baseline; gap: 12px; min-height: 28px; padding: 4px 0; font-size: 13px; line-height: 20px; }
+.ps-row { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-height: 28px; padding: 4px 0; font-size: 13px; line-height: 20px; }
 .ps-rows > .ps-row + .ps-row { box-shadow: 0 -1px 0 var(--hair); }
-.ps-row dt { color: var(--text-2); }
-.ps-row dd { position: relative; min-width: 0; margin: 0; color: var(--text); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ps-row dt { min-width: 0; color: var(--text-2); overflow-wrap: break-word; }
+.ps-row dd { position: relative; flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
 .ps-row small, .ps-table small, .ps-has small { color: var(--text-3); font-size: 12px; font-weight: 400; }
 .ps-row.is-none dd { color: var(--text-3); font-weight: 400; }
 .ps-row.is-look dd { color: var(--look-text); }
-.ps-row.is-long { grid-template-columns: minmax(0, 1fr); gap: 0; }
-.ps-row.is-long dd { text-align: left; }
+.ps-row.is-long dd { flex-basis: 100%; text-align: left; }
 .ps-press { position: absolute; inset: 0 -8px; border: 0; border-radius: var(--r-sm); background: none; cursor: copy; }
 .ps-press[aria-haspopup] { cursor: pointer; }
 .ps-press:active { background: var(--hover); }
@@ -142,16 +144,38 @@
 
 /* ---------- In the side sheet: lists and tables whole ---------- */
 .ps-big { margin-top: 20px; }
-.ps-big h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 4px; font: var(--t-title); font-weight: 600; }
+.ps-big h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 4px; font: var(--t-title); font-weight: 600; }
 .ps-big h3 span { color: var(--text-3); font-size: 12px; font-weight: 400; }
 .ps-data { overflow-x: auto; }
+/* Values with their names, as many to a line as fit. */
+.ps-pairs { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 4px 0; color: var(--text-2); font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ps-pairs > * { white-space: nowrap; } .ps-pairs > .is-long { min-width: 0; white-space: normal; overflow-wrap: break-word; }
+.ps-pairs b { color: var(--text); font-weight: 500; } .ps-pairs i { color: var(--text-3); font-style: normal; }
+.ps-pairs + table { margin-top: 4px; }
 .ps-data table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .ps-data :is(th, td) { padding: 4px 12px 4px 0; text-align: left; vertical-align: top; }
 .ps-data th { color: var(--text-3); font-size: 12px; font-weight: 500; }
-.ps-data td { box-shadow: 0 -1px 0 var(--hair); overflow-wrap: anywhere; }
+.ps-data td { box-shadow: 0 -1px 0 var(--hair); white-space: nowrap; }
+.ps-data td.is-long { min-width: 14ch; white-space: normal; overflow-wrap: break-word; }
 .ps-data td:first-child { color: var(--text-2); }
 .ps-data :is(th, td):last-child { padding-right: 0; }
-.ps-list { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; columns: 2 200px; column-gap: 24px; }
+.ps-list { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; overflow-wrap: break-word; columns: 2 200px; column-gap: 24px; }
+
+/* A table too wide for the panel turns into its rows, one under the other: the first value as its name, then the rest by
+   their columns' names. */
+@container page (max-width: 560px) {
+  .ps-data.is-many :is(table, tbody) { display: block; } .ps-data.is-many thead { display: none; }
+  .ps-data.is-many tr { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 6px 0; } .ps-data.is-many tr + tr { box-shadow: 0 -1px 0 var(--hair); }
+  .ps-data.is-many td { min-width: 0; padding: 0; box-shadow: none; color: var(--text); font-weight: 500; } .ps-data.is-many td:empty { display: none; }
+  .ps-data.is-many td::before { content: attr(data-col) " "; color: var(--text-2); font-weight: 400; }
+  .ps-data.is-many td:first-child { flex-basis: 100%; }
+}
+@container page (max-width: 400px) {
+  .ps-data :is(table, tbody) { display: block; } .ps-data thead { display: none; }
+  .ps-data tr { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 4px 0; } .ps-data tr + tr { box-shadow: 0 -1px 0 var(--hair); }
+  .ps-data td { min-width: 0; padding: 0; box-shadow: none; } .ps-data td:empty { display: none; } .ps-data td:first-child { flex-basis: 100%; }
+  .ps-data td + td::before { content: attr(data-col) " "; color: var(--text-3); }
+}
 
 /* ---------- Several units: which one the page is about ---------- */
 .ps-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
@@ -220,7 +244,7 @@
 .ps-st td small { display: inline-block; width: 28px; margin-left: 4px; color: var(--text-3); font-size: 12px; font-weight: 400; text-align: left; }
 .ps-st tr.g th { height: 32px; padding-top: 10px; color: var(--text-3); font-size: 12px; font-weight: 500; text-align: left; }
 /* The name is the button, and its press covers the whole row. */
-.ps-st-row { max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.ps-st-row { max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; white-space: normal; overflow-wrap: break-word; cursor: pointer; }
 .ps-st-row::after { content: ""; position: absolute; inset: 0; }
 .ps-st-nar { display: none; }
 .ps-st-none { padding: 16px 20px; margin: 0; }

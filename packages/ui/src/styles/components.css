@@ -662,7 +662,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-glance { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin: 4px 0 14px; }
 .cc-glance > div { min-width: 0; }
 .cc-glance dt { margin-bottom: 3px; font: var(--t-label); color: var(--text-3); }
-.cc-glance dd { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.cc-glance dd { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: break-word; }
 .cc-glance .cc-plain { gap: 6px; }
 /* Paths break where Claim puts a <wbr>, after a \ / or ›; a name too long for the line still breaks inside. */
 .cc-claim { font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: break-word; }
@@ -675,7 +675,7 @@ body:has(.scrim:not([data-closing])) .toast:not([data-closing]) { animation-name
 .cc-sum { display: grid; gap: 10px; margin: 0 0 4px; }
 .cc-sum > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 4px 14px; align-items: baseline; }
 .cc-sum dt { color: var(--text-3); font: var(--t-label); }
-.cc-sum dd { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.cc-sum dd { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: break-word; }
 .cc-sum + .callout { margin: 8px 0 0; }
 .cc-tech { margin-top: 12px; border-top: 1px solid var(--line); }
 .cc-tech > summary { min-height: 40px; display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; list-style: none; }

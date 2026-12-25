@@ -1,7 +1,7 @@
 /* The power supply's page (pages/psu): the figure on its label, and what the parts take of it. */
 .watts { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 40px; align-items: stretch; }
 .watt-label { display: grid; align-content: space-between; gap: 18px; min-height: 260px; box-sizing: border-box; padding: 20px 22px; border-radius: 16px; background: var(--obj-1); color: var(--obj-ink); }
-.watt-label label { color: var(--obj-ink-2); font: 500 13px/18px var(--font); overflow-wrap: anywhere; }
+.watt-label label { color: var(--obj-ink-2); font: 500 13px/18px var(--font); overflow-wrap: break-word; }
 .watt-in { position: relative; display: flex; align-items: baseline; gap: 6px; }
 .watt-in input { width: calc(max(var(--n), 3) * 44px); height: 88px; padding: 0; border: 0; border-bottom: 2px dashed var(--obj-4); border-radius: 0; background: none; color: var(--obj-ink); font: 600 condensed 84px/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; caret-color: var(--obj-hi); }
 .watt-in input::placeholder { color: var(--obj-4); opacity: 1; } .watt-in input:focus { outline: 0; border-bottom-color: var(--obj-hi); }

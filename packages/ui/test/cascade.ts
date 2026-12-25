@@ -85,6 +85,7 @@ export function computed(el: Element, prop: string, w: Window = { width: 1440 },
   const short = /^(padding|margin)-(top|right|bottom|left)$/.exec(prop);
   let best: { rank: number[]; value: string } | undefined;
   for (const e of entries) {
+    if (!e.decls.some((d) => d.prop === prop || (short && d.prop === short[1]))) continue;
     if (!e.media.every((m) => holds(m, w)) || !e.page.every((p) => holds(p, { ...w, width: pageWidth(w) }))) continue;
     for (const sel of e.rule.selectors) {
       if (pseudo ? !sel.endsWith(pseudo) : sel.includes("::")) continue;
