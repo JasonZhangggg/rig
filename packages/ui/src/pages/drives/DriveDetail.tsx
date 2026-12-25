@@ -18,7 +18,7 @@ const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n ===
 export function useChecks(d: DriveMap, now: DriveNow | undefined, warm: boolean): string[] {
   const temp = useTemp();
   return [
-    ...(warm ? [`It's at ${temp(now!.temp)}. ${d.media === "hdd" ? `Hard drives wear faster past ${temp(now!.limit)}` : `It slows itself down at ${temp(now!.limit)}`}, so more air over it helps.`] : []),
+    ...(warm ? [`It's at ${temp(now!.temp)}. ${d.media === "hdd" ? `Hard drives wear faster past ${temp(now!.limit)}` : `Drives like it slow down at ${temp(now!.limit)}`}, so more air over it helps.`] : []),
     ...(now?.link?.slow ? [now.link.slow.why] : []),
   ];
 }

@@ -131,7 +131,7 @@ function Clocks({ die, rows: sensors }: { die: Die | null; rows: readonly Sensor
   const ids = ["cpu.baseMhz", "cpu.boostMhz"], fact = (i: number) => ({ 1: ids[0], 2: ids[1] })[i];
   return (
     <SheetCard title="Clocks" note="MHz" of={["cpu.baseMhz", "cpu.boostMhz", "cpu.busMhz", "cpu.multiplier", "cpu.boostState", "cpu.speedShift", "cpu.bestCores"]} drawn={[...ids, "cpu.busMhz"]}
-      words={{ "cpu.multiplier": { name: "Multiplier" }, "cpu.boostState": { look: off }, "cpu.speedShift": { name: "Picks its own" } }}>
+      words={{ "cpu.boostState": { look: off }, "cpu.speedShift": { name: "Picks its own" } }}>
       <MiniTable label="Clocks, MHz" cols={[{ name: "" }, { name: "Base" }, { name: "Boost" }, { name: "Now", now: true }]}
         rows={[
           ...rows.map((r, k) => ({ key: String(r[0]), cells: r.map((c, i): MiniCell | null => (c === null ? null : { text: c, ...(k === 0 && fact(i) ? { fact: fact(i) } : {}) })) })),

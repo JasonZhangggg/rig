@@ -3,14 +3,14 @@
 // set is only known as far as the speed and voltage, so the Now column holds those and no more.
 import { slotName } from "./build";
 import { memorySpeed, ratingWords } from "./memorySpeed";
-import { figureOf, isNoValue, isTable, sheetOf, unitsOf, type FactTable, type SheetRow, type UnitFacts } from "./sheet";
+import { figureOf, isNoValue, isTable, sheetOf, unitsOf, type FactTable, type FigureId, type ReadingId, type SheetRow, type UnitFacts } from "./sheet";
 import type { Reading } from "./model";
 
-const table = (u: UnitFacts | undefined, id: string): FactTable | undefined => { const v = u?.facts[id]; return isTable(v) ? v : undefined; };
-const text = (u: UnitFacts | undefined, id: string) => { const v = u?.facts[id]; return typeof v === "string" ? v : undefined; };
-const number = (u: UnitFacts | undefined, id: string) => { const v = u?.facts[id]; return typeof v === "number" ? v : undefined; };
+const table = (u: UnitFacts | undefined, id: ReadingId): FactTable | undefined => { const v = u?.facts[id]; return isTable(v) ? v : undefined; };
+const text = (u: UnitFacts | undefined, id: ReadingId) => { const v = u?.facts[id]; return typeof v === "string" ? v : undefined; };
+const number = (u: UnitFacts | undefined, id: ReadingId) => { const v = u?.facts[id]; return typeof v === "number" ? v : undefined; };
 /** Why a fact has no value, in its own words. */
-const saying = (u: UnitFacts | undefined, id: string) => { const v = u?.facts[id]; return isNoValue(v) ? v.say : undefined; };
+const saying = (u: UnitFacts | undefined, id: ReadingId | FigureId) => { const v = u?.facts[id]; return isNoValue(v) ? v.say : undefined; };
 const named = (slot: string): Pick<MemorySlot, "name" | "called"> => ({ name: shortSlot(slot), ...(shortSlot(slot) !== slot ? { called: slot } : {}) });
 /** "A2", as boards print it, from Windows' "ChannelA-DIMM1". */
 export const shortSlot = (name: string) => slotName(name) ?? name.replace(/^DIMM[\s_-]*(?=\w)/i, "");
@@ -155,9 +155,9 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
   const bests = [...sets.values()].map((s) => [...s.fast].sort((a, b) => b.mts - a.mts)[0]);
   const least = bests.every(Boolean) ? bests.sort((a, b) => a.mts - b.mts)[0] : undefined;
   // Of two as fast, the one the helper names is the one made for this processor: EXPO on AMD, XMP on Intel.
-  const named = offered(text(all, "ram.profile"));
+  const named = offered(figureOf(all, "ram.profile")?.text);
   const best = least && (cols.find((p) => p.mts === least.mts && !!named && p.name.endsWith(named)) ?? cols.find((p) => p.mts === least.mts && p.at === least.at));
-  const profile = text(all, "ram.profile"), slower = speed !== undefined && (best ? speed < best.mts * 0.98 : !!rated && rated.mts >= speed * 1.12);
+  const profile = figureOf(all, "ram.profile")?.text, slower = speed !== undefined && (best ? speed < best.mts * 0.98 : !!rated && rated.mts >= speed * 1.12);
   const standard = !!profile?.startsWith("Standard speed");
   const says = speed === undefined ? undefined
     : kit?.overclocked ? `Overclocked. Rated ${ratingWords(kit.rated!)}, ${kit.rated!.by === "its part number" ? "by the part number" : "by its own list"}`

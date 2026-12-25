@@ -365,7 +365,7 @@ export function diskVerdict(d: Pick<DriveMap, "media" | "link" | "model" | "sold
   }
   const slowsAt = DRIVE_SLOWS[d.media];
   if (o.maxTemp != null && o.maxTemp >= slowsAt) {
-    causes.push({ id: "hot", text: `It reached ${Math.round(o.maxTemp)}°C during the test, where it slows itself down to cool.`, next: "Give it more airflow, or a heatsink: many boards have an M.2 cover that is one." });
+    causes.push({ id: "hot", text: `It reached ${Math.round(o.maxTemp)}°C during the test, where drives like it slow down to cool.`, next: "Give it more airflow, or a heatsink: many boards have an M.2 cover that is one." });
   }
   const linkSlow = causes.some((c) => c.id === "lanes" || c.id === "gen");
   const tooSlow = d.media === "hdd" ? read < expect.read * 0.5 : share < 0.5;

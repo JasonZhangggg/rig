@@ -122,7 +122,7 @@ function graphics({ inv, snap, holding }: HealthInput, add: Add) {
 export const WEAR_LOW = 20;
 export const WEAR_CRITICAL = 10;
 
-/** Where each kind of drive slows itself down (NVMe and SATA SSDs) or wears faster (hard drives), in °C. */
+/** Where each kind of drive usually slows itself down (NVMe and SATA SSDs) or wears faster (hard drives), in °C. A usual figure, never said as one drive's own. */
 export const DRIVE_SLOWS = { nvme: 80, ssd: 70, hdd: 60, unknown: 70 } as const;
 /** Where Rig starts to warn about a drive's heat: HOT_MARGIN before it slows itself down, as for every part. */
 export const DRIVE_WARM = { nvme: DRIVE_SLOWS.nvme - HOT_MARGIN, ssd: DRIVE_SLOWS.ssd - HOT_MARGIN, hdd: DRIVE_SLOWS.hdd - HOT_MARGIN, unknown: DRIVE_SLOWS.unknown - HOT_MARGIN } as const;
@@ -174,7 +174,7 @@ function drives(input: HealthInput, add: Add) {
     if (temp != null && reached(temp, DRIVE_WARM[d.media], holding?.has(`disk-hot-${key}`))) {
       // Under, at or over the one figure every page gives for this kind of drive.
       const under = slows - round(temp), hdd = d.media === "hdd";
-      const against = `${under > 0 ? `${under}° under` : under === 0 ? "at" : `${-under}° over`} the ${slows}°C where ${hdd ? "hard drives wear faster" : "it slows itself down"}`;
+      const against = `${under > 0 ? `${under}° under` : under === 0 ? "at" : `${-under}° over`} the ${slows}°C where ${hdd ? "hard drives wear faster" : "drives like it slow down"}`;
       add({
         id: `disk-hot-${key}`, category: "Temperatures", weight: 10, severity: temp >= slows + 5 ? "bad" : "warn", part: "ssd", confidence: "sure",
         title: `${shown} is at ${round(temp)}°C`,

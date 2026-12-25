@@ -192,7 +192,7 @@ export function hardwareFacts(inv: Inventory, manual?: ManualFacts | null): Hard
   const first = m.modules[0];
   const speed = first?.speedMhz;
   const socket = socketOf(inv.cpu.name, inv.board.product, laptop);
-  const ddr: 4 | 5 | undefined = socket === "AM5" || socket === "LGA1851" ? 5 : socket === "AM4" ? 4 : speed ? (speed >= 4800 ? 5 : 4) : undefined;
+  const ddr: 4 | 5 | undefined = first?.smbiosType === 26 ? 4 : first?.smbiosType === 34 ? 5 : socket === "AM5" || socket === "LGA1851" ? 5 : socket === "AM4" ? 4 : speed ? (speed >= 4800 ? 5 : 4) : undefined;
   const gpu = inv.gpus.find((g) => !g.integrated);
   const board = boards[boardModel(inv.board.product)];
   const cpuW = wattsOf(inv.cpu.name, cpuWatts, laptop ? 45 : 105);

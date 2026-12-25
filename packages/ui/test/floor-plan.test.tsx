@@ -50,13 +50,13 @@ describe("the sensors table", { timeout: 20000 }, () => {
 });
 
 describe("the floor plan", { timeout: 20000 }, () => {
-  it("names the memory the PC has, of the kinds the chip takes", async () => {
+  it("names the memory the PC has, as the board says it", async () => {
     const [chip] = cpuUnits("pebble"), ram = { id: "lp", part: "ram", kind: "all", name: "Memory", facts: { "ram.type": "LPDDR5", "ram.speed": 7467 } } as unknown as UnitFacts;
     const client = new WithUnits([chip, ram], []), watch = client.watch.bind(client);
     client.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, units: pc.units?.filter((u) => u.part !== "ram" || u.id === "lp") }));
     await openPart(RigApp, "cpu", client);
     const memory = within(await screen.findByRole("group", { name: "Floor plan" })).getByRole("button", { name: /^Memory/ });
-    expect(memory.textContent).toBe("MemoryLPDDR5X-7467");
+    expect(memory.textContent).toBe("MemoryLPDDR5-7467");
   });
   it("lights each core by its work", async () => {
     const { cores } = await draw(i79700, loads(8, (i) => (i === 2 ? 64 : i === 5 ? 100 : 5)));

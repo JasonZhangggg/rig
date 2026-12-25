@@ -34,7 +34,7 @@ const rows = (t: FactTable | undefined): Timings[] => (t?.rows ?? []).flatMap((r
   const [cl, rcd, rp, ras] = waits, rc = Number(at(/^tRC$/)), rfc = Number(at(/^tRFC$/)), volts = parseFloat(String(at(/^V/)));
   return [{ name: String(at(/^Profile$/)), ddr: speed[1] === "5" ? 5 : 4, mts: Number(speed[2]), cl, rcd, rp, ras, rc: rc > 0 ? rc : ras + rp, ...(rfc > 0 ? { rfc } : {}), ...(volts > 0 ? { volts } : {}) }];
 });
-const listed = (stick: UnitFacts, id: string) => { const v = stick.facts[id]; return rows(isTable(v) ? v : undefined); };
+const listed = (stick: UnitFacts, id: "ram.profiles" | "ram.jedec") => { const v = stick.facts[id]; return rows(isTable(v) ? v : undefined); };
 export const profilesOf = (stick: UnitFacts) => listed(stick, "ram.profiles");
 export const standardsOf = (stick: UnitFacts) => listed(stick, "ram.jedec");
 /** The stick's own least refresh time (tRFC1), in ns. */

@@ -164,13 +164,16 @@ function Clocks() {
   const cols = ([["base", "defaultBase", "Base"], ["game", undefined, "Game"], ["boost", "defaultBoost", "Boost"], ["memory", "defaultMemory", "Memory"]] as const).filter(([id]) => typeof rows.get(`gpu.clock.${id}`)?.value === "number");
   const cell = (id: string | undefined): MiniCell | null => { const r = id === undefined ? undefined : rows.get(`gpu.clock.${id}`); return typeof r?.value === "number" ? { text: count(r.value), fact: r.id } : null; };
   const usual = cols.some(([, was]) => was && cell(was)), over = rows.get("gpu.clock.overclock")?.text;
+  // What the driver has set, apart from what's only published for the model.
+  const by = (list: boolean) => cols.map(([id]) => ((rows.get(`gpu.clock.${id}`)?.from === "list") === list ? cell(`${id}`) : null));
+  const set = ([["set", "Set to", by(false)], ["listed", "Looked up", by(true)]] as const).filter(([, , cells]) => cells.some(Boolean)).map(([key, name, cells]) => ({ key, cells: [name, ...cells] }));
   const drawn = cols.flatMap(([id, was]) => [`gpu.clock.${id}`, ...(was && cell(was) ? [`gpu.clock.${was}`] : [])]);
   return (
     <SheetCard title="Clocks" note="MHz" always={cols.length > 0} drawn={drawn}
       words={{ "gpu.clock.max": { name: "Highest allowed" }, "gpu.clock.rated": { name: "Reference" }, ...(over?.startsWith("None") ? { "gpu.clock.overclock": { children: "None" } } : {}) }}
       of={["gpu.clock.base", "gpu.clock.game", "gpu.clock.boost", "gpu.clock.memory", "gpu.clock.defaultBase", "gpu.clock.defaultBoost", "gpu.clock.defaultMemory", "gpu.clock.overclock", "gpu.clock.max", "gpu.clock.rated", "gpu.clock.shader", "gpu.pixelRate", "gpu.texelRate", "gpu.flops", "gpu.clock.states", "gpu.clock.curve"]}>
       {cols.length > 0 && <MiniTable label="Clocks, MHz" cols={[{ name: "", width: "27%" }, ...cols.map(([, , name]) => ({ name }))]}
-        rows={[{ key: "set", cells: ["Set to", ...cols.map(([id]) => cell(id))] }, ...(usual ? [{ key: "was", cells: ["Default", ...cols.map(([, was]) => { const c = cell(was); return c && { ...c, quiet: true }; })] }] : [])]} />}
+        rows={[...set, ...(usual ? [{ key: "was", cells: ["Default", ...cols.map(([, was]) => { const c = cell(was); return c && { ...c, quiet: true }; })] }] : [])]} />}
     </SheetCard>
   );
 }

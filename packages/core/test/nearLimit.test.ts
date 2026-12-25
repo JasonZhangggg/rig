@@ -98,7 +98,7 @@ describe("a drive's heat", () => {
   };
   it("is said against the one figure every page gives", () => {
     expect(drive("nvme", 73)).toBeUndefined();
-    expect(drive("nvme", 76)!.body).toMatch(/^That's 4° under the 80°C where it slows itself down\./);
+    expect(drive("nvme", 76)!.body).toMatch(/^That's 4° under the 80°C where drives like it slow down\./);
     expect(drive("nvme", 76)!.evidence).toEqual(["Drive 76°C, NVMe drives slow down at 80°C"]);
     expect(drive("hdd", 56)!.body).toMatch(/^That's 4° under the 60°C where hard drives wear faster\./);
     expect(drivesNow([{ model: "x", media: "nvme", volumes: [], fills: [], health: { sev: "ok", text: "" }, unknown: [] } as unknown as DriveMap])[0].limit).toBe(80);

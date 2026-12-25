@@ -31,7 +31,7 @@ const entriesOfRow = (r: SheetRow, where: string, unit: string): Entry[] => {
   }
   if (isTable(r.value)) return r.value.rows.map((row, i) => { const [name, ...rest] = cells(row); return { ...one(`#${i}`, name || r.label, rest.filter(Boolean).join(", ") || name), where: under }; });
   if (Array.isArray(r.value) && r.value.length > LONG_LIST) return r.value.map((v, i) => ({ ...one(`#${i}`, r.label, v), where: under }));
-  return [one("", r.label, r.text!)];
+  return [one("", r.label, r.said ? `${r.text}, ${r.said}` : r.text!)];
 };
 
 export const entriesOf = (sheet: Sheet, name?: string): Entry[] =>

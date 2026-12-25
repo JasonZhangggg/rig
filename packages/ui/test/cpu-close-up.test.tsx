@@ -28,9 +28,9 @@ describe("The processor's page", { timeout: 20000 }, () => {
     // The demo's Ryzen 7 7800X3D has eight cores, and no temperature of each one's own.
     expect(within(map).getAllByRole("button", { name: /^Core \d, \d+% busy, \d\.\d+ GHz$/ })).toHaveLength(8);
     expect(within(map).getByRole("button", { name: /^L3 cache/ }).textContent).toContain("96 MB, 64 MB of it V-Cache");
-    // Memory and lanes are on a die of their own there, and the memory runs over what it's made for.
+    // Memory and lanes are on a die of their own there, and the memory says what it runs at, never the processor's own limit.
     expect(within(map).getByText("I/O die")).toBeTruthy();
-    expect(within(map).getByRole("button", { name: /^Memory/ }).textContent).toBe("MemoryDDR5-5200runs at 6000");
+    expect(within(map).getByRole("button", { name: /^Memory/ }).textContent).toBe("MemoryDDR5-6000");
     expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Temperature\d+°CFastest core[\d.]+GHzof [\d.]+ at mostLoad\d+%Power[\d.]+W120 W baseCores816 threads$/);
   });
 
@@ -78,7 +78,7 @@ describe("The processor's page", { timeout: 20000 }, () => {
     open("Power and heat");
     expect(value("Limits", "Long limit (PL1)")).toBe("65 W 28 s");
     open("Chip");
-    expect([value("Chip", "Code name"), value("Chip", "CPUID"), value("Chip", "Base power")]).toEqual(["Coffee Lake-S Refresh R0", "000906ED 6 / 9E / D", "65 W"]);
+    expect([value("Chip", "Code name"), value("Chip", "CPUID"), value("Chip", "Base power")]).toEqual(["Coffee Lake-S Refresh R0", "000906ED 6 / 9E / D", "65 W looked up"]);
     expect(value("In Windows", "Cores")).toBe("8 8 threads");
     const can = within(card("It can run")).getAllByRole("listitem").map((l) => l.textContent);
     expect(can).toEqual(["SSE4.2", "AVX", "AVX2", "FMA3", "No AVX-512", "No AVX-VNNI", "No AVX10", "No AMX", "AES", "No SHA", "BMI2", "No APX"]);

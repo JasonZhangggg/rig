@@ -182,7 +182,7 @@ describe("other laptop advice", () => {
     s.sensors.push(sensor("gpu", "temperature", "GPU Memory Junction", 104), { ...sensor("storage", "temperature", "Temperature", 80), hwName: inv.disks[0].model });
     const all = fs(inv, s);
     expect(all.find((f) => f.id === "gpu-vram-hot")!.body).toBe("Its memory chips slow down at about 110°C. Clear vents and a hard, flat surface under the laptop help.");
-    expect(all.find((f) => f.id === `disk-hot-${inv.disks[0].model}`)!.body).toBe("That's at the 80°C where it slows itself down. Keep the vents clear and use the laptop on a hard, flat surface.");
+    expect(all.find((f) => f.id === `disk-hot-${inv.disks[0].model}`)!.body).toBe("That's at the 80°C where drives like it slow down. Keep the vents clear and use the laptop on a hard, flat surface.");
     expect(all.map((f) => f.body).join("\n")).not.toMatch(DESKTOP_ONLY);
   });
 

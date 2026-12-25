@@ -28,7 +28,7 @@ const change = (units: UnitFacts[], i: number, facts: UnitFacts["facts"]) => uni
 describe("The memory page", { timeout: 20000 }, () => {
   it("says how much, how fast and over how many channels, with each slot under it", async () => {
     await openPart(RigApp, "ram", new WithUnits(jasonRam, [{ id: "d1", part: "ram", name: "DIMM #1", type: "temperature", value: 38.4 }, { id: "u", part: "ram", name: "Memory Used", type: "data", value: 8 }]));
-    expect(figures()).toEqual({ Memory: "16GB2 × 8 GB", Speed: "DDR4-3000XMP 1 on", "Real wait": "10.0nsCL 15, as XMP 1 lists", Channels: "248 GB/s at most", "In use": "8.0GB50%" });
+    expect(figures()).toEqual({ Memory: "16GB2 × 8 GB", Speed: "DDR4-3000Likely XMP 1", "Real wait": "10.0nsCL 15, as XMP 1 lists", Channels: "248 GB/s at most", "In use": "8.0GB50%" });
     expect(slots().map((b) => b.getAttribute("aria-label"))).toEqual(["A1, free", "A2, 8 GB Corsair, 38°C", "B1, free", "B2, 8 GB Corsair"]);
     // Half in use, so half of each stick's chips are lit.
     expect(slots().map((b) => b.querySelectorAll(".mem-chip.is-lit").length)).toEqual([0, 4, 0, 4]);
@@ -94,7 +94,7 @@ describe("The memory page", { timeout: 20000 }, () => {
     expect(screen.getByText(/^Now, as JEDEC lists it: 50\.0 ns/)).toBeTruthy();
     expect(against()[0]).toBe("EXPO 1");
     expect(screen.getByText("14.7 ns quicker, 25% more data")).toBeTruthy();
-    expect(value("Right now", "Bandwidth")).toMatch(/^[\d.]+ GB\/s 96 with EXPO 1$/);
+    expect(value("Right now", "Bandwidth at most")).toMatch(/^[\d.]+ GB\/s 96 with EXPO 1$/);
   });
 
   it("says a lone stick leaves a channel empty, with the way to what to do", async () => {

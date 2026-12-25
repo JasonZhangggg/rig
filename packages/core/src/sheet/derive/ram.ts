@@ -23,8 +23,8 @@ function best(u: UnitFacts): { mts: number; cl?: number } | undefined {
 const unrated = (u: UnitFacts): NoValue => ({ why: "nofigure", say: u.kind === "soldered" ? "Soldered memory runs at the speed its maker set" : "Rated speed unknown: its part number doesn't say" });
 
 export const ramDerived: Derive = {
-  "ram.ratedSpeed": (u, from) => (from === "sum" ? best(u)?.mts : ratedSpeed(text(u, "ram.part")) ?? unrated(u)),
-  "ram.ratedCas": (u, from) => (from === "sum" ? best(u)?.cl : (best(u) ? undefined : ratedLatency(text(u, "ram.part"))) ?? unrated(u)),
+  "ram.ratedSpeed": (u, from) => (from === "sum" ? best(u)?.mts : ratedSpeed(text(u, "ram.part"))) ?? unrated(u),
+  "ram.ratedCas": (u, from) => (from === "sum" ? best(u)?.cl : best(u) ? undefined : ratedLatency(text(u, "ram.part"))) ?? unrated(u),
   "ram.clock": (u) => { const s = num(u, "ram.speed"); return s ? s / 2 : as(u, "ram.speed"); },
   // CL ticks of a clock that takes 2000 / MT/s nanoseconds.
   "ram.latency": (u) => {

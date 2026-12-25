@@ -154,7 +154,7 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
         <SheetCard title="Sticks" note={<span data-fact="ram.alike">{table.says}</span>} of={ids} drawn={ids}>
           <div className="stick-table">
             <MiniTable label="Sticks" cols={[{ name: "", width: "28%" }, ...table.slots.map((s) => ({ name: s }))]}
-              rows={rows.map((r) => ({ key: r.row.id, cells: [{ text: r.row.label, fact: r.row.id }, ...r.cells.map((c) => (c.text ?? null))] }))} />
+              rows={rows.map((r) => { const by = r.cells.find((c) => c.said)?.said, all = !!by && r.cells.every((c) => c.said === by); return { key: r.row.id, cells: [{ text: all ? `${r.row.label}, ${by}` : r.row.label, fact: r.row.id }, ...r.cells.map((c) => (c.text === undefined ? null : !all && c.said ? `${c.text}, ${c.said}` : c.text))] }; })} />
           </div>
           <FactRows rows={front.filter((r) => r.row.serial || r.row.id === "ram.slot").flatMap(own)} label="Slots and serial numbers" words={words} />
         </SheetCard>
