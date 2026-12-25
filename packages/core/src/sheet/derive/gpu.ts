@@ -87,7 +87,8 @@ function overclock(u: UnitFacts): FactValue | NoValue | undefined {
   if (!usual || !now) return because(u, "gpu.clock.defaultBoost");
   const core = Math.round(now - usual);
   const memory = Math.round((memoryClock(u, rate(u)) ?? 0) - (memoryDefault(u) ?? memoryClock(u, rate(u)) ?? 0));
-  const said = [core && `GPU ${signed(core)} MHz`, memory && `memory ${signed(memory)} MHz`].filter(Boolean).join(", ");
+  const said = [core && `GPU ${signed(core)} MHz`, // The driver gives no default for the memory, so this is against the model's published clock.
+    memory && `memory ${signed(memory)} MHz against its model's`].filter(Boolean).join(", ");
   return said ? said[0].toUpperCase() + said.slice(1) : "None: it runs at the clocks it came with";
 }
 

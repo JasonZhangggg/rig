@@ -83,7 +83,7 @@ function Slots({ slots }: { slots: MemorySlot[] }) {
   return (
     <SheetCard title="Slots" note="Speeds in MT/s" of={[]} always className="mem-slots">
       <div data-fact={SLOTTED.join(" ")}>
-        <MiniTable label="Memory slots" cols={[{ name: "Slot" }, { name: "Size" }, { name: "Maker", left: true }, { name: "Part number", left: true }, { name: "Rated" }, { name: "Runs at", now: true }, ...(heat ? [{ name: unit === "f" ? "°F" : "°C" }] : [])]}
+        <MiniTable stack label="Memory slots" cols={[{ name: "Slot" }, { name: "Size" }, { name: "Maker", left: true }, { name: "Part number", left: true }, { name: "Rated" }, { name: "Runs at", now: true }, ...(heat ? [{ name: unit === "f" ? "°F" : "°C" }] : [])]}
           rows={slots.map((s, i) => ({ key: `${s.name}-${i}`, cells: [s.name || `Slot ${i + 1}`, ...(s.free ? [{ text: "Free", quiet: true }, ...Array<MiniCell>(heat ? 5 : 4).fill({ text: "", quiet: true })]
             : [s.mb ? size(s.mb) : null, s.maker ?? null, s.partNumber ?? null, s.rated ? ratingWords(s.rated) : { text: "Unknown", quiet: true }, s.now ? String(s.now) : null, ...(heat ? [s.temp === undefined ? null : formatTemp(s.temp, unit, { mark: "none" })] : [])])] }))} />
       </div>

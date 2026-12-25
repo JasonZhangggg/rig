@@ -111,7 +111,7 @@ function Opened({ a, runs, events, setPsu, from, bare }: StageProps) {
 function Wait({ a, setPsu }: { a: Advice; setPsu: (watts: number | undefined) => void }) {
   const { set, go } = useActions(), pc = useAppSelector((c) => c.pc);
   if (a.state !== "waiting") return null;
-  if (a.id === "mem.timings") return <TimingsAsk pc={pc} />;
+  if (a.id === "mem.timings") return <TimingsAsk pc={pc} need={a.need} />;
   if (a.id === "psu.room") return <PsuAsk onWatts={setPsu} />;
   const link = a.opens && !("change" in a.opens) ? a.opens : undefined;
   return (

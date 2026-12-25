@@ -41,6 +41,10 @@ describe("the sensors table", { timeout: 20000 }, () => {
 
 describe("the processor's recorder", () => {
   const rows = (unit: UnitFacts, readings: Reading[]) => cpuRecording(sensorRows("cpu", unit.name, readings), unit).lanes;
+  it("follows the average clock Windows gives, never one core in its place", () => {
+    const clock = rows(i79700, [r("load", "CPU Total", 40), r("clock", "Core #1 Clock", 4300), r("clock", "CPU Clock", 3712.6)]).find((l) => l.name === "Clock");
+    expect((clock as { row: { reading?: Reading | null } }).row.reading?.value).toBe(3712.6);
+  });
   it("lights a row for each core, over power, heat and clock against their limits", () => {
     const lanes = rows(i79700, [...loads(8, () => 40), r("load", "CPU Total", 40), r("power", "CPU Package", 60), r("temperature", "CPU Package", 60), r("clock", "Core #1", 4300)]);
     expect(lanes.map((l) => l.name)).toEqual(["Cores", "Power", "Heat", "Core 1 clock"]);

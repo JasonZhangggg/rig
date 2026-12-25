@@ -23,7 +23,7 @@
 @container read (max-width: 420px) { .read-step { font-size: 11px; } .read-step b { font-size: 11px; } }
 
 /* ---------- The slots ---------- */
-.mem-slots .ps-table col:first-child { width: 10%; } .mem-slots .ps-table col:nth-child(4) { width: 28%; } .mem-slots .ps-table .left { padding-left: 28px; }
+.mem-slots .ps-table col:first-child { width: 10%; } .mem-slots .ps-table col:nth-child(4) { width: 30%; } .mem-slots .ps-table .left { padding-left: 28px; }
 .mem-checks { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; } .mem-checks li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--look-text); font-size: 13px; font-weight: 500; line-height: 20px; } .mem-checks svg { width: 14px; height: 14px; } .mem-checks .btn { margin-left: 8px; }
 
 /* ---------- Its timings and its sticks ---------- */
@@ -38,7 +38,7 @@
 .mem-each h3 { margin: 8px 0 4px; font: var(--t-title); font-weight: 600; }
 
 @container page (max-width: 640px) {
-  .mem-slots > div:not(.ps-h) { overflow-x: auto; } .mem-slots .ps-table { min-width: 560px; }
+  .mem-slots .ps-table .left { padding-left: 0; }
 }
 @container page (max-width: 560px) {
   .tim .ps-table :is(th, td):not(:first-child) { padding-left: 6px; }

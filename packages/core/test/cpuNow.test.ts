@@ -1,6 +1,6 @@
 // What the processor's page says of now: its state in a few words.
 import { describe, expect, it } from "vitest";
-import { cpuNow, sensorRows, type Reading, type UnitFacts } from "../src";
+import { cpuNow, sensorRows, slowsAt, type Reading, type UnitFacts } from "../src";
 import { i79700, r5600x } from "./fixtures/units/cpu";
 
 const r = (type: Reading["type"], name: string, value: number, text?: string): Reading => ({ id: `${type} ${name}`, part: "cpu", type, name, value, min: value, max: value, ...(text ? { text } : {}) });
@@ -22,6 +22,11 @@ describe("the processor's line", () => {
   it("says a board that slows it down at any load, and nothing to look at when it's built to run at its limit", () => {
     expect(says([r("load", "CPU Total", 20), r("state", "CPU Limit Reasons", 4, "Told to slow down by the board (PROCHOT)")])).toMatchObject({ says: "Slowed down by the board", hold: { look: true } });
     expect(says([r("load", "CPU Total", 95), r("state", "CPU Limit Reasons", 1, "Temperature limit")], i79700, { asBuilt: true }).hold).toEqual({ place: "heat" });
+  });
+  it("counts heat from where this PC is set to slow it down, not the chip's own limit", () => {
+    const laptop: UnitFacts = { ...r5600x, facts: { "cpu.tjmax": 110, "cpu.tjOffset": "10° lower: it slows down at 100°C" } };
+    expect([slowsAt(laptop), slowsAt(i79700)]).toEqual([100, 100]);
+    expect(says([r("load", "CPU Total", 90), r("temperature", "CPU Package", 99)], laptop).says).toBe("Heat limited");
   });
   it("tells one busy core from light work, and gives AMD's a reason only at a limit it can see", () => {
     expect(says([r("load", "CPU Total", 18), ...loads(96, 8, 9, 5, 7, 6, 8, 5)]).says).toBe("One core does most of it");

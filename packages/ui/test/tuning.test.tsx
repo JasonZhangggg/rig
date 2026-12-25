@@ -81,8 +81,12 @@ describe("a part's Tuning tab", { timeout: 40000 }, () => {
     await screen.findByRole("textbox", { name: /Memory timings in use/ }, SLOW);
     expect(tab.textContent).not.toMatch(/\d+-\d+-\d+-\d+/);
     await typeTimings("16-20-20-40");
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: /Memory timings in use/ })).toBeNull(), SLOW);
+    // Not the profile's own, so there's nothing to step from. They stay in the box, in case they were typed wrong.
+    await screen.findByText("Not the profile's 15-17-17-35, so no tested start", {}, SLOW);
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Memory timings in use/ }).value).toBe("16-20-20-40");
     expect(tab.textContent).not.toMatch(/15-16-16-35/);
+    await typeTimings();
+    await waitFor(() => expect(tab.textContent).toMatch(/15-16-16-35/), SLOW);
     cleanup();
     await tuning("ram", owner({ units: ownerUnits.map((u) => (u.kind === "stick" ? { ...u, facts: { ...u.facts, "ram.part": "OTHER" } } : u)) }));
     await screen.findByRole("textbox", { name: /Memory timings in use/ }, SLOW);

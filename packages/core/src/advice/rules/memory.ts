@@ -5,6 +5,7 @@ import { boardMaker, chipsetOf, guideOf, isAmd, menusOf, type Menus } from "../b
 import { am5, gen12to14, promised, zen2, zen3 } from "../cpus";
 import type { Facts } from "../facts";
 import { unstable } from "../gate";
+import { memorySpeed } from "../../memorySpeed";
 import { ORDER, type Advice, type AdviceChange, type Basis, type NonEmpty, type Opens, type Setting } from "../model";
 import { sources, type Rule, type RuleBook } from "../rule";
 import { AM5_SYNC, kitOf, memoryTool, triesFor, type Kit } from "../tries";
@@ -69,15 +70,16 @@ const memoryErrors: Rule = {
     const bad = unstable(l), kit = kitOf(l);
     if (!bad || !kit) return null;
     const seen = bad.failed ? "Test found errors" : `${bad.crashes} memory ${bad.crashes === 1 ? "crash" : "crashes"} this month`;
-    const fast = l.yes("ram.fast") === true;
+    const profile = l.yes("ram.fast") === true, by = profile ? undefined : memorySpeed(l.input.pc.units), hand = by?.overclocked ? by : undefined, m = menusOf(l);
     return {
       id: "mem.unstable", part: "ram", state: "careful", order: ORDER.safety,
       title: "Fix memory errors first",
-      set: [fast ? { what: kit.word, now: `On, ${seen.toLowerCase()}`, to: "Off", ...(menusOf(l)?.profile ? { where: menusOf(l)!.profile } : {}) } : { what: "Memory", now: seen, to: "Test one stick at a time" }],
+      set: [profile ? { what: kit.word, now: `On, ${seen.toLowerCase()}`, to: "Off", ...(m?.profile ? { where: m.profile } : {}) }
+        : hand ? { what: "Memory speed, timings and voltage", now: `${hand.now} MT/s, rated ${hand.rated!.mts}`, to: "Auto, all three", ...(m?.speed ? { where: m.speed } : {}) } : { what: "Memory", now: seen, to: "Test one stick at a time" }],
       gain: "Fewer crashes, safer files", risk: "none",
       why: "Every other memory setting waits until this is clean.",
-      steps: [...(fast ? [`Turn ${kit.word} off in BIOS setup.`] : []), "Run the memory test.", "Still fails? Test one stick at a time.", "The stick that fails alone is the bad one."],
-      test: ["A clean memory test, then a week without crashes."], undo: [fast ? `Turn ${kit.word} back on after a clean week.` : "Put the good sticks back."],
+      steps: [...(profile ? [`Turn ${kit.word} off in BIOS setup.`] : hand ? ["Set all three back to Auto in BIOS setup."] : []), "Run the memory test.", "Still fails? Test one stick at a time.", "The stick that fails alone is the bad one."],
+      test: ["A clean memory test, then a week without crashes."], undo: [profile ? `Turn ${kit.word} back on after a clean week.` : hand ? "After a clean week, set a lower speed than before." : "Put the good sticks back."],
       basis: [read(bad.failed ? "Windows' memory test logged errors." : `Windows logged ${seen}.`), maker("ASUS: only an error free run is acceptable.", from.rogMemtest.url)],
       opens: TEST_CARD,
     };
@@ -251,7 +253,7 @@ const unread: Rule = {
     const kit = kitOf(l);
     if (!kit?.on || kit.read || !kit.alike || !desktop(l) || !chipsetOf(l)?.can?.memory) return null;
     if (l.input.ramTimings) return {
-      id: "mem.timings", part: "ram", state: "blocked", order: ORDER.fine, title: "Tighter timings", by: `Set by hand to ${l.input.ramTimings}`, costs: "No tested start to step from",
+      id: "mem.timings", part: "ram", state: "waiting", order: ORDER.fine, title: "Tighter timings", need: `Not the profile's ${inWords(kit.best!)}, so no tested start`,
       basis: [read(`The profile lists ${inWords(kit.best!)}.`), maker("Intel: small steps, with a test between.", from.intelRam.url)],
     };
     return {

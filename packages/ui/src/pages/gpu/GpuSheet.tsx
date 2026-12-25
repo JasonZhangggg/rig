@@ -65,7 +65,7 @@ function Figs({ now, hotSpot, last }: { now: GpuNow; hotSpot?: number; last: boo
       now.temp !== undefined && { name: now.spot ? "Hot spot" : "Temperature", value: formatTemp(now.temp, unit, { mark: "none" }), unit: unit === "f" ? "°F" : "°C", look: now.hold?.place === "cooling", ...(!now.spot && hotSpot !== undefined ? { of: `${formatTemp(hotSpot, unit)} hot spot` } : {}) },
       now.mhz !== undefined && { name: "GPU clock", value: mhzDigits(now.mhz), unit: "MHz", ...(boost ? { of: `${mhzDigits(boost)} MHz rated boost` } : {}) },
       now.load !== undefined && { name: "Load", value: Math.round(now.load), unit: "%" },
-      now.watts !== undefined && { name: "Power", value: oneMore(now.watts), unit: "W", ...(now.limit !== undefined ? { of: `of ${Math.round(now.limit)} W limit` } : {}) },
+      now.watts !== undefined && { name: "Power", value: oneMore(now.watts), unit: "W", ...(now.limit !== undefined ? { of: `of ${Math.round(now.limit)} W limit` } : now.rated !== undefined ? { of: `${Math.round(now.rated)} W rated` } : {}) },
       now.used !== undefined && { name: "Memory used", value: oneMore(now.used / 1024), unit: "GB", ...(size && size >= 1000 ? { of: `of ${Math.round(size / 1024)} GB` } : shared ? { of: `of ${oneMore(shared / 1024)} GB from the PC` } : {}) },
       now.fans.length > 0 && { name: now.fans.length > 1 ? "Fans" : "Fan", ...(fast ? { value: count(fast), unit: "rpm" } : { value: "Stopped" }), ...(now.duty !== undefined && fast ? { of: `${Math.round(now.duty)}% of full speed` } : {}) },
     ]} />
@@ -104,10 +104,11 @@ function Clocks({ now, memory }: { now: GpuNow; memory?: number }) {
     ["Default", cols.map(([, was]) => cell(was))], ["Set to", by(false)], ["Looked up", by(true)],
     ["Now", cols.map(([id]) => { const v = reads[id]; return v === undefined ? null : { text: mhzDigits(v) }; })],
   ];
+  if (!cols.length) return null;
   return (
-    <SheetCard title="Clocks" note="MHz" always={cols.length > 0} of={cols.flatMap(([id, was]) => [`gpu.clock.${id}`, ...(was ? [`gpu.clock.${was}`] : [])])} drawn={cols.flatMap(([id, was]) => [`gpu.clock.${id}`, ...(was ? [`gpu.clock.${was}`] : [])])}>
-      {cols.length > 0 && <MiniTable label="Clocks, MHz" cols={[{ name: "", width: "27%" }, ...cols.map(([, , name]) => ({ name }))]}
-        rows={lines.filter(([, cells]) => cells.some(Boolean)).map(([name, cells]) => ({ key: name, cells: [name, ...cells] }))} />}
+    <SheetCard title="Clocks" note="MHz" always of={cols.flatMap(([id, was]) => [`gpu.clock.${id}`, ...(was ? [`gpu.clock.${was}`] : [])])} drawn={cols.flatMap(([id, was]) => [`gpu.clock.${id}`, ...(was ? [`gpu.clock.${was}`] : [])])}>
+      <MiniTable label="Clocks, MHz" cols={[{ name: "", width: "27%" }, ...cols.map(([, , name]) => ({ name }))]}
+        rows={lines.filter(([, cells]) => cells.some(Boolean)).map(([name, cells]) => ({ key: name, cells: [name, ...cells] }))} />
     </SheetCard>
   );
 }

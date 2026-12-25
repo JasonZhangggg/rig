@@ -41,6 +41,7 @@ describe("four sticks sold as 2400, run at 2933", () => {
 
   it("doesn't take an older helper's rated speed, which was the board's overclocked one", () => {
     const old = sticks.map((u): UnitFacts => ({ ...u, facts: { ...u.facts, "ram.rated": 2933 } }));
+    expect(["HX433C16FB3/8", "HX434C16FB3/8", "HX436C17PB3/16"].map(ratedSpeed)).toEqual([3333, 3466, 3600]);
     for (const u of old) expect(factRow(u, "ram.ratedSpeed")).toMatchObject({ value: 2400, said: "by its part number" });
   });
 });

@@ -140,7 +140,7 @@ ol.tu-lines { padding-left: 20px; list-style: decimal; } ol.tu-lines li::marker 
 .tu-ask { display: grid; gap: 10px; padding: 8px 0; }
 .tu-ask label { font: 600 14px/20px var(--font); }
 .tu-ask > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.tu-ask .btn { font-variant-numeric: tabular-nums; } .tu-ask .input { width: 84px; }
+.tu-ask .btn { font-variant-numeric: tabular-nums; } .tu-ask .input { width: 84px; } .tu-ask .input[placeholder^="CL"] { width: 168px; } .tu-ask p { margin: 0; color: var(--text-2); font: 400 13px/18px var(--font); }
 
 /* ---------- Nothing to do ---------- */
 .tu-quiet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; align-items: start; }

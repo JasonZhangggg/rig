@@ -2,13 +2,15 @@
 import { describe, expect, it } from "vitest";
 import {
   adviceFor, cleanRuns, fanUse, fitAt, inBios, isChange, readBack, startOf, startRun, stillOn, supplyNeed, factsOf, tuningOf, undone, wentWrong,
-  type AdviceChange, type AdviceInput, type CurveTool, type PowerTool, type Reading, type UnitFacts,
+  type AdviceChange, type AdviceInput, type CurveTool, type PCEvent, type PowerTool, type Reading, type UnitFacts,
 } from "../src";
 import { NOW, week } from "./fixtures/adviceLog";
 import { board, cpu, input, kit, owner, withFacts, without, x3dExpoOff, type Row } from "./fixtures/advicePcs";
 import { duty, ownerPlay, ownerUnits, ownerWeek } from "./fixtures/ownerWeek";
 import { rx6700xt } from "./fixtures/units/gpu";
+import { units as z370 } from "./fixtures/z370";
 
+const blueScreen = (ago: number): PCEvent => ({ t: NOW - ago, log: "System", source: "BugCheck", id: 1001, level: "error", kind: "crash", message: "The computer has rebooted from a bugcheck. The bugcheck was: 0x0000001a (0x0, 0x0)." });
 const by = (i: AdviceInput, id: string) => adviceFor(i).find((a) => a.id === id);
 const change = (i: AdviceInput, id: string) => { const a = by(i, id); if (!a || !isChange(a)) throw new Error(`no ${id}: ${a?.state}`); return a; };
 const facts = (units: UnitFacts[], id: string, f: UnitFacts["facts"]) => units.map((u) => (u.id === id ? withFacts(u, f) : u));
@@ -33,6 +35,12 @@ describe("memory", () => {
       expect(by(at(1.35, alike), "mem.volts")).toBeUndefined();
       expect(change(at(1.6, alike), "mem.volts").set).toMatchObject([{ what: "Memory speed and voltage", to: "Auto, both together" }]);
     }
+  });
+  it("sends sticks overclocked by hand back to Auto after memory crashes, before it blames a stick", () => {
+    const i = { ...input(z370.map((u) => (u.kind === "all" ? withFacts(u, { "ram.alike": true }) : u))), events: [1, 2, 3].map((d) => blueScreen(d * 864e5)) };
+    const a = change(i, "mem.unstable");
+    expect(a.set).toMatchObject([{ what: "Memory speed, timings and voltage", now: "2933 MT/s, rated 2400", to: "Auto, all three" }]);
+    expect(a.steps[0]).toBe("Set all three back to Auto in BIOS setup.");
   });
   it("offers no profile on a board that can't run one when nothing says what the processor takes", () => {
     const h610 = [cpu("Intel Core i5-12999Z"), board("ASRock", "H610M", "Intel H610"), ...kit({ row: ["XMP 1", "DDR5-6000", "30-38-38-96", 134, 885, 1.35], on: false })].map((u) => (u.part === "cpu" ? { ...u, facts: Object.fromEntries(Object.entries(u.facts).filter(([k]) => k !== "cpu.memory")) } : u));

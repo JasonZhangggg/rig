@@ -1,14 +1,19 @@
 // The processor's page: its clock now over the boost it allows by cores in use, then each core, its limits, and the rest of
 // what's known of it. Facts come from its sheet (packages/core/src/sheet/fields/cpu.json), what runs now from its sensors.
 import { useMemo, type ReactNode } from "react";
-import { coresBusy, coresNow, formatTemp, isTable, kbWords, turboSteps, type CoreNow, type CpuNow, type FactTable } from "@rig/core";
+import { coresBusy, coresNow, inUse, slowsAt, formatTemp, isTable, kbWords, turboSteps, type CoreNow, type CpuNow, type FactTable } from "@rig/core";
 import { useApp, useTempText, useTempUnit } from "../../state";
 import { cpuHotFrom, lastOnly } from "../../heatWords";
 import { Doors, Figures, HasList, LiveRows, MiniTable, PartSheet, SheetCard, Stack, Stacks, useFact, useFigure, useRowsOf, useSheet, type MiniCell, type SheetProps, type TableRow } from "../../components/sheet";
 import { useCpuNow } from "./useCpuNow";
 
 const number = (v: unknown) => (typeof v === "number" ? v : undefined);
-const ghz = (mhz: number) => (mhz / 1000).toFixed(2);
+const ghz = (mhz: number) => (mhz / 1000).toFixed(2), short = (mhz: number) => Number((mhz / 1000).toFixed(2));
+/** The steps it allows by how many cores are busy, as this PC has them set. Empty on the processors without. */
+function useSteps() {
+  const text = useFigure("cpu.turboRatios").text, bus = useFact("cpu.busMhz").num ?? 100;
+  return { text, steps: useMemo(() => turboSteps(text, bus), [text, bus]) };
+}
 /** Said in place of its table on the processors that have none. */
 const SAID = ["cpu.turboRatios"];
 
@@ -38,11 +43,11 @@ export function CpuSheet(props: SheetProps) {
 const LIVE = ["cpu.temp.ccd", "cpu.volt.core", "cpu.power.cores", "cpu.power.soc", "cpu.clock.bus", "cpu.clock.memory", "cpu.clock.uncore", "cpu.clock.fabric"];
 
 function Now({ now, last, hot }: { now: CpuNow; last: boolean; hot: number }) {
-  const unit = useTempUnit(), boost = useFigure("cpu.boostMhz").num, tj = useFigure("cpu.tjmax").num, pl1 = useFigure("cpu.pl1").num, ppt = useFigure("cpu.ppt").num, tdp = useFigure("cpu.tdp").num;
+  const unit = useTempUnit(), top = useSteps().steps[0]?.mhz, boost = useFigure("cpu.boostMhz").num, tj = slowsAt(useSheet().unit), pl1 = useFigure("cpu.pl1").num, ppt = useFigure("cpu.ppt").num, tdp = useFigure("cpu.tdp").num;
   const watts = pl1 !== undefined ? `of ${pl1} W long limit` : ppt !== undefined ? `of ${ppt} W limit` : tdp !== undefined ? `${tdp} W base` : undefined;
   return (
     <Figures label={last ? "At the last reading" : "Now"} figures={[
-      now.mhz !== undefined && { name: now.average ? "Clock now" : "Fastest core now", value: ghz(now.mhz), unit: "GHz", ...(boost ? { of: `of ${Number((boost / 1000).toFixed(2))} GHz at most` } : {}) },
+      now.mhz !== undefined && { name: now.average ? "Clock now" : "Fastest core now", value: ghz(now.mhz), unit: "GHz", ...(top ? { of: `of ${short(top)} GHz at most` } : boost ? { of: `${short(boost)} GHz rated boost` } : {}) },
       now.temp !== undefined && { name: "Temperature", value: formatTemp(now.temp, unit, { mark: "none" }), unit: unit === "f" ? "°F" : "°C", look: now.temp >= hot, ...(tj !== undefined ? { of: `of ${formatTemp(tj, unit)} limit` } : {}) },
       now.load !== undefined && { name: "Load", value: Math.round(now.load), unit: "%" },
       now.watts !== undefined && { name: "Power", value: now.watts.toFixed(1), unit: "W", ...(watts ? { of: watts } : {}) },
@@ -55,15 +60,15 @@ const Col = ({ children, now }: { children: ReactNode; now: boolean }) => (now ?
 /** The clock it allows with each number of cores busy, with the number busy now marked and what it runs at under it. */
 function Boost({ cores, now }: { cores: readonly CoreNow[]; now?: number }) {
   const { rows, coming } = useSheet();
-  const text = useFigure("cpu.turboRatios").text, bus = useFact("cpu.busMhz").num ?? 100, steps = useMemo(() => turboSteps(text, bus), [text, bus]);
+  const { text, steps } = useSteps();
   if (!steps.length) return <ByKind cores={cores} now={now} why={coming ? undefined : rows.get("cpu.turboRatios")?.say ?? text} />;
-  const busy = coresBusy(cores), on = busy === undefined ? undefined : Math.min(steps.length, busy);
+  const busy = coresBusy(cores), at = cores.filter(inUse).flatMap((c) => c.mhz ?? []), runs = at.length ? at.reduce((a, b) => a + b, 0) / at.length : now, on = busy === undefined ? undefined : Math.min(steps.length, busy);
   const row = (name: string, of: (s: (typeof steps)[number]) => string) => ({ key: name, cells: [name, ...steps.map(of)] });
   return (
     <SheetCard title="Boost by cores in use" note="GHz" of={["cpu.turboRatios"]} drawn={["cpu.turboRatios"]} always>
       <div className="cpu-boost" data-fact="cpu.turboRatios"><span className="sr-only">{text}</span>
         <MiniTable label="Boost by cores in use, GHz" cols={[{ name: "Cores in use" }, ...steps.map((s) => ({ name: <Col now={s.cores === on}>{s.cores}</Col>, now: s.cores === on }))]}
-          rows={[row("Allowed", (s) => ghz(s.mhz)), ...(now !== undefined && on !== undefined ? [row("Runs at now", (s) => (s.cores === on ? ghz(now) : ""))] : []), row("Multiplier", (s) => `${s.times}x`)]} />
+          rows={[row("Allowed", (s) => ghz(s.mhz)), ...(runs !== undefined && on !== undefined ? [row("Busy cores now", (s) => (s.cores === on ? ghz(runs) : ""))] : []), row("Multiplier", (s) => `${s.times}x`)]} />
       </div>
     </SheetCard>
   );
@@ -117,10 +122,11 @@ function Limits({ now, rows }: { now: CpuNow; rows: readonly TableRow[] }) {
   const [pl1, pl2, ppt, tdc, edc, tj] = [useFigure("cpu.pl1"), useFigure("cpu.pl2"), useFigure("cpu.ppt"), useFigure("cpu.tdc"), useFigure("cpu.edc"), useFigure("cpu.tjmax")];
   const read = (id: string, unit: string) => { const v = rows.find((r) => r.id === id)?.reading?.value; return v == null ? undefined : `${v.toFixed(1)} ${unit}`; };
   const watts = now.watts === undefined ? undefined : `${now.watts.toFixed(1)} W`;
+  const slows = slowsAt(useSheet().unit), lower = slows !== undefined && slows < (tj.num ?? 0) ? { ...tj, text: formatTemp(slows, "c"), said: `from ${inUnit(tj.text!)}` } : tj;
   const lines = ([
     ["cpu.pl1", tau ? `Long (PL1), ${tau}` : "Long (PL1)", pl1, watts], ["cpu.pl2", "Short (PL2)", pl2, watts], ["cpu.ppt", "Socket (PPT)", ppt, read("cpu.power.ppt", "W") ?? watts],
     ["cpu.tdc", "Long current (TDC)", tdc, read("cpu.amps.tdc", "A")], ["cpu.edc", "Peak current (EDC)", edc, read("cpu.amps.edc", "A")],
-    ["cpu.tjmax", "Heat", tj, now.temp === undefined ? undefined : formatTemp(now.temp, temp)],
+    ["cpu.tjmax", "Heat", lower, now.temp === undefined ? undefined : formatTemp(now.temp, temp)],
   ] as const).filter(([, , limit]) => limit.text !== undefined);
   const withTau = !!tau && pl1.text !== undefined;
   return (

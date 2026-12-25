@@ -37,7 +37,7 @@ describe("an RTX 3070's page", () => {
   });
   it("shows an overclock", () => {
     const faster = change(rtx3070, { "gpu.clock.boost": 1845, "gpu.clock.base": 1620, "gpu.memory.rate": "16 Gbps" });
-    expect(page(faster)).toMatchObject({ "clock.overclock": "GPU +120 MHz, memory +250 MHz", "clock.memory": "2000 MHz", "clock.defaultMemory": "1750 MHz", pixelRate: "177.1 GPixel/s" });
+    expect(page(faster)).toMatchObject({ "clock.overclock": "GPU +120 MHz, memory +250 MHz against its model's", "clock.memory": "2000 MHz", "clock.defaultMemory": "1750 MHz", pixelRate: "177.1 GPixel/s" });
   });
 });
 

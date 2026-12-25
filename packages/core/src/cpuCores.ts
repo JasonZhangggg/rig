@@ -47,8 +47,9 @@ export function coresNow(unit: UnitFacts | undefined, readings: readonly Reading
 
 /** From here a core counts as in use, %. */
 const IN_USE = 25;
+export const inUse = (c: CoreNow) => (c.load ?? 0) >= IN_USE;
 /** How many cores are busy now, 1 at least: something always runs. Undefined where no core says. */
-export const coresBusy = (cores: readonly CoreNow[]) => (cores.some((c) => c.load !== undefined) ? Math.max(1, cores.filter((c) => (c.load ?? 0) >= IN_USE).length) : undefined);
+export const coresBusy = (cores: readonly CoreNow[]) => (cores.some((c) => c.load !== undefined) ? Math.max(1, cores.filter(inUse).length) : undefined);
 
 export interface TurboStep { cores: number; times: number; mhz: number }
 /** "47x with 1 core, 46x with 2, 45x with 3 to 4" as the most it allows with each number of cores busy. Empty unless every number is there. */

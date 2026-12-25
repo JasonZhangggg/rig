@@ -41,7 +41,7 @@ function Line({ a, open, onOpen, runs, events, setPsu }: { a: Advice; open: bool
   const pc = useAppSelector((c) => c.pc), id = useId(), run = runs.of(keyOf(a)), change = isChange(a) ? a : undefined, tool = change?.tool, dial = useMemo(() => dialOf(tool), [tool]);
   // Where a person moved it, while it's still a place on the scale: the log can come in and change what the scale holds.
   const [moved, setV] = useState<number>(), [from, setFrom] = useState<ToolAt>(), v = moved !== undefined && dial?.stops.includes(moved) ? moved : dial?.start ?? 0;
-  if (a.state === "waiting" && a.id === "mem.timings") return <div className="tu-line is-ask"><TimingsAsk pc={pc} /></div>;
+  if (a.state === "waiting" && a.id === "mem.timings") return <div className="tu-line is-ask"><TimingsAsk pc={pc} need={a.need} /></div>;
   if (a.state === "waiting" && a.id === "psu.room") return <div className="tu-line is-ask"><PsuAsk onWatts={setPsu} /></div>;
   // Under way: it stands on the run's own values, which the setting under it moves.
   const typed = run, says = tool && dial ? dialSays(tool, v) : null;

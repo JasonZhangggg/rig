@@ -40,7 +40,7 @@ describe("The processor's page", { timeout: 20000 }, () => {
     const page = await openPart(RigApp, "cpu", new WithUnits([i79700], working(8)));
     expect(figures()).toEqual(["Clock now: 3.71GHzof 4.7 GHz at most", "Temperature: 62°Cof 100°C limit", "Load: 68%", "Power: 64.2Wof 65 W long limit"]);
     expect(cells("Boost by cores in use, GHz", /^Allowed/)).toEqual(["4.70", "4.60", "4.50", "4.50", "4.30", "4.30", "4.30", "4.30"]);
-    expect(marked()).toEqual(["8", "4.30", "3.71", "43x"]);
+    expect(marked()).toEqual(["8", "4.30", "3.73", "43x"]);
     const cards = [...page.querySelectorAll(".lv-figs, .ps-card")];
     expect(cards.slice(0, 4).map((c) => c.querySelector("h2")?.textContent ?? "figures")).toEqual(["figures", "Boost by cores in use", "Cores now", "Limits"]);
   });
@@ -53,11 +53,25 @@ describe("The processor's page", { timeout: 20000 }, () => {
     expect(marked()[0]).toBe("1");
   });
 
+  it("holds the busy cores' own clock against what they may reach, not the sleeping ones'", async () => {
+    await openPart(RigApp, "cpu", new WithUnits([i79700], [r("clock", "CPU Clock", 1300), ...loads(8, (i) => (i ? 2 : 97)), ...Array.from({ length: 8 }, (_, i) => r("clock", `Core #${i + 1} Clock`, i ? 800 : 4690))]));
+    expect(marked()).toEqual(["1", "4.70", "4.69", "47x"]);
+  });
+
+  it("takes the most it may reach from this PC's own steps, and calls the maker's figure rated", async () => {
+    const at = (turboRatios?: string): UnitFacts => ({ ...i79700, facts: Object.fromEntries(Object.entries({ ...i79700.facts, "cpu.turboRatios": turboRatios }).filter(([, v]) => v !== undefined)) as UnitFacts["facts"] });
+    await openPart(RigApp, "cpu", new WithUnits([at("50x with 1 to 8 cores")], working(8)));
+    expect(figures()[0]).toBe("Clock now: 3.71GHzof 5 GHz at most");
+    cleanup();
+    await openPart(RigApp, "cpu", new WithUnits([at()], working(8)));
+    expect(figures()[0]).toBe("Clock now: 3.71GHz4.7 GHz rated boost");
+  });
+
   it("marks none, and gives no clock, while nothing is read", async () => {
     await openPart(RigApp, "cpu", new WithUnits([i79700], []));
     const table = screen.getByRole("table", { name: "Boost by cores in use, GHz" });
     expect(table.querySelector(".now")).toBeNull();
-    expect(within(table).queryByText("Runs at now")).toBeNull();
+    expect(within(table).queryByText("Busy cores now")).toBeNull();
     expect(figures()).toEqual([]);
   });
 
@@ -78,7 +92,7 @@ describe("The processor's page", { timeout: 20000 }, () => {
 
   it("gives AMD's base, boost and clock now by kind, and says once why there's no table by cores", async () => {
     await openPart(RigApp, "cpu");
-    expect(figures()[0]).toMatch(/^Clock now: \d\.\d\dGHzof [\d.]+ GHz at most$/);
+    expect(figures()[0]).toMatch(/^Clock now: \d\.\d\dGHz[\d.]+ GHz rated boost$/);
     const [n, base, boost, now] = cells("Boost by kind of core, GHz", /^Every core/);
     expect([n, base, boost]).toEqual(["8", "4.20", "5.00"]);
     expect(figures()[0]).toContain(now);

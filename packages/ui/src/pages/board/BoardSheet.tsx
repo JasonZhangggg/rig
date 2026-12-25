@@ -6,6 +6,7 @@ import { dateText } from "../../dateText";
 import { heatWords, lastOnly } from "../../heatWords";
 import { useDetail } from "../../components/DetailSheet";
 import { Doors, Figures, LiveRows, MiniTable, PartSheet, SheetCard, Stack, Stacks, useFact, useRowsOf, type Figure, type SheetProps, type TableRow } from "../../components/sheet";
+import { Words } from "../../components/sheet/Words";
 import { useManualFacts } from "../../manuals/manualFacts";
 import { openManual } from "../../manuals/viewerState";
 import { useApp, useTempUnit } from "../../state";
@@ -124,7 +125,7 @@ function Fits({ now }: { now: BoardNow }) {
       <dl className="ps-rows bl-fits">
         {adds.map((a) => (
           <div key={a.kind} className="ps-row"><dt>{a.label}</dt><dd>{a.short}</dd>
-            {!a.ask && <dd>{a.kind === "usb" ? a.lines.join(", ") : [a.title, ...a.lines].join(". ")}{a.page && manual && <button type="button" className="f-link" onClick={() => openManual(manual.manualId, a.page!)}>Manual, page {a.page}</button>}</dd>}
+            {!a.ask && <dd><Words text={a.kind === "usb" ? a.lines.join(", ") : [a.title, ...a.lines].join(". ")} />{a.page && manual && <button type="button" className="f-link" onClick={() => openManual(manual.manualId, a.page!)}>Manual, page {a.page}</button>}</dd>}
           </div>
         ))}
       </dl>

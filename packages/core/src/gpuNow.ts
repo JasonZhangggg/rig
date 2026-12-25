@@ -18,6 +18,8 @@ export interface GpuNow {
   watts?: number;
   /** What the card may use, as it's set. */
   limit?: number;
+  /** What its maker gives it to use, where the driver doesn't say how it's set. Nothing is held back by it. */
+  rated?: number;
   /** Each fan's speed, rpm. */
   fans: number[];
   /** How hard the fans are driven, %. */
@@ -66,10 +68,10 @@ export function gpuNow(unit: UnitFacts | undefined, rows: readonly SensorRow[], 
 
   const core = one("gpu.temp.core"), spot = one("gpu.temp.hotspot"), temp = core ?? spot;
   const load = one("gpu.load.core") ?? all("gpu.load.engines").find((r) => /^D3D 3D$/i.test(r.reading!.name))?.reading?.value ?? undefined;
-  const watts = one("gpu.power.board") ?? one("gpu.power.whole"), limit = limitAt("gpu.limit.power") ?? limitAt("gpu.limit.powerDefault");
+  const watts = one("gpu.power.board") ?? one("gpu.power.whole"), limit = limitAt("gpu.limit.power"), rated = limit === undefined ? limitAt("gpu.limit.powerDefault") : undefined;
   const used = one("gpu.memory.used"), link = /x\d+ \d\.\d/.exec(rows.find((r) => r.id === "gpu.link")?.reading?.text ?? "")?.[0];
   const now: GpuNow = {
-    temp, ...(core === undefined && spot !== undefined ? { spot: true } : {}), load, mhz: one("gpu.clock.core"), watts, limit,
+    temp, ...(core === undefined && spot !== undefined ? { spot: true } : {}), load, mhz: one("gpu.clock.core"), watts, limit, ...(rated === undefined ? {} : { rated }),
     fans: all("gpu.fan.rpm").map((r) => Math.round(r.reading!.value!)), duty: one("gpu.fan.duty"),
     used: used === undefined ? undefined : used * 1024, busy: one("gpu.load.controller"),
     slot: one("gpu.power.slot"), plugs: all("gpu.power.plug").map((r) => ({ name: r.reading!.name, watts: r.reading!.value! })), link,

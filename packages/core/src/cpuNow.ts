@@ -1,7 +1,7 @@
 // A processor right now, as its page draws it: the readings its drawing carries, and what keeps it from going faster.
 // Intel's says what that is. For AMD's it's worked out, and only where the watts or the heat stand at their own limit.
 import type { FigureId } from "./sheet/factIds";
-import { limitOf } from "./sheet/sheet";
+import { factOf, limitOf } from "./sheet/sheet";
 import type { SensorRow } from "./sheet/readings";
 import type { UnitFacts } from "./sheet/model";
 
@@ -31,6 +31,12 @@ const ALONE = 80, IDLE = 35;
 
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 
+/** Where heat slows it down as it's set, °C: its limit, or lower where the PC's maker set it so ("10° lower: it slows down at 100°C"). */
+export function slowsAt(unit: UnitFacts | undefined): number | undefined {
+  const set = /slows down at (\d+)/.exec(String(factOf(unit, "cpu.tjOffset") ?? ""))?.[1];
+  return set ? Number(set) : limitOf(unit, "cpu.tjmax");
+}
+
 /** `limit`: where heat slows it down, °C. `asBuilt`: it's made to run at that limit under load, so being there is nothing to look at. */
 export function cpuNow(unit: UnitFacts | undefined, rows: readonly SensorRow[], o: { limit?: number; asBuilt?: boolean } = {}): CpuNow {
   const all = (id: string) => rows.flatMap((r) => ((r.id === id || r.id.startsWith(`${id}:`)) && r.reading?.value != null ? [r.reading.value] : []));
@@ -40,7 +46,7 @@ export function cpuNow(unit: UnitFacts | undefined, rows: readonly SensorRow[], 
   const now: CpuNow = { temp, load, watts, ...(clock !== undefined ? { mhz: clock, average: one("cpu.clock.now") !== undefined } : {}) };
   if (load === undefined) return now;
 
-  const reason = rows.find((r) => r.id === "cpu.limits")?.reading?.text, heat = limitAt("cpu.tjmax") ?? o.limit;
+  const reason = rows.find((r) => r.id === "cpu.limits")?.reading?.text, heat = slowsAt(unit) ?? o.limit;
   const ppt = limitAt("cpu.ppt"), socket = one("cpu.power.ppt") ?? watts;
   const hot = reason === undefined ? temp !== undefined && heat !== undefined && temp >= heat - NEAR_HEAT : /temperature/i.test(reason);
   const told = /PROCHOT|told to slow/i.test(reason ?? "");
