@@ -1,11 +1,11 @@
-// A screen's page: the five things someone checks after plugging it in, then the screen itself with tests to run on it, the
-// cable with room to try another picture, and every other fact in short rows.
+// A screen's page: what it runs at now beside the best it can do, what fits down its cable, every other fact in short rows,
+// and at the end tests to run on the screen itself.
 import { cableTry, runsSlow, type SheetRow } from "@rig/core";
 import { useMemo } from "react";
-import { Doors, PartSheet, SheetCard, Stack, useSheet, type RowWords, type SheetProps } from "../../components/sheet";
+import { Amount, Doors, Figures, PartSheet, SheetCard, Stack, useSheet, type RowWords, type SheetProps } from "../../components/sheet";
 import type { DeviceHead, Says } from "../devices/DevicePage";
-import { CablePipe } from "./CablePipe";
-import { ScreenFace } from "./ScreenFace";
+import { CableTable } from "./CableTable";
+import { ScreenTests } from "./ScreenTests";
 
 const num = (t?: string) => (t ? parseFloat(t.replace(/,/g, "")) : NaN);
 
@@ -15,8 +15,6 @@ export function screenHead(says: Says): DeviceHead {
   return {
     verdict: runsSlow(hz, most) ? `${hz} Hz, it can do ${most}` : small ? `${res}, it's made for ${made}` : hz && most ? "At its best refresh rate" : null,
     look: runsSlow(hz, most) || small,
-    // The page's own five facts say them.
-    figures: [],
   };
 }
 
@@ -31,18 +29,19 @@ type Rows = ReturnType<typeof useSheet>["rows"];
 const vrrNow = (rows: Rows) => { const now = rows.get("display.vrr")?.text; return now === "Off" && rows.get("display.adaptive")?.why === "unsupported" ? undefined : now; };
 
 /** Is it set up right: each thing now, beside the best it can do. */
-function AtAGlance() {
+function Now() {
   const { rows } = useSheet(), at = (id: string) => rows.get(`display.${id}`);
-  const res = at("resolution")?.text, made = at("native")?.text, hz = num(at("refresh")?.text), most = num(at("refreshMax")?.text), hdr = at("hdr")?.text, vrr = vrrNow(rows), range = at("adaptive")?.text;
-  const small = num(res) < num(made), late = runsSlow(hz, most), follows = range?.replace(/^Yes, /, "").replace(/ Hz$/, "");
-  const facts: { name: string; value?: string; of?: string; look?: boolean; ids: string }[] = [
-    { name: "Resolution", value: res, ...(small ? { of: `of ${made}` } : {}), look: small, ids: "display.resolution" },
-    { name: "Refresh", value: at("refresh")?.text, ...(most ? { of: `of ${at("refreshMax")!.text!.replace(/ Hz$/, "")}` } : {}), look: late, ids: "display.refresh display.refreshMax" },
-    { name: "Color", value: at("bits")?.text, of: at("format")?.text, ids: "display.bits display.format" },
-    { name: "HDR", value: hdr === "On" || hdr === "Off" ? hdr : hdr ? "None" : undefined, of: hdr === "On" || hdr === "Off" ? at("hdrKinds")?.text?.split(",")[0] : undefined, ids: "display.hdr" },
-    { name: "Variable refresh", value: vrr?.split(",")[0] ?? (range ? "Yes" : at("adaptive")?.why === "unsupported" ? "Not offered" : undefined), of: follows, ids: vrr ? "display.vrr" : "" },
-  ];
-  return <dl className="glance">{facts.filter((f) => f.value).map((f) => <div key={f.name} data-fact={f.ids || undefined} className={f.look ? "is-look" : undefined}><dt>{f.name}</dt><dd><b>{f.value}</b>{f.of && <> <small>{f.of}</small></>}</dd></div>)}</dl>;
+  const res = at("resolution")?.text, made = at("native")?.text, rate = at("refresh")?.text, hz = num(rate), most = num(at("refreshMax")?.text), hdr = at("hdr")?.text, hasHdr = hdr === "On" || hdr === "Off", vrr = vrrNow(rows), range = at("adaptive")?.text;
+  const small = num(res) < num(made);
+  return (
+    <Figures label="Screen now" figures={[
+      !!rate && { name: "Refresh rate", value: <Amount text={rate} />, of: most ? `of ${at("refreshMax")!.text} at most` : undefined, look: runsSlow(hz, most), fact: "display.refresh display.refreshMax" },
+      !!res && { name: "Resolution", value: res, of: small && `of ${made}`, look: small, fact: "display.resolution" },
+      !!hdr && { name: "HDR", value: hasHdr ? hdr : "None", of: hasHdr && at("hdrKinds")?.text?.split(",")[0], fact: "display.hdr" },
+      !!at("bits")?.text && { name: "Color", value: at("bits")!.text, of: at("format")?.text, fact: "display.bits display.format" },
+      !!(vrr ?? range ?? at("adaptive")?.why === "unsupported") && { name: "Variable refresh", value: vrr?.split(",")[0] ?? (range ? "Yes" : "None"), of: range?.replace(/^Yes, /, ""), ...(vrr ? { fact: "display.vrr" } : {}) },
+    ]} />
+  );
 }
 
 const SHOWN = ["resolution", "refresh", "refreshMax", "bits", "format", "hdr"].map((f) => `display.${f}`);
@@ -55,9 +54,8 @@ function Body() {
   const drawn = [...SHOWN, ...(/^\w+$/.test(vrrNow(rows) ?? "") ? ["display.vrr"] : []), ...(piped ? ["display.carries", "display.needs"] : [])];
   return (
     <div className="scr">
-      <AtAGlance />
-      <ScreenFace unit={unit} laptop={laptop} />
-      <CablePipe unit={unit} laptop={laptop} />
+      <Now />
+      <CableTable unit={unit} laptop={laptop} />
       <div className="drv-facts">
         <Stack>
           <SheetCard title="Panel" of={["panel"]} />
@@ -68,12 +66,13 @@ function Body() {
           <SheetCard title="HDR and brightness" of={["hdr"]} />
         </Stack>
         <Stack>
-          <SheetCard title={laptop ? "Link" : "Cable"} of={["cable"]} drawn={drawn} />
+          <SheetCard title={laptop ? "Link" : "Plug and link"} of={["cable"]} drawn={drawn} />
           <SheetCard title="Refresh rate" of={["motion"]} />
           <SheetCard title="In Windows" of={["windows"]} />
         </Stack>
       </div>
       <Doors says={{ ...(modes ? { modes } : {}), ...(own ? { own } : {}), ...(raw ? { raw } : {}) }} />
+      <ScreenTests unit={unit} />
     </div>
   );
 }

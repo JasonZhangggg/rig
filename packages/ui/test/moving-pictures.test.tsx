@@ -1,15 +1,10 @@
-// What moves by itself on Storage and a screen's page: the marks on a drive's lanes, the arrows, the bars and the cable.
-// Each runs only while it's on screen in a window that shows, stands still with reduced motion, and is gone with its page.
+// What moves by itself: the marks on a link's lanes, and the arrows of a screen's motion test. Each runs only while it's on
+// screen in a window that shows, stands still with reduced motion, and is gone with its page.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { gamingScreen } from "../../core/test/fixtures/units/display";
 
-vi.mock("../src/state", async (real) => ({ ...(await real<object>()), useAppSelector: (pick: (c: unknown) => unknown) => pick({ pc: { readings: [] } }) }));
-vi.mock("../src/components/sheet", async (real) => ({ ...(await real<object>()), useFact: () => ({}) }));
 const { LanePipe } = await import("../src/components/LanePipe");
-const { CablePipe } = await import("../src/pages/screen/CablePipe");
 const { MotionFace } = await import("../src/pages/screen/MotionFace");
-const { RateFace } = await import("../src/pages/screen/RateFace");
 
 interface Fake { frames: Keyframe[]; options: KeyframeAnimationOptions; state: "running" | "paused" | "gone"; rate: number }
 let made: Fake[] = [], see: (on: boolean) => void = () => {}, hidden = false;
@@ -33,13 +28,10 @@ beforeEach(() => {
 afterEach(() => { cleanup(); delete document.documentElement.dataset.motion; vi.unstubAllGlobals(); vi.restoreAllMocks(); delete (Element.prototype as { animate?: unknown }).animate; });
 const hide = (on: boolean) => act(() => { hidden = on; document.dispatchEvent(new Event("visibilitychange")); });
 
-const band = { low: 60, high: 165, below: true };
 const RATES = [165, 120, 60];
 const drawings: [string, () => JSX.Element, number][] = [
-  ["a drive's lanes", () => <LanePipe lanes={4} share={0.2} />, 1],
+  ["a link's lanes", () => <LanePipe lanes={4} share={0.2} />, 1],
   ["the arrows", () => <MotionFace rates={RATES} now={165} />, 3],
-  ["the bars", () => <RateFace band={band} hz={165} />, 2],
-  ["the cable", () => <CablePipe unit={gamingScreen} laptop={false} />, 1],
 ];
 
 describe.each(drawings)("%s", (_name, draw, count) => {
@@ -95,21 +87,5 @@ describe("the arrows", () => {
     expect(running()).toBe(0);
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
     expect(running()).toBe(3);
-  });
-});
-
-describe("the cable", () => {
-  it("runs at the picture's own rate, and says when a bigger one is too much for it", () => {
-    render(<CablePipe unit={gamingScreen} laptop={false} />);
-    see(true);
-    const cable = screen.getByRole("region", { name: "The cable" }), was = made[0].rate;
-    expect(cable.textContent).toContain("21 of 25.9 Gb/s, 4.9 to spare");
-    fireEvent.click(screen.getByRole("button", { name: "60 Hz" }));
-    expect(made[0].rate).toBeLessThan(was / 2);
-    fireEvent.click(screen.getByRole("button", { name: "165 Hz" }));
-    fireEvent.click(screen.getByRole("button", { name: "4K" }));
-    expect(cable.textContent).toContain("Too much: needs DSC");
-    fireEvent.click(screen.getByRole("button", { name: "1440p" }));
-    expect(cable.textContent).toContain("4.9 to spare");
   });
 });

@@ -65,9 +65,9 @@ export const sheetPages: Record<string, SheetPageDef> = {
   // Opened from the Devices tab (devices/DevicePage.tsx), not from the parts list.
   screen: { sheet: "display", Page: ScreenSheet, turns: true },
 
-  network: { sheet: "network", Page: NetworkSheet, turns: true, live: true },
+  network: { sheet: "network", Page: NetworkSheet, turns: true },
 
-  sound: { sheet: "audio", Page: SoundSheet, turns: true, live: true },
+  sound: { sheet: "audio", Page: SoundSheet, turns: true },
 
   // Not a part of the PC: Windows settings shows it (windows/WindowsSheet.tsx).
   windows: { sheet: "windows", Page: WindowsSheet },

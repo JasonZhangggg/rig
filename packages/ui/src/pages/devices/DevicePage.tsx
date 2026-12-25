@@ -1,8 +1,8 @@
-// A screen's, network adapter's or sound device's own page, built as a part's page is: what it is, its one verdict, its
-// readings as figures, then every fact Rig has of it. Its settings stay on the Devices tab's side sheet.
+// A screen's, network adapter's or sound device's own page, built as a part's page is: what it is and its one verdict, then its
+// readings as figures and every fact Rig has of it. Its settings stay on the Devices tab's side sheet.
 import { useEffect, useMemo, useRef } from "react";
 import { screenNow, type Part, type UnitFacts } from "@rig/core";
-import { Figures, ToolRow, UnitSwitch, unitSheet, type Figure } from "../../components/sheet";
+import { ToolRow, UnitSwitch, unitSheet } from "../../components/sheet";
 import { openDetail } from "../../components/DetailSheet";
 import { goBack, replaceHash } from "../../nav";
 import { useApp } from "../../state";
@@ -22,8 +22,6 @@ export interface DeviceHead {
   look?: boolean;
   /** What to try, in a few words after the verdict. */
   next?: string;
-  /** Its readings, over its facts. */
-  figures: Figure[];
 }
 /** A device's facts by id: their words, or undefined. */
 export type Says = (id: string) => string | undefined;
@@ -76,7 +74,6 @@ export function DevicePage({ kind, slug }: { kind: DeviceKind; slug: string }) {
       </div>
       <ToolRow>
         <div className="part-body">
-          {!def.live && <Figures label="Now" figures={head.figures} />}
           {none && !pc.units ? <p className="ps-card ps-strip-note">Update Rig on {pc.name} to see everything about this device.</p>
             : <def.Page key={shown.id} id={kind} part={part} sheet={def.sheet} unit={shown} units={[shown]} />}
         </div>

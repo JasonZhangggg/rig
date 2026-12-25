@@ -1,41 +1,60 @@
-// A sound device's page: the way sound takes through it, what it is at each step, and the facts of the picked one.
-import { useMemo, type ReactNode } from "react";
-import type { UnitFacts } from "@rig/core";
-import { Cols, Doors, PartSheet, Places, SheetCard, usePlace, type SheetProps } from "../../components/sheet";
+// A sound device's page: what it plays at now, then every sound device of the PC in one table, and the rest of its facts.
+import { factOf, isTable, type UnitFacts } from "@rig/core";
+import { Amount, Doors, Figures, MiniTable, PartSheet, RowPick, SheetCard, Stack, useSheet, type SheetProps } from "../../components/sheet";
+import { replaceHash } from "../../nav";
+import { useApp } from "../../state";
 import type { DeviceHead, Says } from "../devices/DevicePage";
-import { SoundPath, type StepId } from "./SoundPath";
+import { useDeviceUnits } from "../devices/deviceKinds";
 
-export function soundHead(says: Says, unit: UnitFacts): DeviceHead {
-  const rate = says("audio.rate"), bits = says("audio.bits"), channels = says("audio.channels"), used = says("audio.used");
+export function soundHead(says: Says): DeviceHead {
+  const rate = says("audio.rate"), used = says("audio.used");
   // Bluetooth's hands-free link: the sound of a phone call, for as long as an app listens to the headset's microphone.
   const call = !!rate && parseFloat(rate) <= 16;
-  return {
-    verdict: call ? "Phone call quality while its microphone is on" : used === "Everything" ? "Used for everything" : used ?? null,
-    figures: rate ? [{ name: unit.kind === "input" ? "Records at" : "Plays at", value: rate }, ...(bits ? [{ name: "Depth", value: bits }] : []), ...(channels ? [{ name: "Channels", value: channels }] : [])] : [],
-  };
+  return { verdict: call ? "Phone call quality while its microphone is on" : used === "Everything" ? "Used for everything" : used ?? null };
 }
 
-const TITLES: Record<StepId, string> = { apps: "Your apps", mix: "Windows", effects: "Effects and driver", chip: "Chip", jack: "Jack" };
+function Now({ input }: { input: boolean }) {
+  const { rows } = useSheet(), text = (id: string) => rows.get(id)?.text, rate = text("audio.rate"), formats = rows.get("audio.formats")?.value;
+  const most = isTable(formats) ? Math.max(...formats.rows.map((r) => parseFloat(String(r[0])) || 0)) : 0;
+  return (
+    <Figures label="Sound now" figures={[
+      !!rate && { name: input ? "Records at" : "Plays at", value: <Amount text={rate} />, of: most > 0 && `of ${most} kHz at most`, fact: "audio.rate" },
+      !!text("audio.bits") && { name: "Depth", value: text("audio.bits"), fact: "audio.bits" },
+      !!text("audio.channels") && { name: input ? "Channels" : "Speakers", value: text("audio.channels"), fact: "audio.channels" },
+      !!text("audio.used") && { name: "Windows uses it for", value: text("audio.used"), fact: "audio.used" },
+    ]} />
+  );
+}
+
+/** Every device sound goes to or comes from. Pressing one turns the page to it. */
+function Devices({ at }: { at: string }) {
+  const { set } = useApp(), all = useDeviceUnits("sound"), text = (u: UnitFacts, id: "rate" | "bits" | "channels" | "used") => { const v = factOf(u, `audio.${id}`); return typeof v === "string" ? v : undefined; };
+  if (all.length < 2) return null;
+  return (
+    <SheetCard title="Sound devices" of={[]} always>
+      <MiniTable label="Sound devices" stack cols={[{ name: "Device", width: "36%" }, { name: "Way", left: true, width: "10%" }, { name: "Format", left: true }, { name: "Speakers", left: true }, { name: "Used for", left: true }, { name: "Plugged in", left: true }]}
+        rows={all.map(({ unit: u, to }) => { const plugged = factOf(u, "audio.plugged"); return { key: u.id, on: u.id === at, cells: [
+          { text: <RowPick on={u.id === at} onClick={() => { replaceHash(to); set({ sub: to.replace("devices/", "") }); }}>{u.name}</RowPick> },
+          u.kind === "input" ? "In" : "Out", [text(u, "rate"), text(u, "bits")].filter(Boolean).join(", ") || null, text(u, "channels") ?? null, text(u, "used") ?? null, typeof plugged === "boolean" ? (plugged ? "Yes" : "No") : null,
+        ] }; })} />
+    </SheetCard>
+  );
+}
+
+const SAID = ["audio.rate", "audio.bits", "audio.channels", "audio.used"];
 
 export function SoundSheet(props: SheetProps) {
-  const { unit } = props, input = unit.kind === "input", 
-    // Kept while the first read runs, so the way doesn't grow a step.
-    jack = typeof unit.facts["audio.jack"] === "string" || !Object.keys(unit.facts).length;
-  const steps = useMemo(() => { const out: StepId[] = ["apps", "mix", "effects", "chip", ...(jack ? ["jack" as const] : [])]; return input ? out.reverse() : out; }, [input, jack]);
-  // It opens on the chip: what plays, and at what.
-  const place = usePlace("sound", useMemo(() => ["chip", ...steps.filter((s) => s !== "chip")], [steps]));
-  const bodies: Record<StepId, ReactNode> = {
-    apps: <Cols><SheetCard title="Used by" of={["audio.used", "audio.exclusive", "audio.name", "audio.kind"]} /></Cols>,
-    mix: <Cols><SheetCard title="Windows" of={["audio.mix", "audio.channels", "audio.latency"]} words={input ? { "audio.channels": { name: "Channels" } } : undefined} /></Cols>,
-    effects: <Cols><SheetCard title="Effects" of={["audio.effects"]} /><SheetCard title="Driver" of={["driver"]} /></Cols>,
-    chip: <Cols><SheetCard title="Sound now" of={["audio.rate", "audio.bits"]} /><SheetCard title="Device" of={["audio.codec", "audio.adapter", "audio.maker", "audio.ids", "audio.controller"]} /></Cols>,
-    jack: <Cols><SheetCard title="Jack" of={["jack"]} /></Cols>,
-  };
+  const { unit } = props, input = unit.kind === "input";
   return (
     <PartSheet {...props} readings={[]}>
       <div className="lp">
-        <SoundPath unit={unit} place={place} steps={steps} />
-        <Places label="On the way" place={place} places={steps.map((id) => ({ id, title: TITLES[id], body: bodies[id] }))} />
+        <Now input={input} />
+        <Devices at={unit.id} />
+        <div className="drv-facts">
+          <Stack><SheetCard title="In Windows" of={["format"]} drawn={SAID} /><SheetCard title="Jack" of={["jack"]} /></Stack>
+          <Stack><SheetCard title="Device" of={["device"]} drawn={SAID} /></Stack>
+          <Stack><SheetCard title="Driver" of={["driver"]} /></Stack>
+        </div>
         <Doors />
       </div>
     </PartSheet>

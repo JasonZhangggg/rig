@@ -13,3 +13,6 @@ export function Figures({ label, figures, children }: { label: string; figures: 
     </section>
   );
 }
+
+/** "2.4 Gb/s" as a figure: its unit small, still read as one value. */
+export const Amount = ({ text }: { text: string }) => { const m = /^([<−\d.,]+)\s*([^\s\d.,].*)$/.exec(text); return m ? <>{m[1]}<small> {m[2]}</small></> : <>{text}</>; };

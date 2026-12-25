@@ -31,7 +31,7 @@ function overlap(shape: readonly Point[], inside: readonly Point[]): Point[] {
 }
 
 /** A screen's own red, green and blue, from its EDID. */
-export const primaries = (u: UnitFacts): Point[] | undefined => {
+const primaries = (u: UnitFacts): Point[] | undefined => {
   const t = u.facts["display.primaries"];
   if (!isTable(t)) return undefined;
   const at = ["Red", "Green", "Blue"].map((n) => t.rows.find((r) => r[0] === n)).flatMap((r) => (typeof r?.[1] === "number" && typeof r[2] === "number" ? [[r[1], r[2]] as const] : []));

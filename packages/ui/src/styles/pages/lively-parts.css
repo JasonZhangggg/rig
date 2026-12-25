@@ -1,5 +1,5 @@
 /* The small parts' pages (fans, power supply, battery, network, sound, Windows): what they share. The prefix is lp-. Each
-   has its drawing on top and its facts on the bare page under it. */
+   has its figures and its table on top, and its facts on the bare page under them. */
 .lp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
 .lp .ps-card { padding: 0; border-radius: 0; background: none; box-shadow: none; --surface-2: var(--well); --hair: var(--line); }
 .lp .ps-card > .btn { justify-self: start; margin-top: 8px; }
@@ -15,13 +15,9 @@
 .lp-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
 .lp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 20px; min-height: 24px; }
 .lp-head h2 { margin: 0; font: var(--t-section); } .lp-head b { color: var(--brand-text); font: 600 14px/20px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lp-figs { display: flex; flex-wrap: wrap; gap: 12px 36px; margin: 0; }
-.lp-figs dt { color: var(--text-3); font: 500 12px/16px var(--font); }
-.lp-figs dd { margin: 0; font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lp-figs small { margin-left: 3px; color: var(--text-3); font: 500 13px/1 var(--font); letter-spacing: 0; }
-.lp-figs .is-look :is(dd, small) { color: var(--look-text); }
 .lp-ends { display: flex; justify-content: space-between; gap: 12px; margin: 6px 0 0; color: var(--text-3); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .lp-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .part-split.is-alone { grid-template-columns: minmax(0, 1fr); }
 .part-split.is-alone > .part-stage { grid-column: 1 / -1; }
 @media (max-width: 760px) { .lp { gap: 28px; } }
+.ws-about .part-body { padding-top: 16px; }

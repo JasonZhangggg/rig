@@ -46,6 +46,8 @@
 .lv-figs dl > div:first-child b { font: 600 condensed 48px/.95 var(--font); letter-spacing: -.03em; }
 .lv-figs dd small { margin-left: 3px; color: var(--text-3); font: 500 13px/1 var(--font); letter-spacing: 0; }
 .lv-figs dd span { color: var(--text-3); font-size: 12px; line-height: 16px; }
+/* With nothing under it a figure keeps that line's room, so all of them stand on one. */
+.lv-figs dl:has(dd > span) dd:not(:has(> span)) { padding-bottom: 16px; }
 .lv-figs dd.is-look b { color: var(--look-text); }
 /* Beside a table that leads the page, figures are all of one size. */
 .drv-part .lv-figs dl > div:first-child b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
