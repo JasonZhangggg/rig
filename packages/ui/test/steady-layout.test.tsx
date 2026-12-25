@@ -29,13 +29,19 @@ async function open(hash: string, client: DemoClient = new DemoClient()) {
   return client;
 }
 const go = (hash: string) => act(async () => { location.hash = hash; await new Promise((r) => setTimeout(r, 30)); });
+/** Goes back and waits until the address has changed, however busy the machine is, then a moment for the page. */
+async function stepBack() {
+  const there = new Promise((r) => window.addEventListener("hashchange", r, { once: true }));
+  history.back();
+  await there;
+  await new Promise((r) => setTimeout(r, 30));
+}
 /** The browser's Back: it says where it's going first, and stays when it's told to. */
 async function back(to: string) {
   const e = Object.assign(new Event("navigate", { cancelable: true }), { navigationType: "traverse", destination: { url: new URL(to, location.href).href } });
   await act(async () => {
     navigation.dispatchEvent(e);
-    if (!e.defaultPrevented) history.back();
-    await new Promise((r) => setTimeout(r, 30));
+    if (!e.defaultPrevented) await stepBack();
   });
   return e.defaultPrevented;
 }
@@ -157,7 +163,7 @@ describe("Back", () => {
     await go("tune");
     fireEvent.click((await screen.findByText("Startup apps", { selector: ".lr-row b" })).closest("button")!);
     await screen.findByRole("dialog");
-    await act(async () => { history.back(); await new Promise((r) => setTimeout(r, 30)); });
+    await act(stepBack);
     expect(location.hash).toBe("#games");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
