@@ -1,10 +1,10 @@
-// The network's, sound's and Windows' own pages: the way out and its check, the way sound takes, and what guards the start.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// The network's, sound's, fans' and Windows' own pages: what each leads with, and that nothing on them moves by itself.
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
-import type { FactValue, UnitFacts } from "@rig/core";
+import type { FactValue, Reading, UnitFacts } from "@rig/core";
 import { demoUnits } from "../../core/src/demo/units";
-import { StillReading, WithUnits } from "./part-units";
+import { WithUnits } from "./part-units";
 import { moving } from "./moving";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
@@ -17,7 +17,7 @@ async function open(hash: string, client: DemoClient = new DemoClient(), pc = "d
   localStorage.setItem("rig.pc", pc);
   location.hash = hash;
   render(<RigApp client={client} />);
-  await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy(), { timeout: 15000 });
+  await waitFor(() => expect(document.querySelector(".ps-card, .drv")).toBeTruthy(), { timeout: 15000 });
 }
 const line = () => document.querySelector(".part-status")?.textContent;
 const units = (part: UnitFacts["part"], pc: Parameters<typeof demoUnits>[0] = "atlas") => demoUnits(pc).filter((u) => u.part === part);
@@ -30,138 +30,140 @@ const withFacts = (part: UnitFacts["part"], facts: Record<string, FactValue | un
 beforeEach(() => { localStorage.clear(); DemoClient.pace = 0; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-describe("Sound, while the first read runs", { timeout: 30000 }, () => {
-  it("has a name on every step of the way", async () => {
-    await open("devices/sound", new StillReading());
-    const steps = within(await screen.findByRole("group", { name: "The way sound takes" })).getAllByRole("button");
-    expect(steps.map((b) => b.querySelector("b")!.textContent)).toEqual(["Your apps", "Windows mixes", "Effects", "Sound chip", "Jack"]);
-  });
-});
+const figures = () => Object.fromEntries([...document.querySelectorAll<HTMLElement>(".lv-figs dl > div")].map((d) => [d.querySelector("dt")!.textContent!, d.querySelector("dd")!]));
+const names = () => Object.keys(figures());
 
-describe("The way out", { timeout: 30000 }, () => {
-  const way = () => within(screen.getByRole("region", { name: "The way out" }));
-  const places = () => way().getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed")).map((b) => b.textContent!);
-  const figure = (name: string) => way().getByText(name).closest("div")!.querySelector("dd")!.textContent;
+describe("A network adapter", { timeout: 30000 }, () => {
+  const check = () => fireEvent.click(screen.getByRole("button", { name: /^Check (the ping|again)$/ }));
 
-  it("knows nothing past the router until it's asked, then says what came back", async () => {
+  it("leads with its link, and has a ping only once it's asked for", async () => {
     await open("devices/network");
-    expect(places()[1]).toMatch(/^2\.5Gb\/sCable$/);
-    expect(places()[3]).toBe("?");
-    expect(places()[4]).toBe("InternetNot checked");
-    expect([figure("Names (DNS)"), figure("Lost")]).toEqual(["?", "?"]);
-    fireEvent.click(way().getByRole("button", { name: "Check now" }));
-    await waitFor(() => expect(places()[3]).toMatch(/^[\d<]+msThere and back$/));
-    expect(places()[2]).toMatch(/^Router[<\d]+ ms$/);
-    expect(figure("Lost")).toBe("None");
-    fireEvent.click(way().getAllByRole("button", { name: /^Internet/ })[0]);
-    const outside = within(screen.getByRole("region", { name: "Past the router" })).getByText("Speed").parentElement!;
-    // Rig measures no internet speed, and says so.
-    expect(outside.textContent).toContain("Not measured");
+    expect(names()).toEqual(["Link", "Downloaded", "Uploaded"]);
+    expect(figures().Link.textContent).toBe("2.5 Gb/sof 2.5 Gb/s at most");
+    expect(screen.queryByRole("table", { name: "The way out" })).toBeNull();
+    check();
+    await waitFor(() => expect(names()).toEqual(["Link", "Ping", "Lost", "Downloaded", "Uploaded"]));
+    expect(figures().Ping.textContent).toMatch(/^[\d<]+ msto the internet$/);
+    expect(figures().Lost.textContent).toMatch(/^Noneof \d+ pings$/);
+    const way = within(screen.getByRole("table", { name: "The way out" }));
+    expect(way.getAllByRole("rowheader").map((r) => r.textContent)).toEqual(["Router", "Website names (DNS)", "Internet"]);
+    expect(way.getByRole("row", { name: /^Router/ }).textContent).toMatch(/^Router[<\d]+ msNone lost$/);
+  });
+
+  it("leads a Wi-Fi one with its link and signal, amber when it's weak", async () => {
+    await open("devices/network", new DemoClient(), "demo-pebble");
+    expect(names().slice(0, 3)).toEqual(["Wi-Fi link", "Signal", "Band"]);
+    expect(figures().Signal.textContent).toBe("34%-78 dBm");
+    expect(figures().Signal.className).toBe("is-look");
   });
 
   it("says in a few words why a check gave nothing, and offers it again", async () => {
     const client = new DemoClient();
     client.checkNetwork = async () => ({ kind: "unsupported", reason: "elsewhere" });
     await open("devices/network", client);
-    fireEvent.click(way().getByRole("button", { name: "Check now" }));
-    expect(await way().findByText("Runs in the Rig app on Atlas")).toBeTruthy();
-    expect(places()[3]).toBe("?");
+    check();
+    expect(await screen.findByText("Runs in the Rig app on Atlas")).toBeTruthy();
+    expect(figures().Ping).toBeUndefined();
     client.checkNetwork = async () => { throw new Error("The check took too long. Try again."); };
-    fireEvent.click(way().getByRole("button", { name: "Check now" }));
-    expect(await way().findByText("The check took too long. Try again.")).toBeTruthy();
+    check();
+    expect(await screen.findByText("The check took too long. Try again.")).toBeTruthy();
   });
 
   it("asks nothing of an adapter that isn't connected", async () => {
     await open("devices/network", withFacts("network", { "network.state": false, "network.speed": undefined }));
     expect(line()).toContain("Not connected");
-    expect(places()[1]).toMatch(/^Not connected/);
-    expect(way().queryByRole("button", { name: "Check now" })).toBeNull();
-    expect(way().queryByText("Lost")).toBeNull();
+    expect(figures().Link).toBeUndefined();
+    expect(screen.queryByRole("button", { name: /^Check/ })).toBeNull();
+    // How fast it could be is still among its facts.
+    expect(document.querySelector('[data-fact="network.speedMax"]')!.textContent).toContain("2.5 Gb/s");
   });
 
   it("says a gigabit adapter held at 100 Mb/s needs a look at its cable", async () => {
     await open("devices/network", withFacts("network", { "network.speed": "100 Mb/s" }));
     expect(line()).toMatch(/^100 Mb\/s, it can do 2\.5 Gb\/s\. Try another cable or port/);
-    expect(document.querySelector(".way-link.is-look")).toBeTruthy();
+    expect(figures().Link.className).toBe("is-look");
   });
+});
 
-  it("opens each place's facts from the drawing", async () => {
-    await open("devices/network");
-    fireEvent.click(way().getByRole("button", { name: /^This PC/ }));
-    const at = within(document.querySelector<HTMLElement>('[data-place="pc"]')!);
-    expect(at.getByRole("heading", { name: "Adapter" }).closest("[inert]")).toBeNull();
+describe("A sound device", { timeout: 30000 }, () => {
+  it("leads with what it plays at, and then lists every device", async () => {
+    await open("devices/sound");
+    expect(names()).toEqual(["Plays at", "Depth", "Speakers", "Windows uses it for"]);
+    expect(figures()["Plays at"].textContent).toMatch(/^48 kHzof \d+ kHz at most$/);
+    const all = units("audio"), table = within(screen.getByRole("table", { name: "Sound devices" }));
+    expect(table.getAllByRole("rowheader").map((r) => r.textContent)).toEqual(all.map((u) => u.name));
+    // Pressing another turns the page to it, and its address with it.
+    fireEvent.click(table.getByRole("button", { name: all[1].name }));
+    expect(await screen.findByRole("heading", { level: 1, name: all[1].name })).toBeTruthy();
+    expect(location.hash).toMatch(/^#devices\/sound\/.+/);
   });
+  it("says of a microphone what it records at", async () => {
+    const mic = demoUnits("atlas").concat(demoUnits("pebble"), demoUnits("comet"), demoUnits("forge")).find((u) => u.part === "audio" && u.kind === "input")!;
+    await open("devices/sound", new WithUnits([mic]));
+    expect(names()[0]).toBe("Records at");
+    expect(screen.queryByRole("table", { name: "Sound devices" })).toBeNull();
+  });
+});
 
-  it("moves its dots only while it checks, and none in a hidden window, with motion turned down or once it's gone", async () => {
+describe("The fans", { timeout: 30000 }, () => {
+  const fans = () => within(screen.getByRole("table", { name: "Fans" }));
+  it("are a line each: the speed now, what it speeds up with, and the lowest and highest seen", async () => {
+    await open("pc/fans");
+    await waitFor(() => expect(fans().getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Fan", "Now", "Speeds up with", "Lowest seen", "Highest seen"]));
+    for (const row of fans().getAllByRole("row").slice(1)) {
+      const [now, , low, high] = within(row).getAllByRole("cell").map((c) => parseFloat(c.textContent!.replace(",", "")));
+      expect(low).toBeLessThanOrEqual(now);
+      expect(high).toBeGreaterThanOrEqual(now);
+    }
+    fireEvent.click(fans().getByRole("button", { name: "Fan 2" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Fan 2, as the processor warms" })).toBeTruthy();
+  });
+  it("flags one that stands still while the others turn", async () => {
+    const rpm = (id: string, value: number): Reading => ({ id, part: "fans", name: `Fan #${id}`, type: "fan", value, min: 0, max: 1200 });
+    await open("pc/fans", new WithUnits(units("fans"), [rpm("1", 900), rpm("2", 0)]));
+    const row = fans().getByRole("button", { name: "Fan 2" }).closest("tr")!;
+    expect(row.textContent).toMatch(/^Fan 2Stopped, the others turnStopped/);
+    expect(row.querySelector("td")!.className).toContain("look");
+    // The page opens on it.
+    expect(row.className).toBe("is-on");
+  });
+});
+
+describe("Every one of these pages", { timeout: 30000 }, () => {
+  it.each(["pc/ssd", "devices/screen", "pc/fans", "pc/psu", "devices/network", "devices/sound", "windows/about"])("%s stands still", async (hash) => {
+    const m = moving();
+    try { await open(hash); expect(document.querySelector(".lv-figs, .ps-table")).toBeTruthy(); expect(m.held()).toBe(0); } finally { cleanup(); m.done(); }
+  });
+  it("a laptop's battery stands still, and a screen's test moves only while it's open", async () => {
     const m = moving();
     try {
-      let answer = () => {};
-      const client = new DemoClient(), real = client.checkNetwork.bind(client);
-      client.checkNetwork = async (id) => { await new Promise<void>((r) => { answer = r; }); return real(id); };
-      await open("devices/network", client);
+      await open("pc/battery", new DemoClient(), "demo-comet");
       expect(m.held()).toBe(0);
-      fireEvent.click(way().getByRole("button", { name: "Check now" }));
-      await waitFor(() => expect(m.now()).toHaveLength(2));
-      for (const [stop, start] of [[m.hide, m.show], [() => m.seen(false), () => m.seen(true)], [() => m.reduce(true), () => m.reduce(false)]]) {
-        await stop(); expect(m.now()).toEqual([]);
-        await start(); expect(m.now()).toHaveLength(2);
-      }
-      await act(async () => answer());
-      await waitFor(() => expect(m.held()).toBe(0));
-      fireEvent.click(way().getByRole("button", { name: "Check now" }));
-      await waitFor(() => expect(m.held()).toBe(2));
       cleanup();
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+      await open("devices/screen");
+      fireEvent.click(screen.getByRole("button", { name: "Test this screen" }));
+      await waitFor(() => expect(m.now().length).toBeGreaterThan(0));
+      fireEvent.click(screen.getByRole("button", { name: "Close the test" }));
       expect(m.held()).toBe(0);
     } finally { cleanup(); m.done(); }
   });
 });
 
-describe("The way sound takes", { timeout: 30000 }, () => {
-  const steps = () => within(screen.getByRole("group", { name: "The way sound takes" })).getAllByRole("button").map((b) => b.querySelector("b")!.textContent);
-  it("draws every sample of a thousandth of a second at the rate it plays, and at one tried", async () => {
-    await open("devices/sound");
-    const now = parseFloat(String(units("audio")[0].facts["audio.rate"]));
-    const drawn = () => screen.getByRole("img", { name: /^One thousandth of a second/ }).getAttribute("aria-label");
-    expect(drawn()).toBe(`One thousandth of a second: ${now} samples`);
-    const other = within(screen.getByRole("group", { name: "Try a rate it takes" })).getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "false")!;
-    fireEvent.click(other);
-    expect(drawn()).toBe(`One thousandth of a second: ${Math.round(parseFloat(other.textContent!))} samples`);
-    // Trying one changes the drawing alone. The figure stays the real one, and no level is made up.
-    expect(document.querySelector(".sound-is")!.textContent).toContain(`${now}kHz`);
-    expect(document.querySelector("meter, [role=meter]")).toBeNull();
-  });
-  it("goes from the apps to the jack, and the other way for a microphone", async () => {
-    await open("devices/sound");
-    const out = steps();
-    expect([out[0], out[1], out[2]]).toEqual(["Your apps", "Windows mixes", "Effects"]);
-    cleanup();
-    const mic = demoUnits("atlas").concat(demoUnits("pebble"), demoUnits("comet"), demoUnits("forge")).find((u) => u.part === "audio" && u.kind === "input")!;
-    await open("devices/sound", new WithUnits([mic]));
-    expect(steps().at(-1)).toBe("Your apps");
-    expect(screen.getByRole("region", { name: "How sound gets in" })).toBeTruthy();
-  });
-  it("leaves the jack out where Windows names none", async () => {
-    await open("devices/sound", withFacts("audio", { "audio.jack": undefined, "audio.jackColor": undefined }));
-    expect(steps()).toHaveLength(4);
-    expect(document.querySelector(".sound")!.textContent).not.toMatch(/undefined|NaN/);
-  });
-});
-
 describe("About this Windows", { timeout: 30000 }, () => {
-  const guards = () => within(screen.getByRole("list", { name: "From power-on up" })).getAllByRole("listitem");
-  const guard = (name: string) => guards().find((g) => g.querySelector("b")!.textContent === name)!;
-  it("shows what stands guard in the order it starts, each with its state", async () => {
+  it("leads with its version, how long it has run and what guards it", async () => {
     await open("windows/about");
-    expect(guards()).toHaveLength(6);
-    expect(guards()[1].textContent).toMatch(/^Secure BootOn/);
-    expect(guard("Memory integrity")).toBeTruthy();
+    expect(names()).toEqual(["Version", "Running for", "Secure Boot", "TPM", "Memory integrity"]);
+    expect(figures().Version.textContent).toMatch(/^\d\dH\dBuild [\d.]+$/);
+    expect(figures()["Secure Boot"].textContent).toBe("On");
+    expect(figures().TPM.textContent).toBe("2.0");
+    expect(Object.entries(figures()).filter(([, d]) => d.className).map(([n, d]) => `${n} ${d.textContent}`)).toEqual(["Memory integrity Off"]);
   });
-  it("says a guard is off, amber where games ask for it, and what isn't reported as that", async () => {
+  it("marks what's off where games ask for it, and leaves out what isn't reported", async () => {
     await open("windows/about", withFacts("windows", { "windows.secureBoot": "Off", "windows.vbs": undefined, "windows.hvci": undefined, "windows.whea": "None" }));
-    expect(guard("Secure Boot").className).toBe("is-look");
+    expect(figures()["Secure Boot"].className).toBe("is-look");
     expect(line()).toContain("Secure Boot is off");
-    expect(guard("Core isolation (VBS)").textContent).toContain("Not reported");
-    expect(guard("Core isolation (VBS)").className).toBe("is-none");
+    expect(figures()["Memory integrity"]).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "Ask what to do" }));
     expect(await screen.findByText(/^Secure Boot is off\. Should I change that on this PC, and how\?/)).toBeTruthy();
   });

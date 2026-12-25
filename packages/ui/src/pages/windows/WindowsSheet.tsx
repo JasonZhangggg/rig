@@ -43,7 +43,7 @@ function Now() {
       !!version && { name: "Version", value: version, of: build && `Build ${build}`, fact: "windows.version windows.build" },
       !!uptime && { name: "Running for", value: ran ? ran[3].replace(/^(\d+ days? \d+ h) \d+ min$/, "$1") : uptime, of: !!since && `since ${dateText(since, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`, fact: "windows.uptime" },
       !!boot && { name: "Secure Boot", value: boot, look: off.includes("windows.secureBoot"), fact: "windows.secureBoot" },
-      typeof tpm === "string" && { name: "TPM", value: /^Version /.test(tpm) ? tpm.replace("Version ", "") : "None", look: !/^Version 2/.test(tpm) },
+      typeof tpm === "string" && { name: "TPM", value: /[\d.]+/.exec(tpm)?.[0] ?? "None", look: !/\b2\./.test(tpm) },
       !!hvci && { name: "Memory integrity", value: hvci, look: off.includes("windows.hvci"), fact: "windows.hvci" },
     ]} />
   );

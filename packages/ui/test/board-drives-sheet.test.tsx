@@ -145,7 +145,7 @@ describe("About this Windows", { timeout: 30000 }, () => {
   it("is a tile in Windows settings, and draws every fact about Windows but its deep lists", async () => {
     open("windows", clientWith((own) => [...own.filter((u) => u.part !== "windows"), windows11]));
     fireEvent.click(await screen.findByRole("button", { name: /^About this Windows/ }));
-    await screen.findByRole("list", { name: "From power-on up" });
+    await screen.findByRole("region", { name: "This Windows" });
     expect(missing(windows11)).toEqual([]);
     expect(text(document.querySelector('[data-fact="windows.vbs"]'))).toMatch(/^Core isolation \(VBS\)Running/);
     fireEvent.click(screen.getByRole("button", { name: /^Timers/ }));

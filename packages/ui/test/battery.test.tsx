@@ -1,4 +1,4 @@
-// A laptop's battery on its part page: the battery drawn as wide as what it held new, what the nights and weeks took from
+// A laptop's battery on its part page: its health and charge as figures, what the nights and weeks took from
 // it, and changes that stretch it, each through the usual review. Desktops show none of it.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,9 +15,7 @@ const { RigApp } = await import("../src/App");
 beforeEach(() => { location.hash = "pc"; localStorage.clear(); window.scrollTo = () => {}; DemoClient.pace = 0; });
 afterEach(() => cleanup());
 
-const cell = () => document.querySelector<HTMLElement>(".cell")!;
-/** How much of the drawn battery is blue, of what it held new. */
-const filled = () => Number(/scaleX\(([\d.]+)\)/.exec(cell().querySelector<HTMLElement>(".cell-fill")!.style.transform)![1]);
+const figures = () => Object.fromEntries([...document.querySelectorAll<HTMLElement>(".lv-figs dl > div")].map((d) => [d.querySelector("dt")!.textContent!, d.querySelector("dd")!.textContent!]));
 const savers = () => screen.getByRole("list", { name: "Ways to make the battery last longer" });
 
 describe("The battery on a laptop", { timeout: 25000 }, () => {
@@ -26,8 +24,9 @@ describe("The battery on a laptop", { timeout: 25000 }, () => {
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Battery/ }, { timeout: 10000 }));
     expect(await screen.findByRole("tab", { name: "Specs", selected: true })).toBeTruthy();
-    // The charge, the time left and what it draws, on the battery itself.
-    expect(cell().querySelector(".cell-in p")!.textContent).toMatch(/^58%(\d+ h )?\d+ min left, using [\d.]+ W$/);
+    expect(figures().Charge).toBe("58%on battery");
+    expect(figures()["Using now"]).toMatch(/^[\d.]+ W$/);
+    expect(figures()["Time left"]).toMatch(/^(\d+ h )?\d+ min$/);
     const today = screen.getByRole("region", { name: "Today on battery" }).textContent;
     expect(today).toMatch(/Used in 2 h [12]0 min100% to 58%/);
     expect(today).toMatch(/Busy then(Teams, Chrome|Chrome, Teams)/);
@@ -73,7 +72,7 @@ describe("The battery on a laptop", { timeout: 25000 }, () => {
     expect(screen.queryByRole("button", { name: /^Battery/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Processor/ }));
     await screen.findByRole("tab", { name: "Specs" });
-    expect(document.querySelector(".cell")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Battery now" })).toBeNull();
     expect(screen.queryByText("While asleep")).toBeNull();
   });
 });
@@ -88,16 +87,12 @@ describe("Stopping charging short of full", { timeout: 25000 }, () => {
 
   it("says so on the laptop whose maker's app holds it at 80%, and offers nothing more", async () => {
     await openBattery("demo-comet");
-    expect(cell().textContent).toContain("Plugged in, stops at 80%");
-    // The dashed line stands at 80% of what it holds now, not of what it held new.
-    const held = 68.9 / 73;
-    expect(parseFloat(cell().querySelector<HTMLElement>(".cell-stop")!.style.left)).toBeCloseTo(80 * held, 0);
+    expect(figures().Charge).toBe("80%plugged in, stops at 80%");
     expect(screen.queryByText(/^Stop charging/)).toBeNull();
   });
 
   it("on the laptop that sits at 100% on the charger, names its maker's app and asks about it, since Rig can't set it there", async () => {
     await openBattery("demo-pebble");
-    expect(cell().querySelector(".cell-stop")).toBeNull();
     const row = within(savers()).getAllByRole("listitem").at(-1)!;
     expect(within(row).getByText("Stop charging at 80%")).toBeTruthy();
     expect(within(row).getByText("Usually plugged in at 100%. Set it in MyASUS.")).toBeTruthy();
@@ -117,12 +112,10 @@ describe("Stopping charging short of full", { timeout: 25000 }, () => {
       expect(screen.getByText("This changes a firmware setting.")).toBeTruthy();
       expect(screen.getByText("Stops charging short of full while it's plugged in, so the battery wears more slowly.")).toBeTruthy();
       // Nothing is set until the person types the word and applies.
-      expect(cell().querySelector(".cell-stop")).toBeNull();
       fireEvent.change(screen.getByLabelText(/to turn on Apply/), { target: { value: "firmware" } });
       fireEvent.click(screen.getByRole("button", { name: "Apply" }));
       expect(await screen.findByText("Charge limit set. It applies at the next restart, and you can undo it from Changes.", {}, { timeout: 4000 })).toBeTruthy();
-      await waitFor(() => expect(cell().querySelector(".cell-stop")).toBeTruthy());
-      expect(screen.queryByText("Stop charging at 80%")).toBeNull();
+      await waitFor(() => expect(screen.queryByText("Stop charging at 80%")).toBeNull());
       fireEvent.click(screen.getByRole("link", { name: /^Changes/ }));
       await screen.findByRole("heading", { level: 1, name: "Changes" });
       expect(await screen.findByText("Stop charging at 80%", {}, { timeout: 4000 })).toBeTruthy();
@@ -140,10 +133,10 @@ describe("How much battery each sleep used", { timeout: 25000 }, () => {
     await screen.findByRole("tab", { name: "Specs", selected: true });
   };
 
-  it("draws the gaming laptop's bad night against a usual one, with what woke it and a next step", async () => {
+  it("holds the gaming laptop's bad night against a usual one, with what woke it and a next step", async () => {
     await openBattery("demo-comet");
     const night = screen.getByRole("region", { name: "Last night" });
-    expect(within(night).getByRole("img").getAttribute("aria-label")).toBe("9 h 20 min asleep, 80% to 41%. Usual is 71%.");
+    expect([...night.querySelectorAll(".ps-row")].slice(0, 2).map((d) => d.querySelector("dt")!.textContent + ": " + d.querySelector("dd")!.textContent)).toEqual(["Asleep 9 h 20 min: 80% to 41%", "A usual sleep leaves: 71%"]);
     expect(night.textContent).toContain("−39%");
     // Why is one press away, with what to do about it.
     const woke = within(night).getByRole("button", { name: "Wi-Fi woke it 14 times" }), why = document.getElementById(woke.getAttribute("aria-controls")!)!;
@@ -180,7 +173,7 @@ describe("How much battery each sleep used", { timeout: 25000 }, () => {
     const sleeps = [...screen.getByRole("region", { name: "While asleep" }).querySelectorAll("dd")].map((d) => d.textContent!);
     expect(sleeps).toHaveLength(5);
     for (const t of sleeps) expect(t).toMatch(/^\d+ h( \d+ min)?, used [4-7]%/);
-    expect(document.querySelector(".night")).toBeNull();
+    expect(screen.queryByText("A usual sleep leaves")).toBeNull();
     expect(screen.queryByText("Hibernate after 3 hours asleep on battery")).toBeNull();
   });
 });
@@ -193,20 +186,19 @@ describe("The battery's page", { timeout: 25000 }, () => {
     return screen.findByRole("tabpanel");
   };
 
-  it("puts the battery first, under the name, with no 3D picture to scroll past on a phone", async () => {
+  it("puts its health and charge first, under the name, with no 3D picture to scroll past on a phone", async () => {
     const panel = await openBattery("demo-pebble");
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
     expect(document.querySelector(".part-page canvas")).toBeNull();
-    expect(panel.querySelector(".lp")!.firstElementChild!.contains(cell())).toBe(true);
+    expect(panel.querySelector(".lp")!.firstElementChild).toBe(screen.getByRole("region", { name: "Battery now" }));
+    expect(Object.keys(figures())).toEqual(["Health", "Holds when full", "Charge cycles", "Charge", "Using now", "Time left"]);
     expect(document.querySelector(".part-status")!.textContent).toBe("Holds 89% of new");
   });
 
-  it("draws what's in it, and what's gone for good, against what it held new", async () => {
+  it("says what a full charge holds beside what it held new", async () => {
     await openBattery("demo-pebble");
-    // 58% of the 66.8 Wh it holds, of the 75.0 Wh it held.
-    expect(filled()).toBeCloseTo(0.58 * (66.8 / 75.0), 2);
-    expect(parseFloat(cell().querySelector<HTMLElement>(".cell-gone")!.style.left)).toBeCloseTo((66.8 / 75.0) * 100, 0);
-    expect(cell().querySelector(".cell-ends")!.textContent).toMatch(/^38\.\d Whin it now66\.8 Whholds now.*75\.0 Whnew$/);
+    expect(figures().Health).toBe("89.1%of what it held new");
+    expect(figures()["Holds when full"]).toBe("66.8 Whof 75.0 Wh new");
   });
 
   it("reads each week of its report with the arrow keys", async () => {
@@ -221,12 +213,12 @@ describe("The battery's page", { timeout: 25000 }, () => {
     expect(says()).toMatch(/^Now/);
   });
 
-  it("leaves out what's new and what's gone when Windows doesn't say what it held new", async () => {
+  it("gives no health when Windows doesn't say what it held new", async () => {
     const client = new DemoClient(), watch = client.watch.bind(client);
     client.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, units: pc.units?.map((u) => (u.part === "battery" ? { ...u, facts: { "battery.full": "66.8 Wh" }, missing: {} } : u)), parts: { ...pc.parts, battery: { ...pc.parts!.battery, specs: [] } } }));
     await openBattery("demo-pebble", client);
-    await waitFor(() => expect(cell().querySelector(".cell-gone")).toBeNull());
-    expect(cell().querySelector(".cell-ends")!.textContent).toMatch(/^[\d.]+ Whin it now66\.8 Whholds full$/);
-    expect(filled()).toBeCloseTo(0.58, 2);
+    await waitFor(() => expect(figures().Health).toBeUndefined());
+    expect(figures()["Holds when full"]).toBe("66.8 Wh");
+    expect(figures().Charge).toMatch(/^58%/);
   });
 });

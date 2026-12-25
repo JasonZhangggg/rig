@@ -183,10 +183,10 @@ describe("The motherboard", () => {
 describe("Fans", () => {
   it("shows one figure per fan and no lone Fan figure above them that repeats one", async () => {
     await openPart(/^Cooling/);
-    const fans = within(await screen.findByRole("group", { name: "Fans" })).getAllByRole("button");
+    const fans = within(await screen.findByRole("table", { name: "Fans" })).getAllByRole("row").slice(1);
     expect(fans.length).toBeGreaterThan(1);
-    // Each fan says its own speed once, under its own drawing.
-    for (const f of fans) expect(f.textContent!.match(/[\d,]+rpm|Stopped/g)).toHaveLength(1);
+    // Each fan says its own speed once, on its own line.
+    for (const f of fans) expect(f.textContent!.match(/[\d,]+ rpm|Stopped/g)).toHaveLength(1);
     expect(document.querySelector(".lv-figs")).toBeNull();
   });
 });
@@ -324,7 +324,7 @@ describe("A part's page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Find manual" }));
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     expect((await screen.findByRole("region", { name: "Model" })).textContent).toContain("Corsair RM750x");
-    expect(document.querySelector(".watt-label label")!.textContent).toBe("Corsair RM750x");
+    expect(document.querySelector(".watt-label label")!.textContent).toBe("Corsair RM750x, watts on its label");
     expect(screen.queryByRole("button", { name: "Add its model…" })).toBeNull();
   });
 

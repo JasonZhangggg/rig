@@ -15,7 +15,8 @@ afterEach(() => cleanup());
 const open = (client?: DemoClient) => openPart(RigApp, "psu", client);
 const watts = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Watts on its label" });
 const line = () => document.querySelector(".part-status")!.textContent!;
-const figures = () => Object.fromEntries([...document.querySelectorAll(".budget dl > div")].map((d) => [d.querySelector("dt")!.textContent, d.querySelector("dd")!.textContent]));
+const figures = () => Object.fromEntries([...document.querySelectorAll(".lv-figs dl > div")].map((d) => [d.querySelector("dt")!.textContent, d.querySelector("dd > b")!.textContent]));
+const parts = () => within(screen.getByRole("table", { name: "Watts by part" })).getAllByRole("row").slice(1).map((r) => r.textContent!);
 const kept = () => (JSON.parse(localStorage.getItem("rig.shop.demo-atlas") ?? "{}") as { psuW?: number }).psuW;
 
 describe("The power supply's page", { timeout: 20000 }, () => {
@@ -23,10 +24,13 @@ describe("The power supply's page", { timeout: 20000 }, () => {
     await open();
     expect(watts().value).toBe("");
     expect(line()).toBe("Windows can't see it");
-    expect(figures().Room).toBe("?");
-    expect(document.querySelector(".budget-mine")).toBeNull();
-    // What isn't read is called an allowance.
-    expect(screen.getByRole("img", { name: /^Rest, 75 W\./ }).getAttribute("aria-label")).toContain("An allowance, not a reading.");
+    expect(Object.keys(figures())).toEqual(["Draw now", "At full load", "NVIDIA asks for"]);
+  });
+
+  it("says by part what each takes now and at most, and where that's from", async () => {
+    await open();
+    expect(parts().map((r) => r.replace(/^(Processor|Graphics card)\d+ W/, "$1"))).toEqual(["Processor120 WThe most it may draw for a while", "Graphics card220 WIts power limit as set", "Rest–none75 WAn allowance, not a reading",
+      "All at full load–none415 WAdded up", "Short peaks–none570 WThe size of supply that stands them", "NVIDIA asks for–none650 WFor the whole PC with this card"]);
   });
 
   it("answers in the line under its name as the watts go in, and Upgrades has the same figure", async () => {
@@ -39,8 +43,8 @@ describe("The power supply's page", { timeout: 20000 }, () => {
     fireEvent.change(watts(), { target: { value: "650" } });
     expect(kept()).toBe(650);
     expect(line()).toBe("650 W is enough");
-    const load = Number(figures()["Full load"]!.replace("W", ""));
-    expect(figures().Room).toBe(`${650 - load}W`);
+    const load = Number(figures()["At full load"]!.replace("W", ""));
+    expect(figures()["Room left"]).toBe(`${650 - load}W`);
     // The sizes are one press each.
     fireEvent.click(screen.getByRole("button", { name: "750" }));
     expect(watts().value).toBe("750");
@@ -74,12 +78,8 @@ describe("The power supply's page", { timeout: 20000 }, () => {
     const unit: UnitFacts = { id: "psu-usb", part: "psu", name: "Corsair HX1000i", facts: { "psu.model": "Corsair HX1000i" }, missing: {} } as unknown as UnitFacts;
     const out: Reading = { id: "out", part: "psu", name: "Total Output", type: "power", value: 212, min: 200, max: 300 } as Reading;
     await open(new WithUnits([unit], [out]));
-    expect(within(document.querySelector<HTMLElement>(".watt-label")!).getByText("Corsair HX1000i")).toBeTruthy();
+    expect(document.querySelector(".watt-label")!.textContent).toMatch(/^Corsair HX1000i, watts on its label/);
+    expect(figures()["Draw now"]).toBe("212W");
     expect(screen.queryByRole("button", { name: "Add its model…" })).toBeNull();
-  });
-
-  it("keeps the short names ready for a piece too thin for its words", async () => {
-    await open();
-    expect([...document.querySelectorAll<HTMLElement>(".budget-bar [data-short]")].map((e) => [e.textContent, e.dataset.short])).toEqual([["Processor", "CPU"], ["Graphics card", "Graphics card"], ["Rest", "Rest"]]);
   });
 });
