@@ -1,5 +1,5 @@
 // A PC whose memory was once drawn as its processor's limit: nothing on any of its pages says that limit is its memory.
-import { cleanup, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PC } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
@@ -34,6 +34,14 @@ describe("a PC with 2400 sticks set to 2933 by hand", () => {
     expect(page.textContent).not.toMatch(/are the same/);
   }, 30000);
 });
+
+it("says on the Tuning tab why it won't tune two kinds of stick, with nothing to press", async () => {
+  await openPart(RigApp, "ram", new Z370());
+  fireEvent.click(screen.getByRole("tab", { name: "Tuning" }));
+  const why = await screen.findByText("Mixed sticks, no tuning");
+  expect(why.closest("[hidden]")).toBeNull();
+  expect(why.nextElementSibling!.textContent).toMatch(/^The sticks aren't one kit/);
+}, 30000);
 
 it("doesn't say a card is set to clocks that are only published for its model", async () => {
   await openPart(RigApp, "gpu", new WithUnits([rx6700xt]));

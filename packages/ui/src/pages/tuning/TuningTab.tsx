@@ -37,7 +37,7 @@ export function TuningTab({ part, unit }: { part: SheetPart; /** The unit the pa
           <div className="tu-panel"><AdviceStage a={at} runs={runs} events={events} setPsu={setPsu} /></div>
         </div>
       )}
-      <Quiet advice={own} />
+      <Quiet advice={own} opened={!list.length} />
       <p className="sr-only" role="status">{told}</p>
     </div>
   );
