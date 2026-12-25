@@ -58,7 +58,7 @@ function Caches() {
   const t = useFact("cpu.caches").value;
   if (!isTable(t)) return null;
   const [name, count, kb, ways] = ["Cache", "Count", "KB", "Ways"].map((n) => col(t, n));
-  return <Facts items={[...t.rows.map((r) => ({ name: String(r[name]), value: `${Number(r[count]) > 1 ? `${r[count]} × ` : ""}${kbWords(Number(r[kb]))}`, said: r[ways] ? `${r[ways]}-way` : undefined })), ["cpu.memory", "Memory"], ["cpu.pcie", "PCIe"]]} />;
+  return <Facts items={[...t.rows.map((r) => ({ name: String(r[name]), value: `${Number(r[count]) > 1 ? `${r[count]} × ` : ""}${kbWords(Number(r[kb]))}`, said: r[ways] ? `${r[ways]}-way` : undefined })), ["cpu.memory", "Made for"], ["cpu.pcie", "PCIe"]]} />;
 }
 /** The four people look for by name. */
 const NAMES: Record<string, string> = { AVX2: "AVX2", "AVX-512F": "AVX-512", "AES-NI": "AES" };

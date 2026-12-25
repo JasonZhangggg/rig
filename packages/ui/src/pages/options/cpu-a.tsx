@@ -28,7 +28,7 @@ function Live({ part }: SheetProps) {
         </section>
       )}
       <Cores cores={c.cores} load={c.load} deg={c.deg} />
-      <SpecGrid title="Specs" items={[["cpu.baseMhz", "Base clock"], ["cpu.boostMhz", "Max boost"], ["cpu.multiplier", "Multiplier"], ["cpu.busMhz", "Bus speed"], ["cpu.tdp", "Base power"], ["cpu.tau", "Burst time"], ["cpu.memory", "Memory"], ["cpu.pcie", "PCI Express"], ["cpu.cores", "Cores"], ["cpu.threads", "Threads"], ["cpu.codeName", "Code name"], ["cpu.socket", "Socket"], ["cpu.process", "Technology"], ["cpu.microcode", "Microcode"], ["cpu.virtualization", "Virtualization"], ["cpu.unlocked", "Overclocking"]]} />
+      <SpecGrid title="Specs" items={[["cpu.baseMhz", "Base clock"], ["cpu.boostMhz", "Max boost"], ["cpu.multiplier", "Multiplier"], ["cpu.busMhz", "Bus speed"], ["cpu.tdp", "Base power"], ["cpu.tau", "Burst time"], ["cpu.memory", "Made for"], ["cpu.pcie", "PCI Express"], ["cpu.cores", "Cores"], ["cpu.threads", "Threads"], ["cpu.codeName", "Code name"], ["cpu.socket", "Socket"], ["cpu.process", "Technology"], ["cpu.microcode", "Microcode"], ["cpu.virtualization", "Virtualization"], ["cpu.unlocked", "Overclocking"]]} />
       <Doors groups={["cache", "features", "kinds", "die", "id", "flags", "security", "firmware"]} />
     </div>
   );
