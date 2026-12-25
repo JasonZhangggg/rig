@@ -66,7 +66,7 @@ export function Storage({ part, facts }: { part: Part; /** What the board's manu
 
   return (
     <>
-      <DriveTable care={care} work={work} picked={id} units={units} lanes={lanes} onPick={setPicked} onOptane={() => setOpen("optane")} />
+      <DriveTable care={care} work={work} picked={id} units={units} onPick={setPicked} onOptane={() => setOpen("optane")} />
       {d && id && !d.blank && unit && def ? (
         <PartSheet id="ssd" part={part} sheet="ssd" unit={unit} units={units} onUnit={toUnit}>
           <div key={id} className="drv">

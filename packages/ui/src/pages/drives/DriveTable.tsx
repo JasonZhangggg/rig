@@ -1,7 +1,7 @@
 // Every drive on a line: free space, health, what's been written of its rating, temperature, link and traffic now. What's wrong
 // with one is said under its name, and the figure it's about is amber. Pressing one shows all of it under the table.
 import { useMemo, useState } from "react";
-import { bytesGb, driveFill, driveOrder, factOf, factWords, figureOf, isTight, laneOf, limitOf, linkText, parseLink, spaceText, unitReadings, type DriveMap, type LaneGroup, type UnitFacts } from "@rig/core";
+import { bytesGb, driveFill, driveOrder, factOf, factWords, figureOf, isTight, limitOf, linkText, parseLink, spaceText, unitReadings, type DriveMap, type UnitFacts } from "@rig/core";
 import { figure, MiniTable, RowPick, type MiniCell, type MiniRow } from "../../components/sheet";
 import { lastOnly } from "../../heatWords";
 import { readValue } from "../../reads";
@@ -17,10 +17,10 @@ import type { SheetWork } from "./StaySheet";
 const NONE: readonly DriveMap[] = [];
 const COLS = [{ name: "Drive", width: "25%" }, { name: "Free", width: "19%" }, { name: "Health" }, { name: "Written", width: "15%" }, { name: "Temp", width: "8%" }, { name: "Link", width: "14%" }, { name: "Read, MB/s" }, { name: "Write, MB/s" }];
 
-export function DriveTable({ care, work, picked, units, lanes, onPick, onOptane }: {
+export function DriveTable({ care, work, picked, units, onPick, onOptane }: {
   care: DriveCareState | null; work: Record<string, SheetWork>;
   /** The picked drive's detail id. */
-  picked: string | null; units: readonly UnitFacts[]; lanes: LaneGroup[] | null; onPick: (id: string) => void;
+  picked: string | null; units: readonly UnitFacts[]; onPick: (id: string) => void;
   /** Opens the Optane module's own sheet, for one Windows hides behind the drive it speeds up. */
   onOptane: () => void;
 }) {
@@ -39,7 +39,6 @@ export function DriveTable({ care, work, picked, units, lanes, onPick, onOptane 
     const state: State = work[id] === "running" ? { text: "Working on it…" } : work[id] === "done" ? { text: "Done, see how it went" } : stateOf(d, n, hot, careTrouble(d, read));
     const wrong: State | null = state.tone || work[id] ? state : tight ? { text: "Nearly full", tone: "look" } : module && optane ? { text: optaneStateWord(optane) } : null;
     const fill = driveFill(d), wrote = factOf(unit, "ssd.written"), rated = limitOf(unit, "ssd.tbw"), nowLink = factOf(unit, "ssd.linkNow"), link = parseLink(nowLink), most = parseLink(figureOf(unit, "ssd.linkMax")?.value);
-    const slow = !!(unit && laneOf(lanes, unit.id)?.lane.slow) || !!n?.link?.slow;
     const tb = typeof wrote === "number" ? factWords(wrote, "bytes") : d.writtenTb != null ? `${d.writtenTb.toFixed(1)} TB` : undefined;
     const facts = (ids: string) => (on ? { fact: ids } : {});
     const rate = (n: string): MiniCell | null => { const v = unit && rates[`${unit.id} ${n}`]; return v == null ? null : { text: figure(v, "throughput"), quiet: v === 0 }; };
@@ -49,7 +48,7 @@ export function DriveTable({ care, work, picked, units, lanes, onPick, onOptane 
       { look: sick, text: d.lifeLeft != null ? `${d.lifeLeft}%` : sick ? "Look" : d.health.text, ...facts("ssd.life ssd.health") },
       tb === undefined ? null : { text: <>{tb}{rated !== undefined && <> <small>of {factWords(rated, "bytes")}</small></>}</> },
       at == null ? null : { text: temp(at), look: hot },
-      typeof nowLink !== "string" ? null : link ? { look: slow, text: <>{linkText(link)}{most && linkText(most) !== linkText(link) && <> <small>of {linkText(most)}</small></>}</> } : nowLink,
+      typeof nowLink !== "string" ? null : link ? { look: !!n?.link?.slow, text: <>{linkText(link)}{most && linkText(most) !== linkText(link) && <> <small>of {linkText(most)}</small></>}</> } : nowLink,
       rate("Read Rate"), rate("Write Rate"),
     ] };
   };
