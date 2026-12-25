@@ -43,7 +43,6 @@
 @keyframes ps-found { 0%, 60% { background: var(--hi-wash); } }
 
 /* A quiet line that leads to more. */
-.ps-more { display: flex; align-items: center; gap: 4px; min-height: 28px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--text-3); font: 400 12px/20px var(--font); text-align: left; cursor: pointer; }
 
 /* ---------- The bar over a sheet: find, copy, picture ---------- */
 .ps-body { display: grid; gap: 16px; min-width: 0; }
@@ -177,7 +176,6 @@
 
 @media (hover: hover) and (pointer: fine) {
   .ps-press:hover { background: var(--hover); }
-  .ps-more:hover { color: var(--text); }
   .ps-door:hover:not(:disabled) { background: var(--hover); }
   .ps-units button:hover { color: var(--text); }
 }
@@ -210,7 +208,7 @@
   .ps-stacks, .ps-stacks > .ps-stack:nth-child(3) { grid-template-columns: minmax(0, 1fr); }
   .ps-stacks > .ps-stack:nth-child(n) { grid-column: 1 / -1; }
   /* A finger's height for what's pressed for more than copying a value. */
-  .ps-door, .ps-more { min-height: 44px; }
+  .ps-door { min-height: 44px; }
   .ps-units button { height: 32px; }
 }
 

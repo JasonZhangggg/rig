@@ -119,8 +119,8 @@ describe("Memory's page", () => {
     location.hash = "pc";
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }, { timeout: 10000 }));
-    // The figures over the sticks say how much there is and how much is in use, and the line under the name says the slots.
-    await waitFor(() => expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Memory32GB.*In use[\d.]+GB\d+%$/), { timeout: 10000 });
+    // The figures say how fast it runs and how much is in use, and the line under the name says the slots.
+    await waitFor(() => expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Speed now6000MT\/s.*In use[\d.]+GB/), { timeout: 10000 });
     expect(screen.queryByText("Slots used")).toBeNull();
     expect(screen.getByText("2 of 4 slots filled")).toBeTruthy();
   });
