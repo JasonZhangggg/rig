@@ -1,5 +1,5 @@
 // The motherboard's facts, Storage's drives and About this Windows, as someone reads them: on the demo PCs, and with what
-// Jason's helper sends for his drives. The board's drawing has its own tests (board-page.test.tsx).
+// Jason's helper sends for his drives. The board's slots have their own tests (board-page.test.tsx).
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -50,7 +50,7 @@ function missing(unit: UnitFacts, skip: string[] = []) {
 describe("the motherboard's page", { timeout: 30000 }, () => {
   it("opens on Specs, and reaches every fact the board has", async () => {
     open("pc/motherboard");
-    await screen.findByRole("region", { name: "The board" });
+    await screen.findByRole("region", { name: "Slots and ports" });
     expect(missing((await new DemoClientUnits().of("motherboard"))[0])).toEqual([]);
     expect(screen.getByRole("tab", { name: "Specs" }).getAttribute("aria-selected")).toBe("true");
   });
