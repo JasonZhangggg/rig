@@ -212,9 +212,6 @@ function PartHead({ part, id, sheet, main, tuning, saysHere }: { part: Part; id:
   // Picking a part moves the keyboard to its name, so what comes next is the part's own page.
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (document.activeElement === document.body || document.activeElement?.closest(".pc-side, .stage-card, .part-list")) h.current?.focus({ preventScroll: true }); }, [part.name]);
-  // A page opened from its address (Back, a link) shows the part alone in the 3D scene too, for its big view.
-  const inScene = useAppSelector((c) => !!c.pc.parts?.[id], Object.is);
-  useEffect(() => { if (inScene) getStage().scene.select(id); }, [id, inScene]);
   return (
     <div className="page-head part-head">
       <div className="part-head-text">
