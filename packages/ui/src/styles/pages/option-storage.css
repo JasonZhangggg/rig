@@ -1,1 +1,46 @@
-/* The three looks at the storage page (pages/options/storage.tsx), prefix os-. Only on this branch. */
+/* The three looks at Storage (pages/options/storage.tsx), prefix os-: osa- the lanes, osb- the boxes, osc- the columns. What they share
+   with memory (om-, ob-, olane-) is in option-memory.css. Only on this branch. */
+.os { display: grid; gap: 24px; }
+.os .look { color: var(--look-text); }
+.os-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.os-tools > * { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: none; color: var(--text); font: 500 14px/20px var(--font); text-decoration: none; cursor: pointer; }
+.os-tools b { font-weight: 500; } .os-tools span { color: var(--text-3); font-weight: 400; } .os-tools > :hover { background: var(--hover); }
+
+/* ---------- A ---------- */
+.osa { display: grid; gap: 20px; padding-top: 8px; }
+.osa-d { display: grid; gap: 4px; }
+.osa-d header { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; } .osa-d h2 { font-size: 16px; } .osa-d header p { color: var(--text-2); font-size: 14px; line-height: 20px; } .osa-d header p b { color: var(--text); }
+.osa-d header i { width: 120px; height: 8px; margin-left: auto; background: var(--s-track); } .osa-d header i b { display: block; height: 100%; background: var(--data-quiet); } .osa-d header h2 + p { margin-left: auto; }
+.osa-row { display: grid; grid-template-columns: minmax(0, 1fr) 196px; gap: 20px; }
+.osa-row .olane + .olane { border-top: 1px solid var(--line-strong); }
+.osa-row dl { margin: 0; } .osa-row dl > div { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; }
+.osa-row dt { color: var(--text-2); font-size: 14px; } .osa-row dd { margin: 0; font: 600 36px/40px var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; text-align: right; white-space: nowrap; } .osa-row dd small { display: inline-block; width: 42px; margin-left: 4px; color: var(--text-3); font-size: 13px; font-weight: 500; letter-spacing: 0; text-align: left; }
+.osa .olane > i:not(.is-limit) { border: 0; } .osa .olane > i:not(.is-limit) > span { top: auto; bottom: 3px; }
+.osa-row.is-heat dd { padding-right: 46px; font-size: 22px; line-height: 28px; }
+.is-thin .osa-row dd { font-size: 20px; line-height: 24px; } .is-thin .osa-row.is-heat dd { font-size: 22px; }
+.osa .olane-clock { width: calc(100% - 216px); margin-top: -12px; }
+.osa-t { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; } .osa-t :is(th, td) { padding: 7px 0 7px 12px; text-align: right; font-weight: 600; white-space: nowrap; } .osa-t tr > :first-child { padding-left: 0; text-align: left; }
+.osa-t thead th { color: var(--text-3); font-weight: 500; } .osa-t tbody :is(th, td) { border-top: 1px solid var(--line); } .osa-t thead small { display: block; } .osa-t thead th { vertical-align: bottom; } .osa-t small { color: var(--text-3); font-size: 14px; font-weight: 400; }
+
+/* ---------- B ---------- */
+.os:has(.osb) { gap: 10px; }
+.osb-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.osb-tabs button { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 5px 12px; border: 1px solid var(--line-strong); border-radius: 4px; background: none; color: var(--text); font: 600 13px/18px var(--font); font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }
+.osb-tabs button > :is(b, i, span:last-child) { grid-column: 1 / -1; } .osb-tabs b { font-size: 15px; line-height: 20px; }
+.osb-tabs small { color: var(--text-3); font-size: 13px; font-weight: 400; } .osb-tabs .big { font: 600 34px/38px var(--font); letter-spacing: -.01em; } .osb-tabs .big small { display: block; line-height: 16px; letter-spacing: 0; }
+.osb-tabs button > i { display: block; height: 4px; margin: 5px 0 1px; background: var(--s-track); } .osb-tabs i > i { display: block; height: 100%; background: var(--data-quiet); }
+.osb-tabs [aria-pressed="true"] { border-color: var(--hi); box-shadow: inset 0 0 0 1px var(--hi); background: var(--surface); }
+.osb { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 12px; padding-top: 8px; }
+.osb-side { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+.osb .ob-box { padding: 11px 10px 6px; }
+.osb-rows { margin: 0; font-size: 13px; line-height: 18px; } .osb-rows > div { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; } .osb-rows dt { color: var(--text-2); } .osb-rows dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.osb-c :is(th, td) { padding-block: 1px; } .osb-c tr > :nth-child(-n+2) { text-align: left; } .osb-c tr > :first-child { width: 36px; } .osb-c tr > :nth-child(2) { width: 46%; font-weight: 500; white-space: nowrap; } .osb-c.is-sata tr > :nth-child(2) { width: 45%; }
+.osb-c.is-sata tr > :last-child { width: 24%; }
+
+/* ---------- C ---------- */
+.osc { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 16px; line-height: 22px; }
+.osc :is(th, td) { padding: 7px 0 7px 20px; text-align: left; vertical-align: top; font-weight: 600; } .osc tr > :first-child { width: 108px; padding-left: 0; color: var(--text-2); font-size: 14px; font-weight: 400; }
+.osc tbody th small { display: block; color: var(--text-3); font-size: 13px; line-height: 16px; } .osc thead th { font-size: 16px; } .osc tbody { border-top: 1px solid var(--line-strong); }
+.osc td small { margin-left: 5px; color: var(--text-3); font-size: 14px; font-weight: 400; } .osc td em { display: block; color: var(--look-text); font-size: 14px; line-height: 18px; font-style: normal; font-weight: 500; }
+.osc .lead small { margin-left: 0; } .osc .lead .om-big small { margin-left: 6px; } .osc .mid { font-size: 20px; line-height: 24px; }
+.osc-bar { display: block; height: 6px; margin: 4px 0; background: var(--s-track); } .osc-bar b { display: block; height: 100%; background: var(--data-quiet); } .osc .lead .osc-bar b { background: var(--hi); }

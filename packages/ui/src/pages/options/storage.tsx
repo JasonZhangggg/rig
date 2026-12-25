@@ -1,7 +1,8 @@
-import type { ComponentType, ReactNode } from "react";
-import type { Part } from "@rig/core";
+import type { ComponentType } from "react";
 import type { Option } from "./pick";
-import { Storage } from "../drives/Storage";
+import type { StorageProps } from "./storage-parts";
+import { StorageLive } from "./storage-live";
+import { StorageBoxes } from "./storage-boxes";
+import { StorageCompare } from "./storage-compare";
 
-type Props = { part: Part; facts?: ReactNode };
-export const storageOptions: Record<Option, ComponentType<Props>> = { a: Storage, b: Storage, c: Storage };
+export const storageOptions: Record<Option, ComponentType<StorageProps>> = { a: StorageLive, b: StorageBoxes, c: StorageCompare };
