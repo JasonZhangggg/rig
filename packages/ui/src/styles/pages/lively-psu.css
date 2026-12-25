@@ -20,6 +20,7 @@
 .budget-bar > div { position: absolute; top: 0; bottom: 0; overflow: hidden; background: var(--obj-2); color: var(--obj-ink); font: 400 12px/16px var(--font); cursor: default; }
 .budget-bar > div:first-child { border-radius: 10px 0 0 10px; } .budget-bar > div:last-child { border-radius: 0 10px 10px 0; }
 .budget-bar .rest-of-it { background: repeating-linear-gradient(135deg, var(--obj-3) 0 1.5px, var(--obj-2) 1.5px 7px); }
+.budget-bar s { text-decoration: none; }
 .budget-bar i { position: absolute; inset: 0; background: var(--accent-on-paper); transform-origin: 0 50%; transition: transform 800ms linear; }
 .budget-bar span { position: absolute; left: 12px; right: 0; top: 14px; white-space: nowrap; } .budget-bar b { display: block; font: 600 semi-condensed 20px/24px var(--font); font-variant-numeric: tabular-nums; } .budget-bar .rest-of-it span { left: 7px; } .budget-bar .rest-of-it b { font-size: 17px; } .budget-bar em { font-style: normal; font-variant-numeric: tabular-nums; }
 .budget-room { position: absolute; top: 34px; height: 92px; border-radius: 0 10px 10px 0; background: var(--hi-wash); transform-origin: 0 50%; transition: transform 280ms var(--ease-out); }
@@ -30,5 +31,8 @@
 .budget-mine::before { content: ""; position: absolute; left: -1px; top: 24px; height: 112px; width: 2px; background: var(--hi); }
 .budget-mine span { position: absolute; left: 0; top: 2px; transform: translateX(-50%); color: var(--brand-text); font: 600 14px/18px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @container page (max-width: 900px) { .watts { grid-template-columns: 236px minmax(0, 1fr); gap: 24px; } .watt-label { padding: 18px; } .budget .lp-figs { gap: 12px 24px; } .budget-bar span { left: 8px; } .budget-bar b { font-size: 17px; } .budget-bar .rest-of-it b { font-size: 13px; } }
-@container page (max-width: 640px) { .watts { grid-template-columns: minmax(0, 1fr); } .watt-label { min-height: 0; } .watt-sizes button { height: 44px; } .budget-bar span { left: 6px; font-size: 11px; } .budget-bar b { font-size: 14px; line-height: 20px; } .budget-bar .rest-of-it span { left: 4px; } .budget-bar .rest-of-it b { font-size: 12px; } }
+@container page (max-width: 640px) { .watts { grid-template-columns: minmax(0, 1fr); } .watt-label { min-height: 0; } .budget-draw.is-coming { height: 134px; } .watt-sizes button { height: 44px; } .budget-bar span { left: 6px; font-size: 11px; } .budget-bar b { font-size: 14px; line-height: 20px; } .budget-bar .rest-of-it span { left: 4px; } .budget-bar .rest-of-it b { font-size: 12px; } }
+/* A piece too thin for its words says the short name and its most. The rest is in its card. */
+.budget-bar > div { container: piece / inline-size; }
+@container piece (max-width: 72px) { .budget-bar s { font-size: 0; } .budget-bar s::after { content: attr(data-short); font-size: 11px; } .budget-bar em { display: none; } }
 @media (prefers-reduced-motion: reduce) { .budget-bar i, .budget-room, .budget-mine, .watt-sizes button { transition: none; } }

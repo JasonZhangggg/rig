@@ -20,7 +20,7 @@ export function PsuSheet(props: SheetProps) {
         <WattBudget s={s} model={model} gives={useMemo(() => now.find((r) => r.id === "psu.out")?.reading?.value ?? undefined, [now])} />
         <div className="lv-cols">
           <Model part={part} reported={!!model && !part.detected} />
-          {units.filter((u) => Object.keys(u.facts).length).map((u) => <UnitScope key={u.id} unit={u}><SheetCard title={u.kind === "ups" ? "Backup battery (UPS)" : "What it tells Windows"} of={[u.kind === "ups" ? "ups" : "unit"]} /></UnitScope>)}
+          {units.filter((u) => Object.keys(u.facts).length).map((u) => <UnitScope key={u.id} unit={u}><SheetCard title={u.kind === "ups" ? "Backup battery (UPS)" : "What it tells Windows"} of={[u.kind === "ups" ? "ups" : "unit"]} words={/^No,/.test(String(u.facts["psu.link"])) ? { "psu.link": { children: "No" } } : undefined} /></UnitScope>)}
           <LiveRows title="Right now" rows={now} />
           {!now.some((r) => r.reading) && part.temp !== undefined && <Piece title="Right now"><PlainRows label="Right now" rows={[{ id: "psu.warm", label: "Temperature", text: temp(part.temp) }]} /></Piece>}
           <LiveRows title="Rails" rows={rails} />

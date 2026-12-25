@@ -126,7 +126,7 @@ const CoreCell = memo(function CoreCell({ label, words, pressed, load, onPick, h
 function useEdge(): { memory?: string; runs?: string; gen?: string; lanes?: number; apart: boolean } {
   const made = useFact("cpu.memory").text, pcie = useFact("cpu.pcie").text, dies = useFact("cpu.dieSize").text;
   const now = useAppSelector((c) => { const f = unitsOf(c.pc.units, "ram").find((u) => u.kind === "all")?.facts; return typeof f?.["ram.type"] === "string" ? { type: f["ram.type"], speed: typeof f["ram.speed"] === "number" ? f["ram.speed"] : undefined } : undefined; }, (a, b) => a?.type === b?.type && a?.speed === b?.speed);
-  const kinds = made?.replace(/ \(.*\)$/, "").split(", ") ?? [], kind = kinds.find((k) => now && k.startsWith(`${now.type}-`)) ?? kinds[0];
+  const kinds = made?.replace(/ \(.*\)$/, "").split(", ") ?? [], kind = kinds.find((k) => now && k.replace(/^(LPDDR\d)X?/i, "$1").startsWith(`${now.type.replace(/X$/i, "")}-`)) ?? kinds[0];
   const lanes = Number(/(\d+) lanes/.exec(pcie ?? "")?.[1]);
   return { memory: kind, runs: now?.speed && kind && !kind.endsWith(`-${now.speed}`) ? String(now.speed) : undefined, gen: /PCIe (\d\.\d)/.exec(pcie ?? "")?.[1], ...(lanes ? { lanes } : {}), apart: /I\/O die/.test(dies ?? "") };
 }

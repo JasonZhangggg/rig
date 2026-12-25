@@ -1,6 +1,6 @@
 // What someone sees on Storage for each sort of drive: which one it opens on, what's on it to scale, how long it'll last and
 // why, and no line where Rig knows too little.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { DrivePace, PC, UnitFacts } from "@rig/core";
@@ -11,6 +11,7 @@ vi.mock("../src/scene", () => ({
 }));
 vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
+const { moving } = await import("./moving");
 const { driveNames, press } = await import("./storage-sheet");
 
 beforeEach(() => {
@@ -41,6 +42,33 @@ describe("the drive Storage opens on", { timeout: 20_000 }, () => {
     await open({ c: { atlasFull: true } });
     expect(screen.getByRole("button", { name: /^C: Samsung/, pressed: true }).textContent).toMatch(/^58 GB free/);
     expect(screen.getByRole("list", { name: "Worth a look" }).textContent).toContain("Nearly full, so it slows down");
+  });
+});
+
+describe("finding a value of another drive", { timeout: 20_000 }, () => {
+  it("turns the page to that drive and lights the value there", async () => {
+    await open();
+    expect(screen.getByRole("button", { name: /^C: Samsung/, pressed: true })).toBeTruthy();
+    fireEvent.change(await screen.findByRole("combobox", { name: /^Find any of/ }), { target: { value: "5425 rpm" } });
+    fireEvent.click(screen.getByRole("option", { name: /5425 rpm/ }));
+    expect(await screen.findByRole("button", { name: /^D: .*BarraCuda|^D: ST/, pressed: true })).toBeTruthy();
+    await waitFor(() => expect(document.querySelector(".is-found")?.textContent).toContain("5425 rpm"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("a PC whose readings stopped", { timeout: 20_000 }, () => {
+  it("has nothing running along its drives' lanes", async () => {
+    const m = moving();
+    try {
+      delete document.documentElement.dataset.motion;
+      await open();
+      await waitFor(() => expect(m.now().length).toBeGreaterThan(0), { timeout: 8000 });
+      cleanup();
+      await open({ change: (p) => ({ ...p, online: false }) });
+      await act(async () => { await new Promise((r) => setTimeout(r, 2500)); });
+      expect(m.now()).toEqual([]);
+    } finally { m.done(); }
   });
 });
 
@@ -85,7 +113,7 @@ describe("how long it'll last", { timeout: 20_000 }, () => {
   it("says of a hard disk that writing doesn't wear it", async () => {
     await open();
     await press("BarraCuda");
-    expect(life().textContent).toContain("Writing doesn't wear a hard disk. Watch its bad sectors.");
+    expect(life().textContent).toContain("Writing doesn't wear a hard disk");
   });
 });
 

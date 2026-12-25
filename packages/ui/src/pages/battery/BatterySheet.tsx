@@ -32,7 +32,7 @@ export function BatterySheet(props: SheetProps) {
               </Piece>
             )}
           </div>
-          <div className="lp-stack"><UnitScope unit={units[0]}><Weeks /></UnitScope>{b && <Savers battery={b} />}</div>
+          <div className="lp-stack">{pc.unitsReading ? <div className="weeks-coming" aria-hidden="true" /> : <UnitScope unit={units[0]}><Weeks /></UnitScope>}{b && <Savers battery={b} />}</div>
         </div>
         {units.map((u, i) => (
           <UnitScope key={u.id} unit={u}>

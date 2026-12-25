@@ -7,6 +7,7 @@
 .sound-rates button { height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 13px/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
 .sound-rates button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
 .sound-wave { height: 220px; padding: 0 4px; }
+.sound-coming { height: 314px; border-radius: var(--r); background: color-mix(in srgb, var(--text) 4%, transparent); } @container page (max-width: 640px) { .sound-coming { height: 337px; } }
 .sound-wave svg { display: block; width: 100%; height: 100%; overflow: visible; animation: wave-in 180ms var(--ease-out); } .sound-wave path { fill: none; vector-effect: non-scaling-stroke; }
 @keyframes wave-in { from { opacity: 0; } }
 .wave-mid { stroke: var(--line-strong); } .wave-line { stroke: var(--data-faint); stroke-width: 2; } .wave-stems { stroke: var(--hi); stroke-width: 1.5; opacity: .5; } .wave-dots { stroke: var(--hi); stroke-linecap: round; }

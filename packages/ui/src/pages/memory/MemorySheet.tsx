@@ -46,6 +46,8 @@ export function MemorySheet({ unit: first, units: given, ...rest }: SheetProps) 
     <PartSheet {...rest} unit={unit} units={shown}>
       <div className={`mem${last ? " is-last" : ""}`}>
         <Figs used={used} use={use} last={last} free={slots?.some((s) => s.free)} slower={!!timings?.slower} best={timings?.best?.name} />
+        {/* While the first read runs, its sticks and one read have their room, so nothing under them jumps. */}
+        {!slots && !reads && pc.unitsReading && <div className="mem-coming" aria-hidden="true"><span />{pc.kind !== "laptop" && <span />}</div>}
         {slots && <StickRow slots={slots} use={use} ddr5={/DDR5/.test(String(unit.facts["ram.type"]))} picked={slot !== undefined && place.at === (slots[slot]?.free ? "room" : "sticks") ? slot : undefined} onPick={(i, free) => { setSlot(i); place.pick(free ? "room" : "sticks"); }} />}
         {slots && <Fitted />}
         {soldered && <SolderedRow parts={Number(/^(\d+) parts/.exec(String(sticks[0].facts["ram.form"]))?.[1]) || 4} use={use} />}

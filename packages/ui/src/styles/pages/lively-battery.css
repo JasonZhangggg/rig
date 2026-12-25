@@ -31,3 +31,5 @@
 .batt-two > :empty { display: none; } .batt-two:has(> :empty) { grid-template-columns: minmax(0, 1fr); }
 @container page (max-width: 700px) { .batt-two { grid-template-columns: minmax(0, 1fr); } .cell-body { height: 150px; } .cell-in p { left: 16px; } .cell-in p b { font-size: 58px; } .cell-ends { gap: 4px 16px; margin-right: 16px; } }
 @media (prefers-reduced-motion: reduce) { .cell-fill, .weeks .heat-now { transition: none; } }
+/* The chart of its weeks comes with the first read. */
+.weeks-coming { height: 207px; border-radius: var(--r); background: color-mix(in srgb, var(--text) 4%, transparent); }

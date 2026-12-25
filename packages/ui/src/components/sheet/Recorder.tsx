@@ -39,6 +39,9 @@ const agoWords = (ms: number) => { const s = secs(ms); return s < 1 ? "Now" : `$
 const roundUp = (v: number) => { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)); return Math.ceil(v / (p / 4)) * (p / 4); };
 const STEP = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageUp: -15, PageDown: 15, Home: -Infinity, End: Infinity } as const;
 
+/** "None" beside a strip of time says nothing: nothing held it back. */
+const calm = (reason: string | undefined) => (reason && /^none$/i.test(reason) ? "No limit" : reason);
+
 export function Recorder({ of }: { of: Recording }) {
   const { traces, say, unit } = useSensorWords();
   const plot = useRef<HTMLDivElement>(null);
@@ -61,7 +64,7 @@ export function Recorder({ of }: { of: Recording }) {
   const point = (e: PointerEvent) => { const box = plot.current!.getBoundingClientRect(); if (box.width) go(nearest(end - TRACE_MS + ((e.clientX - box.left) / box.width) * TRACE_MS)); };
   const key = (e: KeyboardEvent) => { const by = STEP[e.key as keyof typeof STEP]; if (by === undefined || e.ctrlKey || e.altKey || e.metaKey) return; e.preventDefault(); go(by === -Infinity ? 0 : by === Infinity ? times.length - 1 : at + by); };
 
-  const when = agoWords(end - times[at]), reason = of.held && traces.words(of.held.reading!.id, value(of.held));
+  const when = agoWords(end - times[at]), reason = of.held && calm(traces.words(of.held.reading!.id, value(of.held)));
   const plain = (r: SensorRow, v: number) => { const u = unit(r), n = r.reading!.type === "temperature" && u === "°F" ? v * 1.8 + 32 : v; return `${(u === "V" ? Math.round(n * 10) / 10 : Math.round(n)).toLocaleString("en-US")}${u.startsWith("°") ? "" : " "}${u}`; };
   const figure = (l: LineLane) => { const v = value(l.row); return l.round && v !== null ? Math.round(v).toLocaleString("en-US") : say(l.row, v); };
   const name = (l: LineLane) => l.name ?? l.row.label;

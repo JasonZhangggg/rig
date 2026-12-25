@@ -64,6 +64,8 @@ const OTHERWISE: Record<string, (text: string, r: SheetRow) => boolean> = {
   "ram.usable": (t, r) => t.includes(`${((r.value as number) / 1024).toFixed(1)} GB`),
   // "Running for 1 day 15 h, since Nov 16, 6:22 PM", where the fact says "2026-11-16 18:22 (1 day 15 h 38 min)".
   "windows.uptime": (t, r) => { const [, day, , ran] = /-0?(\d+) (\S+) \((\d+ \w+ \d+)/.exec(r.text!)!; return t.includes(ran) && t.includes(` ${day}, `); },
+  // "No, as most don't": the page says the first word.
+  "psu.link": (t, r) => /^No,/.test(r.text!) && t.includes("No"),
   "ssd.health": (t, r) => t.includes(/\d+%/.exec(r.text!)?.[0] ?? r.text!),
   "ssd.linkNow": sata, "ssd.linkMax": sata, "ssd.hours": counter, "ssd.busy": minutes, "ssd.warning": counter, "ssd.hot": counter, "ssd.crit": counter,
 };

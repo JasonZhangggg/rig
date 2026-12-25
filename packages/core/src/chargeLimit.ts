@@ -167,7 +167,7 @@ export function chargeLimitView(inv: Inventory, live: BatteryNow | null, history
   if (!off) return undefined;
   const { hours, share } = fullOnCharger(history, now);
   if (hours < MIN_HOURS || share < 0.5) return { line: "Charges to 100%" };
-  const habit = "Plugged in at 100% most of the time.";
+  const habit = "Usually plugged in at 100%.";
   const maker = makerName(inv.machine.manufacturer) || "the maker";
   if (read?.canSet && read.now === "off" && row) {
     const at = row.stopsAt;

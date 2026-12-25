@@ -77,4 +77,9 @@ describe("The power supply's page", { timeout: 20000 }, () => {
     expect(within(document.querySelector<HTMLElement>(".watt-label")!).getByText("Corsair HX1000i")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add its model…" })).toBeNull();
   });
+
+  it("keeps the short names ready for a piece too thin for its words", async () => {
+    await open();
+    expect([...document.querySelectorAll<HTMLElement>(".budget-bar [data-short]")].map((e) => [e.textContent, e.dataset.short])).toEqual([["Processor", "CPU"], ["Graphics card", "Graphics card"], ["Rest", "Rest"]]);
+  });
 });

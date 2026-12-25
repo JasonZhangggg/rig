@@ -61,6 +61,7 @@
 /* ---------- Unit counts ---------- */
 .ps-counts { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0 10px; padding: 0; list-style: none; }
 .ps-counts li { display: grid; gap: 1px; }
+.ps-counts .ph-line { width: 28px; }
 .ps-counts b { font: 600 semi-condensed 20px/1.1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .ps-counts span { color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; }
 
@@ -156,6 +157,8 @@
 .ps-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
 .ps-kind .part-kind { margin: 0; }
 .ps-units { display: inline-flex; gap: 2px; }
+/* It comes with the first read, and the name under it stays where it was. */
+.ps-kind :is(.ps-units, .ps-units-menu) { margin-block: -4px; }
 .ps-units button { height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 12px var(--font); cursor: pointer; }
 .ps-units button[aria-pressed="true"] { background: var(--sel); color: var(--text); }
 .ps-units-menu { height: 24px; border: 0; border-radius: var(--r-sm); background: var(--sel); color: var(--text); font: 500 12px var(--font); }

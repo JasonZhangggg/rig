@@ -1,6 +1,6 @@
 // The Sensors tab: every sensor a part has, now, with its lowest, average and highest since Rig opened and its last five
 // minutes. Columns and decimals are fixed, so live figures move nothing. Pressing a row opens it bigger, with what it means.
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ASLEEP, sensorGroups, TRACE_MS, type Reading, type SensorRow, type SensorTrace, type SensorTraces } from "@rig/core";
 import { DetailSheet, useDetail } from "../DetailSheet";
 import { useActions, useApp, useTempUnit } from "../../state";
@@ -116,6 +116,19 @@ export function SensorDetail({ row, onClose }: { row: SensorRow; onClose: () => 
   );
 }
 
+/** One kind's rows. Off screen they keep the readings they had, so a long table costs only what's in view. */
+function Group({ title, of, draw }: { title: string; /** Which rows, and whether they're live. */ of: string; draw: () => ReactNode }) {
+  const box = useRef<HTMLTableSectionElement>(null), [near, setNear] = useState(true), kept = useRef<{ of: string; rows: ReactNode }>();
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((seen) => setNear(seen[seen.length - 1].isIntersecting), { rootMargin: "300px" });
+    io.observe(box.current!);
+    return () => io.disconnect();
+  }, []);
+  if (near || kept.current?.of !== of) kept.current = { of, rows: draw() };
+  return <tbody ref={box}><tr className="g"><th colSpan={6} scope="colgroup">{title}</th></tr>{kept.current!.rows}</tbody>;
+}
+
 export function SensorTable({ id, rows, hot }: {
   /** The part, for its detail and its Logs. */ id: string; rows: readonly TableRow[];
   /** Sensors that need a look now, by id. */ hot?: ReadonlySet<string>;
@@ -143,9 +156,7 @@ export function SensorTable({ id, rows, hot }: {
             <colgroup><col /><col className="now" /><col /><col /><col /><col className="trace" /></colgroup>
             <thead><tr><th scope="col">Sensor</th><th scope="col">{last ? "Last" : "Now"}</th><th scope="col">Lowest</th><th scope="col">Average</th><th scope="col">Highest</th><th scope="col">Last 5 minutes</th></tr></thead>
             {groups.map(([title, rs]) => (
-              <tbody key={title}>
-                <tr className="g"><th colSpan={6} scope="colgroup">{title}</th></tr>
-                {rs.map((r) => {
+              <Group key={title} title={title} of={`${rs.map((r) => r.id).join()}|${last}`} draw={() => rs.map((r) => {
                   const { t, lo, av, hi } = stats(r), words = r.reading!.text;
                   return (
                     <tr key={r.id} data-sensor={r.id}>
@@ -160,8 +171,7 @@ export function SensorTable({ id, rows, hot }: {
                       <td className="ps-spark-td">{t && (words !== undefined ? <Strip trace={t} words={(v) => traces?.words(r.reading!.id, v)} /> : <Spark trace={t} type={r.reading!.type} />)}</td>
                     </tr>
                   );
-                })}
-              </tbody>
+                })} />
             ))}
           </table>
         )}

@@ -1,5 +1,5 @@
 // The processor's floor plan on every kind of chip, when its light may move, and what the recorder says of it.
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sensorRows, type Reading, type UnitFacts } from "@rig/core";
 import { cpuUnits } from "../../core/src/demo/units/cpu";
@@ -33,7 +33,31 @@ const draw = async (unit: UnitFacts, readings: Reading[] = []) => {
 /** How brightly a core is lit, 0 to 1. */
 const light = (b: HTMLElement) => Number(b.querySelector<HTMLElement>(".die-lit")!.style.opacity);
 
+describe("the sensors table", { timeout: 20000 }, () => {
+  it("lets rows off screen wait, and has them right when they come into view", async () => {
+    let say: (v: number) => void = () => {};
+    const client = new WithUnits([i79700], loads(8, () => 11)), watch = client.watch.bind(client);
+    client.watch = (id, cb) => watch(id, (pc) => { say = (v) => cb({ ...pc, readings: pc.readings?.map((x) => (x.part === "cpu" ? { ...x, value: v } : x)) }); cb(pc); });
+    await openPart(RigApp, "cpu", client);
+    fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
+    const core = () => within(screen.getByRole("region", { name: "Sensors" })).getAllByRole("row").find((x) => /^(CPU )?Core #?1\b/.test(x.textContent!))!.querySelector(".v")!.textContent;
+    await waitFor(() => expect(core()).toBe("11%"));
+    seen(false); act(() => say(77));
+    expect(core()).toBe("11%");
+    seen(true);
+    expect(core()).toBe("77%");
+  });
+});
+
 describe("the floor plan", { timeout: 20000 }, () => {
+  it("names the memory the PC has, of the kinds the chip takes", async () => {
+    const [chip] = cpuUnits("pebble"), ram = { id: "lp", part: "ram", kind: "all", name: "Memory", facts: { "ram.type": "LPDDR5", "ram.speed": 7467 } } as unknown as UnitFacts;
+    const client = new WithUnits([chip, ram], []), watch = client.watch.bind(client);
+    client.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, units: pc.units?.filter((u) => u.part !== "ram" || u.id === "lp") }));
+    await openPart(RigApp, "cpu", client);
+    const memory = within(await screen.findByRole("group", { name: "Floor plan" })).getByRole("button", { name: /^Memory/ });
+    expect(memory.textContent).toBe("MemoryLPDDR5X-7467");
+  });
   it("lights each core by its work", async () => {
     const { cores } = await draw(i79700, loads(8, (i) => (i === 2 ? 64 : i === 5 ? 100 : 5)));
     const [first, , third, , , sixth] = cores(/^Core \d,/);

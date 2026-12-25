@@ -170,7 +170,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     const power = group("Power");
     expect(within(power).getByText("2 plugs")).toBeTruthy();
     expect(within(power).getAllByRole("button", { name: /^8-pin power \d\. Show on the card$/ })).toHaveLength(2);
-    expect(screen.getByText("Power plugs: From XFX's spec page. Rig doesn't have this card's outputs yet.")).toBeTruthy();
+    expect(screen.getByText("Power plugs from XFX's spec page. Outputs not known yet.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "HDMI" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     expect(screen.getByText("XFX Speedster QICK 319 RX 6700 XT")).toBeTruthy();

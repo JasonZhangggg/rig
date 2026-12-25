@@ -27,12 +27,15 @@
 .read-head::before { content: ""; position: absolute; top: 0; bottom: 0; left: -.75px; width: 1.5px; background: var(--hi); }
 .read-head::after { content: ""; position: absolute; bottom: -6px; left: -7px; width: 14px; height: 14px; border: 2.5px solid var(--ground); border-radius: 50%; background: var(--hi); }
 @container read (max-width: 620px) { .read-step { padding: 5px; } .read-step b > i { display: none; } }
-@container read (max-width: 420px) { .read-step { font-size: 11px; } .read-step b { font-size: 11px; } .read-step > span > i { display: none; } }
+@container read (max-width: 480px) { .read-step > span > i { display: none; } }
+@container read (max-width: 420px) { .read-step { font-size: 11px; } .read-step b { font-size: 11px; } }
 
 /* ---------- The sticks in their slots (StickRow.tsx) ---------- */
 .mem { display: grid; gap: 18px; min-width: 0; }
 .mem .lv-figs dl { justify-content: space-between; } .mem .lv-figs dd { min-height: 45px; align-content: start; }
 .mem.is-last .lv-figs dl > div:last-child b { color: var(--text-3); }
+.mem-coming { display: grid; gap: 34px; } .mem-coming span { height: 74px; border-radius: var(--r); background: color-mix(in srgb, var(--text) 4%, transparent); } .mem-coming span + span { height: 346px; } .mem-coming span:only-child { height: 94px; }
+@container page (max-width: 640px) { .mem-coming { gap: 28px; } .mem-coming span { height: 160px; } .mem-coming span + span { height: 490px; } .mem-coming span:only-child { height: 170px; } }
 .mem-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 18px; margin: 0 -8px; }
 .mem-slots:is([data-n="1"], [data-n="2"], [data-n="3"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .mem-slots[data-n="many"] { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
 .mem-slots button { display: grid; gap: 6px; align-content: end; min-width: 0; padding: 8px; border: 0; border-radius: var(--r); background: none; color: var(--text); font: 400 12px/16px var(--font); text-align: left; cursor: pointer; }

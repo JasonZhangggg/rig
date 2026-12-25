@@ -76,7 +76,7 @@
 .sbar small { font-size: 13px; font-weight: 400; opacity: .9; }
 .sbar > button { cursor: pointer; } .sbar > button[aria-disabled] { cursor: default; }
 .sbar > button:focus-visible { outline-offset: -3px; border-radius: var(--r-sm); }
-.sbar > button[aria-pressed="true"] { background: var(--accent); }
+.sbar > button[aria-pressed="true"] { background: var(--accent-on-paper); color: var(--on-fill); } .sbar > button[aria-pressed="true"] small { opacity: 1; }
 .sbar > .sbar-free { background: var(--surface); color: var(--text); } .sbar-free small { color: var(--text-3); opacity: 1; } .sbar > .sbar-free.is-look { color: var(--look-text); }
 .sbar.is-scanning > button { animation: sm-scan 1.4s ease-in-out infinite alternate; }
 .sbar-in { padding-top: 4px; }

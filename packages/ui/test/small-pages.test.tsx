@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { FactValue, UnitFacts } from "@rig/core";
 import { demoUnits } from "../../core/src/demo/units";
-import { WithUnits } from "./part-units";
+import { StillReading, WithUnits } from "./part-units";
 import { moving } from "./moving";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
@@ -29,6 +29,14 @@ const withFacts = (part: UnitFacts["part"], facts: Record<string, FactValue | un
 
 beforeEach(() => { localStorage.clear(); DemoClient.pace = 0; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe("Sound, while the first read runs", { timeout: 30000 }, () => {
+  it("has a name on every step of the way", async () => {
+    await open("devices/sound", new StillReading());
+    const steps = within(await screen.findByRole("group", { name: "The way sound takes" })).getAllByRole("button");
+    expect(steps.map((b) => b.querySelector("b")!.textContent)).toEqual(["Your apps", "Windows mixes", "Effects", "Sound chip", "Jack"]);
+  });
+});
 
 describe("The way out", { timeout: 30000 }, () => {
   const way = () => within(screen.getByRole("region", { name: "The way out" }));

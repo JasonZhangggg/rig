@@ -41,7 +41,7 @@ function showFact(at: ParentNode, id: string, place: (id: string) => void): bool
   return true;
 }
 
-export function PartSheet({ id, part, unit, units, children, readings, noLive, picture = [], said }: SheetProps & {
+export function PartSheet({ id, part, unit, units, children, readings, noLive, picture = [], said, onUnit }: SheetProps & {
   children: ReactNode;
   /** The unit's own sensors, where the part has several units. Every one of the part's otherwise. */
   readings?: readonly Reading[];
@@ -50,6 +50,8 @@ export function PartSheet({ id, part, unit, units, children, readings, noLive, p
   picture?: readonly string[];
   /** Facts with no value that the page says "no" for itself, so they aren't in its Not reported list too. */
   said?: readonly string[];
+  /** Turns the page to another unit, for a value of it that Find landed on. False when the page can't. */
+  onUnit?: (unitId: string) => boolean;
 }) {
   const { pc, ask, set } = useApp();
   const inUnit = useTempText();
@@ -74,12 +76,16 @@ export function PartSheet({ id, part, unit, units, children, readings, noLive, p
   const goTo = useCallback((e: Pick<Entry, "id" | "unit" | "none">) => {
     const of = all.find((s) => s.unit.id === e.unit && s.rows.has(e.id)) ?? all.find((s) => s.rows.has(e.id));
     if (!of) { openDetail(`sensor-${id}`, e.id); set({ tab: "sensors" }); return; }
+    if (of.unit !== unit && onUnit?.(of.unit.id)) { next.current = e; return; }
     if (e.none) { setMissing("all"); return; }
     const mine = of.unit === unit || unit.part !== "ssd";
     if (mine && body.current && showFact(body.current, e.id, (p) => placed.current?.(p))) return;
     const group = of.sheet.groups.find((g) => g.rows.some((r) => r.id === e.id))!;
     openIn(of.unit.id, group.deep ? group.id : e.id);
-  }, [all, id, unit, openIn, set, setMissing]);
+  }, [all, id, unit, onUnit, openIn, set, setMissing]);
+  // The value to land on once the page has turned to its unit.
+  const next = useRef<Pick<Entry, "id" | "unit" | "none"> | null>(null);
+  useEffect(() => { const e = next.current; if (e && e.unit === unit.id) { next.current = null; goTo(e); } }, [unit, goTo]);
   // Asked for from Ctrl K, as "unit|fact".
   useEffect(() => { if (!wanted) return; setWanted(null); const cut = wanted.lastIndexOf("|"); goTo({ id: wanted.slice(cut + 1), unit: wanted.slice(0, cut) }); }, [wanted, setWanted, goTo]);
 

@@ -4,6 +4,7 @@ import { memo, useMemo, useState } from "react";
 import { bytesGb, driveFill, driveShape, factOf, isTight, laneOf, linkRate, parseLink, rackOrder, sensorWords, spaceText, unitReadings, type DriveMap, type DriveNow, type LaneGroup, type OptaneView, type UnitFacts } from "@rig/core";
 import { LanePipe } from "../../components/LanePipe";
 import { useTip, type TipContent } from "../../components/Tip";
+import { lastOnly } from "../../heatWords";
 import { useAppSelector, useTemp } from "../../state";
 import { DriveBody } from "./DriveBody";
 import { careTrouble, type DriveCareState } from "./DriveCare";
@@ -22,7 +23,8 @@ const sataRate = (s: unknown) => { const g = typeof s === "string" ? /([\d.]+) G
 /** What goes to and from a drive now, in bytes a second. Undefined where nothing counts it. */
 function useTraffic(unit: UnitFacts | undefined): { read?: number; write?: number } {
   return useAppSelector((c) => {
-    const rs = unit ? unitReadings(c.pc, unit) : [], at = (n: string) => rs.find((r) => r.type === "throughput" && r.name === n)?.value ?? undefined;
+    // Readings that stopped are the last ones: nothing runs along the lanes.
+    const rs = unit && !lastOnly(c.pc) ? unitReadings(c.pc, unit) : [], at = (n: string) => rs.find((r) => r.type === "throughput" && r.name === n)?.value ?? undefined;
     return { read: at("Read Rate"), write: at("Write Rate") };
   });
 }
@@ -35,7 +37,7 @@ export function Rack({ care, work, picked, units, lanes, onPick, onOptane }: {
   onOptane: () => void;
 }) {
   const drives = useAppSelector((c) => c.pc.drives, Object.is) ?? NONE, optane = useAppSelector((c) => c.pc.optane, Object.is);
-  const now = useDrivesNow(), warm = useWarm(), read = care && readValue(care), tip = useTip();
+  const coming = useAppSelector((c) => !!c.pc.unitsReading, Object.is), now = useDrivesNow(), warm = useWarm(), read = care && readValue(care), tip = useTip();
   // A new drive being set up, as it was when its dialog opened.
   const [setup, setSetup] = useState<DriveMap | null>(null);
   const order = useMemo(() => rackOrder(drives), [drives]);
@@ -58,6 +60,7 @@ export function Rack({ care, work, picked, units, lanes, onPick, onOptane }: {
         )}
       </ul>
       {shared.length > 0 && <Rail one={shared.length > 1 ? null : lettersOf(drives[shared[0]]) || briefName(drives[shared[0]])} lanes={lanes} units={units.filter((u) => shared.some((i) => String(drives[i].disk) === u.id))} />}
+      {coming && shared.length === 0 && <p className="rack-rail" aria-hidden="true">&nbsp;</p>}
       {tip.node}
       {setup && <SetupDialog d={setup} onClose={() => setSetup(null)} />}
     </section>

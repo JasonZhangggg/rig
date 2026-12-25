@@ -86,7 +86,7 @@ function Chart({ drives, at, gb, onPick, onPace, onReset }: { drives: readonly L
                   <path className="was" d={`M${start}L${here}`} /><path className="will" d={`M${here}L${end}`} />
                   {!on && <path className="hit" d={`M${start}L${here}L${end}`} />}
                   {on && <><circle cx={X(-d.life.years)} cy={Y(0)} r={4} /><circle cx={X(0)} cy={Y(d.life.used)} r={5} /></>}
-                  {wide ? <text className="name" x={X(0) - 10} y={names.get(d.id)} textAnchor="end">{said}</text> : on && <text className="name" x={X(0) + 12} y={Y(d.life.used) + (d.life.used > 10 ? 18 : -12)}>{Math.round(d.life.used)}% used</text>}
+                  {wide ? <text className="name" {...(said.length * 7 > X(0) - 10 ? { x: 0, textAnchor: "start" as const } : { x: X(0) - 10, textAnchor: "end" as const })} y={names.get(d.id)}>{said}</text> : on && <text className="name" x={X(0) + 12} y={Y(d.life.used) + (d.life.used > 10 ? 18 : -12)}>{Math.round(d.life.used)}% used</text>}
                 </g>
               );
             })}

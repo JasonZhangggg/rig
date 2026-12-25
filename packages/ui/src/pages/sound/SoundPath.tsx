@@ -11,7 +11,7 @@ const kHz = (t?: string) => parseFloat(t ?? "") || undefined;
 const wave = (t: number) => Math.sin(2 * Math.PI * (t * 1.05 + 0.02)) * 0.62 + Math.sin(2 * Math.PI * (t * 3.1 + 0.2)) * 0.24 + Math.sin(2 * Math.PI * (t * 7.3)) * 0.08;
 const at = (t: number) => `${(t * 100).toFixed(2)} ${(50 - wave(t) * 46).toFixed(2)}`;
 const SMOOTH = `M${Array.from({ length: 200 }, (_, i) => at(i / 199)).join("L")}`;
-const MADE_FOR: Record<number, string> = { 44.1: "as on music CDs", 48: "as in games and films" };
+const MADE_FOR: Record<number, string> = { 44.1: "As on music CDs", 48: "As in games and films" };
 
 export function SoundPath({ unit, place, steps }: { unit: UnitFacts; place: PlaceState; steps: readonly StepId[] }) {
   const words = useWords(unit), rate = kHz(useFact("audio.rate").text), bits = useFact("audio.bits").text, channels = useFact("audio.channels").text, formats = useFact("audio.formats").value;
@@ -30,9 +30,11 @@ export function SoundPath({ unit, place, steps }: { unit: UnitFacts; place: Plac
             )}
           </div>
           <div className="sound-wave" title="A drawing, not your sound"><Samples key={shown} rate={shown} /></div>
-          <p className="sound-count" role="status">{Math.round(shown)} samples in 1 ms{MADE_FOR[shown] ? `, ${MADE_FOR[shown]}` : ""}</p>
+          <p className="sound-count" role="status" title={MADE_FOR[shown]}>{Math.round(shown)} samples in 1 ms</p>
         </>
       )}
+      {/* While the first read runs the wave has its room, so the steps under it don't jump. */}
+      {rate === undefined && !Object.keys(unit.facts).length && <div className="sound-coming" aria-hidden="true" />}
       <div className="sound-path" role="group" aria-label="The way sound takes" style={{ "--steps": steps.length } as CSSProperties}>
         {steps.map((id) => {
           const { name, say, color } = words[id];
@@ -64,6 +66,6 @@ function useWords(unit: UnitFacts): Record<StepId, { name: string; say?: string;
     mix: { name: unit.kind === "input" ? "Windows" : "Windows mixes", say: mix?.replace("floating point", "float") },
     effects: { name: "Effects", say: effects ?? "Not reported" },
     chip: { name: (codec ?? adapter ?? "Sound chip").replace(/\(R\)/g, ""), say: [bits, rate].filter(Boolean).join(", ") },
-    jack: { name: [jack, color?.toLowerCase()].filter(Boolean).join(", "), say: plugged === true ? "Plugged in" : plugged === false ? "Nothing plugged in" : undefined, color: color ? JACKS[color.toLowerCase()] : undefined },
+    jack: { name: [jack, color?.toLowerCase()].filter(Boolean).join(", ") || "Jack", say: plugged === true ? "Plugged in" : plugged === false ? "Nothing plugged in" : undefined, color: color ? JACKS[color.toLowerCase()] : undefined },
   };
 }

@@ -54,7 +54,7 @@ export function OnIt({ d, ways, care, work, optane, onOpen, onOptane }: { d: Dri
   const files = d.volumes.length > 0 && totalOf(d) > 0;
   return (
     <Part title={optane ? "What it does" : "What's on it"} right={files && <span className="num">{spaceText(usedOf(d))} of {spaceText(totalOf(d))}</span>}>
-      {optane ? <p className="drv-line">{optaneState(optane)}</p> : files ? <SpaceBar d={d} /> : <p className="drv-line">No drive letter, so no files to show.</p>}
+      {optane ? <p className="drv-line">{optaneState(optane)}</p> : files ? <SpaceBar d={d} /> : <p className="drv-line">No drive letter</p>}
       <div className="drv-acts">
         {ways}
         {optane && <button type="button" className="drv-act" aria-haspopup="dialog" onClick={onOptane}><b>What you can do with it</b></button>}
@@ -80,9 +80,9 @@ const NO_LINE: Record<Exclude<NoDriveLife["kind"], "none" | "disk">, (l: NoDrive
   pace: (l) => (l.used === undefined ? "Not known yet" : `${Math.round(l.used)}% used`),
 };
 const UNDER: Record<Exclude<NoDriveLife["kind"], "none" | "disk">, (l: NoDriveLife) => string | null> = {
-  new: () => "A pace needs 30 days of use.",
+  new: () => "Needs 30 days of use",
   fresh: (l) => (l.wroteTb !== undefined && l.ratedTb ? `${factWords(l.wroteTb * 1e12, "bytes")} of ${factWords(l.ratedTb * 1e12, "bytes")} rated writes` : null),
-  pace: () => "Rig needs two weeks of readings.",
+  pace: () => "Needs two weeks of readings",
 };
 
 /** Hours a day this PC is on, only read where some drive has no pace of its own yet. */
@@ -101,7 +101,7 @@ export function HowLong({ drives, picked, onPick }: { drives: readonly { id: str
   if (!life || life.kind === "none") return null;
   return (
     <Part title="How long it'll last">
-      {life.kind === "line" ? <LifeLine drives={lines} picked={picked} onPick={onPick} /> : life.kind === "disk" ? <p className="drv-line">Writing doesn't wear a hard disk. Watch its bad sectors.</p> : <p className="drv-short"><b>{NO_LINE[life.kind](life)}</b>{UNDER[life.kind](life) && <span>{UNDER[life.kind](life)}</span>}</p>}
+      {life.kind === "line" ? <LifeLine drives={lines} picked={picked} onPick={onPick} /> : life.kind === "disk" ? <p className="drv-line">Writing doesn't wear a hard disk</p> : <p className="drv-short"><b>{NO_LINE[life.kind](life)}</b>{UNDER[life.kind](life) && <span>{UNDER[life.kind](life)}</span>}</p>}
     </Part>
   );
 }

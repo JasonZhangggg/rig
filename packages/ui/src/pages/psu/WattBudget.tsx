@@ -10,7 +10,7 @@ const LEAST = 200, MOST = 2500;
 const w = (n: number) => Math.round(n).toLocaleString("en-US");
 
 export function WattBudget({ s, model, gives }: { s: Supply; /** Its name, on its label. */ model?: string; /** What it says it gives now, for one that reports. */ gives?: number }) {
-  return <div className="watts"><Label s={s} model={model} />{s.need ? <Budget s={s} gives={gives} /> : <section className="budget" aria-label="What it has to stand"><Figures s={s} gives={gives} /></section>}</div>;
+  return <div className="watts"><Label s={s} model={model} />{s.need ? <Budget s={s} gives={gives} /> : <section className="budget" aria-label="What it has to stand"><Figures s={s} gives={gives} />{s.coming && <div className="budget-draw is-coming" aria-hidden="true" />}</section>}</div>;
 }
 
 function Label({ s, model }: { s: Supply; model?: string }) {
@@ -70,7 +70,7 @@ function Budget({ s, gives }: { s: Supply; gives?: number }) {
           {parts.map((p) => { const left = x(from); from += p.watts; return (
             <div key={p.id} className={p.id === "rest" ? "rest-of-it" : `is-${p.id}`} style={{ left: `${left}%`, width: `calc(${x(p.watts)}% - 2px)` }} tabIndex={0} role="img" aria-label={`${p.name}, ${p.watts} W${p.now === undefined ? "" : `, ${w(p.now)} W now`}. ${p.note}`} {...tip.on({ title: `${p.name}, ${p.watts} W`, note: p.note })}>
               {p.now !== undefined && <i style={{ transform: `scaleX(${Math.min(1, p.now / p.watts).toFixed(3)})` }} />}
-              <span>{p.name}<b>{p.watts} W</b>{p.now !== undefined && <em>{w(p.now)} W now</em>}</span>
+              <span><s data-short={p.id === "cpu" ? "CPU" : p.name}>{p.name}</s><b>{p.watts} W</b>{p.now !== undefined && <em>{w(p.now)} W now</em>}</span>
             </div>
           ); })}
         </div>

@@ -122,7 +122,7 @@ describe("The motherboard on My PC", () => {
     const headers = within(unfold("Front panel, USB, audio and lighting"));
     expect(headers.getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["Front USB (JUSB3)", "Audio (JAUD1)", "Lights (JRGB1)", "Power button (JFP1)"]));
     // Where the positions came from, in plain words, not a note about how they were made.
-    expect(screen.getByText(/Positions on the drawing are close, not exact\./)).toBeTruthy();
+    expect(screen.getByText(/Positions are close, not exact\./)).toBeTruthy();
     expect(screen.queryByText(/Placed by hand|traced/)).toBeNull();
   });
 
@@ -331,7 +331,7 @@ describe("The motherboard on My PC", () => {
     expect(within(plan).getAllByRole("button").map((b) => b.textContent)).toEqual(["Memory", "SSD", "Graphics card"]);
     // Calm until asked: no outline, one quiet line.
     expect(board.calls.filter(([n]) => n === "setPlan").at(-1)?.[1] ?? null).toBeNull();
-    expect(document.querySelector(".bu-plan-says")?.textContent).toBe("Pick a part to see its slot on the board.");
+    expect(document.querySelector(".bu-plan-says")?.textContent).toBe("Pick a part to see its slot.");
 
     fireEvent.click(within(plan).getByRole("button", { name: "SSD" }));
     expect(within(plan).getByRole("button", { name: "SSD" }).getAttribute("aria-pressed")).toBe("true");
@@ -448,7 +448,7 @@ describe("The motherboard on My PC", () => {
     await openBoard(undefined, (inv) => { inv.board.biosDate = "Nov 2024"; });
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     const spot = (await screen.findByRole("heading", { name: "On the board" })).closest<HTMLElement>(".bios-spot")!;
-    expect(spot.querySelector(".bios-age")!.textContent).toMatch(/^It's from November 2024, over 2 years ago\. .*a newer one is likely out\.$/);
+    expect(spot.querySelector(".bios-age")!.textContent).toMatch(/^From November 2024, over 2 years ago\. A newer one is likely out\.$/);
     const rows = [...spot.querySelectorAll("li")].map((li) => li.querySelector("b")!.textContent);
     expect(rows).toEqual(["Flash BIOS button", "Reset BIOS settings (JBAT1 jumper)"]);
     // Rig doesn't know where JBAT1 sits on its drawing, so it points to the manual rather than guess.
@@ -560,7 +560,7 @@ describe("The motherboard on My PC", () => {
     vi.spyOn(client, "firmware").mockResolvedValue({ secureBoot: "on", tpm: "on", virtualization: "on", bootMode: "UEFI", memorySpeed: 6000, driveEncryption: "off" });
     fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
     const card = await screen.findByRole("region", { name: "BIOS settings" });
-    await within(card).findByText("Rig only reads these. It never changes BIOS settings or installs BIOS updates by itself.", undefined, { timeout: 4000 });
+    await within(card).findByText("Rig reads these and never changes them.", undefined, { timeout: 4000 });
     expect(within(card).queryByRole("button", { name: /^Show me how/ })).toBeNull();
     expect(card.querySelector(".dv-dot")).toBeNull();
     expect(screen.getByRole("button", { name: "Restart into BIOS…" }).className).toBe("btn primary sm");
