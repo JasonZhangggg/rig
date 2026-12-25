@@ -54,15 +54,17 @@
 .sp-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; align-items: start; }
 .sp-lists dl { margin: 0; border-top: 1px solid var(--line); }
 .sp-lists dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 20px; }
-.sp-lists dt { flex: none; color: var(--text-2); } .sp-lists dd { min-width: 0; margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; } .sp-lists dd.is-look { color: var(--look-text); }
+.sp-lists dt { flex: none; color: var(--text-2); } .sp-lists dd { min-width: 0; margin: 0; font-weight: 600; text-align: right; overflow-wrap: break-word; } .sp-lists dd.is-look { color: var(--look-text); }
 
 /* ---------- Every drive to one scale ---------- */
 .sp-drive { margin-bottom: 26px; }
 .sp-drive p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0 0 8px; font-size: 14px; line-height: 28px; } .sp-drive p > b { font-weight: 600; } .sp-drive p span { color: var(--text-3); }
 .sp-drive p em { margin-left: auto; color: var(--text-2); font-style: normal; } .sp-drive p em b { color: var(--text); font: 600 semi-condensed 26px/28px var(--font); letter-spacing: -.01em; } .sp-drive p em.is-look b { color: var(--look-text); }
 .sp-bar { display: flex; min-width: 6px; height: 52px; background: color-mix(in srgb, var(--text) 9%, var(--ground)); }
-.sp-bar i { box-shadow: inset -2px 0 0 var(--ground); } .sp-bar i, .sp-key span::before { background: color-mix(in srgb, var(--data) calc(100% - var(--i) * 15%), var(--ground)); }
-.sp-bar i:first-child:not(:last-child), .sp-key li:first-child:not(:last-child) span::before { background: var(--hi); }
+.sp-bar i, .sp-key span::before { background-color: color-mix(in srgb, var(--data) calc(100% - var(--i) * 15%), var(--ground)); }
+.sp-bar i:first-child:not(:last-child), .sp-key li:first-child:not(:last-child) span::before { background-color: var(--hi); }
+/* What shows between two pieces is the bar under them. */
+.sp-bar i { border-right: 2px solid transparent; background-clip: padding-box; }
 .sp-key { position: relative; min-height: 44px; } .sp-key ul { margin: 0; padding: 0; list-style: none; } .sp-key li { position: absolute; top: 8px; display: grid; white-space: nowrap; } .sp-key b { font-size: 14px; line-height: 18px; font-weight: 600; }
 .sp-key span { display: flex; align-items: center; gap: 5px; color: var(--text-2); font-size: 12px; line-height: 16px; } .sp-key span::before { content: ""; width: 8px; height: 8px; }
 .sp-key .f-link { position: absolute; right: 0; top: 6px; font-size: 13px; } .sp-key.is-flowing { min-height: 0; } .sp-key.is-flowing ul { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 8px; } .sp-key.is-flowing li, .sp-key.is-flowing .f-link { position: static; } .sp-key.is-flowing .f-link { margin-top: 8px; }
