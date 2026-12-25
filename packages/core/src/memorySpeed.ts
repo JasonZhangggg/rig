@@ -16,7 +16,8 @@ export interface MemoryNow {
 /** Over by more than a board's rounding: 3066 for 3000 is a step up, 2934 for 2933 isn't. */
 const OVER = 1.02;
 
-const ratingOf = (stick: UnitFacts): MemoryRating | undefined => {
+/** What a stick was sold as. */
+export const ratingOf = (stick: UnitFacts): MemoryRating | undefined => {
   const speed = figureOf(stick, "ram.ratedSpeed"), cl = limitOf(stick, "ram.ratedCas");
   return typeof speed?.value === "number" ? { mts: speed.value, ...(cl ? { cl } : {}), by: speed.said ? "its part number" : "the stick's own list" } : undefined;
 };

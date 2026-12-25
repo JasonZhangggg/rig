@@ -1,8 +1,8 @@
-// The memory page's two pictures, from the memory's units (sheet/): its slots, and one table of timings that puts what
+// The memory page's two tables, from the memory's units (sheet/): its slots, and its timings, which puts what
 // it runs at beside each profile its sticks list. What a stick's own chip says is what it can do; what the board really
 // set is only known as far as the speed and voltage, so the Now column holds those and no more.
 import { slotName } from "./build";
-import { memorySpeed, ratingWords } from "./memorySpeed";
+import { memorySpeed, ratingOf, ratingWords, type MemoryRating } from "./memorySpeed";
 import { figureOf, isNoValue, isTable, sheetOf, unitsOf, type FactTable, type FigureId, type ReadingId, type SheetRow, type UnitFacts } from "./sheet";
 import type { Reading } from "./model";
 
@@ -28,11 +28,9 @@ export interface MemorySlot {
   mb?: number;
   maker?: string;
   partNumber?: string;
-  /** "SK hynix chips, 1 rank". */
-  chips?: string;
-  /** How many chips its front shows, by how wide each is, and whether it's a laptop's short stick. */
-  front?: number;
-  short?: true;
+  /** What it was sold as, and what it runs at now, MT/s. */
+  rated?: MemoryRating;
+  now?: number;
   /** °C, from the stick's own sensor. */
   temp?: number;
 }
@@ -43,11 +41,10 @@ export function memorySlots(units: readonly UnitFacts[] | undefined, readings: r
   if (!sticks.length) return null;
   const heat = stickHeat(sticks, readings);
   const held = sticks.map((u, i): MemorySlot => {
-    const maker = text(u, "ram.chipMaker"), ranks = number(u, "ram.ranks");
-    const chips = [maker && `${maker} chips`, ranks && `${ranks} ${ranks === 1 ? "rank" : "ranks"}`].filter(Boolean).join(", ");
+    const rated = ratingOf(u), now = number(u, "ram.now");
     return {
       ...named(text(u, "ram.slot") ?? `Stick ${i + 1}`), mb: number(u, "ram.size"), maker: text(u, "ram.maker"), partNumber: text(u, "ram.part"),
-      ...(chips ? { chips } : {}), ...frontOf(u), ...(heat[i] !== undefined ? { temp: heat[i] } : {}),
+      ...(rated ? { rated } : {}), ...(now !== undefined ? { now } : {}), ...(heat[i] !== undefined ? { temp: heat[i] } : {}),
     };
   });
   const map = table(whole(units), "ram.slotMap");
@@ -62,13 +59,6 @@ export function memorySlots(units: readonly UnitFacts[] | undefined, readings: r
   }
   const of = /^(\d+) of (\d+)$/.exec(text(whole(units), "ram.slots") ?? ""), free = of ? Number(of[2]) - held.length : 0;
   return [...held, ...Array.from({ length: Math.max(0, free) }, (): MemorySlot => ({ name: "", free: true }))];
-}
-
-/** A rank answers with 64 bits, so its width says how many chips it takes. A short stick has half of eight on each side. */
-function frontOf(u: UnitFacts): Pick<MemorySlot, "front" | "short"> {
-  const width = Number(/^x(\d+)$/.exec(text(u, "ram.width") ?? "")?.[1]), short = /SO-?DIMM/i.test(text(u, "ram.form") ?? "");
-  const n = width ? 64 / width : 8;
-  return { front: short && n > 4 ? n / 2 : n, ...(short ? { short } : {}) };
 }
 
 /** Each stick's temperature. The sensor library names it "DIMM #n" by the stick's place on the bus, which starts at 50h. */
@@ -99,7 +89,7 @@ const MOST = 6;
 export const offered = (profile: string | undefined) => /\. ([^.]+) is DDR/.exec(profile ?? "")?.[1];
 const grouped = (n: number) => n.toLocaleString("en-US");
 
-interface Profile { name: string; mts: number; at: string[]; rc?: string; rfc?: string; volts?: string; wait?: string }
+interface Profile { name: string; mts: number; at: (string | undefined)[]; rc?: string; rfc?: string; volts?: string; wait?: string }
 function profiles(t: FactTable | undefined): Profile[] {
   return (t?.rows ?? []).flatMap(([name, speed, timings, rc, rfc, volts, wait]): Profile[] => {
     const mts = Number(/(\d+)$/.exec(String(speed ?? ""))?.[1]);
@@ -135,7 +125,10 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
     return [...s.fast.filter((p) => keep.has(p)), ...(near ? [{ ...near, name: "JEDEC" }] : [])].map((p) => ({ ...p, name: mixed ? `${s.slots.join(", ")} ${p.name}` : p.name }));
   }).slice(0, MOST - 1);
 
-  const row = (label: string, now: string | undefined, of: (p: Profile) => string | undefined, what?: string, fact?: string): TimingRow => ({ label, ...(what ? { what } : {}), ...(fact ? { fact } : {}), cells: [now, ...cols.map(of)] });
+  // With the sticks' own chips out of reach, the part number still says what the kit is sold as.
+  const kit = memorySpeed(units), rated = cols.length ? undefined : kit?.rated;
+  const against: Profile[] = rated ? [{ name: "Rated", mts: rated.mts, at: [], ...(rated.cl ? { at: [String(rated.cl)], wait: `${((rated.cl * 2000) / rated.mts).toFixed(1)} ns` } : {}) }] : cols;
+  const row = (label: string, now: string | undefined, of: (p: Profile) => string | undefined, what?: string, fact?: string): TimingRow => ({ label, ...(what ? { what } : {}), ...(fact ? { fact } : {}), cells: [now, ...against.map(of)] });
   const rows = [
     row("Speed, MT/s", speed === undefined ? undefined : String(speed), (p) => String(p.mts), "How many million times a second the memory moves data.", "ram.speed"),
     row("CAS, tCL", undefined, (p) => p.at[0], "Ticks from asking for data in an open row to its first piece."),
@@ -149,8 +142,6 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
     row("Real wait", undefined, (p) => p.wait, "How long the first piece of data takes, in nanoseconds. It compares memory of different speeds."),
   ].filter((r) => r.cells.some((c) => c !== undefined));
 
-  // With the sticks' own chips out of reach, the part number still says what the kit is sold as.
-  const kit = memorySpeed(units), rated = cols.length ? undefined : kit?.rated;
   // Every stick runs at one speed, so of a mixed kit's best profiles the slowest is the most to be had.
   const bests = [...sets.values()].map((s) => [...s.fast].sort((a, b) => b.mts - a.mts)[0]);
   const least = bests.every(Boolean) ? bests.sort((a, b) => a.mts - b.mts)[0] : undefined;
@@ -164,11 +155,12 @@ export function memoryTimings(units: readonly UnitFacts[] | undefined): TimingTa
     : rated ? `Sold as ${rated.mts} MT/s${rated.cl ? `, CL${rated.cl}` : ""}`
     : slower && best ? `Slower than ${best.name}, ${best.mts} MT/s`
     : standard && !best ? "No faster profile on these sticks"
-    : !profile && cols.length ? saying(all, "ram.profile") : undefined;
+    : !profile && cols.length ? saying(all, "ram.profile")
+    : !cols.length && sticks.length ? "Rated speed unknown" : undefined;
   return {
-    cols: [{ name: "Now", now: true, ...(speed !== undefined ? { mts: speed } : {}) }, ...cols.map((p) => ({ name: p.name, mts: p.mts }))], rows, slower, ...(slower && best ? { best: { name: best.name, mts: best.mts } } : {}),
+    cols: [{ name: "Now", now: true, ...(speed !== undefined ? { mts: speed } : {}) }, ...against.map((p) => ({ name: p.name, mts: p.mts }))], rows, slower, ...(slower && best ? { best: { name: best.name, mts: best.mts } } : {}),
     ...(says ? { says } : {}),
-    ...(cols.length ? { gaps: "The board's own timings can't be read yet" } : {}),
+    ...(against.length ? { gaps: "The board's own timings can't be read yet" } : {}),
   };
 }
 

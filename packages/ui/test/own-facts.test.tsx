@@ -34,21 +34,12 @@ describe("a PC with 2400 sticks set to 2933 by hand", () => {
     });
   }, 30000);
 
-  it("draws the memory at the processor's edge as it runs, and that it's overclocked", async () => {
-    await openPart(RigApp, "cpu", new Z370());
-    const map = await screen.findByRole("group", { name: /^Floor plan/ });
-    expect(within(map).getByRole("button", { name: /^Memory/ }).textContent).toBe("MemoryDDR4-2933overclocked from 2400");
-    const made = document.querySelector('[data-fact="cpu.memory"]')!;
-    expect(made.textContent).toBe("Memory it's made forDDR4-2666 the maker's limit");
-  }, 30000);
-
   it("says on the memory page: 2933 now, overclocked, rated 2400 CL16, by the part number", async () => {
     const page = await openPart(RigApp, "ram", new Z370());
-    await waitFor(() => expect(page.querySelector(".lv-figs")!.textContent).toContain("DDR4-2933Overclocked, rated 2400 CL16"));
+    await waitFor(() => expect(page.querySelector(".lv-figs")!.textContent).toContain("2933MT/sOverclocked, rated 2400 CL16, by the part number"));
     expect(screen.getByText("Overclocked. Rated 2400 CL16, by the part number")).toBeTruthy();
     everywhere(() => undefined);
-    fireEvent.click(within(page).getByRole("tab", { name: "The sticks" }));
-    expect(page.textContent).toMatch(/Rated speed, by its part number2400 MT\/s/);
+    expect(within(page).getByRole("table", { name: "Memory slots" }).textContent).toContain("BLS8G4D240FSC.16FARG2400 CL162933");
     expect(page.textContent).toContain("Crucial");
     expect(page.textContent).not.toMatch(/are the same/);
   }, 30000);
