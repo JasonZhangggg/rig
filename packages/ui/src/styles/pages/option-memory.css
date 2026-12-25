@@ -1,1 +1,72 @@
-/* The three looks at the memory page (pages/options/memory.tsx), prefix om-. Only on this branch. */
+/* The three looks at the memory page (pages/options/memory.tsx): om- for all, oma- the live one, ob- the boxes (Storage has them too),
+   oc- the comparison (Storage too), olane- the chart. Only on this branch. */
+.part-body:has(.om) .ps-strip-note { display: none; }
+.om { min-width: 0; font-variant-numeric: tabular-nums; }
+.om h2 { margin: 0; font: 600 15px/20px var(--font); }
+.om p { margin: 0; }
+.om-big { color: var(--text); font: 600 36px/40px var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
+.om-big small { margin-left: 6px; color: var(--text-3); font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.om .none, .om td.none { color: var(--text-3); font-weight: 400; }
+
+/* ---------- A chart lane ---------- */
+.olane { position: relative; min-width: 0; background: var(--well); }
+.olane svg { display: block; width: 100%; height: 100%; }
+.olane path { fill: none; stroke: var(--data); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.olane .a { fill: var(--data); stroke: none; opacity: .1; }
+.olane .is-blue path { stroke: var(--hi); } .olane .is-blue .a { fill: var(--hi); stroke: none; opacity: .14; }
+.olane > i { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--line-strong); font-style: normal; }
+.olane > i > span { position: absolute; left: 8px; top: 3px; color: var(--text-3); font: 500 13px/16px var(--font); font-variant-numeric: tabular-nums; }
+.olane > .is-limit { border-top: 2px dashed var(--text-2); } .olane > .is-limit > span { color: var(--text-2); }
+.olane-clock { position: relative; height: 16px; color: var(--text-3); font-size: 13px; line-height: 16px; }
+
+.olane-clock span { position: absolute; transform: translateX(-50%); } .olane-clock span:first-child { transform: none; } .olane-clock span:last-child { transform: translateX(-100%); }
+
+/* ---------- A, live ---------- */
+.oma { display: grid; gap: 24px; }
+.oma-speed { display: flex; align-items: flex-end; gap: 28px; }
+.oma-speed p:last-child { padding-bottom: 3px; color: var(--text-2); font-size: 15px; line-height: 20px; } .oma-speed b { display: block; color: var(--text); font-weight: 600; }
+.oma-lanes { display: grid; gap: 12px; } .oma-lanes .olane-clock { width: calc(100% - 184px); }
+.oma-lane { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 24px; align-items: start; }
+.oma-lane dl { margin: 0; font-size: 14px; line-height: 20px; } .oma-lane dt { font-weight: 600; } .oma-lane dd { margin: 0; color: var(--text-2); } .oma-lane dd.om-big { color: var(--text); font-size: 36px; line-height: 40px; }
+.oma-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+.oma-two h2 { margin-bottom: 8px; }
+.oma-apps { margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; }
+.oma-apps li { display: grid; grid-template-columns: minmax(0, 1fr) 96px 62px; align-items: center; gap: 12px; padding: 5px 0; }
+.oma-apps span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .oma-apps em { font-style: normal; font-weight: 600; text-align: right; }
+.oma-apps i, .oc-share i { display: block; height: 6px; background: var(--s-track); } .oma-apps i b, .oc-share i b { display: block; height: 100%; background: var(--data-quiet); }
+.om-t { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+.om-t :is(th, td) { padding: 5px 0; box-shadow: 0 -1px 0 var(--line); } .om-t tr:first-child :is(th, td) { box-shadow: none; }
+.om-t th { color: var(--text-2); font-weight: 400; text-align: left; white-space: nowrap; } .om-t td { padding-left: 12px; font-weight: 600; text-align: right; }
+
+/* ---------- B, the boxes ---------- */
+.ob { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 8fr); gap: 20px 12px; padding-top: 8px; }
+.ob-box { position: relative; min-width: 0; padding: 16px 10px 10px; border: 1px solid var(--line-strong); border-radius: 4px; }
+.ob-box > h2 { position: absolute; top: -10px; left: 8px; padding: 0 6px; background: var(--ground); font: 600 13px/20px var(--font); }
+.ob-wide { grid-column: 1 / -1; }
+.ob-lead { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; } .ob-lead p:last-child { color: var(--text-2); font-size: 13px; line-height: 18px; } .ob-lead b { display: block; color: var(--text); font-weight: 600; }
+.ob-t { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 18px; }
+.ob-t :is(th, td) { padding: 3px 0 3px 8px; text-align: right; font-weight: 600; } .ob-t tr > :last-child { padding-right: 6px; } .ob-t tr > :first-child { padding-left: 6px; text-align: left; }
+.ob-t thead th { color: var(--text-3); font-weight: 500; } .ob-t tbody th { color: var(--text-2); font-weight: 400; } .ob-t tbody tr:nth-child(odd) { background: var(--well); }
+.ob-t th.now::before, .oc-t th.now::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--now); transform: translateY(-1px); }
+.ob-t.is-sticks col:first-child, .ob-t.is-sticks tr > :first-child { width: 94px; } .ob-t .part td { padding-right: 0; font-weight: 500; letter-spacing: -.02em; white-space: nowrap; }
+.ob-speed .ob-t :is(th, td) { padding-block: 5px; } .ob-t.is-sticks :is(th, td) { text-align: left; vertical-align: top; } .ob-t .left { text-align: left; }
+.ob-use { display: grid; margin: 0; font-size: 13px; line-height: 18px; }
+.ob-use > div { display: grid; grid-template-columns: 1fr auto; padding: 4px 0 6px; } .ob-use dt { color: var(--text-2); } .ob-use dd { margin: 0; font-weight: 600; } .ob-use small { color: var(--text-3); font-size: 13px; font-weight: 400; }
+.ob-use i { grid-column: 1 / -1; height: 4px; margin-top: 2px; background: var(--s-track); } .ob-use i b { display: block; height: 100%; background: var(--data-quiet); }
+.ob-line { display: flex; justify-content: space-between; gap: 16px; margin: 0; font-size: 13px; line-height: 18px; } .ob-line small { color: var(--text-3); font-size: 13px; font-weight: 400; } .ob-line dt { color: var(--text-3); } .ob-line dd { margin: 0; font-weight: 600; white-space: nowrap; }
+
+/* ---------- C, the comparison ---------- */
+.oc { display: grid; gap: 28px; }
+.oc-t { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 16px; line-height: 22px; }
+.oc-t col.n { width: 17%; } .oc-t col.s { width: 24%; }
+.oc-t :is(th, td) { padding: 9px 0 9px 12px; text-align: right; font-weight: 500; vertical-align: baseline; } .oc-t tr > :first-child { padding-left: 0; text-align: left; }
+.oc-t tbody :is(th, td) { border-top: 1px solid var(--line); }
+.oc-t thead th { padding-block: 0 8px; font-size: 14px; line-height: 18px; font-weight: 600; vertical-align: bottom; } .oc-t thead small { display: block; color: var(--text-3); font-size: 13px; font-weight: 400; }
+.oc-t thead.more th { padding-top: 32px; } .oc-t thead th:first-child { font-size: 15px; }
+.oc-t tbody th { font-size: 15px; font-weight: 400; } .oc-t tbody th small { margin-left: 6px; color: var(--text-3); font-size: 13px; }
+.oc-t td.now { font-weight: 700; }
+.oc-t tr.lead td { font: 600 38px/44px var(--font); letter-spacing: -.02em; } .oc-t tr.lead td:not(.now) { color: var(--text-3); font-weight: 500; }
+.oc-t tr.lead td.say { font: 400 15px/20px var(--font); letter-spacing: 0; } .oc-t tr.lead .say b { display: block; color: var(--text); font-size: 18px; line-height: 22px; font-weight: 600; }
+.oc-t .say { padding-left: 24px; color: var(--text-2); font-size: 15px; } .oc-t td.look { color: var(--look-text); font-weight: 600; }
+.oc-share { display: grid; grid-template-columns: 1fr 40px; align-items: center; gap: 10px; } .oc-share i { height: 8px; } .oc-share i b { background: var(--hi); }
+.oc-t.is-pairs { font-size: 15px; } .oc-t.is-pairs td { text-align: left; } .oc-t.is-pairs thead th:not(.say) { text-align: left; } .oc-t.is-pairs tr > :first-child { width: 17%; } .oc-t.is-pairs .say { width: 17%; text-align: right; }
