@@ -10,7 +10,7 @@ describe("the memory's slots", () => {
   it("lists every slot in the board's order, by the names printed on it, and which are free", () => {
     const slots = memorySlots(jasonRam)!;
     expect(slots.map((s) => [s.name, s.free ? "free" : `${s.mb} ${s.maker}`])).toEqual([["A1", "free"], ["A2", "8192 Corsair"], ["B1", "free"], ["B2", "8192 Corsair"]]);
-    expect(slots[1]).toMatchObject({ partNumber: "CMK16GX4M2B3000C15", chips: "SK hynix chips, 1 rank" });
+    expect(slots[1]).toMatchObject({ partNumber: "CMK16GX4M2B3000C15", rated: { mts: 3000, cl: 15 }, now: 3000 });
     expect(freeSlots(slots)).toBe("A1 and B1");
   });
   it("puts a stick's own temperature on it, by its place on the bus", () => {
@@ -47,16 +47,18 @@ describe("the memory's timings in one table", () => {
     const t = memoryTimings(change(jasonRam, 0, { "ram.speed": 2133, "ram.voltage": 1.2, "ram.profile": "Standard speed, DDR4-2133. XMP 1 is DDR4-3000", "ram.fast": false }))!;
     expect([t.slower, t.says]).toEqual([true, "Slower than XMP 1, 3000 MT/s"]);
   });
-  it("shows only the speed and voltage until the sticks' own chips can be read", () => {
+  it("sets the speed and voltage against the part number's rating until the sticks' own chips can be read", () => {
     const no: NoValue = { why: "pawnio" };
     const shut = jasonRam.map((u) => ({ ...u, facts: { ...u.facts, "ram.profiles": no, "ram.jedec": no, "ram.profile": no } }));
     const t = memoryTimings(shut)!;
-    expect(t.cols.map((c) => c.name)).toEqual(["Now"]);
-    expect(t.rows.map((r) => [r.label, r.cells[0]])).toEqual([["Speed, MT/s", "3000"], ["Voltage, VDD", "1.35 V"]]);
-    expect(t.gaps).toBeUndefined();
+    expect(t.cols.map((c) => c.name)).toEqual(["Now", "Rated"]);
+    expect(drawn(shut)).toEqual({ "Speed, MT/s": "3000 | 3000", "CAS, tCL": "- | 15", "Voltage, VDD": "1.35 V | -", "Real wait": "- | 10.0 ns" });
     // The part number says what the kit is made for all the same, and whether it runs under that.
     expect([t.slower, t.says]).toEqual([false, "Sold as 3000 MT/s, CL15"]);
     expect(memoryTimings(change(shut, 0, { "ram.speed": 2133 }))!.slower).toBe(true);
+    // And without one nothing is made up.
+    const nameless = memoryTimings(shut.map((u) => (u.kind === "stick" ? { ...u, facts: { ...u.facts, "ram.part": "NO-NAME", "ram.ratedSpeed": no, "ram.ratedCas": no } } : u)))!;
+    expect([nameless.cols.map((c) => c.name), nameless.says, nameless.gaps]).toEqual([["Now"], "Rated speed unknown", undefined]);
   });
   it("gives a mixed kit's sticks columns of their own, six at most", () => {
     const other = ramUnits("forge")[1].facts["ram.jedec"];

@@ -1,9 +1,8 @@
-// What moves by itself: the marks on a link's lanes, and the arrows of a screen's motion test. Each runs only while it's on
-// screen in a window that shows, stands still with reduced motion, and is gone with its page.
+// What moves by itself: the arrows of a screen's motion test. They run only while they're on
+// screen in a window that shows, stand still with reduced motion, and are gone with their page.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { LanePipe } = await import("../src/components/LanePipe");
 const { MotionFace } = await import("../src/pages/screen/MotionFace");
 
 interface Fake { frames: Keyframe[]; options: KeyframeAnimationOptions; state: "running" | "paused" | "gone"; rate: number }
@@ -30,7 +29,6 @@ const hide = (on: boolean) => act(() => { hidden = on; document.dispatchEvent(ne
 
 const RATES = [165, 120, 60];
 const drawings: [string, () => JSX.Element, number][] = [
-  ["a link's lanes", () => <LanePipe lanes={4} share={0.2} />, 1],
   ["the arrows", () => <MotionFace rates={RATES} now={165} />, 3],
 ];
 
@@ -60,19 +58,6 @@ describe.each(drawings)("%s", (_name, draw, count) => {
   it("move with transform alone, which the browser does off the page's thread", () => {
     show();
     for (const a of made) for (const f of a.frames) expect(Object.keys(f)).toEqual(["transform"]);
-  });
-});
-
-describe("the lanes' marks", () => {
-  it("go at the traffic's pace, and stop when nothing is read or written", () => {
-    const { rerender } = render(<LanePipe lanes={4} share={0.01} />);
-    see(true);
-    const slow = made[0].rate;
-    rerender(<LanePipe lanes={4} share={0.9} />);
-    expect(made[0].rate).toBeGreaterThan(slow * 3);
-    expect(made).toHaveLength(1);
-    rerender(<LanePipe lanes={4} share={0} />);
-    expect(running()).toBe(0);
   });
 });
 

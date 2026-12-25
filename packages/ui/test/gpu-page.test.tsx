@@ -1,5 +1,5 @@
-// The graphics card's page as a person uses it: the card opened up with a place for each kind of fact, what holds it back
-// said where it happens, and its last five minutes on one clock.
+// The graphics card's page as a person uses it: what it does now against its limits, then GPU-Z's own first page of facts, and
+// its last five minutes on one clock.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PC, Reading, UnitFacts } from "@rig/core";
@@ -35,32 +35,46 @@ async function open(unit = rtx3070, readings: Reading[] | null = REST, more: (pc
   client.watch = (id, fn) => watch(id, (pc) => { send = () => fn(change(pc)); send(); });
   location.hash = "pc/gpu";
   render(<RigApp client={client} />);
-  await waitFor(() => expect(document.querySelector(".gc")).toBeTruthy(), { timeout: 5000 });
+  await waitFor(() => expect(document.querySelector(".ps-card")).toBeTruthy(), { timeout: 5000 });
   return { send: (next: Reading[]) => act(() => { now = next; send(); }) };
 }
-const places = () => within(screen.getByRole("tablist", { name: "Places on the card" }));
-const says = (name: RegExp) => screen.getByRole("button", { name }).textContent;
 const line = () => document.querySelector(".part-status > p")!.textContent;
-/** The places a person can see and a screen reader reaches. */
-const shown = () => [...document.querySelectorAll<HTMLElement>("[data-place]")].filter((p) => !p.hasAttribute("inert")).map((p) => p.dataset.place);
+const figures = () => [...document.querySelectorAll(".lv-figs dl > div")].map((d) => `${d.querySelector("dt")!.textContent}: ${d.querySelector("dd")!.textContent}`);
+const card = (name: string) => screen.getByRole("region", { name });
+const value = (name: string, row: string) => within(card(name)).getByText(row).closest(".ps-row")!.querySelector("dd")!.textContent;
+const cells = (row: RegExp) => within(within(screen.getByRole("table", { name: "Clocks, MHz" })).getByRole("row", { name: row })).getAllByRole("cell").map((c) => c.textContent);
 
-describe("its places", { timeout: 20_000 }, () => {
-  it("shows one place's facts at a time, picked by its word or on the card, and all of them under All", async () => {
-    await open();
-    expect(places().getAllByRole("tab").map((t) => t.textContent)).toEqual(["Chip", "Memory", "Power", "Fans and heat", "Slot", "Driver and IDs", "All"]);
-    expect(shown()).toEqual(["chip"]);
-    fireEvent.click(screen.getByRole("button", { name: /^Power/ }));
-    expect(shown()).toEqual(["power"]);
-    expect(places().getByRole("tab", { name: "Power" }).getAttribute("aria-selected")).toBe("true");
-    fireEvent.click(places().getByRole("tab", { name: "All" }));
-    expect(shown()).toHaveLength(6);
+describe("what it leads with", { timeout: 20_000 }, () => {
+  it("is its temperature, then each reading against the card's own limit or rating", async () => {
+    await open(rtx3070, [...GAME, r("temperature", "GPU Hot Spot", 83), r("data", "GPU Memory Used", 6.7)]);
+    expect(figures()).toEqual(["Temperature: 70°C83°C hot spot", "GPU clock: 1890MHz1725 MHz rated boost", "Load: 98%", "Power: 216.4Wof 220 W limit", "Memory used: 6.7GBof 8 GB", "Fan: 1,860rpm55% of full speed"]);
   });
-  it("opens on the place picked last time", async () => {
-    await open();
-    fireEvent.click(places().getByRole("tab", { name: "Memory" }));
-    cleanup();
-    await open();
-    expect(shown()).toEqual(["memory"]);
+  it("puts GPU-Z's first page right under them, with the clocks now beside the ones it came with", async () => {
+    await open(rtx3070, [...GAME, r("clock", "GPU Memory Clock", 1750)]);
+    expect([...document.querySelectorAll(".lv-flat .ps-card h2")].slice(0, 4).map((h) => h.textContent)).toEqual(["Chip", "Memory", "Clocks", "Link and driver"]);
+    expect([value("Chip", "GPU"), value("Chip", "Compute units"), value("Memory", "Bus width"), value("Link and driver", "Resizable BAR"), value("Link and driver", "Driver"), value("Link and driver", "VBIOS version")]).toEqual(["GA104 rev. A1", "46 of 48 on GA104", "256 bit", "Off", "621.47", "94.04.3A.40.6A"]);
+    expect([cells(/^Default/), cells(/^Now/)]).toEqual([["1500", "1725", "1750"], ["–none", "1890", "1750"]]);
+  });
+  it("says it's resting, then what holds it back in a game, and moves no figure for it", async () => {
+    const pc = await open();
+    const names = () => figures().map((f) => f.split(":")[0]), was = names();
+    expect(line()).toBe("Resting");
+    pc.send(GAME);
+    expect(line()).toBe("Power limited, 216 of 220 W");
+    expect(names()).toEqual(was);
+    pc.send(GAME.map((x) => (x.name === "PerfCap Reason" ? r("state", x.name, 2, "Temperature limit") : x)));
+    expect(line()).toBe("Heat limited, 70°C");
+    expect(document.querySelector(".lv-figs dd.is-look")!.textContent).toMatch(/^70/);
+  });
+  it("shows the last readings as the last ones once they stop", async () => {
+    await open(rtx3070, GAME, () => ({ online: false }));
+    expect(screen.getByRole("region", { name: "At the last reading" })).toBeTruthy();
+    expect(document.querySelector(".lv-flat.is-last")).toBeTruthy();
+  });
+  it("leaves out what a card doesn't read, instead of a dash", async () => {
+    await open(rx6700xt, [r("load", "GPU Core", 40)]);
+    expect(figures()).toEqual(["Load: 40%"]);
+    expect(document.querySelector(".lv-flat")!.textContent).not.toMatch(/undefined|NaN/);
   });
   it("says what isn't reported once, at the very end", async () => {
     await open();
@@ -70,63 +84,11 @@ describe("its places", { timeout: 20_000 }, () => {
   });
 });
 
-describe("what it's doing", { timeout: 20_000 }, () => {
-  it("says it's resting, then what holds it back in a game, on the part that does it", async () => {
-    const pc = await open();
-    expect(line()).toBe("Resting");
-    expect(screen.queryByText("Holds it back")).toBeNull();
-    pc.send(GAME);
-    expect(line()).toBe("Power limited, 216 of 220 W");
-    expect(screen.getAllByText("Holds it back")).toHaveLength(1);
-    expect(says(/^Power/)).toContain("Holds it back");
-    pc.send(GAME.map((x) => (x.name === "PerfCap Reason" ? r("state", x.name, 2, "Temperature limit") : x)));
-    expect(line()).toBe("Heat limited, 70°C");
-    expect(says(/^Fans/)).toContain("Holds it back");
-  });
-  it("adds and drops no lines beside the card when its values change", async () => {
-    const pc = await open(), lines = () => [...document.querySelectorAll(".gc-co")].map((c) => c.children.length);
-    const was = lines();
-    pc.send(GAME);
-    expect(lines()).toEqual(was);
-  });
-  it("keeps every power mark on its wire: placed in pixels from the first stop to the last, and there before it moves", async () => {
-    const ways: Keyframe[][] = [];
-    const was = Element.prototype.animate;
-    Element.prototype.animate = function (this: Element, frames: Keyframe[]) {
-      if (this.closest(".gc-marks")) ways.push(frames);
-      return { play() {}, pause() {}, cancel() {}, updatePlaybackRate() {} } as unknown as Animation;
-    } as typeof Element.prototype.animate;
-    try {
-      await open(rtx3070, [...GAME, r("power", "8-Pin #1 Power", 174), r("power", "PCIe Slot Power", 41)]);
-      await waitFor(() => expect(ways.length).toBeGreaterThan(0));
-      for (const way of ways) {
-        expect([way[0].offset, way.at(-1)!.offset]).toEqual([0, 1]);
-        for (const f of way) expect(f.transform).toMatch(/^translate\([\d.]+px, [\d.]+px\)$/);
-      }
-      for (const mark of document.querySelectorAll<HTMLElement>(".gc-marks i")) expect(mark.style.transform).toMatch(/^translate\([\d.]+px, [\d.]+px\)$/);
-    } finally { Element.prototype.animate = was; }
-  });
-
-  it("draws nothing moving, and no reading as live, once readings stop", async () => {
-    await open(rtx3070, GAME, () => ({ online: false }));
-    expect(document.querySelector(".gc.is-still")).toBeTruthy();
-    expect(document.querySelector(".gc-marks")).toBeNull();
-    expect(screen.queryByText("Holds it back")).toBeNull();
-  });
-  it("leaves out what a card doesn't read, instead of a dash", async () => {
-    await open(rx6700xt, [r("load", "GPU Core", 40)]);
-    const text = document.querySelector(".gc-says")!.textContent!;
-    expect(text).toContain("40% busy");
-    expect(text).not.toMatch(/undefined|NaN|–/);
-  });
-});
-
 describe("Resizable BAR", { timeout: 20_000 }, () => {
   it("is quiet on a PC the card's maker doesn't list, and says the board may not have it", async () => {
     await open(rtx3070, REST, (pc) => ({ parts: { ...pc.parts, cpu: { ...pc.parts!.cpu, name: "Intel Core i7-9700" }, motherboard: { ...pc.parts!.motherboard, name: "MSI Z370 PC PRO (MS-7B49)" } } }));
-    fireEvent.click(places().getByRole("tab", { name: "Slot" }));
     expect(screen.getByText("Your board may not have it")).toBeTruthy();
-    expect(places().getByRole("tab", { name: "Slot" }).querySelector("i")).toBeNull();
+    expect(within(card("Link and driver")).getByText("Resizable BAR").closest(".ps-row")!.className).not.toContain("is-look");
     fireEvent.click(screen.getByRole("button", { name: "See the steps" }));
     expect((await screen.findByRole("dialog", { name: "Resizable BAR" })).textContent).toContain("If your BIOS has it");
   });

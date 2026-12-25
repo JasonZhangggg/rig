@@ -10,7 +10,6 @@ export * from "./draw";
 export * from "./SensorTable";
 export * from "./LiveRows";
 export * from "./Recorder";
-export * from "./Places";
 export * from "./Tools";
 export * from "./NotReported";
 export * from "./Figures";

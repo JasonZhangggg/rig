@@ -1,42 +1,36 @@
-// The board's lanes as a drawing: the map of what plugs in where (lanes.ts), with the memory and what's built in, each as a
-// row with how many lanes it runs on, what it could do, and which sensors say its traffic. Built-in chips stand with the
-// processor or the chipset only where their own address on the board says so.
-import type { PC, Reading } from "../model";
-import { linkRate, linkText, parseLink, type Lane, type LaneGroup, type LaneSide } from "./lanes";
+// Everything that plugs into the board as rows: the map of what's where (lanes.ts), with the memory, the USB ports and
+// what's built in, each with what its link runs at and could. Built-in chips stand with the processor or the chipset only
+// where their own address on the board says so.
+import { linkRate, linkText, type Lane, type LaneGroup, type LaneSide } from "./lanes";
 import { isTable, type UnitFacts } from "./model";
 import type { ReadingId } from "./factIds";
 import { factOf, limitOf, unitsOf } from "./sheet";
-import { unitReadings } from "./readings";
 
 export type LaneKind = "memory" | "card" | "drive" | "device" | "usb" | "network" | "sound" | "free";
 export interface LaneRow {
   key: string;
   kind: LaneKind;
   side: LaneSide;
+  /** What's printed beside it, or what it is: "PCI_E1", "SATA", "Memory", "Built in". */
+  slot: string;
+  /** What's in it. "Free" for a free one. */
   name: string;
-  /** Quietly after the name: "C:", "2 of 6 in use". */
+  /** Quietly after the name: "C:", "takes 64 GB". */
   small?: string;
-  /** Under the name: its slot and link. */
-  line: string;
-  /** Something wrong with it, in place of the line. */
+  /** What its link runs at now, and the most its slot can: "x16 3.0". */
+  now?: string;
+  most?: string;
+  /** Something wrong with it. */
   look?: string;
-  /** Lines to draw, and how many its slot has. */
-  lanes: number;
-  of?: number;
   /** The most its link moves one way, in GB/s. */
   room?: number;
-  /** The part could move more than its slot can. */
-  wider?: boolean;
   /** The drive's id in the sheet, or "gpu". */
   unit?: string;
   /** Rig's guess of the slot. */
   guessed?: boolean;
-  /** The slots it's about, by the names printed beside them. */
-  slots: string[];
   /** The whole of it for its sheet. */
   rows: { name: string; value: string }[];
 }
-export interface BoardLanes { rows: LaneRow[]; /** The chipset's one link to the processor, where Windows shows it. */ link?: { text: string; room?: number } }
 
 type Cell = (col: string) => string | undefined;
 const table = (v: unknown): Cell[] => (isTable(v) ? v.rows.map((r) => (col: string) => { const c = r[v.cols.indexOf(col)]; return c == null ? undefined : String(c); }) : []);
@@ -81,37 +75,25 @@ function slowWords(l: Lane): string {
 }
 
 function fromLane(l: Lane, side: LaneSide): LaneRow {
-  const link = l.link, slot = l.slotLink, room = linkRate(link), can = linkRate(l.canLink), most = linkRate(slot);
-  const wider = !!(can && most && can > most * 1.05);
+  const link = l.link, room = linkRate(link);
   const rows = [
     { name: "Slot", value: `${l.slot}${l.guessed ? ", Rig's guess" : ""}` }, ...(l.now ? [{ name: "Link now", value: l.now }] : []), ...(l.slotCan ? [{ name: "Slot at most", value: l.slotCan }] : []), ...(l.can ? [{ name: "Part at most", value: l.can }] : []),
     ...(room ? [{ name: "Moves at most", value: movesText(room) }] : []), ...(l.address ? [{ name: "Address", value: l.address }] : []),
   ];
-  const base = { key: l.key, side, slots: [l.slot], rows, ...(l.unit ? { unit: l.unit } : {}), ...(l.guessed ? { guessed: true } : {}) };
-  if (l.slot === "SATA") {
-    const rate = /([\d.]+) Gb\/s/.exec(l.text ?? "");
-    // SATA codes 8 bits as 10, so 6 Gb/s moves 600 MB/s.
-    return { ...base, kind: "drive", name: l.what ?? "Drive", small: l.letters, line: ["SATA", l.text].filter(Boolean).join(", "), lanes: 1, ...(rate ? { room: Number(rate[1]) / 10 } : {}) };
-  }
-  const net = l.slot === "Network" || l.kind === "Ethernet", name = net ? (isWifi(l.what ?? "") ? "Wi-Fi" : "Network") : l.what ?? (l.used ? "In use" : l.slot);
+  const base = { key: l.key, side, slot: l.slot, rows, ...(l.unit ? { unit: l.unit } : {}), ...(l.guessed ? { guessed: true } : {}), ...(l.now ? { now: l.small?.endsWith("at rest") ? `${l.now}, at rest` : l.now } : {}), ...(l.slotCan ? { most: l.slotCan } : {}) };
+  // SATA codes 8 bits as 10, so 6 Gb/s moves 600 MB/s.
+  if (l.slot === "SATA") { const rate = /([\d.]+) Gb\/s/.exec(l.text ?? ""); return { ...base, kind: "drive", name: l.what ?? "Drive", small: l.letters, ...(rate ? { room: Number(rate[1]) / 10 } : {}) }; }
+  const net = l.slot === "Network" || l.kind === "Ethernet";
   return {
-    ...base, kind: net ? "network" : l.unit === "gpu" ? "card" : l.unit !== undefined ? "drive" : "device", name, small: net ? chipName(l.what ?? "") : l.letters,
-    line: [net ? "Built in" : l.slot, link && linkText(link), wider && `can do ${linkText(l.canLink!).replace(`x${slot!.lanes} `, "")}`].filter(Boolean).join(", "),
-    ...(l.slow && link ? { look: slowWords(l) } : {}),
-    lanes: link?.lanes ?? 1, ...(slot && link && slot.lanes > link.lanes ? { of: slot.lanes } : {}), ...(room ? { room } : {}), ...(wider ? { wider } : {}),
+    ...base, kind: net ? "network" : l.unit === "gpu" ? "card" : l.unit !== undefined ? "drive" : "device",
+    name: net ? (isWifi(l.what ?? "") ? "Wi-Fi" : "Network") : l.what ?? "In use", small: net ? chipName(l.what ?? "") : l.letters, ...(net ? { slot: "Built in" } : {}),
+    ...(l.slow && link ? { look: slowWords(l) } : {}), ...(room ? { room } : {}),
   };
 }
 
-/** Every free slot of one side is one row, so a board with six of them doesn't fill the drawing. */
-function freeRow(lanes: Lane[], side: LaneSide): LaneRow | undefined {
-  if (!lanes.length) return undefined;
-  const slots = lanes.filter((l) => l.slot !== "SATA"), ports = Number(/^\d+/.exec(lanes.find((l) => l.slot === "SATA")?.what ?? "")?.[0] ?? 0), sata = `${ports} SATA ${ports === 1 ? "port" : "ports"}`;
-  return {
-    key: `free-${side}`, kind: "free", side, slots: slots.map((l) => l.slot), lanes: 1, small: "free",
-    name: !slots.length ? sata : slots.length === 1 ? slots[0].slot : `${slots.length} slots`,
-    line: [...(slots.length === 1 ? [slots[0].text] : slots.map((l) => [l.slot, l.text].filter(Boolean).join(" "))), slots.length > 0 && ports > 0 && sata].filter(Boolean).join(", "),
-    rows: [...slots.map((l) => { const room = linkRate(l.slotLink); return { name: l.slot, value: [l.text ?? "Free", room && movesText(room)].filter(Boolean).join(", ") }; }), ...(ports ? [{ name: "SATA", value: `${ports} free` }] : [])],
-  };
+function freeRow(l: Lane, side: LaneSide): LaneRow {
+  const room = linkRate(l.slotLink);
+  return { key: l.key, kind: "free", side, slot: l.slot, name: l.slot === "SATA" ? l.what ?? "Free" : "Free", ...(l.slotCan ? { most: l.slotCan } : {}), rows: l.slot === "SATA" ? [] : [{ name: l.slot, value: [l.text ?? "Free", room && movesText(room)].filter(Boolean).join(", ") }] };
 }
 
 /** How many memory slots there are and are filled. A laptop with its memory soldered on has none, whatever the board says. */
@@ -122,59 +104,32 @@ export function memorySeats(units: readonly UnitFacts[] | undefined): { used: nu
   return m ? { used: Number(m[1]), total: Number(m[2]) } : b ? { used: Number(b[2]), total: Number(b[1]) } : undefined;
 }
 
-/** Everything on the board as rows. Without a map (an older helper, a virtual machine) only what's built in, on no side. */
-export function boardLanes(map: LaneGroup[] | null, units: readonly UnitFacts[] | undefined): BoardLanes | null {
+/** Everything on the board, a row each. Without a map (an older helper, a virtual machine) only what's built in, on no side. */
+export function boardLanes(map: LaneGroup[] | null, units: readonly UnitFacts[] | undefined): LaneRow[] | null {
   const mb = unitsOf(units, "motherboard")[0], ram = unitsOf(units, "ram").find((u) => u.main) ?? unitsOf(units, "ram")[0];
   if (!mb) return null;
   const said = (u: UnitFacts | undefined, id: ReadingId) => { const v = factOf(u, id); return v === undefined ? undefined : Array.isArray(v) ? v.join(", ") : isTable(v) ? undefined : String(v); };
   const rows: LaneRow[] = [];
-  const channels = { Single: 1, Dual: 2, Triple: 3, Quad: 4 }[/^(Single|Dual|Triple|Quad)/.exec(said(ram, "ram.channels") ?? "")?.[1] as "Dual"];
-  const seats = memorySeats(units), most = limitOf(mb, "motherboard.memMax");
+  const seats = memorySeats(units), most = limitOf(mb, "motherboard.memMax"), speed = factOf(ram, "ram.speed");
   if (ram || seats) rows.push({
-    key: "memory", kind: "memory", side: "cpu", name: "Memory", ...(channels ? { small: `${channels} ${channels === 1 ? "channel" : "channels"}` } : {}),
-    line: seats === "built in" ? "Built in" : [seats && `${seats.used} of ${seats.total} slots`, most && `takes ${most} GB`].filter(Boolean).join(", "), lanes: channels ?? 2, slots: [], rows: [],
+    key: "memory", kind: "memory", side: "cpu", slot: "Memory", name: seats === "built in" ? "Built in" : seats ? `${seats.used} of ${seats.total} slots in use` : "In use",
+    ...(seats !== "built in" && most ? { small: `takes ${most} GB` } : {}), ...(speed ? { now: [said(ram, "ram.type"), speed].filter(Boolean).join("-") } : {}), rows: [],
   });
   const lanes = (map ?? []).flatMap((g) => g.lanes.map((l) => ({ l, side: g.side })));
-  rows.push(...lanes.filter(({ l }) => l.used).map(({ l, side }) => fromLane(l, side)));
+  rows.push(...lanes.map(({ l, side }) => (l.used ? fromLane(l, side) : freeRow(l, side))));
 
   const usb = usbUse(mb);
   if (usb) {
     const [slow] = usb.slow;
-    rows.push({ key: "usb", kind: "usb", side: builtInSide(mb, /^USB$/), name: "USB", small: `${usb.used} of ${usb.used + usb.free} in use`, line: "", lanes: 1, slots: [], rows: [],
-      ...(slow ? { look: usb.slow.length > 1 ? `${usb.slow.length} run slower than they could` : `${slow.name} runs at ${slow.runs === "480 Mbit/s" ? "USB 2 speed" : slow.runs}` } : {}) });
+    rows.push({ key: "usb", kind: "usb", side: builtInSide(mb, /^USB$/), slot: "USB", name: `${usb.used} of ${usb.used + usb.free} in use`, rows: [],
+      ...(slow ? { now: slow.runs, most: slow.can, look: usb.slow.length > 1 ? `${usb.slow.length} run slower than they could` : `${slow.name} runs at ${slow.runs === "480 Mbit/s" ? "USB 2 speed" : slow.runs}` } : {}) });
   }
   // A network chip on PCI Express is in the map already. One inside the chipset isn't.
   for (const id of ["lan", "wifi"] as const) for (const chip of [factOf(mb, `motherboard.${id}`)].flatMap((v) => (Array.isArray(v) ? v : []))) {
     if (lanes.some(({ l }) => l.what === chip)) continue;
-    rows.push({ key: `net-${chip}`, kind: "network", side: builtInSide(mb, id === "lan" ? /^Ethernet$/ : /^Network$/), name: isWifi(chip) || id === "wifi" ? "Wi-Fi" : "Network", small: chipName(chip), line: "Built in", lanes: 1, slots: [], rows: [] });
+    rows.push({ key: `net-${chip}`, kind: "network", side: builtInSide(mb, id === "lan" ? /^Ethernet$/ : /^Network$/), slot: "Built in", name: isWifi(chip) || id === "wifi" ? "Wi-Fi" : "Network", small: chipName(chip), rows: [] });
   }
   const audio = said(mb, "motherboard.audio");
-  if (audio) rows.push({ key: "sound", kind: "sound", side: builtInSide(mb, /Audio|Sound/), name: "Sound", small: audio, line: "Built in", lanes: 1, slots: [], rows: [] });
-  for (const g of map ?? []) { const free = freeRow(g.lanes.filter((l) => !l.used), g.side); if (free) rows.push(free); }
-
-  const shared = parseLink(factOf(mb, "motherboard.chipsetLink"));
-  return { rows: (["cpu", "chipset", "unknown"] as const).flatMap((side) => rows.filter((r) => r.side === side)), ...(shared ? { link: { text: linkText(shared), room: linkRate(shared) } } : {}) };
-}
-
-/** Bytes a second each way. */
-export interface Flow { toPart: number; toCpu: number }
-/** What goes over a row's lanes now. Undefined where nothing counts it, which isn't the same as nothing going. */
-export function laneFlow(row: Pick<LaneRow, "kind" | "unit">, pc: Pick<PC, "readings" | "otherReadings" | "units">): Flow | undefined {
-  const at = (rs: readonly Reading[], n: string) => rs.find((r) => r.type === "throughput" && r.name === n)?.value ?? undefined;
-  const both = (toPart: number | undefined, toCpu: number | undefined) => (toPart === undefined && toCpu === undefined ? undefined : { toPart: toPart ?? 0, toCpu: toCpu ?? 0 });
-  if (row.kind === "card") { const rs = (pc.readings ?? []).filter((r) => r.part === "gpu"); return both(at(rs, "GPU PCIe Rx"), at(rs, "GPU PCIe Tx")); }
-  const drive = row.kind === "drive" ? unitsOf(pc.units, "ssd").find((u) => u.id === row.unit) : undefined;
-  if (!drive) return undefined;
-  const rs = unitReadings(pc, drive);
-  return both(at(rs, "Write Rate"), at(rs, "Read Rate"));
-}
-/** Each row's flow added up, for the link they share. */
-export const sumFlows = (flows: readonly (Flow | undefined)[]): Flow | undefined => {
-  const has = flows.filter((f): f is Flow => !!f);
-  return has.length ? has.reduce((a, f) => ({ toPart: a.toPart + f.toPart, toCpu: a.toCpu + f.toCpu })) : undefined;
-};
-/** "2.7 GB/s", "34 MB/s", or Quiet for less than half a megabyte. */
-export function flowText(f: Flow): string {
-  const all = f.toPart + f.toCpu;
-  return all >= 999.5e6 ? `${(all / 1e9).toFixed(1)} GB/s` : all >= 0.5e6 ? `${Math.round(all / 1e6)} MB/s` : "Quiet";
+  if (audio) rows.push({ key: "sound", kind: "sound", side: builtInSide(mb, /Audio|Sound/), slot: "Built in", name: "Sound", small: audio, rows: [] });
+  return (["cpu", "chipset", "unknown"] as const).flatMap((side) => rows.filter((r) => r.side === side));
 }

@@ -1,24 +1,24 @@
-// The memory's page: its figures, its sticks in their slots (StickRow.tsx), one read drawn to time (ReadStage.tsx), and
-// under them the facts of the place that's picked. Facts come from its sheet (packages/core/src/sheet/fields/ram.json).
-import { useMemo, useState } from "react";
-import { bandwidthAt, freeSlots, memoryReads, memorySlots, memorySpeed, memoryTimings, ratingWords, oneKit, stickTable, type MemorySlot, type SheetRow, type StickTable, type TimingTable, type UnitFacts } from "@rig/core";
+// The memory's page: what it runs at against what it was sold as, then every slot, its timings beside the profiles its sticks
+// list, and the rest of what's known. Facts come from its sheet (packages/core/src/sheet/fields/ram.json).
+import { useMemo } from "react";
+import { bandwidthAt, formatTemp, freeSlots, memorySlots, memorySpeed, memoryTimings, ratingWords, oneKit, stickTable, type MemorySlot, type SheetRow, type StickTable, type TimingTable, type UnitFacts } from "@rig/core";
 import { ReadFailed } from "../../reads";
-import { useApp } from "../../state";
+import { useApp, useTempUnit } from "../../state";
 import { lastOnly } from "../../heatWords";
-import { Cols, DataTable, Doors, FactRows, Figures, LiveRows, PartSheet, Places, SheetCard, UnitScope, useFact, useFigure, usePlace, useRowsOf, type Place, type SheetProps } from "../../components/sheet";
+import { Cols, DataTable, Doors, FactRows, Figures, LiveRows, MiniTable, PartSheet, SheetCard, Stack, Stacks, UnitScope, useFact, useFigure, useRowsOf, type MiniCell, type SheetProps } from "../../components/sheet";
 import { LookMark } from "../../components/sheet/parts";
 import { useBoardChecks } from "../board/BoardView";
 import { useBoardShape } from "../board/boardStage";
 import { partOf, useUpgrades } from "../upgrades/PCUpgrades";
 import { useSensorRows } from "../sensorRows";
-import { ReadStage } from "./ReadStage";
-import { SolderedRow, StickRow } from "./StickRow";
 import { Timings } from "./Timings";
 
 /** The facts the timings table draws, and the ones about how it's fitted. */
 const TIMED = ["ram.speed", "ram.voltage"];
 const FITTED = ["ram.sticks", "ram.slots", "ram.slotMap", "ram.alike"];
-const LIVE = ["ram.used", "ram.available", "ram.committed", "ram.commitLeft", "ram.page.used", "ram.page.total", "ram.temp"];
+/** What the slots' own table says of each stick. */
+const SLOTTED = ["ram.size", "ram.maker", "ram.part", "ram.ratedSpeed", "ram.ratedCas", "ram.now"];
+const LIVE = ["ram.used", "ram.available", "ram.committed", "ram.commitLeft", "ram.page.used", "ram.page.total"];
 
 export function MemorySheet({ unit: first, units: given, ...rest }: SheetProps) {
   const { pc } = useApp();
@@ -26,54 +26,68 @@ export function MemorySheet({ unit: first, units: given, ...rest }: SheetProps) 
   const unit = useMemo((): UnitFacts => (first.kind ? first : { ...first, kind: "all" }), [first]);
   const units = useMemo(() => given.map((u) => (u === first ? unit : u)), [given, first, unit]);
   const slots = useMemo(() => memorySlots(units, pc.readings), [units, pc.readings]);
-  const timings = useMemo(() => memoryTimings(units), [units]), reads = useMemo(() => memoryReads(units), [units]), table = useMemo(() => stickTable(units), [units]);
+  const timings = useMemo(() => memoryTimings(units), [units]), table = useMemo(() => stickTable(units), [units]);
   // A matched kit is one unit here: said, found and copied once.
   const kit = useMemo(() => oneKit(units), [units]);
   const shown = useMemo(() => (kit ? [unit, kit] : units), [unit, kit, units]), sticks = shown.filter((u) => u !== unit);
   const soldered = !slots && sticks.some((u) => u.kind === "soldered");
-  const place = usePlace("ram", useMemo(() => ["timings", ...(table ? ["sticks"] : []), "room"], [!table])); // eslint-disable-line react-hooks/exhaustive-deps
-  const [slot, setSlot] = useState<number>();
   const rows = useSensorRows("ram", rest.part), live = useRowsOf(rows, LIVE);
-  const used = rows.find((r) => r.id === "ram.used")?.reading?.value ?? undefined, total = unit.facts["ram.total"], use = used !== undefined && typeof total === "number" ? Math.min(1, (used * 1024) / total) : undefined;
-  const last = lastOnly(pc);
-  const places: Place[] = [
-    { id: "timings", title: soldered ? "Speed" : "Timings", ...(timings?.slower ? { look: "Runs under its kit's speed" } : {}),
-      body: <Cols>{!soldered && <div className="mem-wide"><TimingsCard table={timings} /></div>}<Now units={units} timings={timings} soldered={soldered} />{soldered && <><Room slots={null} soldered /><LiveRows title="In use now" rows={live} /></>}</Cols> },
-    ...(table ? [{ id: "sticks", title: soldered ? "Chips" : table.slots.length > 1 ? "The sticks" : "The stick", body: <Sticks table={table} units={sticks} /> }] : []),
-    ...(soldered ? [] : [{ id: "room", title: "Room for more", body: <Cols><Room slots={slots} /><Worth /><LiveRows title="In use now" rows={live} /></Cols> }]),
-  ];
+  const used = rows.find((r) => r.id === "ram.used")?.reading?.value ?? undefined;
   return (
     <PartSheet {...rest} unit={unit} units={shown}>
-      <div className={`mem${last ? " is-last" : ""}`}>
-        <Figs units={units} used={used} use={use} last={last} free={slots?.some((s) => s.free)} slower={!!timings?.slower} best={timings?.best?.name} />
-        {/* While the first read runs, its sticks and one read have their room, so nothing under them jumps. */}
-        {!slots && !reads && pc.unitsReading && <div className="mem-coming" aria-hidden="true"><span />{pc.kind !== "laptop" && <span />}</div>}
-        {slots && <StickRow slots={slots} use={use} ddr5={/DDR5/.test(String(unit.facts["ram.type"]))} picked={slot !== undefined && place.at === (slots[slot]?.free ? "room" : "sticks") ? slot : undefined} onPick={(i, free) => { setSlot(i); place.pick(free ? "room" : "sticks"); }} />}
+      <div className={`lv-flat${lastOnly(pc) ? " is-last" : ""}`}>
+        <Figs units={units} used={used} last={lastOnly(pc)} free={slots?.some((s) => s.free)} slower={!!timings?.slower} best={timings?.best?.name} />
+        {slots && <Slots slots={slots} />}
         {slots && <Fitted />}
-        {soldered && <SolderedRow parts={Number(/^(\d+) parts/.exec(String(sticks[0].facts["ram.form"]))?.[1]) || 4} use={use} />}
-        {reads && <ReadStage reads={reads} />}
+        {soldered && table && <Sticks table={table} units={sticks} />}
+        <div className="lv-two">
+          {!soldered && <TimingsCard table={timings} />}
+          <Now units={units} timings={timings} soldered={soldered} />
+          {soldered && <Room slots={null} soldered />}
+        </div>
+        <Stacks>
+          <Stack>{!soldered && <Room slots={slots} />}</Stack>
+          <Stack><LiveRows title="In use now" rows={live} /></Stack>
+          <Stack>{!soldered && <Worth />}</Stack>
+        </Stacks>
+        {!soldered && table && <Sticks table={table} units={sticks} slotted={!!slots} />}
       </div>
-      <Places label="More about the memory" place={place} places={places} />
       {!table && <Doors />}
     </PartSheet>
   );
 }
 
 const one = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-/** Five facts: how much, how fast, how long it takes to answer, over how many roads, and how much of it is in use. */
-function Figs({ units, used, use, last, free, slower, best }: { units: UnitFacts[]; used?: number; use?: number; last: boolean; free?: boolean; slower: boolean; best?: string }) {
+/** What it runs at against what it was sold as, how much is in use, over how many channels, and the board's voltage for it. */
+function Figs({ units, used, last, free, slower, best }: { units: UnitFacts[]; used?: number; last: boolean; free?: boolean; slower: boolean; best?: string }) {
   const { pc } = useApp();
-  const total = useFact("ram.total"), sticks = useFact("ram.sticks").text, type = useFact("ram.type").text, mts = useFact("ram.speed").num, on = useFigure("ram.profile").text, wait = useFigure("ram.latency").num, cl = /^(\d+)-/.exec(useFigure("ram.timings").text ?? "")?.[1], channels = useFact("ram.channels").text, most = useFigure("ram.bandwidth").text;
-  const kit = memorySpeed(units), profile = on?.startsWith("Standard speed") ? "JEDEC" : on?.split(",")[0], roads = { Single: 1, Dual: 2, Triple: 3, Quad: 4 }[/^\w+/.exec(channels ?? "")?.[0] ?? ""] ?? Number(/^\d+/.exec(channels ?? "")?.[0]);
-  const gb = total.num && total.num % 1024 === 0 ? total.num / 1024 : undefined;
+  const total = useFact("ram.total"), sticks = useFact("ram.sticks").text, mts = useFact("ram.speed").num, volts = useFact("ram.voltage").num, channels = useFact("ram.channels").text, most = useFigure("ram.bandwidth").text;
+  const kit = memorySpeed(units), roads = { Single: 1, Dual: 2, Triple: 3, Quad: 4 }[/^\w+/.exec(channels ?? "")?.[0] ?? ""] ?? Number(/^\d+/.exec(channels ?? "")?.[0]);
+  const gb = total.num && total.num % 1024 === 0 ? `${total.num / 1024} GB` : total.text;
+  const rated = kit?.rated && `ated ${ratingWords(kit.rated)}, by ${kit.rated.by === "its part number" ? "the part number" : "the sticks' own list"}`;
   return (
     <Figures label={last ? "At the last reading" : "Now"} figures={[
-      total.text !== undefined && { name: "Memory", value: gb ?? total.text, ...(gb ? { unit: "GB" } : {}), ...(sticks ? { of: sticks } : {}) },
-      !!type && { name: "Speed", value: mts ? `${type}-${mts}` : type, look: slower, ...(slower ? { of: best ? `${best} is off` : "Under its kit's speed" } : kit?.overclocked ? { of: `Overclocked, rated ${ratingWords(kit.rated!)}` } : profile && profile !== "JEDEC" ? { of: `Likely ${profile}` } : profile ? { of: "Standard speed" } : {}) },
-      wait !== undefined && { name: "Real wait", value: one(wait), unit: "ns", ...(cl ? { of: `CL ${cl}${profile ? `, as ${profile} lists` : ""}` } : {}) },
+      mts !== undefined && { name: "Speed now", value: mts, unit: "MT/s", look: slower, ...(slower ? { of: best ? `${best} is off` : rated ? `Under its rating. R${rated}` : "Under its kit's speed" } : rated ? { of: kit.overclocked ? `Overclocked, r${rated}` : `R${rated}` } : units.some((u) => u.kind === "stick") ? { of: "Rated speed unknown" } : {}) },
+      used !== undefined ? { name: "In use", value: one(used), unit: "GB", look: !!pc.issues?.some((i) => i.id === "mem-full"), ...(gb ? { of: `of ${gb}${total.num ? `, ${Math.round(Math.min(1, (used * 1024) / total.num) * 100)}%` : ""}` } : {}) }
+        : gb !== undefined && { name: "Memory", value: gb, ...(sticks ? { of: sticks } : {}) },
       !!roads && { name: "Channels", value: roads, look: roads === 1 && free, ...(most ? { of: `${most} at most` } : {}) },
-      used !== undefined && { name: "In use", value: one(used), unit: "GB", look: !!pc.issues?.some((i) => i.id === "mem-full"), ...(use !== undefined ? { of: `${Math.round(use * 100)}%` } : {}) },
+      volts !== undefined && { name: "Voltage", value: volts.toFixed(2), unit: "V", of: "as the board reports" },
     ]} />
+  );
+}
+
+/** Every slot in the board's order with the stick in it: what it was sold as beside what it runs at. */
+function Slots({ slots }: { slots: MemorySlot[] }) {
+  const unit = useTempUnit(), heat = slots.some((s) => s.temp !== undefined);
+  const size = (mb: number) => (mb >= 1024 ? `${Number((mb / 1024).toFixed(1))} GB` : `${mb} MB`);
+  return (
+    <SheetCard title="Slots" note="Speeds in MT/s" of={[]} always className="mem-slots">
+      <div data-fact={SLOTTED.join(" ")}>
+        <MiniTable label="Memory slots" cols={[{ name: "Slot" }, { name: "Size" }, { name: "Maker", left: true }, { name: "Part number", left: true }, { name: "Rated" }, { name: "Runs at", now: true }, ...(heat ? [{ name: unit === "f" ? "°F" : "°C" }] : [])]}
+          rows={slots.map((s, i) => ({ key: `${s.name}-${i}`, cells: [s.name || `Slot ${i + 1}`, ...(s.free ? [{ text: "Free", quiet: true }, ...Array<MiniCell>(heat ? 5 : 4).fill({ text: "", quiet: true })]
+            : [s.mb ? size(s.mb) : null, s.maker ?? null, s.partNumber ?? null, s.rated ? ratingWords(s.rated) : { text: "Unknown", quiet: true }, s.now ? String(s.now) : null, ...(heat ? [s.temp === undefined ? null : formatTemp(s.temp, unit, { mark: "none" })] : [])])] }))} />
+      </div>
+    </SheetCard>
   );
 }
 
@@ -132,8 +146,8 @@ function Worth() {
 const sameSource = (cells: { said?: string }[]) => (cells.every((c) => c.said === cells[0].said) ? cells[0].said : undefined);
 
 /** Matching sticks share one list; unlike ones get a column each, with what differs first. */
-function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
-  const front = table.groups.filter((g) => !g.deep).flatMap((g) => g.rows);
+function Sticks({ table, units, slotted }: { table: StickTable; units: UnitFacts[]; /** The slots' table has their size, speed and part numbers. */ slotted?: boolean }) {
+  const front = table.groups.filter((g) => !g.deep).flatMap((g) => g.rows).filter((r) => !slotted || !SLOTTED.includes(r.row.id));
   const ids = front.map((r) => r.row.id);
   const soldered = units[0].kind === "soldered";
   // What each stick has of its own gets a row for each.
@@ -143,7 +157,7 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
     const has = front.flatMap((r): SheetRow[] => (!r.differs ? [r.row] : own(r))).filter((r) => r.value !== undefined), third = Math.ceil(has.length / 3);
     return (
       <UnitScope unit={units[0]}>
-        <SheetCard title={soldered ? "Soldered memory" : table.slots.length > 1 ? "Sticks" : "Stick"} note={table.says ? <span data-fact="ram.alike">{table.says}</span> : soldered ? "Can't be upgraded" : undefined} of={ids} drawn={ids}>
+        <SheetCard title={soldered ? "Soldered memory" : table.slots.length > 1 ? "More about the sticks" : "More about the stick"} note={table.says ? <span data-fact="ram.alike">{table.says}</span> : soldered ? "Can't be upgraded" : undefined} of={ids} drawn={ids}>
           <Cols>{[0, 1, 2].map((i) => <FactRows key={i} rows={has.slice(i * third, (i + 1) * third)} label={["Sticks", "More about the sticks", "The rest about the sticks"][i]} words={words} />)}</Cols>
         </SheetCard>
         {!soldered && <Doors />}
@@ -155,19 +169,19 @@ function Sticks({ table, units }: { table: StickTable; units: UnitFacts[] }) {
   return (
     <div className="ps-stack">
       <UnitScope unit={units[0]}>
-        <SheetCard title="Sticks" note={<span data-fact="ram.alike">{table.says}</span>} of={ids} drawn={ids}>
-          <div className="stick-table" data-fact={unlike.map((r) => r.row.id).join(" ")}>
+        <SheetCard title="More about the sticks" note={<span data-fact="ram.alike">{table.says}</span>} of={ids} drawn={ids}>
+          {unlike.length > 0 && <div className="stick-table" data-fact={unlike.map((r) => r.row.id).join(" ")}>
             <DataTable label="Sticks" table={{
               cols: ["Slot", ...unlike.map((r) => { const by = sameSource(r.cells); return by ? `${r.row.label}, ${by}` : r.row.label; })],
               rows: table.slots.map((s, i) => [s, ...unlike.map((r) => { const c = r.cells[i]; return c.text === undefined ? null : c.said && !sameSource(r.cells) ? `${c.text}, ${c.said}` : c.text; })]),
             }} />
-          </div>
+          </div>}
           <p className="ps-note">The same on every stick</p>
           <Cols>{[0, 1, 2].map((i) => <FactRows key={i} rows={shared.slice(i * third, (i + 1) * third)} label={["The same on every stick", "More that's the same", "The rest that's the same"][i]} />)}</Cols>
           <FactRows rows={front.filter((r) => r.row.serial || r.row.id === "ram.slot").flatMap(own)} label="Slots and serial numbers" words={words} />
         </SheetCard>
       </UnitScope>
-      {units.map((u, i) => <UnitScope key={u.id} unit={u}><section className="mem-each" aria-label={`Everything ${table.slots[i]} says`}><h3>{table.slots[i]}</h3><Doors /></section></UnitScope>)}
+      <Cols>{units.map((u, i) => <UnitScope key={u.id} unit={u}><section className="mem-each" aria-label={`Everything ${table.slots[i]} says`}><h3>{table.slots[i]}</h3><Doors /></section></UnitScope>)}</Cols>
     </div>
   );
 }

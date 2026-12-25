@@ -51,7 +51,7 @@ describe("Readings that stopped", () => {
     cleanup(); location.hash = "#pc/cpu";
     render(<RigApp client={new Paused()} />);
     await waitFor(() => expect(document.querySelector(".part-head")!.textContent).toContain(said));
-    expect(screen.getByRole("region", { name: "At the last reading" }).textContent).toMatch(/^Temperature\d+°C/);
+    expect(screen.getByRole("region", { name: "At the last reading" }).textContent).toMatch(/^Clock now[\d.]+GHz.*Temperature\d+°C/);
     fireEvent.click(screen.getByRole("tab", { name: "Sensors" }));
     expect((await screen.findByRole("img", { name: /^At the last reading \d+°C\. Usually / })).textContent).toMatch(/^Last reading/);
   });

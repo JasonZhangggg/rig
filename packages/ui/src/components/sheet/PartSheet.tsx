@@ -26,13 +26,9 @@ export interface SheetProps { id: string; part: Part; sheet: SheetPart; unit: Un
 const FEW = 6;
 
 /** Brings a fact into view and marks its row for a moment. False when the page doesn't draw it. */
-function showFact(at: ParentNode, id: string, place: (id: string) => void): boolean {
-  const drawn = [...at.querySelectorAll<HTMLElement>("[data-fact]")].filter((el) => el.dataset.fact!.split(" ").includes(id));
-  // A drawing's own words come first on the page; the row that says it in full is in its place.
-  const el = drawn.find((x) => x.closest("[data-place]")) ?? drawn[0], spot = el?.closest<HTMLElement>("[data-place]")?.dataset.place;
+function showFact(at: ParentNode, id: string): boolean {
+  const el = [...at.querySelectorAll<HTMLElement>("[data-fact]")].find((el) => el.dataset.fact!.split(" ").includes(id));
   if (!el) return false;
-  if (spot) place(spot);
-  // After the place has opened: a closed one can't be scrolled to.
   requestAnimationFrame(() => {
     el.scrollIntoView?.({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
     el.classList.remove("is-found"); void el.offsetWidth; el.classList.add("is-found");
@@ -60,9 +56,9 @@ export function PartSheet({ id, part, unit, units, children, readings, noLive, p
   const all = useMemo(() => units.map((u) => (u === unit ? at : unitSheet(u, coming))), [units, unit, at, coming]);
   const [opened, setOpened] = useDetail(`sheet-${id}`), [wanted, setWanted] = useDetail(`fact-${id}`), [, setMissing] = useDetail(`missing-${id}`);
   const live = useMemo(() => readings ?? (pc.readings ?? []).filter((r) => r.part === id), [readings, pc.readings, id]);
-  const placed = useRef<((id: string) => void) | null>(null), body = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const openIn = useCallback((unitId: string, x: string) => setOpened(`${unitId}|${x}`), [setOpened]);
-  const page = useMemo<SheetPage>(() => ({ ...at, readings: live, noLive, placed, openIn, open: (x) => openIn(at.unit.id, x) }), [at, live, noLive, openIn]);
+  const page = useMemo<SheetPage>(() => ({ ...at, readings: live, noLive, openIn, open: (x) => openIn(at.unit.id, x) }), [at, live, noLive, openIn]);
 
   // With several units on the page, what's found says whose it is.
   const several = all.length > 1;
@@ -79,7 +75,7 @@ export function PartSheet({ id, part, unit, units, children, readings, noLive, p
     if (of.unit !== unit && onUnit?.(of.unit.id)) { next.current = e; return; }
     if (e.none) { setMissing("all"); return; }
     const mine = of.unit === unit || unit.part !== "ssd";
-    if (mine && body.current && showFact(body.current, e.id, (p) => placed.current?.(p))) return;
+    if (mine && body.current && showFact(body.current, e.id)) return;
     const group = of.sheet.groups.find((g) => g.rows.some((r) => r.id === e.id))!;
     openIn(of.unit.id, group.deep ? group.id : e.id);
   }, [all, id, unit, onUnit, openIn, set, setMissing]);

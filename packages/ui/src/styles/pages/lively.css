@@ -1,4 +1,4 @@
-/* What a part's page is built from besides its facts (components/sheet): the row of tabs with its tools, figures, places,
+/* What a part's page is built from besides its facts (components/sheet): the row of tabs with its tools, figures,
    and what has no value. The prefix is lv-. Nothing here animates layout. */
 
 /* ---------- Tabs, and Find, Copy and Save picture at the right end ---------- */
@@ -52,26 +52,7 @@
 /* Beside a table that leads the page, figures are all of one size. */
 .drv-part .lv-figs dl > div:first-child b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
 
-/* ---------- Places: a row of words, and the picked one's facts under it ---------- */
-.lv-places { display: flex; gap: 2px; margin: 0 -10px; overflow: auto hidden; scrollbar-width: none; }
-.lv-places button { flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 13px/20px var(--font); cursor: pointer; }
-.lv-places button:focus-visible { outline-offset: -2px; }
-.lv-places button[aria-selected="true"] { background: var(--text); color: var(--ground); }
-.lv-places button:active { transform: scale(.97); }
-.lv-places button > i { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--look); vertical-align: 1px; }
-@media (hover: hover) and (pointer: fine) { .lv-places button:not([aria-selected="true"]):hover { background: var(--hover); } }
-@media (max-width: 760px) { .lv-places button { height: 44px; padding: 0 14px; } }
-/* Every place shares one cell, so its height is the tallest one's and picking another moves nothing under it. */
-.lv-placed { display: grid; }
-.lv-placed > section { grid-area: 1 / 1; min-width: 0; visibility: hidden; opacity: 0; }
-.lv-placed > section:not([aria-hidden]) { visibility: visible; opacity: 1; transition: opacity 180ms var(--ease-out); }
-.lv-place-h { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-/* All: one under the other, each with its name. */
-.lv-placed.is-all { gap: 28px; }
-.lv-placed.is-all > section { grid-area: auto; }
-.lv-placed.is-all .lv-place-h { position: static; width: auto; height: auto; margin: 0 0 12px; padding-top: 20px; border-top: 1px solid var(--line); clip-path: none; font: var(--t-section); }
-/* On a phone the places differ too much in height to hold room for the tallest. */
-@container page (max-width: 640px) { .lv-placed > section[aria-hidden] { display: none; } }
+/* ---------- The rest of the facts, in columns ---------- */
 .lv-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 36px; align-items: start; }
 .lv-cols > * { min-width: 0; }
 @container page (max-width: 789px) {
@@ -81,9 +62,18 @@
   .lv-cols > .lv-live:nth-child(3):last-child ul { columns: 2; column-gap: 36px; } .lv-cols > .lv-live:nth-child(3):last-child li { break-inside: avoid; }
 }
 @container page (max-width: 560px) { .lv-cols { grid-template-columns: minmax(0, 1fr); } .lv-cols > .lv-live:nth-child(3):last-child ul { columns: 1; } }
-/* In a place a card stands on the bare page: its name, its drawing and its rows between hairlines. */
-.lv-placed .ps-card { padding: 0; border-radius: 0; background: none; box-shadow: none; --surface-2: var(--well); --hair: var(--line); }
+/* In an lv-flat a card stands on the bare page: its name and its rows between hairlines. */
+.lv-flat .ps-card { padding: 0; border-radius: 0; background: none; box-shadow: none; --surface-2: var(--well); --hair: var(--line); }
 .lv-cols > .ps-card:only-child { grid-column: 1 / -1; }
+/* A page read from the top: its figures, the table that matters most, then the rest in columns. */
+.lv-flat { display: grid; gap: 20px; min-width: 0; }
+/* A table beside a list half as wide. */
+.lv-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 24px 36px; align-items: start; } .lv-two > :only-child { grid-column: 1 / -1; }
+@container page (max-width: 640px) { .lv-two { grid-template-columns: minmax(0, 1fr); } }
+.lv-flat .ps-stacks { gap: 24px 36px; } .lv-flat .ps-stack { gap: 24px; }
+.lv-flat > .lv-figs dl { gap: 12px 36px; } .lv-flat > .lv-figs dl > div { min-width: 86px; } .lv-flat > .lv-figs dd { min-height: 45px; align-content: start; }
+@container page (max-width: 700px) { .lv-flat > .lv-figs dl { gap: 12px 20px; } }
+.lv-flat.is-last .lv-figs dd b { color: var(--text-3); }
 
 /* ---------- A place's sensors, live ---------- */
 .lv-live ul { margin: 0; padding: 0; list-style: none; }

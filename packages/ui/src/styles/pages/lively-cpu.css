@@ -1,92 +1,17 @@
-/* The processor's page (pages/cpu): its floor plan as a dark object on the bare page, each core lit by its work, and what it
-   uses of what it may. The prefixes are die-, bud- and cpu-. */
-.cpu { display: grid; gap: 16px; }
-.cpu .lv-figs dl { justify-content: space-between; } .cpu .lv-figs dd { min-height: 45px; align-content: start; }
-.cpu.is-last .lv-figs dd b { color: var(--text-3); }
-
-/* ---------- The floor plan ---------- */
-.die { --lit: color-mix(in srgb, var(--game-a) 90%, black); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px; padding: 9px; border-radius: 10px; background: var(--obj-0); color: var(--obj-ink); font-variant-numeric: tabular-nums; }
-.die-mid { display: grid; gap: 5px; min-width: 0; } .die-mid:first-child { grid-column: 1 / 3; } .die-mid:last-child { grid-column: 2 / 4; } .die-mid:first-child:last-child { grid-column: 1 / -1; }
-.die-side { display: grid; gap: 5px; width: 148px; } .die-side.is-left { width: 118px; } .die-side:has(> .is-apart) { grid-template-rows: 1fr 1fr auto; }
-.die-slab { display: grid; gap: 5px; min-width: 0; align-content: start; }
-.die button { position: relative; min-width: 0; overflow: hidden; padding: 8px 12px; border: 0; border-radius: 4px; background: var(--obj-2); color: var(--obj-ink); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }
-/* The picked one is ringed at once, the one under the pointer more faintly. */
-.die button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--obj-ink); opacity: 0; pointer-events: none; }
-.die button[aria-pressed="true"]::after { opacity: 1; }
-@media (hover: hover) and (pointer: fine) { .die button:not([aria-pressed="true"]):hover::after { opacity: .45; } }
-.die button:active { background: var(--obj-3); }
-.die button:focus-visible { outline: 2px solid var(--obj-hi); outline-offset: -5px; }
-.die :is(em, i) { font-style: normal; }
-
-.die-cores { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 5px; }
-.die-core { container: core / inline-size; display: flex; flex-direction: column; height: 122px; }
-.die-core > *:not(.die-lit) { position: relative; }
-.die-lit { position: absolute; inset: 0; background: var(--lit); pointer-events: none; }
-[data-moves] .die-lit { transition: opacity .7s linear; will-change: opacity; }
-.die-line { display: flex; width: 100%; justify-content: space-between; gap: 6px; white-space: nowrap; } .die-line b { font-weight: 600; }
-.die-core.is-hot em { color: var(--hot-on-dark); font-weight: 600; }
-.die-core strong { margin-top: 7px; font: 600 semi-condensed 28px/1 var(--font); letter-spacing: -.02em; white-space: nowrap; } .die-core strong small { font: 500 12px/1 var(--font); letter-spacing: 0; opacity: .92; }
-.die-core .die-line:last-child:not(:first-child) { margin-top: auto; } .die-core .die-line i { opacity: .92; }
-@container core (max-width: 132px) { .die-core strong { font-size: 22px; } .die-core strong small, .die-core .die-line:last-child i:first-child:not(:empty) { display: none; } }
-@container core (max-width: 78px) { .die-core strong { font-size: 17px; letter-spacing: -.03em; } }
-.die[data-size="some"] .die-core { height: 72px; }
-.die[data-size="some"] .die-core strong { font-size: 20px; margin-top: 5px; }
-/* Big cores beside small ones: the big are lower, so all of it stays in view. */
-.die-slab:has(> .die-clusters) > .die-cores > .die-core { height: 92px; } .die[data-size="some"] .die-slab:has(> .die-clusters) > .die-cores > .die-core { height: 72px; }
-
-.die-part { display: flex; align-items: center; justify-content: space-between; gap: 2px 12px; min-height: 44px; }
-.die-part b { font-weight: 600; white-space: nowrap; } .die-part span { color: var(--obj-ink-2); }
-.die-slab > .die-part { background: var(--obj-1); } .die-slab > .die-part span { text-align: right; }
-.die-side > .die-part { flex-direction: column; align-items: stretch; justify-content: center; } .die-side.is-left > .die-part { background: var(--obj-1); }
-.die-part strong { font: 600 semi-condensed 20px/1.2 var(--font); letter-spacing: -.01em; }
-.die-pins { display: block; height: 6px; margin-top: 6px; background: repeating-linear-gradient(90deg, var(--gold) 0 calc(100% / var(--n) * .72), transparent calc(100% / var(--n) * .72) calc(100% / var(--n))); }
-
-/* Small cores, by the block that shares an L2. */
-.die-clusters { display: grid; grid-template-columns: repeat(var(--c, 2), minmax(0, 1fr)); gap: 5px; } .die-clusters[data-n="1"] { --c: 1; } .die-clusters[data-n="3"] { --c: 3; } .die-clusters[data-n="4"] { --c: 4; }
-.die-cluster { padding: 5px 5px 0; border-radius: 4px; background: var(--obj-1); }
-.die-cluster > .die-cores { --n: 4; gap: 3px; } .die-clusters:is([data-n="3"], [data-n="4"]) .die-cores, .is-apart .die-cores { --n: 2; } .is-apart > .die-cores > .die-core { height: 34px; }
-.die-cluster .die-core { flex-direction: row; align-items: center; justify-content: space-between; gap: 4px; height: 34px; padding: 0 8px; border-radius: 3px; }
-.die .die-cluster .die-core strong { margin: 0; font: 600 semi-condensed 14px/1 var(--font); letter-spacing: 0; }
-.die[data-size="some"] .die-cluster .die-core { height: 34px; }
-.die-cluster > p { margin: 0; padding: 0 7px; color: var(--obj-ink-2); font-size: 11px; line-height: 20px; } .die-cluster > p b { color: var(--obj-ink); font-weight: 600; }
-.die-name { display: flex; justify-content: space-between; margin: 0; padding: 0 3px 1px; color: var(--obj-ink-2); font-size: 12px; line-height: 16px; } .die-name b { color: var(--obj-ink); font-weight: 600; }
-
-/* Several groups of cores stand side by side. On AMD's desktop chips each is a die of its own, and so is the one for memory. */
-.die-mid.is-several { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.die[data-size="many"] .die-mid.is-several { grid-template-columns: repeat(3, minmax(0, 1fr)); } .die[data-size="many"] .die-core { height: 28px; padding: 6px 8px; } .die[data-size="many"] .die-slab > .die-part { min-height: 28px; padding: 6px 8px; }
-.die[data-kind="chiplets"] { padding: 0; gap: 8px; background: none; } .die[data-kind="chiplets"] .die-mid { gap: 8px; }
-.die[data-kind="chiplets"] :is(.die-mid > .die-slab, .die-side) { padding: 9px; border-radius: 10px; background: var(--obj-0); } .die[data-kind="chiplets"] .die-side { width: 166px; grid-auto-rows: 1fr; } .die[data-kind="chiplets"] .die-side:has(> .die-name) { grid-template-rows: auto; }
-.die.is-still .die-core strong { color: var(--obj-ink-2); }
-
-/* ---------- What it uses of what it may ---------- */
-.bud { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 36px; color: var(--text-2); font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
-.bud > :only-child { grid-column: 1 / -1; } .bud p { margin: 0; } .bud p b { color: var(--text); font-weight: 600; } .bud p > span { float: right; color: var(--text-3); }
-.bud-bar { position: relative; height: 14px; margin: 4px 0; border-radius: 4px; background: var(--band); overflow: clip; }
-.bud-bar i { position: absolute; inset: 0; background: var(--hi); transform-origin: 0 50%; } .bud-bar.is-quiet i { background: var(--data-quiet); }
-[data-moves] .bud-bar i { transition: transform .8s linear; will-change: transform; }
-.bud-bar u { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
-.bud .bud-ends { position: relative; height: 16px; font-size: 12px; line-height: 16px; } .bud .bud-ends span { position: absolute; left: var(--at); float: none; transform: translateX(-50%); white-space: nowrap; } .bud .bud-ends span:last-child { left: auto; right: 0; transform: none; }
-/* Near the end of the bar its words would run into the other limit's. */
-.bud .bud-ends .is-late { left: min(var(--at), 100% - 108px); transform: translateX(-100%); }
-.bud.is-last p b { color: var(--text-3); }
-
-/* ---------- In its places ---------- */
-.cpu-core { gap: 0; } .cpu-core > .ps-card + .ps-card { box-shadow: 0 -1px 0 var(--line); }
-.cpu-ladder ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; height: 104px; margin: 0 0 6px; padding: 0; list-style: none; color: var(--text-3); font-size: 12px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
-.cpu-ladder li { display: grid; align-content: end; } .cpu-ladder li i { display: block; border-radius: 3px 3px 0 0; background: var(--band); }
-.cpu-ladder .is-on { color: var(--text); font-weight: 600; } .cpu-ladder .is-on i { background: var(--hi); }
-
-@container page (max-width: 760px) {
-  .die, .die[data-kind="chiplets"] { grid-template-columns: minmax(0, 1fr); }
-  .die :is(.die-mid, .die-side):is(*, :first-child, :last-child) { grid-column: 1; } .die-mid { order: -1; }
-  .die .die-side, .die[data-kind="chiplets"] .die-side { width: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; } .die .die-side.is-left { grid-template-columns: minmax(0, 1fr); } .die-side > .die-name { grid-column: 1 / -1; }
-  .die-side.is-left > .die-part { flex-direction: row; justify-content: space-between; }
+/* The processor's page (pages/cpu): the boost it allows by cores in use, then each core beside its limits. The prefix is cpu-. */
+.cpu-boost .ps-table { font-size: 15px; }
+.cpu-boost .ps-table col:first-child { width: 124px; }
+.cpu-boost .ps-table :is(th, td) { padding: 6px 12px; } .cpu-boost .ps-table :is(th, td):first-child { padding-left: 0; }
+.cpu-boost .ps-table thead th { font-size: 13px; }
+.cpu-boost .ps-table .now { background: var(--hi-wash); color: var(--hi-wash-ink); }
+.lv-two:has(> .cpu-cores.is-many) { grid-template-columns: minmax(0, 1fr); }
+.cpu-cores > div:not(.ps-h) { display: grid; gap: 0 36px; }
+.cpu-cores .ps-table col:first-child { width: 28%; }
+.cpu-load { display: inline-grid; grid-template-columns: minmax(0, 72px) 36px; align-items: center; justify-content: end; width: 100%; vertical-align: top; }
+.cpu-load i { display: block; height: 6px; border-radius: 3px; background: var(--s-track); overflow: hidden; } .cpu-load i i { background: var(--data-quiet); }
+/* Two lists of cores need the row, or the names run into the clocks. */
+@container page (max-width: 860px) { .lv-two:has(> .cpu-cores.is-two) { grid-template-columns: minmax(0, 1fr); } }
+@container page (max-width: 640px) {
+  .cpu-boost .ps-table { font-size: 13px; } .cpu-boost .ps-table :is(th, td) { padding-inline: 4px; } .cpu-boost .ps-table col:first-child { width: 84px; }
 }
-@container page (max-width: 560px) {
-  .cpu .lv-figs dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
-  .bud, .die:is(*, [data-size]) .die-mid.is-several { grid-template-columns: minmax(0, 1fr); }
-  .die[data-size="few"] .die-slab > .die-cores { --n: 2 !important; } .die[data-size="few"] .die-slab > .die-cores > .die-core { height: 92px; }
-  .die-side > .is-apart { grid-column: 1 / -1; }
-  .die[data-size="some"] .die-slab > .die-cores { --n: 4 !important; }
-  .die-clusters:is(*, [data-n]) { --c: 1; } .die-clusters:is(*, [data-n]) .die-cores { --n: 4; }
-}
+@container page (max-width: 480px) { .cpu-cores > div:not(.ps-h) { grid-template-columns: minmax(0, 1fr) !important; } }

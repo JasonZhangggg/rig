@@ -1,4 +1,4 @@
-// Resizable BAR: a picture of how much of the card's memory the processor reaches at once, and in the side sheet the steps
+// Resizable BAR: how much of the card's memory the processor reaches at once, and in the side sheet the steps
 // that are left, each a short line with its how on a press, then what's right already and the sizes the card opens now.
 // When a step is in BIOS setup, Rig's restart into it is offered there.
 import type { RebarAdvice } from "@rig/core";
@@ -22,18 +22,11 @@ export const oneSettingAway = (a: RebarAdvice) => a.state === "off" && !a.unlist
 export const stepsLeft = (a: RebarAdvice, more: boolean): StepItem[] =>
   a.checks.flatMap((c) => (c.ok === false ? [{ key: c.id, state: "todo" as const, text: c.step!, careful: c.careful, fact: more ? FACTS[c.id] : undefined, ...(more && c.fix !== `${c.step}.` ? { more: c.fix } : {}) }] : []));
 
-/** The card's memory to scale, with the part of it the processor sees at a time in blue. */
-export function RebarWindow({ on }: { on: boolean }) {
+/** How much of the card's memory the processor reaches at once. */
+export function RebarReach({ on }: { on: boolean }) {
   const size = useFact("gpu.memory.size"), bar = useFact("gpu.rebar.bar1");
   if (size.num === undefined || (!on && bar.num === undefined)) return null;
-  // The window only comes in powers of two, so a 12 GB card opens one of 16.
-  const share = on ? 1 : Math.min(1, bar.num! / size.num);
-  return (
-    <div className="rb-win" role="img" aria-label={on ? `The processor reaches all ${size.text} at once` : `The processor reaches ${bar.text} of ${size.text} at a time`}>
-      <div className="rb-mem"><i style={{ width: `${Math.max(1, share * 100)}%` }} /></div>
-      <p><b>{on ? `All ${size.text}` : bar.text}</b> {on ? "at once" : "at a time"}<span>{!on && size.text}</span></p>
-    </div>
-  );
+  return <p className="ps-sub">{on ? `The processor reaches all ${size.text} at once` : `The processor reaches ${bar.text} at a time, of ${size.text}`}</p>;
 }
 
 export function RebarSheet({ advice: a }: { advice: RebarAdvice }) {
@@ -51,7 +44,7 @@ export function RebarSheet({ advice: a }: { advice: RebarAdvice }) {
         {a.state === "off" && pc.parts?.motherboard && <button type="button" className="btn ghost" onClick={() => { setOpen(null); set({ selected: "motherboard", tab: "manual" }); }}>Find it in the manual</button>}
         <button type="button" className="btn" onClick={() => { setOpen(null); ask(`How do I turn on Resizable BAR on this ${laptop ? "laptop" : "PC"}, step by step for my ${laptop ? "model" : "board"}?`, { fresh: true, about: [askAbout.part("gpu", pc.parts!.gpu ?? { type: "Graphics" })] }); }}>Ask Rig</button>
       </>}>
-      {a.state !== "cant" && a.state !== "unknown" && <RebarWindow on={a.state === "on"} />}
+      {a.state !== "cant" && a.state !== "unknown" && <RebarReach on={a.state === "on"} />}
       {a.state === "off" && <p className="ps-sub">On, some games gain a few percent.</p>}
       {left.length > 0 && <><h3 className="ps-where">{a.unlisted ? "If your BIOS has it" : "Left to do"}</h3><StepList label="Left to do" items={left} /></>}
       {!left.length && a.state !== "on" && <p className="ps-sub">{a.next}</p>}

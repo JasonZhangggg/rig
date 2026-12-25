@@ -84,16 +84,15 @@ describe("a part's panel", () => {
     for (const width of [900, 472, 340]) expect(cuts(at, width)).toEqual([]);
   });
 
-  it("shows what unlike sticks differ in by slot, and the rest once", async () => {
+  it("shows what unlike sticks were sold as by slot, whole", async () => {
     const [all, a, b] = JSON.parse(JSON.stringify(jasonRam)) as UnitFacts[];
     b.facts["ram.part"] = "CMK16GX4M2B3000C16-LONGER";
     const main = await openPart(RigApp, "ram", new WithUnits([all, a, b]));
-    fireEvent.click(screen.getByRole("tab", { name: "The sticks" }));
-    const by = main.querySelector('[data-table="Sticks"]')!;
+    const by = main.querySelector('[aria-label="Memory slots"]')!;
     expect(by.textContent).toContain("CMK16GX4M2B3000C15"); expect(by.textContent).toContain("CMK16GX4M2B3000C16-LONGER");
-    expect(by.textContent).not.toContain("Corsair");
-    expect(within(main).getAllByText("Corsair").filter((e) => e.closest(".ps-row"))).toHaveLength(1);
-    expect(computed(by, "overflow-x")).toBe("auto");
+    for (const width of [900, 640, 340]) expect(cuts(by, width)).toEqual([]);
+    // With no room for its columns it scrolls in itself.
+    expect(computed(by.parentElement!, "overflow-x", { width: 640, page: 640 })).toBe("auto");
   });
 });
 

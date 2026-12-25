@@ -126,7 +126,7 @@
      silicon, trace a copper run under the paint. */
   --obj-0: #17171A; --obj-1: #232326; --obj-2: #303034; --obj-3: #414146; --obj-4: #5A5A60; --obj-5: #8E8E93;
   --obj-line: rgba(255, 255, 255, .15); --obj-ink: #F5F5F7; --obj-ink-2: #B4B4BA; --obj-hi: #2997FF; --obj-look: #D68A2C;
-  --gold: #A98B4C; --copper: #8A6A4A; --obj-die: #3C4654; --obj-trace: rgba(255, 255, 255, .13);
+  --gold: #A98B4C;
 
   /* Glass: a panel that floats over the 3D PC or beside it, frosted white. Its fill alone meets contrast for every
      text color, so it reads the same where blur isn't drawn. The blur is small and on few layers. */

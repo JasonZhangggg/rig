@@ -1,47 +1,9 @@
-// The small drawings a sheet's cards share. Each has one blue mark: now, or in use. The rest is grey.
+// The small tables and lists a sheet's cards share. A table has one blue mark: now, or in use.
 import { useId, useState, type ReactNode } from "react";
 import { Dash, Down, Tick } from "./parts";
 
-const pct = (v: number, max: number) => Math.min(100, Math.max(0, max > 0 ? (v / max) * 100 : 0));
-
-/** A value on its scale: a dot where it is now, ticks where it's set to, or filled from the left for a share in use. */
-export function ScaleLine({ now, fill, ticks = [], max, min = 0, look, text }: {
-  now?: number; fill?: number; ticks?: number[]; max: number; min?: number; look?: boolean;
-  /** The line in words, for a screen reader. */
-  text: string;
-}) {
-  const at = (v: number) => pct(v - min, max - min);
-  return (
-    <div className={`ps-line${look ? " is-look" : ""}`} role="img" aria-label={text}>
-      {fill !== undefined && <span className="ps-fill"><i style={{ transform: `translateX(${at(fill) - 100}%)` }} /></span>}
-      {ticks.map((t) => <u key={t} style={{ left: `${at(t)}%` }} />)}
-      {now !== undefined && <b style={{ transform: `translateX(${at(now)}%)` }}><i /></b>}
-    </div>
-  );
-}
-
-/** What a line's two ends say, under it. */
-export const LineEnds = ({ children }: { children: ReactNode }) => <div className="ps-ends">{children}</div>;
-
-export interface LinkBar { name: string; /** "x16 4.0". */ text: string; rate: number; /** "31.5 GB/s". */ says: string; now?: boolean; look?: boolean; /** The fact drawn. */ fact?: string }
-/** Two or three rates against the best of them: what the card can do, what its slot can, and what runs now. */
-export function LinkBars({ bars, label }: { bars: LinkBar[]; label: string }) {
-  const best = Math.max(...bars.map((b) => b.rate));
-  return (
-    <ul className="ps-link" aria-label={label}>
-      {bars.map((b) => (
-        <li key={b.name} data-fact={b.fact}>
-          <span>{b.name}</span>
-          <span className="ps-meter" aria-hidden="true"><i className={b.look ? "look" : b.now ? "now" : undefined} style={{ transform: `translateX(${pct(b.rate, best) - 100}%)` }} /></span>
-          <b>{b.text}</b><small>{b.says}</small>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export interface MiniCell { text: ReactNode; quiet?: boolean; look?: boolean; /** The fact it shows, by id. */ fact?: string }
-export interface MiniCol { name: string; /** The live column: marked with the blue dot. */ now?: boolean; left?: boolean; width?: string }
+export interface MiniCol { name: ReactNode; /** The live column: marked with the blue dot. */ now?: boolean; left?: boolean; width?: string }
 export interface MiniRow { key: string; look?: boolean; /** The picked one, where rows are pressed. */ on?: boolean; cells: (MiniCell | string | null)[] }
 /** A small table with fixed columns, so live figures move nothing. The first column is each row's name. `stack`: on a narrow page a row is its name with its values under it, by their columns' names. */
 export function MiniTable({ label, cols, rows, stack }: { label: string; cols: MiniCol[]; rows: MiniRow[]; stack?: boolean }) {

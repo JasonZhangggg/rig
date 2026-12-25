@@ -1,4 +1,4 @@
-import { createContext, useContext, type MutableRefObject } from "react";
+import { createContext, useContext } from "react";
 import { sheetOf, type FactValue, type FigureId, type ReadingId, type Reading, type Sheet, type SheetRow, type UnitFacts } from "@rig/core";
 
 /** One unit's sheet, as the cards inside a PartSheet use it. */
@@ -18,8 +18,6 @@ export interface SheetPage extends UnitSheet {
   /** Opens one of the unit's deep groups, or one fact's long table, in the side sheet. */
   open: (id: string) => void;
   openIn: (unitId: string, id: string) => void;
-  /** Opens a place of the page by its id, while the page has places (Places.tsx). */
-  placed: MutableRefObject<((id: string) => void) | null>;
 }
 
 export const SheetCtx = createContext<SheetPage | null>(null);

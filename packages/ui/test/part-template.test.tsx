@@ -145,8 +145,7 @@ describe("The graphics card", () => {
   it("keeps every version of the driver on Driver, and the one in use on Specs", async () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
-    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
-    expect(within(screen.getByRole("heading", { name: "Driver" }).closest("section")!).getByText("565.90")).toBeTruthy();
+    expect(within(screen.getByRole("heading", { name: "Link and driver" }).closest("section")!).getByText("565.90")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Driver" }));
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
     expect(screen.getByText("565.90", { selector: ".drv-num" })).toBeTruthy();
@@ -163,12 +162,12 @@ describe("The processor", () => {
     await openPart(/^Processor and cooler/);
     expect(document.querySelector(".part-status > p")!.textContent).toMatch(/^(Resting|Light work, \d+% load|Working, \d+% load|One core does most of it)$/);
     // Atlas's board numbers its fans ("Fan #1"), and a number doesn't say which is the processor's, so it's given none.
-    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Temperature\d+°CFastest core[\d.]+GHzof [\d.]+ at mostLoad\d+%Power[\d.]+W120 W baseCores816 threads$/);
+    expect(document.querySelector(".lv-figs")!.textContent).toMatch(/^Clock now[\d.]+GHzof [\d.]+ GHz at mostTemperature\d+°CLoad\d+%Power[\d.]+W120 W base$/);
     expect(screen.queryAllByText(/ rpm$/)).toHaveLength(0);
     expect(within(screen.getByRole("tablist", { name: /details$/ })).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Specs", "Sensors", "Tuning", "Manual"]);
-    // It opens on its cores as they sit, with its facts under them and no 3D view to look past.
+    // It opens on its figures and tables, with no 3D view to look past.
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
-    expect(screen.getByRole("group", { name: "Floor plan" })).toBeTruthy();
+    expect(screen.getByRole("table", { name: "Cores now" })).toBeTruthy();
   });
 });
 
@@ -196,9 +195,8 @@ describe("Memory", () => {
   it("says how much of its memory is in use, as a figure", async () => {
     await openPart(/^Memory/);
     const figs = await waitFor(() => { const l = document.querySelector(".lv-figs"); expect(l).toBeTruthy(); return l!; });
-    const [, total, used, share] = /^Memory(\d+)GB.*In use([\d.]+)GB(\d+)%$/.exec(figs.textContent!)!;
+    const [, used, total, share] = /In use([\d.]+)GBof (\d+) GB, (\d+)%/.exec(figs.textContent!)!;
     expect(Math.abs((Number(used) / Number(total)) * 100 - Number(share))).toBeLessThan(1);
-    // Its speed stays in its timings, under the slots it fills.
     expect(screen.getByRole("row", { name: /^Speed, MT\/s 6000/ })).toBeTruthy();
   });
 
@@ -213,26 +211,23 @@ describe("Memory", () => {
     }
   }
   const inUse = () => [...document.querySelectorAll(".lv-figs dl > div")].find((d) => d.querySelector("dt")!.textContent === "In use")?.querySelector("dd");
-  const lit = () => document.querySelectorAll(".mem-chip.is-lit").length;
 
   it("lights the sticks' chips for what's in use, shared between them", async () => {
     await openPart(/^Memory/, new Mem(8));
-    await waitFor(() => expect(inUse()?.textContent).toBe("8.0GB25%"));
-    // Two sticks of eight chips: a quarter of each.
-    expect(lit()).toBe(4);
+    await waitFor(() => expect(inUse()?.textContent).toBe("8.0GBof 32 GB, 25%"));
     expect(inUse()!.className).not.toContain("is-look");
   });
 
   it("turns the figure amber only while memory has been nearly full", async () => {
     await openPart(/^Memory/, new Mem(30.1, true));
-    await waitFor(() => expect(inUse()?.textContent).toBe("30.1GB94%"));
+    await waitFor(() => expect(inUse()?.textContent).toBe("30.1GBof 32 GB, 94%"));
     expect(inUse()!.className).toContain("is-look");
   });
 
   it("says nothing of it when Rig can't read how much is in use", async () => {
     await openPart(/^Memory/, new Mem(null));
-    await screen.findByRole("group", { name: "Memory slots" });
-    expect([inUse(), lit()]).toEqual([undefined, 0]);
+    await screen.findByRole("table", { name: "Memory slots" });
+    expect(inUse()).toBeUndefined();
   });
 });
 
@@ -276,7 +271,6 @@ describe("A part's page", () => {
   it("keeps the graphics card open when Escape closes Which card is it?, and gives the keyboard back to Change", async () => {
     await openPart(/^Graphics card/);
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
-    fireEvent.click(screen.getByRole("tab", { name: "Driver and IDs" }));
     const change = screen.getByRole("button", { name: "Change…" });
     fireEvent.click(change);
     expect(screen.getByRole("dialog", { name: /Which .* is it\?/ })).toBeTruthy();
