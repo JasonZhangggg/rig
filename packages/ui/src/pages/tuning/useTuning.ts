@@ -6,6 +6,7 @@ import { readValue, useHistory, useRead } from "../../reads";
 import { useActions, useAppSelector, useData } from "../../state";
 import { useTests } from "../test/useTests";
 import { useSupplyWatts } from "../upgrades/Shop";
+import { useTypedTimings } from "./TimingsAsk";
 import { useRuns } from "./runs";
 
 const NOTHING: Tuning = { advice: [], shut: null };
@@ -39,18 +40,18 @@ export function useTuning(): { tuning: Tuning; reading: boolean; events?: PCEven
   const days = useMemo(() => weekLogs(recordings, Date.now()).map((r) => r.id).join(), [recordings]);
   const log = useRead<(Recording | null)[]>("tuning-log", !!days && ((id) => Promise.all(days.split(",").map((d) => client.recording(id, d)))), { onChange: false, also: days });
   const eventsRead = useRead<PCEvent[]>("events", (id) => client.events(id), { onChange: false });
-  const history = useHistory("7d"), { view } = useTests(), { watts, set } = useSupplyWatts();
+  const ramTimings = useTypedTimings(pc), history = useHistory("7d"), { view } = useTests(), { watts, set } = useSupplyWatts();
   const events = readValue(eventsRead) ?? undefined, recs = readValue(log), tests = view && typeof view === "object" ? view.results : undefined;
   const waits = log.state === "reading" || eventsRead.state === "reading" || history === null;
 
   const mine = answers.get(client)?.get(pc.id);
-  const now = [pc, recs, events, history, tests?.length, watts];
+  const now = [pc, recs, events, history, tests?.length, watts, ramTimings];
   const [, drawn] = useState(0);
   useEffect(() => {
     if (waits || !pc.units || mine?.of.every((x, i) => x === now[i])) return;
     // After the page has drawn: a big log takes about 70 ms.
     const t = setTimeout(() => {
-      const input: AdviceInput = { pc, now: Date.now(), events, history: history ?? undefined, tests, volts: client.cardVolts?.(pc.id) ?? undefined, psuWatts: watts, ...(recs?.length ? logOf(recs) : {}) };
+      const input: AdviceInput = { pc, now: Date.now(), events, history: history ?? undefined, tests, volts: client.cardVolts?.(pc.id) ?? undefined, psuWatts: watts, ramTimings, ...(recs?.length ? logOf(recs) : {}) };
       const all = answers.get(client) ?? new Map<string, { of: unknown[]; tuning: Tuning }>();
       answers.set(client, all.set(pc.id, { of: now, tuning: tuningOf(input) }));
       drawn((n) => n + 1);

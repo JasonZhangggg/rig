@@ -152,7 +152,8 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   // Processor
   const ct = cpuTemp(snap);
   const cpuLoad = findSensor(snap, "cpu", "load", /total/i);
-  const cpuClock = maxOf(snap, (s) => s.hw === "cpu" && s.type === "clock" && /core/i.test(s.name));
+  // Windows' average, as Task Manager has it. An older helper gives only each core's step of the moment.
+  const cpuClock = findSensor(snap, "cpu", "clock", /^CPU Clock$/)?.value ?? maxOf(snap, (s) => s.hw === "cpu" && s.type === "clock" && /core/i.test(s.name));
   // Only a fan its name calls the processor's: a board's first input is often a case fan or a pump.
   const cpuFan = cpuFanOf(snap);
   // A laptop's fans can report as a "cooler" too; only a desktop's processor cooler is drawn, liquid or air as guessCooler reads it.

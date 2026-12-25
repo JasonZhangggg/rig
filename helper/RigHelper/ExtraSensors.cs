@@ -1,6 +1,6 @@
 // The live readings LibreHardwareMonitor doesn't have, added after its own by the app's helper (Sensors.cs): a graphics
 // card's power rails, what holds its speed back, its decoder and its link (GpuSensors.cs), an Intel processor's limits and
-// effective clocks, and Windows' page file. The background recorder doesn't load this. Only reads, and nothing here is asked
+// effective clocks, any processor's clock as Windows counts it, and Windows' page file. The background recorder doesn't load this. Only reads, and nothing here is asked
 // of a graphics chip that Windows says is powered down.
 
 using System.Runtime.InteropServices;
@@ -19,6 +19,7 @@ public sealed class ExtraSensors : IDisposable
 
     readonly Dictionary<IHardware, Unit> units = [];
     IntelLimits? cpu;
+    CpuClock? clock;
     bool cpuTried;
 
     /// One part's extra sensors. A sensor seen once stays in the list, with no value when it gives none, so the page's rows
@@ -83,12 +84,13 @@ public sealed class ExtraSensors : IDisposable
         if (!cpuTried)
         {
             cpuTried = true;
+            clock = CpuClock.Open();
             if (h.Identifier.ToString().StartsWith("/intelcpu/", StringComparison.Ordinal)) cpu = IntelLimits.Open();
         }
-        return cpu?.Read(list) ?? [];
+        return (clock?.Read(IntelLimits.Names(list, clock.Cores)) ?? []).Concat(cpu?.Read(list) ?? []);
     }
 
-    public void Dispose() { cpu?.Dispose(); GpuSensors.Forget(); }
+    public void Dispose() { cpu?.Dispose(); clock?.Dispose(); GpuSensors.Forget(); }
 
     public static IEnumerable<string> SelfChecks()
     {
@@ -106,6 +108,7 @@ public sealed class ExtraSensors : IDisposable
         if (clock[0].Value != 101.3) yield return $"a clock of 101.25 MHz was rounded to {clock[0].Value}";
         foreach (var p in StandIn.Checks()) yield return p;
         foreach (var p in IntelLimits.SelfChecks()) yield return p;
+        foreach (var p in CpuClock.SelfChecks()) yield return p;
         foreach (var p in PageFile.SelfChecks()) yield return p;
         foreach (var p in GpuSensors.SelfChecks()) yield return p;
     }

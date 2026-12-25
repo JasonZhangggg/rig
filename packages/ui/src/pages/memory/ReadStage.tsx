@@ -5,6 +5,7 @@ import { inWords, memoryTries, type MemoryReads, type MemoryTry, type PCEvent, t
 import { useKept } from "../../nav";
 import { useRead, readValue } from "../../reads";
 import { useApp } from "../../state";
+import { useTypedTimings } from "../tuning/TimingsAsk";
 import { useTip } from "../../components/Tip";
 import { reducedMotion } from "../../appearance";
 import { firstData, lengthOf, OneRead, STEP_WORDS, stepsOf, type ReadKind, type ReadRow, type StepId } from "./OneRead";
@@ -17,7 +18,8 @@ const speed = (t: Timings) => `DDR${t.ddr}-${t.mts}`;
 function useTries(): MemoryTry[] {
   const { pc, client } = useApp();
   const events = readValue(useRead<PCEvent[]>("events", (id) => client.events(id), { onChange: false }));
-  return useMemo(() => (events && pc.units ? memoryTries({ pc: { kind: pc.kind, units: pc.units }, now: Date.now(), events }) : []), [events, pc.units, pc.kind]);
+  const ramTimings = useTypedTimings(pc);
+  return useMemo(() => (events && pc.units ? memoryTries({ pc: { kind: pc.kind, units: pc.units }, now: Date.now(), events, ramTimings }) : []), [events, pc.units, pc.kind, ramTimings]);
 }
 
 interface Against { id: string; name: string; row: ReadRow; /** A setting to try, not one the sticks list. */ idea?: boolean }

@@ -3,13 +3,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { fitAt, isChange, keyOf, RISK_WORDS, standsAt, startOf, typedFor, type Advice, type AdviceChange, type PCEvent, type Risk, type ToolAt, type Typed } from "@rig/core";
 import { OpensOutside } from "../../manuals/ManualOutline";
-import { useActions } from "../../state";
+import { useActions, useAppSelector } from "../../state";
 import { followLink } from "../shared";
 import { CurveTool, curveFigs, FollowTool, followFigs } from "./CurveTool";
 import { arrows, Figs, type Fig } from "./draw";
 import { memoryFigs, MemoryTool } from "./MemoryTool";
 import { powerFigs, PowerTool } from "./PowerTool";
 import { PsuAsk } from "./PsuAsk";
+import { TimingsAsk } from "./TimingsAsk";
 import type { Runs } from "./runs";
 import { Steps } from "./Steps";
 import { VoltsTool, voltsFigs } from "./VoltsTool";
@@ -108,8 +109,9 @@ function Opened({ a, runs, events, setPsu, from, bare }: StageProps) {
 
 /** Rig has to see something first: what, and how far it is. */
 function Wait({ a, setPsu }: { a: Advice; setPsu: (watts: number | undefined) => void }) {
-  const { set, go } = useActions();
+  const { set, go } = useActions(), pc = useAppSelector((c) => c.pc);
   if (a.state !== "waiting") return null;
+  if (a.id === "mem.timings") return <TimingsAsk pc={pc} />;
   if (a.id === "psu.room") return <PsuAsk onWatts={setPsu} />;
   const link = a.opens && !("change" in a.opens) ? a.opens : undefined;
   return (

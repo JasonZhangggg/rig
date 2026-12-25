@@ -9,7 +9,7 @@ import { ORDER, type Advice, type AdviceChange, type Basis, type NonEmpty, type 
 import { sources, type Rule, type RuleBook } from "../rule";
 import { AM5_SYNC, kitOf, memoryTool, triesFor, type Kit } from "../tries";
 import type { Tool } from "../tools";
-import { gbps, inWords, refreshNs, scaled, standardsOf, tick, ticksOf, waitNs, type Timings } from "../timings";
+import { gbps, inWords, standardsOf, tick, ticksOf, waitNs, type Timings } from "../timings";
 import { oldAm5Bios } from "./bios";
 
 const from = sources({
@@ -103,27 +103,27 @@ const heat: Rule = {
   },
 };
 
-/** Boards can report the standard figure while a profile sets more, never the other way round, so only too much counts. 0.03 V is Rig's allowance for how boards measure. */
+/** The most DDR4 stands. Under it nothing is Rig's to lower: a kit overclocked by hand needs more than its label says, and less voltage at the same speed loses data. */
+const DDR4_MOST = 1.5;
 const overVolts: Rule = {
   id: "mem.volts",
   advise(l) {
     const kit = kitOf(l), v = l.number("ram.voltage"), most = kit?.best?.volts;
-    // Sticks of two kits can each list a voltage of their own, and nothing says which one the board went by.
-    if (!kit?.best || !kit.alike || v === undefined || most === undefined || !desktop(l)) return null;
-    const pro = /Z370-A PRO/i.test(l.text("motherboard.model") ?? "");
-    if (v > most + 0.03) return {
+    if (!kit || v === undefined || !desktop(l)) return null;
+    const m = menusOf(l), limit: Basis = maker("Samsung: DDR4 stands 1.5 V at the very most.", from.samsung.url);
+    if (l.text("ram.type") === "DDR4" && v > DDR4_MOST + 0.03) return {
       id: "mem.volts", part: "ram", state: "careful", order: ORDER.safety + 2,
-      title: "Memory voltage too high",
-      set: [{ what: "DRAM Voltage", now: volts(v), to: volts(most) }],
-      gain: "Back to the tested voltage", risk: "low", why: `${kit.best.name} asks for ${volts(most)}, no more.`,
-      steps: ["Open BIOS setup and find DRAM Voltage.", `Load ${kit.word} again, or type ${volts(most)}.`], test: TESTS, undo: ["Set it back to Auto."],
-      basis: [read(`The board reports ${volts(v)}.`), listed(kit.best), ...(kit.best.ddr === 4 ? [maker("Samsung: DDR4 stands 1.5 V at the very most.", from.samsung.url)] : [])],
+      title: "Memory voltage past its limit",
+      set: [{ what: "Memory speed and voltage", now: volts(v), to: "Auto, both together", ...(m?.speed ? { where: m.speed } : {}) }],
+      gain: "Safer for the chips", risk: "low", why: "Never lower the voltage alone. The speed comes down with it.",
+      steps: ["Back up your files.", "Set speed, timings and voltage back to Auto."], test: TESTS, undo: ["Load your saved BIOS profile."],
+      basis: [read(`The board reports ${volts(v)}.`), limit],
     };
-    if (!kit.on) return null;
+    if (!kit.on || !kit.best || most === undefined || Math.abs(v - most) > 0.03) return null;
     return {
       id: "mem.volts", part: "ram", state: "right", order: ORDER.last,
-      title: "Leave voltage alone", is: `${volts(most)}, as ${kit.word} asks`, why: "Unstable? Go down in speed, not up in voltage.",
-      basis: [listed(kit.best), ...(pro ? [maker("This board's manual suggests staying under 1.35 V.", from.z370Pro.url)] : kit.best.ddr === 4 ? [maker("Samsung: DDR4 stands 1.5 V at the very most.", from.samsung.url)] : [])],
+      title: "Leave voltage alone", is: `${volts(v)}, as ${kit.word} asks`, why: "Unstable? Go down in speed, not up in voltage.",
+      basis: [read(`The board reports ${volts(v)}.`), listed(kit.best), ...(kit.best.ddr === 4 ? [limit] : [])],
     };
   },
 };
@@ -197,7 +197,7 @@ const pastSpec: Rule = {
     return {
       id: "mem.spec", part: "ram", state: "right", order: ORDER.last, title: "Past the promised speed",
       is: `${kit.mts} MT/s, ${spec.by} promises ${spec.mts}${spec.four ? " with four sticks" : ""}`, why: "Counts as overclocking for the warranty.",
-      basis: [spec.url ? maker(`AMD lists ${spec.mts} for four sticks.`, spec.url) : read(`Made for ${l.text("cpu.memory")}.`), maker(amd ? "AMD: memory overclocking voids its warranty." : "Intel: past specification the warranty may not apply.", (amd ? from.amdWarranty : from.warranty).url)],
+      basis: [spec.url ? maker(`AMD lists ${spec.mts} for four sticks.`, spec.url) : read(`The processor is made for ${l.text("cpu.memory")}.`), maker(amd ? "AMD: memory overclocking voids its warranty." : "Intel: past specification the warranty may not apply.", (amd ? from.amdWarranty : from.warranty).url)],
     };
   },
 };
@@ -244,6 +244,23 @@ const further = (l: Facts, kit: Kit, id: string, title: string, set: [Setting, .
   };
 };
 
+/** Tightening starts from the timings in use. Rig can't read those, and the profile's are only what the board was asked for, so the person says what CPU-Z or the BIOS shows. */
+const unread: Rule = {
+  id: "mem.timings", tunes: true,
+  advise(l) {
+    const kit = kitOf(l);
+    if (!kit?.on || kit.read || !kit.alike || !desktop(l) || !chipsetOf(l)?.can?.memory) return null;
+    if (l.input.ramTimings) return {
+      id: "mem.timings", part: "ram", state: "blocked", order: ORDER.fine, title: "Tighter timings", by: `Set by hand to ${l.input.ramTimings}`, costs: "No tested start to step from",
+      basis: [read(`The profile lists ${inWords(kit.best!)}.`), maker("Intel: small steps, with a test between.", from.intelRam.url)],
+    };
+    return {
+      id: "mem.timings", part: "ram", state: "waiting", order: ORDER.fine, title: "Tighter timings", need: "Type the timings in use",
+      basis: [read("They're kept in the processor's memory controller."), maker("Intel: small steps, with a test between.", from.intelRam.url)],
+    };
+  },
+};
+
 const tighter: Rule = {
   id: "mem.tighter", tunes: true,
   advise(l) {
@@ -277,18 +294,18 @@ const faster: Rule = {
 const sync: Rule = {
   id: "mem.sync", tunes: true,
   advise(l) {
-    const mts = l.number("ram.speed"), uclk = l.reading("cpu.clock.uncore"), kit = kitOf(l), m = menusOf(l);
+    const mts = l.number("ram.speed"), uclk = l.reading("cpu.clock.uncore"), m = menusOf(l);
     if (!mts || !uclk || !isAmd(l) || !desktop(l) || !(am5(l) || zen2(l) || zen3(l))) return null;
     const clock = mts / 2, five = am5(l), saw = read(`Memory ${Math.round(clock)} MHz, its controller ${Math.round(uclk)} MHz.`);
     const page: Basis = five ? { kind: "maker", say: "AMD, through Tom's Hardware: fabric Auto, memory 1:1.", url: from.amdSync.url } : { kind: "test", say: "Tom's Hardware: a heavy latency penalty out of step.", url: from.ryzen5000.url };
     if (Math.abs(uclk / clock - 1) < 0.04) return { id: "mem.sync", part: "ram", state: "right", order: ORDER.small, title: "Controller keeps up", is: `1:1 at ${Math.round(clock)} MHz`, basis: [saw, page] };
     if (Math.abs(uclk / clock - 0.5) > 0.04) return null;
-    const top = five ? AM5_SYNC : zen3(l) ? 3800 : 3600, down = mts > top * 1.012 && kit?.best ? scaled(kit.best, five ? AM5_SYNC : 3600, refreshNs(kit.sticks[0])) : undefined;
+    const top = five ? AM5_SYNC : zen3(l) ? 3800 : 3600, down = mts > top * 1.012 ? (five ? AM5_SYNC : 3600) : undefined;
     return {
       id: "mem.sync", part: "ram", state: "try", order: ORDER.big + 1, title: "Run controller 1:1",
-      set: [{ what: "UCLK", now: "Half the memory clock", to: "UCLK=MEMCLK", ...(m?.uclk ? { where: m.uclk } : {}) }, ...(down ? [{ what: "Memory speed", now: `${mts}`, to: `${down.mts} at ${inWords(down)}` }] : [])],
+      set: [{ what: "UCLK", now: "Half the memory clock", to: "UCLK=MEMCLK", ...(m?.uclk ? { where: m.uclk } : {}) }, ...(down ? [{ what: "Memory speed", now: `${mts}`, to: `${down} MT/s, timings on Auto` }] : [])],
       gain: "Quicker answers from memory", risk: "files", why: "The controller runs at half the memory's clock.",
-      steps: ["Back up your files.", ...(down ? [`Lower the memory to ${down.mts} MT/s first.`] : []), "Leave the fabric clock (FCLK) on Auto."], test: TESTS, undo: back(l, "Set UCLK back to Auto."), basis: [saw, page, ...guideOf(m)], opens: TEST_CARD,
+      steps: ["Back up your files.", ...(down ? [`Lower the memory to ${down} MT/s first, timings on Auto.`] : []), "Leave the fabric clock (FCLK) on Auto."], test: TESTS, undo: back(l, "Set UCLK back to Auto."), basis: [saw, page, ...guideOf(m)], opens: TEST_CARD,
     };
   },
 };
@@ -331,7 +348,7 @@ const refresh: Rule = {
     if (!kit?.on || !p || !desktop(l)) return null;
     const out: Advice[] = [], size = l.text("ram.die", kit.sticks[0]) ?? "", standard = p.ddr === 4 ? REFRESH_NS[size] : undefined;
     const five = p.ddr === 5, every = REFRESH_EVERY[p.ddr], busy = p.rfc ? (p.rfc * tick(p.mts)) / every : undefined;
-    if (standard && p.rfc && p.rfc >= ticksOf(standard, p.mts, 4) && p.rfc * tick(p.mts) < standard * 1.03) out.push({
+    if (kit.read && standard && p.rfc && p.rfc >= ticksOf(standard, p.mts, 4) && p.rfc * tick(p.mts) < standard * 1.03) out.push({
       id: "mem.trfc", part: "ram", state: "right", order: ORDER.last + 1, title: "Leave tRFC alone", is: `${p.rfc}, standard for ${size} chips`,
       basis: [listed(p), maker(`Samsung's table comes to ${standard} ns for ${size} chips.`, from.samsung.url)],
     });
@@ -344,4 +361,4 @@ const refresh: Rule = {
   },
 };
 
-export const memoryRules: RuleBook = { sources: from, rules: [memoryErrors, heat, overVolts, mixed, channels, profile, profileByName, sync, gear, tighter, faster, commandRate, pastSpec, refresh] };
+export const memoryRules: RuleBook = { sources: from, rules: [memoryErrors, heat, overVolts, mixed, channels, profile, profileByName, sync, gear, unread, tighter, faster, commandRate, pastSpec, refresh] };

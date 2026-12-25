@@ -25,6 +25,8 @@ export interface Kit {
   bits?: number;
   /** "XMP" or "EXPO", as the profile is called. */
   word: string;
+  /** The timings in use are known to be `best`'s: read, or typed in from CPU-Z. Until then `best` is what the profile lists, not what the board set. */
+  read: boolean;
 }
 
 export const near = (a: number, b: number) => Math.abs(a - b) <= b * 0.012;
@@ -38,6 +40,9 @@ export function pickProfile(profiles: readonly Timings[], l: Facts): Timings | u
 /** The speed AMD calls the sweet spot for Ryzen 7000: memory and its controller at one clock (sources.amdSync). */
 export const AM5_SYNC = 6000;
 
+/** "CL16 18 18 36" or "16-18-18-36-2T" as Rig writes timings, or undefined when it isn't four of them. */
+export const timingsIn = (typed: string | undefined) => { const n = typed?.match(/\d+/g); return n && n.length >= 4 ? n.slice(0, 4).join("-") : undefined; };
+
 export function kitOf(l: Facts): Kit | null {
   const sticks = l.units("ram").filter((u) => u.kind === "stick");
   if (!sticks.length) return null;
@@ -50,6 +55,7 @@ export function kitOf(l: Facts): Kit | null {
     sticks, alike: l.yes("ram.alike") === true, doubled: bits ? sticks.length > bits / 64 : sticks.length > 2,
     ...(mts ? { mts } : {}), ...(best ? { best } : {}), ...(bits ? { bits } : {}),
     on: l.yes("ram.fast") === true && running !== undefined, word: best?.name.replace(/ \d+$/, "") ?? "XMP or EXPO",
+    read: best !== undefined && timingsIn(l.input.ramTimings) === inWords(best),
   };
 }
 
@@ -75,10 +81,10 @@ function fastest(l: Facts, ddr: 4 | 5): number | undefined {
 /** Gear Down rounds an odd CAS latency up on AMD's DDR4, and it's on by default over 2667. */
 const evenOnly = (l: Facts, t: Timings) => t.ddr === 5 || (isAmd(l) && !/^[12]T$/.test(l.text("ram.cr") ?? "") && t.mts > 2667);
 
-/** What to try on this kit, or nothing when it isn't running at its own profile, isn't one kit, or the gate is shut. */
+/** What to try on this kit, or nothing when it isn't running at its own profile, isn't one kit, the timings in use aren't known, or the gate is shut. A step from the wrong start can be a jump. */
 export function triesFor(l: Facts): MemoryTry[] {
   const kit = kitOf(l), p = kit?.best;
-  if (!kit?.on || !p || !kit.alike || !mayTune(l) || !chipsetOf(l)?.can?.memory) return [];
+  if (!kit?.on || !kit.read || !p || !kit.alike || !mayTune(l) || !chipsetOf(l)?.can?.memory) return [];
   const out: MemoryTry[] = [], stick = kit.sticks[0];
   const row = { ...p, rcd: p.rcd - 1, rp: p.rp - 1, rc: p.ras + p.rp - 1 };
   if (holds(l, stick, row)) out.push({ id: "tighter", name: "Tighter", timings: row });

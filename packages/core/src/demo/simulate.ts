@@ -214,6 +214,10 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
     const busy = (i: number) => coreLoad(i) / 100;
     const speeds = Array.from({ length: cores }, (_, i) => read("cpu", "clock", `Core #${i + 1}`) ?? 0);
     const naps = speeds.map((mhz, i) => mhz * Math.min(1, 0.02 + busy(i + 1) * 0.97)), nap = naps.reduce((a, b) => a + b, 0) / cores;
+    // Windows' average since the last reading: between the steps the cores are set to.
+    const ran = speeds.map((mhz, i) => mhz * (0.985 + 0.012 * Math.sin(t / 2300 + i * 1.3)));
+    add("cpu", c, "clock", "CPU Clock", ran.reduce((a, b) => a + b, 0) / cores);
+    ran.forEach((mhz, i) => add("cpu", c, "clock", `Core #${i + 1} Clock`, mhz));
     if (amd) {
       add("cpu", c, "clock", "Cores (Average)", speeds.reduce((a, b) => a + b, 0) / cores);
       add("cpu", c, "clock", "Cores (Average Effective)", nap);

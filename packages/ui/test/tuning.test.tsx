@@ -55,6 +55,13 @@ async function tuning(part: string, client: DemoClient) {
   await waitFor(() => { expect(document.querySelector(".tu")).toBeTruthy(); }, SLOW);
   return document.querySelector<HTMLElement>(".tu")!;
 }
+/** Tells Rig the memory timings in use, as CPU-Z shows them. */
+async function typeTimings(timings = "15-17-17-35") {
+  const item = screen.queryByRole("button", { name: /^Tighter timings/ });
+  if (item && !screen.queryByRole("textbox", { name: /Memory timings in use/ })) fireEvent.click(item);
+  fireEvent.change(await screen.findByRole("textbox", { name: /Memory timings in use/ }, SLOW), { target: { value: timings } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+}
 async function tune(client: DemoClient) {
   await at("tune", client);
   await waitFor(() => { expect(document.querySelector(".tu-all, .tu-shut")).toBeTruthy(); }, SLOW);
@@ -69,8 +76,20 @@ const onPhone = () => Object.fromEntries([...document.querySelectorAll(".tu-pape
 const says = () => document.querySelector(".tu-flag")!.textContent;
 
 describe("a part's Tuning tab", { timeout: 40000 }, () => {
+  it("asks for the memory timings in use before it gives any to try, and again for other sticks", async () => {
+    const tab = await tuning("ram", owner());
+    await screen.findByRole("textbox", { name: /Memory timings in use/ }, SLOW);
+    expect(tab.textContent).not.toMatch(/\d+-\d+-\d+-\d+/);
+    await typeTimings("16-20-20-40");
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: /Memory timings in use/ })).toBeNull(), SLOW);
+    expect(tab.textContent).not.toMatch(/15-16-16-35/);
+    cleanup();
+    await tuning("ram", owner({ units: ownerUnits.map((u) => (u.kind === "stick" ? { ...u, facts: { ...u.facts, "ram.part": "OTHER" } } : u)) }));
+    await screen.findByRole("textbox", { name: /Memory timings in use/ }, SLOW);
+  });
   it("lists the owner's memory, short, and draws the first", async () => {
     await tuning("ram", owner());
+    await typeTimings();
     await waitFor(() => expect(list()).toEqual([
       "Tighter timings | 15-17-17-35→ to 15-16-16-35 | First data 32.7 → 31.3 nsCan corrupt files",
       "One speed up | 3000→ to 3200 MT/s | +7% bandwidth, same waitCan corrupt files",
@@ -156,6 +175,7 @@ describe("moving a setting", { timeout: 40000 }, () => {
   });
   it("goes no tighter with memory than the choices, and says what comes first", async () => {
     await tuning("ram", owner());
+    await typeTimings();
     await screen.findByRole("group", { name: "Worth a try" }, SLOW);
     const steps = screen.getByRole("group", { name: /[Ss]teps tighter/ });
     fireEvent.click(within(steps).getByRole("button", { name: "2" }));
@@ -173,7 +193,7 @@ describe("moving a setting", { timeout: 40000 }, () => {
 });
 
 describe("one change", { timeout: 40000 }, () => {
-  async function memory(client = owner()) { await tuning("ram", client); await screen.findByRole("group", { name: "Worth a try" }, SLOW); return client; }
+  async function memory(client = owner()) { await tuning("ram", client); await waitFor(() => expect(document.querySelector(".tu-ask, .tu-tool, .tu-run")).toBeTruthy(), SLOW); if (document.querySelector(".tu-ask")) await typeTimings(); await screen.findByRole("group", { name: "Worth a try" }, SLOW); return client; }
 
   it("gives the phone the values on the screen, whatever they were moved to", async () => {
     await memory();
@@ -240,6 +260,7 @@ describe("one change", { timeout: 40000 }, () => {
     cleanup();
     const other = ownerUnits.map((u) => (u.kind === "stick" ? { ...u, facts: { ...u.facts, "ram.part": "F4-3600C16D-32GTZN" } } : u));
     await tuning("ram", owner({ units: other }));
+    await typeTimings();
     await waitFor(() => expect(list().length).toBe(2));
     expect(document.querySelector(".tu-item em")).toBeNull();
     // The old sticks back in: it goes on where it was.

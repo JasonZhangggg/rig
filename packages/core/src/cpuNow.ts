@@ -10,8 +10,9 @@ export interface CpuNow {
   temp?: number;
   /** % of all of it. */
   load?: number;
-  /** The fastest core's clock, MHz. */
+  /** Its clock, MHz: all cores on average since the last reading, as Task Manager has it, or with `average` false the fastest core's step of the moment. */
   mhz?: number;
+  average?: boolean;
   watts?: number;
   /** What holds it back. Missing at rest, or when nothing does. `look`: it's worth fixing, where a power limit under full load is normal. */
   hold?: { place: "power" | "heat"; look?: boolean };
@@ -35,8 +36,8 @@ export function cpuNow(unit: UnitFacts | undefined, rows: readonly SensorRow[], 
   const all = (id: string) => rows.flatMap((r) => ((r.id === id || r.id.startsWith(`${id}:`)) && r.reading?.value != null ? [r.reading.value] : []));
   const one = (id: string) => all(id)[0];
   const limitAt = (id: FigureId) => limitOf(unit, id);
-  const clocks = all("cpu.clock.cores"), temp = one("cpu.temp.package"), load = one("cpu.load.total"), watts = one("cpu.power.package");
-  const now: CpuNow = { temp, load, watts, ...(clocks.length ? { mhz: Math.max(...clocks) } : {}) };
+  const steps = all("cpu.clock.cores"), clock = one("cpu.clock.now") ?? (steps.length ? Math.max(...steps) : undefined), temp = one("cpu.temp.package"), load = one("cpu.load.total"), watts = one("cpu.power.package");
+  const now: CpuNow = { temp, load, watts, ...(clock !== undefined ? { mhz: clock, average: one("cpu.clock.now") !== undefined } : {}) };
   if (load === undefined) return now;
 
   const reason = rows.find((r) => r.id === "cpu.limits")?.reading?.text, heat = limitAt("cpu.tjmax") ?? o.limit;

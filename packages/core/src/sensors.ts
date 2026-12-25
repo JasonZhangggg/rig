@@ -96,16 +96,20 @@ export function coresOf(readings: readonly Reading[]): Core[] {
     if (!c) cores.set(k.key, c = { kind: k.kind, n: k.n, label: `${k.kind ? `${k.kind}core` : "Core"} ${k.n}`, load: null, threads: [], clock: null, temp: null, power: null });
     return c;
   };
+  // What each core ran at since the last reading, which stands over the step it's set to this moment.
+  const ran = new Map<Core, Reading>();
   for (const r of readings) {
     if (r.part !== "cpu" || /max|average|bus/i.test(r.name)) continue;
     const c = at(r.name);
     if (!c) continue;
     if (r.type === "load") (/thread #\d+/i.test(r.name) ? c.threads.push(r) : (c.load = r));
+    else if (r.type === "clock" && / Clock$/.test(r.name)) ran.set(c, r);
     else if (r.type === "clock" && !/effective/i.test(r.name)) c.clock ??= r;
     else if (r.type === "temperature") c.temp ??= r;
     else if (r.type === "power") c.power ??= r;
   }
   joinMixed(cores);
+  for (const [c, r] of ran) if (r.value != null) c.clock = r;
   const order = (c: { kind: string }) => (c.kind === "P-" ? 0 : c.kind === "E-" ? 1 : 0);
   return [...cores.values()].filter((c) => c.load || c.threads.length || c.clock || c.temp)
     .sort((a, b) => order(a) - order(b) || a.n - b.n)
@@ -129,6 +133,7 @@ const rules: Record<string, Rule[]> = {
   cpu: [
     ["Package", "temperature", /package|tctl|tdie/i],
     ["Hottest core", "temperature", /^(?:[PE]-)?core #\d+$/i, "max"],
+    ["Clock", "clock", /^CPU Clock$/],
     ["Fastest core", "clock", /^(?:[PE]-)?core #\d+$/i, "max"],
     ["Power", "power", /package/i],
     ["Core voltage", "voltage", /^cpu core$|^core \(svi|vcore/i],
