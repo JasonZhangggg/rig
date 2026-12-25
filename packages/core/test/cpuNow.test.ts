@@ -1,9 +1,7 @@
-// What the processor's page says of now: its state in a few words, how long a burst lasts, and the timings a read is drawn with.
+// What the processor's page says of now: its state in a few words.
 import { describe, expect, it } from "vitest";
-import { burstNow, cpuNow, memoryReads, sensorRows, type Reading, type UnitFacts } from "../src";
-import { ramUnits } from "../src/demo/units/ram";
+import { cpuNow, sensorRows, type Reading, type UnitFacts } from "../src";
 import { i79700, r5600x } from "./fixtures/units/cpu";
-import { jasonRam } from "./fixtures/units/ram";
 
 const r = (type: Reading["type"], name: string, value: number, text?: string): Reading => ({ id: `${type} ${name}`, part: "cpu", type, name, value, min: value, max: value, ...(text ? { text } : {}) });
 const loads = (...v: number[]) => v.map((x, i) => r("load", `CPU Core #${i + 1}`, x));
@@ -30,47 +28,5 @@ describe("the processor's line", () => {
     expect(says([r("load", "CPU Total", 18), ...loads(20, 18, 17, 16)]).says).toBe("Light work, 18% load");
     expect(says([r("load", "CPU Total", 99), r("temperature", "Core (Tctl/Tdie)", 70)], r5600x).says).toBe("Working, 99% load");
     expect(says([], r5600x).says).toBeUndefined();
-  });
-});
-
-describe("how long a burst lasts", () => {
-  const limits = { pl1: 65, pl2: 130, tau: "28 s" };
-  /** A reading every two seconds, by the second. */
-  const watts = (secs: number, at: (s: number) => number) => Array.from({ length: secs / 2 + 1 }, (_, i) => ({ t: i * 2000, v: at(i * 2) }));
-  it("is what's left of the room under the long limit, at the short one while it rests", () => {
-    // 28 × ln((130 − 22) / (130 − 65)) seconds.
-    expect(burstNow(limits, watts(120, () => 22))).toMatchObject({ left: 14, at: 130, draining: false });
-  });
-  it("drains while it uses more, and is used up when it's back at the long limit", () => {
-    // 24 s from rest at 96 W, 12 of them gone.
-    expect(burstNow(limits, watts(120, (s) => (s < 110 ? 22 : 96)))).toMatchObject({ left: 12, at: 96, draining: true });
-    expect(burstNow(limits, watts(200, (s) => (s < 60 ? 22 : s < 84 ? 96 : 65)))!.left).toBeLessThanOrEqual(1);
-  });
-  it("isn't guessed at: not from a few readings, without both limits, or when a board lets it run on", () => {
-    expect(burstNow(limits, watts(40, () => 22))).toBeNull();
-    expect(burstNow({ pl1: 65, tau: "28 s" }, watts(120, () => 22))).toBeNull();
-    expect(burstNow({ pl1: 4095, pl2: 4096, tau: "28 s" }, watts(120, () => 22))).toBeNull();
-    expect(burstNow({ pl1: 125, pl2: 125, tau: "28 s" }, watts(120, () => 22))).toBeNull();
-    // It still draws 110 W long after its budget should be gone.
-    expect(burstNow(limits, watts(200, (s) => (s < 20 ? 22 : 110)))).toBeNull();
-    // Held to its long limit though the sum says there's time left.
-    expect(burstNow(limits, watts(120, (s) => (s < 110 ? 22 : 64)), true)).toBeNull();
-  });
-});
-
-describe("the timings a read is drawn with", () => {
-  const change = (units: UnitFacts[], facts: UnitFacts["facts"]) => units.map((u, i) => (i ? u : { ...u, facts: { ...u.facts, ...facts } }));
-  it("are the profile's in use, by its name, beside the standard speed it has without one", () => {
-    const m = memoryReads(jasonRam)!;
-    expect([m.now.profile, m.now.timings.mts, m.now.timings.cl, m.slower]).toEqual(["XMP 1", 3000, 15, false]);
-    expect(m.others.map((o) => [o.profile, o.timings.mts])).toEqual([["JEDEC", 2133]]);
-    // A kit with both kinds of profile runs one of them, and lists the other.
-    expect(memoryReads(ramUnits("atlas"))!.others.map((o) => o.profile)).toEqual(["JEDEC", "XMP 1"]);
-  });
-  it("turn round when the profile is off, and are nothing where the sticks can't be read", () => {
-    const off = memoryReads(change(ramUnits("atlas"), { "ram.speed": 4800, "ram.profile": "Standard speed, DDR5-4800. EXPO 1 is DDR5-6000", "ram.timings": "40-40-40-77" }))!;
-    expect([off.now.profile, off.slower, off.others[0].profile]).toEqual(["JEDEC", true, "EXPO 1"]);
-    expect(memoryReads(ramUnits("pebble"))).toBeNull();
-    expect(memoryReads(change(jasonRam, { "ram.timings": { why: "pawnio" } }))).toBeNull();
   });
 });

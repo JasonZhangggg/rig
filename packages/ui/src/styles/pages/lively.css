@@ -77,9 +77,18 @@
   .lv-cols > .lv-live:nth-child(3):last-child ul { columns: 2; column-gap: 36px; } .lv-cols > .lv-live:nth-child(3):last-child li { break-inside: avoid; }
 }
 @container page (max-width: 560px) { .lv-cols { grid-template-columns: minmax(0, 1fr); } .lv-cols > .lv-live:nth-child(3):last-child ul { columns: 1; } }
-/* In a place a card stands on the bare page: its name, its drawing and its rows between hairlines. */
-.lv-placed .ps-card { padding: 0; border-radius: 0; background: none; box-shadow: none; --surface-2: var(--well); --hair: var(--line); }
+/* In a place, and on a page with none (lv-flat), a card stands on the bare page: its name and its rows between hairlines. */
+:is(.lv-placed, .lv-flat) .ps-card { padding: 0; border-radius: 0; background: none; box-shadow: none; --surface-2: var(--well); --hair: var(--line); }
 .lv-cols > .ps-card:only-child { grid-column: 1 / -1; }
+/* A page read from the top: its figures, the table that matters most, then the rest in columns. */
+.lv-flat { display: grid; gap: 20px; min-width: 0; }
+/* A table beside a list half as wide. */
+.lv-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 24px 36px; align-items: start; }
+@container page (max-width: 640px) { .lv-two { grid-template-columns: minmax(0, 1fr); } }
+.lv-flat .ps-stacks { gap: 24px 36px; } .lv-flat .ps-stack { gap: 24px; }
+.lv-flat > .lv-figs dl { gap: 12px 36px; } .lv-flat > .lv-figs dl > div { min-width: 86px; } .lv-flat > .lv-figs dd { min-height: 45px; align-content: start; }
+@container page (max-width: 700px) { .lv-flat > .lv-figs dl { gap: 12px 20px; } }
+.lv-flat.is-last .lv-figs dd b { color: var(--text-3); }
 
 /* ---------- A place's sensors, live ---------- */
 .lv-live ul { margin: 0; padding: 0; list-style: none; }

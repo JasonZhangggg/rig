@@ -41,7 +41,7 @@ export function LinkBars({ bars, label }: { bars: LinkBar[]; label: string }) {
 }
 
 export interface MiniCell { text: ReactNode; quiet?: boolean; look?: boolean; /** The fact it shows, by id. */ fact?: string }
-export interface MiniCol { name: string; /** The live column: marked with the blue dot. */ now?: boolean; left?: boolean; width?: string }
+export interface MiniCol { name: ReactNode; /** The live column: marked with the blue dot. */ now?: boolean; left?: boolean; width?: string }
 /** A small table with fixed columns, so live figures move nothing. The first column is each row's name. */
 export function MiniTable({ label, cols, rows }: { label: string; cols: MiniCol[]; rows: { key: string; look?: boolean; cells: (MiniCell | string | null)[] }[] }) {
   return (
